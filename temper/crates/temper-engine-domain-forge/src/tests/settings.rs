@@ -6,7 +6,6 @@ use crate::settings::{
 use crate::{GateLast, GatePattern, JudgeFreshness, Requires};
 use alloc::boxed::Box;
 use skein_lib::List;
-use temper_client_protocol_wire::v1::Record;
 
 // Tiny admission bounds: two gates and roles, five base segments, eight bytes each.
 const BOUNDS: Bounds = Bounds {
@@ -105,41 +104,15 @@ fn judge_accepts_rules_within_their_bounds() {
     let base = bounded_item();
     let rows = [
         ("deployment first", base.clone(), Ok(())),
-        (
-            "project branch exact",
-            Item {
-                kind: 2,
-                scope: PROJECT,
-                ..with_rule(rule(
-                    GatePattern {
-                        segments: Box::new([Box::from(b"branch".as_slice())]),
-                        last: GateLast::Exact(b"main".as_slice().into()),
-                    },
-                    BOTH,
-                ))
-            },
-            Ok(()),
-        ),
-        (
-            "project branch open",
-            Item {
-                kind: 2,
-                scope: PROJECT,
-                ..with_rule(rule(
-                    GatePattern {
-                        segments: Box::new([Box::from(b"branch".as_slice())]),
-                        last: GateLast::Open(Box::new([])),
-                    },
-                    BOTH,
-                ))
-            },
-            Ok(()),
-        ),
         ("deployment last", Item { number: BOUNDS.landing_rules, ..base.clone() }, Ok(())),
-        ("project first", Item { kind: Kind::ProjectRules.number(), scope: PROJECT, ..base.clone() }, Ok(())),
+        (
+            "project first",
+            Item { kind: Kind::ProjectRules.number(), scope: PROJECT, value: None, ..base.clone() },
+            Ok(()),
+        ),
         (
             "project last",
-            Item { kind: Kind::ProjectRules.number(), scope: PROJECT, number: BOUNDS.landing_rules, ..base.clone() },
+            Item { kind: Kind::ProjectRules.number(), scope: PROJECT, number: BOUNDS.landing_rules, value: None },
             Ok(()),
         ),
         ("remove deployment", Item { value: None, ..base.clone() }, Ok(())),
@@ -179,35 +152,6 @@ fn judge_refuses_each_fault_by_name() {
     let rows = [
         ("unknown kind", Item { kind: u32::MAX, ..base.clone() }, Err(Refusal::Kind)),
         ("deployment set", with_rule(LandingRule { sets: Box::new([1]), ..valid.clone() }), Err(Refusal::RuleSets)),
-        (
-            "project set",
-            Item { kind: 2, scope: PROJECT, ..with_rule(LandingRule { sets: Box::new([1]), ..valid.clone() }) },
-            Err(Refusal::RuleSets),
-        ),
-        (
-            "project set twice",
-            Item { kind: 2, scope: PROJECT, ..with_rule(LandingRule { sets: Box::new([2, 2]), ..valid.clone() }) },
-            Err(Refusal::RuleSets),
-        ),
-        (
-            "project set zero",
-            Item { kind: 2, scope: PROJECT, ..with_rule(LandingRule { sets: Box::new([0]), ..valid.clone() }) },
-            Err(Refusal::RuleSets),
-        ),
-        (
-            "project set seven",
-            Item { kind: 2, scope: PROJECT, ..with_rule(LandingRule { sets: Box::new([7]), ..valid.clone() }) },
-            Err(Refusal::RuleSets),
-        ),
-        (
-            "project sets past bound",
-            Item {
-                kind: 2,
-                scope: PROJECT,
-                ..with_rule(LandingRule { sets: Box::new([1, 2, 3, 4, 5, 6, 1]), ..valid.clone() })
-            },
-            Err(Refusal::RuleSets),
-        ),
         (
             "deployment branch exact",
             with_rule(rule(
@@ -372,7 +316,7 @@ fn judge_reads_the_forge_charters() {
 fn judge_refuses_a_value_of_another_kind() {
     let rows = [
         Item { kind: 1, scope: 0, number: 1, value: Some(Value::Charter(1)) },
-        Item { kind: 2, scope: PROJECT, number: 1, value: Some(Value::Charter(1)) },
+        Item { kind: 1, scope: 0, number: 1, value: Some(Value::Charter(1)) },
         Item { kind: 3, scope: 0, number: 1, value: Some(Value::Rule(main_rule())) },
     ];
     for item in rows {
@@ -740,203 +684,6 @@ fn erasing_a_projects_settings_erases_its_status_agent() {
 
 #[path = "settings_agents.rs"]
 mod agents;
-fn landing_gates() -> crate::settings::ProjectGates {
-    crate::settings::ProjectGates {
-        repositories: Box::new([crate::RepositoryGates {
-            repository: skein_forge::api::Repository { forge: 1, repository: 1 },
-            gates: Box::new([temper_engine_domain_forge_landing::Gate {
-                name: b"gate".as_slice().into(),
-                workflow: b"gate.yml".as_slice().into(),
-                ignored: Box::new([]),
-                blocking: true,
-                base: false,
-                report: Some(temper_engine_domain_forge_landing::GateReport {
-                    artifact: b"report".as_slice().into(),
-                    format: temper_engine_domain_forge_tiers::Format::Lines,
-                    fuzzy: Some(b"fuzzy_".as_slice().into()),
-                    matched: None,
-                    rest: None,
-                }),
-            }]),
-            tiers: Box::new([crate::Tier {
-                name: b"slow".as_slice().into(),
-                workflow: b"slow.yml".as_slice().into(),
-                ignored: Box::new([]),
-                artifact: b"report".as_slice().into(),
-                format: temper_engine_domain_forge_tiers::Format::Junit,
-                follows: crate::Follows::Goals,
-                span: Some(skein_lib::Duration::from_millis(5000)),
-                description: b"slow tests".as_slice().into(),
-            }]),
-        }]),
-    }
-}
-#[test]
-fn landing_accepts_legacy_defaults_and_can_still_reset_or_remove() {
-    use crate::settings::{Asked, Edit, Judged, ProjectLanding, SizedValue};
-    let value =
-        ProjectLanding { hook_timeout_max_seconds: 3_600, live_copies_per_person: 16, ..ProjectLanding::default() };
-    let set = Asked {
-        kind: 4,
-        scope: PROJECT,
-        number: 1,
-        edit: Edit::Set(SizedValue { size: 64, value: Value::Landing(value) }),
-    };
-    let mut forge = super::kinds::stocked();
-    assert!(matches!(forge.judge_settings(&BOUNDS, core::slice::from_ref(&set)).as_ref(), [Judged::Accept { .. }]));
-    // Both clears are offered over a current change.
-    forge.keep_settings(&super::env(), 2, None, core::slice::from_ref(&set), &mut skein_lib::Queue::uncapped());
-    for edit in [Edit::Reset, Edit::Remove] {
-        let clear = Asked { edit, ..set.clone() };
-        assert!(matches!(forge.judge_settings(&BOUNDS, &[clear]).as_ref(), [Judged::Accept { .. }]));
-    }
-}
-#[test]
-fn landing_refuses_departing_caps_and_names_the_deployment_limits() {
-    use crate::settings::{ProjectLanding, Refusal};
-    for (value, field, rule) in [
-        (
-            ProjectLanding { hook_timeout_max_seconds: 7_200, ..ProjectLanding::default() },
-            b"hook_timeout_max_seconds".as_slice(),
-            b"moved to the deployment's limit forge.hook_timeout_max_ms (temper-limits)".as_slice(),
-        ),
-        (
-            ProjectLanding { live_copies_per_person: 32, ..ProjectLanding::default() },
-            b"live_copies_per_person",
-            b"moved to the deployment's limit forge.live_copies_per_person (temper-limits)",
-        ),
-    ] {
-        let item = Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(value)) };
-        assert_eq!(judge(&item, &BOUNDS), Err(Refusal::Landing { field, rule }));
-    }
-}
-#[test]
-fn landing_fields_and_gate_names_are_judged() {
-    use crate::settings::{ProjectGates, ProjectLanding};
-    let default = ProjectLanding::default();
-    let mut batch_zero = default.clone();
-    batch_zero.batch = 0;
-    let mut batch_past = default.clone();
-    batch_past.batch = u16::try_from(BOUNDS.landing_members + 1).expect("tiny bound");
-    let mut gate_low = default.clone();
-    gate_low.gate_timeout_ms = 59_999;
-    let mut gate_high = default.clone();
-    gate_high.gate_timeout_ms = 86_400_001;
-    let mut attempts = default.clone();
-    attempts.landing_attempts = 0;
-    for (value, field) in [
-        (batch_zero, b"batch".as_slice()),
-        (batch_past, b"batch"),
-        (gate_low, b"gate_timeout_ms"),
-        (gate_high, b"gate_timeout_ms"),
-        (attempts, b"landing_attempts"),
-    ] {
-        let refusal = judge(&Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(value)) }, &BOUNDS)
-            .expect_err("invalid landing");
-        assert!(skein_lib::bytes::find(&refusal.words(), field).is_some());
-    }
-    assert_eq!(
-        judge(&Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(default)) }, &BOUNDS),
-        Ok(())
-    );
-    let valid = landing_gates();
-    let mut bad_name = valid.clone();
-    bad_name.repositories[0].gates[0].name = b"bad name".as_slice().into();
-    let duplicate =
-        ProjectGates { repositories: Box::new([valid.repositories[0].clone(), valid.repositories[0].clone()]) };
-    let mut tiers = valid.clone();
-    tiers.repositories[0].tiers =
-        Box::new([tiers.repositories[0].tiers[0].clone(), tiers.repositories[0].tiers[0].clone()]);
-    for (value, field) in [(bad_name, b"name".as_slice()), (duplicate, b"repository"), (tiers, b"tiers.name")] {
-        let refusal = judge(&Item { kind: 5, scope: PROJECT, number: 1, value: Some(Value::Gates(value)) }, &BOUNDS)
-            .expect_err("invalid gates");
-        assert!(skein_lib::bytes::find(&refusal.words(), field).is_some());
-    }
-    assert_eq!(judge(&Item { kind: 5, scope: PROJECT, number: 1, value: Some(Value::Gates(valid)) }, &BOUNDS), Ok(()));
-    for kind in [4, 5] {
-        assert_eq!(judge(&Item { kind, scope: PROJECT, number: 1, value: None }, &BOUNDS), Ok(()));
-    }
-}
-#[test]
-fn gate_report_labels_require_bounded_text_and_name_the_field() {
-    let largest = [b'a'; 64];
-    let too_long = [b'a'; 65];
-    for (field, matched) in [(b"report.matched".as_slice(), true), (b"report.rest".as_slice(), false)] {
-        for (label, accepted) in [
-            (None, true),
-            (Some(b"a".as_slice()), true),
-            (Some(largest.as_slice()), true),
-            (Some("rapide β".as_bytes()), true),
-            (Some(b"".as_slice()), false),
-            (Some(too_long.as_slice()), false),
-            (Some(b"slow\nquick".as_slice()), false),
-            (Some(b"bad\x7f".as_slice()), false),
-            (Some(b"\xff".as_slice()), false),
-        ] {
-            let mut gates = landing_gates();
-            let report = gates.repositories[0].gates[0].report.as_mut().unwrap();
-            let target = if matched { &mut report.matched } else { &mut report.rest };
-            *target = match label {
-                Some(label) => Some(label.into()),
-                None => None,
-            };
-            let expected = if accepted {
-                Ok(())
-            } else {
-                Err(Refusal::Landing { field, rule: b"must be 1 to 64 bytes of text with no control character" })
-            };
-            assert_eq!(
-                judge(&Item { kind: 5, scope: PROJECT, number: 1, value: Some(Value::Gates(gates)) }, &BOUNDS),
-                expected,
-                "field {field:?}, label {label:?}"
-            );
-        }
-    }
-}
-
-#[test]
-fn project_gates_fit_the_carrier_at_its_bound_and_refuse_one_more_byte() {
-    use crate::settings::{CARRIER, gates_bytes, gates_record};
-    let bounds = Bounds { ignored_paths: 2000, name_bytes: 1024, ..BOUNDS };
-    let mut gates = landing_gates();
-    gates.repositories[0].tiers = Box::new([]);
-    let report = gates.repositories[0].gates[0].report.as_mut().unwrap();
-    report.matched = Some(b"slow".as_slice().into());
-    report.rest = Some(b"quick".as_slice().into());
-    let before = gates_bytes(&gates).expect("small shape");
-    let remaining = CARRIER - before;
-    let mut paths = List::with_capacity(bounds.ignored_paths);
-    for _ in 0..remaining / 1028 {
-        paths.push(alloc::vec![b'x'; 1024].into_boxed_slice()).expect("bounded paths");
-    }
-    let remainder = remaining % 1028;
-    assert!(remainder > 4);
-    paths
-        .push(alloc::vec![b'x'; usize::try_from(remainder - 4).expect("small remainder")].into_boxed_slice())
-        .expect("bounded paths");
-    gates.repositories[0].gates[0].ignored = paths.into_boxed();
-    assert_eq!(gates_bytes(&gates), Some(CARRIER));
-    assert_eq!(
-        gates_record(&gates).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
-        CARRIER,
-        "judge counts the codec's bytes"
-    );
-    assert_eq!(
-        judge(&Item { kind: 5, scope: PROJECT, number: 1, value: Some(Value::Gates(gates.clone())) }, &bounds),
-        Ok(())
-    );
-    let path = gates.repositories[0].gates[0].ignored.last_mut().expect("tail path");
-    let mut bytes = skein_lib::Writer::new(path.len() + 1);
-    bytes.put(path).expect("tail path");
-    bytes.put(b"x").expect("one extra byte");
-    *path = bytes.finish();
-    let refusal = judge(&Item { kind: 5, scope: PROJECT, number: 1, value: Some(Value::Gates(gates)) }, &bounds)
-        .expect_err("carrier cap");
-    assert_eq!(refusal, Refusal::LandingCarrier);
-    assert!(skein_lib::bytes::find(&refusal.words(), b"repositories").is_some());
-    assert!(skein_lib::bytes::find(&refusal.words(), skein_lib::Decimal::of(u64::from(CARRIER)).as_bytes()).is_some());
-}
-
 fn limit_override(name: &[u8], reason: &[u8]) -> jig_domain_core_vocabulary::settings::Override {
     jig_domain_core_vocabulary::settings::Override { name: name.into(), value: 16, reason: reason.into() }
 }
@@ -994,39 +741,13 @@ fn limits_have_one_deployment_value_and_judge_shape_not_names_or_figures() {
 }
 
 #[test]
-fn repair_settings_need_landed_and_bounded_counts_and_deadline() {
-    use crate::settings::{ProjectLanding, RepairSettings};
-    use temper_engine_domain_forge_change::Wait;
-    for (wait, goals, attempts, deadline_ms, expected) in [
-        (Wait::Cleared, 2, 2, 86_400_000, Some(b"repairs: needs wait landed".as_slice())),
-        (Wait::Landed, 0, 2, 86_400_000, Some(b"repairs.repair_goals: must be 1 to 16")),
-        (Wait::Landed, 17, 2, 86_400_000, Some(b"repairs.repair_goals: must be 1 to 16")),
-        (Wait::Landed, 2, 0, 86_400_000, Some(b"repairs.repair_attempts: must be 1 to 8")),
-        (Wait::Landed, 2, 9, 86_400_000, Some(b"repairs.repair_attempts: must be 1 to 8")),
-        (Wait::Landed, 2, 2, 3_599_999, Some(b"repairs.repair_deadline_ms: must be 3600000 to 604800000")),
-        (Wait::Landed, 2, 2, 604_800_001, Some(b"repairs.repair_deadline_ms: must be 3600000 to 604800000")),
-        (Wait::Landed, 1, 1, 3_600_000, None),
-        (Wait::Landed, 16, 8, 604_800_000, None),
-    ] {
-        let value = ProjectLanding {
-            wait,
-            repairs: Some(RepairSettings { goals, attempts, deadline_ms }),
-            ..ProjectLanding::default()
-        };
-        let judged = judge(&Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(value)) }, &BOUNDS);
-        match expected {
-            Some(why) => assert_eq!(judged.unwrap_err().words().as_ref(), why),
-            None => assert_eq!(judged, Ok(())),
-        }
-    }
-}
-
-#[test]
 fn retired_kinds_and_their_refusals() {
     use crate::settings::retired_refusal;
 
     for number in 1..=22 {
         let expected = match number {
+            2 | 4 => Some(b"a project's landing is in .temper/landing.toml: change it by a landing".as_slice()),
+            5 => Some(b"gates and tiers are in each repository's .temper/ci.toml".as_slice()),
             6 => Some(b"questions always go up".as_slice()),
             7 => Some(b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files".as_slice()),
             8 => Some(
@@ -1051,6 +772,14 @@ fn retired_project_settings_refuse_new_values_and_accept_clears() {
 
     let forge = super::kinds::stocked();
     for (kind, value, words) in [
+        (
+            2,
+            Value::Rule(main_rule()),
+            b"a project's landing is in .temper/landing.toml: change it by a landing".as_slice(),
+        ),
+        (4, Value::Landing, b"a project's landing is in .temper/landing.toml: change it by a landing".as_slice()),
+        (5, Value::Gates, b"gates and tiers are in each repository's .temper/ci.toml".as_slice()),
+        (6, Value::Questions, b"questions always go up".as_slice()),
         (
             7,
             Value::Ways,
@@ -1083,42 +812,23 @@ fn retired_project_settings_refuse_new_values_and_accept_clears() {
 }
 
 #[test]
-fn project_questions_refuse_every_new_value() {
-    use crate::settings::{Asked, Edit, Judged, SizedValue};
-    use temper_engine_domain_forge_change::Route;
-
-    let forge = super::kinds::stocked();
-    for value in [Value::Questions(Route::Up), Value::Questions(Route::None), Value::Charter(1)] {
-        let set = Asked { kind: 6, scope: PROJECT, number: 1, edit: Edit::Set(SizedValue { value, size: 1 }) };
-        let answers = forge.judge_settings(&BOUNDS, &[set]);
-        let [Judged::Refuse(why)] = answers.as_ref() else { panic!("setting questions: {answers:?}") };
-        assert_eq!(why.words().as_ref(), b"questions always go up");
-    }
-}
-
-#[test]
 fn project_questions_can_be_removed_or_reset_to_no_value() {
     use crate::settings::{Asked, Edit, Judged, SettingSlot, project_stock};
-    use temper_engine_domain_forge_change::Route;
 
     assert_eq!(project_stock(6), None);
     let mut forge = super::domain();
-    restore_questions(&mut forge, SettingSlot::Default, Route::None);
-    restore_questions(&mut forge, SettingSlot::Change, Route::Up);
+    restore_questions(&mut forge, SettingSlot::Default);
+    restore_questions(&mut forge, SettingSlot::Change);
     for edit in [Edit::Remove, Edit::Reset] {
         let clear = Asked { kind: 6, scope: PROJECT, number: 1, edit };
         assert_eq!(forge.judge_settings(&BOUNDS, &[clear]).as_ref(), &[Judged::Accept { size: 0, charter: None }]);
     }
 }
 
-fn restore_questions(
-    forge: &mut crate::Domain,
-    slot: crate::settings::SettingSlot,
-    route: temper_engine_domain_forge_change::Route,
-) {
+fn restore_questions(forge: &mut crate::Domain, slot: crate::settings::SettingSlot) {
     use crate::settings::{Edit, SettingKey, SettingRow, SizedValue};
     let key = SettingKey { kind: 6, scope: PROJECT, number: 1, slot };
-    let row = SettingRow { key, edit: Edit::Set(SizedValue { value: Value::Questions(route), size: 1 }) };
+    let row = SettingRow { key, edit: Edit::Set(SizedValue { value: Value::Questions, size: 1 }) };
     assert!(super::outputs(forge, crate::Event::Restore { record: crate::Stored::Setting(row) }).is_empty());
 }
 
@@ -1126,12 +836,11 @@ fn restore_questions(
 fn restoring_a_questions_value_from_a_revision_is_refused() {
     use crate::settings::{Judged, SettingSlot};
     use jig_domain_core_vocabulary::settings::application::{Restored, RestoredEdit};
-    use temper_engine_domain_forge_change::Route;
 
     const REVISION: u64 = 3;
     const PROPOSAL: u64 = 7;
     let mut forge = super::kinds::stocked();
-    restore_questions(&mut forge, SettingSlot::Replaced(REVISION), Route::None);
+    restore_questions(&mut forge, SettingSlot::Replaced(REVISION));
     let item = Restored { kind: 6, scope: PROJECT, number: 1, edit: RestoredEdit::Set { revision: REVISION } };
     let mut out = skein_lib::Queue::uncapped();
     let answers = forge.restore_settings(&BOUNDS, PROPOSAL, &[item], &mut out);

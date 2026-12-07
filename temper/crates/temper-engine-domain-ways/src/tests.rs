@@ -4,11 +4,10 @@ mod derivation;
 mod invariants;
 use super::*;
 use alloc::boxed::Box;
-use temper_engine_domain_forge_vocabulary::settings::{Held, LandingRule, RuleApproval, RuleGate, Value};
+use temper_engine_domain_forge_vocabulary::settings::{Held, LandingRule, RuleApproval, RuleGate};
 use temper_engine_domain_forge_vocabulary::{GateLast, GatePattern, JudgeFreshness};
 
 const PROJECT: u32 = 9;
-const OTHER: u32 = 10;
 
 fn rule(last: GateLast, ci: bool, up_to_date: bool) -> LandingRule {
     LandingRule {
@@ -36,54 +35,6 @@ fn review_rule() -> LandingRule {
 
 fn held(scope: u32, number: u32, ci: bool) -> Held {
     Held { scope, number, rule: rule(GateLast::Open(Box::default()), ci, false) }
-}
-
-#[test]
-fn laid_keeps_deployment_order_and_overlays_project_numbers() {
-    for (rules, stock, edits, expected) in [
-        (
-            Box::from([held(PROJECT, 2, false)]),
-            Box::from([]),
-            Box::from([Item {
-                kind: 2,
-                scope: PROJECT,
-                number: 1,
-                edit: Edit::Set(Value::Rule(rule(GateLast::Open(Box::default()), true, false))),
-            }]),
-            Box::from([held(PROJECT, 1, true), held(PROJECT, 2, false)]),
-        ),
-        (
-            Box::from([held(PROJECT, 1, false)]),
-            Box::from([held(0, 1, true)]),
-            Box::from([Item { kind: 2, scope: PROJECT, number: 1, edit: Edit::Remove }]),
-            Box::from([held(PROJECT, 1, true)]),
-        ),
-        (
-            Box::from([held(PROJECT, 1, false)]),
-            Box::from([]),
-            Box::from([Item { kind: 2, scope: PROJECT, number: 1, edit: Edit::Remove }]),
-            Box::from([]),
-        ),
-        (
-            Box::from([held(0, 2, true), held(0, 1, false), held(PROJECT, 2, false), held(OTHER, 1, true)]),
-            Box::from([]),
-            Box::from([Item { kind: 2, scope: OTHER, number: 2, edit: Edit::Remove }]),
-            Box::from([held(0, 2, true), held(0, 1, false), held(PROJECT, 2, false)]),
-        ),
-        (
-            Box::from([held(PROJECT, 1, false)]),
-            Box::from([]),
-            Box::from([Item {
-                kind: 2,
-                scope: PROJECT,
-                number: 1,
-                edit: Edit::Set(Value::Rule(rule(GateLast::Open(Box::default()), true, false))),
-            }]),
-            Box::from([held(PROJECT, 1, true)]),
-        ),
-    ] {
-        assert_eq!(laid(&rules, &stock, PROJECT, &edits), expected);
-    }
 }
 
 fn stop() -> Stop {

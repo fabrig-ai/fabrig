@@ -569,15 +569,15 @@ Moved to [`records-status.md`](records-status.md), section 1.
     `unread`, `absent` or `held`, the last two with a `FileRevision {
     number, commit }`, `number` a u64 and `commit` its hex, at most 64
     bytes; `taken`, option, the `FileRevision` whose file its gates and
-    tiers in force came from, none where kind 5's; and
+    tiers in force came from, none where none did; and
     `refused`, option, a `FileRefusal { commit, words }`, its last
     refusal, `commit` an option as `FileRevision`'s and `words` at most
-    1,024 bytes. A repository `unread` or `absent`, running by kind 5,
-    with no refusal, gives no row. A revision is taken as it is stored
+    1,024 bytes. A repository `unread` or `absent`, with no refusal,
+    gives no row. A revision is taken as it is stored
     (`../../domain/landing-settings.md`, 1.4), so `stored` other than
     `taken` is a stored file this start's bounds refused.
-    `SettingAnswer` carries the same rows, as `files`, `[]` when absent,
-    for a read of kind 4 or 5 of a project, and none for any other.
+    `SettingAnswer`'s `files`, the same rows, is always `[]`, a read of
+    kind 4 or 5 being refused.
   - `offered`, at most 64, `[]` when absent, the project's ways from its
     home's last good revision, or the stock's where the home holds no
     `ways.toml` (`../../domain/ways/README.md`, 2), in `offer` order,
@@ -612,9 +612,9 @@ Moved to [`records-status.md`](records-status.md), section 1.
     2): `home` the home's name as a `RepositoryFile`'s `name` gives it,
     `revision` its `FileRevision`, `names` the file's areas' names in
     order, at most 16 of 32 bytes; and `combine_from`, option, none when
-    absent, a `HeldCombine { home, revision, main, other }` on a read of kind
-    4, where that revision's `ways.toml` holds `[defaults] combine`
-    (`../../domain/landing-share.md`, 4): `main` and `other` each
+    absent, a `HeldCombine { home, revision, main, other }`, never
+    filled, a read of kind 4 being refused; that revision's `ways.toml`
+    `[defaults] combine` (`../../domain/landing-share.md`, 4): `main` and `other` each
     `merge` or `squash`, as the file gives them, a member left out at
     its default.
   - `writing`, option, none when absent, a `WaysWriting { task, title }`:

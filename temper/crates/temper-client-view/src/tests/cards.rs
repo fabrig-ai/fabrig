@@ -3,10 +3,8 @@ pub(super) use super::fixtures::cards::batch_proposal;
 use super::fixtures::cards::{FUNDS, LEFT};
 use jig_client::contract as c;
 use skein_lib::Queue;
-use skein_lib::Writer;
 use skein_ui::Builder;
 use temper_client_protocol_wire as wire;
-use temper_client_protocol_wire::v1::Record;
 
 fn occurrences(tree: &skein_ui::Tree, text: &[u8]) -> usize {
     let written = fixtures::text(tree);
@@ -161,18 +159,16 @@ use temper_client_domain::{self as d, Action, Event, pages::Act};
 use temper_client_protocol_wire::v1 as w;
 const SETTINGS_KEY: c::ProposalKey = fixtures::chat::PROPOSAL;
 const SETTINGS_REASON: &[u8] = b"I work alone\nKeep drafts beside the code";
-const SETTINGS_KINDS: [(c::Setting, &[u8]); 16] = [
+const SETTINGS_KINDS: [(c::Setting, &[u8]); 14] = [
     (c::Setting::Charter(c::SettingNumber { number: 2 }), b"charter 2"),
     (c::Setting::Template(c::SettingNumber { number: 40 }), b"template 40"),
     (c::Setting::Policy(c::SettingNumber { number: 1 }), b"policy 1"),
     (c::Setting::Rules, b"rules"),
     (c::Setting::Application { kind: 1, scope: 0, number: 1 }, b"landing rule 1"),
-    (c::Setting::Application { kind: 2, scope: fixtures::PROJECT, number: 1 }, b"landing rule 1"),
     (c::Setting::Application { kind: 3, scope: 0, number: 1 }, b"forge charter 1"),
     (c::Setting::Application { kind: 11, scope: 0, number: 4 }, b"template-goal 4"),
     (c::Setting::Application { kind: 12, scope: 2, number: 1 }, b"follow 1"),
     (c::Setting::ProjectPolicy { project: 2 }, b"project policy 2"),
-    (c::Setting::Application { kind: 6, scope: fixtures::PROJECT, number: 1 }, b"project-questions 1"),
     (c::Setting::Application { kind: 7, scope: fixtures::PROJECT, number: 1 }, b"project-ways 1"),
     (c::Setting::Application { kind: 8, scope: fixtures::PROJECT, number: 1 }, b"project-classes 1"),
     (c::Setting::Application { kind: u32::MAX, scope: 7, number: 3 }, b"application kind 4294967295, 7, 3"),
@@ -233,11 +229,10 @@ fn a_settings_proposal_draws_its_title_lines_and_items() {
         }
     }
     for owned in [Some(false), Some(true), None] {
-        let items =
-            [(c::Setting::Application { kind: 2, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set)];
+        let items = [(c::Setting::Application { kind: 1, scope: 0, number: 1 }, c::RevisionItemEdit::Set)];
         let (mut root, out) = settings_root(settings_page(&items, true));
         if let Some(owned) = owned {
-            proposed_values(&mut root, &out, w::QuestionsRoute::None, owned);
+            proposed_values(&mut root, &out, owned);
         }
         let tree = draw_settings(&root, &settings_card(&root), false);
         let sentence = b"On this machine temper's agents and CI jobs run as you, so this stops their mistakes, not one trying to get past it.";
@@ -492,12 +487,7 @@ pub(crate) fn draw_settings(root: &d::Domain, card: &d::pages::inbox::Card, repl
     builder.finish()
 }
 
-pub(crate) fn proposed_values(
-    root: &mut d::Domain,
-    out: &Queue<d::Request>,
-    route: w::QuestionsRoute,
-    owned_approval: bool,
-) {
+pub(crate) fn proposed_values(root: &mut d::Domain, out: &Queue<d::Request>, owned_approval: bool) {
     let mut read = None;
     for request in out {
         if let d::Request::Unlinked {
@@ -511,62 +501,8 @@ pub(crate) fn proposed_values(
             read = Some(*token);
         }
     }
-    let questions = w::ProjectQuestions { route };
-    let mut q = Writer::new(
-        usize::try_from(questions.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-            .unwrap(),
-    );
-    questions.write(&temper_client_protocol_wire::v1::CEILINGS, &mut q).unwrap();
-    let mut classes = temper_protocol_reaches::Classes::stock();
-    classes.sets = Box::new([
-        temper_protocol_reaches::PathSet {
-            number: 1,
-            name: b"vsr's protocol core".as_slice().into(),
-            patterns: Box::new([Box::from(b"src/protocol/**".as_slice()), Box::from(b"include/vsr.h".as_slice())]),
-        },
-        temper_protocol_reaches::PathSet {
-            number: 2,
-            name: b"the tests".as_slice().into(),
-            patterns: Box::new([Box::from(b"tests/**".as_slice())]),
-        },
-    ]);
-    let mut class_items = List::uncapped();
-    for item in &classes.items {
-        class_items.push(item.clone()).unwrap();
-    }
-    class_items
-        .push(temper_protocol_reaches::Item {
-            subject: temper_protocol_reaches::Subject::Set(1),
-            words: Box::default(),
-            class: temper_protocol_reaches::Class::MustAsk,
-            act: None,
-        })
-        .unwrap();
-    class_items
-        .push(temper_protocol_reaches::Item {
-            subject: temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Implementation),
-            words: b"inside the wasm crate".as_slice().into(),
-            class: temper_protocol_reaches::Class::MustAsk,
-            act: None,
-        })
-        .unwrap();
-    classes.items = class_items.into_boxed();
-    let record = temper_protocol_reaches::classes_record(&classes).unwrap();
-    let mut classes_value = Writer::new(
-        usize::try_from(record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")).unwrap(),
-    );
-    record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut classes_value).unwrap();
-    let mut items = List::with_capacity(3);
-    for (kind, value) in [(6, q.finish()), (8, classes_value.finish())] {
-        items
-            .push(w::ProposalItem {
-                kind,
-                scope: fixtures::PROJECT,
-                number: 1,
-                edit: w::SettingEdit::Set(w::SettingValue { value }),
-            })
-            .unwrap();
-    }
+    let items =
+        List::from_boxed(Box::new([w::ProposalItem { kind: 1, scope: 0, number: 1, edit: w::SettingEdit::Removed }]));
     let answer = w::ProposalItemsAnswer { items, owned_approval };
     settings_up(
         root,

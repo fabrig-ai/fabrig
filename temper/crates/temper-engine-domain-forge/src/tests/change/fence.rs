@@ -19,6 +19,7 @@ pub(super) fn release(at: Wall) -> Event {
 #[test]
 fn a_release_restarts_the_due_gather_without_another_offer() {
     let mut d = waits::started();
+    standing::without_standing_gate(&mut d, 5);
     let row = gating();
     let branch = Read::Branch { branch: row.branch.clone() };
     outputs(&mut d, Event::Change { row });
@@ -37,6 +38,7 @@ fn a_release_restarts_the_due_gather_without_another_offer() {
 #[test]
 fn the_offered_step_joins_the_releases_gather() {
     let mut d = waits::started();
+    standing::without_standing_gate(&mut d, 5);
     let row = gating();
     let branch = Read::Branch { branch: row.branch.clone() };
     outputs(&mut d, Event::Change { row });

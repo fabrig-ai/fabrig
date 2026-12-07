@@ -1,5 +1,5 @@
-//! Turn `.temper/ci.toml` into kinds 5 and 4, and back (temper/docs/design/protocol/ci-file.md, 5–6).
-use crate::settings::{ProjectLanding, Refusal, RepositoryGateBounds, judge_gate_timeout};
+//! Turn `.temper/ci.toml` into the repository’s checks (temper/docs/design/protocol/ci-file.md, 5–6).
+use crate::settings::{Refusal, RepositoryGateBounds, judge_gate_timeout};
 use crate::{Follows, GateTries, Limits, RepositoryGates, Tier, Tries};
 use alloc::boxed::Box;
 use skein_forge::api::Repository;
@@ -48,75 +48,6 @@ pub(crate) fn ci_checks(
         RepositoryGates { repository, gates: checking.gates.into_boxed(), tiers: checking.tiers.into_boxed() },
         Tries { gates: checking.gate_tries.into_boxed(), tiers: checking.tier_tries.into_boxed() },
     ))
-}
-
-pub(crate) fn settings_ci(checks: &RepositoryGates, settings: Option<&ProjectLanding>) -> CiFile {
-    let stock = ProjectLanding::default();
-    let settings = settings.unwrap_or(&stock);
-    let gate_retries = (settings.gate_retries != stock.gate_retries).then_some(settings.gate_retries);
-    let gate_timeout_ms = (settings.gate_timeout_ms != stock.gate_timeout_ms).then_some(settings.gate_timeout_ms);
-    let tier_retries = (settings.tier_retries != stock.tier_retries).then_some(settings.tier_retries);
-    let mut gates = List::with_capacity(u32::try_from(checks.gates.len()).expect("admitted gates"));
-    for gate in &checks.gates {
-        let report = match &gate.report {
-            Some(report) => Some(CiReport {
-                artifact: report.artifact.clone(),
-                format: ci_format(report.format),
-                fuzzy: report.fuzzy.clone(),
-                matched: report.matched.clone(),
-                rest: report.rest.clone(),
-            }),
-            None => None,
-        };
-        gates
-            .push(CiGate {
-                line: 0,
-                name: gate.name.clone(),
-                workflow: gate.workflow.clone(),
-                ignored: gate.ignored.clone(),
-                blocking: gate.blocking,
-                base: gate.base,
-                report,
-                gate_retries,
-                gate_timeout_ms,
-            })
-            .expect("one table per gate");
-    }
-    let mut tiers = List::with_capacity(u32::try_from(checks.tiers.len()).expect("admitted tiers"));
-    for tier in &checks.tiers {
-        let branch = match &tier.follows {
-            Follows::Landing => CiBranch::Landing,
-            Follows::Goals => CiBranch::Goals,
-            Follows::Branch(name) => CiBranch::Named(name.clone()),
-        };
-        let span_ms = match tier.span {
-            Some(span) => span.as_millis(),
-            None => 0,
-        };
-        let description = if tier.description.is_empty() { None } else { Some(tier.description.clone()) };
-        tiers
-            .push(CiTier {
-                line: 0,
-                name: tier.name.clone(),
-                workflow: tier.workflow.clone(),
-                ignored: tier.ignored.clone(),
-                artifact: tier.artifact.clone(),
-                format: ci_format(tier.format),
-                branch,
-                span_ms,
-                description,
-                tier_retries,
-            })
-            .expect("one table per tier");
-    }
-    CiFile { gates: gates.into_boxed(), tiers: tiers.into_boxed() }
-}
-
-const fn ci_format(format: Format) -> CiFormat {
-    match format {
-        Format::Junit => CiFormat::Junit,
-        Format::Lines => CiFormat::Lines,
-    }
 }
 
 fn precedes(gate: &CiGate, tier: Option<&CiTier>) -> bool {

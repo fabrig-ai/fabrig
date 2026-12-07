@@ -17,7 +17,7 @@ mod way_judgement;
 
 pub use areas::{AREAS_TOML, AreasFile, FileArea, read_areas, write_areas};
 pub use charter::{CharterRoom, DeploymentCharters, FloorReviewer, read_charter_file, read_project_charter};
-pub use ci::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, Workflows, read_ci, write_ci};
+pub use ci::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, Workflows, read_ci};
 pub use judge::{judge_files, judge_files_with_omissions};
 pub use landing::{FileRule, LANDING_TOML, LandingFile, landing_file_checks, read_landing_file};
 pub use reading::{MethodFile, Reading, Unread};

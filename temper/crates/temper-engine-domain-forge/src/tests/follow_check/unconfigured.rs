@@ -51,6 +51,7 @@ fn dispatching() -> Domain {
     fixtures::connect(&mut d);
     restart(&mut d);
     freshen(&mut d);
+    standing::without_standing_gate(&mut d, PROJECT);
     keyed(&mut d, &mut row);
     row.pending = None;
     row.effect = c::EffectResult::None;
@@ -68,6 +69,7 @@ fn cold(live: &Domain, renumbered: Option<u32>) -> Domain {
     for provider in [REPO, SOURCE] {
         outputs(&mut d, Event::Restore { record: Stored::Repository(live.repository(provider).unwrap().clone()) });
     }
+    standing::without_standing_gate(&mut d, PROJECT);
     if let Some(number) = renumbered {
         follow_setting(&mut d, REVISION, number, live.follow(PROJECT, OLD).cloned());
     }

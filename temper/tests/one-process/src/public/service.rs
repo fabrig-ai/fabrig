@@ -171,7 +171,7 @@ pub(super) fn phase(
     let root = disk.reopen_root(2);
     let machine = Machine::new(disk);
     world::lower_store(Some(records.clone()));
-    let files = if advanced { super::deployment::ways_files() } else { &[] };
+    let files = if advanced { super::deployment::ways_files() } else { &[super::deployment::LANDING] };
     let transport = stories::forge_with_files(story, None, files);
     let parameters = world::parameters(&machine, transport.clone());
     let outcome = programs::with(parameters, || {

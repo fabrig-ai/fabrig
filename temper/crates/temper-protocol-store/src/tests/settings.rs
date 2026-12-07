@@ -4,7 +4,7 @@ use crate::{Undecodable, keys, records, v25 as w};
 use skein_codec::Record;
 use temper_engine_domain_forge_vocabulary::{self as forge, settings as d};
 
-fn rule() -> d::LandingRule {
+pub(super) fn rule() -> d::LandingRule {
     d::LandingRule {
         sets: Box::new([]),
         pattern: forge::GatePattern {
@@ -54,61 +54,9 @@ fn settings_round_trip_every_slot_edit_value_and_pattern_last_and_match_their_ke
         (1, d::Value::Rule(rule())),
         (2, d::Value::Rule(open)),
         (3, d::Value::Charter(u32::MAX)),
-        (
-            4,
-            d::Value::Landing(d::ProjectLanding {
-                by: temper_engine_domain_forge_change::Way::Turn,
-                batch: 2,
-                combine_main: temper_engine_domain_forge_landing::Combine::Squash,
-                combine_other: temper_engine_domain_forge_landing::Combine::Merge,
-                landing_attempts: 7,
-                hook_timeout_max_seconds: 1_800,
-                temper_dir_sign_off: false,
-                copy_idle_ask_seconds: 3_600,
-                live_copies_per_person: 1_024,
-                flakes: Some(d::Flakes::Rerun(3)),
-                gate_retries: 3,
-                gate_timeout_ms: 70000,
-                tier_retries: 4,
-                verification_bound_ms: 90000,
-                wait: temper_engine_domain_forge_change::Wait::Landed,
-                repairs: None,
-            }),
-        ),
-        (
-            5,
-            d::Value::Gates(d::ProjectGates {
-                repositories: Box::new([forge::RepositoryGates {
-                    repository: skein_forge::api::Repository { forge: 1, repository: 1 },
-                    gates: Box::new([temper_engine_domain_forge_landing::Gate {
-                        name: b"gate".as_slice().into(),
-                        workflow: b"gate.yml".as_slice().into(),
-                        ignored: Box::new([b"docs".as_slice().into()]),
-                        blocking: true,
-                        base: true,
-                        report: Some(temper_engine_domain_forge_landing::GateReport {
-                            artifact: b"report".as_slice().into(),
-                            format: temper_engine_domain_forge_tiers::Format::Lines,
-                            fuzzy: Some(b"fuzzy_".as_slice().into()),
-                            matched: Some(b"slow".as_slice().into()),
-                            rest: Some(b"quick".as_slice().into()),
-                        }),
-                    }]),
-                    tiers: Box::new([forge::Tier {
-                        name: b"slow".as_slice().into(),
-                        workflow: b"slow.yml".as_slice().into(),
-                        ignored: Box::new([]),
-                        artifact: b"report".as_slice().into(),
-                        format: temper_engine_domain_forge_tiers::Format::Junit,
-                        follows: forge::Follows::Goals,
-                        span: Some(skein_lib::Duration::from_millis(60000)),
-                        description: b"slow tests".as_slice().into(),
-                    }]),
-                }]),
-            }),
-        ),
-        (6, d::Value::Questions(temper_engine_domain_forge_change::Route::None)),
-        (6, d::Value::Questions(temper_engine_domain_forge_change::Route::Up)),
+        (4, d::Value::Landing),
+        (5, d::Value::Gates),
+        (6, d::Value::Questions),
         (7, d::Value::Ways),
         (9, d::Value::CharterWords(Box::from([b'l'; 120].as_slice()))),
         (10, d::Value::ProjectWords),
@@ -412,39 +360,29 @@ fn follow_round_trip(follow: d::Follow) {
 }
 
 #[test]
-fn retired_setting_tags_refuse_with_the_setting_identity() {
+fn the_retired_charter_key_refuses_with_the_setting_identity() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
-    let tag = w::Route::Retired.encode(&w::CEILINGS).unwrap();
-    assert_eq!(tag.as_ref(), &[1], "the retired route retains the old tag");
-    let tag = w::Route::Up.encode(&w::CEILINGS).unwrap();
-    assert_eq!(tag.as_ref(), &[2], "up is never read as the retired route");
-    for (kind, scope, number, value) in [
-        (6, 2, 1, w::SettingValue::Questions(w::ProjectQuestions { route: w::Route::Retired })),
-        (3, 0, 3, w::SettingValue::Charter(w::CharterValue { number: 6 })),
+    for (slot, stored_slot) in [
+        (d::SettingSlot::Change, w::SettingSlot::Change),
+        (d::SettingSlot::Replaced(2), w::SettingSlot::Replaced(w::Number { number: 2 })),
     ] {
-        for slot in [d::SettingSlot::Change, d::SettingSlot::Replaced(2)] {
-            let key = d::SettingKey { kind, scope, number, slot };
-            let stored_slot = match slot {
-                d::SettingSlot::Change => w::SettingSlot::Change,
-                d::SettingSlot::Replaced(number) => w::SettingSlot::Replaced(w::Number { number }),
-                d::SettingSlot::Default | d::SettingSlot::Proposal(_) => {
-                    unreachable!("the test exercises current and replaced rows")
-                }
-            };
-            let row = w::SettingRow {
-                kind,
-                scope,
-                number,
-                slot: stored_slot,
-                edit: w::SettingEdit::Set(Box::new(w::SizedValue { value: value.clone(), size: 1 })),
-            };
-            let row = w::Row { value: w::Value::Setting(row) };
-            let bytes = row.encode(&w::CEILINGS).unwrap();
-            assert_eq!(records::decode(&bytes, &bounds), Err(Undecodable::Setting(key)));
-            let encoded_key = keys::encode(&forge::Key::Setting(key), u32::MAX).unwrap();
-            assert_eq!(records::row(&encoded_key, &bytes, &bounds), Err(Undecodable::Setting(key)));
-            assert_eq!(records::row(b"wrong key", &bytes, &bounds), Err(Undecodable::Malformed));
-        }
+        let key = d::SettingKey { kind: 3, scope: 0, number: 3, slot };
+        let row = w::SettingRow {
+            kind: key.kind,
+            scope: key.scope,
+            number: key.number,
+            slot: stored_slot,
+            edit: w::SettingEdit::Set(Box::new(w::SizedValue {
+                value: w::SettingValue::Charter(w::CharterValue { number: 6 }),
+                size: 4,
+            })),
+        };
+        let row = w::Row { value: w::Value::Setting(row) };
+        let bytes = row.encode(&w::CEILINGS).unwrap();
+        assert_eq!(records::decode(&bytes, &bounds), Err(Undecodable::Setting(key)));
+        let encoded_key = keys::encode(&forge::Key::Setting(key), u32::MAX).unwrap();
+        assert_eq!(records::row(&encoded_key, &bytes, &bounds), Err(Undecodable::Setting(key)));
+        assert_eq!(records::row(b"wrong key", &bytes, &bounds), Err(Undecodable::Malformed));
     }
 }
 
@@ -518,76 +456,6 @@ fn agents_setting_round_trips_and_accounts_for_owned_bytes() {
         let key = keys::encode(&forge::Key::Setting(key), u32::MAX).unwrap();
         assert_eq!(records::row(&key, &bytes, &bounds), Ok(row));
     }
-}
-
-#[test]
-fn kind_four_reads_an_earlier_repair_goal_by_skipping_it() {
-    use skein_codec::{
-        layout::{Plan, Workspace},
-        schema,
-    };
-    let repairs = d::RepairSettings { goals: 16, attempts: 8, deadline_ms: 604_800_000 };
-    let stored = forge::Stored::Setting(d::SettingRow {
-        key: d::SettingKey { kind: 4, scope: 7, number: 1, slot: d::SettingSlot::Change },
-        edit: d::Edit::Set(d::SizedValue {
-            value: d::Value::Landing(d::ProjectLanding {
-                wait: temper_engine_domain_forge_change::Wait::Landed,
-                repairs: Some(repairs),
-                ..d::ProjectLanding::default()
-            }),
-            size: 123,
-        }),
-    });
-    let current = fixtures::layouts::BINARY;
-    let previous = current.replace(
-        "record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 }",
-        concat!(
-            "record NamedModel { model: bytes 4096 effort: option bytes 32 speed: option bytes 32 = none }\n",
-            "record NamedLater { main: NamedModel subagents: list 64 NamedModel }\n",
-            "record NamedLlm { account: option u32 main: NamedModel subagents: list 64 NamedModel later: option NamedLater }\n",
-            "record RepairGoalSettings { charter: u32 llm: option NamedLlm priority: u32 budget: u64 }\n",
-            "record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 goal: RepairGoalSettings }",
-        ),
-    );
-    let old = schema::parse(previous.as_bytes()).unwrap();
-    let new = schema::parse(current.as_bytes()).unwrap();
-    let plan = Plan::derive(
-        &old,
-        old.root(b"Row", Some(b"setting")).unwrap(),
-        &[],
-        &new,
-        new.root(b"Row", Some(b"setting")).unwrap(),
-        &[],
-    )
-    .unwrap();
-    let mut work = Workspace::new();
-    assert!(work.fit(&plan));
-    let bytes = records::encode(&stored);
-    let prefix =
-        w::RepairSettings { goals: repairs.goals, attempts: repairs.attempts, deadline_ms: repairs.deadline_ms }
-            .encode(&w::CEILINGS)
-            .unwrap();
-    let mut end = None;
-    for (at, part) in bytes.windows(prefix.len()).enumerate() {
-        if part == prefix.as_ref() {
-            assert!(end.is_none(), "one repair record");
-            end = at.checked_add(prefix.len());
-        }
-    }
-    let (head, tail) = bytes.split_at_checked(end.expect("repair record")).unwrap();
-    // The old record followed the same three limits with charter, no LLM, priority and budget.
-    let earlier = skein_lib::bytes::concat(&[
-        head,
-        &5u32.to_be_bytes(),
-        &[0],
-        &42u32.to_be_bytes(),
-        &100_000u64.to_be_bytes(),
-        tail,
-    ]);
-    let mut out = skein_lib::Buffer::with_capacity(4096);
-    plan.convert(&earlier, &mut out, &mut work).unwrap();
-    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
-    assert_eq!(records::decode(out.as_slice(), &bounds), Ok(stored));
 }
 
 #[test]

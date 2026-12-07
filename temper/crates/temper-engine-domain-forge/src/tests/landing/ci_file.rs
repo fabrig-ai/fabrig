@@ -1,10 +1,9 @@
 //! Formed gates, tries and provenance under a restored CI file.
 use super::super::{
     ci_checks::GATE_A,
-    ci_start::{CHECKS, restore_ci_at},
+    ci_start::{CHECKS, revision_at},
 };
 use super::*;
-use crate::settings::ProjectLanding;
 use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound};
 use temper_engine_domain_forge_change as change;
 
@@ -27,13 +26,10 @@ pub(super) fn started(file: &[u8], retries: u8) -> Domain {
 fn start_with(file: &[u8], retries: u8, checks: ChecksRevision, saved: Option<LandingRow>) -> Domain {
     let mut d = landing_fixture();
     fixtures::connect(&mut d);
-    restore_ci_at(
-        &mut d,
-        file,
-        ProjectLanding { by: change::Way::Turn, gate_retries: retries, ..ProjectLanding::default() },
-        Box::new([]),
-        checks,
-    );
+    let landing = std::format!("[landing]\nby = 'turn'\ngate_retries = {retries}\n");
+    for record in [ci_start::project_file::home_file(landing.as_bytes()), revision_at(Some(file), checks)] {
+        outputs(&mut d, Event::Restore { record });
+    }
     if let Some(row) = saved {
         outputs(&mut d, Event::Restore { record: Stored::Landing(row) });
     }

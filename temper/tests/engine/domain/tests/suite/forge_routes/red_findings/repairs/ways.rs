@@ -225,10 +225,8 @@ fn way_refusals_precede_attempts_and_leave_the_findings_untouched() {
             until: None,
             judging: None,
         });
-        world.store.seed(
-            Box::new([landing_row(1, landing()), Record::Forge { row: Box::new(forge::Stored::Finding(exhausted)) }]),
-            Box::new([]),
-        );
+        world.configure_landing_file(1, landing());
+        world.store.seed(Box::new([Record::Forge { row: Box::new(forge::Stored::Finding(exhausted)) }]), Box::new([]));
         let (mut world, triager) = start_triager(world, 1, true, true, words);
         world.scripted_read_inbox(&triager);
         let before = row(&world, 1).clone();

@@ -44,8 +44,11 @@ contract = "report"
 "#;
 const CHARTER: &[u8] = b"+++\nsettings = 'private-report'\n+++\nWrite the private report.\n";
 
+pub(super) const LANDING: (&[u8], &[u8]) = (b".temper/landing.toml", b"format = 1\n\n[landing]\nby = \"turn\"\n");
+
 pub(super) fn ways_files() -> &'static [(&'static [u8], &'static [u8])] {
     &[
+        LANDING,
         (b".temper/ways.toml", WAYS),
         (b".temper/ways/public-goal.toml", GOAL),
         (b".temper/charters/chat.md", CHAT),

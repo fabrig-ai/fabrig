@@ -1,0 +1,618 @@
+family jig-store-tasks 13
+
+record Number { value: u64 }
+record Person { person: u64 }
+record Project { project: u32 }
+enum Party { task: Number, person: Person, deployment: Project }
+enum Class { transient, permanent, run, agent, lost, invalid, infrastructure }
+record Tries { transient: u32 permanent: u32 run: u32 agent: u32 lost: u32 invalid: u32 infrastructure: u32 }
+enum Why { made, ready, message: Number, released, retry: Tries, narrowed, changed, measured }
+record Role { role: u32 }
+enum PersonAddress { person: Person, role: Role }
+record Agent { charter: u32 }
+record Procedure { connector: u16 code: u32 }
+record PersonExecutor { address: PersonAddress }
+record JobExecutor { kind: u32 }
+enum Executor { agent: Agent, procedure: Procedure, person: PersonExecutor, job: JobExecutor }
+record NumericParameter { name: u32 value: u64 }
+record BytesParameter { name: u32 value: bytes 262144 }
+record ResourceParameter { name: u32 connector: u16 resource: u64 }
+enum Parameter { number: NumericParameter, bytes: BytesParameter, resource: ResourceParameter }
+record JobSpec { bytes: bytes 262144 deadline: duration layout: option u16 = none }
+record JobContract { bytes: u32 }
+record JobResult { bytes: bytes 524288 }
+record Spec { words: bytes 262144 parameters: bytes 1048576 pieces Parameter inputs: list 64 Number asks: bool job: option JobSpec }
+enum PartKind { resource, pool, result, procedure, effect, outbox, hold }
+record PartSegment { bytes: bytes 4096 }
+record PartPath { segments: bytes 65536 pieces PartSegment }
+enum PartKey { path: PartPath, number: Number }
+record Part { connector: u16 kind: PartKind key: PartKey }
+record FieldRule { name: bytes 524288 max: u32 }
+record Verdict { code: u32 words: u32 followups: u32 fields: bytes 1048576 pieces FieldRule }
+record Approval { state: bytes 524288 part: Part }
+record Report { words: u32 }
+record Choices { choices: list 64 Verdict }
+record ChangeContract { connector: u16 kind: u16 words: u32 choices: list 64 Verdict = [] }
+enum Contract { approval: Approval, report: Report, verdict: Choices, change: ChangeContract, job: JobContract }
+record Tools { bits: u64 }
+record Models { bits: u64 all: bool }
+record ModelEffort { model: u8 effort: option u8 speed: option bytes 32 = none }
+record SavedEffort { model: u8 position: option u8 name: option bytes 32 held_default: bool }
+record LlmLater { main: ModelEffort subagents: list 64 ModelEffort }
+record LlmChoice { main: ModelEffort subagents: list 64 ModelEffort later: option LlmLater account: option u32 }
+record Scopes { bits: u8 }
+record AuthoritySegment { bytes: bytes 4096 }
+enum Last { exact: AuthoritySegment, open: AuthoritySegment }
+record Pattern { segments: list 64 AuthoritySegment last: Last }
+record Grant { connector: u16 kind: u16 pattern: Pattern }
+record ResourceScope { connector: u16 pattern: Pattern }
+record Charter { charter: u32 }
+record Code { code: u32 }
+record AuthorityJob { kind: u32 }
+enum AuthorityExecutor { charter: Charter, procedure: Code, role: Role, job: AuthorityJob }
+record Delegation { kinds: list 64 AuthorityExecutor tasks: u32 depth: u32 }
+record Budget { spend: u64 deadline: option u64 }
+record Authority {
+    tools: Tools
+    models: Models
+    grants: bytes 65536 pieces Grant
+    delegation: Delegation
+    budget: Budget
+    notes: Scopes
+    note_resources: bytes 65536 pieces ResourceScope
+}
+record Task { task: u64 }
+record Pool { project: u32 person: u64 period: u64 }
+record Recurring { project: u32 task: u64 period: u64 }
+record Period { project: u32 period: u64 }
+enum Funder { task: Task, pool: Pool, recurring: Recurring, period: Period }
+record Numbers { budget: u64 spent: u64 spent_below: u64 reserved: u64 }
+record PeriodTimes { began: u64 next: option u64 }
+record FundingRecord {
+    period: option PeriodTimes
+    funder: Funder
+    parent: option Funder
+    numbers: Numbers
+    made: u32
+    closed: bool
+}
+record Segment { bytes: bytes 4096 }
+record Name { connector: u16 path: bytes 65536 pieces Segment }
+record Run { task: u64 attempt: u64 }
+record Effect { entry: u64 }
+enum Writer { run: Run, effect: Effect }
+record WriterSlot { number: u64 resource: Name writer: Writer lost: bool }
+record PoolSlots { number: u64 pool: Name slots: u32 }
+record IdleBound { span: duration words: text 482 }
+record WriteHolding { resource: Name kind: u16 idle_bound: option IdleBound = none }
+record SlotHolding { pool: Name kind: u16 }
+enum Holding { write: WriteHolding, slot: SlotHolding }
+record WakeBatch { count: u32 age: duration }
+record WakePace { span: duration }
+enum WakeRule { never, immediate, batch: WakeBatch, paced: WakePace }
+enum ResultsWake { never, each, last_or_failure }
+record WakePolicy { words: WakeRule notices: WakeRule news: WakeRule results: ResultsWake questions: bool answers: bool timers: bool }
+enum RecurringOverlap { skip, wait }
+enum Retention { kept, forgotten_once_read }
+record Closer { connector: u16 code: u32 }
+enum EndedBy { result, requester, closer: Closer, standing }
+record Flags { conversation: bool listed: bool retention: Retention ended_by: EndedBy }
+record DeadlineSpan { value: duration }
+enum Deadline { named, span: DeadlineSpan }
+enum CharterScope { project, deployment }
+# Work recipes (domain/tasks/recipes.md, 2 and 7).
+record CharterProject { value: bytes 32 }
+record CharterComposed { way: bytes 32 recipe: bytes 32 }
+enum CharterRef { project: CharterProject, composed: CharterComposed }
+record RecipeDeployment { value: u32 }
+record RecipeProject { value: bytes 32 }
+enum RecipeCharter { deployment: RecipeDeployment, project: RecipeProject, composed }
+record RecipeAgent { value: RecipeCharter }
+enum RecipeExecutor { agent: RecipeAgent, procedure: Procedure, person: PersonExecutor }
+record RecipeAmount { value: u64 }
+record RecipeAllowance { cap: option u64 }
+enum RecipeBudget { amount: RecipeAmount, as_allowed: RecipeAllowance, given }
+enum RecipeDeadline { none, span: DeadlineSpan, given }
+record RecipeSymbol { connector: u16 symbol: u16 }
+record RecipeTemplate { executor: RecipeExecutor contract: Contract shallower: u32 budget: RecipeBudget deadline: RecipeDeadline tracked: option u32 flags: Flags label: u32 grace: option duration llm: option LlmChoice resources: list 32 RecipeSymbol wake: option WakePolicy }
+record RecipeEdge { recipe: bytes 32 at_most: option u32 }
+record Recipe { name: bytes 32 template: RecipeTemplate delegates: list 8 RecipeEdge gathers: option bytes 32 parameters: list 64 Parameter }
+record WorkOrigin { task: u64 party: u64 title: text 256 }
+record Recipes { name: bytes 32 shown: bytes 120 = 0x source: bytes 256 revision: u64 parameters: list 64 Parameter recipes: list 8 Recipe origin: option WorkOrigin = none }
+record RecipeCount { recipe: bytes 32 made: u32 }
+record WorkRecord { root: u64 project: u32 charters: u64 start: bytes 32 recipes: Recipes }
+record WorkRecipes { name: bytes 32 source: bytes 256 revision: u64 shown: text 120 }
+# Keep the optional names out of the inline task-record carrier.
+enum KeptWorkRecipes { names: boxed WorkRecipes }
+record WorkStamp { work: u64 recipe: option bytes 32 counts: list 8192 RecipeCount recipes: option KeptWorkRecipes = none }
+record Cadence { anchor: u64 period: duration }
+record Member { deadline: Deadline
+    label: u32 flags: Flags
+    number: u64 project: u32 executor: Executor llm: option LlmChoice spec: Spec contract: Contract
+    authority: Authority numbers: Numbers funder: Funder
+    dependencies: list 64 Number holdings: list 64 Holding wake: WakePolicy tracked: option u32
+    charter_scope: CharterScope = project
+    recipe: option bytes 32 = none
+    recipes: option Recipes = none
+    symbols: list 32 RecipeSymbol = []
+    charter: option CharterRef = none
+    cadence: option Cadence = none
+    wake_mark: bool = false
+}
+record RecurringTemplate { key: u32 batch: bytes 67108864 pieces Member overlap: RecurringOverlap }
+record Creation { member: Member recurring: option RecurringTemplate }
+record ResultField { name: bytes 524288 value: bytes 524288 }
+record Approved { state: bytes 524288 words: option bytes 524288 }
+record ReportResult { words: bytes 524288 }
+record VerdictResult { code: u32 fields: bytes 1048576 pieces ResultField words: bytes 524288 }
+record ChangeResult { connector: u16 kind: u16 resource: u64 title: bytes 524288 words: bytes 524288 }
+record FailureResult { reason: bytes 524288 }
+enum TaskResult { approved: Approved, report: ReportResult, verdict: VerdictResult, change: ChangeResult, failure: FailureResult, no_change: ReportResult, job: JobResult }
+record Done { result: TaskResult }
+record Cancelled { by: Party at: u64 reason: bytes 524288 result: option TaskResult }
+enum Ending { done: Done, failed: FailureResult, cancelled: Cancelled }
+record FailedClass { class: Class }
+enum Bound { reasoning, metadata, items, answer, tools, history_items, history, window, output }
+record Exceeded { bound: Bound value: u64 }
+enum Hold { failures: FailedClass, stalled, dependency: Number, stopped, placed: Number, drift, effects, effect_failed, uncertain: Effect, budget, deadline, holds_waited, resource_unavailable, resource_access, pool_lost: Number, procedure, circle, exceeded: Exceeded, waited }
+enum Active { idle, due, preparing, claimed: Number, running: Number, backing_off: Number }
+enum Stage { run: Number, delegates, effects, releases, settled }
+record Closing { stage: Stage ending: Ending }
+record Activation { value: Active }
+enum Was { waiting, active: Activation, closing: Closing }
+record HoldEffect { connector: u16 entry: u64 }
+record Circle { tasks: list 32 Number cut: bool }
+record HoldAccount { connector: u16 entry: option u64 words: bytes 512 }
+record HoldPreparation { words: bytes 128 }
+record HoldWait { words: bytes 512 }
+enum HoldSource { resource: Name, effect: HoldEffect, circle: Circle, account: HoldAccount, preparation: HoldPreparation, wait: HoldWait }
+record Held { was: Was why: Hold source: option HoldSource }
+record Final { ending: Ending }
+enum Phase { waiting, active: Activation, closing: Closing, held: Held, ended: Final }
+enum ProposalKind { batch, effect, amend, widen, release, settings }
+record PolicyHolder { project: u32 kind: ProposalKind }
+enum ProposalHolder { task: Task, person: Person, policy: PolicyHolder }
+record AnswerMessage { question: u64 }
+record DeferTask { task: u64 }
+record DeferAt { at: u64 }
+enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
+record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
+record Heard { attempt: u32 at: u64 }
+enum AskedAbove { question: Number, task: Number }
+record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none droppable escalated: option AskedAbove = none droppable recount: option u64 = none }
+record PendingProposal { holder: ProposalHolder since: u64 droppable holding: option HoldingState = none }
+record AcceptedProposal { by: Party }
+record RejectedProposal { by: Party reason: bytes 524288 }
+enum ProposalState { pending: PendingProposal, accepted: AcceptedProposal, rejected: RejectedProposal, withdrawn }
+record AddressChange { revision: u64 address: PersonAddress }
+record Tracked { priority: u32 }
+enum Tracking { tracked: Tracked, untracked }
+record Amendment {
+    tracked: option Tracking
+    addressed: option AddressChange instructions: option bytes 524288 release: option u64
+    spec: option Spec wake: option WakePolicy dependencies: option list 64 Number
+    authority: option Authority llm: option LlmChoice reason: bytes 524288
+    cadence: option Cadence = none
+    wake_mark: option bool = none
+}
+record ProposedBatch { members: bytes 67108864 pieces Creation }
+record ProposedEffect { connector: u16 authority: Authority attempt: u64 completion: u32 position: u32 purpose: u64 }
+record ProposedProcedureEffect { connector: u16 authority: Authority step: u64 purpose: u64 }
+record ProposedAmendment { task: u64 revision: u64 amendment: Amendment }
+record ProposedWidening { task: u64 authority: Authority }
+record ReleasePlaced { task: u64 hold: u64 revision: u64 }
+record SettingNumber { number: u32 }
+enum Setting { charter: SettingNumber, template: SettingNumber, policy: SettingNumber, rules, model: SettingNumber, worker: SettingNumber, provider: SettingNumber, limits }
+enum SettingEdit { set, removed, reset }
+record SettingHead { setting: Setting edit: SettingEdit }
+record ProposedSettings { against: u32 items: list 128 SettingHead projects: list 32 u32 }
+enum ProposalAction { batch: ProposedBatch, effect: ProposedEffect, procedure_effect: ProposedProcedureEffect, amend: boxed ProposedAmendment, widen: ProposedWidening, release: Task, release_placed: ReleasePlaced, settings: ProposedSettings }
+record Proposal { number: u64 proposer: u64 project: u32 action: ProposalAction reason: bytes 524288 as_holder: bool state: ProposalState }
+enum Change { cancelled, released, amended, moved, proposed, proposal_passed, proposal_accepted, proposal_rejected, proposal_withdrawn, concluded, made }
+record Settings { tracked: option u32 addressed: option PersonAddress taken_by: option u64 instructions: option bytes 524288 spec: Spec wake: WakePolicy dependencies: list 64 Number authority: Authority llm: option LlmChoice name: option text 256 = none effort_names: option list 130 SavedEffort = none wake_mark: bool = false }
+record AmendmentHistory { before: Settings after: Settings }
+record History { task: u64 revision: u64 by: Party change: Change reason: bytes 524288 proposal: option Proposal at: u64 amendment: option AmendmentHistory }
+record PendingPersonProposal { since: u64 }
+record RejectedPersonProposal { by: Party reason: bytes 524288 message: u64 at: u64 }
+record WithdrawnPersonProposal { at: u64 }
+record SettingsAccepted { by: Party revision: u32 }
+enum PersonProposalState { pending: PendingPersonProposal, accepted: AcceptedProposal, rejected: RejectedPersonProposal, withdrawn: WithdrawnPersonProposal, settings_accepted: SettingsAccepted }
+enum PersonAction { batch: ProposedBatch, amend: boxed ProposedAmendment, settings: ProposedSettings }
+record PersonProposal { number: u64 proposer: u64 project: u32 action: PersonAction reason: bytes 524288 state: PersonProposalState }
+record HoldRow { task: u64 position: u64 held: Held at: u64 }
+record Grace { by: Party until: u64 reason: bytes 524288 message: u64 }
+record SettingsRevision { task: u32 run: option u32 }
+record Revisions { hold: u64 spec: u64 person: u64 }
+record FailedRetry { class: Class count: u32 allowance: u32 reason: option bytes 128 }
+record RefusedRetry { count: u32 reason: option bytes 128 }
+enum RetryNotice { failed: FailedRetry, refused: RefusedRetry }
+
+
+
+record NoticeHeld { revision: u64 }
+enum NoticeState { held: NoticeHeld, done, failed, cancelled, unreadable }
+enum NewsClass { wakes, kept, dropped }
+record ApprovalMessage { state: bytes 524288 words_present: bool }
+record VerdictMessage { code: u32 fields: bytes 1048576 pieces ResultField }
+record ChangeMessage { connector: u16 kind: u16 resource: u64 }
+enum ResultKind { approved: ApprovalMessage, report, verdict: VerdictMessage, change: ChangeMessage, failed, cancelled, no_change, job }
+record EscalationMessage { task: u64 revision: u64 }
+record ProposalMessage { proposer: u64 proposal: u64 kind: ProposalKind }
+record StalledMessage { task: u64 }
+record DecisionMessage { proposal: u64 accepted: bool }
+record SettingsAcceptedRevision { revision: u32 }
+record SettingsStaleRevision { newest: u32 }
+enum SettingsOutcome { accepted: SettingsAcceptedRevision, rejected, stale: SettingsStaleRevision }
+record SettingsDecisionMessage { proposal: u64 outcome: SettingsOutcome }
+record EffectMessage { entry: u64 }
+record AmendmentMessage { revision: u64 }
+record NoticeMessage { subscription: u64 target: u64 state: NoticeState }
+record TimerMessage { subscription: u64 }
+record CadenceMessage { turn: u64 }
+record NewsMessage { subscription: u64 class: NewsClass }
+record ResultMessage { kind: ResultKind forced: bool = false }
+record MetMessage { dependency: u64 removed: bool }
+enum MessageKind { escalation: EscalationMessage, proposal: ProposalMessage, person_stalled: StalledMessage, proposal_decision: DecisionMessage, words, effect_not_made: EffectMessage, amendment: AmendmentMessage, question, answer: AnswerMessage, notice: NoticeMessage, timer: TimerMessage, news: NewsMessage, result: ResultMessage, met: MetMessage, finish_requested: AmendmentMessage, settings_decision: SettingsDecisionMessage, question_ended: AnswerMessage, question_answered: AnswerMessage, question_owed, nothing_awaited, passed_question: AnswerMessage, passed_answer: AnswerMessage, deferral_met: AnswerMessage, question_reminder: AnswerMessage, cadence: CadenceMessage }
+record Passed { task: u64 requester: bool }
+record Word { number: u64 from: Party kind: MessageKind words: bytes 524288 at: u64 hits: u32 eligible: bool droppable passed: option Passed = none droppable each: bool = false droppable holding: option HoldingState = none }
+enum InvalidResult { form, verdict, words, change, followups }
+record FailedEnd { class: Class invalid_result: option InvalidResult unreadable: option bytes 128 = none }
+enum SuspendWhy { stopped, restarted }
+record SuspendedEnd { worker: u32 why: SuspendWhy }
+enum EndKind { parked, finished, cancelled, failed: FailedEnd, refused, suspended: SuspendedEnd }
+record Suspension { worker: u32 since: u64 until: u64 }
+record Guide { workspace: text 256 commit: text 256 path: text 256 digest: fixed 32 bytes: u32 whole: bool }
+record RunSources { build: text 64 settings: u32 charters: u64 source: bytes 256 guides: option list 64 Guide }
+record AttemptRow { task: u64 attempt: u64 claimed: option u64 started: option u64 ended: option u64 end: option EndKind phases: option u32 sources: option RunSources = none }
+record OpenAttempt { attempt: u64 claimed: option u64 started: option u64 from: u64 end: option EndKind sources: option RunSources = none guide_limit: u32 = 0 }
+record ActivityWords { message: u64 by: Party kind: MessageKind words: bytes 524288 }
+record HeardMessage { word: Word }
+record NotifiedMessage { recipient: Party word: Word }
+enum Fresh { moved, closed, cut, limit, session }
+record BeganLine { attempt: u64 why: Why resumed: bool fresh: option Fresh = none }
+record RunBoundTurns { value: u32 }
+record RunBoundTime { value: duration }
+record RunBoundSpend { value: u64 }
+enum RunBound { turns: RunBoundTurns, time: RunBoundTime, spend: RunBoundSpend }
+record EndedLine { attempt: u64 end: EndKind spent: u64 bound: option RunBound = none cut: list 16 text 256 = [] }
+record TurnLine { reply: u64 attempt: u64 turn: u32 read: option u64 }
+record DecidedProposal { number: u64 made: bool }
+record DecidedModel { model: text 4096 effort: option bytes 32 speed: option bytes 32 }
+record DecidedLlmLater { main: DecidedModel subagents: list 64 DecidedModel }
+record DecidedLlm { account: option u32 main: DecidedModel subagents: list 64 DecidedModel later: option DecidedLlmLater }
+record DecidedLine { revision: u64 proposal: option DecidedProposal llm: option DecidedLlm = none }
+record MilestoneLine { position: u64 }
+record KeptLine { attempt: u64 pending: list 64 Number question: option u64 }
+record NowWrittenLine { attempt: u64 line: bytes 512 }
+record StoodLine { attempt: u64 words: bytes 512 }
+enum SessionEnd { quiet, bound, unoffered, fresh, closed, rules, talk, left }
+record SessionEndedLine { attempt: u64 end: SessionEnd }
+record TalkOpenedLine { party: u64 }
+record TalkEndedLine { party: u64 lapsed: bool }
+enum Line { words: ActivityWords, heard: HeardMessage, notified: NotifiedMessage, run_began: BeganLine, run_ended: EndedLine, turn: TurnLine, decided: DecidedLine, milestone: MilestoneLine, kept: KeptLine, stood: StoodLine, session_ended: SessionEndedLine, talk_opened: TalkOpenedLine, talk_ended: TalkEndedLine, now_written: NowWrittenLine }
+record ActivityLine { task: u64 position: u64 at: u64 line: Line }
+enum Status { done, failed, cancelled }
+record Stub { task: u64 phase: Status result: u64 }
+record ReplyHint { number: u64 activity: u64 attempt: u64 turn: u32 at: u64 }
+record EscalationTask { task: u64 }
+record EscalationPerson { person: u64 }
+record EscalationRole { project: u32 role: u32 }
+enum EscalationHolder { task: EscalationTask, person: EscalationPerson, role: EscalationRole }
+record UnheldEscalation { revision: u64 }
+record RoutingEscalation { revision: u64 }
+record WaitingEscalation { revision: u64 holder: EscalationHolder entry: u64 since: u64 droppable holding: option HoldingState = none }
+enum DeciderKind { person, task }
+record RejectedEscalation { revision: u64 by: u64 reason: bytes 524288 by_kind: DeciderKind = person }
+enum Escalation { unheld: UnheldEscalation, routing: RoutingEscalation, waiting: WaitingEscalation, rejected: RejectedEscalation }
+record PersonAnswer { by: u64 at: u64 }
+record PersonStallNotice { message: u64 at: u64 activity: u64 }
+record PersonOffer { holder: PersonAddress since: u64 }
+record PersonWait { since: u64 stall: duration deadline: u64 notice: option PersonStallNotice offer: option PersonOffer = none }
+record RecurringState { template: RecurringTemplate last_batch: list 1024 Number last_period: u64 pending_period: option u64 }
+record QuestionRelay { entry: u64 words: bytes 524288 }
+record ConnectorHolding { connector: u16 subject: bytes 64 generation: u64 line: bytes 256 entry: option u64 state: HoldingState started: u64 = 0 wakes: bool = true }
+record QuestionOffer { holder: EscalationHolder since: u64 relay: option QuestionRelay droppable holding: option HoldingState = none droppable context: option Deferral = none }
+record QuestionCredit { number: u64 answerer: Party asked: Party line: u64 offer: option QuestionOffer = none droppable passed: option Passed = none }
+record NoticeCredit { asker: u64 question: u64 }
+record TaskInterest { target: u64 held: bool result: bool }
+record TimerInterest { at: u64 period: option duration }
+record TopicInterest { connector: u16 topic: u64 }
+enum SubscriptionKind { task: TaskInterest, timer: TimerInterest, topic: TopicInterest }
+record Subscription { number: u64 kind: SubscriptionKind }
+record SavedResource { connector: u16 path: bytes 65536 pieces AuthoritySegment }
+record AnswerLine { task: u64 position: u64 }
+enum QuestionAnswerer { task: Number, person: Number }
+record QuestionAnswerNotice { number: u64 at: u64 words: bytes 256 }
+record QuestionResolution { by: QuestionAnswerer first: QuestionAnswerer holder: option EscalationHolder notice: option QuestionAnswerNotice }
+record QuestionLine { message: u64 line: u64 answer: option AnswerLine resolution: option QuestionResolution = none droppable holding: option HoldingState = none dropped held_until: option u64 = none }
+record ProposalRow { proposal: u64 revision: u64 }
+record Endings { done: u32 failed: u32 cancelled: u32 }
+record ReplyObject { message: u64 activity: u64 }
+record ProposalUpdate { proposal: u64 }
+enum UpdateObject { result, reply: ReplyObject, proposal: ProposalUpdate }
+record Update { party: u64 at: u64 task: u64 object: UpdateObject }
+record ResultRow { party: u64 position: u64 task: u64 }
+record Edge { requester: u64 task: u64 }
+record TranscriptState { ever_turned: bool }
+enum NeedObject { question: Number, person_task, proposal: Number, escalation: Number }
+record NeedIdentity { task: u64 object: NeedObject }
+record NeedScope { project: u32 audience: list 128 PersonAddress }
+record Exposure { need: NeedIdentity title: bytes 256 also: list 128 Number scope: NeedScope }
+record TimelineProgress { last: u64 started: option bool delegated: option bool open: list 133 Exposure = [] }
+record TimelineTask { task: u64 title: bytes 256 }
+# A timeline event keeps an entire admitted batch, like TaskInterests.result_followups.
+record TimelineDelegated { first: bool members: list 1024 TimelineTask }
+record TimelineWords { sender: u64 snippet: option bytes 256 }
+record TimelineActor { actor: Party }
+record TimelineHeld { actor: option Party why: Hold }
+record NeedText { bytes: bytes 4096 cut: bool }
+enum PersonForm { words, choice, approval }
+record TimelineQuestionWords { words: NeedText }
+record TimelineQuestionPersonTask { words: NeedText form: PersonForm }
+record TimelineQuestionProposal { reason: NeedText kind: ProposalKind }
+record TimelineQuestionEscalation { why: Hold }
+enum NeedQuestion { question: TimelineQuestionWords, person_task: TimelineQuestionPersonTask, proposal: TimelineQuestionProposal, escalation: TimelineQuestionEscalation }
+record TimelineNeedAsked { need: NeedIdentity question: NeedQuestion scope: NeedScope }
+record TimelineNeedAnswered { need: NeedIdentity actor: Party choice: option bytes 256 scope: NeedScope }
+enum TimelineKind { delegated: TimelineDelegated, first_start, words: TimelineWords, amended: TimelineActor, held: TimelineHeld, released: TimelineActor, need_asked: TimelineNeedAsked, need_answered: TimelineNeedAnswered }
+record TimelineEvent { number: u64 at: u64 task: TimelineTask kind: TimelineKind }
+record TaskHistory {
+    last_activity: u64
+    ended_below: Endings
+    ended_delegates: Endings
+    question_lines: list 128 QuestionLine
+    hold: u64
+    placed: option u64
+    proposal_rows: list 128 ProposalRow
+    instructions: option bytes 524288
+    refused: list 128 Number
+    grace: option Grace
+    settings: SettingsRevision
+    charters: u64 = 0
+    scope: option bytes 32 = none
+    revisions: Revisions
+    created_at: u64
+    changed: u64
+    phase_since: u64
+    run_since: option u64
+    retry_notice: option RetryNotice
+    ended_at: option u64
+    revision: u64
+    composed_scope: option CharterComposed = none
+    timeline: option TimelineProgress = none
+}
+record NewsWait { since: u64 quiet_wakes: u32 }
+record TaskRun {
+    milestone: u64
+    activity: u64
+    due_reason: Why
+    reasons: u32
+    offered: u32
+    narrowing: bool llm_changed: bool
+    result_position: u64
+    last_reply: u64
+    replies: list 128 ReplyHint
+    escalation: Escalation
+    proposal: option Proposal
+    result_proposal: bool
+    number: u64
+    project: u32
+    requester: Party
+    run_spent: u64
+    run_reserved: u64
+    open_attempt: option OpenAttempt = none
+    suspension: option Suspension = none
+    suspended: u64 = 0
+    restarted: bool = false
+    news_wait: option NewsWait = none
+}
+record Added { task: u64 at: u64 by: Party }
+record TaskDefinition {
+    label: u32 flags: Flags
+    root: u64
+    depth: u32
+    executor: Executor
+    llm: option LlmChoice
+    kept_account: option u32
+    taken_by: option u64
+    person_answer: option PersonAnswer
+    person_wait: option PersonWait
+    recurring: option RecurringState
+    tracked: option u32
+    spec: Spec
+    contract: Contract
+    authority: Authority
+    numbers: Numbers
+    funder: Funder
+    dependencies: list 64 Number
+    waiting_on: list 64 Number
+    added: list 64 Added
+    name: option text 256 = none
+    effort_names: option list 130 SavedEffort = none
+}
+enum InboxItem { word: Word, credit: boxed QuestionCredit, unrecorded: Word }
+record TaskInterests {
+    holdings: list 64 Holding
+    holds_taken: bool
+    hold_wait_since: option u64
+    hold_bound_since: option u64
+    delegates: list 256 Number
+    result_followups: list 1024 Number
+    references: list 64 Number
+    subscriptions: list 64 Subscription
+    wake: WakePolicy
+    turn: u32
+    last_message: u64
+    inbox: list 130 InboxItem
+    saved: list 64 SavedResource
+    ever_turned: TranscriptState
+    made: u32
+    notice_credits: list 128 NoticeCredit = []
+    droppable unrecorded_answers: list 130 Word = []
+    droppable unrecorded_results: list 130 Word = []
+}
+record RoomProject { project: u32 }
+enum LiveRoom { deployment, project: RoomProject }
+record RoomWait { room: LiveRoom order: u64 }
+record TaskOutcome {
+    attempt: u64
+    last_answer: option u64
+    tries: Tries
+    invalid_result: option InvalidResult
+    refusals: u32
+    phase: Phase
+    room_wait: option RoomWait
+}
+record Talk { party: u64 opened: u64 last: u64 }
+record Session { first: u64 reasons: u32 last: u64 }
+record CadenceState { cadence: Cadence last_turn: u64 }
+record SummaryEndings { done: u32 failed: u32 }
+record BeforeTalk { activation_open: bool session: option Session closer: option u64 history: TaskHistory run: TaskRun definition: TaskDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 words_woken: u64 = 0 held_since: option u64 = none generated_closer: bool = false ordinary_endings: option SummaryEndings = none cadence: option CadenceState = none }
+record Concluded { by: u64 at: u64 }
+record CardLink { asker: u64 question: u64 }
+record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] droppable card: option CardLink = none wake_mark: bool = false }
+record HotHistory {
+    last_activity: u64
+    ended_below: Endings
+    ended_delegates: Endings
+    question_lines: list 128 QuestionLine
+    hold: u64
+    placed: option u64
+    proposal_rows: list 128 ProposalRow
+    refused: list 128 Number
+    grace: option Grace
+    settings: SettingsRevision
+    charters: u64 = 0
+    scope: option bytes 32 = none
+    revisions: Revisions
+    created_at: u64
+    changed: u64
+    phase_since: u64
+    run_since: option u64
+    retry_notice: option RetryNotice
+    ended_at: option u64
+    revision: u64
+    composed_scope: option CharterComposed = none
+    timeline: option TimelineProgress = none
+}
+record HotDefinition {
+    label: u32 flags: Flags
+    root: u64
+    depth: u32
+    executor: Executor
+    llm: option LlmChoice
+    kept_account: option u32
+    taken_by: option u64
+    person_answer: option PersonAnswer
+    person_wait: option PersonWait
+    recurring: option RecurringState
+    tracked: option u32
+    numbers: Numbers
+    funder: Funder
+    dependencies: list 64 Number
+    waiting_on: list 64 Number
+    added: list 64 Added
+    name: option text 256 = none
+    effort_names: option list 130 SavedEffort = none
+}
+record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] generated_closer: bool = false ordinary_endings: option SummaryEndings = none cadence: option CadenceState = none droppable card: option CardLink = none wake_mark: bool = false }
+record LiveCold { spec: Spec contract: Contract authority: Authority instructions: option bytes 524288 }
+record EndedByParty { party: u64 label: u32 ended_at: u64 task: u64 }
+record EndedByProject { project: u32 label: u32 ended_at: u64 task: u64 }
+enum HoldOwner { party: Person, task: Number }
+enum HoldMode { stop, drain }
+record SubtreeScope { task: u64 }
+enum HoldScope { subtree: SubtreeScope, project }
+record PlacedHold { number: u64 project: u32 owner: HoldOwner mode: HoldMode scope: HoldScope reason: bytes 524288 placed_at: u64 revision: u64 exempt: list 4096 u64 lifted: bool }
+# Ended task summaries and next stages (protocol/store/retention.md, 3–4).
+record SummaryCancelled { by: Party at: u64 }
+enum SummaryEnding { done, failed, cancelled: SummaryCancelled }
+record SummaryVerdict { code: u32 }
+record SummaryChange { connector: u16 kind: u16 resource: u64 }
+enum SummaryResultKind { job, approved, report, verdict: SummaryVerdict, change: SummaryChange, no_change, failed }
+record SummaryResult { kind: SummaryResultKind words: bytes 256 }
+record TaskSummary {
+    number: u64 root: u64 depth: u32 requester: Party project: u32 label: u32
+    flags: Flags tracked: option u32 executor: Executor title: bytes 256
+    ending: SummaryEnding reason: bytes 256 result: option SummaryResult cuts: u8
+    created_at: u64 changed: u64 last_activity: u64 ended_at: u64
+    numbers: Numbers deadline: option u64 funder: Funder ended_delegates: SummaryEndings
+    attempt: u64 activity: u64 result_position: u64 last_reply: u64
+    name: option text 256 = none
+    work: u64 = 0 recipe: option bytes 32 = none recipes: option WorkRecipes = none
+    generated_closer: bool = false ordinary_endings: option SummaryEndings = none
+}
+enum RetentionStage { turns, record, summary, forgotten, proposal }
+record RetentionRow { stage: RetentionStage since: u64 number: u64 }
+
+record EndedWorkByProject { project: u32 ended_at: u64 task: u64 }
+record EndedTrackedByProject { project: u32 ended_at: u64 task: u64 }
+
+enum Value { ledger: FundingRecord, closed_ledger: FundingRecord, writer: WriterSlot, pool: PoolSlots, history: boxed History, person_proposal: PersonProposal, decided_proposal: PersonProposal, activity: ActivityLine, ended: BeforeTalk, stub: Stub, update: Update, result: ResultRow, ended_delegate: Edge, delegate: Edge, ended_by_party: EndedByParty, ended_by_project: EndedByProject, placed_hold: PlacedHold, ended_talk: TaskRecord, attempt: AttemptRow, hold: HoldRow, live_hot: LiveHot, live_cold: LiveCold, summary: boxed TaskSummary, retention: RetentionRow, work: boxed WorkRecord, ended_work_by_project: EndedWorkByProject, timeline: boxed TimelineEvent, ended_tracked_by_project: EndedTrackedByProject }
+record ModelName { value: text 4096 }
+versioned record Row { value: Value models: list 64 ModelName }
+record CapacityActionBatch { first: option u64 members: u32 }
+record CapacityActionProposal { number: u64 }
+record CapacityActionPersonProposal { number: u64 }
+record CapacityActionMessage { task: u64 number: u64 }
+record CapacityActionSource { funder: Funder }
+record CapacityActionIntroduce { left: u64 right: u64 }
+record CapacityActionSubscription { number: u64 }
+record CapacityActionEffect { entry: u64 }
+record CapacityActionClaim { attempt: u64 }
+record CapacityActionPlace { hold: u64 }
+enum CapacityAction { batch: CapacityActionBatch, proposal: CapacityActionProposal, person_proposal: CapacityActionPersonProposal, message: CapacityActionMessage, source: CapacityActionSource, introduce: CapacityActionIntroduce, subscription: CapacityActionSubscription, effect: CapacityActionEffect, claim: CapacityActionClaim, release, move_task, place: CapacityActionPlace }
+record CapacityCauseTasks { limit: u32 }
+record CapacityCauseCreationFlights { limit: u32 }
+record CapacityCauseResourceReports { limit: u32 }
+record CapacityCauseProjectTasks { limit: u32 }
+record CapacityCauseTree { limit: u32 }
+record CapacityCauseDelegates { limit: u32 }
+record CapacityCauseInbox { task: u64 messages: u32 bytes: u32 }
+record CapacityCauseHoldings { limit: u32 }
+record CapacityCauseHoldWaiters { limit: u32 }
+record CapacityCauseProposals { limit: u32 }
+record CapacityCauseReferences { limit: u32 }
+record CapacityCauseSubscriptions { limit: u32 }
+record CapacityCauseFunders { limit: u32 }
+record CapacityCauseWriters { limit: u32 }
+record CapacityCausePlacedHolds { limit: u32 }
+record CapacityCauseProjectPlacedHolds { limit: u32 }
+record CapacityCausePartyPlacedHolds { limit: u32 }
+record CapacityCauseExemptions { limit: u32 }
+enum CapacityCause { tasks: CapacityCauseTasks, creation_flights: CapacityCauseCreationFlights, resource_reports: CapacityCauseResourceReports, project_tasks: CapacityCauseProjectTasks, tree: CapacityCauseTree, delegates: CapacityCauseDelegates, inbox: CapacityCauseInbox, holdings: CapacityCauseHoldings, hold_waiters: CapacityCauseHoldWaiters, proposals: CapacityCauseProposals, references: CapacityCauseReferences, subscriptions: CapacityCauseSubscriptions, funders: CapacityCauseFunders, writers: CapacityCauseWriters, placed_holds: CapacityCausePlacedHolds, project_placed_holds: CapacityCauseProjectPlacedHolds, party_placed_holds: CapacityCausePartyPlacedHolds, exemptions: CapacityCauseExemptions }
+record Capacity { project: option u32 by: Party action: CapacityAction cause: CapacityCause }
+record RefusalPersonRevision { revision: u64 }
+enum LlmFault { unconfigured, effort, charter, authority, procedure, repeated, speed }
+record RefusalLlm { model: u8 why: LlmFault }
+enum AccountWhy { unknown, provider, uses, limited }
+record RefusalAccount { account: u32 why: AccountWhy }
+record RefusalCircle { cut: bool }
+record RefusalDependencyEnded { how: Status }
+record RefusalPlaced { hold: u64 }
+record RefusalHoldOwner { hold: u64 }
+record RefusalHoldRevision { revision: u64 }
+record TalkOpen { party: u64 }
+record RefusalConcluded { at: u64 }
+record RefusalQuestionAnswered { question: u64 by: QuestionAnswerer }
+record RefusalUnread { question: bool }
+record RefusalNotRequester { requester: Party }
+enum Refusal { goals, grace, unproposable, person_revision: RefusalPersonRevision, resource_unavailable, not_ready, unknown, busy, duplicate, empty, batch, live, project, tree, depth, delegates, reference, subscription, dependencies, circle: RefusalCircle, executor, spec, contract, authority_shape, inputs, state, attempt, live_delegates, restore, read, turn, funding, hold_kind, hold_taken, holds, llm: RefusalLlm, account: RefusalAccount, dependency_ended: RefusalDependencyEnded, kept, placed: RefusalPlaced, hold_owner: RefusalHoldOwner, hold_revision: RefusalHoldRevision, kept_question: AnswerMessage, person_answers: AnswerMessage, not_standing, talk_open: TalkOpen, no_talk, concluded: RefusalConcluded, unreported, question_answered: RefusalQuestionAnswered, unread: RefusalUnread, cadence, not_requester: RefusalNotRequester }
+record DeferralQuestion { question: u64 }
+record DeferralTask { task: u64 }
+record DeferralAtBound { question: u64 bound: u64 }
+enum DeferralRefusal { not_open: DeferralQuestion, not_held: DeferralQuestion, no_bound: DeferralQuestion, words, answer: DeferralQuestion, task: DeferralTask, at_past, at_bound: DeferralAtBound, circle: DeferralQuestion }
+versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none droppable deferral: option DeferralRefusal = none droppable deferral_horizon: option u64 = none droppable deferral_subject: option bytes 64 = none droppable deferral_stall: option u64 = none droppable deferral_at_not_allowed: bool = false droppable deferral_task_not_work: option u64 = none }
+record ResultFollowupsDelegates { value: bytes 67108864 pieces Creation }
+record ResultFollowupsProposal { value: Proposal }
+enum ResultFollowups { delegates: ResultFollowupsDelegates, proposal: boxed ResultFollowupsProposal }
+record EndFinished { result: TaskResult cancel_delegates: bool }
+record EndFinishedWithFollowups { result: TaskResult followups: ResultFollowups }
+record EndFailed { value: Class }
+record EndFailedWithReason { class: Class reason: bytes 128 }
+record EndRefusedWithReason { reason: bytes 128 }
+record Suspended { worker: u32 why: SuspendWhy window: duration }
+enum End { finished: EndFinished, finished_with_followups: boxed EndFinishedWithFollowups, parked, failed: EndFailed, refused, recheck, exceeded: Exceeded, failed_with_reason: EndFailedWithReason, refused_with_reason: EndRefusedWithReason, suspended: Suspended }
+versioned record EndRecord { value: End }
+versioned record PhaseRecord { value: Phase }
+versioned record ChangeRecord { value: Change }

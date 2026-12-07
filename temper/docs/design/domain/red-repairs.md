@@ -42,7 +42,7 @@ is judged at its end by the tier that filed it. What waits is section
 - **Then a person** (section 6): where the classes ask, past
   `repair_attempts`, or after a cancel, `repair` refuses the finding,
   and the triager escalates it.
-- **Kind 4's `repairs`** (section 7) turns it on, per project.
+- **`[landing]`'s `repairs`** (section 7) turns it on, per project.
 - **The stock** (section 9): the classes' routine-repair item at
   Decide, marked with the act it governs, and charter 14's sorts.
 
@@ -177,7 +177,7 @@ is judged at its end by the tier that filed it. What waits is section
   `findings`' own item, as `decided` judges a call naming no `under`:
   its repairs are decided where its owners set starting work on
   findings at Decide, and asked otherwise. Whether repairs run at all
-  stays kind 4's `repairs` (section 7).
+  stays `[landing]`'s `repairs` (section 7).
 - **`answered`, a person's answer:** the number of an escalation that
   named a repair choice and whose answer took it (`escalations.md`,
   section 5), made by the caller and holding every finding of the call.
@@ -211,7 +211,7 @@ never the answer to a call another check would refuse first, and its
 place matches the holder's read (`red-findings.md`, section 4, *Read by
 its holder*).
 
-- `repairs are off in project P`, where kind 4 has no `repairs`, and
+- `repairs are off in project P`, where the project's landing has no `repairs`, and
   `repairs are off in project P: tasks.spec_bytes`, where a start found
   the deployment's bound too small (section 7);
 - `no triager stands in project P`, where kind 15 resolves to no
@@ -459,10 +459,12 @@ is at its size's mark:
   with a deadline kept and not `answered`, at most `repair_goals`. The
   forge clears a root's deadline from its findings at its end.
 
-## 7. Kind 4's `repairs`
+## 7. `[landing]`'s `repairs`
 
-- **A member of kind 4** (`landing-settings.md`, 1.1), none by default,
-  taken at the next start as the kind's others are:
+- **A member of the project's landing** (`landing-settings.md`, 1.1),
+  `[landing]`'s in its home's `.temper/landing.toml`
+  (`../protocol/landing-file.md`, 4), none by default and in the stock,
+  taken as the landing's others are (`landing-settings.md`, 1.5):
 
   | Member | Default | Bounds |
   |---|---|---|
@@ -473,12 +475,14 @@ is at its size's mark:
   What a repair starts, and its charter, models, priority and budget,
   are its way's (4.3): `goal`, the shape of a repair goal the member
   held before ways, is retired (`../draft/ways-only.md`, 5.5).
-- **In a settings file** as kind 4's other members, `{"wait":
-  "landed", "repairs": {"repair_goals": 2}}`, absent members at their
-  defaults; rendered omitting defaults. A `goal` member is refused as
-  an unknown member, as kind 4's other retired members are.
-- **Judged when proposed:** refused without `wait: landed` (`repairs:
-  needs wait landed`), and a member out of bounds.
+- **In `.temper/landing.toml`** as `[landing]`'s other members, an
+  inline table, `repairs = { repair_goals = 2 }` beside `wait =
+  "landed"`, absent members at their defaults, so `repairs = {}` is on
+  at every default (`../protocol/landing-file.md`, 4). A `goal` member
+  is an unknown key.
+- **Judged in the file** (`../protocol/landing-file.md`, 5): a fault
+  without `wait = "landed"` (`repairs: needs wait landed`), and a
+  member out of bounds.
 - **Checked at each start:** `tasks.spec_bytes` below 8,192 turns the
   project's repairs off until a start finds it whole. The start
   goes on: it refuses nothing for it. Its report is `repair`'s
@@ -489,7 +493,7 @@ is at its size's mark:
   next start. A way that no longer resolves turns nothing off: the
   repair naming it is refused (4.2).
 - **Findings on:** the draft also refuses `repairs` without findings
-  on; kind 4's `findings` member isn't built (`landing-settings.md`,
+  on; `[landing]`'s `findings` member isn't built (`landing-settings.md`,
   1.1), so the check waits for that member.
 
 ## 8. The store and the wires
@@ -500,8 +504,9 @@ is at its size's mark:
   `Moved`. Each is an added field of the registered `temper-store`
   family with its default (none), so no version moves and no patch
   comes (`../protocol/store.md`, section 2, and `../protocol/store-versions.md`, section 1); a finding filed
-  before reads as unrepaired and unmoved. `ProjectLanding`'s `repairs`
-  is an added field, none.
+  before reads as unrepaired and unmoved. The store's `ProjectLanding`,
+  kind 4's record, drops `repairs` by its tombstone with every other
+  field, read by no one (`../protocol/configuration/settings-kinds.md`, 1).
 - **In the code,** the forge's vocabulary
   (`temper-engine-domain-forge-vocabulary`) holds:
   - `FindingRepair { goal: u64, made: bool, attempts: u8, cancelled:
@@ -516,9 +521,10 @@ is at its size's mark:
     `moved: Option<BlameMove>`;
   - the setting as written: `RepairSettings { goals: u8, attempts: u8,
     deadline_ms: u64 }` and `ProjectLanding`'s `repairs:
-    Option<RepairSettings>`; in the store and the client's wire, records
-    of the same members;
-  - the setting resolved at a start (section 7): `Repairs { goals: u8,
+    Option<RepairSettings>`, as `.temper/landing.toml`'s reader gives it
+    (`../protocol/landing-file.md`, 6);
+  - the setting resolved at a start and at each revision of the home
+    (section 7): `Repairs { goals: u8,
     attempts: u8, deadline_ms: u64 }`, in the forge's memory
     only, which `Domain::project_repairs(project) -> Result<&Repairs,
     Box<[u8]>>` answers, its `Err` 4.2's first refusal's words;
@@ -621,11 +627,10 @@ is at its size's mark:
 Focused, each failing first, in the forge domain's library tests and
 the root's world (`temper-engine-domain-world`):
 
-- settings: kind 4's `repairs` round-trips a settings file with its
-  defaults; is refused without `wait: landed`, and with a `goal` member
-  as unknown; a start with `tasks.spec_bytes` below 8,192 turns repairs
-  off; a stored value with `goal` reads at the layout after, `goal`
-  skipped;
+- settings: `[landing]`'s `repairs` reads from `.temper/landing.toml`
+  with its defaults; is a fault without `wait = "landed"`, and with a
+  `goal` member as unknown; a start with `tasks.spec_bytes` below 8,192
+  turns repairs off;
 - repair: a party's `repair` in a project with no `.temper/` naming
   `goal`, and a triager granted `goal` first naming none, each start the stock `goal`
   for two findings: an agent holding its own branch, carrying the way's
@@ -678,7 +683,7 @@ finding's attempts within `repair_attempts`.
 - **The draft's Later** (`../draft/after-landing-repairs.md`, section
   12): repairs in the culprit's milestone, a revert as a red's option,
   a repair goal's own tier run.
-- **Findings on:** `repairs` refused without kind 4's `findings` on,
+- **Findings on:** `repairs` refused without `[landing]`'s `findings` on,
   once that member is built.
 - **Pages:** repair and blame acts on the findings page; until then,
   ctl and the agents' tool.

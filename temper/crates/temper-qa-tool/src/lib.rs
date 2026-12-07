@@ -37,7 +37,7 @@ pub mod watch;
 
 pub use brief::stat_text;
 pub use case::{CaseInput, Step};
-pub use catalogue::{SETUPS, TURN_LANDING_SETTINGS, setup};
+pub use catalogue::{SETUPS, TURN_LANDING_FILES, setup};
 pub use cli::{AREA, Admission, CommandFaces, HOME, SESSION, TABLE, admit, answer, main};
 pub use config::{Agent, Bounds, Configuration, Git, RequestConfiguration};
 pub use findings::{Check, Finding, FindingAnswer, FindingInput, FindingState, Note};

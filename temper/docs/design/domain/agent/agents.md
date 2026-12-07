@@ -131,17 +131,17 @@ otherwise teach.
   effort, prices and shown name, whether the picker shows it, and, as a
   removal, its withdrawal (`../../protocol/configuration/stock.md`). A
   model's setting names no account.
-  A project with no questions or classes setting takes the stock's. A
-  way is read from the project's files or the stock, not from a settings
+  Questions always go up (`../forge/change/questions.md`, 1), and what
+  reaches a person is its `.temper/ways.toml`'s (`../forge/attention.md`,
+  6). A way is read from the project's files or the stock, not from a settings
   item (`../ways/README.md`, 2). A read that
   finds nothing is an error whose words say it was not read and that this
   says nothing about the settings.
 - **The kinds it reads and proposes** are a settings file's
   (`../../client/ctl/tools-acts.md`, 1): `charter`, `template`, `policy`, `model`,
-  `rules`, `landing-rule` (with its `project`, the deployment's when left
-  out), `forge-charter`, `charter-words` (with the charter's number),
-  `project-policy` and `project-questions` (each with
-  its `project`), each named and valued as
+  `rules`, `landing-rule` (the deployment's), `forge-charter`,
+  `charter-words` (with the charter's number) and `project-policy`
+  (with its `project`), each named and valued as
   the file names and values it, so that a description's landing rules,
   the forge's charters and a project's own policy are proposed as its
   charters are. `see` reads them at the chat's own project (`ask-temper.md`, 1); a

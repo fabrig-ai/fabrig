@@ -533,6 +533,9 @@ fn unsuccessful_claim(end_goal: bool) {
     );
     if !end_goal {
         finish_goal_with_landings(&mut world, &goal);
+        until(&mut world, LANDING_TICKS, "the ended projection closes", |world| {
+            !world.store.rows.contains_key(&Key::Forge(forge_top::Key::Issue(goal.task)))
+        });
     }
     world.close();
 }

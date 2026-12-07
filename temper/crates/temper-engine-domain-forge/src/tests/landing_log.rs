@@ -62,13 +62,12 @@ fn a_merge_logs_its_change_with_its_title() {
 #[test]
 fn a_logged_landing_keeps_its_checks_revision_across_restart() {
     use crate::tests::{
-        ci_start::{CHECKS, EMPTY_CI, revision, stored_gates},
+        ci_start::{CHECKS, EMPTY_CI, revision},
         outputs,
     };
     for (file, expected) in [(Some(EMPTY_CI), Some(CHECKS)), (None, None)] {
         let mut d = domain();
         outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
-        outputs(&mut d, Event::Restore { record: stored_gates(Box::new([])) });
         outputs(&mut d, Event::Restore { record: revision(file) });
         outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         add_change(&mut d, CHANGE, b"main");

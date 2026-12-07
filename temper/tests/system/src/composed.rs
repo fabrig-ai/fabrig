@@ -2815,6 +2815,8 @@ fn refused_forge_limits(limits: &mut engine::Limits) {
     limits.forge.client.answer_bytes = 4096;
 }
 
+pub(super) const FIXTURE_LANDING: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'fixture-unused' }\nenforce = false\nci = false\nup_to_date = false\n";
+
 fn repository_forge(seed: u64) -> Forge {
     repository_forge_with_checks(seed, agreement::checks())
 }
@@ -2825,6 +2827,7 @@ fn repository_forge_with_checks(seed: u64, checks: fake::Checks) -> Forge {
         b"org/repo",
         b"main",
         Tree::from([
+            (b".temper/landing.toml".to_vec(), FIXTURE_LANDING.to_vec()),
             (b"README.md".to_vec(), b"The answer is 42.\n".to_vec()),
             (b"AGENTS.md".to_vec(), b"Report what you found.\n".to_vec()),
             (b"src/lib.rs".to_vec(), b"pub fn answer() -> u32 { 42 }\n".to_vec()),

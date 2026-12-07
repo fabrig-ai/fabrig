@@ -458,6 +458,7 @@ fn alpha_and_beta(world: &mut World) {
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
     for (path, body) in [
         (CI, ALPHA),
+        (temper_protocol_temper_dir::LANDING_TOML, b"[landing]\nby = 'turn'\nsign_off = false\n"),
         (b".forgejo/workflows/alpha.yml", b"on: workflow_dispatch\n"),
         (b".forgejo/workflows/beta.yml", b"on: workflow_dispatch\n"),
     ] {

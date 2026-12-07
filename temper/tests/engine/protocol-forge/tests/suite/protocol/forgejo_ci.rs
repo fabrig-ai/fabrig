@@ -209,6 +209,7 @@ fn pace(hearing: bool) {
     );
     let first = pushed.as_nanos() + Duration::from_secs(120).as_nanos();
     let minute = Duration::from_secs(60).as_nanos();
+    let home_polls = minute / limits().client.poll.as_nanos();
     let mut maxima = [0; 3];
     let mut worst = std::collections::BTreeMap::new();
     for (at, _) in
@@ -222,7 +223,16 @@ fn pace(hearing: bool) {
         ] {
             assert_eq!(routes.get(route).copied().unwrap_or(0), 0, "unpushed route {route}: {routes:?}");
         }
-        let total = routes.values().sum();
+        let mut total: u64 = routes.values().sum();
+        if !hearing {
+            // The fixture's landing file adds a home watch. Account for at most one
+            // home probe per poll interval, leaving the CI traffic envelope unchanged.
+            const BASE_READS: u64 = 4; // The fixture's checking and pull reads also touch main.
+            let main = routes.get("GET /api/v1/repos/org/repo/branches/main").copied().unwrap_or(0);
+            let extra = main.saturating_sub(BASE_READS);
+            assert!(extra <= home_polls, "{extra} home probes > {home_polls}: {routes:?}");
+            total -= extra;
+        }
         let statuses = routes.get(&status).copied().unwrap_or(0);
         let pull = routes.get("GET /api/v1/repos/org/repo/pulls/1").copied().unwrap_or(0);
         if total > maxima[0] {

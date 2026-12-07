@@ -80,7 +80,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
   pinned at the offer's base; where its request asks, it runs the tree's
   `.temper/hooks/finish` as smith runs a check (smith's
   `domain/run-delivery.md`, 1.1), bounded by the tree's hook timeout
-  within the project's ceiling; a run that leaves a tracked file changed
+  within the hooks' ceiling, the deployment's `forge.hook_timeout_max_ms`; a run that leaves a tracked file changed
   is refused, naming the files; and where its request asks, on a pass,
   it pushes the commit to the branch its items name as writable under
   the lease of their expected head. The worker writes its answer itself:
@@ -153,7 +153,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
   is done, as where its checkout holds no command, the job finishing
   with none's result. The engine learns which from the branch, as for a merge: its
   head moved, or not. Both declare a spec of 16,384 bytes and a deadline
-  of 86,400 seconds; each job's deadline is its project's ceiling, as for
+  of 86,400 seconds; each job's deadline is the hooks' ceiling, as for
   kind 3. The engine declares 512 result bytes for placement, the least a
   worker must take, and contracts the close job at 8,192. The worker
   declares 8,192 result bytes. The engine declares close only when its
@@ -390,7 +390,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   killed and failed, its log ending ``ran past its N s``. The job fails
   only where its checkout can't be made, which the engine reads as
   `unrun`. Its bounds: a spec of 65,536 bytes, a result of 4,096 and a
-  deadline of the project's hook ceiling (`../landing-settings.md`, 1.1).
+  deadline of the hooks' ceiling, the deployment's
+  `forge.hook_timeout_max_ms` (`../landing-settings.md`, 1.1).
 
 ## 3. Writing the spec and bounding the request
 

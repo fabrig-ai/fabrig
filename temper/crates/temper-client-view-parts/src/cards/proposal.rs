@@ -811,15 +811,17 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
     b.close();
     let mut rows = skein_lib::List::uncapped();
     for item in facts.items {
+        if facts.live.is_some()
+            && let c::Setting::Application { kind: 2 | 4 | 5 | 6, .. } = item.setting
+        {
+            continue;
+        }
         rows.push(item.clone()).expect("proposal heads fit");
     }
     for item in facts.review {
         match item.setting {
-            c::Setting::Application { .. } | c::Setting::ProjectPolicy { .. } => {
-                rows.push(c::RevisionItemHead { setting: item.setting, edit: item.edit.clone() })
-                    .expect("review rows fit");
-            }
-            c::Setting::Charter(_)
+            c::Setting::Application { kind: 2 | 4 | 5 | 6, .. }
+            | c::Setting::Charter(_)
             | c::Setting::Template(_)
             | c::Setting::Policy(_)
             | c::Setting::Provider(_)
@@ -827,6 +829,10 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
             | c::Setting::Model(_)
             | c::Setting::Rules
             | c::Setting::Limits => {}
+            c::Setting::Application { .. } | c::Setting::ProjectPolicy { .. } => {
+                rows.push(c::RevisionItemHead { setting: item.setting, edit: item.edit.clone() })
+                    .expect("review rows fit");
+            }
         }
     }
     if facts.live.is_none()
@@ -834,7 +840,6 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
     {
         for value in values {
             let (kind, project) = match value {
-                Proposed::Questions { project, .. } => (6, *project),
                 Proposed::Classes { project, .. } => (8, *project),
                 Proposed::StatusAgent { .. } => continue,
             };
@@ -864,22 +869,6 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
         if let Some(values) = root.forge().proposed(facts.key.number) {
             for value in values {
                 match value {
-                    Proposed::Questions { project, route }
-                        if item.setting == (c::Setting::Application { kind: 6, scope: *project, number: 1 }) =>
-                    {
-                        use temper_client_domain::forge::ways::Route;
-                        setting_line(
-                            b,
-                            &words.say(
-                                match route {
-                                    Route::None => Word::SettingsProposalNone,
-                                    Route::Up => Word::SettingsProposalUp,
-                                },
-                                &[],
-                            ),
-                        );
-                        rendered = true;
-                    }
                     Proposed::Classes { project, classes }
                         if item.setting == (c::Setting::Application { kind: 8, scope: *project, number: 1 }) =>
                     {
@@ -892,7 +881,7 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
                         setting_line(b, &status_agent_setting(root, *project, *on, &item.edit, words));
                         rendered = true;
                     }
-                    Proposed::Questions { .. } | Proposed::Classes { .. } | Proposed::StatusAgent { .. } => {}
+                    Proposed::Classes { .. } | Proposed::StatusAgent { .. } => {}
                 }
             }
         }

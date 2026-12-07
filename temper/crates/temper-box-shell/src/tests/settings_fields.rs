@@ -20,11 +20,9 @@ fn the_page_is_what_fields_renders() {
     assert_eq!(speed.shape, Shape::ModelEffort);
     assert!(matches!(speed.value, Value::Text(fields::Bound::Limit(fields::Limit::ModelEffortSpeedSome))));
     assert!(!speed.null);
-    let idle = fields::resolve(b"project-landing.copy_idle_ask_seconds").expect("copy idle time field");
-    assert_eq!(idle.shape, Shape::ProjectLanding);
-    assert!(matches!(idle.value, Value::Integer(Width::U32)));
-    assert!(fields::resolve(b"project-landing.hook_timeout_max_seconds").is_none());
-    assert!(fields::resolve(b"project-landing.live_copies_per_person").is_none());
+    for kind in [b"project-landing".as_slice(), b"project-gates", b"project-questions"] {
+        assert!(fields::shape_of_kind(kind).is_none());
+    }
     let rendered = fields::page(&limits);
     let rendered = std::str::from_utf8(&rendered).expect("printable ASCII page");
     if temper_test_env::rewrite() {

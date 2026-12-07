@@ -75,8 +75,8 @@ fn a_reds_outlook_tracks_live_goals_funds_and_repairs_off() {
     assert_eq!(super::super::decided::rows(&world).len(), 2);
     let mut landing = repairs::landing();
     landing.repairs = None;
-    repairs::save_in(&mut world, PROJECT, 4, &s::Value::Landing(landing), 32);
-    // Kind 4 takes effect at the next engine start.
+    let file = temper_engine_domain_world::oracle::config::landing_file(&landing);
+    world.advance_home_file(temper_protocol_temper_dir::LANDING_TOML, &file);
     world.drain_cut();
     world.restart_same();
     world.until(Until::Ready);

@@ -1344,6 +1344,7 @@ fn way_prefix(freshness: temper_engine_domain_forge_change::Freshness) {
     use temper_engine_domain_forge_change as change;
 
     let mut w = World::with_gates(1, false, false, 2, Box::new([]));
+    standing::turn_without_standing_gate(&mut w.d, fixtures::BASE);
     w.stack_guard = Some(StackGuard { path: b"docs/a.md".as_slice().into(), evidence: None });
     let mut rule = way::policy();
     rule.gates = Box::new([WayGate {

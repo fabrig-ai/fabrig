@@ -296,32 +296,20 @@ fn charter_help_explains_documents_and_host_discovery() {
 }
 
 #[test]
-fn configure_example_preserves_stock_landing_gate() {
+fn configure_example_sets_only_the_forge_charter() {
     use settings_form::view::{Setting, SettingEdit, SettingValue};
+    use temper_client_protocol_wire::v1::{self as w, Record};
     let page = temper_docs::find(b"configure").expect("configure walk");
-    let example = page.text.split("```json\n").nth(1).expect("landing settings example");
+    let example = page.text.split("```json\n").nth(1).expect("forge settings example");
     let example = example.split("```").next().expect("JSON fence");
     let items = settings_form::file::decode(example.as_bytes(), &temper_client_tools::limits::form())
         .expect("documented settings file");
-    assert_eq!(items.len(), 2, "one landing rule and one forge charter");
-    let item = items
-        .iter()
-        .find(|item| item.setting == Setting::Application { kind: 2, scope: 1, number: 1 })
-        .expect("project 1 landing rule 1");
-    let SettingEdit::Set(set) = &item.edit else { panic!("example sets the rule") };
-    let SettingValue::Application(bytes) = &set.value else { panic!("landing rule value") };
-    let documented = temper_engine_smith::kinds::decode(
-        2,
-        bytes,
-        &temper_engine_smith::kinds::Bounds { segments: 9, segment_bytes: 4096, gates: 64, approvals: 64 },
-    )
-    .expect("documented landing rule");
-    let jig = jig_protocol_config_fixtures::small();
-    let temper = temper_limits_fixtures::small();
-    let limits = temper_service::limits::engine(&jig, &temper).expect("stock limits");
-    let stock = temper_service::stock::forge(&limits);
-    let rule = stock.iter().find(|item| (item.kind, item.scope, item.number) == (2, 0, 1)).expect("stock rule");
-    assert_eq!(documented.value, rule.value.value, "example must preserve every stock landing requirement");
+    assert_eq!(items.len(), 1, "does not change landing rules");
+    let item = items.get(0).expect("forge charter");
+    assert_eq!(item.setting, Setting::Application { kind: 3, scope: 0, number: 1 });
+    let SettingEdit::Set(set) = &item.edit else { panic!("example sets the charter") };
+    let SettingValue::Application(bytes) = &set.value else { panic!("forge charter value") };
+    assert_eq!(w::ForgeCharter::decode(&w::CEILINGS, &mut skein_lib::Reader::new(bytes)).unwrap().charter, 2);
 }
 
 fn tester_stock() -> jig_domain_core::settings::Defaults {
@@ -421,23 +409,14 @@ fn tester_recipe_way_reports_without_a_goal_branch() {
 }
 
 #[test]
-fn review_recipe_changes_only_approvals() {
+fn review_recipe_changes_only_approvals_in_the_landing_file() {
     let page = temper_docs::find(b"review-before-landing").expect("review recipe");
-    let command = page
-        .text
-        .lines()
-        .find(|line| line.starts_with("temper ctl DIR settings show ") && line.contains(" | jq "))
-        .expect("read and edit the whole rule");
-    let expression = command
-        .strip_prefix("temper ctl DIR settings show landing-rule 1 --project PROJECT --json | jq '")
-        .and_then(|line| line.strip_suffix("' > FILE"))
-        .expect("read project rule 1 as JSON");
-    let approvals = expression
-        .strip_prefix("{items: [{setting: .setting, set: (.value | .approvals = ")
-        .and_then(|value| value.strip_suffix(")}]}"))
-        .expect("preserve the selector and whole value, assigning only approvals");
-    let approvals: serde_json::Value = serde_json::from_str(approvals).expect("one approval");
-    assert_eq!(approvals, serde_json::json!([{"role": 1, "people": 1, "freshness": "exact"}]));
+    let example = page.text.split("```toml\n").nth(1).expect("landing-file example");
+    let example = example.split("```").next().expect("TOML fence");
+    assert_eq!(example.trim(), r#"approvals = [{ role = 1, people = 1, freshness = "exact" }]"#);
+    assert!(page.text.contains("`[[rules]]`"));
+    assert!(page.text.contains("`.temper/landing.toml`"));
+    assert!(!page.text.contains("settings apply"));
 }
 
 #[test]
@@ -1092,32 +1071,11 @@ fn help_prints_the_landing_page() {
 #[test]
 fn tier_help_contains_a_complete_landing_configuration_example() {
     let text = help::answer(&configured(&["help", "tier"])).expect("tier page");
-    let example = fenced_lines(&text).into_iter().map(|(_, line)| line).collect::<Vec<_>>().join("\n");
-    settings_form::file::decode(example.as_bytes(), &temper_client_tools::limits::form())
-        .expect("documented landing settings file");
-    let example: serde_json::Value = serde_json::from_str(&example).expect("tier configuration JSON");
-    let items = example["items"].as_array().expect("landing settings items");
-    assert_eq!(items.len(), 2);
-    assert_eq!(items[0]["setting"], serde_json::json!({"kind":"project-landing","project":1}));
-    assert_eq!(items[1]["setting"], serde_json::json!({"kind":"project-gates","project":1}));
-    let project = &items[0]["set"];
-    assert_eq!(project["by"], "queue");
-    assert_eq!(project["tier_retries"], 2);
-    assert_eq!(project["verification_bound_ms"], 7_200_000);
-    let repositories = items[1]["set"]["repositories"].as_array().expect("project repository entries");
-    assert_eq!(repositories.len(), 1);
-    let repository = &repositories[0];
-    assert_eq!(repository["forge"], 1);
-    assert_eq!(repository["repository"], 7);
-    assert!(repository["gates"].is_array(), "repository workflow gates");
-    let tiers = repository["tiers"].as_array().expect("repository tiers");
-    assert_eq!(tiers.len(), 1);
-    let tier = &tiers[0];
-    assert_eq!(tier["name"], "browser");
-    assert_eq!(tier["workflow"], "browser.yml");
-    assert_eq!(tier["artifact"], "report");
-    assert_eq!(tier["format"], "junit");
-    assert_eq!(tier["ignored"], serde_json::json!(["docs"]));
+    let example = fenced_lines(&text).into_iter().map(|(_, line)| line.trim_start()).collect::<Vec<_>>().join("\n");
+    assert_eq!(
+        example,
+        "[[tiers]]\nname = \"browser\"\nworkflow = \"browser.yml\"\nignored = [\"docs\"]\nartifact = \"report\"\nformat = \"junit\""
+    );
 }
 
 #[test]
@@ -1125,24 +1083,19 @@ fn tier_help_explains_report_formats_and_preserving_configuration() {
     let text = help::answer(&configured(&["help", "tier"])).expect("tier page");
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     for instruction in [
-        "`project-landing`",
-        "`project-gates`",
-        "temper ctl settings apply",
-        "a train takes its shape when it forms",
-        "takes new gates at its next train and new tiers at once",
+        "`.temper/landing.toml`",
+        "`.temper/ci.toml`",
+        "Land the changes; keep existing rules, gates and tiers",
+        "train takes its shape when it forms",
         "`junit` for JUnit reports",
         "`lines` for one failing test id per line",
-        "`repositories` array holds repository entries",
-        "repository's `gates` array holds workflow gates",
-        "project, forge and repository numbers",
-        "Preserve the existing settings",
-        "restart",
-        "`tier_retries` and `verification_bound_ms` beside the project's `by`",
+        "`[[gates]]` entries for workflow gates",
+        "`tier_retries` and `verification_bound_ms` under `[landing]`",
         "set `timeout_seconds` in the repository's `.temper/hooks/config.toml` under `[deliver]` and `[finish]`",
         "The deployment's `forge.hook_timeout_max_ms` caps hooks",
         "`forge.live_copies_per_person`, the deployment's cap",
-        "Neither goes in `project-landing`",
-        "`\"wait\": \"landed\"`",
+        "Neither goes in `.temper/landing.toml`",
+        "`wait = \"landed\"`",
         "a change ends at its landing and its tiers judge it later",
         "`change show TASK --until landed` for such a change",
         "finding blamed on the landing and goal behind it",

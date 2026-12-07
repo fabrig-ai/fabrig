@@ -80,54 +80,20 @@ fn the_turn_landing_documents_check_as_their_shapes() {
 }
 
 #[test]
-fn the_turn_landing_settings_select_turn_two_and_its_blocking_gate() {
-    use jig_client::contract::{Setting, SettingEdit, SettingValue};
-    use temper_engine_domain_forge::settings;
-    let bytes = std::fs::read(root().join("files/landing.json")).expect("landing settings");
-    let items = temper_client_tools::jig::settings_file::decode(&bytes, &temper_client_tools::limits::tools())
-        .expect("checked settings file");
-    assert_eq!(items.len(), 2);
-    for (item, kind) in items.iter().zip([4, 5]) {
-        assert_eq!(item.setting, Setting::Application { kind, scope: 1, number: 1 });
-        let SettingEdit::Set(set) = &item.edit else { panic!("set value") };
-        let SettingValue::Application(bytes) = &set.value else { panic!("application setting") };
-        let decoded = temper_engine_smith::kinds::decode(
-            kind,
-            bytes,
-            &temper_engine_smith::kinds::Bounds { segments: 8, segment_bytes: 64, gates: 4, approvals: 4 },
-        )
-        .expect("landing value");
-        match decoded.value {
-            settings::Value::Landing(landing) => {
-                assert_eq!(landing.by, temper_engine_domain_forge_change::Way::Turn);
-                assert_eq!(landing.batch, 2);
-            }
-            settings::Value::Gates(gates) => {
-                let [repository] = gates.repositories.as_ref() else { panic!("one repository's gate") };
-                assert_eq!((repository.repository.forge, repository.repository.repository), (1, 1));
-                let [gate] = repository.gates.as_ref() else { panic!("one gate") };
-                assert_eq!(gate.name.as_ref(), b"gate");
-                assert_eq!(gate.workflow.as_ref(), b"gate.yml");
-                assert!(gate.blocking);
-            }
-            settings::Value::AgentFigures(_)
-            | settings::Value::StatusAgent(_)
-            | settings::Value::Welcome(_)
-            | settings::Value::Rule(_)
-            | settings::Value::Charter(_)
-            | settings::Value::Questions(_)
-            | settings::Value::Ways
-            | settings::Value::Classes(_)
-            | settings::Value::Limits(_)
-            | settings::Value::CharterWords(_)
-            | settings::Value::ProjectWords
-            | settings::Value::Goal(_)
-            | settings::Value::Follow(_)
-            | settings::Value::Dependency(_)
-            | settings::Value::ProjectAreas(_)
-            | settings::Value::ProjectTriager(_) => panic!("kinds 4 and 5"),
-        }
-    }
+fn the_turn_landing_files_select_turn_two_and_its_blocking_gate() {
+    use temper_protocol_temper_dir::{read_ci, read_landing_file};
+
+    let directory = root().join("files/.temper");
+    let bytes = std::fs::read(directory.join("landing.toml")).expect("landing file");
+    let file = read_landing_file(&bytes).expect("checked landing file");
+    assert_eq!(file.landing.by, temper_engine_domain_forge_change::Way::Turn);
+    assert_eq!(file.landing.batch, 2);
+    let bytes = std::fs::read(directory.join("ci.toml")).expect("CI file");
+    let file = read_ci(&bytes).expect("checked CI file");
+    let [gate] = file.gates.as_ref() else { panic!("one gate") };
+    assert_eq!(gate.name.as_ref(), b"gate");
+    assert_eq!(gate.workflow.as_ref(), b"gate.yml");
+    assert!(gate.blocking);
 }
 
 #[test]

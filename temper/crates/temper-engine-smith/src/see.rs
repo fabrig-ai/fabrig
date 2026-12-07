@@ -102,16 +102,26 @@ pub fn see_answer(
                 }
                 return refused(line, NO_SETTING, max_bytes);
             }
-            crate::settings::settings_whole(
-                &settings.answer,
-                settings.requested,
-                catalogue,
-                settings.application.as_ref(),
-                &settings.repositories,
-                &settings.people,
-                &settings.forge_people,
-                &settings.offer,
-            )
+            if let jig_domain_core::SettingsAnswer::Setting(document) = &settings.answer
+                && let jig_domain_core::settings::Setting::Application { kind: 2, scope, number } = document.setting
+                && let Some(temper_engine_domain_forge::settings::SizedValue {
+                    value: temper_engine_domain_forge::settings::Value::Rule(rule),
+                    ..
+                }) = &settings.application
+            {
+                Ok(landing_rule_text(scope, number, rule, None))
+            } else {
+                crate::settings::settings_whole(
+                    &settings.answer,
+                    settings.requested,
+                    catalogue,
+                    settings.application.as_ref(),
+                    &settings.repositories,
+                    &settings.people,
+                    &settings.forge_people,
+                    &settings.offer,
+                )
+            }
         }
         SeeAnswer::Call { tool, answer } => {
             let (text, error) = crate::answer_for_tool(
@@ -129,7 +139,9 @@ pub fn see_answer(
         SeeAnswer::Page { name } => page_text(name),
         SeeAnswer::Search { words } => search_text(words),
         SeeAnswer::Landing(landing) => landing_text(landing),
-        SeeAnswer::LandingRule { rule, commit } => Ok(landing_rule_text(rule, commit)),
+        SeeAnswer::LandingRule { rule, commit } => {
+            Ok(landing_rule_text(rule.scope, rule.number, &rule.rule, Some(commit)))
+        }
         SeeAnswer::Gates(repository) => gates_text(repository),
         SeeAnswer::Areas(areas) => match areas_text(areas) {
             Ok(text) => Ok(text),
@@ -384,24 +396,31 @@ fn landing_text(landing: &engine::SeeLanding) -> Result<Box<[u8]>, &'static [u8]
 }
 
 fn landing_rule_text(
-    rule: &temper_engine_domain_forge::settings::Held,
-    commit: &skein_forge::api::Commit,
+    scope: u32,
+    number: u32,
+    rule: &temper_engine_domain_forge::settings::LandingRule,
+    commit: Option<&skein_forge::api::Commit>,
 ) -> Box<[u8]> {
     use settings_form::{Limits, Text, render, view};
     use temper_engine_domain_forge::settings::Value;
 
-    let setting = view::Setting::Application { kind: 2, scope: rule.scope, number: rule.number };
-    let value = view::SettingValue::Application(crate::kinds::encode(&Value::Rule(rule.rule.clone())));
-    let hex = engine::commit_text(commit);
-    let source = join(&[b", from .temper/landing.toml at ", hex.get(..12).expect("commit has twelve digits"), b"\n"]);
+    let setting = view::Setting::Application { kind: 1, scope: 0, number };
+    let value = view::SettingValue::Application(crate::kinds::encode(&Value::Rule(rule.clone())));
+    let number = Decimal::of(u64::from(number));
+    let project = Decimal::of(u64::from(scope));
+    let source = if let Some(commit) = commit {
+        let hex = engine::commit_text(commit);
+        join(&[b", from .temper/landing.toml at ", hex.get(..12).expect("commit has twelve digits"), b"\n"])
+    } else {
+        b", from stock\n".as_slice().into()
+    };
+    let header = join(&[b"landing-rule ", number.as_bytes(), b" --project ", project.as_bytes(), &source]);
     let limits = Limits::standard();
     let mut measure = Text::measure();
-    render::setting_text(setting, &mut measure);
-    measure.put(&source);
+    measure.put(&header);
     render::named_value_text(setting, &value, None, &limits, &mut measure);
     let mut out = Text::writing_exact(measure);
-    render::setting_text(setting, &mut out);
-    out.put(&source);
+    out.put(&header);
     render::named_value_text(setting, &value, None, &limits, &mut out);
     out.finish()
 }
@@ -497,11 +516,6 @@ fn gates_text(gates: &engine::SeeGates) -> Result<Box<[u8]>, &'static [u8]> {
             parts
                 .push(join(&[b"from .temper/ci.toml at ", hex.get(..12).expect("commit has twelve digits"), b"\n"]))
                 .expect("CI file source");
-        }
-        engine::SeeChecks::Settings(file) => {
-            parts.push(b"\n.temper/ci.toml to propose:\n```toml\n".as_slice().into()).expect("CI file heading");
-            parts.push(file.clone()).expect("admitted CI file");
-            parts.push(b"```\n\n".as_slice().into()).expect("CI file end");
         }
         engine::SeeChecks::None => {}
     }

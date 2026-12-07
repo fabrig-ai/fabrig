@@ -12,12 +12,9 @@ use jig_domain_core::{effects::connector, settings::application};
 use skein_lib::Env;
 use temper_client_protocol_wire::v1::Record as CodecRecord;
 use temper_engine_domain_forge::{self as forge, settings};
-use temper_engine_step_kit::project_kinds::{
-    CI_COMMIT, CI_REPOSITORY, KIND_LANDING, LANDING_NUMBER, PROJECT, PROJECT_RULE, PROJECT_RULES, REFUSED_CI_COMMIT,
-    RULE, RULE_BYTES, changed_landing_kinds, home_revision, landing_file_revision, landing_item, landing_kind_row,
-    project_rule_value, rule, seed_landing_kinds, sized_landing, stored_queue,
-};
+use temper_engine_step_kit::project_kinds::{CI_REPOSITORY, PROJECT, RULE, RULE_BYTES, home_revision, rule};
 
+const EDITED_RULE: u32 = RULE + 1;
 const PROPOSAL: u64 = 7;
 const WITHDRAWN_PROPOSAL: u64 = 8;
 const CHARTERS: u32 = 8;
@@ -49,12 +46,12 @@ fn root_with_config(config: crate::Config, mut limits: RootLimits) -> (Domain, E
     (domain, env)
 }
 
-fn project_rule(edit: application::Edit) -> application::Item {
-    application::Item { kind: 2, scope: PROJECT, number: RULE, edit }
+fn deployment_rule(edit: application::Edit) -> application::Item {
+    application::Item { kind: 1, scope: 0, number: EDITED_RULE, edit }
 }
 
 fn values(value: settings::SizedValue) -> Box<[KindValue]> {
-    Box::new([KindValue { kind: 2, scope: PROJECT, number: RULE, value }])
+    Box::new([KindValue { kind: 1, scope: 0, number: EDITED_RULE, value }])
 }
 
 fn ask(domain: &mut Domain, env: &Env<RootLimits>, decision: &mut Decision, ask: jig_domain_contract::settings::Ask) {
@@ -170,7 +167,7 @@ fn answer(domain: &mut Domain) -> Box<[connector::Judged]> {
     judged
 }
 
-fn keep_project_rule(domain: &mut Domain, env: &Env<RootLimits>) -> Decision {
+fn keep_deployment_rule(domain: &mut Domain, env: &Env<RootLimits>) -> Decision {
     domain.kinds = values(rule(false));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     ask(
@@ -181,7 +178,7 @@ fn keep_project_rule(domain: &mut Domain, env: &Env<RootLimits>) -> Decision {
             facts: facts(domain),
             revision: 2,
             proposal: None,
-            items: Box::new([project_rule(application::Edit::Set(Box::default()))]),
+            items: Box::new([deployment_rule(application::Edit::Set(Box::default()))]),
         },
     );
     decision
@@ -291,7 +288,7 @@ fn committed_writes(domain: &mut Domain, env: &Env<RootLimits>, decision: Decisi
 fn saved(slot: settings::SettingSlot, edit: settings::Edit) -> Write {
     Write::Save(Record::Forge {
         row: Box::new(forge::Stored::Setting(settings::SettingRow {
-            key: settings::SettingKey { kind: 2, scope: PROJECT, number: RULE, slot },
+            key: settings::SettingKey { kind: 1, scope: 0, number: EDITED_RULE, slot },
             edit,
         })),
     })
@@ -302,7 +299,7 @@ fn a_judge_ask_is_answered_in_the_same_step() {
     let (mut domain, env) = root();
     domain.kinds = values(rule(false));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    judge(&mut domain, &env, &mut decision, None, Box::new([project_rule(application::Edit::Set(Box::default()))]));
+    judge(&mut domain, &env, &mut decision, None, Box::new([deployment_rule(application::Edit::Set(Box::default()))]));
     assert_eq!(
         answer(&mut domain).as_ref(),
         &[connector::Judged::Accept { size: RULE_BYTES, charters: Box::default() }]
@@ -387,8 +384,8 @@ fn a_set_without_its_typed_value_is_refused_as_another_kind() {
     // None of kind, scope and number can substitute for another item's value.
     domain.kinds = Box::new([
         KindValue { kind: 1, scope: PROJECT, number: RULE, value: rule(false) },
-        KindValue { kind: 2, scope: PROJECT + 1, number: RULE, value: rule(false) },
-        KindValue { kind: 2, scope: PROJECT, number: RULE + 1, value: rule(false) },
+        KindValue { kind: 1, scope: PROJECT + 1, number: EDITED_RULE, value: rule(false) },
+        KindValue { kind: 1, scope: 0, number: EDITED_RULE + 1, value: rule(false) },
     ]);
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     judge(
@@ -396,7 +393,7 @@ fn a_set_without_its_typed_value_is_refused_as_another_kind() {
         &env,
         &mut decision,
         None,
-        Box::new([project_rule(application::Edit::Set(b"opaque bytes".as_slice().into()))]),
+        Box::new([deployment_rule(application::Edit::Set(b"opaque bytes".as_slice().into()))]),
     );
     assert_eq!(answer(&mut domain).as_ref(), &[connector::Judged::Refuse { why: settings::Refusal::Value.words() }]);
 }
@@ -404,10 +401,10 @@ fn a_set_without_its_typed_value_is_refused_as_another_kind() {
 #[test]
 fn a_keep_ask_writes_the_forges_rows() {
     let (mut domain, env) = root();
-    let decision = keep_project_rule(&mut domain, &env);
+    let decision = keep_deployment_rule(&mut domain, &env);
     let writes = committed_writes(&mut domain, &env, decision);
     assert!(writes.contains(&saved(settings::SettingSlot::Change, settings::Edit::Set(rule(false)))));
-    assert_eq!(domain.forge.setting(2, PROJECT, RULE), Some(&rule(false)));
+    assert_eq!(domain.forge.setting(1, 0, EDITED_RULE), Some(&rule(false)));
     assert!(domain.kinds.is_empty());
 }
 
@@ -418,7 +415,7 @@ fn a_proposal_is_kept_judged_from_its_kept_values_and_dropped() {
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     // Set, Remove and Reset stay in the connector's item order.
     let items = Box::new([
-        project_rule(application::Edit::Set(Box::default())),
+        deployment_rule(application::Edit::Set(Box::default())),
         application::Item { kind: 1, scope: 0, number: RULE, edit: application::Edit::Remove },
         application::Item { kind: 3, scope: 0, number: 1, edit: application::Edit::Reset },
     ]);
@@ -451,9 +448,9 @@ fn a_proposal_is_kept_judged_from_its_kept_values_and_dropped() {
     let writes = committed_writes(&mut domain, &env, decision);
     assert!(writes.contains(&saved(settings::SettingSlot::Change, settings::Edit::Set(rule(false)))));
     assert!(writes.contains(&Write::Erase(Key::Forge(forge::Key::Setting(settings::SettingKey {
-        kind: 2,
-        scope: PROJECT,
-        number: RULE,
+        kind: 1,
+        scope: 0,
+        number: EDITED_RULE,
         slot: settings::SettingSlot::Proposal(PROPOSAL),
     })))));
     assert!(domain.forge.proposal_settings(PROPOSAL).is_empty());
@@ -465,7 +462,7 @@ fn a_proposal_is_kept_judged_from_its_kept_values_and_dropped() {
         &mut decision,
         jig_domain_contract::settings::Ask::KeepProposal {
             proposal: WITHDRAWN_PROPOSAL,
-            items: Box::new([project_rule(application::Edit::Set(Box::default()))]),
+            items: Box::new([deployment_rule(application::Edit::Set(Box::default()))]),
         },
     );
     committed_writes(&mut domain, &env, decision);
@@ -478,13 +475,13 @@ fn a_proposal_is_kept_judged_from_its_kept_values_and_dropped() {
     );
     let writes = committed_writes(&mut domain, &env, decision);
     assert!(writes.contains(&Write::Erase(Key::Forge(forge::Key::Setting(settings::SettingKey {
-        kind: 2,
-        scope: PROJECT,
-        number: RULE,
+        kind: 1,
+        scope: 0,
+        number: EDITED_RULE,
         slot: settings::SettingSlot::Proposal(WITHDRAWN_PROPOSAL),
     })))));
     assert!(domain.forge.proposal_settings(WITHDRAWN_PROPOSAL).is_empty());
-    assert_eq!(domain.forge.setting(2, PROJECT, RULE), Some(&rule(false)));
+    assert_eq!(domain.forge.setting(1, 0, EDITED_RULE), Some(&rule(false)));
 }
 
 #[test]
@@ -492,7 +489,7 @@ fn a_restore_ask_reaches_the_forge_and_its_answer_reaches_the_core() {
     let (mut domain, env) = root();
     let forge_env = crate::translate::environment_forge(&env);
     let previous = [
-        settings::Asked { kind: 2, scope: PROJECT, number: RULE, edit: settings::Edit::Set(rule(false)) },
+        settings::Asked { kind: 1, scope: 0, number: EDITED_RULE, edit: settings::Edit::Set(rule(false)) },
         settings::Asked { kind: 3, scope: 0, number: 1, edit: settings::Edit::Set(charter(6)) },
     ];
     let current = [
@@ -510,8 +507,8 @@ fn a_restore_ask_reaches_the_forge_and_its_answer_reaches_the_core() {
         RESTORE_OWNER,
         Box::new([
             restored(3, 0, 1, application::RestoredEdit::Set { revision: 3 }),
-            restored(2, PROJECT, RULE + 1, application::RestoredEdit::Set { revision: 3 }),
-            restored(2, PROJECT, RULE, application::RestoredEdit::Set { revision: 3 }),
+            restored(1, 0, EDITED_RULE + 1, application::RestoredEdit::Set { revision: 3 }),
+            restored(1, 0, EDITED_RULE, application::RestoredEdit::Set { revision: 3 }),
             restored(1, 0, RULE, application::RestoredEdit::Remove),
             restored(3, 0, 2, application::RestoredEdit::Reset),
         ]),
@@ -536,7 +533,7 @@ fn a_restore_ask_reaches_the_forge_and_its_answer_reaches_the_core() {
             row: Box::new(forge::Stored::Setting(settings::SettingRow { key: *key, edit: edit.clone() })),
         })));
     }
-    assert_eq!(domain.forge.setting(2, PROJECT, RULE), Some(&rule(true)));
+    assert_eq!(domain.forge.setting(1, 0, EDITED_RULE), Some(&rule(true)));
     assert_eq!(domain.forge.charters(), forge::ForgeCharters { change: 2, review: 4 });
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     judge(
@@ -544,7 +541,7 @@ fn a_restore_ask_reaches_the_forge_and_its_answer_reaches_the_core() {
         &env,
         &mut decision,
         Some(PROPOSAL),
-        Box::new([project_rule(application::Edit::Set(Box::default()))]),
+        Box::new([deployment_rule(application::Edit::Set(Box::default()))]),
     );
     assert_eq!(
         answer(&mut domain).as_ref(),
@@ -561,7 +558,7 @@ fn a_forget_ask_erases_only_older_replaced_rows_in_the_roots_decision() {
             &forge_env,
             revision,
             None,
-            &[settings::Asked { kind: 2, scope: PROJECT, number: RULE, edit: settings::Edit::Set(value) }],
+            &[settings::Asked { kind: 1, scope: 0, number: EDITED_RULE, edit: settings::Edit::Set(value) }],
             &mut Queue::uncapped(),
         );
     }
@@ -569,7 +566,7 @@ fn a_forget_ask_erases_only_older_replaced_rows_in_the_roots_decision() {
     ask(&mut domain, &env, &mut decision, jig_domain_contract::settings::Ask::ForgetReplaced { before: 3 });
     let writes = committed_writes(&mut domain, &env, decision);
     let setting_key =
-        settings::SettingKey { kind: 2, scope: PROJECT, number: RULE, slot: settings::SettingSlot::Replaced(2) };
+        settings::SettingKey { kind: 1, scope: 0, number: EDITED_RULE, slot: settings::SettingSlot::Replaced(2) };
     assert!(writes.contains(&Write::Erase(Key::Forge(forge::Key::Setting(setting_key)))));
     assert!(!writes.contains(&Write::Erase(Key::Forge(forge::Key::Setting(settings::SettingKey {
         slot: settings::SettingSlot::Replaced(3),
@@ -582,8 +579,8 @@ fn a_forget_ask_erases_only_older_replaced_rows_in_the_roots_decision() {
         &mut decision,
         OWNER,
         Box::new([
-            restored(2, PROJECT, RULE, application::RestoredEdit::Set { revision: 2 }),
-            restored(2, PROJECT, RULE, application::RestoredEdit::Set { revision: 3 }),
+            restored(1, 0, EDITED_RULE, application::RestoredEdit::Set { revision: 2 }),
+            restored(1, 0, EDITED_RULE, application::RestoredEdit::Set { revision: 3 }),
         ]),
     );
     let judged = restored_answer(&mut domain, OWNER);
@@ -594,7 +591,7 @@ fn a_forget_ask_erases_only_older_replaced_rows_in_the_roots_decision() {
             connector::Judged::Accept { size: RULE_BYTES, charters: Box::default() },
         ]
     );
-    assert_eq!(domain.forge.setting(2, PROJECT, RULE), Some(&rule(true)));
+    assert_eq!(domain.forge.setting(1, 0, EDITED_RULE), Some(&rule(true)));
 }
 
 pub(super) fn connector_restore_config(limits: &RootLimits, declared: bool) -> crate::Config {
@@ -809,11 +806,7 @@ fn a_worlds_rule_reaches_the_forge_as_a_default() {
         gates: Box::new([crate::Gate { number: 1, blocking: true, freshness: crate::Freshness::Clean }]),
         approvals: Box::new([crate::Approval { role: 0, people: 1, freshness: crate::Freshness::Exact }]),
     }]);
-    let mut projects = skein_lib::Map::with_capacity(1);
-    let mut project = deployment.clone();
-    project[0].sets = Box::new([3, 1]);
-    projects.insert(PROJECT, project.as_slice().into()).unwrap();
-    config.kinds_stock = crate::landing_stock(deployment.as_slice(), &projects, 1, 4);
+    config.kinds_stock = crate::landing_stock(deployment.as_slice(), &skein_lib::Map::with_capacity(0), 1, 4);
     for item in &mut config.kinds_stock {
         if item.kind == 3 {
             item.value.size = CHARTER_BYTES;
@@ -851,10 +844,7 @@ fn a_worlds_rule_reaches_the_forge_as_a_default() {
         }),
     };
     assert_eq!(domain.forge.setting(1, 0, 1), Some(&expected));
-    let settings::Value::Rule(mut project) = expected.value.clone() else { panic!("rule fixture") };
-    project.sets = Box::new([3, 1]);
-    let expected_project = settings::SizedValue { size: 0, value: settings::Value::Rule(project) };
-    assert_eq!(domain.forge.setting(2, PROJECT, 1), Some(&expected_project));
+    assert_eq!(domain.forge.landing_rules(PROJECT).last().unwrap().rule, settings::stock_project_rule());
     assert_eq!(
         domain.forge.setting(3, 0, 1),
         Some(&settings::SizedValue { size: CHARTER_BYTES, value: settings::Value::Charter(1) })
@@ -1080,7 +1070,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             &crate::translate::environment_forge(&env),
             u64::from(revision),
             None,
-            &[settings::Asked { kind: 6, scope: PROJECT, number: 1, edit: settings::Edit::Set(stored_questions()) }],
+            &[settings::Asked { kind: 13, scope: PROJECT, number: 1, edit: settings::Edit::Set(dependency_setting()) }],
             &mut Queue::uncapped(),
         );
         let record = s::Revision {
@@ -1088,10 +1078,10 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             items: Box::new([]),
             applications: if has_value {
                 Box::from([a::RevisionRecorded {
-                    kind: 6,
+                    kind: 13,
                     scope: PROJECT,
                     number: 1,
-                    edit: a::SizedEdit::Set { size: 1 },
+                    edit: a::SizedEdit::Set { size: 4 },
                     replaced: a::Replaced::NotOffered,
                 }])
             } else {
@@ -1104,7 +1094,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
                 &env,
                 READ_SIGN_IN,
                 ApplicationScope::Project(PROJECT),
-                crate::ForgeRead::RevisionSetting { kind: 6, scope: PROJECT, number: 1, revision },
+                crate::ForgeRead::RevisionSetting { kind: 13, scope: PROJECT, number: 1, revision },
                 Some(&record),
             ),
             Delivery::ForgeRead {
@@ -1114,7 +1104,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
                     combine_from: None,
                     stock: None,
                     files: Box::default(),
-                    value: if has_value { Some(Box::new(stored_questions())) } else { None },
+                    value: if has_value { Some(Box::new(dependency_setting())) } else { None },
                     revision: Some(revision),
                 },
             }
@@ -1132,10 +1122,10 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     use jig_domain_people::{self as people, ApplicationScope};
     let mut config = resume_fixture::config(7);
     config.core.kinds = Box::new([
-        Kind { number: 2, scope: KindScope::Project, connector: 0, value_bytes: 4096, per_scope: 1, charters: 0 },
-        Kind { number: 4, scope: KindScope::Project, connector: 0, value_bytes: 4096, per_scope: 1, charters: 0 },
+        Kind { number: 1, scope: KindScope::Deployment, connector: 0, value_bytes: 4096, per_scope: 1, charters: 0 },
+        Kind { number: 9, scope: KindScope::Deployment, connector: 0, value_bytes: 4096, per_scope: 1, charters: 0 },
     ]);
-    config.kinds_stock = Box::new([settings::Stock { kind: 2, scope: PROJECT, number: 1, value: rule(true) }]);
+    config.kinds_stock = Box::new([settings::Stock { kind: 1, scope: 0, number: 1, value: rule(true) }]);
     let identity = config.core.owners[0].identity.clone();
     let limits = resume_fixture::limits();
     let mut domain = Domain::new(config, &limits).unwrap();
@@ -1154,8 +1144,8 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     ) else {
         panic!("the configured owner signs in")
     };
-    let setting = s::Setting::Application { kind: 2, scope: PROJECT, number: 1 };
-    let query = crate::ForgeRead::Setting { kind: 2, scope: PROJECT, number: 1 };
+    let setting = s::Setting::Application { kind: 1, scope: 0, number: 1 };
+    let query = crate::ForgeRead::Setting { kind: 1, scope: 0, number: 1 };
     let read = |domain: &mut Domain, expected, revision| {
         let inventory = jig_domain_core::documents::settings_inventory(test_access::core(&domain.engine));
         let mut found = None;
@@ -1164,9 +1154,9 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
                 found = Some(line);
             }
         }
-        assert_eq!(found.expect("project rule inventory line").last, revision);
+        assert_eq!(found.expect("deployment rule inventory line").last, revision);
         assert_eq!(
-            read_forge(domain, &env, sign_in, ApplicationScope::Project(PROJECT), query.clone()),
+            read_forge(domain, &env, sign_in, ApplicationScope::Deployment, query.clone()),
             Delivery::ForgeRead {
                 reply: READ_REPLY,
                 answer: crate::ForgeReadAnswer::Setting {
@@ -1184,16 +1174,19 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     read(&mut domain, Some(Box::new(rule(true))), None);
     let changed = rule(false);
     for (key, kind, edit, expected, revision) in [
-        (1, 2, settings::Edit::Set(changed.clone()), Some(Box::new(changed.clone())), Some(2)),
+        (1, 1, settings::Edit::Set(changed.clone()), Some(Box::new(changed.clone())), Some(2)),
         (
             2,
-            4,
-            settings::Edit::Set(sized_landing(settings::Value::Landing(settings::ProjectLanding::default()))),
+            9,
+            settings::Edit::Set(settings::SizedValue {
+                size: 5,
+                value: settings::Value::CharterWords(b"guide".as_slice().into()),
+            }),
             Some(Box::new(changed)),
             Some(2),
         ),
-        (3, 2, settings::Edit::Remove, None, Some(4)),
-        (4, 2, settings::Edit::Reset, Some(Box::new(rule(true))), None),
+        (3, 1, settings::Edit::Remove, None, Some(4)),
+        (4, 1, settings::Edit::Reset, Some(Box::new(rule(true))), None),
     ] {
         let core_edit = match &edit {
             settings::Edit::Set(_) => s::Edit::Set(s::Value::Application(Box::new([]))),
@@ -1201,7 +1194,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
             settings::Edit::Reset => s::Edit::Reset,
         };
         let kinds = match edit {
-            settings::Edit::Set(value) => Box::from([KindValue { kind, scope: PROJECT, number: 1, value }]),
+            settings::Edit::Set(value) => Box::from([KindValue { kind, scope: 0, number: 1, value }]),
             settings::Edit::Remove | settings::Edit::Reset => Box::from([]),
         };
         let against = test_access::core(&domain.engine).settings.current().newest();
@@ -1210,7 +1203,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
                 let change = Box::new(s::Change {
                     against,
                     items: Box::new([s::Item {
-                        setting: s::Setting::Application { kind, scope: PROJECT, number: 1 },
+                        setting: s::Setting::Application { kind, scope: 0, number: 1 },
                         edit: core_edit,
                     }]),
                     running: s::Running::Stays,
@@ -1241,7 +1234,7 @@ fn forge_proposal_reads_use_the_deployment_unique_key_and_preserve_edits() {
     use jig_domain_people::{ApplicationScope, Role};
     let (mut domain, env) = reader(Some(Role::Member));
     let items = [
-        settings::Asked { kind: 2, scope: PROJECT, number: RULE, edit: settings::Edit::Set(rule(false)) },
+        settings::Asked { kind: 1, scope: 0, number: EDITED_RULE, edit: settings::Edit::Set(rule(false)) },
         settings::Asked { kind: 1, scope: 0, number: RULE, edit: settings::Edit::Remove },
         settings::Asked { kind: 3, scope: 0, number: 1, edit: settings::Edit::Reset },
     ];
@@ -1286,16 +1279,14 @@ fn a_proposals_items_say_whether_an_approval_covers_an_owned_forgejo() {
     use jig_domain_people::{ApplicationScope, Role};
     // Kind, scope, mode, enforcing, approval, coverage, branch pattern, set, writable, expected.
     for (kind, scope, mode, enforce, approval, covers, branch, set, writable, expected) in [
-        (2, PROJECT, Owned, true, true, true, false, true, true, true),
-        (2, PROJECT, Connected, true, true, true, false, true, true, false),
-        (2, PROJECT, Owned, false, true, true, false, true, true, false),
-        (2, PROJECT, Owned, true, false, true, false, true, true, false),
-        (2, PROJECT, Owned, true, true, false, false, true, true, false),
-        (2, PROJECT, Owned, true, true, true, false, false, true, false),
-        (2, PROJECT, Owned, true, true, true, false, true, false, false),
-        (2, PROJECT + 1, Owned, true, true, true, false, true, true, false),
         (1, 0, Owned, true, true, true, false, true, true, true),
-        (2, PROJECT, Owned, true, true, true, true, true, true, true),
+        (1, 0, Connected, true, true, true, false, true, true, false),
+        (1, 0, Owned, false, true, true, false, true, true, false),
+        (1, 0, Owned, true, false, true, false, true, true, false),
+        (1, 0, Owned, true, true, false, false, true, true, false),
+        (1, 0, Owned, true, true, true, false, false, true, false),
+        (1, 0, Owned, true, true, true, false, true, false, false),
+        (2, PROJECT, Owned, true, true, true, true, true, true, false),
     ] {
         let (mut reader, _) = reader(Some(Role::Member));
         let mut config = resume_fixture::config(7);
@@ -1348,7 +1339,7 @@ fn a_proposals_items_say_whether_an_approval_covers_an_owned_forgejo() {
         else {
             panic!("proposal items answer")
         };
-        assert_eq!(items.len(), 1);
+        assert_eq!(items.len(), usize::from(kind == 1));
         assert_eq!(
             owned_approval, expected,
             "kind {kind}, scope {scope}, mode {mode:?}, enforce {enforce}, approval {approval}, covers {covers}, set {set}, writable {writable}"
@@ -1382,7 +1373,7 @@ fn forge_reads_refuse_the_same_missing_membership_and_sign_in_as_settings() {
 fn forge_reads_wait_for_the_preceding_settings_commit() {
     use jig_domain_people::{ApplicationScope, Role};
     let (mut domain, env) = reader(Some(Role::Observer));
-    let decision = keep_project_rule(&mut domain, &env);
+    let decision = keep_deployment_rule(&mut domain, &env);
     let mut out = Queue::uncapped();
     crate::domain::close(&mut domain, &env, decision, &mut out);
     crate::domain::send_commit(&mut domain, &mut out);
@@ -1396,7 +1387,7 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
             reply: READ_REPLY,
             sign_in: READ_SIGN_IN,
             scope: ApplicationScope::Deployment,
-            query: crate::ForgeRead::Setting { kind: 2, scope: PROJECT, number: RULE },
+            query: crate::ForgeRead::Setting { kind: 1, scope: 0, number: EDITED_RULE },
         }),
     )
     .unwrap();
@@ -1422,8 +1413,8 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
     assert!(out.is_empty());
 }
 
-fn stored_questions() -> settings::SizedValue {
-    settings::SizedValue { value: settings::Value::Questions(temper_engine_domain_forge_change::Route::None), size: 1 }
+fn dependency_setting() -> settings::SizedValue {
+    settings::SizedValue { size: 4, value: settings::Value::Dependency(settings::Dependency { project: 2 }) }
 }
 
 fn keep_then_remove(
@@ -1477,7 +1468,7 @@ fn a_restore_refuses_a_retired_project_setting() {
 fn a_project_reads_its_own_kinds_with_a_role_there() {
     use jig_domain_core::reads::{Answer, Why};
     use jig_domain_people::{ApplicationScope, DEPLOYMENT, Role};
-    for kind in [2, 6, 12, 13, 14, 15, 23] {
+    for kind in [12, 13, 14, 15, 23] {
         for (role, membership, scope, query_scope, good) in [
             (Some(Role::Member), PROJECT, ApplicationScope::Project(PROJECT), PROJECT, true),
             (None, PROJECT, ApplicationScope::Project(PROJECT), PROJECT, false),
@@ -1488,11 +1479,6 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
         ] {
             let (mut domain, env) = reader_in(role, membership);
             let value = match kind {
-                2 => rule(false),
-                6 => settings::SizedValue {
-                    value: settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
-                    size: 1,
-                },
                 13 => settings::SizedValue {
                     value: settings::Value::Dependency(settings::Dependency { project: 2 }),
                     size: 4,
@@ -2063,7 +2049,7 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
 #[test]
 fn restoring_a_retired_setting_names_it_and_keeps_current_settings() {
     for (kind, scope, number, words) in [
-        (6, 2, 1, b"project-questions 2: retired stored setting".as_slice()),
+        (6, 2, 1, b"questions always go up".as_slice()),
         (3, 0, 3, b"forge-charter 3: retired stored setting".as_slice()),
     ] {
         let (mut domain, env) = root();
@@ -2275,273 +2261,17 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
     }
 }
 
-fn judge_landing_value(
-    domain: &mut Domain,
-    env: &Env<RootLimits>,
-    kind: u32,
-    scope: u32,
-    value: settings::Value,
-) -> connector::Judged {
-    domain.kinds = Box::new([KindValue { kind, scope, number: 1, value: sized_landing(value) }]);
-    judge_landing_item(
-        domain,
-        env,
-        None,
-        application::Item { kind, scope, number: 1, edit: application::Edit::Set(Box::new([])) },
-    )
-}
-
-fn judge_landing_item(
-    domain: &mut Domain,
-    env: &Env<RootLimits>,
-    proposal: Option<u64>,
-    item: application::Item,
-) -> connector::Judged {
-    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    judge(domain, env, &mut decision, proposal, Box::new([item]));
-    let answer = answer(domain)[0].clone();
-    crate::domain::close(domain, env, decision, &mut Queue::uncapped());
-    answer
-}
-#[test]
-fn temper_dir_sign_off_is_accepted_on_every_forge() {
-    use forge::Mode::{Connected, Fake};
-    use jig_domain_people::Role::Owner;
-    for mode in [Connected, Fake] {
-        let (mut owner, _) = reader_with_identity(Some(Owner), PROJECT, forge::user_key(1, 7));
-        let mut config = resume_fixture::config(7);
-        let first = config.forges.first().unwrap().clone();
-        let second = forge::Configured { number: 2, mode, ..first.clone() };
-        config.forges = Box::new([first, second]);
-        let (mut domain, env) = resume_fixture::root_with_config(config);
-        ::core::mem::swap(
-            &mut test_access::core_mut(&mut domain.engine).people,
-            &mut test_access::core_mut(&mut owner.engine).people,
-        );
-        domain.forge.restore_begin(env.wall);
-        for (number, host) in [(1, b"forge.example".as_slice()), (2, b"second.example")] {
-            let mut repository = owned_repository(number);
-            repository.project = PROJECT;
-            repository.host = host.into();
-            forge::step(
-                &mut domain.forge,
-                &env.with(env.limits.forge),
-                forge::Event::Restore { record: forge::Stored::Repository(repository) },
-                &mut Queue::uncapped(),
-            );
-        }
-        for temper_dir_sign_off in [true, false] {
-            let value = settings::Value::Landing(settings::ProjectLanding {
-                temper_dir_sign_off,
-                ..settings::ProjectLanding::default()
-            });
-            let judged = judge_landing_value(&mut domain, &env, 4, PROJECT, value);
-            let connector::Judged::Accept { .. } = judged else { panic!("{mode:?}: {judged:?}") };
-        }
-        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        judge(
-            &mut domain,
-            &env,
-            &mut decision,
-            None,
-            Box::new([application::Edit::Remove, application::Edit::Reset].map(|edit| application::Item {
-                kind: 4,
-                scope: PROJECT,
-                number: 1,
-                edit,
-            })),
-        );
-        for judgement in &answer(&mut domain) {
-            if let connector::Judged::Refuse { why } = judgement {
-                panic!("removal and reset are good: {why:?}");
-            }
-        }
-        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
-    }
-}
-#[test]
-fn turn_settings_need_the_prepare_jobs_configured_capacity() {
-    for (spec, result, field) in [
-        (16_383, 4_096, Some(b"tasks.spec_bytes".as_slice())),
-        (16_384, 4_095, Some(b"tasks.result_bytes".as_slice())),
-        (16_384, 4_096, None),
-    ] {
-        let (mut domain, env) = root();
-        domain.config.prepare_capacity = (spec, result);
-        domain.config.turn_capacity = None; // This focused case admits the other turn resources.
-        domain.config.prepare_kind = Some(jig_domain_link::JobBound {
-            kind: jig_domain_link::JobKind(1),
-            spec: 16_384,
-            result: 4_096,
-            deadline: skein_lib::Duration::from_secs(60),
-        });
-        let value = settings::Value::Landing(settings::ProjectLanding {
-            by: temper_engine_domain_forge_change::Way::Turn,
-            ..settings::ProjectLanding::default()
-        });
-        let judged = judge_landing_value(&mut domain, &env, 4, PROJECT, value);
-        if let Some(field) = field {
-            let connector::Judged::Refuse { why } = judged else { panic!("short prepare capacity must refuse") };
-            assert!(skein_lib::bytes::find(&why, field).is_some());
-            assert!(skein_lib::bytes::find(&why, b"prepare job kind 1").is_some());
-        } else {
-            let connector::Judged::Accept { .. } = judged else { panic!("valid landing setting accepted") };
-        }
-        let connector::Judged::Accept { .. } = judge_landing_value(
-            &mut domain,
-            &env,
-            4,
-            PROJECT,
-            settings::Value::Landing(settings::ProjectLanding::default()),
-        ) else {
-            panic!("queue needs no prepare")
-        };
-    }
-}
-#[test]
-fn gates_settings_name_a_repository_of_another_project() {
-    for project in [1, 2] {
-        let (mut domain, env) = follow_root();
-        let value = settings::Value::Gates(settings::ProjectGates {
-            repositories: Box::new([forge::RepositoryGates {
-                repository: skein_forge::api::Repository { forge: 1, repository: 12 },
-                gates: Box::new([]),
-                tiers: Box::new([]),
-            }]),
-        });
-        let judged = judge_landing_value(&mut domain, &env, 5, project, value);
-        if project == 1 {
-            let connector::Judged::Refuse { why } = judged else { panic!("repository belongs to project 2") };
-            assert!(skein_lib::bytes::find(&why, b"repository 1/12 is not of project 1").is_some());
-        } else {
-            let connector::Judged::Accept { .. } = judged else { panic!("valid landing setting accepted") };
-        }
-    }
-}
-
-const GATES_KIND: u32 = 5;
-const GATES_NUMBER: u32 = 1;
-const SETTINGS_REPOSITORY: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 22 };
-const FILE_HOLDS_GATES: &[u8] =
-    b"repository org/repo's gates and tiers are in .temper/ci.toml at 0123456789ab: change them by a landing";
-
-fn gates_value(repositories: Box<[forge::RepositoryGates]>) -> settings::SizedValue {
-    sized_landing(settings::Value::Gates(settings::ProjectGates { repositories }))
-}
-
-fn repository_gates(repository: skein_forge::api::Repository, workflow: &[u8]) -> forge::RepositoryGates {
-    forge::RepositoryGates {
-        repository,
-        gates: Box::new([temper_engine_domain_forge_landing::Gate {
-            name: b"test".as_slice().into(),
-            workflow: workflow.into(),
-            ignored: Box::default(),
-            blocking: true,
-            base: false,
-            report: None,
-        }]),
-        tiers: Box::default(),
-    }
-}
-
-fn gates_revision(has_file: bool, refused: bool) -> forge::RepositoryRevision {
-    forge::RepositoryRevision {
-        repository: CI_REPOSITORY,
-        project: PROJECT,
-        number: 1,
-        commit: Some(CI_COMMIT),
-        files: if has_file {
-            Box::new([forge::DotTemperFile {
-                path: b".temper/ci.toml".as_slice().into(),
-                bytes: b"format = 1\n".as_slice().into(),
-            }])
-        } else {
-            Box::default()
-        },
-        observed: if refused { 2 } else { 1 },
-        refused: if refused {
-            Some(forge::DotTemperRefusal {
-                commit: Some(REFUSED_CI_COMMIT),
-                observed: 2,
-                words: b"read refused".as_slice().into(),
-            })
-        } else {
-            None
-        },
-    }
-}
-
-fn gates_root(
-    revision: Option<forge::RepositoryRevision>,
-    stored: Option<settings::SizedValue>,
-) -> (Domain, Env<RootLimits>) {
+fn home_root() -> (Domain, Env<RootLimits>) {
     let (mut domain, env) = root();
-    let forge_env = env.with(env.limits.forge);
     domain.forge.restore_begin(env.wall);
-    let mut out = Queue::uncapped();
-    for provider in [CI_REPOSITORY, SETTINGS_REPOSITORY] {
-        let mut row = owned_repository(provider.forge);
-        row.project = PROJECT;
-        row.home = provider == CI_REPOSITORY;
-        row.provider = provider;
-        if !row.home {
-            row.name = b"other".as_slice().into();
-        }
-        forge::step(
-            &mut domain.forge,
-            &forge_env,
-            forge::Event::Restore { record: forge::Stored::Repository(row) },
-            &mut out,
-        );
-    }
-    if let Some(revision) = revision {
-        let record = forge::Stored::RepositoryRevision(revision);
-        forge::step(&mut domain.forge, &forge_env, forge::Event::Restore { record }, &mut out);
-    }
-    if let Some(value) = stored {
-        let record = forge::Stored::Setting(settings::SettingRow {
-            key: settings::SettingKey {
-                kind: GATES_KIND,
-                scope: PROJECT,
-                number: GATES_NUMBER,
-                slot: settings::SettingSlot::Change,
-            },
-            edit: settings::Edit::Set(value),
-        });
-        forge::step(&mut domain.forge, &forge_env, forge::Event::Restore { record }, &mut out);
-    }
+    let home = forge::Repository {
+        project: PROJECT,
+        home: true,
+        provider: CI_REPOSITORY,
+        ..owned_repository(CI_REPOSITORY.forge)
+    };
+    restore_forge_setting_row(&mut domain, &env, forge::Stored::Repository(home));
     (domain, env)
-}
-
-#[test]
-fn only_current_project_landing_and_gates_reads_carry_the_ways_files() {
-    use jig_domain_people::{ApplicationScope, Role};
-    let (mut domain, env) = ready_reader(
-        crate::route::ways::tests::file_root(),
-        Some(Role::Owner),
-        jig_domain_people::DEPLOYMENT,
-        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
-    );
-    temper_engine_step_kit::temper_dir::file_rows_fixture(&mut domain.forge, &env.with(env.limits.forge), PROJECT);
-    let expected = temper_engine_domain_translate::project_ways::repository_files(&domain.forge, PROJECT);
-    let [first, second, refused_at_start, last_refusal] = expected.as_ref() else { panic!("four files") };
-    assert!(first.taken.is_some());
-    assert!(second.taken.is_some());
-    assert!(refused_at_start.not_taken.is_some() && refused_at_start.taken.is_none());
-    assert!(last_refusal.refused.is_some() && last_refusal.taken.is_some());
-    for kind in [4, 5, 6] {
-        let answer = read_forge(
-            &mut domain,
-            &env,
-            READ_SIGN_IN,
-            ApplicationScope::Deployment,
-            crate::ForgeRead::Setting { kind, scope: PROJECT, number: 1 },
-        );
-        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { files, .. }, .. } = answer else {
-            panic!("project setting read: {answer:?}")
-        };
-        assert_eq!(files.as_ref(), if kind == 6 { &[] } else { expected.as_ref() }, "kind {kind}");
-    }
 }
 
 fn setting_home_revision(
@@ -2578,63 +2308,13 @@ fn restore_forge_setting_row(domain: &mut Domain, env: &Env<RootLimits>, record:
 }
 
 const COMBINE_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 3, commit: [0xab; 32] };
-const WAYS_WITH_COMBINE: &[u8] = b"offer = ['fast']\n[defaults]\ncombine = { other = 'merge' }\n";
-
-#[test]
-fn only_current_landing_settings_show_the_held_combine() {
-    use jig_domain_people::{ApplicationScope, Role};
-    let held = temper_engine_domain_ways::HeldCombine {
-        home: b"org/repo".as_slice().into(),
-        revision: COMBINE_REVISION,
-        main: forge::LandingCombine::Merge,
-        other: forge::LandingCombine::Merge,
-    };
-    for (file, kind, historical, expected) in [
-        (WAYS_WITH_COMBINE, KIND_LANDING, false, Some(&held)),
-        (WAYS_WITH_COMBINE, GATES_KIND, false, None),
-        (WAYS_WITH_COMBINE, KIND_LANDING, true, None),
-        (b"offer = ['fast']\n", KIND_LANDING, false, None),
-    ] {
-        let (mut domain, env) = ready_reader(
-            gates_root(None, None),
-            Some(Role::Owner),
-            jig_domain_people::DEPLOYMENT,
-            jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
-        );
-        let newest = jig_domain_core::test_access::core(&domain.engine).settings.current().newest_head();
-        let record = jig_domain_core::settings::Revision {
-            head: newest.clone(),
-            items: Box::default(),
-            applications: Box::default(),
-        };
-        let query = if historical {
-            crate::ForgeRead::RevisionSetting { kind, scope: PROJECT, number: 1, revision: record.head.number }
-        } else {
-            crate::ForgeRead::Setting { kind, scope: PROJECT, number: 1 }
-        };
-        setting_home_revision(&mut domain, &env, COMBINE_REVISION, b".temper/ways.toml", file);
-        let answer = read_forge_with_revision(
-            &mut domain,
-            &env,
-            READ_SIGN_IN,
-            ApplicationScope::Deployment,
-            query.clone(),
-            Some(&record),
-        );
-        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { combine_from, .. }, .. } = answer else {
-            panic!("project setting read: {answer:?}");
-        };
-        assert_eq!(combine_from.as_deref(), expected, "{query:?}");
-    }
-}
-
 #[test]
 fn only_current_project_areas_show_the_home_file() {
     use jig_domain_people::{ApplicationScope, Role};
     const KIND: u32 = 14;
     const AREAS_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 4, commit: [0xcd; 32] };
     let (mut domain, env) = ready_reader(
-        gates_root(None, None),
+        home_root(),
         Some(Role::Owner),
         jig_domain_people::DEPLOYMENT,
         jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
@@ -2666,7 +2346,7 @@ fn only_current_project_areas_show_the_home_file() {
     for (query, expected) in [
         (latest, Some(&held)),
         (crate::ForgeRead::Setting { kind: KIND, scope: PROJECT, number: 2 }, None),
-        (crate::ForgeRead::Setting { kind: 4, scope: PROJECT, number: 1 }, None),
+        (crate::ForgeRead::Setting { kind: 15, scope: PROJECT, number: 1 }, None),
         (crate::ForgeRead::RevisionSetting { kind: KIND, scope: PROJECT, number: 1, revision: newest.number }, None),
     ] {
         let answer = read_forge_with_revision(
@@ -2685,10 +2365,10 @@ fn only_current_project_areas_show_the_home_file() {
 }
 
 #[test]
-fn only_current_project_landing_gates_and_areas_reads_carry_stock() {
+fn only_current_project_areas_reads_carry_stock() {
     use jig_domain_people::{ApplicationScope, Role};
     let (mut domain, env) = ready_reader(
-        gates_root(None, None),
+        home_root(),
         Some(Role::Owner),
         jig_domain_people::DEPLOYMENT,
         jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
@@ -2697,252 +2377,17 @@ fn only_current_project_landing_gates_and_areas_reads_carry_stock() {
     setting_home_revision(&mut domain, &env, revision, b".temper/ways.toml", b"offer = ['missing']\n");
     let forge::InForce::Stock(cause) = domain.forge.temper_in_force(PROJECT) else { panic!("faulting method") };
     let words = cause.words.clone();
-    for (kind, has_stock) in [(4, true), (5, true), (14, true), (6, false)] {
-        let answer = read_forge(
-            &mut domain,
-            &env,
-            READ_SIGN_IN,
-            ApplicationScope::Deployment,
-            crate::ForgeRead::Setting { kind, scope: PROJECT, number: 1 },
-        );
-        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { stock, .. }, .. } = answer else {
-            panic!("project setting read: {answer:?}")
-        };
-        if has_stock {
-            let stock = stock.expect("stock notice on the setting");
-            assert_eq!((stock.commit, &stock.words), (Some(revision.commit), &words));
-        } else {
-            assert!(stock.is_none(), "kind {kind}");
-        }
-    }
-}
-
-fn gates_item(edit: application::Edit) -> application::Item {
-    application::Item { kind: GATES_KIND, scope: PROJECT, number: GATES_NUMBER, edit }
-}
-
-fn judge_gates_value(
-    domain: &mut Domain,
-    env: &Env<RootLimits>,
-    value: settings::SizedValue,
-    proposal: Option<u64>,
-) -> connector::Judged {
-    judge_setting_value(
-        domain,
-        env,
-        KindValue { kind: GATES_KIND, scope: PROJECT, number: GATES_NUMBER, value },
-        proposal,
-    )
-}
-
-fn judge_setting_value(
-    domain: &mut Domain,
-    env: &Env<RootLimits>,
-    value: KindValue,
-    proposal: Option<u64>,
-) -> connector::Judged {
-    let item = application::Item {
-        kind: value.kind,
-        scope: value.scope,
-        number: value.number,
-        edit: application::Edit::Set(Box::default()),
+    let answer = read_forge(
+        &mut domain,
+        &env,
+        READ_SIGN_IN,
+        ApplicationScope::Deployment,
+        crate::ForgeRead::Setting { kind: 14, scope: PROJECT, number: 1 },
+    );
+    let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { stock: Some(stock), .. }, .. } = answer else {
+        panic!("project areas read: {answer:?}")
     };
-    domain.kinds = Box::new([value]);
-    if let Some(proposal) = proposal {
-        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        ask(
-            domain,
-            env,
-            &mut decision,
-            jig_domain_contract::settings::Ask::KeepProposal { proposal, items: Box::new([item.clone()]) },
-        );
-        committed_writes(domain, env, decision);
-        domain.kinds = Box::default();
-    }
-    judge_landing_item(domain, env, proposal, item)
-}
-
-fn assert_file_holds_gates(proposal: Option<u64>) {
-    let stored = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"old.yml")]));
-    for (stored, refused_read) in [(None, false), (Some(stored), true)] {
-        let (mut domain, env) = gates_root(Some(gates_revision(true, refused_read)), stored);
-        let value = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"new.yml")]));
-        let judged = judge_gates_value(&mut domain, &env, value, proposal);
-        assert_eq!(judged, connector::Judged::Refuse { why: FILE_HOLDS_GATES.into() });
-    }
-}
-
-#[test]
-fn applying_gates_cannot_add_or_change_a_file_held_entry() {
-    assert_file_holds_gates(None);
-}
-
-#[test]
-fn accepting_gates_cannot_add_or_change_a_file_held_entry() {
-    assert_file_holds_gates(Some(PROPOSAL));
-}
-
-#[test]
-fn applying_gates_can_keep_or_remove_a_file_held_entry() {
-    let held = repository_gates(CI_REPOSITORY, b"old.yml");
-    let stored = gates_value(Box::new([held.clone(), repository_gates(SETTINGS_REPOSITORY, b"old.yml")]));
-    let other = repository_gates(SETTINGS_REPOSITORY, b"new.yml");
-    for value in [gates_value(Box::new([other.clone(), held])), gates_value(Box::new([other]))] {
-        let (mut domain, env) = gates_root(Some(gates_revision(true, false)), Some(stored.clone()));
-        let judged = judge_gates_value(&mut domain, &env, value, None);
-        let connector::Judged::Accept { .. } = judged else { panic!("{judged:?}") };
-    }
-}
-
-#[test]
-fn removing_or_resetting_kind_five_is_good_with_a_file() {
-    let stored = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"old.yml")]));
-    let (mut domain, env) = gates_root(Some(gates_revision(true, false)), Some(stored));
-    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    // Batch the edits so the root judges them both instead of forwarding a remove-only ask.
-    let items = Box::new([application::Edit::Remove, application::Edit::Reset].map(gates_item));
-    judge(&mut domain, &env, &mut decision, None, items);
-    let accepted = connector::Judged::Accept { size: 0, charters: Box::default() };
-    assert_eq!(answer(&mut domain).as_ref(), &[accepted.clone(), accepted]);
-    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
-}
-
-#[test]
-fn applying_gates_can_change_entries_without_a_last_good_file() {
-    let value = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"new.yml")]));
-    for revision in [None, Some(gates_revision(false, false)), Some(gates_revision(false, true))] {
-        let (mut domain, env) = gates_root(revision, None);
-        let judged = judge_gates_value(&mut domain, &env, value.clone(), None);
-        let connector::Judged::Accept { .. } = judged else { panic!("{judged:?}") };
-    }
-}
-
-const FILE_HOLDS_LANDING: &[u8] =
-    b"a project's landing is in .temper/landing.toml at 0123456789ab: change it by a landing";
-
-fn landing_kinds_root(revision: Option<forge::DotTemperRevision>) -> (Domain, Env<RootLimits>) {
-    let (mut domain, env) = gates_root(None, None);
-    seed_landing_kinds(&mut domain.forge, &env.with(env.limits.forge), revision);
-    forge::step(
-        &mut domain.forge,
-        &env.with(env.limits.forge),
-        forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        &mut Queue::uncapped(),
-    );
-    (domain, env)
-}
-
-#[test]
-fn applying_or_accepting_cannot_change_file_held_landing() {
-    let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
-    for proposal in [None, Some(PROPOSAL)] {
-        for value in changed_landing_kinds() {
-            assert_eq!(
-                judge_setting_value(&mut domain, &env, value, proposal),
-                connector::Judged::Refuse { why: FILE_HOLDS_LANDING.into() },
-            );
-        }
-    }
-}
-
-#[test]
-fn applying_landing_kinds_can_keep_the_standing_values() {
-    let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
-    for value in [project_rule_value(PROJECT_RULE, false), landing_item(stored_queue())] {
-        assert_eq!(judge_setting_value(&mut domain, &env, value, None), connector::Judged::Same);
-    }
-    let stock = project_rule_value(RULE, true);
-    assert_eq!(
-        judge_setting_value(&mut domain, &env, stock, None),
-        connector::Judged::Accept { size: RULE_BYTES, charters: Box::default() },
-    );
-}
-
-#[test]
-fn removing_or_resetting_landing_kinds_is_good_with_a_file() {
-    let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
-    for (kind, number) in [(PROJECT_RULES, PROJECT_RULE), (KIND_LANDING, LANDING_NUMBER)] {
-        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        // A batch with a reset goes through the root instead of the remove-only fast path.
-        let items = Box::new([application::Edit::Remove, application::Edit::Reset].map(|edit| application::Item {
-            kind,
-            scope: PROJECT,
-            number,
-            edit,
-        }));
-        judge(&mut domain, &env, &mut decision, None, items);
-        let accepted = connector::Judged::Accept { size: 0, charters: Box::default() };
-        assert_eq!(answer(&mut domain).as_ref(), &[accepted.clone(), accepted]);
-        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
-    }
-}
-
-#[test]
-fn applying_landing_can_change_fields_the_file_leaves_out() {
-    let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
-    // The file leaves out combine and the two caps, but only combine still belongs to kind 4.
-    for (landing, refusal) in [
-        (settings::ProjectLanding { combine_main: forge::LandingCombine::Squash, ..stored_queue() }, None),
-        (settings::ProjectLanding { combine_other: forge::LandingCombine::Merge, ..stored_queue() }, None),
-        (
-            settings::ProjectLanding { hook_timeout_max_seconds: 1_800, ..stored_queue() },
-            Some(
-                b"hook_timeout_max_seconds: moved to the deployment's limit forge.hook_timeout_max_ms (temper-limits)"
-                    .as_slice(),
-            ),
-        ),
-        (
-            settings::ProjectLanding { live_copies_per_person: 8, ..stored_queue() },
-            Some(
-                b"live_copies_per_person: moved to the deployment's limit forge.live_copies_per_person (temper-limits)"
-                    .as_slice(),
-            ),
-        ),
-    ] {
-        let value = landing_item(landing);
-        let expected = match refusal {
-            Some(why) => connector::Judged::Refuse { why: why.into() },
-            None => connector::Judged::Accept { size: value.value.size, charters: Box::default() },
-        };
-        assert_eq!(judge_setting_value(&mut domain, &env, value, None), expected);
-    }
-}
-
-#[test]
-fn landing_changes_are_allowed_without_the_current_homes_file() {
-    let without_file = forge::DotTemperRevision { files: Box::default(), ..landing_file_revision(CI_REPOSITORY) };
-    for revision in [None, Some(without_file), Some(landing_file_revision(SETTINGS_REPOSITORY))] {
-        let (mut domain, env) = landing_kinds_root(revision);
-        for proposal in [None, Some(PROPOSAL)] {
-            for value in changed_landing_kinds() {
-                let size = value.value.size;
-                assert_eq!(
-                    judge_setting_value(&mut domain, &env, value, proposal),
-                    connector::Judged::Accept { size, charters: Box::default() },
-                );
-            }
-        }
-    }
-}
-
-#[test]
-fn restoring_landing_kinds_is_not_refused_by_the_file() {
-    const REPLACING_REVISION: u64 = 3;
-    let (mut domain, env) = landing_kinds_root(Some(landing_file_revision(CI_REPOSITORY)));
-    let changed = changed_landing_kinds();
-    let items = changed.each_ref().map(|value| {
-        restored(value.kind, value.scope, value.number, application::RestoredEdit::Set { revision: REPLACING_REVISION })
-    });
-    let expected =
-        changed.each_ref().map(|value| connector::Judged::Accept { size: value.value.size, charters: Box::default() });
-    for value in changed {
-        let row = landing_kind_row(value, settings::SettingSlot::Replaced(REPLACING_REVISION));
-        restore_forge_setting_row(&mut domain, &env, row);
-    }
-    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    restore_proposal(&mut domain, &env, &mut decision, RESTORE_OWNER, Box::new(items));
-    assert_eq!(restored_answer(&mut domain, RESTORE_OWNER).as_ref(), &expected);
-    committed_writes(&mut domain, &env, decision);
+    assert_eq!((stock.commit, &stock.words), (Some(revision.commit), &words));
 }
 
 fn repairs_setting() -> settings::ProjectLanding {
@@ -2974,42 +2419,28 @@ fn start_with_landing(landing: Option<settings::ProjectLanding>, spec: u32) -> (
     let env = Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits };
     let mut store = resume_fixture::StartStore::new();
     if let Some(landing) = landing {
-        store.keep(stored_landing(landing));
+        let body = b"[landing]\nwait = 'landed'\nrepairs = { repair_goals = 2, repair_attempts = 2, repair_deadline_ms = 86400000 }\n";
+        assert_eq!(temper_protocol_temper_dir::read_landing_file(body).unwrap().landing, landing);
+        let home = forge::Repository {
+            project: PROJECT,
+            home: true,
+            provider: CI_REPOSITORY,
+            ..owned_repository(CI_REPOSITORY.forge)
+        };
+        store.keep(Record::Forge { row: Box::new(forge::Stored::Repository(home)) });
+        store.keep(Record::Forge {
+            row: Box::new(forge::Stored::DotTemperRevision(home_revision(
+                COMBINE_REVISION,
+                b".temper/landing.toml",
+                body,
+            ))),
+        });
     }
     crate::step(&mut domain, &env, crate::Event::Restart { pending: false });
     store.run(&mut domain, &env, false);
     assert!(domain.ready());
     assert_eq!(domain.start_stop(), None, "incomplete repairs never stop a start");
     (domain, env)
-}
-fn stored_landing(landing: settings::ProjectLanding) -> Record {
-    let value = settings::SizedValue {
-        size: settings::landing_record(&landing)
-            .measure(&temper_client_protocol_wire::v1::CEILINGS)
-            .expect("within ceilings"),
-        value: settings::Value::Landing(landing),
-    };
-    Record::Forge {
-        row: Box::new(forge::Stored::Setting(settings::SettingRow {
-            key: settings::SettingKey { kind: 4, scope: PROJECT, number: 1, slot: settings::SettingSlot::Change },
-            edit: settings::Edit::Set(value),
-        })),
-    }
-}
-fn keep_landing(domain: &mut Domain, env: &Env<RootLimits>, landing: settings::ProjectLanding) {
-    let value = settings::SizedValue {
-        size: settings::landing_record(&landing)
-            .measure(&temper_client_protocol_wire::v1::CEILINGS)
-            .expect("within ceilings"),
-        value: settings::Value::Landing(landing),
-    };
-    domain.forge.keep_settings(
-        &crate::translate::environment_forge(env),
-        2,
-        None,
-        &[settings::Asked { kind: 4, scope: PROJECT, number: 1, edit: settings::Edit::Set(value) }],
-        &mut Queue::uncapped(),
-    );
 }
 #[test]
 fn a_start_takes_repairs_unless_the_specification_room_is_short() {
@@ -3029,73 +2460,4 @@ fn a_start_takes_repairs_unless_the_specification_room_is_short() {
     }
     let (domain, _) = start_with_landing(None, 8_192);
     assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
-}
-fn start_for_sign_off(store: &mut resume_fixture::StartStore, env: &Env<RootLimits>) -> Domain {
-    let mut domain = Domain::new(resume_fixture::config(7), &env.limits).unwrap();
-    crate::step(&mut domain, env, crate::Event::Restart { pending: false });
-    store.run(&mut domain, env, false);
-    assert!(domain.ready());
-    domain
-}
-
-#[test]
-#[expect(clippy::disallowed_methods, reason = "the fixture checks that the swapped roster has no owners")]
-fn temper_dir_sign_off_is_taken_at_once_without_a_forge_link() {
-    let (mut store, env) = resume::restored_start_store();
-    let forge = 1;
-    let repo = forge::Repository { project: PROJECT, home: false, ..owned_repository(forge) };
-    store.keep(Record::Forge { row: Box::new(forge::Stored::Repository(repo)) });
-
-    let on = settings::ProjectLanding::default();
-    let off = settings::ProjectLanding { temper_dir_sign_off: false, ..on.clone() };
-    store.keep(stored_landing(off.clone()));
-    let mut domain = start_for_sign_off(&mut store, &env);
-    assert!(!domain.forge.temper_dir_sign_off_in_force(PROJECT));
-    keep_landing(&mut domain, &env, on.clone());
-    assert!(domain.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
-    assert!(domain.forge.temper_dir_sign_off_in_force(PROJECT));
-
-    store.keep(stored_landing(on));
-    let mut restarted = start_for_sign_off(&mut store, &env);
-    assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
-    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT));
-    keep_landing(&mut restarted, &env, off);
-    assert!(!restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
-    assert!(!restarted.forge.temper_dir_sign_off_in_force(PROJECT));
-    keep_landing(&mut restarted, &env, settings::ProjectLanding::default());
-
-    let (mut unlinked, _) = reader_in(None, PROJECT);
-    ::core::mem::swap(
-        &mut test_access::core_mut(&mut restarted.engine).people,
-        &mut test_access::core_mut(&mut unlinked.engine).people,
-    );
-    let roster = test_access::project_roster(&restarted.engine, PROJECT);
-    assert!(!roster.members.iter().any(|member| member.role == jig_domain_people::Role::Owner));
-    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT), "a live signer gap does not change sign-off");
-    store.keep(stored_landing(settings::ProjectLanding { temper_dir_sign_off: false, ..Default::default() }));
-    let restarted = start_for_sign_off(&mut store, &env);
-    assert!(!restarted.forge.temper_dir_sign_off_in_force(PROJECT));
-}
-#[test]
-fn accepted_repair_settings_take_effect_in_the_running_engine() {
-    for spec in [8_191, 8_192] {
-        let (mut domain, env) = start_with_landing(None, spec);
-        let landing = repairs_setting();
-        let connector::Judged::Accept { .. } =
-            judge_landing_value(&mut domain, &env, 4, PROJECT, settings::Value::Landing(landing.clone()))
-        else {
-            panic!("whole repairs accepted")
-        };
-        keep_landing(&mut domain, &env, landing);
-        if spec < 8_192 {
-            assert_eq!(
-                domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(),
-                b"repairs are off in project 1: tasks.spec_bytes"
-            );
-        } else {
-            assert_eq!(domain.forge.project_repairs(PROJECT).unwrap().goals, 2);
-        }
-        keep_landing(&mut domain, &env, settings::ProjectLanding::default());
-        assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
-    }
 }

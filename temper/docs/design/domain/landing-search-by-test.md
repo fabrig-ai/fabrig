@@ -305,9 +305,9 @@ sections 1 and 3). The policy's types it adds are `landing-search-by-test.md`, s
 
 ## 9. Settings, store and restart
 
-- **Settings:** a gate's `artifact` and `format` in the document's
-  `landing` member (`../protocol/configuration/engine.md`), as kind 5's
-  until it is a setting (`landing-settings.md`, 1.1).
+- **Settings:** a gate's `artifact` and `format`, its `report`'s, in its
+  repository's `.temper/ci.toml` (`../protocol/ci-file.md`, 3;
+  `landing-settings.md`, 1.4).
 - **Adoption** under `turn` (`landing-settings.md`, 1.2): for a gate with a
   report, whether its workflow declares `temper_tests`, or says
   otherwise in words: a workflow that does not runs its probes whole,

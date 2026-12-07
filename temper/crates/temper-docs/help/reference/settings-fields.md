@@ -22,9 +22,9 @@ Settings files and `settings show`: JSON types, bounds, effects.
 
 ## setting
 Kind and number; project for project settings.
-- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-questions|charter-words|project-landing|project-gates|project-areas|project-triager|project-status-agent|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
+- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|charter-words|project-areas|project-triager|project-status-agent|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
 - number:u32;>=1; omit for rules/welcome/limit kinds and unnumbered project settings.
-- project:u32;! project settings/follow/dependency. Absent: charter-words/welcome/agents/limit kinds. Landing rule: >=1; absent: deployment-wide.
+- project:u32;! for project settings, follow and dependency; absent otherwise.
 
 ## charter
 Task-creation revision's run policy.
@@ -470,8 +470,8 @@ Requirement judged from facts read before the effect.
 - freshness:ns;How old those facts may be.
 
 ## landing-rule
-Criteria for every covered landing.
-- pattern:landing-pattern;`forge`/host/owner/repository/`branch`/branch segments. Project rules may start at `branch`, matching it in every project repository.
+Deployment-wide criteria for every covered landing.
+- pattern:landing-pattern;`forge`/host/owner/repository/`branch`/branch segments.
 - enforce:bool;True: criteria for every covered landing. False: change procedure alone checks.
 - ci:bool;CI must have passed at the change's head.
 - up_to_date:bool;change's head must contain its base's tip.
@@ -546,84 +546,8 @@ Goal design-first/close-out switches. Absent: plans, no close-out.
 - design:bool;Coordinator delivers design before planning changes? Required.
 - close_out:bool;Coordinator makes close-out after goal lands? Required.
 
-## project-questions
-route a project's change takes when its maker names none.
-- `none`:No question route; the stock's value.
-- `up`:change's questions go up to its parent.
-
 ## charter-words
 Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence.
-
-## project-landing
-Landing: at once; a train's shape at its next train. Set the deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in application kind 22, not here.
-- by:choice;? `queue`: Default. `turn`: Prepare, prove, turn.
-- wait:choice;? `cleared`: Default. `landed`: Ends at landing.
-- combine:landing-combine-settings;? main merge, other squash.
-- batch:u16;? 1..forge.landing_members; default 1.
-- landing_attempts:u8;? min 1; default 3.
-- gate_retries:u8;? default 2.
-- tier_retries:u8;? default 2.
-- flakes:landing-flakes;? default rerun at checkout.rerun_processes.
-- temper_dir_sign_off:bool;? on by default on every forge. Off: false.
-- copy_idle_ask_seconds:u32;? 3600..31536000 s before idle copy asks to stay; default 259200.
-- gate_timeout_ms:u64;? 60000..86400000; default 3600000.
-- verification_bound_ms:u64;? default 7200000.
-- repairs:repairs;? default none; needs wait landed.
-
-## landing-flakes
-String `none` or object `{"rerun": N}`.
-- `none`:No known-flake gate reruns or delivery flake findings.
-- rerun:u32;0 to checkout.rerun_processes.
-
-## repairs
-Repair limits.
-- repair_goals:u8;? 1 to 16; default 2.
-- repair_attempts:u8;? 1 to 8; default 2.
-- repair_deadline_ms:u64;? 3600000 to 604800000; default 86400000 (24h).
-
-## project-gates
-Gates at each repository's next train; tiers at once.
-- repositories:[1114240] repository-gates;! unique project repos; encoding fits settings carrier.
-
-## landing-combine-settings
-How trains combine changes.
-- main:`merge|squash`;? default merge.
-- other:`merge|squash`;? default squash.
-
-## repository-gates
-Test gates and tiers.
-- forge:u16;! adopted repo.
-- repository:u32;! adopted repo.
-- gates:[1114240] gate-check;? <=forge.gates.
-- tiers:[1114240] tier-check;? <=forge.tiers.tiers.
-
-## gate-check
-Landing gate.
-- name:t[32];! letters/digits/-/_; unique per repo.
-- workflow:t[255];! workflow file without /.
-- ignored:[1114240] t[1024];? <=forge.ignored_paths whole-segment paths, each <=forge.name_bytes.
-- blocking:bool;! blocks landing.
-- base:bool;? read base (default false).
-- report:gate-report;? failed test ids.
-
-## gate-report
-Uploaded failed tests. Prefix and labels: nonempty UTF-8, no control bytes.
-- artifact:t[32];! name without /.
-- format:choice;! `junit`: JUnit. `lines`: One test id per line.
-- fuzzy:t[64];? test name prefix.
-- matched:t[64];? label for matches.
-- rest:t[64];? label for other tests.
-
-## tier-check
-Slow workflow on a branch.
-- name:t[32];! letters/digits/-/_; unique per repo.
-- workflow:t[255];! workflow file without /.
-- ignored:[1114240] t[1024];? <=forge.ignored_paths whole-segment paths, each <=forge.name_bytes.
-- artifact:t[32];! name without /.
-- format:choice;! `junit`: JUnit. `lines`: One test id per line.
-- branch:t[1048576];? default landing branch; `goal`: goal branches.
-- span_ms:u64;? ms between starts; 0 default, no span.
-- description:t[120];? nonempty UTF-8, no controls.
 
 ## project-areas
 A project's areas, at most 16.

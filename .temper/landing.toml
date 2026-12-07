@@ -1,0 +1,25 @@
+format = 1
+
+[[rules]]
+pattern = { segments = ["branch"], last = "exact", value = "main" }
+enforce = true
+ci = true
+up_to_date = true
+gates = []
+approvals = []
+
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "temper" }
+enforce = true
+ci = false
+up_to_date = false
+gates = []
+approvals = []
+
+[landing]
+by = "turn"
+batch = 4
+sign_off = false
+flakes = "none"
+wait = "landed"
+repairs = {}

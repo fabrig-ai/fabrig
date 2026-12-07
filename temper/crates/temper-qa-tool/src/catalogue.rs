@@ -11,8 +11,12 @@ pub fn setup(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("setups").join(name)
 }
 
-/// The turn-landing setup's landing settings for restored-read tests.
-pub const TURN_LANDING_SETTINGS: &[u8] = include_bytes!("../setups/turn-landing/files/landing.json");
+/// The files committed to Hello's main in the turn-landing and restored-read setups.
+pub const TURN_LANDING_FILES: &[(&[u8], &[u8])] = &[
+    (b".temper/landing.toml", include_bytes!("../setups/turn-landing/files/.temper/landing.toml")),
+    (b".temper/ci.toml", include_bytes!("../setups/turn-landing/files/.temper/ci.toml")),
+    (b".forgejo/workflows/gate.yml", include_bytes!("../setups/turn-landing/files/.forgejo/workflows/gate.yml")),
+];
 
 pub(crate) fn at_commit(git: &mut impl GitFace, commit: &str) -> Result<&'static str, Refusal> {
     let (parent, name) = SETUPS.rsplit_once('/').expect("catalogue has a parent");

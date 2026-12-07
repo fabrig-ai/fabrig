@@ -1,9 +1,8 @@
 //! Rehearse the forge's half of Link over a private store image at a committed batch
 //! (temper/docs/design/testing/store-check.md, 2–3).
-use super::{Duration, Env, Map, Queue, REPO, StoreChecks, World, configured_forge, tasks, top};
+use super::{Env, Map, Queue, REPO, StoreChecks, World, configure_landing, configured_forge, tasks, top};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_landing as landing;
-use temper_engine_domain_forge_tiers as tiers;
 
 pub(super) struct Kept {
     stored: Map<top::Key, top::Stored>,
@@ -108,17 +107,7 @@ impl RestoreConfig {
         )
         .expect("same configured connector");
         if let Some((project, way, gates)) = &self.landing {
-            assert!(restored.project_landing(
-                *project,
-                *way,
-                gates.clone(),
-                self.landing_policy,
-                top::AfterLanding {
-                    wait: change::Wait::Cleared,
-                    verdict: tiers::Settings { retries: 2, suspects: tiers::Suspects::Bisect },
-                    bound: Duration::from_millis(7_200_000),
-                },
-            ));
+            assert!(configure_landing(&mut restored, *project, *way, gates.clone(), self.landing_policy));
             assert!(restored.project_batch(*project, self.landing_batch));
         }
         let mut output = Queue::uncapped();
@@ -132,6 +121,11 @@ impl RestoreConfig {
             top::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
             &mut output,
         );
+        // Restored method files supply the rule table but not the scenario's resolved landing fixture.
+        if let Some((project, way, gates)) = &self.landing {
+            assert!(configure_landing(&mut restored, *project, *way, gates.clone(), self.landing_policy));
+            assert!(restored.project_batch(*project, self.landing_batch));
+        }
         (restored, output)
     }
 

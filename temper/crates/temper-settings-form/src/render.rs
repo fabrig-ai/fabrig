@@ -4,6 +4,12 @@ use crate::view as c;
 use crate::{Text, values};
 use skein_json::writer::Encoder;
 
+/// These project kinds have historical identities but no readable value.
+#[must_use]
+pub const fn retired_project_kind(kind: u32) -> bool {
+    kind == 2 || kind == 4 || kind == 5 || kind == 6
+}
+
 pub fn setting_text(setting: c::Setting, out: &mut Text) {
     let (kind, number) = match setting {
         c::Setting::Charter(n) => (b"charter".as_slice(), Some(n.number)),
@@ -92,7 +98,7 @@ pub fn setting_text(setting: c::Setting, out: &mut Text) {
 /// Mark a project's fallback value when its inventory has no explicit change.
 pub fn stock_text(value: &c::ReadValue, out: &mut Text) {
     if let c::ReadValue::Setting(document) = value
-        && let c::Setting::Application { kind: 6..=8 | 20 | 21 | 22, .. } = document.setting
+        && let c::Setting::Application { kind: 7 | 8 | 20 | 21 | 22, .. } = document.setting
     {
         let stock = match &document.application {
             None => true,
@@ -202,7 +208,7 @@ pub(crate) fn encode_named_value(setting: c::Setting, value: &c::SettingValue, o
         encode_value(value, out);
         return;
     };
-    if crate::kinds::render(kind, bytes, out) {
+    if application_value(kind, bytes, out) {
         return;
     }
     encode_value(value, out);
@@ -215,7 +221,7 @@ pub fn named_value_text(
     limits: &Limits,
     out: &mut Text,
 ) {
-    if let c::Setting::Application { kind: kind @ (14 | 15 | 22), .. } = setting
+    if let c::Setting::Application { kind, .. } = setting
         && let c::SettingValue::Application(bytes) = value
         && application_value_text(kind, bytes, out)
     {
@@ -810,7 +816,7 @@ fn historical_setting(setting: c::Setting) -> bool {
 fn revision_size_text(setting: c::Setting, revision: u32, size: &c::Size, out: &mut Text) {
     out.put(b"too large, ");
     out.number(size.bytes);
-    if let c::Setting::ProjectPolicy { .. } = setting {
+    if let c::Setting::ProjectPolicy { .. } | c::Setting::Application { kind: 2 | 4 | 5 | 6, .. } = setting {
         out.put(b" bytes\n");
         return;
     }
@@ -935,7 +941,9 @@ fn encode_revision(answer: &c::RevisionAnswer, out: &mut Encoder) {
                     c::RevisionEdit::TooLarge(size) => {
                         out.key(b"too_large");
                         out.unsigned(size.bytes);
-                        if let c::Setting::Application { .. } = item.setting {
+                        if let c::Setting::Application { kind, .. } = item.setting
+                            && !retired_project_kind(kind)
+                        {
                             encode_revision_read(item.setting, document.head.number, out);
                         }
                     }
@@ -1110,12 +1118,20 @@ pub fn setting_detail(detail: &c::SettingDetail, out: &mut Text) {
     }
 }
 
-/// Encode a known application value in the settings file's form.
+/// Encode a known application value, or mark a retired one without reading it.
 pub fn application_value(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
+    if retired_project_kind(kind) {
+        out.string(b"retired");
+        return true;
+    }
     crate::kinds::render(kind, bytes, out)
 }
-/// Render limit overrides and named owners in words; other application values use inline JSON.
+/// Render retired values, limit overrides and named owners in words.
 pub fn application_value_text(kind: u32, bytes: &[u8], out: &mut Text) -> bool {
+    if retired_project_kind(kind) {
+        out.put(b"retired");
+        return true;
+    }
     if kind == 14 || kind == 15 {
         return crate::kinds::named_owners_text(kind, bytes, out);
     }

@@ -11,7 +11,7 @@ use skein_lib::{List, Reader};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 pub(crate) fn resolve_project(call: &mut Call, me: Option<&c::Me>) -> bool {
-    if call.tool != rows::SETTING_AT || call.form != 2 && call.form != 4 && call.form != 7 {
+    if call.tool != rows::SETTING_AT || call.form != 4 && call.form != 7 {
         return true;
     }
     let at = if call.form == 4 { 1 } else { 2 };
@@ -69,18 +69,11 @@ fn bytes(page: &Readout) -> Option<&[u8]> {
 fn valid(kind: u32, bytes: &[u8]) -> bool {
     let mut reader = Reader::new(bytes);
     let decoded = match kind {
-        1 | 2 => w::LandingRule::decode(&w::CEILINGS, &mut reader).is_ok(),
-        4 => w::ProjectLanding::decode(&w::CEILINGS, &mut reader).is_ok(),
-        5 => {
-            let mut check =
-                skein_json::writer::Encoder::measure(&skein_json::writer::Limits { depth: 32, length: u32::MAX });
-            return settings_form::render::application_value(5, bytes, &mut check);
-        }
+        1 => w::LandingRule::decode(&w::CEILINGS, &mut reader).is_ok(),
         3 => w::ForgeCharter::decode(&w::CEILINGS, &mut reader).is_ok(),
         13 => w::Dependency::decode(&w::CEILINGS, &mut reader).is_ok(),
         12 => w::Follow::decode(&w::CEILINGS, &mut reader).is_ok(),
         11 => w::TemplateGoal::decode(&w::CEILINGS, &mut reader).is_ok(),
-        6 => w::ProjectQuestions::decode(&w::CEILINGS, &mut reader).is_ok(),
         9 => w::CharterWords::decode(&w::CEILINGS, &mut reader).is_ok(),
         14 => w::ProjectAreas::decode(&w::CEILINGS, &mut reader).is_ok(),
         15 => w::ProjectTriager::decode(&w::CEILINGS, &mut reader).is_ok(),
@@ -97,7 +90,7 @@ fn setting(page: &Readout, kind: u32) -> Result<Option<c::SettingValue>, ()> {
     match record.value {
         Some(bytes) if valid(kind, &bytes) => Ok(Some(c::SettingValue::Application(bytes))),
         Some(_) => Err(()),
-        None => Ok(stock(kind)),
+        None => Ok(None),
     }
 }
 fn setting_answer(page: &Readout) -> Option<w::SettingAnswer> {
@@ -105,7 +98,7 @@ fn setting_answer(page: &Readout) -> Option<w::SettingAnswer> {
 }
 
 pub(crate) fn notice_text(setting: c::Setting, me: Option<&c::Me>, page: &Readout, out: &mut Text) {
-    let c::Setting::Application { kind: 4 | 5 | 14, scope, .. } = setting else { return };
+    let c::Setting::Application { kind: 14, scope, .. } = setting else { return };
     let Some(answer) = setting_answer(page) else { return };
     let Some(refusal) = &answer.stock else { return };
     let number = skein_lib::Decimal::of(u64::from(scope));
@@ -123,7 +116,7 @@ fn project_name(scope: u32, me: Option<&c::Me>) -> Option<&[u8]> {
 }
 
 pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
-    if (kind == 4 || kind == 5 || kind == 14)
+    if kind == 14
         && let Some(answer) = setting_answer(page)
     {
         settings_form::provenance::details_text(kind, &answer, out);
@@ -131,23 +124,13 @@ pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
 }
 
 pub(crate) fn details_json(kind: u32, page: &Readout, out: &mut skein_json::writer::Encoder) {
-    if (kind == 4 || kind == 5 || kind == 14)
+    if kind == 14
         && let Some(answer) = setting_answer(page)
     {
         settings_form::provenance::details_json(kind, &answer, out);
     }
 }
 
-fn stock(kind: u32) -> Option<c::SettingValue> {
-    let bytes = match kind {
-        6 => {
-            let value = w::ProjectQuestions { route: w::QuestionsRoute::None };
-            value.encode(&w::CEILINGS).expect("stock setting within ceilings")
-        }
-        _ => return None,
-    };
-    Some(c::SettingValue::Application(bytes))
-}
 fn proposal_items(page: &Readout) -> Option<w::ProposalItemsAnswer> {
     let record = wire::decode_proposal_items_answer(bytes(page)?, &w::CEILINGS)?;
     let mut keys = BTreeSet::new();
@@ -156,6 +139,7 @@ fn proposal_items(page: &Readout) -> Option<w::ProposalItemsAnswer> {
             return None;
         }
         if let w::SettingEdit::Set(set) = &item.edit
+            && !settings_form::render::retired_project_kind(item.kind)
             && !valid(item.kind, &set.value)
         {
             return None;
@@ -214,12 +198,9 @@ pub(crate) fn selector(call: &Call) -> Option<c::Setting> {
         let Some(Value::Word(kind)) = value(call, 0) else { unreachable!("setting kind") };
         return Some(c::Setting::Application {
             kind: match *kind {
-                0 => 6,
-                1 => 14,
-                2 => 15,
-                3 => 4,
-                4 => 5,
-                5 => 23,
+                0 => 14,
+                1 => 15,
+                2 => 23,
                 _ => unreachable!("project setting kind"),
             },
             scope: *project,
@@ -227,14 +208,14 @@ pub(crate) fn selector(call: &Call) -> Option<c::Setting> {
         });
     }
     if call.form == 2 || call.form == 3 || call.form == 5 || call.form == 6 || call.form == 7 || call.form == 8 {
-        let scope = if call.form == 3 || call.form == 5 || call.form == 6 {
-            0
-        } else {
+        let scope = if call.form == 7 || call.form == 8 {
             match value(call, 2) {
                 Some(Value::Project(Project::Number(project))) => *project,
                 Some(_) => unreachable!("resolved project"),
-                None => 0,
+                None => unreachable!("required project"),
             }
+        } else {
+            0
         };
         return Some(c::Setting::Application {
             kind: if call.form == 8 {
@@ -247,10 +228,8 @@ pub(crate) fn selector(call: &Call) -> Option<c::Setting> {
                 9
             } else if call.form == 3 {
                 3
-            } else if scope == 0 {
-                1
             } else {
-                2
+                1
             },
             scope,
             number: u32::try_from(number(call, 1).expect("setting number")).expect("parsed u32"),
@@ -280,13 +259,6 @@ pub const SETTING: Tool = Tool {
                 Required,
                 b"The rule's number",
             ),
-            flag(
-                b"project",
-                b"PROJECT",
-                Kind::Project { empty: false },
-                Optional,
-                b"The project's rule; the deployment's when absent",
-            ),
             revision_flag(),
         ],
         &[
@@ -309,19 +281,10 @@ pub const SETTING: Tool = Tool {
         &[
             positional(
                 b"kind",
-                b"project-questions|project-areas|project-triager|project-landing|project-gates|project-status-agent",
-                Kind::Word {
-                    set: &[
-                        b"project-questions",
-                        b"project-areas",
-                        b"project-triager",
-                        b"project-landing",
-                        b"project-gates",
-                        b"project-status-agent",
-                    ],
-                },
+                b"project-areas|project-triager|project-status-agent",
+                Kind::Word { set: &[b"project-areas", b"project-triager", b"project-status-agent"] },
                 Required,
-                b"A project's questions, areas, triager, landing, gates or status agent",
+                b"A project's areas, triager or status agent",
             ),
             positional(
                 b"project",
@@ -464,7 +427,7 @@ mod value;
 pub(crate) fn render(kind: u32, bytes: &[u8], out: &mut skein_json::writer::Encoder) -> bool {
     let mut reader = Reader::new(bytes);
     match kind {
-        4 | 5 | 12 | 13 | 20 | 21 | 22 => return settings_form::render::application_value(kind, bytes, out),
+        2 | 4 | 5 | 6 | 12 | 13 | 20 | 21 | 22 => return settings_form::render::application_value(kind, bytes, out),
         9 => {
             let Ok(value) = w::CharterWords::decode(&w::CEILINGS, &mut reader) else { return false };
             if !reader.is_empty() {

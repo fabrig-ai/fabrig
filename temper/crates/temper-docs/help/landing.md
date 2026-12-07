@@ -25,8 +25,8 @@ A landing is how a project that lands by turn lands a change: its candidate is p
   request onto main makes. The rebase rewrites the change's branch,
   and the pull request shows each candidate.
 - **A gate** is one of a repository's test workflows, named in the
-  project's configuration with the paths it ignores and whether it
-  blocks. Its workflow runs only when temper dispatches it: it names
+  repository's `.temper/ci.toml`, with the paths it ignores and whether
+  it blocks. Its workflow runs only when temper dispatches it: it names
   `workflow_dispatch` alone among its triggers.
 - **A key** is what a gate's result depends on: the candidate's files
   without the paths the gate ignores, and the gate's definition. Two

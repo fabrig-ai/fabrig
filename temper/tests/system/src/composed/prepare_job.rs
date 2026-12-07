@@ -1,9 +1,8 @@
 //! A turn landing's prepare job through both domains (temper/docs/design/domain/landing-prepare.md, 1.4).
 use super::{Duration, Key, VecDeque, World, engine, host, link, merge_job, tasks, worker};
 use temper_engine_domain_forge::{LandingRow, Stored, commit_text, history::What};
-use temper_engine_domain_forge_change::{State, Way};
+use temper_engine_domain_forge_change::State;
 use temper_engine_domain_forge_landing::Member;
-use temper_engine_domain_world::oracle::config::{landing, size_landing_stock};
 use temper_fake_checkout::git::Remote;
 use temper_worker_checkout_world::translate::{fake, path};
 use worker::checkout::{HookKind, Left, PreMerge, PreMergeAnswer, PreMergeNote};
@@ -63,12 +62,6 @@ fn config(seed: u64) -> engine::Config {
         approvals: Box::default(),
     };
     config.kinds_stock = engine::landing_stock(&[rule], &skein_lib::Map::with_capacity(0), 2, 4);
-    let landing = landing(&mut config, 1);
-    landing.by = Way::Turn;
-    landing.batch = 2;
-    landing.combine_main = engine::Combine::Merge;
-    landing.combine_other = engine::Combine::Merge;
-    size_landing_stock(&mut config.kinds_stock);
     config
 }
 
@@ -83,8 +76,13 @@ impl World {
         world.work_start.entry = Some(ways::work(b"change", b"Write the first FILE", 200));
         let change =
             ways::unreviewed_change().replace("ci = true, up_to_date = true", "ci = false, up_to_date = false");
-        ways::project_ways(&mut world, b"offer = ['change']\n", &[("change", &change)]);
+        ways::project_ways(
+            &mut world,
+            b"offer = ['change']\n[defaults]\ncombine = { other = 'merge' }\n",
+            &[("change", &change)],
+        );
         world.forge.advance(REMOTE, b"main", HookKind::Merge.path(), merge_job::COMMAND);
+        world.forge.advance(REMOTE, b"main", b".temper/landing.toml", b"[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'fixture-uncovered' }\nenforce = false\nci = false\nup_to_date = false\n[landing]\nby = 'turn'\nbatch = 2\n");
         world.forge.advance(REMOTE, b"main", CONFIG_PATH, CONFIG);
         world.scripts = VecDeque::from([first, merge_job::producer(&files, "second\n")]);
         world.prepare_job = Some(Story { exit, prefixes: None, request: None });

@@ -16,6 +16,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use temper_engine_domain_forge::{self as top, history as history_rows};
 
 pub const REPO: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 2 };
+const LANDING_FILE: &[u8] = b".temper/landing.toml";
+// An unmatched rule leaves the procedure's CI and update defaults alone,
+// without the stock project's blocking gate (domain/forge/change/gates.md, 3).
+const NEUTRAL_LANDING: &[u8] = b"\
+[[rules]]\n\
+pattern={segments=['branch'],last='exact',value='fixture-unused'}\n\
+enforce=false\nci=false\nup_to_date=false\n";
 const CLIENT: skein_forge_client::Limits = skein_forge_client::Limits {
     pending: 4,
     calls: 2,
@@ -162,6 +169,25 @@ mod tasks;
 pub use waits::check_wait_report;
 mod waits;
 
+struct InitialHome {
+    landing_file: bool,
+    head_checks: Option<raw::Checks>,
+}
+
+impl InitialHome {
+    const NO_FILE: Self = Self { landing_file: false, head_checks: None };
+}
+
+impl Default for InitialHome {
+    fn default() -> Self {
+        Self { landing_file: true, head_checks: None }
+    }
+}
+
+fn landing_file() -> Box<[raw::File]> {
+    Box::new([raw::File { path: LANDING_FILE.into(), content: NEUTRAL_LANDING.into() }])
+}
+
 type BranchReply = Result<skein_forge::api::Commit, skein_forge::api::Error>;
 
 struct ReadScript {
@@ -198,6 +224,7 @@ pub struct World {
     kept_store: Option<store_check::Kept>,
     store_finished: bool,
     commits: u64,
+    fixture_base: u64,
     // Index coordinates keep number/project order; reads still observe event erasure and replacement.
     history_by_change: BTreeMap<u64, BTreeSet<(u64, u32)>>,
     history_loads: Vec<(top::HistoryRange, Option<top::Key>, u32)>,
@@ -314,7 +341,7 @@ impl World {
             4,
             None,
             None,
-            None,
+            InitialHome::default(),
         )
     }
     /// Three simultaneous trains, with one spare branch per prepared member.
@@ -338,7 +365,7 @@ impl World {
             4,
             None,
             None,
-            None,
+            InitialHome::default(),
         );
         world.env.limits.landings = 3;
         world.restart();
@@ -369,7 +396,7 @@ impl World {
             5,
             None,
             None,
-            None,
+            InitialHome::default(),
         )
     }
     /// Enable the owned repository's manual-merge detection for a turn.
@@ -386,20 +413,7 @@ impl World {
         way: temper_engine_domain_forge_change::Way,
         gates: Box<[top::RepositoryGates]>,
     ) -> bool {
-        let accepted = self.top.project_landing(
-            project,
-            way,
-            gates.clone(),
-            self.landing_policy,
-            top::AfterLanding {
-                wait: temper_engine_domain_forge_change::Wait::Cleared,
-                verdict: temper_engine_domain_forge_tiers::Settings {
-                    retries: 2,
-                    suspects: temper_engine_domain_forge_tiers::Suspects::Bisect,
-                },
-                bound: Duration::from_millis(7_200_000),
-            },
-        );
+        let accepted = configure_landing(&mut self.top, project, way, gates.clone(), self.landing_policy);
         if accepted {
             self.landing_config = Some((project, way, gates));
             top::resume(&mut self.top, &self.env, &mut self.top_out);
@@ -503,9 +517,19 @@ impl World {
         Self::with_facts(seed, LIMITS.facts)
     }
 
+    /// A home without method files, for stories that isolate calls unrelated to landing policy.
+    #[must_use]
+    pub fn without_landing_file(seed: u64) -> World {
+        Self::ordinary(seed, LIMITS.facts, InitialHome::NO_FILE)
+    }
+
     #[must_use]
     pub fn with_facts(seed: u64, facts: u32) -> World {
-        Self::configured(
+        Self::ordinary(seed, facts, InitialHome::default())
+    }
+
+    fn ordinary(seed: u64, facts: u32, home: InitialHome) -> World {
+        Self::configured_repositories(
             seed,
             facts,
             false,
@@ -515,6 +539,12 @@ impl World {
             4,
             false,
             None,
+            fake_config(),
+            None,
+            LIMITS.landing_members,
+            None,
+            None,
+            home,
         )
     }
 
@@ -587,7 +617,7 @@ impl World {
             LIMITS.landing_members,
             None,
             None,
-            None,
+            InitialHome::default(),
         );
         forge::set_failing(&mut world.forge, b"org/repo", b"build", fault);
         world
@@ -632,6 +662,16 @@ impl World {
     /// Keep client admission at eight rows while the fake can answer larger comparisons.
     #[must_use]
     pub fn with_comparison_room(seed: u64) -> World {
+        Self::comparison_room(seed, InitialHome::default())
+    }
+
+    /// Isolate the goal's ancestry range from the independent home method watcher.
+    #[must_use]
+    pub fn ancestry_only(seed: u64) -> World {
+        Self::comparison_room(seed, InitialHome::NO_FILE)
+    }
+
+    fn comparison_room(seed: u64, home: InitialHome) -> World {
         let mut config = fake_config();
         config.limits.files = 20;
         config.limits.commits = 64;
@@ -650,7 +690,7 @@ impl World {
             LIMITS.landing_members,
             None,
             None,
-            None,
+            home,
         )
     }
 
@@ -679,7 +719,7 @@ impl World {
             LIMITS.landing_members,
             Some(cue),
             streams,
-            None,
+            InitialHome::default(),
         )
     }
 
@@ -705,7 +745,7 @@ impl World {
             LIMITS.landing_members,
             None,
             None,
-            None,
+            InitialHome::default(),
         )
     }
 
@@ -861,7 +901,7 @@ impl World {
             LIMITS.landing_members,
             None,
             None,
-            None,
+            InitialHome::default(),
         )
     }
     #[expect(
@@ -884,7 +924,7 @@ impl World {
         members: u32,
         cue: Option<raw::Cue>,
         streams: Option<&Streams>,
-        head_checks: Option<raw::Checks>,
+        home: InitialHome,
     ) -> World {
         let tiered = tier.is_some();
         let limits = top::Limits {
@@ -913,9 +953,9 @@ impl World {
                 id: 2,
                 name: Box::from(&b"org/repo"[..]),
                 default: Box::from(&b"main"[..]),
-                tree: Box::new([]),
+                tree: if home.landing_file { landing_file() } else { Box::new([]) },
                 labels: Box::new([]),
-                checks: head_checks.unwrap_or_else(|| raw::Checks {
+                checks: home.head_checks.unwrap_or_else(|| raw::Checks {
                     sequence: None,
                     head_pace: Box::new([]),
                     cues: Box::new([]),
@@ -970,6 +1010,7 @@ impl World {
             kept_store: None,
             store_finished: false,
             commits: 0,
+            fixture_base: 1,
             history_by_change: BTreeMap::new(),
             history_loads: Vec::new(),
             history_page_rows: 32,
@@ -1182,7 +1223,7 @@ impl World {
             LIMITS.landing_members,
             None,
             None,
-            None,
+            InitialHome::default(),
         );
         world.second_repository(Box::new([workflow]));
         world
@@ -1205,7 +1246,7 @@ impl World {
             LIMITS.landing_members,
             None,
             None,
-            None,
+            InitialHome::default(),
         );
         world.second_repository(Box::new([]));
         world
@@ -1363,37 +1404,43 @@ impl World {
         self.top.reclaim();
     }
 
-    /// Set the project's CI rule for a landing branch through durable settings.
+    /// Set the project rule for a landing branch in the home's method file.
     pub fn landing_ci(&mut self, branch: &[u8], required: bool) {
         self.landing_requirements(branch, required, false);
     }
 
     pub fn landing_requirements(&mut self, branch: &[u8], ci: bool, up_to_date: bool) {
-        let item = top::settings::Asked {
-            kind: top::settings::Kind::ProjectRules.number(),
-            scope: 5,
-            number: 1,
-            edit: top::settings::Edit::Set(top::settings::SizedValue {
-                size: 64,
-                value: top::settings::Value::Rule(top::settings::LandingRule {
-                    sets: Box::new([]),
-                    pattern: top::GatePattern {
-                        segments: [b"forge".as_slice(), b"forge.example", b"org", b"repo", b"branch"]
-                            .map(Box::from)
-                            .into(),
-                        last: top::GateLast::Exact(branch.into()),
-                    },
-                    enforce: true,
-                    ci,
-                    up_to_date,
-                    gates: Box::new([]),
-                    approvals: Box::new([]),
-                }),
-            }),
-        };
-        self.top.keep_settings(&self.env, 1, None, &[item], &mut self.top_out);
-        self.take_top();
-        self.run_for(1);
+        let branch = std::str::from_utf8(branch).expect("landing rule branch is UTF-8");
+        let file = format!(
+            "[[rules]]\n\
+             pattern={{segments=['forge','forge.example','org','repo','branch'],last='exact',value={branch:?}}}\n\
+             enforce=true\nci={ci}\nup_to_date={up_to_date}\n"
+        );
+        self.set_landing_file(file.as_bytes());
+    }
+
+    /// Advance the home and let the connector take the landed method revision.
+    pub fn set_landing_file(&mut self, file: &[u8]) {
+        // The entire method file must fit in the fake's later merge trees too.
+        let content_bytes = &mut self.forge_env.limits.limits.content_bytes;
+        *content_bytes = (*content_bytes).max(u32::try_from(file.len()).expect("fixture file fits"));
+        let before = self.branch(b"main");
+        self.push_file(b"main", LANDING_FILE, file);
+        let tip = self.branch(b"main");
+        if self.fixture_base == before {
+            self.fixture_base = tip;
+        }
+        let commit = translate::commit(tip);
+        let end = self.env.now.saturating_add(self.env.limits.client.slow);
+        for _ in 0..20_000 {
+            if self.top.file_landing_rules(5).is_some_and(|(_, taken)| taken == commit) {
+                return;
+            }
+            if !self.iterate(end) {
+                break;
+            }
+        }
+        panic!("home did not take the landing rule: {:?}", self.top.temper_revision(5));
     }
 
     /// Keep the scripted root's mapped reviews before it sends `ReviewsChanged`.
@@ -1669,7 +1716,7 @@ impl World {
         self.push_file(branch, b"file", b"change");
     }
     pub fn produce_file(&mut self, branch: &[u8], path: &[u8], content: &[u8]) {
-        self.external(raw::Op::Git(raw::Git::Create { branch: Box::from(branch), commit: 1 }), 2);
+        self.external(raw::Op::Git(raw::Git::Create { branch: Box::from(branch), commit: self.fixture_base }), 2);
         self.push_file(branch, path, content);
     }
     pub fn preload_history(&mut self, count: u32) {
@@ -1694,6 +1741,20 @@ impl World {
             .expect("fixture tree fits");
         self.external(raw::Op::Git(raw::Git::Push { branch: Box::from(branch), commit, expected: Some(parent) }), 1);
         self.record_wrong_candidate(commit);
+    }
+
+    /// Replace the scenario's tree, leaving its starting landing method unchanged.
+    pub fn push_tree_with_landing_file(&mut self, branch: &[u8], files: Box<[raw::File]>) {
+        let files = self.keep_fixture_landing_file(self.branch(branch), files);
+        self.push_tree(branch, files);
+    }
+
+    fn keep_fixture_landing_file(&self, parent: u64, files: Box<[raw::File]>) -> Box<[raw::File]> {
+        let Some(content) = self.commit_file(parent, LANDING_FILE) else { return files };
+        assert!(!files.iter().any(|file| file.path.as_ref() == LANDING_FILE));
+        let mut files = files.into_vec();
+        files.push(raw::File { path: LANDING_FILE.into(), content: content.into() });
+        files.into_boxed_slice()
     }
 
     pub fn push_file(&mut self, branch: &[u8], path: &[u8], content: &[u8]) {
@@ -1965,15 +2026,13 @@ impl World {
     fn resolution(&mut self, branch: &[u8], content: &[u8]) -> (u64, u64) {
         let head = self.branch(branch);
         let base = self.branch(b"main");
-        let merged = forge::merge_commit(
-            &mut self.forge,
-            &self.forge_env.limits,
-            head,
+        let files = self.keep_fixture_landing_file(
             base,
             Box::new([raw::File { path: Box::from(&b"file"[..]), content: Box::from(content) }]),
-            b"Resolve conflict",
-        )
-        .expect("fixture merge commit");
+        );
+        let merged =
+            forge::merge_commit(&mut self.forge, &self.forge_env.limits, head, base, files, b"Resolve conflict")
+                .expect("fixture merge commit");
         (head, merged)
     }
     /// The scripted worker delivers a clean prepare on a new landing branch.
@@ -2139,7 +2198,7 @@ impl World {
 
     /// Give a scripted step its usual tick, then let an in-flight decision
     /// finish if the forge client's call budget put its reads into the next window.
-    pub(crate) fn run_change_step(&mut self, task: u64) {
+    pub fn run_change_step(&mut self, task: u64) {
         self.run_for(1);
         let end = self.env.now.saturating_add(self.env.limits.client.window);
         for _ in 0..20_000 {
@@ -2479,6 +2538,12 @@ impl World {
                         Err(_) => jig_domain_people::Outcome::refused(jig_domain_people::Refusal::Unknown),
                     };
                     self.step_top(top::Event::ApplicationAnswered { request: reply_to, outcome });
+                    if let Ok(adopted) = &result {
+                        self.step_top(top::Event::TakeAdoption {
+                            repository: adopted.repository.provider,
+                            request: reply_to,
+                        });
+                    }
                     self.seen.push(top::Request::Adopted { reply_to, result }).expect("world output capacity");
                 }
                 top::Request::BriefClient { event } => {
@@ -2520,7 +2585,15 @@ impl World {
                         self.to_top.push((self.generation, top::Event::Committed { entry }));
                     }
                 }
-                top::Request::SaveTemperRevision { row, .. } => {
+                top::Request::SaveTemperRevision { row, ways_moved, .. } => {
+                    if ways_moved
+                        && let Some((project, way, gates)) = &self.landing_config
+                        && *project == row.project
+                    {
+                        // The file supplies the rules; some scenarios script resolved landing and CI fixtures separately.
+                        assert!(configure_landing(&mut self.top, *project, *way, gates.clone(), self.landing_policy));
+                        assert!(self.top.project_batch(*project, self.landing_batch));
+                    }
                     self.store_record(top::Stored::DotTemperRevision(row));
                     wrote = true;
                 }
@@ -3126,6 +3199,29 @@ pub fn fake_config() -> forge::Config {
         status_updates: false,
         edit_updates: false,
     }
+}
+
+fn configure_landing(
+    domain: &mut top::Domain,
+    project: u32,
+    way: temper_engine_domain_forge_change::Way,
+    gates: Box<[top::RepositoryGates]>,
+    policy: temper_engine_domain_forge_landing::Project,
+) -> bool {
+    domain.project_landing(
+        project,
+        way,
+        gates,
+        policy,
+        top::AfterLanding {
+            wait: temper_engine_domain_forge_change::Wait::Cleared,
+            verdict: temper_engine_domain_forge_tiers::Settings {
+                retries: 2,
+                suspects: temper_engine_domain_forge_tiers::Suspects::Bisect,
+            },
+            bound: Duration::from_millis(7_200_000),
+        },
+    )
 }
 
 fn configured_forge() -> top::Configured {

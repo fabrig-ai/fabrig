@@ -847,3 +847,39 @@ wall_hard_s = 300
 cpu_suite_s = 540
 cpu_test_s = 60
 wall_hard_s = 1080
+
+# Retired landing settings checks (section 13, missing names only; these focused
+# tests emitted no counted checks). Kind 2's stored rules and edit previews are gone:
+# removed: every_project_holds_its_given_rule_until_it_sets_its_own
+# removed: laid_keeps_deployment_order_and_overlays_project_numbers
+# The kind 4 and 5 value judges are gone (including the old caps and carrier check):
+# removed: landing_accepts_legacy_defaults_and_can_still_reset_or_remove
+# removed: landing_refuses_departing_caps_and_names_the_deployment_limits
+# removed: landing_fields_and_gate_names_are_judged
+# removed: gate_report_labels_require_bounded_text_and_name_the_field (kind 5 entrance)
+# removed: project_gates_fit_the_carrier_at_its_bound_and_refuse_one_more_byte
+# removed: repair_settings_need_landed_and_bounded_counts_and_deadline (kind 4 entrance)
+# The root no longer judges values or repository ownership for the retired kinds:
+# removed: temper_dir_sign_off_is_accepted_on_every_forge
+# removed: turn_settings_need_the_prepare_jobs_configured_capacity
+# removed: gates_settings_name_a_repository_of_another_project
+# removed: applying_gates_cannot_add_or_change_a_file_held_entry
+# removed: accepting_gates_cannot_add_or_change_a_file_held_entry
+# removed: applying_gates_can_keep_or_remove_a_file_held_entry
+# removed: removing_or_resetting_kind_five_is_good_with_a_file
+# removed: applying_gates_can_change_entries_without_a_last_good_file
+# removed: applying_or_accepting_cannot_change_file_held_landing
+# removed: applying_landing_kinds_can_keep_the_standing_values
+# removed: removing_or_resetting_landing_kinds_is_good_with_a_file
+# removed: applying_landing_can_change_fields_the_file_leaves_out
+# removed: landing_changes_are_allowed_without_the_current_homes_file
+# removed: restoring_landing_kinds_is_not_refused_by_the_file
+# Neither reading nor applying the retired settings takes effect:
+# removed: only_current_project_landing_and_gates_reads_carry_the_ways_files
+# removed: only_current_landing_settings_show_the_held_combine
+# removed: temper_dir_sign_off_is_taken_at_once_without_a_forge_link
+# removed: accepted_repair_settings_take_effect_in_the_running_engine
+# The kind 5 write-out and its presentation are gone:
+# removed: written_settings_become_the_file_checks_at_the_next_start (write-out half)
+# removed: gates_render_the_kind_five_export_after_the_listing
+# removed: a_long_gates_export_has_a_continuation

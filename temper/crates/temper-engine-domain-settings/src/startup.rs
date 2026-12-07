@@ -23,8 +23,6 @@ use temper_engine_domain_translate::{
 #[derive(Hash, Debug)]
 pub struct RootConfig {
     pub prepare_kind: Option<JobBound>,
-    pub prepare_capacity: (u32, u32),
-    pub turn_capacity: Option<&'static [u8]>,
     pub merge_kind: Option<JobBound>,
     pub close_kind: Option<JobBound>,
     pub finish_kind: Option<JobBound>,
@@ -209,17 +207,13 @@ pub fn prepare(mut config: Config, limits: &Limits) -> Result<Prepared, StartPro
     }
     let prepare_capacity = (limits.tasks.spec_bytes, limits.tasks.result_bytes);
     let turn_capacity = turn_capacity(limits);
-    let turn = forge::settings::ProjectLanding { by: forge::settings::LandingWay::Turn, ..Default::default() };
     forge.give_repair_spec_bytes(limits.tasks.spec_bytes);
     forge.give_file_turn_refusal(translate::project_settings::turn_refusal(
-        &turn,
         prepare_kind.is_some(),
         prepare_capacity,
         turn_capacity,
     ));
     let root_config = RootConfig {
-        prepare_capacity,
-        turn_capacity,
         prepare_kind,
         merge_kind,
         close_kind,

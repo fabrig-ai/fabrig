@@ -1520,24 +1520,18 @@ fn scoped_settings_proposal_names_every_required_owner() {
             ],
             "the deployment's owners",
         ),
-        (vec![r#"{"kind":"landing-rule","project":2,"number":1}"#], "project 2's owners"),
+        (vec![r#"{"kind":"follow","project":2,"number":1}"#], "project 2's owners"),
         (vec![r#"{"kind":"project-policy","project":2}"#], "project 2's owners"),
         (
-            vec![
-                r#"{"kind":"landing-rule","project":2,"number":1}"#,
-                r#"{"kind":"landing-rule","project":2,"number":2}"#,
-            ],
+            vec![r#"{"kind":"follow","project":2,"number":1}"#, r#"{"kind":"follow","project":2,"number":2}"#],
             "project 2's owners",
         ),
         (
-            vec![
-                r#"{"kind":"landing-rule","project":2,"number":1}"#,
-                r#"{"kind":"landing-rule","project":1,"number":1}"#,
-            ],
+            vec![r#"{"kind":"follow","project":2,"number":1}"#, r#"{"kind":"follow","project":1,"number":1}"#],
             "project 1's owners and project 2's owners; one person must own every affected scope",
         ),
         (
-            vec![r#"{"kind":"charter","number":1}"#, r#"{"kind":"landing-rule","project":1,"number":1}"#],
+            vec![r#"{"kind":"charter","number":1}"#, r#"{"kind":"follow","project":1,"number":1}"#],
             "the deployment's owners and project 1's owners; one person must own every affected scope",
         ),
     ] {
@@ -2320,13 +2314,7 @@ fn unknown_settings_decisions_explain_that_the_proposal_is_not_waiting() {
 }
 
 fn forge_value(kind: u32) -> Box<[u8]> {
-    let json = if kind == 4 {
-        br#"{"items":[{"setting":{"kind":"project-landing","project":1},"set":{"by":"turn","batch":4,"temper_dir_sign_off":false}}]}"#.as_slice()
-    } else if kind == 5 {
-        br#"{"items":[{"setting":{"kind":"project-gates","project":1},"set":{"repositories":[{"forge":1,"repository":7,"gates":[{"name":"gate","workflow":"gate.yml","blocking":true,"report":{"artifact":"report","format":"lines","fuzzy":"slow::","matched":"slow","rest":"quick"}}],"tiers":[{"name":"slow","workflow":"slow.yml","artifact":"report","format":"junit","branch":"goal"}]}]}}]}"#.as_slice()
-    } else if kind == 6 {
-        br#"{"items":[{"setting":{"kind":"project-questions","project":7},"set":"up"}]}"#.as_slice()
-    } else if kind == 9 {
+    let json = if kind == 9 {
         br#"{"items":[{"setting":{"kind":"charter-words","number":1},"set":"reviews every change"}]}"#.as_slice()
     } else if kind == 14 {
         br#"{"items":[{"setting":{"kind":"project-areas","project":7},"set":{"areas":[{"name":"tests","words":"C tests","owner":{"task":42}}]}}]}"#.as_slice()
@@ -2391,119 +2379,6 @@ fn forge_setting_page(value: Option<Box<[u8]>>) -> jig_client::Readout {
         })),
     }
 }
-fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
-    use temper_client_protocol_wire::v1 as w;
-    let taken = w::FileRevision { number: 7, commit: b"abcdabcdabcd1111111111111111111111111111".as_slice().into() };
-    let later = w::FileRevision { number: 8, commit: b"dcbaabcdabcd2222222222222222222222222222".as_slice().into() };
-    let not_taken =
-        w::FileRevision { number: 9, commit: b"beefdeadabcd4444444444444444444444444444".as_slice().into() };
-    list([
-        w::RepositoryFile {
-            forge: 1,
-            repository: 7,
-            name: b"team/taken".as_slice().into(),
-            stored: w::FileState::Held(taken.clone()),
-            taken: Some(taken.clone()),
-            refused: None,
-            not_taken: None,
-        },
-        w::RepositoryFile {
-            forge: 1,
-            repository: 8,
-            name: b"team/waiting".as_slice().into(),
-            stored: w::FileState::Held(later.clone()),
-            taken: None,
-            refused: None,
-            not_taken: None,
-        },
-        w::RepositoryFile {
-            forge: 1,
-            repository: 9,
-            name: b"team/removed".as_slice().into(),
-            stored: w::FileState::Absent(later),
-            taken: Some(taken),
-            refused: Some(w::FileRefusal {
-                commit: Some(b"deadbeefabcd3333333333333333333333333333".as_slice().into()),
-                words: b"tier needs a workflow".as_slice().into(),
-            }),
-            not_taken: None,
-        },
-        w::RepositoryFile {
-            forge: 1,
-            repository: 10,
-            name: b"team/not-taken".as_slice().into(),
-            stored: w::FileState::Held(not_taken.clone()),
-            taken: None,
-            refused: None,
-            not_taken: Some(w::FileRefusal {
-                commit: Some(not_taken.commit),
-                words: b"too many tiers".as_slice().into(),
-            }),
-        },
-    ])
-}
-
-#[test]
-fn project_settings_show_repository_files_without_changing_the_apply_value() {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    for (kind, name, golden_stem) in
-        [(4, "project-landing", "project_landing_files"), (5, "project-gates", "project_gates_files")]
-    {
-        let setting = c::Setting::Application { kind, scope: 1, number: 1 };
-        let bytes = forge_value(kind);
-        let page = jig_client::Readout::Family {
-            family: wire::FORGE,
-            record: Some(wire::setting_answer(&w::SettingAnswer {
-                areas_from: None,
-                combine_from: None,
-                value: Some(bytes.clone()),
-                revision: Some(5),
-                files: file_rows(),
-                stock: None,
-            })),
-        };
-        for (json, historical) in [(false, false), (true, false), (false, true), (true, true)] {
-            let mut root = fixtures::signed_in(fixtures::PARTY);
-            let mut argv = vec!["settings", "show", name, "1"];
-            if historical {
-                argv.extend(["--revision", "5"]);
-            }
-            let call = root.submit_prepared(fixtures::call(&argv), json, None);
-            if !historical {
-                root.serve(call, forge_inventory(setting, c::ApplicationFollows::Changed { revision: 5 }));
-            }
-            if historical {
-                let w::Read::RevisionSetting(query) = forge_query(&root, call) else { panic!("revision read") };
-                assert_eq!((query.kind, query.scope, query.number, query.revision), (kind, 1, 1, 5));
-            } else {
-                let w::Read::Setting(query) = forge_query(&root, call) else { panic!("current read") };
-                assert_eq!((query.kind, query.scope, query.number), (kind, 1, 1));
-            }
-            // Even a historical reply with file rows must not display them.
-            root.serve_readout(call, page.clone());
-            let answer = root.answer(call).unwrap();
-            assert_eq!(answer.status, 0);
-            let text = core::str::from_utf8(&answer.stdout).unwrap();
-            if historical {
-                assert!(!text.contains("team/"), "{text}");
-                assert!(!text.contains("\"files\":"), "{text}");
-            } else if json {
-                assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), bytes);
-                golden(&format!("{golden_stem}_json"), &answer.stdout);
-            } else {
-                assert!(!text.contains("next start"), "{text}");
-                golden(golden_stem, &answer.stdout);
-            }
-        }
-    }
-}
-
-const STOCK_SETTINGS: [(u32, &str, &str); 3] = [
-    (4, "project-landing", "project_landing_stock"),
-    (5, "project-gates", "project_gates_stock"),
-    (14, "project-areas", "project_areas_stock"),
-];
-
 fn show_setting_with_stock(kind: u32, argv: &[&str], json: bool, value: Box<[u8]>) -> jig::Printed {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     const REVISION: u32 = 5; // The inventory fixture's current revision.
@@ -2536,32 +2411,26 @@ fn show_setting_with_stock(kind: u32, argv: &[&str], json: bool, value: Box<[u8]
 
 #[test]
 fn project_settings_show_the_stock_before_the_value() {
-    for (kind, name, golden_stem) in STOCK_SETTINGS {
-        let answer = show_setting_with_stock(kind, &["settings", "show", name, "1"], false, forge_value(kind));
-        assert_eq!(answer.status, 0);
-        golden(golden_stem, &answer.stdout);
-    }
+    let answer = show_setting_with_stock(14, &["settings", "show", "project-areas", "1"], false, forge_value(14));
+    assert_eq!(answer.status, 0);
+    golden("project_areas_stock", &answer.stdout);
 }
 
 #[test]
 fn project_settings_json_puts_stock_beside_the_apply_value() {
-    for (kind, name, golden_stem) in STOCK_SETTINGS {
-        let value = forge_value(kind);
-        let answer = show_setting_with_stock(kind, &["settings", "show", name, "acme"], true, value.clone());
-        assert_eq!(answer.status, 0);
-        golden(&format!("{golden_stem}_json"), &answer.stdout);
-        assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), value);
-    }
+    let value = forge_value(14);
+    let answer = show_setting_with_stock(14, &["settings", "show", "project-areas", "acme"], true, value.clone());
+    assert_eq!(answer.status, 0);
+    golden("project_areas_stock_json", &answer.stdout);
+    assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), value);
 }
 
 #[test]
 fn historical_project_settings_omit_the_current_stock() {
     // Even if a historical reply carried stock, its text and JSON show only the revision.
-    const KIND: u32 = 4;
-    let argv = ["settings", "show", "project-landing", "acme", "--revision", "5"];
-    for (json, golden_stem) in
-        [(false, "project_landing_stock_revision"), (true, "project_landing_stock_revision_json")]
-    {
+    const KIND: u32 = 14;
+    let argv = ["settings", "show", "project-areas", "acme", "--revision", "5"];
+    for (json, golden_stem) in [(false, "project_areas_stock_revision"), (true, "project_areas_stock_revision_json")] {
         let answer = show_setting_with_stock(KIND, &argv, json, forge_value(KIND));
         assert_eq!(answer.status, 0);
         golden(golden_stem, &answer.stdout);
@@ -2642,65 +2511,6 @@ fn project_areas_show_the_home_file_without_changing_the_apply_value() {
     }
 }
 
-#[test]
-fn project_landing_shows_the_home_combine_beside_the_stored_value() {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-
-    const KIND: u32 = 4;
-    const PROJECT: u32 = 1;
-    const NUMBER: u32 = 1;
-    const SETTINGS_REVISION: u32 = 5; // The inventory fixture's current revision.
-    const COMMIT: &str = "1a2b3c4d5e6f0000111122223333444455556666";
-    const HOME: &[u8] = b"team/home";
-    const FILE_REVISION: u64 = 9;
-    const PROVENANCE_LINE: usize = 2; // The heading and stored value precede the source line.
-    let held = w::HeldCombine {
-        home: HOME.into(),
-        revision: w::FileRevision { number: FILE_REVISION, commit: COMMIT.as_bytes().into() },
-        main: w::SettingsCombine::Squash,
-        other: w::SettingsCombine::Merge,
-    };
-    let value = forge_value(KIND);
-    let page = jig_client::Readout::Family {
-        family: wire::FORGE,
-        record: Some(wire::setting_answer(&w::SettingAnswer {
-            value: Some(value.clone()),
-            revision: Some(SETTINGS_REVISION),
-            files: list([]),
-            areas_from: None,
-            combine_from: Some(held),
-            stock: None,
-        })),
-    };
-    for json in [false, true] {
-        let mut root = fixtures::signed_in(fixtures::PARTY);
-        let call = root.submit_prepared(fixtures::call(&["settings", "show", "project-landing", "1"]), json, None);
-        let setting = c::Setting::Application { kind: KIND, scope: PROJECT, number: NUMBER };
-        root.serve(call, forge_inventory(setting, c::ApplicationFollows::Changed { revision: SETTINGS_REVISION }));
-        root.serve_readout(call, page.clone());
-        let answer = root.answer(call).expect("setting answer");
-        if json {
-            let shown: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("setting JSON");
-            assert_eq!(
-                shown["combine_from"],
-                serde_json::json!({
-                    "home": "team/home", "revision": { "number": FILE_REVISION, "commit": COMMIT },
-                    "main": "squash", "other": "merge",
-                })
-            );
-            assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), value);
-        } else {
-            let stdout = core::str::from_utf8(&answer.stdout).expect("setting text");
-            assert_eq!(
-                stdout.lines().nth(PROVENANCE_LINE),
-                Some(
-                    "combine: team/home's .temper/ways.toml at 1a2b3c4d5e6f, revision 9, sets it, main squash and other merge; its value here is ignored"
-                )
-            );
-        }
-    }
-}
-
 fn forge_query(root: &fixtures::Harness, call: u32) -> temper_client_protocol_wire::v1::Read {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let (_, jig_client::Readable::Family { scope, record, .. }) = root.family_reads.get(&call).expect("forge read")
@@ -2760,19 +2570,7 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
     use temper_client_protocol_wire::v1 as w;
     for (argv, kind, scope, label, stock) in [
         (vec!["settings", "show", "landing-rule", "1"], 1, 0, "landing-rule 1", false),
-        (vec!["settings", "show", "landing-rule", "1", "--project", "7"], 2, 7, "landing-rule 1 --project 7", false),
-        (
-            vec!["settings", "show", "landing-rule", "1", "--project", "shop"],
-            2,
-            fixtures::PROJECT,
-            "landing-rule 1 --project",
-            false,
-        ),
         (vec!["settings", "show", "forge-charter", "1"], 3, 0, "forge-charter 1", false),
-        (vec!["settings", "show", "project-landing", "1"], 4, 1, "project-landing 1", false),
-        (vec!["settings", "show", "project-gates", "1"], 5, 1, "project-gates 1", false),
-        (vec!["settings", "show", "project-landing", "shop"], 4, fixtures::PROJECT, "project-landing", false),
-        (vec!["settings", "show", "project-gates", "shop"], 5, fixtures::PROJECT, "project-gates", false),
         (vec!["settings", "show", "charter-words", "1"], 9, 0, "charter-words 1", false),
         (vec!["settings", "show", "charter-words", "1"], 9, 0, "charter-words 1", true),
         (vec!["settings", "show", "project-areas", "7"], 14, 7, "project-areas 7", false),
@@ -2789,7 +2587,6 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
             "follow 1 --project",
             false,
         ),
-        (vec!["settings", "show", "project-questions", "7"], 6, 7, "project-questions 7", false),
     ] {
         for json in [false, true] {
             let setting = c::Setting::Application { kind, scope, number: 1 };
@@ -2824,18 +2621,9 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
             let answer = root.answer(call).expect("joined setting");
             assert_eq!(answer.status, 0);
             let text = core::str::from_utf8(&answer.stdout).unwrap();
-            if kind == 4 {
-                assert!(text.contains("\"temper_dir_sign_off\":false"), "{text}");
-                assert!(text.contains("\"copy_idle_ask_seconds\":259200"), "{text}");
-                assert!(!text.contains("live_copies_per_person"), "{text}");
-                assert!(!text.contains("hook_timeout_max_seconds"), "{text}");
-            }
             if json {
                 let expected = match kind {
                     3 => "\"value\":6",
-                    4 => "\"value\":{\"by\":\"turn\",\"batch\":4",
-                    5 => "\"value\":{\"repositories\":[{\"forge\":1,\"repository\":7",
-                    6 => "\"value\":\"up\"",
                     9 => "\"value\":\"reviews every change\"",
                     11 => "\"design\":true,\"close_out\":true",
                     12 => "\"workflow\":\"tests.yml\"",
@@ -2901,9 +2689,6 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
             assert!(text.contains(if json { "\"revision\":5" } else { ", revision 5" }), "{text}");
             let expected = match kind {
                 3 => "6",
-                4 => "\"by\":\"turn\",\"batch\":4",
-                5 => "\"repositories\":[{\"forge\":1,\"repository\":7",
-                6 => "\"up\"",
                 9 => "reviews every change",
                 11 => "\"design\":true,\"close_out\":true",
                 12 => "\"workflow\":\"tests.yml\"",
@@ -2925,8 +2710,6 @@ fn forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals()
                 (3, 0, 2, vec!["settings", "show", "forge-charter", "2"]),
                 (11, 0, 2, vec!["settings", "show", "template-goal", "2"]),
                 (9, 0, 1, vec!["settings", "show", "charter-words", "1"]),
-                (4, 1, 1, vec!["settings", "show", "project-landing", "1"]),
-                (5, 1, 1, vec!["settings", "show", "project-gates", "1"]),
                 (23, 7, 1, vec!["settings", "show", "project-status-agent", "7"]),
             ] {
                 let mut root = fixtures::signed_in(fixtures::PARTY);
@@ -2936,17 +2719,7 @@ fn forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals()
                 let answer = root.answer(call).unwrap();
                 assert_eq!(answer.status, 0);
                 let text = core::str::from_utf8(&answer.stdout).unwrap();
-                if !json && (kind == 4 || kind == 5) {
-                    assert!(
-                        text.starts_with(if kind == 4 {
-                            "project-landing 1, revision 5\nnone\n"
-                        } else {
-                            "project-gates 1, revision 5\nnone\n"
-                        }),
-                        "{text}"
-                    );
-                }
-                if [3, 4, 5, 9, 11, 23].contains(&kind) {
+                if [3, 9, 11, 23].contains(&kind) {
                     assert!(
                         text.contains(if json {
                             "\"value\":null"
@@ -2987,6 +2760,7 @@ fn forge_settings_inventory_names_the_kinds_with_defaults_changes_and_removals()
         (3, 0, 1, c::ApplicationFollows::Removed { revision: 5 }),
         (4, 7, 1, c::ApplicationFollows::Changed { revision: 5 }),
         (5, 7, 1, c::ApplicationFollows::Default),
+        (6, 7, 1, c::ApplicationFollows::Changed { revision: 5 }),
         (9, 0, 2, c::ApplicationFollows::Default),
         (10, 7, 1, c::ApplicationFollows::Changed { revision: 5 }),
         (11, 0, 4, c::ApplicationFollows::Default),
@@ -3016,6 +2790,7 @@ fn forge_settings_inventory_names_the_kinds_with_defaults_changes_and_removals()
         "forge-charter 1: changed in revision 5, removed",
         "project-landing 7: changed in revision 5",
         "project-gates 7: default",
+        "project-questions 7: changed in revision 5",
         "charter-words 2: default",
         "project-words 7: changed in revision 5",
         "template-goal 4: default",
@@ -3167,11 +2942,11 @@ fn forge_proposal_show_reads_the_reviews_key_and_prints_every_temper_edit() {
                 number: 1,
                 edit: w::SettingEdit::Set(w::SettingValue { value: forge_value(1) }),
             },
-            w::ProposalItem { kind: 2, scope: 7, number: 2, edit: w::SettingEdit::Removed },
+            w::ProposalItem { kind: 12, scope: 7, number: 1, edit: w::SettingEdit::Removed },
             w::ProposalItem { kind: 3, scope: 0, number: 1, edit: w::SettingEdit::Reset },
         ]);
         root.serve_readout(call, forge_items_page(items));
-        for (kind, scope, number) in [(1, 0, 1), (2, 7, 2), (3, 0, 1)] {
+        for (kind, scope, number) in [(1, 0, 1), (12, 7, 1), (3, 0, 1)] {
             let w::Read::Setting(query) = forge_query(&root, call) else { panic!("current setting") };
             assert_eq!((query.kind, query.scope, query.number), (kind, scope, number));
             root.serve_readout(call, forge_setting_page(Some(forge_value(kind))));
@@ -3198,12 +2973,62 @@ fn forge_setting_commands_refuse_selectors_outside_their_forms() {
         vec!["settings", "show", "forge-charter", "0"],
         vec!["settings", "show", "forge-charter", "3"],
         vec!["settings", "show", "forge-charter", "1", "--project", "1"],
+        vec!["settings", "show", "project-landing", "7"],
+        vec!["settings", "show", "project-gates", "7"],
+        vec!["settings", "show", "project-questions", "7"],
+        vec!["settings", "show", "landing-rule", "1", "--project", "7"],
         vec!["settings", "show", "project-ways", "7"],
         vec!["settings", "show", "project-classes", "7"],
         vec!["settings", "show", "template-goal", "0"],
         vec!["settings", "show", "template-goal", "4", "--project", "1"],
     ] {
         assert!(fixtures::parse(&argv).is_err(), "{argv:?}");
+    }
+}
+
+#[test]
+fn settings_apply_refuses_retired_project_forms_before_sending() {
+    for (selector, why) in [
+        (r#"{"kind":"project-landing","project":7}"#, "project: unknown member"),
+        (r#"{"kind":"project-gates","project":7}"#, "project: unknown member"),
+        (r#"{"kind":"project-questions","project":7}"#, "project: unknown member"),
+        (r#"{"kind":"landing-rule","project":7,"number":1}"#, "landing-rule.project: unknown member"),
+    ] {
+        let file = format!(r#"{{"items":[{{"setting":{selector},"edit":"reset"}}]}}"#);
+        let (root, call) = changed(file.as_bytes(), false);
+        project_policy_form_refusal(root, call, &format!("settings file item 1: {why}"));
+    }
+}
+
+#[test]
+fn proposal_show_names_retired_items_without_reading_their_values() {
+    use temper_client_protocol_wire::v1 as w;
+    for json in [false, true] {
+        let mut root = fixtures::signed_in(fixtures::PARTY);
+        let call = root.submit_prepared(fixtures::call(&["proposal", "show", "p73/7"]), json, None);
+        serve_review(&mut root, call, forge_review());
+        let items = [2, 4, 5, 6].map(|kind| w::ProposalItem {
+            kind,
+            scope: 7,
+            number: 1,
+            edit: w::SettingEdit::Set(w::SettingValue { value: Box::new([0]) }),
+        });
+        root.serve_readout(call, forge_items_page(list(items)));
+        let answer = root.answer(call).expect("retired items need no current reads");
+        assert_eq!(answer.status, 0);
+        let text = core::str::from_utf8(&answer.stdout).unwrap();
+        for (name, kind) in [
+            ("landing-rule 1 --project 7", "landing-rule"),
+            ("project-landing 7", "project-landing"),
+            ("project-gates 7", "project-gates"),
+            ("project-questions 7", "project-questions"),
+        ] {
+            let expected = if json { format!(r#""kind":"{kind}""#) } else { format!("{name} · retired") };
+            assert!(text.contains(&expected), "{text}");
+        }
+        if json {
+            assert_eq!(text.matches(r#""retired":true"#).count(), 4, "{text}");
+        }
     }
 }
 
@@ -3931,11 +3756,9 @@ fn revision_show_reads_temper_set_values_at_the_recorded_revision() {
     for json in [false, true] {
         let (mut root, call) =
             fixtures::read_call(if json { &["revision", "show", "5", "--json"] } else { &["revision", "show", "5"] });
-        let items = [(2, 1), (3, 0), (4, 7), (5, 7), (9, 0)].map(|(kind, scope)| c::RevisionItem {
+        let items = [(1, 0), (2, 1), (3, 0), (4, 7), (5, 7), (6, 7), (9, 0)].map(|(kind, scope)| c::RevisionItem {
             setting: c::Setting::Application { kind, scope, number: 1 },
-            edit: c::RevisionEdit::Application(c::SizedEdit::Set {
-                size: u32::try_from(forge_value(kind).len()).unwrap(),
-            }),
+            edit: c::RevisionEdit::Application(c::SizedEdit::Set { size: 16 }),
             replaced: if kind == 3 { c::RevisionReplaced::Default } else { c::RevisionReplaced::NotOffered },
         });
         root.serve(
@@ -3945,7 +3768,7 @@ fn revision_show_reads_temper_set_values_at_the_recorded_revision() {
                 items: list(items),
             })))),
         );
-        for (kind, scope) in [(2, 1), (3, 0), (4, 7), (5, 7), (9, 0)] {
+        for (kind, scope) in [(1, 0), (3, 0), (9, 0)] {
             assert!(root.answer(call).is_none(), "revision must read historical forge values before printing");
             let temper_client_protocol_wire::v1::Read::RevisionSetting(query) = forge_query(&root, call) else {
                 panic!("revision-qualified read")
@@ -3961,13 +3784,14 @@ fn revision_show_reads_temper_set_values_at_the_recorded_revision() {
             "charter-words",
             "project-landing",
             "project-gates",
-            "\"by\":\"turn\",\"batch\":4",
-            "\"repositories\":[{\"forge\":1,\"repository\":7",
+            "project-questions",
             "reviews every change",
         ] {
             assert!(text.contains(needle), "{text}");
         }
         if !json {
+            assert!(text.contains("landing-rule 1 --project 1"), "{text}");
+            assert!(text.contains("project-questions 7"), "{text}");
             assert!(text.contains("project-landing 7"), "{text}");
             assert!(text.contains("project-gates 7"), "{text}");
         }
@@ -3987,17 +3811,17 @@ fn revision_show_large_temper_values_name_a_working_historical_read() {
             c::ReadResult::Value(c::ReadValue::Revision(Box::new(c::RevisionAnswer::Revision(c::RevisionDocument {
                 head: head(c::RevisionDecider::Release),
                 items: list([c::RevisionItem {
-                    setting: c::Setting::Application { kind: 2, scope: 1, number: 1 },
+                    setting: c::Setting::Application { kind: 1, scope: 0, number: 1 },
                     edit: c::RevisionEdit::Application(c::SizedEdit::Set { size: 100 }),
                     replaced: c::RevisionReplaced::Default,
                 }]),
             })))),
         );
-        root.serve_readout(call, forge_setting_page(Some(forge_value(2))));
+        root.serve_readout(call, forge_setting_page(Some(forge_value(1))));
         let answer = root.answer(call).expect("bounded historical read");
         assert_eq!(answer.status, 0, "{answer:?}");
         let text = core::str::from_utf8(&answer.stdout).unwrap();
-        let command = "settings show landing-rule 1 --project 1 --revision 5";
+        let command = "settings show landing-rule 1 --revision 5";
         assert!(text.contains(command), "{text}");
         assert!(text.contains(if json { "\"too_large\":" } else { "too large," }), "{text}");
         let mut argv: Vec<_> = command.split(' ').collect();
@@ -4008,8 +3832,8 @@ fn revision_show_large_temper_values_name_a_working_historical_read() {
         let temper_client_protocol_wire::v1::Read::RevisionSetting(query) = forge_query(&root, call) else {
             panic!("qualified historical read")
         };
-        assert_eq!((query.kind, query.scope, query.number, query.revision), (2, 1, 1, 5));
-        root.serve_readout(call, forge_setting_page(Some(forge_value(2))));
+        assert_eq!((query.kind, query.scope, query.number, query.revision), (1, 0, 1, 5));
+        root.serve_readout(call, forge_setting_page(Some(forge_value(1))));
         let answer = root.answer(call).expect("whole historical value");
         assert_eq!(answer.status, 0);
         assert!(core::str::from_utf8(&answer.stdout).unwrap().contains("\"ci\":false"));
@@ -4076,9 +3900,9 @@ fn replaced_forge_revision(number: u32, edit: Option<c::RevisionEdit>) -> c::Rea
     header.number = number;
     let items = match edit {
         Some(edit) => list([c::RevisionItem {
-            setting: c::Setting::Application { kind: 2, scope: 1, number: 1 },
+            setting: c::Setting::Application { kind: 1, scope: 0, number: 1 },
             edit,
-            replaced: c::RevisionReplaced::Application { size: u32::try_from(forge_value(2).len()).unwrap() },
+            replaced: c::RevisionReplaced::Application { size: u32::try_from(forge_value(1).len()).unwrap() },
         }]),
         None => list([]),
     };
@@ -4126,7 +3950,7 @@ fn revision_show_hydrates_replaced_values_for_every_edit() {
                     panic!("historical read")
                 };
                 assert_eq!(query.revision, revision);
-                root.serve_readout(call, forge_setting_page(Some(forge_value(2))));
+                root.serve_readout(call, forge_setting_page(Some(forge_value(1))));
             }
             let answer = root.answer(call).expect("hydrated replaced value");
             assert_eq!(answer.status, 0);
@@ -4185,7 +4009,7 @@ fn revision_show_preserves_unavailable_and_oversized_replaced_values() {
     for (limits, history, value, expected) in [
         (preset, forgotten, None, " bytes"),
         (preset, set.clone(), Some(None), " bytes"),
-        (jig::Limits { result_bytes: 512, ..preset }, set, Some(Some(forge_value(2))), "was: too large,"),
+        (jig::Limits { result_bytes: 512, ..preset }, set, Some(Some(forge_value(1))), "was: too large,"),
     ] {
         let (mut root, call) = fixtures::read_call(&["revision", "show", "5"]);
         root.limits.tools = limits;

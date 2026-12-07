@@ -9,8 +9,16 @@ const WORDS: &[u8] = b"test a::t x passed again at this head";
 fn why() -> change::Repair {
     change::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, settled: None, below: None }
 }
+pub(super) fn use_turn_rules(d: &mut Domain) {
+    let (way, gates, _, policy, _) = d.landing.projects.get(&5).unwrap().clone();
+    let after = d.after_landing(5).unwrap();
+    standing::turn_without_standing_gate(d, fixtures::BASE);
+    assert!(d.project_landing(5, way, gates, policy, after));
+}
+
 fn repairing_flake() -> (Domain, ReceiptKey, api::Run) {
     let (mut d, key, run) = landing_routes::regate_landing();
+    use_turn_rules(&mut d);
     d.landing.projects.get_mut(&5).unwrap().1[0].gates[0].report = Some(GateReport {
         artifact: b"report".as_slice().into(),
         format: temper_engine_domain_forge_tiers::Format::Lines,
@@ -69,8 +77,6 @@ pub(super) fn restart(d: &Domain, key: &ReceiptKey) -> Domain {
     let (cold, hot) = d.change(fixtures::CHANGE).unwrap().clone().split();
     outputs(&mut restored, Event::Restore { record: Stored::ChangeCold(Box::new(cold)) });
     outputs(&mut restored, Event::Restore { record: Stored::ChangeHot(Box::new(hot)) });
-    let (way, gates, _, settings, _) = d.landing.projects.get(&5).unwrap();
-    assert!(restored.project_landing(5, *way, gates.clone(), *settings, d.after_landing(5).unwrap()));
     outputs(&mut restored, Event::Restore { record: Stored::Landing(d.landing.rows.get(&61).unwrap().clone()) });
     outputs(
         &mut restored,
@@ -83,6 +89,9 @@ pub(super) fn restart(d: &Domain, key: &ReceiptKey) -> Domain {
     outputs(&mut restored, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut restored, Event::CatchUp);
     fixtures::settle_home_reads(&mut restored, &env(), fixtures::BASE);
+    standing::turn_without_standing_gate(&mut restored, fixtures::BASE);
+    let (way, gates, _, settings, _) = d.landing.projects.get(&5).unwrap();
+    assert!(restored.project_landing(5, *way, gates.clone(), *settings, d.after_landing(5).unwrap()));
 
     restored.landing.main_keys.insert((REPO, b"gate".as_slice().into()), (fixtures::BASE, key.key)).unwrap();
     restored

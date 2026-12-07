@@ -12,24 +12,24 @@ gates and tiers by it is `../domain/forge/temper-dir.md`, sections 3.1,
 
 ## 1. In one page
 
-- **What it holds** (2): kind 5's entry for its repository, its gates
-  and its tiers, and the members of kind 4 that say how each is tried,
-  for its own gates and tiers alone. No other setting moves into it.
-- **A gate and a tier** (3, 4) take kind 5's members in kind 5's names
-  and forms, and `gate_retries`, `gate_timeout_ms` and `tier_retries` in
-  kind 4's. A member left out takes its default, never a setting's
-  value; one of kind 4's left out takes the project's.
+- **What it holds** (2): its repository's gates and tiers, and the
+  members of the project's landing that say how each is tried, for its
+  own gates and tiers alone. A repository with no file has no gates or
+  tiers (`../domain/landing-settings.md`, 1.4).
+- **A gate and a tier** (3, 4) take the members kind 5 held, in its
+  names and forms, and `gate_retries`, `gate_timeout_ms` and
+  `tier_retries` in `[landing]`'s (`landing-file.md`, 4). A member left
+  out takes its default; a try left out takes the project's.
 - **In order:** gates and tiers are arrays kept in the file's order,
   since proofs and trains name a gate by its position.
 - **Each repository's own** (`temper-dir.md`, 6): read from the
   repository whose workflows it names, at that repository's landing
   branch, judged in every repository, the home or not.
-- **The checks** (5): its form and format, then kind 5's and kind 4's
-  checks of each gate and tier, then that each workflow is in the tree,
+- **The checks** (5): its form and format, then each gate's and tier's
+  checks, then that each workflow is in the tree,
   that each tier's branch exists, and that an owner can sign a change of
   it; each fault `FILE:LINE: why`.
-- **Written out** (6): a repository's gates and tiers write out as a file
-  that reads back to them, for Ask temper to propose.
+- **One reader** (6) for every caller; nothing writes the file out.
 - **Format 1** (7); no stored value or setting moves (8).
 
 ## 2. The file
@@ -45,7 +45,7 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
 | `tiers` | an array of tables, each a tier (4) | no tiers |
 
 - **A file with neither** holds its repository's gates and tiers as none:
-  the repository runs no gate and no tier, whatever kind 5 holds for it.
+  the repository runs no gate and no tier.
 - **An unknown key is a fault,** at any depth, naming its line, as in
   `ways.toml` (`temper-dir.md`, 3.1): ``.temper/ci.toml:9: unknown key
   `retries` ``. A key a later design adds reads from the build that adds
@@ -57,8 +57,8 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
 
 ## 3. A gate
 
-Kind 5's gate (`../domain/landing-settings.md`, 1.1;
-`configuration/engine.md`, section 2) and kind 4's members that try it
+The gate kind 5 held (`../domain/landing-settings.md`, 1.1;
+`configuration/engine.md`, section 2) and the landing's members that try it
 (`configuration/engine.md`, section 3):
 
 | Key | Its value | Absent |
@@ -74,8 +74,8 @@ Kind 5's gate (`../domain/landing-settings.md`, 1.1;
 
 ## 4. A tier
 
-Kind 5's tier (`../domain/after-landing-runs.md`, section 1;
-`configuration/engine.md`, section 2) and kind 4's member that tries it:
+The tier kind 5 held (`../domain/after-landing-runs.md`, section 1;
+`configuration/engine.md`, section 2) and the landing's member that tries it:
 
 | Key | Its value | Absent |
 |---|---|---|
@@ -98,17 +98,15 @@ wherever the tree holds `ci.toml`, in this order, each fault
 1. **Its form and format** (2 to 4; `temper-dir.md`, 7). A format the
    build doesn't read, or a form that doesn't read, judges nothing
    further.
-2. **Kind 5's and kind 4's checks** of each gate and tier, in the file's
-   order, as a value of either kind is judged when proposed
-   (`../domain/landing-settings.md`, 1.1), with the deployment's bounds:
+2. **Each gate's and tier's checks,** in the file's
+   order (`../domain/landing-settings.md`, 1.1, *Judged in the files*),
+   with the deployment's bounds:
    the counts (`forge.gates`, `forge.tiers.tiers`), names unique across
    the repository's gates and tiers, the workflow's and the paths' forms,
    the report's artifact and labels, the description, the branch's bound
    and `gate_timeout_ms`'s range. A fault is at the line of the gate's or
-   tier's table, its words the field and the rule kind 5's or kind 4's
-   refusal names: ``.temper/ci.toml:12: gates.name: given twice``. The
-   settings carrier's bound on a whole kind 5 value is no check of the
-   file's.
+   tier's table, its words the field and the rule it breaks:
+   ``.temper/ci.toml:12: gates.name: given twice``.
 3. **Each `workflow` in the tree:** a regular file of that name in the
    forge's workflow directory at the judged commit, the one the forge's
    CI workflows are read from (`../domain/forge/adoption.md`, 11):
@@ -129,21 +127,18 @@ Checks 3 and 4 are the forge's reads at the judged tree (`temper-dir.md`,
 8): the workflow directory's listing at its commit, and each branch a
 tier names, read as the judgement's other reads are, whole or no read.
 
-## 6. One reader, and written out
+## 6. One reader
 
 - **One reader** in `temper-protocol-temper-dir` reads the text to the
   file's gates and tiers in order, each with its line, for every caller:
   the judgement, the forge's start (`../domain/landing-settings.md`,
-  1.4) and the clients' file-held rows. The forge turns what it read
-  into kind 5's entry for the repository and the tries that override
-  kind 4's, and judges them (5, 2).
-- **Written out:** a repository's gates and tiers and the tries a file
-  would set write out as a file with no `format`, a `[[gates]]` table per
-  gate and a `[[tiers]]` table per tier in order, each key of 3 and 4 in
-  the tables' order, a member at its default left out and `report` an
-  inline table. What is written reads back to the same gates, tiers and
-  tries. Ask temper proposes a repository's file from its kind 5 entry
-  so (`../domain/landing-settings.md`, 1.4).
+  1.4) and the clients' file-held rows. The forge takes what it read as
+  the repository's gates and tiers, with the tries that override
+  `[landing]`'s, and judges them (5, 2).
+- **Nothing writes it out:** a repository's file is written by its
+  people, or by a chat in the project's copy, and landed as a change of
+  that repository's (`../domain/landing-settings.md`, 1.4, *Changing is
+  a landing*).
 
 ## 7. Formats
 
@@ -160,8 +155,10 @@ tier names, read as the judgement's other reads are, whole or no read.
 - **A new file:** a build before this design neither reads nor judges
   `ci.toml` (`temper-dir.md`, 1), so a file landed before the redeploy
   that carries this design changes nothing until a start of that build.
-- **No setting moves:** kinds 4 and 5 keep every member, and a
-  repository without the file runs by them as before.
+- **No setting moves:** kind 5 is retired, a stored value of it read
+  by no one, and a repository without the file has no gates or tiers
+  (`configuration/settings-kinds.md`, 1; `../domain/landing-settings.md`,
+  1.4).
 
 ## 9. Testing
 
@@ -172,13 +169,12 @@ the forge's (`../domain/forge/temper-dir.md`, 7).
 - **Every form fault** of section 2: a table of texts, each with its
   words and line.
 - **The fixture** of 7 reads to its pinned values.
-- **Written out and read back:** fixed cases, and fuzzy: any gates and
-  tiers within the bounds write out to a text that reads back to them.
+- **Any value reads:** fuzzy, any gates and tiers within the bounds,
+  given as a text built from them, read to them.
 
 ## 10. Later
 
-- **Kind 5 and kind 4's tries leave the store** once every deployment
-  temper reads from carries its files (`../draft/archive/temper-dir-settings.md`,
-  section 9). The draft's other files are designed where each belongs:
+- **The draft's other files** are designed where each belongs
+  (`../draft/archive/temper-dir-settings.md`, section 9):
   `areas-file.md`; `way-file.md`, 6, for `combine`; and
   `../domain/agent/project-charters.md`, 3, for the triager's words.

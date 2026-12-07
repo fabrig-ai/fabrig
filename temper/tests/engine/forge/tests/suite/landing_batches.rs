@@ -821,8 +821,7 @@ fn batches_restart_preparing_proving_turn_recording_and_ended_without_repeating_
     }
 }
 #[test]
-fn a_legacy_set_rule_governs_every_members_turn_evidence() {
-    use top::settings;
+fn a_file_rule_governs_every_members_turn_evidence() {
     let mut world = landings::turn_in(World::batch_turn(11, None));
     world.batch(3);
     for task in 51_u64..54 {
@@ -852,32 +851,12 @@ fn a_legacy_set_rule_governs_every_members_turn_evidence() {
         world.event(top::Event::Change { row });
     }
     Trains::default().judge(&mut world);
-    world.keep_settings(
-        1,
-        &[settings::Asked {
-            kind: 2,
-            scope: 5,
-            number: 1,
-            edit: settings::Edit::Set(settings::SizedValue {
-                size: 128,
-                value: settings::Value::Rule(settings::LandingRule {
-                    sets: Box::new([1]),
-                    pattern: top::GatePattern {
-                        segments: Box::new([b"branch".as_slice().into()]),
-                        last: top::GateLast::Exact(b"main".as_slice().into()),
-                    },
-                    enforce: true,
-                    ci: true,
-                    up_to_date: true,
-                    gates: Box::new([settings::RuleGate {
-                        number: 9,
-                        blocking: true,
-                        freshness: top::JudgeFreshness::Clean,
-                    }]),
-                    approvals: Box::new([]),
-                }),
-            }),
-        }],
+    world.set_landing_file(
+        b"\
+[[rules]]\n\
+pattern={segments=['branch'],last='exact',value='main'}\n\
+enforce=true\nci=true\nup_to_date=true\n\
+gates=[{number=9,blocking=true,freshness='clean'}]\n",
     );
     let before = world.branch(b"main");
     let mut report: &[u8] = b"";

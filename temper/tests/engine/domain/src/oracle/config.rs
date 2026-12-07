@@ -1,6 +1,8 @@
 //! Fixture-owned restart configuration (temper/docs/design/domain/root.md, 11).
 use jig_domain_core as core;
+use skein_fake_forge_domain::api as raw;
 use temper_engine_domain as engine;
+use temper_engine_domain_forge as forge;
 
 /// Own the fixture's settings tables without rebuilding stock or sharing mutable state.
 #[must_use]
@@ -13,11 +15,9 @@ pub fn copy_defaults(defaults: &core::settings::Defaults) -> core::settings::Def
 pub fn copy(config: &engine::Config) -> engine::Config {
     let c = &config.core;
     let s = &c.settings;
-    let mut kinds_stock = config.kinds_stock.clone();
-    size_landing_stock(&mut kinds_stock);
     engine::Config {
         host_part: config.host_part,
-        kinds_stock,
+        kinds_stock: config.kinds_stock.clone(),
         period_span: config.period_span,
         core: core::Config {
             fixed_providers: c.fixed_providers.clone(),
@@ -72,46 +72,192 @@ pub fn copy(config: &engine::Config) -> engine::Config {
     }
 }
 
-/// Typed settings that a world stores as its start's defaults.
-pub fn set_landing(config: &mut engine::Config, project: u32, landing: temper_landing_fixtures::ProjectLanding) {
-    use temper_engine_domain_forge::settings as s;
-    let (landing, gates) = landing.values();
-    let mut stock: Vec<_> =
-        config.kinds_stock.iter().filter(|v| v.scope != project || (v.kind != 4 && v.kind != 5)).cloned().collect();
-    for (kind, value) in [(4, s::Value::Landing(landing)), (5, s::Value::Gates(gates))] {
-        stock.push(s::Stock {
-            kind,
-            scope: project,
-            number: 1,
-            value: s::SizedValue { size: temper_engine_smith::kinds::size(&value), value },
-        });
-    }
-    config.kinds_stock = stock.into_boxed_slice();
+/// A world's fixture for files at a project's base, never a setting default.
+#[derive(Default)]
+pub struct ProjectFiles {
+    pub landing: temper_engine_domain_forge::settings::ProjectLanding,
+    pub rules: Box<[engine::LandingRule]>,
+    pub checks: Box<[temper_engine_domain_forge::RepositoryGates]>,
 }
-/// Size the editable fixture defaults from their final values before opening a root.
-pub fn size_landing_stock(stock: &mut [temper_engine_domain_forge::settings::Stock]) {
-    for item in stock {
-        if item.kind == 4 || item.kind == 5 {
-            item.value.size = temper_engine_smith::kinds::size(&item.value.value);
+
+impl ProjectFiles {
+    pub fn set_landing(&mut self, landing: temper_landing_fixtures::ProjectLanding) {
+        let (landing, gates) = landing.values();
+        self.landing = landing;
+        self.checks = gates;
+    }
+
+    /// Files to lay on a fake home's initial base, with only that repository's checks.
+    #[must_use]
+    pub fn home_tree(&self, repository: skein_forge::api::Repository) -> Vec<raw::File> {
+        let mut tree =
+            vec![raw::File { path: temper_protocol_temper_dir::LANDING_TOML.into(), content: self.landing_file() }];
+        if let Some(checks) = self.checks.iter().find(|checks| checks.repository == repository) {
+            fixture_checks(&mut tree, checks);
+        }
+        tree
+    }
+
+    #[must_use]
+    pub fn landing_file(&self) -> Box<[u8]> {
+        use jig_domain_authority::Last;
+        use std::fmt::Write as _;
+        let mut body = String::new();
+        for rule in &self.rules {
+            let (last, value) = match &rule.pattern.last {
+                Last::Open(value) => ("open", value),
+                Last::Exact(value) => ("exact", value),
+            };
+            let segments: Vec<_> = rule.pattern.segments.iter().map(|s| text(s)).collect();
+            writeln!(body, "[[rules]]\npattern = {{ segments = {segments:?}, last = '{last}', value = {:?} }}\nenforce = {}\nci = {}\nup_to_date = {}", text(value), rule.enforce, rule.ci, rule.up_to_date).expect("write fixture file");
+            if !rule.gates.is_empty() {
+                let gates: Vec<_> = rule
+                    .gates
+                    .iter()
+                    .map(|gate| {
+                        format!(
+                            "{{ number = {}, blocking = {}, freshness = '{}' }}",
+                            gate.number,
+                            gate.blocking,
+                            freshness(gate.freshness)
+                        )
+                    })
+                    .collect();
+                writeln!(body, "gates = [{}]", gates.join(", ")).expect("write fixture file");
+            }
+            if !rule.approvals.is_empty() {
+                let approvals: Vec<_> = rule
+                    .approvals
+                    .iter()
+                    .map(|approval| {
+                        format!(
+                            "{{ role = {}, people = {}, freshness = '{}' }}",
+                            approval.role,
+                            approval.people,
+                            freshness(approval.freshness)
+                        )
+                    })
+                    .collect();
+                writeln!(body, "approvals = [{}]", approvals.join(", ")).expect("write fixture file");
+            }
+        }
+        body.push_str(text(&landing_file(&self.landing)));
+        body.into_bytes().into_boxed_slice()
+    }
+}
+
+fn text(bytes: &[u8]) -> &str {
+    std::str::from_utf8(bytes).expect("UTF-8 fixture text")
+}
+
+fn freshness(freshness: engine::Freshness) -> &'static str {
+    match freshness {
+        engine::Freshness::Clean => "clean",
+        engine::Freshness::Exact => "exact",
+    }
+}
+
+#[must_use]
+pub fn landing_file(landing: &temper_engine_domain_forge::settings::ProjectLanding) -> Box<[u8]> {
+    use std::fmt::Write as _;
+    use temper_engine_domain_forge::settings::{Flakes, LandingWait, LandingWay};
+    let by = if landing.by == LandingWay::Turn { "turn" } else { "queue" };
+    let wait = if landing.wait == LandingWait::Landed { "landed" } else { "cleared" };
+    let mut body = format!(
+        "[landing]\nby = '{by}'\nbatch = {}\nlanding_attempts = {}\nsign_off = {}\ngate_retries = {}\ngate_timeout_ms = {}\ntier_retries = {}\nverification_bound_ms = {}\nwait = '{wait}'\ncopy_idle_ask_seconds = {}\n",
+        landing.batch,
+        landing.landing_attempts,
+        landing.temper_dir_sign_off,
+        landing.gate_retries,
+        landing.gate_timeout_ms,
+        landing.tier_retries,
+        landing.verification_bound_ms,
+        landing.copy_idle_ask_seconds
+    );
+    match landing.flakes {
+        Some(Flakes::Never) => body.push_str("flakes = 'none'\n"),
+        Some(Flakes::Rerun(n)) => writeln!(body, "flakes = {{ rerun = {n} }}").expect("write fixture file"),
+        None => {}
+    }
+    if let Some(repairs) = &landing.repairs {
+        writeln!(
+            body,
+            "repairs = {{ repair_goals = {}, repair_attempts = {}, repair_deadline_ms = {} }}",
+            repairs.goals, repairs.attempts, repairs.deadline_ms
+        )
+        .expect("write fixture file");
+    }
+    body.into_bytes().into_boxed_slice()
+}
+
+/// Lay the repository's check definitions beside the workflows they name.
+pub(crate) fn fixture_checks(tree: &mut Vec<raw::File>, checks: &forge::RepositoryGates) {
+    if checks.gates.is_empty() && checks.tiers.is_empty() {
+        return;
+    }
+    tree.push(raw::File { path: temper_protocol_temper_dir::CI_TOML.into(), content: ci_file(checks) });
+    for workflow in checks.gates.iter().map(|gate| &gate.workflow).chain(checks.tiers.iter().map(|tier| &tier.workflow))
+    {
+        let path = skein_lib::bytes::concat(&[b".forgejo/workflows/", workflow]);
+        if !tree.iter().any(|file| file.path == path) {
+            tree.push(raw::File { path, content: b"on: workflow_dispatch\n".as_slice().into() });
         }
     }
 }
 
-pub fn landing(config: &mut engine::Config, project: u32) -> &mut temper_engine_domain_forge::settings::ProjectLanding {
-    use temper_engine_domain_forge::settings as s;
-    let index = config.kinds_stock.iter().position(|v| v.kind == 4 && v.scope == project);
-    let index = index.unwrap_or_else(|| {
-        let mut stock = config.kinds_stock.to_vec();
-        let value = s::Value::Landing(s::ProjectLanding::default());
-        stock.push(s::Stock {
-            kind: 4,
-            scope: project,
-            number: 1,
-            value: s::SizedValue { size: temper_engine_smith::kinds::size(&value), value },
-        });
-        config.kinds_stock = stock.into_boxed_slice();
-        config.kinds_stock.len() - 1
-    });
-    let s::Value::Landing(value) = &mut config.kinds_stock[index].value.value else { panic!("kind 4 landing") };
-    value
+/// The fixture's repository checks as the repository file the forge reads.
+#[must_use]
+pub fn ci_file(checks: &forge::RepositoryGates) -> Box<[u8]> {
+    use temper_engine_domain_forge::Follows;
+    use temper_engine_domain_forge_tiers::Format;
+    use temper_protocol_temper_dir::{CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier};
+    fn format(format: Format) -> CiFormat {
+        match format {
+            Format::Junit => CiFormat::Junit,
+            Format::Lines => CiFormat::Lines,
+        }
+    }
+    temper_landing_fixtures::ci_text(&CiFile {
+        gates: checks
+            .gates
+            .iter()
+            .map(|gate| CiGate {
+                line: 0,
+                name: gate.name.clone(),
+                workflow: gate.workflow.clone(),
+                ignored: gate.ignored.clone(),
+                blocking: gate.blocking,
+                base: gate.base,
+                report: gate.report.as_ref().map(|report| CiReport {
+                    artifact: report.artifact.clone(),
+                    format: format(report.format),
+                    fuzzy: report.fuzzy.clone(),
+                    matched: report.matched.clone(),
+                    rest: report.rest.clone(),
+                }),
+                gate_retries: None,
+                gate_timeout_ms: None,
+            })
+            .collect(),
+        tiers: checks
+            .tiers
+            .iter()
+            .map(|tier| CiTier {
+                line: 0,
+                name: tier.name.clone(),
+                workflow: tier.workflow.clone(),
+                ignored: tier.ignored.clone(),
+                artifact: tier.artifact.clone(),
+                format: format(tier.format),
+                branch: match &tier.follows {
+                    Follows::Landing => CiBranch::Landing,
+                    Follows::Goals => CiBranch::Goals,
+                    Follows::Branch(branch) => CiBranch::Named(branch.clone()),
+                },
+                span_ms: tier.span.map_or(0, skein_lib::Duration::as_millis),
+                description: (!tier.description.is_empty()).then(|| tier.description.clone()),
+                tier_retries: None,
+            })
+            .collect(),
+    })
 }

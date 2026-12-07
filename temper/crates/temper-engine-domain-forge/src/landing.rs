@@ -363,16 +363,6 @@ impl State {
             file_checks::StartFile::Taken(_) | file_checks::StartFile::NotTaken { .. } => None,
         }
     }
-
-    fn settings_gates(&self, project: u32, repositories: &[RepositoryGates]) -> Box<[RepositoryGates]> {
-        let mut kept = List::with_capacity(u32::try_from(repositories.len()).expect("bounded kind 5 repositories"));
-        for row in repositories {
-            if self.file_checks(project, row.repository).is_none() {
-                kept.push(row.clone()).expect("at most the retained settings");
-            }
-        }
-        kept.into_boxed()
-    }
 }
 fn startup_file_warning(
     repository: &crate::Repository,
@@ -481,10 +471,11 @@ impl Domain {
         self.landing.files_in_force.get(&project).copied()
     }
 
-    /// The project's landing in force, never a proposed setting.
+    /// The home file’s landing in force, or the stock’s landing.
     #[must_use]
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
-        self.landing.settings.get(&project)
+        static STOCK: crate::settings::ProjectLanding = crate::settings::ProjectLanding::STOCK;
+        Some(self.landing.settings.get(&project).unwrap_or(&STOCK))
     }
     /// The sign-off in force applies on every forge.
     #[must_use]
@@ -653,16 +644,6 @@ impl Domain {
     pub fn repository_gates(&self, project: u32, repository: api::Repository) -> Option<&RepositoryGates> {
         self.landing.repository_gates(project, repository)
     }
-    /// Write out the kind 5 entry in force with this start's kind 4 tries.
-    #[must_use]
-    pub fn repository_ci(&self, project: u32, repository: api::Repository) -> Option<Box<[u8]>> {
-        if self.landing.file_checks(project, repository).is_some() {
-            return None;
-        }
-        let checks = self.repository_gates(project, repository)?;
-        let file = crate::ci_checks::settings_ci(checks, self.landing_settings(project));
-        Some(temper_protocol_temper_dir::write_ci(&file))
-    }
     /// The revision whose CI file supplies the gates and tiers in force.
     #[must_use]
     pub fn checks_revision(&self, repository: api::Repository) -> Option<crate::ChecksRevision> {
@@ -671,7 +652,7 @@ impl Domain {
             file_checks::StartFile::NotTaken { .. } => None,
         }
     }
-    /// A stored CI file rejected at this start, while kind 5 supplies the repository's checks.
+    /// A stored CI file rejected at this start.
     #[must_use]
     pub fn checks_not_taken(&self, repository: api::Repository) -> Option<&crate::DotTemperRefusal> {
         match self.landing.file_checks.get(&repository)? {
@@ -696,10 +677,18 @@ impl Domain {
     /// The project's retained verification settings (domain/after-landing.md, 11).
     #[must_use]
     pub fn after_landing(&self, project: u32) -> Option<crate::AfterLanding> {
-        match self.landing.projects.get(&project) {
-            Some((_, _, after, _, _)) => Some(*after),
-            None => None,
+        if let Some((_, _, after, _, _)) = self.landing.projects.get(&project) {
+            return Some(*after);
         }
+        let stock = crate::settings::ProjectLanding::STOCK;
+        Some(crate::AfterLanding {
+            wait: stock.wait,
+            verdict: temper_engine_domain_forge_tiers::Settings {
+                retries: u32::from(stock.tier_retries),
+                suspects: temper_engine_domain_forge_tiers::Suspects::Bisect,
+            },
+            bound: skein_lib::Duration::from_millis(stock.verification_bound_ms),
+        })
     }
     /// The connected changes of a pending cross-repository dependency, upstream
     /// first. The root supplies jig's current graph on each decision; no graph is

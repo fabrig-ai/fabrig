@@ -6,12 +6,11 @@ use temper_protocol_temper_dir::{
     FileRule, LANDING_TOML, LandingFile, Verdict, landing_file_checks, read_landing_file,
 };
 
-use crate::{Domain, InForce, RepositoryGates, Request, settings};
+use crate::{Domain, InForce, Request, settings};
 
 pub(super) fn read(
     d: &Domain,
     project: u32,
-    gates: &[RepositoryGates],
     startup: Option<&mut Queue<Request>>,
 ) -> Option<((u64, api::Commit), LandingFile)> {
     let (revision, taken) = match d.temper_in_force(project) {
@@ -23,7 +22,7 @@ pub(super) fn read(
     let home = d.repository(revision.home)?;
     let commit = revision.commit?;
     let body = revision.landing_file()?;
-    match checked(d, project, body, gates) {
+    match checked(d, project, body) {
         Ok(file) if taken => Some(((revision.number, commit), file)),
         Ok(_) => None,
         Err(fault) => {
@@ -35,19 +34,13 @@ pub(super) fn read(
     }
 }
 
-pub(super) fn current(d: &Domain, project: u32) -> Option<((u64, api::Commit), LandingFile)> {
-    let source = d.landing_file_in_force(project)?;
-    let body = d.home_landing_revision(project)?.landing_file()?;
-    Some((source, read_landing_file(body).expect("the file in force was judged")))
-}
-
-fn checked(d: &Domain, project: u32, body: &[u8], gates: &[RepositoryGates]) -> Result<LandingFile, Box<[u8]>> {
+fn checked(d: &Domain, project: u32, body: &[u8]) -> Result<LandingFile, Box<[u8]>> {
     let faults = match read_landing_file(body) {
         Ok(file) => {
             let faults = landing_file_checks(&file, &settings::Bounds::from_forge(&d.landing.limits));
             if faults.is_empty() {
                 if file.landing.by == settings::LandingWay::Turn
-                    && let Some(fault) = turn_refusal(d, project, gates)
+                    && let Some(fault) = turn_refusal(d, project)
                 {
                     return Err(fault);
                 }
@@ -61,19 +54,13 @@ fn checked(d: &Domain, project: u32, body: &[u8], gates: &[RepositoryGates]) -> 
     Err(crate::temper_revision::fault_words(&verdict).expect("a refused landing file has a fault"))
 }
 
-fn turn_refusal(d: &Domain, project: u32, gates: &[RepositoryGates]) -> Option<Box<[u8]>> {
+fn turn_refusal(d: &Domain, project: u32) -> Option<Box<[u8]>> {
     if let Some(words) = &d.landing.file_turn_refusal {
         return Some(words.clone());
     }
     for (provider, repository) in &d.repositories {
         if d.is_writable(repository, project) && !d.turn_supported_on(*provider) {
             return Some(github_refusal(Some(repository)));
-        }
-    }
-    // The existing way check also covers any repositories listed by kind 5.
-    for checks in gates {
-        if !d.turn_supported_on(checks.repository) {
-            return Some(github_refusal(d.repository(checks.repository)));
         }
     }
     None

@@ -24,6 +24,12 @@ impl Disk {
         Self::with_items(&[])
     }
     pub fn with_items(items: &[skein_fake_machine::Item]) -> Self {
+        Self::with_items_and_extra_commit_ops(items, 0)
+    }
+    pub fn with_extra_commit_ops(extra: u32) -> Self {
+        Self::with_items_and_extra_commit_ops(&[], extra)
+    }
+    fn with_items_and_extra_commit_ops(items: &[skein_fake_machine::Item], extra: u32) -> Self {
         // The first commit writes the registry: the map and frame types,
         // plus the job spec's layout row, order row and schema text, and
         // OutputRecord's layout and order rows (it shares the core schema text).
@@ -35,7 +41,7 @@ impl Disk {
         const FIRST_COMMIT_OPS: u32 = 260 + 3 + 2 + 5 * 2 + 3 + 2 + 2 + 1;
         let mut limits = jig_protocol_config_fixtures::small().store;
         limits.store.budget = 4_194_304;
-        limits.store.ops = FIRST_COMMIT_OPS;
+        limits.store.ops = FIRST_COMMIT_OPS.checked_add(extra).unwrap();
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         let files = Limits {
             files: 8,

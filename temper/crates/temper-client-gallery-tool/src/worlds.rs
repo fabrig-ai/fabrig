@@ -1,6 +1,5 @@
 //! Mockup documents, answered through the same windows as the engine.
 //! First-run records follow temper/docs/design/client/forge/deployment.md; temper/docs/design/client/pages/README.md and temper/docs/design/client/forge/family.md, 7.
-use temper_client_protocol_wire::v1::Record;
 use temper_fixtures::client_documents as documents;
 pub(crate) mod chat_cards;
 mod chat_work;
@@ -1072,9 +1071,6 @@ fn world_from(
                                 stock: None,
                             };
                             family_page(&mut root, read, wire::setting_answer(&value), &mut out);
-                        }
-                        v1::Read::ProposalItems(_) if settings_chat.is_some() => {
-                            settings_proposal_values(&mut root, read, &mut out);
                         }
                         v1::Read::ProgramEnvironment => {
                             if let Address::ConnectModel { .. } = root.pages().address() {
@@ -5434,13 +5430,13 @@ fn settings_proposal(key: c::ProposalKey, name: &str) -> c::ReadValue {
         List::from_boxed(Box::new([c::Setting::Charter(c::SettingNumber { number: 1 })]))
     } else if name == "ask-chat-proposal-two-projects" {
         List::from_boxed(Box::new([
-            c::Setting::Application { kind: 6, scope: PROJECT, number: 1 },
-            c::Setting::Application { kind: 6, scope: 2, number: 1 },
+            c::Setting::Application { kind: 14, scope: PROJECT, number: 1 },
+            c::Setting::Application { kind: 14, scope: 2, number: 1 },
         ]))
     } else {
         List::from_boxed(Box::new([
-            c::Setting::Application { kind: 6, scope: PROJECT, number: 1 },
-            c::Setting::Application { kind: 6, scope: PROJECT, number: 1 },
+            c::Setting::Application { kind: 14, scope: PROJECT, number: 1 },
+            c::Setting::Application { kind: 15, scope: PROJECT, number: 1 },
         ]))
     };
     let mut review = List::with_capacity(3);
@@ -5468,32 +5464,6 @@ fn settings_proposal(key: c::ProposalKey, name: &str) -> c::ReadValue {
         made: None,
     }));
     c::ReadValue::Proposal(proposal)
-}
-fn settings_proposal_values(root: &mut Domain, read: Token, out: &mut Queue<Request>) {
-    use temper_client_protocol_wire::{self as wire, v1 as v};
-    let value = v::SettingValue {
-        value: v::ProjectQuestions { route: v::QuestionsRoute::Up }
-            .encode(&v::CEILINGS)
-            .expect("proposal questions fit"),
-    };
-    let item = v::ProposalItem { kind: 6, scope: PROJECT, number: 1, edit: v::SettingEdit::Set(value) };
-    let items = List::from_boxed(Box::new([item]));
-    let record = v::ProposalItemsAnswer { items, owned_approval: false };
-    step(
-        root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family {
-                        family: FORGE,
-                        record: Some(wire::proposal_items_answer(&record)),
-                    },
-                },
-            },
-        },
-        out,
-    );
 }
 fn settings_activity(name: &str) -> c::ActivityPage {
     // Each proposal has its making line, tool completion and following reply.

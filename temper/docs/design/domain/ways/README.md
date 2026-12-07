@@ -151,7 +151,7 @@ as well, every time.
 | budget | the policy's ceilings, the parent's bounds | — | a recipe's | a start's flags, a tool's split, as today |
 | deadline | the deadline the task must fit under: its parent's, its role's, the project's and the deployment's ceilings | the project's template of the recipe's shape | a recipe's `deadline` | a start's `--deadline` or `--no-deadline`, for its start recipe |
 | priority | a priority only where the task is tracked, or a change's own | the project's template of the recipe's shape | a recipe's `priority` | a start's `--priority`, for its start recipe |
-| sharing a landing | the project's `by`, `batch` and `landing_members` | `[defaults].combine`, else kind 4's `combine` (`../landing-share.md`, 4) | a change's or branch's `share` | — |
+| sharing a landing | the project's `by`, `batch` and `landing_members` | `[defaults].combine`, else the stock's (`../landing-share.md`, 4) | a change's or branch's `share` | — |
 | what a task may start | the policy's delegation | — | `delegates`, `gathers` | — |
 | when a task wakes | — | the charter's wake policy | `wakes` | — |
 
@@ -301,7 +301,7 @@ as well, every time.
   (jig's `domain/tasks/gatherings.md`, 2). Its branch's change text is
   an agent's branch's (6), its `catch_up` with it.
 - **Approvals that can be met:** each approval the layers leave a
-  change's or a branch's landing is checked as a kind 2 rule's
+  change's or a branch's landing is checked as a kind 1 rule's
   enforcing approval is when it is set
   (`../../protocol/configuration/settings-kinds.md`, 1), for the forges
   of the project's writable repositories: too few people of the role

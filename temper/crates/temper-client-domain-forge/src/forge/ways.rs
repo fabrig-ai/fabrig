@@ -1,6 +1,5 @@
 //! The session's settings and project values (temper/docs/design/client/pages/settings.md, 2).
 use super::{Limits, Request, Side, wire_limits};
-use crate::generated::client_wire as maps;
 use alloc::boxed::Box;
 use jig_client::{Handle, Latest, Link, Readable, Readout, Told, contract as c};
 use skein_lib::{List, Queue, Reader};
@@ -15,7 +14,6 @@ pub enum Route {
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Proposed {
-    Questions { project: u32, route: Route },
     Classes { project: u32, classes: Classes },
     StatusAgent { project: u32, on: Option<bool> },
 }
@@ -188,12 +186,6 @@ pub fn told(
         | Told::Dropped { .. } => false,
     }
 }
-fn questions(bytes: Option<&[u8]>, limits: Limits) -> Option<Route> {
-    let Some(bytes) = bytes else { return Some(Route::None) };
-    let mut reader = Reader::new(bytes);
-    let value = w::ProjectQuestions::decode(&wire_limits(&limits)?, &mut reader).ok()?;
-    if reader.is_empty() { Some(maps::questions_route_to_domain(value.route)) } else { None }
-}
 fn proposed_classes(bytes: Option<&[u8]>, bounds: &w::Limits) -> Option<Classes> {
     let Some(bytes) = bytes else { return Some(Classes::stock()) };
     let mut reader = Reader::new(bytes);
@@ -225,7 +217,7 @@ pub fn proposals(
         let number = proposal.key.number;
         let mut needed = false;
         for item in &review.items {
-            if let c::Setting::Application { kind: 1 | 2 | 6 | 7 | 8 | 23, .. } = item.setting {
+            if let c::Setting::Application { kind: 1 | 7 | 8 | 23, .. } = item.setting {
                 needed = true;
             }
         }
@@ -295,9 +287,7 @@ fn proposal_values(page: &Readout, limits: Limits) -> Option<(List<Proposed>, bo
             w::SettingEdit::Set(set) => Some(set.value.as_ref()),
             w::SettingEdit::Removed | w::SettingEdit::Reset => None,
         };
-        let value = if item.kind == 6 {
-            Proposed::Questions { project: item.scope, route: questions(bytes, limits)? }
-        } else if item.kind == 8 {
+        let value = if item.kind == 8 {
             Proposed::Classes { project: item.scope, classes: proposed_classes(bytes, &bounds)? }
         } else if item.kind == 23 {
             let on = if let Some(bytes) = bytes { Some(status_agent(bytes, &bounds)?) } else { None };

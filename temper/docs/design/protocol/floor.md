@@ -220,7 +220,7 @@ start afresh. Staging is made again at dev's build for each drill
   the kept overrides over them (`../draft/config.md`, 5). No other
   configuration member is changed to evade a refusal. Its paths are listed in `.config/fixture-readers.toml`.
 - **Dev's build's image:** `temper/tests/one-process/golden/dev/`, the
-  settled image (7) as the build dev.fabrig.ai runs, `13efa77461`, made
+  settled image (7) as `13efa77461`, a build dev.fabrig.ai ran, made
   and kept it in its own tree, copied from that commit byte for byte and
   never written again. Its `README.md` names the build and the copy.
   It is the store dev's own codec wrote, at that build's layouts, with
@@ -267,8 +267,10 @@ start afresh. Staging is made again at dev's build for each drill
   records (jig's `client/domain/view-state.md`), against the texts of
   each build whose layouts dev.fabrig.ai's store holds:
   - **The builds:** `3d1c717d379e`, the floor's bridge, at whose layouts
-    F0 settled every value (`../draft/archive/store-floor.md`, 2), and
-    `13efa77461`, the build dev.fabrig.ai runs. Each build's texts are
+    F0 settled every value (`../draft/archive/store-floor.md`, 2);
+    `13efa77461`, a build dev.fabrig.ai ran, whose layouts its store may
+    still hold; and `050b8fe3d20e`, the build dev.fabrig.ai runs since
+    2026-12-07. Each build's texts are
     kept verbatim, as `git show` gives them at that commit, under
     `temper/tests/codecs/deployed/<build>/`, one file per family named
     `<family>-v<version>.schema` from its `family` line. The current texts
@@ -309,8 +311,9 @@ start afresh. Staging is made again at dev's build for each drill
     or a floor move settled them (8).
 - **Temper's store at dev's layouts.** Step tests in
   `temper-protocol-store` keep the deployed `store-v25.schema` from
-  `13efa77461` as a fixture, equal to the guard's copy and separate from
-  the current schema in `temper-protocol-store-codec`. For each value
+  `13efa77461` and from `050b8fe3d20e` as fixtures, each equal to the
+  guard's copy and separate from the current schema in
+  `temper-protocol-store-codec`. For each value
   type changed in place since (the landing log's members and tiers, a change's cold
   part, a finding and its signature, a tier), a value written at that
   text, and checked as a generic value of it, converts to the binary's

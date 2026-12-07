@@ -1,8 +1,20 @@
 //! Follow fixtures use an adopted context source and a separate owned target.
-use super::{Duration, LIMITS, REPO, Token, World, forge, raw, repository_config, top, translate};
+use super::{
+    Duration, InitialHome, LIMITS, REPO, Token, World, forge, landing_file, raw, repository_config, top, translate,
+};
 impl World {
     #[must_use]
     pub fn following(seed: u64, queue: u32) -> Self {
+        Self::following_fixture(seed, queue, false)
+    }
+
+    /// Also land a change in the source; take the project's rules from its owned home.
+    #[must_use]
+    pub fn following_with_landing(seed: u64, queue: u32) -> Self {
+        Self::following_fixture(seed, queue, true)
+    }
+
+    fn following_fixture(seed: u64, queue: u32, with_landing: bool) -> Self {
         let mut config = repository_config(2);
         config.limits.commits = 64;
         config.limits.files = 16;
@@ -21,7 +33,7 @@ impl World {
             LIMITS.landing_members,
             None,
             None,
-            None,
+            InitialHome::NO_FILE,
         );
         world.env.limits.follow_queue = queue;
         world.env.limits.client.calls = 4; // Two pinned comparisons leave room to poll the next source tip.
@@ -34,7 +46,7 @@ impl World {
                 id: 3,
                 name: b"org/second".as_slice().into(),
                 default: b"main".as_slice().into(),
-                tree: Box::new([]),
+                tree: if with_landing { landing_file() } else { Box::new([]) },
                 labels: Box::new([]),
                 workflows: Box::new([]),
                 protection: None,
@@ -72,12 +84,17 @@ impl World {
                 prefix: b"temper/".as_slice().into(),
                 role: top::Role::Owned,
                 landing: b"main".as_slice().into(),
-                ci: false,
+                ci: true,
                 checks: Box::new([]),
             }),
         });
         world.run_for(2);
         assert_eq!(world.top.repository_role(5, REPO), Some(top::Role::Context));
+        assert_eq!(
+            world.top.file_landing_rules(5).is_some(),
+            with_landing,
+            "the owned target supplies the project's rules"
+        );
         world
     }
     /// A target with a dispatch runner and an independently adopted context source.
@@ -98,7 +115,7 @@ impl World {
             LIMITS.landing_members,
             None,
             None,
-            None,
+            InitialHome::default(),
         );
         world.adopt();
         forge::repository(

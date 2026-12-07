@@ -159,7 +159,7 @@ fn another_hands_merge_ends_cancelled_or_no_change_without_pull_cleanup() {
 
 // Catch-ups use ancestry without the goal's full diff (temper/docs/design/domain/forge/change/README.md, 2, and temper/docs/design/domain/forge/updates.md, 1).
 fn catch_up_world(advance_main: bool) -> (World, skein_forge::api::Commit, skein_forge::api::Commit) {
-    let mut world = World::with_comparison_room(SEED);
+    let mut world = World::ancestry_only(SEED);
     world.adopt();
     world.produce_on(b"temper/g", b"main");
     for merge in 0_u8..12 {

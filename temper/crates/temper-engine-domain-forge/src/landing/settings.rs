@@ -1,15 +1,10 @@
 //! A project's landing in force (temper/docs/design/domain/landing-settings.md, 1.1, 1.4 and 1.5).
-use super::{
-    Domain, Env, Limits, List, Map, Queue, RepositoryGates, Request, Set, api, change, file_checks, policy,
-    project_file,
-};
+use super::{Domain, Env, Limits, List, Map, Queue, Request, api, change, file_checks, policy, project_file};
 use alloc::boxed::Box;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LandingUpdate {
-    RestoreChecks,
     RestoreHome,
-    Settings,
     Repository(api::Repository),
     Home,
 }
@@ -22,27 +17,12 @@ impl Domain {
         }
     }
 
-    pub(crate) fn restore_landing_settings(&mut self, out: &mut Queue<Request>) {
-        use crate::settings::SettingSlot;
-        let mut projects = Set::with_capacity(self.landing.limits.judge_projects);
-        for (key, _) in &self.setting_rows {
-            if (key.kind == 4 || key.kind == 5) && (key.slot == SettingSlot::Change || key.slot == SettingSlot::Default)
-            {
-                projects.insert(key.scope).expect("restored projects");
+    pub(crate) fn restore_repository_checks(&mut self, out: &mut Queue<Request>) {
+        for (&repository, revision) in &self.repository_revisions.rows {
+            if let Some(file) = file_checks::read(self, repository, revision, Some(out)) {
+                self.tier_ops.dirty |= file_checks::tiers_changed(None, Some(&file));
+                self.landing.file_checks.insert(repository, file).expect("one file per repository");
             }
-        }
-        if let Some(stock) = &self.setting_stock {
-            for item in stock {
-                if item.kind == 4 || item.kind == 5 {
-                    projects.insert(item.scope).expect("stock projects");
-                }
-            }
-        }
-        for (_, revision) in &self.repository_revisions.rows {
-            projects.insert(revision.project).expect("restored repository projects");
-        }
-        for &project in &projects {
-            self.rebuild_project_landing(project, LandingUpdate::RestoreChecks, None, out);
         }
     }
 
@@ -128,19 +108,7 @@ impl Domain {
         out: &mut Queue<Request>,
     ) {
         let previous_sign_off = self.temper_dir_sign_off_in_force(project);
-        let mut has_file_checks = false;
-        match update {
-            LandingUpdate::RestoreChecks => {
-                for (&repository, revision) in &self.repository_revisions.rows {
-                    if revision.project == project
-                        && let Some(file) = file_checks::read(self, repository, revision, Some(out))
-                    {
-                        has_file_checks |= file.is_taken();
-                        self.tier_ops.dirty |= file_checks::tiers_changed(None, Some(&file));
-                        self.landing.file_checks.insert(repository, file).expect("one file per repository");
-                    }
-                }
-            }
+        let file = match update {
             LandingUpdate::Repository(repository) => {
                 let revision = self.repository_revision(repository).expect("the repository revision was saved");
                 let file = file_checks::read(self, repository, revision, None);
@@ -150,61 +118,23 @@ impl Domain {
                 if let Some(file) = file {
                     self.landing.file_checks.insert(repository, file).expect("one file per repository");
                 }
+                return;
             }
-            LandingUpdate::RestoreHome | LandingUpdate::Home | LandingUpdate::Settings => {}
-        }
-        if update != LandingUpdate::RestoreChecks {
-            for (_, file) in &self.landing.file_checks {
-                if let file_checks::StartFile::Taken(checks) = file
-                    && checks.project == project
-                {
-                    has_file_checks = true;
-                    break;
-                }
-            }
-        }
-        let gates = match self.setting(5, project, 1) {
-            Some(value) => {
-                let crate::settings::Value::Gates(gates) = &value.value else { unreachable!("kind 5 has gates value") };
-                Some(self.landing.settings_gates(project, &gates.repositories))
-            }
-            None => None,
+            LandingUpdate::RestoreHome => project_file::read(self, project, Some(out)),
+            LandingUpdate::Home => project_file::read(self, project, None),
         };
-        if update == LandingUpdate::Settings {
-            self.mark_changed_base_keys(project, gates.as_deref().unwrap_or(&[]));
-        }
-        let file = match update {
-            LandingUpdate::RestoreChecks => None,
-            LandingUpdate::RestoreHome => project_file::read(self, project, gates.as_deref().unwrap_or(&[]), Some(out)),
-            LandingUpdate::Home => project_file::read(self, project, gates.as_deref().unwrap_or(&[]), None),
-            LandingUpdate::Settings | LandingUpdate::Repository(_) => project_file::current(self, project),
-        };
-        let mut settings = self.kind_four_landing(project).cloned();
-        let mut rules = None;
-        if let Some((revision, file)) = file {
-            let kind_four = settings.unwrap_or_default();
-            settings = Some(crate::settings::ProjectLanding {
-                combine_main: kind_four.combine_main,
-                combine_other: kind_four.combine_other,
-                hook_timeout_max_seconds: kind_four.hook_timeout_max_seconds,
-                live_copies_per_person: kind_four.live_copies_per_person,
-                ..file.landing
-            });
+        let rules = if let Some((revision, file)) = file {
             self.landing.files_in_force.insert(project, revision).expect("one file per home");
-            rules = Some(project_file::rules(project, file.rules));
+            self.take_project_landing(project, file.landing);
+            Some(project_file::rules(project, file.rules))
         } else {
             self.landing.files_in_force.remove(&project);
-        }
-        if settings.is_some() || gates.is_some() || has_file_checks {
-            self.take_project_landing(project, gates.unwrap_or_default(), settings.unwrap_or_default());
-        } else if self.landing.settings.remove(&project).is_some() {
-            if let Some((_, gates, _, _, _)) = self.landing.projects.remove(&project) {
-                for repository in &gates {
-                    self.tier_ops.dirty |= !repository.tiers.is_empty();
-                }
+            if self.landing.settings.remove(&project).is_some() {
+                self.landing.projects.remove(&project);
+                self.landing.repairs.remove(&project);
             }
-            self.landing.repairs.remove(&project);
-        }
+            None
+        };
         match update {
             LandingUpdate::RestoreHome => {
                 if let Some(rules) = rules {
@@ -215,45 +145,16 @@ impl Domain {
                 let sign_off_moved = previous_sign_off != self.temper_dir_sign_off_in_force(project);
                 self.keep_file_rules(env.expect("live home revision"), project, rules, sign_off_moved, out);
             }
-            LandingUpdate::RestoreChecks | LandingUpdate::Settings | LandingUpdate::Repository(_) => {}
+            LandingUpdate::Repository(_) => unreachable!("repository checks already refreshed"),
         }
     }
 
-    fn mark_changed_base_keys(&mut self, project: u32, after: &[RepositoryGates]) {
-        let before = match self.landing.projects.get(&project) {
-            Some((_, checks, _, _, _)) => checks.as_ref(),
-            None => &[],
-        };
-        for (from, to) in [(before, after), (after, before)] {
-            for row in from {
-                if row.gates.is_empty() || self.repository(row.repository).is_none() {
-                    continue;
-                }
-                let mut same = false;
-                for other in to {
-                    if row.repository == other.repository {
-                        same = row.gates == other.gates;
-                        break;
-                    }
-                }
-                if !same {
-                    self.landing.main_keys_changed.insert(row.repository).expect("one mark per repository");
-                }
-            }
-        }
-    }
-
-    fn take_project_landing(
-        &mut self,
-        project: u32,
-        gates: Box<[RepositoryGates]>,
-        settings: crate::settings::ProjectLanding,
-    ) {
+    fn take_project_landing(&mut self, project: u32, settings: crate::settings::ProjectLanding) {
         assert!(
             self.project_landing(
                 project,
                 settings.by,
-                gates,
+                Box::new([]),
                 policy::Project {
                     gate_retries: u32::from(settings.gate_retries),
                     gate_timeout: skein_lib::Duration::from_millis(settings.gate_timeout_ms)
@@ -287,11 +188,5 @@ impl Domain {
             self.landing.repairs.remove(&project);
         }
         self.landing.settings.insert(project, settings).expect("one landing setting per project");
-    }
-
-    fn kind_four_landing(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
-        let value = self.setting(4, project, 1)?;
-        let crate::settings::Value::Landing(landing) = &value.value else { unreachable!("kind 4 has landing value") };
-        Some(landing)
     }
 }

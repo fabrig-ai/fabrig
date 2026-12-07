@@ -14,7 +14,8 @@ fn after(at: Wall, duration: Duration) -> Wall {
 }
 
 fn waiting_for_entry() -> World {
-    let mut world = World::with_entries(124, 1);
+    let mut world = World::without_landing_file(124);
+    world.limit_entries(1);
     world.adopt();
     for task in [WRITER, WAITER] {
         let branch = format!("temper/{task}");

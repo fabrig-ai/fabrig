@@ -277,7 +277,7 @@ const TRIAGER: u32 = 14;
 const DESIGNER_PART: usize = 0;
 const QUESTION_PART: usize = 1;
 const RESULTS_PART: usize = 2;
-const RED_PART: usize = 3;
+const NEWS_PART: usize = 3;
 
 /// Release the named stock defaults, holding prior charter revisions for live tasks.
 #[expect(clippy::too_many_lines, reason = "the release comparison names every allowed setting row change")]
@@ -703,7 +703,7 @@ fn released_tools(charter: u32, tools: u64) -> u64 {
 
 fn released_wake(charter: u32, part: usize, on: u32) -> u32 {
     match (charter, part) {
-        (COORDINATOR, RED_PART) => on & !tasks::Reasons::TIMER.0,
+        (COORDINATOR, NEWS_PART) => on & !tasks::Reasons::TIMER.0,
         (13..=16, 1) => (on & !tasks::Reasons::TIMER.0) | tasks::Reasons::CADENCE.0,
         _ => on,
     }

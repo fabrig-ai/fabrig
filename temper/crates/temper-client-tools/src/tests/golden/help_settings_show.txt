@@ -14,17 +14,16 @@ settings show charter|template|policy NUMBER [--revision REVISION]
   --revision REVISION: a number from 0 to 4294967295; optional. Its value at this revision; the newest when absent
 settings show rules
   rules (kind): one of rules; required. The deployment's rules
-settings show landing-rule NUMBER [--project PROJECT] [--revision REVISION]
+settings show landing-rule NUMBER [--revision REVISION]
   landing-rule (kind): one of landing-rule; required. A landing rule
   NUMBER (number): a number from 1 to 4294967295; required. The rule's number
-  --project PROJECT: a project's name or number; optional. The project's rule; the deployment's when absent
   --revision REVISION: a number from 1 to 4294967295; optional. The value set by this retained revision; the current value when absent
 settings show forge-charter NUMBER [--revision REVISION]
   forge-charter (kind): one of forge-charter; required. One of the forge's charters
   NUMBER (number): a number from 1 to 2; required. 1 the change's charter, 2 its reviews'
   --revision REVISION: a number from 1 to 4294967295; optional. The value set by this retained revision; the current value when absent
-settings show project-questions|project-areas|project-triager|project-landing|project-gates|project-status-agent PROJECT [--revision REVISION]
-  project-questions|project-areas|project-triager|project-landing|project-gates|project-status-agent (kind): one of project-questions, project-areas, project-triager, project-landing, project-gates or project-status-agent; required. A project's questions, areas, triager, landing, gates or status agent
+settings show project-areas|project-triager|project-status-agent PROJECT [--revision REVISION]
+  project-areas|project-triager|project-status-agent (kind): one of project-areas, project-triager or project-status-agent; required. A project's areas, triager or status agent
   PROJECT (project): a project's name or number; required. The project by number or name
   --revision REVISION: a number from 1 to 4294967295; optional. The value set by this retained revision; the current value when absent
 settings show charter-words NUMBER [--revision REVISION]

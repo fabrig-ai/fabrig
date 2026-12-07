@@ -467,7 +467,7 @@ fn setting_is(edit: &forge::settings::Edit, repository: Repository) -> bool {
             Value::Follow(follow) => follow.source.repository == repository || follow.target.repository == repository,
             Value::Rule(_)
             | Value::Charter(_)
-            | Value::Questions(_)
+            | Value::Questions
             | Value::Ways
             | Value::Classes(_)
             | Value::Limits(_)
@@ -479,8 +479,8 @@ fn setting_is(edit: &forge::settings::Edit, repository: Repository) -> bool {
             | Value::Welcome(_)
             | Value::ProjectAreas(_)
             | Value::AgentFigures(_)
-            | Value::Landing(_)
-            | Value::Gates(_)
+            | Value::Landing
+            | Value::Gates
             | Value::ProjectTriager(_) => false,
         },
         Edit::Remove | Edit::Reset => false,

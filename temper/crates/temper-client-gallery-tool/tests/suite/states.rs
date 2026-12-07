@@ -114,6 +114,7 @@ enum Part {
     Selected { name: &'static str },
     Pressed { name: &'static str },
     Text { text: &'static str },
+    NoText { text: &'static str },
     Named { role: Role, name: &'static str },
     Ordered { role: Role, name: &'static str },
     Described { role: Role, name: &'static str, description: &'static str },
@@ -4055,7 +4056,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Text { text: "How temper will run tally" },
             Part::Named { role: Role::Heading { level: 5 }, name: "temper enforces" },
-            Part::Text { text: "Questions: asked of me too" },
+            Part::NoText { text: "Questions: asked of me too" },
             Part::Named { role: Role::Button, name: "Accept" },
             Part::Named { role: Role::Button, name: "Change something" },
         ],
@@ -4065,7 +4066,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Questions: asked of me too" },
+            Part::NoText { text: "Questions: asked of me too" },
             Part::Named { role: Role::Paragraph, name: "✓ Accepted · new work follows it" },
             Part::Absent { role: Role::Button, name: "Accept" },
         ],
@@ -4075,7 +4076,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Questions: asked of me too" },
+            Part::NoText { text: "Questions: asked of me too" },
             Part::Named { role: Role::Paragraph, name: "Rejected · nothing changes" },
             Part::Absent { role: Role::Paragraph, name: "Waiting for an owner" },
             Part::Absent { role: Role::Button, name: "Accept" },
@@ -4087,7 +4088,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Questions: asked of me too" },
+            Part::NoText { text: "Questions: asked of me too" },
             Part::Named { role: Role::Paragraph, name: "Withdrawn · nothing changes" },
             Part::Absent { role: Role::Paragraph, name: "Waiting for an owner" },
             Part::Absent { role: Role::Button, name: "Accept" },
@@ -4099,7 +4100,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Questions: asked of me too" },
+            Part::NoText { text: "Questions: asked of me too" },
             Part::Named { role: Role::Paragraph, name: "Replaced by the proposal below" },
             Part::Named { role: Role::Button, name: "Accept" },
         ],
@@ -5631,6 +5632,9 @@ fn states(project_home: bool) {
                 }
                 Part::Text { text } => {
                     assert!(has_text(tree, text), "{}: missing text {text:?}", sample.name);
+                }
+                Part::NoText { text } => {
+                    assert!(!has_text(tree, text), "{}: unexpected text {text:?}", sample.name);
                 }
                 Part::Named { role, name } => {
                     find(tree, *role, name, sample.name);

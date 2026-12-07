@@ -24,7 +24,8 @@ is tested. A way's file is `way-file.md`; how a way runs is
 - **Taken** by `temper ctl way copy` for a way (`../client/ctl/ways.md`,
   3) or by adding it to a batch on How work runs
   (`../client/pages/settings-workflow.md`, 1). A default is written into
-  `ways.toml` by hand, and the floor's settings are proposed to the project's owners
+  `ways.toml` by hand, with any `landing.toml` it holds landed beside
+  it, and the floor's settings are proposed to the project's owners
   (`../draft/ways-temper-dir.md`, 2), by hand or by Ask temper.
 - **Known to the agents** (3) by two reference pages: `way-gallery`, the
   entries, and `way-file`, every part of a way: a chat in its own copy
@@ -57,8 +58,10 @@ In this order, the stock four first:
     `milestone`, its default the first, its rule written `sets = ["docs"]` with `unless_only =
     true` (`way-file.md`, 6); the two ways' files with `ci` left out of
     their landings into `base`, so they take the default's `false`; and
-    the floor's part, the project's landing rule 1 as the stock's but
-    without CI, as settings.
+    the floor's part, `.temper/landing.toml` holding one rule, the
+    stock's rule 1 but without CI (`landing-file.md`, 3), since a
+    project's stored rule is retired (`configuration/settings-kinds.md`,
+    1) and the forge refuses one.
   - `sensitive-paths`: `.temper/ways.toml`'s `[[defaults.sets]]` `auth`,
     its `reaches` `"must-ask"`, and a `[[defaults.rules]]` naming it and
     asking two owners of a change touching it (`way-file.md`, 6), so
@@ -83,9 +86,8 @@ In this order, the stock four first:
     landing into it with the stock review and CI (`way-file.md`, 4.2;
     `../domain/milestones.md`, 12).
 - **A file's path:** a project's file by its path from the repository's
-  root, `.temper/ways/NAME.toml`; the floor's settings `settings.json`,
-  a `settings apply` file (`../client/ctl/tools-acts.md`, 1) for project
-  1; a grant's lines `grant`. A way's entry holds its own file first.
+  root, `.temper/ways/NAME.toml` or `.temper/landing.toml`; no entry
+  holds a settings file; a grant's lines `grant`. A way's entry holds its own file first.
 - **The stock's charters aren't its files:** a way names `implementer`,
   `reviewer` and `goal` by name, and whoever takes it writes them from
   the deployment's words, as `way copy` does; an entry's own charter is
@@ -122,7 +124,8 @@ In this order, the stock four first:
   saying its kind and what it shows; for a held entry, what it needs and
   that this build doesn't hold it; for a built one, each file whole
   under its path, then how it is taken: a way by `temper ctl way copy
-  NAME`; settings proposed with `temper ctl settings propose FILE
+  NAME`; a default's files, `landing.toml` among them, landed in the
+  project's home; settings proposed with `temper ctl settings propose FILE
   --against REVISION`, the project's number in place of 1; a grant by
   `temper ctl role start`'s `--way`, one a way.
 - **The page `way-file`,** rendered from the reader's names
@@ -160,7 +163,8 @@ Focused, with fuzzy where it says.
 
 - **The table:** each built entry's files read with no fault and its tree
   judged with no fault (`temper-dir.md`, 8), the stock's charters by
-  name given the stock's words; the floor's settings decode as `settings
+  name given the stock's words; a `landing.toml` reads with no fault
+  (`landing-file.md`, 2); the floor's settings decode as `settings
   apply` reads them; a grant reads (`way-file.md`, 7.2); the stock
   four's entries are the stock's texts; a held entry holds no
   file and names what it needs; names unique and of their form.

@@ -29,7 +29,7 @@ so no version moves (`AGENTS.md`, 2).
   `classes` are then the stock's. The `ways` subject is marked as
   `approvals` is.
 - **`SettingAnswer.stock`** (`records.md`, 13), last: the same, for a
-  read of kind 4, 5 or 14 of a project, and none for any other.
+  read of kind 14 of a project, and none for any other.
 - **`RepositoryFile.not_taken`** (`records.md`, 13), after `refused`:
   option, none by default, a `FileRefusal`. It holds the stored file this
   start couldn't take and its fault

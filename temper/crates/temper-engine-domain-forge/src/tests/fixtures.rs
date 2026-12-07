@@ -756,6 +756,7 @@ fn missing_tail() -> [Result<skein_forge::api::Answer, skein_forge::api::Error>;
 /// `OpenPull` succeeds after the current chain has already read Missing.
 pub fn opened_during_chain() -> Domain {
     let (mut d, opening) = opening();
+    standing::without_standing_gate(&mut d, 5);
     missing_pull(&mut d);
     answer(&mut d, opening, Ok(skein_forge::api::Answer::Created(1)));
     d

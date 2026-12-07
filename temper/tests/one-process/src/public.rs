@@ -77,8 +77,6 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
     value.jig_over("hub.outcome_bytes", 4098);
     value.jig_over("hub.event_bytes", 4096);
     value["application"]["clients"]["public"] = "https://one.example".into();
-    value["world_settings"]["settings"] =
-        serde_json::json!({"items":[{"setting":{"kind":"project-landing","project":1},"set":{"by":"turn"}}]});
     for (name, count) in [
         ("clients.public.reads", 4),
         ("clients_http.public_calls", 4),

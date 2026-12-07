@@ -290,6 +290,7 @@ fn preparing_domain(goal_branch: bool) -> (Domain, Name) {
     let branch: Box<[u8]> = if goal_branch { GOAL_BRANCH.into() } else { b"temper/51".as_slice().into() };
     let holder = if goal_branch { GOAL } else { fixtures::CHANGE };
     let mut d = held_by_name(Some(holder), resource.clone());
+    standing::without_standing_gate(&mut d, 5);
     outputs(&mut d, Event::Names { task: holder, resources: Box::new([resource.clone()]) });
     fixtures::answer_next(&mut d, Ok(Answer::Commit(fixtures::HEAD)));
     outputs(

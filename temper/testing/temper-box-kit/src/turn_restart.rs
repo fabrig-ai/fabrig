@@ -4,7 +4,7 @@
 use super::{
     ANSWER, ChatJudge, ChatPhase, LANDING, Process, WITHIN, ctl, fake_llm,
     forgejo::{JobBarrier, Throwaway},
-    landing_by_turn, landing_scripts, native_settings_setup, person, serve, write_private,
+    landing_by_turn, landing_scripts, native_settings_setup, person, serve,
 };
 use serde_json::{Value, json};
 use skein_io::kernel::{Exit, Signal};
@@ -63,9 +63,8 @@ pub fn start(scratch: &super::Scratch) -> Throwaway {
 }
 
 /// Select turn landing for the seeded project, whose policy names stock policy 1.
-#[expect(clippy::must_use_candidate, reason = "subprocess worlds use the files; in-process checks retain the figures")]
-pub fn configure(root: &Path, repository: u64) -> Configuration {
-    configure_at(root, repository, Profile::Turn)
+pub fn configure(root: &Path, forge: &Throwaway) -> Configuration {
+    configure_at(root, forge, Profile::Turn)
 }
 
 #[derive(Clone, Copy)]
@@ -74,19 +73,17 @@ pub enum Profile {
     NarrowedBatch,
 }
 
-/// The native fixture's preceding configuration and startup copies, supplied as values.
+/// The native fixture's preceding configuration and agent copy, supplied as values.
 pub struct Inputs<'a> {
     pub data: &'a Path,
     pub programs: &'a temper_config_shell::Programs,
     pub configuration: Configuration,
     pub agent: Value,
-    pub native_settings: Value,
 }
 
 /// Outputs of configuration, in the order the subprocess fixture lays them.
 pub enum Stage<'a> {
-    Landing(&'a [u8]),
-    Native(&'a [u8]),
+    RepositoryFile { path: &'static str, bytes: &'a [u8] },
     LocalPlaces(u32),
     Figures(&'a Configuration),
 }
@@ -97,7 +94,7 @@ pub struct Configured {
     pub setting: Setting,
 }
 
-pub(super) fn configure_at(root: &Path, repository: u64, profile: Profile) -> Configuration {
+pub(super) fn configure_at(root: &Path, forge: &Throwaway, profile: Profile) -> Configuration {
     let data = temper_agent_fixtures::data(root);
     let programs =
         super::read_file(&root.join(temper_config_shell::FILE), temper_config_shell::Shape::Standalone).programs;
@@ -106,25 +103,16 @@ pub(super) fn configure_at(root: &Path, repository: u64, profile: Profile) -> Co
         programs: &programs,
         configuration: super::limit_settings::configuration(root),
         agent: temper_agent_fixtures::read(root),
-        native_settings: super::cluster_turn::read(&root.join("native-landing-settings.json")),
     };
     configure_with(
         inputs,
-        repository,
         profile,
         |setting| {
             setting.lay(root);
             temper_agent_fixtures::prepared(root)
         },
         |stage| match stage {
-            Stage::Landing(bytes) => stage_landing_with(
-                root,
-                bytes,
-                Path::is_dir,
-                write_private,
-                temper_real_loop_world::fixtures::seed_settings_file,
-            ),
-            Stage::Native(bytes) => super::owned::write_landing_settings(root, bytes),
+            Stage::RepositoryFile { path, bytes } => forge.add_file(path, bytes),
             Stage::LocalPlaces(places) => super::limit_settings::local_places(root, places),
             Stage::Figures(configuration) => super::limit_settings::remember(root, configuration),
         },
@@ -132,25 +120,9 @@ pub(super) fn configure_at(root: &Path, repository: u64, profile: Profile) -> Co
     .configuration
 }
 
-/// Stage the landing FILE and, when there is a store, seed those same bytes there.
-pub fn stage_landing_with(
-    root: &Path,
-    bytes: &[u8],
-    is_directory: impl FnOnce(&Path) -> bool,
-    write: impl FnOnce(&Path, &[u8]),
-    seed: impl FnOnce(&Path, &[u8]),
-) {
-    write(&root.join("landing-settings.json"), bytes);
-    let state = root.join("state");
-    if is_directory(&state) {
-        seed(&state, bytes);
-    }
-}
-
 /// Compose the turn or narrowed-batch fixture through supplied agent and output faces.
 pub fn configure_with(
     inputs: Inputs<'_>,
-    repository: u64,
     profile: Profile,
     mut prepare: impl FnMut(&Setting) -> Prepared,
     mut stage: impl FnMut(Stage<'_>),
@@ -159,16 +131,12 @@ pub fn configure_with(
         Profile::Turn => 1,
         Profile::NarrowedBatch => 3,
     };
-    let mut landing = landing_settings(repository, batch);
+    stage_files(batch, matches!(profile, Profile::NarrowedBatch), &mut stage);
     let (data, programs) = (inputs.data, inputs.programs);
-    let mut configured = configure_base(inputs, batch, &landing, &mut prepare, &mut stage);
+    let mut configured = configure_base(inputs, batch, &mut prepare, &mut stage);
     let value = &mut configured.configuration;
     if matches!(profile, Profile::NarrowedBatch) {
         stage(Stage::LocalPlaces(8));
-        // The narrowed batch reports failed ids and accepts a selected probe.
-        landing["items"][1]["set"]["repositories"][0]["gates"][0]["report"] =
-            json!({"artifact":"failed-tests", "format":"lines"});
-        stage(Stage::Landing(&serde_json::to_vec(&landing).expect("landing settings")));
         value["workers"][0]["slots"] = 8.into();
         value.derive_places();
         // Three readiness gathers run beside repository polls and the held latch.
@@ -189,19 +157,26 @@ pub fn configure_with(
 /// Compose the bare batch bound, before the full story's message-room edit.
 pub fn configure_batch_with(
     inputs: Inputs<'_>,
-    repository: u64,
     batch: u16,
     mut prepare: impl FnMut(&Setting) -> Prepared,
     mut stage: impl FnMut(Stage<'_>),
 ) -> Configured {
-    configure_base(inputs, batch, &landing_settings(repository, batch), &mut prepare, &mut stage)
+    stage_files(batch, false, &mut stage);
+    configure_base(inputs, batch, &mut prepare, &mut stage)
 }
 
-fn landing_settings(repository: u64, batch: u16) -> Value {
-    json!({"items":[
-        {"setting":{"kind":"project-landing","project":1},"set":{"by":"turn","batch":batch}},
-        {"setting":{"kind":"project-gates","project":1},"set":{"repositories":[{"forge":1,"repository":repository,"gates":[{"name":"gate","workflow":"gate.yml","ignored":["docs"],"blocking":true,"base":true}],"tiers":[]}]}}
-    ]})
+fn stage_files(batch: u16, report: bool, stage: &mut impl FnMut(Stage<'_>)) {
+    stage(Stage::RepositoryFile {
+        path: ".temper/landing.toml",
+        bytes: super::owned::no_review_landing(Some(batch)).as_bytes(),
+    });
+    let mut ci = String::from(
+        "format = 1\n\n[[gates]]\nname = \"gate\"\nworkflow = \"gate.yml\"\nblocking = true\nignored = [\"docs\"]\nbase = true\n",
+    );
+    if report {
+        ci.push_str("report = { artifact = \"failed-tests\", format = \"lines\" }\n");
+    }
+    stage(Stage::RepositoryFile { path: ".temper/ci.toml", bytes: ci.as_bytes() });
 }
 
 const STAGING_LIFETIME: skein_lib::Duration = skein_lib::Duration::from_secs(300);
@@ -236,12 +211,10 @@ pub fn staging_limits(value: &mut temper_playground::documents::Configuration) {
 fn configure_base(
     inputs: Inputs<'_>,
     batch: u16,
-    settings: &Value,
     prepare: &mut impl FnMut(&Setting) -> Prepared,
     stage: &mut impl FnMut(Stage<'_>),
 ) -> Configured {
-    let Inputs { configuration: mut config, mut agent, mut native_settings, data, programs } = inputs;
-    stage(Stage::Landing(&serde_json::to_vec(settings).expect("landing settings")));
+    let Inputs { configuration: mut config, mut agent, data, programs } = inputs;
     // Each member and the train need watched branches
     // (temper/docs/design/protocol/configuration/limits.md, forge.landing_members).
     let members = u32::from(batch);
@@ -269,8 +242,6 @@ fn configure_base(
     let agent = prepare(&setting);
     config.agent_bounds(&agent.agent);
     stage(Stage::Figures(&config));
-    native_settings["items"][0]["set"]["gates"] = json!([{"number":1,"blocking":true,"freshness":"clean"}]);
-    stage(Stage::Native(&serde_json::to_vec(&native_settings).expect("settings JSON")));
     Configured { configuration: config, agent, setting }
 }
 

@@ -76,9 +76,7 @@ project its areas' names and words, kind 14 their owners by name.
   the project's name, HOME the home's `OWNER/NAME`, COMMIT12 the
   revision's commit's first twelve hex digits. A removal or
   a reset of the whole kind is always good. It is judged where kind 14's
-  owners are, at an apply and at a proposal's acceptance, as kind 5's
-  entry is refused for a repository holding `ci.toml`
-  (`landing-settings.md`, 1.4).
+  owners are, at an apply and at a proposal's acceptance.
 - **Else changed as any setting:** by the project's owners, or by
   proposal (jig's `domain/engine/settings-proposals.md`, 1). Handing an
   area to a role, or back, is a change of its owner, where the file

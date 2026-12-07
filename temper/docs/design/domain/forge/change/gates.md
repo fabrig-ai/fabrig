@@ -439,11 +439,14 @@ merge, kind 4, on a pattern of landing branches (jig's
 ## 3. The landing rules as settings
 
 As `../../../protocol/configuration/settings.md` has them, the forge owns
-three of temper's kinds of settings: the deployment's landing rules
-(kind 1), each project's (kind 2), and the forge's charter (kind 3),
-whose values it keeps in its own family, `Setting`
-(`../../../protocol/store.md`, section 2), while jig keeps their states and
-sizes and never reads them (jig's `domain/connectors.md`, section 17).
+two of temper's live kinds of settings here: the deployment's landing
+rules (kind 1) and the forge's charter (kind 3), whose values it keeps
+in its own family, `Setting` (`../../../protocol/store.md`, section 2),
+while jig keeps their states and sizes and never reads them (jig's
+`domain/connectors.md`, section 17). Kind 2, each project's rules, is
+retired: a project's rules are its home's `.temper/landing.toml`'s, or
+the stock's rule 1 (`../../landing-settings.md`, 1.5;
+`../../../protocol/configuration/settings-kinds.md`, 1).
 
 - **It judges them in the change's decision,** from its own state: a
   rule decodes, its pattern is a landing branch's within jig's pattern
@@ -454,9 +457,7 @@ sizes and never reads them (jig's `domain/connectors.md`, section 17).
 - **The root checks approval eligibility** when a rule is set, after the
   forge's structural judgement, including when a proposal is accepted.
   For each project in the setting's scope, and each adopted writable
-  repository of it whose branch names overlap the pattern, each of them
-  for a project's pattern beginning at `branch`
-  (`../../../protocol/configuration/settings-kinds.md`, 1), each enforcing
+  repository of it whose branch names overlap the pattern, each enforcing
   approval needs at least its required count of distinct project members
   with the named role who count as people on **that repository's forge**,
   `forge_human` (`../adoption.md`): an account known on another forge of the
@@ -488,9 +489,8 @@ sizes and never reads them (jig's `domain/connectors.md`, section 17).
   or accompanying settings become effective on refusal. Later membership
   changes can leave a held rule waiting; the merge still counts only
   people known on the review's forge (2).
-- **It holds them** decoded, the deployment's rules and each project's,
-  its rule 1 the stock's while the project sets none
-  (`../../../protocol/configuration/stock.md`),
+- **It holds them** decoded, the deployment's rules, and each project's
+  from its home's file or the stock's rule 1 (below),
   within `landing_rules` per scope and `judge_projects` projects, keeps
   their values in its family `Setting`, and replaces a scope's whole
   when the core's word to keep a change's items reaches it, in the
@@ -498,12 +498,12 @@ sizes and never reads them (jig's `domain/connectors.md`, section 17).
   changed scope covers is stepped: a gate a rule added is asked for, a
   gate it dropped is no longer waited on, and a change queued for a
   gate it now needs leaves its queue until it has its verdict (1).
-- **A project's file holds in their place:** where the project's home's
-  last good revision holds `.temper/landing.toml`, the forge holds the
-  file's rules as the project's, kind 2's and the stock's rule 1 under
-  them unread, taken in the decision that takes the revision and
+- **A project's rules are its file's:** the forge holds the rules of
+  its home's last good revision's `.temper/landing.toml` as the
+  project's, or the stock's rule 1 where the file names none or the
+  home holds none, taken in the decision that takes the revision and
   stepped as a committed change's are (`../../landing-settings.md`,
-  1.5); the deployment's rules hold over them as over kind 2's.
+  1.5); the deployment's rules hold over them.
 - **It reads the newest:** every merge is judged by the rules held at
   its decision, whatever revision its change was made in.
 - **A change keeps its charters and its LLM choices.** Its charters are

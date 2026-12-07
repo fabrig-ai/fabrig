@@ -63,11 +63,6 @@ fn every_settings_read_form_and_offset_decodes() {
             0,
         ),
         (
-            br#"{"setting":{"kind":"landing-rule","number":2,"project":3}}"#,
-            SettingsRead::Setting { setting: s::Setting::Application { kind: 2, scope: 3, number: 2 }, revision: 0 },
-            0,
-        ),
-        (
             br#"{"setting":{"kind":"forge-charter","number":1}}"#,
             SettingsRead::Setting { setting: s::Setting::Application { kind: 3, scope: 0, number: 1 }, revision: 0 },
             0,
@@ -136,12 +131,7 @@ fn settings_bad_fields_are_refused_by_name() {
         (br#"{"setting":{"kind":"rules","number":1}}"#, Problem::Range(b"number")),
         (br#"{"setting":{"kind":"charter","number":1,"project":1}}"#, Problem::Range(b"project")),
         (br#"{"setting":{"kind":"forge-charter","number":1,"project":1}}"#, Problem::Range(b"project")),
-        (br#"{"setting":{"kind":"landing-rule","number":1,"project":0}}"#, Problem::Range(b"project")),
         (br#"{"setting":{"kind":"project-policy"}}"#, Problem::Needs { kind: b"project-policy", member: b"project" }),
-        (
-            br#"{"setting":{"kind":"project-questions"}}"#,
-            Problem::Needs { kind: b"project-questions", member: b"project" },
-        ),
         (br#"{"setting":{"kind":"unknown"}}"#, Problem::Range(b"kind")),
         (br#"{"setting":{"kind":"unknown","number":1}}"#, Problem::Range(b"kind")),
         (br#"{"setting":{"kind":"project-policy","project":0}}"#, Problem::Range(b"project")),
@@ -590,30 +580,13 @@ fn application_item(bytes: Box<[u8]>) -> s::Item {
 }
 #[test]
 fn settings_proposals_carry_typed_landing_values() {
-    use temper_engine_domain_forge::{GateLast, GatePattern, settings};
+    use temper_engine_domain_forge::settings;
     for (body, kind, scope, value) in [
         (
             br#"{"against":1,"reason":"landing","items":[{"setting":{"kind":"landing-rule","number":1},"set":{"pattern":{"segments":["666f726765"],"last":{"open":""}},"enforce":true,"ci":true,"up_to_date":false,"gates":[],"approvals":[]}}]}"#.as_slice(),
             1,
             0,
             landing_value(),
-        ),
-        (
-            br#"{"against":1,"reason":"landing","items":[{"setting":{"kind":"landing-rule","project":7,"number":1},"set":{"pattern":{"segments":["6272616e6368"],"last":{"exact":"6d61696e"}},"enforce":true,"ci":true,"up_to_date":false,"gates":[],"approvals":[]}}]}"#,
-            2,
-            7,
-            settings::Value::Rule(settings::LandingRule {
-                sets: Box::new([]),
-                pattern: GatePattern {
-                    segments: Box::new([Box::from(b"branch".as_slice())]),
-                    last: GateLast::Exact(Box::from(b"main".as_slice())),
-                },
-                enforce: true,
-                ci: true,
-                up_to_date: false,
-                gates: Box::new([]),
-                approvals: Box::new([]),
-            }),
         ),
         (
             br#"{"against":1,"reason":"words","items":[{"setting":{"kind":"charter-words","number":1},"set":"Reviews changes"}]}"#,
@@ -646,16 +619,6 @@ fn settings_proposals_carry_typed_landing_values() {
             }]
         );
     }
-}
-#[test]
-fn settings_proposals_refuse_the_retired_merge_job_member() {
-    let input = br#"{"against":1,"reason":"landing","items":[{"setting":{"kind":"project-landing","project":1},"set":{"merge_job":"tools/merge","by":"queue"}}]}"#;
-    let crate::Decoded::Answered(answer) = decoded(b"propose_settings", input).expect("form refusal") else {
-        panic!("retired member was not refused");
-    };
-    let (body, error) = answer.into_parts();
-    assert!(error);
-    assert_eq!(body.as_ref(), b"settings file item 1: merge_job: unknown member");
 }
 
 #[test]
@@ -854,30 +817,30 @@ fn a_runs_proposal_carries_the_forges_charter_number() {
 }
 
 #[test]
-fn settings_proposals_carry_typed_project_questions() {
-    let (input, kind, value) = (
-        br#"{"against":1,"reason":"questions","items":[{"setting":{"kind":"project-questions","project":7},"set":"up"}]}"#.as_slice(),
-        6,
-        temper_engine_domain_forge::settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
-    );
-    let call = decided(b"propose_settings", input).expect("project settings proposal");
-    let engine::Tool::ProposeSettings { kinds, .. } = call.tool else { panic!("settings proposal") };
-    let size = u32::try_from(crate::kinds::encode(&value).len()).expect("project setting encoding");
-    assert_eq!(
-        kinds.as_ref(),
-        &[engine::KindValue {
-            kind,
-            scope: 7,
-            number: 1,
-            value: temper_engine_domain_forge::settings::SizedValue { value, size }
-        }]
-    );
+fn settings_tools_refuse_retired_project_selectors_before_calling_the_forge() {
+    let landing = b"a project's landing is in .temper/landing.toml: change it by a landing".as_slice();
+    for (selector, value, expected) in [
+        (r#"{"kind":"landing-rule","project":7,"number":1}"#, "null", landing),
+        (r#"{"kind":"project-landing","project":7}"#, "{}", landing),
+        (r#"{"kind":"project-gates","project":7}"#, "{}", b"gates and tiers are in each repository's .temper/ci.toml"),
+        (r#"{"kind":"project-questions","project":7}"#, r#""up""#, b"questions always go up"),
+    ] {
+        let read = format!(r#"{{"setting":{selector},"revision":2}}"#);
+        let proposal = format!(r#"{{"against":1,"reason":"test","items":[{{"setting":{selector},"set":{value}}}]}}"#);
+        for (tool, input) in [(b"settings".as_slice(), read), (b"propose_settings", proposal)] {
+            let crate::Decoded::Answered(answer) = decoded(tool, input.as_bytes()).expect("refusal") else {
+                panic!("retired selector called the forge: {input}");
+            };
+            let (body, error) = answer.into_parts();
+            assert!(error);
+            assert_eq!(body.as_ref(), expected, "{input}");
+        }
+    }
 }
+
 #[test]
 fn project_settings_reads_require_project_and_refuse_number() {
-    for (kind, number) in
-        [("project-questions", 6), ("project-areas", 14), ("project-triager", 15), ("project-status-agent", 23)]
-    {
+    for (kind, number) in [("project-areas", 14), ("project-triager", 15), ("project-status-agent", 23)] {
         let bytes = format!(r#"{{"setting":{{"kind":"{kind}","project":7}},"revision":2}}"#);
         let call = decided(b"settings", bytes.as_bytes()).expect("project read");
         assert_eq!(
@@ -1071,7 +1034,7 @@ fn inventory_people_forms_share_repository_pagination() {
     )
     .into_parts();
     assert!(error);
-    assert_eq!(unknown.as_ref(), b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions: project, no number; charter-words, template-goal: number, no project.\nend\n", "context belongs only to an inventory");
+    assert_eq!(unknown.as_ref(), b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; charter-words, template-goal and landing-rule take a number and no project.\nend\n", "context belongs only to an inventory");
 }
 
 #[test]

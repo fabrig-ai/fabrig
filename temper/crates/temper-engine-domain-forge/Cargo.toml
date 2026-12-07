@@ -33,6 +33,7 @@ temper-engine-domain-forge-issues = { path = "../temper-engine-domain-forge-issu
 temper-engine-domain-forge-landing = { path = "../temper-engine-domain-forge-landing" }
 
 [dev-dependencies]
+temper-landing-fixtures.workspace = true
 jig-domain-people.workspace = true
 jig-domain-tasks.workspace = true
 skein-checks.workspace = true

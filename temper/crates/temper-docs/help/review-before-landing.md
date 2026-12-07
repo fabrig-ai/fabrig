@@ -11,29 +11,23 @@ ROLE approves it on the forge, with the agent review kept.
 
 ## Settings
 
-Read project PROJECT's landing rule 1 whole; keep every member except
-`approvals`. With the stock rule, this covers every branch of each of the
-project's repositories and keeps its agent review. For the rule and
-freshness, including when to choose `clean`, read temper help landing-rule.
+Edit the applicable `[[rules]]` entry in PROJECT’s home repository’s
+`.temper/landing.toml`. If you are starting from the stock rule, keep its
+coverage and all other members. See temper help landing-rule for rule
+patterns and when to choose `clean` freshness.
 
 The person must first be known on the forge in that project role: follow
 *Human approvals* in temper help configure. A refusal names the project,
 role, forge, required count and eligible count. A rule covering the
 playground's forge is refused.
 
-Put ROLE's number in place of `1` after `"role"` below. Read the current
-value and set its `approvals` to one approval requiring one person:
+Add one approval requiring one person, with ROLE’s number in place of `1`:
 
-```
-temper ctl DIR settings show landing-rule 1 --project PROJECT --json | jq '{items: [{setting: .setting, set: (.value | .approvals = [{"role": 1, "people": 1, "freshness": "exact"}])}]}' > FILE
+```toml
+approvals = [{ role = 1, people = 1, freshness = "exact" }]
 ```
 
-As a project owner, apply against REVISION, the newest revision printed by
-`settings show`; for proposing instead, follow step 3 of temper help configure.
-
-```
-temper ctl DIR settings apply FILE --against REVISION --key KEY
-```
+Submit the file change for landing as a project owner.
 
 ## Enforced and followed
 
@@ -46,12 +40,8 @@ temper ctl DIR settings apply FILE --against REVISION --key KEY
 
 ## Checking it took
 
-```
-temper ctl DIR settings show landing-rule 1 --project PROJECT
-```
-
-The value prints `"approvals":[{"role":1,"people":1,"freshness":"exact"}]`,
-with your role's number in place of `1`.
+Check the `approvals` entry in the landed `.temper/landing.toml`, or ask
+Temper to `see settings landing-rule 1 project PROJECT`.
 
 On a change past its CI and gate, awaiting that approval:
 

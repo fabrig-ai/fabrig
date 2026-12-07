@@ -193,8 +193,9 @@ fn the_engines_tables_reach_their_bounds() {
     // Larger values left these four tables below their bounds at quiet points.
     limits.forge.entries = 3;
     limits.forge.client.pending = 2;
-    limits.forge.holds = 9;
+    limits.forge.holds = 11;
     limits.forge.landings = 3;
+    limits.forge.landing_members = 3; // The train has three members.
     {
         // Seed 130 draws one branch goal and one three-member train.
         let seed = 130;

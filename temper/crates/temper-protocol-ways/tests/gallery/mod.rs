@@ -3,8 +3,8 @@ extern crate alloc;
 
 use alloc::collections::BTreeSet;
 use jig_domain_contract::recipes::is_name;
-use settings_form::{Limits, file};
 use skein_lib::Writer;
+use temper_protocol_temper_dir::{LANDING_TOML, read_landing_file};
 use temper_protocol_ways::{
     AgentCharter, Executor, GalleryKind, gallery, gallery_reference, read_grant, read_way, read_ways_toml, stock_ways,
 };
@@ -26,7 +26,7 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
             "docs-fast-lane",
             Defaults,
             None,
-            &[".temper/ways.toml", ".temper/ways/change.toml", ".temper/ways/milestone.toml", "settings.json"],
+            &[".temper/ways.toml", ".temper/ways/change.toml", ".temper/ways/milestone.toml", ".temper/landing.toml"],
         ),
         (
             "sensitive-paths",
@@ -115,17 +115,14 @@ fn gallery_way_files_and_grant_read_without_faults() {
 }
 
 #[test]
-fn gallery_settings_files_decode_as_settings_apply_files() {
-    let limits = Limits::standard();
+fn gallery_landing_files_read_one_rule_without_ci() {
     for entry in gallery() {
-        for file in entry.files {
-            if file.path == b"settings.json" {
-                file::decode(file.text, &limits).unwrap_or_else(|why| {
-                    let name = str::from_utf8(entry.name).expect("gallery name is UTF-8");
-                    let fault = str::from_utf8(&why).expect("decoder fault is UTF-8");
-                    panic!("{name}: {fault}")
-                });
-            }
+        for file in entry.files.iter().filter(|file| file.path == LANDING_TOML) {
+            let name = str::from_utf8(entry.name).expect("gallery name is UTF-8");
+            let landing = read_landing_file(file.text).unwrap_or_else(|faults| panic!("{name}: {faults:?}"));
+            let [rule] = landing.rules.as_ref() else { panic!("{name}: expected one landing rule") };
+            assert!(!rule.rule.ci, "{name}: the floor leaves CI to the way");
+            assert!(rule.rule.up_to_date, "{name}: the floor still requires updates");
         }
     }
 }
