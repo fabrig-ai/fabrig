@@ -1,7 +1,9 @@
 # view-navigation: status
 
-2026-12-06. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
+2026-12-07. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
 
+
+- **Not yet:** 1: Work in the project rail after Needs you, current on the project's and a piece's Work pages, Goals and Changes [in flight: change 38733].
 
 - **Not yet:** 1: the rename's form asks the focus, and so does an open reply:
   `temper-client-view`'s `pages/ask.rs`, `reply_form`, calls `b.focus(0)` with no
