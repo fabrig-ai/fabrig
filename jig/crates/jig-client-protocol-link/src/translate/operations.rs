@@ -111,6 +111,10 @@ fn new_task(v: &c::NewTask, limits: &w::Limits) -> Result<w::NewTask, w::Problem
         label: v.label,
         flags: client::task_flags_to_record(&v.flags),
         llm: super::llm::wire_choice(v.llm.as_ref()),
+        cadence: match &v.cadence {
+            Some(cadence) => Some(client::cadence_to_record(cadence)),
+            None => None,
+        },
     })
 }
 pub(super) fn restore_create(value: &w::Create, limits: &crate::Limits) -> Result<c::Ask, w::Problem> {
@@ -156,6 +160,10 @@ fn restore_task(v: &w::NewTask, limits: &crate::Limits) -> Result<c::NewTask, w:
         label: v.label,
         flags: client::task_flags_to_domain(v.flags.clone()),
         llm: super::llm::choice(v.llm.as_ref(), limits)?,
+        cadence: match &v.cadence {
+            Some(cadence) => Some(client::cadence_to_domain(cadence.clone())),
+            None => None,
+        },
     })
 }
 

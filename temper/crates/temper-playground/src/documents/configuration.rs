@@ -35,8 +35,15 @@ pub(crate) struct HostedAgent {
     pub address: core::net::SocketAddr,
 }
 impl HostedAgent {
+    pub fn configuration(self) -> smith_agent_service::Config {
+        let mut configuration = super::agent_configuration_at(&self.profile, self.address);
+        // The laid transcript and the worker resolve the same scripted endpoint.
+        configuration.channel_endpoints = super::channel::endpoints(b"demo");
+        configuration
+    }
+
     pub fn settings(self) -> temper_service::settings::Agent {
-        let configuration = super::agent_configuration_at(&self.profile, self.address);
+        let configuration = self.configuration();
         let mut agent = super::agent_from_configuration(&self.profile, &configuration);
         agent.bounds.message_bytes = WHITEBOARD_MESSAGE_BYTES;
         agent.bounds.inbox = WHITEBOARD_INBOX;
@@ -242,7 +249,7 @@ impl core::ops::DerefMut for Configuration {
 const WHITEBOARD_INBOX: u32 = 24;
 const WHITEBOARD_MESSAGE_BYTES: u32 = 8 << 10;
 
-/// Whiteboard's limits, sized for its prelude and both tours (temper/docs/design/playground.md, 8).
+/// Whiteboard's limits, sized for its laid arrival and both tours (temper/docs/design/playground.md, 8).
 #[must_use]
 pub(crate) fn whiteboard(document: Value, address: core::net::SocketAddr) -> Configuration {
     // Goal and change pairs from two ready milestone goals plus cursor and

@@ -1273,6 +1273,7 @@ fn status_words_keep_recently_ended_but_not_live_milestones() {
     let mut facts = forge_top::PersonBrief { party: 1, project: PROJECT, brief: None, running: None, unpaid: None };
     facts.brief = Some(forge_top::Brief {
         points: Box::new([b"Earlier brief".as_slice().into()]),
+        tones: Box::new([forge_top::PointTone::None]),
         purposes: Box::default(),
         at: minute(20, 0),
         landed: 0,

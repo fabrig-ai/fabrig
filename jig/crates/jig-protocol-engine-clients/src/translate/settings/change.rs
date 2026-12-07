@@ -282,6 +282,10 @@ pub(crate) fn template_from_record(
             .expect("same capacity");
     }
     Ok(c::Template {
+        cadence: match v.cadence {
+            Some(value) => Some(mapped::cadence_to_domain(value)),
+            None => None,
+        },
         name: v.name,
         resources: resources.into_boxed(),
         number: v.number,

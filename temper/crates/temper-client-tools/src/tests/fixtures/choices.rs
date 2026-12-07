@@ -146,7 +146,7 @@ pub(crate) fn choice_task(admission: c::Admission) -> c::Task {
 pub(crate) fn send_choice_amend(argv: &[&str], task: c::Task) -> (Harness, u32) {
     let mut root = choice_root(choice_me(CHAT_BUDGET));
     let call = root.submit(argv);
-    assert_eq!(root.reads.get(&call).expect("task read").1, c::Read::Task { task: TASK });
+    assert_eq!(root.reads.get(&call).expect("task read").1, c::Read::Task { task: task.chip.task });
     root.serve(call, task_result(task));
     (root, call)
 }
@@ -154,6 +154,7 @@ pub(crate) fn model_change(effort: Option<&[u8]>) -> Box<c::Amendment> {
     let mut llm = prior_choice();
     llm.main = model_effort(MODEL_NAME, effort);
     Box::new(c::Amendment {
+        cadence: None,
         name: None,
         addressed: None,
         spec: None,

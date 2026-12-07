@@ -108,7 +108,11 @@ answers to a run's reads.
   (below). Neither waits on the other's room. Erasure's walks read past
   that bound, in two more reads the lane keeps for them, so a retention or a
   deletion never waits on parties' reads, and an erasure page answered
-  busy or failed is asked again at once. So the read lane holds
+  busy or failed is asked again at once, until the core has said it is
+  drained (`../../protocol/service.md`, 5, step 3): a page answered
+  after that is retired, neither written nor asked again, and the next
+  start resumes the walk from its durable rows, so no commit follows the
+  drain's last. So the read lane holds
   `load_slots` and those two, and a root that translates the engine's
   reads for its store sizes its room to the whole lane, never to
   `load_slots`. With no work load free:

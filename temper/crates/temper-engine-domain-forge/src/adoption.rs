@@ -313,6 +313,30 @@ impl Domain {
         super::domain::copy_branch::link(self, offer, task, out);
     }
 
+    /// Retain the refusal and tell the chat without replacing its standing offer.
+    #[expect(clippy::too_many_arguments, reason = "the keyed application envelope accompanies the refusal")]
+    pub fn refuse_missing_goal_budget(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        token: Token,
+        retention: Duration,
+        call: crate::AcceptOffer,
+        words: Box<[u8]>,
+        out: &mut Queue<Request>,
+    ) {
+        if !room(self, env, request, out) {
+            return;
+        }
+        let notice =
+            bytes::concat(&[b"Accept of offer ", Decimal::of(u64::from(call.offer)).as_bytes(), b" refused: ", &words]);
+        super::domain::copy_repair::news(self, call.task, crate::Class::Kept, &notice, out);
+        let pending = Pending { token, retention, observed: None, opening: None };
+        let reason = crate::LandRefusal::Words { words };
+        let outcome = ApplicationOutcome::LandRefused { task: call.task, offer: call.offer, reason };
+        finish(self, env, request, pending, outcome, out);
+    }
+
     /// Retain the refusal and (if possible) replace the standing offer in the same decision.
     #[expect(clippy::too_many_arguments, reason = "the keyed application envelope accompanies the refusal")]
     pub fn refuse_stale_offer(
@@ -1077,6 +1101,54 @@ fn adoption_collaborators(
     }
 }
 
+/// The forge's answers that an adoption keeps, apart from the repository's number.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AdoptionFacts {
+    pub permission: api::Permission,
+    pub protection: Protection,
+    pub settings: api::Settings,
+    pub workflows: Box<[Box<[u8]>]>,
+}
+
+/// Build the base repository row an adoption keeps, apart from existing contexts and refusals.
+#[must_use]
+pub fn adopted_repository(request: Adoption, repository: api::Repository, facts: AdoptionFacts) -> Repository {
+    let writable = match facts.permission {
+        api::Permission::Write | api::Permission::Admin => true,
+        api::Permission::None | api::Permission::Read => false,
+    } && request.role != Role::Context;
+    let kinds = Kinds {
+        read: true,
+        push: writable,
+        open: writable,
+        land: writable && (facts.settings.merge || facts.settings.squash || facts.settings.rebase),
+        review: writable,
+        status: writable,
+        comment: writable,
+        issue: writable,
+        branch: writable,
+    };
+    Repository {
+        project: request.project,
+        contexts: Box::default(),
+        home: request.home,
+        provider: repository,
+        host: request.host,
+        owner: request.owner,
+        name: request.name,
+        prefix: request.prefix,
+        role: request.role,
+        ci: request.ci,
+        checks: request.checks,
+        kinds,
+        protection: facts.protection,
+        settings: facts.settings,
+        landing: request.landing,
+        refusals: Box::default(),
+        workflows: facts.workflows,
+    }
+}
+
 fn finish_adoption(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -1086,44 +1158,12 @@ fn finish_adoption(
 ) {
     let Some(permission) = pending.permission else { unreachable!("permission read before collaborators") };
     let Some(settings) = pending.settings else { unreachable!("settings read before collaborators") };
-    let writable = match permission {
-        api::Permission::Write | api::Permission::Admin => true,
-        api::Permission::None | api::Permission::Read => false,
-    } && pending.request.role != Role::Context;
-    let kinds = Kinds {
-        read: true,
-        push: writable,
-        open: writable,
-        land: writable && (settings.merge || settings.squash || settings.rebase),
-        review: writable,
-        status: writable,
-        comment: writable,
-        issue: writable,
-        branch: writable,
+    let workflows = match d.repositories.get(&pending.repository) {
+        Some(row) => row.workflows.clone(),
+        None => Box::default(),
     };
-    let request = pending.request;
-    let row = Repository {
-        project: request.project,
-        contexts: Box::default(),
-        home: request.home,
-        provider: pending.repository,
-        host: request.host,
-        owner: request.owner,
-        name: request.name,
-        prefix: request.prefix,
-        role: request.role,
-        ci: request.ci,
-        checks: request.checks,
-        kinds,
-        protection: pending.protection,
-        settings,
-        landing: request.landing,
-        refusals: Box::default(),
-        workflows: match d.repositories.get(&pending.repository) {
-            Some(row) => row.workflows.clone(),
-            None => Box::default(),
-        },
-    };
+    let facts = AdoptionFacts { permission, protection: pending.protection, settings, workflows };
+    let row = adopted_repository(pending.request, pending.repository, facts);
     let mut stored = row.clone();
     let mut contexts = List::with_capacity(env.limits.judge_projects);
     if let Some(existing) = d.repository(row.provider) {

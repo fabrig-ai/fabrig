@@ -141,6 +141,7 @@ pub struct Client {
     signing_span: Option<Duration>,
     stream_until: Option<Time>,
     stream_span: Option<Duration>,
+    prompt_retry: Option<()>,
     signing_out: bool,
     sign_out_lost: bool,
     rng: Rng,
@@ -210,6 +211,7 @@ impl Client {
             signing_span: None,
             stream_until: None,
             stream_span: None,
+            prompt_retry: None,
             signing_out: false,
             sign_out_lost: false,
             rng: Rng::new(seed),
@@ -302,6 +304,15 @@ impl Client {
         }
         self.drain(&env, out);
     }
+
+    /// Report a stream loss during an expected restart. The first retry is
+    /// prompt; a failed retry still backs off until a stream is live again.
+    pub fn stream_gone_retry_now(&mut self, now: Time, wall: Wall, out: &mut Queue<Request>) {
+        self.prompt_retry = self.stream_span.is_none().then_some(());
+        self.step(now, wall, Event::StreamGone, out);
+        self.prompt_retry = None;
+    }
+
     pub fn fire(&mut self, now: Time, wall: Wall, out: &mut Queue<Request>) {
         assert!(self.link.is_some(), "an unlinked client steps with step_unlinked");
         let env = Env { now, wall, limits: self.limits.domain };
@@ -387,6 +398,12 @@ impl Client {
     #[must_use]
     pub fn reads_out(&self) -> u32 {
         self.domain.reads_out()
+    }
+
+    /// Whether a new watch's admission is waiting on a closing watch's slot.
+    #[must_use]
+    pub fn watch_waits_for_close(&self, subject: &Watchable) -> bool {
+        self.domain.watch_waits_for_close(subject, &self.limits.domain)
     }
 
     #[must_use]
@@ -821,6 +838,11 @@ impl Client {
                     self.domain.rest_watches();
                 }
                 link::Fact::StreamDropped => {
+                    if self.prompt_retry.take().is_some() {
+                        self.stream_span = Some(env.limits.backoff.first);
+                        self.stream_until = Some(env.now);
+                        return;
+                    }
                     let span = match self.stream_span {
                         Some(span) => core::cmp::min(span.saturating_mul(2), env.limits.backoff.most),
                         None => env.limits.backoff.first,

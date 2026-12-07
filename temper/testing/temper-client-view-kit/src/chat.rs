@@ -104,6 +104,7 @@ pub fn messaging_me(mut me: c::Me) -> c::Me {
     member
         .templates
         .push(c::Template {
+            cadence: None,
             name: None,
             resources: List::with_capacity(0),
             number: CHAT_TEMPLATE,

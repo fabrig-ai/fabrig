@@ -133,6 +133,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         }),
         RecordKind::Names => Stored::Names { task: n, resources: Box::new([]) },
         RecordKind::Subscription => Stored::Subscription(Subscriber {
+            named: false,
             task: n,
             number: 1,
             topic: Topic::Ci { repository: REPO, head: [0; 32] },
@@ -293,7 +294,6 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
                 words: None,
             },
             answered: None,
-            suggestion: None,
         }),
         RecordKind::Device => Stored::Device(Device {
             party: n,

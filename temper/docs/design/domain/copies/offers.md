@@ -212,13 +212,16 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   review` or `after its N reviews` for the blocking gates of the change
   text that no rule alone adds, and `after N approvals` for each
   approval, `after 1 approval` for one; `at once` where none; then `.`;
-  then, where the start recipe sets a budget, ` It may spend up to
-  AMOUNT.`, and for a milestone, the sum of its goals' budgets (2.1),
-  AMOUNT printed as `temper ctl` prints a budget. The stock `land`'s:
-  `It lands after CI, once up to date.`, and with a start's budget of 5,
+  then, while budgets are on as the offer is kept (jig's
+  `domain/authority-budgets.md`, 2), where the start recipe sets a
+  budget, ` It may spend up to AMOUNT.`, and for a milestone, the sum of
+  its goals' budgets (2.1), AMOUNT printed as `temper ctl` prints a
+  budget; off, no exit's prompt names spend, the offer keeping its
+  figures all the same (*The host keeps it*). The stock `land`'s:
+  `It lands after CI, once up to date.`, and with a start's budget of 5, on,
   `It lands after CI, once up to date. It may spend up to 5.00.`; the
   stock `change`'s: `It lands after CI, once up to date, after its
-  review.`; the stock Milestone's, with three goals: `Its
+  review.`; the stock Milestone's, on, with three goals: `Its
   goals: shape; reads, after shape; pages, after shape and reads. Each
   goal lands after CI, once up to date. It may spend up to 60.` An
   offer with a landing (3.4) opens with `First this lands `, the landing
@@ -292,8 +295,10 @@ The reads the pages draw.
   goals file, ``way `milestone` makes its goals from
   <documents>/goals.md, which you haven't written``; its fault, as the reader gives
   it; a goal with no `Budget:` where the way's `gathers` recipe sets no
-  budget, ``<documents>/goals.md:4: goal `reads` gives no `Budget:`, and way
-  `milestone` sets none for its goals``; and a title past 60 characters,
+  budget, while budgets are on as the delivery is admitted,
+  ``<documents>/goals.md:4: goal `reads` gives no `Budget:`, and way
+  `milestone` sets none for its goals``, such a goal being kept with
+  none while off, budget 0 and no budget line; and a title past 60 characters,
   since it is the milestone's name (`../milestones.md`, 3), ``way
   `milestone` names its milestone by your title, at most 60 characters;
   yours has 72``. Each is refused, nothing pushed to the offer, the
@@ -329,8 +334,12 @@ milestone (3.3) and an offer that lands first (3.4).
    make no offer for a replacement way. **Changed but still offered:**
    changed start recipe, work recipes' digest or spend, or an offer's
    landing (3.4), not a revision bump alone: ``way `land` changed at revision 14 since offer 3 was
-   made at revision 12``. Then, for a milestone, a budget below its
-   goals' sum: ``offer 6's goals need 60; --budget gives 40``. A replay
+   made at revision 12``. Then, for a milestone while budgets are on,
+   its first goal kept with none (2.1) where its `gathers` recipe sets
+   no budget: ``offer 6's goal `reads` has no budget: it was offered
+   while budgets were off; the chat delivers it again``, the chat told
+   (5, *Told*); then a budget below its goals' sum: ``offer 6's goals
+   need 60; --budget gives 40``. A replay
    gets the first answer (jig's `domain/people/acts.md`, 1).
 2. **Offered again, by code:** when the named way changed but is still
    offered, read its recipe and prompt afresh and offer the same checked
@@ -447,8 +456,8 @@ person's that the host makes in order, each a step of its own:
 2. **Its goals,** each of 2.1 in the file's order, one party's
    `Delegate` beneath the milestone from its `gathers` recipe, as `goal
    start --milestone` makes one (`../milestones.md`, 4): its words its
-   title, then a blank line and its words; its budget its own or its
-   recipe's; its dependencies the goals its `After:` names, as made,
+   title, then a blank line and its words; its budget as kept (2.1), 0
+   for one kept with none, which jig admits while off; its dependencies the goals its `After:` names, as made,
    and the chat's live change where 3.2 found one or 3.4 opened it; its documents
    starting at the offer's documents commit where its way takes
    `documents`, as a goal started by hand where it doesn't. The goals are the goals
@@ -573,7 +582,7 @@ it (`../worker/jobs.md`):
   failed and the head; the finish job refusing its change; its change
   landed or ended; a replay's conflict; a save refused, failed or stale
   (`README.md`, 3); an accept refused for its way, and the offer made
-  again (3). Each is news kept for its next turn, never waking it, but
+  again, or for a goal with no budget (3). Each is news kept for its next turn, never waking it, but
   the yes below.
 - **The yes:** the person's words to the chat wake it, with the news
   in its inbox; or the person releases the change's hold, and the
@@ -706,7 +715,7 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   a way that names no exit and an unread `.temper/` each refused; an unchanged saved tree offered at the saved commit; a refused
   one making none; a newer superseding; each finish relation and the
   hook's identity read from a tree; each prompt form, a budget among
-  them.
+  them, its spend named only while on.
 - **Offered unchanged** (2): a milestone delivered with no code changed
   in a fresh chat, at the base the offer ref holds already; a delivery
   naming another exit at the newest offer's commit; one whose documents
@@ -735,7 +744,8 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   its line, fuzzy over any file within the bounds read the same twice;
   at admission, none written, a fault, a goal with no budget and a
   recipe with none, a title past 60 characters, each refused with
-  nothing pushed to the offer; a delegate exit whose start isn't a
+  nothing pushed to the offer, the goal with no budget only while on,
+  kept with none while off; a delegate exit whose start isn't a
   gathering ignoring them.
 - **A delegate exit** (3.2): a hand-over accepted as a work beneath the
   chat, requested by it and funded from the person's pool, its words
@@ -748,6 +758,8 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   budgets and documents, and its whole, in order; a restart between two
   acts going on at the next; a goal refused, the milestone cancelled and
   the offer standing again; `--budget` below the goals' sum refused;
+  off, goals kept with none made with 0; on, an offer with one refused,
+  nothing made, the chat told;
   the goals' questions waiting with the chat for its person; a way
   taking `documents` alone, the milestone's words the title alone, and
   one taking `words` alone, its goals' documents not started at the

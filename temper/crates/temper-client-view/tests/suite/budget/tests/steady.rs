@@ -64,11 +64,10 @@ fn is_status(open: &w::Open) -> bool {
     false
 }
 
-fn inbox(page: &Page, project: Option<u32>) -> w::Open {
+fn inbox(page: &Page, project: Option<u32>) -> Option<w::Open> {
     watches(page)
         .find(|open| if let Some(w::Subject::Inbox(inbox)) = subject(open) { inbox.project == project } else { false })
-        .expect("rail and project inboxes are held")
-        .clone()
+        .cloned()
 }
 
 fn deliver(page: &mut Page, project: &Project, open: &w::Open) {
@@ -89,7 +88,7 @@ fn quiet(page: &mut Page, context: impl core::fmt::Debug) {
 fn equal_deliveries_on_open_pages_send_nothing() {
     projects(|address, _, project, page| {
         let before = kit::text(page.view.tree());
-        let rail = inbox(page, None);
+        let rail = inbox(page, None).expect("the rail inbox is held");
         let opens = watches(page).cloned().collect::<Vec<_>>();
         assert!(opens.contains(&rail));
         assert!(opens.iter().any(is_changes), "the page receives equal changes deliveries");
@@ -99,10 +98,11 @@ fn equal_deliveries_on_open_pages_send_nothing() {
             assert!(!opens.iter().any(is_status), "Goals and Changes do not open status");
         }
         for open in opens {
+            let context = (address, subject(&open), family_watch(&open));
             deliver(page, project, &open);
-            quiet(page, (address, subject(&open)));
+            quiet(page, &context);
             page.draw();
-            assert_eq!(kit::text(page.view.tree()), before, "equal watch values keep the drawing");
+            assert_eq!(kit::text(page.view.tree()), before, "equal watch values keep the drawing: {context:?}");
         }
         let document = w::DeliveryValue::Me(page.engine.me.clone()).encode(&w::CEILINGS).unwrap();
         page.receive([streamed(&w::StreamEvent::Delivery(w::Delivery {
@@ -143,7 +143,11 @@ fn changed_list_rows_draw_with_at_most_one_exchange() {
             watches(page)
                 .find(|open| {
                     if let Some(w::Subject::Tasks(tasks)) = subject(open) {
-                        if dashboard { tasks.query.work_roots } else { tasks.query.label == Some(fixture::GOALS) }
+                        if dashboard || *address == home::address() {
+                            tasks.query.work_roots
+                        } else {
+                            tasks.query.label == Some(fixture::GOALS)
+                        }
                     } else {
                         false
                     }
@@ -191,7 +195,7 @@ fn goal_needs(tree: &skein_ui::Tree, address: &Address, dashboard: bool, shown: 
 #[test]
 fn added_and_replaced_needs_come_from_the_project_watch() {
     projects(|address, dashboard, project, page| {
-        let rail = inbox(page, None);
+        let rail = inbox(page, None).expect("the rail inbox is held");
         let feed = inbox(page, Some(PROJECT));
         let before = kit::main_text(page.view.tree());
         let window = usize::try_from(fixture::limits().client.domain.rows).unwrap();
@@ -204,6 +208,19 @@ fn added_and_replaced_needs_come_from_the_project_watch() {
             project.needs.pop();
             project.extra_needs += 1;
         }
+        if let Address::Changes { .. } = address {
+            assert!(feed.is_none(), "Changes holds no project needs watch");
+            let full = project.answer(&rail.subject, true);
+            // Let the new card reach Changes through the party-wide rail instead.
+            project.full_rail = false;
+            assert_ne!(project.answer(&rail.subject, true), full);
+            deliver(page, project, &rail);
+            quiet(page, (address, "a need arrives in the rail"));
+            page.draw();
+            assert_eq!(kit::main_text(page.view.tree()), before);
+            return;
+        }
+        let feed = feed.expect("Home and Goals hold the project needs watch");
         deliver(page, project, &feed);
         assert_eq!(exchange_at_most_one(page, project), 0, "an added card and its selection are already delivered");
         page.draw();
@@ -212,8 +229,8 @@ fn added_and_replaced_needs_come_from_the_project_watch() {
         // The older needs in other projects already fill the entire rail window.
         assert_eq!(project.answer(&rail.subject, true), rail_value);
         match address {
-            // Home and Changes hold the shared selection even without a needs view in main.
-            Address::Home { .. } | Address::Changes { .. } if !dashboard => {
+            // Home Progress holds the shared selection even without a needs view in main.
+            Address::Home { .. } if !dashboard => {
                 assert!(page.root.pages().goals().unwrap().needs_person(goal));
             }
             _ => goal_needs(page.view.tree(), address, dashboard, true),
@@ -222,13 +239,10 @@ fn added_and_replaced_needs_come_from_the_project_watch() {
         quiet(page, (address, "need replaced past the rail window"));
         page.draw();
         match address {
-            Address::Home { .. } | Address::Changes { .. } if !dashboard => {
+            Address::Home { .. } if !dashboard => {
                 let goals = page.root.pages().goals().unwrap();
                 assert!(goals.needs_person(100));
                 assert!(!goals.needs_person(goal));
-                if let Address::Changes { .. } = address {
-                    assert_eq!(kit::main_text(page.view.tree()), before);
-                }
             }
             _ => goal_needs(page.view.tree(), address, dashboard, false),
         }

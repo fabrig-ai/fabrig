@@ -72,7 +72,12 @@ pub(super) fn repository(repository: &temper_fake::forge::Repository, checks: Ch
 pub(super) fn query(world: &World, task: u64, said: usize) -> &Query {
     let mut queries =
         world.observed.queries.iter().filter(|(owner, _, query)| *owner == task && replies(query) == said);
-    let (_, _, query) = queries.next().unwrap_or_else(|| panic!("task {task} with {said} prior replies"));
+    let (_, _, query) = queries.next().unwrap_or_else(|| {
+        let mut seen = world.observed.queries.iter().filter(|(owner, _, _)| *owner == task);
+        let turns = seen.clone().map(|(_, _, query)| replies(query)).collect::<Vec<_>>();
+        let last = seen.next_back().map(|(_, _, query)| told(query));
+        panic!("task {task} with {said} prior replies; saw {turns:?}; last prompt: {last:?}");
+    });
     assert!(queries.next().is_none(), "one request for task {task}'s turn {said}");
     query
 }
@@ -147,8 +152,14 @@ pub(super) fn hex(commit: u64) -> String {
     })
 }
 
-/// Replay the legacy takes with the work entrance and goal tools this build offers.
-pub(super) fn ways_tape(tape: &mut serde_json::Value) {
+const CARD_TITLE: &str = "Should the CSV export plan go ahead?";
+const GO_AHEAD: &str = "Go ahead with the plan";
+const WAIT: &str = "Wait for changes to the plan";
+const WHY: &str = "You asked to see the plan before any changes.";
+pub(super) const RELAY: &str = "Proceed with the plan. Write fruit,count as the CSV header.";
+
+/// Replay the takes with the work entrance, chat card and goal tools.
+pub(super) fn ways_tape(tape: &mut serde_json::Value, question: u64, reply_turn: usize) {
     use serde_json::json;
     let rows = tape["cued"].as_array_mut().expect("recording cues");
     let chat = &mut rows[0];
@@ -157,14 +168,30 @@ pub(super) fn ways_tape(tape: &mut serde_json::Value) {
     let turns = chat["turns"].as_array_mut().expect("chat turns");
     let first = &mut turns[0]["lines"][0];
     assert_eq!(first["call"], "goal");
-    let words = first["arguments"]["words"].take();
-    *first = json!({"call":"deliver","arguments":{"fields":{"way":"goal","title":"Add CSV export","body":words}}});
+    let words = first["arguments"]["words"].as_str().expect("goal brief");
+    let body = format!("{words}\nAsks: always");
+    *first = json!({"call":"deliver","arguments":{"fields":{"way":"goal","title":"Add CSV export","body":body}}});
     // The person's accept makes goal 2, rather than a delegate tool result naming it.
+    let judged = json!({"finish":"tool_calls","lines":[{"call":"decided","arguments":{
+        "answers":question,"question":CARD_TITLE,"options":[GO_AHEAD, WAIT],"took":0,"why":WHY,
+        "kind":"implementation","paths":["src/main.rs"]
+    }}],"tokens":96});
     let lines = turns[2]["lines"].as_array_mut().expect("recorded chat lines");
     if lines.first().is_some_and(|line| line["take"] == "WORK") {
         lines.remove(0);
         lines[0]["arguments"]["target"] = 2.into();
+        turns.insert(2, judged);
+    } else {
+        assert_eq!(lines[0]["call"], "wait");
+        turns[2] = judged;
     }
+    let landing = turns.pop().expect("chat's landing turn");
+    assert_eq!(turns.len(), reply_turn);
+    turns.push(json!({"finish":"tool_calls","lines":[{"call":"message","arguments":{
+        "target":2,"form":"answer","question":question,"words":RELAY
+    }}],"tokens":36}));
+    turns.push(json!({"finish":"tool_calls","lines":[{"call":"wait","arguments":{}}],"tokens":13}));
+    turns.push(landing);
     let goal = &mut rows[1];
     assert_eq!(goal["cue"], "You are a goal: the work your person asked for");
     goal["cue"] = "[This task: 2,".into();
@@ -183,17 +210,107 @@ pub(super) fn ways_tape(tape: &mut serde_json::Value) {
     {
         let mut advisor = rows.remove(at);
         advisor["cue"] = "[This task: 3,".into();
+        // The advisor's two drafts exceed the report ceiling before it finishes with a shorter report.
+        for turn in [5, 6] {
+            let draft = &mut advisor["turns"][turn]["lines"][0];
+            assert_eq!(draft["call"], "finish");
+            let report = draft["arguments"]["text"].as_str().expect("advisor's draft report");
+            draft["arguments"]["text"] = report.repeat(4096 / report.len() + 1).into();
+        }
         rows.insert(0, advisor);
     }
 }
 
-/// Let the chat's judgement window expire without a judgement.
-pub(super) fn wait_out_question_hold(world: &mut World) {
-    const HOLD: skein_lib::Duration = skein_lib::Duration::from_secs(10 * 60);
+/// Read the goal's original question and find it in the chat's durable activity.
+pub(super) fn check_plan(world: &mut World, chat: u64, goal: u64, message: u64, plan: &str) {
+    use jig_domain_core::reads::PageRow;
+    use jig_domain_tasks as tasks;
+    let question = world.task_question(chat, message);
+    let from = tasks::Party::Task(goal);
+    assert_eq!((question.task.number, question.message, question.from), (chat, message, from));
+    assert_eq!(question.words.bytes.as_ref(), plan.as_bytes());
+
+    let mut before = None;
+    loop {
+        let activity = world.task_activity(chat, before.clone());
+        if activity.rows.iter().any(|row| {
+            let PageRow::Activity { line, .. } = row else { return false };
+            match &line.line {
+                tasks::Line::Heard(received) => {
+                    (received.number, received.from, received.words.as_ref()) == (message, from, plan.as_bytes())
+                }
+                tasks::Line::Words { message: number, by, words, .. } => {
+                    (*number, *by, words.as_ref()) == (message, from, plan.as_bytes())
+                }
+                _ => false,
+            }
+        }) {
+            return;
+        }
+        let next = activity.next.expect("the plan is in the chat activity");
+        assert_ne!(before.as_ref(), Some(&next), "the activity read makes progress");
+        before = Some(next);
+    }
+}
+
+/// Read the approval as the owner's one waiting card (temper/docs/design/domain/copies/following.md, 5).
+pub(super) fn waiting_card(world: &mut World, chat: u64, goal: u64, card: u64, question: u64, plan: &str) -> u64 {
+    use jig_domain_core::{documents, reads::PageRow};
+    use jig_domain_tasks as tasks;
+
     let inbox = world.inbox_needs();
-    assert!(inbox.rows.is_empty() && !inbox.cut && inbox.next.is_none(), "no need while the chat holds the question");
-    world.jump(HOLD);
-    world.run();
+    let chat_turn = &world.observed.queries.iter().rev().find(|(owner, _, _)| *owner == chat).expect("chat turn").2;
+    let [PageRow::Inbox(need)] = inbox.rows.as_slice() else {
+        panic!("one waiting card: {inbox:?}; chat heard: {}", told(chat_turn));
+    };
+    assert!(!inbox.cut && inbox.next.is_none());
+    assert!(matches!(&need.task, documents::TaskLink::Live(chip) if chip.number == card));
+    assert_eq!(need.object, documents::InboxObject::PersonTask);
+    assert!(heard_tool(
+        chat_turn,
+        &format!("Your question waits for your person as task {card}; once they answer, answer question {question}")
+    ));
+    let task = world.task_overview(card);
+    assert_eq!(task.contract, documents::ContractLine::Report { words: 4096 });
+    let person = world.party.person.expect("authenticated owner");
+    assert_eq!(task.executor, tasks::Executor::Person(tasks::PersonAddress::Person(person)));
+    let words =
+        format!("{CARD_TITLE}\n\n{WHY}\n\nYour work asks: {plan}\n\nChoice: {GO_AHEAD} (recommended)\nChoice: {WAIT}");
+    assert_eq!(task.words.bytes.as_ref(), words.as_bytes());
+    let tree = world.task_tree(chat);
+    assert_eq!(tree.root.number, chat);
+    assert_eq!(tree.root.phase, documents::PhaseLine::Active(tasks::Active::Idle));
+    assert_eq!(
+        tree.rows.iter().map(|row| (row.chip.number, row.parent)).collect::<Vec<_>>(),
+        [(goal, chat), (card, chat)]
+    );
+    assert!(tree.next.is_none() && tree.folded.is_empty(), "no unshown work");
+    task.person_revision.expect("the owner's shown revision")
+}
+
+/// The next chat turn hears the card's exact report and answers the goal in the chat's own words.
+pub(super) fn check_card_relay(
+    world: &World,
+    chat: u64,
+    goal: u64,
+    card: u64,
+    question: u64,
+    turn: usize,
+    person: &serde_json::Value,
+) {
+    use serde_json::json;
+    let answer = person["answer"].as_str().expect("person's answer");
+    let plan = person["question"].as_str().expect("the plan");
+    let heard = told(query(world, chat, turn));
+    let result = format!("Result from task {card}:\n{answer}");
+    assert!(
+        heard.find(plan).expect("chat hears the plan")
+            < heard.find(&result).unwrap_or_else(|| panic!("chat hears its card's report: {heard}"))
+    );
+    let sent = calls(query(world, chat, turn + 1));
+    let answers = sent.iter().filter(|(name, args)| *name == "message" && args["form"] == "answer").collect::<Vec<_>>();
+    assert_eq!(answers, [&("message", json!({"target":goal,"form":"answer","question":question,"words":RELAY}))]);
+    assert!(!told(query(world, chat, turn + 1)).contains("Refused:"));
 }
 
 pub(super) fn ask_chat(world: &mut World, key: u8, words: &[u8]) {

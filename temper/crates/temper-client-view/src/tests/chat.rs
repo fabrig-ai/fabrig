@@ -916,12 +916,41 @@ fn header_with_status(waits_on: c::WaitsOn, live: u32, wake: c::WakeRule, reques
 }
 
 #[test]
-fn the_status_line_counts_the_delegates_it_waits_on() {
-    // One and two distinguish the shared goal phrase's plural forms.
-    for (live, expected) in [(1, b"waiting on 1 delegate".as_slice()), (2, b"waiting on 2 delegates")] {
+fn the_status_line_counts_delegates_without_delivered_documents() {
+    for (live, expected) in [(1, b"Waiting on 1".as_slice()), (2, b"Waiting on 2")] {
         let view = header_with_status(c::WaitsOn::Delegates, live, c::WakeRule::Never, c::Requester::Person(PARTY));
         let status = fixtures::find(view.tree(), Role::Status, expected).expect("delegate status");
         assert_eq!(view.tree().find(status).unwrap().styles.as_slice(), [crate::look::STATUS_LINE]);
+    }
+}
+
+#[test]
+fn non_delegate_status_words_keep_their_precedence() {
+    let mut person = fixtures::terminal::state_task(0);
+    person.waits_on = c::WaitsOn::Party {
+        whom: c::Whom::Person(PARTY),
+        entries: 1,
+        task: fixtures::delegation::CHANGE,
+        kind: c::WaitedFor::Question,
+    };
+    person.chip.details.details.live_delegates = 1;
+    let mut paused = fixtures::terminal::state_task(3);
+    paused.waits_on = c::WaitsOn::Delegates;
+    paused.chip.details.details.live_delegates = 1;
+    let mut held = fixtures::terminal::state_task(0);
+    held.waits_on = c::WaitsOn::Nothing;
+    fixtures::task::phase(&mut held, c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 });
+    let mut account = fixtures::terminal::state_task(1);
+    account.run_wait = Some(c::TaskRunWait::Account { account: None, source: None, why: c::TaskWaitWhy::Empty });
+    for (task, expected) in [
+        (person, b"waiting on an answer from you".as_slice()),
+        (paused, b"Paused"),
+        (held, b"Held"),
+        (account, b"Waiting for an account"),
+    ] {
+        let root = asking_task_root(task, true, 1);
+        let view = fixtures::browser_page_view(&root);
+        assert_eq!(view.tree().nodes()[styled(view.tree(), crate::look::STATUS_LINE)].name.as_deref(), Some(expected));
     }
 }
 

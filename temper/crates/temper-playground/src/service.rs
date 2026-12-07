@@ -4,14 +4,17 @@ use crate::{
     story::Links,
 };
 use skein_io::kernel::{Complete, Exit, Fd, Submit};
-use skein_lib::{Queue, Secret, Time, Token, Wall};
+use skein_lib::{Env, Queue, Secret, Time, Token, Wall};
 use skein_shell::Host;
-use skein_sim_world::{Inherited, Printer};
+use skein_sim_world::Inherited;
+
 use std::{
     collections::BTreeSet,
     io::Write,
     ops::{Deref, DerefMut},
 };
+
+pub(crate) const LAID_EXIT: Exit = Exit::Code(75);
 
 /// A harness owns every capture, wire, commit, cut and reserved listener here.
 pub trait Observe: Sized {
@@ -62,7 +65,6 @@ pub struct ServiceState<H: Harness> {
     pub parameters: Parameters,
     in_flight: BTreeSet<Token>,
     now: Time,
-    output: Option<Printer>,
     output_failed: bool,
 }
 /// The service, with an optional world printer for standard output.
@@ -79,15 +81,9 @@ impl<H: Harness> ServiceHost<H> {
                 parameters,
                 in_flight: BTreeSet::new(),
                 now: Time::ZERO,
-                output: None,
                 output_failed: false,
             },
         }
-    }
-    /// Attach the world's standard-output printer before stepping.
-    pub fn print_to(&mut self, printer: Printer) {
-        assert!(self.state.output.is_none(), "output attached once before stepping");
-        self.state.output = Some(printer);
     }
 }
 impl<H: Harness> Deref for ServiceHost<H> {
@@ -141,7 +137,17 @@ impl<H: Harness> Host for ServiceState<H> {
         self.observer.state_digest(&self.service)
     }
     fn drain(&mut self) {
-        place_io(&mut self.service, &mut self.parameters.disk.borrow_mut(), self.parameters.deployment.forge.port());
+        place_io(&mut self.service, &self.parameters);
+        if let Some(lay) = self.service.take_lay() {
+            let mut forge = self.parameters.forge.forge.borrow_mut();
+            if self.parameters.lay_attempted.replace(true) && lay.site.name.as_ref() == b"whiteboard" {
+                crate::stories::reseed_whiteboard_forge(&self.parameters, &mut forge);
+            }
+            let env = Env { now: self.now, wall: lay.now, limits: forge.config.clone() };
+            self.service.lay(lay_playground(&mut forge.domain, &env, lay));
+            #[cfg(not(target_arch = "wasm32"))]
+            crate::timing::mark(crate::timing::Mark::SubmittedRows, Some(self.now));
+        }
         while let Some(read) = self.service.take_handover_read() {
             let answer = self
                 .observer
@@ -154,7 +160,7 @@ impl<H: Harness> Host for ServiceState<H> {
             self.service.handover_removed(remove.forge, remove.run, answer);
         }
         if self.parameters.links == Links::Print {
-            let output = self.output.as_mut().expect("Links::Print has a standard output");
+            let output = self.parameters.output.as_mut().expect("Links::Print has a standard output");
             while let Some(link) = self.service.links().pop() {
                 if output.write_all(&link).and_then(|()| output.write_all(b"\n")).is_err() {
                     self.output_failed = true;
@@ -164,6 +170,10 @@ impl<H: Harness> Host for ServiceState<H> {
             }
         }
         self.observer.drain(&mut self.service, self.now);
+        #[cfg(not(target_arch = "wasm32"))]
+        if crate::timing::enabled() {
+            crate::timing::service(&self.service, self.now);
+        }
     }
     fn iterate(&mut self, now: Time, wall: Wall) {
         self.now = now;
@@ -204,6 +214,7 @@ impl<H: Harness> Host for ServiceState<H> {
     }
     fn exit(&self) -> Option<Exit> {
         self.service.is_empty().then(|| match self.service.end() {
+            Some(temper_service::End::Engine(temper_service::EngineEnd::Laid)) => LAID_EXIT,
             Some(temper_service::End::Engine(temper_service::EngineEnd::Drained)) if !self.output_failed => {
                 Exit::Code(0)
             }
@@ -280,12 +291,29 @@ fn errno(why: skein_fake_machine::Refusal) -> i32 {
     }
 }
 
-fn place_io(service: &mut temper_service::Service, disk: &mut skein_fake_machine::Machine, port: u16) {
+fn lay_playground(
+    domain: &mut skein_fake_forge_domain::Domain,
+    env: &Env<skein_fake_forge_domain::Config>,
+    lay: temper_engine_service_vocabulary::Lay,
+) -> Result<temper_engine_service_vocabulary::Laid, temper_engine_service_vocabulary::LayRefusal> {
+    #[cfg(not(target_arch = "wasm32"))]
+    if crate::timing::enabled() && lay.site.name.as_ref() == b"whiteboard" {
+        return crate::timing::lay(domain, env, lay);
+    }
+    temper_fake::laid::playground(domain, env, &lay.deployment, *lay.site, lay.now)
+}
+
+fn place_io(service: &mut temper_service::Service, parameters: &Parameters) {
+    use temper_forge_setup::{
+        machine::BoxKind,
+        place::{File, Place},
+    };
     use temper_service::PlaceIo;
+    let mut disk = parameters.disk.borrow_mut();
     let engine = service.engine_component();
     while let Some(io) = engine.take_place_io() {
         match io {
-            PlaceIo::Choose { request } => engine.place_port(request, Some(port)),
+            PlaceIo::Choose { request } => engine.place_port(request, Some(parameters.deployment.forge.port())),
             PlaceIo::Write { forge, setup, directories } => {
                 let path = directories
                     .join(
@@ -293,7 +321,16 @@ fn place_io(service: &mut temper_service::Service, disk: &mut skein_fake_machine
                         &temper_forge_setup::setup_file::path(forge, setup.kind()),
                     )
                     .expect("world setup path");
-                crate::machine::lay_handover(disk, &path, &temper_forge_setup::setup_file::encode(&setup));
+                crate::machine::lay_handover(&mut disk, &path, &temper_forge_setup::setup_file::encode(&setup));
+                if setup.kind() == BoxKind::Fake
+                    && parameters.standing_forge
+                    && let Some(demo) = crate::documents::playground(&parameters.deployment)
+                {
+                    let entry =
+                        setup.entry(forge, &directories, Some(demo.story.repository())).expect("numbered fake entry");
+                    let handover = Place { directory: entry.directory, user: Box::new([]) }.path(File::AdminToken);
+                    crate::machine::lay_handover(&mut disk, &handover, &crate::stories::admin_token(parameters.seed));
+                }
                 engine.place_file(forge, Ok(*setup));
             }
             PlaceIo::Read { forge, kind, directories } => {
@@ -301,7 +338,7 @@ fn place_io(service: &mut temper_service::Service, disk: &mut skein_fake_machine
                     .join(jig_protocol_config::Directory::Data, &temper_forge_setup::setup_file::path(forge, kind))
                     .expect("world setup path");
                 let read = temper_service::HandoverRead { forge, run: skein_lib::Token::new(0), path, max: 65536 };
-                let file = read_handover(disk, &read)
+                let file = read_handover(&mut disk, &read)
                     .ok()
                     .flatten()
                     .and_then(|bytes| temper_forge_setup::setup_file::decode(bytes.expose(), &directories).ok())

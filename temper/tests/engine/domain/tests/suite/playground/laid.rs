@@ -1,6 +1,6 @@
 //! A seed committed before the restart (temper/docs/design/protocol/setup/playground-laying.md, 6)
 //! and continued after it (temper/docs/design/draft/playground-seed.md, 5.3).
-use super::{Driver, ForgeStand, Store, fixtures};
+use super::{Driver, ForgeStand, Store, application, fixtures, people, row};
 use jig_domain_core::{self as core, reads, tasks as t};
 use skein_fake_llm_domain::api as llm;
 use skein_forge::api;
@@ -32,6 +32,7 @@ const ARRIVAL_BRANCHES: u32 = 8;
 const CHECK_LEFT: Duration = Duration::from_secs(120);
 pub(super) const START: Wall = Wall::from_nanos(Duration::from_secs(300).as_nanos());
 const QUESTION: &[u8] = b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?";
+const CARD_QUESTION: &[u8] = b"Which policy should we use for conflicting offline moves?";
 const CHOICES: [&[u8]; 2] = [b"Keep the last move", b"Keep both and flag it"];
 const SLOW_FIRST: &[u8] = b"A big board loads every shape before it can draw the first one.";
 const SLOW_NEXT: &[u8] = b"Load the visible shapes first, then fill in the rest.";
@@ -69,7 +70,12 @@ pub(super) fn small_seed() -> Seed {
         b"goal",
         b"Merge edits made offline on reconnect",
         Requester::Piece(OFFLINE.into()),
-        PieceState::Asking { question: QUESTION.into(), choices: CHOICES.map(Box::from).into() },
+        PieceState::Asking {
+            question: QUESTION.into(),
+            choices: CHOICES.map(Box::from).into(),
+            card_question: CARD_QUESTION.into(),
+            why: b"The last move keeps one shape.".as_slice().into(),
+        },
     );
     asking.spend = Some(GOAL_SPEND);
     let mut waiting =
@@ -161,8 +167,12 @@ pub(super) struct World {
     pub(super) site: Site,
 }
 
+fn ordinary_peer() -> ForgeStand {
+    ForgeStand::with_branch_room(&[(b"org", b"repo", 2)], ARRIVAL_BRANCHES)
+}
+
 fn ordinary_world(seed: &Seed) -> World {
-    world_with_forge(ForgeStand::with_branch_room(&[(b"org", b"repo", 2)], ARRIVAL_BRANCHES), seed)
+    world_with_forge(ordinary_peer(), seed)
 }
 
 pub(super) fn world_with_forge(forge: ForgeStand, seed: &Seed) -> World {
@@ -170,7 +180,7 @@ pub(super) fn world_with_forge(forge: ForgeStand, seed: &Seed) -> World {
 }
 
 pub(super) fn world_with_adoption(
-    forge: ForgeStand,
+    mut forge: ForgeStand,
     seed: &Seed,
     adoption: forge::Adoption,
     restore_page_rows: Option<u32>,
@@ -183,6 +193,18 @@ pub(super) fn world_with_adoption(
         limits.loads.rows = rows;
     }
     config.core.budgets = core::settings::Budgets::Off;
+    config.forges[0].mode = forge::Mode::Fake;
+    config.playground = Some(playground_config(Story::widget()));
+    config.kinds_stock = temper_engine_service_stock::stock::with_welcome(config.kinds_stock, true);
+    let mut owner = config.core.owners[0].clone();
+    owner.project = people::DEPLOYMENT;
+    config.core.owners = config.core.owners.into_vec().into_iter().chain([owner]).collect();
+    config.core.grants = Box::new([people::ActGrant {
+        connector: config.core.connectors[0],
+        may: Box::new([people::ActKind::RemoveProject, people::ActKind::RemoveAccount]),
+    }]);
+    limits.people.initial_owners = limits.people.initial_owners.max(2);
+    limits.people.act_grants = limits.people.act_grants.max(1);
     if seed.triager.is_some() {
         let kind = forge::settings::Kind::ProjectTriager.number();
         let connector = config.core.connectors[0];
@@ -201,29 +223,82 @@ pub(super) fn world_with_adoption(
             row.model.cache_life_ms = 0;
         }
     }
-    let mut driver = Driver::configured(
-        Store::with_limits(&limits),
-        [
-            temper_engine_domain_world::oracle::config::copy(&config),
-            temper_engine_domain_world::oracle::config::copy(&config),
-        ],
-        &limits,
-    );
-    driver.forge = Some(forge);
-    driver.connect_forges();
-    driver.settle();
-    driver.sign_in();
-    driver.settle();
-    super::super::applications::adopt(&mut driver, adoption, 95);
-    let site = site(&driver, &config, &limits, seed.triager.is_some());
-    let forge = driver.forge.take().expect("ordinary forge");
+    let mut driver = seed_project(&config, &limits);
+    let name = api::Read::Locate { owner: adoption.owner.clone(), name: adoption.name.clone() };
+    let api::Answer::Located { repository } =
+        forge.read(api::Repository { forge: adoption.forge, repository: 0 }, name)
+    else {
+        panic!("the fake holds the adoption's repository");
+    };
+    let repository = api::Repository { forge: adoption.forge, repository };
+    let site = site(&driver, &config, &limits, seed.triager.is_some(), adoption, repository);
     let store = driver.take_store();
     World { store, config, limits, forge, site }
 }
 
-fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits, triager: bool) -> Site {
+fn seed_project(config: &engine::Config, limits: &engine::Limits) -> Driver {
+    let mut driver = Driver::configured(
+        Store::with_limits(limits),
+        [
+            temper_engine_domain_world::oracle::config::copy(config),
+            temper_engine_domain_world::oracle::config::copy(config),
+        ],
+        limits,
+    );
+    driver.settle();
+    driver.sign_in();
+    driver.settle();
+    driver
+}
+
+pub(super) fn complete_site(site: &mut Site, peer: &mut ForgeStand, config: &engine::Config, limits: &engine::Limits) {
+    let repository = site.repository;
+    let author = config.forge.writers.iter().find(|row| row.forge == site.forge).expect("writer").author;
+    let api::Answer::Permission(permission) = peer.read(repository, api::Read::Permission { user: author }) else {
+        panic!("the fake reports the writer's permission");
+    };
+    let api::Answer::Settings(settings) = peer.read(repository, api::Read::Settings) else {
+        panic!("the fake reports the merge settings");
+    };
+    let protection = match peer.try_read(repository, api::Read::Protection { branch: site.landing.clone() }) {
+        Ok(api::Answer::Protection(Some(rule))) => forge::Protection::Rule(rule),
+        Ok(api::Answer::Protection(None)) => forge::Protection::Absent,
+        Err(api::Error::Forbidden) => forge::Protection::Unknown,
+        other => panic!("the fake reports the branch protection: {other:?}"),
+    };
+    let api::Answer::Commit(head) = peer.read(repository, api::Read::Branch { branch: site.landing.clone() }) else {
+        panic!("the adopted landing branch has a head");
+    };
+    let workflows = read_workflows(peer, repository, head, limits.forge.client.answer_bytes);
+    site.adoption_facts =
+        Some(forge::AdoptionFacts { permission: permission.permission, protection, settings, workflows });
+}
+
+fn read_workflows(
+    peer: &mut ForgeStand,
+    repository: api::Repository,
+    head: api::Commit,
+    max_bytes: u32,
+) -> Box<[Box<[u8]>]> {
+    for path in [b".forgejo/workflows".as_slice(), b".github/workflows"] {
+        match peer.try_read(repository, api::Read::File { head, path: path.into(), max_bytes }) {
+            Ok(api::Answer::Directory { entries, .. }) => return forge::workflow_names(&entries),
+            Err(api::Error::Missing) | Ok(api::Answer::File { .. }) => {}
+            other => panic!("the fake reports the workflow directory: {other:?}"),
+        }
+    }
+    Box::default()
+}
+
+fn site(
+    driver: &Driver,
+    config: &engine::Config,
+    limits: &engine::Limits,
+    triager: bool,
+    adoption: forge::Adoption,
+    repository: api::Repository,
+) -> Site {
     use temper_protocol_temper_dir as method;
-    let repo = driver.root.project_home(PROJECT).expect("ordinary adoption");
     let shapes = config.core.defaults.templates.as_ref();
     let named: Vec<_> =
         config.core.defaults.charters.iter().filter_map(|row| Some((row.name.clone()?, row.number))).collect();
@@ -271,9 +346,15 @@ fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits, triag
         funding: person_pool(driver),
     });
     Site {
-        repository: repo.provider,
+        forge: adoption.forge,
+        account: fixtures::FIRST_LLM_ACCOUNT,
+        host: adoption.host,
+        owner: adoption.owner,
+        name: adoption.name,
+        adoption_facts: None,
+        repository,
         project: PROJECT,
-        landing: repo.landing.clone(),
+        landing: adoption.landing,
         person: PERSON,
         connector,
         settings: driver.root.settings_revision(),
@@ -284,6 +365,7 @@ fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits, triag
         ask: shapes.iter().find(|row| row.number == 5).expect("stock Ask temper template").clone(),
         triager: standing,
         transcript_endpoint: stock::box_model().endpoint,
+        transcript_source: Some(fixtures::FIRST_LLM_SOURCE),
         limits: limits.tasks,
         ways: ways.into_boxed_slice(),
         checking: Some(Box::new(checking_way())),
@@ -462,21 +544,45 @@ fn lay_with(
     forge_part: ForgePart,
     clock: Option<&skein_shell::Clock>,
 ) -> Laid {
-    let World { mut store, config, limits, mut forge, site } = world;
+    let World { mut store, config, limits, mut forge, mut site } = world;
     let begin = clock.map(|clock| clock.now().now);
     let forged = forge_part(&mut forge, &site, seed, &numbers, &limits);
+    complete_site(&mut site, &mut forge, &config, &limits);
     let forged_at = measure(clock, begin, "forge");
     let numbers = numbers.at_site(site);
     let rows = laying::rows(seed, &numbers, &forged, START);
     let rows_at = measure(clock, forged_at, "rows");
     commit(&mut store, &numbers, rows);
     let _committed = measure(clock, rows_at, "commit");
+    if clock.is_none() {
+        rehearse_laying(&store, &config, &limits, START);
+    }
     Laid { store, config, limits, forge, numbers }
+}
+
+// Laying writes straight to the store, outside the Driver's commit checks.
+pub(super) fn rehearse_laying(store: &Store, config: &engine::Config, limits: &engine::Limits, wall: Wall) {
+    temper_engine_domain_world::check::store(store, config, limits, wall, store.applied)
+        .unwrap_or_else(|finding| panic!("laid seed: {finding}"));
 }
 
 pub(super) fn commit(store: &mut Store, numbers: &Numbers, rows: Box<[engine::Record]>) {
     let (deployment, _) = numbers.deployments();
     let next = deployment.commits + 1;
+    commit_rows(store, next, rows);
+}
+
+pub(super) fn commit_shared(
+    store: &mut Store,
+    header: engine::Deployment,
+    laid: temper_engine_service_vocabulary::Laid,
+) {
+    let mut rows = laid.rows.into_vec();
+    rows.push(engine::Record::Core(core::Record::Core(core::CoreRecord::Deployment(laid.deployment))));
+    commit_rows(store, header.commits + 1, rows.into_boxed_slice());
+}
+
+fn commit_rows(store: &mut Store, next: u64, rows: Box<[engine::Record]>) {
     store.submit(next, rows.into_vec().into_iter().map(engine::Write::Save).collect(), 0);
     assert_eq!(store.tick(false), Ok(Some(next)), "one ordinary commit lays the entire seed");
     assert_eq!(store.applied, next);
@@ -487,7 +593,31 @@ fn open(laid: Laid) -> (Driver, Numbers) {
     (restart(store, config, &limits, forge, START), numbers)
 }
 
+pub(super) const OPEN_DEADLINE: Duration = Duration::from_secs(10);
+
+pub(super) fn playground_config(story: Story) -> forge::PlaygroundConfig {
+    forge::PlaygroundConfig { provider: 1, deadline: OPEN_DEADLINE, story }
+}
+
 pub(super) fn restart(
+    store: Store,
+    config: engine::Config,
+    limits: &engine::Limits,
+    forge: ForgeStand,
+    wall: Wall,
+) -> Driver {
+    let mut driver = restart_disconnected(store, config, limits, forge, wall);
+    connect_laid(&mut driver);
+    driver
+}
+
+fn connect_laid(driver: &mut Driver) {
+    driver.connect_forges();
+    driver.settle();
+    driver.keep_laid_playground(PROJECT);
+}
+
+pub(super) fn restart_disconnected(
     store: Store,
     config: engine::Config,
     limits: &engine::Limits,
@@ -498,21 +628,167 @@ pub(super) fn restart(
     driver.env.wall = wall;
     driver.period_sent = true;
     driver.forge = Some(forge);
-    // Page the cold store first, then drain the newly connected forge's catch-up.
+    // Page the cold store while the forge is still disconnected.
     for _ in 0..200 {
         if driver.root.ready() || driver.stopped {
             break;
         }
         driver.advance(true);
     }
-    assert!(driver.root.ready(), "laid restart: {:?}", driver.root.start_stop());
-    driver.connect_forges();
+    assert!(
+        driver.root.ready(),
+        "laid restart: {:?}, phase={:?}, last load={:?}, in_flight={}, inputs={:?}",
+        driver.root.start_stop(),
+        driver.root.start_phase(),
+        driver.loads.last(),
+        driver.root.commits_in_flight(),
+        driver.events.front()
+    );
     driver.settle();
     driver
 }
 
 pub(super) fn lay_and_open(seed: &Seed) -> (Driver, Numbers) {
     open(lay(ordinary_world(seed), seed))
+}
+
+pub(super) fn empty_seed() -> Seed {
+    Seed { chats: Box::new([]), pieces: Box::new([]), triager: None, brief: None }
+}
+
+#[test]
+fn a_laid_adoption_matches_an_acted_adoption() {
+    fn with_workflow() -> ForgeStand {
+        let mut peer = ordinary_peer();
+        peer.advance_file(2, MAIN, b".forgejo/workflows/check.yml", b"name: check\n");
+        peer
+    }
+    let seed = empty_seed();
+    let world = world_with_forge(with_workflow(), &seed);
+    let key = engine::Key::Forge(forge::Key::Repository(world.site.repository));
+    let mut acted = seed_project(&world.config, &world.limits);
+    acted.forge = Some(with_workflow());
+    acted.connect_forges();
+    acted.settle();
+    super::super::applications::adopt(&mut acted, fixtures::adoption(world.site.forge), 95);
+    let laid = lay(world, &seed);
+    assert_eq!(laid.store.rows.get(&key).expect("laid adoption"), acted.store.rows.get(&key).expect("acted adoption"));
+}
+
+fn disconnected() -> (Driver, u64) {
+    let seed = empty_seed();
+    open_disconnected(lay(ordinary_world(&seed), &seed))
+}
+
+fn open_disconnected(Laid { store, config, limits, forge, .. }: Laid) -> (Driver, u64) {
+    let mut driver = restart_disconnected(store, config, &limits, forge, START);
+    driver.sign_in();
+    driver.settle();
+    let sign_in = driver.session();
+    (driver, sign_in)
+}
+
+#[test]
+fn a_laid_playground_reads_starting_until_its_forge_connects() {
+    use temper_client_domain_forge::forge::PlaygroundState;
+    fn read(driver: &Driver) -> PlaygroundState {
+        use temper_client_protocol_wire::v1::CEILINGS;
+        let row = driver.root.playground().expect("playground read");
+        let bytes = temper_engine_service_vocabulary::family::playground_answer(row, &super::widget(), &[], &CEILINGS)
+            .expect("forge read encoded");
+        temper_client_domain_forge::forge::family::playground(&bytes, &CEILINGS).expect("forge read decoded").state
+    }
+    let (mut driver, _) = disconnected();
+    assert_eq!(
+        row(&driver),
+        Some(forge::Playground {
+            state: forge::PlaygroundState::Laid,
+            project: Some(PROJECT),
+            forge: 1,
+            account: Some(fixtures::FIRST_LLM_ACCOUNT),
+        })
+    );
+    assert_eq!(read(&driver), PlaygroundState::Starting);
+    connect_laid(&mut driver);
+    assert_eq!(read(&driver), PlaygroundState::Running);
+}
+
+fn start_result(driver: &Driver, key: u8) -> Option<&forge::StartAnswer> {
+    driver.delivered.iter().find_map(|value| match value {
+        Delivery::Application { to, outcome: Some(engine::ApplicationAnswer::StartPlayground(answer)) }
+            if *to == ReplyTo::new(Token::new(u64::from(key))) =>
+        {
+            Some(answer)
+        }
+        _ => None,
+    })
+}
+
+const FIRST_START: u8 = 81;
+const JOINED_START: u8 = 83;
+
+#[test]
+fn starts_join_the_laid_playground_until_the_forge_connects() {
+    let (mut driver, sign_in) = disconnected();
+    for key in [FIRST_START, JOINED_START] {
+        application(&mut driver, sign_in, key, forge::Ask::StartPlayground, false);
+        driver.settle();
+        assert_eq!(start_result(&driver, key), None);
+    }
+    connect_laid(&mut driver);
+    for key in [FIRST_START, JOINED_START] {
+        assert_eq!(start_result(&driver, key), Some(&forge::StartAnswer::Running));
+    }
+}
+
+#[test]
+fn a_laid_start_uses_the_deadline_armed_at_open() {
+    let (mut driver, sign_in) = disconnected();
+    let opened = driver.env.now;
+    let due = opened.saturating_add(OPEN_DEADLINE);
+    driver.advance_to(opened.saturating_add(Duration::from_secs(1)));
+    application(&mut driver, sign_in, FIRST_START, forge::Ask::StartPlayground, false);
+    driver.settle();
+    assert_eq!(start_result(&driver, FIRST_START), None);
+    driver.advance_to(due);
+    driver.settle();
+    assert_eq!(
+        start_result(&driver, FIRST_START),
+        Some(&forge::StartAnswer::Failed(forge::StartFailure::NotConnected))
+    );
+    assert_eq!(row(&driver).expect("retryable playground").state, forge::PlaygroundState::Laid);
+}
+
+#[test]
+fn resetting_a_laid_playground_removes_its_site() {
+    let seed = empty_seed();
+    let mut world = ordinary_world(&seed);
+    // The start's dynamic forge record is removable; a configured forge is not.
+    world.config.forges = Box::new([]);
+    let record = forge::ForgeRecord {
+        number: world.site.forge,
+        state: forge::ForgeState::Kept,
+        kind: forge::Kind::Forgejo,
+        mode: forge::Mode::Fake,
+        place: super::place(),
+        bot: forge::Bot { login: b"temper".as_slice().into(), name: Box::default(), email: Box::default() },
+        asked: false,
+        first: None,
+        person: None,
+        read_only: false,
+        git_program: None,
+        link_client: None,
+    };
+    world.store.seed(Box::new([engine::Record::Forge { row: Box::new(forge::Stored::Forge(record)) }]), Box::new([]));
+    let (mut driver, sign_in) = open_disconnected(lay(world, &seed));
+    let site = row(&driver).expect("laid site");
+    super::end(&mut driver, sign_in);
+    assert_eq!(super::account_rows(&driver), [] as [&jig_domain_accounts::Stored; 0]);
+    assert_eq!(driver.root.forges().rows.as_ref(), []);
+    assert!(!driver.store.rows.contains_key(&engine::Key::Core(core::Key::People(people::Key::Policy(PROJECT)))));
+    assert!(!driver.store.rows.values().any(|record| matches!(record, engine::Record::Forge { row }
+        if matches!(row.as_ref(), forge::Stored::Forge(row) if row.number == site.forge)
+            || matches!(row.as_ref(), forge::Stored::Repository(row) if row.project == PROJECT))));
 }
 
 #[test]
@@ -544,7 +820,7 @@ fn a_laid_seed_opens_as_laid() {
     assert_eq!(presence.dependencies.as_ref(), [merge]);
     driver.sign_in();
     driver.settle();
-    check_question(&mut driver, &numbers);
+    check_question(&mut driver, &numbers, &seed);
     check_cursor(&mut driver, &numbers);
     check_chats(&mut driver, &numbers, &seed);
     assert!(!driver.delivered.iter().any(|out| matches!(out, Delivery::Assigned { .. })));
@@ -671,7 +947,7 @@ pub(super) fn scripted_start(
             finish_requested: t::finish_requested(word),
         })
         .collect();
-    start.grants[0].name.account = fixtures::FIRST_LLM_SOURCE;
+    start.grants[0].name.account = start.charter.llm.account.expect("assigned direct credential");
     (settings, endpoints, start)
 }
 
@@ -812,12 +1088,14 @@ fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
         panic!("the laid goal owes one answer");
     };
     let question = credit.number;
-    let answer = jig_domain_contract::ops::Op::Message {
-        task: task(&numbers, PLAN),
-        kind: jig_domain_contract::ops::MessageKind::Answer { question },
-        words: CHOICES[1].into(),
-    };
-    person_act(&mut driver, 96, answer);
+    let card = numbers.card(MERGE).expect("laid card");
+    answer_person_card(&mut driver, 96, card, CHOICES[1]);
+    let chat = task(&numbers, PLAN);
+    let holder = arrival::assignment(&driver, |a| a.task == chat);
+    assert!(holder.messages.iter().any(|message| message.kind == t::MessageKind::DeferralMet { question }));
+    arrival::relay_answer(&mut driver, chat, merge, question, std::str::from_utf8(CHOICES[1]).expect("choice"));
+    driver.answer(history::CHANNEL, chat, holder.attempt, 0, t::End::Parked, engine::Parts::none());
+    driver.settle();
     let run = arrival::assignment(&driver, |a| a.task == merge);
     let answer = run
         .messages
@@ -970,6 +1248,16 @@ pub(super) fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::
     driver.settle();
 }
 
+pub(super) fn answer_person_card(driver: &mut Driver, key: u8, card: u64, words: &[u8]) {
+    use jig_domain_contract::ops::{Op, party::PersonResult};
+    let revision = driver.task(card).expect("live card").revisions.person;
+    person_act(
+        driver,
+        key,
+        Op::AnswerPerson { task: card, revision, result: PersonResult::Report { words: words.into() } },
+    );
+}
+
 pub(super) fn assert_waiting(driver: &Driver, presence: u64) {
     assert_eq!(driver.task(presence).expect("live dependent").phase, t::Phase::Waiting);
     assert!(
@@ -1016,17 +1304,26 @@ pub(super) fn task(numbers: &Numbers, name: &[u8]) -> u64 {
     numbers.task(name).expect("named task was allocated")
 }
 
-fn check_question(driver: &mut Driver, numbers: &Numbers) {
+fn check_question(driver: &mut Driver, numbers: &Numbers, seed: &Seed) {
+    let asking = seed.pieces.iter().find(|piece| piece.name.as_ref() == MERGE).expect("asking piece in the seed");
+    let PieceState::Asking { question: seed_question, choices, .. } = &asking.state else {
+        panic!("the seed piece is asking")
+    };
+    let mut words = seed_question.to_vec();
+    for choice in choices {
+        words.extend_from_slice(b"\nChoice: ");
+        words.extend_from_slice(choice);
+    }
     let plan = task(numbers, PLAN);
     let merge = driver.task(task(numbers, MERGE)).expect("asking goal");
     assert_eq!(merge.phase, t::Phase::Active(t::Active::Idle));
     let [question] = merge.questions.as_ref() else { panic!("one unanswered question") };
     assert_eq!(question.asked, t::Party::Task(plan));
-    assert_eq!(question.answerer, t::Party::Person(PERSON));
+    assert_eq!(question.answerer, t::Party::Task(plan));
     let holder = driver.task(plan).expect("question's holder");
     let [word] = holder.inbox.as_ref() else { panic!("one held question") };
     assert_eq!(word.number, question.number);
-    assert_eq!(word.words.as_ref(), QUESTION);
+    assert_eq!(word.words.as_ref(), words.as_slice());
     let message = question.number;
     let answer = read(
         driver,
@@ -1038,11 +1335,12 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
     );
     let reads::Answer::Page(page) = answer else { panic!("the person can read Needs you: {answer:?}") };
     let [reads::PageRow::Inbox(need)] = page.rows.as_slice() else { panic!("one need: {page:?}") };
-    assert_eq!(need.object, core::documents::InboxObject::Question { message });
-    let answer = read(driver, reads::Read::Question { task: plan, message });
-    let reads::Answer::Document(document) = answer else { panic!("the passed question is readable: {answer:?}") };
-    let core::documents::Document::Question(question) = document.as_ref() else { panic!("question: {document:?}") };
-    assert_eq!(question.words.bytes.as_ref(), QUESTION);
+    let card = numbers.card(MERGE).expect("numbered card");
+    assert_eq!(need.object, core::documents::InboxObject::PersonTask);
+    assert!(matches!(&need.task, core::documents::TaskLink::Live(chip) if chip.number == card));
+    let row = driver.task(card).expect("live person task");
+    assert!(row.spec.words.starts_with(CARD_QUESTION));
+    assert_eq!(row.contract, t::Contract::Report { words: 4096 });
     let decision = driver
         .store
         .rows
@@ -1056,11 +1354,9 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
         })
         .expect("Needs you's passed decision");
     assert_eq!((decision.party, decision.task, decision.took), (PERSON, plan, None));
-    assert_eq!(decision.question.as_ref(), QUESTION);
-    assert_eq!(
-        decision.suggestion.as_ref().expect("options passed to the person").options,
-        CHOICES.map(Box::from).into()
-    );
+    assert_eq!(decision.question.as_ref(), CARD_QUESTION);
+    assert!(decision.options.is_empty());
+    assert_eq!(decision.answered.as_ref().expect("passed question").question, message);
 }
 
 fn check_cursor(driver: &mut Driver, numbers: &Numbers) {

@@ -83,12 +83,20 @@
     the dots stand: the words being written and a call under way keep it. Or
     while the chat waits on its delegates or on an account: "✦",
     pulsing, then the bar's status words, with "Writing" presented as
-    "Working" (`../../tui/pages/README.md`, 1); "waiting on 1 delegate" and "Waiting for
-    an account" keep their words. For the worker tool startup wait
+    "Working" (`../../tui/pages/README.md`, 1); "Waiting for
+    an account" keeps its words. While it waits on its delegates it says
+    what it waits on whole, as the status line does (`README.md`, 1, *Its
+    status line*): "✦ Waiting on a milestone: Agents judge; mechanics
+    wait and prove · Running · 2 min", its time the line's
+    (`../../tui/pages/waiting.md`, 3, *The line*). `shared::running` says
+    it for the delegates' wait alone, so the TUI's working row, which says
+    nothing of its delegates (`../../tui/pages/working-row.md`, 1), is
+    unchanged. For the worker tool startup wait
     (`../accounts-words.md`, 1, *A run's wait*), the running line instead
     says "Program started without its tools on worker N. Check the program
     login to retry.", N the latest fault's worker number. This isn't a
-    sign-out; the detailed wait has the check action. It draws no clock.
+    sign-out; the detailed wait has the check action. It draws no clock
+    of its own.
   - *The box:* the composer, "❯" before its text area, its name, placeholder,
     hint's keys and bounds as a chat's (`composer.md`, 1, *Where the focus stands*), with no
     "Send". On a chat that has ended, which a browser draws with no composer, the

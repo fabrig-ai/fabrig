@@ -36,44 +36,57 @@ pub fn overturn(project: u32, number: u32, limits: &Limits) -> Option<Ask> {
     })
 }
 
-/// Send the overturn to the work that asked, rather than the chat that answered.
+/// A live chat tells its work in its own words; otherwise tell the asker directly.
 #[must_use]
 pub fn overturn_target(row: &w::Decision) -> u64 {
     match &row.answered {
-        Some(answered) => answered.asker,
-        None => row.task,
+        Some(answered) if !chat_live(row) => answered.asker,
+        Some(_) | None => row.task,
     }
 }
 
+fn chat_live(row: &w::Decision) -> bool {
+    if let Some(facts) = &row.facts { facts.ended.is_none() } else { false }
+}
+
 #[must_use]
-pub fn overturn_words(question: &[u8], took: &[u8], goal: Option<u64>) -> Box<[u8]> {
+pub fn overturn_words(row: &w::Decision) -> Box<[u8]> {
     // The smallest deployed composer admits 512 bytes (client/view.md, 4).
     // Keep the choice and instruction whole, cutting the question at a character boundary.
     let lead = b"I overturn your decision. ";
     let between = b" You took ";
-    let goal_end;
-    let end: &[u8] = match goal {
-        Some(goal) => {
-            let number = skein_lib::Decimal::of(goal);
-            goal_end = skein_lib::bytes::concat(&[
+    let instruction;
+    let end: &[u8] = match (&row.answered, row.goal) {
+        (Some(answered), _) if chat_live(row) => {
+            instruction = skein_lib::bytes::concat(&[
+                b". Tell task ",
+                skein_lib::Decimal::of(answered.asker).as_bytes(),
+                b", which asked it as question ",
+                skein_lib::Decimal::of(answered.question).as_bytes(),
+                b", in your own words.",
+            ]);
+            &instruction
+        }
+        (None, Some(goal)) => {
+            instruction = skein_lib::bytes::concat(&[
                 b". Cancel task ",
-                number.as_bytes(),
+                skein_lib::Decimal::of(goal).as_bytes(),
                 b" if it is still live; its findings come back to you, and their next repair asks me.",
             ]);
-            &goal_end
+            &instruction
         }
-        None => b". Ask me again with message, as a question, and wait for my answer.",
+        (Some(_), _) | (None, None) => b". Ask me again with message, as a question, and wait for my answer.",
     };
     let fixed = lead
         .len()
         .checked_add(between.len())
         .expect("fixed words fit")
-        .checked_add(took.len())
+        .checked_add(row.took.len())
         .expect("bounded choice fits")
         .checked_add(end.len())
         .expect("instruction fits");
-    let question = skein_lib::bytes::utf8_prefix(question, 512_usize.saturating_sub(fixed));
-    skein_lib::bytes::concat(&[lead, question, between, took, end])
+    let question = skein_lib::bytes::utf8_prefix(&row.question, 512_usize.saturating_sub(fixed));
+    skein_lib::bytes::concat(&[lead, question, between, &row.took, end])
 }
 
 #[must_use]
@@ -105,7 +118,7 @@ mod tests {
     use skein_lib::List;
 
     #[test]
-    fn the_decided_document_keeps_the_chats_work_as_the_overturn_target() {
+    fn chat_overturn_targets_the_live_chat_or_the_asker() {
         let reach = w::Reach {
             kind: w::ReachKind::Implementation,
             class: w::ReachClass::Decide,
@@ -132,13 +145,7 @@ mod tests {
             answered: None,
         };
         let linked = w::Decision { number: 2, answered: Some(answered.clone()), ..ordinary.clone() };
-        let suggestion = w::Suggestion {
-            options: List::from_boxed(Box::new([b"Small".as_slice().into(), b"Large".as_slice().into()])),
-            took: 0,
-            why: b"It fits".as_slice().into(),
-        };
-        let asked =
-            w::Asked { number: 3, task: 17, at: 0, reach, answered: Some(answered), suggestion: Some(suggestion) };
+        let asked = w::Asked { number: 3, task: 17, at: 0, reach, answered: Some(answered) };
         let decisions = w::Decisions {
             project: 1,
             rows: List::from_boxed(Box::new([ordinary, linked])),
@@ -149,6 +156,15 @@ mod tests {
         let kept = document(&family, crate::tests::fixtures::limits().forge).expect("decided document");
         assert_eq!(kept, decisions);
         assert_eq!(overturn_target(&kept.rows.as_slice()[0]), 17);
-        assert_eq!(overturn_target(&kept.rows.as_slice()[1]), 34);
+        let mut linked = kept.rows.as_slice()[1].clone();
+        let fallback = b"I overturn your decision. Which? You took Small. Ask me again with message, as a question, and wait for my answer.";
+        assert_eq!(overturn_target(&linked), 34);
+        assert_eq!(overturn_words(&linked).as_ref(), fallback);
+        linked.facts = Some(w::DecidedTask { title: b"Chat".as_slice().into(), milestone: None, ended: None });
+        assert_eq!(overturn_target(&linked), 17);
+        assert_eq!(overturn_words(&linked).as_ref(), b"I overturn your decision. Which? You took Small. Tell task 34, which asked it as question 89, in your own words.");
+        linked.facts.as_mut().unwrap().ended = Some(w::DecidedEnd { at: 1, done: true });
+        assert_eq!(overturn_target(&linked), 34);
+        assert_eq!(overturn_words(&linked).as_ref(), fallback);
     }
 }

@@ -1013,7 +1013,7 @@ fn chat_deliveries_keep_their_exit_at_admission_and_refuse_an_unknown_way() {
         (offer.number, offer.way.as_deref(), offer.revision, offer.hook.as_deref()),
         (1, Some(b"land".as_slice()), first_revision, Some(HOOK))
     );
-    assert_eq!(offer.prompt.as_ref(), b"It lands at once. It may spend up to 1.05.");
+    assert_eq!(offer.prompt.as_ref(), b"It lands at once.");
     assert_eq!(offer.spend, Some(105));
     let parsed = read_change(&offer.recipe).expect("kept change text");
     assert_eq!(offer.recipe, write_change(&parsed));
@@ -1041,7 +1041,7 @@ fn chat_deliveries_keep_their_exit_at_admission_and_refuse_an_unknown_way() {
         (offer.number, offer.way.as_deref(), offer.revision, offer.hook.as_deref()),
         (2, Some(b"land".as_slice()), latest.number, Some(HOOK))
     );
-    assert_eq!(offer.prompt.as_ref(), b"It lands after CI. It may spend up to 1.05.");
+    assert_eq!(offer.prompt.as_ref(), b"It lands after CI.");
     let mut expected = parsed;
     expected.landing.ci = true;
     assert_eq!(offer.recipe, write_change(&expected));

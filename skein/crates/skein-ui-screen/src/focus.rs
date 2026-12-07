@@ -28,4 +28,8 @@ pub struct Focus {
     pub ended: u64,
     /// The body's available rows in the last frame.
     pub rows: u16,
+    /// The side region's first content row shown.
+    pub side_scroll: u32,
+    /// The side region's available rows in the last frame, or zero when absent.
+    pub side_rows: u16,
 }

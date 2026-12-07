@@ -258,6 +258,7 @@ fn each_proposal_decision_reads_back() {
 fn an_amendment_without_replacements_reads_back() {
     use crate::codec::tasks::proposals;
     let source = jig_domain_tasks::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,

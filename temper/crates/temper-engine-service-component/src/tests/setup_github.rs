@@ -135,6 +135,7 @@ fn pump(service: &mut crate::Service) -> Option<w::Outcome> {
                 | root::Request::LimitSettingsCommitted { .. }
                 | root::Request::Start { .. }
                 | root::Request::StartRefused { .. }
+                | root::Request::LayPlayground(_)
                 | root::Request::Drained
                 | root::Request::Stop) => crate::route::request(engine, request),
             }

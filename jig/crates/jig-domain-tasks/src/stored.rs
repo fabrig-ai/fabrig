@@ -71,6 +71,7 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
             fit::settings(domain, &task)?;
             domain.timer_subscriptions = fit::timers(domain, &task)?;
             let executor = task.executor();
+            let card = task.card;
             let observed_hold = match task.phase {
                 Phase::Held { why, .. } => Some(why),
                 Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => None,
@@ -89,6 +90,9 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
             let id = domain.tasks.insert(restored).expect("restored task admitted");
             let indexed = domain.names.insert(number, id);
             assert!(indexed == Ok(None), "restored name admitted");
+            if let Some(card) = card {
+                crate::cards::index(domain, number, card);
+            }
             crate::stuck::index_executor(domain, number, executor);
             crate::questions::index(domain, number);
             let task = task_mut(domain, number).expect("indexed restored task");
@@ -411,8 +415,9 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
     crate::wake::restore(domain, env);
     let numbers = snapshot(domain, env.limits.tasks);
     for number in numbers.into_boxed() {
+        crate::questions::holdings::escalation::recheck(domain, number, env.wall);
         crate::grace::schedule(domain, env, number);
-        crate::questions::holds::restore(domain, env, number);
+        crate::cadence::arm(domain, env, number);
         crate::questions::holdings::pace::published(domain, number);
         let row = record(domain, number).expect("restored name exists");
         if crate::person::restore_clock(row) {

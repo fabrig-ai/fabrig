@@ -798,8 +798,53 @@ fn decided_feedback(
             text.add(b" for your person.")?;
             false
         }
+        DecidedFeedback::Carded { question, task } => {
+            text.add(b"Ask: ")?;
+            ask_reason(&mut text, reach)?;
+            text.add(b". Your question waits for your person as task ")?;
+            text.number(*task)?;
+            text.add(b"; once they answer, answer question ")?;
+            text.number(*question)?;
+            text.add(b" with `message`, in the answer form.")?;
+            false
+        }
+        DecidedFeedback::Uncarded { question, why } => {
+            text.add(b"Ask: ")?;
+            ask_reason(&mut text, reach)?;
+            text.add(b". No card was made: ")?;
+            card_refusal(&mut text, *question, *why)?;
+            text.add(b"; answer question ")?;
+            text.number(*question)?;
+            text.add(b" yourself, or ask your person here.")?;
+            false
+        }
     };
     text.finish(error)
+}
+
+fn card_refusal(text: &mut Text, question: u64, why: temper_engine_domain_forge::CardWhy) -> Result<(), Problem> {
+    use temper_engine_domain_forge::CardWhy;
+    match why {
+        CardWhy::NoPerson => text.add(b"your chat has no person to ask"),
+        CardWhy::Closing => text.add(b"your chat is closing"),
+        CardWhy::Held => text.add(b"your chat is held"),
+        CardWhy::Room => text.add(b"there is no room for another task beneath your chat"),
+        CardWhy::NotOpen => {
+            text.add(b"question ")?;
+            text.number(question)?;
+            text.add(b" is no longer open")
+        }
+        CardWhy::NotHeld => {
+            text.add(b"question ")?;
+            text.number(question)?;
+            text.add(b" has passed on from you")
+        }
+        CardWhy::Linked => {
+            text.add(b"you have asked above about question ")?;
+            text.number(question)?;
+            text.add(b" already")
+        }
+    }
 }
 
 fn refused_question(text: &mut Text, question: u64, reason: &[u8]) -> Result<bool, Problem> {
@@ -1648,6 +1693,7 @@ fn ordinary_task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<()
         }
         Refusal::Executor => text.add(b"executor"),
         Refusal::Spec => text.add(b"specification"),
+        Refusal::Cadence => text.add(b"cadence"),
         Refusal::Contract => {
             text.add(b"result contract (words at most the result bound; a person's or a role's report at least ")?;
             text.number(u64::from(tasks::REPORT_FLOOR))?;
@@ -2624,6 +2670,47 @@ fn read_on(text: &mut Text, tool: &[u8]) -> Result<(), Problem> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_card_and_each_card_refusal_are_worded_for_the_chat() {
+        use temper_engine_domain_forge::{CardWhy, DecidedFeedback};
+        use temper_protocol_reaches::{Ask, Class, Classes, Dial, Kind, judge};
+        let reach = judge(
+            &Classes::stock(),
+            &Ask { kind: Kind::Dependency, paths: &[], under: 0, dial: Dial::AsSet, always: false },
+        );
+        assert_eq!(reach.class, Class::Ask);
+        let render = |feedback| {
+            answer_for_decided(
+                &CallAnswer::Decided { took: None, reach: Some(reach), feedback: Some(feedback) },
+                AskHow::None,
+            )
+        };
+        let card = render(DecidedFeedback::Carded { question: 3, task: 7 });
+        assert_eq!(card.text(), b"Ask: dependency asks your person unless their dial is hands-off. Your question waits for your person as task 7; once they answer, answer question 3 with `message`, in the answer form.");
+        assert!(!card.error());
+        for (why, words) in [
+            (CardWhy::NoPerson, "your chat has no person to ask"),
+            (CardWhy::Closing, "your chat is closing"),
+            (CardWhy::Held, "your chat is held"),
+            (CardWhy::NotOpen, "question 3 is no longer open"),
+            (CardWhy::NotHeld, "question 3 has passed on from you"),
+            (CardWhy::Linked, "you have asked above about question 3 already"),
+            (CardWhy::Room, "there is no room for another task beneath your chat"),
+        ] {
+            let rendered = render(DecidedFeedback::Uncarded { question: 3, why });
+            assert_eq!(
+                rendered.text(),
+                bytes::concat(&[
+                    b"Ask: dependency asks your person unless their dial is hands-off. No card was made: ",
+                    words.as_bytes(),
+                    b"; answer question 3 yourself, or ask your person here.",
+                ])
+                .as_ref()
+            );
+            assert!(!rendered.error());
+        }
+    }
 
     #[test]
     fn the_live_task_refusal_names_its_setting_and_figure() {

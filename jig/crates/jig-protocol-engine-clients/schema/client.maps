@@ -211,6 +211,7 @@ enum ModelSet by hand
 record Authority by hand
 record TrackingTracked
 enum Tracking = p::Tracking to domain
+record Cadence = t::Cadence both ways { anchor via s::wall }
 record Amendment by hand
 record SeenResults
 record SeenConversation

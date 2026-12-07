@@ -257,11 +257,12 @@ impl Judge {
         if self.ticks >= 100_000 {
             return Err(String::from("golden story's bounded turns"));
         }
-        if self.opening == Opening::Make
-            && let Some(link) = service.service.links().pop()
-        {
+        if self.opening == Opening::Make {
             for proc in others.iter_mut() {
-                if let Proc::Other(HarnessProcess::Client(person)) = proc {
+                if let Proc::Other(HarnessProcess::Client(person)) = proc
+                    && person.signed_in == 0
+                    && let Some(link) = service.service.links().pop()
+                {
                     person.sign_in(&link);
                 }
             }
@@ -525,14 +526,16 @@ pub fn make(directory: &Path) {
     world::lower_store(Some(store.clone()));
     let client = disk.reopen_root(2);
     let machine = Machine::new(disk);
-    let params = programs::Parameters {
-        deployment: start.deployment.clone().into(),
-        seed: start.seed,
-        links: Links::Keep,
-        forge: start.fakes.forge.clone(),
-        route: temper_playground::story::route(&document),
-        disk: machine.0.clone(),
-    };
+    let params = programs::Parameters::new(
+        start.deployment.clone().into(),
+        start.seed,
+        Links::Keep,
+        start.fakes.forge.clone(),
+        temper_playground::story::route(&document),
+        machine.0.clone(),
+        None,
+        true,
+    );
     let outcome = programs::with(params, || {
         let mut world = skein_world::World::new_controlled(
             fixtures::SEED,
@@ -555,7 +558,9 @@ pub fn make(directory: &Path) {
         for (program, roots) in programs::programs::<Golden>() {
             world.host_roots(program, roots);
         }
-        world.spawn_restartable(programs::service_roots(), programs::service::<Golden>);
+        let service = world.spawn_restartable(programs::service_roots(), programs::service::<Golden>);
+        // Laying the playground shuts down this service and starts it again on the laid store.
+        world.restart_on_exit(service, skein_io::kernel::Exit::Code(75));
         world.spawn_root(skein_sim::Handle::new(client.raw()), |root| {
             Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(
                 Person::playground_welcome(root, person_steps()).with_account_after(6),
@@ -638,14 +643,16 @@ pub fn read(directory: &Path) {
     store.borrow_mut().recovering();
     files::transcripts(directory, &mut store.borrow_mut());
     world::lower_store(Some(store.clone()));
-    let params = programs::Parameters {
-        deployment: configuration.into(),
-        seed: start.seed,
-        links: Links::Keep,
-        forge: start.fakes.forge.clone(),
-        route: temper_playground::story::route(&document),
-        disk: machine.0.clone(),
-    };
+    let params = programs::Parameters::new(
+        configuration.into(),
+        start.seed,
+        Links::Keep,
+        start.fakes.forge.clone(),
+        temper_playground::story::route(&document),
+        machine.0.clone(),
+        None,
+        true,
+    );
     let outcome = programs::with(params, || {
         let mut world = skein_world::World::new_controlled(
             fixtures::SEED,
@@ -721,14 +728,16 @@ pub fn refuse(directory: &Path) {
     let config = temper_playground::documents::hosted_git::config();
     let forge =
         skein_fake_peers::forge::Forge::new(skein_fake_forge_domain::Domain::new(&config, fixtures::SEED), config);
-    let params = programs::Parameters {
-        deployment: configuration.into(),
-        seed: fixtures::SEED,
-        links: Links::Keep,
-        forge: temper_fake_git_hosted::Typed::new(Rc::new(RefCell::new(forge)), &stories::forge_table()),
-        route: None,
-        disk: machine.0.clone(),
-    };
+    let params = programs::Parameters::new(
+        configuration.into(),
+        fixtures::SEED,
+        Links::Keep,
+        temper_fake_git_hosted::Typed::new(Rc::new(RefCell::new(forge)), &stories::forge_table()),
+        None,
+        machine.0.clone(),
+        None,
+        false,
+    );
     let outcome = programs::with(params, || {
         let mut world = skein_world::World::new(
             fixtures::SEED,

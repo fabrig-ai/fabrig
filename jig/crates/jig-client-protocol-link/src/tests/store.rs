@@ -296,6 +296,7 @@ fn a_name_amendment_round_trips_the_client_wire_without_a_revision() {
             task: 8,
             revision: None,
             change: Box::new(c::Amendment {
+                cadence: None,
                 addressed: None,
                 spec: None,
                 wake: None,

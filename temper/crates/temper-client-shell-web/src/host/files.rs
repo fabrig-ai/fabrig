@@ -12,12 +12,14 @@ impl FileReport {
     pub(super) fn event(self) -> Option<Event> {
         let (files, more) = match self {
             Self::Saved { task, number } => return Some(Event::Saved { task, number, saved: Saved::Handed }),
-            Self::Given(files::Report::Refused { .. }) => return None,
+            // No page draws the composer's files yet, so a file dropped or pasted anywhere on it is
+            // never sent unseen.
             Self::Given(
-                files::Report::Picked { files, more, .. }
-                | files::Report::Dropped { files, more }
-                | files::Report::Pasted { files, more },
-            ) => (files, more),
+                files::Report::Refused { .. } | files::Report::Dropped { .. } | files::Report::Pasted { .. },
+            ) => {
+                return None;
+            }
+            Self::Given(files::Report::Picked { files, more, .. }) => (files, more),
         };
         let mut given = List::allocated(u32::try_from(files.len()).expect("bounded file report"));
         for File { name, size, read, kind: _ } in files {

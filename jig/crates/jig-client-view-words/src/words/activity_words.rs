@@ -110,6 +110,8 @@ pub enum ActivityPhrase {
     NoticeCancelled,
     NoticeUnreadable,
     Timer,
+    Cadence,
+    CadenceTurn,
     News,
     Wakes,
     Kept,
@@ -140,7 +142,7 @@ pub enum ActivityPhrase {
     SuspendedRestarted,
 }
 // Activity captions include question outcomes and the requester obligation.
-pub const ALL: [ActivityPhrase; 129] = [
+pub const ALL: [ActivityPhrase; 131] = [
     ActivityPhrase::Activity,
     ActivityPhrase::Task,
     ActivityPhrase::Position,
@@ -242,6 +244,8 @@ pub const ALL: [ActivityPhrase; 129] = [
     ActivityPhrase::NoticeCancelled,
     ActivityPhrase::NoticeUnreadable,
     ActivityPhrase::Timer,
+    ActivityPhrase::Cadence,
+    ActivityPhrase::CadenceTurn,
     ActivityPhrase::News,
     ActivityPhrase::Wakes,
     ActivityPhrase::Kept,
@@ -380,6 +384,8 @@ impl ActivityPhrase {
             Self::NoticeCancelled => 7282,
             Self::NoticeUnreadable => 7329,
             Self::Timer => 7283,
+            Self::Cadence => 7330,
+            Self::CadenceTurn => 7331,
             Self::News => 7284,
             Self::Wakes => 7285,
             Self::Kept => 7286,
@@ -487,6 +493,7 @@ impl ActivityPhrase {
             | Self::NoticeCancelled
             | Self::NoticeUnreadable
             | Self::Timer
+            | Self::Cadence
             | Self::News
             | Self::Wakes
             | Self::Kept
@@ -542,7 +549,7 @@ impl ActivityPhrase {
             | Self::Connector
             | Self::ChangeKind
             | Self::Resource => Some(HoleKind::Number),
-            Self::At => Some(HoleKind::Wall),
+            Self::At | Self::CadenceTurn => Some(HoleKind::Wall),
         }
     }
     #[expect(
@@ -652,6 +659,8 @@ impl ActivityPhrase {
             Self::NoticeCancelled => b"Notice: cancelled",
             Self::NoticeUnreadable => b"Notice: unreadable",
             Self::Timer => b"Kind: timer",
+            Self::Cadence => b"Kind: cadence",
+            Self::CadenceTurn => b"Cadence turn: ",
             Self::News => b"Kind: news",
             Self::Wakes => b"News: wakes",
             Self::Kept => b"News: kept",

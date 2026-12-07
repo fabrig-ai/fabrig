@@ -94,6 +94,7 @@ fn a_branch_comparison_in_flight_at_landing_is_dropped() {
     let mut world = watched();
     world.event(forge_top::Event::Subscribe {
         subscription: forge_top::Subscriber {
+            named: false,
             task: 7,
             number: 1,
             topic: forge_top::Topic::Landings { repository: forge_world::REPO, branch: BRANCH.into() },

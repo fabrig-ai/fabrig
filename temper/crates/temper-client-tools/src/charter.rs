@@ -7,7 +7,7 @@ use crate::jig::{
     table::{
         Keyed, Kind,
         Occurs::{Optional, Required},
-        Tool, flag, positional,
+        Reach, Tool, flag, positional,
     },
 };
 use alloc::boxed::Box;
@@ -32,6 +32,7 @@ pub(crate) const CHARTER_COPY: Tool = Tool {
         flag(b"into", b"DIR", Kind::Literal, Optional, b"The destination directory; the working directory when absent"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 1,
     notes: b"Writes .temper/charters/NAME.md without the deployment's overlay.
 Never writes over a file already there. Takes its destination from command-line arguments, not --call.

@@ -413,18 +413,22 @@ pub(super) fn task_question(
     row: &TaskRecord,
     credit: &tasks::QuestionCredit,
 ) -> Option<Wait> {
-    if credit.offer.is_none() && credit.addressed() != row.requester {
-        return None;
-    }
-    let (holder, at) = question_place(core, row, credit)?;
-    let Holder::Task(answerer) = holder else { return None };
+    let (answerer, at) = task_question_place(core, row, credit)?;
+    let holder = Holder::Task(answerer);
     let since = core.wait_since(WaitKind::Question, at);
-    let bound = clock(
-        since,
-        limits.waits.question,
-        tasks::deadline(row, core.decision.wall()),
-        question_bound(core, limits, row, holder),
-    );
+    let (link, from) = question_timing(core, row.number, credit.number, since);
+    let deadline = tasks::deadline(row, core.decision.wall());
+    let then = question_bound(core, limits, row, holder);
+    let bound = match link {
+        None => clock(from, limits.waits.question, deadline, then),
+        Some(above) => match deadline {
+            Some(at) => Bound::At { at, then },
+            None => Bound::None(Unbounded::Behind(match above {
+                tasks::AskedAbove::Question(_) => answerer,
+                tasks::AskedAbove::Task(task) => task,
+            })),
+        },
+    };
     Some(Wait {
         task: row.number,
         kind: WaitKind::Question,
@@ -434,6 +438,31 @@ pub(super) fn task_question(
         hears: None,
         deferral: question_deferral(core, row.number, credit.number),
     })
+}
+
+pub(super) fn question_timing(
+    core: &Core,
+    asker: u64,
+    question: u64,
+    since: Wall,
+) -> (Option<tasks::AskedAbove>, Wall) {
+    match core.tasks.question_holding(asker, question) {
+        Some(holding) => (holding.escalated, since.max(holding.recount.unwrap_or(since))),
+        None => (None, since),
+    }
+}
+
+pub(super) fn task_question_place(
+    core: &Core,
+    row: &TaskRecord,
+    credit: &tasks::QuestionCredit,
+) -> Option<(u64, Wall)> {
+    if credit.offer.is_none() && credit.addressed() != row.requester {
+        return None;
+    }
+    let (holder, at) = question_place(core, row, credit)?;
+    let Holder::Task(answerer) = holder else { return None };
+    Some((answerer, at))
 }
 
 fn question_deferral(core: &Core, asker: u64, question: u64) -> Option<WaitDeferral> {
@@ -458,7 +487,14 @@ pub(super) fn deferral_bound(core: &Core, limits: &Limits, asker: u64, question:
         };
         return match wait.bound {
             Bound::At { at, .. } => Some(at),
-            Bound::None(_) => None,
+            Bound::None(Unbounded::Behind(_)) => {
+                // The link suspends offers, not admission to a previously bounded holding.
+                let (_, from) = question_timing(core, asker, question, wait.since);
+                Some(figure_at(from, limits.waits.question))
+            }
+            Bound::None(Unbounded::NoDeadline | Unbounded::Standing | Unbounded::OperatorHold | Unbounded::Outage) => {
+                None
+            }
         };
     }
     None

@@ -132,6 +132,7 @@ pub(crate) fn amendment(value: Node<'_>) -> Result<tasks::Amendment, Problem> {
         None => None,
     };
     Ok(tasks::Amendment {
+        cadence: None,
         name: None,
         tracked: match value.field(b"tracked")? {
             Some(value) if value.object() => {

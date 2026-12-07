@@ -19,7 +19,7 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 
 use temper_fixtures::client_documents::{offered_ways, way_root};
 
-fn rooted(task: u64, title: &[u8], way: &[u8]) -> c::TaskLine {
+pub(super) fn rooted(task: u64, title: &[u8], way: &[u8]) -> c::TaskLine {
     let mut row = line(task, title);
     way_root(&mut row, way);
     row
@@ -356,6 +356,7 @@ fn work_changes(full: bool) -> w::ChangesPanel {
         project: f::PROJECT,
         landing: b"main".as_slice().into(),
         queues: list(&[w::ChangesQueue {
+            batch: List::with_capacity(0),
             waiting: 0,
             home: false,
             way: w::Way::Queue,
@@ -380,13 +381,14 @@ fn question_need(task: u64) -> c::InboxEntry {
 /// The same Work cards on Home: the milestone, goal waiting on you, lone held change and chat.
 pub(super) fn home_progress_with_milestone() -> Domain {
     use temper_client_domain::pages::Act;
+    use w::Record;
     let mut page = Fixture::at(Address::Home { project: f::PROJECT });
     page.populate(true);
     let mut panel = work_changes(true);
-    // The third change was independent. Move it out of the queue, not out of Work.
+    // The independent change is held; the piece from chat is still building.
     let queue = panel.queues.get_mut(0).unwrap();
     let independent = queue.changes.get(2).unwrap().clone();
-    queue.changes = list(&queue.changes.as_slice()[..2]);
+    queue.changes = list(&queue.changes.as_slice()[..1]);
     panel.attending = list(&[w::ChangesAttending {
         task: independent.task,
         title: independent.title,
@@ -415,6 +417,27 @@ pub(super) fn home_progress_with_milestone() -> Domain {
     };
     milestone.parts = list(&[f::milestones::part(None, totals, &[(child, Some(b"Old records stay readable."))], 0)]);
     page.live(watch, &[milestone]);
+    let mut goal = rooted(GOAL, b"membership-handoff", b"goal");
+    goal.ordinary_delegates = c::OrdinaryDelegates { done: 6, running: 1, waiting: 2, total: 9 };
+    goal.delegates_total = 9;
+    let mut gather = rooted(f::milestones::TASK, b"Store shape", b"gather");
+    gather.ordinary_delegates = c::OrdinaryDelegates { done: 2, running: 1, waiting: 0, total: 3 };
+    let mut held = rooted(INDEPENDENT, b"Witness rejoin test", b"change");
+    let mut building = rooted(QUEUED_CHAT, b"The comment is stale", b"change");
+    for change in [&mut held, &mut building] {
+        change.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    }
+    let change =
+        w::ChangePart { recipe: None, attention: None, step: Some(w::ChangeStep::Building), goal_branch_landing: None };
+    building.parts = list(&[
+        work_part(None, w::GoalClosing::None, 0),
+        c::RowPart::Value(jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: change.encode(&w::CEILINGS).unwrap(),
+        }),
+    ]);
+    page.live(page.roots, &[goal, gather, held, building]);
     for (read, what) in page.reads() {
         if let c::Read::Tasks { query, .. } = what
             && query.label == Some(f::milestones::LABEL)
@@ -502,6 +525,7 @@ fn work_marks_a_lone_held_change_then_clears_it() {
 
     let queued = w::ChangesPanel {
         queues: list(&[w::ChangesQueue {
+            batch: List::with_capacity(0),
             waiting: 0,
             home: false,
             repository: b"owner/repo".as_slice().into(),

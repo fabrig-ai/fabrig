@@ -203,6 +203,7 @@ fn an_amendment_uses_live_pool_and_remaining_task_facts_and_preserves_narrowing(
     let mut after = core.tasks.task(1).unwrap().authority.clone();
     after.budget.spend = 550;
     let mut change = tasks::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,
@@ -462,7 +463,6 @@ fn procedure_with_question(direct_answers: bool) -> (Core, Limits) {
         line,
         answer: None,
         resolution: None,
-        held_until: None,
         holding: None,
     }]);
     let ledger = *core.tasks.funding(funder).expect("fixture funds");

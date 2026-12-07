@@ -16,6 +16,8 @@ mod talk;
 #[path = "tests/own.rs"]
 mod own;
 
+#[path = "tests/chat_send.rs"]
+mod chat_send;
 #[path = "tests/editing.rs"]
 mod editing;
 #[path = "tests/events.rs"]
@@ -32,6 +34,8 @@ mod kept;
 mod keys;
 #[path = "tests/lending.rs"]
 mod lending;
+#[path = "tests/loading.rs"]
+mod loading;
 #[path = "tests/named.rs"]
 mod named;
 #[path = "tests/paste.rs"]
@@ -1411,6 +1415,7 @@ fn launchpad_me_with_goal_template(numbers: &[u32], goals: bool) -> w::Me {
     me.retention = Duration::from_secs(1000);
     if !numbers.is_empty() {
         let template = w::Template {
+            cadence: None,
             name: None,
             number: 5,
             shown: records::wire_text(b"Ask temper"),
@@ -1654,8 +1659,12 @@ fn started_launchpad() -> Host {
 
 // The row fixtures go Live at the epoch and only deliver the reads they exercise.
 fn finish_launchpad_wait(host: &mut Host) {
-    let now = host.env.now.max(Time::ZERO.saturating_add(START_WAIT));
-    host.clocks(now, Wall::from_nanos(START_WAIT.as_nanos()));
+    launchpad_due(host, START_WAIT);
+}
+
+fn launchpad_due(host: &mut Host, since_start: Duration) {
+    let now = host.env.now.max(Time::ZERO.saturating_add(since_start));
+    host.clocks(now, Wall::from_nanos(since_start.as_nanos()));
     let duties = host.report(Report::Due);
     admit(host, duties);
 }
@@ -1898,7 +1907,7 @@ fn deliver_work_documents(host: &mut Host, duties: &Duties, project: u32) {
     back::family(host, back::family_watch(duties, &changes), wire::changes_panel(&empty_changes(project)));
 }
 
-fn deliver_milestone(host: &mut Host, watch: u64, project: u32) {
+fn milestone_row(project: u32) -> w::TaskLine {
     use f::Record as _;
     use temper_client_protocol_wire::{self as wire, v1 as f};
     let mut row = records::task_line_record_with_chip(chat_chip(NEWEST, MILESTONE_TITLE));
@@ -1921,26 +1930,92 @@ fn deliver_milestone(host: &mut Host, watch: u64, project: u32) {
         waiting_tasks: 0,
         source_chat: Some(b"Plan a walk through the playground".as_slice().into()),
     };
-    row.parts = List::from_boxed(Box::new([w::RowPart::Value(w::Owned {
-        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
-        version: wire::CLIENT_VERSION,
-        record: part.encode(&f::CEILINGS).unwrap(),
-    })]));
-    let tasks = w::Tasks { rows: pieces(&[row.encode(&w::CEILINGS).unwrap()]), ..back::empty_tasks() };
+    row.parts = List::from_boxed(Box::new([
+        w::RowPart::Value(w::Owned {
+            owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+            version: wire::CLIENT_VERSION,
+            record: part.encode(&f::CEILINGS).unwrap(),
+        }),
+        w::RowPart::Nothing, // The work-roots watch also asks for ChangePart.
+    ]));
+    row
+}
+
+fn deliver_work_rows(host: &mut Host, watch: u64, rows: &[w::TaskLine]) {
+    let encoded: Vec<_> = rows.iter().map(|row| row.encode(&w::CEILINGS).unwrap()).collect();
+    let tasks = w::Tasks { rows: pieces(&encoded), ..back::empty_tasks() };
     let arrived = delivery(host, watch, &w::DeliveryValue::Tasks(tasks));
     admit(host, arrived);
 }
 
-fn milestone_host() -> Host {
-    const PROJECT: u32 = 3;
+fn deliver_milestone(host: &mut Host, watch: u64, project: u32) {
+    deliver_work_rows(host, watch, &[milestone_row(project)]);
+}
+
+fn status_with_work_open(project: u32) -> (Host, u64) {
     let (mut host, _, _, _) = back::answered_home();
     host.report(Report::Key(Key::BackTab));
     let opened = host.report(Report::Key(Key::BackTab));
     let duties = admit(&mut host, opened);
     deliver_brief(&mut host, &duties);
-    deliver_work_documents(&mut host, &duties, PROJECT);
-    deliver_milestone(&mut host, work_watch(&duties, PROJECT).expect("the Status tab's work roots"), PROJECT);
+    deliver_work_documents(&mut host, &duties, project);
+    (host, work_watch(&duties, project).expect("the Status tab's work roots"))
+}
+
+fn milestone_host() -> Host {
+    const PROJECT: u32 = 3;
+    let (mut host, roots) = status_with_work_open(PROJECT);
+    deliver_milestone(&mut host, roots, PROJECT);
     host
+}
+
+fn work_change_chip(task: u64, title: &[u8]) -> w::Chip {
+    let w::Fact::Chip(mut root) = records::chip_root_fact() else { panic!("a chip root") };
+    let connector = temper_client_protocol_wire::FORGE;
+    root.value.task = task;
+    root.value.title = records::wire_text(title);
+    root.value.executor = w::ChipExecutor::Procedure(w::ChipExecutorProcedure { connector, kind: 2 });
+    root.value.phase = w::Phase::Idle;
+    let phase = w::ChipPhase::Active(w::ChipPhaseActive { value: w::RunStage::Idle });
+    let mut details = records::wire_owner_chip_details_row();
+    details.value.executor = w::Executor::Procedure(w::ExecutorProcedure { connector, code: 2 });
+    records::chip_from_rows(&[
+        w::Fact::Chip(root),
+        w::Fact::ChipPhase(w::ChipPhaseRow { parent: Some(0), value: w::ChipPhaseOwnerFields { phase, details: 2 } }),
+        w::Fact::ChipDetails(Box::new(details)),
+    ])
+}
+
+#[test]
+fn launchpad_work_counts_ordinary_parts_but_never_change_jobs() {
+    const PROJECT: u32 = 3;
+    const CHANGE: u64 = 10;
+    const TITLE: &[u8] = b"Fix coverage";
+    const WORK_PARTS: u32 = 4; // Three finished ordinary delegates and one still running.
+    const DONE: u32 = 3;
+    const CLOSERS: u32 = 1;
+    const WRITERS: u32 = 1;
+    let (mut host, roots) = status_with_work_open(PROJECT);
+    let mut milestone = milestone_row(PROJECT);
+    let mut change = milestone.clone();
+    milestone.delegates_total = WORK_PARTS + CLOSERS;
+    milestone.delegates_done = DONE + CLOSERS;
+    milestone.ordinary_delegates = Some(w::OrdinaryDelegates { done: DONE, running: 1, waiting: 0, total: WORK_PARTS });
+    change.chip = work_change_chip(CHANGE, TITLE);
+    change.work = CHANGE;
+    change.recipes.as_mut().unwrap().name = b"change".as_slice().into();
+    change.delegates_total = WRITERS;
+    change.delegates_done = 0;
+    change.ordinary_delegates = Some(w::OrdinaryDelegates { done: 0, running: WRITERS, waiting: 0, total: WRITERS });
+    deliver_work_rows(&mut host, roots, &[milestone, change]);
+
+    let page = text(&mut host);
+    let work = page.split_once(WORK_HEADING).expect("Your work in flight is shown").1;
+    let milestone = work.lines().find(|line| line.trim_start().starts_with("milestone")).expect("milestone row");
+    let change = work.lines().find(|line| line.trim_start().starts_with("change")).expect("change row");
+    assert!(milestone.contains("3 of 4"), "{milestone}");
+    assert!(change.contains("running"), "{change}");
+    assert!(!change.contains(" of "), "{change}");
 }
 
 #[test]
@@ -2128,7 +2203,7 @@ fn a_milestones_row_opens_its_task_on_the_web() {
 }
 
 fn check_typed_open(host: &mut Host, size: Size, address: &[u8]) {
-    key_words(host, "/open");
+    key_words(host, "/web");
     let duties = host.report(Report::Key(Key::Enter));
     assert_eq!(duties.open.as_deref(), Some(address), "{size:?}: focused page");
     host.report(Report::Opened { opened: false });
@@ -2139,7 +2214,7 @@ fn check_typed_open(host: &mut Host, size: Size, address: &[u8]) {
 
 #[test]
 fn launchpad_selection_clears_after_command_composition() {
-    for (words, key) in [("/open", Key::Delete), ("/", Key::Escape), ("/open", Key::Escape), ("/new", Key::Enter)] {
+    for (words, key) in [("/web", Key::Delete), ("/", Key::Escape), ("/web", Key::Escape), ("/new", Key::Enter)] {
         let mut host = left_off_host();
         host.frame();
         host.report(Report::Key(Key::Down));
@@ -2862,17 +2937,17 @@ fn no_project_composer_accepts_commands() {
 fn a_command_prefix_moves_and_acts_only_on_matching_rows() {
     for keys in [&[][..], &[Key::Down, Key::Down, Key::Up][..]] {
         let mut host = left_off_host();
-        key_words(&mut host, "/o");
+        key_words(&mut host, "/w");
         for key in keys {
             empty(&host.report(Report::Key(key.clone())));
-            assert_command_focus(&mut host, "/open");
+            assert_command_focus(&mut host, "/web");
         }
         empty(&host.report(Report::Key(Key::Tab)));
-        assert_eq!(host.words(), b"/open");
+        assert_eq!(host.words(), b"/web");
     }
     let mut host = left_off_host();
-    key_words(&mut host, "/o");
-    assert_command_focus(&mut host, "/open");
+    key_words(&mut host, "/w");
+    assert_command_focus(&mut host, "/web");
     assert!(host.report(Report::Key(Key::Enter)).open.is_some());
     assert_eq!(host.root.pages().listing(), None);
     assert_eq!(host.words(), b"");
@@ -2880,7 +2955,7 @@ fn a_command_prefix_moves_and_acts_only_on_matching_rows() {
 
 fn assert_command_focus(host: &mut Host, command: &str) {
     let frame = text(host);
-    assert!(frame.lines().any(|line| line == "❯ /o"), "the composer keeps focus\n{frame}");
+    assert!(frame.lines().any(|line| line == "❯ /w"), "the composer keeps focus\n{frame}");
     assert!(frame.lines().any(|line| line.starts_with(&format!("❯ {command} "))), "active {command}\n{frame}");
 }
 
@@ -3067,7 +3142,9 @@ fn quit_before_sign_in_closes_or_stops_the_box() {
 
 #[test]
 fn other_words_wait_for_sign_in() {
-    for (front, words) in [(false, "/log"), (false, "/new"), (false, "/x"), (true, "/web"), (true, "/theme x")] {
+    for (front, words) in
+        [(false, "/log"), (false, "/new"), (false, "/x"), (true, "/web"), (true, "/sign-in"), (true, "/theme x")]
+    {
         let mut host = host();
         assert!(start_local(&mut host, front, true, None, None).local);
         if front {
@@ -3199,6 +3276,11 @@ fn no_project_keys(words: &str) {
 #[test]
 fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     use temper_client_tui::Notice;
+    const LOADING_TICK: Duration = Duration::from_secs(1);
+    let deadline_with_loading = |host: &Host, since: Time, notice_end| {
+        let tick = Some(since.saturating_add(LOADING_TICK));
+        skein_lib::earliest(root::next_deadline(&host.root), skein_lib::earliest(tick, notice_end))
+    };
     let mut host = started_launchpad();
     let started = host.env.now;
     let lifetime = Duration::from_secs(6);
@@ -3207,7 +3289,8 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     typed(&mut host, b"/qiut");
     empty(&give(&mut host, Event::Send));
     assert_eq!(host.state().notice(), Some(&first));
-    assert_eq!(host.deadline(), skein_lib::earliest(root::next_deadline(&host.root), Some(end)));
+    assert_eq!(host.notice_end, Some(end));
+    assert_eq!(host.deadline(), deadline_with_loading(&host, started, Some(end)));
     assert_eq!((host.words()).len(), 0);
     assert_eq!((host.root.pages().notes()).len(), 0);
     assert!(host.root.pages().listing().is_none());
@@ -3230,14 +3313,16 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     let second = Notice::Unknown { words: b"/other".as_slice().into() };
     let later = replaced.saturating_add(lifetime);
     assert_eq!(host.state().notice(), Some(&second));
-    assert_eq!(host.deadline(), skein_lib::earliest(root::next_deadline(&host.root), Some(later)));
+    assert_eq!(host.notice_end, Some(later));
+    assert_eq!(host.deadline(), deadline_with_loading(&host, replaced, Some(later)));
     host.clocks(end, Wall::from_nanos(end.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), Some(&second), "the replaced end cannot lower it");
     host.clocks(later, Wall::from_nanos(later.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), None);
-    assert_eq!(host.deadline(), root::next_deadline(&host.root));
+    assert_eq!(host.notice_end, None);
+    assert_eq!(host.deadline(), deadline_with_loading(&host, later, None));
     assert!(!text(&mut host).contains("Unknown command"));
     // With no background retry pending, the notice itself is the next deadline.
     let (mut quiet, _, _) = signed_host(false);
@@ -3537,7 +3622,7 @@ fn the_launchpad_takes_its_own_words() {
         (b"/", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/ask", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/a", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
-        (b"/open", LaunchAt::Home, LaunchWant::Opened),
+        (b"/web", LaunchAt::Home, LaunchWant::Opened),
         (
             b"/ask Please help",
             LaunchAt::Home,
@@ -4390,6 +4475,10 @@ fn watched_home(tasks: &w::Tasks) -> (Host, u64) {
 }
 
 fn observed_home(tasks: &w::Tasks, answer_projects: bool) -> (Host, u64, Duties) {
+    observe_home(Some(tasks), answer_projects, true)
+}
+
+fn observe_home(tasks: Option<&w::Tasks>, answer_projects: bool, answer_needs: bool) -> (Host, u64, Duties) {
     // A project may still offer goal templates; the Status tab must not open a goals-only watch.
     let me = launchpad_me_with_goal_template(&[3, 5], answer_projects);
     let (mut host, duties) = signed_host_pending(me, None, false, Wall::EPOCH, None);
@@ -4400,28 +4489,28 @@ fn observed_home(tasks: &w::Tasks, answer_projects: bool) -> (Host, u64, Duties)
     duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     let subject = home_subject(&duties);
     // Navigation replaces the rail's watch; rows go to the current page's watch.
-    for _ in 0..host.env.limits.client.domain.watches {
-        let watched = watch(&duties, &subject);
-        let arrived = delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks.clone()));
-        duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
-        let chats = host.root.pages().chats().expect("launchpad chats");
-        if chats.live(host.root.client()).is_some() {
-            break;
+    if let Some(tasks) = tasks {
+        for _ in 0..host.env.limits.client.domain.watches {
+            let watched = watch(&duties, &subject);
+            let arrived = delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks.clone()));
+            duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
+            let chats = host.root.pages().chats().expect("launchpad chats");
+            if chats.live(host.root.client()).is_some() {
+                break;
+            }
+            let due = root::next_deadline(&host.root).expect("chat watch retry");
+            host.clocks(due, Wall::EPOCH);
+            let again = host.report(Report::Due);
+            duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
         }
-        let due = root::next_deadline(&host.root).expect("chat watch retry");
-        host.clocks(due, Wall::EPOCH);
-        let again = host.report(Report::Due);
-        duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     }
     let live = watch(&duties, &subject);
-    let window = host.root.pages().inbox().expect("launchpad inbox").window;
-    let inbox_watch = watch(&duties, &inbox_subject(window, Some(3), true));
-    let mut inbox = records::owner_inbox_record();
-    inbox.needs = Box::default();
-    inbox.updates = Box::default();
-    inbox.cached_needs = 0;
-    let arrived = delivery(&mut host, inbox_watch, &w::DeliveryValue::Inbox(inbox));
-    duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
+    if answer_needs {
+        let window = host.root.pages().inbox().expect("launchpad inbox").window;
+        let inbox_watch = watch(&duties, &inbox_subject(window, Some(3), true));
+        let arrived = delivery(&mut host, inbox_watch, &w::DeliveryValue::Inbox(back::project_inbox(false)));
+        duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
+    }
     if !answer_projects {
         // These fixtures exercise Home's rows after the incomplete start reads.
         host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));
@@ -4467,6 +4556,7 @@ fn brief_document() -> Box<[u8]> {
             at: 1,
             landed: 1,
             main: 1,
+            tones: List::with_capacity(0),
         }),
     };
     wire::project_status(&status)

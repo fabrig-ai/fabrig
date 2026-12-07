@@ -142,6 +142,7 @@ pub fn refusal_words(why: Option<tasks::Refusal>) -> &'static [u8] {
         Some(tasks::Refusal::Executor) => b"Executor",
         Some(tasks::Refusal::Spec) => b"Spec",
         Some(tasks::Refusal::Contract) => b"Contract",
+        Some(tasks::Refusal::Cadence) => b"Cadence",
         Some(tasks::Refusal::AuthorityShape) => b"AuthorityShape",
         Some(tasks::Refusal::Inputs) => b"Inputs",
         Some(tasks::Refusal::State) => b"State",

@@ -107,7 +107,8 @@ fn check(
         Op::Move { task, .. } => (*task, crate::acts::Act::Move),
         Op::Amend { task, .. } => (*task, crate::acts::Act::Amend),
         Op::Message { task, .. } => (*task, crate::acts::Act::Message),
-        Op::Create { .. }
+        Op::AskAbove { .. }
+        | Op::Create { .. }
         | Op::Delegate { .. }
         | Op::Conclude { .. }
         | Op::Talk { .. }
@@ -271,6 +272,7 @@ fn check(
         | Op::Create { .. }
         | Op::Delegate { .. }
         | Op::Conclude { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }

@@ -18,15 +18,15 @@ use temper_fake::{
 // Keep all the screenplay's past timestamps within the same day as arrival.
 const START: Wall = Wall::from_nanos(Duration::from_secs(3600).as_nanos());
 // Page the full connector history like the engine world's larger restore fixtures.
-const RESTORE_PAGE_ROWS: u32 = 32;
+pub(super) const RESTORE_PAGE_ROWS: u32 = 32;
 
-fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
+fn seeded_whiteboard(screenplay: &Screenplay, repository_id: u32) -> (ForgeStand, Box<[u8]>) {
     let doc =
         screenplay.forge(([127, 0, 0, 1], 0).into(), b"/whiteboard/admin-token").expect("Whiteboard forge document");
     let [repo] = doc.repositories() else { panic!("one Whiteboard repository") };
     let repository: Box<[u8]> = [repo.owner.as_ref(), b"/", &repo.name].concat().into();
     let setup = raw::Setup {
-        id: 2, // The ordinary world's forge provider for its home.
+        id: repository_id,
         name: repository.clone(),
         default: repo.landing.clone(),
         tree: repo.tree.clone().expect("Whiteboard home tree"),
@@ -42,13 +42,20 @@ fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
     let issues = repo.issues.as_ref().expect("Whiteboard issues");
     let (domain, env) = stand.laying();
     fake::seed_issues(domain, &env.limits, &repository, issues.first, document::OWNER, issues.entries.clone());
+    (stand, repository)
+}
+
+fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
+    let (stand, repository) = seeded_whiteboard(screenplay, 2);
+    let story = screenplay.story();
     let adoption = super::forge::Adoption {
-        owner: repo.owner.clone(),
-        name: repo.name.clone(),
-        landing: repo.landing.clone(),
+        owner: story.owner.clone(),
+        name: story.name.clone(),
+        landing: story.landing.clone(),
         ..fixtures::adoption(1)
     };
     let mut world = laid::world_with_adoption(stand, screenplay.arrival(), adoption, Some(RESTORE_PAGE_ROWS));
+    world.config.playground = Some(laid::playground_config(screenplay.story().clone()));
     // Use the journal's production-shaped window, not walking's tiny transcript cut fixture.
     world.config.core.settings.resume_bytes = world.limits.journal.transcript_bytes;
     (world, repository)
@@ -56,6 +63,85 @@ fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
 
 pub(super) fn lay_whiteboard() -> (Driver, Numbers, Screenplay) {
     opened(None)
+}
+
+pub(super) fn lay_whiteboard_after_start() -> (Driver, Numbers, Screenplay) {
+    let screenplay = whiteboard::load().expect("expand Whiteboard");
+    let (peer, _) = seeded_whiteboard(&screenplay, 1);
+    let demo = super::demo(screenplay.story().clone());
+    let (mut driver, sign_in) = super::driver_with(true, true, &demo, peer);
+    driver.env.wall = START;
+    driver.immediate.clear();
+    driver.transactions.clear();
+    let site = super::start_acts(&mut driver, sign_in);
+    let row = super::row(&driver).expect("starting row kept");
+    assert_eq!(row.state, forge::PlaygroundState::Starting);
+    assert_eq!((row.project, row.account), (Some(site.project), Some(site.account)));
+    assert_eq!(site.project, PROJECT);
+    assert_eq!(site.repository, api::Repository { forge: row.forge, repository: 1 });
+    assert_eq!((site.owner.as_ref(), site.name.as_ref()), (b"playground".as_slice(), b"whiteboard".as_slice()));
+    assert_eq!(driver.root.forge().record(row.forge).expect("fake kept").mode, forge::Mode::Fake);
+    assert!(!matches!(driver.root.forge().connection(row.forge), forge::Connection::Connected { .. }));
+    assert!(!driver.immediate.iter().any(|out| matches!(out, engine::Request::BoxGroup { .. })));
+    assert_acts(&driver, site.project, site.account);
+    let header = driver.store.header();
+    let numbers = laying::number(screenplay.arrival(), &header);
+    let mut peer = driver.forge.take().expect("Whiteboard stand");
+    let (domain, env) = peer.laying();
+    env.wall = START;
+    let result = temper_fake::laid::playground(domain, env, &header, *site, START).expect("lay Whiteboard");
+    laid::commit_shared(&mut driver.store, header, result);
+    let config = driver.restart_configuration();
+    let limits = driver.env.limits;
+    laid::rehearse_laying(&driver.store, &config, &limits, START);
+    let mut driver = laid::restart_disconnected(driver.take_store(), config, &limits, peer, START);
+    assert_eq!(super::row(&driver).expect("laid row at open").state, forge::PlaygroundState::Laid);
+    super::connect(&mut driver);
+    assert_eq!(super::row(&driver).expect("connected row").state, forge::PlaygroundState::Running);
+    driver.keep_laid_playground(PROJECT);
+    driver.sign_in();
+    driver.settle();
+    (driver, numbers, screenplay)
+}
+
+fn assert_acts(driver: &Driver, project: u32, account: u32) {
+    use jig_domain_accounts::{Stored, Use};
+    use jig_domain_core::{Record, people};
+    let pos = |predicate: fn(&engine::Record) -> bool| {
+        driver
+            .transactions
+            .iter()
+            .enumerate()
+            .find_map(|(commit, writes)| {
+                writes
+                    .iter()
+                    .position(|write| matches!(write, engine::Write::Save(record) if predicate(record)))
+                    .map(|at| (commit, at))
+            })
+            .expect("ordinary act writes its records")
+    };
+    let starting = pos(|row| {
+        matches!(row, engine::Record::Forge { row }
+        if matches!(row.as_ref(), forge::Stored::Playground(forge::Playground { state: forge::PlaygroundState::Starting, project: None, account: None, .. })))
+    });
+    let key = pos(|row| matches!(row, engine::Record::Core(Record::Accounts(Stored::Source { .. }))));
+    let made = pos(|row| matches!(row, engine::Record::Core(Record::People(people::Stored::Policy { .. }))));
+    let uses = driver.transactions.iter().enumerate().find_map(|(commit, writes)| {
+        writes.iter().position(|write| matches!(write,
+            engine::Write::Save(engine::Record::Core(Record::Accounts(Stored::Account { number, uses: Some(uses), .. })))
+                if *number == account && uses.as_ref() == [Use::Project(project)]
+        )).map(|at| (commit, at))
+    }).expect("ordinary uses act writes the project-specific uses");
+    // The core can keep successive acts in one decision; it groups writes by owner.
+    assert!(
+        starting.0 < key.0 && key.0 <= made.0 && made.0 <= uses.0,
+        "starting={starting:?}, key={key:?}, project={made:?}, uses={uses:?}"
+    );
+    assert!(
+        super::account_rows(driver).iter().any(|row| matches!(row, Stored::Account { number, uses: Some(uses), .. }
+        if *number == account && uses.as_ref() == [Use::Project(project)]))
+    );
+    super::assert_project(driver, project, "whiteboard");
 }
 
 fn opened(clock: Option<&skein_shell::Clock>) -> (Driver, Numbers, Screenplay) {
@@ -74,11 +160,13 @@ fn opened(clock: Option<&skein_shell::Clock>) -> (Driver, Numbers, Screenplay) {
         affinity: [1; 16],
     };
     let begin = clock.map(|clock| clock.now().now);
-    let numbers = laying::number(seed, &deployment).at_site(world.site);
+    let numbers = laying::number(seed, &deployment);
     let numbered = laid::measure(clock, begin, "numbering");
     let (domain, env) = world.forge.laying();
     env.wall = START;
     let forged = temper_fake::laid::forge(domain, env, &repository, seed, &numbers).expect("lay Whiteboard forge");
+    laid::complete_site(&mut world.site, &mut world.forge, &world.config, &world.limits);
+    let numbers = numbers.at_site(world.site);
     let forged_at = laid::measure(clock, numbered, "forge");
     let seed = screenplay.conversations(seed, &numbers, &forged, &model).expect("render Whiteboard conversations");
     let rendered = laid::measure(clock, forged_at, "conversations");
@@ -88,7 +176,6 @@ fn opened(clock: Option<&skein_shell::Clock>) -> (Driver, Numbers, Screenplay) {
     let committed = laid::measure(clock, built, "commit");
     let mut driver = laid::restart(world.store, world.config, &world.limits, world.forge, START);
     let _opened = laid::measure(clock, committed, "open");
-    driver.keep_work_home(PROJECT);
     driver.sign_in();
     driver.settle();
     (driver, numbers, screenplay)
@@ -96,7 +183,15 @@ fn opened(clock: Option<&skein_shell::Clock>) -> (Driver, Numbers, Screenplay) {
 
 #[test]
 fn whiteboard_opens_at_its_arrival() {
-    let (mut driver, numbers, _) = lay_whiteboard();
+    read_arrival(lay_whiteboard());
+}
+
+#[test]
+fn whiteboard_start_acts_then_lays_its_arrival() {
+    read_arrival(lay_whiteboard_after_start());
+}
+
+fn read_arrival((mut driver, numbers, _): (Driver, Numbers, Screenplay)) {
     assert!(matches!(driver.root.forge().connection(1), forge::Connection::Connected { .. }));
     assert!(driver.root.forge().catching_up(1).is_none());
     assert!(!driver.delivered.iter().any(|out| matches!(out, engine::Delivery::Assigned { .. })));
@@ -156,6 +251,54 @@ fn check_work(driver: &mut Driver, numbers: &Numbers) {
 }
 
 fn check_needs(driver: &mut Driver, numbers: &Numbers) {
+    use jig_domain_contract::ops::AskedAbove;
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+
+    let asker = task(numbers, b"conflict");
+    let chat = task(numbers, b"offline-chat");
+    let card = numbers.card(b"conflict").expect("numbered card");
+    let question = numbers.question(b"conflict").expect("numbered question");
+    let reach = temper_protocol_reaches::Reach {
+        kind: temper_protocol_reaches::Kind::Implementation,
+        class: temper_protocol_reaches::Class::MustAsk,
+        reason: temper_protocol_reaches::Reason::Always,
+        under: 0,
+        sets: 0,
+        matched: 0,
+        dial: temper_protocol_reaches::Dial::AsSet,
+        words: None,
+    };
+    let person_task = driver.task(card).expect("live card");
+    assert_eq!(person_task.requester, tasks::Party::Task(chat));
+    assert_eq!(person_task.executor(), tasks::Executor::Person(tasks::PersonAddress::Person(PERSON)));
+    assert_eq!(person_task.card, Some(tasks::CardLink { asker, question }));
+    assert_eq!(person_task.funder, tasks::Funder::Task(chat));
+    assert_eq!(person_task.numbers.budget, 0);
+    assert_eq!(person_task.contract, tasks::Contract::Report { words: 4096 });
+    assert_eq!(person_task.spec.words.as_ref(), b"Which policy should we use for conflicting offline moves?\n\nThe last move keeps one shape and is easy to understand.\n\nYour work asks: Two people moved the same shape while offline: keep the last move, or keep both and flag it?\n\nChoice: Keep the last move (recommended)\nChoice: Keep both and flag it");
+    let holder = driver.task(chat).expect("the chat holds the question");
+    assert!(holder.delegates.contains(&card));
+    let [credit] = driver.task(asker).expect("asking goal").questions.as_ref() else { panic!("one question") };
+    assert_eq!(
+        (credit.number, credit.asked, credit.answerer),
+        (question, tasks::Party::Task(chat), tasks::Party::Task(chat))
+    );
+    let core = jig_domain_core::test_access::core(driver.root.test_engine());
+    let holding = core.tasks.question_holding(asker, question).expect("the card's question holding");
+    assert_eq!(holding.escalated, Some(AskedAbove::Task(card)));
+    let deferral = holding.deferral.as_ref().expect("deferred for the card");
+    assert_eq!(deferral.until, tasks::DeferUntil::Task { task: card });
+    assert_eq!(deferral.words.as_ref(), format!("asked your person as task {card}").as_bytes());
+    assert_eq!(deferral.met, None);
+    let [topic, subscription] = holder.subscriptions.as_ref() else { panic!("copy news and the card's end") };
+    assert!(matches!(topic.kind, tasks::SubscriptionKind::Topic { .. }));
+    assert_eq!(Some(subscription.number), deferral.condition);
+    assert_eq!(subscription.kind, tasks::SubscriptionKind::Task { target: card, held: false, result: true });
+    assert_eq!(
+        driver.root.forge().chat_card(chat, card),
+        Some(&forge::ChatCard { chat, card, asker, question, reach })
+    );
+
     let answer = laid::read(
         driver,
         reads::Read::Inbox {
@@ -166,30 +309,45 @@ fn check_needs(driver: &mut Driver, numbers: &Numbers) {
     );
     let reads::Answer::Page(page) = answer else { panic!("Needs you: {answer:?}") };
     assert!(page.next.is_none() && !page.cut);
-    let [reads::PageRow::Inbox(need)] = page.rows.as_slice() else { panic!("one need: {page:?}") };
-    let message = numbers.question(b"conflict").expect("numbered question");
-    assert_eq!(need.object, documents::InboxObject::Question { message });
-    let holder = task(numbers, b"offline-chat");
-    let documents::TaskLink::Live(chat) = &need.task else { panic!("the question links to the live chat") };
-    assert_eq!(chat.number, holder);
-    let answer = laid::read(driver, reads::Read::Question { task: chat.number, message });
-    let reads::Answer::Document(document) = answer else { panic!("Needs you's question: {answer:?}") };
-    let documents::Document::Question(question) = document.as_ref() else { panic!("question card: {document:?}") };
-    assert_eq!(question.from, tasks::Party::Task(task(numbers, b"conflict")));
-    assert!(!question.words.cut);
-    assert_eq!(
-        question.words.bytes.as_ref(),
-        b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?"
-    );
+    let [need] = page.rows.as_slice() else { panic!("one need: {page:?}") };
+    let reads::PageRow::Inbox(need) = need else { panic!("inbox row") };
+    assert_eq!(need.object, documents::InboxObject::PersonTask);
+    assert!(matches!(&need.task, documents::TaskLink::Live(chip) if chip.number == card));
+
+    let watcher = Token::new(0x413);
+    driver.send(engine::Event::Party(engine::PartyInput::Watch {
+        watcher,
+        sign_in: driver.session(),
+        subject: documents::Watched::Inbox {
+            project: Some(PROJECT),
+            parts: List::from_boxed(Box::new([documents::PartAsk {
+                owner: wire::FORGE,
+                kind: wire::NEED_PART,
+                version: wire::CLIENT_VERSION,
+            }])),
+        },
+        window: documents::Window { rows: 16, after: None },
+    }));
+    driver.settle();
+    let inbox = driver.delivered.iter().rev().find_map(|value| match value {
+        engine::Delivery::Document { watcher: owner, document } if *owner == watcher => Some(document.as_ref()),
+        _ => None,
+    });
+    let Some(documents::Document::Inbox(inbox)) = inbox else { panic!("the person's needs document: {inbox:?}") };
+    let [need] = inbox.needs.as_slice() else { panic!("the card alone stands: {:?}", inbox.needs) };
+    assert_eq!(need.object, documents::InboxObject::PersonTask);
+    assert!(matches!(&need.task, documents::TaskLink::Live(chip) if chip.number == card));
+    let [documents::RowPart::Made(bytes)] = need.parts.as_slice() else { panic!("the card's part: {:?}", need.parts) };
+    let part = wire::decode_need_part(bytes, &w::CEILINGS).expect("the card's need part");
+    assert_eq!(part.card, Some(w::NeedCard { asker, question, reach: temper_protocol_reaches::reach_record(&reach) }));
+
     let forge::Document::Decisions(decisions) = watch(driver, forge::decided_subject(PROJECT)) else {
-        panic!("Decisions document with the forwarded question")
+        panic!("Decisions document with the chat's asked row")
     };
-    let [asked] = decisions.asked.as_ref() else { panic!("one forwarded question: {decisions:?}") };
-    assert_eq!(asked.task, holder);
-    assert_eq!(
-        asked.suggestion.as_ref().expect("question choices").options.as_ref(),
-        [Box::from(b"Keep the last move".as_slice()), Box::from(b"Keep both and flag it".as_slice()),]
-    );
+    let [decision] = decisions.asked.as_ref() else { panic!("one asked row: {decisions:?}") };
+    assert_eq!(decision.task, chat);
+    let answered = decision.answered.as_ref().expect("the link to the held question");
+    assert_eq!((answered.asker, answered.question), (asker, question));
 }
 
 fn check_chats(driver: &mut Driver) {

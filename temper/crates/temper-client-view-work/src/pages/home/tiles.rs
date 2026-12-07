@@ -11,7 +11,7 @@ use temper_client_domain::{
     pages::{
         Act,
         home::{
-            Status,
+            Facts, Status,
             dashboard::{Landed, LandingActivity, LandingQueue, Running, Tiles, WorkTile},
         },
         work::WorkState,
@@ -25,7 +25,7 @@ pub(super) fn draw(
     w: &Words,
     bindings: &mut Bindings,
     project: u32,
-    status: &Status,
+    home: &Facts,
     facts: Tiles,
     times: &mut Times,
     budgets: Budgets,
@@ -36,17 +36,17 @@ pub(super) fn draw(
     work(b, w, bindings, project, facts.work, budgets);
     tasks(b, w, bindings, project, facts.running, facts.running_too_large, budgets);
 
-    let status_too_large = match status {
+    let status_too_large = match &home.status {
         Status::TooLarge(refused) => Some(*refused),
         Status::Unknown | Status::Shown(_) => None,
     };
-    let queue_refused = facts.landing_queue_too_large.or(status_too_large);
+    let queue_refused = home.landing_queue.as_ref().err().copied().or(status_too_large);
     let mut queue = Tile::new(w, Word::HomeLandingQueue, Some(Address::Changes { project }));
     if queue_refused.is_none() {
-        if let Some(counts) = facts.landing_queue {
+        if let Ok(Some(counts)) = &home.landing_queue {
             landing_queue(&mut queue, w, counts, times);
         }
-        if let Status::Shown(status) = status {
+        if let Status::Shown(status) = &home.status {
             let branch =
                 if status.branch.is_empty() { w.say(Word::ChangesLanding, &[]) } else { status.branch.clone() };
             let clip = status.branch.len() > b"main".len();
@@ -290,23 +290,23 @@ fn phase(count: Option<u32>, word: Word, title: Word, slot: skein_ui::Style) -> 
     Some(FootCell { count: count?, word, title, slot })
 }
 
-fn landing_queue(tile: &mut Tile, w: &Words, queue: LandingQueue, times: &mut Times) {
+fn landing_queue(tile: &mut Tile, w: &Words, queue: &LandingQueue, times: &mut Times) {
     tile.number(queue.count());
     let waiting = u64::from(queue.waiting);
-    let behind = match queue.activity {
+    let behind = match &queue.activity {
         Some(LandingActivity::Batch { members, step, since }) => {
-            tile.line(if members == 1 {
+            tile.line(if *members == 1 {
                 w.say(Word::HomeTileBatchOne, &[])
             } else {
-                w.say(Word::HomeTileBatchMany, &[Hole::Number(u64::from(members))])
+                w.say(Word::HomeTileBatchMany, &[Hole::Number(u64::from(*members))])
             });
-            landing_step(tile, w, step, since, times);
+            landing_step(tile, w, step, *since, times);
             waiting
         }
         Some(LandingActivity::First { checks_since }) => {
             tile.line(w.say(Word::HomeTileFirstChange, &[]));
             if let Some(at) = checks_since {
-                let span = times.say(w, TimeForm::ShortSpan, at);
+                let span = times.say(w, TimeForm::ShortSpan, *at);
                 tile.line(if span.is_empty() {
                     w.say(Word::HomeTileChecksStarted, &[])
                 } else {
@@ -329,7 +329,7 @@ fn landing_queue(tile: &mut Tile, w: &Words, queue: LandingQueue, times: &mut Ti
     }
 }
 
-fn landing_step(tile: &mut Tile, w: &Words, step: LandingStep, since: Option<Wall>, times: &mut Times) {
+fn landing_step(tile: &mut Tile, w: &Words, step: &LandingStep, since: Option<Wall>, times: &mut Times) {
     let (word, span, look) = match step {
         LandingStep::Preparing => (Word::HomeTilePreparing, since, LineLook::Plain),
         LandingStep::Proving => (Word::HomeTileGateRunning, since, LineLook::Plain),

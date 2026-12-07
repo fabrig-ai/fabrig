@@ -113,6 +113,7 @@ fn the_standalone_operations_check_retains_no_descriptors() {
         &mut owned,
         false,
         false,
+        temper_service::settings::FirstLink::Drawn,
         None,
         None,
         &temper_service::stock::Given::Stock,

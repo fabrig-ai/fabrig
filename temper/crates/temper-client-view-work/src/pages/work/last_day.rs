@@ -7,27 +7,75 @@ use temper_client_protocol_wire::v1::ChangesLanded;
 use work::recent::{Landings, subject};
 
 const VISIBLE: usize = 8;
+const INSIDE_VISIBLE: usize = 6;
 
-pub(super) fn draw(
+pub(in crate::pages) enum Head<'a> {
+    Link(u32),
+    Byline(&'a [u8]),
+}
+
+pub(in crate::pages) fn draw(
     b: &mut Builder,
     words: &Words,
     bindings: &mut Bindings,
-    project: u32,
+    head: Head<'_>,
     times: &mut Times,
     landed: &Landings<'_>,
 ) {
     let name = words.say(Word::WorkDaySection, &[Hole::Number(u64::from(landed.rows.len()))]);
     section(b, words, &name, None, None);
-    link(b, words, bindings, &words.say(Word::Changes, &[]), Address::Changes { project });
+    match head {
+        Head::Link(project) => {
+            link(b, words, bindings, &words.say(Word::Changes, &[]), Address::Changes { project });
+            b.close();
+        }
+        Head::Byline(byline) => text(b, Role::Paragraph, look::WORK_BYLINE, byline),
+    }
     b.close();
+    let mut list = Rows { words, bindings, times, kind: Kind::Landing };
+    list.folded(b, landed.rows.as_slice(), VISIBLE, Word::WorkDayMore);
     b.close();
-    let rows = landed.rows.as_slice();
-    let (first, rest) = rows.split_at_checked(rows.len().min(VISIBLE)).expect("the cut is within the window");
-    let mut list = Rows { words, bindings, times };
-    list.draw(b, first);
-    if !rest.is_empty() {
-        let title = words.say(Word::WorkDayMore, &[Hole::Number(skein_lib::len_u64(rest.len()))]);
-        match words.shell {
+}
+
+pub(in crate::pages) fn draw_inside(
+    b: &mut Builder,
+    words: &Words,
+    bindings: &mut Bindings,
+    times: &mut Times,
+    rows: &[&ChangesLanded],
+) {
+    if rows.is_empty() {
+        return;
+    }
+    let name = words.say(Word::ChangesInsideGoals, &[]);
+    section(b, words, &name, None, Some(Word::ChangesInsideOrder));
+    let mut list = Rows { words, bindings, times, kind: Kind::Goal };
+    list.folded(b, rows, INSIDE_VISIBLE, Word::ChangesInsideMore);
+    b.close();
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Landing,
+    Goal,
+}
+
+struct Rows<'a> {
+    words: &'a Words,
+    bindings: &'a mut Bindings,
+    times: &'a mut Times,
+    kind: Kind,
+}
+
+impl Rows<'_> {
+    fn folded(&mut self, b: &mut Builder, rows: &[&ChangesLanded], visible: usize, more: Word) {
+        let (first, rest) = rows.split_at_checked(rows.len().min(visible)).expect("the cut is within the window");
+        self.draw(b, first);
+        if rest.is_empty() {
+            return;
+        }
+        let title = self.words.say(more, &[Hole::Number(skein_lib::len_u64(rest.len()))]);
+        match self.words.shell {
             Shell::Browser => {
                 b.open(Role::Disclosure);
                 b.name(&title);
@@ -38,19 +86,10 @@ pub(super) fn draw(
                 text(b, Role::Paragraph, look::WORK_DAY_FOLD, &title);
             }
         }
-        list.draw(b, rest);
+        self.draw(b, rest);
         b.close();
     }
-    b.close();
-}
 
-struct Rows<'a> {
-    words: &'a Words,
-    bindings: &'a mut Bindings,
-    times: &'a mut Times,
-}
-
-impl Rows<'_> {
     fn draw(&mut self, b: &mut Builder, rows: &[&ChangesLanded]) {
         b.open(Role::List);
         b.style(look::WORK_ROWS);
@@ -61,7 +100,10 @@ impl Rows<'_> {
     }
 
     fn row(&mut self, b: &mut Builder, row: &ChangesLanded) {
-        let (task, title) = subject(row);
+        let (task, title) = match self.kind {
+            Kind::Landing => subject(row),
+            Kind::Goal => (row.task, row.title.as_ref()),
+        };
         let at = self.times.say(self.words, TimeForm::Clock, Wall::from_nanos(row.at));
         b.open(Role::Item);
         b.style(look::WORK_DAY_ROW);
@@ -73,16 +115,34 @@ impl Rows<'_> {
         b.open(Role::Paragraph);
         b.style(look::WORK_DAY_TITLE);
         let address = super::flight::piece_address(self.words.shell, task);
-        link(b, self.words, self.bindings, &crate::common::chat::row_title(title), address);
-        b.close();
-        if let Some(work) = &row.work
-            && let Some(inside) = &work.inside
-        {
-            let line = self.words.say(Word::WorkInsidePiece, &[Hole::Name(inside.title.clone())]);
-            text(b, Role::Text, look::WORK_DAY_INSIDE, &skein_lib::bytes::concat(&[b" ", &line]));
+        let title_words = match self.kind {
+            Kind::Landing => crate::common::chat::row_title(title),
+            Kind::Goal => title.into(),
+        };
+        link(b, self.words, self.bindings, &title_words, address);
+        if let Kind::Goal = self.kind {
+            b.hint(title);
         }
         b.close();
-        text(b, Role::Paragraph, look::WORK_DAY_COMMIT, &crate::public::short(&row.commit));
+        let provenance = match self.kind {
+            Kind::Landing => match &row.work {
+                Some(work) => work.inside.as_ref(),
+                None => None,
+            },
+            Kind::Goal => row.goal.as_ref(),
+        };
+        if let Some(from) = provenance {
+            inside(b, self.words, &from.title);
+        }
+        b.close();
+        if let Kind::Landing = self.kind {
+            text(b, Role::Paragraph, look::WORK_DAY_COMMIT, &crate::public::short(&row.commit));
+        }
         b.close();
     }
+}
+
+pub(in crate::pages) fn inside(b: &mut Builder, words: &Words, title: &[u8]) {
+    let line = words.say(Word::WorkInsidePiece, &[Hole::Name(title.into())]);
+    text(b, Role::Text, look::WORK_DAY_INSIDE, &skein_lib::bytes::concat(&[b" ", &line]));
 }

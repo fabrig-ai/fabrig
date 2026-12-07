@@ -896,6 +896,7 @@ fn object(
                     | tasks::MessageKind::PassedAnswer { .. }
                     | tasks::MessageKind::Escalation { .. }
                     | tasks::MessageKind::Notice { .. }
+                    | tasks::MessageKind::Cadence { .. }
                     | tasks::MessageKind::Timer { .. }
                     | tasks::MessageKind::News { .. }
                     | tasks::MessageKind::PersonStalled { .. }

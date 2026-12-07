@@ -21,11 +21,9 @@ pub(super) const FINDING_PAGE: Address = detail(PROJECT, NeedKey::Finding(FINDIN
 pub(super) const PROPOSAL_PAGE: Address = detail(PROJECT, NeedKey::Task { task: 1, at: Some(TaskNeed::Proposal(1)) });
 pub(super) const HELD_PAGE: Address = detail(PROJECT, NeedKey::Task { task: 1, at: Some(TaskNeed::Held) });
 const REPLY: &[u8] = b"Keep the fix in the store, with a regression test.";
-const PATH_CHAT: u64 = 1;
-const PATH_CHANGE: u64 = 2;
-const PATH_BUILD: u64 = 3;
-const PATH_QUESTION: u64 = 1;
-const PATH_HEAD: &str = "Which checksum should it use?";
+use crate::worlds::chat_cards;
+pub(super) const CARD_PAGE: Address =
+    detail(PROJECT, NeedKey::Task { task: chat_cards::CARD, at: Some(TaskNeed::PersonTask) });
 const FIRST: &str = "Fix the dropped watch in jig’s store, or keep it alive in temper serve?\n\nMakeProject answers after the client’s watch drops. jig’s fix changes a stored record; serve’s fix is local but leaves jig’s behaviour as it is.\n\nSaw: The box test reproduces it every time: the store’s write lands, then the watch closes before the answer comes. The test and its log are on the goal.\nChoice: In jig’s store (recommended)\nChoice: In temper serve";
 const SECOND: &str = "The “connect your deployment” help page isn’t written. Link the server help on GitHub for now, or hide the link until the page exists?\n\nThe welcome’s design names the link a placeholder.\nChoice: Link the GitHub page (recommended)\nChoice: Hide the link";
 const THIRD: &str = "The repository has no license. Name one in the README?\n\nThe README is written apart from this line.\nChoice: MIT (recommended)\nChoice: Apache-2.0\nChoice: No license line";
@@ -71,7 +69,7 @@ fn entries(name: &str) -> List<c::InboxEntry> {
     if name == "needs-only-you-done" || name.starts_with("needs-finding") {
         return List::with_capacity(0);
     }
-    if matches!(name, "needs-only-you" | "needs-path") {
+    if name == "needs-only-you" {
         return List::from_boxed(Box::new([entry(object(1), 1, 1)]));
     }
     if list_fixture(name) {
@@ -116,7 +114,9 @@ pub fn domain(sample: &Sample) -> Domain {
         3
     };
     me.needs = c::Needs {
-        questions: if name.starts_with("needs-only-you") || name == "needs-path" {
+        questions: if name == "needs-path" {
+            0
+        } else if name.starts_with("needs-only-you") {
             me.needs_total
         } else if list_fixture(name) {
             1
@@ -129,7 +129,7 @@ pub fn domain(sample: &Sample) -> Domain {
         },
         proposals: u32::from(name == "needs-proposal"),
         escalations: u32::from(list_fixture(name) || name == "needs-held" || name == "needs-funds"),
-        person_tasks: 0,
+        person_tasks: u32::from(name == "needs-path"),
         words: 0,
     };
     let prototype = source
@@ -263,18 +263,15 @@ impl Deliveries<'_> {
                     subject: jig_client::Watchable::Jig(c::Subject::Inbox { parts, .. }),
                     ..
                 } => {
-                    let mut entries = entries(name);
-                    if name == "needs-path" && !parts.is_empty() {
-                        let row = entries.get_mut(0).expect("the chat's question");
-                        let mut chat = prototype.task.clone();
-                        chat.task = PATH_CHAT;
-                        chat.title = text("Export checksums");
-                        row.task = c::TaskLink::Live(chat);
-                        row.parts = List::from_boxed(Box::new([documents::need_path(&documents::dependency_path(
-                            PATH_BUILD,
-                            PATH_CHANGE,
-                            PATH_CHAT,
-                        ))]));
+                    let mut entries = if name == "needs-path" {
+                        List::from_boxed(Box::new([chat_cards::entry(self.party)]))
+                    } else {
+                        entries(name)
+                    };
+                    if parts.is_empty() {
+                        for row in entries.iter_mut() {
+                            row.parts.clear();
+                        }
                     }
                     driver::deliver(
                         root,
@@ -290,7 +287,17 @@ impl Deliveries<'_> {
                     );
                 }
                 jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Inbox { group, .. }) } => {
-                    let rows = if group == c::InboxReadGroup::Needs { entries(name) } else { List::with_capacity(0) };
+                    let rows = if group == c::InboxReadGroup::Needs {
+                        if name == "needs-path" {
+                            let mut row = chat_cards::entry(self.party);
+                            row.parts.clear();
+                            List::from_boxed(Box::new([row]))
+                        } else {
+                            entries(name)
+                        }
+                    } else {
+                        List::with_capacity(0)
+                    };
                     driver::answer(
                         root,
                         read,
@@ -304,6 +311,12 @@ impl Deliveries<'_> {
                         out,
                     );
                 }
+                jig_client::Down::Read {
+                    read,
+                    what: jig_client::Readable::Jig(c::Read::PersonTask { task: chat_cards::CARD }),
+                } => {
+                    driver::answer(root, read, c::ReadValue::PersonTask(Box::new(chat_cards::person(self.party))), out);
+                }
                 jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, .. }) } => {
                     let mut q = prototype.clone();
                     let (title, words) = match task {
@@ -315,10 +328,10 @@ impl Deliveries<'_> {
                     q.task.title = text(title);
                     q.message = 1;
                     q.words = text(if name == "needs-path" {
-                        q.task.title = text("Export checksums");
-                        q.from = Some(c::Requester::Task(PATH_CHANGE));
-                        q.message = PATH_QUESTION;
-                        PATH_HEAD
+                        q.task.title = text(chat_cards::TITLE);
+                        q.from = Some(c::Requester::Task(chat_cards::CHANGE));
+                        q.message = chat_cards::QUESTION;
+                        chat_cards::HEAD
                     } else if name == "needs-plain-words" && task == 1 {
                         "Fix the dropped watch in jig’s store, or keep it alive in temper serve?\n\nMakeProject answers after the client’s watch drops."
                     } else {
@@ -387,12 +400,7 @@ fn asked_row(name: &str, prototype: &c::Question) -> Option<w::Asked> {
         dial: Dial::AsSet,
         words: None,
     };
-    let (task, answered, suggestion) = match name {
-        "needs-path" => (
-            PATH_CHAT,
-            Some(w::Answered { asker: PATH_CHANGE, question: PATH_QUESTION, head: None }),
-            Some(documents::dependency_suggestion()),
-        ),
+    let (task, answered) = match name {
         "needs-why" => {
             reach.kind = Kind::Implementation;
             reach.under = 2;
@@ -401,11 +409,11 @@ fn asked_row(name: &str, prototype: &c::Question) -> Option<w::Asked> {
                 Some(c::Requester::Task(task)) => task,
                 Some(c::Requester::Person(_) | c::Requester::Deployment { .. }) | None => 1,
             };
-            (task, None, None)
+            (task, None)
         }
         _ => return None,
     };
-    Some(w::Asked { number: 1, task, at: 0, reach: reach_record(&reach), answered, suggestion })
+    Some(w::Asked { number: 1, task, at: 0, reach: reach_record(&reach), answered })
 }
 
 fn control(
@@ -419,7 +427,7 @@ fn control(
     let (mut view, _, _) = crate::built_root(sample, crate::ViewInputs::new(), root);
     let mut matching = view.tree().nodes().iter().filter(|n| n.role == role && n.name.as_deref() == Some(name));
     let node = matching.next().expect("named gallery control").id;
-    assert!(matching.next().is_none(), "one named gallery control");
+    assert!(matching.next().is_none(), "{}: one named gallery control {}", sample.name, String::from_utf8_lossy(name));
     let action = temper_client_view::act(&mut view, node, input).expect("page binding");
     driver::step(root, Event::Act { action }, out);
 }
@@ -639,4 +647,104 @@ fn approval_people(people: &[(u64, &[u8])]) -> List<temper_client_protocol_wire:
         values.push(w::ApprovalPerson { person, name: name.into() }).expect("eight people");
     }
     values
+}
+
+#[test]
+fn a_chat_card_links_to_its_askers_question_without_answer_controls() {
+    let sample = crate::samples::samples().into_iter().find(|sample| sample.name == "needs-path").unwrap();
+    let mut root = domain(&sample);
+    let mut out = Queue::uncapped();
+    control(&mut root, &sample, skein_ui::Role::Link, b"Question 7 from task 811", skein_ui::Act::Press, &mut out);
+    let Request::Show { address, .. } = out.pop().expect("link goes to the question") else {
+        panic!("a question link")
+    };
+    assert_eq!(
+        address,
+        Address::InboxDetail { filter: PROJECT, detail: InboxDetail::About { asker: 811, question: 7 } }
+    );
+    driver::step(&mut root, Event::Went { place: temper_client_domain::Place::Address(address) }, &mut out);
+    let mut read = None;
+    while let Some(request) = out.pop() {
+        if let Some(jig_client::Down::Read {
+            read: key,
+            what: jig_client::Readable::Jig(c::Read::Question { task: 811, message: 7 }),
+        }) = driver::down(request)
+        {
+            read = Some(key);
+        }
+    }
+    let person = chat_cards::person(1);
+    let mut task = person.task;
+    task.task = 811;
+    driver::answer(
+        &mut root,
+        read.expect("read the linked question"),
+        c::ReadValue::Question(Box::new(c::Question {
+            task,
+            message: 7,
+            from: None,
+            words: text("Which checksum belongs in the manifest?"),
+            since: Wall::EPOCH,
+            acts: person.acts,
+            ending: None,
+        })),
+        &mut out,
+    );
+    let (view, _, _) = crate::built_root(&sample, crate::ViewInputs::new(), &root);
+    let nodes = view.tree().nodes();
+    assert!(nodes.iter().any(|node| node.name.as_deref() == Some(b"Which checksum belongs in the manifest?")));
+    assert!(
+        !nodes.iter().any(|node| node.role == skein_ui::Role::TextArea || node.name.as_deref() == Some(b"Use SHA-256"))
+    );
+}
+
+#[test]
+fn inline_menu_and_words_both_answer_the_person_task() {
+    use skein_ui::{Act as Input, Role};
+    use temper_client_domain::pages::needs::HOLD;
+    for (state, custom) in [("chat-view-card", false), ("chat-terminal-card", false), ("chat-terminal-card", true)] {
+        let sample = crate::samples::samples().into_iter().find(|sample| sample.name == state).unwrap();
+        let mut root = crate::samples::domain(&sample);
+        let mut out = Queue::uncapped();
+        let words = if custom {
+            let words = b"Use CRC-32 for this export".as_slice();
+            control(&mut root, &sample, Role::MenuItem, b"Tell it something else", Input::Press, &mut out);
+            control(
+                &mut root,
+                &sample,
+                Role::TextArea,
+                b"Or tell it something else",
+                Input::Input { value: words.into() },
+                &mut out,
+            );
+            act(&mut root, needs::Act::SendReply { object: c::ObjectKey::PersonTask(chat_cards::CARD) }, &mut out);
+            words
+        } else {
+            let role = if state == "chat-terminal-card" { Role::MenuItem } else { Role::Button };
+            control(&mut root, &sample, role, chat_cards::PICK.as_bytes(), Input::Press, &mut out);
+            chat_cards::PICK.as_bytes()
+        };
+        temper_client_domain::fire(
+            &mut root,
+            &Env { now: Time::ZERO.saturating_add(HOLD), wall: worlds::now(World::Solo), limits: driver::limits() },
+            &mut out,
+        );
+        let mut answers = 0;
+        while let Some(request) = out.pop() {
+            if let Some(jig_client::Down::Save { record }) = driver::down(request)
+                && let jig_client::Ask::Jig(ask) = record.request.request
+            {
+                let c::Ask::Answer {
+                    project,
+                    on: c::AnswerOn::Person { task, answer: c::PersonAnswer::Words(actual), .. },
+                } = *ask
+                else {
+                    panic!("card answers are not conversation messages: {ask:?}");
+                };
+                assert_eq!((project, task, actual.bytes()), (1, chat_cards::CARD, words));
+                answers += 1;
+            }
+        }
+        assert_eq!(answers, 1, "{state}, custom={custom}");
+    }
 }

@@ -91,6 +91,7 @@ fn valid(limits: &Limits, scope: ApplicationScope, op: &Op) -> Result<(ActKind, 
         Op::Create { .. }
         | Op::Delegate { .. }
         | Op::Conclude { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }

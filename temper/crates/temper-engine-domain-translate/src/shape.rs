@@ -444,6 +444,7 @@ mod proposal_tests {
             task: 1,
             revision: 0,
             amendment: tasks::Amendment {
+                cadence: None,
                 name: None,
                 tracked: None,
                 addressed: None,

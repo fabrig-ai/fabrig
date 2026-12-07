@@ -312,7 +312,8 @@ fn check_parts(
         let plan = match checked {
             Ok(mut plan) => {
                 if part.notice.is_none() && part.message.word.kind == crate::MessageKind::Question {
-                    plan.held_until = part.held_until;
+                    plan.answering_person = part.answering_person;
+                    plan.relays = part.relays;
                 }
                 crate::compound::Plan::Message(Box::new(plan))
             }

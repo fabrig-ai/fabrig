@@ -300,6 +300,38 @@ fn page_aliases_move_the_body_instead_of_pressing_shortcuts() {
     }
 }
 
+#[test]
+fn other_window_pages_leave_the_body_and_focus_alone() {
+    let tree = single(Role::TextField, true, false);
+    for node in [None, focus(&tree, 1).node] {
+        let initial = Focus { node, caret: 3, scroll: 12, rows: 24, follow: true, ..Focus::default() };
+        assert_eq!(alias(&Key::ControlAlt(b'v'), &tree, &initial), Some(Key::AltPageDown));
+        for (key, rows, from, to) in [
+            (Key::AltPageDown, 10, 0, 9),
+            (Key::ControlAlt(b'v'), 10, 0, 9),
+            (Key::AltPageUp, 10, 12, 3),
+            (Key::AltPageUp, 10, 3, 0),
+            (Key::AltPageUp, 10, 0, 0),
+            (Key::AltPageDown, 10, u32::MAX, u32::MAX),
+            (Key::AltPageDown, 1, 0, 1),
+            (Key::AltPageUp, 1, 1, 0),
+            (Key::AltPageDown, 0, 0, 0),
+            (Key::ControlAlt(b'v'), 0, 0, 0),
+            (Key::AltPageUp, 0, 9, 9),
+            (Key::ControlAlt(b'c'), 10, 0, 0),
+        ] {
+            let mut focus = Focus { side_rows: rows, side_scroll: from, ..initial };
+            let wanted = if to == from { Command::Nothing } else { Command::Moved };
+            assert_eq!(command(&key, &tree, &mut focus, &LIMITS), wanted, "{key:?}, rows {rows}, from {from}");
+            assert_eq!(
+                focus,
+                Focus { side_rows: rows, side_scroll: to, ..initial },
+                "{key:?}, rows {rows}, from {from}"
+            );
+        }
+    }
+}
+
 const EMACS_VALUE: &[u8] = b"abc";
 const EMACS_END: u32 = 3; // The fixture value is three ASCII bytes.
 

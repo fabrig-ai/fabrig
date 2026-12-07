@@ -17,7 +17,7 @@ use jig_client::{
     contract::{self, ActKind, ObjectKey, ReadValue, Text},
 };
 use skein_lib::{Duration, Env, List, Map, Queue, Time, Wall};
-use temper_client_protocol_wire::v1::{Asked, Decisions, NeedNode, NeedNodeKind, Suggestion};
+use temper_client_protocol_wire::v1::{Asked, Decisions, NeedCard, NeedNode, NeedNodeKind, NeedPart};
 use temper_protocol_reaches::Reach;
 
 pub const HOLD: Duration = Duration::from_secs(5);
@@ -143,25 +143,55 @@ pub enum Holds {
 }
 /// A question's route and the judgement at its chat (temper/docs/design/client/pages/needs-you.md, 1, Its path).
 #[derive(Debug)]
-pub struct Path<'a> {
+pub struct Path {
     pub nodes: List<NeedNode>,
-    pub judgement: Judgement<'a>,
+    pub judgement: Judgement,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Judgement<'a> {
+pub enum Judgement {
     Unknown,
     Unjudged,
-    Asked { reach: Reach, suggestion: Option<&'a [u8]> },
+    Asked { reach: Reach },
 }
 
-fn nodes(root: &dyn Root, card: &Card) -> Option<List<NeedNode>> {
+/// The original question a chat's person task asks about.
+#[must_use]
+pub fn chat_card(root: &dyn Root, need: Need<'_>) -> Option<NeedCard> {
+    let Need::Card(card) = need else { return None };
+    if let ObjectKey::PersonTask(_) = card.object { part(root, card)?.card } else { None }
+}
+
+/// An inline card must still be a need of the current chat's person.
+#[must_use]
+pub fn inline_card(root: &dyn Root, card: &Card) -> bool {
+    use super::chat::Copy;
+    let Some(chat) = root.pages().chat() else { return false };
+    let ObjectKey::PersonTask(number) = card.object else { return false };
+    let Some(page @ ReadValue::PersonTask(task)) = &card.page else { return false };
+    if let Copy::Held(_) = chat.copy() {
+        task.requester == contract::Requester::Task(chat.task)
+            && crate::question::in_words(task)
+            && acts::allowed(page, ActKind::Answer)
+            && (chat.has_card(number) || chat_card(root, Need::Card(card)).is_some())
+    } else {
+        false
+    }
+}
+
+fn part(root: &dyn Root, card: &Card) -> Option<NeedPart> {
     let inbox = root.pages().inbox()?;
     if let Some(origin) = &card.launchpad
         && let Some(project) = &root.pages().needs().project
         && inbox.entries == project.handle
     {
-        return Some(project.parts.get(&origin.cursor())?.path.clone());
+        return project.parts.get(&origin.cursor()).cloned();
+    }
+    if let Some(row) = inbox.need_row(card.object)
+        && row.project == card.project
+        && let Some(part) = temper_client_domain_forge::parts::need(row)
+    {
+        return Some(part);
     }
     // Filtered reads do not request parts. Use the same need's row on the
     // watch, not a row for another question held under the same chat.
@@ -170,7 +200,7 @@ fn nodes(root: &dyn Root, card: &Card) -> Option<List<NeedNode>> {
     };
     for row in &watched.needs {
         if row.card_key() == card.object && row.project == card.project {
-            return Some(temper_client_domain_forge::parts::need(row)?.path);
+            return temper_client_domain_forge::parts::need(row);
         }
     }
     None
@@ -196,18 +226,28 @@ fn chat_asked<'a>(document: &'a Decisions, nodes: &[NeedNode], question: u64) ->
 
 /// The nodes are known even if the project's document cannot say whether the chat judged it.
 #[must_use]
-pub fn path<'a>(root: &'a dyn Root, need: Need<'_>) -> Option<Path<'a>> {
+pub fn path(root: &dyn Root, need: Need<'_>) -> Option<Path> {
     let Need::Card(card) = need else { return None };
-    let Some(ReadValue::Question(question)) = &card.page else { return None };
-    let nodes = nodes(root, card)?;
+    let part = part(root, card)?;
+    let nodes = part.path;
     if nodes.is_empty() {
         return None;
     }
+    if let ObjectKey::PersonTask(_) = card.object
+        && let Some(card) = part.card
+    {
+        let judgement = match temper_protocol_reaches::reach_from(&card.reach) {
+            Some(reach) => Judgement::Asked { reach },
+            None => Judgement::Unknown,
+        };
+        return Some(Path { nodes, judgement });
+    }
+    let Some(ReadValue::Question(question)) = &card.page else { return None };
     let judgement = match root.pages().decisions(card.project?) {
         super::decided::Document::Delivered(document) => {
             if let Some(row) = chat_asked(document, nodes.as_slice(), question.message) {
                 match temper_protocol_reaches::reach_from(&row.reach) {
-                    Some(reach) => Judgement::Asked { reach, suggestion: taken_option(row.suggestion.as_ref()) },
+                    Some(reach) => Judgement::Asked { reach },
                     None => Judgement::Unknown,
                 }
             } else if document.cut {
@@ -224,12 +264,6 @@ pub fn path<'a>(root: &'a dyn Root, need: Need<'_>) -> Option<Path<'a>> {
     Some(Path { nodes, judgement })
 }
 
-fn taken_option(suggestion: Option<&Suggestion>) -> Option<&[u8]> {
-    let suggestion = suggestion?;
-    let words = suggestion.options.get(u32::from(suggestion.took))?;
-    if skein_lib::bytes::is_utf8(words) { Some(words) } else { None }
-}
-
 fn asking(card: &Card) -> Option<(Option<u64>, Option<Wall>)> {
     if let Some(ReadValue::Question(question)) = &card.page {
         let task = match question.from {
@@ -241,11 +275,7 @@ fn asking(card: &Card) -> Option<(Option<u64>, Option<Wall>)> {
     if let Some(ReadValue::PersonTask(task)) = &card.page
         && crate::question::in_words(task)
     {
-        let requester = match task.requester {
-            contract::Requester::Task(task) => Some(task),
-            contract::Requester::Person(_) | contract::Requester::Deployment { .. } => None,
-        };
-        return Some((requester, task.since));
+        return Some((requester_task(task.requester), task.since));
     }
     None
 }
@@ -253,29 +283,23 @@ fn asking(card: &Card) -> Option<(Option<u64>, Option<Wall>)> {
 #[must_use]
 pub fn why(root: &dyn Root, need: Need<'_>) -> Option<Why> {
     let Need::Card(card) = need else { return None };
+    if let Some(link) = chat_card(root, need) {
+        let reach = temper_protocol_reaches::reach_from(&link.reach)?;
+        return if reach.decided() { None } else { Some(Why::Reach { project: card.project?, reach }) };
+    }
     if let Some((task, since)) = asking(card) {
         let project = card.project?;
         let super::decided::Document::Delivered(document) = root.pages().decisions(project) else { return None };
         let mut asking_task = task;
         let mut chat = None;
         if let Some(ReadValue::Question(question)) = &card.page
-            && let Some(nodes) = nodes(root, card)
-            && let Some(first) = nodes.get(0)
+            && let Some(part) = part(root, card)
+            && let Some(first) = part.path.get(0)
         {
             asking_task = Some(first.task);
-            chat = chat_asked(document, nodes.as_slice(), question.message);
+            chat = chat_asked(document, part.path.as_slice(), question.message);
         }
-        let asked = match chat {
-            Some(row) => Some(row),
-            None => newest_asked(document, asking_task, since),
-        };
-        if let Some(row) = asked
-            && let Some(reach) = temper_protocol_reaches::reach_from(&row.reach)
-            && !reach.decided()
-        {
-            return Some(Why::Reach { project, reach });
-        }
-        return if document.cut { None } else { Some(Why::Direct) };
+        return asking_why(project, document, asking_task, since, chat);
     }
     match card.group {
         contract::InboxGroup::Proposals => Some(Why::Proposal),
@@ -295,6 +319,78 @@ pub fn why(root: &dyn Root, need: Need<'_>) -> Option<Why> {
         | contract::InboxGroup::Replies => None,
     }
 }
+/// The person task detail uses the same decision and requester facts as its need card.
+#[must_use]
+pub fn task_why(root: &dyn Root, task: &contract::Task) -> Option<Why> {
+    if !crate::question::task_in_words(task) {
+        return None;
+    }
+    let super::decided::Document::Delivered(document) = root.pages().decisions(task.project) else { return None };
+    asking_why(task.project, document, requester_task(task.requester), Some(task.made), None)
+}
+
+const fn requester_task(requester: contract::Requester) -> Option<u64> {
+    match requester {
+        contract::Requester::Task(task) => Some(task),
+        contract::Requester::Person(_) | contract::Requester::Deployment { .. } => None,
+    }
+}
+
+fn asking_why(
+    project: u32,
+    document: &Decisions,
+    task: Option<u64>,
+    since: Option<Wall>,
+    chat: Option<&Asked>,
+) -> Option<Why> {
+    let asked = match chat {
+        Some(row) => Some(row),
+        None => newest_asked(document, task, since),
+    };
+    if let Some(row) = asked
+        && let Some(reach) = temper_protocol_reaches::reach_from(&row.reach)
+        && !reach.decided()
+    {
+        return Some(Why::Reach { project, reach });
+    }
+    if document.cut { None } else { Some(Why::Direct) }
+}
+
+/// The selected person task waits on the reader if addressed to them, or if its role task is an open need.
+#[must_use]
+pub fn task_waits_on_reader(root: &dyn Root, task: &contract::Task) -> bool {
+    let client = root.client();
+    let Some(reader) = client.link().party else { return false };
+    match task.chip.executor {
+        contract::ChipExecutor::Party { party } => party == reader,
+        contract::ChipExecutor::Role { .. } => {
+            let session = root.pages().needs();
+            let key = ObjectKey::PersonTask(task.chip.task);
+            let Some(document) = client.document(handle()) else { return false };
+            if !session.watching
+                || document.state == State::Ended
+                || document.too_large.is_some()
+                || session.answered_here(key)
+            {
+                return false;
+            }
+            let Some(Latest::Jig(contract::Delivery::Inbox(inbox))) = document.latest else { return false };
+            if inbox.party != reader {
+                return false;
+            }
+            for row in &inbox.needs {
+                if row.card_key() == key && row.shows_in(task.project) {
+                    return true;
+                }
+            }
+            false
+        }
+        contract::ChipExecutor::Agent { .. }
+        | contract::ChipExecutor::Procedure { .. }
+        | contract::ChipExecutor::Job { .. } => false,
+    }
+}
+
 fn newest_asked(document: &Decisions, task: Option<u64>, since: Option<Wall>) -> Option<&Asked> {
     let mut newest: Option<&Asked> = None;
     for row in &document.asked {
@@ -318,7 +414,8 @@ fn newest_asked(document: &Decisions, task: Option<u64>, since: Option<Wall>) ->
 #[must_use]
 pub fn ready(root: &dyn Root, need: Need<'_>) -> bool {
     let Need::Card(card) = need else { return true };
-    if (asking(card).is_some() || card.group == contract::InboxGroup::Questions)
+    if chat_card(root, need).is_none()
+        && (asking(card).is_some() || card.group == contract::InboxGroup::Questions)
         && let Some(project) = card.project
         && let super::decided::Document::Unknown = root.pages().decisions(project)
     {
@@ -416,10 +513,10 @@ pub(super) struct Project {
     pub(super) number: u32,
     pub(super) handle: Handle,
     pub(super) ended: bool,
-    pub(super) parts: Map<contract::InboxCursor, temper_client_protocol_wire::v1::NeedPart>,
+    pub(super) parts: Map<contract::InboxCursor, NeedPart>,
 }
 pub(super) fn part_asks() -> List<contract::PartAsk> {
-    List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(temper_client_protocol_wire::NEED_PART)]))
+    temper_client_domain_forge::parts::need_asks()
 }
 
 impl Project {
@@ -621,6 +718,21 @@ impl Session {
             }
         }
         true
+    }
+    pub(super) fn launchpad_failed(&self, inbox: &Inbox, approvals: &Approvals) -> bool {
+        for card in inbox.needs() {
+            if !self.answered_here(card.object) && card.card_failed() {
+                return true;
+            }
+        }
+        for entry in self.launchpad_needs(inbox, approvals) {
+            if let Some(Need::Card(card)) = entry
+                && card.task_failed()
+            {
+                return true;
+            }
+        }
+        false
     }
     pub(super) fn launchpad_needs<'a>(
         &self,

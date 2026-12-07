@@ -1010,6 +1010,25 @@ pub(crate) fn answer(engine: &mut Engine) {
             continue;
         }
         match event {
+            jig_protocol_store::Event::Got { owner, row } if crate::lay_stop::owns_header(owner) => {
+                crate::lay_stop::header(engine, row);
+            }
+            jig_protocol_store::Event::Corrupt { owner } | jig_protocol_store::Event::Unread { owner, .. }
+                if crate::lay_stop::owns_header(owner) =>
+            {
+                crate::lay_stop::header(engine, None);
+            }
+            jig_protocol_store::Event::Committed { number, .. } if crate::lay_stop::committing(engine, number) => {
+                crate::lay_stop::committed(engine, number, Ok(()));
+            }
+            jig_protocol_store::Event::Failed { number, why } if crate::lay_stop::committing(engine, number) => {
+                crate::lay_stop::committed(engine, number, Err(why));
+            }
+            jig_protocol_store::Event::FrameTooLarge { number, .. } if crate::lay_stop::committing(engine, number) => {
+                let why = jig_protocol_store::CommitFailure::Check(jig_protocol_store::CommitCheck::Bytes);
+                crate::lay_stop::committed(engine, number, Err(why));
+            }
+            jig_protocol_store::Event::Census { .. } if crate::lay_stop::finished(engine) => {}
             jig_protocol_store::Event::Opened { installation, pending, .. } => {
                 store_opened(engine, installation, pending);
             }

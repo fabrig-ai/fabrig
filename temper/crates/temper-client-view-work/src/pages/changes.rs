@@ -1,18 +1,18 @@
-//! A project's queues and recent landings (temper/docs/design/client/pages/README.md, Changes).
+//! A project's queues and recent landings (temper/docs/design/client/forge/pages.md, Changes).
+use super::work::{self, flight, last_day, piece};
 use crate::{
     bindings::Bindings,
     look,
-    words::{Shell, TimeForm, Times, Word, Words},
+    words::{TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
 use skein_lib::{List, Wall};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
-use temper_client_domain::forge::words::ChangeWord as W;
 use temper_client_domain::{
-    Address, Domain,
+    Address, Domain, GoalsFilter, WaitsFilter,
     pages::{
-        Act,
-        changes::{From, State},
+        changes::{State, Ways},
+        work::recent,
     },
 };
 use temper_client_protocol_wire::v1 as w;
@@ -46,12 +46,6 @@ fn branch_named(panel: &w::ChangesPanel) -> Option<&[u8]> {
     let name = name.unwrap_or(&panel.landing);
     if name.is_empty() { None } else { Some(name) }
 }
-fn branch_words(panel: &w::ChangesPanel, words: &Words, fallback: Word) -> Box<[u8]> {
-    match branch_named(panel) {
-        Some(branch) => branch.into(),
-        None => words.say(fallback, &[]),
-    }
-}
 /// The landing line's facts (temper/docs/design/client/forge/pages.md, Changes).
 #[derive(Debug)]
 pub struct LandingFacts<'a> {
@@ -74,25 +68,8 @@ impl<'a> LandingFacts<'a> {
         }
     }
 }
-/// The landing's line for Home and Changes, with each signal part marked.
+/// The landing's line for Goals, with each signal part marked.
 pub fn landing_line(facts: &LandingFacts<'_>, words: &Words, times: &mut Times) -> Box<[LinePart]> {
-    landing_line_at(facts, words, times, false)
-}
-
-pub(crate) fn home_landing_line(facts: &LandingFacts<'_>, words: &Words, times: &mut Times) -> Box<[LinePart]> {
-    landing_line_at(facts, words, times, true)
-}
-
-fn landing_ago(words: &Words, times: &mut Times, last: Wall, home: bool) -> Box<[u8]> {
-    let elapsed = times.now.as_nanos().saturating_sub(last.as_nanos());
-    if home && (60_000_000_000..120_000_000_000).contains(&elapsed) {
-        words.say(Word::TimeAgo, &[Hole::Name(times.say(words, TimeForm::Looked, last))])
-    } else {
-        times.say(words, TimeForm::Ago, last)
-    }
-}
-
-fn landing_line_at(facts: &LandingFacts<'_>, words: &Words, times: &mut Times, home: bool) -> Box<[LinePart]> {
     let mut parts = List::uncapped();
     let branch = match facts.branch {
         Some(branch) => branch.into(),
@@ -105,7 +82,7 @@ fn landing_line_at(facts: &LandingFacts<'_>, words: &Words, times: &mut Times, h
         if let Some(last) = facts.last {
             parts
                 .push(LinePart {
-                    words: words.say(Word::ChangesLast, &[Hole::Name(landing_ago(words, times, last, home))]),
+                    words: words.say(Word::ChangesLast, &[Hole::Name(times.say(words, TimeForm::Ago, last))]),
                     red: false,
                 })
                 .expect("line fits");
@@ -114,7 +91,7 @@ fn landing_line_at(facts: &LandingFacts<'_>, words: &Words, times: &mut Times, h
         parts
             .push(LinePart {
                 words: words
-                    .say(Word::ChangesMoved, &[Hole::Name(branch), Hole::Name(landing_ago(words, times, last, home))]),
+                    .say(Word::ChangesMoved, &[Hole::Name(branch), Hole::Name(times.say(words, TimeForm::Ago, last))]),
                 red: false,
             })
             .expect("line fits");
@@ -157,293 +134,339 @@ pub(crate) fn count_named(count: u64, words: &Words) -> Box<[u8]> {
     };
     words.say(word, &[])
 }
-fn heading(panel: &w::ChangesPanel, words: &Words) -> Box<[u8]> {
-    let branch = branch_words(panel, words, Word::ChangesLanding);
-    match queued(panel) {
-        0 => words.say(Word::ChangesNone, &[Hole::Name(branch)]),
-        1 => words.say(Word::ChangesOne, &[Hole::Name(branch)]),
-        count @ 2..=u64::MAX => {
-            words.say(Word::ChangesMany, &[Hole::Name(count_named(count, words)), Hole::Name(branch)])
-        }
-    }
-}
-pub(crate) fn ordinal(number: u64, words: &Words) -> Box<[u8]> {
-    let last = number.checked_rem(10).expect("nonzero divisor");
-    let hundred = number.checked_rem(100).expect("nonzero divisor");
-    let word = if (11..=13).contains(&hundred) {
-        Word::ChangesOrdinalTh
-    } else {
-        match last {
-            1 => Word::ChangesOrdinalSt,
-            2 => Word::ChangesOrdinalNd,
-            3 => Word::ChangesOrdinalRd,
-            0 | 4..=u64::MAX => Word::ChangesOrdinalTh,
-        }
-    };
-    words.say(word, &[Hole::Number(number)])
-}
 pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
     b.open(Role::Main);
-    b.style(look::HOME);
+    b.style(look::MAIN);
+    b.style(look::WORK_PAGE);
+    b.style(look::WORK_HISTORY);
     b.style(look::CHANGES);
-    super::work::head(b, root, words, bindings, project, times);
-    b.open(Role::Slot);
-    b.style(look::HOME_INTRO);
-    if let Some(page) = root.pages().changes()
-        && let Some(refused) = page.too_large(root.client())
+    let page = root.pages().changes();
+    let (state, refusal) = match page {
+        Some(page) => (Some(page.state()), page.too_large(root.client())),
+        None => (None, None),
+    };
+    let shown = if let Some(State::Shown(panel)) = state
+        && refusal.is_none()
+        && let Some(ways) = Ways::read(root, project)
     {
-        crate::common::too_large::part(b, words, &words.say(Word::Changes, &[]), refused);
-        b.close();
-        b.close();
-        return;
-    }
-    let state = match root.pages().changes() {
-        Some(page) => Some(page.state()),
-        None => None,
+        Some((panel.as_ref(), ways, Counts::of(panel)))
+    } else {
+        None
     };
-    let panel = match state {
-        Some(State::Shown(panel)) => panel,
-        Some(State::Loading) | None => {
-            b.close();
-            b.close();
-            return;
-        }
-        Some(State::Ended) => {
-            b.open(Role::Paragraph);
-            words.resource_text(b, temper_client_domain::forge::words::ResourceWord::Shown, &[]);
-            b.close();
-            b.close();
-            b.close();
-            return;
-        }
-    };
-    text(b, Role::Heading { level: 2 }, &heading(panel, words), None);
-    b.open(Role::Paragraph);
-    b.style(look::HOME_LEDE);
-    let branch = branch_words(panel, words, Word::ChangesItsBranch);
-    b.text(Run::Plain, &words.say(Word::ChangesLede, &[Hole::Name(branch)]));
-    b.close();
-    if let Some(line) = temper_client_domain::forge::words::catching_up(panel.catching_up.as_ref()) {
-        text(b, Role::Paragraph, &line, Some(look::HOME_QUIET));
-    }
-    b.close();
-    queues(b, root, words, bindings, panel, times);
-    section(b, &words.say(Word::ChangesLanded, &[]));
-    b.open(Role::List);
-    b.style(look::HOME_ROWS);
-    for row in &panel.landed {
-        let when = times.say(words, TimeForm::Clock, Wall::from_nanos(row.at));
-        row_start(b, root, words, bindings, row.task, &row.title, &when);
-        row_when(b, words, &when);
-        b.close();
-        b.close();
-    }
-    b.close();
-    b.close();
-    b.close();
-}
-#[expect(clippy::too_many_lines, reason = "train flights and ordered waiters share the queue row layout")]
-fn queues(
-    b: &mut Builder,
-    root: &Domain,
-    words: &Words,
-    bindings: &mut Bindings,
-    panel: &w::ChangesPanel,
-    times: &mut Times,
-) {
-    let mut sections = 0_usize;
-    for queue in &panel.queues {
-        if !queue.changes.is_empty() || queue.in_flight.is_some() {
-            sections = sections.checked_add(1).expect("wire queues fit");
-        }
-    }
-    if sections == 0 {
-        section(b, &words.say(Word::ChangesQueue, &[]));
-        b.open(Role::Slot);
-        b.style(look::HOME_ROWS);
-        text(b, Role::Paragraph, &words.say(Word::ChangesEmpty, &[]), Some(look::HOME_EMPTY));
-        b.close();
-        b.close();
-        return;
-    }
-    let mut shown = 0_usize;
-    for queue in &panel.queues {
-        if queue.changes.is_empty() && queue.in_flight.is_none() {
-            continue;
-        }
-        shown = shown.checked_add(1).expect("wire queues fit");
-        let heading = if queue.way == w::Way::Turn {
-            super::change::say(
-                words,
-                W::Train,
-                &[Hole::Name(queue.repository.clone()), Hole::Name(queue.branch.clone())],
-            )
-        } else if sections == 1 {
-            words.say(Word::ChangesQueue, &[])
+    b.open(Role::Slot);
+    b.style(look::WORK_INTRO);
+    top(b, root, words, bindings, project);
+    if let Some((panel, _, counts)) = &shown {
+        let title = if counts.total == 0 {
+            words.say(Word::ChangesNothingOnWay, &[])
         } else {
-            words
-                .say(Word::ChangesQueueNamed, &[Hole::Name(queue.repository.clone()), Hole::Name(queue.branch.clone())])
+            words.say(Word::ChangesOnWay, &[Hole::Number(counts.total)])
         };
-        section(b, &heading);
-        b.open(Role::List);
-        b.style(look::HOME_ROWS);
-        if let Some(flight) = &queue.in_flight {
-            let identity = super::change::say(
-                words,
-                W::TrainFlight,
-                &[Hole::Number(flight.task), Hole::Number(flight.member), Hole::Number(u64::from(flight.round))],
-            );
-            let status = if let Some(prefix) = &flight.probe
-                && (flight.step == w::LandingStep::Probing || flight.step == w::LandingStep::ProbingByTest)
-            {
-                let phrase =
-                    if flight.step == w::LandingStep::ProbingByTest { W::ProbingByTestAt } else { W::ProbingAt };
-                super::change::say(words, phrase, &[Hole::Name(crate::public::short(prefix).as_slice().into())])
-            } else {
-                super::change::say(words, step_word(&flight.step), &[])
-            };
-            let label = crate::accounts::words::join(&[&identity, &words.say(Word::ToolSeparator, &[]), &status]);
-            row_start(b, root, words, bindings, flight.member, &flight.title, &label);
-            row_when(b, words, &label);
-            b.close();
-            b.close();
-        }
-        for (index, row) in queue.changes.iter().enumerate() {
-            let (checking, when) = if queue.way == w::Way::Turn {
-                let place = skein_lib::len_u64(index)
-                    .checked_add(1)
-                    .expect("wire ordinal fits")
-                    .checked_add(u64::from(queue.in_flight.is_some()))
-                    .expect("wire rows fit");
-                (false, words.say(Word::ChangesPlace, &[Hole::Name(ordinal(place, words))]))
-            } else {
-                match (index, &row.checks_since) {
-                    (0, Some(since)) => (
-                        true,
-                        words.say(
-                            Word::ChangesChecks,
-                            &[Hole::Name(times.say(words, TimeForm::Ago, Wall::from_nanos(*since)))],
-                        ),
-                    ),
-                    (0, None) => (true, Box::default()),
-                    (1.., _) => (
-                        false,
-                        words.say(
-                            Word::ChangesPlace,
-                            &[Hole::Name(ordinal(
-                                skein_lib::len_u64(index).checked_add(1).expect("wire ordinal fits"),
-                                words,
-                            ))],
-                        ),
-                    ),
-                }
-            };
-            let label = if checking {
-                crate::accounts::words::join(&[&words.say(Word::ChangesChecking, &[]), &when])
-            } else {
-                when.clone()
-            };
-            row_start(b, root, words, bindings, row.task, &row.title, &label);
-            b.open(Role::Text);
-            b.style(look::HOME_WHEN);
-            if words.shell == Shell::Terminal {
-                b.run(Run::Plain, &words.say(Word::ToolSeparator, &[]));
-            }
-            if checking {
-                b.open(Role::Text);
-                b.style(look::CHANGES_RUNNING);
-                b.run(Run::Plain, &words.say(Word::ChangesChecking, &[]));
-                b.close();
-            }
-            b.text(Run::Plain, &when);
-            b.close();
-            b.close();
-            b.close();
-        }
-        if shown == sections && panel.more > 0 {
-            text(
-                b,
-                Role::Item,
-                &words.say(Word::ChangesMore, &[Hole::Number(u64::from(panel.more))]),
-                Some(look::CHANGES_MORE),
-            );
-        }
-        b.close();
-        b.close();
-    }
-}
-fn row_start(
-    b: &mut Builder,
-    root: &Domain,
-    words: &Words,
-    bindings: &mut Bindings,
-    task: u64,
-    title: &[u8],
-    when: &[u8],
-) {
-    let from = match root.pages().changes() {
-        Some(page) => page.from(task),
-        None => None,
-    };
-    let from = match from {
-        Some(From::Goal(title)) => crate::common::chat::row_title(title),
-        Some(From::Chat(task)) => words.say(Word::ChangesChat, &[Hole::Number(task)]),
-        None => Box::default(),
-    };
-    let title = crate::common::chat::row_title(title);
-    let label = crate::accounts::words::join(&[&title, b" ", &from, &words.say(Word::ToolSeparator, &[]), when]);
-    b.open(Role::Item);
-    crate::bindings::link(b, &label, bindings.insert(Act::Go { address: Address::Task { task } }));
-    b.open(Role::Text);
-    b.run(Run::Plain, &title);
-    if !from.is_empty() {
-        b.run(Run::Plain, b" ");
-        b.open(Role::Text);
-        b.style(look::CHANGES_MONO);
-        b.run(Run::Plain, &from);
-        b.close();
+        work::text(b, Role::Heading { level: 1 }, look::WORK_HEADLINE, &title);
+        facts(b, words, times, panel);
+    } else {
+        work::held_heading(b, words, 1, look::WORK_HEADLINE);
     }
     b.close();
-}
-fn row_when(b: &mut Builder, words: &Words, when: &[u8]) {
-    b.open(Role::Text);
-    b.style(look::HOME_WHEN);
-    if words.shell == Shell::Terminal {
-        b.run(Run::Plain, &words.say(Word::ToolSeparator, &[]));
+    if let Some(refused) = refusal {
+        crate::common::too_large::part(b, words, &words.say(Word::Changes, &[]), refused);
+    } else if let Some(State::Ended) = state {
+        b.open(Role::Paragraph);
+        words.resource_text(b, temper_client_domain::forge::words::ResourceWord::Shown, &[]);
+        b.close();
+    } else if let Some((panel, ways, counts)) = shown {
+        let mut rows = Rows { words, bindings, times, ways };
+        if counts.total > 0 {
+            rows.queues(b, panel, &counts);
+        }
+        landings(b, words, bindings, times, panel);
     }
-    b.run(Run::Plain, when);
-    b.close();
-}
-fn section(b: &mut Builder, heading: &[u8]) {
-    b.open(Role::Region);
-    b.name(heading);
-    text(b, Role::Heading { level: 2 }, heading, None);
-}
-fn text(b: &mut Builder, role: Role, words: &[u8], style: Option<skein_ui::Style>) {
-    b.open(role);
-    if let Some(style) = style {
-        b.style(style);
-    }
-    b.name(words);
-    b.text(Run::Plain, words);
     b.close();
 }
 
-pub(crate) fn step_word(step: &w::LandingStep) -> W {
-    match step {
-        w::LandingStep::Waiting => W::Waiting,
-        w::LandingStep::Preparing => W::HeldPreparing,
-        w::LandingStep::Proving => W::Checking,
-        w::LandingStep::Probing => W::Probing,
-        w::LandingStep::ProbingByTest => W::ProbingByTest,
-        w::LandingStep::Proved => W::Proved,
-        w::LandingStep::Turn => W::HeldLanding,
-        w::LandingStep::Landed => W::Landed,
-        w::LandingStep::Held => W::LeftHeld,
-        w::LandingStep::Cancelled => W::Cancelled,
-        w::LandingStep::Judging => W::Judging,
-        w::LandingStep::Leaving => W::Leaving,
-        w::LandingStep::Recording => W::Recording,
-        w::LandingStep::Telling => W::Telling,
+fn top(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32) {
+    b.open(Role::Slot);
+    b.style(look::PIECE_TOP);
+    let name = work::project_name(words, root.pages().me(root.client()), project);
+    let kicker = words.say(Word::ChangesKicker, &[Hole::Name(name)]);
+    work::text(b, Role::Paragraph, look::WORK_KICKER, &kicker);
+    b.open(Role::Navigation);
+    b.name(&words.say(Word::ChangesOtherLists, &[]));
+    b.style(look::PIECE_ACTS);
+    for (word, address) in [
+        (Word::Goals, Address::Goals { project, filter: GoalsFilter::All }),
+        (Word::WaitsPage, Address::Waits { project, filter: WaitsFilter::ALL }),
+    ] {
+        work::link(b, words, bindings, &words.say(word, &[]), address);
+        b.close();
     }
+    b.close();
+    b.close();
+}
+
+fn landing_branch(panel: &w::ChangesPanel, words: &Words) -> Box<[u8]> {
+    if panel.landing.is_empty() { words.say(Word::ChangesLanding, &[]) } else { panel.landing.clone() }
+}
+
+fn facts(b: &mut Builder, words: &Words, times: &mut Times, panel: &w::ChangesPanel) {
+    b.open(Role::Paragraph);
+    b.style(look::PIECE_FACTS);
+    let when = match panel.landed_default.get(0) {
+        Some(last) => words.say(
+            Word::ChangesMoved,
+            &[
+                Hole::Name(landing_branch(panel, words)),
+                Hole::Name(times.say(words, TimeForm::Ago, Wall::from_nanos(last.at))),
+            ],
+        ),
+        None => words.say(Word::ChangesNothingLanded, &[]),
+    };
+    piece::styled_fact(b, Run::Plain, &when, None);
+    for queue in &panel.queues {
+        if queue.red && !goal_branch(queue) {
+            piece::separator(b);
+            let red = words.say(Word::ChangesRed, &[Hole::Name(queue.branch.clone())]);
+            piece::styled_fact(b, Run::Plain, &red, Some(look::FLIGHT_SIGNAL));
+        }
+    }
+    if let Some(line) = temper_client_domain::forge::words::catching_up(panel.catching_up.as_ref()) {
+        piece::separator(b);
+        piece::styled_fact(b, Run::Plain, &line, None);
+    }
+    b.close();
+}
+
+struct Counts {
+    total: u64,
+    more: u64,
+}
+
+impl Counts {
+    fn of(panel: &w::ChangesPanel) -> Self {
+        let mut total = queued(panel);
+        let mut more = u64::from(panel.more);
+        for queue in &panel.queues {
+            if let Some(landing) = &queue.in_flight {
+                let batch = u32::from(landing.members.saturating_sub(1));
+                let named = queue.batch.len();
+                total = total.checked_add(u64::from(batch.max(named))).expect("wire counts fit");
+                more = more.checked_add(u64::from(batch.saturating_sub(named))).expect("wire counts fit");
+            }
+        }
+        Self { total, more }
+    }
+}
+
+fn goal_branch(queue: &w::ChangesQueue) -> bool {
+    if queue.home {
+        return false;
+    }
+    if let Some(flight) = &queue.in_flight
+        && flight.goal.is_some()
+    {
+        return true;
+    }
+    for change in queue.batch.iter().chain(&queue.changes) {
+        if change.goal.is_some() {
+            return true;
+        }
+    }
+    false
+}
+
+struct Rows<'a> {
+    words: &'a Words,
+    bindings: &'a mut Bindings,
+    times: &'a mut Times,
+    ways: Ways<'a>,
+}
+
+struct Row<'a> {
+    task: u64,
+    title: &'a [u8],
+    goal: Option<&'a w::ChangeFrom>,
+    milestone: Option<&'a w::ChangeFrom>,
+    status: Status,
+    since: u64,
+}
+
+impl<'a> Row<'a> {
+    fn change(change: &'a w::ChangesQueued, status: Status, since: u64) -> Self {
+        Self {
+            task: change.task,
+            title: &change.title,
+            goal: change.goal.as_ref(),
+            milestone: change.milestone.as_ref(),
+            status,
+            since,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Status {
+    Checking,
+    Landing,
+    Waiting,
+    Preparing,
+    Searching,
+    Held,
+    Leaving,
+}
+
+impl Status {
+    const fn of(step: &w::LandingStep) -> Self {
+        match step {
+            w::LandingStep::Proving | w::LandingStep::Judging => Self::Checking,
+            w::LandingStep::Proved
+            | w::LandingStep::Turn
+            | w::LandingStep::Recording
+            | w::LandingStep::Telling
+            | w::LandingStep::Landed => Self::Landing,
+            w::LandingStep::Waiting | w::LandingStep::Preparing => Self::Preparing,
+            w::LandingStep::Probing | w::LandingStep::ProbingByTest => Self::Searching,
+            w::LandingStep::Held => Self::Held,
+            w::LandingStep::Leaving | w::LandingStep::Cancelled => Self::Leaving,
+        }
+    }
+
+    fn draw(self, b: &mut Builder, words: &Words, branch: &[u8]) {
+        let (word, hint, style) = match self {
+            Self::Checking => (Word::ChangesChecking, Word::ChangesCheckingHint, Some(look::FLIGHT_GOOD)),
+            Self::Landing => (Word::ChangesLandingState, Word::ChangesLandingHint, Some(look::FLIGHT_GOOD)),
+            Self::Waiting => (Word::ChangesWaiting, Word::ChangesWaitingHint, None),
+            Self::Preparing => (Word::ChangesPreparing, Word::ChangesPreparingHint, None),
+            Self::Searching => (Word::ChangesSearching, Word::ChangesSearchingHint, None),
+            Self::Held => (Word::ChangesHeld, Word::ChangesHeldHint, Some(look::FLIGHT_SIGNAL)),
+            Self::Leaving => (Word::ChangesLeaving, Word::ChangesLeavingHint, None),
+        };
+        b.open(Role::Text);
+        b.style(look::FLIGHT_STATE);
+        if let Some(style) = style {
+            b.style(style);
+        }
+        let explanation = if let Self::Checking = self {
+            words.say(hint, &[Hole::Name(branch.into())])
+        } else {
+            words.say(hint, &[])
+        };
+        b.hint(&explanation);
+        b.run(Run::Plain, &words.say(word, &[]));
+        b.close();
+    }
+}
+
+impl Rows<'_> {
+    fn queues(&mut self, b: &mut Builder, panel: &w::ChangesPanel, counts: &Counts) {
+        let name = self.words.say(Word::ChangesQueueSection, &[Hole::Number(counts.total)]);
+        work::section(b, self.words, &name, None, Some(Word::ChangesLandingOrder));
+        b.open(Role::Slot);
+        b.style(look::FLIGHT_ROWS);
+        b.style(look::WORK_ENDED_ROWS);
+        for home in [true, false] {
+            for queue in &panel.queues {
+                if queue.home == home {
+                    self.queue(b, queue);
+                }
+            }
+        }
+        b.close();
+        if counts.more > 0 {
+            let line = self.words.say(Word::ChangesMore, &[Hole::Number(counts.more)]);
+            work::text(b, Role::Paragraph, look::WORK_DAY_FOLD, &line);
+        }
+        b.close();
+    }
+
+    fn queue(&mut self, b: &mut Builder, queue: &w::ChangesQueue) {
+        let goal = goal_branch(queue);
+        let branch = if goal { self.words.say(Word::ChangesGoalBranch, &[]) } else { queue.branch.clone() };
+        if let Some(landing) = &queue.in_flight {
+            let status = Status::of(&landing.step);
+            let row = Row {
+                task: landing.member,
+                title: &landing.title,
+                goal: landing.goal.as_ref(),
+                milestone: landing.milestone.as_ref(),
+                status,
+                since: flight_since(landing.since, landing.ready_since),
+            };
+            self.row(b, &row, queue.home, goal, &branch);
+            for change in &queue.batch {
+                let row = Row::change(change, status, flight_since(landing.since, change.ready_since));
+                self.row(b, &row, queue.home, goal, &branch);
+            }
+        }
+        for (index, change) in queue.changes.iter().enumerate() {
+            let row = if queue.way == w::Way::Queue && index == 0 {
+                Row::change(change, Status::Checking, change.checks_since.unwrap_or(change.ready_since))
+            } else {
+                Row::change(change, Status::Waiting, change.ready_since)
+            };
+            self.row(b, &row, queue.home, goal, &branch);
+        }
+    }
+
+    fn row(&mut self, b: &mut Builder, row: &Row<'_>, home: bool, goal_branch: bool, branch: &[u8]) {
+        b.open(Role::Slot);
+        b.style(look::FLIGHT_LINE);
+        if let Some(way) = self.way(row, home, goal_branch)
+            && let Some(place) = self.ways.place(way)
+        {
+            flight::way_tag(b, way, place);
+        }
+        b.open(Role::Slot);
+        b.style(look::FLIGHT_NAME);
+        work::link(b, self.words, self.bindings, row.title, flight::piece_address(self.words.shell, row.task));
+        b.style(look::FLIGHT_LINK);
+        b.hint(row.title);
+        b.close();
+        if goal_branch && let Some(goal) = row.goal {
+            last_day::inside(b, self.words, &goal.title);
+        }
+        b.close();
+        let age = self.times.say(self.words, TimeForm::ShortSpan, Wall::from_nanos(row.since));
+        let age = if age.is_empty() { self.words.say(Word::ChangesNow, &[]) } else { age };
+        flight::count_cell(b, &age);
+        row.status.draw(b, self.words, branch);
+        b.close();
+    }
+
+    fn way(&self, row: &Row<'_>, home: bool, goal_branch: bool) -> Option<&[u8]> {
+        if let Some(way) = self.ways.way(row.task) {
+            return Some(way);
+        }
+        let goal = row.goal?;
+        if goal_branch {
+            return Some(b"change");
+        }
+        if home {
+            if let Some(way) = self.ways.way(goal.task) {
+                return Some(way);
+            }
+            return self.ways.way(row.milestone?.task);
+        }
+        None
+    }
+}
+
+const fn flight_since(since: u64, ready_since: u64) -> u64 {
+    if since == 0 { ready_since } else { since }
+}
+
+fn landings(b: &mut Builder, words: &Words, bindings: &mut Bindings, times: &mut Times, panel: &w::ChangesPanel) {
+    let clock = recent::Clock::new(times.now, words.zone_minutes);
+    times.next = [times.next, clock.next_hour()].into_iter().flatten().min();
+    let landed = recent::select(&panel.landed_default, &clock);
+    if !landed.rows.is_empty() {
+        let byline = words.say(Word::ChangesIntoBranch, &[Hole::Name(landing_branch(panel, words))]);
+        last_day::draw(b, words, bindings, last_day::Head::Byline(&byline), times, &landed);
+    }
+    let mut inside = List::with_capacity(panel.landed.len());
+    for row in &panel.landed {
+        if !row.default_branch && clock.hour(Wall::from_nanos(row.at)).is_some() {
+            inside.push(row).expect("the goal landings are a subset");
+        }
+    }
+    last_day::draw_inside(b, words, bindings, times, inside.as_slice());
 }

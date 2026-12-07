@@ -227,6 +227,8 @@ pub enum MessageKind {
     Notice { subscription: u64, target: u64, state: NoticeState },
     /// Merged timer fire for one standing interest.
     Timer { subscription: u64 },
+    /// A standing task’s turn (domain/tasks/cadence.md, 3).
+    Cadence { turn: Wall },
     /// Merged connector hint routed by its topic.
     News { subscription: u64, class: NewsClass },
     /// A delegate's terminal result, sent with its end.
@@ -286,6 +288,7 @@ impl MessageKind {
             | Self::Answer { .. }
             | Self::Notice { .. }
             | Self::Timer { .. }
+            | Self::Cadence { .. }
             | Self::News { .. }
             | Self::Met { .. }
             | Self::QuestionEnded { .. }
@@ -918,6 +921,26 @@ pub enum CharterScope {
     Deployment,
 }
 
+/// The phase and fixed period of a standing task’s turns (domain/tasks/cadence.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Cadence {
+    pub anchor: Wall,
+    pub period: Duration,
+}
+
+impl Cadence {
+    #[must_use]
+    pub fn fits(self, ended_by: EndedBy) -> bool {
+        ended_by == EndedBy::Standing && self.valid()
+    }
+
+    /// The inclusive period range is one hour to 366 days at every entrance.
+    #[must_use]
+    pub fn valid(self) -> bool {
+        self.period >= Duration::from_secs(3_600) && self.period <= Duration::from_secs(31_622_400)
+    }
+}
+
 /// Root-authorized member of an atomic creation batch; tasks preflights the whole graph, payloads,
 /// capacity and finite reservations before mutation. (domain/tasks/README.md, sections 3–4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -943,6 +966,7 @@ pub struct New {
     /// authority; absent for a procedure's or a person's task, and where the root resolves the
     /// default (domain/tasks/README.md, sections 3 and 4).
     pub llm: Option<LlmChoice>,
+    pub cadence: Option<Cadence>,
     /// Owned specification within configured counts/bytes, with empty retained inputs.
     pub spec: Spec,
     /// Admitted bounded result contract.
@@ -1040,6 +1064,7 @@ pub struct Amendment {
     /// ).
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
+    pub cadence: Option<Cadence>,
     /// Replace the requester-given name; `None` keeps it.
     pub name: Option<Box<[u8]>>,
 }
@@ -1055,6 +1080,7 @@ impl Amendment {
             && self.dependencies.is_none()
             && self.authority.is_none()
             && self.llm.is_none()
+            && self.cadence.is_none()
     }
 }
 
@@ -1522,6 +1548,13 @@ pub enum ProposalKind {
     Release,
 }
 
+/// What the holder asked above (jig/docs/design/domain/tasks/deferrals.md, 6.2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum AskedAbove {
+    Question(u64),
+    Task(u64),
+}
+
 /// A holder's progress on a holding (jig/docs/design/domain/tasks/holdings.md, 4–6).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HoldingState {
@@ -1530,10 +1563,20 @@ pub struct HoldingState {
     pub reminded: bool,
     pub deferral: Option<Deferral>,
     pub mark: Option<Wall>,
+    pub escalated: Option<AskedAbove>,
+    pub recount: Option<Wall>,
 }
 
 impl HoldingState {
-    pub const EMPTY: Self = Self { heard: None, reminder: None, reminded: false, deferral: None, mark: None };
+    pub const EMPTY: Self = Self {
+        heard: None,
+        reminder: None,
+        reminded: false,
+        deferral: None,
+        mark: None,
+        escalated: None,
+        recount: None,
+    };
 }
 
 /// The attempt and instant crediting a holding as heard (jig/docs/design/domain/tasks/holdings.md, 4).

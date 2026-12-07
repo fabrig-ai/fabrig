@@ -1,5 +1,5 @@
 //! The flat wire columns are the byte oracle, independent of how the domain places them.
-use super::{domain, fixtures, tasks, tasks_limits, wire};
+use super::{ABSENT_OFFERED, domain, fixtures, tasks, tasks_limits, wire};
 use crate::codec::tasks::record;
 use skein_codec::Record as _;
 use skein_lib::{Duration, List};
@@ -42,11 +42,12 @@ impl FlatTask {
     }
 
     fn live(&self, limits: &wire::Limits) -> (Box<[u8]>, Box<[u8]>) {
-        let wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings } =
+        let wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings, card } =
             self.ended.clone();
         let wire::BeforeTalk {
             activation_open,
             session,
+            cadence,
             closer,
             generated_closer,
             ordinary_endings,
@@ -109,6 +110,7 @@ impl FlatTask {
         let hot = wire::LiveHot {
             activation_open,
             session,
+            cadence,
             closer,
             generated_closer,
             ordinary_endings,
@@ -127,6 +129,7 @@ impl FlatTask {
             work,
             application_delegate,
             connector_holdings,
+            card,
         };
         let cold = wire::LiveCold { spec, contract, authority, instructions };
         (row(wire::Value::LiveHot(hot), limits), row(wire::Value::LiveCold(cold), limits))
@@ -340,6 +343,23 @@ fn person_and_procedure() -> [Field; 7] {
     ]
 }
 
+#[test]
+fn pre_cadence_offered_placeholder_decodes_for_non_hosted_tasks() {
+    let limits = tasks_limits();
+    for executor in [PERSON, PROCEDURE] {
+        let mut old = blank(executor, &limits);
+        old.ended.record.run.offered = ABSENT_OFFERED;
+
+        let ended = old.ended(&limits);
+        let record = tasks::decode(&ended, &limits, &[]).expect("old ended row");
+        assert_eq!(tasks::encode(&record, &limits, &[]), Ok(ended));
+
+        let (hot, cold) = old.live(&limits);
+        let record = tasks::decode_live(&hot, &cold, &limits, &[]).expect("old live row");
+        assert_eq!(tasks::encode(&record, &limits, &[]), Ok(hot));
+    }
+}
+
 fn hosted() -> [Field; 15] {
     use Owner::Hosted;
     [
@@ -438,6 +458,8 @@ fn agent() -> [Field; 15] {
                     deferral: None,
                     heard: None,
                     mark: None,
+                    escalated: None,
+                    recount: None,
                 },
             }]);
         }),

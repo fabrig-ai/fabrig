@@ -7,6 +7,7 @@ fn amendment(reason: &[u8]) -> Ask {
         revision: Some(Revision { value: 1 }),
         reason: text(reason),
         change: Box::new(Amendment {
+            cadence: None,
             name: None,
             llm: None,
             addressed: None,

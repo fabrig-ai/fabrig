@@ -258,11 +258,7 @@ pub fn row(b: &mut Builder, root: &Domain, line: &TaskLine, words: &Words, bindi
         crate::words::Shell::Browser => Role::Slot,
     });
     if let Some(me) = me {
-        let (token, name) = if line.ended_at.is_some() {
-            (crate::look::STATUS_QUIET, words.say(Word::ChatClosed, &[]))
-        } else {
-            status_words(&line.chip, (&line.waits_on, None, None), (line.project, line.requester), None, me, words)
-        };
+        let (token, name) = crate::common::chats::chats_row_state(root, line, me, words);
         b.open(Role::Status);
         b.style(token);
         if token == crate::look::STATUS_YOURS || token == crate::look::STATUS_WAITING {

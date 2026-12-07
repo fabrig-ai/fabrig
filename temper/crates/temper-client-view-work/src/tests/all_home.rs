@@ -203,6 +203,7 @@ fn briefs_join_four_sentences_with_strong_project_names() {
                         b"Never the headline.".as_slice().into(),
                     ])),
                     purposes: skein_lib::List::with_capacity(0),
+                    tones: skein_lib::List::with_capacity(0),
                 };
                 project.status =
                     status(project.project, 1, 0, Some(NOW - 9 * 60 * MINUTE), Some(NOW), false, Some(brief));
@@ -301,6 +302,7 @@ fn decision(number: u32) -> h::Decided {
             why: b"Keeps its shape.".as_slice().into(),
             overturned: false,
             state: DecisionTask::Live,
+            chat_answer: false,
         },
     }
 }
@@ -462,6 +464,7 @@ fn the_shared_headline_and_joined_brief_are_the_pages_words() {
                 b"More details.".as_slice().into(),
             ])),
             purposes: skein_lib::List::with_capacity(0),
+            tones: skein_lib::List::with_capacity(0),
         };
         project.status = status(project.project, 1, 0, Some(0), Some(NOW), false, Some(brief));
     }

@@ -21,6 +21,7 @@ fn specification() -> c::Specification {
 }
 fn amendment() -> c::Amendment {
     c::Amendment {
+        cadence: None,
         name: None,
         llm: None,
         addressed: Some(c::AddressChange { revision: read_value_revision(), address: read_value_person_address() }),

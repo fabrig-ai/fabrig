@@ -79,7 +79,6 @@ impl World {
                             words: None,
                         },
                         answered: None,
-                        suggestion: None,
                     })),
                 })
                 .unwrap();
@@ -189,6 +188,7 @@ impl World {
                 funder: None,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,

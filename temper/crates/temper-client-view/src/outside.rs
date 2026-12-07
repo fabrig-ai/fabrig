@@ -50,7 +50,7 @@ pub(crate) fn top(
         jig_client::Link::Starting | jig_client::Link::Live => (Word::Connecting, Some(look::CONNECTING)),
     };
     status(b, &w.say(word, &[]), style);
-    let behind = crate::frame::behind(root);
+    let behind = crate::shared::behind(root);
     if behind && w.shell == Shell::Terminal {
         status(b, &w.say(Word::Behind, &[]), Some(look::BEHIND));
     }

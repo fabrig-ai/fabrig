@@ -98,6 +98,7 @@ fn valid_scope(scope: ApplicationScope, op: &Op) -> bool {
         Op::Create { .. }
         | Op::Delegate { .. }
         | Op::Conclude { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }
@@ -357,6 +358,7 @@ fn valid_op(limits: &Limits, scope: ApplicationScope, op: &Op) -> bool {
         | Op::RemoveAccount { .. }
         | Op::Close { .. }
         | Op::Amend { change: Amending::Tasks { .. }, .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. } => false,
     }
 }
@@ -459,6 +461,7 @@ fn invalid_op(limits: &Limits, op: &Op) -> Refusal {
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
         | Op::Close { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. } => return Refusal::NotOffered,
     };
     Refusal::Limit { which }

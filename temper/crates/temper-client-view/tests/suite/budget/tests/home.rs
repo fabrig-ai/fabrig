@@ -32,12 +32,17 @@ pub(super) fn project(bounded: bool) -> Project {
 
 pub(super) fn assert_progress_piece(tree: &Tree, title: &[u8]) {
     let nodes = tree.nodes();
+    let (start, region) = nodes
+        .iter()
+        .enumerate()
+        .find(|(_, node)| node.role == Role::Region && node.styles.as_slice().contains(&look::HOME_PROGRESS))
+        .expect("Progress region");
+    let end = start
+        .checked_add(usize::try_from(region.size).expect("Progress subtree fits"))
+        .expect("Progress subtree ends inside the tree");
     assert!(
-        nodes.iter().enumerate().any(|(index, node)| {
-            let title_style = [look::HOME_PROGRESS_NAME, look::HOME_PROGRESS_PIECES];
-            title_style.iter().any(|style| node.styles.as_slice().contains(style))
-                && kit::node_text(tree, index).as_ref() == title
-        }),
+        (start..end).any(|index| nodes[index].styles.as_slice().contains(&look::FLIGHT_LINK)
+            && kit::node_text(tree, index).as_ref() == title),
         "Progress shows {title:?} as a piece or a purpose's piece"
     );
 }
@@ -166,8 +171,9 @@ fn intro(main: &[u8], project: &Project) {
     } else if project.status.writing {
         contains(main, "The status agent is writing your brief");
     }
-    contains(main, "Landing: ");
-    contains(main, "3 queued");
+    // The fixture lists every queued change on its single home branch.
+    let waiting = project.changes.queues.get(0).expect("home queue").changes.len();
+    contains(main, format!("Landing: {waiting} on the way · last landed 6 min ago · Changes"));
 }
 
 fn drawn(tree: &Tree, project: &Project) {

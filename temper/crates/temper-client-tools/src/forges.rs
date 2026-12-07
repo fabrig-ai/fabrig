@@ -2,7 +2,7 @@
 use crate::jig::table::{
     Keyed, Kind,
     Occurs::{Optional, Required},
-    Tool, flag, positional, switch,
+    Reach, Tool, flag, positional, switch,
 };
 pub const READ: Tool = Tool {
     name: b"forge list",
@@ -33,6 +33,7 @@ pub const READ: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 6,
     notes: b"An installation not yet accepted prints the `forge accept FORGE\nINSTALLATION` that accepts it.\n",
 };
@@ -56,6 +57,7 @@ pub const SET_UP: Tool = Tool {
         switch(b"playground", b"Make the playground's repository, playground/widget, instead; no --org or --repository"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Shell { lock: true },
     area: 6,
     notes: b"It waits up to 300 seconds while the box fetches, prepares and\nstarts Forgejo and its runner, then adopts the repository as the\nproject's home, landing on main, with CI. Past the wait, it prints\nthe forges and `not met: timeout` (exit 3): wait with forge list\n--until made:FORGE, then read it. `refused: not under the box` (exit\n2): the deployment is no box; start temper with `temper box` to set\none up. Not offered: only one owned forge is offered; use forge list, project make NAME --key KEY, then repository make --project PROJECT --forge FORGE ORG/NAME --until adopted --key KEY.\n",
 };
@@ -169,6 +171,7 @@ pub const CONNECT: Tool = Tool {
         ],
     ],
     keyed: Keyed::Required,
+    reach: Reach::Shell { lock: true },
     area: 6,
     notes: b"The key or tokens file holds 1 to 4085 bytes after one final\nnewline is trimmed. Then forge list --until connected:FORGE, or,\nafter a browser, --until settled.\nA tokens file has one `NAME VALUE` line per item: api, git and\nwebhook_secret, each at most once, one space then a nonempty value\nto the line's end; no other line. Connect needs api and git.\nWith `--first`, it goes on to make and adopt that repository, and\nprints its project. `connected already` (exit 2): the forge holds a\nkey or tokens; forge replace replaces them.\n",
 };
@@ -182,6 +185,7 @@ pub const REPLACE: Tool = Tool {
         positional(b"file", b"FILE", Kind::File, Required, b"The private file of the App's new PEM key, or the Forgejo user's tokens"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Shell { lock: true },
     area: 6,
     notes: b"On GitHub, the new key must be of the same App. On a connected\nForgejo, the tokens must answer as the same user: api, git or both,\nand webhook_secret when its hooks' secret changes. Each new value\nreplaces the old, then the forge connects with them. A tokens file\nhas one `NAME VALUE` line per item: api, git and webhook_secret,\neach at most once, one space then a nonempty value to the line's\nend; no other line. A value is never printed. `not connected`\n(exit 2): connect it first. `busy` (exit 2): it is connecting.\n",
 };
@@ -192,6 +196,7 @@ pub const INSTALL: Tool = Tool {
     result: b"forge-install",
     forms: &[&[positional(b"forge", b"FORGE", Kind::NumberRange { min: 1, max: 65535 }, Required, b"GitHub's forge number")]],
     keyed: Keyed::Optional,
+    reach: Reach::Shell { lock: true },
     area: 6,
     notes: b"An installation made through this link is accepted. One made on\nGitHub without it is accepted with forge accept.\n",
 };
@@ -205,6 +210,7 @@ pub const LINK_CLIENT: Tool = Tool {
         positional(b"client", b"CLIENT", Kind::Literal, Optional, b"The public OAuth2 application's client ID; omit to clear it"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: true },
     area: 6,
     notes: b"A deployment owner sets this on a kept Forgejo. Register the\nredirect with Forgejo as PUBLIC/forges/FORGE/link, substituting\ntemper's public address for PUBLIC, or its listener address if\nno public address is configured. Leave Confidential client off.\n",
 };
@@ -218,6 +224,7 @@ pub const LINK: Tool = Tool {
         positional(b"code", b"CODE", Kind::Literal, Optional, b"The finishing code shown in the browser"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: true },
     area: 6,
     notes: b"Open the address in a browser signed in to Forgejo as yourself.\nThen run forge link FORGE CODE from the same temper sign-in.\nThe owner sets the client ID with forge link-client first.\n",
 };
@@ -237,6 +244,7 @@ pub const ACCEPT: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 6,
     notes: b"It needs no browser, and an installation accepted already answers\nthe same. `GitHub has no installation I of this App` (exit 2): read\nforge list for the ids.\n",
 };
@@ -257,6 +265,7 @@ pub const REPOSITORIES: Tool = Tool {
         flag(b"page", b"PAGE", Kind::NumberRange { min: 1, max: 4_294_967_295 }, Optional, b"The page, from 1; 1 when absent"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 6,
     notes: b"On GitHub, name the installation whose repositories you want: forge\nlist prints its id.\n",
 };
@@ -271,6 +280,7 @@ pub const DEMO_START: Tool = Tool {
     result: b"playground-start",
     forms: &[&[]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 6,
     notes: b"It returns once the playground runs. A failed start names its step,\nthe fakes, the account, the adoption or the forge, and the same\ncall again finishes it. `refused: not offered` (exit 2): this\ndeployment has no playground.\n",
 };
@@ -288,6 +298,7 @@ pub const REMOVE: Tool = Tool {
         b"The forge's number",
     )]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 6,
     notes: b"",
 };
@@ -298,12 +309,14 @@ pub const PLAYGROUND_END: Tool = Tool {
     result: b"playground-end",
     forms: &[&[]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 6,
     notes: b"",
 };
 mod lifecycle;
 
 use crate::{
+    demo,
     jig::{
         self,
         call::{Value, number, value},
@@ -322,6 +335,7 @@ use temper_client_domain_forge::{
         forges::{
             self as domain, Connection, First, FirstState, Offer, Row, SetUpAnswer, SetUpOutcome, SetUpRefusal, Step,
         },
+        playground::StartAnswer,
         words,
     },
     owner::Owner,
@@ -331,6 +345,7 @@ use temper_client_domain_forge::{
 pub(crate) struct Forges {
     waiting: BTreeMap<u32, Called>,
     pending: BTreeMap<Key, SettingUp>,
+    playground_reads: demo::Reads,
     watches: BTreeMap<Handle, Watching>,
     adopting: BTreeMap<Key, Adopting>,
     starting: BTreeMap<Key, Starting>,
@@ -377,6 +392,7 @@ impl Forges {
         Self {
             waiting: BTreeMap::new(),
             pending: BTreeMap::new(),
+            playground_reads: demo::Reads::new(),
             watches: BTreeMap::new(),
             adopting: BTreeMap::new(),
             starting: BTreeMap::new(),
@@ -400,6 +416,8 @@ impl Forges {
             .expect("bounded calls")
             .checked_add(self.pending.len())
             .expect("bounded calls")
+            .checked_add(self.playground_reads.len())
+            .expect("bounded calls")
             .checked_add(self.starting.len())
             .expect("bounded calls")
             .checked_add(self.adopting.len())
@@ -410,8 +428,11 @@ impl Forges {
     pub(crate) fn kept_json(&mut self, json: bool) {
         self.json = json;
     }
+    pub(crate) fn playground_read_pending(&self) -> bool {
+        self.playground_reads.pending()
+    }
     pub(crate) fn next_deadline(&self) -> Option<Time> {
-        let mut next = lifecycle::next_deadline(self);
+        let mut next = lifecycle::next_deadline(self).into_iter().chain(self.playground_reads.next_deadline()).min();
         for watch in self.watches.values() {
             if let Some(deadline) = watch.deadline {
                 next = Some(match next {
@@ -457,6 +478,7 @@ pub(crate) fn ready(state: &mut Forges, client: &Client, env: &Env<Limits>, out:
     if !live(client) {
         return;
     }
+    state.playground_reads.ready(out);
     for _ in 0..state.waiting.len() {
         let Some((_, called)) = state.waiting.pop_first() else { break };
         send(state, client, env, called, out);
@@ -611,7 +633,22 @@ pub(crate) fn told(state: &mut Forges, client: &Client, env: &Env<Limits>, told:
             };
             let printed = match &pending.intent {
                 Some(intent) => setup_print(intent.forge, outcome, json, pending.called.is_none(), &env.limits),
-                None => crate::demo::print(outcome, json, pending.called.is_none(), &env.limits),
+                None => {
+                    let answer = demo::answer(outcome, &env.limits);
+                    // Jig already reconnects and retries the kept key. If the engine no
+                    // longer has the answer, only its playground row can settle the call.
+                    if answer == Some(StartAnswer::Unknown)
+                        && let Some(called) = pending.called
+                    {
+                        state.playground_reads.start(*key, called, live(client), out);
+                        return;
+                    }
+                    let kept = pending.called.is_none();
+                    match answer {
+                        Some(answer) => demo::print(&answer, json, kept, &env.limits),
+                        None => demo::unanswered(outcome, json, kept, &env.limits),
+                    }
+                }
             };
             match pending.called {
                 Some(called) if printed.status == 0 && pending.intent.is_some() => {
@@ -638,13 +675,13 @@ pub(crate) fn told(state: &mut Forges, client: &Client, env: &Env<Limits>, told:
             let printed = render::failure(why, watch.called.json, status);
             finish(watch.called, printed, out);
         }
+        Told::Page { handle, page } => state.playground_reads.page(*handle, page, client, env, out),
         Told::Link { .. }
         | Told::Dropped { .. }
         | Told::Pending { .. }
         | Told::Changed { .. }
         | Told::Ended { .. }
-        | Told::Text { .. }
-        | Told::Page { .. } => {}
+        | Told::Text { .. } => {}
     }
 }
 fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client::Ask) {
@@ -826,6 +863,7 @@ fn complete(state: &mut Forges, handle: Handle, printed: jig::Printed, out: &mut
 }
 pub(crate) fn fire(state: &mut Forges, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
     lifecycle::fire(state, env, out);
+    state.playground_reads.fire(env.now, live(client), out);
     let mut next = None;
     for _ in 0..state.watches.len() {
         let entry = match next {

@@ -268,6 +268,7 @@ fn accepted_offers_follow_entries_and_precede_the_waiting_row() {
     chip.task = WORK;
     chip.title = j::DocumentText::complete(c::text(READ));
     task.delegates = List::from_boxed(Box::new([j::LiveDelegate { chip, takeover_budget: 0 }]));
+    task.chip.details.details.live_delegates = task.delegates.len();
     let mut h = CopyChat::new(&c::Input {
         task: Some(Box::new(task)),
         rows: Box::new([c::words(j::Requester::Person(73), b"Try both changes")]),
@@ -496,6 +497,10 @@ const LAND_HEADLINE: &str = "Land";
 const HOME: Option<(&[u8], Option<&[u8]>)> = Some((b"cowsql", Some(b"main")));
 
 fn held(exits: &[&str], change: bool) -> c::CopyRead {
+    c::CopyRead::Held(held_answer(exits, change))
+}
+
+pub(super) fn held_answer(exits: &[&str], change: bool) -> Box<w::CopyAnswer> {
     let mut base = [0; 32];
     for (at, byte) in [0x3f, 0x9c, 0x2a, 0x15].into_iter().enumerate() {
         *base.get_mut(at).unwrap() = byte;
@@ -512,7 +517,7 @@ fn held(exits: &[&str], change: bool) -> c::CopyRead {
             })
             .unwrap();
     }
-    c::CopyRead::Held(Box::new(w::CopyAnswer {
+    Box::new(w::CopyAnswer {
         branch: b"temper/9/chat".as_slice().into(),
         head: [0; 32],
         base,
@@ -529,7 +534,7 @@ fn held(exits: &[&str], change: bool) -> c::CopyRead {
         repair_holding: None,
         sent_files: List::with_capacity(0),
         handed_files: List::with_capacity(0),
-    }))
+    })
 }
 
 fn drawn(copy: c::CopyFixture) -> crate::View {

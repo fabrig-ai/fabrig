@@ -196,6 +196,7 @@ fn model_amendment_replaces_the_choice() {
             task: number,
             revision: Some(before.spec_revision),
             change: Box::new(c::Amendment {
+                cadence: None,
                 name: None,
                 addressed: None,
                 spec: None,
@@ -288,6 +289,7 @@ fn an_unconfigured_effort_is_refused_at_its_operation() {
                     task: 1,
                     revision: None,
                     change: Box::new(c::Amendment {
+                        cadence: None,
                         name: None,
                         addressed: None,
                         spec: None,

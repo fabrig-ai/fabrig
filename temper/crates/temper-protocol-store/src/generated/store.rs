@@ -3118,6 +3118,32 @@ pub fn reach_reason_to_domain(record: crate::v25::ReachReason) -> temper_protoco
 }
 
 #[must_use]
+pub fn decided_card_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::CardWhy) -> crate::v25::DecidedCardRefusal {
+    match value {
+        temper_engine_domain_forge_vocabulary::CardWhy::NoPerson => crate::v25::DecidedCardRefusal::NoPerson,
+        temper_engine_domain_forge_vocabulary::CardWhy::Closing => crate::v25::DecidedCardRefusal::Closing,
+        temper_engine_domain_forge_vocabulary::CardWhy::Held => crate::v25::DecidedCardRefusal::Held,
+        temper_engine_domain_forge_vocabulary::CardWhy::NotOpen => crate::v25::DecidedCardRefusal::NotOpen,
+        temper_engine_domain_forge_vocabulary::CardWhy::NotHeld => crate::v25::DecidedCardRefusal::NotHeld,
+        temper_engine_domain_forge_vocabulary::CardWhy::Linked => crate::v25::DecidedCardRefusal::Linked,
+        temper_engine_domain_forge_vocabulary::CardWhy::Room => crate::v25::DecidedCardRefusal::Room,
+    }
+}
+
+#[must_use]
+pub fn decided_card_refusal_to_domain(record: crate::v25::DecidedCardRefusal) -> temper_engine_domain_forge_vocabulary::CardWhy {
+    match record {
+        crate::v25::DecidedCardRefusal::NoPerson => temper_engine_domain_forge_vocabulary::CardWhy::NoPerson,
+        crate::v25::DecidedCardRefusal::Closing => temper_engine_domain_forge_vocabulary::CardWhy::Closing,
+        crate::v25::DecidedCardRefusal::Held => temper_engine_domain_forge_vocabulary::CardWhy::Held,
+        crate::v25::DecidedCardRefusal::NotOpen => temper_engine_domain_forge_vocabulary::CardWhy::NotOpen,
+        crate::v25::DecidedCardRefusal::NotHeld => temper_engine_domain_forge_vocabulary::CardWhy::NotHeld,
+        crate::v25::DecidedCardRefusal::Linked => temper_engine_domain_forge_vocabulary::CardWhy::Linked,
+        crate::v25::DecidedCardRefusal::Room => temper_engine_domain_forge_vocabulary::CardWhy::Room,
+    }
+}
+
+#[must_use]
 pub fn decided_feedback_to_record(value: &temper_engine_domain_forge_vocabulary::DecidedFeedback) -> crate::v25::DecidedFeedback {
     match value {
         temper_engine_domain_forge_vocabulary::DecidedFeedback::NotCopy => crate::v25::DecidedFeedback::NotCopy,
@@ -3133,6 +3159,14 @@ pub fn decided_feedback_to_record(value: &temper_engine_domain_forge_vocabulary:
         temper_engine_domain_forge_vocabulary::DecidedFeedback::Suggested { question: field_000000, choice: field_000001 } => crate::v25::DecidedFeedback::Suggested(crate::v25::DecidedChoice {
             question: *field_000000,
             choice: field_000001.clone()
+        }),
+        temper_engine_domain_forge_vocabulary::DecidedFeedback::Carded { question: field_000000, task: field_000001 } => crate::v25::DecidedFeedback::Carded(crate::v25::DecidedCarded {
+            question: *field_000000,
+            task: *field_000001
+        }),
+        temper_engine_domain_forge_vocabulary::DecidedFeedback::Uncarded { question: field_000000, why: field_000001 } => crate::v25::DecidedFeedback::Uncarded(crate::v25::DecidedUncarded {
+            question: *field_000000,
+            why: decided_card_refusal_to_record(field_000001)
         }),
     }
 }
@@ -3173,6 +3207,20 @@ pub fn decided_feedback_to_domain(record: crate::v25::DecidedFeedback) -> temper
             temper_engine_domain_forge_vocabulary::DecidedFeedback::Suggested {
                 question: field_000000,
                 choice: field_000001
+            }
+        },
+        crate::v25::DecidedFeedback::Carded(held) => {
+            let crate::v25::DecidedCarded { question: field_000000, task: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::DecidedFeedback::Carded {
+                question: field_000000,
+                task: field_000001
+            }
+        },
+        crate::v25::DecidedFeedback::Uncarded(held) => {
+            let crate::v25::DecidedUncarded { question: field_000000, why: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::DecidedFeedback::Uncarded {
+                question: field_000000,
+                why: decided_card_refusal_to_domain(field_000001)
             }
         },
     }
@@ -8159,6 +8207,7 @@ pub fn playground_state_to_record(value: &temper_engine_domain_forge_vocabulary:
         temper_engine_domain_forge_vocabulary::PlaygroundState::Starting => crate::v25::PlaygroundState::Starting,
         temper_engine_domain_forge_vocabulary::PlaygroundState::Running => crate::v25::PlaygroundState::Running,
         temper_engine_domain_forge_vocabulary::PlaygroundState::Resetting(held) => crate::v25::PlaygroundState::Resetting(crate::v25::Resetting { step: reset_step_to_record(held) }),
+        temper_engine_domain_forge_vocabulary::PlaygroundState::Laid => crate::v25::PlaygroundState::Laid,
     }
 }
 
@@ -8171,6 +8220,7 @@ pub fn playground_state_to_domain(record: crate::v25::PlaygroundState) -> temper
             let crate::v25::Resetting { step: held } = held;
             reset_step_to_domain(held)
         }),
+        crate::v25::PlaygroundState::Laid => temper_engine_domain_forge_vocabulary::PlaygroundState::Laid,
     }
 }
 
@@ -9524,6 +9574,28 @@ pub fn status_purpose_to_domain(record: crate::v25::StatusPurpose) -> temper_eng
 }
 
 #[must_use]
+pub fn point_tone_to_record(value: &temper_engine_domain_forge_vocabulary::PointTone) -> crate::v25::PointTone {
+    match value {
+        temper_engine_domain_forge_vocabulary::PointTone::None => crate::v25::PointTone::None,
+        temper_engine_domain_forge_vocabulary::PointTone::Landed => crate::v25::PointTone::Landed,
+        temper_engine_domain_forge_vocabulary::PointTone::Moving => crate::v25::PointTone::Moving,
+        temper_engine_domain_forge_vocabulary::PointTone::Trouble => crate::v25::PointTone::Trouble,
+        temper_engine_domain_forge_vocabulary::PointTone::NeedsYou => crate::v25::PointTone::NeedsYou,
+    }
+}
+
+#[must_use]
+pub fn point_tone_to_domain(record: crate::v25::PointTone) -> temper_engine_domain_forge_vocabulary::PointTone {
+    match record {
+        crate::v25::PointTone::None => temper_engine_domain_forge_vocabulary::PointTone::None,
+        crate::v25::PointTone::Landed => temper_engine_domain_forge_vocabulary::PointTone::Landed,
+        crate::v25::PointTone::Moving => temper_engine_domain_forge_vocabulary::PointTone::Moving,
+        crate::v25::PointTone::Trouble => temper_engine_domain_forge_vocabulary::PointTone::Trouble,
+        crate::v25::PointTone::NeedsYou => temper_engine_domain_forge_vocabulary::PointTone::NeedsYou,
+    }
+}
+
+#[must_use]
 pub fn status_running_to_record(value: &temper_engine_domain_forge_vocabulary::StatusRunning) -> crate::v25::StatusRunning {
     let temper_engine_domain_forge_vocabulary::StatusRunning { task: field_000000, landed: field_000001, since: field_000002, findings: field_000003, main: field_000004 } = value;
     crate::v25::StatusRunning {
@@ -9795,43 +9867,6 @@ pub fn decided_answer_to_domain(record: crate::v25::DecidedAnswer) -> temper_eng
             }
             None => None,
         }
-    }
-}
-
-pub fn suggestion_to_record(value: &temper_engine_domain_forge_vocabulary::Suggestion) -> Result<crate::v25::Suggestion, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::Suggestion { options: field_000000, took: field_000001, why: field_000002 } = value;
-    Ok(crate::v25::Suggestion {
-        options: {
-            let source = field_000000;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::SUGGESTION_OPTIONS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = item.clone();
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        },
-        took: *field_000001,
-        why: field_000002.clone()
-    })
-}
-
-#[must_use]
-pub fn suggestion_to_domain(record: crate::v25::Suggestion) -> temper_engine_domain_forge_vocabulary::Suggestion {
-    let crate::v25::Suggestion { options: field_000000, took: field_000001, why: field_000002 } = record;
-    temper_engine_domain_forge_vocabulary::Suggestion {
-        options: {
-            let source = field_000000;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
-                let converted = item;
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            Box::from(translated)
-        },
-        took: field_000001,
-        why: field_000002
     }
 }
 
@@ -13159,7 +13194,7 @@ pub fn child_recipe_to_domain(record: crate::v25::ChildRecipe) -> temper_engine_
 }
 
 pub fn subscriber_to_record(value: &temper_engine_domain_forge_vocabulary::Subscriber) -> Result<crate::v25::Subscriber, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005 } = value;
+    let temper_engine_domain_forge_vocabulary::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005, named: field_000006 } = value;
     Ok(crate::v25::Subscriber {
         task: *field_000000,
         number: *field_000001,
@@ -13196,13 +13231,14 @@ pub fn subscriber_to_record(value: &temper_engine_domain_forge_vocabulary::Subsc
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        named: *field_000006
     })
 }
 
 #[must_use]
 pub fn subscriber_to_domain(record: crate::v25::Subscriber) -> temper_engine_domain_forge_vocabulary::Subscriber {
-    let crate::v25::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005 } = record;
+    let crate::v25::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005, named: field_000006 } = record;
     temper_engine_domain_forge_vocabulary::Subscriber {
         task: field_000000,
         number: field_000001,
@@ -13239,7 +13275,8 @@ pub fn subscriber_to_domain(record: crate::v25::Subscriber) -> temper_engine_dom
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
-        }
+        },
+        named: field_000006
     }
 }
 

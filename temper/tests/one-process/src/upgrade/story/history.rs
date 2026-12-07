@@ -13,7 +13,13 @@ use wire::Record as _;
     clippy::too_many_lines,
     reason = "history reports every permitted source-to-target difference in one comparison"
 )]
-pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delegation: &RestartDelegation) {
+pub(super) fn history(
+    before: &Maps,
+    after: &Maps,
+    upgrade_started: Wall,
+    delegation: &RestartDelegation,
+    source_killed: bool,
+) {
     assert_eq!(after.active, before.active + 1, "one whole copied generation");
     assert_eq!(before.secrets, after.secrets, "every secret record preserved");
     let registry = crate::upgrade::registry_upgrade(before, after);
@@ -21,7 +27,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     let keys: std::collections::BTreeSet<_> = before.store.keys().chain(after.store.keys()).collect();
     let mut source = MapReader::new(&before.store);
     let mut target = MapReader::new(&after.store);
-    let indexes = ended_indexes(before, &mut source, &mut target, &delegation.limits);
+    let indexes = ended_indexes(before, after, &mut source, &mut target, &delegation.limits, source_killed);
     let mut release = stock_release(before, &mut source, &mut target, upgrade_started);
     let mut allowed = Vec::new();
     for key in keys {
@@ -31,7 +37,9 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             continue;
         }
         if release.remove(key) {
-            allowed.push("the stock charter, charter words, executor delegation and agent figures release");
+            allowed.push(
+                "the stock charter, charter words, cadence template, executor delegation and agent figures release",
+            );
             continue;
         }
         if registry.contains(key) {
@@ -126,13 +134,15 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     eprintln!("upgrade history allowed: {allowed:?}");
 }
 
-/// Check each backfilled key and value against the source's retained summaries
-/// (jig/docs/design/protocol/store/jobs.md, 3).
+/// Check each index against the source's retained summaries (jig/docs/design/protocol/store/jobs.md, 3).
+/// The kept settled source needs backfill; closing tasks in the live source writes these indexes already.
 fn ended_indexes(
     before: &Maps,
+    after: &Maps,
     source: &mut MapReader<'_>,
     target: &mut MapReader<'_>,
     limits: &wire::Limits,
+    source_killed: bool,
 ) -> std::collections::BTreeMap<Vec<u8>, &'static str> {
     use jig_domain_people::Key as PeopleKey;
     use std::collections::{BTreeMap, BTreeSet};
@@ -148,6 +158,20 @@ fn ended_indexes(
         })
         .collect();
     let mut indexed = BTreeMap::new();
+    let mut check = |key: Key, row: wire::Value, reason| {
+        let encoded = keys::encode(&key, 64).expect("ended index key");
+        let old = before.store.get(encoded.as_ref());
+        let new = after.store.get(encoded.as_ref()).unwrap_or_else(|| panic!("the target keeps {key:?}"));
+        let bytes = serving_task(target, &encoded);
+        let found = wire::Row::decode(limits, &mut Reader::new(&bytes)).expect("ended index row");
+        assert_eq!(found.value, row, "ended index {key:?}");
+        if source_killed {
+            assert_eq!(old, Some(new), "the live source's index is kept byte for byte: {key:?}");
+        } else {
+            assert!(old.is_none(), "the settled source does not keep {key:?}");
+            assert!(indexed.insert(encoded.into_vec(), reason).is_none());
+        }
+    };
     for key in before.store.keys() {
         let Some(Key::Tasks(tasks::Key::Summary(task))) = keys::decode(key) else { continue };
         if forgotten.contains(&task) {
@@ -173,34 +197,19 @@ fn ended_indexes(
         if summary.work != 0 && summary.work == task {
             let key = tasks::Key::EndedWorkByProject { project, ended_at: newest, task };
             let row = wire::Value::EndedWorkByProject(wire::EndedWorkByProject { project, ended_at, task });
-            let key = backfilled(before, target, limits, &Key::Tasks(key), &row);
-            let reason = "ended-work-by-project indexed a retained work root at its original end time";
-            assert!(indexed.insert(key, reason).is_none());
+            check(Key::Tasks(key), row, "ended-work-by-project indexed a retained work root at its original end time");
         }
         if summary.tracked.is_some() {
             let key = tasks::Key::EndedTrackedByProject { project, ended_at: newest, task };
             let row = wire::Value::EndedTrackedByProject(wire::EndedTrackedByProject { project, ended_at, task });
-            let key = backfilled(before, target, limits, &Key::Tasks(key), &row);
-            let reason = "ended-tracked-by-project indexed a retained tracked task at its original end time";
-            assert!(indexed.insert(key, reason).is_none());
+            check(
+                Key::Tasks(key),
+                row,
+                "ended-tracked-by-project indexed a retained tracked task at its original end time",
+            );
         }
     }
     indexed
-}
-
-fn backfilled(
-    before: &Maps,
-    target: &mut MapReader<'_>,
-    limits: &wire::Limits,
-    key: &Key,
-    row: &wire::Value,
-) -> Vec<u8> {
-    let encoded = keys::encode(key, 64).expect("ended index key");
-    assert!(!before.store.contains_key(encoded.as_ref()), "the source does not keep {key:?}");
-    let bytes = serving_task(target, &encoded);
-    let found = wire::Row::decode(limits, &mut Reader::new(&bytes)).expect("backfilled index row");
-    assert_eq!(&found.value, row, "backfilled {key:?}");
-    encoded.into_vec()
 }
 
 /// Bringing delegation writes both parts. The cold change is checked separately;
@@ -274,8 +283,8 @@ fn stock_release(
         (COORDINATOR, true, &[QUESTION_PART]), // The goal's shared and question-wake instructions change.
         (STATUS, true, &[]),
         (11, true, &[]), // Ask temper points to .temper/ways.toml for what reaches a person.
-        // The standing roles' shared words describe status and its headline.
-        (13, true, &[]),
+        // The standing role's parts leave the report wake to cadence.
+        (13, true, &[0, 1]),
         (14, true, &[]),
         (15, true, &[]),
         (16, true, &[]),
@@ -283,10 +292,11 @@ fn stock_release(
     ];
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
     let default_key = |number| key(settings::Key::Default(settings::Setting::Charter(number)));
+    let cadence_template = settings::Setting::Template(7);
     // The playground keeps an unnamed copy of stock policy 1 at policy 2.
     let delegation = [settings::Setting::Policy(1), settings::Setting::Policy(2), settings::Setting::Rules];
     let read_default =
-        |bytes: &[u8]| wire::Default::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("stock charter default");
+        |bytes: &[u8]| wire::Default::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("stock default");
     let engine = temper_playground::documents::settings::configuration(&temper_playground::stories::A.configuration());
     let stock = temper_engine_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
     assert_eq!(
@@ -317,16 +327,29 @@ fn stock_release(
             old.policy.instructions != stock.policy.instructions
                 || old.policy.tools != stock.policy.tools.0
                 || (number == CHAT && (old.policy.turns != stock.policy.turns || old.policy.time != stock.policy.time))
-                || old.parts.iter().map(|p| &p.instructions).ne(stock.parts.iter().map(|p| &p.instructions))
+                || old
+                    .parts
+                    .iter()
+                    .map(|p| (p.on, &p.instructions))
+                    .ne(stock.parts.iter().map(|p| (p.on.0, &p.instructions)))
         })
         .collect();
-    let defaults: Vec<_> = delegation
+    let defaults: Vec<_> = [cadence_template]
         .into_iter()
+        .chain(delegation)
         .filter_map(|setting| {
             let row = key(settings::Key::Default(setting));
-            let mut expected = read_default(&source.serving(&row).expect("source delegation default"));
+            let mut expected = read_default(&source.serving(&row).expect("source default"));
             let previous = expected.value.clone();
-            release_executors(&mut expected.value);
+            if setting == cadence_template {
+                let wire::Value::Template(template) = &mut expected.value else { panic!("standing-role template") };
+                template.cadence = Some(wire::Cadence {
+                    anchor: 1_796_623_200_000_000_000, // Monday 2026-12-07 at 06:00 UTC.
+                    period: skein_lib::Duration::from_secs(604_800),
+                });
+            } else {
+                release_executors(&mut expected.value);
+            }
             (expected.value != previous).then_some((setting, row, expected))
         })
         .collect();
@@ -355,7 +378,7 @@ fn stock_release(
         .collect();
     let recorded_settings: Vec<_> = recorded.items.iter().map(|item| item.setting).collect();
     assert_eq!(recorded_settings, expected_settings, "only the source's named stock changes are released");
-    let (charter_items, delegation_items) = recorded.items.split_at(charters.len());
+    let (charter_items, default_items) = recorded.items.split_at(charters.len());
     let mut changed = std::collections::BTreeSet::from([held]);
     release_application(source, target, newest, &recorded.applications, &mut changed);
     let models = if charters.is_empty() { Vec::new() } else { source_models(before, source, &limits.settings, &names) };
@@ -372,10 +395,11 @@ fn stock_release(
         assert_eq!(charter.number, number);
         release_words(charter, stock, shared_changes, parts);
         if number == STATUS {
-            // The status agent reads its project's live work itself (temper/docs/design/domain/forge/attention.md, 3).
-            assert_eq!(charter.policy.tools, 0);
-            assert_eq!(stock.policy.tools.0, jig_domain_core::ToolFamilies::JIG.ask.0);
-            charter.policy.tools = stock.policy.tools.0;
+            // A source can already let the status agent read live work, and still need the new brief instructions.
+            let reads_work = jig_domain_core::ToolFamilies::JIG.ask.0;
+            assert!(charter.policy.tools == 0 || charter.policy.tools == reads_work, "source status tools");
+            assert_eq!(stock.policy.tools.0, reads_work);
+            charter.policy.tools = reads_work;
         }
         if number == CHAT {
             // Charter 17 leaves turns and time to the receiving agent; its reserve stays as kept.
@@ -417,8 +441,11 @@ fn stock_release(
             old.policy.turns = 0;
             old.policy.time = skein_lib::Duration::ZERO;
         }
-        for &index in parts {
-            old.parts[index].instructions.clone_from(&stock.parts[index].instructions);
+        for (index, (part, stock_part)) in old.parts.iter_mut().zip(&stock.parts).enumerate() {
+            part.on = tasks::Reasons(released_wake(number, index, part.on.0));
+            if parts.contains(&index) {
+                part.instructions.clone_from(&stock_part.instructions);
+            }
         }
         assert!(
             item.edit == settings::Edit::Set(settings::Value::Charter(old)),
@@ -426,21 +453,19 @@ fn stock_release(
         );
         changed.extend([default, kept]);
     }
-    let delegation_released = !defaults.is_empty();
-    for ((setting, row, mut expected), item) in defaults.into_iter().zip(delegation_items) {
+    let delegation_released = defaults.iter().any(|(setting, _, _)| delegation.contains(setting));
+    for ((setting, row, mut expected), item) in defaults.into_iter().zip(default_items) {
         let setting_key = settings::Key::Default(setting);
         expected.revision = newest;
-        let bytes = expected.encode(&wire::CEILINGS).expect("new delegation default");
-        let settings::Record::Default { default, .. } = decode(setting_key, &bytes) else {
-            panic!("delegation default")
-        };
+        let bytes = expected.encode(&wire::CEILINGS).expect("new stock default");
+        let settings::Record::Default { default, .. } = decode(setting_key, &bytes) else { panic!("stock default") };
         assert_eq!(item.setting, setting);
         assert_eq!(item.replaced, settings::Replaced::Default);
         assert_eq!(item.edit, settings::Edit::Set(default.value));
         assert_eq!(
-            target.serving(&row).expect("new delegation row").as_ref(),
+            target.serving(&row).expect("new stock row").as_ref(),
             bytes.as_ref(),
-            "only the release executors join {setting:?}"
+            "only the named stock fields change for {setting:?}"
         );
         changed.insert(row);
     }
@@ -646,6 +671,10 @@ fn release_executors(value: &mut jig_protocol_store::settings_v3::Value) {
     }
 }
 
+fn released_wake(charter: u32, part: usize, on: u32) -> u32 {
+    if matches!(charter, 13..=16) && part == 1 { on | tasks::Reasons::CADENCE.0 } else { on }
+}
+
 fn release_words(
     charter: &mut jig_protocol_store::settings_v3::Charter,
     stock: &jig_domain_core::Charter,
@@ -669,16 +698,18 @@ fn release_words(
         charter.policy.instructions.clone_from(&stock.policy.instructions);
     }
     assert_eq!(charter.parts.as_slice().len(), stock.parts.len());
+    let changed_parts: Vec<_> = charter
+        .parts
+        .iter()
+        .zip(&stock.parts)
+        .enumerate()
+        .filter_map(|(index, (old, new))| (old.instructions != new.instructions).then_some(index))
+        .collect();
+    assert_eq!(changed_parts, parts, "charter {} changes words only on named wakes", stock.number);
     for (index, (old, new)) in charter.parts.iter_mut().zip(&stock.parts).enumerate() {
-        assert_eq!(old.on, new.on.0, "charter {} part {index} keeps its wake", stock.number);
-        let changes = parts.contains(&index);
-        assert_eq!(
-            old.instructions != new.instructions,
-            changes,
-            "charter {} part {index} changes words only on named wakes",
-            stock.number
-        );
-        if changes {
+        old.on = released_wake(stock.number, index, old.on);
+        assert_eq!(old.on, new.on.0, "charter {} part {index} changes its wake only as named", stock.number);
+        if parts.contains(&index) {
             if stock.number == COORDINATOR && index == QUESTION_PART {
                 release_question(&old.instructions, &new.instructions);
             }

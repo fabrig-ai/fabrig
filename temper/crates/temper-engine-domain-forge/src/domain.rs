@@ -311,7 +311,6 @@ pub struct Domain {
     pub(crate) playground_answers: Map<Token, crate::Answered>,
     pub(crate) playground_due: Option<skein_lib::Time>,
     pub(crate) playground_request: Option<Token>,
-    pub(crate) playground_history_started: bool,
     bindings: Map<Box<[u8]>, Box<[u8]>>,
     pub(crate) making_acts: Set<crate::MakingKey>,
     pub(crate) repository_makings: Map<crate::MakingKey, crate::RepositoryMaking>,
@@ -325,6 +324,7 @@ pub struct Domain {
     pub(crate) devices: Option<Box<crate::devices::State>>,
     pub(crate) dials: Map<(u64, u32), crate::Dial>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
+    pub(crate) cards: crate::cards::Cards,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
     pub(crate) holding_due: Set<(skein_lib::Wall, crate::HoldingOwner)>,
     pub(crate) escalations: Map<u64, crate::Escalation>,
@@ -1212,7 +1212,6 @@ impl Domain {
             playground_answers: Map::with_capacity(l.applications.saturating_mul(2)),
             playground_due: None,
             playground_request: None,
-            playground_history_started: false,
             bindings: Map::with_capacity(l.bindings),
             repository_makings: Map::with_capacity(l.makings),
             making_acts: Set::with_capacity(l.makings),
@@ -1229,6 +1228,7 @@ impl Domain {
             },
             dials: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
+            cards: crate::cards::Cards::new(),
             findings: None,
             holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(18))),
             escalations: Map::uncapped(),
@@ -1741,6 +1741,18 @@ impl Domain {
     #[must_use]
     pub fn topic_subscriber(&self, task: u64, topic: &Topic) -> Option<&Subscriber> {
         self.subscriptions.get(&(task, topic.clone()))
+    }
+
+    /// Named interests only: reconciling spec words must not retire an agent's own interests.
+    #[must_use]
+    pub fn named_topics(&self, task: u64) -> Box<[(u64, Topic)]> {
+        let mut named = List::with_capacity(self.subscriptions.len());
+        for (_, row) in &self.subscriptions {
+            if row.task == task && row.named {
+                named.push((row.number, row.topic.clone())).expect("bounded by stored subscriptions");
+            }
+        }
+        named.into_boxed()
     }
 
     /// Find the connector half of one durable task subscription.
@@ -2343,8 +2355,6 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             child(d, env, skein_forge_client::Event::Settle, out);
         }
         Event::Bind { request, address, subject } => bind(d, request, address, subject, out),
-        Event::PlaygroundAdopted { request } => crate::playground::adopted(d, request, out),
-        Event::PlaygroundMade { request } => crate::playground::made(d, request, out),
         Event::PlaygroundFailed { request, why } => crate::playground::failed(d, request, why, out),
         Event::ResetActAnswered { key, keep } => crate::playground::act_answered(d, key, keep, out),
         Event::BoxClosed => {
@@ -2360,6 +2370,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                     *failed = failed_at(state, *failed);
                     *state = crate::Connection::SetUpFailed { why: Box::from(b"the box closed the pipe".as_slice()) };
                 }
+            }
+            if let Some(row) = d.playground {
+                crate::playground::connection(d, row.forge, out);
             }
             out.push(Request::MarkedForges);
         }
@@ -2391,7 +2404,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::ConnectEnded { forge, request, connected, why, stop } => {
             crate::connect::ended(d, forge, request, connected, why, stop, out);
         }
-        Event::SetUpAnswered { forge: _, request, answer } => {
+        Event::SetUpAnswered { forge, request, answer } => {
+            crate::playground::group_answered(d, forge, request, answer, out);
             d.setup_answer(env, request, answer, out);
         }
         Event::FirstMade { forge, id } => {
@@ -2471,7 +2485,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             {
                 d.fetched = None;
             }
-            crate::playground::connected(d, out);
+            crate::playground::connection(d, forge, out);
             crate::waits::change_forge(d, forge);
             out.push(Request::MarkedForges);
         }
@@ -2608,8 +2622,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::Overturn { request, token, party, project, number } => {
             crate::away::overturn(d, request, token, party, project, number, out);
         }
-        Event::Decided { to, key, party, project, task, always, work_classes, answered, call } => {
-            crate::away::decided(d, env, to, key, party, project, task, always, work_classes, answered, call, out);
+        Event::Decided { to, key, party, project, task, always, work_classes, answering, call } => {
+            crate::away::decided(d, env, to, key, party, project, task, always, work_classes, answering, call, out);
         }
         Event::Looked { request, token, party, project, act } => {
             crate::status::looked(d, env, request, token, party, project, act, out);
@@ -12365,6 +12379,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
             d.escalations.insert(row.task, row).expect("restored escalations");
         }
         Stored::Finding(row) => d.keep_finding_row(&env.limits, row),
+        Stored::ChatCard(row) => d.keep_chat_card(row),
         Stored::Decided(row) => {
             d.decisions.insert((row.project, row.number), row).expect("restored decision room checked");
         }
@@ -12552,7 +12567,7 @@ fn settle_outbox(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 fn read_afresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::landing::rebuild(d);
     d.restore_phase = RestorePhase::Active;
-    crate::playground::restart(d, out);
+    crate::playground::restart(d, env.now, out);
     d.restart_fresh = Some(false);
     let mut lost_runs = List::with_capacity(d.holds.len());
     for (_, hold) in &d.holds {
@@ -13167,7 +13182,7 @@ fn save_queue_panel(
         && let Some(repository) = d.repositories.get(&row.repository)
     {
         let project = repository.project;
-        if crate::status::refresh_queue(d, project, &env.limits) {
+        if crate::status::refresh_queue(d, project, &env.limits, out) {
             tasks.truncate(crate::MARKED.checked_sub(1).expect("one status subject fits"));
             tasks.push(crate::status_subject(project)).expect("status replaces the farthest follower");
         }

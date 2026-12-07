@@ -201,6 +201,7 @@ contract = 'change'
                     revision: live_task(&world, dependent).revisions.spec,
                     change: jig_domain_contract::ops::Amending::People {
                         amendment: Box::new(people::Amendment {
+                            cadence: None,
                             name: None,
                             tracked: None,
                             addressed: None,

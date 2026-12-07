@@ -25,6 +25,7 @@ skein-toml.workspace = true
 temper-protocol-ways.workspace = true
 
 [dev-dependencies]
+temper-fixtures.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 skein-forge.workspace = true
 temper-charter-set.workspace = true

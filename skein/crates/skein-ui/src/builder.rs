@@ -161,6 +161,7 @@ impl Builder {
 
     /// Build a text leaf with one run, without entering the parent stack.
     pub fn text(&mut self, run: Run, bytes: &[u8]) {
+        assert!(run != Run::ValueText, "value text belongs to progress or meters");
         self.check_node_room();
         let mut node = Node::new(Role::Text, &self.limits, 1);
         if !bytes.is_empty() {
@@ -173,7 +174,12 @@ impl Builder {
 
     /// Append a nonempty run to an open text node, progress or meter; empty spans take no storage.
     pub fn run(&mut self, run: Run, bytes: &[u8]) {
-        assert!(self.node().role.takes_runs(), "runs belong to text nodes, progress or meters");
+        let role = self.node().role;
+        assert!(role.takes_runs(), "runs belong to text nodes, progress or meters");
+        assert!(
+            run != Run::ValueText || role == Role::Progress || role == Role::Meter,
+            "value text belongs to progress or meters"
+        );
         if bytes.is_empty() {
             return;
         }

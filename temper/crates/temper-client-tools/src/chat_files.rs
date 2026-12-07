@@ -10,19 +10,18 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional,
+            Reach, Tool, flag, positional,
         },
     },
     root::Limits,
 };
 use alloc::boxed::Box;
 use jig_client::{Client, Family, Told};
-use skein_lib::{Env, Map, Queue};
+use skein_lib::{Env, Map, Queue, Time};
 use temper_client_protocol_wire as wire;
 
 /// The CLI's whole-input bound, independent of the engine's file limit.
 pub const UPLOAD_BYTES: u32 = 1_048_576;
-const PIECE: u32 = 65_536;
 pub const FILE: Tool = Tool {
     name: b"task file",
     line: b"Download a file handed by a chat",
@@ -34,6 +33,7 @@ pub const FILE: Tool = Tool {
         flag(b"out", b"PATH", Kind::Literal, Optional, b"Write to this path instead of stdout; it must not exist"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 1,
     notes: b"Checks the whole file's SHA-256 before writing any bytes. Without --out,\nstdout is the file itself, even with --json.\n",
 };
@@ -67,7 +67,7 @@ fn leaf(path: &[u8]) -> &[u8] {
 #[derive(Debug)]
 pub(crate) struct Files {
     uploads: Map<u32, upload::Upload>,
-    downloads: Map<u32, download::Download>,
+    downloads: download::Downloads,
     receipts: Map<u32, upload::Receipts>,
 }
 
@@ -75,12 +75,18 @@ impl Files {
     pub(crate) fn new(rows: u32) -> Self {
         Self {
             uploads: Map::with_capacity(rows),
-            downloads: Map::with_capacity(rows),
+            downloads: download::Downloads::new(rows),
             receipts: Map::with_capacity(rows),
         }
     }
     pub(crate) fn calls(&self) -> usize {
-        skein_lib::usize_of(self.uploads.len().saturating_add(self.downloads.len()))
+        skein_lib::usize_of(self.uploads.len().saturating_add(self.downloads.calls()))
+    }
+    pub(crate) fn next_deadline(&self) -> Option<Time> {
+        self.downloads.next_deadline()
+    }
+    pub(crate) fn fire(&mut self, now: Time, out: &mut Queue<Out>) {
+        self.downloads.fire(now, out);
     }
     pub(crate) fn finish(&mut self, number: u32, printed: &mut jig::Printed) {
         if let Some(sent) = self.receipts.remove(&number) {
@@ -99,7 +105,7 @@ pub(crate) fn call(
     if called.value.is_some() || jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools).is_err() {
         end(called, b"invalid chat file call", 1, out);
     } else if called.call.tool == crate::table::TASK_FILE_AT && data.is_none() {
-        download::start(&mut files.downloads, called, out);
+        files.downloads.start(env, called, out);
     } else if let Some(data) = data {
         upload::start(&mut files.uploads, called, data, &env.limits.tools, out);
     } else {
@@ -115,7 +121,7 @@ pub(crate) fn told(
     out: &mut Queue<Out>,
 ) -> Option<Called> {
     match told {
-        Told::Page { handle, page } => download::page(&mut files.downloads, client, &env.limits, *handle, page, out),
+        Told::Page { handle, page } => files.downloads.page(client, env, *handle, page, out),
         Told::Answered { key, outcome } => return upload::answered(files, &env.limits.tools, *key, outcome, out),
         Told::Changed { .. }
         | Told::Ended { .. }

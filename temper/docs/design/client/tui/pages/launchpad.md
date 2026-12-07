@@ -41,22 +41,23 @@ its Chats tab open, the box holding the focus:
  ● Live · Hello · Claude Opus 5.5 · high                       3 need you · Tab
 ```
 
-- **Its parts, in order:** the header (`README.md`, 3); the tab row
+- **Its parts, in order:** the header (`header.md`); the tab row
   (below); the open tab, one at a time: Chats (4), Needs you (5), Team
   (7), Status (3) or Config (`config.md`); then the notes (7); then the foot (`README.md`,
   *The foot*). The user's request of 2026-12-05, agreed with its mocks:
   the sections stacked on one screen didn't scale, so the body becomes
   one tab at a time, as Codex's agent list and Claude Code's agents
-  panel are, and Start goes, `/ask`, `/talk` and `/web` staying
-  commands (`README.md`, 2).
+  panel are, and Start goes. Its actions stay in the commands' list:
+  `/ask`, `/talk`, and `/sign-in` on a box with a live link
+  (`README.md`, 2).
 - **The tab row,** the region `tui-tabs` under the header and the blank
-  row the header keeps under it (`README.md`, 3), on every tab, which
+  row the header keeps under it (`header.md`), on every tab, which
   stays in view whatever the open tab holds (`../theme.md`, *Its regions*):
   the tabs' names in this order, "Chats", "Needs you", "Team", "Status",
   "Config" (the user's request of 2026-12-05, `config.md`),
   three spaces between two, each but Status and Config with its count after a
   space: Chats' its open chats (4), Needs you's the quiet line's count
-  of the project, "3" or "3+" (`Session::count`, 5), Team's its rows
+  of the project, "3" or "3+" (`rail::count`, 5), Team's its rows
   (7, *Team*); a count is left out at none and until its read answers.
   Then "Tab switches" (`tui-hint`), aligned to the end, left out where
   the row would not hold it two spaces after the names. Under the row,
@@ -103,7 +104,7 @@ its Chats tab open, the box holding the focus:
   word of 2026-11-27): the list's keys reach them and Enter opens one
   (`keys.md`).
 - **Before a project:** before `me`, "Connecting to PLACE", PLACE as
-  the header's second line names it (`README.md`, 3), the state
+  the header's second line names it (`header.md`), the state
   "Connecting"; *out of date,* in front of a box: the view's "This
   temper is out of date: run the temper the engine runs.", the state
   "Out of date"; out of front, the screen of a build refused stands in
@@ -123,8 +124,8 @@ its Chats tab open, the box holding the focus:
   projects' needs are one line under Needs you (5), `/project` goes to
   another (`projects.md`, 1), and the TUI opens on the project last
   visited (`../host.md`, 1, *Its pages*); the header is two lines,
-  the mark, the build and the place, and names no project (`README.md`,
-  3), where the mockups frame the project and the deployment, the
+  the mark, the build and the place, and names no project (`header.md`),
+  where the mockups frame the project and the deployment, the
   project named on the quiet line: the user's request `tui-14` of
   2026-11-15; the sections are tabs (above), Where you left off is
   Chats, chats alone, and the headline and the brief are the Status tab's, read
@@ -274,11 +275,12 @@ its Chats tab open, the box holding the focus:
   first five open chats of Chats into its kept chats. It makes one read
   at a time, and only while no other read is out, so that a chat opened
   next draws at once.
-- **Other projects' needs** are counted by the session's own needs
-  watch, unfiltered, which every page holds for the rail's count: for
-  each of `me`'s projects, `Session::count(client, approvals,
-  project)`, the count a chat's quiet line gives its project
-  (`../../pages/needs-you.md`, 1). They give Needs you's last line (5)
+- **Other projects' needs** are counted as the rail counts a project's:
+  for each of `me`'s projects, `rail::count(root, project)`
+  (`../../pages/needs-you-state.md`, 1, *The rail's count*), the count a
+  chat's quiet line gives its project, which for a project no page of it
+  shows is the session's own needs watch's, unfiltered, which every page
+  holds for the rail's count. They give Needs you's last line (5)
   and the list's needs (`projects.md`, 1). Home keeps no unfiltered
   inbox of its own: one window of every project's cards would let
   another project's crowd the root's out of Needs you's rows.
@@ -318,7 +320,7 @@ its Chats tab open, the box holding the focus:
   `Some(None)` where it holds neither `last_landed` nor `last_main`
   (`../../forge/records.md`, 11), else the later of the two;
   `pages::home::facts(root, project, wall)`, its `brief()` and its
-  `status`, as the browser's Home reads them; `Session::count`, for the
+  `status`, as the browser's Home reads them; `rail::count`, for the
   quiet line's count, Needs you's and other projects' needs; and for
   Team (7), `team::shown_at(root, project, wall)`'s `roles`, each with
   its Now, and its reader's `Person` with what waits on them, and
@@ -371,6 +373,11 @@ its Chats tab open, the box holding the focus:
     launchpad come back to draws at once from what is kept (*Read once,
     then kept by watches*), and another project's, gone to by
     `/project`, as its reads answer.
+  - *A tab still reading* (the user's finding of 2026-12-06: "the
+    screen seems empty and stuck"): after the wait, a tab whose part of
+    the start's reads has not answered says so in its body, one line,
+    "Reading chats…", "Reading what needs you…" or "Reading the team…",
+    with its time from a second on (`loading.md`, 2).
   - *Around it:* before `me`, "Connecting to PLACE" stands (1, *Before
     a project*); with no project nothing is waited for (7, *No project
     yet*), nor out of date. The sign-in not kept and the notes stand as
@@ -463,7 +470,7 @@ ended work. Illustrative, at 80 columns:
   "N of M" (`tui-hint`), its `delegates_done` and `delegates_total`,
   where it has direct tasks; and its last activity, dated, at the row's
   end. Enter, Right or `o` on one opens its page on the web
-  (`/tasks/T`), as `/open` does (7, *The list*). Left out with none and
+  (`/tasks/T`), as `/web` does (7, *The list*). Left out with none and
   until its reads answer; refused as too large, the refusal's line under
   the head.
 - **Ended** is the project's history below Your work in flight, not a
@@ -515,11 +522,12 @@ between two of one time, in the window (1).
   (`../../pages/shared-behaviour.md`, 1, *A task's title on a line*); its state as
   Home's Chats row words it (`shared::chat_state`), in the state's
   column, but for a chat whose wait is its delegates the chat's waiting
-  row in brief, "waiting on a goal" or "waiting on 3", in place of
-  "waiting on 1 delegate" (`waiting.md`, 3, *On the launchpad*), Home's
-  row in the browser saying it as before; and its last activity at the row's end, in the view's *dated*
+  row in brief, "waiting on a goal", "waiting on a delegate" or
+  "waiting on 3" (`waiting.md`, 3, *A row's state*); and its last activity at the row's end, in the view's *dated*
   form (`../../view.md`, 6: "today 08:12" today, "Thu 18:40" in the
-  week, the date before; `tui-hint`).
+  week, the date before; `tui-hint`). Both follow the chat's run and
+  delegates, the launchpad standing or kept, since the row is what the
+  person picks a chat by (`../../pages/chats.md`, 1, *Following its chat*).
 - *A state's paint,* by what it says: waiting on the person, "waiting
   on you", `tui-chat-waiting`; at work, the chat's run under way,
   "Working" or the run's other words the view gives while it goes,
@@ -588,7 +596,7 @@ A row says no reason: its reason is the walk's (6), which Enter on it
 starts.
 
 - *Other projects' needs* (the user's word of 2026-12-02): while
-  another of `me`'s projects has open needs, by the session's count of
+  another of `me`'s projects has open needs, by the rail's count of
   it (2, *Other projects' needs*), the tab ends, after a blank row, with
   one line, no row of the list (7, *The list*), its mark a space as the
   rows': "Also N in P · /project P" (`tui-hint`), N that
@@ -599,11 +607,13 @@ starts.
   With no need of the root's project, "N in P · /project P" or "N in
   M projects · /project", no "Also" before nothing. It is cut at the
   row's end with "…", as a row's words are.
-- *No need:* once the needs have answered with none, Home's needs
-  sentence for none (`needs_sentence`), in the rows' place.
-- *The quiet line's count* is the root's project's
-  (`Session::count`), as on a chat (`README.md`, 1, *The quiet line*),
-  and so is the tab's: other projects' needs are this line's alone.
+- *No need:* once the needs have answered with no row to show, Home's
+  needs sentence (`needs_sentence`) in the rows' place, its number and
+  "+" the quiet line's count's.
+- *The quiet line's count* is the root's project's, the rail's
+  (`rail::count`), as on a chat (`README.md`, 1, *The quiet line*),
+  and so are the tab's and the sentence's: other projects' needs are
+  this line's alone.
 
 ## 6. Walking what needs you
 

@@ -139,6 +139,16 @@
     link; refused at start for any length but 32 bytes, and dropped where
     the printed link is not enabled. The two given are two links: one
     equal to the other is refused at start too.
+  - *None at start.* A startup that has printed a link before, and
+    starts the component again where a person needs no new one, may
+    start it with no printed link live, `first_link: FirstLink::Absent`
+    in its settings (`FirstLink::Drawn`, the default, is the draw or the
+    secret given above). The component then draws no first printed link
+    and says no `Link`: the first sign-in whose secret isn't live, a link
+    the earlier start printed among them, is answered why (above) and
+    draws a fresh printed link, which the startup prints, as after a
+    spent one. A secret given with it is refused at start, as unusable
+    settings. The local link is drawn as at any start.
   - *The secret is the link's, or its exchange's.* A sign-in that finds
     the secret live, the printed link's or the local link's, before its
     expiry, reserves that link for its exchange until people answers.

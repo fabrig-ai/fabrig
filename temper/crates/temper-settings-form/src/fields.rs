@@ -30,6 +30,7 @@ pub enum Shape {
     WakeRule,
     WakeBatch,
     Template,
+    Cadence,
     /// A connector and its resource symbol.
     Symbol,
     Text,

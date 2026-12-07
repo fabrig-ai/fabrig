@@ -1236,6 +1236,11 @@ impl Joint {
         let mut engine_limits = engine_limits();
         let configs = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
+            // Copy watches use the client's forge family (temper/docs/design/domain/copies/README.md, 6).
+            config.core.connectors = Box::new([fixtures::FORGE]);
+            for permission in &mut config.core.seed_projects[0].policy.permissions {
+                permission.connector = fixtures::FORGE;
+            }
             fixtures::configure_copy_chat_run(&mut config, &mut engine_limits);
             config
         });
@@ -2351,13 +2356,29 @@ impl Joint {
                     w::Outcome::Reset
                 } else {
                     self.playground_starts.push(*key);
-                    self.playground_outcomes.pop_front().unwrap_or(w::Outcome::Running)
+                    let (outcome, lay) = match self.playground_outcomes.pop_front() {
+                        Some(outcome) => {
+                            let running = outcome == w::Outcome::Running;
+                            (outcome, running)
+                        }
+                        None if self
+                            .playground
+                            .as_ref()
+                            .is_some_and(|row| row.state == w::PlaygroundState::Running) =>
+                        {
+                            (w::Outcome::Running, false)
+                        }
+                        // Script recovery after laying, not an early start answer.
+                        // The restarted service has lost the original answer.
+                        None => (w::Outcome::Unknown, true),
+                    };
+                    if lay {
+                        let mut parts = self.playground.take().unwrap_or_else(|| account_acts::playground_answer(true));
+                        parts.state = w::PlaygroundState::Running;
+                        self.playground = Some(parts);
+                    }
+                    outcome
                 };
-                if outcome == w::Outcome::Running {
-                    let mut parts = self.playground.take().unwrap_or_else(|| account_acts::playground_answer(true));
-                    parts.state = w::PlaygroundState::Running;
-                    self.playground = Some(parts);
-                }
                 self.callbacks.push((
                     who,
                     RootEvent::Client {

@@ -211,6 +211,7 @@ fn answers_question(answer: &ActivityLine, message: u64) -> bool {
             | MessageKind::Amendment { .. }
             | MessageKind::Question
             | MessageKind::Notice { .. }
+            | MessageKind::Cadence { .. }
             | MessageKind::Timer { .. }
             | MessageKind::News { .. }
             | MessageKind::Result(_) => false,

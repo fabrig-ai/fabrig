@@ -70,6 +70,7 @@ ChangeStatus: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChangeWay: ceilings encoded=84751 decoded=110040; at_most(3) encoded=627 decoded=1611
 CharterValue: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 CharterWords: ceilings encoded=124 decoded=120; at_most(3) encoded=7 decoded=3
+ChatCard: ceilings encoded=200 decoded=152; at_most(3) encoded=54 decoded=6
 ChatFilePiece: ceilings encoded=65540 decoded=65536; at_most(3) encoded=7 decoded=3
 Check: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChecksAnswer: ceilings encoded=2097156 decoded=2097152; at_most(3) encoded=7 decoded=3
@@ -141,12 +142,15 @@ CopyWriteOffer: ceilings encoded=567402 decoded=571552; at_most(3) encoded=411 d
 CoreRefused: ceilings encoded=521 decoded=517; at_most(3) encoded=7 decoded=3
 CreateBranch: ceilings encoded=1048612 decoded=1048576; at_most(3) encoded=39 decoded=3
 CreateIssue: ceilings encoded=3145740 decoded=3145728; at_most(3) encoded=21 decoded=9
-Decided: ceilings encoded=3008 decoded=3048; at_most(3) encoded=164 decoded=132
+Decided: ceilings encoded=1854 decoded=1832; at_most(3) encoded=130 decoded=72
 DecidedAnswer: ceilings encoded=85 decoded=64; at_most(3) encoded=24 decoded=3
+DecidedCardRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+DecidedCarded: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 DecidedChoice: ceilings encoded=132 decoded=120; at_most(3) encoded=15 decoded=3
 DecidedDestination: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 DecidedFeedback: ceilings encoded=133 decoded=120; at_most(3) encoded=17 decoded=3
 DecidedQuestionNumber: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+DecidedUncarded: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Delegate: ceilings encoded=32950 decoded=32960; at_most(3) encoded=155 decoded=105
 DelegateGate: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 DelegateRef: ceilings encoded=32958 decoded=32960; at_most(3) encoded=163 decoded=105
@@ -501,7 +505,7 @@ PendingOfferDocuments: ceilings encoded=65587 decoded=65536; at_most(3) encoded=
 PendingRelease: ceilings encoded=65556 decoded=65536; at_most(3) encoded=24 decoded=3
 Permission: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 PermissionValue: ceilings encoded=1048589 decoded=1048576; at_most(3) encoded=16 decoded=3
-PersonBrief: ceilings encoded=1834 decoded=1872; at_most(3) encoded=287 decoded=285
+PersonBrief: ceilings encoded=1842 decoded=1876; at_most(3) encoded=294 decoded=288
 PersonFact: ceilings encoded=51 decoded=32; at_most(3) encoded=29 decoded=3
 PersonLink: ceilings encoded=26 decoded=0; at_most(3) encoded=26 decoded=0
 Phase: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -509,6 +513,7 @@ Place: ceilings encoded=4626 decoded=4606; at_most(3) encoded=32 decoded=12
 PlanItem: ceilings encoded=65541 decoded=65536; at_most(3) encoded=8 decoded=3
 Playground: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 PlaygroundState: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
+PointTone: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Position: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 Post: ceilings encoded=2097168 decoded=2097152; at_most(3) encoded=22 decoded=6
 PostReview: ceilings encoded=2097169 decoded=2097152; at_most(3) encoded=23 decoded=6
@@ -634,12 +639,12 @@ SizedValue: ceilings encoded=1114249 decoded=1114240; at_most(3) encoded=195 dec
 Stands: ceilings encoded=262175 decoded=262144; at_most(3) encoded=34 decoded=3
 StartedFrom: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 Status: ceilings encoded=3145802 decoded=3145728; at_most(3) encoded=83 decoded=9
-StatusBrief: ceilings encoded=1745 decoded=1872; at_most(3) encoded=198 decoded=285
+StatusBrief: ceilings encoded=1753 decoded=1876; at_most(3) encoded=205 decoded=288
 StatusPurpose: ceilings encoded=216 decoded=208; at_most(3) encoded=35 decoded=27
 StatusRunning: ceilings encoded=66 decoded=0; at_most(3) encoded=66 decoded=0
 StatusesAnswer: ceilings encoded=2097158 decoded=2097152; at_most(3) encoded=9 decoded=3
 Step: ceilings encoded=1048584 decoded=1048576; at_most(3) encoded=11 decoded=3
-Subscriber: ceilings encoded=4726829 decoded=4739072; at_most(3) encoded=118 decoded=84
+Subscriber: ceilings encoded=4726830 decoded=4739072; at_most(3) encoded=119 decoded=84
 Suggestion: ceilings encoded=1153 decoded=1216; at_most(3) encoded=33 decoded=60
 Summary: ceilings encoded=5242923 decoded=5242880; at_most(3) encoded=55 decoded=12
 SupersededOffer: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0

@@ -27,7 +27,7 @@ fn a_generated_session_refuses_unknown_reason_bits_at_the_field() {
     let value = domain::Session { first: 3, reasons: domain::Reasons::ALL, last: Wall::from_nanos(u64::MAX) };
     assert_eq!(mapped::session_to_record(&value), valid.clone());
     assert_eq!(mapped::session_to_domain(valid), Ok(value));
-    let unknown = wire::Session { first: 3, reasons: 1 << 14, last: 5 };
+    let unknown = wire::Session { first: 3, reasons: 1 << 15, last: 5 };
     assert_eq!(
         mapped::session_to_domain(unknown),
         Err(wire::paths::SESSION_REASONS.problem(skein_codec::Reason::Bound)),

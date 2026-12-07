@@ -217,6 +217,9 @@ record Reach by hand
 record DecidedQuestionNumber stands for question
 record DecidedDestination
 record DecidedChoice
+record DecidedCarded
+enum DecidedCardRefusal = d::CardWhy
+record DecidedUncarded
 enum DecidedFeedback = d::DecidedFeedback { not_open tuple, not_work tuple, already_judged tuple, meanwhile tuple, not_sent tuple }
 record CallDecided
 record NamedCall = d::NamedCall
@@ -559,6 +562,7 @@ record RecentLanding = d::RecentLanding { at via s::wall, signed slice }
 record RecentMain = d::RecentMain { changes slice }
 record LandingLog = d::LandingLog { landings slice }
 record StatusPurpose = d::Purpose { pieces slice }
+enum PointTone = d::PointTone
 record StatusBrief by hand
 record StatusRunning = d::StatusRunning { since via s::wall }
 record ProjectFacts = d::ProjectFacts { last_landed via s::wall, last_main via s::wall, recent_main via s::wall slice }
@@ -566,8 +570,8 @@ record PersonBrief = d::PersonBrief { unpaid via s::wall }
 record Looked = d::Looked { previous via s::wall, latest via s::wall, read via s::wall }
 record Dial = d::Dial
 record DecidedAnswer = d::DecisionAnswer
-record Suggestion = d::Suggestion { options slice }
 record Decided by hand
+record ChatCard by hand
 enum ClosingStep = o::Step
 record ClosingRun = o::Running
 record ClosingTasks stands for tasks

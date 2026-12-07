@@ -169,6 +169,8 @@ pub struct Task {
     pub source: Source,
     pub scope: Scope,
     pub executor: (u8, u32),
+    /// A card is made by the application, not by its parent's delegation authority.
+    pub card_person: Option<u64>,
     pub budget: u64,
     pub spent: u64,
     pub spent_below: u64,
@@ -647,6 +649,58 @@ impl Referee {
         }
     }
 
+    fn first_task_authority(
+        made_by: &mut BTreeMap<(u64, u64), u32>,
+        snapshot: &Snapshot,
+        task: &Task,
+    ) -> Result<(), Violation> {
+        if let Some(person) = task.card_person {
+            let parent = match task.source {
+                Source::Task(parent) => snapshot.tasks.get(&parent),
+                Source::Person(_) | Source::Deployment => None,
+            };
+            return require(
+                person != 0
+                    && parent.is_some_and(|parent| parent.source == Source::Person(person))
+                    && task.budget == 0
+                    && task.scope.descendants == 0
+                    && task.scope.depth == 0
+                    && task.delegates.is_empty(),
+                Promise::Authority,
+                "an application card must be a zero-spend leaf for the conversation's person",
+            );
+        }
+        let authority_source = snapshot.authority_source(task);
+        if let Source::Task(parent) = authority_source {
+            let scope = &snapshot.tasks[&parent].scope;
+            require(
+                scope.executors.contains(&task.executor) && scope.depth > 0 && scope.descendants > 0,
+                Promise::Authority,
+                "child's executor or delegation is outside its parent",
+            )?;
+        }
+        let mut source = authority_source;
+        let mut depth = 1;
+        while let Source::Task(parent) = source {
+            let ancestor = &snapshot.tasks[&parent];
+            let made = made_by.entry((parent, ancestor.period.unwrap_or(0))).or_default();
+            *made += 1;
+            require(
+                *made <= ancestor.scope.descendants && depth <= ancestor.scope.depth,
+                Promise::Authority,
+                "lifetime descendants or depth exceed an ancestor grant",
+            )?;
+            source = snapshot.authority_source(ancestor);
+            depth += 1;
+            require(
+                usize::try_from(depth).expect("depth fits") <= snapshot.tasks.len() + 1,
+                Promise::Authority,
+                "authority chain contains a cycle",
+            )?;
+        }
+        Ok(())
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "one atomic snapshot checks linked task, pool and effect evidence together"
@@ -724,34 +778,7 @@ impl Referee {
                     format_args!("task {} exceeds policy or its authority source", task.number),
                 )?;
                 if !self.first.contains_key(&task.number) {
-                    let authority_source = snapshot.authority_source(task);
-                    if let Source::Task(parent) = authority_source {
-                        let scope = &snapshot.tasks[&parent].scope;
-                        require(
-                            scope.executors.contains(&task.executor) && scope.depth > 0 && scope.descendants > 0,
-                            Promise::Authority,
-                            "child's executor or delegation is outside its parent",
-                        )?;
-                    }
-                    let mut source = authority_source;
-                    let mut depth = 1;
-                    while let Source::Task(parent) = source {
-                        let ancestor = &snapshot.tasks[&parent];
-                        let made = self.made.entry((parent, ancestor.period.unwrap_or(0))).or_default();
-                        *made += 1;
-                        require(
-                            *made <= ancestor.scope.descendants && depth <= ancestor.scope.depth,
-                            Promise::Authority,
-                            "lifetime descendants or depth exceed an ancestor grant",
-                        )?;
-                        source = snapshot.authority_source(ancestor);
-                        depth += 1;
-                        require(
-                            usize::try_from(depth).expect("depth fits") <= snapshot.tasks.len() + 1,
-                            Promise::Authority,
-                            "authority chain contains a cycle",
-                        )?;
-                    }
+                    Self::first_task_authority(&mut self.made, &snapshot, task)?;
                     self.first.insert(task.number, number);
                 }
             }

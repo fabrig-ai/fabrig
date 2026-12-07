@@ -260,7 +260,8 @@ pub(super) fn horizon_ended(
     end_non_questions(domain, env, holder, condition, through, out) || recheck
 }
 
-pub(crate) fn answer_met(domain: &Domain, holder: u64, question: u64, out: &mut Queue<Request>) {
+pub(crate) fn answer_met(domain: &mut Domain, holder: u64, question: u64, at: Wall, out: &mut Queue<Request>) {
+    super::escalation::ended(domain, holder, crate::AskedAbove::Question(question), at);
     meet(domain, holder, Condition::Answer(question), out);
 }
 
@@ -271,6 +272,7 @@ pub(crate) fn answer_ended(
     question: u64,
     out: &mut Queue<Request>,
 ) {
+    super::escalation::ended(domain, holder, crate::AskedAbove::Question(question), env.wall);
     let condition = Condition::Answer(question);
     let found = matching(domain, holder, condition);
     end_questions(domain, env, holder, &found, None);

@@ -1,0 +1,38 @@
++- Session ------------------------------------------------+
+|Chat and draft                                            |
++----------------------------------------------------------+
+Entry 11: a conversation line │ Draft row 02
+wraps beside the draft.       │ Draft row 03
+Entry 12: a conversation line │ Draft row 04
+wraps beside the draft.       │ Draft row 05
+Entry 13: a conversation line │ Draft row 06
+wraps beside the draft.       │ Draft row 07
+Entry 14: a conversation line │ Draft row 08
+wraps beside the draft.       │ Draft row 09
+Entry 15: a conversation line │ Draft row 10
+wraps beside the draft.       │ Draft row 11
+Entry 16: a conversation line │ Draft row 12
+wraps beside the draft.       │ Draft row 13
+Ready
+--
+aaa.......aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a..........................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+..............................bccccccccccccccccccccccccccccc
+............................................................
+--
+a: bold
+b: back #202020 bold
+c: back #202020
+no cursor

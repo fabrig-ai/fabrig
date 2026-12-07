@@ -225,6 +225,13 @@ fn parts_ready(
     world.value(parts_read(open, ROOT, Some(c::PhaseClass::Ended), None), ended(ended_parts, None))
 }
 
+pub(super) fn read_part_endings(world: &mut World, ended: &[c::TaskLine], change: u64) {
+    let (out, _) = open_history(world, root_task(b"goal"), &[], ended);
+    jpage(world, timeline_read(&out, None), &[], None);
+    let out = history(world, history_read(&out, ROOT, None), &[], None);
+    history(world, history_read(&out, change, None), &[], None);
+}
+
 #[test]
 fn the_documents_supply_making_and_cancellation_without_jigs_lifecycle_events() {
     const CHAT: u64 = 41;
@@ -257,7 +264,7 @@ fn the_documents_supply_making_and_cancellation_without_jigs_lifecycle_events() 
         panic!("the cancelled direct part stays in the timeline")
     };
     assert_eq!(part.title.as_ref(), PART_TITLE);
-    assert_eq!(part.address, Some(Address::Task { task: PART_A }));
+    assert_eq!(part.address, Some(leaf_address(PART_A)));
     assert_eq!(line_at(lines, 1).kind, Kind::PlanningStarted);
     let Kind::Started { by_you: true, chat: Some(chat) } = &line_at(lines, 2).kind else {
         panic!("the making comes from the viewer's readable chat")
@@ -399,7 +406,7 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
     let [a, b] = parts.as_slice() else { panic!("both first starts: {parts:?}") };
     assert_eq!((&*a.title, &*b.title), (PART_TITLE, LEAF_TITLE), "ties break by task before event identity");
     assert_eq!(a.address, Some(Address::Work { task: PART_A }));
-    assert_eq!(b.address, Some(Address::Task { task: PART_B }));
+    assert_eq!(b.address, Some(leaf_address(PART_B)));
     let Kind::PartsAdded { parts } = &line_at(lines, 13).kind else {
         panic!("expected timeline kind: {:?}", line_at(lines, 13).kind)
     };

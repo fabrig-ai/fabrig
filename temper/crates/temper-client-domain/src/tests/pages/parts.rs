@@ -122,6 +122,7 @@ fn project_parts_keep_to_begin_and_brief() {
             skip: home::Skip::NotSkipped,
             skip_refused: false,
             status,
+            landing_queue: Ok(None),
             decided: away,
         };
         assert_eq!(facts.parts_facts(), expected, "{case}");

@@ -32,19 +32,14 @@ fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
     let model = model(&screenplay);
     let mut worker = connect(&mut driver);
     laid::assert_waiting(&driver, presence);
-    laid::person_act(
-        &mut driver,
-        96,
-        Op::Message {
-            task: chat,
-            kind: MessageKind::Answer { question },
-            words: b"Keep the last move".as_slice().into(),
-        },
-    );
+    let card = numbers.card(b"conflict").expect("laid card");
+    laid::answer_person_card(&mut driver, 96, card, b"Keep the last move");
+    let holder = super::arrival::assignment(&driver, |run| run.task == chat);
+    play(&mut driver, &model, &holder, None);
     let run = super::arrival::assignment(&driver, |run| run.task == conflict);
     assert!(run.messages.iter().any(|message| matches!(message.kind, t::MessageKind::Answer { question: asked }
         if asked == question)
-        && message.words.as_ref() == b"Keep the last move"));
+        && message.words.as_ref() == b"Keep the last move\n\nUse that policy in the change for this goal."));
     let answered_attempt = run.attempt;
     play(&mut driver, &model, &run, None);
     let inner = delegated_change(&driver, conflict, b"Merge concurrent moves");
@@ -99,7 +94,17 @@ fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
 
 #[test]
 fn whiteboard_cursor_fix_lands_after_its_laid_ci() {
-    let (mut driver, numbers, screenplay) = lay_whiteboard();
+    land_cursor(lay_whiteboard());
+}
+
+#[test]
+fn whiteboard_started_cursor_fix_lands_after_its_laid_ci() {
+    land_cursor(super::whiteboard::lay_whiteboard_after_start());
+}
+
+fn land_cursor(
+    (mut driver, numbers, screenplay): (Driver, temper_engine_domain_settings::playground::laying::Numbers, Screenplay),
+) {
     let cursor = laid::task(&numbers, CURSOR);
     let checking = Checking::at_arrival(&driver, &screenplay, cursor, CURSOR, b"lint");
     assert_eq!(checking.patch.path.as_ref(), CURSOR_FILE);

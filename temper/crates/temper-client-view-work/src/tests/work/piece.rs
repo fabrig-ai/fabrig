@@ -1,7 +1,9 @@
 //! The four Work page states through the page's ordinary watches and reads.
 mod timeline;
 
-use super::{Fixture, NOW, RECENT, ended_page, f, has, limits, line, list, styled, subtree_text, text, title_link};
+use super::{
+    Fixture, NOW, RECENT, ended_page, f, family_part, has, limits, line, list, styled, subtree_text, text, title_link,
+};
 use crate::{bindings::Bindings, look, pages::work::piece, words::Times};
 use jig_client::{Down, Readable, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{List, Token, Wall};
@@ -15,6 +17,7 @@ use temper_fixtures::client_documents::{entry, offered_ways};
 
 const MILESTONE: u64 = 101;
 const GOAL: u64 = 104;
+const FORGE_CHANGE: c::ChipExecutor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
 const CLOSER: u64 = 111;
 const ASK: u64 = 77;
 const AT: Wall = Wall::from_nanos(RECENT);
@@ -246,6 +249,16 @@ fn part(number: u64, parent: u64, title: &[u8], recipe: &[u8]) -> c::TaskLine {
     row
 }
 
+fn change_part(number: u64, title: &[u8], step: Option<w::ChangeStep>) -> c::TaskLine {
+    let mut row = part(number, GOAL, title, b"change");
+    row.chip.executor = FORGE_CHANGE;
+    row.chip.phase = c::Phase::Idle;
+    row.chip.details.details.live_delegates = 0;
+    let change = w::ChangePart { recipe: None, goal_branch_landing: None, step, attention: None };
+    row.parts = list(&[family_part(change.encode(&w::CEILINGS).unwrap())]);
+    row
+}
+
 fn landed() -> c::ChipEnding {
     c::ChipEnding::Done(c::ResultValue::Change {
         kind: 1,
@@ -361,6 +374,24 @@ fn head(tree: &Tree, parts: bool) -> &Node {
         assert!(styled(tree, look::FLIGHT_BAR).is_empty());
     }
     head
+}
+
+fn head_bar(tree: &Tree) -> &Node {
+    children(tree, one(tree, look::PIECE_PROGRESS, Role::Slot))[0]
+}
+
+fn empty_track(track: &Node, light: bool) {
+    let label = b"no parts yet".as_slice();
+    let [value] = track.text.as_slice() else { panic!("one accessible value") };
+    let styles = if light {
+        &[look::FLIGHT_BAR, look::FLIGHT_EMPTY, look::FLIGHT_SWEEP][..]
+    } else {
+        &[look::FLIGHT_BAR, look::FLIGHT_EMPTY][..]
+    };
+    assert_eq!(track.role, Role::Progress);
+    assert_eq!(track.styles.as_slice(), styles);
+    assert_eq!((track.name.as_deref(), track.fraction, track.size), (Some(label), None, 1));
+    assert_eq!((value.run, value.text.as_ref()), (Run::ValueText, label));
 }
 
 fn box_for<'a>(tree: &'a Tree, node: &Node, kicker: &[u8], when: &[u8]) -> &'a Node {
@@ -542,7 +573,10 @@ fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
 }
 
 #[test]
-fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
+fn a_part_has_its_own_need_and_routes_titles_by_kind() {
+    const PERSON: u64 = 106;
+    const JOB: u64 = 107;
+    const AGENT: u64 = 108;
     let mut task = document(GOAL, GOAL_TITLE, b"goal");
     task.work = MILESTONE;
     task.requester = c::Requester::Task(MILESTONE);
@@ -552,16 +586,22 @@ fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
     let mut page = open(&task);
     let read = read(&page, &c::Read::Task { task: MILESTONE });
     page.answer(read, c::ReadValue::Task(Box::new(document(MILESTONE, MILESTONE_TITLE, b"milestone"))));
-    let leaves = [timeline::LEAF_ASIDE, 106, 107, 108].map(|task| {
-        let mut leaf = part(task, GOAL, b"Do one step", b"change");
-        end(&mut leaf, c::ChipEnding::Done(c::ResultValue::Report(text(b"SECRET LEAF REPORT"))));
-        if task == timeline::LEAF_ASIDE {
-            leaf.parts = List::uncapped();
-            leaf.chip.details.details.procedure = None;
-        }
-        leaf
-    });
-    table(&mut page, GOAL, &[], &leaves);
+    let mut person = part(PERSON, GOAL, b"Check the wording", b"check");
+    person.chip.executor = c::ChipExecutor::Party { party: f::chat::PARTY };
+    let mut job = part(JOB, GOAL, b"Check the files", b"check");
+    job.chip.executor = c::ChipExecutor::Job { kind: 1 };
+    let mut agent = part(AGENT, GOAL, b"Review the headings", b"check");
+    agent.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: None };
+    let mut change = change_part(timeline::LEAF_ASIDE, b"Change the headings", None);
+    end(&mut change, c::ChipEnding::Done(c::ResultValue::Report(text(b"No change"))));
+    let mut leaves = [person, job, agent];
+    for row in &mut leaves {
+        row.parts = list(&[c::RowPart::Nothing]);
+        end(row, c::ChipEnding::Done(c::ResultValue::Report(text(b"SECRET LEAF REPORT"))));
+    }
+    let [person, job, agent] = leaves;
+    let rows = [change, person, job, agent];
+    table(&mut page, GOAL, &[], &rows);
     questions(&mut page, GOAL, &[&task.chip]);
     ways(
         &mut page,
@@ -570,7 +610,7 @@ fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
         b"A milestone:",
         Some(b"each part is a goal that lands on its own."),
     );
-    timeline::nested(&mut page, &leaves);
+    timeline::nested(&mut page);
     let (tree, bindings) = tree(&page);
     head(&tree, true);
     let trail = children(&tree, one(&tree, look::PIECE_TRAIL, Role::Navigation));
@@ -589,10 +629,10 @@ fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
     );
     let rows = parts(&tree, "Parts · 4".as_bytes());
     for (row, (path, state)) in rows.into_iter().zip([
-        (b"/tasks/105", "– set aside"),
-        (b"/tasks/106", "✓ done"),
-        (b"/tasks/107", "✓ done"),
-        (b"/tasks/108", "✓ done"),
+        (b"/work/105".as_slice(), "– set aside"),
+        (b"/Shop/tasks/106", "✓ done"),
+        (b"/Shop/tasks/107", "✓ done"),
+        (b"/Shop/tasks/108", "✓ done"),
     ]) {
         let cells = children(&tree, row);
         href(&page, &tree, &bindings, children(&tree, cells[1])[0], path);
@@ -634,7 +674,7 @@ fn a_paused_piece_offers_resume_and_keeps_its_progress() {
     let state = children(&tree, facts)[0];
     assert_eq!(subtree_text(&tree, state).as_ref(), b"paused");
     assert!(state.styles.as_slice().contains(&look::FLIGHT_MUTED));
-    let bar = one(&tree, look::FLIGHT_BAR, Role::Progress);
+    let bar = head_bar(&tree);
     assert_eq!(bar.fraction, Some(Fraction { done: 1, total: 3 }));
     let shares = children(&tree, children(&tree, bar)[0]);
     let [done, live, waiting] = shares.as_ref() else { panic!("one segment per part") };
@@ -680,8 +720,8 @@ fn parts_keep_a_persons_close_and_a_failure_but_not_a_requesters_cancellation() 
     let rows = parts(&tree, "Parts · 2".as_bytes());
     assert_eq!(rows.len(), 2);
     for (row, (url, at, outcome, mark)) in rows.into_iter().zip([
-        (b"/tasks/102", b"07:54", "✕ failed", look::FLIGHT_SIGNAL),
-        (b"/tasks/103", b"07:40", "– closed", look::FLIGHT_MUTED),
+        (b"/Shop/tasks/102", b"07:54", "✕ failed", look::FLIGHT_SIGNAL),
+        (b"/Shop/tasks/103", b"07:40", "– closed", look::FLIGHT_MUTED),
     ]) {
         let cells = children(&tree, row);
         assert_eq!(cells.len(), 5);
@@ -693,6 +733,139 @@ fn parts_keep_a_persons_close_and_a_failure_but_not_a_requesters_cancellation() 
         assert_eq!(subtree_text(&tree, cells[4]).as_ref(), outcome.as_bytes());
         assert_eq!(children(&tree, cells[4])[0].styles.as_slice(), [mark]);
     }
+}
+
+#[test]
+fn change_rows_and_the_piece_bar_agree_on_progress() {
+    const LAY: u64 = 121;
+    const A: u64 = 122;
+    const B: u64 = 123;
+    const C: u64 = 124;
+    const LINK: u64 = 125;
+    const BROWSER: u64 = 126;
+    const AFTER_LAY: u64 = 127;
+    const AFTER_LAY_AND_LINK: u64 = 128;
+    const AFTER_THREE: u64 = 129;
+    const AFTER_UNLISTED: u64 = 130;
+    const UNKNOWN: u64 = 910;
+    const DONE: u64 = 4;
+    const LIVE: u64 = 2;
+    const WAITING: u64 = 4;
+    const TOTAL: u64 = 10;
+    const NESTED: c::OrdinaryDelegates = c::OrdinaryDelegates { done: 1, running: 1, waiting: 0, total: 2 };
+    let ended =
+        [(LAY, b"Lay at the service's stop".as_slice()), (A, b"A"), (B, b"B"), (C, b"C")].map(|(task, title)| {
+            let mut row = change_part(task, title, None);
+            end(&mut row, landed());
+            row
+        });
+    let building = [(LINK, b"No sign-in link on restart".as_slice()), (BROWSER, b"The browser's world lays")].map(
+        |(task, title)| {
+            let mut row = change_part(task, title, Some(w::ChangeStep::Building));
+            row.waits_on = c::WaitsOn::Delegates;
+            row.chip.details.details.live_delegates = NESTED.running;
+            row.ordinary_delegates = NESTED;
+            row
+        },
+    );
+    let waits = [
+        (AFTER_LAY, &[LAY][..], 1, b"after Lay at the service's stop".as_slice()),
+        (AFTER_LAY_AND_LINK, &[LAY, LINK], 2, b"after Lay at the service's stop and No sign-in link on restart"),
+        (AFTER_THREE, &[A, B, C], 3, b"after A, B and C"),
+        (AFTER_UNLISTED, &[B, UNKNOWN], 4, b"after B, task 910 and 2 more"),
+    ];
+    let waiting = waits.map(|(task, pending, count, _)| {
+        let mut row = change_part(task, b"Kept by its dependencies", Some(w::ChangeStep::Building));
+        row.waits_on = c::WaitsOn::Dependencies { pending: list(pending), count };
+        row
+    });
+    let mut living = List::with_capacity(u32::try_from(TOTAL).unwrap());
+    for row in building.into_iter().chain(waiting) {
+        living.push(row).unwrap();
+    }
+    let mut page = open(&document(GOAL, GOAL_TITLE, b"goal"));
+    table(&mut page, GOAL, living.as_slice(), &ended);
+    let (tree, _) = tree(&page);
+    let bar = head_bar(&tree);
+    assert_eq!(bar.name.as_deref(), Some(b"4 / 10".as_slice()));
+    assert_eq!(bar.fraction, Some(Fraction { done: DONE, total: TOTAL }));
+    let shares = children(&tree, children(&tree, bar)[0]);
+    assert_eq!(shares.len(), 3);
+    for (share, (style, done)) in
+        shares.into_iter().zip([(look::FLIGHT_DONE, DONE), (look::FLIGHT_LIVE, LIVE), (look::FLIGHT_WAITING, WAITING)])
+    {
+        assert_eq!(share.styles.as_slice(), [look::FLIGHT_SHARE, style]);
+        assert_eq!(share.fraction, Some(Fraction { done, total: TOTAL }));
+    }
+    let rows = parts(&tree, "Parts · 10".as_bytes());
+    let [landed @ .., build_a, build_b, wait_a, wait_b, wait_c, wait_d] = rows.as_ref() else {
+        panic!("the ten parts")
+    };
+    assert_eq!(landed.len(), usize::try_from(DONE).unwrap());
+    for row in landed {
+        assert_eq!(subtree_text(&tree, children(&tree, row)[4]).as_ref(), "✓ landed".as_bytes());
+    }
+    for row in [build_a, build_b] {
+        assert_change_cells(&tree, row, b"building", None);
+    }
+    for (row, (_, _, _, hint)) in [wait_a, wait_b, wait_c, wait_d].into_iter().zip(waits) {
+        assert_change_cells(&tree, row, b"waiting", Some(hint));
+    }
+}
+
+fn assert_change_cells(tree: &Tree, row: &Node, word: &[u8], hint: Option<&[u8]>) {
+    let cells = children(tree, row);
+    let [_, _, bar, count, state] = cells.as_ref() else { panic!("a five-cell change row") };
+    assert_eq!((bar.role, bar.size), (Role::Text, 1));
+    assert!(bar.styles.is_empty() && bar.text.is_empty());
+    assert_eq!(count.styles.as_slice(), [look::FLIGHT_COUNT]);
+    assert_eq!(count.hint.as_deref(), Some(b"".as_slice()));
+    assert!(count.text.is_empty());
+    assert_eq!(state.styles.as_slice(), [look::FLIGHT_STATE]);
+    assert_eq!(subtree_text(tree, state).as_ref(), word);
+    assert_eq!(state.hint.as_deref(), hint);
+}
+
+#[test]
+fn empty_part_tracks_sweep_only_while_the_row_runs() {
+    const WORKING: u64 = 121;
+    const WAITING: u64 = 122;
+    let running = part(WORKING, GOAL, b"Running part", b"worker");
+    let mut waiting = part(WAITING, GOAL, b"Waiting part", b"worker");
+    waiting.chip.phase = c::Phase::Waiting;
+    waiting.chip.details.phase = c::ChipPhase::Waiting { dependencies: list(&[]), more: false, holds: false };
+    let mut page = open(&document(GOAL, GOAL_TITLE, b"goal"));
+    table(&mut page, GOAL, &[running, waiting], &[]);
+    let (tree, _) = tree(&page);
+    let rows = parts(&tree, "Parts · 2".as_bytes());
+    let [running, waiting] = rows.as_ref() else { panic!("both ordinary parts") };
+    for (row, word, light) in [(running, b"running", true), (waiting, b"waiting", false)] {
+        let cells = children(&tree, row);
+        let [_, _, bar, count, state] = cells.as_ref() else { panic!("a five-cell part row") };
+        empty_track(bar, light);
+        assert_eq!(count.styles.as_slice(), [look::FLIGHT_COUNT]);
+        assert!(count.text.is_empty());
+        assert_eq!(subtree_text(&tree, state).as_ref(), word);
+    }
+}
+
+#[test]
+fn a_waiting_pieces_empty_head_track_does_not_sweep() {
+    let mut task = document(GOAL, GOAL_TITLE, b"goal");
+    f::task::phase(&mut task, c::ChipPhase::Waiting { dependencies: list(&[MILESTONE]), more: false, holds: false });
+    let (tree, _) = tree(&open(&task));
+    head(&tree, true);
+    empty_track(head_bar(&tree), false);
+    assert!(has(&tree, "waiting·since 07:54"));
+}
+
+#[test]
+fn a_changes_empty_head_shows_only_its_facts_line() {
+    let mut task = document(GOAL, GOAL_TITLE, b"change");
+    task.chip.executor = FORGE_CHANGE;
+    let (tree, _) = tree(&open(&task));
+    head(&tree, false);
+    assert!(has(&tree, "running·since 07:54"));
 }
 
 #[test]
@@ -725,9 +898,10 @@ fn an_ended_land_keeps_the_commit_but_not_its_live_controls() {
     ways(&mut page, &[b"land"], 0, b"Land:", Some(b"one change, landed once its checks pass."));
     timeline::land(&mut page);
     let (tree, bindings) = tree(&page);
-    head(&tree, false);
+    head(&tree, true);
+    empty_track(head_bar(&tree), false);
     assert_eq!(one(&tree, look::PIECE_ACTS, Role::Slot).size, 1);
-    for style in [look::PIECE_TELL, look::PIECE_NEED, look::FLIGHT_ROWS, look::PIECE_PROGRESS] {
+    for style in [look::PIECE_TELL, look::PIECE_NEED, look::FLIGHT_ROWS] {
         assert!(styled(&tree, style).is_empty());
     }
     let facts = one(&tree, look::PIECE_FACTS, Role::Paragraph);
@@ -749,7 +923,8 @@ fn a_new_piece_uses_the_way_offer_and_task_bindings() {
     let mut task = document(timeline::NEW, b"Start with an area", WAY);
     let mut page = open(&task);
     let (unoffered, _) = tree(&page);
-    head(&unoffered, false);
+    head(&unoffered, true);
+    empty_track(head_bar(&unoffered), true);
     assert_eq!(
         classes(one(&unoffered, look::FLIGHT_TAG, Role::Text)).as_ref(),
         ["temper-flight-tag".as_bytes(), "temper-flight-way-other".as_bytes()]
@@ -764,7 +939,7 @@ fn a_new_piece_uses_the_way_offer_and_task_bindings() {
         ["temper-flight-tag".as_bytes(), "temper-flight-way-2".as_bytes()]
     );
     assert!(has(&shown, "Getting started: reading what was asked."));
-    assert!(has(&shown, "planning·since 07:54"));
+    assert!(has(&shown, "running·since 07:54"));
     assert!(has(&shown, "Check by area. Details"));
     assert!(styled(&shown, look::PIECE_NEED).is_empty());
     let acts = children(&shown, one(&shown, look::PIECE_ACTS, Role::Slot));

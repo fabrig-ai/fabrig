@@ -39,7 +39,7 @@ pub(super) const LEDE: &str = "csv-export is two of three tasks in; one waits on
 const BRIEF_POINTS: [&[u8]; 2] = [SENTENCE.as_bytes(), LEDE.as_bytes()];
 pub(super) const BYLINE: &str = "Written by the status agent at 07:42";
 const LONG_POINT: &str = "Project URLs now use names, and you can choose how work runs in each project without changing the address or losing the conversation you already opened.";
-const LAST_POINT: &str = "The Whiteboard walkthrough is waiting for its prelude.";
+const LAST_POINT: &str = "The Whiteboard walkthrough is ready to begin.";
 const FOUR_POINTS: [&[u8]; 4] = [SENTENCE.as_bytes(), LEDE.as_bytes(), LONG_POINT.as_bytes(), LAST_POINT.as_bytes()];
 const THIRD_PROJECT: u32 = 3;
 
@@ -69,7 +69,14 @@ fn status(brief: bool, points: &[&[u8]]) -> w::ProjectStatus {
         unpaid: false,
         brief: if brief {
             Some({
-                w::StatusBrief { points: items, purposes: List::with_capacity(0), at: BRIEF_AT, landed: 3, main: 0 }
+                w::StatusBrief {
+                    points: items,
+                    purposes: List::with_capacity(0),
+                    at: BRIEF_AT,
+                    landed: 3,
+                    main: 0,
+                    tones: List::with_capacity(0),
+                }
             })
         } else {
             None
@@ -206,11 +213,11 @@ fn home_team(
     read_home(brief, chats, work, needs, playground, address, points, me(third_project), team, None).0
 }
 
-// A start fixture sees each delivery separately and can hold the project's findings.
+// A start fixture sees each delivery separately and can hold one of the start's reads.
 struct Loading {
     staged: Option<Staged>,
-    hold_findings: bool,
-    findings: Option<Up>,
+    holding: Option<LoadRead>,
+    held: Option<Up>,
     project_inbox: Option<skein_lib::Token>,
 }
 struct Staged {
@@ -219,6 +226,10 @@ struct Staged {
     last: LoadRead,
 }
 impl Loading {
+    fn holding(holding: Option<LoadRead>) -> Self {
+        Self { staged: None, holding, held: None, project_inbox: None }
+    }
+
     fn frame_after(&mut self, root: &Domain, kind: LoadRead) {
         if let Some(staged) = &mut self.staged {
             frame_at(&mut staged.view, &mut staged.tui, root, NOW);
@@ -313,6 +324,7 @@ fn next_read(out: &mut Queue<Request>, staged: bool) -> Option<Request> {
 
 struct HomeWatches {
     rail: Option<skein_lib::Token>,
+    live_chats: Option<skein_lib::Token>,
     work: Option<skein_lib::Token>,
     ended: Option<skein_lib::Token>,
     delegate: Option<skein_lib::Token>,
@@ -384,7 +396,7 @@ fn read_home(
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
     }
-    let mut watches = HomeWatches { rail: None, work: None, ended: None, delegate: None };
+    let mut watches = HomeWatches { rail: None, live_chats: None, work: None, ended: None, delegate: None };
     while let Some(request) = next_read(&mut out, loading.is_some()) {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let kind = if loading.is_some() { load_read(&down) } else { LoadRead::Other };
@@ -436,6 +448,9 @@ fn read_home(
                     watches.work = Some(watch);
                     work
                 } else {
+                    if query.requester == Some(c::Requester::Person(PARTY)) && query.project == Some(PROJECT) {
+                        watches.live_chats = Some(watch);
+                    }
                     chats
                 };
                 for row in source {
@@ -620,10 +635,9 @@ fn read_home(
             | Down::Read { .. } => continue,
         };
         if let Some(loading) = &mut loading
-            && loading.hold_findings
-            && kind == LoadRead::Findings
+            && loading.holding == Some(kind)
         {
-            assert!(loading.findings.replace(up).is_none(), "one findings document is held back");
+            assert!(loading.held.replace(up).is_none(), "one document is held back");
             continue;
         }
         append(&mut out, client(&mut root, jig_client::Event::Up { up }));
@@ -754,7 +768,7 @@ fn start_home(loading: &mut Loading) -> Domain {
     .0
 }
 fn all_start_reads() -> Domain {
-    start_home(&mut Loading { staged: None, hold_findings: false, findings: None, project_inbox: None })
+    start_home(&mut Loading::holding(None))
 }
 
 #[expect(clippy::disallowed_methods, reason = "the frame print is validated UTF-8 for its row assertions")]
@@ -764,7 +778,7 @@ fn only_reading(view: &crate::View, root: &Domain, tui: &Tui, at: Wall, kind: Lo
     assert_eq!(body(tree).as_slice(), &[Box::from(READING.as_bytes())], "after {kind:?}");
     let reading = f::find(tree, Role::Paragraph, READING.as_bytes());
     assert_eq!(reading.styles.as_slice(), &[look::HINT]);
-    assert!(launchpad::read(root, tui, view.words(), at).rows().is_empty());
+    assert!(launchpad::read(root, tui, view.words(), at, &mut launchpad::FirstShown::new()).rows().is_empty());
     assert!(crate::arrow(view, crate::Arrow::Up).is_none());
     assert!(crate::arrow(view, crate::Arrow::Tab).is_none());
     assert_eq!(view.tab(), None);
@@ -784,9 +798,7 @@ fn only_reading(view: &crate::View, root: &Domain, tui: &Tui, at: Wall, kind: Lo
 fn the_start_draws_tabs_after_its_last_answer() {
     let mut loading = Loading {
         staged: Some(Staged { view: f::view(), tui: live_at(NOW), last: LoadRead::Other }),
-        hold_findings: false,
-        findings: None,
-        project_inbox: None,
+        ..Loading::holding(None)
     };
     let root = start_home(&mut loading);
     assert!(root.pages().launchpad_status_tab().is_none());
@@ -802,7 +814,7 @@ fn the_start_draws_tabs_after_its_last_answer() {
 
 #[test]
 fn the_start_draws_at_its_bound_then_takes_late_reads() {
-    let mut loading = Loading { staged: None, hold_findings: true, findings: None, project_inbox: None };
+    let mut loading = Loading::holding(Some(LoadRead::Findings));
     let mut root = start_home(&mut loading);
     let mut tui = live_at(NOW);
     let mut view = f::view();
@@ -817,20 +829,66 @@ fn the_start_draws_at_its_bound_then_takes_late_reads() {
     frame_at(&mut view, &mut tui, &root, bound);
     let partial = body(view.tree());
     assert!(skein_lib::bytes::find(need_row_words(&partial, b"Prover"), b"tests").is_none());
-    f::client(&mut root, jig_client::Event::Up { up: loading.findings.take().expect("findings read") });
+    f::client(&mut root, jig_client::Event::Up { up: loading.held.take().expect("findings read") });
     frame_at(&mut view, &mut tui, &root, bound);
     let complete = body(view.tree());
     assert!(skein_lib::bytes::find(need_row_words(&complete, b"Prover"), b"tests").is_some());
 }
 
+fn start_parts() -> [(d::pages::launchpad::Part, LoadRead); 3] {
+    use d::pages::launchpad::Part;
+    [(Part::Chats, LoadRead::Chats), (Part::Needs, LoadRead::Approvals), (Part::Team, LoadRead::Findings)]
+}
+
+fn held_part(read: LoadRead) -> (Domain, Up) {
+    let mut loading = Loading::holding(Some(read));
+    let root = start_home(&mut loading);
+    (root, loading.held.expect("the part's last delivery"))
+}
+
+#[test]
+fn only_the_held_launchpad_part_is_out() {
+    use d::pages::launchpad::{ReadState, read_state};
+    for (held, read) in start_parts() {
+        let (root, _) = held_part(read);
+        for (part, _) in start_parts() {
+            let expected = if part == held { ReadState::Out } else { ReadState::Answered };
+            assert_eq!(read_state(&root, PROJECT, part), expected, "held {held:?}, read {part:?}");
+        }
+    }
+}
+
+#[test]
+fn the_held_parts_late_value_finishes_the_start() {
+    use d::pages::launchpad::{ReadState, answered, read_state};
+    for (part, read) in start_parts() {
+        let (mut root, up) = held_part(read);
+        f::client(&mut root, jig_client::Event::Up { up });
+        assert_eq!(read_state(&root, PROJECT, part), ReadState::Answered, "{part:?}");
+        assert!(answered(&root, PROJECT), "{part:?}");
+    }
+}
+
+#[test]
+fn a_refused_part_does_not_finish_the_start() {
+    use d::pages::launchpad::{ReadState, answered, read_state};
+    for (part, read) in start_parts() {
+        let (mut root, held) = held_part(read);
+        let (Up::Watched { watch, .. } | Up::FamilyDelivered { watch, .. }) = held else {
+            panic!("a watched part's delivery")
+        };
+        let up = Up::WatchEnded { watch, end: c::WatchEnd::NotAllowed };
+        f::client(&mut root, jig_client::Event::Up { up });
+        assert_eq!(read_state(&root, PROJECT, part), ReadState::Failed, "{part:?}");
+        assert!(!answered(&root, PROJECT), "{part:?}");
+    }
+}
+
 #[test]
 fn returning_to_home_never_restarts_the_wait() {
     for end in [NOW, later(NOW, START_BOUND)] {
-        let mut root = if end == NOW {
-            all_start_reads()
-        } else {
-            start_home(&mut Loading { staged: None, hold_findings: true, findings: None, project_inbox: None })
-        };
+        let mut root =
+            if end == NOW { all_start_reads() } else { start_home(&mut Loading::holding(Some(LoadRead::Findings))) };
         let mut tui = live_at(NOW);
         let mut view = f::view();
         frame_at(&mut view, &mut tui, &root, end);
@@ -1181,7 +1239,7 @@ fn status_words_and_openers_follow_the_ended_work_rows() {
         assert!(crate::focus(&view).is_none());
         assert!(crate::arrow(&view, crate::Arrow::Open).is_none());
         assert!(crate::arrow(&view, crate::Arrow::Web).is_none());
-        assert!(crate::command_for_input(&root, &tui, view.words(), b"/open").is_none());
+        assert!(crate::command_for_input(&root, &tui, view.words(), b"/web").is_none());
     }
 }
 
@@ -1222,7 +1280,7 @@ fn status_show_more_is_reachable_in_a_small_body_even_without_pieces() {
             Some(crate::Event::Act { act: d::pages::Act::MoreEndedWork { project: PROJECT } })
         );
         assert!(crate::arrow(&view, crate::Arrow::Web).is_none());
-        assert!(crate::command_for_input(&root, &tui, view.words(), b"/open").is_none());
+        assert!(crate::command_for_input(&root, &tui, view.words(), b"/web").is_none());
     }
 }
 
@@ -1386,7 +1444,10 @@ fn waiting_on(mut row: c::TaskLine, count: u32) -> c::TaskLine {
 }
 
 fn delegating_home(count: u32) -> (Domain, HomeWatches) {
-    let chat = waiting_on(line(CHAT, ASKING_TITLE, BRIEF_AT, false), count);
+    chat_row_home(waiting_on(words_waiting_chat(BRIEF_AT), count))
+}
+
+fn chat_row_home(chat: c::TaskLine) -> (Domain, HomeWatches) {
     read_home(
         Some(false),
         &[chat],
@@ -1401,18 +1462,186 @@ fn delegating_home(count: u32) -> (Domain, HomeWatches) {
     )
 }
 
-fn deliver_delegate(root: &mut Domain, watch: skein_lib::Token, mut delegate: c::TaskLine) {
-    delegate.requester = c::Requester::Task(CHAT);
+fn deliver_line(root: &mut Domain, watch: skein_lib::Token, row: c::TaskLine, more: bool) {
     let up = Up::Watched {
         watch,
         event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
             live_tail: None,
             ended_mark: 0,
-            rows: List::from_boxed(Box::new([delegate])),
-            more: false,
+            rows: List::from_boxed(Box::new([row])),
+            more,
         }))),
     };
     f::client(root, jig_client::Event::Up { up });
+}
+
+fn deliver_delegate(root: &mut Domain, watch: skein_lib::Token, mut delegate: c::TaskLine) {
+    delegate.requester = c::Requester::Task(CHAT);
+    deliver_line(root, watch, delegate, false);
+}
+
+const WAITING_WORDS: &[u8] = b"waiting on your words";
+const WORKING_WORDS: &[u8] = "✦ Working".as_bytes();
+const RUN_ATTEMPT: u64 = 1;
+
+fn words_waiting_chat(at: u64) -> c::TaskLine {
+    let mut row = line(CHAT, ASKING_TITLE, at, false);
+    row.requester = c::Requester::Person(PARTY);
+    row.waits_on = c::WaitsOn::News;
+    row.chip.details.details.live_delegates = 0;
+    row.chip.details.details.wake.words = c::WakeRule::Immediate;
+    row
+}
+
+fn working_chat() -> c::TaskLine {
+    let mut row = words_waiting_chat(BRIEF_AT);
+    row.waits_on = c::WaitsOn::Nothing;
+    row.chip.phase = c::Phase::Running;
+    row.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: RUN_ATTEMPT });
+    row.chip.details.details.observation = None;
+    row
+}
+
+struct RunTransition {
+    before: c::TaskLine,
+    after: c::TaskLine,
+    phase: c::PhaseClass,
+    words: &'static [u8],
+    paint: skein_ui::Style,
+}
+
+fn run_transitions() -> [RunTransition; 2] {
+    let waiting = words_waiting_chat(BRIEF_AT);
+    let working = working_chat();
+    [
+        RunTransition {
+            before: waiting.clone(),
+            after: working.clone(),
+            phase: c::PhaseClass::Working,
+            words: WORKING_WORDS,
+            paint: look::CHAT_WORKING,
+        },
+        RunTransition {
+            before: working,
+            after: waiting,
+            phase: c::PhaseClass::Waiting,
+            words: WAITING_WORDS,
+            paint: look::CHAT_IDLE,
+        },
+    ]
+}
+
+#[test]
+fn standing_chat_rows_follow_the_run_and_its_end() {
+    for RunTransition { before, after, words, paint, .. } in run_transitions() {
+        let (mut root, watches) = chat_row_home(before);
+        deliver_line(&mut root, watches.live_chats.unwrap(), after, false);
+        assert_eq!(span_style(build(&root, &on(Tab::Chats)).tree(), words), paint);
+    }
+}
+
+fn go(root: &mut Domain, address: Address) -> Queue<Request> {
+    f::event(root, Event::Went { place: d::Place::Address(address) })
+}
+
+fn chat_document_watch(out: &Queue<Request>) -> skein_lib::Token {
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: CHAT }), .. },
+                },
+        } = request
+        {
+            return *watch;
+        }
+    }
+    panic!("the chat watches its document")
+}
+
+fn deliver_chat_document(root: &mut Domain, watch: skein_lib::Token, row: &c::TaskLine) {
+    let mut task = task_document();
+    task.chip = row.chip.clone();
+    task.project = row.project;
+    task.requester = row.requester;
+    task.result = None;
+    task.flags.conversation = true;
+    task.wake = row.chip.details.details.wake;
+    task.waits_on = row.waits_on.clone();
+    let up = Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))) };
+    f::client(root, jig_client::Event::Up { up });
+}
+
+fn task_page_read(out: &Queue<Request>, phase: c::PhaseClass) -> skein_lib::Token {
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, .. }) },
+                },
+        } = request
+            && query.phase == Some(phase)
+            && query.requester == Some(c::Requester::Person(PARTY))
+        {
+            return *read;
+        }
+    }
+    panic!("the kept Chats list reads its {phase:?} page: {out:?}")
+}
+
+fn finish_chat_walk(root: &mut Domain, mut out: Queue<Request>, row: c::TaskLine, phase: c::PhaseClass) {
+    for reading in [c::PhaseClass::Working, c::PhaseClass::Waiting, c::PhaseClass::Held, c::PhaseClass::Closing] {
+        let read = task_page_read(&out, reading);
+        let live = if reading == phase { List::from_boxed(Box::new([row.clone()])) } else { List::with_capacity(0) };
+        let page = c::TaskPage { ended_mark: 0, live, live_after: None, ended: c::EndedGroup::None };
+        let up = Up::ReadDone {
+            read,
+            result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(page)))),
+        };
+        out = f::client(root, jig_client::Event::Up { up });
+    }
+}
+
+#[test]
+fn kept_chat_rows_follow_the_run_and_its_end() {
+    for RunTransition { before, after, phase, words, paint } in run_transitions() {
+        let (mut root, watches) = chat_row_home(before.clone());
+        let task = chat_document_watch(&go(&mut root, Address::Chat { task: CHAT }));
+        deliver_chat_document(&mut root, task, &before);
+        deliver_line(&mut root, watches.live_chats.unwrap(), after.clone(), true);
+        let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits: f::limits() };
+        let mut out = Queue::uncapped();
+        d::fire(&mut root, &env, &mut out);
+        deliver_chat_document(&mut root, task, &after);
+        finish_chat_walk(&mut root, out, after, phase);
+        go(&mut root, Address::Home { project: PROJECT });
+        assert_eq!(span_style(build(&root, &on(Tab::Chats)).tree(), words), paint);
+    }
+}
+
+#[test]
+fn a_chat_row_stops_waiting_for_its_ended_delegate() {
+    let (mut root, watches) = delegating_home(ONE_DELEGATE);
+    let goal = piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT);
+    deliver_delegate(&mut root, watches.delegate.unwrap(), goal);
+    let tui = on(Tab::Chats);
+    let before = build(&root, &tui);
+    deliver_line(&mut root, watches.live_chats.unwrap(), words_waiting_chat(BRIEF_AT), false);
+    let after = build(&root, &tui);
+    assert_eq!(span_style(before.tree(), b"waiting on a goal"), look::CHAT_IDLE);
+    assert_eq!(span_style(after.tree(), WAITING_WORDS), look::CHAT_IDLE);
+}
+
+#[test]
+fn a_chat_rows_time_moves_with_its_last_activity() {
+    const AT_2300_47: u64 = 23 * 60 * MINUTE + Duration::from_secs(47).as_nanos();
+    const AFTER: Wall = Wall::from_nanos((23 * 60 + 1) * MINUTE);
+    let (mut root, watches) = chat_row_home(words_waiting_chat(BRIEF_AT));
+    deliver_line(&mut root, watches.live_chats.unwrap(), words_waiting_chat(AT_2300_47), false);
+    let mut view = f::view();
+    frame_at(&mut view, &mut on(Tab::Chats), &root, AFTER);
+    let rows = item_lines(&view);
+    assert!(rows.get(0).unwrap().ends_with(b"today 23:00"), "{rows:?}");
 }
 
 #[test]
@@ -1435,11 +1664,24 @@ fn chats_word_a_lone_delegate_by_its_tag() {
 
 #[test]
 fn chats_show_the_count_without_a_lone_delegate_answer() {
-    for (count, expected) in [(ONE_DELEGATE, b"waiting on 1".as_slice()), (THREE_DELEGATES, b"waiting on 3")] {
+    for (count, expected) in [(ONE_DELEGATE, b"waiting on a delegate".as_slice()), (THREE_DELEGATES, b"waiting on 3")] {
         let (root, _) = delegating_home(count);
         let view = build(&root, &on(Tab::Chats));
         assert_eq!(span_style(view.tree(), expected), look::CHAT_IDLE);
     }
+}
+
+#[test]
+fn a_chat_row_names_its_delegate_when_the_watch_answers() {
+    let (mut root, watches) = delegating_home(ONE_DELEGATE);
+    let tui = on(Tab::Chats);
+    let pending = build(&root, &tui);
+    assert_eq!(span_style(pending.tree(), b"waiting on a delegate"), look::CHAT_IDLE);
+
+    let goal = piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT);
+    deliver_delegate(&mut root, watches.delegate.expect("lone delegate watch"), goal);
+    let answered = build(&root, &tui);
+    assert_eq!(span_style(answered.tree(), b"waiting on a goal"), look::CHAT_IDLE);
 }
 
 #[test]
@@ -1631,21 +1873,22 @@ fn rename_and_its_help_are_offered_only_on_picked_chat_rows() {
 }
 
 #[test]
-fn close_follows_open_before_web_and_tell() {
+fn close_follows_rename_before_sign_in() {
     use crate::{Own, Row};
     let mut root = close_rows(0);
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
     tui.step(Told::Stage { stage: crate::BoxStage::Running, at: NOW });
+    tui.step(super::front::printed_link());
     pick(&mut tui, Some(Row::Chat { task: CHAT }), false);
     slash_words(&mut root);
     let view = build(&root, &tui);
-    let expected = [b"/open".as_slice(), b"/rename", b"/close", b"/web", b"/theme"];
+    let expected = [b"/web".as_slice(), b"/rename", b"/close", b"/sign-in", b"/theme"];
     let mut own = List::with_capacity(u32::try_from(expected.len()).unwrap());
     for node in view.tree().nodes() {
         if node.role == Role::MenuItem
             && let Some(name) = node.name.as_deref()
-            && (!own.is_empty() || name == b"/open")
+            && (!own.is_empty() || name == b"/web")
         {
             own.push(name).unwrap();
             if usize::try_from(own.len()).unwrap() == expected.len() {
@@ -1908,14 +2151,14 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "brief and need",
             SurfacePage::Home { brief: true, needs: true },
-            &[Own::Ask, Own::Project, Own::Open, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Web, Own::Theme][..],
         ),
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Ask, Own::Project, Own::Open, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Web, Own::Theme][..],
         ),
-        ("chat", SurfacePage::Chat, &[Own::Open, Own::Theme][..]),
+        ("chat", SurfacePage::Chat, &[Own::Web, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
         ("signed out", SurfacePage::SignedOut, &[Own::Theme][..]),
     ] {
@@ -1966,7 +2209,8 @@ fn needs_age_and_overdue_stay_whole_when_the_words_are_cut() {
 fn the_tab_band_sits_under_the_header_and_above_the_body() {
     let root = home(None, &[]);
     for section in [true, false] {
-        let mut part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
+        let mut part =
+            launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW, &mut launchpad::FirstShown::new());
         if !section {
             part.project = None;
             part.tab = None;
@@ -2113,7 +2357,7 @@ fn brief_wraps_every_point_beneath_its_own_words() {
         "  • csv-export is two of three tasks in; one waits on you.",
         "  • Project URLs now use names, and you can choose how work runs in each project without changing",
         "    the address or losing the conversation you already opened.",
-        "  • The Whiteboard walkthrough is waiting for its prelude.",
+        "  • The Whiteboard walkthrough is ready to begin.",
     ]
     .into_iter()
     .enumerate()
@@ -2219,19 +2463,17 @@ fn project_needs(local: bool, third: bool) -> List<c::InboxEntry> {
     needs
 }
 
+fn read_needs_home(
+    project: u32,
+    rows: &List<c::InboxEntry>,
+    third: bool,
+    loading: Option<&mut Loading>,
+) -> (Domain, HomeWatches) {
+    read_home(Some(true), &[], &[], rows, None, Address::Home { project }, &BRIEF_POINTS, me(third), None, loading)
+}
+
 fn needs_home(local: bool, third: bool) -> (Domain, skein_lib::Token) {
-    let (root, watches) = read_home(
-        Some(true),
-        &[],
-        &[],
-        &project_needs(local, third),
-        None,
-        Address::Home { project: PROJECT },
-        &BRIEF_POINTS,
-        me(third),
-        None,
-        None,
-    );
+    let (root, watches) = read_needs_home(PROJECT, &project_needs(local, third), third, None);
     (root, watches.rail.expect("party-wide watch"))
 }
 
@@ -2285,10 +2527,10 @@ fn project_list_watch(out: &Queue<Request>, subject: &Watchable) -> Option<skein
     None
 }
 
-#[expect(clippy::manual_find, reason = "find Demo by its menu item role and name without a closure")]
-fn demo_item(view: &crate::View) -> Option<&skein_ui::Node> {
+#[expect(clippy::manual_find, reason = "find the project by its menu item role and name without a closure")]
+fn project_item<'a>(view: &'a crate::View, name: &[u8]) -> Option<&'a skein_ui::Node> {
     for node in view.tree().nodes() {
-        if node.role == Role::MenuItem && node.name.as_deref() == Some(b"/project Demo".as_slice()) {
+        if node.role == Role::MenuItem && node.name.as_deref() == Some(name) {
             return Some(node);
         }
     }
@@ -2312,7 +2554,7 @@ fn project_picker_words_join_needs_and_dated_activity() {
         let root = project_list_home(needs, activity);
         let mut view = f::view();
         crate::build(&mut view, &Tui::new(f::ADDRESS), &root, SATURDAY, &mut Queue::uncapped());
-        let demo = demo_item(&view).expect("Demo's picker item");
+        let demo = project_item(&view, b"/project Demo").expect("Demo's picker item");
         assert_eq!(demo.description.as_deref().unwrap_or_default(), expected.as_bytes(), "{expected}");
     }
 }
@@ -2352,8 +2594,67 @@ fn the_other_needs_line_sums_projects_and_marks_cut_counts() {
 }
 
 #[test]
+fn the_picker_and_other_projects_use_the_cut_standing_count() {
+    let rows = project_needs(true, false);
+    let (mut root, watches) = read_needs_home(OTHER_PROJECT, &rows, false, None);
+    // The standing window has three rows; the next one is outside it.
+    let total = rows.len().checked_add(1).unwrap();
+    deliver_cut_needs(&mut root, watches.rail.expect("standing inbox"), rows, total);
+    let tui = on(Tab::Needs);
+    let view = build(&root, &tui);
+    assert_eq!(body(view.tree()).last().unwrap().as_ref(), "  Also 1+ in Hello · /project Hello".as_bytes());
+
+    chat_words(&mut root, b"/project ");
+    let view = build(&root, &tui);
+    let hello = project_item(&view, b"/project Hello").expect("Hello's picker item");
+    assert_eq!(hello.description.as_deref(), Some(b"1+ need you".as_slice()));
+}
+
+fn deliver_cut_needs(root: &mut Domain, watch: skein_lib::Token, rows: List<c::InboxEntry>, total: u32) {
+    let document =
+        temper_fixtures::client_documents::inbox(rows, total, c::Count { value: 0, limited: false }, 0, true);
+    f::client(root, jig_client::Event::Up { up: temper_fixtures::client_documents::inbox_delivery(watch, document) });
+}
+
+#[test]
+fn the_tab_and_quiet_line_use_the_home_count() {
+    // With the hold in Hello, two of its three rows are in the standing window.
+    const HELLO_TOTAL: u32 = 3;
+    const PARTY_TOTAL: u32 = HELLO_TOTAL + 1; // shop's question.
+    let mut loading = Loading::holding(None);
+    let mut rows = project_needs(true, false);
+    for row in rows.iter_mut() {
+        if row.card_key() == c::ObjectKey::Escalation(SHOP_HOLD) {
+            row.project = Some(PROJECT);
+        }
+    }
+    let (mut root, watches) = read_needs_home(PROJECT, &rows, false, Some(&mut loading));
+    let local = matching_needs(&rows, Some(PROJECT));
+    deliver_cut_needs(&mut root, watches.rail.expect("standing inbox"), rows, PARTY_TOTAL);
+    deliver_cut_needs(&mut root, loading.project_inbox.expect("project inbox"), local, HELLO_TOTAL);
+    let facts = d::pages::rail::facts(&root, PROJECT, NOW);
+    assert_eq!((facts.needs, facts.needs_cut), (HELLO_TOTAL, false));
+    let view = build(&root, &on(Tab::Needs));
+    let tree = view.tree();
+    assert_eq!(f::find(tree, Role::Text, b" 3").styles.as_slice(), &[look::TAB_COUNT]);
+    assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), "3 need you · Tab".as_bytes());
+}
+
+#[test]
+fn the_empty_sentence_uses_the_rails_uncut_count() {
+    // The local inbox is known and empty; the approvals watch signals more rows.
+    const APPROVALS_OFF_WINDOW: u32 = 1;
+    let (mut root, standing) = needs_home(false, false);
+    temper_client_view_kit::needs::approvals(&mut root, &[], APPROVALS_OFF_WINDOW);
+    refuse_inbox(&mut root, standing);
+    let view = build(&root, &on(Tab::Needs));
+    assert_eq!(body(view.tree()).get(0).unwrap().as_ref(), b"Nothing needs you.");
+}
+
+#[test]
 fn other_projects_alone_do_not_add_a_local_need() {
-    let (root, _) = needs_home(false, false);
+    let (mut root, _) = needs_home(false, false);
+    temper_client_view_kit::needs::approvals(&mut root, &[], 0);
     let tui = on(Tab::Needs);
     let view = build(&root, &tui);
     let lines = body(view.tree());
@@ -2449,11 +2750,26 @@ fn a_launchpad_budget_hold_changes_from_money_to_an_ordinary_mark() {
     }
 }
 
+fn refuse_inbox(root: &mut Domain, watch: skein_lib::Token) {
+    f::client(
+        root,
+        jig_client::Event::Up {
+            up: Up::Watched {
+                watch,
+                event: c::WatchEvent::TooLarge {
+                    refused: jig_client::TooLarge { field: "Charter.alternatives", bound: 16 },
+                    digest: Some([1; 32]),
+                },
+            },
+        },
+    );
+}
+
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test checks adjacent lines on the terminal screen")]
 fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
     use skein_ui_screen::{Focus, Frame, Size, render};
-    let mut loading = Loading { staged: None, hold_findings: false, findings: None, project_inbox: None };
+    let mut loading = Loading::holding(None);
     let rows = project_needs(true, false);
     let (mut root, watches) = read_home(
         Some(true),
@@ -2477,18 +2793,7 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
     };
     assert!(str::from_utf8(&print(&build(&root, &tui))).unwrap().contains("comma or semicolon?"));
     for watch in [watch, watches.rail.expect("standing inbox watch")] {
-        f::client(
-            &mut root,
-            jig_client::Event::Up {
-                up: Up::Watched {
-                    watch,
-                    event: c::WatchEvent::TooLarge {
-                        refused: jig_client::TooLarge { field: "Charter.alternatives", bound: 16 },
-                        digest: Some([1; 32]),
-                    },
-                },
-            },
-        );
+        refuse_inbox(&mut root, watch);
     }
     let printed = print(&build(&root, &tui));
     let frame = str::from_utf8(&printed).unwrap();
@@ -2503,6 +2808,7 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
     }
     assert!(!frame.contains("comma or semicolon?"));
     assert!(!frame.contains("1 need you"));
+    assert!(!frame.contains("Couldn't read what needs you."), "{frame}");
     let mut document = inbox();
     document.needs = matching_needs(&rows, Some(PROJECT));
     document.cached_needs = document.needs.len();

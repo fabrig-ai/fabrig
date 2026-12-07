@@ -405,6 +405,7 @@ fn state_attribute(e: &mut Element, role: Role, bound: bool, state: State) {
 
 fn text_run(e: &mut Element, run: &TextRun) {
     let tag = match run.run {
+        Run::ValueText => return,
         Run::Plain => None,
         Run::Emphasis => Some("em"),
         Run::Strong => Some("strong"),

@@ -465,7 +465,8 @@ impl Task {
                 }
             }
             Act::Older | Act::Newer | Act::Latest | Act::ShowProcess { .. } => {}
-            Act::ChangeProposal { .. }
+            Act::UploadFiles
+            | Act::ChangeProposal { .. }
             | Act::Amend
             | Act::AmendWords { .. }
             | Act::AmendTracked
@@ -687,6 +688,7 @@ impl Task {
             | Act::ChangeProposal { .. }
             | Act::MessageWords { .. }
             | Act::Send
+            | Act::UploadFiles
             | Act::LeaveTalk
             | Act::Pause
             | Act::Resume

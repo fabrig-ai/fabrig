@@ -9,7 +9,7 @@
   chosen from a checkout; approval between hosts and managing sign-ins;
   all await the user's refinement, and `../client/README.md`, section 5
   defers them. The needs walked from the launchpad, from a need's row,
-  and `/open`, the hand-off to the web, are `../client/tui/pages/README.md`,
+  and `/web`, the hand-off to the web, are `../client/tui/pages/README.md`,
   as `surfaces.md`, 11.1 and 11.4 take them into v0.1.0. `tui.md`, section 3's launchpad, a chat read as the browser's chat
   terminal reads it, and the terminal's commands are
   `../client/tui/host.md`, 1 and `../client/tui/pages/README.md` and `../client/tui/theme.md` and `../client/tui/README.md`, 4, with what they leave out in its
@@ -145,7 +145,7 @@
     "temper" and its build, then the place, "temper box · a whole
     deployment on this machine" in front, and names no project, where
     the draft frames a header with the project and the deployment
-    (`../client/tui/pages/README.md`, 3); what it held is the
+    (`../client/tui/pages/header.md`); what it held is the
     launchpad's first section (`../client/tui/pages/launchpad.md`, 3). A
     box set up before shows a starting screen until the TUI has read
     `me`, the box's start steps on a first run's welcome stand on the

@@ -212,7 +212,11 @@ pub(in crate::engine) fn call(
             let deadline = Wall::from_nanos(env.wall.as_nanos().saturating_add(deadline.as_nanos()));
             let named_tasks = crate::request_context::read(core, &named_tasks);
             let answering = if let Some(question) = answers {
-                Some(requests::Answering { question, asker: question_asker(core, key.task, question) })
+                let (asker, words) = match question_asker(core, key.task, question) {
+                    Some((asker, words)) => (Some(asker), Some(words)),
+                    None => (None, None),
+                };
+                Some(requests::Answering { question, asker, words })
             } else {
                 None
             };
@@ -300,15 +304,23 @@ pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requ
     }))
 }
 
-fn question_asker(core: &Core, chat: u64, question: u64) -> Option<Box<jig_domain_contract::ops::RunContext>> {
+fn question_asker(
+    core: &Core,
+    chat: u64,
+    question: u64,
+) -> Option<(Box<jig_domain_contract::ops::RunContext>, Box<[u8]>)> {
     let row = core.tasks.task(chat)?;
-    let person = core.conversation_requester(row)?;
-    let ticket = core.tasks.question_ticket(chat, question)?;
-    if ticket.asked == chat && ticket.by.is_none() && core.question_person(chat, question) == Some(person) {
-        core.tasks.task_context(ticket.asker)
-    } else {
-        None
+    let ticket = core.tasks.open_question(question)?;
+    if !Core::conversation_may_answer(row, ticket) {
+        return None;
     }
+    let asker = core.tasks.task_context(ticket.asker)?;
+    let words = core.open_question_words(jig_domain_tasks::OpenQuestion {
+        asker: ticket.asker,
+        number: question,
+        line: ticket.line,
+    })?;
+    Some((asker, words.into()))
 }
 
 fn drop_staged(decoded: Decoded, out: &mut Queue<Request>) {

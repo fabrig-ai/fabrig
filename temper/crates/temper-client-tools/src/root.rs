@@ -5,6 +5,7 @@ use jig_client::{Client, Told};
 use skein_lib::{Env, List, Queue, Time};
 use temper_client_domain_forge::owner::Owner;
 use temper_client_protocol_wire::waits;
+use temper_client_tools_attention::amend;
 pub(crate) const DIAGNOSTIC_PREFIX: &[u8] = b"temper ctl";
 pub const RUNNER: Owner = Owner::Runner;
 #[derive(Debug)]
@@ -170,6 +171,11 @@ impl Root {
     #[must_use]
     pub fn change_read_pending(&self) -> bool {
         self.changes.reading()
+    }
+    /// A playground start is now waiting on its row rather than its kept key.
+    #[must_use]
+    pub fn playground_read_pending(&self) -> bool {
+        self.forges.playground_read_pending()
     }
     #[must_use]
     pub fn kept(&self) -> u32 {
@@ -460,7 +466,7 @@ fn drain(
                 }
                 runner::Out::DraftAmendment { called, task } => {
                     let prepared = match runner::acts::me(&root.runner, &root.client) {
-                        Some(me) => crate::amend::prepare(&called.call, &task, me, &env.limits.tools),
+                        Some(me) => amend::prepare(&called.call, &task, me, &env.limits.tools),
                         None => Err(runner::acts::Failed::Fixed(b"signed out")),
                     };
                     runner::acts::prepared(&mut root.runner, &root.client, &tools_env(env), *called, prepared, child);
@@ -688,6 +694,7 @@ pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::making::fire(&mut root.maker, &root.client, env, &mut child);
     crate::change::fire(&mut root.changes, env, &mut child);
     crate::landing::fire(&mut root.landings, env, &mut child);
+    root.files.fire(env.now, &mut child);
     crate::forges::fire(&mut root.forges, &root.client, env, &mut child);
     drain(root, env, &mut client, &mut child, out);
     root.client.reclaim();
@@ -718,6 +725,7 @@ fn deadline(root: &Root) -> Option<Time> {
         .chain(root.maker.next_deadline())
         .chain(root.changes.next_deadline())
         .chain(root.landings.next_deadline())
+        .chain(root.files.next_deadline())
         .chain(root.ways.next_deadline())
         .min()
 }
@@ -730,16 +738,18 @@ mod tests;
 #[derive(Debug)]
 pub struct Parts;
 impl jig::render::Parts for Parts {
-    fn inbox_watch(&self, subject: runner::inbox::Subject) -> Option<jig_client::Watchable> {
-        Some(crate::inbox::watch(subject))
+    fn inbox_watch(&self) -> Option<jig_client::Watchable> {
+        Some(crate::attention::offers_watch())
     }
-    fn inbox_delivery(
-        &self,
-        subject: runner::inbox::Subject,
-        record: &jig_client::Family,
-        inbox: &mut runner::inbox::Inbox,
-    ) -> bool {
-        crate::inbox::delivery(subject, record, inbox)
+    fn inbox_delivery(&self, record: &jig_client::Family, inbox: &mut runner::inbox::Inbox) -> bool {
+        crate::inbox::delivery(record, inbox)
+    }
+    fn inbox_need_parts(&self) -> Option<List<jig_client::contract::PartAsk>> {
+        Some(temper_client_domain_forge::parts::need_asks())
+    }
+    fn card_about(&self, row: &jig_client::contract::InboxEntry) -> Option<(u64, u64)> {
+        let card = temper_client_domain_forge::parts::need(row)?.card?;
+        Some((card.asker, card.question))
     }
     fn inbox_offers_text(&self, inbox: &runner::inbox::Inbox, out: &mut jig::render::Text) {
         crate::inbox::offers_text(inbox, out);
@@ -755,6 +765,9 @@ impl jig::render::Parts for Parts {
     }
     fn recorded_copy_chat(&self, task: &jig_client::contract::Task) -> bool {
         crate::copy::recorded_chat(task)
+    }
+    fn copy_person_delegate(&self, delegate: &jig_client::contract::LiveDelegate) -> bool {
+        temper_client_domain_forge::parts::copy_person_delegate(delegate)
     }
     fn task_details_watch(&self, task: u64) -> Option<jig_client::Watchable> {
         Some(crate::copy::watch(task))
@@ -847,15 +860,16 @@ impl jig::render::Parts for Parts {
     fn phrasebook(&self, text: u32) -> skein_ui::phrases::Phrasebook {
         temper_client_domain_forge::words::phrasebook(text)
     }
-    fn role_grant_words(
+    fn role_words(
         &self,
         text: jig_client::contract::Text,
         ways: &[jig::call::Value],
         may_set: &[jig::call::Value],
         may_tighten: &[jig::call::Value],
+        hears: &[jig::call::Value],
         words_limit: u32,
     ) -> Result<jig_client::contract::Text, runner::acts::Failed> {
-        crate::role_grant::words(text, ways, may_set, may_tighten, words_limit)
+        crate::role_grant::words(text, ways, may_set, may_tighten, hears, words_limit)
     }
     fn release_again_refusal(&self, task: &jig_client::contract::Task) -> Option<&'static [u8]> {
         if task.chip.executor

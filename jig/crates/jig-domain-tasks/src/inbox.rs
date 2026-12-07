@@ -5,7 +5,7 @@ use crate::{
     Hint, Limits, MessageFamily, MessageKind, NewsClass, Party, Phase, QuestionCredit, Refusal, Request, Spoken, Word,
 };
 use alloc::boxed::Box;
-use skein_lib::{Env, List, Queue, ReplyTo, Wall};
+use skein_lib::{Env, List, Queue, ReplyTo};
 
 /// The three ways a whole message enters a bounded inbox (domain/tasks/messages.md, 2).
 #[derive(Clone, Copy)]
@@ -55,6 +55,7 @@ fn merge_key(kind: &MessageKind) -> Option<(u8, u64)> {
         MessageKind::Amendment { .. } => Some((0, 0)),
         MessageKind::Met { .. } | MessageKind::NothingAwaited => Some((2, 0)),
         MessageKind::QuestionOwed => Some((3, 0)),
+        MessageKind::Cadence { .. } => Some((4, 0)),
         MessageKind::FinishRequested { .. }
         | MessageKind::EffectNotMade { .. }
         | MessageKind::Words
@@ -161,7 +162,8 @@ pub(crate) fn prepare_staged(
                 MessageFamily::Hint(
                     Hint::News { class: NewsClass::Kept | NewsClass::Dropped, .. }
                     | Hint::Notice { .. }
-                    | Hint::Timer { .. },
+                    | Hint::Timer { .. }
+                    | Hint::Cadence,
                 )
                 | MessageFamily::Spoken(_)
                 | MessageFamily::Slot(_)
@@ -221,10 +223,11 @@ pub(crate) fn room_replacing_subscription(
     domain: &Domain,
     limits: &Limits,
     task: u64,
+    count: u32,
     bytes: usize,
     replacing: Option<u64>,
 ) -> bool {
-    room_after_disarming(domain, &crate::compound::Staged::new(0), limits, task, 1, bytes, replacing)
+    room_after_disarming(domain, &crate::compound::Staged::new(0), limits, task, count, bytes, replacing)
 }
 
 fn room_after_disarming(
@@ -272,7 +275,9 @@ fn room_after_disarming(
         return false;
     };
     let total_count = total_count.saturating_sub(waiting.extra_count).saturating_sub(waiting.disarmed);
+    let cadence_count = crate::cadence::credit(record.cadence, record.inbox);
     let Some(total_count) = total_count.checked_add(subscription_count) else { return false };
+    let Some(total_count) = total_count.checked_add(cadence_count) else { return false };
     let Some(total_count) = total_count.checked_add(skein_lib::length::usize_of(count)) else {
         return false;
     };
@@ -367,7 +372,8 @@ pub(crate) struct MessagePlan {
     pub(crate) answer: Option<Answering>,
     pub(crate) asked_by: Option<u64>,
     pub(crate) notice: Option<NoticeChange>,
-    pub(crate) held_until: Option<Wall>,
+    pub(crate) answering_person: Option<u64>,
+    pub(crate) relays: Option<jig_domain_contract::procedures::RelayedQuestion>,
 }
 
 #[derive(Clone, Copy)]
@@ -660,7 +666,7 @@ fn check(
             None => None,
         },
     };
-    Ok(MessagePlan { number, prepared, answer, asked_by, notice, held_until: None })
+    Ok(MessagePlan { number, prepared, answer, asked_by, notice, answering_person: None, relays: None })
 }
 
 pub(crate) fn apply_message(
@@ -669,12 +675,8 @@ pub(crate) fn apply_message(
     plan: MessagePlan,
     out: &mut Queue<Request>,
 ) -> (u64, Word) {
-    let MessagePlan { number, prepared, answer, asked_by, notice, held_until } = plan;
+    let MessagePlan { number, prepared, answer, asked_by, notice, answering_person, relays } = plan;
     let task = task_mut(domain, number).expect("admitted task still live");
-    let held_until = match task.record.phase {
-        Phase::Waiting | Phase::Active(_) if task.record.grace.is_none() => held_until,
-        Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } | Phase::Ended(_) => None,
-    };
     task.record.last_activity = env.wall;
     task.record.last_message = prepared.word.number;
     task.record.inbox = prepared.inbox;
@@ -693,11 +695,6 @@ pub(crate) fn apply_message(
         );
     }
     crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);
-    if let Some(until) = held_until {
-        let line = task.record.question_lines.first_mut().expect("admitted held question position");
-        assert_eq!(line.message, prepared.word.number, "newest unanswered question first");
-        line.held_until = Some(until);
-    }
     if let Some(answer) = answer {
         let mut selected = None;
         let mut credits = List::with_capacity(env.limits.inbox_messages);
@@ -716,12 +713,9 @@ pub(crate) fn apply_message(
     } else {
         crate::context::messaged(domain, number, &prepared.word, out);
     }
-    if let Some(until) = held_until {
-        crate::questions::holds::arm(&mut domain.question_hold_alarms, env, (number, prepared.word.number), until);
-    }
     publish(domain, env, number, out);
     if let Some(source) = asked_by {
-        let credit = question_credit(domain, source, number, &prepared.word);
+        let credit = question_credit(domain, source, number, &prepared.word, answering_person);
         let source_row = task_mut(domain, source).expect("referenced questioner remains live");
         source_row.record.asked_requester |= source_row.record.requester == credit.addressed();
         crate::activity::append(
@@ -745,9 +739,19 @@ pub(crate) fn apply_message(
         let kept = crate::run::ends::kept(domain, source);
         let row = &mut task_mut(domain, source).expect("referenced questioner remains live").record;
         row.phase = kept.amended(row.executor(), row.phase.clone());
+        if let Some(relays) = relays {
+            domain.link_question(
+                source,
+                relays.asker,
+                relays.question,
+                crate::AskedAbove::Question(prepared.word.number),
+            );
+        }
         publish(domain, env, source, out);
     }
-    crate::wake::after_message(domain, env, number, prepared.previous, prepared.word.clone(), out);
+    if asked_by.is_none() || !crate::questions::closing::arrival(domain, number) {
+        crate::wake::after_message(domain, env, number, prepared.previous, prepared.word.clone(), out);
+    }
     (number, prepared.word)
 }
 
@@ -1001,9 +1005,18 @@ pub(crate) fn finish_word(task: &crate::TaskRecord, message: u64) -> bool {
     }
 }
 
-pub(crate) fn question_credit(domain: &Domain, source: u64, asked: u64, word: &Word) -> QuestionCredit {
+pub(crate) fn question_credit(
+    domain: &Domain,
+    source: u64,
+    asked: u64,
+    word: &Word,
+    answering_person: Option<u64>,
+) -> QuestionCredit {
     let requester = record(domain, asked).expect("question reader live").requester;
-    let answerer = if passed_to_person(word) && is_person(requester) { requester } else { Party::Task(asked) };
+    let answerer = match requester {
+        Party::Person(person) if passed_to_person(word) || answering_person == Some(person) => requester,
+        Party::Person(_) | Party::Task(_) | Party::Deployment { .. } => Party::Task(asked),
+    };
     QuestionCredit {
         number: word.number,
         answerer,

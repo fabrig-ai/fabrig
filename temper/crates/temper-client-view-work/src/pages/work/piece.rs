@@ -10,19 +10,19 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{
-    Wall,
+    List, Wall,
     bytes::{concat, copy_of},
 };
 use skein_ui::{Builder, Key, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
-    Address, Domain,
+    Address, Domain, address,
     pages::{
         Act, composer,
         goal::first_line,
         goals,
         task::{DocumentRead, ReadEnd, Sending},
         work::{
-            self,
+            self, Doing, RowState,
             piece::{Control, End, Ending, Need, Offers, Part, Piece, Progress},
         },
     },
@@ -37,7 +37,7 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
         if let Some(task) = piece.document() {
             let me = root.pages().me(root.client());
             let offers = piece.offers(me);
-            let mut view = View { words, bindings, times };
+            let mut view = View { words, bindings, times, me };
             view.head(b, piece, task, me, offers);
             for need in piece.needs() {
                 view.need(b, root, need);
@@ -73,6 +73,20 @@ struct View<'a> {
     words: &'a Words,
     bindings: &'a mut Bindings,
     times: &'a mut Times,
+    me: Option<&'a c::Me>,
+}
+
+fn link_address(target: Address, me: Option<&c::Me>) -> Address {
+    if let Address::Tasks { project, task: Some(task), .. } = target
+        && !named_project(me, project)
+    {
+        return Address::Work { task };
+    }
+    target
+}
+
+fn named_project(me: Option<&c::Me>, project: u32) -> bool {
+    if let Some(me) = me { address::project_name(me, project).is_some() } else { false }
 }
 
 impl View<'_> {
@@ -112,11 +126,16 @@ impl View<'_> {
             None => self.now(piece, progress, end, by_you),
         };
         text(b, Role::Paragraph, look::PIECE_NOW, &now);
-        if progress.shares.total > 0 {
+        let has_track = progress.shares.total > 0 || !work::is_change(&task.chip);
+        if has_track {
             b.open(Role::Slot);
             b.style(look::PIECE_PROGRESS);
-            let count = flight::count_words(self.words, progress.shares.done, progress.shares.total);
-            flight::bar(b, self.words, progress.shares, &count);
+            if progress.shares.total == 0 {
+                flight::track(b, self.words, piece.state() == Some(work::piece::State::Live(goals::State::Running)));
+            } else {
+                let count = flight::count_words(self.words, progress.shares.done, progress.shares.total);
+                flight::bar(b, self.words, progress.shares, &count);
+            }
         }
         b.open(Role::Paragraph);
         b.style(look::PIECE_FACTS);
@@ -141,7 +160,7 @@ impl View<'_> {
             self.live_facts(b, piece, progress);
         }
         b.close();
-        if progress.shares.total > 0 {
+        if has_track {
             b.close();
         }
         b.close();
@@ -211,7 +230,7 @@ impl View<'_> {
 
     fn live_facts(&mut self, b: &mut Builder, piece: &Piece, progress: Progress) {
         if let Some(work::piece::State::Live(state)) = piece.state() {
-            self.state(b, state, false);
+            self.state(b, state);
         }
         if let Some(owed) = flight::reds(self.words, piece.reds_owed().unwrap_or_default()) {
             separator(b);
@@ -293,7 +312,8 @@ impl View<'_> {
         b.open(Role::Slot);
         b.style(look::FLIGHT_NAME);
         let title = part.line.chip.title.bytes();
-        flight::name_link(b, self.words, self.bindings, first_line(title), part.address(), Some(title));
+        let address = link_address(part.address(), self.me);
+        flight::name_link(b, self.words, self.bindings, first_line(title), address, Some(title));
         if let Some(owed) = flight::reds(self.words, part.reds_owed.unwrap_or_default()) {
             flight::reds_cell(b, &owed, None);
         }
@@ -311,40 +331,69 @@ impl View<'_> {
             label.mark(b);
             b.text(Run::Plain, &concat(&[b" ", &self.words.say(label.word, &[])]));
             b.close();
-        } else {
-            let progress = part.progress();
-            if progress.total > 0 {
-                let count = flight::count_words(self.words, progress.done, progress.total);
-                flight::bar(b, self.words, progress, &count);
-                flight::count_cell(b, &count);
-            } else {
-                empty(b);
-                flight::count_cell(b, b"");
-            }
-            self.state(b, goals::state(&part.line.chip, part.waiting_on_you, false, progress.total), true);
+        } else if let Some(state) = part.state() {
+            self.live_part(b, piece.parts(), part, state);
         }
         b.close();
     }
 
-    fn state(&self, b: &mut Builder, state: goals::State, row: bool) {
+    fn live_part(&self, b: &mut Builder, parts: &[Part], part: &Part, state: RowState) {
+        let progress = part.progress();
+        if work::is_change(&part.line.chip) {
+            empty(b);
+            b.open(Role::Text);
+            b.style(look::FLIGHT_COUNT);
+            b.hint(b"");
+            b.close();
+        } else if progress.total == 0 {
+            flight::track(b, self.words, state == RowState::Live(Doing::Running));
+            flight::count_cell(b, b"");
+        } else {
+            let count = flight::count_words(self.words, progress.done, progress.total);
+            flight::bar(b, self.words, progress, &count);
+            flight::count_cell(b, &count);
+        }
+        b.open(Role::Text);
+        b.style(look::FLIGHT_STATE);
+        let word = match state {
+            RowState::WaitingOnYou => {
+                b.style(look::FLIGHT_SIGNAL);
+                Word::PieceNeeds
+            }
+            RowState::Paused => Word::HomeWorkPaused,
+            RowState::Waiting => {
+                if let c::WaitsOn::Dependencies { pending, count } = &part.line.waits_on
+                    && let Some(hint) = after(self.words, parts, pending, *count)
+                {
+                    b.hint(&hint);
+                }
+                Word::HomeWorkWaiting
+            }
+            RowState::Live(Doing::Running) => Word::Running,
+            RowState::Live(Doing::Building) => Word::WorkBuilding,
+            RowState::Live(Doing::Repairing) => Word::HomeWorkRepairing,
+            RowState::Live(Doing::Resolving) => Word::WorkResolving,
+            RowState::Live(Doing::InReview) => Word::WorkInReview,
+        };
+        b.run(Run::Plain, &self.words.say(word, &[]));
+        b.close();
+    }
+
+    fn state(&self, b: &mut Builder, state: goals::State) {
         use goals::State;
         let word = match state {
             State::Needs { .. } => Word::PieceNeeds,
             State::Paused => Word::HomeWorkPaused,
             State::Waits(_) | State::WaitsForRoom => Word::HomeWorkWaiting,
-            State::Planning => Word::GoalPlanning,
             State::Running => Word::Running,
             State::Landed => Word::GoalLandedAlone,
             State::Closed => Word::GoalClosed,
             State::Failed => Word::GoalFailed,
         };
         let signal = word == Word::PieceNeeds;
-        let paused_fact = !row && state == State::Paused;
-        if row || signal || paused_fact {
+        let paused_fact = state == State::Paused;
+        if signal || paused_fact {
             b.open(Role::Text);
-            if row {
-                b.style(look::FLIGHT_STATE);
-            }
             if signal {
                 b.style(look::FLIGHT_SIGNAL);
             } else if paused_fact {
@@ -424,6 +473,47 @@ impl View<'_> {
     }
 }
 
+fn after(words: &Words, parts: &[Part], pending: &List<u64>, count: u32) -> Option<Box<[u8]>> {
+    let more = count.saturating_sub(pending.len());
+    let mut names = List::uncapped();
+    for &task in pending {
+        let title = match part_title(parts, task) {
+            Some(title) => copy_of(title),
+            None => words.say(Word::NeedPathTask, &[Hole::Number(task)]),
+        };
+        names.push(title).expect("one name per listed dependency");
+    }
+    if more > 0 {
+        let tail = words.say(Word::HomeCardsMore, &[Hole::Number(u64::from(more))]);
+        names.push(tail).expect("one item for unlisted dependencies");
+    }
+    if names.is_empty() {
+        return None;
+    }
+    let prefix = words.say(Word::PieceAfter, &[]);
+    let mut pieces: List<&[u8]> = List::uncapped();
+    pieces.push(&prefix).expect("dependency hint prefix fits");
+    let mut left = names.len();
+    for name in &names {
+        if left != names.len() {
+            let separator: &[u8] = if left == 1 { b" and " } else { b", " };
+            pieces.push(separator).expect("one separator per later dependency");
+        }
+        pieces.push(name).expect("one title per dependency");
+        left = left.saturating_sub(1);
+    }
+    Some(concat(pieces.as_slice()))
+}
+
+fn part_title(parts: &[Part], task: u64) -> Option<&[u8]> {
+    for part in parts {
+        if part.line.chip.task == task {
+            return Some(first_line(part.line.chip.title.bytes()));
+        }
+    }
+    None
+}
+
 fn tag(b: &mut Builder, name: &[u8], place: u32, part: bool) {
     b.open(Role::Text);
     b.style(look::FLIGHT_TAG);
@@ -437,15 +527,22 @@ fn empty(b: &mut Builder) {
     b.close();
 }
 
-fn separator(b: &mut Builder) {
+pub(in crate::pages) fn separator(b: &mut Builder) {
     b.open(Role::Text);
     b.run(Run::Plain, "·".as_bytes());
     b.close();
 }
 
 fn fact(b: &mut Builder, run: Run, said: &[u8]) {
+    styled_fact(b, run, said, None);
+}
+
+pub(in crate::pages) fn styled_fact(b: &mut Builder, run: Run, said: &[u8], style: Option<skein_ui::Style>) {
     b.open(Role::Text);
     b.style(look::PIECE_FACT);
+    if let Some(style) = style {
+        b.style(style);
+    }
     b.run(run, said);
     b.close();
 }

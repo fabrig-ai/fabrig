@@ -2,16 +2,14 @@ use super::fixtures::{
     self as f,
     conversation::{self, Input, goal_delegate, task},
 };
-use crate::{
-    Scheme, Told, Tui, View, look, theme,
-    view::waiting::{Form, since, tag_words, waited},
-};
+use crate::{Scheme, Told, Tui, View, look, theme};
 use jig_client::contract as c;
 use skein_lib::{Duration, List, Queue, Wall};
 use skein_ui::Role;
 use skein_ui_screen::{Focus, Frame, Size, render};
 use temper_client_domain::Domain;
 use temper_client_domain::pages::delegation::{Kind, Tag};
+use temper_client_view_parts::shared::{TagForm, since, tag_words};
 
 const ME: u64 = 73;
 const SOMEONE_ELSE: u64 = 9;
@@ -20,6 +18,7 @@ const QUESTION: Tag<'_> = Tag::Question { party: ME };
 
 #[test]
 fn a_waiting_tag_takes_an_article_for_its_name() {
+    let words = f::words();
     for (tag, expected) in [
         (GOAL, b"a goal".as_slice()),
         (Tag::Way(b"milestone"), b"a milestone"),
@@ -27,39 +26,41 @@ fn a_waiting_tag_takes_an_article_for_its_name() {
         (Tag::Way(b"Audit"), b"an Audit"),
         (Tag::Task, b"a task"),
     ] {
-        assert_eq!(tag_words(tag, None, Form::Row).as_ref(), expected);
+        assert_eq!(tag_words(tag, None, TagForm::Row, words.view()).as_ref(), expected);
     }
 }
 
 #[test]
 fn a_waiting_question_names_who_is_to_answer() {
+    let words = f::words();
     for (me, expected) in
         [(Some(ME), b"your answer".as_slice()), (Some(SOMEONE_ELSE), b"an answer"), (None, b"an answer")]
     {
-        assert_eq!(tag_words(QUESTION, me, Form::Row).as_ref(), expected);
+        assert_eq!(tag_words(QUESTION, me, TagForm::Row, words.view()).as_ref(), expected);
     }
 }
 
 #[test]
 fn a_start_line_calls_it_a_question() {
-    assert_eq!(tag_words(QUESTION, Some(ME), Form::Line).as_ref(), b"a question");
+    assert_eq!(tag_words(QUESTION, Some(ME), TagForm::Line, f::words().view()).as_ref(), b"a question");
 }
 
 #[test]
 fn a_bare_tag_names_its_kind_without_an_article() {
+    let words = f::words();
     for (tag, expected) in [
         (GOAL, b"goal".as_slice()),
         (QUESTION, b"question"),
         (Tag::Contract(Kind::Report), b"report"),
         (Tag::Task, b"task"),
     ] {
-        assert_eq!(tag_words(tag, Some(ME), Form::Bare).as_ref(), expected);
+        assert_eq!(tag_words(tag, Some(ME), TagForm::Bare, words.view()).as_ref(), expected);
     }
 }
 
 #[test]
 fn a_way_tag_replaces_invalid_utf8() {
-    assert_eq!(tag_words(Tag::Way(b"g\xffal"), None, Form::Row).as_ref(), b"a g?al");
+    assert_eq!(tag_words(Tag::Way(b"g\xffal"), None, TagForm::Row, f::words().view()).as_ref(), b"a g?al");
 }
 
 fn at(seconds: u64) -> Wall {
@@ -96,15 +97,6 @@ fn held(number: u64, made: Wall) -> c::Task {
     task
 }
 
-fn retry(number: u64, made: Wall) -> c::Task {
-    let mut task = goal_delegate(number, b"Read the records", made);
-    task.chip.phase = c::Phase::BackingOff;
-    task.chip.details.phase = c::ChipPhase::Active(c::RunStage::BackingOff { until: at(150) });
-    task.chip.details.details.retry =
-        Some(c::RetryNotice::Failed { class: c::FailureClass::Temporary, count: 1, allowance: 2, reason: None });
-    task
-}
-
 fn input(listed: &[c::Task], documents: &[c::Task]) -> Input {
     let mut chat = task();
     chat.made = f::NOW;
@@ -124,39 +116,6 @@ fn chat(documents: &[c::Task]) -> Domain {
 }
 
 #[test]
-fn waited_puts_your_question_held_and_failed_first_then_newer_and_lower_number() {
-    let root = chat(&[
-        goal_delegate(1, b"The oldest running goal", at(8)),
-        question(6, SOMEONE_ELSE, at(9)),
-        retry(7, at(3)),
-        goal_delegate(5, b"Same start, lower number", at(9)),
-        held(8, at(2)),
-        question(9, ME, at(1)),
-    ]);
-    let live = waited(&root);
-    assert_eq!(live.len(), 6);
-    for (index, (task, you)) in
-        [(9, true), (8, false), (7, false), (5, false), (6, false), (1, false)].into_iter().enumerate()
-    {
-        let item = live.get(u32::try_from(index).unwrap()).unwrap();
-        assert_eq!((item.task.chip.task, item.you), (task, you));
-    }
-}
-
-#[test]
-fn waited_needs_both_a_live_link_and_a_live_document() {
-    let still_listed = goal_delegate(7, b"Already ended", f::NOW);
-    let missing = goal_delegate(8, b"No document yet", f::NOW);
-    let mut ended = still_listed.clone();
-    ended.result = conversation::cancelled_task().result;
-    let number = missing.chip.task;
-    let mut input = input(&[still_listed, missing], &[ended]);
-    input.delegate_pending = Some(number);
-    let root = conversation::root(&input);
-    assert!(waited(&root).is_empty());
-}
-
-#[test]
 fn since_changes_on_the_next_boundary_of_the_displayed_unit() {
     let words = f::words();
     let cases = [
@@ -168,8 +127,8 @@ fn since_changes_on_the_next_boundary_of_the_displayed_unit() {
         (260_000, b"3 d", 345_601),
     ];
     for (wall, text, next) in cases {
-        let (said, tick) = since(at(1), at(wall), &words);
-        assert_eq!((said.as_ref(), tick), (text, at(next)));
+        let (said, tick) = since(at(1), at(wall), words.view());
+        assert_eq!((said.as_ref(), tick), (text, Some(at(next))));
     }
 }
 
@@ -675,6 +634,72 @@ mod list {
         frame(view, size).0.text()
     }
 
+    fn pending(child: &c::Task) -> (Domain, conversation::Watches) {
+        let mut input = input(core::slice::from_ref(child), &[]);
+        input.waiting = true;
+        input.delegate_pending = Some(child.chip.task);
+        conversation::root_watching(&input, &chat_limits())
+    }
+
+    #[test]
+    fn a_waiting_row_names_its_delegate_when_the_document_arrives() {
+        let child = goal_delegate(GOAL, GOAL_TITLE, at(NOW_SECONDS - 2 * 60));
+        let (mut root, watches) = pending(&child);
+        let (mut tui, mut view) = sized_view(&root, TALL.columns, BODY);
+        assert_eq!(row_and_rule(&shown(&view, TALL)).1, "◷ Waiting on 1");
+        for arrow in [Arrow::Up, Arrow::EnterList] {
+            assert_eq!(crate::arrow(&view, arrow), None);
+        }
+        assert!(!crate::offered_own(&root, &tui).contains(&Own::Waiting));
+
+        take_up(
+            &mut root,
+            Up::Watched {
+                watch: watches.delegate.unwrap(),
+                event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(child))),
+            },
+        );
+        redraw(&mut view, &tui, &root);
+        let printed = shown(&view, TALL);
+        let row = row_and_rule(&printed).1;
+        assert!(row.starts_with("◷ Waiting on a goal: Check the release notes · Running · 2 min  "));
+        assert!(row.ends_with("Ctrl-g or ↑ shows it"));
+        pick(&mut view, &mut tui, &root, Arrow::EnterList);
+        assert_eq!(tui.waiting_pick().unwrap().task, GOAL);
+        assert!(view.waiting_focused());
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
+    fn a_count_only_row_can_open_the_ended_list() {
+        let child = goal_delegate(GOAL, GOAL_TITLE, f::NOW);
+        let (mut root, watches) = pending(&child);
+        let answered = answer(&question(ANSWER, ME, f::NOW));
+        ended_rows(&mut root, watches.ended.unwrap(), &[answered]);
+        let (mut tui, mut view) = sized_view(&root, FULL.columns, BODY);
+        let printed = shown(&view, FULL);
+        let row = row_and_rule(&printed).1;
+        assert!(row.starts_with("◷ Waiting on 1  "));
+        assert!(row.ends_with("Ctrl-g or ↑ shows it"));
+        pick(&mut view, &mut tui, &root, Arrow::EnterList);
+        assert_eq!(tui.waiting_pick().unwrap().task, ANSWER);
+        let printed = shown(&view, FULL);
+        let printed = core::str::from_utf8(&printed).unwrap();
+        assert!(printed.contains("Nothing now"));
+        assert!(printed.split_once("Ended").unwrap().1.contains("❯ question"));
+    }
+
+    #[test]
+    fn the_waiting_row_names_a_delegate_before_it_is_listed() {
+        let child = goal_delegate(GOAL, GOAL_TITLE, at(NOW_SECONDS - 2 * 60));
+        let mut input = input(&[], &[child]);
+        input.rows = Box::new([conversation::turn(&[f::delegation_call()])]);
+        let root = conversation::root(&input);
+        let (_, view) = sized_view(&root, TALL.columns, BODY);
+        let printed = shown(&view, TALL);
+        assert!(row_and_rule(&printed).1.starts_with("◷ Waiting on a goal: Check the release notes · Running · 2 min"));
+    }
+
     #[test]
     fn up_from_an_empty_box_picks_its_live_delegate() {
         for talk in [false, true] {
@@ -762,13 +787,14 @@ mod list {
     #[test]
     fn waiting_follows_new_in_both_conversations() {
         for (talk, expected) in [
-            (true, &["/new", "/waiting", "/open", "/web", "/theme", "/help", "/quit"][..]),
-            (false, &["/new", "/waiting", "/open", "/web", "/theme", "/help", "/quit"][..]),
+            (true, &["/new", "/waiting", "/web", "/sign-in", "/theme", "/help", "/quit"][..]),
+            (false, &["/new", "/waiting", "/web", "/sign-in", "/theme", "/help", "/quit"][..]),
         ] {
             let (mut root, _) = list_root(talk, &live(), None, None);
             let mut tui = Tui::new(f::ADDRESS);
             tui.step(Told::Front { set_up: false, box_log: Box::default(), site: Box::default() });
             tui.step(Told::Stage { stage: crate::BoxStage::Running, at: f::NOW });
+            tui.step(super::super::front::printed_link());
             super::super::commands::assert_list_and_help_order(&mut root, &tui, expected);
         }
     }

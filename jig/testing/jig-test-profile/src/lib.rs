@@ -388,7 +388,7 @@ pub fn config(seed: u64) -> root::Config {
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
             person_answers: false,
-            question_holds: Box::new([]),
+            answering_charters: Box::new([]),
 
             deployment: [31; 16],
             seed,

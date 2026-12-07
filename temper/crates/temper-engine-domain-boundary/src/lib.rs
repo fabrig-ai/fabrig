@@ -10,6 +10,7 @@ pub mod budget;
 pub mod decision;
 mod host;
 mod journal_stop;
+mod laying;
 pub mod wire;
 
 pub use admission::completes;
@@ -23,6 +24,7 @@ pub use host::{
     AskHow, CallInput, HostDelivery, HostRequest, IncomingCall, StockKind, TakenFile, TakenStock, WaysAnswer,
 };
 pub use journal_stop::JournalStop;
+pub use laying::{PersonPool, Site, Standing};
 use temper_engine_domain_forge::Push;
 use temper_engine_domain_see::SeeAnswer;
 use temper_engine_domain_store as store;

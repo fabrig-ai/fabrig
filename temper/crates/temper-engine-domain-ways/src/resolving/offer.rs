@@ -1,6 +1,7 @@
 //! Capture a chat exit and its prompt (temper/docs/design/domain/copies/offers.md, 2).
 use super::{ChangeResolving, RECIPE_CHANGE, Resolved, Unresolved, landing};
 use alloc::boxed::Box;
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::spend::SpendAmount;
 use skein_lib::{Decimal, Writer, usize_of};
 use temper_engine_domain_forge_vocabulary::{OfferExit, OfferGoal, OfferLanding};
@@ -16,6 +17,7 @@ pub fn capture_landing_exit(
     way: &Way,
     revision: u64,
     text_bytes: u32,
+    budgets: Budgets,
 ) -> Result<OfferExit, Unresolved> {
     let start = find(&way.tasks, &way.start).expect("the judged landing exit has its start recipe");
     let (stock, stock_tasks) = stock_defaults();
@@ -33,7 +35,7 @@ pub fn capture_landing_exit(
         recipe,
         recipe_digest: None,
         spend,
-        prompt: landing_offer_prompt(&change, spend),
+        prompt: landing_offer_prompt(&change, spend, budgets),
         offered_ways: Box::default(),
     })
 }
@@ -52,6 +54,7 @@ pub fn capture_delegate_exit(
     work: &Resolved,
     goals: Box<[OfferGoal]>,
     landing: Option<OfferLanding>,
+    budgets: Budgets,
 ) -> Result<OfferExit, Unresolved> {
     let start = find(&way.tasks, &way.start).expect("a judged way names a start");
     let spend = if !goals.is_empty() {
@@ -66,7 +69,7 @@ pub fn capture_delegate_exit(
     } else {
         None
     };
-    let prompt = delegate_offer_prompt(way, start, work, &goals, spend, first.as_ref());
+    let prompt = delegate_offer_prompt(way, start, work, &goals, spend, first.as_ref(), budgets);
     let prompt_bound = if goals.is_empty() { 512 } else { 8192 };
     if prompt.len() > prompt_bound {
         return Err(Unresolved::TooLarge);
@@ -102,6 +105,7 @@ fn delegate_offer_prompt(
     goals: &[OfferGoal],
     spend: Option<u128>,
     first: Option<&WayChange>,
+    budgets: Budgets,
 ) -> Box<[u8]> {
     let mut words = b"It lands ".as_slice();
     let mut change = base_change(work, &start.name);
@@ -122,7 +126,7 @@ fn delegate_offer_prompt(
             }
         }
     }
-    prompt(goals, words, change.as_ref(), spend, first)
+    prompt(goals, words, change.as_ref(), spend, first, budgets)
 }
 
 fn base_change(work: &Resolved, name: &[u8]) -> Option<WayChange> {
@@ -138,9 +142,9 @@ fn base_change(work: &Resolved, name: &[u8]) -> Option<WayChange> {
 
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code matches the optional budget without a callback")]
-pub fn landing_offer_prompt(change: &WayChange, spend: Option<u64>) -> Box<[u8]> {
+pub fn landing_offer_prompt(change: &WayChange, spend: Option<u64>, budgets: Budgets) -> Box<[u8]> {
     let spend = if let Some(spend) = spend { Some(u128::from(spend)) } else { None };
-    prompt(&[], b"It lands ", Some(change), spend, None)
+    prompt(&[], b"It lands ", Some(change), spend, None, budgets)
 }
 
 fn prompt(
@@ -149,7 +153,9 @@ fn prompt(
     change: Option<&WayChange>,
     spend: Option<u128>,
     first: Option<&WayChange>,
+    budgets: Budgets,
 ) -> Box<[u8]> {
+    let spend = if budgets == Budgets::On { spend } else { None };
     let mut measure = Writer::measure(usize::MAX);
     write_prompt(goals, words, change, spend, first, &mut measure);
     let mut out = Writer::new(measure.written());
@@ -271,22 +277,30 @@ mod tests {
     };
 
     #[test]
-    fn stock_land_prompts_for_ci_and_an_up_to_date_head() {
-        let way = select_exit(&Catalog::Stock, b"land").expect("stock land");
-        let exit = capture_landing_exit(
-            &ChangeResolving {
-                ways: None,
-                stock: true,
-                questions: Questions::None,
-                values: &WorkValues::EMPTY,
-                charters: CharterNames { project: &[], composed: &[], deployment: &[] },
-            },
-            &way,
-            0,
-            16_384,
-        )
-        .unwrap();
-        assert_eq!(exit.prompt.as_ref(), b"It lands after CI, once up to date.");
+    fn landing_offer_prompt_names_spend_only_with_budgets_on() {
+        const BUDGET: u64 = 500;
+        let mut way = select_exit(&Catalog::Stock, b"land").expect("stock land");
+        let input = ChangeResolving {
+            ways: None,
+            stock: true,
+            questions: Questions::None,
+            values: &WorkValues::EMPTY,
+            charters: CharterNames { project: &[], composed: &[], deployment: &[] },
+        };
+        let without_spend = b"It lands after CI, once up to date.".as_slice();
+        for (spend, budgets, expected) in [
+            (None, Budgets::On, without_spend),
+            (Some(BUDGET), Budgets::On, b"It lands after CI, once up to date. It may spend up to 5.00."),
+            (Some(BUDGET), Budgets::Off, without_spend),
+        ] {
+            for task in &mut way.tasks {
+                if task.name == way.start {
+                    task.budget = spend;
+                }
+            }
+            let exit = capture_landing_exit(&input, &way, 0, 16_384, budgets).unwrap();
+            assert_eq!((exit.prompt.as_ref(), exit.spend), (expected, spend));
+        }
     }
 
     fn gate(name: &[u8], path_only: bool, advisory: bool) -> WayGate {
@@ -339,7 +353,7 @@ mod tests {
                 share: None,
                 catch_up: temper_protocol_temper_dir::CatchUp::WhenNeeded,
             };
-            assert_eq!(landing_offer_prompt(&change, spend).as_ref(), expected);
+            assert_eq!(landing_offer_prompt(&change, spend, Budgets::On).as_ref(), expected);
         }
     }
 }

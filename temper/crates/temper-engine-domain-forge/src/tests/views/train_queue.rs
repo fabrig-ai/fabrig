@@ -19,7 +19,7 @@ fn train() -> (Domain, LandingRow) {
     (d, landing)
 }
 
-fn turn_ready(task: u64) -> ChangeRow {
+pub(super) fn turn_ready(task: u64) -> ChangeRow {
     let mut change = queued(task, 0, 0);
     change.change.way = change::Way::Turn;
     change.change.state = change::State::Ready { head: fixtures::HEAD, ready_since: env().wall };
@@ -116,14 +116,30 @@ fn restarting_keeps_the_saved_start_of_an_unchanged_step() {
 
 #[test]
 fn the_in_flight_count_drops_when_a_member_leaves() {
+    use temper_client_protocol_wire::v1::GoalClosing::{Landing, Resolving};
+    use temper_engine_domain_forge_change::State;
+    const GOAL: u64 = 7;
+    const CLOSER: u64 = 23;
     let batch_size = u16::try_from(BATCH.len()).unwrap();
     let remaining = batch_size - 1;
     let (mut d, mut row) = train();
-    save(&mut d, EARLY, &row);
+    let land = row.landing.members.last().unwrap().change;
+    d.changes.get_mut(&land).unwrap().change.state =
+        State::Preparing { from: fixtures::HEAD, main: fixtures::BASE, ready_since: EARLY };
+    let mut closer = closer::closer(CLOSER, GOAL, false);
+    closer.closer.landing = Some(land);
+    outputs(&mut d, Event::Closer { row: closer });
+    let mut out = save(&mut d, EARLY, &row);
+    status::recount_marked(&mut d, &TRAIN_LIMITS, 0, &mut out);
     let full = flight(&d).members;
-    row.landing.members.last_mut().unwrap().left = Some(policy::Leave::Cancelled);
-    save(&mut d, LATE, &row);
+    assert_eq!(d.goal_closing(GOAL), Landing, "the Land change is in flight, not the waiting rows");
+    row.landing.members.last_mut().unwrap().left = Some(policy::Leave::Conflict);
+    d.changes.get_mut(&land).unwrap().change.state = State::Resolving { requested: true, base: fixtures::BASE };
+    let mut out = save(&mut d, LATE, &row);
+    status::recount_marked(&mut d, &TRAIN_LIMITS, 0, &mut out);
     assert_eq!((full, flight(&d).members), (batch_size, remaining));
+    assert_eq!(d.goal_closing(GOAL), Resolving);
+    assert!(collected(out).contains(&Request::PartMarked { task: GOAL }));
 }
 
 #[test]
@@ -180,7 +196,7 @@ fn a_forge_queue_counts_past_the_rows_it_lists() {
 
 const HOME_BRANCH: &[u8] = b"staging";
 
-fn restore(d: &mut Domain, record: Stored, limits: &Limits) {
+pub(super) fn restore(d: &mut Domain, record: Stored, limits: &Limits) {
     d.restore_begin(Wall::EPOCH);
     step(d, &env().with(*limits), Event::Restore { record }, &mut Queue::uncapped());
 }

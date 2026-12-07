@@ -224,6 +224,15 @@ Generated from the tree's test table (`skein/docs/design/runtime/shell-table.md`
 - Locate the built playground for the browser story; the browser tier sets it.
 - **Notes:** The story canonicalizes the path before serving it.
 
+### `TEMPER_TEST_PLAYGROUND_TIMING`
+
+- **Set:** test
+- **Reads**
+- **Form:** 1
+- **Absent:** Run the box without playground timing marks.
+- Print playground start timing marks; the box timing harness sets it for its child box.
+- **Notes:** Only 1 enables timing.
+
 ### `TEMPER_TEST_RATE`
 
 - **Set:** test

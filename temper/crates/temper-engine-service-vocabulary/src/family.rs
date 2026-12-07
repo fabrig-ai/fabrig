@@ -1463,12 +1463,18 @@ pub(crate) fn status_brief_to_record(brief: &forge::Brief) -> w::StatusBrief {
         let purpose = maps::status_purpose_to_record(purpose).expect("bounded purpose pieces");
         purposes.push(purpose).expect("brief purposes fit");
     }
+    let mut tones = List::with_capacity(u32::try_from(brief.points.len()).expect("bounded points"));
+    for index in 0..brief.points.len() {
+        let tone = maps::point_tone_to_record(&brief.point_tone(index));
+        tones.push(tone).expect("one tone per point");
+    }
     w::StatusBrief {
         points: List::from_boxed(brief.points.clone()),
         purposes,
         at: convert::wall_to_record(&brief.at),
         landed: brief.landed,
         main: brief.main,
+        tones,
     }
 }
 
@@ -1608,7 +1614,9 @@ fn changes_panel(value: forge::ChangesView, limits: &w::Limits) -> Option<Box<[u
         return None;
     }
     for queue in &value.queues {
-        if queue.changes.len() > skein_lib::usize_of(limits.changes_queue_changes) {
+        if queue.changes.len() > skein_lib::usize_of(limits.changes_queue_changes)
+            || queue.batch.len() > skein_lib::usize_of(limits.changes_queue_batch)
+        {
             return None;
         }
     }
@@ -1761,7 +1769,7 @@ pub fn playground_answer(
     }
     let answer = w::PlaygroundAnswer {
         state: match row.state {
-            forge::PlaygroundState::Starting => w::PlaygroundState::Starting,
+            forge::PlaygroundState::Starting | forge::PlaygroundState::Laid => w::PlaygroundState::Starting,
             forge::PlaygroundState::Running => w::PlaygroundState::Running,
             forge::PlaygroundState::Resetting(_) => w::PlaygroundState::Resetting,
         },

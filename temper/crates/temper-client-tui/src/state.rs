@@ -63,7 +63,7 @@ pub struct Tui {
     written: u64,
     columns: u16,
     body_rows: u16,
-    history_hidden: bool,
+    history_padding: u16,
     follows_end: bool,
     aside: Option<ObjectKey>,
     offers_aside: Map<u64, u32>,
@@ -211,6 +211,14 @@ pub enum Notice {
     PasteTooLong,
     NotPasted { over: u64 },
     NotSent { over: u64 },
+    SendAfterRead,
+    SendAfterMessage,
+    SendAfterFiles,
+    UnreadChat,
+    NoMessage,
+    NoFiles,
+    InvalidMessage,
+    NoReply,
     LoginSignedIn,
     LoginCancelled,
     LoginNotFinished,
@@ -269,7 +277,7 @@ pub enum Told {
     Window {
         first: usize,
     },
-    /// The forges document's printed-link sign-in (client/tui/box.md, `/web`).
+    /// The forges document's printed-link sign-in (client/tui/box-web.md, 1).
     Linked {
         linked: bool,
     },
@@ -284,8 +292,9 @@ pub enum Told {
     Body {
         rows: u16,
     },
-    History {
-        hidden: bool,
+    /// Blank rows above a short conversation laid at the body's bottom.
+    HistoryPadding {
+        rows: u16,
     },
     /// Whether the host's conversation body follows the end.
     Following {
@@ -441,7 +450,7 @@ impl Tui {
             written: 0,
             columns: 0,
             body_rows: 0,
-            history_hidden: false,
+            history_padding: 0,
             follows_end: false,
             aside: None,
             offers_aside: Map::uncapped(),
@@ -606,8 +615,8 @@ impl Tui {
     }
 
     #[must_use]
-    pub const fn history_hidden(&self) -> bool {
-        self.history_hidden
+    pub const fn history_padding(&self) -> u16 {
+        self.history_padding
     }
 
     #[must_use]
@@ -671,7 +680,7 @@ impl Tui {
     pub const fn box_written(&self) -> u64 {
         self.box_written
     }
-    /// The terminal and build facts of the two-line header (client/tui/pages/README.md, 3).
+    /// The terminal and build facts of the two-line header (client/tui/pages/header.md).
     pub fn header(&mut self, plain: bool, version: Box<[u8]>) {
         self.plain = plain;
         self.version = version;
@@ -1187,9 +1196,9 @@ impl Tui {
                 self.columns = columns;
                 changed
             }
-            Told::History { hidden } => {
-                let changed = self.history_hidden != hidden;
-                self.history_hidden = hidden;
+            Told::HistoryPadding { rows } => {
+                let changed = self.history_padding != rows;
+                self.history_padding = rows;
                 changed
             }
             Told::Body { rows } => {

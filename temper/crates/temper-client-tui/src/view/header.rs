@@ -1,4 +1,4 @@
-//! The two-line header (temper/docs/design/client/tui/pages/README.md, 3).
+//! The two-line header (temper/docs/design/client/tui/pages/header.md).
 use super::text;
 use crate::{
     look,

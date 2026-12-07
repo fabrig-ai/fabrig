@@ -138,7 +138,7 @@ pub(crate) fn answered(
         }
         Ok(api::Answer::Directory { head, path, entries, truncated: _ }) => {
             if pending.tip == Some(head) && pending.path == path {
-                found = Some(names(&entries));
+                found = Some(workflow_names(&entries));
             }
         }
         Err(api::Error::Missing) | Ok(api::Answer::File { .. }) => {
@@ -276,7 +276,9 @@ pub(crate) fn landed(
     }
 }
 
-fn names(entries: &[api::Entry]) -> Box<[Box<[u8]>]> {
+/// The names kept when the forge lists a workflow directory.
+#[must_use]
+pub fn workflow_names(entries: &[api::Entry]) -> Box<[Box<[u8]>]> {
     let mut names = List::with_capacity(u32::try_from(WORKFLOWS).expect("workflow count fits"));
     for entry in entries {
         if names.len() == names.capacity() {

@@ -256,6 +256,7 @@ enum ModelSet by hand
 record Authority by hand
 record TrackingTracked
 enum Tracking = c::Tracking both ways
+record Cadence = c::Cadence both ways { anchor via s::wall }
 record Amendment by hand
 record SeenResults
 record SeenConversation
@@ -412,6 +413,7 @@ record MessageKindEffectNotMade
 record MessageKindAmendment
 record MessageKindAnswer
 record MessageKindNotice
+record MessageKindCadence { turn via s::wall }
 record MessageKindTimer
 record MessageKindNews
 record MessageKindResult stands for value

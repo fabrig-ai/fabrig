@@ -44,7 +44,7 @@ It revises:
 - `../client/pages/needs-you.md`: 1.2, the why line's row and *Its
   path*; and `../client/forge/records.md`, the `decided` document's
   suggestion;
-- jig's `domain/people/held-questions.md`, retired; jig's
+- jig's `domain/people/cards.md`, 2 and 6; jig's
   `domain/people/README.md`, 5 and 6; jig's `domain/tasks/messages.md`,
   2 and 5; jig's `domain/tasks/deferrals.md`, 6; and jig's
   `domain/engine/waits.md`, 5.
@@ -356,14 +356,13 @@ gains the same.
   tries, or for any other cause: its work's questions wait at it, as at
   any held task. Its person hears of the hold, and a release lets the
   chat answer in its own words; the bound offers on a question left
-  unlinked past it. The question hold released such a question at once
-  (jig's `domain/people/held-questions.md`, 4.4), and nothing does now:
-  a rule passing a held holder's questions on at once would also send a
-  held goal's builders' questions past it (the user, 2026-12-06).
+  unlinked past it. Being held doesn't offer a question on at once:
+  a rule passing a held holder's questions on at once would also send
+  a held goal's builders' questions past it (the user, 2026-12-06).
 
 ## 6. What goes, and the upgrade
 
-- **jig's question hold** (`domain/people/held-questions.md`) retires
+- **jig's question hold** (jig's `domain/people/cards.md`, 6) retires
   whole: `QuestionHold` and `question_holds`, `ReleaseQuestion`, the
   held instant on a question's line, and its timer. `answering_charters`
   takes the hold's place in `Config` (4.1).

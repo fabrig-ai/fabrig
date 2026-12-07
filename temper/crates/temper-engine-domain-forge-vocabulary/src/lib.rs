@@ -96,10 +96,10 @@ pub use writes::{Actor, Full, Seen, Sender, WRITES, WriteState, Writes, Written}
 pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
 pub use approvals::{ApprovalWait, ShortApproval};
 pub use away::{
-    AskedView, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS, DECIDED_QUESTION_BYTES,
-    DECIDED_WHY_BYTES, DECISIONS_SHOWN, DIAL_SUBJECT, Decided, DecidedCall, DecidedEnd, DecidedFeedback, DecidedTask,
-    DecisionAnswer, DecisionView, DecisionsView, Dial, DialPosition, DialsView, OverturnAnswer, QuestionDecision,
-    SetDialAnswer, Suggestion, decided_answer_bytes, decided_subject,
+    AskedView, CardWhy, ChatCard, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS,
+    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, DIAL_SUBJECT, Decided, DecidedCall, DecidedEnd,
+    DecidedFeedback, DecidedTask, DecisionAnswer, DecisionView, DecisionsView, Dial, DialPosition, DialsView,
+    OverturnAnswer, QuestionDecision, SetDialAnswer, decided_answer_bytes, decided_subject,
 };
 pub use brief_words::{BriefFate, BriefUnread};
 pub use closer::CloserRow;
@@ -130,8 +130,8 @@ pub use making::{
 pub use public::{PublicAsk, PublicMade, PublicTask};
 pub use status::{
     BRIEF_POINT_BOUND, BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, LookAct, Looked, LookedAnswer, PURPOSE_NAME_BYTES,
-    PURPOSE_PIECES, PURPOSES, PersonBrief, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING, StatusRunning,
-    StatusView, status_subject,
+    PURPOSE_PIECES, PURPOSES, PersonBrief, PointTone, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING,
+    StatusRunning, StatusView, status_subject,
 };
 pub use workflows::{WORKFLOW_BYTES, WORKFLOWS};
 
@@ -423,6 +423,7 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::LandedDraft(row) => Key::LandedDraft { repository: row.repository, path: row.path.clone() },
         Stored::Dial(row) => Key::Dial { party: row.party, project: row.project },
         Stored::Decided(row) => Key::Decided { project: row.project, number: row.number },
+        Stored::ChatCard(row) => Key::ChatCard { chat: row.chat, card: row.card },
         Stored::Finding(row) => Key::Finding { project: row.project, number: row.number },
         Stored::Escalation(row) => Key::Escalation { task: row.task },
         Stored::Looked(row) => Key::Looked { party: row.party, project: row.project },
@@ -790,12 +791,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             {
                 bytes = bytes.checked_add(skein_lib::len_u64(head.len()))?;
             }
-            if let Some(suggestion) = &row.suggestion {
-                bytes = bytes.checked_add(skein_lib::len_u64(suggestion.why.len()))?;
-                for option in &suggestion.options {
-                    bytes = bytes.checked_add(skein_lib::len_u64(option.len()))?;
-                }
-            }
             Some(bytes)
         }
         Stored::PersonBrief(row) => Some(match &row.brief {
@@ -1018,7 +1013,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         Stored::HandedFile(row) => Some(bytes(&row.name)),
         Stored::HandedPiece { piece, .. } => Some(bytes(&piece.bytes)),
         Stored::LandedDraft(row) => bytes(&row.path).checked_add(bytes(&row.branch))?.checked_add(bytes(&row.title)),
-        Stored::Copy(_)
+        Stored::ChatCard(_)
+        | Stored::Copy(_)
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)

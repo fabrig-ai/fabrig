@@ -260,6 +260,7 @@ impl Reconciliation {
             | Stored::LandedDraft(_)
             | Stored::Dial(_)
             | Stored::Decided(_)
+            | Stored::ChatCard(_)
             | Stored::Finding(_)
             | Stored::Escalation(_)
             | Stored::Looked(_)

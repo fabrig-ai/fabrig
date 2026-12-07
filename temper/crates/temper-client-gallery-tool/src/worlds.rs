@@ -2,6 +2,7 @@
 //! First-run records follow temper/docs/design/client/forge/deployment.md; temper/docs/design/client/pages/README.md and temper/docs/design/client/forge/family.md, 7.
 use temper_client_protocol_wire::v1::Record;
 use temper_fixtures::client_documents as documents;
+pub(crate) mod chat_cards;
 mod chat_work;
 mod team;
 mod tell;
@@ -721,7 +722,7 @@ fn world_in_layout(
     settings: Option<&str>,
     copies: bool,
 ) -> (Domain, Option<Token>) {
-    let view = goals.filter(|name| name.starts_with("chat-view-"));
+    let view = goals.filter(|name| name.starts_with("chat-view-") && !chat_cards::sample(Some(name)));
     let how = settings.is_some_and(ways::is_how);
     let to_begin = (how && !settings.is_some_and(|name| ways::is_draft(name) || name == "how-team"))
         || settings.is_some_and(|name| name == "ask-first-run");
@@ -736,7 +737,7 @@ fn world_in_layout(
     );
     let limits = limits();
     let (mut root, mut out) = started(address);
-    if goals == Some("chat-terminal-question") {
+    if matches!(goals, Some("chat-terminal-question" | "chat-terminal-card")) {
         step(
             &mut root,
             Event::Act {
@@ -835,6 +836,16 @@ fn world_in_layout(
                             }
                             Some(c::Delivery::Tasks(Box::new(tasks)))
                         }
+                        c::Subject::Inbox { .. } if chat_cards::sample(goals) => {
+                            let entry = chat_cards::entry(frame(w, false, false).party.number);
+                            Some(c::Delivery::Inbox(Box::new(documents::inbox(
+                                List::from_boxed(Box::new([entry])),
+                                1,
+                                c::Count { value: 0, limited: false },
+                                0,
+                                false,
+                            ))))
+                        }
                         c::Subject::Inbox { window, project, .. } => {
                             let inbox = match project {
                                 Some(project) if goals.is_some_and(|name| name.starts_with("goals-")) => {
@@ -845,7 +856,9 @@ fn world_in_layout(
                             Some(c::Delivery::Inbox(Box::new(inbox)))
                         }
                         c::Subject::Task { task: number } => {
-                            let mut task = if view.is_some() {
+                            let mut task = if chat_cards::sample(goals) && number == chat_cards::CHAT {
+                                chat_cards::task(frame(w, false, false).party.number)
+                            } else if view.is_some() {
                                 views::task()
                             } else if picker.is_some() {
                                 chat_work::task("chat-work-running")
@@ -1219,6 +1232,22 @@ fn world_in_layout(
                                                 version: wire::CLIENT_VERSION,
                                                 bytes,
                                             },
+                                            digest: [0; 32],
+                                        },
+                                    },
+                                },
+                                &mut out,
+                            );
+                            continue;
+                        }
+                        w::Watch::Copy(_) if chat_cards::sample(goals) => {
+                            step(
+                                &mut root,
+                                Event::Client {
+                                    event: jig_client::Event::Up {
+                                        up: jig_client::Up::FamilyDelivered {
+                                            watch,
+                                            record: chat_cards::copy(goals == Some("chat-terminal-card")),
                                             digest: [0; 32],
                                         },
                                     },
@@ -1927,6 +1956,27 @@ fn proposal() -> c::ReadValue {
 }
 #[expect(clippy::too_many_lines, reason = "one dispatch answers every gallery read with its world fixture")]
 fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Option<c::ReadValue> {
+    if chat_cards::sample(goals) {
+        let party = frame(w, false, false).party.number;
+        match what {
+            c::Read::Task { task: chat_cards::CHAT } => {
+                return Some(c::ReadValue::Task(Box::new(chat_cards::task(party))));
+            }
+            c::Read::Task { task: chat_cards::CARD } => {
+                let mut task = base_task(chat_cards::CARD, chat_cards::HEAD);
+                let person = chat_cards::person(party);
+                task.chip = person.task;
+                task.spec = person.spec;
+                task.requester = person.requester;
+                task.flags.conversation = false;
+                return Some(c::ReadValue::Task(Box::new(task)));
+            }
+            c::Read::Activity { task: chat_cards::CHAT, .. } => {
+                return Some(c::ReadValue::Activity(Box::new(activity_window(w, 10, None))));
+            }
+            _ => {}
+        }
+    }
     if goals == Some("role-talk")
         && let c::Read::Activity { .. } = what
     {
@@ -1995,6 +2045,20 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
                 goal_notes(w, scope)
             },
         ))),
+        c::Read::Inbox { group: c::InboxReadGroup::Needs, goal: Some(chat_cards::CHAT), .. }
+            if chat_cards::sample(goals) =>
+        {
+            Some(c::ReadValue::Inbox(Box::new(c::InboxPage {
+                rows: List::from_boxed(Box::new([chat_cards::entry(frame(w, false, false).party.number)])),
+                before: None,
+                after: None,
+                selection: None,
+                cut: false,
+            })))
+        }
+        c::Read::PersonTask { task: chat_cards::CARD } if chat_cards::sample(goals) => {
+            Some(c::ReadValue::PersonTask(Box::new(chat_cards::person(frame(w, false, false).party.number))))
+        }
         c::Read::Inbox { group, project, goal, .. } => {
             Some(c::ReadValue::Inbox(Box::new(goal_inbox(w, *group, *project, *goal, goals))))
         }
@@ -2196,7 +2260,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
             GoalFacts {
                 number: 104,
                 title: "CSV export",
-                state: GoalState::Planning,
+                state: GoalState::Running,
                 done: 0,
                 total: 0,
                 headline: None,
@@ -2381,7 +2445,7 @@ fn goal_line(w: World, f: &GoalFacts) -> c::TaskLine {
             });
         }
         GoalState::Failed => details.ending = Some(c::ChipEnding::Failed(doc("Failed."))),
-        GoalState::Planning => {
+        GoalState::Running if f.headline.is_none() && f.total == 0 => {
             *phase = c::ChipPhase::Active(c::RunStage::Idle);
             line.chip.phase = c::Phase::Idle;
         }
@@ -2640,7 +2704,7 @@ fn page_goal(name: Option<&str>) -> Option<GoalPage> {
             facts: GoalFacts {
                 number: 122,
                 title: "forge-cards",
-                state: GoalState::Planning,
+                state: GoalState::Running,
                 done: 0,
                 total: 0,
                 headline: None,
@@ -3544,6 +3608,10 @@ fn facts(w: World, number: u64) -> TaskFacts {
             proposal: false,
             activity_at: 1_793_088_120_000_000_000,
         },
+        (Solo, chat_cards::CHAT) => TaskFacts { title: chat_cards::TITLE, ..facts(Solo, 10) },
+        (Solo, chat_cards::CARD) => {
+            TaskFacts { title: chat_cards::HEAD, parent: Some(chat_cards::CHAT), ..facts(Solo, 3) }
+        }
         (Solo, 10) => TaskFacts {
             title: "Add a --json flag to tally report",
             brief: "Add a --json flag to tally report\nOne object per row: my dashboard script reads it.",
@@ -4288,6 +4356,7 @@ fn base_frame(person: &str, project: &str) -> c::Me {
     let mut templates = List::with_capacity(1);
     templates
         .push(c::Template {
+            cadence: None,
             name: None,
             resources: List::with_capacity(0),
             number: 1,
@@ -5071,24 +5140,39 @@ pub(super) fn changes_world(name: &str) -> Domain {
             }
             Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                 let watching = wire::decode_watching(&record.bytes, &v::CEILINGS).expect("gallery watch");
-                if let v::Watch::Changes(_) = &watching.watch {
-                    for up in [
-                        Up::Watched { watch, event: c::WatchEvent::Opened },
-                        Up::FamilyDelivered {
-                            watch,
-                            record: jig_client::Family {
-                                family: wire::FORGE,
-                                version: wire::CLIENT_VERSION,
-                                bytes: wire::changes_panel(&panel),
-                            },
-                            digest: [0; 32],
-                        },
-                    ] {
-                        step(&mut root, Event::Client { event: jig_client::Event::Up { up } }, &mut out);
+                let bytes = match &watching.watch {
+                    v::Watch::Changes(_) => wire::changes_panel(&panel),
+                    v::Watch::Ways(ways) => {
+                        wire::ways_panel(&documents::offered_ways(ways.project, &[b"goal", b"change"]))
                     }
-                } else if let v::Watch::Forges = &watching.watch {
-                    forges_watched(&mut root, Reference, watch, &mut out);
+                    v::Watch::Forges => {
+                        forges_watched(&mut root, Reference, watch, &mut out);
+                        continue;
+                    }
+                    _ => continue,
+                };
+                for up in [
+                    Up::Watched { watch, event: c::WatchEvent::Opened },
+                    Up::FamilyDelivered {
+                        watch,
+                        record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                        digest: [0; 32],
+                    },
+                ] {
+                    step(&mut root, Event::Client { event: jig_client::Event::Up { up } }, &mut out);
                 }
+            }
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } if query.work_roots => {
+                let mut change = task_line(base_task(102, "Help typo in server.md"));
+                documents::way_root(&mut change, b"change");
+                let rows =
+                    if name == "changes" { List::from_boxed(Box::new([change])) } else { List::with_capacity(0) };
+                deliver(
+                    &mut root,
+                    watch,
+                    c::Delivery::Tasks(Box::new(c::Tasks { rows, more: false, live_tail: None, ended_mark: 0 })),
+                    &mut out,
+                );
             }
             Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings), .. } => {
                 deliver(
@@ -5163,6 +5247,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
         }
         queues
             .push(v::ChangesQueue {
+                batch: List::with_capacity(0),
                 waiting: 0,
                 home: false,
                 way: v::Way::Queue,
@@ -5190,7 +5275,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
                     milestone: None,
                     signed: skein_lib::List::with_capacity(8),
                     commit: [0xab; 32],
-                    default_branch: true,
+                    default_branch: task != 106,
                     task,
                     title: title.as_bytes().into(),
                     at: offset(Reference, minute).as_nanos(),
@@ -5213,9 +5298,10 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
             })
             .expect("one landing");
     }
+    let landed_default = List::from_boxed(landed.iter().filter(|row| row.default_branch).cloned().collect());
     v::ChangesPanel {
         catching_up: None,
-        landed_default: landed.clone(),
+        landed_default,
         landed_default_more: 0,
         landed_signoffs: None,
         project: PROJECT,
@@ -5673,6 +5759,7 @@ pub(super) fn decided_status() -> temper_client_protocol_wire::v1::ProjectStatus
             at: now - 9 * 60_000_000_000,
             landed: 57,
             main: 57,
+            tones: List::with_capacity(0),
         }),
     }
 }

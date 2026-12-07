@@ -55,7 +55,6 @@ fn occupied() -> forge::Decided {
         overturned: false,
         goal: None,
         answered: None,
-        suggestion: None,
     }
 }
 

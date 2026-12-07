@@ -24,6 +24,7 @@ pub enum Malformed {
     Cycle,
     ProposedAsAllowed,
     EndedBy,
+    Cadence,
     Name(NameRule),
 }
 
@@ -84,6 +85,21 @@ pub struct Symbol {
     pub connector: u16,
     pub symbol: u16,
 }
+/// The phase and fixed period of a standing task’s turns (domain/tasks/cadence.md, 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Cadence {
+    pub anchor: skein_lib::Wall,
+    pub period: Duration,
+}
+
+impl Cadence {
+    /// Whether the period is within the inclusive range of one hour to 366 days.
+    #[must_use]
+    pub fn valid(self) -> bool {
+        self.period >= Duration::from_secs(3_600) && self.period <= Duration::from_secs(31_622_400)
+    }
+}
+
 /// A batch member, including grants named after it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct NewTask {
@@ -102,6 +118,7 @@ pub struct NewTask {
     pub flags: TaskFlags,
     /// The task's LLM choice; `None` is its charter's default.
     pub llm: Option<super::LlmChoice>,
+    pub cadence: Option<Cadence>,
 }
 /// The engine's resolved budget for one task of a created batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

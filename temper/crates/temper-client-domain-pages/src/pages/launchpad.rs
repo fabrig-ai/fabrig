@@ -5,9 +5,8 @@ use super::{
 };
 use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
-use core::cmp::Reverse;
-use jig_client::{Client, Handle, Key, Latest, Link, Outcome, Told, Watchable, contract as c, shapes};
-use skein_lib::{Env, List, Map, Queue, Time, Wall};
+use jig_client::{Client, Handle, Key, Latest, Link, Outcome, Told, contract as c, shapes};
+use skein_lib::{Env, List, Queue, Time, Wall};
 
 /// The launchpad's page reads while another page stands. The foreground owns
 /// its own Home, inbox, composer and team slots.
@@ -37,8 +36,6 @@ impl Kept {
             pages.team.leave(out);
             return;
         }
-        // Unlike the Chats list, these supplementary watches are only for Home's rows.
-        home.leave_lone_delegates(out);
         home.hide_status_tab();
         if let Some(chats) = &mut pages.chats {
             chats.leave_composer();
@@ -104,7 +101,7 @@ impl Kept {
         let me = pages.me(client);
         let Some(kept) = &mut pages.kept_launchpad else { return };
         if me.is_some() {
-            kept.home.configure(client, &mut pages.next, &env.limits, out);
+            kept.home.configure(client, &mut pages.next, env, out);
             if kept.needs.is_none() {
                 kept.needs = Some(needs::Project::open(kept.project, &env.limits, &mut pages.next, out));
             }
@@ -172,9 +169,16 @@ impl Kept {
         false
     }
 
-    pub(super) fn fire_status_tab(&mut self, now: Time, link: Link, next: &mut u64, out: &mut Queue<Request>) {
+    pub(super) fn fire_status_tab(
+        &mut self,
+        env: &Env<Limits>,
+        client: &Client,
+        link: Link,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) {
         if let Some(tab) = &mut self.home.status_tab {
-            tab.fire(now, link, next, out);
+            tab.fire(env, client, link, next, out);
         }
     }
 
@@ -244,152 +248,96 @@ impl Pages {
     }
 }
 
-pub(super) fn configure_lone_delegates(
-    pages: &mut Pages,
-    env: &Env<Limits>,
-    client: &Client,
-    signed_in: bool,
-    chats_changed: bool,
-    out: &mut Queue<Request>,
-) {
-    let Some(home) = &mut pages.home else { return };
-    if signed_in
-        && home.launchpad
-        && let Address::Home { project } = pages.address
-        && let Some(chats) = &pages.chats
-        && let Some(rows) = chats.active_live(client)
-    {
-        if chats_changed || home.lone_delegates.is_none() {
-            let reads = home.lone_delegates.get_or_insert(LoneDelegates::new(env.limits.client.domain.reads));
-            reads.reconcile(project, rows.as_slice(), &mut pages.next, out);
-        }
-    } else {
-        home.leave_lone_delegates(out);
-    }
+/// A tab's part of the launchpad's start reads (temper/docs/design/client/tui/pages/loading.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Part {
+    Chats,
+    Needs,
+    Team,
 }
 
-pub(super) fn lone_delegate_told(pages: &Pages, told: &Told) -> bool {
-    if let Some(home) = &pages.home
-        && let Some(reads) = &home.lone_delegates
-    {
-        return reads.told(told);
-    }
-    false
+/// The tab's reads have a value, are still out, or ended for good without a value.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ReadState {
+    Out,
+    Answered,
+    Failed,
 }
 
-/// The foreground launchpad's lone-delegate watches (temper/docs/design/client/tui/pages/waiting.md, 3).
-#[derive(Debug)]
-pub(super) struct LoneDelegates {
-    watches: Map<u64, Handle>,
-}
-
-impl LoneDelegates {
-    const fn new(bound: u32) -> Self {
-        Self { watches: Map::with_capacity(bound) }
-    }
-
-    fn reconcile(&mut self, project: u32, rows: &[c::TaskLine], next: &mut u64, out: &mut Queue<Request>) {
-        let bound = self.watches.capacity();
-        let mut chosen = Map::with_capacity(bound);
-        for row in rows {
-            if row.project != project
-                || row.ended_at.is_some()
-                || chats::ended(&row.chip)
-                || row.chip.details.details.live_delegates != 1
-            {
-                continue;
-            }
-            let key = (Reverse(row.last_activity), row.chip.task);
-            if chosen.len() == bound {
-                let Some((&oldest, ())) = chosen.last() else { break };
-                if key >= oldest {
-                    continue;
-                }
-                chosen.remove(&oldest).expect("the oldest selected chat was present");
-            }
-            assert!(chosen.insert(key, ()).is_ok(), "a selected chat has room");
-        }
-        let mut kept = Map::with_capacity(bound);
-        let mut opening = Queue::with_capacity(bound);
-        for (&(_, chat), ()) in &chosen {
-            let watch = match self.watches.remove(&chat) {
-                Some(watch) => watch,
-                None => {
-                    let watch = super::handle(next);
-                    opening.push(Request::Client(jig_client::Event::Watch {
-                        handle: watch,
-                        subject: delegate_subject(project, chat),
-                    }));
-                    watch
-                }
-            };
-            assert!(kept.insert(chat, watch).is_ok(), "one watch per selected chat");
-        }
-        // Release the displaced watches before asking for their replacements.
-        self.leave(out);
-        self.watches = kept;
-        for request in opening.into_boxed() {
-            out.push(request);
-        }
-    }
-
-    pub(super) fn leave(&self, out: &mut Queue<Request>) {
-        for (_, &watch) in &self.watches {
-            super::unwatch(watch, out);
-        }
-    }
-
-    fn told(&self, told: &Told) -> bool {
-        if let Told::Changed { handle } | Told::Ended { handle, .. } = told {
-            for (_, watch) in &self.watches {
-                if handle == watch {
-                    return true;
-                }
-            }
-        }
-        false
-    }
-}
-
-fn delegate_subject(project: u32, chat: u64) -> Watchable {
-    Watchable::Jig(c::Subject::Tasks {
-        // A Tasks watch delivers only the live group, across all live phases.
-        query: c::TaskQuery {
-            project: Some(project),
-            requester: Some(c::Requester::Task(chat)),
-            root: None,
-            parent: None,
-            label: None,
-            phase: None,
-            executor: None,
-            tracked: None,
-            work_roots: false,
-            order: c::QueryOrder::Activity,
-            parts: List::with_capacity(0),
-        },
-        window: 1,
-    })
-}
-
-/// Whether the open launchpad Home has whole answers for its start's reads.
+/// The foreground tab's read state, independent of the run's start wait.
 #[must_use]
-pub fn answered(root: &dyn Root, project: u32) -> bool {
+pub fn read_state(root: &dyn Root, project: u32, part: Part) -> ReadState {
     let pages = root.pages();
-    if !pages.on_launchpad() || pages.address() != &(Address::Home { project }) {
-        return false;
+    if !showing(pages, project) {
+        return ReadState::Out;
     }
-    let (Some(chats), Some(inbox)) = (pages.chats(), pages.inbox()) else {
-        return false;
-    };
+    let client = root.client();
+    match part {
+        Part::Chats => match pages.chats() {
+            Some(chats) => chats.first_window(client),
+            None => ReadState::Out,
+        },
+        Part::Needs => {
+            let Some(inbox) = pages.inbox() else { return ReadState::Out };
+            if inbox.filter.project != Some(project) {
+                return ReadState::Out;
+            }
+            let session = pages.needs();
+            let approvals = root.forge().approvals();
+            let ended = if let Some(read) = &session.project { read.ended } else { false };
+            if ended
+                || inbox.too_large(client).is_some()
+                || approvals.failed(client)
+                || session.launchpad_failed(inbox, approvals)
+            {
+                ReadState::Failed
+            } else if needs_answered(root, project) {
+                ReadState::Answered
+            } else {
+                ReadState::Out
+            }
+        }
+        Part::Team => team::launchpad_read(root, project),
+    }
+}
+
+/// One-shot reads whose reply says to keep the wait, rather than a failure line.
+pub(super) const fn interrupted(page: &jig_client::Readout) -> bool {
+    let jig_client::Readout::Jig(c::ReadResult::None(why)) = page else { return false };
+    match why {
+        c::ReadNone::Unreachable | c::ReadNone::Busy | c::ReadNone::SignedOut => true,
+        c::ReadNone::TooLarge { .. }
+        | c::ReadNone::TooLinked { .. }
+        | c::ReadNone::Malformed
+        | c::ReadNone::Unknown
+        | c::ReadNone::Refused
+        | c::ReadNone::Gone => false,
+    }
+}
+
+fn showing(pages: &Pages, project: u32) -> bool {
+    pages.on_launchpad() && pages.address() == &(Address::Home { project })
+}
+
+fn needs_answered(root: &dyn Root, project: u32) -> bool {
+    let pages = root.pages();
+    let Some(inbox) = pages.inbox() else { return false };
     let client = root.client();
     let approvals = root.forge().approvals();
     inbox.filter.project == Some(project)
         && inbox.needs_answered(client)
         && approvals.known()
-        && chats.first_window_answered(client)
+        && (inbox.too_large(client).is_some() || pages.needs().launchpad_answered(inbox, approvals))
+}
+
+/// Whether the open launchpad Home has whole answers for its start's reads.
+#[must_use]
+pub fn answered(root: &dyn Root, project: u32) -> bool {
+    showing(root.pages(), project)
+        && read_state(root, project, Part::Chats) == ReadState::Answered
         && root.forge().settings_newest().is_some()
         && team::launchpad_answered(root, project)
-        && (inbox.too_large(client).is_some() || pages.needs().launchpad_answered(inbox, approvals))
+        && needs_answered(root, project)
 }
 
 /// The selected project's open needs, once its inbox watch has delivered.
@@ -635,13 +583,14 @@ impl StatusTab {
         project: u32,
         client: &Client,
         next: &mut u64,
-        limits: &Limits,
+        env: &Env<Limits>,
         out: &mut Queue<Request>,
     ) {
         if self.work.is_none() {
+            let limits = &env.limits;
             let mut roots = work::roots::Roots::open(project, limits, next, out);
             roots.open_history(client, next, out);
-            let ways = project_ways::ProjectWays::new(project, next, limits.forge, out);
+            let ways = project_ways::ProjectWays::new(project, next, env, out);
             let mut changes = changes::Changes::new(project);
             changes.configure(next, limits.forge, out);
             self.work = Some(Box::new(WorkReads { roots, ways, changes }));
@@ -661,17 +610,26 @@ impl StatusTab {
             reads.roots.retain_parts();
             return true;
         }
-        reads.ways.told(told, client, env.limits.forge, out) || reads.changes.told(told, client, env.limits.forge, out)
+        reads.ways.told(told, client, env, out) || reads.changes.told(told, client, env.limits.forge, out)
     }
 
-    pub(super) fn fire(&mut self, now: Time, link: Link, next: &mut u64, out: &mut Queue<Request>) {
+    pub(super) fn fire(
+        &mut self,
+        env: &Env<Limits>,
+        client: &Client,
+        link: Link,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) {
         if let Some(reads) = &mut self.work {
-            reads.roots.list.fire(now, link, next, out);
+            reads.roots.list.fire(env.now, link, next, out);
+            reads.ways.fire(client, next, env, out);
         }
     }
 
     pub(super) fn next_deadline(&self) -> Option<Time> {
-        self.work.as_ref()?.roots.list.next_deadline()
+        let reads = self.work.as_ref()?;
+        super::activity::earliest(reads.roots.list.next_deadline(), reads.ways.next_deadline())
     }
 
     pub(super) fn leave(self, out: &mut Queue<Request>) {
@@ -737,7 +695,7 @@ pub fn status_tab(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: 
     }
     home.status_tab = Some(StatusTab::new());
     if me.is_some() {
-        home.configure(client, &mut pages.next, &env.limits, out);
+        home.configure(client, &mut pages.next, env, out);
     }
     if let Some(inbox) = &mut pages.inbox {
         inbox.next = pages.next;
@@ -783,19 +741,6 @@ impl Pages {
             Some(RowClose::Answered { outcome }) => Some(outcome),
             Some(RowClose::Prepared { .. } | RowClose::Sent { .. }) | None => None,
         }
-    }
-
-    /// The one live delegate of a Chats row's chat, once its read answers
-    /// (temper/docs/design/client/tui/pages/waiting.md, 3, *On the launchpad*).
-    #[must_use]
-    pub fn lone_delegate<'a>(&'a self, client: &'a Client, chat: u64) -> Option<&'a c::TaskLine> {
-        let reads = self.home.as_ref()?.lone_delegates.as_ref()?;
-        let document = client.document(*reads.watches.get(&chat)?)?;
-        if document.state == jig_client::State::Ended || document.too_large.is_some() {
-            return None;
-        }
-        let Latest::Jig(c::Delivery::Tasks(tasks)) = document.latest? else { return None };
-        tasks.rows.get(0)
     }
 
     /// The launchpad's open chat, from the same live read as its row.

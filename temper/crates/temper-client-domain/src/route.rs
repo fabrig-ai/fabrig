@@ -287,7 +287,7 @@ fn page_request(root: &mut Domain, env: &Env<Limits>, request: crate::pages::Req
             root.tab = root.pages.sign_in_key();
             out.push(Request::Tab { tab: crate::Tab::Open { opening: crate::Opening::SignIn { provider } } });
         }
-        crate::pages::Request::Client(event) => client(root, env, event, out),
+        crate::pages::Request::Client(event) => page_client(root, env, event, out),
         crate::pages::Request::Replace { address } => {
             crate::playground::navigating(root, &address);
             out.push(Request::Show { address, replace: true });
@@ -296,6 +296,39 @@ fn page_request(root: &mut Domain, env: &Env<Limits>, request: crate::pages::Req
             crate::playground::navigating(root, &address);
             out.push(Request::Show { address, replace: false });
         }
+    }
+}
+
+fn page_client(root: &mut Domain, env: &Env<Limits>, event: jig_client::Event, out: &mut Queue<Request>) {
+    if let jig_client::Event::Watch { handle, subject } = event {
+        root.home_watches.remove(&handle);
+        if let Address::Home { .. } = root.pages.address()
+            && !root.pages.launchpad_enabled()
+            && root.client.watch_waits_for_close(&subject)
+            && root.home_watches.len() < root.home_watches.capacity()
+        {
+            root.home_watches.insert(handle, subject).expect("room for a deferred Home watch");
+        } else {
+            client(root, env, jig_client::Event::Watch { handle, subject }, out);
+        }
+    } else {
+        if let jig_client::Event::Unwatch { handle } = &event {
+            root.home_watches.remove(handle);
+        }
+        client(root, env, event, out);
+    }
+}
+
+/// The departing page's closing watches still count toward Jig's limit.
+/// Offer Home's waiting watches once the client has taken the close answers.
+pub(crate) fn admit_home_watches(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    for _ in 0..root.home_watches.len() {
+        let Some((&handle, subject)) = root.home_watches.first() else { break };
+        if root.client.watch_waits_for_close(subject) {
+            break;
+        }
+        let subject = root.home_watches.remove(&handle).expect("waiting Home watch");
+        client(root, env, jig_client::Event::Watch { handle, subject }, out);
     }
 }
 
@@ -405,7 +438,13 @@ pub(crate) fn client(root: &mut Domain, env: &Env<Limits>, event: jig_client::Ev
         route_unlinked(root, env, &mut child, out);
     } else {
         let mut child = Queue::uncapped();
-        root.client.step(env.now, env.wall, event, &mut child);
+        if let jig_client::Event::StreamGone = &event
+            && root.forge.playground_starting()
+        {
+            root.client.stream_gone_retry_now(env.now, env.wall, &mut child);
+        } else {
+            root.client.step(env.now, env.wall, event, &mut child);
+        }
         route_client(root, env, &mut child, out);
     }
 }

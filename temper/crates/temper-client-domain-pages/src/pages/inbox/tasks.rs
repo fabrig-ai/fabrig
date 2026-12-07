@@ -10,8 +10,16 @@ pub struct TaskRead {
     pub number: u64,
     pub handle: Handle,
     pub document: Option<Box<c::Task>>,
-    absent: bool,
+    end: End,
 }
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum End {
+    Out,
+    Absent,
+    Failed,
+}
+
 impl TaskRead {
     pub(crate) fn new(number: u64, next: &mut u64, out: &mut Queue<Request>) -> Self {
         let handle = handle(*next);
@@ -20,38 +28,38 @@ impl TaskRead {
             handle,
             read: Readable::Jig(c::Read::Task { task: number }),
         }));
-        Self { number, handle, document: None, absent: false }
+        Self { number, handle, document: None, end: End::Out }
     }
     pub(super) const fn answered(&self) -> bool {
-        self.document.is_some() || self.absent
+        match self.end {
+            End::Absent => true,
+            End::Out | End::Failed => self.document.is_some(),
+        }
+    }
+    pub(super) fn failed(&self) -> bool {
+        self.document.is_none() && self.end != End::Out
     }
     pub(crate) fn told(&mut self, told: &Told) -> bool {
         if let Told::Page { handle, page } = told
             && *handle == self.handle
         {
-            self.absent = absent(page);
             self.document = match super::super::decided::task_read(page, self.number) {
                 Some((task, _)) => Some(Box::new(task.clone())),
                 None => None,
             };
+            self.end =
+                if let jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown | c::ReadNone::Gone)) = page {
+                    End::Absent
+                } else if self.document.is_some() || super::super::launchpad::interrupted(page) {
+                    End::Out
+                } else {
+                    End::Failed
+                };
             return true;
         }
         false
     }
     pub(crate) fn leave(&self, out: &mut Queue<Request>) {
         out.push(Request::Client(jig_client::Event::Unwatch { handle: self.handle }));
-    }
-}
-fn absent(page: &jig_client::Readout) -> bool {
-    let jig_client::Readout::Jig(c::ReadResult::None(why)) = page else { return false };
-    match why {
-        c::ReadNone::Unknown | c::ReadNone::Gone => true,
-        c::ReadNone::TooLarge { .. }
-        | c::ReadNone::TooLinked { .. }
-        | c::ReadNone::Malformed
-        | c::ReadNone::Refused
-        | c::ReadNone::Unreachable
-        | c::ReadNone::Busy
-        | c::ReadNone::SignedOut => false,
     }
 }

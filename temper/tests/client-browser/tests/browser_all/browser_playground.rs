@@ -12,7 +12,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command},
 };
-use temper_client_browser_world::{WITHIN, playground_setup};
+use temper_client_browser_world::{WITHIN, await_stock_ways, dismiss_to_begin, playground_setup};
 use temper_playground::{programs, story};
 
 const HOME: &[u8] = b"/whiteboard";
@@ -225,12 +225,12 @@ fn script(steps: Vec<Step>) -> Part {
 
 fn arrival() -> Part {
     let loading = || Find::text("Loading the playground…".as_bytes());
-    script(vec![
+    let mut steps = vec![
         see(loading()),
         see(Find::text(b"temper's playground: a scripted model and forge, running in your browser")),
         see(button(b"Try the playground")),
         gone(loading()),
-        press(button("10×".as_bytes())),
+        // Leave the worker at 1× until the restarted service serves the laid Home.
         press(button(b"Try the playground")),
         see(dialog(ARRIVAL)),
         address(HOME),
@@ -241,15 +241,22 @@ fn arrival() -> Part {
         },
         Step::Key(Key::Escape),
         gone(dialog(ARRIVAL)),
+    ];
+    steps.extend(dismiss_to_begin());
+    steps.extend([
         see(Find::text(BRIEF)),
+        see(button(b"Dashboard")),
         press(button(b"Dashboard")),
         // The region's accessible name does not depend on the heading's CSS capitalization.
         see(Find::named(Role::Region, b"Landed, last 24 h")),
         see(Find::named(Role::Link, b"Offline mode")),
         press(button(b"Brief")),
         see(Find::text(BRIEF)),
-        Step::Viewport { width: PHONE, height: 900 },
-    ])
+    ]);
+    // The laid forge connects before its home catalogue is available to Send.
+    steps.extend(await_stock_ways());
+    steps.extend([Step::Back, address(HOME), Step::Viewport { width: PHONE, height: 900 }]);
+    script(steps)
 }
 
 fn open_draft() -> Part {
@@ -305,7 +312,7 @@ fn pair_steps() -> Part {
 
 fn start_over() -> Part {
     let new_change = || Find::exactly_named(Role::Link, b"New change");
-    script(vec![
+    let mut steps = vec![
         press(button(PAIR_LANDED)),
         see(dialog(PAIR)),
         press(within(button(b"Start over"), Role::Dialog, PAIR)),
@@ -315,6 +322,10 @@ fn start_over() -> Part {
         see(within(button(START_MILESTONE), Role::Dialog, ARRIVAL)),
         Step::Key(Key::Escape),
         gone(dialog(ARRIVAL)),
+    ];
+    steps.extend(dismiss_to_begin());
+    steps.extend([
+        see(Find::text(BRIEF)),
         press(button("10×".as_bytes())),
         see(new_change()),
         press(new_change()),
@@ -324,7 +335,8 @@ fn start_over() -> Part {
         address(b"/chats"),
         gone(your_chats(Find::text(PAIR_REQUEST))),
         press(button(DOWNLOAD)),
-    ])
+    ]);
+    script(steps)
 }
 
 fn set_up_temper() -> Part {

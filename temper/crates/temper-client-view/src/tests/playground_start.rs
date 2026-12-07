@@ -191,11 +191,6 @@ fn starting_waits_and_each_failure_explains_why_with_try_again() {
         (w::StartFailure::Account, "The playground did not start: the scripted model's account was refused."),
         (w::StartFailure::Adoption, "The playground did not start: acme/shop was not adopted."),
         (w::StartFailure::NotConnected, "The playground did not start: Playground forge did not connect."),
-        (
-            w::StartFailure::Prelude(w::PreludeFailed { act: b"copy".as_slice().into() }),
-            "The playground did not start: the prelude act copy was refused.",
-        ),
-        (w::StartFailure::History, "The playground did not start: its history did not finish."),
     ] {
         let mut root = start_root();
         let attempt = f::playground_start_attempt(&mut root);
@@ -242,7 +237,7 @@ fn a_full_group_failure_keeps_each_utf8_replacement_as_the_forge_failure_does() 
 }
 
 #[test]
-fn enter_and_send_wait_for_the_playground_start_answer() {
+fn enter_and_send_wait_for_the_running_playground_read() {
     use temper_client_domain::{Action, pages::Act};
     use temper_client_protocol_wire::v1 as w;
 
@@ -260,7 +255,7 @@ fn enter_and_send_wait_for_the_playground_start_answer() {
     assert_eq!(crate::act(&mut view, button, skein_ui::Act::Press), None);
     assert_eq!(crate::act(&mut view, field, skein_ui::Act::Submit), None, "Enter waits as the button does");
 
-    let read = f::playground_start_answer(&mut root, attempt, w::Outcome::Running).expect("fresh playground read");
+    let read = f::playground_start_after_restart(&mut root, attempt).expect("fresh playground read");
     f::deliver_playground(&mut root, read, w::PlaygroundState::Running, f::FORGE, Some(f::PROJECT));
     assert_eq!(root.pages().chats().expect("kept draft").words.as_ref(), b"Add CSV export");
     let mut view = f::page_view(&root);
@@ -309,7 +304,7 @@ fn tour_suggestions_render_and_bind_in_playground_read_order() {
     const SECOND: &[u8] = b"Add an export";
     let mut root = start_root();
     let attempt = f::playground_start_attempt(&mut root);
-    let read = f::playground_start_answer(&mut root, attempt, w::Outcome::Running).expect("playground read");
+    let read = f::playground_start_after_restart(&mut root, attempt).expect("playground read");
     let tour = |request: &[u8]| w::PlaygroundTour {
         name: request.into(),
         title: request.into(),
@@ -357,7 +352,7 @@ fn a_starting_row_without_a_project_keeps_its_pane_and_cues_disabled() {
     use temper_client_protocol_wire::v1 as w;
     let mut root = start_root();
     let attempt = f::playground_start_attempt(&mut root);
-    let read = f::playground_start_answer(&mut root, attempt, w::Outcome::Running).expect("playground read");
+    let read = f::playground_start_after_restart(&mut root, attempt).expect("playground read");
     f::deliver_playground(&mut root, read, w::PlaygroundState::Starting, f::FORGE, None);
     let mut view = f::page_view(&root);
     assert!(f::find(view.tree(), Role::List, b"Suggested requests").is_some());

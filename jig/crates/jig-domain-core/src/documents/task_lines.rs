@@ -74,7 +74,7 @@ pub fn task_line(
     ended_read: Option<u64>,
 ) -> Result<TaskLine, Missing> {
     role(core, party, row.project)?;
-    let projection = crate::runs::waits::read(core, limits, row);
+    let (projection, ordinary_delegates) = crate::runs::waits::read_line(core, limits, row);
     let phases = projection.phases;
     let ended = match row.phase {
         tasks::Phase::Ended(_) => true,
@@ -124,7 +124,7 @@ pub fn task_line(
             .saturating_add(row.ended_delegates.done)
             .saturating_add(row.ended_delegates.failed),
         closer: row.is_closer(),
-        ordinary_delegates: core.tasks.ordinary_delegates(row),
+        ordinary_delegates,
         held_below,
         conversation,
         summary_only: false,

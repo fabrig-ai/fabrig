@@ -44,9 +44,15 @@ pub struct DecisionLine {
     pub why: Box<[u8]>,
     pub overturned: bool,
     pub state: DecisionTask,
+    pub chat_answer: bool,
     pub reach: Option<temper_protocol_reaches::Reach>,
 }
 impl DecisionLine {
+    #[must_use]
+    pub fn can_overturn(&self) -> bool {
+        !self.overturned && (self.state == DecisionTask::Live || self.chat_answer)
+    }
+
     #[must_use]
     pub fn expires_at(&self) -> Wall {
         expiry(self.at.as_nanos())
@@ -268,6 +274,7 @@ impl Pages {
             title,
             milestone,
             state,
+            chat_answer: row.answered.is_some(),
             at: Wall::from_nanos(row.at),
             question: row.question.clone(),
             took: row.took.clone(),
@@ -436,6 +443,16 @@ fn watch_projects(root: &dyn Root, decisions: bool) -> List<u32> {
                 if let Some(me) = pages.me(root.client()) {
                     add_projects(&mut wanted, me);
                 }
+            }
+        }
+        Address::Tasks { project, task: Some(_), .. } if decisions => {
+            if let Some(detail) = pages.task_detail()
+                && detail.state() == super::task_detail::State::Live
+                && let Some(task) = detail.task()
+                && crate::question::task_in_words(task)
+                && super::needs::task_waits_on_reader(root, task)
+            {
+                wanted.push(project).expect("one question project");
             }
         }
         Address::NewChat
@@ -655,8 +672,7 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
         if open == number
             && let Some(row) = root.pages().decision_at(filter, in_project, open, env.wall)
             && row.project == project
-            && row.state == DecisionTask::Live
-            && !row.overturned
+            && row.can_overturn()
         {
             send_overturn(root, env, &row);
         }
@@ -706,7 +722,7 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
     };
     let Some(form) = shown else { return };
     for row in form.rows {
-        if row.project == project && row.number == number && !row.overturned {
+        if row.project == project && row.number == number && row.can_overturn() {
             send_overturn(root, env, &row);
             return;
         }
@@ -715,12 +731,10 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
 fn send_overturn(root: &mut dyn Routing, env: &Env<Limits>, row: &DecisionLine) {
     let project = row.project;
     let number = row.number;
-    let task = overturn_target(root.pages(), project, number).unwrap_or(row.task);
-    if task == row.task && row.state != DecisionTask::Live {
-        return;
-    }
+    let Some(wire_row) = overturn_row(root.pages(), project, number) else { return };
+    let task = forge::decided::overturn_target(wire_row);
+    let words = forge::decided::overturn_words(wire_row);
     let Some(request) = forge::decided::overturn(project, number, &env.limits.forge) else { return };
-    let words = forge::decided::overturn_words(&row.question, &row.took, row.goal);
     if jig_client::contract::Text::new(words.clone(), env.limits.client.domain.text).is_err() {
         return;
     }
@@ -730,11 +744,11 @@ fn send_overturn(root: &mut dyn Routing, env: &Env<Limits>, row: &DecisionLine) 
     root.pages_mut().shown = root.pages().shown.checked_add(1).expect("pages shown fits");
     root.request(env, crate::pages::Request::Client(jig_client::Event::Send { key, name: None, request }));
 }
-fn overturn_target(pages: &Pages, project: u32, number: u32) -> Option<u64> {
+fn overturn_row(pages: &Pages, project: u32, number: u32) -> Option<&w::Decision> {
     if let Document::Delivered(document) = pages.decisions(project) {
         for row in &document.rows {
             if row.number == number {
-                return Some(forge::decided::overturn_target(row));
+                return Some(row);
             }
         }
     }

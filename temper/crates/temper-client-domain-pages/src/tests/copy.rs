@@ -1014,18 +1014,23 @@ fn attend_and_leave_use_the_persons_scope_from_any_page() {
 }
 
 #[test]
-fn close_moves_two_copy_delegates_but_cancels_the_ordinary_chats_delegates() {
+fn close_moves_copy_work_and_leaves_the_card_to_the_root_cancel() {
     for held in [true, false] {
         let mut h = Harness::new(true, CHAT);
         let (_, watch) = h.open_copy();
         let mut task = f::task();
         task.acts = fixtures::acts::offered(c::ActKind::Cancel, c::Admission::Allowed);
-        let mut delegates = List::with_capacity(2);
+        let mut delegates = List::with_capacity(3);
         for number in [WORK, OTHER_WORK] {
             let mut chip = task.chip.clone();
             chip.task = number;
             delegates.push(c::LiveDelegate { chip, takeover_budget: 7 }).unwrap();
         }
+        let mut chip = task.chip.clone();
+        chip.task = 800;
+        chip.details.details.executor =
+            c::Executor::Person(c::PersonAddress::Party(fixtures::chats::me().party.number));
+        delegates.push(c::LiveDelegate { chip, takeover_budget: 0 }).unwrap();
         task.delegates = delegates;
         f::deliver(&mut h.fixture.client, h.fixture.watch, task);
         let handle = h.chat().document;
@@ -1037,9 +1042,13 @@ fn close_moves_two_copy_delegates_but_cancels_the_ordinary_chats_delegates() {
         let [(_, Ask::Jig(ask))] = requests.as_ref() else { panic!("one close: {requests:?}") };
         let c::Ask::Compound { project, operations } = ask.as_ref() else { panic!("compound close: {ask:?}") };
         assert_eq!(*project, PROJECT);
-        let [first, second, close] = operations.as_slice() else {
-            panic!("two delegates and the chat: {operations:?}")
-        };
+        assert_eq!(operations.len(), if held { 3 } else { 4 });
+        if !held {
+            let Some(c::Operation::Cancel { task: 800, .. }) = operations.get(2) else {
+                panic!("ordinary close cancels the person delegate")
+            };
+        }
+        let [first, second] = &operations.as_slice()[..2] else { panic!("two delegates and the chat: {operations:?}") };
         let reason = fixtures::acts::text(b"Chat closed");
         for (operation, task) in [(first, WORK), (second, OTHER_WORK)] {
             let expected = if held {
@@ -1051,7 +1060,10 @@ fn close_moves_two_copy_delegates_but_cancels_the_ordinary_chats_delegates() {
         }
         let me = fixtures::chats::me();
         let grace = jig_client::shapes::template(&me, PROJECT, jig_client::shapes::CHAT).unwrap().grace;
-        assert_eq!(*close, c::Operation::Cancel { project: PROJECT, task: f::TASK, reason, grace });
+        assert_eq!(
+            *operations.as_slice().last().unwrap(),
+            c::Operation::Cancel { project: PROJECT, task: f::TASK, reason, grace }
+        );
     }
 }
 
@@ -1231,6 +1243,35 @@ fn given_files_stay_ordered_and_bounded_on_the_copy_chat() {
 }
 
 #[test]
+fn invalid_names_are_not_attached_even_on_unread_files() {
+    const OK: &[u8] = b"ok.txt";
+    const HIDDEN: &[u8] = b".hidden";
+    const CONTROL: &[u8] = b"a\x01b";
+    const SLASH: &[u8] = b"a/b";
+
+    let (mut h, _, _) = Harness::with_copy(false);
+    ready_files(&mut h);
+    h.files(
+        Box::new([
+            whole(OK, b"ok"),
+            whole(HIDDEN, b"no"),
+            Given::Past { name: CONTROL.into(), size: u64::from(FILE_BYTES) + 1 },
+            Given::Unread { name: SLASH.into() },
+        ]),
+        0,
+    );
+    assert_eq!(names(&h).as_ref(), [OK]);
+    assert_eq!(
+        h.chat().attachment_notices(),
+        [
+            AttachmentNotice::Name { name: HIDDEN.into() },
+            AttachmentNotice::Name { name: CONTROL.into() },
+            AttachmentNotice::Name { name: SLASH.into() },
+        ]
+    );
+}
+
+#[test]
 fn sending_files_advances_only_on_answer_and_defers_new_attachments() {
     let (mut h, _, _) = Harness::with_copy(false);
     ready_files(&mut h);
@@ -1307,17 +1348,40 @@ fn files_finish_before_the_normal_message_is_sent() {
     }
 }
 
+const SECOND_FILE_BYTES: &[u8] = b"x";
+const SECOND_FILE_NUMBER: u64 = 2;
+const UNKNOWN_FILE_REQUEST: &[u8] = b"the engine no longer knows this request";
+
+fn file_send_with_draft() -> (Harness, Key) {
+    let (mut h, _, _) = Harness::with_copy(false);
+    ready_files(&mut h);
+    h.files(Box::new([whole(FIRST_FILE, b""), whole(SECOND_FILE, SECOND_FILE_BYTES), whole(THIRD_FILE, b"z")]), 0);
+    h.compose(Act::MessageWords { words: FOLLOW_UP.into() });
+    h.compose(Act::Send);
+    let (first, _) = h.file_request(start_file(FIRST_FILE, b""));
+    h.file_received(first, 1, 0, true);
+    let (second, _) = h.file_request(start_file(SECOND_FILE, SECOND_FILE_BYTES));
+    (h, second)
+}
+
+fn assert_file_send_stopped(h: &Harness, why: &[u8]) {
+    assert_eq!(
+        attached(h).as_ref(),
+        [(SECOND_FILE, 1, AttachmentState::Standing), (THIRD_FILE, 1, AttachmentState::Standing)]
+    );
+    assert_eq!(h.chat().words.as_ref(), FOLLOW_UP);
+    assert_eq!(
+        h.chat().attachment_notices(),
+        [AttachmentNotice::NotSent { name: SECOND_FILE.into(), why: why.into() }]
+    );
+    assert!(!h.chat().sending_files());
+    assert!(h.out.is_empty(), "nothing sent after the failed request");
+}
+
 #[test]
 fn a_refused_or_lost_file_leaves_the_unsent_draft() {
     for lost in [false, true] {
-        let (mut h, _, _) = Harness::with_copy(false);
-        ready_files(&mut h);
-        h.files(Box::new([whole(FIRST_FILE, b""), whole(SECOND_FILE, b"x"), whole(THIRD_FILE, b"z")]), 0);
-        h.compose(Act::MessageWords { words: FOLLOW_UP.into() });
-        h.compose(Act::Send);
-        let (first, _) = h.file_request(start_file(FIRST_FILE, b""));
-        h.file_received(first, 1, 0, true);
-        let (second, _) = h.file_request(start_file(SECOND_FILE, b"x"));
+        let (mut h, second) = file_send_with_draft();
         let why = if lost {
             h.step(Event::Told { told: Told::Answered { key: second, outcome: jig_client::Outcome::Lost } });
             b"the engine didn't answer".as_slice()
@@ -1326,18 +1390,33 @@ fn a_refused_or_lost_file_leaves_the_unsent_draft() {
             h.file_answer(second, w::Outcome::FileRefused(w::FileRefused { words: why.into() }));
             why
         };
-        assert_eq!(
-            attached(&h).as_ref(),
-            [(SECOND_FILE, 1, AttachmentState::Standing), (THIRD_FILE, 1, AttachmentState::Standing)]
-        );
-        assert_eq!(h.chat().words.as_ref(), FOLLOW_UP);
-        assert_eq!(
-            h.chat().attachment_notices(),
-            [AttachmentNotice::NotSent { name: SECOND_FILE.into(), why: why.into() }]
-        );
-        assert!(!h.chat().sending_files());
-        assert!(h.out.is_empty(), "nothing sent after the failed request");
+        assert_file_send_stopped(&h, why);
     }
+}
+
+#[test]
+fn a_forge_unknown_at_start_leaves_the_unsent_draft() {
+    let (mut h, start) = file_send_with_draft();
+    h.file_answer(start, w::Outcome::Unknown);
+    assert_file_send_stopped(&h, UNKNOWN_FILE_REQUEST);
+}
+
+#[test]
+fn a_jig_unknown_at_a_piece_leaves_the_unsent_draft() {
+    let (mut h, start) = file_send_with_draft();
+    h.file_received(start, SECOND_FILE_NUMBER, 0, false);
+    let (piece, _) = h.file_request(file_piece(SECOND_FILE_NUMBER, 0, SECOND_FILE_BYTES));
+    h.step(Event::Told { told: Told::Answered { key: piece, outcome: jig_client::Outcome::Unknown } });
+    assert_file_send_stopped(&h, UNKNOWN_FILE_REQUEST);
+}
+
+#[test]
+fn a_malformed_file_answer_leaves_the_unsent_draft() {
+    let (mut h, key) = file_send_with_draft();
+    h.step(Event::Told {
+        told: Told::Answered { key, outcome: jig_client::Outcome::Answered(Answered::Family(family(Box::default()))) },
+    });
+    assert_file_send_stopped(&h, b"unexpected file acknowledgement");
 }
 
 #[test]

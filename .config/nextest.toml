@@ -85,10 +85,14 @@ default-filter = """
   & not (
     (binary_id(=temper-engine-domain-world::suite) & not (
       test(/^roots::/)
-      | test(/^playground::arrival::/)
       | test(=playground::laid::a_laid_change_lands_when_its_check_ends)
       | test(=playground::laid::a_laid_chat_answers_new_words_by_its_script)
       | test(=playground::laid::a_laid_seed_opens_as_laid)
+      | test(=playground::laid::a_laid_adoption_matches_an_acted_adoption)
+      | test(=playground::laid::a_laid_playground_reads_starting_until_its_forge_connects)
+      | test(=playground::laid::starts_join_the_laid_playground_until_the_forge_connects)
+      | test(=playground::laid::a_laid_start_uses_the_deadline_armed_at_open)
+      | test(=playground::laid::resetting_a_laid_playground_removes_its_site)
       | test(=playground::laid::answering_the_laid_question_lands_its_goal_and_runs_its_dependent)
       | test(=playground::laid_landed::a_laid_brief_covers_the_project_until_the_next_landing)
       | test(=playground::laid_landed::a_laid_copy_landing_checks_and_lands_its_offer_commit)
@@ -100,6 +104,8 @@ default-filter = """
       | test(=playground::laid_triager::a_laid_triager_opens_parked_with_its_change_and_status)
       | test(=playground::laid_triager::a_laid_triager_revises_its_status_on_new_words)
       | test(/^playground::tours::/)
+      | test(=playground::whiteboard::whiteboard_start_acts_then_lays_its_arrival)
+      | test(=playground::whiteboard_continues::whiteboard_started_cursor_fix_lands_after_its_laid_ci)
       | test(=playground::whiteboard::whiteboard_opens_at_its_arrival)
       | test(=playground::whiteboard::whiteboard_store_and_forge_agree)
       | test(=playground::whiteboard::whiteboard_laying_timing)
@@ -133,6 +139,7 @@ default-filter = """
       | test(=forge_routes::roots_close::a_restored_stock_goal_catches_up_and_lands_into_its_recipe_base)
       | test(/^forge_routes::roots_tools::/)
       | test(/^forge_routes::restored_starts::/)
+      | test(=forge_routes::role_topics::a_standing_role_hears_only_its_named_and_manual_topics_after_amending)
     ))
     | binary_id(=temper-one-process-world::suite)
     | (binary_id(=temper-client-world::suite) & not (

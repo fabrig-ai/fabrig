@@ -182,6 +182,7 @@ fn ended_task(driver: &Driver, task: u64) -> &tasks::TaskRecord {
 /// A person's amendment of a task's words or authority, with its reason.
 fn person_amendment(words: Option<&[u8]>, authority: Option<people::Authority>, reason: &[u8]) -> people::Amendment {
     people::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,
@@ -2949,6 +2950,7 @@ fn a_recurring_procedure_uses_the_root_period_route() {
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: tasks::CharterScope::Project,
         label: 0,
         deadline: tasks::Deadline::Named,

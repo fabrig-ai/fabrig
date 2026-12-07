@@ -3,17 +3,20 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use crate::landing_log::{RECENT_LANDINGS, recent_at};
 use crate::parts::{self, ChangeFact};
-use crate::{ChangeRow, Domain, LandingRed, Limits, SignOff};
+use crate::{ChangeRow, Domain, LandingRed, Limits, SignOff, status::HomeQueue};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{List, Map, Set, Wall};
+use temper_client_protocol_wire::v1::GoalClosing;
 use temper_engine_domain_forge_change::{Ready, Way};
 pub use temper_engine_domain_forge_vocabulary::views::changes::*;
 
 const QUEUES: u32 = 32;
+const BATCH_ROWS: u32 = 32;
 
-type Branches = Map<(Box<[u8]>, Box<[u8]>, Repository), u64>;
+type Branch = (Box<[u8]>, Box<[u8]>, Repository);
+type Branches = Map<Branch, u64>;
 type HistoryKey = ((Reverse<Wall>, Repository, Commit), u64);
 
 // Keep only the best rows while counting all eligible rows, regardless of repository order.
@@ -88,6 +91,18 @@ impl Members {
         self.ready.len().checked_add(self.owners.len())?.checked_add(u32::from(self.repair.is_some()))
     }
 
+    fn include_in(&self, home: &mut HomeQueue) {
+        if let Some(task) = self.repair {
+            home.insert(task, GoalClosing::Landing).expect("queue members fit");
+        }
+        for &(_, task) in &self.owners {
+            home.insert(task, GoalClosing::Landing).expect("queue members fit");
+        }
+        for candidate in &self.ready {
+            home.insert(candidate.task, GoalClosing::Landing).expect("queue members fit");
+        }
+    }
+
     fn ordered(self, now: Wall, limits: &Limits) -> Option<List<u64>> {
         let mut ordered = List::with_capacity(self.count()?);
         if let Some(repair) = self.repair {
@@ -107,55 +122,47 @@ impl Members {
     }
 }
 
-impl Domain {
-    /// Whether this change has a live turn in its queue or a place in a live train.
-    #[must_use]
-    pub fn change_landing_in_flight(&self, task: u64) -> bool {
-        let Some(row) = self.changes.get(&task) else { return false };
-        if row.terminal() || row.ending.is_some() {
-            return false;
+// Start with the visible groups, reserving their last slot for home when cut.
+fn queue_order<'a>(branches: &'a Branches, home_branch: Option<(Repository, &[u8])>) -> List<(&'a Branch, u64)> {
+    const RESERVED: u32 = QUEUES - 1;
+    let mut home = None;
+    if branches.len() > QUEUES && home_branch.is_some() {
+        for (key @ (_, branch, repository), &task) in branches {
+            if home_branch == Some((*repository, branch.as_ref())) {
+                home = Some((key, task));
+                break;
+            }
         }
-        if let temper_engine_domain_forge_change::State::Held { .. } = row.change.state {
-            return false;
-        }
-        crate::domain::owns_turn(row) || self.landing_of(task).is_some()
     }
+    let mut ordered = List::with_capacity(branches.len());
+    for (key, &task) in branches {
+        if let Some(home @ (_, reserved)) = home {
+            if task == reserved {
+                continue;
+            }
+            if ordered.len() == RESERVED {
+                ordered.push(home).expect("one slot per branch");
+            }
+        }
+        ordered.push((key, task)).expect("one slot per branch");
+    }
+    ordered
+}
 
+impl Domain {
     pub(crate) fn changes_view(&self, project: u32, now: Wall, limits: &Limits) -> Option<ChangesView> {
         let branches = self.queue_branches(project, limits)?;
         let home_branch = self.changes_home(project);
-        // When the groups are cut, reserve the last slot for the home queue.
-        let mut home = None;
-        if branches.len() > QUEUES {
-            for (key @ (_, branch, repository), task) in &branches {
-                if home_branch == Some((*repository, branch.as_ref())) {
-                    home = Some((key, task));
-                    break;
-                }
-            }
-        }
-        let other_limit = QUEUES.checked_sub(u32::from(home.is_some()))?;
-        let mut selected = List::with_capacity(QUEUES);
+        let ordered = queue_order(&branches, home_branch);
+        let mut queues = List::with_capacity(branches.len().min(QUEUES));
+        let mut left = limits.changes_rows;
         let mut more = 0_u32;
-        for (key, task) in &branches {
-            if let Some((_, home_task)) = home
-                && task == home_task
-            {
+        for ((repository, branch, provider), task) in &ordered {
+            let row = self.changes.get(task)?;
+            if queues.len() == QUEUES {
+                more = more.checked_add(self.branch_members(row, limits)?.count()?)?;
                 continue;
             }
-            if selected.len() < other_limit {
-                selected.push((key, task)).ok()?;
-            } else {
-                more = more.checked_add(self.branch_members(self.changes.get(task)?, limits)?.count()?)?;
-            }
-        }
-        if let Some(home) = home {
-            selected.push(home).ok()?;
-        }
-        let mut queues = List::with_capacity(selected.len());
-        let mut left = limits.changes_rows;
-        for ((repository, branch, provider), task) in selected.into_boxed() {
-            let row = self.changes.get(task)?;
             let ordered = self.changes_order(row, now, limits)?;
             let waiting = ordered.len();
             let mut changes = List::with_capacity(left);
@@ -164,26 +171,16 @@ impl Domain {
                     break;
                 }
                 let row = self.changes.get(task)?;
-                let ready_since = match crate::panel::ready(row) {
-                    Some(ready) => ready.since,
-                    None => ready_since(row),
-                };
                 let checks_since =
                     if row.change.way == Way::Queue && changes.is_empty() { Some(row.change.since) } else { None };
-                changes
-                    .push(ChangesQueued {
-                        goal: None,
-                        chat: None,
-                        milestone: None,
-                        task: *task,
-                        title: crate::text::fit(&row.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
-                        ready_since,
-                        checks_since,
-                    })
-                    .ok()?;
+                changes.push(queued_row(row, checks_since)).ok()?;
                 left = left.checked_sub(1)?;
             }
             more = more.checked_add(waiting.checked_sub(changes.len())?)?;
+            let (in_flight, batch) = match self.train_landing(row) {
+                Some((landing, batch)) => (Some(landing), batch),
+                None => (None, Box::default()),
+            };
             queues
                 .push(ChangesQueue {
                     waiting,
@@ -193,7 +190,8 @@ impl Domain {
                     red: self.branch_red(row.repository, &row.base),
                     changes: changes.into_boxed(),
                     way: row.change.way,
-                    in_flight: self.train_landing(row),
+                    in_flight,
+                    batch,
                 })
                 .ok()?;
         }
@@ -280,13 +278,45 @@ impl Domain {
         Some(branches)
     }
 
-    /// The queues before the document's row and group cuts; an in-flight member is not a row.
-    pub(crate) fn queued_count(&self, project: u32, limits: &Limits) -> Option<u32> {
+    /// Count all waiting rows; also retain the exact, uncut membership of the queue Home counts.
+    pub(crate) fn queue_facts(&self, project: u32, limits: &Limits) -> Option<(u32, HomeQueue)> {
+        let branches = self.queue_branches(project, limits)?;
+        let home_branch = self.changes_home(project);
         let mut count = 0_u32;
-        for (_, task) in &self.queue_branches(project, limits)? {
-            count = count.checked_add(self.branch_members(self.changes.get(task)?, limits)?.count()?)?;
+        let mut home = HomeQueue::uncapped();
+        let mut home_seen = false;
+        for ((_, branch, repository), task) in &queue_order(&branches, home_branch) {
+            let row = self.changes.get(task)?;
+            let members = self.branch_members(row, limits)?;
+            count = count.checked_add(members.count()?)?;
+            if home_seen || home_branch != Some((*repository, branch.as_ref())) {
+                continue;
+            }
+            home_seen = true;
+            members.include_in(&mut home);
+            if let Some((landing, _)) = self.train_member(row) {
+                for member in &landing.landing.members {
+                    if member.left.is_none() {
+                        home.insert(member.change, GoalClosing::Landing).ok()?;
+                    }
+                }
+            }
         }
-        Some(count)
+        if let Some((repository, base)) = home_branch {
+            // An update can also conflict before the change has ever become ready.
+            for (task, row) in &self.changes {
+                if row.repository == repository
+                    && row.base.as_ref() == base
+                    && row.change.ready_since.is_some()
+                    && !row.frozen()
+                    && let temper_engine_domain_forge_change::State::Resolving { .. } = row.change.state
+                    && !home.contains_key(task)
+                {
+                    home.insert(*task, GoalClosing::Resolving).ok()?;
+                }
+            }
+        }
+        Some((count, home))
     }
 
     fn project_catching_up(&self, project: u32) -> Option<crate::CatchingUp> {
@@ -302,28 +332,37 @@ impl Domain {
         self.catching_up(forge?)
     }
 
-    fn train_landing(&self, change: &ChangeRow) -> Option<TrainLanding> {
-        let (row, member) = self.train_member(change)?;
+    fn train_landing(&self, change: &ChangeRow) -> Option<(TrainLanding, Box<[ChangesQueued]>)> {
+        let (row, first) = self.train_member(change)?;
         let mut members = 0_u16;
+        let mut batch = List::with_capacity(BATCH_ROWS);
         for member in &row.landing.members {
-            if member.left.is_none() {
-                members = members.checked_add(1)?;
+            if member.left.is_some() {
+                continue;
+            }
+            members = members.checked_add(1)?;
+            if member.change != first.task
+                && batch.len() < BATCH_ROWS
+                && let Some(change) = self.changes.get(&member.change)
+            {
+                batch.push(queued_row(change, None)).ok()?;
             }
         }
-        Some(TrainLanding {
+        let landing = TrainLanding {
             members,
             since: row.step_since.unwrap_or(Wall::EPOCH),
             goal: None,
             chat: None,
             milestone: None,
             task: row.landing.task,
-            member: member.task,
+            member: first.task,
             round: row.landing.preparation,
             step: super::landing_step(self, &row.landing),
             probe: super::landing_probe(self, &row.landing),
-            title: crate::text::fit(&member.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
-            ready_since: ready_since(member),
-        })
+            title: crate::text::fit(&first.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
+            ready_since: ready_since(first),
+        };
+        Some((landing, batch.into_boxed()))
     }
 
     fn train_member(&self, change: &ChangeRow) -> Option<(&crate::LandingRow, &ChangeRow)> {
@@ -338,10 +377,12 @@ impl Domain {
                 continue;
             }
             for member in &row.landing.members {
-                if member.repository.forge == change.repository.forge
+                if member.left.is_none()
+                    && member.repository.forge == change.repository.forge
                     && member.repository.repository == change.repository.repository
+                    && let Some(first) = self.changes.get(&member.change)
                 {
-                    return Some((row, self.changes.get(&member.change)?));
+                    return Some((row, first));
                 }
             }
         }
@@ -378,15 +419,15 @@ impl Domain {
             }
             for logged in &log.landings {
                 let key = (Reverse(logged.at), *repository, logged.commit);
+                let default_branch = logged.branch == adopted.landing;
                 let first = match newest {
                     Some(previous) => key < previous,
                     None => true,
                 };
-                if first {
+                if default_branch && first {
                     newest = Some(key);
                     landing.clone_from(&logged.branch);
                 }
-                let default_branch = logged.branch == adopted.landing;
                 for change in &logged.changes {
                     landed.add(
                         (key, change.task),
@@ -513,6 +554,21 @@ pub(crate) fn signed(signs: &[SignOff]) -> Box<[ChangesSigned]> {
             .expect("one document sign-off per logged sign-off");
     }
     rows.into_boxed()
+}
+
+fn queued_row(row: &ChangeRow, checks_since: Option<Wall>) -> ChangesQueued {
+    ChangesQueued {
+        goal: None,
+        chat: None,
+        milestone: None,
+        task: row.task,
+        title: crate::text::fit(&row.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
+        ready_since: match crate::panel::ready(row) {
+            Some(ready) => ready.since,
+            None => ready_since(row),
+        },
+        checks_since,
+    }
 }
 
 fn ready_since(row: &ChangeRow) -> Wall {

@@ -318,9 +318,12 @@ fn examples() -> Vec<Example> {
             confidential: name == "secret",
         });
     }
-    let closer = put(&base, "templates.0", "conversation", b"false");
-    let closer = put(&closer, "templates.0", "ended_by", br#"{"closer":{"connector":1,"code":6}}"#);
+    let task = put(&base, "templates.0", "conversation", b"false");
+    let closer = put(&task, "templates.0", "ended_by", br#"{"closer":{"connector":1,"code":6}}"#);
     examples.push(Example { document: closer, worker: false, confidential: false });
+    let standing = put(&task, "templates.0", "ended_by", br#""standing""#);
+    let cadence = put(&standing, "templates.0", "cadence", br#"{"anchor_ms":0,"period_ms":3600000}"#);
+    examples.push(Example { document: cadence, worker: false, confidential: false });
     examples.push(Example {
         document: put(&document(fixtures::WORKER_SMALL), "graces", "drain_grace_ms", b"10000"),
         worker: true,

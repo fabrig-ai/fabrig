@@ -114,6 +114,7 @@ struct Watched {
     goals_handle: Option<Handle>,
     goals: Option<Box<c::Tasks>>,
     document: Option<w::Findings>,
+    ended: bool,
     too_large: Option<jig_client::TooLarge>,
     group_too_large: Option<jig_client::TooLarge>,
     goals_too_large: Option<jig_client::TooLarge>,
@@ -257,6 +258,14 @@ impl Store {
             }
         }
         None
+    }
+    pub(super) fn launchpad_failed(&self, project: u32) -> bool {
+        for held in &self.projects {
+            if held.project == project {
+                return held.ended || held.too_large.is_some();
+            }
+        }
+        false
     }
     pub(super) fn complete(&self, project: u32) -> bool {
         for held in &self.projects {
@@ -410,6 +419,7 @@ impl Store {
                         }
                         project.cards = cards;
                         project.document = Some(document);
+                        project.ended = false;
                     }
                     return true;
                 }
@@ -435,6 +445,7 @@ impl Store {
                 if *handle == project.handle {
                     project.cards.clear();
                     project.document = None;
+                    project.ended = true;
                     project.too_large = None;
                     return true;
                 }
@@ -876,7 +887,7 @@ impl needs::Session {
         if let Some(detail) = inbox.detail {
             return match detail {
                 InboxDetail::Need(key) => addressed_index(inbox, rows, key),
-                InboxDetail::Decided { .. } => None,
+                InboxDetail::Decided { .. } | InboxDetail::About { .. } => None,
             };
         }
         let selected = self.selected()?;
@@ -1219,6 +1230,7 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
                 goals_handle: None,
                 goals: None,
                 document: None,
+                ended: false,
                 too_large: None,
                 group_too_large: None,
                 goals_too_large: None,

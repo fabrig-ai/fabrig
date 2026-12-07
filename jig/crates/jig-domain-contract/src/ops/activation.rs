@@ -83,7 +83,7 @@ pub enum Scope {
 pub struct Reasons(pub u32);
 
 /// Store names of `first` and the choosing kinds, in bit order.
-pub const REASON_NAMES: [&[u8]; 14] = [
+pub const REASON_NAMES: [&[u8]; 15] = [
     b"first",
     b"question",
     b"question_answered",
@@ -98,6 +98,7 @@ pub const REASON_NAMES: [&[u8]; 14] = [
     b"news",
     b"timer",
     b"words",
+    b"cadence",
 ];
 
 impl Reasons {
@@ -116,8 +117,9 @@ impl Reasons {
     pub const NEWS: Self = Self(1 << 11);
     pub const TIMER: Self = Self(1 << 12);
     pub const WORDS: Self = Self(1 << 13);
+    pub const CADENCE: Self = Self(1 << 14);
     /// Every known bit: what a run under a charter with no parts is offered.
-    pub const ALL: Self = Self((1 << 14) - 1);
+    pub const ALL: Self = Self((1 << 15) - 1);
 
     #[must_use]
     pub const fn union(self, other: Self) -> Self {
@@ -164,6 +166,7 @@ impl Reasons {
             | MessageKind::HoldingMet => Self::NEWS,
             MessageKind::Timer { .. } => Self::TIMER,
             MessageKind::Words => Self::WORDS,
+            MessageKind::Cadence { .. } => Self::CADENCE,
             MessageKind::Answer { .. }
             | MessageKind::ProposalDecision { .. }
             | MessageKind::SettingsDecision { .. }
@@ -181,7 +184,7 @@ impl Reasons {
             if name == known {
                 return Some(Self(bit));
             }
-            bit = bit.checked_shl(1).expect("fourteen known reason bits");
+            bit = bit.checked_shl(1).expect("known reason bits");
         }
         None
     }

@@ -71,11 +71,6 @@ pub enum In {
         carrying: Option<Carrying>,
         models: Box<[Box<[u8]>]>,
     },
-    /// Release a conversation's question to its requester, if held.
-    ReleaseQuestion {
-        conversation: u64,
-        question: u64,
-    },
     /// One page of scope index lines.
     Index {
         owner: Token,
@@ -102,7 +97,6 @@ impl In {
         match self {
             Self::Act { .. }
             | Self::Period { .. }
-            | Self::ReleaseQuestion { .. }
             | Self::StartRecurring { .. }
             | Self::Index { .. }
             | Self::Recall { .. }
@@ -168,8 +162,12 @@ pub enum Read {
     ProjectlessTasks { charter: u32 },
     /// As the deployment, find its held account for one provider.
     DeploymentAccount { provider: u32 },
+    /// Selected direct credential for a named deployment account used by this project.
+    DirectAccountSource { account: u32, project: u32 },
     /// The authority the numbered project member's own creation form fills.
     CreatingAuthority { project: u32, party: u64 },
+    /// Kept project ceiling and period funding, with the named person's pool.
+    ProjectFunding { project: u32, person: u64 },
     /// A named task's current context for a trusted application decision, once open.
     TaskContext { task: u64 },
     /// Named deployment charters' base words from accepted settings, without overlays.
@@ -181,9 +179,19 @@ pub enum Facts {
     PersonAccount(AccountChoice),
     ProjectlessTasks(List<u64>),
     DeploymentAccount(Option<u32>),
+    DirectAccountSource(Option<u32>),
     CreatingAuthority(Option<Box<jig_domain_authority::Authority>>),
+    ProjectFunding(Option<Box<ProjectFunding>>),
     TaskContext(Option<Box<ops::RunContext>>),
     DeploymentCharterBases(Box<[CharterBase]>),
+}
+
+#[derive(Hash, Debug)]
+pub struct ProjectFunding {
+    pub authority: crate::tasks::Authority,
+    pub period: crate::tasks::FundingRecord,
+    pub pool: Option<crate::tasks::FundingRecord>,
+    pub pool_budget: u64,
 }
 
 /// The copyable words and parts of a deployment charter, without its settings or overlay.

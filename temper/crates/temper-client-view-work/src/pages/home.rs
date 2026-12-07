@@ -2,9 +2,8 @@
 //! A stopped try (temper/docs/design/domain/trial.md, 6.3).
 pub(crate) use crate::common::home::{kicker, need_words, needs_count, needs_sentence, number_word};
 use crate::common::home::{landed_sentence, top_line};
+mod landing;
 mod progress;
-#[cfg(test)]
-pub(crate) use progress::milestone_headline;
 pub(super) mod tiles;
 
 use crate::{
@@ -31,6 +30,7 @@ use temper_client_domain::{
         work::{self, recent},
     },
 };
+use temper_client_protocol_wire::v1::PointTone;
 
 /// A project's first page (temper/docs/design/client/pages/README.md).
 #[expect(
@@ -75,7 +75,7 @@ pub fn main(
                 None => None,
             };
             let counts = dashboard::facts(root, project, tile);
-            tiles::draw(b, w, bindings, project, &facts.status, counts, times, crate::shared::budgets(root));
+            tiles::draw(b, w, bindings, project, &facts, counts, times, crate::shared::budgets(root));
             b.close();
         }
         b.close();
@@ -101,7 +101,7 @@ pub fn main(
         begin_intro(b, root, w, bindings, accounts, name, times);
         to_begin(b, w, bindings, project, name, &facts);
     }
-    foot(b, w, bindings, project, &facts, times);
+    landing::foot(b, w, bindings, project, &facts, times);
     if parts.ask {
         super::home_cards::ask_line(b, root, w, bindings);
     }
@@ -208,9 +208,9 @@ fn brief(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts, tim
         text(b, Role::Heading { level: 1 }, &headline, None);
     }
     let brief = if show_brief { facts.brief() } else { None };
-    let points = match brief {
-        Some(brief) => brief.points.as_slice(),
-        None => &[],
+    let (points, tones): (&[_], &[_]) = match brief {
+        Some(brief) => (brief.points.as_slice(), brief.tones.as_slice()),
+        None => (&[], &[]),
     };
     let unpaid = brief.is_none() && facts.refreshing_from.is_none() && facts.unpaid();
     let writing = brief.is_none() && !unpaid && facts.writing();
@@ -219,7 +219,7 @@ fn brief(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts, tim
     for index in 0..4 {
         if let Some(point) = points.get(index) {
             b.open(Role::Item);
-            b.text(Run::Plain, point);
+            brief_point(b, w, point, tones.get(index).unwrap_or(&PointTone::None));
         } else if index == 0 && unpaid {
             b.open(Role::Item);
             b.open(Role::Paragraph);
@@ -250,6 +250,25 @@ fn brief(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts, tim
         text(b, Role::Paragraph, &w.say(Word::HomeBriefDeferred, &[]), Some(look::HOME_BYLINE));
     }
     b.close();
+}
+
+fn brief_point(b: &mut Builder, w: &Words, point: &[u8], tone: &PointTone) {
+    let (style, phrase) = match tone {
+        PointTone::Landed => (look::HOME_POINT_LANDED, Word::HomePointLanded),
+        PointTone::Moving => (look::HOME_POINT_MOVING, Word::HomePointMoving),
+        PointTone::Trouble => (look::HOME_POINT_TROUBLE, Word::HomePointTrouble),
+        PointTone::NeedsYou => (look::HOME_POINT_NEEDS, Word::HomePointNeedsYou),
+        PointTone::None => {
+            b.text(Run::Plain, point);
+            return;
+        }
+    };
+    if w.shell == Shell::Browser {
+        b.style(style);
+        b.text(Run::Plain, point);
+    } else {
+        w.text(b, phrase, &[Hole::Name(skein_lib::bytes::copy_of(point))]);
+    }
 }
 
 /// The writing form can carry a run's time after its words (temper/docs/design/client/pages/home-writing.md, 1).
@@ -420,7 +439,7 @@ fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pro
         for line in live_rows.iter().chain(ended.iter()).take(ROWS) {
             b.open(Role::Item);
             let status = match root.pages().me(root.client()) {
-                Some(me) => crate::shared::chat_state(line, me, w),
+                Some(me) => crate::shared::chat_state(root, line, me, w),
                 None => Box::default(),
             };
             let age = times.say(w, TimeForm::Span, line.ended_at.unwrap_or(line.last_activity));
@@ -444,42 +463,6 @@ fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pro
     if live.is_some() && known && !root.has_goals(project) {
         text(b, Role::Paragraph, &w.say(Word::HomeChatsSentence, &[]), Some(look::HOME_FACTS));
     }
-    b.close();
-}
-
-fn foot(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, facts: &Facts, times: &mut Times) {
-    if facts.to_begin() {
-        return;
-    }
-    let status = match &facts.status {
-        Status::Shown(status) => status,
-        Status::TooLarge(refused) => {
-            crate::common::too_large::part(b, w, &w.say(Word::RailHome, &[]), *refused);
-            return;
-        }
-        Status::Unknown => return,
-    };
-    let branch = status.branch.as_ref();
-    let branch = if branch.is_empty() { None } else { Some(branch) };
-    let red = [branch.unwrap_or(b"")];
-    let landing = super::changes::LandingFacts {
-        queued: u64::from(status.queued),
-        last: match &status.last_main {
-            Some(at) => Some(skein_lib::Wall::from_nanos(*at)),
-            None => None,
-        },
-        branch,
-        red: if status.red { &red } else { &[] },
-    };
-    b.open(Role::Paragraph);
-    b.style(look::HOME_FACTS);
-    if w.shell == Shell::Terminal {
-        b.state(State::InlineActs);
-    }
-    b.text(Run::Plain, &w.say(Word::HomeLanding, &[]));
-    super::changes::landing_parts(b, &super::changes::home_landing_line(&landing, w, times), w);
-    b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
-    go(b, bindings, &w.say(Word::Changes, &[]), Address::Changes { project }, None);
     b.close();
 }
 

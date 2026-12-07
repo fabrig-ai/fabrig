@@ -711,9 +711,9 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
         None
     } else {
         let full = rng.below(2) == 0;
-        let points = (0..status_length(rng, 1, forge::BRIEF_POINTS, full))
-            .map(|_| status_bytes(rng, forge::BRIEF_POINT_BOUND, full))
-            .collect();
+        let count = status_length(rng, 1, forge::BRIEF_POINTS, full);
+        let points = (0..count).map(|_| status_bytes(rng, forge::BRIEF_POINT_BOUND, full)).collect();
+        let tones = (0..count).map(|_| forge::PointTone::None).collect();
         let purposes = (0..status_length(rng, 0, forge::PURPOSES, full))
             .map(|_| forge::Purpose {
                 name: status_bytes(rng, forge::PURPOSE_NAME_BYTES, full),
@@ -722,6 +722,7 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
             .collect();
         Some(forge::Brief {
             points,
+            tones,
             purposes,
             at: Wall::from_nanos(rng.next_u64()),
             landed: rng.next_u64(),
@@ -826,7 +827,6 @@ fn dial_and_decided_rows(mutations: &mut temper_codecs_world::MutationBatch, rng
             words: None,
         },
         answered: None,
-        suggestion: None,
     });
     row_and_key(mutations, &row, rng, bounds);
     if let forge::Stored::Decided(mut row) = row {
@@ -950,6 +950,7 @@ fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rn
     let row = forge::Stored::Finding(finding);
     row_and_key(mutations, &row, rng, bounds);
     let row = forge::Stored::Subscription(forge::Subscriber {
+        named: false,
         task: rng.next_u64(),
         number: rng.next_u64(),
         topic: forge::Topic::Findings { project: u32::try_from(rng.below(4_294_967_296)).expect("drawn field fits") },

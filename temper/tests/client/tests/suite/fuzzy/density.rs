@@ -434,6 +434,7 @@ impl World {
             at: self.rng.below(5) * SECOND,
             landed,
             main: landed,
+            tones: List::with_capacity(0),
         });
         let document = w::ProjectStatus {
             project,
@@ -1228,6 +1229,7 @@ fn frame(projects: u32) -> c::Me {
 // The chat template follows the domain's fixtures::chats::me, so Home's task reads settle.
 fn chat_template() -> c::Template {
     c::Template {
+        cadence: None,
         name: None,
         resources: List::with_capacity(0),
         number: 1,

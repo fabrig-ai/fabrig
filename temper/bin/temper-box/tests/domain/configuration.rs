@@ -175,6 +175,7 @@ fn the_process_document_holds_the_agent_after_the_store_restores_stock() {
         entries.push((file.path, Secret::new(Box::new([b'7'; 64])))).expect("named file count");
     }
     let seeds = Seeds {
+        first_link: temper_service::settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
         deployment: [7; 16],

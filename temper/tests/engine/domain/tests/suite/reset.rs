@@ -25,7 +25,6 @@ fn config(granted: bool) -> engine::Config {
         provider: 1,
         deadline: Duration::from_secs(10),
         story: forge::playground_story::Story::widget(),
-        wait_for_arrival: false,
     });
     config.core.seed_projects[0].policy.permissions = Box::new([]);
     let seed = &config.core.seed_projects[0].policy;

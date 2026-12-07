@@ -28,6 +28,7 @@ fn with_later(first: w::LlmChoice, later: w::LlmChoice) -> w::LlmChoice {
 /// A Create of one agent task in the member's project, run by the configured charter.
 fn create(llm: w::LlmChoice) -> w::Ask {
     let task = w::NewTask {
+        cadence: None,
         symbols: List::with_capacity(0),
         deadline: w::NewDeadline::Named,
         executor: w::Executor::Agent(w::ExecutorAgent { charter: 1 }),
@@ -62,6 +63,7 @@ fn create(llm: w::LlmChoice) -> w::Ask {
 /// An Amend of task 2 that changes only its LLM choice.
 fn amend(revision: u64, llm: w::LlmChoice) -> w::Ask {
     let change = w::Amendment {
+        cadence: None,
         name: None,
         addressed: None,
         spec: None,

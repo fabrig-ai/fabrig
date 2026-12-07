@@ -313,9 +313,8 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.durable_commit = number;
             let filled =
                 crate::engine::step(&mut domain.engine, env, core::Event::Store(store::In::Fill { bytes: fill }));
-            // Arrival and a tour's Needs read only durable facts.
+            // A tour's Needs read only durable facts.
             if !filled.is_empty()
-                || playground::arriving(domain).is_some()
                 || domain.tours.kept.needs_due(&domain.forge, domain.commit_position(), domain.deployment().commits)
             {
                 let mut decision = load_decision(domain, &env.limits);
@@ -463,7 +462,7 @@ pub(crate) fn route_engine_requests(
             }
             continue;
         };
-        copy_marks::core_write(domain, &write);
+        copy_marks::core_write(domain, env, decision, &write);
         match write {
             store::Write::Wires => {
                 save(decision, &env.limits, Write::Wires);
@@ -756,6 +755,9 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::ForgeSettings(mut output) => forge_route::outputs(domain, env, decision, &mut output),
             Work::ProjectGoal { feed, context } => forge_route::project_goal(domain, env, &feed, context.as_deref()),
             Work::GoalSubscribe(subscriber) => forge_route::goal_subscribed(domain, env, subscriber),
+            Work::RoleTopics { task, attempt } => {
+                forge_route::role_topics::reconcile(domain, env, decision, task, attempt);
+            }
             Work::DocumentsAnswered(event) => domain.work.push(Work::Forge(*event)),
             Work::AgreedGoal(read) => goal::ready(domain, env, *read),
             Work::CloserReportReady { task } => forge_route::resume_closer_step(domain, env, decision, task),
@@ -795,6 +797,8 @@ pub(crate) fn decide_call(
         | core::CallPart::Sent { .. }
         | core::CallPart::Introduced
         | core::CallPart::MessageRefused(_)
+        | core::CallPart::Carded { .. }
+        | core::CallPart::CardRefused { .. }
         | core::CallPart::Subscribed { .. }
         | core::CallPart::Unsubscribed
         | core::CallPart::SubscriptionRefused(_)

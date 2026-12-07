@@ -862,6 +862,7 @@ pub fn chat_me(budget: u64, mut authority: c::AuthorityDocument, long_words: u32
     project
         .templates
         .push(c::Template {
+            cadence: None,
             name: Some(b"chat".as_slice().into()),
             resources: List::with_capacity(0),
             number: jig_client::shapes::CHAT,

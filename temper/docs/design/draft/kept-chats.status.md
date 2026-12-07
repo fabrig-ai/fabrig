@@ -2,6 +2,13 @@
 
 2026-12-06. Where the design lags or departs from [kept-chats.md](kept-chats.md).
 
+- **Design departs:** 2, *A row does not say a turn was committed*: a
+  task's `last_activity` does move on a committed turn, set as jig
+  admits the turn, as well as on words, news and a delegate's end; the
+  design says so (`../client/tui/pages/kept-chats.md`, 2, *Which*) and
+  keeps the read ahead keyed on a row's state, as the user chose, since
+  the time moves at each turn of a working chat. The goal's designer's
+  finding, 2026-12-06.
 - **Design departs:** 4: the row's state that the read ahead compares is
   the kind of its chat status, with the kinds of work counted as one,
   not the row's words (`../client/tui/pages/kept-chats.md`, 2, *A row's

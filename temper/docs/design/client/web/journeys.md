@@ -510,6 +510,12 @@ is a source for main's pages (section 7).
   Each step. The gallery's fetching, fetching-bytes and preparing
   states show the words in the welcome and Forges, while
   `welcome-set-up`'s walk marks the world's box peer's progress.
+- `brief-graphite`'s five hand-made pages at its request commit show
+  Brief with purposes closed and open, Dashboard, and both modes at
+  night (`../pages/home.md`, 1.1; `look.md`, 16). They are references, not
+  walk sources or render pairs. The writer compares journey prints to
+  which its rules apply; the account covers the states named in words
+  (`look-requests.md`, 4 and 5).
 
 Print comparisons establish no rendered equality. The outstanding
 render comparisons belong to section 10 and `look-requests.md`, 4.

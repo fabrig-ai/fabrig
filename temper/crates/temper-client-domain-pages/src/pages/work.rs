@@ -5,10 +5,14 @@ mod history;
 pub mod piece;
 pub mod recent;
 pub(super) mod roots;
+pub mod row;
 mod state;
 pub use expand::{DirectTask, DirectTaskState, DirectTasks};
+pub(super) use history::outcome;
 pub use history::{EndedPiece, History, Outcome, history};
 pub use roots::{Flight, Piece, flight, flight_refusals};
+pub use row::{Doing, RowState, doing, row_state};
+pub(super) use state::TILE_STATE_ORDER;
 pub use state::WorkState;
 
 use crate::pages::{Budget, Root, attention};
@@ -24,6 +28,15 @@ use temper_client_protocol_wire::v1 as w;
 /// A way starts a piece at its own work root, not at a conversation.
 pub(crate) const fn is_piece(task: u64, work: u64, has_recipes: bool, conversation: bool) -> bool {
     task == work && has_recipes && !conversation
+}
+
+/// Whether the chip runs the forge's change procedure.
+#[must_use]
+pub const fn is_change(chip: &c::Chip) -> bool {
+    if let c::ChipExecutor::Procedure { connector: temper_client_protocol_wire::FORGE, kind: 2 } = chip.executor {
+        return true;
+    }
+    false
 }
 
 /// The lists and drawn milestones read for Work.
@@ -248,9 +261,7 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
     work
 }
 
-/// The places of the rows read so far. Home's Progress can use them before a whole
-/// Work section has answered.
-pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
+fn placements(facts: &Facts, wall: Wall) -> Work {
     let mut work = flight_placements(facts);
     let week_start = Wall::from_nanos(wall.as_nanos().saturating_sub(LANDED_THIS_WEEK.as_nanos()));
     work.landed = landed_this_week(&facts.landed_default, week_start, wall);

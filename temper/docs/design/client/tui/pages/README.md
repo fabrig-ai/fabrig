@@ -16,7 +16,7 @@ Signing in has a framed top, the
 region `tui-top`, titled "temper", and a bottom row, the region
 `tui-bottom`, spread: the link's state, and what closes the TUI. The
 launchpad opens with the header, two lines, the mark, the build and the
-place (`README.md`, section 3, below). The
+place (`header.md`). The
 launchpad and a chat share their foot: the box, and under it the quiet
 line or a list (`README.md`, section 1, below). The launchpad and a chat are drawn
 from the user's hand-made frames of the look request `tui-launchpad`
@@ -58,7 +58,7 @@ the foot and the commands (`../box.md`).
   chat it calls the view's shared surface, `temper_client_view::shared`,
   for what the browser's terminal says of the same thing, and never the
   view's builders: Home's headline, a chat's state as Home's rows word
-  it, a need's line, a run's line, the running line's words, the
+  it, what a chat waits on (`waiting.md`, 3), a need's line, a run's line, the running line's words, the
   picker's closed line, a chat's short heading, the commands' words and
   when each is offered, the lists' heads and choices, a confirmation's
   question and acts, the chat's question, a card's line, the notes'
@@ -68,7 +68,8 @@ the foot and the commands (`../box.md`).
 - **The link's state** stands in one place on every screen, the bottom
   row's first words, at its first column: a status in the view's words
   after the TUI's own `●`, "Live" once `me` is read on a live link,
-  "Connecting" while it starts or before `me`, "Offline", "Signed out",
+  "Live · Behind" while a page's watch reopens
+  (`../../view-navigation.md`, 1), "Connecting" while it starts or before `me`, "Offline", "Signed out",
   "Out of date", each in its token's paint (`../theme.md`); out of
   front, a build refused reads "Refused" in place of "Out of date"
   (`refused.md`). At a name, while the native shell's last handshake
@@ -300,8 +301,8 @@ chat and a talk, the working row over them.
     "Ctrl-t shows every call" (`tui-hint`), with no run no hint; while
     something needs the person, "1 needs you", "3 need you", or "3+
     need you" where the read is cut (`tui-signal`): the rail's count of
-    the project, on the launchpad as on a chat (`Session::count`,
-    `../../pages/needs-you.md`, 1; `launchpad.md`, 5);
+    the project, on the launchpad as on a chat (`rail::count`,
+    `launchpad.md`, 5);
     and, on the launchpad with that count, "Tab" (`tui-hint`), the key
     that reaches Needs you's tab (`keys.md`, 1), "1 needs you · Tab",
     where a chat and a talk say the count alone, "1 needs you" (the
@@ -314,12 +315,12 @@ chat and a talk, the working row over them.
 
   The chat's spend is the browser's alone.
 - **A narrow terminal:** the header's lines are cut at their ends
-  (section 3); then, where the quiet line's two halves, two spaces between them and its
+  (`header.md`); then, where the quiet line's two halves, two spaces between them and its
   padding are wider than the window's columns, it leaves out "Tab"
   and its " · ", on a chat or a talk "every call shown" and "Ctrl-t
   hides them" together, or "Ctrl-t shows every call", on a chat the pane's Ctrl-o
-  words, each with its " · " (`design-session.md`, section 1), then the closed line
-  and its " · ", and skein cuts what
+  words then its scroll words, each with its " · " (`design-session.md`,
+  1), then the closed line and its " · ", and skein cuts what
   still does not fit from the left half's end, so the link's state, at
   its start, stands until the window is narrower than it. The rule above a
   conversation's box leaves out the context figure first (`chat.md`, section 1,
@@ -356,8 +357,8 @@ chat and a talk, the working row over them.
     end: "● Live · Theme: dark. · Hello · Claude Opus 5.5 · high".
   - *Not a notice:* a note of more than a line stays in the
     conversation, `/help`'s and `/log`'s among them, and so do
-    `/open`'s "Open ADDRESS in your browser.", which holds an
-    address to copy, `/web`'s, which holds the printed link to copy, and
+    `/web`'s "Open ADDRESS in your browser.", which holds an
+    address to copy, `/sign-in`'s, which holds the printed link to copy, and
     the box's give up note, which stands for good (`../box.md`).
 
 ## 2. The commands
@@ -371,7 +372,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
 ────────────────────────────────────────────────────────────────────────────────
 ❯ /model   Change the model, from the next turn
   /new     Start a new chat
-  /open    Open this on the web
+  /web     Open this on the web
   /theme   Auto, light or dark
   /help    Commands and keys
   /quit    Close temper
@@ -411,24 +412,25 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   project, `/talk` while the project has a live standing role (Team's roles'
   watch, `../../pages/team.md`, 1, *Its reads*), and `/ask` before the
   root's, `/project` while `me` names two projects or more
-  (`projects.md`, 1), `/open`, and `/rename` and `/close` after it with a chat's row
+  (`projects.md`, 1), `/web`, and `/rename` and `/close` after it with a chat's row
   picked (`keys.md`, 3, *`/rename` and `/close`*); on a
   chat and on a talk `/waiting`, while it has a delegate, live or
-  ended (`waiting.md`, 2), `/open` and a chat's `/rename` after it
-  (`chat.md`, 1, *Renaming*); in front of a box, `/web` after
-  `/open`'s, and first on the welcome, which offers no `/open`
-  (`../box.md`, *`/web`, temper in the browser*). Those but `/talk` and
+  ended (`waiting.md`, 2), `/web` and a chat's `/rename` after it
+  (`chat.md`, 1, *Renaming*). In front of a running box with a live
+  printed link, `/sign-in` before `/theme`, and first on its welcome
+  (`../box-web.md`, 1). Those but `/talk` and
   `/ask` stand after the root's commands offered there, `/help` and
   `/quit` aside, and before `/theme`: after `/speed` on the launchpad
   and after `/new` on a chat or a talk, in the place `/chats` held.
   So the launchpad's
   order is `/talk`, `/ask`, `/model`, `/effort`, `/speed`,
-  `/project`, `/open`, `/rename`, `/close`, `/web` in front, `/theme`, `/help`, `/quit`;
+  `/project`, `/web`, `/rename`, `/close`, `/sign-in`, `/theme`, `/help`, `/quit`;
   a chat's `/model`, `/effort`, `/speed`, `/pause`, `/close`,
-  `/start-over`, `/new`, `/waiting`, `/open`, `/rename`, `/web` in
-  front, `/theme`, `/help`, `/quit`; a talk's `/new`, `/waiting`,
-  `/open`, `/web` in front, `/theme`, `/help`, `/quit`; the welcome's
-  `/web`, `/theme`, `/help`, `/log`, `/quit`. No screen offers `/brief`,
+  `/start-over`, `/new`, `/waiting`, `/web`, `/rename`, `/sign-in`,
+  `/theme`, `/help`, `/quit`; a talk's `/new`, `/waiting`, `/web`,
+  `/sign-in`, `/theme`, `/help`, `/quit`; the running box welcome's
+  `/sign-in`, `/web`, `/theme`, `/help`, `/log`, `/quit`, each where
+  offered. No screen offers `/brief`,
   `/needs`, `/chats` or `/tell` (the user's request of 2026-12-05):
   Tab and `4` reach Status, Enter on a need's row of Needs you walks it
   (`launchpad.md`, 6), the Chats tab lists the chats, and a finding is
@@ -439,8 +441,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   root's held. Their words,
   the TUI's: "A role, about its area", "Ask
   temper", "Open another project", "What this chat
-  waits on", "Open this on the web", "Rename this chat", "Open temper in your browser", "Auto,
-  light or dark".
+  waits on", "Open this on the web", "Rename this chat", "Sign in to temper in your browser",
+  "Auto, light or dark".
   - *`/ask`,* pressed or sent alone, goes to an Ask temper chat not yet
     started (*Not yet started*); `/ask WORDS` asks Ask temper, as the
     box's words did before a chat in a copy took them (`copy.md`, 1). A
@@ -505,7 +507,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       own start passes through.
   - *`/project`* lists the person's other projects, and `/project
     WORDS` goes to one (`projects.md`, 1).
-  - *`/open`* opens the object in focus on the web, the opener given
+  - *`/web`* opens the object in focus on the web, the opener given
     the origin printed (`Origin::print`, `../README.md`, 1),
     `http://HOST:PORT` or `https://NAME`, and the page's path (`address::print`) as one
     argument, as the approval's tab is opened (`../../sign-in.md`, 1.1): on the launchpad
@@ -513,14 +515,14 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
     (`/tasks/T`), a need's or a role's (`keys.md`, 3, *Its page on the
     web*), else the project's Home (`/projects/P`); on a chat
     its page, or, where a goal was started from its draft, that goal's
-    (`/tasks/T`, `../../pages/goal.md`, 3). Only the page's address: never a link, a code or a
-    secret. Where no browser opened (no opener, or it failed), the TUI
-    notes "Open ADDRESS in your browser." until the next send or screen.
-  - *`/web`,* in front of a box alone, opens temper in the browser: the
-    box's printed link while it is live, which signs the browser in as
-    the owner, and once a browser has signed in by it the web's Home, as
-    `/open` opens it; with no opener, the link in a note to copy
-    (`../box.md`, *`/web`, temper in the browser*).
+    (`/tasks/T`, `../../pages/goal.md`, 3); on a talk the role's card
+    on Team (`talk.md`, 1); on the running box's welcome the web's
+    root (`/`). Only the page's address: never a link, a code or a secret.
+    Where no browser opened (no opener, or it failed), the TUI notes
+    "Open ADDRESS in your browser." until the next send or screen.
+  - *`/sign-in`,* in front of a running box with a live printed link,
+    opens the link to sign the browser in as the owner. If no browser
+    opens, the TUI shows the link to copy (`../box-web.md`, 1).
   - *`/talk`* (`../../../draft/surfaces.md`, 11.3), pressed or sent alone,
     opens its list (*A command's list*); sent with words, `/talk WORDS`
     opens the talk with the first of the project's live standing roles,
@@ -535,7 +537,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   and is offered on a chat and a talk alone (*Pressed*), and `/brief`
   on the Status tab, gone with `/brief`. Every other command offered
   opens a list, a note, a place, a confirmation or another screen,
-  pauses the chat, or opens a page in the browser, `/open` and `/web`,
+  pauses the chat, or opens a page or sign-in link in the browser,
   else their note.
 - **Their words:** each command's name and the browser terminal's words
   (`shared::description`), but the closing command's, and the TUI's own
@@ -683,99 +685,3 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
     hold it.
   - *The browser's terminal's* `/theme` is the root's and flips, as
     before (`../../pages/chat/terminal.md`, 1).
-
-## 3. The header
-
-The user's request `tui-14` of 2026-11-15, after pi's, drawn as its
-mockups by `tui-16` of the same day: a blank row and two lines at the
-top of the launchpad and, in front of a box, of the welcome and the
-starting screen (`../box.md`), where those drew the framed region
-`tui-top`; then a blank row. Illustrative, in front, at 150 by 39, and
-out of front, the first row blank in both:
-
-```
-
-  ▄█▀▀   temper 0.0.0 (b948f40d6df1)
- ▄█▄█▄█  temper box · a whole deployment on this machine
-```
-
-```
-
-  ▄█▀▀   temper 0.0.0 (b948f40d6df1)
- ▄█▄█▄█  127.0.0.1:8367
-```
-
-- **The region** `tui-header` (`../theme.md`, *Its regions*): at the
-  top, a blank row, then its two lines, no border and a padding of 1, so
-  that the mark starts at the window's second column, the column the
-  body's sections start at (`tui-sections`, padding 1), and the mark's
-  lower row lines up with the body's text (the user: "let's reduce the
-  left side padding of the text to 1 blank instead of 2"); a blank row
-  under it, before the body's first section. The blank row on top is
-  the header's own, wherever the header stands (the user: "I'll put a
-  blank line on top"). It holds nothing but the mark and its two lines:
-  no project, no state, no notice.
-- **The mark,** fabrig.ai's factory, its smoke, chimney and sawtooth
-  roof: six cells by two lines, in half blocks as pi draws its logo,
-  each cell two square pixels, the upper and the lower. Its pixels, six
-  by four, top to bottom, `C` cyan `#00C4FE` (`tui-mark-cyan`), `B`
-  blue `#1B76FD` (`tui-mark-blue`), `V` violet `#8E2CF8`
-  (`tui-mark-violet`), `.` none:
-
-  ```
-  ..CCC.
-  .BC...
-  .B.V.V
-  BBVVVV
-  ```
-
-  A cell with no pixel is a space; with both of one colour, `█` in it;
-  with the upper alone, `▀`, and with the lower alone, `▄`, in its
-  colour; with two colours, `▀` in the upper's on the lower's as its
-  background, which no cell of this mark has. Its rows are so ` ▄█▀▀ `,
-  blue, cyan, cyan and cyan, and `▄█▄█▄█`, blue, blue and violet four
-  times. Its colours are the brand's, the same in both themes, drawn at
-  the terminal's depth (`../theme.md`, *The colours' depth*).
-- **A terminal that can't draw it:** Apple's Terminal, where pi falls
-  back too, its block elements drawn with gaps between rows: the binary
-  reads `TERM_PROGRAM`, and `Apple_Terminal` there is `Start.plain`
-  (`../host.md`, 1). With it the mark and the two cells after it are
-  left out, and the two lines start at the region's padding, one column
-  in, as the body's sections do: the word "temper" alone stands where
-  the mark was. The blank row on top stands as with the mark.
-- **Its first line,** two cells after the mark: "temper" (`tui-name`),
-  then a space and the build as `temper --version` prints it after
-  "temper ", its version and commit, "0.0.0 (b948f40d6df1)"
-  (`tui-hint`): `Start.version`. An empty one, a recording's from
-  before it, draws "temper" alone.
-- **Its second line,** under the first's start: in front of a box,
-  "temper box" (`tui-name`; the view's word, `../../pages/welcome.md`,
-  1, *Its frame*), " · " (`tui-faint`) and "a whole deployment on this
-  machine" (`tui-hint`), the TUI's own words, where the browser's
-  welcome keeps "on this machine, to try it" (the user's word);
-  elsewhere, the place the TUI is on, as the origin names it
-  (`tui-hint`): `place(origin, false)`, a box out of front among them
-  (`../directory.md`, 1, *Naming the place*).
-- **What the framed top held** goes under it: on the launchpad,
-  "Connecting to PLACE" (PLACE as the second line names it), out of
-  date in front and a sign-in not kept (`launchpad.md`, 1, *Before a
-  project*), or with a project the tab row; the headline, the brief
-  and its byline and the playground's banner are the Status
-  tab's (`launchpad.md`, 3); on the welcome, out of date, its first
-  section (`../box.md`, *The welcome*). The project's name and
-  "playground" are the quiet line's alone (section 1, *The quiet line*;
-  `../box.md`).
-- **Narrow:** a line wider than the window, its padding counted, is cut
-  at its end by skein (skein's `ui/screen.md`, 5.2); the mark is never
-  left out for the width.
-- **Not the header:** the sign-in screen keeps its framed top, which
-  holds its form, and a talk its framed head, which holds the role
-  (`talk.md`, section 1); a chat has no header. The request named the
-  welcome and the launchpad, and neither of those two holds what the
-  header holds.
-- **Its tests:** rows of the view for the blank row on top, the mark's
-  cells, columns and tokens, the plain start at column 1, the two places
-  and an empty version; golden frames at 80 by 24, dark and light, of
-  the launchpad and the welcome with it, and at 150 by 39 of the welcome
-  in front, the request's frame (`tui-16`'s rows, `../box.md`, *The
-  welcome*).

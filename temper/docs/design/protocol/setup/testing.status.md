@@ -1,8 +1,9 @@
 # testing: status
 
-2026-11-26. Where the tree's code lags or departs from [testing.md](testing.md).
+2026-12-06. Where the tree's code lags or departs from [testing.md](testing.md).
 
-
+- **Not yet:** 1, *The playground's start and reset*: the tests check a start that asks for its group at once and adopts by act once the forge connects, and no laid row `[in flight: change 36823]`.
+- **Not yet:** 4, *A first run, into the playground and out*: the story checks a start answered at adoption, not one laid and started again from the forge's image `[in flight: change 36825]`.
 - **Not yet:** 4: the file's secret on no log: the fresh box's story
   reads stdout, stderr and `box.log` for it, not `serve.log`, which
   holds serve's stderr. By reading, serve writes none there: its host

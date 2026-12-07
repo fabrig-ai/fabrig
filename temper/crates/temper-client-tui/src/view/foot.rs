@@ -13,7 +13,7 @@ use skein_lib::{
 use skein_ui::{Binding, Builder, Role, State, Style, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::{Act, chat, chat_name, chats, choice, needs::Count, terminal::Command},
+    pages::{Act, chat, chat_name, chats, choice, needs::Count, rail, terminal::Command},
 };
 use temper_client_view_parts::{
     choice::picker,
@@ -268,7 +268,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         if rename.is_some() || place.is_some() || signing_in || list.is_some() || !(pane || talking.is_some()) {
             None
         } else {
-            lists::reply(root, tui, words)
+            lists::reply(root, tui, words, wall)
         };
     let mut reply = List::uncapped();
     if let Some(standing) = standing {
@@ -293,7 +293,17 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         },
         Some(_) | None => None,
     };
-    let picker = talking.is_none() && project.is_some() && root.pages().choice().context.is_some();
+    let picker = talking.is_none()
+        && project.is_some()
+        && root.pages().choice().context.is_some()
+        && (chat.is_none() || (task.is_some() && task_refusal.is_none()));
+    let fixed_model = in_chat
+        && talking.is_none()
+        && task_refusal.is_none()
+        && match task {
+            Some(task) => task.llm.is_some(),
+            None => false,
+        };
     let title = if let Some((title, _placeholder)) = place_words {
         Some((RuleKind::Start { project: project_name.clone().unwrap_or_default() }, words.say(title, &[])))
     } else if let Some(name) = &talk_name {
@@ -325,6 +335,15 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             crate::Handshake::Failed => Word::TlsFailed,
         };
         (words.say(word, &[Hole::Name(crate::place(tui.address(), false))]), look::DOWN)
+    } else if state == Shared::Live && shared::behind(root) {
+        (
+            concat(&[
+                &words.view().say(state, &[]),
+                &words.say(Word::Separator, &[]),
+                &words.view().say(Shared::Behind, &[]),
+            ]),
+            style,
+        )
     } else {
         (words.view().say(state, &[]), style)
     };
@@ -385,7 +404,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 } else {
                     match shared::refusal(root, words.view()) {
                         Some(refusal) => Some(refusal),
-                        None => proposal_refusal(root, words),
+                        None => file_refusal(chat, words).or(proposal_refusal(root, words)),
                     }
                 },
             })
@@ -419,10 +438,10 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         pause: rename.is_none() && talking.is_none() && shared::offered(root, task, Command::Pause),
         launchpad: place.is_none() && chat.is_none(),
         needs: match project {
-            Some(project) => root.pages().needs().count(root.client(), root.forge().approvals(), project),
+            Some(project) => rail::count(root, project),
             None => Count::default(),
         },
-        closed: if picker { Some(shared::closed_line(root, task, words.view())) } else { None },
+        closed: if picker || fixed_model { Some(shared::closed_line(root, task, words.view())) } else { None },
         columns: tui.columns(),
         pane,
         copy_pane,
@@ -488,6 +507,22 @@ fn own_change(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
         &words.say(Word::Separator, &[]),
         &change.state,
     ]))
+}
+
+fn file_refusal(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
+    for notice in chat?.attachment_notices() {
+        match notice {
+            chat::files::AttachmentNotice::NotSent { name, why } => {
+                return Some(words.say(Word::FileSendRefused, &[Hole::Name(name.clone()), Hole::Name(why.clone())]));
+            }
+            chat::files::AttachmentNotice::Name { .. }
+            | chat::files::AttachmentNotice::Past { .. }
+            | chat::files::AttachmentNotice::Unread { .. }
+            | chat::files::AttachmentNotice::Full { .. }
+            | chat::files::AttachmentNotice::More { .. } => {}
+        }
+    }
+    None
 }
 
 fn proposal_refusal(root: &Domain, words: &Words) -> Option<Box<[u8]>> {
@@ -637,13 +672,16 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
                 chat::document::Mode::Split => (Word::PaneHalf, Word::PaneWidens),
                 chat::document::Mode::Draft => (Word::PaneAll, Word::PaneEitherFolds),
             };
+            right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
             let key = words.say(key, &[]);
             let keys = if mode == chat::document::Mode::Split {
+                right
+                    .push((words.say(Word::PaneScroll, &[]), look::HINT, QuietPart::PaneScroll))
+                    .expect("quiet line parts fit");
                 concat(&[&key, &separator, &words.say(Word::PaneEscFolds, &[])])
             } else {
                 key
             };
-            right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
             right.push((keys, look::HINT, QuietPart::PaneKey)).expect("quiet line parts fit");
         }
         if let Some(session) = &part.talk_session {

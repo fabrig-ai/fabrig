@@ -160,12 +160,7 @@ fn intro(b: &mut Builder, root: &Domain, words: &Words, project: u32) {
                 line.delegates_total,
             );
             match state {
-                State::Needs { .. }
-                | State::Running
-                | State::Planning
-                | State::Paused
-                | State::Waits(_)
-                | State::WaitsForRoom => {
+                State::Needs { .. } | State::Running | State::Paused | State::Waits(_) | State::WaitsForRoom => {
                     underway = underway.checked_add(1).expect("goal rows fit");
                 }
                 State::Landed | State::Closed | State::Failed => {}
@@ -389,7 +384,6 @@ pub(crate) fn state_word(
         State::Paused => (Word::GoalPaused, look::GOALS_STATE_PAUSED),
         State::Waits(wait) => return (names.wait(words, wait, chip), look::GOALS_STATE_WAITS),
         State::WaitsForRoom => (Word::GoalWaitingResources, look::GOALS_STATE_WAITS),
-        State::Planning => (Word::GoalPlanning, look::GOALS_STATE_PLANNING),
         State::Running => (Word::Running, look::GOALS_STATE_RUNNING),
         State::Landed => (Word::GoalLandedAlone, look::GOALS_STATE_LANDED),
         State::Closed => (Word::GoalClosed, look::GOALS_STATE_CLOSED),
@@ -447,12 +441,7 @@ pub(crate) fn row(
     b.style(look::GOALS_ROW);
     match state {
         State::Landed | State::Closed | State::Failed => b.style(look::GOALS_ROW_ENDED),
-        State::Needs { .. }
-        | State::Paused
-        | State::Waits(_)
-        | State::WaitsForRoom
-        | State::Planning
-        | State::Running => {}
+        State::Needs { .. } | State::Paused | State::Waits(_) | State::WaitsForRoom | State::Running => {}
     }
     match words.shell {
         Shell::Browser => {
@@ -500,15 +489,8 @@ pub(crate) fn headline(
     }
     let word = match state {
         State::Waits(_) | State::WaitsForRoom => return wait_sentence(words, state, names, &line.chip),
-        State::Planning => Word::GoalPlanningLine,
-        State::Needs { .. } => {
-            if line.delegates_total == 0 {
-                Word::GoalPlanningLine
-            } else {
-                Word::GoalTasksDone
-            }
-        }
-        State::Paused | State::Running => Word::GoalTasksDone,
+        State::Running | State::Needs { .. } if line.delegates_total == 0 => Word::GoalPlanningLine,
+        State::Paused | State::Running | State::Needs { .. } => Word::GoalTasksDone,
         State::Landed => Word::GoalLandedLine,
         State::Closed => Word::GoalClosedLine,
         State::Failed => Word::GoalFailedLine,
@@ -527,12 +509,7 @@ pub(super) fn progress(b: &mut Builder, words: &Words, line: &c::TaskLine, state
     }
     let ongoing = match state {
         State::Landed | State::Closed | State::Failed => false,
-        State::Needs { .. }
-        | State::Paused
-        | State::Waits(_)
-        | State::WaitsForRoom
-        | State::Planning
-        | State::Running => true,
+        State::Needs { .. } | State::Paused | State::Waits(_) | State::WaitsForRoom | State::Running => true,
     };
     b.open(Role::Figure);
     b.style(look::GOAL_BAR);

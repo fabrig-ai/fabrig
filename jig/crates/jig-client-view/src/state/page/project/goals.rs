@@ -123,6 +123,7 @@ pub(crate) fn open(domain: &mut Ui, lent: &jig_client::Client) {
 }
 pub(crate) fn draft(form: GoalForm, words: Text) -> jig_client::shapes::GoalDraft {
     jig_client::shapes::GoalDraft {
+        cadence: None,
         words,
         executor: form.executor,
         budget: form.budget,

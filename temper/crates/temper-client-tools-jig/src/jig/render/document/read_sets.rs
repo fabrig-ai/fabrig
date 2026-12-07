@@ -261,7 +261,7 @@ pub(super) fn encode(
             }
 
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(page))) => {
-                super::encode_owner_inbox_page(page, &reading.inbox, wall, out, budget);
+                super::encode_owner_inbox_page(page, wall, out, budget);
             }
             Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => {
                 unreachable!("validated read value")

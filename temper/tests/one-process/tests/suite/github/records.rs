@@ -21,6 +21,7 @@ fn open(disk: &mut Disk) -> Store {
         installation: [0; 16],
         seed: 0,
         crypto: Secret::new(Box::new([7; 32])),
+        first_link: temper_engine_service::settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
     };

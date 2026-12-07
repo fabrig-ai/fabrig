@@ -9,6 +9,7 @@ Split from [ways.md](ways.md), its section 8, on 2026-11-27, and part of that dr
   ways.toml            which ways the project offers, in what order, each command's default, and the chat's recipe
   ways/<name>.toml     a way of the project's: new, or picked from the gallery
   charters/<name>.md   a charter of the project's, whole (6.2)
+  landing.toml         the project's landing rules and how it lands, the sign-off among them (project-as-code.md, 4.1)
   hooks/               the repository's hooks and their timeouts (hooks.md)
 ```
 
@@ -109,7 +110,7 @@ findings = "ask"
 - **Checked before it lands, on the tree that lands** (the review's third finding): a change touching `.temper/` waits for a check of temper's own, by code, of the tree that will land: under queue, its head merged onto its base's tip, the change made up to date first whatever its rules say; under turn, the candidate; a branch landing whole, the branch's tree at its close. The pass names that head, base and tree, and a change whose head or base moves is checked again before it lands. It is a requirement of temper's own, not a landing rule's, so removing a rule or one of jig's requirements doesn't remove it. Each increment checks what it can parse: the files' form, formats, names, links and home first, then charters, then ways (`ways.execution.md`). The files must parse; names must be valid and unique (`ways.md`, section 9); every way named must exist and be offered; every task's executor, contract, resource and procedure must be temper's, and the guardrails of `ways-recipes.md`, 1 must hold; every charter a way names must have its file, and each file its `settings` charter; every recipe must agree with itself (`ways-recipes.md`, 2); charters must fit their bounds; a hook may be a symbolic link only to another hook beside it ([hooks.md](hooks.md), 3.1); every file must name a format the build reads (8); and no `ways/`, `ways.toml` or `charters/` may sit outside the home repository. A failure refuses with the file and its line, as a gate's verdict does.
 - **Signed off, where the owners turn it on** (off by default, the user, 2026-11-27): a change touching `.temper/` then also waits for one owner's approval on the forge, a sign-off of temper's own beside the floor's rules, taking none of a project's rule or path set slots. It is a project setting, refused where no owner can sign, a playground's forge or a project with no owner on its forge.
 - **Off, the floor alone guards `.temper/`:** ways can ask for less review than the project's defaults, charters shape what agents do, and hooks run code on workers, so a change an agent writes can edit them and land under the project's rules alone. A rule by path naming `.temper/` is how owners ask for a person meanwhile.
-- **The floor stays in settings,** where landing can't reach it.
+- **The floor moves into `.temper/landing.toml`,** the sign-off with it, on in the stock's: a change is judged by the guards in force on the home's landing branch, never by its own, so one loosening a rule or the sign-off waits for both ([project-as-code.md](project-as-code.md), 5; the user, 2026-12-06). This replaces the bullet *Signed off*'s "off by default" and its place among the project's settings.
 
 ## 7. A new project's ways
 

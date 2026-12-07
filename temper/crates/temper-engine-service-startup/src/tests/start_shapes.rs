@@ -35,6 +35,7 @@ fn an_engine_without_an_agent_derives_from_stock() {
         deployment: [0; 16],
         seed: 1,
         crypto: skein_lib::Secret::new(Box::new([0; 32])),
+        first_link: settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
         installation: [1; 16],

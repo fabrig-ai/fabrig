@@ -80,6 +80,7 @@ fn limits() -> temper_client_domain::Limits {
 struct Fixture {
     root: Domain,
     out: Queue<Request>,
+    me: Token,
     roots: Token,
     ways: Token,
     goals: Token,
@@ -87,9 +88,7 @@ struct Fixture {
     chats: Token,
     changes: Token,
     status: Token,
-    me: Token,
     forges: Token,
-    milestones: Option<Token>,
     answers: List<Up>,
 }
 
@@ -123,6 +122,7 @@ impl Fixture {
         let mut fixture = Self {
             root,
             out: Queue::uncapped(),
+            me,
             roots: Token::new(0),
             ways: Token::new(0),
             goals: Token::new(0),
@@ -130,9 +130,7 @@ impl Fixture {
             chats: Token::new(0),
             changes: Token::new(0),
             status: Token::new(0),
-            me,
             forges: forges.expect("Forges watch"),
-            milestones: None,
             answers: List::uncapped(),
         };
         fixture.go(address);
@@ -266,16 +264,14 @@ impl Fixture {
         reads.into_boxed()
     }
     fn empty_needs(&mut self) {
-        self.up(Up::Watched {
-            watch: self.needs,
-            event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
-                List::with_capacity(0),
-                0,
-                c::Count { value: 0, limited: false },
-                0,
-                false,
-            )))),
-        });
+        self.deliver_needs(&[]);
+    }
+    fn deliver_needs(&mut self, entries: &[c::InboxEntry]) {
+        let entries = list(entries);
+        let total = entries.len();
+        let inbox =
+            temper_fixtures::client_documents::inbox(entries, total, c::Count { value: 0, limited: false }, 0, false);
+        self.up(temper_fixtures::client_documents::inbox_delivery(self.needs, inbox));
     }
     fn populate(&mut self, full: bool) {
         self.populate_named(full, None);
@@ -286,6 +282,7 @@ impl Fixture {
         goal.tracked = Some(1);
         goal.delegates_done = 6;
         goal.delegates_total = 9;
+        goal.ordinary_delegates = c::OrdinaryDelegates { done: 6, running: 3, waiting: 0, total: 9 };
         goal.budget.numbers.spent = 31;
         goal.budget.numbers.budget = 50;
         goal.parts = list(&[goal_part(3, 1)]);
@@ -379,6 +376,7 @@ impl Fixture {
             project: f::PROJECT,
             landing: b"main".as_slice().into(),
             queues: list(&[w::ChangesQueue {
+                batch: List::with_capacity(0),
                 waiting: 0,
                 home: false,
                 way: w::Way::Queue,
@@ -403,81 +401,6 @@ impl Fixture {
             },
             digest: [0; 32],
         });
-    }
-    fn open_milestones(&mut self) -> Token {
-        let mut me = self.root.pages().me(self.root.client()).unwrap().clone();
-        let templates = &mut me.projects.get_mut(0).unwrap().templates;
-        let mut template = templates.get(1).unwrap().clone();
-        template.number = temper_client_domain::milestones::TEMPLATE;
-        template.label = 9;
-        *templates = list(&[templates.get(0).unwrap().clone(), templates.get(1).unwrap().clone(), template]);
-        self.up(Up::Watched { watch: self.me, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) });
-        for request in &self.out {
-            if let Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, window }), .. },
-                    },
-            } = request
-                && query.label == Some(9)
-                && *window > 1
-            {
-                self.milestones = Some(*watch);
-                return *watch;
-            }
-        }
-        panic!("milestone list watch");
-    }
-    fn serve_milestone(
-        &mut self,
-        own: &c::TaskLine,
-        live: &[c::TaskLine],
-        ended: &[c::TaskLine],
-        whole: bool,
-        totals: Option<&w::MilestoneTotals>,
-    ) {
-        let mut own = own.clone();
-        if let Some(totals) = totals {
-            let mut goals = List::uncapped();
-            for line in live.iter().chain(ended) {
-                goals.push((line.clone(), None)).unwrap();
-            }
-            own.parts = list(&[f::milestones::part(whole.then_some(NOW), totals.clone(), goals.as_slice(), 0)]);
-        }
-        // The opening ended page is still its own read, never a drawn milestone's.
-        let mut requests = List::uncapped();
-        while let Some(request) = self.out.pop() {
-            if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
-                requests.push(down).unwrap();
-            }
-        }
-        for request in requests.into_boxed() {
-            match request {
-                Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, .. }) } => {
-                    assert!(query.parent.is_none(), "no drawn goals query");
-                    self.answer(
-                        read,
-                        ended_page(if query.label == Some(9) && own.chip.phase == c::Phase::Ended {
-                            core::slice::from_ref(&own)
-                        } else {
-                            &[]
-                        }),
-                    );
-                }
-                Down::Read { what: Readable::Jig(c::Read::Task { .. }) | Readable::Family { .. }, .. } => {
-                    panic!("no drawn document or totals read")
-                }
-                Down::Save { .. }
-                | Down::Erase { .. }
-                | Down::Send { .. }
-                | Down::Open { .. }
-                | Down::Continue { .. }
-                | Down::Close { .. }
-                | Down::Read { .. } => {}
-            }
-        }
-        let listed = self.milestones.expect("milestone list watch");
-        self.live(listed, if own.chip.phase == c::Phase::Ended { &[] } else { core::slice::from_ref(&own) });
     }
     fn press_tag(&mut self, task: u64, state: State) {
         let (tree, bindings) = self.tree(&f::browser_words());
@@ -698,62 +621,73 @@ fn the_heading_counts_sections_in_words_then_digits_and_leaves_zero_parts_out() 
 }
 
 #[test]
-fn dashboard_omits_filters_and_the_other_pages_keep_their_current_filter() {
+fn only_goals_keeps_the_current_filter_in_its_head() {
     let mut page = Fixture::new();
     page.populate(true);
-    let (tree, _) = page.tree(&f::browser_words());
+    let words = f::browser_words();
+    let (tree, _) = page.tree(&words);
     assert!(styled(&tree, look::WORK_FILTERS).is_empty());
     assert!(styled(&tree, look::WORK_CHIP).is_empty());
     assert_eq!(styled(&tree, look::FLIGHT_LINE).len(), 3, "Dashboard keeps its rows");
-    let pages: [(Address, &str, Draw); 2] = [
-        (Address::Goals { project: f::PROJECT, filter: GoalsFilter::Ended }, "Goals · 1", crate::pages::goals::main),
-        (Address::Changes { project: f::PROJECT }, "Changes · 4", crate::pages::changes::main),
-    ];
-    for (address, current, draw) in pages {
-        page.go(address);
-        page.populate(true);
-        let mut b = Builder::new(&f::tree_limits());
-        draw(
-            &mut b,
-            &page.root,
-            &f::browser_words(),
-            &mut Bindings::new(f::tree_limits().bindings),
-            f::PROJECT,
-            &mut Times::new(NOW),
-        );
-        let tree = b.finish();
-        let selected = styled(&tree, look::WORK_CURRENT);
-        assert_eq!(selected.len(), 1);
-        assert_eq!(selected[0].name.as_deref(), Some(current.as_bytes()));
-    }
+
+    page.go(Address::Goals { project: f::PROJECT, filter: GoalsFilter::Ended });
+    page.populate(true);
+    let (goals, _) = draw_work_list(&page, &words, crate::pages::goals::main);
+    let selected = styled(&goals, look::WORK_CURRENT);
+    assert_eq!(selected.len(), 1);
+    assert_eq!(selected[0].name.as_deref(), Some("Goals · 1".as_bytes()));
+
+    page.go(Address::Changes { project: f::PROJECT });
+    page.populate(true);
+    let (changes, _) = draw_work_list(&page, &words, crate::pages::changes::main);
+    assert_changes_head(&changes);
 }
 
 type Draw = fn(&mut Builder, &Domain, &Words, &mut Bindings, u32, &mut Times);
 
+fn draw_work_list(page: &Fixture, words: &Words, draw: Draw) -> (Tree, Bindings) {
+    let mut b = Builder::new(&f::tree_limits());
+    let mut bindings = Bindings::new(f::tree_limits().bindings);
+    draw(&mut b, &page.root, words, &mut bindings, f::PROJECT, &mut Times::new(NOW));
+    (b.finish(), bindings)
+}
+
+fn assert_changes_head(tree: &Tree) {
+    for style in [look::WORK_FILTERS, look::WORK_CURRENT, look::WORK_LANDING, look::WORK_CHIP] {
+        assert!(styled(tree, style).is_empty(), "Changes omits {style:?}");
+    }
+    for style in [look::WORK_KICKER, look::WORK_HEADLINE] {
+        assert_eq!(styled(tree, style).len(), 1);
+    }
+}
+
 #[test]
-fn work_intro_has_no_lede_on_any_filter() {
-    let filters: [(Address, Draw); 2] = [
-        (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, crate::pages::goals::main),
-        (Address::Changes { project: f::PROJECT }, crate::pages::changes::main),
-    ];
+fn goals_and_changes_have_no_lede_in_either_shell() {
     let mut page = Fixture::new();
     page.populate(true);
-    for (address, draw) in filters {
-        page.go(address);
-        page.populate(true);
-        for words in [f::browser_words(), f::words()] {
-            let mut b = Builder::new(&f::tree_limits());
-            let mut bindings = Bindings::new(f::tree_limits().bindings);
-            draw(&mut b, &page.root, &words, &mut bindings, f::PROJECT, &mut Times::new(NOW));
-            let tree = b.finish();
-            let intro = styled(&tree, look::WORK_INTRO);
-            let text = subtree_text(&tree, intro[0]);
-            assert!(skein_lib::bytes::find(&text, b"Everything on Shop").is_none());
-            for style in [look::WORK_KICKER, look::WORK_HEADLINE, look::WORK_LANDING] {
-                assert_eq!(styled(&tree, style).len(), 1);
-            }
-            assert_eq!(styled(&tree, look::WORK_FILTERS).len(), 1);
+    page.go(Address::Goals { project: f::PROJECT, filter: GoalsFilter::All });
+    page.populate(true);
+    for words in [f::browser_words(), f::words()] {
+        let (tree, _) = draw_work_list(&page, &words, crate::pages::goals::main);
+        assert_no_work_lede(&tree);
+        for style in [look::WORK_KICKER, look::WORK_HEADLINE, look::WORK_LANDING, look::WORK_FILTERS] {
+            assert_eq!(styled(&tree, style).len(), 1);
         }
+    }
+    page.go(Address::Changes { project: f::PROJECT });
+    page.populate(true);
+    for words in [f::browser_words(), f::words()] {
+        let (tree, _) = draw_work_list(&page, &words, crate::pages::changes::main);
+        assert_no_work_lede(&tree);
+        assert_changes_head(&tree);
+    }
+}
+
+fn assert_no_work_lede(tree: &Tree) {
+    let intro = styled(tree, look::WORK_INTRO);
+    let text = subtree_text(tree, intro[0]);
+    for lede in [b"Everything on Shop".as_slice(), b"before it lands."] {
+        assert!(skein_lib::bytes::find(&text, lede).is_none());
     }
 }
 
@@ -769,7 +703,7 @@ fn terminal_numbers_one_line_per_piece_without_detail_or_a_bar() {
     // The Work tile takes a numbered choice before the In flight rows.
     for value in [
         "campaign [7] Store shape · 2 reds · 2 / 8 · failed",
-        "fix [8] Fix my witness · 2 / 2 · repairing",
+        "fix [8] Fix my witness · repairing",
         "mission [9] membership-handoff · 1 red · 6 / 9 · waiting",
         "sign-off [10] Human check · moving",
     ] {
@@ -823,9 +757,6 @@ fn ended_window(rows: &[c::TaskLine], after: Option<c::Cursor>) -> c::ReadValue 
         live_after: None,
         ended: c::EndedGroup::Rows { rows: list(rows), cut: after.is_some(), after },
     }))
-}
-fn milestone_totals(done: u32, failed: u32, live: u32) -> w::MilestoneTotals {
-    w::MilestoneTotals { task: M, done, failed, live, closed: 0, spent: 212, ended: None, last_landing: None, reds: 0 }
 }
 fn milestone_goal(task: u64, title: &[u8]) -> c::TaskLine {
     let mut line = line(task, title);
@@ -881,6 +812,11 @@ fn work_part(reds_owed: u32, attention: Option<w::Attention>, waiting_tasks: u32
     )
 }
 
+fn change_part(step: Option<w::ChangeStep>) -> c::RowPart {
+    let part = w::ChangePart { recipe: None, attention: None, step, goal_branch_landing: None };
+    family_part(part.encode(&w::CEILINGS).unwrap())
+}
+
 fn compact_flight() -> (Fixture, [c::TaskLine; 6], [c::TaskLine; 2]) {
     compact_flight_at(Fixture::new())
 }
@@ -901,6 +837,7 @@ fn compact_flight_at(mut page: Fixture) -> (Fixture, [c::TaskLine; 6], [c::TaskL
     own.delegates_total = 8;
     own.delegates_done = 2;
     own.chip.details.details.live_delegates = 4;
+    own.ordinary_delegates = c::OrdinaryDelegates { done: 2, running: 3, waiting: 1, total: 8 };
     own.parts = list(&[work_part(2, Some(w::Attention::Failed(w::AttentionFailed { at: Some(RECENT) })), 1)]);
     let mut goal = line(GOAL, b"membership-handoff");
     way_root(&mut goal, b"mission");
@@ -910,14 +847,11 @@ fn compact_flight_at(mut page: Fixture) -> (Fixture, [c::TaskLine; 6], [c::TaskL
     goal.delegates_total = 9;
     goal.delegates_done = 6;
     goal.chip.details.details.live_delegates = 3;
+    goal.ordinary_delegates = c::OrdinaryDelegates { done: 6, running: 3, waiting: 0, total: 9 };
     goal.parts = list(&[work_part(1, None, 0)]);
     goal.chip.phase = c::Phase::Waiting;
     goal.chip.details.phase = c::ChipPhase::Waiting { dependencies: list(&[M]), more: false, holds: false };
-    let mut fix = line(INDEPENDENT, b"Fix my witness");
-    way_root(&mut fix, b"fix");
-    fix.chip.details.details.executor = c::Executor::Procedure { connector: wire::FORGE, code: 2 };
-    fix.delegates_total = 2;
-    fix.delegates_done = 2;
+    let fix = independent_change();
     let mut sign = line(SIGN, b"Human check");
     way_root(&mut sign, b"sign-off");
     sign.chip.details.details.executor = c::Executor::Person(c::PersonAddress::Party(1));
@@ -944,6 +878,18 @@ fn compact_flight_at(mut page: Fixture) -> (Fixture, [c::TaskLine; 6], [c::TaskL
     send_changes_panel(&mut page, &panel);
     page.out = Queue::uncapped();
     (page, roots, kids)
+}
+
+fn independent_change() -> c::TaskLine {
+    const WRITERS: u32 = 1;
+    let mut fix = line(INDEPENDENT, b"Fix my witness");
+    way_root(&mut fix, b"fix");
+    fix.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    fix.chip.details.details.executor = c::Executor::Procedure { connector: wire::FORGE, code: 2 };
+    fix.delegates_total = WRITERS;
+    fix.chip.details.details.live_delegates = WRITERS;
+    fix.ordinary_delegates = c::OrdinaryDelegates { done: 0, running: WRITERS, waiting: 0, total: WRITERS };
+    fix
 }
 
 fn toggle_tag<'a>(tree: &'a Tree, bindings: &Bindings, task: u64) -> &'a skein_ui::Node {
@@ -1130,8 +1076,10 @@ fn a_fix_keeps_its_own_name_and_repairs_a_refused_queue_turn() {
         }
         let row = found.unwrap();
         let text = subtree_text(&tree, row);
-        assert!(text.starts_with(b"Fix my witness2 / 2"), "task title and two whole direct jobs");
-        assert!(text.ends_with(state), "queue state: {text:?}");
+        assert_eq!(text.as_ref(), skein_lib::bytes::concat(&[b"Fix my witness", state]).as_ref());
+        assert!(child_styled(&tree, row, look::FLIGHT_BAR).is_none());
+        let count = child_styled(&tree, row, look::FLIGHT_COUNT).expect("aligned count cell");
+        assert!(count.text.is_empty());
         assert!(!has(&tree, "Witness pull request"));
         assert!(page.out.is_empty());
     }
@@ -1156,29 +1104,19 @@ fn a_failed_work_part_does_not_replace_the_last_success() {
 
 #[test]
 fn whole_summaries_give_eight_segments_then_one_proportional_bar() {
+    const SEGMENT_LIMIT: u32 = 8; // work.md, 1, Bar.
+    const CONTINUOUS: u32 = 9; // One beyond the segment limit.
     let (mut page, mut roots, _) = compact_flight();
-    for (total, segments, waiting) in [(8, true, 1), (9, false, 2)] {
-        if !segments {
-            roots[0].delegates_total = total;
-            roots[0].chip.details.details.live_delegates = 5;
-            roots[0].parts =
-                list(&[work_part(2, Some(w::Attention::Failed(w::AttentionFailed { at: Some(RECENT) })), 2)]);
-            page.live(page.roots, &roots);
-        }
+    for (total, segments, waiting, count) in [(SEGMENT_LIMIT, true, 1, b"2 / 8"), (CONTINUOUS, false, 2, b"2 / 9")] {
+        roots[0].ordinary_delegates = c::OrdinaryDelegates { done: 2, running: 3, waiting, total };
+        page.live(page.roots, &roots);
         let (tree, _) = page.tree(&f::browser_words());
         let rows = styled(&tree, look::FLIGHT_LINE);
-        let bars = styled(&tree, look::FLIGHT_BAR);
-        let counts = styled(&tree, look::FLIGHT_COUNT);
-        assert_eq!(bars.len(), 3, "no bar at zero direct tasks");
-        assert_eq!(counts.len(), 3, "no count at zero direct tasks");
-        assert!(subtree_contains(&tree, rows[0], bars[0]));
-        assert!(subtree_contains(&tree, rows[2], bars[2]));
-        assert_eq!(bars[0].fraction, Some(Fraction { done: 2, total: u64::from(total) }));
-        assert_eq!(bars[2].fraction, Some(Fraction { done: 6, total: 9 }));
-        assert_eq!(subtree_text(&tree, counts[1]).as_ref(), b"2 / 2");
-        assert_eq!(subtree_text(&tree, counts[2]).as_ref(), b"6 / 9");
-        assert_eq!(subtree_text(&tree, counts[0]).as_ref(), if segments { b"2 / 8" } else { b"2 / 9" });
-        assert_eq!(styled(&tree, look::FLIGHT_SEGMENTS).len(), 1 + usize::from(segments));
+        let bar = child_styled(&tree, rows[0], look::FLIGHT_BAR).expect("gathering bar");
+        assert_eq!(bar.fraction, Some(Fraction { done: 2, total: u64::from(total) }));
+        let count_cell = child_styled(&tree, rows[0], look::FLIGHT_COUNT).expect("gathering count");
+        assert_eq!(subtree_text(&tree, count_cell).as_ref(), count);
+        assert_eq!(bar.styles.as_slice().contains(&look::FLIGHT_SEGMENTS), segments);
         let mut shares = styled(&tree, look::FLIGHT_SHARE).into_iter();
         for (size, style) in
             [(2, look::FLIGHT_DONE), (3, look::FLIGHT_LIVE), (waiting, look::FLIGHT_WAITING), (2, look::FLIGHT_REST)]
@@ -1192,11 +1130,8 @@ fn whole_summaries_give_eight_segments_then_one_proportional_bar() {
             } else {
                 let share = shares.next().unwrap();
                 assert_eq!(share.styles.as_slice(), [look::FLIGHT_SHARE, style]);
-                assert_eq!(share.fraction, Some(Fraction { done: size, total: 9 }));
+                assert_eq!(share.fraction, Some(Fraction { done: u64::from(size), total: u64::from(CONTINUOUS) }));
             }
-        }
-        for _ in 0_u32..2 {
-            assert_eq!(shares.next().unwrap().styles.as_slice(), [look::FLIGHT_SHARE, look::FLIGHT_DONE]);
         }
         for (done, style) in [(6, look::FLIGHT_DONE), (3, look::FLIGHT_LIVE)] {
             let share = shares.next().unwrap();
@@ -1243,6 +1178,7 @@ fn landed_delegate(task: u64, title: &[u8], branch_goal: u64) -> c::TaskLine {
     let part = w::ChangePart {
         recipe: None,
         attention: None,
+        step: None,
         goal_branch_landing: Some(w::GoalBranchLanding { goal: branch_goal, at: RECENT }),
     };
     row.parts = list(&[family_part(part.encode(&w::CEILINGS).unwrap())]);
@@ -1367,6 +1303,13 @@ fn send_changes_panel(page: &mut Fixture, panel: &w::ChangesPanel) {
     });
 }
 
+fn shown_changes_panel(page: &Fixture) -> &w::ChangesPanel {
+    let temper_client_domain::pages::changes::State::Shown(panel) = page.root.pages().changes().unwrap().state() else {
+        panic!("changes shown");
+    };
+    panel
+}
+
 #[test]
 fn landed_rows_use_inside_rather_than_the_legacy_milestone() {
     const PIECE: u64 = 20;
@@ -1413,71 +1356,125 @@ fn landed_rows_use_inside_rather_than_the_legacy_milestone() {
 
 #[test]
 fn a_line_needs_whole_counts_but_never_waits_on_its_own_read() {
+    const DONE: u32 = 3; // Three finished ordinary delegates and one still running.
+    const TOTAL: u32 = 4;
     let mut page = Fixture::new();
     page.populate(false);
     let mut own = milestone_line();
     way_root(&mut own, b"campaign");
     page.out = Queue::uncapped();
-    for (done, total) in [(0, 0), (5, 8)] {
-        own.delegates_done = done;
-        own.delegates_total = total;
-        page.live(page.roots, core::slice::from_ref(&own));
-        assert!(page.out.is_empty(), "a folded gathering needs no row reads");
-        let (tree, _) = page.tree(&f::browser_words());
-        assert!(has(&tree, "Store shape"));
-        assert_eq!(styled(&tree, look::FLIGHT_COUNT).len(), usize::from(total > 0));
-        assert_eq!(styled(&tree, look::FLIGHT_BAR).len(), usize::from(total > 0));
-        for absent in ["whole", "so far", "spent"] {
-            assert!(!has(&tree, absent));
-        }
+    own.ordinary_delegates = c::OrdinaryDelegates { done: DONE, running: 1, waiting: 0, total: TOTAL };
+    page.live(page.roots, core::slice::from_ref(&own));
+    assert!(page.out.is_empty(), "a folded gathering needs no row reads");
+    let (tree, _) = page.tree(&f::browser_words());
+    let counts = styled(&tree, look::FLIGHT_COUNT);
+    let bars = styled(&tree, look::FLIGHT_BAR);
+    let [count] = counts.as_ref() else { panic!("one count cell") };
+    let [bar] = bars.as_ref() else { panic!("one bar") };
+    assert_eq!(subtree_text(&tree, count).as_ref(), b"3 / 4");
+    assert_eq!(bar.fraction, Some(Fraction { done: DONE.into(), total: TOTAL.into() }));
+    assert_eq!(styled(&tree, look::FLIGHT_DONE).len(), usize::try_from(DONE).unwrap());
+    assert_eq!(styled(&tree, look::FLIGHT_LIVE).len(), 1);
+    assert!(has(&tree, "Store shape"));
+    for absent in ["whole", "so far", "spent"] {
+        assert!(!has(&tree, absent));
     }
 }
 
 #[test]
-fn home_progress_keeps_the_milestone_quote_words() {
-    const FAILED: u64 = 3;
-    const WAITING: u64 = 5;
-    let mut page = Fixture::at(Address::Home { project: f::PROJECT });
+fn an_empty_track_sweeps_only_while_the_piece_moves() {
+    use temper_fixtures::client_documents::entry;
+
+    const QUESTION: u64 = 1;
+    const HOLD: u64 = 1;
+    let mut page = Fixture::new();
     page.populate(false);
-    let watch = page.open_milestones();
-    let mut own = milestone_line();
-    page.serve_milestone(&own, &[], &[], false, None);
-    let failed = ended_goal(FAILED, b"S3 tests", c::ChipEnding::Failed(text(b"failed")), RECENT);
-    let waiting = waiting_goal(WAITING, b"S5 waits", FAILED);
-    let ended = c::ChipEnding::Done(c::ResultValue::Report(text(b"done")));
-    let closed =
-        c::ChipEnding::Cancelled { by: c::Requester::Person(1), at: NOW, reason: text(b"closed"), result: None };
-    let failed = [(failed, None)];
-    let waiting = [(waiting, None)];
-    let cases = [
-        (None, milestone_totals(0, 0, 0), &[][..], Some("No goals yet.")),
-        (None, milestone_totals(1, 0, 0), &[][..], Some("More may join.")),
-        (None, milestone_totals(0, 0, 1), &waiting[..], None),
+    let mut goal = line(GOAL, b"Just started");
+    way_root(&mut goal, b"mission");
+    let active = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
+    let waiting = c::ChipPhase::Waiting { dependencies: list(&[M]), more: false, holds: false };
+    let paused = c::ChipPhase::Held { reason: c::HoldCategory::Placed { hold: HOLD }, revision: 1 };
+    let need = [entry(c::ObjectKey::Question { task: GOAL, message: QUESTION }, f::PROJECT, 1, NOW, None)];
+    let label = Some(b"no parts yet".as_slice());
+    let plain = &[look::FLIGHT_BAR, look::FLIGHT_EMPTY][..];
+    for (phase, needs, state, styles) in [
         (
-            None,
-            w::MilestoneTotals { reds: 2, ..milestone_totals(0, 0, 1) },
-            &waiting[..],
-            Some("Two reds after landing owed."),
+            active.clone(),
+            &[][..],
+            b"moving".as_slice(),
+            &[look::FLIGHT_BAR, look::FLIGHT_EMPTY, look::FLIGHT_SWEEP][..],
         ),
-        (Some(ended.clone()), milestone_totals(6, 1, 0), &failed[..], Some("S3 failed.")),
-        (Some(ended), milestone_totals(6, 2, 0), &failed[..], Some("2 failed.")),
-        (Some(closed), milestone_totals(6, 0, 0), &[][..], Some("Closed by you.")),
-    ];
-    for (ending, totals, goals, expected) in cases {
-        let ended = ending.is_some();
-        let live = milestone_line();
-        own.chip.phase = if ended { c::Phase::Ended } else { live.chip.phase };
-        own.chip.details.phase = if ended { c::ChipPhase::Ended } else { live.chip.details.phase };
-        own.chip.details.details.ending = ending;
-        own.parts = list(&[f::milestones::part(None, totals, goals, 0)]);
-        page.live(watch, core::slice::from_ref(&own));
-        let reads = page.root.pages().milestones().unwrap();
-        let milestone = reads.milestone(M).unwrap();
-        let names = crate::pages::goals::Names::of(&page.root);
-        for words in [f::browser_words(), f::words()] {
-            let quote = crate::pages::home::milestone_headline(&page.root, &words, &own, milestone, None, &names);
-            assert_eq!(quote.as_ref(), expected.unwrap_or("").as_bytes());
-        }
+        (waiting, &[][..], b"waiting", plain),
+        (paused, &[][..], b"paused", plain),
+        (active, &need[..], b"needs you", plain),
+    ] {
+        page.deliver_needs(needs);
+        page.out.clear();
+        goal.chip.phase = phase.compact();
+        goal.chip.details.phase = phase;
+        page.live(page.roots, core::slice::from_ref(&goal));
+        let (tree, _) = page.tree(&f::browser_words());
+        let bars = styled(&tree, look::FLIGHT_BAR);
+        let counts = styled(&tree, look::FLIGHT_COUNT);
+        let states = styled(&tree, look::FLIGHT_STATE);
+        let ([bar], [count], [shown]) = (bars.as_ref(), counts.as_ref(), states.as_ref()) else {
+            panic!("one track, count cell and state")
+        };
+        assert_eq!(bar.role, Role::Progress);
+        assert_eq!(bar.styles.as_slice(), styles, "{state:?}");
+        assert_eq!((bar.name.as_deref(), bar.fraction, bar.size), (label, None, 1));
+        let [value] = bar.text.as_slice() else { panic!("one accessible value") };
+        assert_eq!((value.run, Some(value.text.as_ref())), (skein_ui::Run::ValueText, label));
+        assert!(count.text.is_empty());
+        assert_eq!(subtree_text(&tree, shown).as_ref(), state);
+        assert!(page.out.is_empty());
+    }
+}
+
+#[test]
+fn a_running_change_hides_progress_but_can_open_its_tasks() {
+    let mut page = Fixture::new();
+    page.populate(false);
+    page.live(page.roots, &[independent_change()]);
+    page.out.clear();
+    let (tree, _) = page.tree(&f::browser_words());
+    assert!(styled(&tree, look::FLIGHT_BAR).is_empty());
+    let counts = styled(&tree, look::FLIGHT_COUNT);
+    let states = styled(&tree, look::FLIGHT_STATE);
+    let ([count], [state]) = (counts.as_ref(), states.as_ref()) else { panic!("one change row") };
+    assert!(count.text.is_empty());
+    assert_eq!(subtree_text(&tree, state).as_ref(), b"running");
+    assert_eq!(state.styles.as_slice(), [look::FLIGHT_STATE]);
+    page.press_tag(INDEPENDENT, State::Collapsed);
+    let _opened = delegate_reads(&page, INDEPENDENT);
+    let (tree, bindings) = page.tree(&f::browser_words());
+    assert_eq!(toggle_tag(&tree, &bindings, INDEPENDENT).states.as_slice(), [State::Expanded]);
+}
+
+#[test]
+fn change_roots_say_the_same_step_in_browser_and_terminal() {
+    let mut page = Fixture::new();
+    page.populate(false);
+    let mut change = independent_change();
+    for (step, word) in [
+        (None, b"running".as_slice()),
+        (Some(w::ChangeStep::Building), b"building"),
+        (Some(w::ChangeStep::Repairing), b"repairing"),
+        (Some(w::ChangeStep::Resolving), b"resolving"),
+        (Some(w::ChangeStep::Reviewing), b"in review"),
+    ] {
+        change.parts = list(&[work_part(0, None, 0), change_part(step)]);
+        page.live(page.roots, core::slice::from_ref(&change));
+        let browser = page.tree(&f::browser_words()).0;
+        let states = styled(&browser, look::FLIGHT_STATE);
+        let [state] = states.as_ref() else { panic!("one change row") };
+        assert_eq!(subtree_text(&browser, state).as_ref(), word);
+
+        let terminal = page.tree(&f::words()).0;
+        let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
+        skein_ui_text::render(&terminal, b"temper", None, &mut print);
+        let tail = skein_lib::bytes::concat(&[b"Fix my witness", " · ".as_bytes(), word]);
+        assert!(skein_lib::bytes::find(print.text.as_slice(), &tail).is_some(), "{tail:?}");
     }
 }
 
@@ -1551,13 +1548,10 @@ fn milestone_groups_cut_their_from_and_goal_titles_in_both_shells() {
 }
 
 #[test]
-fn changes_shows_catching_up_below_the_lede_and_removes_it() {
-    let mut page = Fixture::new();
+fn changes_keeps_catching_up_inside_the_head_facts() {
+    let mut page = Fixture::at(Address::Changes { project: f::PROJECT });
     page.populate(false);
-    let temper_client_domain::pages::changes::State::Shown(panel) = page.root.pages().changes().unwrap().state() else {
-        panic!("changes shown");
-    };
-    let mut panel = panel.clone();
+    let mut panel = shown_changes_panel(&page).clone();
     let zero =
         w::CatchingUp { fresh: 0, gathers: 0, ci: 0, goal_files: 0, lost_writers: 0, goal_branches: 0, uncertain: 0 };
     for (state, expected) in [
@@ -1570,67 +1564,66 @@ fn changes_shows_catching_up_below_the_lede_and_removes_it() {
         (None, None),
     ] {
         panel.catching_up = state;
-        page.up(Up::FamilyDelivered {
-            watch: page.changes,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::changes_panel(&panel),
-            },
-            digest: [0; 32],
-        });
-        let temper_client_domain::pages::changes::State::Shown(shown) = page.root.pages().changes().unwrap().state()
-        else {
-            panic!("still shown")
-        };
-        assert_eq!(shown.catching_up, panel.catching_up, "new delivery reaches page");
+        send_changes_panel(&mut page, &panel);
+        assert_eq!(shown_changes_panel(&page).catching_up, panel.catching_up, "new delivery reaches page");
         for words in [f::browser_words(), f::words()] {
-            let mut b = Builder::new(&f::tree_limits());
-            crate::pages::changes::main(
-                &mut b,
-                &page.root,
-                &words,
-                &mut Bindings::new(f::tree_limits().bindings),
-                f::PROJECT,
-                &mut Times::new(NOW),
-            );
-            let tree = b.finish();
-            let mut line = None;
-            for (index, node) in tree.nodes().iter().enumerate() {
-                let text = f::node_text(&tree, index);
-                if node.role == Role::Paragraph && text.starts_with(b"Catching up") {
-                    assert!(line.is_none(), "one progress line");
-                    assert!(node.styles.as_slice().contains(&look::HOME_QUIET));
-                    line = Some(text);
+            let (tree, _) = draw_work_list(&page, &words, crate::pages::changes::main);
+            let facts = styled(&tree, look::PIECE_FACTS);
+            let [facts] = facts.as_ref() else { panic!("one facts line") };
+            assert_eq!(facts.role, Role::Paragraph);
+            assert!(subtree_contains(&tree, styled(&tree, look::WORK_INTRO)[0], facts));
+            let fact_text = subtree_text(&tree, facts);
+            assert_eq!(has(&tree, "Catching up"), expected.is_some());
+            let expected = match expected {
+                Some(progress) => {
+                    skein_lib::bytes::concat(&["nothing has landed yet·".as_bytes(), progress.as_bytes()])
                 }
-            }
-            let expected_bytes = match expected {
-                Some(expected) => Some(expected.as_bytes()),
-                None => None,
+                None => b"nothing has landed yet".as_slice().into(),
             };
-            assert_eq!(line.as_deref(), expected_bytes);
-            if let Some(expected) = expected {
-                let text = f::text(&tree);
-                let lede = skein_lib::bytes::find(&text, b"before it lands.").unwrap();
-                assert!(lede < skein_lib::bytes::find(&text, expected.as_bytes()).unwrap());
-            }
+            assert_eq!(fact_text, expected);
         }
     }
 }
 
 #[test]
-fn changes_rows_cut_the_change_and_origin_goal_titles_in_both_shells() {
-    for (title, cut) in f::row_titles() {
-        let mut page = Fixture::new();
-        page.populate_named(true, Some(title));
+fn changes_rows_keep_the_full_change_link_before_the_goal() {
+    const LONG_GOAL: &[u8] =
+        b"Read the records in order, keep old forecasts beside every conclusion, and share the new ones";
+    let mut page = Fixture::at(Address::Changes { project: f::PROJECT });
+    page.populate(true);
+    let mut panel = shown_changes_panel(&page).clone();
+    let [(long, _), (edge, _)] = f::row_titles();
+    for (title, goal) in [(long, b"Handoff".as_slice()), (long, LONG_GOAL), (edge, LONG_GOAL)] {
+        let row = panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap();
+        row.title = title.into();
+        row.goal = Some(origin(GOAL, goal));
+        send_changes_panel(&mut page, &panel);
         for words in [f::browser_words(), f::words()] {
-            let mut b = Builder::new(&f::tree_limits());
-            let mut bindings = Bindings::new(f::tree_limits().bindings);
-            crate::pages::changes::main(&mut b, &page.root, &words, &mut bindings, f::PROJECT, &mut Times::new(NOW));
-            let tree = b.finish();
-            let link = title_link(&tree, &bindings, Address::Task { task: QUEUED_GOAL });
-            assert_eq!(skein_lib::bytes::count(link.name.as_deref().unwrap(), cut, 3), 2);
-            assert_eq!(skein_lib::bytes::count(&subtree_text(&tree, link), cut, 3), 2);
+            let (tree, bindings) = draw_work_list(&page, &words, crate::pages::changes::main);
+            let link = title_link(&tree, &bindings, home_piece_address(words.shell, QUEUED_GOAL));
+            assert_eq!(link.name.as_deref(), Some(title));
+            assert_eq!(link.hint.as_deref(), Some(title));
+            assert_eq!(subtree_text(&tree, link).as_ref(), title);
+
+            // The browser keeps FLIGHT_LINK's width and ellipsizes its WORK_DAY_INSIDE sibling first.
+            let mut cell = None;
+            for name in styled(&tree, look::FLIGHT_NAME) {
+                if subtree_contains(&tree, name, link) {
+                    assert!(cell.replace(name).is_none());
+                }
+            }
+            let name = cell.expect("the link is in the row's title cell");
+            assert!(link.styles.as_slice().contains(&look::FLIGHT_LINK));
+            let inside = child_styled(&tree, name, look::WORK_DAY_INSIDE).expect("goal follows the title");
+            assert!(!subtree_contains(&tree, link, inside));
+            assert_eq!(
+                name.size.checked_sub(1),
+                link.size.checked_add(inside.size),
+                "the link and suffix are direct siblings under the title cell"
+            );
+            let suffix = skein_lib::bytes::concat(&[b" in ", goal]);
+            assert_eq!(subtree_text(&tree, inside), suffix);
+            assert_eq!(subtree_text(&tree, name), skein_lib::bytes::concat(&[title, &suffix]));
         }
     }
 }
@@ -1795,13 +1788,13 @@ fn dashboard_foot_reads_branch_age_without_recent_landings() {
     let (status_only, _) = page.tree(&words);
     assert!(has(&status_only, "trunk last moved 2 min ago"));
     assert!(has(&status_only, "trunk red"));
-    assert!(has(&status_only, "nothing queued"), "the foot reads the status, not Changes");
+    assert!(!has(&status_only, "on the way"), "the foot cannot count before Changes arrives");
     assert!(!has(&status_only, "nothing has landed yet"));
 
     page.populate(false);
     let (ready, _) = page.tree(&words);
     assert!(has(&ready, "trunk last moved 2 min ago"));
-    assert!(has(&ready, "nothing queued"));
+    assert!(has(&ready, "nothing on the way"));
     assert!(has(&ready, "trunk red"));
     assert!(styled(&ready, look::WORK_DAY_ROW).is_empty());
 }
@@ -1932,6 +1925,87 @@ fn work_page() -> Fixture {
 fn work_flight_uses_the_dashboard_accordion_and_its_folds() {
     let (page, roots, kids) = compact_flight_at(work_page());
     check_live_accordion(page, &roots, &kids);
+}
+
+#[test]
+fn opened_lines_show_their_parts_states_and_marks() {
+    use temper_fixtures::client_documents::{entry, inbox, inbox_delivery};
+
+    const KEPT: u64 = 20;
+    const BUILDING: u64 = 21;
+    const RUNNING: u64 = 22;
+    const READER_WAIT: u64 = 23;
+    const DESCENDANT: u64 = 24;
+    let mut page = Fixture::new();
+    page.populate(false);
+    page.live(page.roots, &[independent_change()]);
+    page.out.clear();
+    page.press_tag(INDEPENDENT, State::Collapsed);
+    let (watch, read) = delegate_reads(&page, INDEPENDENT);
+    page.answer(read, ended_page(&[]));
+
+    let mut kept = line(KEPT, b"Kept change");
+    kept.requester = c::Requester::Task(INDEPENDENT);
+    kept.flags.conversation = false;
+    kept.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    kept.chip.details.details.executor = c::Executor::Procedure { connector: wire::FORGE, code: 2 };
+    kept.chip.details.details.live_delegates = 0;
+    kept.chip.phase = c::Phase::Idle;
+    kept.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
+    kept.waits_on = c::WaitsOn::Dependencies { pending: list(&[BUILDING]), count: 1 };
+    kept.parts = list(&[change_part(Some(w::ChangeStep::Building))]);
+    let mut building = kept.clone();
+    building.chip.task = BUILDING;
+    building.chip.title = text(b"Building change");
+    building.chip.details.details.live_delegates = 1;
+    building.delegates_total = 1;
+    building.ordinary_delegates = c::OrdinaryDelegates { done: 0, running: 1, waiting: 0, total: 1 };
+    building.waits_on = c::WaitsOn::Delegates;
+
+    let mut running = milestone_goal(RUNNING, b"Running goal");
+    running.requester = c::Requester::Task(INDEPENDENT);
+    running.chip.phase = c::Phase::Running;
+    running.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
+    let mut waiting = line(READER_WAIT, b"Asking the reader");
+    waiting.requester = c::Requester::Task(INDEPENDENT);
+    waiting.chip.details.details.live_delegates = 0;
+    let reader = page.root.pages().me(page.root.client()).unwrap().party.number;
+    waiting.waits_on = c::WaitsOn::Party {
+        whom: c::Whom::Person(reader),
+        entries: 1,
+        task: READER_WAIT,
+        kind: c::WaitedFor::Question,
+    };
+    page.live(watch, &[kept, building, running, waiting]);
+    assert_opened_words(
+        &page,
+        ["·Kept changewaiting", "▸Building changebuilding", "▸Running goalrunning", "·Asking the readerwaiting on you"],
+    );
+
+    // A project need names the running goal as an ancestor of its asker.
+    let need = entry(c::ObjectKey::Question { task: DESCENDANT, message: 1 }, f::PROJECT, 1, NOW, None);
+    let selection = c::InboxSelection { cursor: need.cursor, goals: list(&[DESCENDANT, RUNNING, INDEPENDENT]) };
+    let mut needs = inbox(list(&[need]), 1, c::Count { value: 0, limited: false }, 0, false);
+    needs.selection = Some(list(&[selection]));
+    page.up(inbox_delivery(page.needs, needs));
+    assert_opened_words(
+        &page,
+        [
+            "·Kept changewaiting",
+            "▸Building changebuilding",
+            "·Running goalwaiting on you",
+            "·Asking the readerwaiting on you",
+        ],
+    );
+}
+
+fn assert_opened_words(page: &Fixture, expected: [&str; 4]) {
+    let (tree, _) = page.tree(&f::browser_words());
+    let rows = styled(&tree, look::FLIGHT_DETAIL);
+    assert_eq!(rows.len(), expected.len());
+    for (row, words) in rows.iter().zip(expected) {
+        assert_eq!(subtree_text(&tree, row).as_ref(), words.as_bytes(), "{words}");
+    }
 }
 
 fn indexed_page(mut page: Fixture, rows: &[c::TaskLine], after: Option<c::Cursor>) -> Fixture {

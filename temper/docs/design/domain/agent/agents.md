@@ -8,7 +8,7 @@
 | a review (../forge/change/gates.md, 1), a triage | none | reads; `finish` with a verdict | its verdict meets its contract |
 | a chat in its own copy (`../copies/README.md`, 3 and 4) | its person's words, and news of accepted offers and their work (`../copies/offers.md`, 3 and 5) | reads and edits in its copy, `save`, `deliver` to offer a way, `finish` and `wait`; an accepted offer starts work | its person closes it |
 | a coordinator | questions, results, overlapping landings, the answers to its own questions (2); proposals and escalations to decide; while its run lives, its changes' results its wake policy wakes it for (below) | `delegate`, `start` along its recipe’s edges (`tools-start.md`, 4), `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `subscribe_forge`, `note`, `message`; `deliver` mid-run, its design straight to its goal branch, where its charter sets `modify` (`tools.md`; ../forge/branches.md, 3); `wait` | its goal's report is written |
-| a standing role (`standing.md`) | its person's words; its own work's questions, results and the answers to its own questions; its timers; news its subscriptions class as waking, at a pace; proposals and escalations to decide | `start` in its granted ways (`tools-start.md`, 3), `delegate`, `decided`, `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `subscribe`, `subscribe_forge`, `note`, its Now among its notes, `recall`, `message`, the forge's reads, `propose_settings` for its own rules; `wait` | only a cancel: a finish parks it (jig's `domain/tasks/standing.md`, section 2) |
+| a standing role (`standing.md`) | its person's words; its own work's questions, results and the answers to its own questions; its cadence's turns (jig's `domain/tasks/cadence.md`) and its timers; news its subscriptions, the topics it names among them (`../forge/topics.md`, 1.4), class as waking, at a pace; proposals and escalations to decide | `start` in its granted ways (`tools-start.md`, 3), `delegate`, `decided`, `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `subscribe`, `subscribe_forge`, `note`, its Now among its notes, `recall`, `message`, the forge's reads, `propose_settings` for its own rules; `wait` | only a cancel: a finish parks it (jig's `domain/tasks/standing.md`, section 2) |
 | Ask temper (`ask-temper.md`) | its person's words; its proposals' outcomes: accepted, rejected with a reason, withdrawn as stale (1) | `see`, `document`, `remember`, `propose_settings` in its asking form; `wait` | its person closes it |
 
 **A coordinator hears its changes while it designs.** A coordinator's
@@ -234,15 +234,16 @@ of `../../draft/v0.1.0.md`, 2.1.
   the offer before anything starts (`../copies/offers.md`, 3). The way's
   recipe says what is made; the chat does not call `goal` or `change`.
   Work started by an accepted offer names the chat as requester, and
-  the person funds it. A question owed by that work is held for the
-  chat's judgement first: the chat answers it where its `decided`
-  decides, and otherwise it reaches the person's inbox, with the chat's
-  suggestion where one stands (`../copies/following.md`, 5).
+  the person funds it. A question owed by that work is the chat's: it
+  answers it where its `decided` decides, and otherwise asks its person
+  by a card of its own and answers once it has the reply
+  (`../copies/following.md`, 4 and 5).
 - **A goal in a milestone asks its maker** the same way: its requester
   is the milestone, a task, so it asks it with `message` in the question
-  form, and jig puts the question in the inbox of the milestone's
-  requester, its maker (jig's `domain/tasks/gatherings.md`, section 4;
-  `../milestones.md`, section 5). Its `decided` judges for the maker.
+  form, and jig passes the question to the milestone's requester, its
+  maker: a person's inbox, or a chat, which answers it as its work's
+  (jig's `domain/tasks/gatherings.md`, section 4; `../milestones.md`,
+  section 5). Its `decided` judges for the maker.
 - **A goal a person started asks that person.** A goal from a person's `work start` has that person as its requester
   (`../../client/ctl/ways.md`, 1).
   Its brief says `[Requested by person N, NAME]` (*Its person by name*,
@@ -348,9 +349,9 @@ of `../../draft/v0.1.0.md`, 2.1.
     a person or an older goal wrote draws this way.
 - **The person answers in the inbox,** `temper ctl task answer TASK
   QUESTION TEXT` (`../../client/ctl/tools-acts.md`, 1), Home's card or the inbox's
-  page, and
-  nobody else does: the answer reaches the goal itself, never through
-  the chat's model.
+  page, for a question asked of them, a goal's they started among them.
+  A goal a chat's offer started asks the chat, which answers it or asks
+  its person by its card (`../copies/following.md`, 4 and 5).
 - **An agent start with `agree`** in running work marks the new task as
   owing its requester a question (`tools-start.md`, 2 and 4; jig's
   `domain/tasks/lifecycle-endings.md`, 1). A run that finishes without
@@ -505,12 +506,6 @@ client starts one, and a session on the record reads as an ended chat.
   for your setup": `../../draft/configuring.md`, section 6). Default: a
   person starts it (`agents.md`, 1); a landed document reaches the next runs of the
   charters that name it (`../../protocol/configuration/settings.md`, 6).
-
-- **A goal's question kept with its chat** (jig's `domain/tasks/messages.md`,
-  5): the chat, woken by it, would answer from what it knows (its
-  person's priorities, its notes), or ask its person a question of its
-  own and answer the goal once it has the answer, in place of `agents.md`, 2's
-  route through the person's inbox. Default: `agents.md`, 2's route.
 
 - **Who else writes a question's line form** (`agents.md`, 2): the stock goal alone
   is taught it by its charter. A change's producers, its repairs and resolutions, and

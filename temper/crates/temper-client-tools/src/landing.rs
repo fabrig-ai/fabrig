@@ -11,7 +11,7 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional, switch,
+            Reach, Tool, flag, positional, switch,
         },
     },
     root::Limits,
@@ -35,6 +35,7 @@ pub const READ: Tool = Tool {
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Optional, b"Its project; the task's when absent"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 6,
     notes: b"A landing lands its changes by turn: each gate is proved by a receipt\nof its key, then main is fast-forwarded to each candidate. A task with\nno landing fails, `no landing for task TASK` (exit 2).\nA live landing names what its step waits for; ended landings show no wait.\nQueue changes have no landing task; read them with `change show TASK`.\n",
 };
@@ -49,6 +50,7 @@ pub const LIST: Tool = Tool {
         switch(b"ended", b"Also the landings that ended"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 6,
     notes: b"Without --ended, the live landings alone. `landing show TASK` reads one.\nAges use the engine's document time; an older row says last event unknown.\nThese are turn landings. Queue merges create no landing task and do not\nappear here, including with --ended. Read a queue change with `change show TASK`.\n",
 };

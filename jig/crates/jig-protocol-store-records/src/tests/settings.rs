@@ -133,6 +133,7 @@ fn policy() -> core::ConfiguredPolicy {
 }
 fn template() -> core::Template {
     core::Template {
+        cadence: None,
         name: None,
         resources: Box::new([]),
         number: 1,
@@ -751,7 +752,7 @@ fn proposal_keys_and_the_extent_counter_round_trip_without_narrowing() {
 #[test]
 fn charter_parts_refuse_empty_and_unknown_reason_bits() {
     // Bit 14 is the first bit outside the fourteen stored reasons.
-    const UNKNOWN: tasks::Reasons = tasks::Reasons(1 << 14);
+    const UNKNOWN: tasks::Reasons = tasks::Reasons(1 << 15);
     let limits = codec::settings::limits(&fixtures::CORE_LIMITS).unwrap();
     for on in [UNKNOWN, tasks::Reasons::EMPTY] {
         let mut charter = charter();

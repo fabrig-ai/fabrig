@@ -308,7 +308,6 @@ fn question_store() -> Store {
             line: QUESTION_POSITION,
             answer: Some(tasks::AnswerLine { task: GRANDCHILD, position: ANSWER_POSITION }),
             resolution: None,
-            held_until: None,
             holding: None,
         }],
     );

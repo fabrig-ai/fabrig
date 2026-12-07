@@ -46,6 +46,7 @@ pub fn settings() -> Settings {
         addresses: Box::new([]),
         deployment_provider: 2,
         link: None,
+        first_link: FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
         approval: false,
@@ -149,6 +150,7 @@ pub fn amendment(release: Option<w::Revision>, reason: &[u8]) -> w::Ask {
         revision: Some(revision(6)),
         reason: Box::from(reason),
         change: w::Amendment {
+            cadence: None,
             name: None,
             llm: None,
             tracked: None,

@@ -48,6 +48,7 @@ impl Draft {
             dependencies,
             llm: task.llm.clone(),
             change: c::Amendment {
+                cadence: None,
                 name: None,
                 addressed: None,
                 spec: None,
@@ -70,6 +71,10 @@ impl Draft {
     }
     pub fn address(&mut self, change: c::AddressChange) {
         self.change.addressed = Some(change);
+    }
+    /// Set a new cadence from the decision; the task document has no base cadence.
+    pub fn cadence(&mut self, cadence: c::Cadence) {
+        self.change.cadence = Some(cadence);
     }
     pub fn name(&mut self, name: c::Text) {
         self.change.name = Some(name);
@@ -156,7 +161,8 @@ impl Draft {
 }
 
 fn spec_fields(change: &c::Amendment) -> bool {
-    change.addressed.is_some()
+    change.cadence.is_some()
+        || change.addressed.is_some()
         || change.spec.is_some()
         || change.wake.is_some()
         || change.authority.is_some()
