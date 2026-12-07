@@ -36,7 +36,8 @@ role from a file.
   - `file`, the SHA-256 of the file's bytes the role was last made or
     amended to.
 - **Written** in the decision that takes an act's answer (4 to 6): an
-  entry added at a made or a taken-over role, its `file` moved at an
+  entry added at a made or a taken-over role, or replaced where the
+  role started anew after its task ended (3), its `file` moved at an
   amendment, and removed at a close, the row saved whole, as any save of
   it is. A name is in one entry at most, and a task in one.
 - **A role from a file** is a live task an entry holds. Every other live
@@ -59,8 +60,10 @@ role from a file.
   - a file with no entry: its role is started (4), or taken over (10);
   - an entry whose file's SHA-256 differs from its `file`: amended (5);
   - an entry whose file is gone: ended (6);
-  - an entry whose task is no longer live, ended by anything else: the
-    entry is dropped, and its file, if it stands, starts a role anew.
+  - an entry whose task is no longer live, ended by anything else: its
+    file, if it stands, starts a role anew, whose answer replaces the
+    entry; if its file is gone, the entry is dropped in the comparison's
+    decision.
 
   A rename is a removal and an addition: the old name's role ends and
   the new name's starts. All the acts one comparison makes are asked in
@@ -70,7 +73,9 @@ role from a file.
   16 bytes of the SHA-256 of `temper role`, the act's kind, the project,
   the role's name and the revision's `number`, then, for a start and an
   amendment, the file's SHA-256, and, for a take-over and a close, the
-  task: the same act after a restart, against the same revision, has
+  task; a start that replaces an entry whose task ended adds that
+  ended task too, so that it is a new act, never answered with the
+  ended task: the same act after a restart, against the same revision, has
   the same key, so jig answers it from its saved answer, made once
   (jig's `jig/docs/design/domain/people/acts.md`, 3, *Across a
   restart*). The revision's `number` makes an act at a later landing a
@@ -96,12 +101,16 @@ role from a file.
 - **Its member,** template 7 as the deployment's settings hold it,
   merged with the project's policy, filled as a client fills a template
   (jig's `jig/docs/design/protocol/configuration-templates.md`, 1), with
-  the file's values: its name the role's name; its spec's words the
-  file's, as the reader lays them down; its budget the file's; its
-  cadence the file's, else the template's; its charter the file's
-  `charter`, named by its name (jig's
+  the file's values: its spec's words the file's, as the reader lays
+  them down; its budget the file's; its cadence the file's, else the
+  template's; its charter the file's `charter`, named by its name (jig's
   `jig/docs/design/domain/engine/project-charters.md`, 4, *Named by its
   name*).
+- **Its name** the role's name, given with the member as
+  `MakeStanding`'s name (jig's `jig/docs/design/domain/people/acts.md`,
+  3), so that the task's title is the role's wherever a read names it;
+  its person's to rename from then on, never amended by the root (5),
+  and a role taken over (10) keeps the name it has.
 - **Answered with its task,** its entry is written (2).
 
 ## 5. Amended
