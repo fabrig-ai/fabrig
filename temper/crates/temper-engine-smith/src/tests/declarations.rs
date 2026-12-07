@@ -2,7 +2,7 @@
 #![expect(clippy::disallowed_macros, reason = "schema projection diagnostics carry the nested path")]
 #![expect(clippy::disallowed_methods, reason = "step tests read schema names as UTF-8 diagnostics")]
 
-use super::{ASK_PROPOSE_SETTINGS, PLAN_CHANGE, SPECS, Spec};
+use super::{ASK_PROPOSE_SETTINGS, PLAN_CHANGE, PLAN_CHANGE_WHOLE, SPECS, Spec};
 use crate::json::{self, Value};
 use skein_lib::{Duration, List};
 
@@ -302,8 +302,8 @@ fn shortened_forms_still_decode_omitted_members_under_every_contract() {
     let cases: &[(&Spec, &[&[u8]], &[u8])] = &[
         (delegate, &[b"batch", b"[]", b"authority", b"budget", b"deadline"], br#"{"batch":[{"executor":{"kind":"agent","charter":1},"spec":{"words":"x"},"contract":{"kind":"report","words":128},"authority":{"tools":1,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":40,"deadline":20000000000},"notes":0}}]}"#),
         (amend, &[b"amendment", b"authority", b"budget", b"deadline"], br#"{"target":3,"revision":1,"amendment":{"reason":"Friday","authority":{"tools":5,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":1000,"deadline":1793404800000000000},"notes":0}}}"#),
-        (change, &[b"questions"], br#"{"words":"x","questions":"up"}"#),
-        (&PLAN_CHANGE, &[b"changes", b"[]", b"branch"], br#"{"changes":[{"words":"x","branch":"mine","producer":2,"questions":"up"}]}"#),
+        (change, &[b"name"], br#"{"words":"x","name":"fix"}"#),
+        (&PLAN_CHANGE, &[b"changes", b"[]", b"branch"], br#"{"changes":[{"words":"x","branch":"mine","producer":2}]}"#),
         (settings, &[b"setting", b"kind"], br#"{"setting":{"kind":"charter","number":2}}"#),
         (proposal, &[b"note"], br#"{"against":2,"reason":"whole","note":{"name":8,"revision":3}}"#),
         (&ASK_PROPOSE_SETTINGS, &[b"items", b"[]", b"setting", b"kind"], br#"{"against":1,"reason":"restore","items":[{"setting":{"kind":"charter","number":1},"edit":"reset"}],"more":true}"#),
@@ -348,7 +348,7 @@ fn start_offers_the_callers_members_and_only_with_control_its_plan() {
     use jig_domain_tasks::Tools;
     const ROLE: &[&[u8]] = &[b"way", b"into", b"ci", b"up_to_date", b"approvals", b"priority", b"deadline"];
     const RECIPE: &[&[u8]] = &[b"recipe", b"advisor", b"agree"];
-    const PLAN: &[&[u8]] = &[b"name", b"after", b"merge", b"repairs", b"producer", b"llm", b"questions"];
+    const PLAN: &[&[u8]] = &[b"name", b"after", b"merge", b"repairs", b"producer", b"llm"];
     let families = jig_domain_core::ToolFamilies::JIG;
     for work in [WorkTools::None, WorkTools::Standing, WorkTools::Recipe] {
         let unified = work != WorkTools::None;
@@ -378,7 +378,7 @@ fn start_offers_the_callers_members_and_only_with_control_its_plan() {
                 (ROLE, work == WorkTools::Standing),
                 (RECIPE, work == WorkTools::Recipe),
                 (PLAN, plan),
-                ([b"branch".as_slice(), b"landing"].as_slice(), false),
+                ([b"branch".as_slice(), b"landing", b"questions"].as_slice(), false),
             ] {
                 for member in members {
                     assert_eq!(has_member(&schema, &[member]), offered, "{work:?} {plan}: {member:?}");
@@ -392,5 +392,17 @@ fn start_offers_the_callers_members_and_only_with_control_its_plan() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn current_change_and_start_offers_do_not_name_a_route() {
+    for schema in [
+        PLAN_CHANGE.schema,
+        PLAN_CHANGE_WHOLE,
+        crate::start_schema::START.schema,
+        crate::start_schema::START.whole.expect("the full start form"),
+    ] {
+        assert!(skein_lib::bytes::find(schema, br#""questions""#).is_none());
     }
 }

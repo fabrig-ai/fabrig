@@ -189,8 +189,9 @@ impl Reading {
             }
         }
         let omitted = report.take_omissions();
+        let warnings = report.take_warnings();
         let (faults, more) = report.into_parts();
-        (Verdict { method: self.has_method(), ci: self.has_entry(CI_TOML), faults, more }, omitted)
+        (Verdict { method: self.has_method(), ci: self.has_entry(CI_TOML), faults, more, warnings }, omitted)
     }
 }
 

@@ -182,7 +182,7 @@
   named-call record.
 - **A run's subscriptions take its task's room.** `subscribe`, to a task
   or a timer, and `subscribe_forge`, offered to no run since the host
-  tools' version 27 (`declarations.md`, 4) and answered for a run an
+  tools' version 29 (`declarations.md`, 4) and answered for a run an
   earlier build declared them to, each take one of the task's
   subscriptions, in its one room of `tasks.subscriptions` and one more
   (jig's `domain/tasks/messages.md`, 4, and `jig/docs/design/domain/tasks/README.md`, 6

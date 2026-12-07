@@ -3,7 +3,6 @@ use jig_domain_core::test_access;
 
 pub(super) const DEFAULTS: &str = r#"offer = ["release"]
 [defaults]
-questions = "none"
 landing = { base = { ci = true, up_to_date = false, approvals = [{ role = 81, people = 1 }] }, held = { ci = true, up_to_date = true, approvals = [{ role = 82, people = 1 }] } }
 gates = { base = ["review"], held = [] }
 [[defaults.sets]]
@@ -450,61 +449,50 @@ fn landing_members_fall_through_independently_at_base_and_held() {
     }
 }
 
+#[test]
+fn change_text_always_writes_the_up_route() {
+    let room = Room::new();
+    let names = project_charters();
+    let composed_keys = composed();
+    let defaults = read_ways_toml(DEFAULTS.as_bytes()).unwrap();
+    for (ways, member) in [(None, ""), (Some(&defaults), ""), (Some(&defaults), "questions = 'up'\n")] {
+        let source = PROJECT.replace("[tasks.change]\n", &format!("[tasks.change]\n{member}"));
+        let way = read_way(b"release", source.as_bytes()).unwrap();
+        let work = resolve(
+            &Resolving {
+                ways,
+                stock: false,
+                charters: &names,
+                composed: &composed_keys,
+                ..room.input(&way.name, &WorkValues::EMPTY)
+            },
+            &way,
+        )
+        .unwrap();
+        let recorded = text(&recipe(&work, b"change").parameters, RECIPE_CHANGE);
+        assert!(recorded.starts_with(b"into = \"parent\"\nquestions = \"up\"\n"), "{recorded:?}");
+    }
+}
+
 const WAY_GATE: &str = "gates = [\"way-review\"]";
 const WAY_LENS: &str = "Check the data model";
 
 #[test]
-fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
+fn project_gates_path_rules_and_approvals_keep_their_layers() {
     let room = Room::new();
     let defaults = read_ways_toml(DEFAULTS.as_bytes()).unwrap();
     let held_defaults = read_ways_toml(DEFAULTS.replace("held = []", "held = [\"review\"]").as_bytes()).unwrap();
     let charter_names = project_charters();
     let composed_keys = composed();
     let cases = [
-        ("stock fallback", "", "", None, Questions::None, Questions::None, Some(GateFrom::Defaults), None),
-        ("project defaults", "", "", Some(&defaults), Questions::Up, Questions::None, Some(GateFrom::Defaults), None),
-        (
-            "project held defaults",
-            "",
-            "",
-            Some(&held_defaults),
-            Questions::Up,
-            Questions::None,
-            Some(GateFrom::Defaults),
-            Some(GateFrom::Defaults),
-        ),
-        (
-            "way override",
-            WAY_GATE,
-            "questions = \"up\"",
-            Some(&defaults),
-            Questions::Up,
-            Questions::Up,
-            Some(GateFrom::Way),
-            None,
-        ),
-        (
-            "way clears unconditional gates",
-            "gates = []",
-            "gates = []",
-            Some(&held_defaults),
-            Questions::Up,
-            Questions::None,
-            None,
-            None,
-        ),
-        (
-            "way replaces held gates",
-            "",
-            WAY_GATE,
-            Some(&held_defaults),
-            Questions::Up,
-            Questions::None,
-            Some(GateFrom::Defaults),
-            Some(GateFrom::Way),
-        ),
+        ("stock fallback", "", "", None, Some(GateFrom::Defaults), None),
+        ("project defaults", "", "", Some(&defaults), Some(GateFrom::Defaults), None),
+        ("project held defaults", "", "", Some(&held_defaults), Some(GateFrom::Defaults), Some(GateFrom::Defaults)),
+        ("way override", WAY_GATE, "", Some(&defaults), Some(GateFrom::Way), None),
+        ("way clears unconditional gates", "gates = []", "gates = []", Some(&held_defaults), None, None),
+        ("way replaces held gates", "", WAY_GATE, Some(&held_defaults), Some(GateFrom::Defaults), Some(GateFrom::Way)),
     ];
-    for (case, goal_override, held_override, ways, kind_six, expected_questions, base_from, held_from) in cases {
+    for (case, goal_override, held_override, ways, base_from, held_from) in cases {
         let own = ways.is_some();
         let mut source = PROJECT
             .replace("[tasks.goal]", &format!("[tasks.goal]\n{goal_override}"))
@@ -518,7 +506,6 @@ fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
             stock: false,
             charters: &charter_names,
             composed: &composed_keys,
-            questions: kind_six,
             revision: 42,
             source: name(b"acme/shop at 1a2b3c4d5e6f"),
             ..room.input(&way.name, &WorkValues::EMPTY)
@@ -529,7 +516,6 @@ fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
         assert_eq!(recipe(&work, b"build").template.executor, RecipeExecutor::Agent(RecipeCharter::Composed));
         let held = change(&work, b"change");
         assert_eq!(held.producer, Some(charter(b"build", CharterScope::Composed)));
-        assert_eq!(held.questions, expected_questions, "{case}");
         let base = change(&work, b"goal");
         for (change, from) in [(&base, base_from), (&held, held_from)] {
             assert_landing_gate(change, from, own, case);

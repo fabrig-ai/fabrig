@@ -464,23 +464,15 @@ fn requires_reads_rules_that_do_not_enforce() {
 
 #[test]
 fn a_projects_kinds_are_judged() {
-    use temper_engine_domain_forge_change::Route;
-    assert_eq!(crate::settings::project_stock(6).unwrap().value, Value::Questions(Route::None));
-    let values = [(6, Value::Questions(Route::None), Ok(())), (6, Value::Questions(Route::Up), Ok(()))];
-    for (kind, value, set_result) in values {
-        assert_eq!(Kind::of(kind).unwrap().number(), kind);
-        let base = Item { kind, scope: PROJECT, number: 1, value: Some(value) };
-        for (label, item, expected) in [
-            ("set", base.clone(), set_result),
-            ("scope", Item { scope: 0, ..base.clone() }, Err(Refusal::Scope)),
-            ("zero", Item { number: 0, ..base.clone() }, Err(Refusal::Number)),
-            ("two", Item { number: 2, ..base.clone() }, Err(Refusal::Number)),
-            ("charter", Item { value: Some(Value::Charter(1)), ..base.clone() }, Err(Refusal::Value)),
-            ("rule", Item { value: Some(Value::Rule(main_rule())), ..base.clone() }, Err(Refusal::Value)),
-            ("remove or reset", Item { value: None, ..base.clone() }, Ok(())),
-        ] {
-            assert_eq!(judge(&item, &BOUNDS), expected, "{kind}: {label}");
-        }
+    let base = Item { kind: 6, scope: PROJECT, number: 1, value: None };
+    assert_eq!(Kind::of(6), Some(Kind::ProjectQuestions));
+    for (item, expected) in [
+        (Item { scope: 0, ..base.clone() }, Err(Refusal::Scope)),
+        (Item { number: 0, ..base.clone() }, Err(Refusal::Number)),
+        (Item { number: 2, ..base.clone() }, Err(Refusal::Number)),
+        (Item { value: Some(Value::Rule(main_rule())), ..base }, Err(Refusal::QuestionsAlwaysUp)),
+    ] {
+        assert_eq!(judge(&item, &BOUNDS), expected);
     }
     for (line, expected) in [
         (Box::from([b'x'; 120].as_slice()), Ok(())),
@@ -996,4 +988,63 @@ fn retired_project_settings_refuse_new_values_and_accept_clears() {
             );
         }
     }
+}
+
+#[test]
+fn project_questions_refuse_every_new_value() {
+    use crate::settings::{Asked, Edit, Judged, SizedValue};
+    use temper_engine_domain_forge_change::Route;
+
+    let forge = super::kinds::stocked();
+    for value in [Value::Questions(Route::Up), Value::Questions(Route::None), Value::Charter(1)] {
+        let set = Asked { kind: 6, scope: PROJECT, number: 1, edit: Edit::Set(SizedValue { value, size: 1 }) };
+        let answers = forge.judge_settings(&BOUNDS, &[set]);
+        let [Judged::Refuse(why)] = answers.as_ref() else { panic!("setting questions: {answers:?}") };
+        assert_eq!(why.words().as_ref(), b"questions always go up");
+    }
+}
+
+#[test]
+fn project_questions_can_be_removed_or_reset_to_no_value() {
+    use crate::settings::{Asked, Edit, Judged, SettingSlot, project_stock};
+    use temper_engine_domain_forge_change::Route;
+
+    assert_eq!(project_stock(6), None);
+    let mut forge = super::domain();
+    restore_questions(&mut forge, SettingSlot::Default, Route::None);
+    restore_questions(&mut forge, SettingSlot::Change, Route::Up);
+    for edit in [Edit::Remove, Edit::Reset] {
+        let clear = Asked { kind: 6, scope: PROJECT, number: 1, edit };
+        assert_eq!(forge.judge_settings(&BOUNDS, &[clear]).as_ref(), &[Judged::Accept { size: 0, charter: None }]);
+    }
+}
+
+fn restore_questions(
+    forge: &mut crate::Domain,
+    slot: crate::settings::SettingSlot,
+    route: temper_engine_domain_forge_change::Route,
+) {
+    use crate::settings::{Edit, SettingKey, SettingRow, SizedValue};
+    let key = SettingKey { kind: 6, scope: PROJECT, number: 1, slot };
+    let row = SettingRow { key, edit: Edit::Set(SizedValue { value: Value::Questions(route), size: 1 }) };
+    assert!(super::outputs(forge, crate::Event::Restore { record: crate::Stored::Setting(row) }).is_empty());
+}
+
+#[test]
+fn restoring_a_questions_value_from_a_revision_is_refused() {
+    use crate::settings::{Judged, SettingSlot};
+    use jig_domain_core_vocabulary::settings::application::{Restored, RestoredEdit};
+    use temper_engine_domain_forge_change::Route;
+
+    const REVISION: u64 = 3;
+    const PROPOSAL: u64 = 7;
+    let mut forge = super::kinds::stocked();
+    restore_questions(&mut forge, SettingSlot::Replaced(REVISION), Route::None);
+    let item = Restored { kind: 6, scope: PROJECT, number: 1, edit: RestoredEdit::Set { revision: REVISION } };
+    let mut out = skein_lib::Queue::uncapped();
+    let answers = forge.restore_settings(&BOUNDS, PROPOSAL, &[item], &mut out);
+    let [Judged::Refuse(why)] = answers.as_ref() else { panic!("restoring questions: {answers:?}") };
+    assert_eq!(why.words().as_ref(), b"questions always go up");
+    assert!(out.is_empty());
+    assert!(forge.proposal_settings(PROPOSAL).is_empty());
 }

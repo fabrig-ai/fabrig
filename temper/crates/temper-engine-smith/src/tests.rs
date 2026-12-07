@@ -699,11 +699,13 @@ fn message_defer_rejects_malformed_conditions_and_unfit_words() {
     }
 }
 
+const FIRST_CONTRACT_WITHOUT_AT: u16 = 29;
+
 #[test]
 fn message_at_reaches_admission_only_from_kept_deferral_contracts() {
     let input = defer_body(r#"{"at":42}"#, "waiting");
     // v29 removed `at` from the offer; being kept does not restore it.
-    for version in 16..29 {
+    for version in 16..FIRST_CONTRACT_WITHOUT_AT {
         let crate::Decoded::Call(call) = decoded_for_contract(version, b"message", &input).unwrap() else {
             panic!("a kept defer reaches admission")
         };
@@ -719,8 +721,8 @@ fn message_at_reaches_admission_only_from_kept_deferral_contracts() {
             }
         );
     }
-    for version in 29..=crate::wire::VERSION {
-        assert_eq!(decoded_for_contract(version, b"message", &input).unwrap_err(), Problem::Malformed);
+    for version in FIRST_CONTRACT_WITHOUT_AT..=crate::wire::VERSION {
+        assert_eq!(decoded_for_contract(version, b"message", &input).unwrap_err(), Problem::Malformed, "v{version}");
     }
 }
 
@@ -2310,7 +2312,7 @@ fn change_decodes_a_plan_member_each() {
                 producer: None,
                 llm: engine::ChangeLlm::default(),
                 llm_present: false,
-                questions: None,
+                questions_ignored: false,
                 repairs: None,
             }]
         );
@@ -2330,14 +2332,11 @@ fn change_decodes_repairs_alone_and_in_changes_at_each_commit_width() {
         let text = "ab".repeat(digits / 2);
         let mut commit = [0_u8; 32];
         commit[..digits / 2].fill(0xab);
-        for (input, questions) in [
-            (format!(r#"{{"words":"a","repairs":"{text}"}}"#), None),
-            (format!(r#"{{"changes":[{{"words":"a","repairs":"{text}"}}]}}"#), None),
-            (format!(r#"{{"words":"a","repairs":"{text}","questions":"up"}}"#), Some(engine::ChangeQuestions::Up)),
-            (
-                format!(r#"{{"changes":[{{"words":"a","repairs":"{text}","questions":"up"}}]}}"#),
-                Some(engine::ChangeQuestions::Up),
-            ),
+        for (input, questions_ignored) in [
+            (format!(r#"{{"words":"a","repairs":"{text}"}}"#), false),
+            (format!(r#"{{"changes":[{{"words":"a","repairs":"{text}"}}]}}"#), false),
+            (format!(r#"{{"words":"a","repairs":"{text}","questions":"up"}}"#), true),
+            (format!(r#"{{"changes":[{{"words":"a","repairs":"{text}","questions":"up"}}]}}"#), true),
         ] {
             let engine::Tool::Change { changes } = decided(b"change", input.as_bytes()).expect("repair change").tool
             else {
@@ -2347,7 +2346,7 @@ fn change_decodes_repairs_alone_and_in_changes_at_each_commit_width() {
                 changes.as_ref(),
                 &[engine::ChangeCall {
                     repairs: Some(commit),
-                    questions,
+                    questions_ignored,
                     ..engine::ChangeCall::words(b"a".as_slice().into(), None)
                 }]
             );
@@ -2437,32 +2436,44 @@ fn change_refuses_a_branch_other_than_mine() {
 }
 
 #[test]
-fn change_decodes_its_questions() {
-    for (questions, expected) in [("up", engine::ChangeQuestions::Up), ("none", engine::ChangeQuestions::None)] {
-        let member = format!(r#"{{"words":"a","questions":"{questions}"}}"#);
-        for input in [member.clone(), format!(r#"{{"changes":[{{"words":"first"}},{member}]}}"#)] {
-            let engine::Tool::Change { changes } = decided(b"change", input.as_bytes()).expect("questions").tool else {
-                panic!("change")
-            };
-            assert_eq!(
-                changes.last().expect("change member"),
-                &engine::ChangeCall {
-                    questions: Some(expected.clone()),
-                    ..engine::ChangeCall::words(b"a".as_slice().into(), None)
-                }
-            );
-            if changes.len() == 2 {
-                assert_eq!(changes[0].questions, None);
-            }
+fn change_marks_obsolete_up_for_a_notice() {
+    for (input, expected) in [
+        (br#"{"words":"a","questions":"up"}"#.as_slice(), &[true][..]),
+        (br#"{"changes":[{"words":"a"},{"words":"b","questions":"up"}]}"#, &[false, true]),
+    ] {
+        let engine::Tool::Change { changes } = decided(b"change", input).expect("obsolete up still decodes").tool
+        else {
+            panic!("change")
+        };
+        assert_eq!(changes.len(), expected.len());
+        for (change, expected) in changes.iter().zip(expected) {
+            assert_eq!(change.questions_ignored, *expected);
         }
     }
 }
 
 #[test]
-fn change_refuses_unknown_questions() {
+fn start_marks_obsolete_up_for_a_notice() {
+    for (input, expected) in [
+        (br#"{"words":"a","questions":"up"}"#.as_slice(), &[true][..]),
+        (br#"{"batch":[{"words":"a"},{"words":"b","questions":"up"}]}"#, &[false, true]),
+    ] {
+        let engine::Tool::Start { batch } = decided(b"start", input).expect("obsolete up still decodes").tool else {
+            panic!("start")
+        };
+        assert_eq!(batch.len(), expected.len());
+        for (start, expected) in batch.iter().zip(expected) {
+            assert_eq!(start.call.questions_ignored, *expected);
+        }
+    }
+}
+
+#[test]
+fn change_and_start_refuse_every_other_question_route() {
     for (questions, expected) in [
-        (r#""foreman""#, Problem::Range(b"questions")),
-        (r#""ask""#, Problem::Range(b"questions")),
+        (r#""none""#, Problem::QuestionRoute),
+        (r#""foreman""#, Problem::QuestionRoute),
+        (r#""ask""#, Problem::QuestionRoute),
         ("true", Problem::Type(b"questions")),
         ("0", Problem::Type(b"questions")),
         ("null", Problem::Type(b"questions")),
@@ -2470,8 +2481,10 @@ fn change_refuses_unknown_questions() {
         ("{}", Problem::Type(b"questions")),
     ] {
         let member = format!(r#"{{"words":"a","questions":{questions}}}"#);
-        for input in [member.clone(), format!(r#"{{"changes":[{member}]}}"#)] {
-            assert_eq!(decided(b"change", input.as_bytes()), Err(expected.clone()), "{input}");
+        for (tool, batch) in [(b"change".as_slice(), "changes"), (b"start", "batch")] {
+            for input in [member.clone(), format!(r#"{{"{batch}":[{member}]}}"#)] {
+                assert_eq!(decided(tool, input.as_bytes()), Err(expected.clone()), "{tool:?}: {input}");
+            }
         }
     }
 }
@@ -2522,7 +2535,7 @@ fn change_decodes_several_changes_in_order() {
             producer: None,
             llm: engine::ChangeLlm::default(),
             llm_present: false,
-            questions: None,
+            questions_ignored: false,
             repairs: None,
         }]
     );
@@ -2720,7 +2733,7 @@ fn change_batch_keeps_member_options(options: &str) {
         assert_eq!(change.words.as_ref(), words.as_bytes());
         assert_eq!(change.landing, Some(engine::ChangeLanding::Goal));
         assert_eq!(change.producer, Some(2));
-        assert_eq!(change.questions, Some(engine::ChangeQuestions::Up));
+        assert!(change.questions_ignored);
         assert_eq!(
             change.llm.producer.as_ref().expect("producer choice").main,
             tasks::ModelEffort { model: 0, effort: Some(1), speed: None }
@@ -4157,8 +4170,8 @@ fn pull_inventory_limits() {
 #[test]
 fn change_decodes_branch_mine_with_questions() {
     for input in [
-        br#"{"words":"a","branch":"mine","questions":"none"}"#.as_slice(),
-        br#"{"changes":[{"words":"a","branch":"mine","questions":"none"}]}"#,
+        br#"{"words":"a","branch":"mine","questions":"up"}"#.as_slice(),
+        br#"{"changes":[{"words":"a","branch":"mine","questions":"up"}]}"#,
     ] {
         let engine::Tool::Change { changes } = decided(b"change", input).expect("branch and questions").tool else {
             panic!("change")
@@ -4167,7 +4180,7 @@ fn change_decodes_branch_mine_with_questions() {
             changes.as_ref(),
             &[engine::ChangeCall {
                 branch: Some(engine::ChangeBranch::Mine),
-                questions: Some(engine::ChangeQuestions::None),
+                questions_ignored: true,
                 ..engine::ChangeCall::words(b"a".as_slice().into(), None)
             }]
         );

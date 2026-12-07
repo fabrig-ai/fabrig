@@ -43,7 +43,7 @@ fn checked(d: &Domain, project: u32, body: &[u8], gates: &[RepositoryGates]) -> 
         }
         Err(faults) => faults,
     };
-    let verdict = Verdict { method: true, ci: false, faults, more: 0 };
+    let verdict = Verdict { method: true, ci: false, faults, more: 0, warnings: Box::default() };
     Err(crate::temper_revision::fault_words(&verdict).expect("a refused landing file has a fault"))
 }
 

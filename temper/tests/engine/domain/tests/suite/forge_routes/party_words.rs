@@ -137,7 +137,7 @@ fn a_waiting_producer_does_not_take_party_words() {
 #[test]
 fn a_change_refuses_party_words_after_its_producer_ends() {
     let (mut world, requester) = questions::plan_world_with_limits(None, &StoryLimits::default(), true);
-    let change = questions::make_change(&mut world, &requester, CHANGE_CALL, engine::ChangeQuestions::Up);
+    let change = questions::make_change(&mut world, &requester, CHANGE_CALL);
     let producer = questions::next_producer(&mut world, change);
     questions::finish_producing(&mut world, change, &producer);
     not_offered(&mut world, change);

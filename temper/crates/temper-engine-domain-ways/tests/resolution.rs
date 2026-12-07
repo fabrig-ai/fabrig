@@ -125,7 +125,6 @@ impl Room {
             name: name(record),
             source: name(b"stock at temper-engine VERSION"),
             revision: 0,
-            questions: Questions::Up,
             values,
             charters: &[],
             composed: &[],
@@ -272,7 +271,6 @@ fn stock_landing_offer(room: &Room) -> temper_engine_domain_forge_vocabulary::Of
         &ChangeResolving {
             ways: input.ways,
             stock: input.stock,
-            questions: input.questions,
             values: input.values,
             charters: CharterNames { project: input.charters, composed: input.composed, deployment: input.deployment },
         },
@@ -392,9 +390,10 @@ fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
     let moved = captured(&inputs);
     assert_eq!(before.recipe_digest, moved.recipe_digest);
     assert_eq!(moved.revision, 14);
-    inputs.questions = Questions::None;
+    let values = WorkValues { priority: Some(0), ..WorkValues::EMPTY };
+    inputs.values = &values;
     let changed = captured(&inputs);
-    assert_eq!(changed.prompt, before.prompt, "routing questions is not part of the prompt");
+    assert_eq!(changed.prompt, before.prompt, "priority is not part of the prompt");
     assert_ne!(changed.recipe_digest, before.recipe_digest);
 }
 
@@ -683,7 +682,6 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
         &ChangeResolving {
             ways: None,
             stock: true,
-            questions: input.questions,
             values: &WorkValues::EMPTY,
             charters: CharterNames { project: input.charters, composed: input.composed, deployment: input.deployment },
         },
@@ -752,7 +750,6 @@ contract = 'verdict'
         &ChangeResolving {
             ways: input.ways,
             stock: false,
-            questions: input.questions,
             values: &WorkValues::EMPTY,
             charters: temper_engine_domain_ways::CharterNames {
                 project: input.charters,

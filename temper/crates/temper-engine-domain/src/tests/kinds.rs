@@ -1017,7 +1017,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             &crate::translate::environment_forge(&env),
             u64::from(revision),
             None,
-            &[settings::Asked { kind: 6, scope: PROJECT, number: 1, edit: settings::Edit::Set(questions_stock()) }],
+            &[settings::Asked { kind: 6, scope: PROJECT, number: 1, edit: settings::Edit::Set(stored_questions()) }],
             &mut Queue::uncapped(),
         );
         let record = s::Revision {
@@ -1050,7 +1050,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
                     areas_from: None,
                     combine_from: None,
                     files: Box::default(),
-                    value: if has_value { Some(Box::new(questions_stock())) } else { None },
+                    value: if has_value { Some(Box::new(stored_questions())) } else { None },
                     revision: Some(revision),
                 },
             }
@@ -1069,7 +1069,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     let mut config = resume_fixture::config(7);
     config.core.kinds = Box::new([
         Kind { number: 2, scope: KindScope::Project, connector: 0, value_bytes: 4096, per_scope: 1, charters: 0 },
-        Kind { number: 6, scope: KindScope::Project, connector: 0, value_bytes: 1, per_scope: 1, charters: 0 },
+        Kind { number: 4, scope: KindScope::Project, connector: 0, value_bytes: 4096, per_scope: 1, charters: 0 },
     ]);
     config.kinds_stock = Box::new([settings::Stock { kind: 2, scope: PROJECT, number: 1, value: rule(true) }]);
     let identity = config.core.owners[0].identity.clone();
@@ -1122,11 +1122,8 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
         (1, 2, settings::Edit::Set(changed.clone()), Some(Box::new(changed.clone())), Some(2)),
         (
             2,
-            6,
-            settings::Edit::Set(settings::SizedValue {
-                size: 1,
-                value: settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
-            }),
+            4,
+            settings::Edit::Set(sized_landing(settings::Value::Landing(settings::ProjectLanding::default()))),
             Some(Box::new(changed)),
             Some(2),
         ),
@@ -1359,8 +1356,8 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
     assert!(out.is_empty());
 }
 
-fn questions_stock() -> settings::SizedValue {
-    settings::project_stock(6).expect("stock questions")
+fn stored_questions() -> settings::SizedValue {
+    settings::SizedValue { value: settings::Value::Questions(temper_engine_domain_forge_change::Route::None), size: 1 }
 }
 
 fn keep_then_remove(

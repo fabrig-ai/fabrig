@@ -179,15 +179,6 @@ impl Joint {
         let mut front = make(seed, limits, store, [config, restart], &bounds, 2);
         front.engine.sign_in();
         front.engine.settle();
-        let ways = temper_engine_domain_forge::settings::Value::Questions(temper_engine_domain_forge_change::Route::Up);
-        front.engine.send(kinds::change(
-            front.engine.session(),
-            kinds::revision(&front.engine.store.rows),
-            82,
-            Box::new([kinds::item(6, 1, 1, &ways)]),
-        ));
-        front.engine.settle();
-        assert_eq!(kinds::revision(&front.engine.store.rows), 2, "Away's project ways accepted");
         fixtures::adopt_away_goal_exit(&mut front);
         front
     }

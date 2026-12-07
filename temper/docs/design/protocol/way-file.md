@@ -106,7 +106,7 @@ hold:
 | `freshness` | a gate | `"exact"` or `"clean"`, the heads its verdict counts at, as a landing rule's gate's (`../domain/forge/change/gates.md`, 1) | `"clean"` |
 | `lands`, `into`, `landing`, `gates`, `share`, `catch_up` | an agent or a gathering holding a branch | 4.2 | 4.2 |
 | `gathers` | a gathering | a recipe of the way | a fault |
-| `into`, `producer`, `gates`, `landing`, `questions`, `share` | a change | 4.1 | 4.1 |
+| `into`, `producer`, `gates`, `landing`, `share` | a change | 4.1 | 4.1 |
 
 A member a row gives to another executor than the recipe's is a fault
 naming both: ``.temper/ways/fast.toml:9: `gathers`: only a gathering
@@ -230,7 +230,6 @@ gathers; `build` is an agent``.
 | `producer` | an agent recipe with `contract = "change"`; or `"handed"`, code handed in at the start of a way that takes `diff` (4.4) | a fault |
 | `gates` | an array of agent recipes with `contract = "verdict"`, none twice; `[]` none | the defaults' for its `into` (6) |
 | `landing` | 4.3 | the defaults' for its `into` |
-| `questions` | `"up"` or `"none"`, how its producer's questions travel | the defaults' |
 | `priority` | its own place in its queue, as 3's (`../domain/forge/queues.md`) | the layers' (`../domain/ways/README.md`, 3), else its goal's, as a change of no way |
 | `share` | 4.5 | none: it packs as today |
 
@@ -387,7 +386,6 @@ What reaches the work's requester, written out
   - `gates = { base = [NAME, ...], held = [NAME, ...] }`, each NAME a
     recipe of `ways.toml`'s `[tasks]`;
   - `[defaults.reaches]`, a classes table as 5;
-  - `questions`, as 4.1;
   - `[[defaults.sets]]`, at most 6, each `{ name, patterns, reaches }`:
     a name (`temper-dir.md`, 4), unique; 1 to 6 patterns of at most 80
     bytes, well formed (`../domain/forge/attention.md`, 6); and
@@ -429,8 +427,7 @@ What reaches the work's requester, written out
   neither, no approval; `gates.base` the stock review, a recipe
   `{ executor = { agent = "reviewer" }, contract = "verdict" }` named
   `review`, `gates.held` none; the stock classes
-  (`../domain/forge/attention.md`, 6); `questions = "up"`; no sets and
-  no rules (`../draft/ways.md`, 5.3).
+  (`../domain/forge/attention.md`, 6); no sets and no rules (`../draft/ways.md`, 5.3).
 
 ### 6.1 `[chat]`
 
@@ -496,7 +493,8 @@ back by the same reader to the same values:
   never when it is written (`../domain/ways/README.md`, 3).
 - **A change text,** what a change of the work, or a branch's landing,
   takes from its recipe: TOML holding
-  - `into`, as 4.1, and `questions`;
+  - `into`, as 4.1, and `questions`, the route: `"up"`, or a build
+    before's `"none"` (`temper-dir.md`, 10);
   - `[producer]`, a change's alone, `{ charter, scope }` as a gate's
     below, its producer recipe's charter, then that recipe's `model`,
     `effort`, `speed` and `[[producer.sub_agents]]`, as a recipe's
@@ -551,10 +549,10 @@ each a whole line from its first byte:
 - **`Ways: NAME, NAME`:** 1 to 16 ways' names (`temper-dir.md`, 4),
   none twice, separated by commas, the spaces around each name ignored.
 - **`May set: VALUE, ...`** and **`May tighten: VALUE, ...`:** each 1 to
-  8 of `ci`, `up_to_date`, `approvals`, `llm`, `producer`, `questions`,
-  `priority` and `deadline`, separated as `Ways:`'s are; `May tighten:`
-  names only `ci`, `up_to_date` and `approvals`; no value twice, in one
-  line or across both.
+  8 of `ci`, `up_to_date`, `approvals`, `llm`, `producer`, `priority`
+  and `deadline`, separated as `Ways:`'s are; `May tighten:` names only
+  `ci`, `up_to_date` and `approvals`; no value twice, in one line or
+  across both; `questions` is read and ignored (`temper-dir.md`, 10).
 - **Each line at most once.** Words with no `Ways:` line hold no grant,
   and a `May` line without one is a fault.
 - **A fault** names the line by its number in the words, from 1, and

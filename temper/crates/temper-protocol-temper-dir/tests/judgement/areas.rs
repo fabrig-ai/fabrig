@@ -105,7 +105,7 @@ fn an_areas_only_tree_holds_method_and_keeps_the_file() {
     assert_eq!(files.as_ref(), [MethodFile { path: AREAS_TOML.into(), bytes: FIXTURE.into() }]);
     assert_eq!(
         reading.judge(Home::Here, &deployment(), &LANDING_BOUNDS, Some(&reading)),
-        Verdict { method: true, ci: false, faults: Box::default(), more: 0 }
+        Verdict { method: true, ci: false, faults: Box::default(), more: 0, warnings: Box::new([]) }
     );
     let away = reading.judge(
         Home::Elsewhere { name: b"owner/home".as_slice().into() },

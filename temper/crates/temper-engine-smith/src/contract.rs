@@ -39,8 +39,11 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v28.txt"),
     include_str!("../contract/host-tools-v29.txt"),
     include_str!("../contract/host-tools-v30.txt"),
+    include_str!("../contract/host-tools-v31.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
+    // v30 stops declaring questions; the same decoder still reads the old member.
+    Adapter { version: 29, tool: b"start", map: identity },
     // Older runs can use the new field after the notes refusal names it.
     Adapter { version: 6, tool: b"note", map: identity },
     Adapter { version: 7, tool: b"note", map: identity },
@@ -85,8 +88,9 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 20, tool: b"finding", map: kept_deferral },
     Adapter { version: 21, tool: b"finding", map: kept_deferral },
     Adapter { version: 22, tool: b"finding", map: kept_deferral },
-    // v30 adds return without changing what v29 calls take.
+    // v31 adds return without changing what earlier calls take.
     Adapter { version: 29, tool: b"finding", map: identity },
+    Adapter { version: 30, tool: b"finding", map: identity },
     // The follow declaration is shorter without changing what it takes.
     Adapter { version: 6, tool: b"follow", map: identity },
     Adapter { version: 7, tool: b"follow", map: identity },
