@@ -49,14 +49,17 @@ Reads no directory and no configuration, so it works before temper init. A name 
 
 `temper ctl help [GROUP [VERB]]`
 
+`temper ctl skill [--for PROGRAM | --out DIR]`
+
 Act in a deployment as one party, one call a process: the agents' command line. Internal: it may change without notice.
 
 - `DIR`: ctl's private directory for one deployment and one party: its sign-in, its kept requests and the engine's address.
 - `GROUP`: A group of tools, a noun of temper's or one of the client's own names; temper ctl help lists them.
 - `VERB`: One of the group's tools; temper ctl help GROUP lists them.
 - `FILE`: One call as JSON, {"tool": "GROUP VERB", "arguments": {...}}, or - for stdin.
+- `PROGRAM`: claude or codex, to write into that program's personal skills folder.
 
-temper ctl help prints how to work through it, then the groups. A call holds one of the engine's streams while it runs, a wait for its whole span; past the engine's bound a call says so.
+temper ctl help prints how to work through it, then the groups. A call holds one of the engine's streams while it runs, a wait for its whole span; past the engine's bound a call says so. skill writes the skill on stdout, or into the folder of skills named by --for or --out. It opens no deployment directory.
 
 ### temper internal fetch-box
 
@@ -467,6 +470,8 @@ As temper-engine forge sign-in, above.
 `temper-box ctl DIR --call FILE [--json]`
 
 `temper-box ctl help [GROUP [VERB]]`
+
+`temper-box ctl skill [--for PROGRAM | --out DIR]`
 
 As temper ctl, above.
 

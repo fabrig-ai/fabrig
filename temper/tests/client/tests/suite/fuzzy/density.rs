@@ -1,5 +1,6 @@
 //! Density over client deliveries and acts (temper/docs/design/client/pages/README.md,
 //! A page's parts; temper/docs/design/draft/surfaces.md, 12 and 14).
+//! To begin's inputs: temper/docs/design/client/pages/home-to-begin.md, 1.
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::{Duration, Env, List, Queue, RequestEnvelope, Rng, Time, Token, Wall};
 use std::collections::BTreeSet;
@@ -512,6 +513,31 @@ impl World {
             }
         }
         self.family(forge::dismissed::watch(&self.env.limits.forge), wire::dismissals(&w::Dismissals { dismissed }));
+    }
+
+    fn project_ways(&mut self, project: u32) {
+        // A delivered panel with no project-owned ways or change in flight leaves the step to do.
+        self.family(
+            pages::project_ways::watch(project, &self.env.limits.forge),
+            wire::ways_panel(&w::WaysPanel {
+                project,
+                own: w::BranchPath {
+                    repository: None,
+                    branch: b"main".as_slice().into(),
+                    stops: List::with_capacity(0),
+                    gathered: None,
+                },
+                rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
+                may_change: false,
+                files: List::with_capacity(0),
+                offered: List::with_capacity(0),
+                gallery: List::with_capacity(0),
+                writing: None,
+                own_ways: false,
+                written_default: None,
+                classes: None,
+            }),
+        );
     }
 
     fn approval_rows(&mut self) {
@@ -1061,6 +1087,7 @@ fn sweep(seed: u64, words: &temper_client_view::words::Words) -> BTreeSet<&'stat
             1 => {
                 world.observed.insert("project Home");
                 world.go(Address::Home { project });
+                world.project_ways(project);
             }
             2 => {
                 world.observed.insert("unfiltered Needs you");

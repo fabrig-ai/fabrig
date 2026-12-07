@@ -11,10 +11,13 @@ temper ctl DIRECTORY GROUP VERB [ARGUMENT...] [--json]
 temper ctl DIRECTORY me | inbox | sign-in | sign-out | link | pending [ARGUMENT...] [--json]
 temper ctl DIRECTORY --call FILE [--json]
 temper ctl help [GROUP [VERB]]
+temper ctl skill [--for PROGRAM | --out DIR]
 ```
 
 - **DIRECTORY stays explicit,** first, in every call: an unattended
-  agent never acts on a deployment it did not name.
+  agent never acts on a deployment it did not name. `help` and `skill`
+  name none: a first word `help` or `skill` is that command, so a
+  DIRECTORY of either name is given as `./help` or `./skill`.
 - **`GROUP VERB`** is a tool's name (`tools.md`, 1); `temper ctl DIRECTORY GROUP
   VERB --help` prints its row, as `temper ctl help GROUP VERB` does.
 
@@ -161,7 +164,66 @@ temper ctl help [GROUP [VERB]]
   serves TLS: a call checks that `address` is on loopback, `127.0.0.0/8`
   or `[::1]`, before it sends the token, and otherwise exits 1, "the
   engine's address must be on loopback".
-- **No configuration file;** its inputs are its arguments and DIRECTORY.
+- **`skill`** writes ctl's skill (`../../protocol/documentation.md`,
+  4.1), for a coding agent the person runs outside temper, into a
+  folder of skills, FOLDER, as the directory `temper` holding the
+  skill's one file, at
+
+  ```
+  FOLDER/temper/SKILL.md
+  ```
+
+  It takes `--for PROGRAM` or `--out DIR`, never both:
+
+  | Given | FOLDER, the folder of skills | Read by |
+  |---|---|---|
+  | `--for claude` | `$CLAUDE_CONFIG_DIR/skills` where that is set, else `$HOME/.claude/skills` | Claude Code, the person's own skills |
+  | `--for codex` | `$HOME/.agents/skills`, whatever `CODEX_HOME` is | Codex, the person's own skills |
+  | `--out DIR` | DIR, as given | the program that reads DIR: a project's (`.claude/skills` or `.agents/skills` at its root), another program's, or a folder a program has moved to before this table follows |
+  | neither | none: the skill's file's bytes on stdout, exit 0 | |
+
+  - **Each program's folder is as its publisher documents it:** Claude
+    Code's personal skills, and `CLAUDE_CONFIG_DIR` taking the place of
+    `~/.claude` (https://code.claude.com/docs/en/skills,
+    https://code.claude.com/docs/en/claude-directory); Codex's user
+    skills (https://learn.chatgpt.com/docs/build-skills). Read on
+    2026-12-07, as the draft's sources gave them
+    (`../../draft/external-agents.md`, section 10). A program that moves
+    its folder moves its row, and `--out` reaches the new one meanwhile.
+  - **The variables,** `CLAUDE_CONFIG_DIR` and `HOME`, are the ctl
+    command's in the binaries' tables, each read by its declared entry
+    from the environment the binary captured, an empty one being unset
+    (`skein/docs/design/runtime/shell-table.md`, 1.1). One that is set
+    is an absolute path, or refused.
+  - **It makes each missing folder** on the way, as `mkdir -p` does,
+    and uses the ones there as the system resolves them, a linked one
+    included, since both programs read a linked folder of skills. It
+    writes the skill's file, which holds nothing secret, in the mode
+    skein's store gives a new file, `0o666` less the umask, so `0o644`
+    under the usual one (`skein/docs/design/runtime/io/files.md`, 10),
+    through a synced temporary file
+    renamed over the one there, if any, so that a program never reads
+    half a file, and touches nothing else in the folder. It prints the
+    path it wrote, as fenced above with FOLDER as the table gives it,
+    one line, exit 0.
+  - **Like `help`,** it opens no DIRECTORY, sends nothing and works
+    before any sign-in; it reads only the compiled page and the
+    release (`../../protocol/documentation.md`, 4.1). Writing it again
+    after an upgrade replaces the file.
+  - **Its refusals,** exit 1, a line each, with nothing written:
+    - `temper ctl: usage: temper ctl skill [--for claude|codex | --out
+      DIR]`, for both flags, a flag twice or with no value, or any
+      other word;
+    - `temper ctl: skill: no program NAME; --for takes claude or codex`;
+    - `temper ctl: skill: HOME is not set; name the folder with --out
+      DIR`, where the row needs `HOME` and it is unset, and `temper ctl:
+      skill: NAME is not an absolute path`, NAME the variable;
+    - `temper ctl: PATH could not be made: ERROR`, PATH the first folder
+      it could not make or use, and `temper ctl: PATH could not be
+      written: ERROR`, PATH the skill's file, ERROR the file
+      layer's error by its name, as above.
+- **No configuration file;** its inputs are its arguments and DIRECTORY,
+  and `skill`'s the variables above.
 
 ### 1.2 One call, one process
 
