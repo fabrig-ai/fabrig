@@ -533,6 +533,15 @@ impl Host {
             self.root.start_playground_replacement(&self.env, &mut self.out);
         }
     }
+    pub(crate) fn playground_fold(&mut self, folded: bool) {
+        self.view.playground_fold(folded);
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) const fn playground_folded(&self) -> bool {
+        self.view.playground_folded()
+    }
+
     fn act(&mut self, node: NodeId, act: Act) {
         if self.restart_frame == RestartFrame::Held || self.root.playground_restart_held() {
             if self.root.playground_restart_failed() && matches!(act, Act::Press) && self.start_over_bound(node) {
@@ -544,6 +553,7 @@ impl Host {
             match event {
                 view::ShellEvent::Reload => self.reload = true,
                 view::ShellEvent::PlaygroundSheet { open } => self.view.playground_sheet(open),
+                view::ShellEvent::PlaygroundFold { folded } => self.playground_fold(folded),
             }
         } else if let Some(event) = view::act_event(&mut self.view, node, act) {
             self.event(event);

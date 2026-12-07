@@ -2076,6 +2076,18 @@ pub const NAMES: Names<'static> = Names {
         b"temper-playground-bar",
         b"temper-playground-sheet",
         b"temper-playground-compact",
+        b"temper-playground-goes",
+        b"temper-playground-panel-top",
+        b"temper-playground-fold",
+        b"temper-playground-folded",
+        b"temper-playground-mini",
+        b"temper-playground-mini-live",
+        b"temper-playground-mini-yours",
+        b"temper-playground-mini-working",
+        b"temper-playground-desktop",
+        b"temper-need-from-of",
+        b"temper-need-asked-as",
+        b"temper-need-asked-quote",
     ],
     regions: &[b"temper-link"],
 };
@@ -2800,6 +2812,18 @@ pub const PLAYGROUND_RESTARTING: Style = Style { owner: owner(), token: 1263 };
 pub const PLAYGROUND_BAR: Style = Style { owner: owner(), token: 1264 };
 pub const PLAYGROUND_SHEET: Style = Style { owner: owner(), token: 1265 };
 pub const PLAYGROUND_COMPACT: Style = Style { owner: owner(), token: 1266 };
+pub const PLAYGROUND_GOES: Style = Style { owner: owner(), token: 1267 };
+pub const PLAYGROUND_PANEL_TOP: Style = Style { owner: owner(), token: 1268 };
+pub const PLAYGROUND_FOLD: Style = Style { owner: owner(), token: 1269 };
+pub const PLAYGROUND_FOLDED: Style = Style { owner: owner(), token: 1270 };
+pub const PLAYGROUND_MINI: Style = Style { owner: owner(), token: 1271 };
+pub const PLAYGROUND_MINI_LIVE: Style = Style { owner: owner(), token: 1272 };
+pub const PLAYGROUND_MINI_YOURS: Style = Style { owner: owner(), token: 1273 };
+pub const PLAYGROUND_MINI_WORKING: Style = Style { owner: owner(), token: 1274 };
+pub const PLAYGROUND_DESKTOP: Style = Style { owner: owner(), token: 1275 };
+pub const NEED_FROM_OF: Style = Style { owner: owner(), token: 1276 };
+pub const NEED_ASKED_AS: Style = Style { owner: owner(), token: 1277 };
+pub const NEED_ASKED_QUOTE: Style = Style { owner: owner(), token: 1278 };
 
 /// Card buttons show their own text children and keep a separate accessible name.
 pub const BUTTON_LABELS: &[Style] = &[

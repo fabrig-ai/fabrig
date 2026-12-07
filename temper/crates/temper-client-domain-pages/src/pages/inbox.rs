@@ -268,6 +268,7 @@ pub struct Inbox {
     pub filter: Filter,
     pub(super) detail: Option<InboxDetail>,
     pub about: Option<About>,
+    asker: Option<TaskRead>,
     pub(super) bare_key: Option<NeedKey>,
     needs_current: bool,
     pub entries: Handle,
@@ -328,6 +329,7 @@ impl Inbox {
             filter,
             detail: None,
             about: None,
+            asker: None,
             bare_key: None,
             needs_current: false,
             long_text: limits.client.domain.long_text,
@@ -369,6 +371,9 @@ impl Inbox {
         if let Some(About::Reading(handle)) = self.about {
             client(out, jig_client::Event::Unwatch { handle });
         }
+        if let Some(asker) = &self.asker {
+            asker.leave(out);
+        }
         for card in &self.cards {
             release_card(card, out);
         }
@@ -381,6 +386,7 @@ impl Inbox {
         self.next
     }
     pub(super) fn configure(&mut self, client: &Client, limits: &Limits, out: &mut Queue<Request>) {
+        self.configure_asker(client, out);
         if let Some(goal) = &self.goal
             && let Some(task) = &goal.document
             && temper_client_domain_forge::milestones::is(&task.chip)
@@ -393,6 +399,62 @@ impl Inbox {
             milestone.configure_goals(client, limits, out);
         }
     }
+    // Only the addressed card needs an additional read. The watch supplies
+    // its provenance even on a filtered page whose rows have no parts.
+    fn configure_asker(&mut self, client: &Client, out: &mut Queue<Request>) {
+        let Some(InboxDetail::Need(key)) = self.detail else { return };
+        let NeedKey::Task { task, at: Some(crate::address::TaskNeed::PersonTask) } = self.bare_key.unwrap_or(key)
+        else {
+            return;
+        };
+        let object = ObjectKey::PersonTask(task);
+        let mut project = None;
+        for card in &self.cards {
+            if card.object == object {
+                project = card.project;
+                break;
+            }
+        }
+        let Some(project) = project else { return };
+        let Some(part) = self.need_part(client, object, Some(project)) else { return };
+        let Some(card) = part.card else { return };
+        if let Some(asker) = &self.asker {
+            if asker.number == card.asker {
+                return;
+            }
+            asker.leave(out);
+        }
+        self.asker = Some(TaskRead::new(card.asker, &mut self.next, out));
+    }
+
+    /// The addressed card's visible asker, read through the ordinary task service.
+    #[must_use]
+    pub fn card_asker(&self, task: u64, project: Option<u32>) -> Option<&contract::Task> {
+        let asker = self.asker.as_ref()?.document.as_deref()?;
+        (asker.chip.task == task && Some(asker.project) == project).then_some(asker)
+    }
+
+    pub(super) fn need_part(
+        &self,
+        client: &Client,
+        object: ObjectKey,
+        project: Option<u32>,
+    ) -> Option<temper_client_protocol_wire::v1::NeedPart> {
+        if let Some(row) = self.need_row(object)
+            && row.project == project
+            && let Some(part) = temper_client_domain_forge::parts::need(row)
+        {
+            return Some(part);
+        }
+        let Latest::Jig(Delivery::Inbox(watched)) = client.document(self.entries)?.latest? else { return None };
+        for row in &watched.needs {
+            if row.card_key() == object && row.project == project {
+                return temper_client_domain_forge::parts::need(row);
+            }
+        }
+        None
+    }
+
     #[must_use]
     pub fn takes_goal(&self, goal: Option<u64>) -> bool {
         if self.filter.goal.is_none() || self.filter.goal == goal {
@@ -417,6 +479,9 @@ impl Inbox {
         }
     }
     pub(super) fn detail_at(&mut self, address: &Address, out: &mut Queue<Request>) {
+        if let Some(asker) = self.asker.take() {
+            asker.leave(out);
+        }
         if let Some(About::Reading(handle)) = self.about.take() {
             client(out, jig_client::Event::Unwatch { handle });
         }
@@ -911,6 +976,11 @@ impl Inbox {
                 self.about = Some(About::Unavailable);
                 return true;
             }
+        }
+        if let Some(asker) = &mut self.asker
+            && asker.told(&told)
+        {
+            return true;
         }
         if let Some(milestone) = &mut self.milestone
             && milestone.told(&told, source, limits, out)

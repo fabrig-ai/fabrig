@@ -79,19 +79,19 @@ fn the_playground_is_read_once_per_live_link_and_replaced_pages_are_dropped() {
     }
 }
 #[test]
-fn a_playground_page_replaces_the_last_answer_or_clears_it() {
+fn a_failed_playground_refresh_keeps_the_last_answer() {
     let mut another_version = answer(CUE);
     *another_version.get_mut(1).unwrap() = u8::try_from(wire::CLIENT_VERSION + 1).unwrap();
     for (row, page, present) in [
         ("playground", page(), true),
         ("none", Readout::Family { family: wire::FORGE, record: None }, false),
-        ("not served", Readout::NotServed { family: Some(wire::FORGE) }, false),
-        ("limit", Readout::Limit, false),
-        ("undecodable", Readout::Family { family: wire::FORGE, record: Some(Box::new([255])) }, false),
-        ("another version", Readout::Family { family: wire::FORGE, record: Some(another_version) }, false),
-        ("empty cue", Readout::Family { family: wire::FORGE, record: Some(answer(b"")) }, false),
-        ("wrong family", Readout::Family { family: 99, record: Some(answer(CUE)) }, false),
-        ("jig page", Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)), false),
+        ("not served", Readout::NotServed { family: Some(wire::FORGE) }, true),
+        ("limit", Readout::Limit, true),
+        ("undecodable", Readout::Family { family: wire::FORGE, record: Some(Box::new([255])) }, true),
+        ("another version", Readout::Family { family: wire::FORGE, record: Some(another_version) }, true),
+        ("empty cue", Readout::Family { family: wire::FORGE, record: Some(answer(b"")) }, true),
+        ("wrong family", Readout::Family { family: 99, record: Some(answer(CUE)) }, true),
+        ("jig page", Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)), true),
     ] {
         let mut side = forge::Side::new(&f::limits().forge, f::SEED);
         let first = read(&mut side);

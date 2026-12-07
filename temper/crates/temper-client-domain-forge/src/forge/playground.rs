@@ -54,6 +54,7 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
                 read(side, out);
             } else if *link != Link::Live {
                 side.playground.live = false;
+                side.playground.pending = None;
             }
             false
         }
@@ -75,6 +76,11 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
                 Readout::Family { family, record: None } => *family == wire::FORGE,
                 Readout::Family { .. } | Readout::NotServed { .. } | Readout::Limit | Readout::Jig(_) => false,
             };
+            // A refused, interrupted or undecodable refresh does not say
+            // the playground ended. Keep the last confirmed row for this link.
+            if answer.is_none() && !empty && side.playground.answer.is_some() {
+                return true;
+            }
             let status = if empty { ReadStatus::Absent } else { ReadStatus::Answered };
             let changed = side.playground.read_status != status || side.playground.answer != answer;
             let was_leaving = side.playground.leaving;

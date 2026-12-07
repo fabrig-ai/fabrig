@@ -176,7 +176,12 @@ fn the_trees_fit_their_limits() {
     }
     let mut failures = List::with_capacity(91);
     for (word, holes, want) in [
-        (Word::UnknownNotice, &[Hole::Name(title.as_bytes().into())][..], skein_lib::bytes::concat(&[b"Unknown command ", title.as_bytes(), " · /help lists them".as_bytes()]).as_ref()),
+        (
+            Word::UnknownNotice,
+            &[Hole::Name(title.as_bytes().into())][..],
+            skein_lib::bytes::concat(&[b"Unknown command ", title.as_bytes(), " · /help lists them".as_bytes()])
+                .as_ref(),
+        ),
         (Word::SigningInNotice, &[][..], b"Still signing in".as_slice()),
         (Word::ClosedChatRowKeys, &[][..], "Enter opens · ? keys".as_bytes()),
         (Word::MoneyNeed, &[][..], "$".as_bytes()),
@@ -204,7 +209,11 @@ fn the_trees_fit_their_limits() {
         (Word::BoxStart, &[Hole::Name(title.as_bytes().into())][..], &box_start),
         (Word::OpenAt, &[Hole::Name(page_address)][..], &open_at),
         (Word::BoxPurpose, &[][..], "a whole deployment on this machine".as_bytes()),
-        (Word::WelcomeOpen, &[][..], "Welcome. Set temper up in your browser: open this link on this machine.".as_bytes()),
+        (
+            Word::WelcomeOpen,
+            &[][..],
+            "Welcome. Set temper up in your browser: open this link on this machine.".as_bytes(),
+        ),
         (Word::LinkOnce, &[][..], "It signs you in as this temper's owner, once, within 2 hours.".as_bytes()),
         (Word::InTheBrowser, &[][..], "In the browser".as_bytes()),
         (Word::Step, &[Hole::Number(u64::MAX), Hole::Name(label.as_bytes().into())][..], &step_words),
@@ -217,10 +226,12 @@ fn the_trees_fit_their_limits() {
         (Word::ConnectingGitHub, &[][..], "connecting GitHub…".as_bytes()),
         (Word::FirstRepository, &[][..], "making its first repository…".as_bytes()),
         (Word::SetUpStopped, &[][..], "stopped: the browser says why".as_bytes()),
-        (Word::Playground, &[][..], "playground".as_bytes()),
-        (Word::PlaygroundBanner, &[][..], "This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it.".as_bytes()),
         (Word::QuitOne, &[Hole::Name(title.as_bytes().into())][..], &quit_one),
-        (Word::QuitMany, &[Hole::Number(u64::MAX)][..], "Stop the box? 18446744073709551615 running tasks stop with it.".as_bytes()),
+        (
+            Word::QuitMany,
+            &[Hole::Number(u64::MAX)][..],
+            "Stop the box? 18446744073709551615 running tasks stop with it.".as_bytes(),
+        ),
         (Word::QuitNone, &[][..], "Stop the box?".as_bytes()),
         (Word::StopBox, &[][..], "Stop the box".as_bytes()),
         (Word::DontQuit, &[][..], "Don't quit".as_bytes()),

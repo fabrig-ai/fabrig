@@ -1345,8 +1345,6 @@ pub enum Word {
     HomeDayTime,
     HomeDone,
     HomeNumber,
-    PlaygroundBanner,
-    PlaygroundSetUp,
     BannerSetUp,
     Projects,
     PlaygroundLeaving,
@@ -2684,6 +2682,11 @@ pub enum Word {
     NeedsAnsweredCount,
     NeedsReading,
     NeedsAsked,
+    NeedFrom,
+    NeedFromOf,
+    NeedAskerWhyAlways,
+    NeedAskerQuote,
+    NeedLaterLabel,
     NeedsAskedTime,
     NeedsWhyYou,
     NeedsThrough,
@@ -2858,8 +2861,6 @@ pub enum Word {
     PlaygroundWhere,
     PlaygroundChat,
     PlaygroundHereChat,
-    PlaygroundChange,
-    PlaygroundHereChange,
     PlaygroundLookDetail,
     PlaygroundSeconds,
     PlaygroundStartingOver,
@@ -2867,6 +2868,12 @@ pub enum Word {
     PlaygroundOpenPanel,
     PlaygroundClosePanel,
     PlaygroundPanelForTour,
+    PlaygroundHerePage,
+    PlaygroundChooseAnswer,
+    PlaygroundHereAndTerminal,
+    PlaygroundFold,
+    PlaygroundUnfold,
+    PlaygroundUnfoldTour,
     PlaygroundStepUnconfirmed,
     PlaygroundAdoptionUnknown,
     PieceTrail,
@@ -3078,7 +3085,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
-const PHRASES: u32 = 3676;
+const PHRASES: u32 = 3683;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3119,10 +3126,10 @@ const PHRASES: u32 = 3676;
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
-const SEGMENTS: u32 = 6900;
+const SEGMENTS: u32 = 6919;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83945;
-const ALL: [Word; 2877] = [
+const ENGLISH_BYTES: u32 = 84021;
+const ALL: [Word; 2884] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4397,8 +4404,6 @@ const ALL: [Word; 2877] = [
     Word::HomeDayTime,
     Word::HomeDone,
     Word::HomeNumber,
-    Word::PlaygroundBanner,
-    Word::PlaygroundSetUp,
     Word::BannerSetUp,
     Word::Projects,
     Word::PlaygroundLeaving,
@@ -5701,6 +5706,11 @@ const ALL: [Word; 2877] = [
     Word::NeedsAnsweredCount,
     Word::NeedsReading,
     Word::NeedsAsked,
+    Word::NeedFrom,
+    Word::NeedFromOf,
+    Word::NeedAskerWhyAlways,
+    Word::NeedAskerQuote,
+    Word::NeedLaterLabel,
     Word::NeedsAskedTime,
     Word::NeedsWhyYou,
     Word::NeedsThrough,
@@ -5874,8 +5884,6 @@ const ALL: [Word; 2877] = [
     Word::PlaygroundWhere,
     Word::PlaygroundChat,
     Word::PlaygroundHereChat,
-    Word::PlaygroundChange,
-    Word::PlaygroundHereChange,
     Word::PlaygroundLookDetail,
     Word::PlaygroundSeconds,
     Word::PlaygroundStartingOver,
@@ -5883,6 +5891,12 @@ const ALL: [Word; 2877] = [
     Word::PlaygroundOpenPanel,
     Word::PlaygroundClosePanel,
     Word::PlaygroundPanelForTour,
+    Word::PlaygroundHerePage,
+    Word::PlaygroundChooseAnswer,
+    Word::PlaygroundHereAndTerminal,
+    Word::PlaygroundFold,
+    Word::PlaygroundUnfold,
+    Word::PlaygroundUnfoldTour,
     Word::PlaygroundStepUnconfirmed,
     Word::PlaygroundAdoptionUnknown,
     Word::PieceTrail,
@@ -7339,8 +7353,6 @@ impl Word {
             Self::HomeDayTime => 3142,
             Self::HomeDone => 3143,
             Self::HomeNumber => 3144,
-            Self::PlaygroundBanner => 2136,
-            Self::PlaygroundSetUp => 2137,
             Self::BannerSetUp => 2178,
             Self::Projects => 2179,
             Self::PlaygroundLeaving => 2138,
@@ -8598,6 +8610,11 @@ impl Word {
             Self::NeedsAnsweredCount => 11320,
             Self::NeedsReading => 11321,
             Self::NeedsAsked => 11322,
+            Self::NeedFrom => 12392,
+            Self::NeedFromOf => 12393,
+            Self::NeedAskerWhyAlways => 12394,
+            Self::NeedAskerQuote => 12395,
+            Self::NeedLaterLabel => 12396,
             Self::NeedsAskedTime => 11323,
             Self::NeedsWhyYou => 11324,
             Self::NeedsThrough => 11325,
@@ -8800,8 +8817,6 @@ impl Word {
             Self::PlaygroundWhere => 11658,
             Self::PlaygroundChat => 11659,
             Self::PlaygroundHereChat => 11660,
-            Self::PlaygroundChange => 11662,
-            Self::PlaygroundHereChange => 11663,
             Self::PlaygroundLookDetail => 11664,
             Self::PlaygroundSeconds => 11665,
             Self::PlaygroundStartingOver => 11666,
@@ -8809,6 +8824,12 @@ impl Word {
             Self::PlaygroundOpenPanel => 11668,
             Self::PlaygroundClosePanel => 11669,
             Self::PlaygroundPanelForTour => 11670,
+            Self::PlaygroundHerePage => 12386,
+            Self::PlaygroundChooseAnswer => 12387,
+            Self::PlaygroundHereAndTerminal => 12388,
+            Self::PlaygroundFold => 12389,
+            Self::PlaygroundUnfold => 12390,
+            Self::PlaygroundUnfoldTour => 12391,
             Self::PlaygroundStepUnconfirmed => 11671,
             Self::PlaygroundAdoptionUnknown => 11672,
             Self::PieceTrail => 11500,
@@ -9018,10 +9039,13 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if [Word::PieceLandedOn, Word::PieceConflictBranch, Word::PieceResolvedBranch].contains(&word) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.history_destination_branch);
     }
+    if kind == HoleKind::Name && [Word::NeedFromOf, Word::NeedAskerWhyAlways, Word::NeedAskerQuote].contains(&word) {
+        return Ok(9); // milestone is the longest task kind
+    }
     if kind == HoleKind::Name && word == Word::PlaygroundStart {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
     }
-    if kind == HoleKind::Name && word == Word::PlaygroundPanelForTour {
+    if kind == HoleKind::Name && (word == Word::PlaygroundPanelForTour || word == Word::PlaygroundUnfoldTour) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
     }
     if kind == HoleKind::Name && word == Word::PlaygroundLookDetail {
@@ -10387,7 +10411,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ChangesEight => (&[b"Eight"], &[]),
         Word::ChangesNine => (&[b"Nine"], &[]),
 
-        Word::PlaygroundBanner => (&[b"This is the playground: a scripted model and in-memory forge. Use the wizard to"], &[]),
         Word::PlaygroundGuide => (&[b"This is the playground"], &[]),
         Word::PlaygroundIntro => (&[b"A scripted model and an in-memory forge are used as backends. Nothing here is real work."], &[]),
         Word::PlaygroundTours => (&[b"Tours"], &[]),
@@ -10408,8 +10431,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PlaygroundWhere => (&[b"Where to look"], &[]),
         Word::PlaygroundChat => (&[b"Chat"], &[]),
         Word::PlaygroundHereChat => (&[b"This chat"], &[]),
-        Word::PlaygroundChange => (&[b"The change"], &[]),
-        Word::PlaygroundHereChange => (&[b"This change"], &[]),
         Word::PlaygroundLookDetail => (&[b": ", b""], &[Name]),
         Word::PlaygroundSeconds => (&[b"", b" s"], &[Number]),
         Word::PlaygroundStartingOver => (&[b"Starting over\xe2\x80\xa6"], &[]),
@@ -10417,6 +10438,12 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PlaygroundOpenPanel => (&[b"Open playground panel"], &[]),
         Word::PlaygroundClosePanel => (&[b"Close playground panel"], &[]),
         Word::PlaygroundPanelForTour => (&[b"Open playground panel: ", b", ", b", ", b""], &[Name, Name, Name]),
+        Word::PlaygroundHerePage => (&[b"This page"], &[]),
+        Word::PlaygroundChooseAnswer => (&[b"choose an answer"], &[]),
+        Word::PlaygroundHereAndTerminal => (&[b"On this page and in the terminal"], &[]),
+        Word::PlaygroundFold => (&[b"Fold the playground into the corner"], &[]),
+        Word::PlaygroundUnfold => (&[b"Unfold the playground"], &[]),
+        Word::PlaygroundUnfoldTour => (&[b"Unfold the playground: ", b", ", b", ", b""], &[Name, Name, Name]),
         Word::PlaygroundStepUnconfirmed => (&[b"The tour step could not be confirmed."], &[]),
         Word::PlaygroundAdoptionUnknown => (&[b"The playground did not start: its repository was not adopted."], &[]),
         Word::PieceTrail => (&[b"Where it is"], &[]),
@@ -10534,7 +10561,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaitTagJob => (&[b"job"], &[]),
         Word::WaitTagTask => (&[b"task"], &[]),
         Word::WaitSeparator => (&[b" \xc2\xb7 "], &[]),
-        Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),
         Word::PublicBoardLede => (&[b"What temper is doing on this project, as it happens. Read-only."], &[]),
@@ -10667,6 +10693,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedsAnsweredCount => (&[b"Answered \xc2\xb7 ", b""], &[Number]),
         Word::NeedsReading => (&[b"Reading need\xe2\x80\xa6"], &[]),
         Word::NeedsAsked => (&[b"Asked"], &[]),
+        Word::NeedFrom => (&[b"From"], &[]),
+        Word::NeedFromOf => (&[b"a ", b" in "], &[Name]),
+        Word::NeedAskerWhyAlways => (&[b"This ", b" always asks you"], &[Name]),
+        Word::NeedAskerQuote => (&[b"The ", b" asked: "], &[Name]),
+        Word::NeedLaterLabel => (&[b"Status"], &[]),
         Word::NeedsAskedTime => (&[b"", b", at ", b""], &[Name, Name]),
         Word::NeedsWhyYou => (&[b"Why you"], &[]),
         Word::NeedsThrough => (&[b"Through"], &[]),

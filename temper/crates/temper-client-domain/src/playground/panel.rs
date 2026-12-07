@@ -115,6 +115,31 @@ impl Domain {
         featured(playground).or(playground.tours.first())
     }
 
+    /// Whether the shown Needs you detail is the current tour's question or its chat card.
+    #[must_use]
+    pub fn playground_question_here(&self) -> bool {
+        let Address::InboxDetail { filter, detail: address::InboxDetail::Need(shown) } = self.pages.address() else {
+            return false;
+        };
+        let Some(tour) = self.playground_panel_tour() else { return false };
+        let Some(Move::Need { task, message }) = move_at(tour) else { return false };
+        let Some(Address::InboxDetail { detail: address::InboxDetail::Need(wanted), .. }) =
+            need_address(self, *filter, task, message)
+        else {
+            return false;
+        };
+        if *shown == wanted {
+            return true;
+        }
+        if let address::NeedKey::Task { at: None, .. } = shown
+            && let Some(inbox) = self.pages.inbox()
+            && let Some(need) = self.pages.needs().open_all(inbox, self.forge.approvals())
+        {
+            return need.key() == Some(wanted);
+        }
+        false
+    }
+
     /// Disable tour choices and steps while this client awaits the ordinary answer or destination.
     #[must_use]
     pub fn playground_step_pending(&self) -> bool {
@@ -366,7 +391,7 @@ fn need_address(root: &Domain, filter: address::Filter, task: u64, message: u64)
     let Latest::Jig(Delivery::Inbox(watched)) = root.client.document(inbox.entries)?.latest? else { return None };
     let mut through_chat = None;
     for row in &watched.needs {
-        if row.project != filter.project {
+        if filter.project.is_some() && row.project != filter.project {
             continue;
         }
         if row.card_key() == (ObjectKey::Question { task, message }) {

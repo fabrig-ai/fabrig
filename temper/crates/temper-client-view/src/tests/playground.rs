@@ -140,7 +140,7 @@ fn the_playground_account_is_in_its_own_folded_section() {
 }
 
 #[test]
-fn the_accounts_banner_is_hidden_only_in_the_running_or_leaving_playground_project() {
+fn the_accounts_banner_is_hidden_on_every_page_while_the_playground_runs() {
     for (address, project, leaving) in [
         (Address::Chats { filter: ChatsFilter::All }, f::PROJECT, false),
         (Address::Chat { task: 1 }, f::PROJECT, false),
@@ -174,7 +174,7 @@ fn the_accounts_banner_is_hidden_only_in_the_running_or_leaving_playground_proje
             );
         }
         let view = f::browser_page_view(&root);
-        assert_eq!(f::find(view.tree(), Role::Region, b"LLM account").is_some(), project != f::PROJECT);
+        assert!(f::find(view.tree(), Role::Region, b"LLM account").is_none());
         assert_eq!(panel_node(view.tree()).is_some(), project == f::PROJECT);
     }
 }

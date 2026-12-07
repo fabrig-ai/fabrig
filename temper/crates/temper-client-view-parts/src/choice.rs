@@ -88,11 +88,8 @@ pub fn banner(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings
             | Address::Tell { .. }
             | Address::Adopt { .. } => false,
         }
-        || (root.forge().playground_running() || root.forge().leaving())
-            && match root.forge().playground() {
-                Some(playground) => playground.project.is_some() && playground.project == root.pages().project(),
-                None => false,
-            }
+        || root.forge().playground_running()
+        || root.forge().leaving()
         || root.pages().availability(root.client()) != Some(false)
     {
         return;

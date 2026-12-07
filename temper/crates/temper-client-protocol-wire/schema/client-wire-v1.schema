@@ -525,7 +525,7 @@ enum PlaygroundState { starting, running, resetting }
 enum TourPoint { offer, chat_work, work, need, failed_check }
 enum TourWhen { request, offer, accepted, concurrent_goals, ci_failed, ci_passed_again, question, landed, milestone_ended }
 enum TourPlace { chat work home terminal }
-record TourLook { at: TourPlace words: text 96 }
+record TourLook { at: TourPlace words: text 96 label: option text 96 = none }
 record TourPanel { title: option text 96 words: text 512 waiting: option text 256 quote: option text 256 look: list 3 TourLook waiting_look: list 3 TourLook }
 record TourStep { title: text 96 words: text 512 points_at: option TourPoint when: TourWhen panel: option TourPanel = none }
 record TourOffer { chat: u64 offer: u32 }

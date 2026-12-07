@@ -42,7 +42,6 @@ pub(crate) struct Launchpad {
     pub before: List<Line>,
     pub after: List<Line>,
     summary: status::Summary,
-    tour: Option<super::playground::Note>,
     pub alert: Option<Box<[u8]>>,
     pub start: Start,
     pub tab: Option<Tab>,
@@ -381,7 +380,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall, first: &
         before: List::uncapped(),
         after: List::uncapped(),
         summary: status::Summary::new(),
-        tour: None,
         alert: if tui.unkept() { Some(words.say(Word::NotKept, &[])) } else { None },
         start: Start::Ordinary,
         tab: None,
@@ -486,7 +484,6 @@ fn load(
         tui.tab()
     };
     part.tab = Some(tab);
-    part.tour = super::playground::note(root, number, words);
     part.needs_count = rail::count(root, number);
     let count = match launchpad::needs(root, number) {
         home::Needs::Unknown => home::Needs::Unknown,
@@ -667,9 +664,6 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.open(Role::Group);
     b.style(look::SPACED);
     b.open(Role::Region);
-    if let Some(tour) = &part.tour {
-        tour.draw(b);
-    }
     tab_body(b, part, words);
     if let Some(alert) = &part.alert {
         text(b, Role::Alert, alert, Some(look::REFUSED));

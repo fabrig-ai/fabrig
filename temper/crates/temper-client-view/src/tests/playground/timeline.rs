@@ -229,7 +229,7 @@ fn pair_read_projects_send_wait_offer_live_and_landing() {
     assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_ELAPSED)).as_ref(), b"40 s");
     assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_HERE)).as_ref(), b"This chat");
     assert!(f::find(view.tree(), Role::Link, b"This chat").is_none());
-    link(&mut view, b"Home", HOME);
+    link(&mut view, b"Follow it on Home", HOME);
     assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_TERM)).as_ref(), b"temper: the Status tab");
     let next = Wall::from_nanos(SINCE + 41_000_000_000);
     assert_eq!(view.next_change(), Some(next));
@@ -242,8 +242,8 @@ fn pair_read_projects_send_wait_offer_live_and_landing() {
     story.go(HOME);
     f::build(&mut view, &story.root);
     assert_current(&view, 4, look::PLAYGROUND_FINISHED, b"Landed", b"Done");
-    link(&mut view, b"Watch it go", Address::Task { task: WORK });
-    link(&mut view, b"The change", Address::Task { task: WORK });
+    link(&mut view, b"Watch it go", Address::Work { task: WORK });
+    link(&mut view, b"Open the change", Address::Work { task: WORK });
     assert!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_NEXT)).starts_with(b"Next"));
     story.press(&mut view, START_MILESTONE);
     f::build(&mut view, &story.root);
@@ -302,8 +302,8 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
         story.reach(1, n, Some(focus), Some(CHAT), Some(WORK));
         f::build(&mut view, &story.root);
         assert_current(&view, usize::from(n), look::PLAYGROUND_LIVE, title, count);
-        link(&mut view, b"Work", Address::Work { task: WORK });
-        assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_HERE)).as_ref(), b"Home");
+        link(&mut view, "See the milestone’s goals".as_bytes(), Address::Work { task: WORK });
+        assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_HERE)).as_ref(), b"This page");
         assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_ELAPSED)).as_ref(), b"0 s");
     }
     let quote = b"Resolved comments: hide them for everyone, or only for whoever resolved them?";
@@ -353,7 +353,7 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
     story.go(HOME);
     f::build(&mut view, &story.root);
     assert_current(&view, 8, look::PLAYGROUND_FINISHED, b"Landed", b"Done");
-    link(&mut view, b"Work", Address::Work { task: WORK });
+    link(&mut view, b"See the four landed goals", Address::Work { task: WORK });
     story.press(&mut view, START_PAIR);
     story.reach(0, 4, None, Some(CHAT + 1), Some(WORK + 1));
     f::build(&mut view, &story.root);
@@ -391,4 +391,43 @@ fn whiteboard_new_chat_has_just_the_timeline_while_widget_still_has_cues() {
         assert!(super::panel_node(terminal.tree()).is_none());
         assert!(f::find(terminal.tree(), Role::Button, CLOSE).is_none());
     }
+}
+
+#[test]
+fn a_folded_playground_keeps_its_live_step_across_pages_and_unfolds_for_setup() {
+    let mut story = Story::open(HOME);
+    story.reach(0, 3, Some(TourFocus::ChatWork { task: WORK }), Some(CHAT), Some(WORK));
+    let mut view = f::browser_page_view(&story.root);
+    let fold = in_panel(&view, Role::Button, b"Fold the playground into the corner");
+    assert_eq!(
+        crate::shell_event(&view, fold, &Press::Press),
+        Some(crate::ShellEvent::PlaygroundFold { folded: true })
+    );
+    view.playground_fold(true);
+    for address in [HOME, Address::Chat { task: CHAT }] {
+        story.go(address);
+        f::build(&mut view, &story.root);
+        assert_eq!(styled(view.tree(), look::PLAYGROUND_FOLDED)[0].role, Role::Complementary);
+        let bar = styled(view.tree(), look::PLAYGROUND_DESKTOP);
+        let button = bar.iter().find(|node| node.role == Role::Button).unwrap();
+        assert_eq!(
+            button.name.as_deref(),
+            Some(b"Unfold the playground: Pair on a change, 3 of 4, Watch it go".as_slice())
+        );
+        assert!(bar.iter().any(|node| node.styles.as_slice().contains(&look::PLAYGROUND_MINI_LIVE)));
+        assert_eq!(
+            crate::shell_event(&view, button.id, &Press::Press),
+            Some(crate::ShellEvent::PlaygroundFold { folded: false })
+        );
+    }
+    story.reach(0, 4, Some(TourFocus::ChatWork { task: WORK }), Some(CHAT), Some(WORK));
+    f::build(&mut view, &story.root);
+    let bar = styled(view.tree(), look::PLAYGROUND_DESKTOP);
+    assert!(
+        bar.iter().any(|node| node.name.as_deref() == Some(b"Unfold the playground: Pair on a change, Done, Landed"))
+    );
+    assert!(!bar.iter().any(|node| node.styles.as_slice().contains(&look::PLAYGROUND_MINI)));
+    story.press(&mut view, b"Set up temper");
+    f::build(&mut view, &story.root);
+    assert!(!view.playground_folded());
 }

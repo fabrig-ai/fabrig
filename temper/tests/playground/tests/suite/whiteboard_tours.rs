@@ -239,7 +239,7 @@ pub fn pair(page: &mut Page<()>) {
             "main has the reviewer's corner-snapping repair"
         );
         drop(forge);
-        destination(page, &PAIR, b"The change", &Address::Task { task: change });
+        destination(page, &PAIR, b"Open the change", &Address::Work { task: change });
     });
 }
 
@@ -278,10 +278,10 @@ fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
         assert_eq!(tasks.task(id).expect("admitted goal").requester, Party::Task(milestone));
     }
     let repository = domain.project_home(PROJECT).expect("project home").provider;
-    destination(page, &COMMENTS, b"Work", &Address::Work { task: milestone });
+    destination(page, &COMMENTS, "See the milestone’s goals".as_bytes(), &Address::Work { task: milestone });
     see(page, COMMENTS.offer);
     see(page, GOALS[0]);
-    destination(page, &COMMENTS, b"Home", &HOME);
+    destination(page, &COMMENTS, b"Follow it on Home", &HOME);
     expand_milestone(page, milestone);
     page.until(page.now().saturating_add(BOUND), |page| {
         let domain = engine(page.world());
@@ -291,7 +291,7 @@ fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
     timeline(page, &COMMENTS, 4, look::PLAYGROUND_LIVE);
     see(page, GOALS[1]);
     see(page, GOALS[2]);
-    destination(page, &COMMENTS, b"Work", &Address::Work { task: milestone });
+    destination(page, &COMMENTS, "See the milestone’s goals".as_bytes(), &Address::Work { task: milestone });
     pins_repair(page, pins, milestone);
     pins_home(page, pins, deadline);
     let chat = task(engine(page.world()), COMMENTS.request);
@@ -413,7 +413,7 @@ fn pins_repair(page: &mut Page<()>, pins: u64, milestone: u64) {
     })
     .unwrap_or_else(|why| panic!("pins change T{change} never passed at a repaired head: {why:?}"));
     timeline(page, &COMMENTS, 6, look::PLAYGROUND_LIVE);
-    destination(page, &COMMENTS, b"Work", &Address::Work { task: milestone });
+    destination(page, &COMMENTS, "See the milestone’s goals".as_bytes(), &Address::Work { task: milestone });
 }
 
 fn pins_home(page: &mut Page<()>, pins: u64, deadline: Time) {

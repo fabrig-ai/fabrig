@@ -180,6 +180,7 @@ pub struct TourPanel {
 pub struct TourLook {
     pub at: TourPlace,
     pub words: Box<[u8]>,
+    pub label: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

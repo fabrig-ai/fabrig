@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xcb, 0x96, 0x75, 0xbe, 0x4f, 0xb3, 0x1f, 0x1b, 0xf4, 0x1d, 0x1e, 0x55, 0x79, 0x86, 0x27, 0x4c, 0x77, 0x52, 0xe3,
-    0x96, 0x33, 0xdb, 0x63, 0x06, 0x6a, 0x46, 0x58, 0xc2, 0x24, 0xa9, 0x98, 0xab,
+    0xdf, 0xde, 0xe9, 0x3e, 0x74, 0x3c, 0x7e, 0xab, 0x65, 0x17, 0x00, 0xa3, 0x47, 0x95, 0xc4, 0xd2, 0xb4, 0x11, 0x42,
+    0x7c, 0xa2, 0xda, 0x84, 0x4f, 0xb9, 0x43, 0xf8, 0x42, 0xd4, 0xd5, 0x6f, 0xdc,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -356,6 +356,7 @@ pub struct Limits {
     pub copy_changes_diff_cut_some: u32,
     pub copy_changes_refusal_words: u32,
     pub tour_look_words: u32,
+    pub tour_look_label_some: u32,
     pub tour_panel_title_some: u32,
     pub tour_panel_words: u32,
     pub tour_panel_waiting_some: u32,
@@ -891,6 +892,7 @@ pub const CEILINGS: Limits = Limits {
     copy_changes_diff_cut_some: 4_096,
     copy_changes_refusal_words: 1_024,
     tour_look_words: 96,
+    tour_look_label_some: 96,
     tour_panel_title_some: 96,
     tour_panel_words: 512,
     tour_panel_waiting_some: 256,
@@ -1426,6 +1428,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_changes_diff_cut_some",
     "copy_changes_refusal_words",
     "tour_look_words",
+    "tour_look_label_some",
     "tour_panel_title_some",
     "tour_panel_words",
     "tour_panel_waiting_some",
@@ -1965,6 +1968,7 @@ impl Limits {
             self.copy_changes_diff_cut_some,
             self.copy_changes_refusal_words,
             self.tour_look_words,
+            self.tour_look_label_some,
             self.tour_panel_title_some,
             self.tour_panel_words,
             self.tour_panel_waiting_some,
@@ -2505,6 +2509,7 @@ impl Limits {
             copy_changes_diff_cut_some: self.copy_changes_diff_cut_some.min(most),
             copy_changes_refusal_words: self.copy_changes_refusal_words.min(most),
             tour_look_words: self.tour_look_words.min(most),
+            tour_look_label_some: self.tour_look_label_some.min(most),
             tour_panel_title_some: self.tour_panel_title_some.min(most),
             tour_panel_words: self.tour_panel_words.min(most),
             tour_panel_waiting_some: self.tour_panel_waiting_some.min(most),
@@ -3053,6 +3058,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_CHANGES_DIFF_CUT,
     paths::COPY_CHANGES_REFUSAL_WORDS,
     paths::TOUR_LOOK_WORDS,
+    paths::TOUR_LOOK_LABEL,
     paths::TOUR_PANEL_TITLE,
     paths::TOUR_PANEL_WORDS,
     paths::TOUR_PANEL_WAITING,
@@ -4741,6 +4747,7 @@ pub mod paths {
     pub const TOUR_PLACE_TAG: Path = Path::new("TourPlace (tag)");
     pub const TOUR_LOOK_AT: Path = Path::new("TourLook.at");
     pub const TOUR_LOOK_WORDS: Path = Path::new("TourLook.words");
+    pub const TOUR_LOOK_LABEL: Path = Path::new("TourLook.label");
     pub const TOUR_LOOK_TAIL: Path = Path::new("TourLook (tail)");
     pub const TOUR_PANEL_TITLE: Path = Path::new("TourPanel.title");
     pub const TOUR_PANEL_WORDS: Path = Path::new("TourPanel.words");
@@ -34000,6 +34007,7 @@ impl Record for TourPlace {
 pub struct TourLook {
     pub at: TourPlace,
     pub words: Box<[u8]>,
+    pub label: Option<Box<[u8]>>,
 }
 
 // Record: TourLook.
@@ -34007,11 +34015,13 @@ impl TourLook {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("TourPlace"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tour_look_words) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tour_look_label_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 5;
+    pub const ENCODED_AT_ZERO: u64 = 10;
 }
 
 impl Record for TourLook {
@@ -34038,6 +34048,7 @@ impl Record for TourLook {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.at, limits, out, paths::TOUR_LOOK_AT)?;
         field::write(field::Text { limit: limits.tour_look_words.min(CEILINGS.tour_look_words) }, &self.words, limits, out, paths::TOUR_LOOK_WORDS)?;
+        field::write(field::Optional { item: field::Text { limit: limits.tour_look_label_some.min(CEILINGS.tour_look_label_some) } }, &self.label, limits, out, paths::TOUR_LOOK_LABEL)?;
         Ok(())
     }
 
@@ -34045,6 +34056,7 @@ impl Record for TourLook {
         Ok(Self {
             at: field::read(field::Nested, limits, reader, paths::TOUR_LOOK_AT)?,
             words: field::read(field::Text { limit: limits.tour_look_words.min(CEILINGS.tour_look_words) }, limits, reader, paths::TOUR_LOOK_WORDS)?,
+            label: field::read(field::Optional { item: field::Text { limit: limits.tour_look_label_some.min(CEILINGS.tour_look_label_some) } }, limits, reader, paths::TOUR_LOOK_LABEL)?,
         })
     }
 }
@@ -34107,8 +34119,8 @@ impl Record for TourPanel {
         field::write(field::Text { limit: limits.tour_panel_words.min(CEILINGS.tour_panel_words) }, &self.words, limits, out, paths::TOUR_PANEL_WORDS)?;
         field::write(field::Optional { item: field::Text { limit: limits.tour_panel_waiting_some.min(CEILINGS.tour_panel_waiting_some) } }, &self.waiting, limits, out, paths::TOUR_PANEL_WAITING)?;
         field::write(field::Optional { item: field::Text { limit: limits.tour_panel_quote_some.min(CEILINGS.tour_panel_quote_some) } }, &self.quote, limits, out, paths::TOUR_PANEL_QUOTE)?;
-        field::write(field::Sequence { limit: limits.tour_panel_look.min(CEILINGS.tour_panel_look), minimum: 5, item: field::Nested }, &self.look, limits, out, paths::TOUR_PANEL_LOOK)?;
-        field::write(field::Sequence { limit: limits.tour_panel_waiting_look.min(CEILINGS.tour_panel_waiting_look), minimum: 5, item: field::Nested }, &self.waiting_look, limits, out, paths::TOUR_PANEL_WAITING_LOOK)?;
+        field::write(field::Sequence { limit: limits.tour_panel_look.min(CEILINGS.tour_panel_look), minimum: 6, item: field::Nested }, &self.look, limits, out, paths::TOUR_PANEL_LOOK)?;
+        field::write(field::Sequence { limit: limits.tour_panel_waiting_look.min(CEILINGS.tour_panel_waiting_look), minimum: 6, item: field::Nested }, &self.waiting_look, limits, out, paths::TOUR_PANEL_WAITING_LOOK)?;
         Ok(())
     }
 
@@ -34118,8 +34130,8 @@ impl Record for TourPanel {
             words: field::read(field::Text { limit: limits.tour_panel_words.min(CEILINGS.tour_panel_words) }, limits, reader, paths::TOUR_PANEL_WORDS)?,
             waiting: field::read(field::Optional { item: field::Text { limit: limits.tour_panel_waiting_some.min(CEILINGS.tour_panel_waiting_some) } }, limits, reader, paths::TOUR_PANEL_WAITING)?,
             quote: field::read(field::Optional { item: field::Text { limit: limits.tour_panel_quote_some.min(CEILINGS.tour_panel_quote_some) } }, limits, reader, paths::TOUR_PANEL_QUOTE)?,
-            look: field::read(field::Sequence { limit: limits.tour_panel_look.min(CEILINGS.tour_panel_look), minimum: 5, item: field::Nested }, limits, reader, paths::TOUR_PANEL_LOOK)?,
-            waiting_look: field::read(field::Sequence { limit: limits.tour_panel_waiting_look.min(CEILINGS.tour_panel_waiting_look), minimum: 5, item: field::Nested }, limits, reader, paths::TOUR_PANEL_WAITING_LOOK)?,
+            look: field::read(field::Sequence { limit: limits.tour_panel_look.min(CEILINGS.tour_panel_look), minimum: 6, item: field::Nested }, limits, reader, paths::TOUR_PANEL_LOOK)?,
+            waiting_look: field::read(field::Sequence { limit: limits.tour_panel_waiting_look.min(CEILINGS.tour_panel_waiting_look), minimum: 6, item: field::Nested }, limits, reader, paths::TOUR_PANEL_WAITING_LOOK)?,
         })
     }
 }
@@ -50296,6 +50308,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_changes_diff_cut_some,
     CEILINGS.copy_changes_refusal_words,
     CEILINGS.tour_look_words,
+    CEILINGS.tour_look_label_some,
     CEILINGS.tour_panel_title_some,
     CEILINGS.tour_panel_words,
     CEILINGS.tour_panel_waiting_some,

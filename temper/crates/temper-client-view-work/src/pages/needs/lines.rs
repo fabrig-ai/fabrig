@@ -219,7 +219,10 @@ impl<'a> Line<'a> {
         }
     }
 
-    pub(super) fn kind_with_task(&self, w: &Words) -> Box<[u8]> {
+    pub(super) fn kind_with_task(&self, w: &Words, card: Option<&ChatSource<'_>>) -> Box<[u8]> {
+        if card.is_some() {
+            return w.say(Word::NeedKindQuestion, &[]);
+        }
         let kind = w.say(self.kind, &[]);
         if let Some(task) = self.task {
             concat(&[&kind, &w.say(Word::ToolSeparator, &[]), &w.say(Word::Task, &[Hole::Number(task)])])
@@ -234,6 +237,10 @@ impl<'a> Line<'a> {
         }
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "facts draw the detail’s selected source with the page’s filter and clock"
+    )]
     pub(super) fn facts(
         &self,
         b: &mut Builder,
@@ -242,6 +249,7 @@ impl<'a> Line<'a> {
         bindings: &mut Bindings,
         times: &mut Times,
         filter: Filter,
+        card: Option<&ChatSource<'_>>,
     ) {
         if let MergedNeed::Existing(needs::Need::Stock(row)) = self.need {
             super::super::stock_need::from(b, root, row, w, times);
@@ -249,24 +257,11 @@ impl<'a> Line<'a> {
         }
         b.open(Role::Group);
         b.style(look::TASKS_DETAIL_FACTS);
-        self.from.fact(b, root, w, bindings, filter, self.kind == Word::NeedKindPersonTask);
-        if let MergedNeed::Existing(need) = self.need {
-            if let Some(card) = needs::chat_card(root, need) {
-                super::path_line(b, root, w, need);
-                let label = super::about_label(card.asker, card.question);
-                ask::link(
-                    b,
-                    bindings,
-                    &label,
-                    Address::InboxDetail {
-                        filter,
-                        detail: temper_client_domain::address::InboxDetail::About {
-                            asker: card.asker,
-                            question: card.question,
-                        },
-                    },
-                );
-            } else {
+        if let Some(card) = card {
+            card.from(b, w, bindings);
+        } else {
+            self.from.fact(b, root, w, bindings, filter, self.kind == Word::NeedKindPersonTask);
+            if let MergedNeed::Existing(need) = self.need {
                 through(b, root, w, bindings, need);
             }
         }
@@ -284,7 +279,16 @@ impl<'a> Line<'a> {
             b.close();
             b.close();
         }
-        let why = if let Some(why) = self.need.why(root) { crate::shared::why_fact(root, w, &why) } else { None };
+        let why = match self.need.why(root) {
+            Some(needs::Why::Reach { reach, .. })
+                if reach.reason == temper_protocol_reaches::Reason::Always && card.is_some() =>
+            {
+                let card = card.expect("a chat card");
+                Some(w.say(Word::NeedAskerWhyAlways, &[Hole::Name(w.say(card.kind(), &[]))]))
+            }
+            Some(why) => crate::shared::why_fact(root, w, &why),
+            None => None,
+        };
         if let Some(words) = why {
             fact(b, w, Word::NeedsWhyYou, false);
             b.text(Run::Plain, &words);
@@ -294,8 +298,82 @@ impl<'a> Line<'a> {
         if let Some(object) = self.object()
             && root.pages().needs().later(object)
         {
-            ask::text(b, Role::Paragraph, w.say(Word::NeedsLaterMeta, &[]).trim_ascii(), look::WORK_BYLINE);
+            if card.is_some() {
+                fact(b, w, Word::NeedLaterLabel, false);
+                w.text(b, Word::NeedsLaterMeta, &[]);
+                b.close();
+                b.close();
+            } else {
+                ask::text(b, Role::Paragraph, w.say(Word::NeedsLaterMeta, &[]).trim_ascii(), look::WORK_BYLINE);
+            }
         }
+        b.close();
+    }
+}
+
+pub(super) struct ChatSource<'a> {
+    asker: u64,
+    task: Option<&'a c::Task>,
+    kind: NeedNodeKind,
+}
+
+impl<'a> ChatSource<'a> {
+    pub(super) fn read(root: &'a Domain, need: MergedNeed<'_>) -> Option<Self> {
+        let MergedNeed::Existing(need @ needs::Need::Card(row)) = need else { return None };
+        let card = needs::chat_card(root, need)?;
+        let task = root.pages().inbox()?.card_asker(card.asker, row.project);
+        let mut kind = NeedNodeKind::Task;
+        if let Some(path) = needs::path(root, need) {
+            for node in &path.nodes {
+                if node.task == card.asker {
+                    kind = node.kind.clone();
+                    break;
+                }
+            }
+        }
+        Some(Self { asker: card.asker, task, kind })
+    }
+
+    pub(super) const fn kind(&self) -> Word {
+        match self.kind {
+            NeedNodeKind::Goal => Word::WorkGoalTag,
+            NeedNodeKind::Change => Word::WorkChangeTag,
+            NeedNodeKind::Milestone => Word::MsTag,
+            NeedNodeKind::Chat => Word::WorkChatTag,
+            NeedNodeKind::Build | NeedNodeKind::Repair | NeedNodeKind::Resolution | NeedNodeKind::Task => {
+                Word::WaitTagTask
+            }
+        }
+    }
+
+    fn from(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings) {
+        let where_to = match self.kind {
+            NeedNodeKind::Chat => Address::Chat { task: self.asker },
+            NeedNodeKind::Build | NeedNodeKind::Repair | NeedNodeKind::Resolution | NeedNodeKind::Task => {
+                Address::Task { task: self.asker }
+            }
+            NeedNodeKind::Goal | NeedNodeKind::Change | NeedNodeKind::Milestone => Address::Work { task: self.asker },
+        };
+        let words = if let Some(task) = self.task { task.chip.title.bytes() } else { b"" };
+        fact(b, w, Word::NeedFrom, true);
+        b.style(look::NEED_FROM);
+        ask::link(b, bindings, &title(w, self.asker, words), where_to);
+        if let Some(task) = self.task
+            && let Some(lineage) = temper_client_domain::milestones::lineage(task)
+        {
+            b.open(Role::Text);
+            b.style(look::NEED_FROM_OF);
+            w.text(b, Word::NeedFromOf, &[Hole::Name(w.say(self.kind(), &[]))]);
+            let milestone = lineage.milestone;
+            ask::link(
+                b,
+                bindings,
+                &title(w, milestone.task, milestone.title.bytes()),
+                Address::Work { task: milestone.task },
+            );
+            b.close();
+        }
+        b.close();
         b.close();
     }
 }

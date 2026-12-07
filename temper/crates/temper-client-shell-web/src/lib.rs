@@ -103,7 +103,25 @@ pub struct Shell<P: ShellPlatform> {
     tasks_viewport: viewport::Tasks,
     _tasks_chrome: viewport::web::Chrome,
     ways_rail: ways_rail::Rail,
+    playground_folded: bool,
 }
+#[cfg(target_arch = "wasm32")]
+const PLAYGROUND_FOLD: &str = "temper.playground.folded";
+
+#[cfg(target_arch = "wasm32")]
+fn folded_playground() -> bool {
+    let Some(window) = web_sys::window() else { return false };
+    let Ok(Some(storage)) = window.session_storage() else { return false };
+    storage.get_item(PLAYGROUND_FOLD).ok().flatten().as_deref() == Some("1")
+}
+
+#[cfg(target_arch = "wasm32")]
+fn keep_playground_fold(folded: bool) {
+    let Some(window) = web_sys::window() else { return };
+    let Ok(Some(storage)) = window.session_storage() else { return };
+    let _kept = if folded { storage.set_item(PLAYGROUND_FOLD, "1") } else { storage.remove_item(PLAYGROUND_FOLD) };
+}
+
 #[cfg(target_arch = "wasm32")]
 pub trait ShellPlatform: platform::Platform {
     type Timer;
@@ -283,7 +301,7 @@ impl<P: ShellPlatform> Shell<P> {
         reason = "the page supplies the host, DOM and platform parts of the shared loop"
     )]
     pub fn new(
-        host: host::Host,
+        mut host: host::Host,
         page: Rc<RefCell<Page<'static>>>,
         dom: Dom,
         platform: P,
@@ -292,6 +310,8 @@ impl<P: ShellPlatform> Shell<P> {
         timer: P::Timer,
         inbox: &Rc<Inbox<Report>>,
     ) -> Self {
+        let playground_folded = !host.playground_restart_held() && folded_playground();
+        host.playground_fold(playground_folded);
         Self {
             host,
             push_inbox: Rc::clone(inbox),
@@ -312,6 +332,7 @@ impl<P: ShellPlatform> Shell<P> {
             tasks_viewport: viewport::Tasks::default(),
             _tasks_chrome: viewport::web::Chrome::new(web_sys::window().expect("window")),
             ways_rail: ways_rail::Rail::default(),
+            playground_folded,
         }
     }
     /// The page's platform, for its frame's controls and figures.
@@ -349,6 +370,7 @@ impl<P: ShellPlatform> Shell<P> {
         inbox: &Rc<Inbox<Report>>,
     ) -> Self {
         let (now, wall) = platform.clocks();
+        keep_playground_fold(false);
         let host = self.host.replace_playground(seed, now, wall, zone);
         Self::new(host, self.page, self.dom, platform, self.store, self.history, timer, inbox)
     }
@@ -453,6 +475,11 @@ impl<P: ShellPlatform> Shell<P> {
         }
         let mut ops = Vec::new();
         self.host.draw(&mut self.page.borrow_mut(), &mut ops);
+        let folded = self.host.playground_folded();
+        if folded != self.playground_folded {
+            self.playground_folded = folded;
+            keep_playground_fold(folded);
+        }
         let viewport = self.patch(&ops);
         let document = web_sys::window().expect("window").document().expect("document");
         forge_links(&document);
