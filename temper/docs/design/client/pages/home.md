@@ -144,16 +144,22 @@
   - *The switch,* `temper-home-switch`: at the right end of the top line,
     on its baseline row, the chat page's two-way control, `.temper-seg`
     (`../web/look-chats.md`, 1), with icons only: two buttons of 30 x 26 px in its
-    3 px well, the pressed one on `--gf-surface` with its shadow, said
+    3 px well, the pressed one on `--gf-surface` with its shadow, at night
+    on `#3b3b37`, lighter than its well as the day's white is, said
     pressed. Each button's name is one word, "Brief" or "Dashboard": its
     accessible name, and its caption, a small label under it on hover or
     keyboard focus after a quarter second, ink on surface reversed,
-    12 px. Their icons, 16 x 16, are drawn as masks in the text colour, so
-    that night needs no inverted copy, unlike the chat page's
-    backgrounds. Brief, a bulleted list:
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><g fill="#18181b"><circle cx="3" cy="4" r="1.1"/><circle cx="3" cy="8" r="1.1"/><circle cx="3" cy="12" r="1.1"/></g><g stroke="#18181b" stroke-width="1.4" stroke-linecap="round"><path d="M6.5 4h7M6.5 8h7M6.5 12h5"/></g></svg>`;
-    Dashboard, a four-square grid:
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#18181b" stroke-width="1.4"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>`.
+    12 px. Their icons, 16 x 16, are drawn as masks, the pressed one's in
+    `--gf-ink` and the other's in `--gf-muted`, so that night needs no
+    inverted copy, unlike the chat page's backgrounds. Each is filled
+    pixels on the 16 px grid, no stroke, `shape-rendering="crispEdges"`,
+    so that every edge falls on a pixel at any scale (the look request
+    `brief-graphite`: strokes of 1.4 px and edges on half pixels blurred
+    at a scale of 1). Brief, a bulleted list, three 2 px dots and three
+    1 px lines:
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#18181b" d="M2 3h2v2H2zm0 4h2v2H2zm0 4h2v2H2zM6 4h8v1H6zm0 4h8v1H6zm0 4h6v1H6z"/></svg>`;
+    Dashboard, four squares of 1 px lines, 5 px each, 2 px apart:
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#18181b" fill-rule="evenodd" d="M2 2h5v5H2zm1 1v3h3V3zm6-1h5v5H9zm1 1v3h3V3zM2 9h5v5H2zm1 1v3h3v-3zm6-1h5v5H9zm1 1v3h3v-3z"/></svg>`.
     Choosing Dashboard marks the brief read: it sends `Looked { project,
     act: read }` each time it is chosen, and the page draws the read at
     once, its time the page's wall and its count the delivered `main`,
@@ -213,7 +219,13 @@
     `seen_main` or its `at` after the kept `previous`, so that a brief
     written before `main`, its `main` 0, is judged by its `at` alone. Its
     points, `temper-home-points`, a list under the headline, at most four,
-    16 px in `--gf-ink-2`, faint markers, 6 px apart, each one line ending
+    16 px in `--gf-ink-2`, 6 px apart, each marked by a 7 px dot, as
+    the Work tile's dots are, 1 px in from the column's edge and 14 px
+    before its words, saying its tone (`../../domain/forge/attention.md`,
+    2): landed in `--gf-good`, moving in `--gf-ink`, needs you in
+    `--gf-signal`, trouble a 1.5 px `--gf-signal` ring, and none in
+    `--gf-faint`; in the terminal its tone's word and ": " start the
+    point, "trouble: Open findings: …". Each point is one line ending
     in "…" where it doesn't fit, some 90 characters at 1366; they replace
     the lede's paragraph. Then the byline, "Written by the status agent at
     18:02", its `at` by `../view.md`, 6's *clock*, `temper-home-byline`,
@@ -480,43 +492,27 @@
       latest brief's purposes are drawn, new to the sitting or not
       (`../../domain/forge/attention.md`, 3, *Progress by purpose*).
 
-    A row is a disclosure, a `details`, by keyboard too: its summary the
-    name, 15 px, ink, one line ending in "…"; its bar, 180 px wide and
-    6 px tall; its figure, 12 px mono, muted, right-aligned, on one line
-    in a column of at least 104 px, so "12 of 15 changes" widens its
-    column rather than wrapping. Opened, one muted 13.5 px line,
-    `temper-home-progress-pieces`, ending in "…" where it doesn't fit,
-    and nothing where the row has no such line. At a phone's width the
-    bar goes under the name, full width. Its bar: the done units' share
-    in `--gf-ink`, those under way in `--gf-goal-running`, the rest
-    `--gf-line`, as the goal bars are (`goal.md`, 2, `temper-goal-bar`);
-    its name is its figure; with no unit, an empty bar.
-    - *A piece's row:* its name the piece's title, a milestone's, a
-      goal's or a chat's its chip's, a renamed chat's its name, a
-      change's its row's. Cut the label as every line naming
-      a task cuts it (`shared-behaviour.md`, 1, *A task's title on a line*).
-      - *Its units:* a goal's, its direct delegates as its row on Work
-        counts them, done of total, one under way while it is live and
-        done is short of total (`work.md`, 1, *Goals*, *Its bar*); a
-        milestone's, its count's goals (`milestone.md`, 2, *Its count*),
-        done of total, its live and started goals under way, as a
-        purpose counts a milestone's; a change or a chat, one, under way.
-      - *Its figure,* the first that holds: where its card needs
-        attention (`../forge/parts.md`, 5, *What needs attention,
-        joined*), the fact's word, "held" for a hold, the forge's too,
-        "failed", "repairing", "waits on you" or "reds owed"; "closing"
-        for a goal whose closer settles it and runs its close's checks,
-        and "landing" once those have passed and its branch lands, as its
-        goal part's `closing` says (`../forge/parts.md`, 3); "D of N changes" for a goal, "D of
-        N goals" for a milestone, D the done units and N all of them;
-        none for a change or a chat, or where N is 0.
-      - *Opened,* a goal's headline as its Goals row gives it
-        (`work.md`, 1, *Goals*); a milestone's headline (`milestone.md`, 2)
-        without the count already in the figure or the reds already in
-        its attention words, and no headline when nothing remains.
-        A change or a chat has no opened line.
-    - *A purpose's row:* its name the purpose's; opened, what it groups,
-      its pieces' names as their rows give them, joined by ", ".
+    Its rows are in In flight's grammar (the look request
+    `brief-graphite`, so that the Brief speaks in the colours and rows of
+    In flight and the Work tile): In flight's grid, its columns 12 px
+    apart, each line 14 px on 20 px with 9 px above and below and a 1 px
+    `--gf-line` rule beneath, 39 px in all, so that bars, counts and
+    states line up as In flight's do (`work.md`, 1, *A line in flight*).
+    The note's line, an empty row and a pale row take a line's height, on
+    a phone too.
+    - *A piece's row* is its In flight line as Work draws it, tag, name,
+      reds, bar, count and state, in In flight's grid, its tag column as
+      wide as its widest tag. Its tag opens nothing here: a piece's
+      direct tasks are Work's.
+    - *A purpose's row,* `temper-home-purpose`, is a disclosure, opened
+      and closed by a press on its line or by the keyboard, its line in
+      the same grid with a 12 px caret column where In flight has its
+      tag, then the name, the 100 px bar, the 52 px count and an 80 px
+      state: the caret, "▸" closed and "▾" open, 11 px in `--gf-faint`;
+      the purpose's name in `--gf-ink`, one line ending in "…"; In
+      flight's bar of its units; their count "D / N" as In flight's, D
+      the done units and N all of them; and its state. The line takes the
+      rows' hover ground, `--gf-home-row-hover`.
       - *Its pieces,* each number found among the pieces of work the
         page reads, by Work's places (`work.md`, 1, *What goes where*): a
         milestone, a goal, a change or a chat in flight, among the recent
@@ -528,13 +524,36 @@
         under way where it is live and started; a change or a chat of no
         goal is one, done where it landed into main, under way while in
         flight.
-      - *Its figure:* "D of N goals", D the done units and N all of them,
-        "D of N" where a unit is a change or a chat; "done" where D is N;
-        none where N is 0, its bar empty.
+      - *Its bar* draws them as In flight's draws a piece's parts
+        (`work.md`, 1, *Bar*): eight or fewer as segments, more as one
+        bar of shares, done in `--gf-ink`, under way in
+        `--gf-goal-running`, the rest, not started, outlined as In
+        flight's waiting segments. With N 0, the empty track alone, no
+        count and no state.
+      - *Its state:* the first that holds among its pieces in flight,
+        each in the state Work gives it (*Its tiles*, *Work*), in that
+        order: needs you, stuck, failed, repairing, landing, waiting,
+        paused, moving; coloured as In flight's state (`work.md`, 1,
+        *State*); "✓ landed" in `--gf-good` once every unit is done; none
+        otherwise. Its hover title is the tally of its pieces, each by
+        its state or, ended, its outcome's word, in the Work tile's order
+        and then the ended ones: "1 landing, 6 moving, 1 landed".
+      - *Opened,* its pieces, in the brief's order, below its line, from
+        the name's column: each its In flight line, 13.5 px, 7 px above
+        and below, unruled, its name in `--gf-ink-2`, with one rule below
+        them all. A piece found among the landing rows or the ended goals
+        draws an ended line: its tag where the page's reads name its way,
+        its title, no bar or count, and its outcome as Work's Ended says
+        it (`work.md`, 1, *Outcomes*), "✓ landed" for a landing.
+    - *On a phone,* under 760 px, In flight's phone grid (`work.md`, 1,
+      *On a phone*): the tag or the caret, the name, a 44 px bar and the
+      state, no count, 11 px above and below; opened pieces likewise, 8 px.
 
-    In the terminal each row is one line: its name, figure and opened
-    line, joined by " · "; the note's line and "N more in flight · Work"
-    a line each, "Work" a link.
+    In the terminal each row is one line, joined by " · ": a piece's, its
+    In flight line's (`work.md`, 1, *In the terminal*); a purpose's, its
+    name, count and state, then its pieces' names as their rows give
+    them, joined by ", ". The note's line and "N more in flight · Work"
+    are a line each, "Work" a link.
   - *Work sections,* Dashboard's list: In flight, then Landed, last 24 h
     (`work.md`, 1, *Work*). They keep their own headings and rows, not
     the former Work page's intro. In flight's private “from your chat”

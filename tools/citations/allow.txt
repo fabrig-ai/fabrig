@@ -10,6 +10,7 @@ temper/crates/temper-docs/help/landing.md crates/x/README.md # an ignored path, 
 temper/docs/design/testing/real-loop.md changes/1.md # the walk repository's file, as data
 temper/docs/design/draft/configuring.md process.md # a charter's document in an example, quoted
 temper/docs/design/draft/dashboards.md status-page.md # an adopted repository's document, the test's data
+temper/docs/design/draft/external-agents.md SKILL.md # a coding agent's skill file, as Claude Code reads it, not a document here
 temper/docs/charters/stock/coordinator.md contracts.md # the goal's plan's file, at the path the goal's brief names
 temper/docs/charters/stock/design.md contracts.md # the goal's plan's file, at the path the goal's brief names
 temper/docs/charters/stock/designer.md contracts.md # the goal's plan's file, at the path the goal's brief names

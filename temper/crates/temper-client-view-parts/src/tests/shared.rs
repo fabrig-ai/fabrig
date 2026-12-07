@@ -978,7 +978,7 @@ mod waiting {
         for (count, waits_on, delegate, expected) in [
             (ONE, c::WaitsOn::Delegates, Some(delegate_line(Some(way(b"goal")))), b"waiting on a goal".as_slice()),
             (ONE, c::WaitsOn::News, Some(delegate_line(None)), b"waiting on a task"),
-            (ONE, c::WaitsOn::News, None, b"waiting on 1"),
+            (ONE, c::WaitsOn::News, None, b"waiting on a delegate"),
             (THREE, c::WaitsOn::Delegates, None, b"waiting on 3"),
         ] {
             let line = row(count, waits_on);

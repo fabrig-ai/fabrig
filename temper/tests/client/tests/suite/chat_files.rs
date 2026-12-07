@@ -1,5 +1,10 @@
-//! The tools through the engine and the scripted worker (copies/files.md, 5).
-use jig_client_kit::harness::{ClientId, World};
+//! Chat files through ctl and the joined client page (temper/docs/design/domain/copies/files.md, 5;
+//! temper/docs/design/client/pages/chat/files.md, 6).
+use jig_client_kit::harness::{ClientId, Until, World};
+use skein_fake_person::{Find, Step};
+use skein_ui::Role;
+use skein_world::domain::Verdict;
+use temper_client_domain::pages::chat::Copy;
 use temper_client_tools::jig::Printed;
 use temper_client_world::{
     agent,
@@ -157,28 +162,23 @@ fn file_act(act: temper_client_domain::pages::Act) -> Event {
     temper_client_domain::Event::Act { action: temper_client_domain::Action::Pages(act) }.into()
 }
 
-fn until(world: &mut ChatWorld, mut seen: impl FnMut(&mut ChatWorld) -> bool) {
-    use jig_client_kit::harness::Until;
-    for _ in 0..4096 {
-        if seen(world) {
-            return;
-        }
-        world.run(Until::Steps(2));
-    }
-    panic!("chat file world did not reach the expected state");
+fn settle(world: &mut ChatWorld) {
+    // Check each stage after its callbacks, without waiting for unrelated deadlines.
+    let outcome = world.run(Until::Done);
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
 }
 
 #[test]
 fn the_copy_chat_page_uploads_files_before_message_words() {
-    use temper_client_domain::{Address, Event, Given, pages::Act};
+    use temper_client_domain::{Address, Event, Given};
 
     const WORDS: &[u8] = b"Read the attached log";
     let (mut world, _, run) = chat();
     let person = world.client(f::PARTY, Address::Chat { task: run.task });
-    until(&mut world, |world| {
-        let root = world.root(person).person();
-        root.pages().chat().is_some_and(|chat| chat.takes_files(root.client()))
-    });
+    settle(&mut world);
+    let root = world.root(person).person();
+    let chat = root.pages().chat().expect("copy chat opened");
+    assert!(chat.takes_files(root.client()), "copy chat takes files: {:?}", chat.copy());
     world.event(
         person,
         Event::Files {
@@ -187,24 +187,34 @@ fn the_copy_chat_page_uploads_files_before_message_words() {
         }
         .into(),
     );
-    world.event(person, file_act(Act::MessageWords { words: WORDS.into() }));
-    world.event(person, file_act(Act::Send));
-    until(&mut world, |world| {
-        let chat = world.root(person).person().pages().chat().expect("copy chat stays open");
-        let words_accepted = matches!(
+    world.person(
+        person,
+        vec![
+            Step::Type { find: Find::exactly_named(Role::TextArea, b"Message"), words: WORDS.into() },
+            Step::Press { find: Find::exactly_named(Role::Button, b"Send") },
+        ],
+    );
+    settle(&mut world);
+    let chat = world.root(person).person().pages().chat().expect("copy chat stays open");
+    assert!(
+        matches!(
             chat.outcome,
             Some(jig_client::Outcome::Answered(jig_client::Answered::Jig(jig_client::contract::Answer::Done(_))))
-        );
-        let file_waiting = match chat.copy() {
-            temper_client_domain::pages::chat::Copy::Held(copy) => copy.sent_files.iter().any(|file| {
-                file.name.as_ref() == WAITING
-                    && file.size == 3
-                    && file.state == temper_client_protocol_wire::v1::SentFileState::Waiting
-            }),
-            _ => false,
-        };
-        words_accepted && file_waiting
-    });
+        ),
+        "message accepted: {:?}",
+        chat.outcome
+    );
+    let Copy::Held(copy) = chat.copy() else { panic!("copy watch: {:?}", chat.copy()) };
+    let size = u32::try_from(BYTES.len()).expect("fixture file size");
+    assert!(
+        copy.sent_files.iter().any(|file| {
+            file.name.as_ref() == WAITING
+                && file.size == size
+                && file.state == temper_client_protocol_wire::v1::SentFileState::Waiting
+        }),
+        "waiting file: {:?}",
+        copy.sent_files
+    );
 
     let front = world.front();
     front.engine.answer(
@@ -219,11 +229,14 @@ fn the_copy_chat_page_uploads_files_before_message_words() {
         engine::Parts::none(),
     );
     front.engine.settle();
-    until(&mut world, |world| world.front().hosted_attempt(run.task).is_some_and(|attempt| attempt != run.attempt));
-    let next = world.front().engine.last_assignment();
+    settle(&mut world);
+    let front = world.front();
+    let next = front.assignments.last().expect("the worker received the next assignment");
     assert_eq!(next.task, run.task);
+    assert_ne!(next.attempt, run.attempt);
+    assert_eq!(front.hosted_attempt(run.task), Some(next.attempt));
     assert!(next.messages.iter().any(|message| message.words.as_ref() == WORDS));
-    let files = next.workspace.files.expect("the next turn takes the waiting file");
+    let files = next.workspace.files.as_ref().expect("the next turn takes the waiting file");
     let [file] = files.waiting.as_ref() else { panic!("one waiting file, got {:?}", files.waiting) };
     assert_eq!(file.name.as_ref(), WAITING);
     assert_eq!(file.sha256, skein_lib::sha256::digest(BYTES));
@@ -231,20 +244,21 @@ fn the_copy_chat_page_uploads_files_before_message_words() {
 
 #[test]
 fn the_copy_chat_page_saves_bytes_handed_by_the_chat() {
-    use temper_client_domain::{
-        Address, Request,
-        pages::{Act, chat::Copy},
-    };
+    use temper_client_domain::{Address, Request, pages::Act};
 
     let (mut world, _, run) = chat();
     hand(&mut world, run.task, run.attempt, HANDED);
     let person = world.client(f::PARTY, Address::Chat { task: run.task });
-    until(&mut world, |world| {
-        let chat = world.root(person).person().pages().chat().expect("copy chat opened");
-        matches!(chat.copy(), Copy::Held(copy) if copy.handed_files.iter().any(|file| file.number == 1 && file.name.as_ref() == HANDED))
-    });
+    settle(&mut world);
+    let chat = world.root(person).person().pages().chat().expect("copy chat opened");
+    let Copy::Held(copy) = chat.copy() else { panic!("copy watch: {:?}", chat.copy()) };
+    assert!(
+        copy.handed_files.iter().any(|file| file.number == 1 && file.name.as_ref() == HANDED),
+        "handed file: {:?}",
+        copy.handed_files
+    );
     world.event(person, file_act(Act::Download { number: 1 }));
-    until(&mut world, |world| !world.front().saved_files.is_empty());
+    settle(&mut world);
     assert_eq!(
         world.front().saved_files.as_slice(),
         [(person, Request::Save { task: run.task, number: 1, name: HANDED.into(), bytes: BYTES.into() })]

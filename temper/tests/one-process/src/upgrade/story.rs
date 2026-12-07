@@ -213,7 +213,13 @@ impl Observe for Observer {
                         started >= state.stopped_wall.expect("wall at stop"),
                         "the upgrade does not turn back time"
                     );
-                    history(before, &after, started, state.delegation.as_ref().expect("upgrade engine settings"));
+                    history(
+                        before,
+                        &after,
+                        started,
+                        state.delegation.as_ref().expect("upgrade engine settings"),
+                        state.killed,
+                    );
                     state.points.wires.get_or_insert(self.inner.submitted);
                     state.checked = true;
                 }

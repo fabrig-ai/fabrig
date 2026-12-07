@@ -3338,6 +3338,7 @@ fn morning_status() -> temper_client_protocol_wire::v1::ProjectStatus {
             at: now - 22 * minute,
             landed: 41,
             main: 41,
+            tones: skein_lib::List::with_capacity(0),
         }),
         previous: Some(now - 9 * 60 * minute),
         seen: 0,

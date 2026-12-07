@@ -56,7 +56,7 @@ fn pkill(tier: &Tier, program: &std::path::Path, signal: Signal) -> [Step; 2] {
         Signal::Continue => "-CONT",
         _ => unreachable!("a reading hold stops or continues serve"),
     };
-    let args = tier.box_serve();
+    let args = tier.restarted_box_serve();
     let args = args.iter().map(|arg| arg.to_str().expect("fixture argument")).collect::<Vec<_>>().join(" ");
     let command = format!("{} {args}", program.display());
     let mut pattern = String::from("^");

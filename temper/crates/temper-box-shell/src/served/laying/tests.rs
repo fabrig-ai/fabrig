@@ -1,14 +1,30 @@
 use super::*;
 use jig_domain_core_vocabulary::{numbers::Counters, settings::Budgets};
 use skein_lib::Wall;
-use std::{fs, os::unix::fs::PermissionsExt};
+use std::{fs, net::SocketAddr, os::unix::fs::PermissionsExt};
 use temper_engine_domain_settings::playground::laying;
 
 const REPOSITORY: &[u8] = b"playground/whiteboard";
 const LISTEN: SocketAddr = SocketAddr::V4(std::net::SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, 4567));
 
+fn machine() -> FakeMachine {
+    FakeMachine {
+        listen: LISTEN,
+        remote: b"http://127.0.0.1:4567".as_slice().into(),
+        git: b"/fixture/demo/bin/git".as_slice().into(),
+    }
+}
+
+#[test]
+fn widget_laying_seeds_the_repository_its_serve_asks_for() {
+    let (domain, _) = seed(path::Path::new("/fixture"), machine(), Playground::Widget).expect("Widget seed");
+    let widget = domain.metadata(b"playground/widget").expect("Widget's repository must be in the seed");
+    assert_eq!(widget.default_branch.as_ref(), b"main");
+    assert!(domain.metadata(REPOSITORY).is_err(), "Widget must not lay the Whiteboard forge");
+}
+
 fn laid(place: &path::Path) -> (Domain, Config, Laid) {
-    let (mut domain, limits) = seed(place, LISTEN).expect("stock fake's domain");
+    let (mut domain, limits) = seed(place, machine(), Playground::Whiteboard).expect("stock fake's domain");
     let screenplay = temper_fake::whiteboard::load().expect("Whiteboard");
     let main = domain.branch(REPOSITORY, b"main");
     let deployment = Counters::bootstrap([1; 16], Budgets::Off).deployment();
