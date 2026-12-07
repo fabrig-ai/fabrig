@@ -646,7 +646,7 @@ fn a_failed_check_focus_rings_only_the_matching_failed_ci_at_its_head() {
     }
     panel.ci = w::Ci::Failed;
     deliver(&mut root, watch, &panel);
-    let other = w::TourReached { step: 2, revision: 1, focus: Some(focus(TASK + 1)) };
+    let other = w::TourReached { step: 2, revision: 1, focus: Some(focus(TASK + 1)), since: None };
     f::playground::refresh(&mut root, &f::limits(), forges, 2, &f::playground::answer(Some(other), false));
     assert!(styled(&draw_root(&root, &browser), look::PLAYGROUND_RING).is_empty());
 }

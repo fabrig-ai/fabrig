@@ -260,9 +260,12 @@ fn tour_suggestions_render_and_bind_in_playground_read_order() {
             words: b"Send the request.".as_slice().into(),
             points_at: None,
             when: w::TourWhen::Request,
+            panel: None,
         }])),
         started: false,
         reached: None,
+        chat: None,
+        work: None,
     };
     let record = w::PlaygroundAnswer {
         tours: List::from_boxed(Box::new([tour(FIRST), tour(SECOND)])),

@@ -472,7 +472,7 @@ fn the_tourless_guide_reopens_from_the_tag_and_leaving_has_no_button() {
 fn completion_offers_look_around_and_only_an_unused_other_tour() {
     for other_started in [false, true] {
         let (mut root, forges) = toured();
-        let reached = w::TourReached { step: 3, revision: 3, focus: None };
+        let reached = w::TourReached { step: 3, revision: 3, focus: None, since: None };
         let answer = f::playground::answer(Some(reached), other_started);
         f::playground::refresh(&mut root, &f::domain_limits(), forges, 2, &answer);
         let mut view = f::browser_page_view(&root);

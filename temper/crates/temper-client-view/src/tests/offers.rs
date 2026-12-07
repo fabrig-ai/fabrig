@@ -275,6 +275,7 @@ fn the_pair_offer_rings_only_after_got_it_and_only_for_its_chat_and_offer() {
         step: 2,
         revision: 2,
         focus: Some(w::TourFocus::Offer(w::TourOffer { chat: f::chat::TASK, offer: 2 })),
+        since: None,
     };
     let initial = f::playground::answer(None, false);
     f::playground::refresh(&mut root, &f::domain_limits(), forges, 1, &initial);

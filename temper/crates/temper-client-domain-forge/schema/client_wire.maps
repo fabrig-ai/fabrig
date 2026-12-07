@@ -69,6 +69,9 @@ enum Read by hand
 enum PlaygroundState = f::PlaygroundState
 enum TourPoint = f::TourPoint
 enum TourWhen = f::TourWhen
+enum TourPlace = f::TourPlace
+record TourLook = f::TourLook
+record TourPanel = f::TourPanel { look slice, waiting_look slice }
 record TourStep = f::TourStep
 record TourOffer
 record TourChatWork

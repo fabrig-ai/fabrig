@@ -88,9 +88,12 @@ fn tour(name: &[u8], request: &[u8], revision: Option<u32>) -> w::PlaygroundTour
             words: POINT_AT.into(),
             points_at: Some(w::TourPoint::Offer),
             when: w::TourWhen::Offer,
+            panel: None,
         }])),
         started: revision.is_some(),
         reached: reached_record(revision),
+        chat: None,
+        work: None,
     }
 }
 
@@ -99,6 +102,7 @@ fn reached_record(revision: Option<u32>) -> Option<w::TourReached> {
         step: 1,
         revision: revision?,
         focus: Some(w::TourFocus::Offer(w::TourOffer { chat: CHAT, offer: OFFER })),
+        since: None,
     })
 }
 
@@ -186,13 +190,17 @@ fn a_tour_read_features_mapped_progress_without_redirecting() {
                 words: POINT_AT.into(),
                 points_at: Some(forge::TourPoint::Offer),
                 when: forge::TourWhen::Offer,
+                panel: None,
             }]),
             started: true,
             reached: Some(forge::TourReached {
                 step: 1,
                 revision: NEXT_REACHED,
                 focus: Some(forge::TourFocus::Offer { chat: CHAT, offer: OFFER }),
+                since: None,
             }),
+            chat: None,
+            work: None,
         }),
     );
 }

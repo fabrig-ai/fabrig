@@ -143,9 +143,12 @@ fn toured(started: bool, reached: Option<f::TourReached>) -> f::PlaygroundAnswer
                 words: b"Send the request.".as_slice().into(),
                 points_at: None,
                 when: f::TourWhen::Request,
+                panel: None,
             }])),
             started,
             reached,
+            chat: None,
+            work: None,
         }])),
         ..widget()
     }
@@ -327,7 +330,7 @@ fn an_arm_answer_after_reset_does_not_refill_the_box() {
 #[test]
 fn a_remote_tour_update_draws_a_step_without_filling_the_box() {
     let (mut host, _, forges) = with_playground(Some(&toured(false, None)));
-    let reached = f::TourReached { step: 1, revision: NEXT_READ, focus: None };
+    let reached = f::TourReached { step: 1, revision: NEXT_READ, focus: None, since: None };
     refresh(&mut host, forges, NEXT_READ, Some(&toured(true, Some(reached))));
     let frame = text(&mut host);
     assert!(frame.contains(REQUEST_STEP), "{frame}");
