@@ -11,7 +11,7 @@ use skein_io::kernel::{Complete, Done, Error, Exit, Fd, Op, Pipe, Signal, Spawn,
 use skein_lib::{Duration, Queue, Time, Token, Wall};
 use skein_shell::{Delegate, Host};
 use skein_world::{HostedProgram, Inherited, Machine, Referee};
-use smith_fake_claude::{Fake, Story};
+use smith_fake_claude::{Fake, Story, WireMessage};
 
 #[derive(Clone)]
 pub struct Invocation {
@@ -566,6 +566,7 @@ pub struct Run {
     pub signalled: bool,
     pub files: Vec<File>,
     pub calls: Vec<String>,
+    pub wire: Vec<WireMessage>,
     pub server_exit: Option<Exit>,
 }
 
@@ -657,9 +658,9 @@ pub fn run_with(invocations: Vec<Invocation>, options: Options<'_>) -> Run {
     let Process::Parent(parent) = &outcome.procs[0] else { panic!("parent process") };
     let records = parent.records.clone();
     let signalled = parent.signalled;
-    let (calls, server_exit) = match outcome.procs.get(2) {
-        Some(Process::Server(server)) => (server.calls().to_vec(), server.exit()),
-        _ => (Vec::new(), None),
+    let (calls, wire, server_exit) = match outcome.procs.get(2) {
+        Some(Process::Server(server)) => (server.calls().to_vec(), server.wire().to_vec(), server.exit()),
+        _ => (Vec::new(), Vec::new(), None),
     };
     let mut read = |path: &[u8]| match outcome.machine.files.open(base, path, How::Read) {
         Ok(file) => {
@@ -683,5 +684,16 @@ pub fn run_with(invocations: Vec<Invocation>, options: Options<'_>) -> Run {
     };
     outcome.machine.files.close(base);
     assert_eq!(outcome.machine.files.open_handles(), 0, "all invocation descriptors settle");
-    Run { peaks: outcome.peaks(), records, login, config_exists, observations, signalled, calls, server_exit, files }
+    Run {
+        peaks: outcome.peaks(),
+        records,
+        login,
+        config_exists,
+        observations,
+        signalled,
+        calls,
+        wire,
+        server_exit,
+        files,
+    }
 }
