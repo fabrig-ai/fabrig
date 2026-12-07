@@ -80,7 +80,7 @@ impl Inputs<'_> {
     fn draw(&self, b: &mut Builder, view: &Census<'_>, task: &c::Task) {
         let w = view.words;
         if let Some(words) = self.brief {
-            let by = facts::requester(view, task, task.requester, None).unwrap_or(w.say(Word::TasksBrief, &[]));
+            let by = facts::requester(view, task, task.requester).unwrap_or(w.say(Word::TasksBrief, &[]));
             input(b, w, &by, words);
         }
         if let Some((sender, words)) = self.incoming {
@@ -89,7 +89,7 @@ impl Inputs<'_> {
                     w.say(Word::TasksFromDeployment, &[Hole::Number(u64::from(project))])
                 }
                 c::Requester::Task(_) | c::Requester::Person(_) => {
-                    facts::requester(view, task, sender, None).expect("supplied task or person sender")
+                    facts::requester(view, task, sender).expect("supplied task or person sender")
                 }
             };
             input(b, w, &by, words);

@@ -101,6 +101,22 @@ impl Piece {
     pub const fn details_address(&self) -> Address {
         Address::Task { task: self.number }
     }
+    /// The agent's transcript or job's log, without opening the run.
+    #[must_use]
+    pub fn run_address(&self) -> Option<Address> {
+        let task = self.document()?;
+        if let c::ChipExecutor::Agent { .. } | c::ChipExecutor::Job { .. } = task.chip.executor {
+            let parts = &self.related.as_ref()?.parts;
+            return parts::tasks_address(
+                &task.chip,
+                task.project,
+                task.priority,
+                !parts.no_ordinary_delegates(),
+                super::is_change(&task.chip),
+            );
+        }
+        None
+    }
     #[must_use]
     pub fn trail(&self) -> &[TrailLink] {
         self.trail.as_slice()

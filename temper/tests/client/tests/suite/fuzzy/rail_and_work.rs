@@ -36,6 +36,7 @@ fn rail_facts(rng: &mut Rng) -> rail::Facts {
         standing_roles: maybe_count(rng),
         asking: rng.chance(500),
         beginning: rng.chance(500),
+        across: rng.chance(500),
     }
 }
 
@@ -44,6 +45,7 @@ fn rail_oracle(facts: &rail::Facts) -> rail::Parts {
     let mut parts = rail::Parts {
         all_projects: facts.projects > 1,
         needs_you: true,
+        work: !facts.across,
         count: facts.needs,
         cut: facts.needs_cut,
         team: facts.members.is_some_and(|count| count > 1) || facts.standing_roles.is_some_and(|count| count > 0),
@@ -53,6 +55,7 @@ fn rail_oracle(facts: &rail::Facts) -> rail::Parts {
     };
     if facts.beginning {
         parts.needs_you = false;
+        parts.work = false;
         parts.team = false;
         parts.new = rail::New::Chat;
     }

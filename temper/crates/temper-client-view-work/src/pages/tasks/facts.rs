@@ -314,7 +314,7 @@ fn paused(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8
         {
             let by = match placed.owner {
                 c::HoldOwner::Party { person } => person_name(view, person),
-                c::HoldOwner::Task { task } => task_name(view, task, None, None),
+                c::HoldOwner::Task { task } => task_name(view, task, None),
             };
             return w.say(Word::TasksPausedBy, &[Hole::Name(by), Hole::Name(w.turn_clock(placed.placed_at))]);
         }
@@ -328,35 +328,39 @@ fn paused(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8
     crate::cards::hold_phrase(chip.task, cause, w, super::super::budgets(view.me))
 }
 
-pub(super) fn requester(
-    view: &Census<'_>,
-    task: &c::Task,
-    who: c::Requester,
-    heading: Option<&[u8]>,
-) -> Option<Box<[u8]>> {
+pub(super) fn requester(view: &Census<'_>, task: &c::Task, who: c::Requester) -> Option<Box<[u8]>> {
     match who {
-        c::Requester::Task(number) => {
-            let mut from = None;
-            for chip in &task.lineage_chips {
-                if chip.task == number {
-                    from = Some(chip);
-                    break;
-                }
-            }
-            Some(task_name(view, number, from, heading))
-        }
+        c::Requester::Task(number) => Some(task_name(view, number, lineage_chip(task, number))),
         c::Requester::Person(number) => Some(person_name(view, number)),
         c::Requester::Deployment { .. } => None,
     }
 }
 
-fn task_name(view: &Census<'_>, number: u64, also: Option<&c::Chip>, heading: Option<&[u8]>) -> Box<[u8]> {
-    let name = view.words.say(Word::Task, &[Hole::Number(number)]);
-    if let Some(found) = view.tasks.related_task(number).or(also) {
-        let title = crate::common::chat::row_title(found.title.bytes());
-        if !title.is_empty() && heading != Some(title.as_ref()) {
-            return join(&[&name, &view.words.say(Word::ToolSeparator, &[]), &title]);
+pub(super) fn requester_title(view: &Census<'_>, task: &c::Task, number: u64) -> Box<[u8]> {
+    match task_title(view, number, lineage_chip(task, number)) {
+        Some(title) => title,
+        None => view.words.say(Word::Task, &[Hole::Number(number)]),
+    }
+}
+
+#[expect(clippy::manual_find, reason = "the step subset uses a loop for the supplied lineage")]
+fn lineage_chip(task: &c::Task, number: u64) -> Option<&c::Chip> {
+    for chip in &task.lineage_chips {
+        if chip.task == number {
+            return Some(chip);
         }
+    }
+    None
+}
+
+fn task_title(view: &Census<'_>, number: u64, also: Option<&c::Chip>) -> Option<Box<[u8]>> {
+    named_piece(view.tasks.related_task(number).or(also)?)
+}
+
+fn task_name(view: &Census<'_>, number: u64, also: Option<&c::Chip>) -> Box<[u8]> {
+    let name = view.words.say(Word::Task, &[Hole::Number(number)]);
+    if let Some(title) = task_title(view, number, also) {
+        return join(&[&name, &view.words.say(Word::ToolSeparator, &[]), &title]);
     }
     name
 }

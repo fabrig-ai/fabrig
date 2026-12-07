@@ -5,7 +5,7 @@ use super::super::needs;
 use super::{flight, link, look, project_label, section, text};
 use crate::{
     bindings::Bindings,
-    words::{TimeForm, Times, Word, Words},
+    words::{Shell, TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
 use jig_client::contract as c;
@@ -137,8 +137,12 @@ impl View<'_> {
                 flight::bar(b, self.words, progress.shares, &count);
             }
         }
+        let run = if named_project(me, task.project) { piece.run_address() } else { None };
         b.open(Role::Paragraph);
         b.style(look::PIECE_FACTS);
+        if run.is_some() && self.words.shell == Shell::Terminal {
+            b.state(State::InlineActs);
+        }
         if let Some(end) = end {
             let label = flight::end_label(end.state);
             let ended = self.ended_at(label.word, end.at);
@@ -158,6 +162,22 @@ impl View<'_> {
             }
         } else {
             self.live_facts(b, piece, progress);
+        }
+        if let Some(address) = run {
+            let word = if let c::ChipExecutor::Agent { .. } = task.chip.executor {
+                Word::PieceTranscript
+            } else {
+                Word::PieceLog
+            };
+            if self.words.shell == Shell::Terminal {
+                self.words.text(b, Word::ToolSeparator, &[]);
+            } else {
+                separator(b);
+            }
+            link(b, self.words, self.bindings, &self.words.say(word, &[]), address);
+            b.style(look::PIECE_FACT);
+            b.style(look::PIECE_RUN);
+            b.close();
         }
         b.close();
         if has_track {

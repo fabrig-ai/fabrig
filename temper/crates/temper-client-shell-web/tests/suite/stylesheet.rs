@@ -1575,13 +1575,26 @@ fn work_history_aligns_both_grids_and_keeps_age_on_phones() {
 }
 
 #[test]
+fn work_and_tasks_facts_keep_their_ink_and_use_a_token_underline() {
+    let run = ".temper-piece-facts > a.temper-piece-run";
+    let task = ".temper-tasks-fact a";
+    for selector in [run, task] {
+        assert_eq!(property_values(selector, "color"), ["inherit"]);
+        assert_eq!(property_values(selector, "text-decoration"), ["underline"]);
+        assert_eq!(property_values(selector, "text-decoration-color"), ["var(--gf-line-2)"]);
+        assert_eq!(property_values(selector, "text-underline-offset"), ["3px"]);
+        assert_eq!(property_values(&format!("{selector}:hover"), "text-decoration-color"), ["var(--gf-ink)"]);
+    }
+    assert_eq!(property_values(&format!("{run}:hover"), "color"), ["var(--gf-ink)"]);
+    assert_eq!(property_values(".temper-tasks-question .temper-tasks-fact a", "color"), [] as [&str; 0]);
+}
+
+#[test]
 fn tasks_question_applies_the_look_overlay_and_shared_disclosure() {
     for rule in [
         ".temper-tasks-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }",
         ".temper-tasks-detail-head > .temper-tasks-kind-open { --temper-home-kind: var(--gf-signal); }",
         ".temper-tasks-waiting { color: var(--gf-signal); }",
-        ".temper-tasks-question .temper-tasks-fact a { color: inherit; text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }",
-        ".temper-tasks-question .temper-tasks-fact a:hover { text-decoration-color: var(--gf-ink); }",
         ".temper-tasks-answer { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 14px; border-radius: 10px; background: var(--gf-good-pale); }",
         ".temper-tasks-answer-head { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }",
         ".temper-tasks-answer-head::before { content: \"✓\"; color: var(--gf-good); font-weight: 600; }",
