@@ -3,6 +3,13 @@
 2026-12-07. Where the tree's code lags or departs from [look.md](look.md).
 
 
+- **Not yet:** 1, *A ruled row sits halfway between its lines*: the look
+  request `even-rows`' rendered comparison follows landing on main, owned
+  by temper/ui (`look-requests.md`, 4): the journeys' pages whose lists
+  its rules select, under its overlay against main's print at 1440, 1000
+  and 420 px; its nine pages are hand-made and not compared. The
+  stylesheet tests check the rules; compilation and print checks
+  establish no rendered equality.
 - **Not yet:** *Day and night*: the look request `brief-graphite`'s rendered comparison follows landing on main, owned by temper/ui (`look-requests.md`, 4): its rules select every night page, rendered under its overlay against the landed graphite night at 1440, 1000 and 420 px; its own pages are hand-made and not compared. The stylesheet tests check the rules; compilation and print checks establish no rendered equality.
 - **Not yet:** *Day and night*, *The switch*: the `night-switch-top`
   request's rendered comparison follows landing on main, owned by temper/ui
