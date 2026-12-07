@@ -575,7 +575,8 @@ record RecentMain { branch: bytes 4096 changes: list 512 RecentLanding }
 record LandingLog { repository: Repository landings: list 256 LoggedLanding recent_main: option RecentMain = none }
 
 record StatusPurpose { name: bytes 80 pieces: list 16 u64 }
-record StatusBrief { first was sentence: bytes 200 dropped lede: bytes 600 = 0x at: u64 landed: u64 findings: option fixed 32 = none main: u64 = 0 more: list 3 bytes 200 = [] purposes: list 4 StatusPurpose = [] }
+enum PointTone { none, landed, moving, trouble, needs_you }
+record StatusBrief { first was sentence: bytes 200 dropped lede: bytes 600 = 0x at: u64 landed: u64 findings: option fixed 32 = none main: u64 = 0 more: list 3 bytes 200 = [] purposes: list 4 StatusPurpose = [] tones: list 4 PointTone = [] }
 record StatusRunning { task: option u64 landed: u64 since: u64 findings: option fixed 32 = none main: u64 = 0 }
 record ProjectFacts { project: u32 landed: u64 last_landed: u64 main: u64 = 0 last_main: u64 = 0 recent_main: list 512 u64 = [] }
 record PersonBrief { party: u64 project: u32 brief: option StatusBrief running: option StatusRunning unpaid: option u64 }

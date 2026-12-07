@@ -1406,6 +1406,7 @@ fn rows_written_before_main_counts_default_them_to_zero() {
     };
     let brief = d::Brief {
         points: Box::new([b"Earlier brief".as_slice().into()]),
+        tones: Box::new([d::PointTone::None]),
         purposes: Box::default(),
         at,
         landed: 5,

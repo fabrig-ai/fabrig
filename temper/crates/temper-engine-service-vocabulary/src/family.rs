@@ -1476,12 +1476,18 @@ pub(crate) fn status_brief_to_record(brief: &forge::Brief) -> w::StatusBrief {
         let purpose = maps::status_purpose_to_record(purpose).expect("bounded purpose pieces");
         purposes.push(purpose).expect("brief purposes fit");
     }
+    let mut tones = List::with_capacity(u32::try_from(brief.points.len()).expect("bounded points"));
+    for index in 0..brief.points.len() {
+        let tone = maps::point_tone_to_record(&brief.point_tone(index));
+        tones.push(tone).expect("one tone per point");
+    }
     w::StatusBrief {
         points: List::from_boxed(brief.points.clone()),
         purposes,
         at: convert::wall_to_record(&brief.at),
         landed: brief.landed,
         main: brief.main,
+        tones,
     }
 }
 

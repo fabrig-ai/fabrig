@@ -1,5 +1,5 @@
 //! Phrasebook sentences from the public, typed Work timeline (temper/docs/design/draft/piece-page.md, 4.2).
-use super::super::first_line;
+use super::super::{first_line, link_address};
 use crate::{
     bindings::Bindings,
     common,
@@ -13,8 +13,8 @@ use temper_client_domain::pages::work::piece::{
     timeline::{Kind, Title},
 };
 
-pub(super) fn draw(b: &mut Builder, words: &Words, bindings: &mut Bindings, kind: &Kind) {
-    let mut s = Sentence { b, words, bindings };
+pub(super) fn draw(b: &mut Builder, words: &Words, bindings: &mut Bindings, me: Option<&c::Me>, kind: &Kind) {
+    let mut s = Sentence { b, words, bindings, me };
     s.draw(kind);
 }
 
@@ -22,6 +22,7 @@ struct Sentence<'a> {
     b: &'a mut Builder,
     words: &'a Words,
     bindings: &'a mut Bindings,
+    me: Option<&'a c::Me>,
 }
 
 impl Sentence<'_> {
@@ -245,7 +246,13 @@ impl Sentence<'_> {
             self.prose(said.text.get(from..start).expect("prose before the title"));
             let label = said.text.get(start..end).expect("title in sentence");
             if let Some(address) = &title.address {
-                super::super::super::link(self.b, self.words, self.bindings, label, address.clone());
+                super::super::super::link(
+                    self.b,
+                    self.words,
+                    self.bindings,
+                    label,
+                    link_address(address.clone(), self.me),
+                );
                 self.b.close();
             } else {
                 self.prose(label);

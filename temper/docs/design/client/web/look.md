@@ -325,16 +325,29 @@
     colours, and the chat terminal's local palettes keep their own dark
     and light; `transparent`, `currentColor` and `inherit` keep their
     meanings. The placeholder's `loading.css` is separate.
-  - *The night's colours* are fabrig.ai's, as the request's overlay draws them:
-    paper `#01061b`, surface `#070d2b`, top bar `#050a24`, ink `#fafafa`,
-    second ink `#d2def6`, muted `#a9b6d8`, faint and hint `#8493b8`, lines
-    `rgba(140, 170, 230, .17)` and `.3`, hover `.1`; the signal `#fb7f2e`, its pale
-    `rgba(251, 127, 46, .12)`, line `.38` and words `#ffb27a`; good `#0be2ff`;
-    amber `#f5b45a` and red `#ff7a7a` with pales at `.12`. A primary, ink with
-    white words by day, is the orange `#fd7a2a` with words `#0a0f22` at night,
-    its send arrow drawn in those words; a disabled send is the second line's
-    ground. The day's literal greys become the night's lines and hover, and the
-    dark line icons drawn as images are turned light, `filter: invert(.85)`.
+  - *The night's colours* are graphite, the day's warm neutrals turned down
+    (the look request `brief-graphite`): every one solid, none see-through,
+    and no saturated blue, since a TN laptop panel shifts its darkest tones
+    and saturated blues most as the screen tilts, which a near-black navy
+    with see-through lines did. Paper `#1e1e1c`, surface `#282826`, top bar
+    `#222220`, ink `#edece7`, second ink `#d6d4cd`, muted `#aaa8a0`, faint
+    and hint `#8f8d86`; lines `#373734` and `#4b4a46`, hover `#2e2e2b`, an
+    entry's and the composer's focus line `#6c6a65`, the selected effort
+    `#3a3a37`; the signal `#f08c4e`, its pale `#3a2a20`, line `#7a4a2c` and
+    words `#f6b58b`; good `#62c48a`, its line `#2f6a47` and pale `#22342a`;
+    amber `#e6b25e` and red `#f08a84`, their pales `#3a3122` and `#3b2624`;
+    under way, `--gf-goal-running`, `#7d7b75`. Against the paper the ink
+    is 14.1:1, muted 7.0:1 and faint 5.0:1, and a card 1.13:1. A primary,
+    ink with white words by day, is the signal's orange `#f08c4e` with words
+    `#1e1e1c` at night, `#f49b63` on hover, its send arrow drawn in those
+    words; a disabled send is the second line's ground. The day's literal
+    greys become the night's lines and hover, and the dark line icons drawn
+    as images are turned light, `filter: invert(.85)`. A colour a night rule
+    fixes outside the tokens is graphite's too: the person's chat bubble on
+    `#33332f`. Hues that tell things apart keep theirs: the way tags
+    (`../pages/work.md`, 1, *Tag*) and the hues that share theirs, the Ask icon's, a
+    tool's steps' and inline code's, and the Tasks tile's kinds
+    (`../pages/home.md`, 1.1, *Its tiles*).
   - *Shadows keep their colour:* the night set names no shadow's colour, so
     each drawn shadow takes the day's token at night, as the request's overlay
     leaves them: the project picker's and the person menu's `0 12px 32px
@@ -345,10 +358,8 @@
     draws its own rings alone, as the overlay does: a card's edge and To
     begin's card in the night's line, the selected effort with none, and the
     composer's focus ring in the hover.
-  - *The glow:* small and faint, at the window's top right, over the whole
-    window, as the body's ground under a transparent `#app` and main: the
-    overlay's radial gradients over its fractal-noise grain, so that it draws
-    no rings. The window's ground is the body's however short the page (the
+  - *The night's ground:* the body's, the paper alone, under a transparent
+    `#app` and main, with no glow and no grain. The window's ground is the body's however short the page (the
     welcome at 420 by 900 among them): at night the root's own ground, the
     placeholder's day paper (`loading.css`), gives way, so that the body's
     ground fills the canvas.

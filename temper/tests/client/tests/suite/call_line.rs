@@ -169,7 +169,8 @@ fn a_terminal_shows_and_times_the_read_under_way() {
     let mut screen = fixtures::terminal::Screen::chat();
     let page = screen.printed(&world, person);
     let branch = format!("└  task {task}");
-    let mut rows = page.lines().skip_while(|row| !row.ends_with("read_task…"));
+    let title = format!("Reading task {task}…");
+    let mut rows = page.lines().skip_while(|row| !row.ends_with(&title));
     assert!(rows.next().is_some(), "{page}");
     assert_eq!(rows.next().map(str::trim_start), Some(branch.as_str()), "{page}");
 

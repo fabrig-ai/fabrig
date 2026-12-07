@@ -16,6 +16,7 @@ use temper_worker_protocol_git::{
 };
 mod copies;
 mod disk;
+mod index;
 mod net;
 mod replay;
 use disk::Disk;

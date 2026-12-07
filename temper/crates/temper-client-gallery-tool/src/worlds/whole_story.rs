@@ -182,6 +182,7 @@ fn status(name: &str, project: u32) -> w::ProjectStatus {
             at: since(name, if nothing_new { 601 } else { age }).as_nanos(),
             landed,
             main: landed,
+            tones: List::with_capacity(0),
         }),
     }
 }

@@ -2898,10 +2898,6 @@ fn progress_goal(task: u64, title: &[u8]) -> c::TaskLine {
     line
 }
 
-fn progress_opening() -> (Fixture, Queue<Request>, u32) {
-    progress_opening_with_limits(&f::limits())
-}
-
 fn progress_opening_with_limits(limits: &crate::Limits) -> (Fixture, Queue<Request>, u32) {
     let mut me = f::chats::me();
     let member = me.projects.get_mut(0).unwrap();
@@ -3028,8 +3024,8 @@ fn deliver_progress_lists(
     let mut done = progress_goal(PROGRESS_DONE, b"Sign-in flow");
     done.chip.phase = c::Phase::Ended;
     done.chip.details.phase = c::ChipPhase::Ended;
-    done.chip.details.details.ending =
-        Some(c::ChipEnding::Done(c::ResultValue::Report(f::chat::document_text(b"Ready."))));
+    temper_fixtures::client_documents::way_root(&mut done, b"goal");
+    done.chip.details.details.ending = Some(c::ChipEnding::Done(f::chat::change_value(b"Landed into main.")));
     let mut active = progress_goal(PROGRESS_ACTIVE, b"Settings links");
     active.delegates_done = 1;
     active.delegates_total = 3;
@@ -3100,10 +3096,35 @@ fn deliver_progress_lists(
 }
 
 fn progress_project(queued: usize, goals: bool) -> Fixture {
-    let (mut fixture, opening, milestone_label) = progress_opening();
+    let (mut fixture, opening, milestone_label) = work_opening();
+    let panel = progress_changes(queued);
     deliver_progress_lists(&mut fixture, &opening, milestone_label, goals, None);
-    deliver_progress_changes(&mut fixture, &opening, &progress_changes(queued));
+    deliver_progress_changes(&mut fixture, &opening, &panel);
+    let roots = progress_roots(&panel, goals);
+    work_list_at(&mut fixture, task_list_watch(&opening, wire::WORK_PART), Time::ZERO, roots.as_slice());
     fixture
+}
+
+fn progress_roots(panel: &w::ChangesPanel, goals: bool) -> List<c::TaskLine> {
+    let mut roots = List::uncapped();
+    if goals {
+        let mut milestone = progress_goal(PROGRESS_MILESTONE, b"Preferences");
+        temper_fixtures::client_documents::way_root(&mut milestone, b"gather");
+        roots.push(milestone).unwrap();
+        let mut active = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+        work_goal(&mut active, w::GoalClosing::None, None);
+        active.ordinary_delegates = c::OrdinaryDelegates { done: 1, running: 1, waiting: 1, total: 3 };
+        roots.push(active).unwrap();
+    }
+    for queue in &panel.queues {
+        for change in &queue.changes {
+            let mut line = progress_goal(change.task, &change.title);
+            temper_fixtures::client_documents::way_root(&mut line, b"change");
+            line.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+            roots.push(line).unwrap();
+        }
+    }
+    roots
 }
 
 fn progress_status(fixture: &mut Fixture, brief: Option<u64>, writing: bool) {
@@ -3119,7 +3140,7 @@ fn progress_at(fixture: &Fixture, project: u32, now: Wall) -> home::Progress {
 
 #[test]
 fn progress_waits_for_in_flight_to_be_placed() {
-    let (mut fixture, opening, _) = progress_opening();
+    let (mut fixture, opening, _) = work_opening();
     deliver_progress_changes(&mut fixture, &opening, &progress_changes(1));
     progress_status(&mut fixture, Some(5), true);
     assert_eq!(progress_at(&fixture, f::PROJECT, PROGRESS_WALL), home::Progress::Unknown);
@@ -3132,115 +3153,54 @@ fn progress_knows_when_nothing_is_in_flight() {
 }
 
 #[test]
-fn progress_pieces_keep_work_order_and_units_without_status() {
-    use home::{ProgressPiece, ProgressShares};
-    use pages::{attention::Attention, work::Item};
-    let held = ProgressPiece {
-        item: Item::Change(PROGRESS_QUEUED),
-        name: PROGRESS_TITLES[0].into(),
-        shares: ProgressShares { done: 0, underway: 1, total: 1 },
-        attention: Some(Attention::Part(progress_hold())),
-        closing: w::GoalClosing::None,
-    };
-    let expected = [
-        held,
-        ProgressPiece {
-            item: Item::Change(PROGRESS_NEWER),
-            name: PROGRESS_TITLES[1].into(),
-            shares: ProgressShares { done: 0, underway: 1, total: 1 },
-            attention: None,
-            closing: w::GoalClosing::None,
-        },
-        ProgressPiece {
-            item: Item::Goal(PROGRESS_ACTIVE),
-            name: b"Settings links".as_slice().into(),
-            shares: ProgressShares { done: 1, underway: 1, total: 3 },
-            attention: None,
-            closing: w::GoalClosing::Landing,
-        },
-        ProgressPiece {
-            item: Item::Milestone(PROGRESS_MILESTONE),
-            name: b"Preferences".as_slice().into(),
-            shares: ProgressShares { done: 3, underway: 1, total: 5 },
-            attention: None,
-            closing: w::GoalClosing::None,
-        },
-    ];
-    for (queued, goals, expected) in [(1, false, &expected[..1]), (2, true, &expected[..])] {
-        let mut fixture = progress_project(queued, goals);
-        assert_progress_pieces(&fixture, expected);
-        progress_status(&mut fixture, None, true);
-        assert_progress_pieces(&fixture, expected);
-    }
-}
-
-fn assert_progress_pieces(fixture: &Fixture, expected: &[home::ProgressPiece]) {
-    let state = progress_at(fixture, f::PROJECT, PROGRESS_WALL);
-    let home::Progress::Pieces { rows, more } = state else { panic!("expected pieces: {state:?}") };
-    assert_eq!((rows.as_slice(), more), (expected, 0));
-}
-
-fn progress_with_chat(chat: &c::TaskLine, panel: &w::ChangesPanel, goals: bool) -> Fixture {
-    let (mut fixture, opening, milestone_label) = progress_opening();
-    deliver_progress_lists(&mut fixture, &opening, milestone_label, goals, Some(chat));
-    deliver_progress_changes(&mut fixture, &opening, panel);
-    fixture
-}
-
-const PROGRESS_CHAT_TITLE: &[u8] = b"Appearance";
-
-fn progress_chat() -> (c::TaskLine, w::ChangeFrom) {
-    let mut chat = super::chats::chat_line();
-    chat.chip.title = f::chat::document_text(PROGRESS_CHAT_TITLE);
-    let from = w::ChangeFrom { task: chat.chip.task, title: PROGRESS_CHAT_TITLE.into() };
-    (chat, from)
-}
-
-#[test]
-fn progress_chat_has_a_title_without_a_closing_figure() {
-    let (chat, from) = progress_chat();
-    let mut panel = progress_changes(1);
-    panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
-    let fixture = progress_with_chat(&chat, &panel, false);
-
-    let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
-    let home::Progress::Pieces { rows, more: 0 } = state else { panic!("expected one chat: {state:?}") };
-    assert_eq!(rows.len(), 1);
-    let row = rows.get(0).unwrap();
-    assert_eq!(row.item, pages::work::Item::Chat(chat.chip.task));
-    assert_eq!(row.closing, w::GoalClosing::None);
-    assert_eq!(row.name.as_ref(), PROGRESS_CHAT_TITLE);
-}
-
-#[test]
-fn progress_purposes_use_chat_titles_for_queued_and_landed_work() {
-    // Three changes plus an open goal and a milestone pass the four-card cutoff for grouping.
-    const QUEUED: usize = 3;
-    for (landed, shares) in [
-        (false, home::ProgressShares { done: 0, underway: 1, total: 1 }),
-        (true, home::ProgressShares { done: 1, underway: 0, total: 1 }),
+fn progress_pieces_keep_work_order_and_facts_without_status() {
+    for (queued, goals, expected) in [
+        (1, false, &[PROGRESS_QUEUED][..]),
+        (2, true, &[PROGRESS_QUEUED, PROGRESS_NEWER, PROGRESS_ACTIVE, PROGRESS_MILESTONE][..]),
     ] {
-        let (chat, from) = progress_chat();
-        let mut panel = progress_changes(QUEUED);
-        if landed {
-            panel.landed_default.get_mut(0).unwrap().chat = Some(from);
-        } else {
-            panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
+        let mut fixture = progress_project(queued, goals);
+        for writing in [false, true] {
+            if writing {
+                progress_status(&mut fixture, None, true);
+            }
+            let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
+            let home::Progress::Pieces { rows, more } = state else { panic!("expected pieces: {state:?}") };
+            let flight = pages::work::flight(&fixture.root, f::PROJECT).unwrap();
+            assert_eq!(rows, flight.pieces);
+            assert_eq!(more, 0);
+            assert_eq!(usize::try_from(rows.len()).unwrap(), expected.len());
+            for (row, task) in rows.iter().zip(expected) {
+                assert_eq!(row.task, *task);
+            }
         }
-        let mut fixture = progress_with_chat(&chat, &panel, true);
-        let mut status = f::status::document(5, 5, Some(5));
-        status.brief.as_mut().unwrap().purposes = List::from_boxed(Box::new([w::StatusPurpose {
-            name: b"Larger type".as_slice().into(),
-            pieces: List::from_boxed(Box::new([chat.chip.task])),
-        }]));
-        status_document(&mut fixture, &status);
-
-        let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
-        let home::Progress::Purposes { rows, .. } = state else { panic!("expected purposes: {state:?}") };
-        let purpose = rows.get(0).unwrap();
-        assert_eq!(purpose.pieces.as_slice(), &[Box::<[u8]>::from(PROGRESS_CHAT_TITLE)]);
-        assert_eq!(purpose.shares, shares);
     }
+}
+
+#[test]
+fn progress_resolves_the_root_named_by_a_landing() {
+    const LANDED_WAY: u64 = 915;
+    const LANDED_WAY_TITLE: &[u8] = b"Appearance";
+    let (mut fixture, opening, label) = work_opening();
+    let mut panel = progress_changes(3);
+    let landing = panel.landed_default.get_mut(0).unwrap();
+    landing.work = Some(w::WorkLanding {
+        piece: w::ChangeFrom { task: LANDED_WAY, title: LANDED_WAY_TITLE.into() },
+        inside: None,
+    });
+    deliver_progress_lists(&mut fixture, &opening, label, true, None);
+    deliver_progress_changes(&mut fixture, &opening, &panel);
+    let roots = progress_roots(&panel, true);
+    work_list_at(&mut fixture, task_list_watch(&opening, wire::WORK_PART), Time::ZERO, roots.as_slice());
+    set_progress_purposes(&mut fixture, &[progress_purpose(b"Larger type", &[LANDED_WAY])]);
+
+    let rows = purpose_rows(&fixture, PROGRESS_WALL);
+    let purpose = rows.get(0).unwrap();
+    let [home::ProgressPiece::Ended(piece)] = purpose.pieces.as_slice() else { panic!("one ended piece") };
+    assert_eq!(
+        (piece.task, piece.title.as_ref(), piece.outcome),
+        (LANDED_WAY, LANDED_WAY_TITLE, pages::work::Outcome::Landed)
+    );
+    assert_eq!(purpose.shares, home::ProgressShares { done: 1, underway: 0, total: 1 });
 }
 
 #[test]
@@ -3259,7 +3219,7 @@ fn progress_without_purposes_keeps_three_pieces_and_the_rest() {
         assert_eq!(more, 2);
         assert_eq!(rows.len(), 3);
         for (row, title) in rows.iter().zip([PROGRESS_TITLES[0], PROGRESS_TITLES[2], PROGRESS_TITLES[1]]) {
-            assert_eq!(row.name.as_ref(), title);
+            assert_eq!(row.title.as_ref(), title);
         }
     }
 }
@@ -3287,68 +3247,144 @@ fn progress_starts_grouping_before_refresh_status_arrives() {
     assert_eq!(progress_at(&fixture, f::PROJECT, PROGRESS_WALL), home::Progress::BeingGrouped);
 }
 
+fn progress_purpose(name: &[u8], pieces: &[u64]) -> w::StatusPurpose {
+    w::StatusPurpose { name: name.into(), pieces: List::from_boxed(pieces.into()) }
+}
+
+fn set_progress_purposes(fixture: &mut Fixture, purposes: &[w::StatusPurpose]) {
+    let mut status = f::status::document(5, 5, Some(5));
+    status.previous = Some(101);
+    status.brief.as_mut().unwrap().purposes = List::from_boxed(purposes.into());
+    status_document(fixture, &status);
+}
+
+fn purpose_rows(fixture: &Fixture, at: Wall) -> List<home::ProgressPurpose> {
+    let made = progress_at(fixture, f::PROJECT, at);
+    let home::Progress::Purposes { rows, .. } = made else { panic!("expected purposes: {made:?}") };
+    rows
+}
+
 #[test]
 fn progress_counts_only_work_pieces_read_for_this_project() {
     let mut fixture = progress_project(3, true);
-    let mut status = f::status::document(5, 5, Some(5));
-    status.previous = Some(101);
-    let brief = status.brief.as_mut().unwrap();
-    brief.purposes = List::from_boxed(Box::new([
-        w::StatusPurpose {
-            name: b"Settings page".as_slice().into(),
-            pieces: List::from_boxed(Box::new([PROGRESS_MILESTONE, PROGRESS_UNKNOWN, PROGRESS_ACTIVE])),
-        },
-        w::StatusPurpose { name: b"Sign-in".as_slice().into(), pieces: List::from_boxed(Box::new([PROGRESS_DONE])) },
-        w::StatusPurpose {
-            name: b"Fixes".as_slice().into(),
-            pieces: List::from_boxed(Box::new([PROGRESS_LANDED, PROGRESS_QUEUED])),
-        },
-        w::StatusPurpose {
-            name: b"No pieces".as_slice().into(),
-            pieces: List::from_boxed(Box::new([PROGRESS_UNKNOWN])),
-        },
-    ]));
-    status_document(&mut fixture, &status);
-    let made = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
-    let home::Progress::Purposes { rows, .. } = made else { panic!("expected purposes: {made:?}") };
-    assert_eq!(
-        rows.as_slice(),
+    set_progress_purposes(
+        &mut fixture,
         &[
-            home::ProgressPurpose {
-                name: b"Settings page".as_slice().into(),
-                pieces: List::from_boxed(Box::new([
-                    b"Preferences".as_slice().into(),
-                    b"Settings links".as_slice().into()
-                ])),
-                shares: home::ProgressShares { done: 3, underway: 2, total: 6 },
-                goals_only: true
-            },
-            home::ProgressPurpose {
-                name: b"Sign-in".as_slice().into(),
-                pieces: List::from_boxed(Box::new([b"Sign-in flow".as_slice().into()])),
-                shares: home::ProgressShares { done: 1, underway: 0, total: 1 },
-                goals_only: true
-            },
-            home::ProgressPurpose {
-                name: b"Fixes".as_slice().into(),
-                pieces: List::from_boxed(Box::new([b"Fix fit".as_slice().into(), b"Fix font".as_slice().into()])),
-                shares: home::ProgressShares { done: 1, underway: 1, total: 2 },
-                goals_only: false
-            },
-            home::ProgressPurpose {
-                name: b"No pieces".as_slice().into(),
-                pieces: List::with_capacity(0),
-                shares: home::ProgressShares { done: 0, underway: 0, total: 0 },
-                goals_only: true
-            },
-        ]
+            progress_purpose(
+                b"Settings page",
+                &[PROGRESS_MILESTONE, PROGRESS_UNKNOWN, PROGRESS_ACTIVE, PROGRESS_ACTIVE],
+            ),
+            progress_purpose(b"Sign-in", &[PROGRESS_DONE]),
+            progress_purpose(b"Fixes", &[PROGRESS_LANDED, PROGRESS_QUEUED]),
+            progress_purpose(b"No pieces", &[PROGRESS_UNKNOWN]),
+        ],
     );
-    let old = Wall::from_nanos(PROGRESS_WALL.as_nanos() + Duration::from_secs(7 * 86_400).as_nanos() + 1);
-    let made = progress_at(&fixture, f::PROJECT, old);
-    let home::Progress::Purposes { rows, .. } = made else { panic!("expected purposes: {made:?}") };
-    let fixes = rows.get(2).unwrap();
-    assert_eq!(fixes.shares, home::ProgressShares { done: 0, underway: 1, total: 1 }, "expired landing is not counted");
+    let rows = purpose_rows(&fixture, PROGRESS_WALL);
+    for (purpose, (names, shares)) in rows.iter().zip([
+        (&[b"Preferences".as_slice(), b"Settings links"][..], home::ProgressShares { done: 3, underway: 2, total: 6 }),
+        (&[b"Sign-in flow".as_slice()][..], home::ProgressShares { done: 1, underway: 0, total: 1 }),
+        (&[b"Fix fit".as_slice(), b"Fix font"][..], home::ProgressShares { done: 1, underway: 1, total: 2 }),
+        (&[][..], home::ProgressShares { done: 0, underway: 0, total: 0 }),
+    ]) {
+        assert_eq!(usize::try_from(purpose.pieces.len()).unwrap(), names.len());
+        for (piece, title) in purpose.pieces.iter().zip(names) {
+            assert_eq!(piece.title(), *title);
+        }
+        assert_eq!(purpose.shares, shares);
+    }
+    assert_eq!(rows.len(), 4);
     assert_eq!(progress_at(&fixture, OTHER_PROJECT, PROGRESS_WALL), home::Progress::Unknown);
+}
+
+#[test]
+fn purpose_state_precedes_moving_without_reordering_the_tally() {
+    use WorkState::{Landing, Moving, NeedsYou, Waiting};
+    use home::{ProgressShares, PurposeState::InFlight, PurposeTally};
+    use pages::work::Outcome;
+    const READY: u64 = 846;
+    const WAITING: u64 = 847;
+    const ASKED: u64 = 848;
+    let (mut fixture, opening, label) = work_opening();
+    let panel = progress_changes(0);
+    deliver_progress_lists(&mut fixture, &opening, label, true, None);
+    deliver_progress_changes(&mut fixture, &opening, &panel);
+    let mut roots = progress_roots(&panel, true);
+    let mut ready = progress_goal(READY, b"Search");
+    let mut waiting = progress_goal(WAITING, b"Filters");
+    let mut asked = progress_goal(ASKED, b"Export");
+    for (line, closing) in [
+        (&mut ready, w::GoalClosing::Landing),
+        (&mut waiting, w::GoalClosing::None),
+        (&mut asked, w::GoalClosing::None),
+    ] {
+        work_goal(line, closing, None);
+        line.label = label.checked_sub(1).unwrap();
+    }
+    waiting.chip.phase = c::Phase::Waiting;
+    waiting.chip.details.phase =
+        c::ChipPhase::Waiting { dependencies: List::from_boxed(Box::new([READY])), more: false, holds: false };
+    for line in [ready, waiting, asked] {
+        roots.push(line).unwrap();
+    }
+    work_list_at(&mut fixture, task_list_watch(&opening, wire::WORK_PART), Time::ZERO, roots.as_slice());
+    let need =
+        f::inbox_entry(c::ObjectKey::Question { task: ASKED, message: 1 }, c::InboxGroup::Questions, f::PROJECT, 0);
+    deliver_needs(&mut fixture, List::from_boxed(Box::new([need])), ONE);
+    set_progress_purposes(
+        &mut fixture,
+        &[
+            progress_purpose(b"Settings page", &[PROGRESS_DONE, PROGRESS_ACTIVE, READY]),
+            progress_purpose(b"Filtering", &[PROGRESS_ACTIVE, WAITING]),
+            progress_purpose(b"Sign-in", &[PROGRESS_DONE]),
+            progress_purpose(b"Export", &[WAITING, READY, ASKED]),
+        ],
+    );
+    let rows = purpose_rows(&fixture, PROGRESS_WALL);
+    assert_eq!(rows.len(), 4);
+    for (row, (shares, state, tally)) in rows.iter().zip([
+        (
+            ProgressShares { done: 1, underway: 2, total: 3 },
+            InFlight(Landing),
+            &[
+                PurposeTally::InFlight(Landing, ONE),
+                PurposeTally::InFlight(Moving, ONE),
+                PurposeTally::Ended(Outcome::Landed, ONE),
+            ][..],
+        ),
+        (
+            ProgressShares { done: 0, underway: 1, total: 2 },
+            InFlight(Waiting),
+            &[PurposeTally::InFlight(Moving, ONE), PurposeTally::InFlight(Waiting, ONE)][..],
+        ),
+        (
+            ProgressShares { done: 1, underway: 0, total: 1 },
+            home::PurposeState::Landed,
+            &[PurposeTally::Ended(Outcome::Landed, ONE)][..],
+        ),
+        (
+            ProgressShares { done: 0, underway: 2, total: 3 },
+            InFlight(NeedsYou),
+            &[
+                PurposeTally::InFlight(NeedsYou, ONE),
+                PurposeTally::InFlight(Landing, ONE),
+                PurposeTally::InFlight(Waiting, ONE),
+            ][..],
+        ),
+    ]) {
+        assert_eq!(row.shares, shares);
+        assert_eq!(row.state, Some(state));
+        assert_eq!(row.tally.as_slice(), tally);
+    }
+}
+
+#[test]
+fn progress_drops_landings_outside_works_recent_window() {
+    let mut fixture = progress_project(3, true);
+    set_progress_purposes(&mut fixture, &[progress_purpose(b"Fixes", &[PROGRESS_LANDED, PROGRESS_QUEUED])]);
+    // The fixture's landing is at a UTC hour boundary; the 24th following hour excludes it.
+    let old = Wall::from_nanos(PROGRESS_WALL.as_nanos() + Duration::from_secs(86_400).as_nanos());
+    let rows = purpose_rows(&fixture, old);
+    assert_eq!(rows.get(0).unwrap().shares, home::ProgressShares { done: 0, underway: 1, total: 1 });
 }
 
 #[test]

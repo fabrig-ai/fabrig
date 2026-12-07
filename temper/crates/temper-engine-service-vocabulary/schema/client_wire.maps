@@ -435,6 +435,7 @@ record ChangesSigned = f::ChangesSigned { party = person, at via s::wall }
 record WorkLanding = f::WorkLanding
 record ChangesLanded = f::ChangesLanded { signed slice, at via s::wall }
 record StatusPurpose = f::Purpose { pieces slice }
+enum PointTone = f::PointTone
 record StatusBrief by hand
 record ProjectStatus = f::StatusView { last_landed via s::wall, previous via s::wall, last_main via s::wall, read via s::wall, recent_main via s::wall slice, writing_since via s::wall }
 record Queued { ahead slice }

@@ -221,7 +221,7 @@ fn a_chats_line_names_a_lone_goal_after_its_watch_answers() {
         }
     }
     let watch = delegate_watch.expect("lone delegate watch");
-    for (answered, expected) in [(false, b"waiting on 1".as_slice()), (true, b"waiting on a goal")] {
+    for (answered, expected) in [(false, b"waiting on a delegate".as_slice()), (true, b"waiting on a goal")] {
         if answered {
             fixtures::chats::deliver_live(
                 &mut page.root,
