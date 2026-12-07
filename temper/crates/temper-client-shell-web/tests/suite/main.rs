@@ -122,6 +122,12 @@ fn programmatic_page_targets_do_not_draw_control_focus_rings() {
         css.split_once("#app :is(main, h1)[tabindex=\"-1\"]:focus {").expect("page focus targets have their own rule");
     let (rule, _) = rule.split_once('}').expect("focus declarations");
     assert!(rule.contains("outline: none;"), "page focus target: {rule}");
+    let (_, focus) = css.split_once("/* Browser focus (").expect("shared browser focus rules");
+    let (ring_targets, _) = focus.split_once('{').expect("ring's selector list");
+    assert!(
+        ring_targets.contains(r#"[tabindex="-1"]:not([role=menuitem], [role=treeitem])"#),
+        "opening dialogs and other programmatic targets are excluded, but arrow-key stops aren't"
+    );
 }
 
 #[test]

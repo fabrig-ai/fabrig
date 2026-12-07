@@ -19,10 +19,11 @@ fn escape_alone_replaces_the_visible_cancel() {
     assert!(rule(".temper-project-rename-form > [aria-keyshortcuts=Escape]").contains("display: none;"));
 }
 #[test]
-fn the_rename_field_fills_its_row_and_keeps_its_ring() {
+fn the_rename_field_fills_its_row_with_a_box_for_shared_focus() {
     let field = rule(".temper-project-rename-form > input");
     assert!(field.contains("flex: 1;"));
     assert!(field.contains("min-height: 34px;"));
+    assert!(field.contains("border: 1px solid"));
     assert!(!field.contains("outline"));
     assert!(!SHEET.contains(".temper-project-rename-form input {"));
     assert!(!SHEET.contains(".temper-project-rename-form button {"));
@@ -33,8 +34,8 @@ fn the_rename_field_fills_its_row_and_keeps_its_ring() {
     assert!(!after.contains(".temper-project-rename-form"));
 }
 #[test]
-fn the_home_sheet_rings_controls_without_ringing_focus_targets() {
-    assert!(SHEET.contains(".temper-welcome-sheet :focus-visible:not([tabindex=\"-1\"])"));
+fn the_home_sheet_leaves_focus_styling_to_the_shared_rules() {
+    assert!(!SHEET.lines().any(|line| line.contains(".temper-welcome-sheet") && line.contains(":focus")));
 }
 #[test]
 fn scrolling_panes_contain_their_hidden_absolute_parts() {
