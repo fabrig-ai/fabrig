@@ -1,5 +1,14 @@
 //! Project funding names the ceiling and its remedy (jig/docs/design/domain/authority.md, 6).
-use super::{Text, c};
+use super::{Parts, Text, c};
+use crate::jig::{
+    argv,
+    call::{Call, Project, Value, Values},
+    render::ShellCall,
+    rows,
+    table::Tool,
+};
+use alloc::boxed::Box;
+use skein_lib::bytes::concat;
 
 pub(super) fn text(
     project: u32,
@@ -7,6 +16,7 @@ pub(super) fn text(
     dimension: c::CeilingDimension,
     value: Option<u64>,
     application: &[u8],
+    parts: Option<&dyn Parts>,
     out: &mut Text,
 ) {
     out.put(b"project fund: ");
@@ -29,18 +39,11 @@ pub(super) fn text(
             }
             c::CeilingHolder::Policy => {
                 out.put(b"; fund the project first: ");
-                out.put(application);
-                out.put(b" ctl project fund ");
-                out.number(u64::from(project));
-                out.put(b" AMOUNT");
+                fund(project, None, application, parts, out);
             }
             c::CeilingHolder::Role(role) => {
                 out.put(b"; lower the role first: ");
-                out.put(application);
-                out.put(b" ctl project fund ");
-                out.number(u64::from(project));
-                out.put(b" AMOUNT --role ");
-                out.number(u64::from(role));
+                fund(project, Some(role), application, parts, out);
             }
         }
         return;
@@ -74,11 +77,41 @@ pub(super) fn text(
         }
         c::CeilingHolder::Policy | c::CeilingHolder::Role(_) => {
             out.put(b"; read the policy with ");
-            out.put(application);
-            out.put(b" ctl settings show, and narrow the role or raise the project's policy");
+            let call = Call { tool: rows::SETTINGS_AT, form: 0, values: Box::default(), key: None };
+            print(call, &rows::SETTINGS, application, parts, out);
+            out.put(b", and narrow the role or raise the project's policy");
         }
     }
 }
+fn fund(project: u32, role: Option<u32>, application: &[u8], parts: Option<&dyn Parts>, out: &mut Text) {
+    let role = match role {
+        Some(role) => Some(Values::One(Value::Number(u64::from(role)))),
+        None => None,
+    };
+    let call = Call {
+        tool: rows::PROJECT_FUND_AT,
+        form: 0,
+        values: Box::new([
+            Some(Values::One(Value::Project(Project::Number(project)))),
+            Some(Values::One(Value::Placeholder(b"AMOUNT"))),
+            role,
+        ]),
+        key: None,
+    };
+    print(call, &rows::PROJECT_FUND, application, parts, out);
+}
+
+fn print(mut call: Call, row: &Tool, application: &[u8], parts: Option<&dyn Parts>, out: &mut Text) {
+    let prefix = concat(&[application, b" ctl "]);
+    if let Some(parts) = parts {
+        out.put(&parts.print_call(&call, &prefix, ShellCall::Text));
+    } else {
+        // Callers of the standalone outcome renderer have no host parts and use shell spelling.
+        call.tool = 0;
+        out.put(&argv::shell_call(&[row], &call, &prefix, ShellCall::Text));
+    }
+}
+
 fn scalar(value: Option<u64>, dimension: c::CeilingDimension, out: &mut Text) {
     if let Some(value) = value {
         out.put(b", ");

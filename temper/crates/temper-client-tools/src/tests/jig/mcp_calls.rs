@@ -41,9 +41,10 @@ fn a_cut_task_page_prints_the_same_mcp_read_in_both_forms() {
 
 #[test]
 fn a_limited_task_activity_offers_an_unlimited_mcp_read() {
-    for (json, expected) in [
-        (false, br#"read with: read {"tool":"task activity","arguments":{"task":41}}"#.as_slice()),
-        (true, br#""read_on":"read {\"tool\":\"task activity\",\"arguments\":{\"task\":41}}""#.as_slice()),
+    const JSON_CALLS: usize = 3; // Activity read-on, plus the task's specification and instructions in text_reads.
+    for (json, expected, calls) in [
+        (false, br#"read with: read {"tool":"task activity","arguments":{"task":41}}"#.as_slice(), ONE_CALL),
+        (true, br#""read_on":"read {\"tool\":\"task activity\",\"arguments\":{\"task\":41}}""#.as_slice(), JSON_CALLS),
     ] {
         let argv = f::extended(f::LIMITED_TASK_CALL, if json { &["--json"] } else { &[] });
         let (mut root, call) = f::read_call_with_style(argv.as_slice(), CallStyle::Mcp);
@@ -51,7 +52,7 @@ fn a_limited_task_activity_offers_an_unlimited_mcp_read() {
         root.serve(call, f::activity_words());
         let answer = root.answer(call).expect("task and activity answered");
         assert!(f::has(&answer, expected), "{answer:?}");
-        assert_printed_calls(&answer.stdout, ONE_CALL);
+        assert_printed_calls(&answer.stdout, calls);
     }
 }
 

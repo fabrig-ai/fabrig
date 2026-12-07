@@ -1,6 +1,10 @@
 //! Bounded job output pages (client/ctl/tools-reads.md, 1).
-use super::{Limits, Printed, Text, document};
-use crate::jig::{FileEnd, call::Value};
+use super::{Limits, Parts, Printed, ShellCall, Text, document};
+use crate::jig::{
+    FileEnd,
+    call::{Call, Value, Values},
+    rows,
+};
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,
@@ -19,7 +23,7 @@ pub(crate) struct Page {
     live: bool,
     presence: Presence,
     more: bool,
-    read_on: Option<Box<[u8]>>,
+    read_on: Option<Call>,
     processes: List<c::OutputProcess>,
     running: Option<c::TurnName>,
     sections: List<Section>,
@@ -144,14 +148,24 @@ impl Page {
     }
 
     pub(crate) fn resume(&mut self, name: c::TurnName, cursor: Option<&c::Cursor>, at: u64) {
-        let mut measure = Text::measure();
-        read_on(self.task, name, cursor, at, &mut measure);
-        let mut out = Text::writing_exact(measure);
-        read_on(self.task, name, cursor, at, &mut out);
-        self.read_on = Some(out.finish());
+        let after = match cursor {
+            Some(cursor) => Some(Values::One(Value::Cursor(cursor.value.bytes().into()))),
+            None => None,
+        };
+        self.read_on = Some(Call {
+            tool: rows::TASK_OUTPUT_AT,
+            form: 0,
+            values: Box::new([
+                Some(Values::One(Value::Number(self.task))),
+                Some(Values::One(Value::Turn(name))),
+                after,
+                Some(Values::One(Value::Number(at))),
+            ]),
+            key: None,
+        });
     }
 
-    pub(crate) fn text(&self, out: &mut Text) {
+    pub(crate) fn text(&self, parts: &dyn Parts, out: &mut Text) {
         for place in &self.processes {
             process_text(place, self.running, out);
         }
@@ -171,14 +185,14 @@ impl Page {
         }
         if let Some(call) = &self.read_on {
             out.put(b"read on with: ");
-            out.put(call);
+            out.put(&parts.print_call(call, b"", ShellCall::Text));
             out.put(b"\n");
         } else {
             out.put(b"no more\n");
         }
     }
 
-    pub(crate) fn encode(&self, out: &mut Encoder) {
+    pub(crate) fn encode(&self, parts: &dyn Parts, out: &mut Encoder) {
         out.object_start();
         out.key(b"task");
         out.unsigned(self.task);
@@ -198,7 +212,7 @@ impl Page {
         out.boolean(self.presence == Presence::Dropped);
         out.key(b"read_on");
         if let Some(call) = &self.read_on {
-            out.string(call);
+            out.string(&parts.print_call(call, b"", ShellCall::Text));
         } else {
             out.null();
         }
@@ -206,21 +220,21 @@ impl Page {
     }
 }
 
-pub(crate) fn print(page: &Page, base: Option<Printed>, json: bool, limits: &Limits) -> Printed {
+pub(crate) fn print(page: &Page, base: Option<Printed>, json: bool, limits: &Limits, parts: &dyn Parts) -> Printed {
     let stdout = if json {
         let bounds = JsonLimits { depth: 12, length: u32::try_from(limits.result_bytes).expect("result bound fits") };
         let mut measure = Encoder::measure(&bounds);
-        page.encode(&mut measure);
+        page.encode(parts, &mut measure);
         let Ok(size) = measure.measured() else { return super::failure(b"result limit", json, 1) };
         let mut out = Encoder::write(size, &bounds);
-        page.encode(&mut out);
+        page.encode(parts, &mut out);
         out.finish()
     } else {
         let mut measure = Text::measure();
         if let Some(base) = &base {
             measure.put(&base.stdout);
         }
-        page.text(&mut measure);
+        page.text(parts, &mut measure);
         if measure.written() > skein_lib::usize_of(limits.text) {
             return super::failure(b"result limit", json, 1);
         }
@@ -228,7 +242,7 @@ pub(crate) fn print(page: &Page, base: Option<Printed>, json: bool, limits: &Lim
         if let Some(base) = &base {
             out.put(&base.stdout);
         }
-        page.text(&mut out);
+        page.text(parts, &mut out);
         out.finish()
     };
     Printed { file: FileEnd::Keep, status: 0, stdout, stderr: Box::default() }
@@ -397,25 +411,6 @@ fn duration(started: Wall, ended: Wall, out: &mut Text) {
         out.number(seconds.rem_euclid(60));
         out.put(b" s");
     }
-}
-
-fn read_on(task: u64, name: c::TurnName, cursor: Option<&c::Cursor>, at: u64, out: &mut Text) {
-    out.put(b"task output ");
-    out.number(task);
-    out.put(b" --process ");
-    process_name(name, out);
-    if let Some(cursor) = cursor {
-        out.put(b" --after ");
-        let hex = crate::jig::argv::value::encode(
-            &[],
-            crate::jig::table::Kind::Cursor,
-            &Value::Cursor(cursor.value.bytes().into()),
-        )
-        .expect("bounded cursor hexadecimal");
-        out.put(&hex);
-    }
-    out.put(b" --from ");
-    out.number(at);
 }
 
 fn process_json(place: &c::OutputProcess, out: &mut Encoder) {

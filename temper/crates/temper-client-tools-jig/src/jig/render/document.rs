@@ -226,7 +226,7 @@ fn text(
             vocabulary.task_next(task, out);
         }
         Document::ReadSet(reading, me, wall) => read_sets::text(reading, *me, book, limits, vocabulary, *wall, out),
-        Document::SizedTurn { task, name, bytes } => super::turn::sized(*task, *name, *bytes, true, out),
+        Document::SizedTurn { task, name, bytes } => super::turn::sized(*task, *name, *bytes, true, vocabulary, out),
     }
     match document {
         Document::Me(me) => subjects::text_digest(b"me", &super::Part::Me(me), limits, out),
@@ -426,7 +426,7 @@ fn task_with_specification(
 ) {
     task_heading(task, me, book, vocabulary, out);
     out.put(b"\nasked: ");
-    super::task_source::asked(task, source, out);
+    super::task_source::asked(task, source, vocabulary, out);
     out.put(b"\nrequester: ");
     requester(task.requester, me, out);
     out.put(b" \xc2\xb7 spent ");
@@ -445,7 +445,7 @@ fn task_with_specification(
     if let Some(instructions) = &task.instructions {
         instruction_words::text(instructions, out);
     }
-    super::task_source::summary(task, out);
+    super::task_source::summary(task, vocabulary, out);
     task_settings::text(task.settings.as_ref(), out);
     dependencies::text(task, me, book, out);
     llm::text_choice(task.llm.as_ref(), out);
@@ -708,12 +708,12 @@ fn encode(
     match document {
         Document::Wait(wait) => waiting::encode(wait, limits, vocabulary, out),
         Document::Accounts(value) => accounts::encode(*value, limits, true, out),
-        Document::Me(me) => subjects::encode_as(&super::Part::Me(me), limits, digest, out),
+        Document::Me(me) => subjects::encode_as(&super::Part::Me(me), limits, digest, Some(vocabulary), out),
         Document::Budgets(budgets) => super::budgets_json(*budgets, out),
-        Document::Task(task, _) => subjects::encode_as(&super::Part::Task(task), limits, digest, out),
+        Document::Task(task, _) => subjects::encode_as(&super::Part::Task(task), limits, digest, Some(vocabulary), out),
         Document::EndedTask(task, result, _) => {
             cut.digest = digest;
-            tasks::encode_ended_task(task, result, out, &mut cut);
+            tasks::encode_ended_task(task, result, out, &mut cut, vocabulary);
         }
         Document::TaskRead(reading, _) => {
             if let Some(person) = &reading.person {
@@ -726,7 +726,7 @@ fn encode(
             match result {
                 Some(result) => {
                     cut.digest = digest;
-                    tasks::encode_ended_task(task, result, out, &mut cut);
+                    tasks::encode_ended_task(task, result, out, &mut cut, vocabulary);
                 }
                 None => subjects::task_read(
                     task,

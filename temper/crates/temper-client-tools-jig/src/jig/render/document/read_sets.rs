@@ -40,7 +40,7 @@ pub(super) fn text(
         }
         match page {
             Readout::Jig(c::ReadResult::Value(c::ReadValue::TaskText(page))) => {
-                super::super::task_source::text(page, limits, out);
+                super::super::task_source::text(page, limits, vocabulary, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Project(project))) => {
                 super::projects::text(project, call, me, limits, vocabulary, out);
@@ -92,7 +92,7 @@ pub(super) fn text(
                 super::super::activity::page(page, call, limits, vocabulary, out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Turn(turn))) => {
-                super::super::turn::text(turn.task, turn.name, &turn.turn, call, limits, out);
+                super::super::turn::text(turn.task, turn.name, &turn.turn, call, limits, vocabulary, out);
             }
 
             Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => {
@@ -227,11 +227,8 @@ pub(super) fn encode(
                 super::proposal::encode_history(value, out, budget);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Ended(value))) => {
-                let details = match &reading.task_details {
-                    Some(page) => Some((vocabulary, crate::jig::render::TaskDetails::Read(page))),
-                    None => None,
-                };
-                encode_ended(value, compound, limits, details, out, budget);
+                let details = crate::jig::render::TaskDetails::from_read(reading.task_details.as_ref());
+                encode_ended(value, compound, limits, vocabulary, details, out, budget);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(page))) => {
                 encode_tasks(reading, page, limits, out, budget);
@@ -262,7 +259,7 @@ pub(super) fn encode(
     encode_documents(reading, limits, compound, out);
     if call.tool == crate::jig::rows::CHAT_AT {
         let task = crate::jig::call::number(call, 0).expect("chat task");
-        super::super::task_source::asked_json(task, reading.chat_asked(), budget.room.min(asked_room), out);
+        super::super::task_source::asked_json(task, reading.chat_asked(), budget.room.min(asked_room), vocabulary, out);
     }
     if reading.called.call.tool == 1 {
         super::question::encode(reading, out);
@@ -275,7 +272,7 @@ pub(super) fn encode(
     }
     if let Some(output) = reading.output_page() {
         out.key(b"output");
-        output.encode(out);
+        output.encode(vocabulary, out);
     }
     if compound {
         out.object_end();
@@ -335,7 +332,7 @@ fn encode_tasks(reading: &Reading, page: &c::TaskPage, limits: &Limits, out: &mu
 
 fn encode_turn(reading: &Reading, turn: &c::ArchivedTurn, limits: &Limits, out: &mut Encoder, budget: &mut Cut) {
     budget.turn = Some(super::turn_window::Window::new(&reading.called.call, turn.task, turn.name, limits.part));
-    super::encode_archived_turn(turn, out, budget);
+    super::encode_archived_turn(turn, reading.parts, out, budget);
     budget.turn = None;
 }
 
@@ -343,7 +340,8 @@ fn encode_ended(
     value: &c::Ended,
     compound: bool,
     limits: &Limits,
-    details: Option<(&dyn crate::jig::render::Parts, crate::jig::render::TaskDetails<'_>)>,
+    parts: &dyn crate::jig::render::Parts,
+    details: Option<crate::jig::render::TaskDetails<'_>>,
     out: &mut Encoder,
     budget: &mut Cut,
 ) {
@@ -352,5 +350,5 @@ fn encode_ended(
         out.key(b"task");
     }
     budget.digest = Some(crate::jig::digest::part(&super::super::Part::Task(task), limits));
-    super::tasks::encode_ended_task_with_details(task, result, out, budget, details);
+    super::tasks::encode_ended_task_with_details(task, result, out, budget, parts, details);
 }

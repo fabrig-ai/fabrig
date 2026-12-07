@@ -29,13 +29,19 @@ pub(super) fn encode(wait: &Waiting<'_>, limits: &Limits, vocabulary: &dyn Parts
                 subject: true,
                 digest: wait.digest,
             };
-            super::tasks::encode_ended_task(task, wait.result.expect("ended task result"), out, &mut cut);
+            super::tasks::encode_ended_task(task, wait.result.expect("ended task result"), out, &mut cut, vocabulary);
         }
         Some(c::Delivery::Task(task)) if let Some(details) = wait.details => {
             super::subjects::task_read(task, limits, wait.digest, vocabulary, Some(TaskDetails::Watched(details)), out);
         }
         Some(delivery) => {
-            super::subjects::encode_as(&Part::delivery(delivery).expect("subject form"), limits, wait.digest, out);
+            super::subjects::encode_as(
+                &Part::delivery(delivery).expect("subject form"),
+                limits,
+                wait.digest,
+                Some(vocabulary),
+                out,
+            );
         }
         None => out.null(),
     }

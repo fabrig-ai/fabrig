@@ -1,6 +1,6 @@
 //! The common subject form uses the same field encoders as ordinary reads.
 use super::{Cut, Limits};
-use crate::jig::render::Part;
+use crate::jig::render::{Part, Parts};
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::Wall;
@@ -19,21 +19,23 @@ pub fn encode(part: &Part<'_>, limits: &Limits, printed: bool, out: &mut Encoder
     if printed {
         digest = Some(crate::jig::digest::part(part, limits));
     }
-    encode_as(part, limits, digest, out);
+    encode_as(part, limits, digest, None, out);
 }
 pub(crate) fn encode_as(
     part: &Part<'_>,
     limits: &Limits,
     digest: Option<crate::jig::digest::Digest>,
+    parts: Option<&dyn Parts>,
     out: &mut Encoder,
 ) {
-    encode_at(part, limits, digest, None, out);
+    encode_at(part, limits, digest, None, parts, out);
 }
 fn encode_at(
     part: &Part<'_>,
     limits: &Limits,
     digest: Option<crate::jig::digest::Digest>,
     wall: Option<Wall>,
+    parts: Option<&dyn Parts>,
     out: &mut Encoder,
 ) {
     let mut cut =
@@ -46,7 +48,7 @@ fn encode_at(
             super::workers::encode(value, out);
             super::subject_end(digest, out);
         }
-        Part::Task(value) => super::encode_task(value, out, &mut cut),
+        Part::Task(value) => super::encode_task(value, out, &mut cut, parts),
 
         Part::Tree(value) => super::encode_owner_tree(value, out, &mut cut),
 
@@ -61,17 +63,13 @@ pub(super) fn task_read(
     task: &jig_client::contract::Task,
     limits: &Limits,
     digest: Option<crate::jig::digest::Digest>,
-    vocabulary: &dyn crate::jig::render::Parts,
+    vocabulary: &dyn Parts,
     page: Option<crate::jig::render::TaskDetails<'_>>,
     out: &mut Encoder,
 ) {
     let mut cut =
         Cut { room: usize::try_from(limits.text).expect("text fits"), left: 0, turn: None, subject: true, digest };
-    let details = match page {
-        Some(page) => Some((vocabulary, page)),
-        None => None,
-    };
-    super::tasks::encode_task_with_details(task, out, &mut cut, details);
+    super::tasks::encode_task_with_details(task, out, &mut cut, Some(vocabulary), page);
 }
 fn rows(part: &Part<'_>, limits: &Limits, wall: Option<Wall>, out: &mut Encoder, cut: &mut Cut) {
     let most = usize::try_from(limits.rows).expect("rows fit");
@@ -171,7 +169,7 @@ pub(crate) fn encode_inbox_read(
     let displayed = Part::read(&displayed).expect("inbox form");
     out.object_start();
     out.key(b"inbox");
-    encode_at(&displayed, limits, Some(digest), Some(wall), out);
+    encode_at(&displayed, limits, Some(digest), Some(wall), Some(reading.parts), out);
     super::question::encode(reading, out);
     reading.parts.inbox_offers_json(&reading.inbox, out);
     out.key(b"read_on");

@@ -14,15 +14,15 @@ pub(super) fn page(page: &c::ActivityPage, call: &Call, limits: &Limits, parts: 
     let task = crate::jig::call::number(call, 0).expect("activity task");
     if call.tool == crate::jig::rows::ACTIVITY_AT {
         out.put(b"brief: ");
-        task_source::call(task, c::TaskTextField::Specification, 0, out);
+        out.put(&task_source::read_on(task, c::TaskTextField::Specification, 0, Some(parts)));
         out.put(b"\ninstructions: ");
-        task_source::call(task, c::TaskTextField::Instructions, 0, out);
+        out.put(&task_source::read_on(task, c::TaskTextField::Instructions, 0, Some(parts)));
         out.put(b"\n");
     }
     let rows = lists::activity_limit(call, limits.rows);
     let first = page.rows.len().saturating_sub(rows);
     for row in page.rows.as_slice().iter().skip(usize::try_from(first).expect("rows fit")) {
-        line(row, task, call, limits, out);
+        line(row, task, call, limits, parts, out);
     }
     match read_on(page, call, limits.rows, parts) {
         Some(next) => {
@@ -66,9 +66,9 @@ fn replay(call: &Call, parts: &dyn Parts) -> Box<[u8]> {
     parts.print_call(&call, b"", ShellCall::Text)
 }
 
-fn line(row: &c::DecodedActivityLine, task: u64, call: &Call, limits: &Limits, out: &mut Text) {
+fn line(row: &c::DecodedActivityLine, task: u64, call: &Call, limits: &Limits, parts: &dyn Parts, out: &mut Text) {
     match &row.decoded {
-        Some(value) => turn::text(task, value.name, &value.turn, call, limits, out),
+        Some(value) => turn::text(task, value.name, &value.turn, call, limits, parts, out),
         None => owner(&row.source, out),
     }
 }
@@ -234,7 +234,7 @@ pub(super) fn chat(
             chat_lines(thread, call, limits, parts, &mut room);
         }
         out.put(b"asked: ");
-        task_source::asked_text(thread.task, asked, room.room(), out);
+        task_source::asked_text(thread.task, asked, room.room(), parts, out);
         out.put(b"\n");
     }
     chat_lines(thread, call, limits, parts, out);
@@ -245,10 +245,10 @@ fn chat_lines(thread: &Thread, call: &Call, limits: &Limits, parts: &dyn Parts, 
     for entry in thread.lines().into_boxed() {
         match entry {
             Line::Turn { name, turn: value, .. } => {
-                turn::text(thread.task, name, &c::TurnRead::Decoded(value.clone()), call, limits, out);
+                turn::text(thread.task, name, &c::TurnRead::Decoded(value.clone()), call, limits, parts, out);
             }
             Line::Undecoded { name, why, .. } => {
-                turn::text(thread.task, name, &c::TurnRead::Undecodable { why }, call, limits, out);
+                turn::text(thread.task, name, &c::TurnRead::Undecodable { why }, call, limits, parts, out);
             }
             Line::Words { by, words, .. } => {
                 if let Some(by) = by {
@@ -266,7 +266,7 @@ fn chat_lines(thread: &Thread, call: &Call, limits: &Limits, parts: &dyn Parts, 
                 out.put(b"\n");
             }
 
-            Line::Activity { line: row } => line(row, thread.task, call, limits, out),
+            Line::Activity { line: row } => line(row, thread.task, call, limits, parts, out),
         }
     }
     for part in thread.parts(limits.rows, thread.live.as_slice()).into_boxed() {

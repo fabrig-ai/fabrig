@@ -659,7 +659,7 @@ pub(crate) fn reads(
         let Some(Readout::Jig(ReadResult::Value(ReadValue::Notes(page)))) = reading.pages.get(&1) else {
             unreachable!("validated notes page")
         };
-        return notes::print(page, &reading.called.call, reading.called.json, limits);
+        return notes::print(page, &reading.called.call, reading.called.json, limits, reading.parts);
     }
     if reading.called.call.tool == crate::jig::rows::TASK_RUNS_AT {
         let Some(Readout::Jig(ReadResult::Value(ReadValue::History(page)))) = reading.pages.get(&1) else {

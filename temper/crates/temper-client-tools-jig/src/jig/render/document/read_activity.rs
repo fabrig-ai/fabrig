@@ -51,12 +51,18 @@ pub(super) fn page_window(call: &Call, limits: &Limits, thinking: Option<Thinkin
     Window::new(call, task, c::TurnName { attempt: 0, number: 0 }, limits.part).with_thinking(thinking)
 }
 
-pub(super) fn encode_activity(value: &jig_client::contract::DecodedActivityLine, out: &mut Encoder, budget: &mut Cut) {
-    encode_activity_owner(&value.source, value.decoded.as_ref(), out, budget);
+pub(super) fn encode_activity(
+    value: &jig_client::contract::DecodedActivityLine,
+    parts: &dyn Parts,
+    out: &mut Encoder,
+    budget: &mut Cut,
+) {
+    encode_activity_owner(&value.source, value.decoded.as_ref(), parts, out, budget);
 }
 
 pub(super) fn encode_activity_line(
     value: &jig_client::contract::DecodedActivityLine,
+    parts: &dyn Parts,
     out: &mut Encoder,
     budget: &mut Cut,
 ) {
@@ -66,7 +72,7 @@ pub(super) fn encode_activity_line(
     out.key(b"at");
     out.unsigned(value.source.at.as_nanos());
     out.key(b"event");
-    encode_activity(value, out, budget);
+    encode_activity(value, parts, out, budget);
     out.object_end();
 }
 
@@ -87,7 +93,7 @@ pub(super) fn encode_page(
     out.array_start();
     let first = value.rows.len().saturating_sub(rows);
     for item_1 in value.rows.as_slice().iter().skip(usize::try_from(first).expect("rows fit")) {
-        encode_activity_line(item_1, out, budget);
+        encode_activity_line(item_1, parts, out, budget);
     }
     out.array_end();
     out.key(b"before");
@@ -112,7 +118,12 @@ pub(super) fn encode_page(
     out.object_end();
 }
 
-pub(super) fn encode_archived_turn(value: &jig_client::contract::ArchivedTurn, out: &mut Encoder, budget: &mut Cut) {
+pub(super) fn encode_archived_turn(
+    value: &jig_client::contract::ArchivedTurn,
+    parts: &dyn Parts,
+    out: &mut Encoder,
+    budget: &mut Cut,
+) {
     out.object_start();
     out.key(b"task");
     out.unsigned(value.task);
@@ -133,13 +144,14 @@ pub(super) fn encode_archived_turn(value: &jig_client::contract::ArchivedTurn, o
     if let Some(window) = &mut budget.turn {
         window.reset(value.name);
     }
-    super::encode_turn_read(&value.turn, out, budget);
+    super::encode_turn_read(&value.turn, parts, out, budget);
     out.object_end();
 }
 
 fn encode_activity_owner(
     source: &jig_client::contract::ActivityLine,
     decoded: Option<&jig_client::contract::ArchivedTurn>,
+    parts: &dyn Parts,
     out: &mut Encoder,
     budget: &mut Cut,
 ) {
@@ -151,7 +163,7 @@ fn encode_activity_owner(
     out.key(b"decoded");
     match decoded {
         Some(item_1) => {
-            encode_archived_turn(item_1, out, budget);
+            encode_archived_turn(item_1, parts, out, budget);
         }
         None => out.null(),
     }

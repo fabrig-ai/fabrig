@@ -1,5 +1,5 @@
 //! Durable answers use the same operation words before and after a restart (client/ctl/results.md, 1).
-use super::{Text, acts, document};
+use super::{Parts, Text, acts, document};
 use crate::jig::{Limits, runner::Printed};
 use alloc::boxed::Box;
 use jig_client::{Answered, Ask, Outcome, contract as c};
@@ -285,6 +285,25 @@ fn funding_project(ask: &Ask) -> Option<u32> {
         None
     }
 }
+#[derive(Clone, Copy)]
+enum Format<'a> {
+    Shell(&'a [u8]),
+    Host(&'a dyn Parts),
+}
+impl Format<'_> {
+    fn prefix(&self) -> &[u8] {
+        match self {
+            Self::Shell(prefix) => prefix,
+            Self::Host(parts) => parts.diagnostic_prefix(),
+        }
+    }
+    fn parts(&self) -> Option<&dyn Parts> {
+        match self {
+            Self::Shell(_) => None,
+            Self::Host(parts) => Some(*parts),
+        }
+    }
+}
 #[must_use]
 pub fn print(
     operation: &Operation,
@@ -294,8 +313,28 @@ pub fn print(
     limits: &Limits,
     prefix: &[u8],
 ) -> Printed {
+    print_in(operation, outcome, json, me, limits, Format::Shell(prefix))
+}
+pub(crate) fn print_with_parts(
+    operation: &Operation,
+    outcome: &Outcome,
+    json: bool,
+    me: Option<&c::Me>,
+    limits: &Limits,
+    parts: &dyn Parts,
+) -> Printed {
+    print_in(operation, outcome, json, me, limits, Format::Host(parts))
+}
+fn print_in(
+    operation: &Operation,
+    outcome: &Outcome,
+    json: bool,
+    me: Option<&c::Me>,
+    limits: &Limits,
+    format: Format<'_>,
+) -> Printed {
     let status = match outcome {
-        Outcome::Full { held, room_at } => return super::answers_full(prefix, *held, *room_at),
+        Outcome::Full { held, room_at } => return super::answers_full(format.prefix(), *held, *room_at),
         Outcome::Answered(Answered::Jig(c::Answer::Done(_))) => 0,
         Outcome::Answered(Answered::Jig(c::Answer::Refused { .. })) => 2,
         Outcome::NotKept
@@ -307,7 +346,7 @@ pub fn print(
         | Outcome::Unsent
         | Outcome::Lost => 1,
     };
-    let bytes = bytes(operation, outcome, json, me, limits, false, prefix);
+    let bytes = bytes(operation, outcome, json, me, limits, false, format);
     if status == 0 {
         Printed { file: crate::jig::FileEnd::Keep, status, stdout: bytes, stderr: Box::default() }
     } else {
@@ -323,7 +362,17 @@ pub fn kept(
     limits: &Limits,
     prefix: &[u8],
 ) -> Box<[u8]> {
-    bytes(operation, outcome, json, me, limits, true, prefix)
+    bytes(operation, outcome, json, me, limits, true, Format::Shell(prefix))
+}
+pub(crate) fn kept_with_parts(
+    operation: &Operation,
+    outcome: &Outcome,
+    json: bool,
+    me: Option<&c::Me>,
+    limits: &Limits,
+    parts: &dyn Parts,
+) -> Box<[u8]> {
+    bytes(operation, outcome, json, me, limits, true, Format::Host(parts))
 }
 fn bytes(
     operation: &Operation,
@@ -332,10 +381,10 @@ fn bytes(
     me: Option<&c::Me>,
     limits: &Limits,
     kept: bool,
-    prefix: &[u8],
+    format: Format<'_>,
 ) -> Box<[u8]> {
     if let Outcome::Full { held, room_at } = outcome {
-        return super::answers_full(prefix, *held, *room_at).stderr;
+        return super::answers_full(format.prefix(), *held, *room_at).stderr;
     }
     if json {
         let bounds = skein_json::writer::Limits {
@@ -351,9 +400,9 @@ fn bytes(
         if kept { newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        text(operation, outcome, me, limits, kept, prefix, &mut measure);
+        text(operation, outcome, me, limits, kept, format, &mut measure);
         let mut write = Text::writing_exact(measure);
-        text(operation, outcome, me, limits, kept, prefix, &mut write);
+        text(operation, outcome, me, limits, kept, format, &mut write);
         write.finish()
     }
 }
@@ -382,7 +431,7 @@ fn text(
     me: Option<&c::Me>,
     limits: &Limits,
     kept: bool,
-    prefix: &[u8],
+    format: Format<'_>,
     out: &mut Text,
 ) {
     if kept {
@@ -476,7 +525,7 @@ fn text(
                 out.put(b"; chat not closed: ");
                 acts::refusal(refusal, &document::phrasebook(limits.text), out);
             } else {
-                refused_text(operation, refusal, me, limits, prefix, out);
+                refused_text(operation, refusal, me, limits, format, out);
             }
         }
     }
@@ -1161,9 +1210,10 @@ fn refused_text(
     refusal: &c::Refusal,
     me: Option<&c::Me>,
     limits: &Limits,
-    prefix: &[u8],
+    format: Format<'_>,
     out: &mut Text,
 ) {
+    let prefix = format.prefix();
     if worker_refusal(operation, refusal, out) || reissue_refusal(operation, refusal, prefix, out) {
         return;
     }
@@ -1218,7 +1268,7 @@ fn refused_text(
         (operation.project, refusal)
         && operation.word == b"project fund"
     {
-        ceiling::text(project, *holder, *dimension, *value, limits.application, out);
+        ceiling::text(project, *holder, *dimension, *value, limits.application, format.parts(), out);
         return;
     }
     if let (Some(project), c::Refusal::Authority { lacking: c::Lacking::Budget { needed, left }, .. }) =

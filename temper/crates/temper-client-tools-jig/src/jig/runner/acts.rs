@@ -1087,13 +1087,13 @@ pub(super) fn answered(
             );
             return;
         }
-        let mut printed = render::outcome::print(
+        let mut printed = render::outcome::print_with_parts(
             &sent.operation,
             outcome,
             sent.called.json,
             me(runner, client),
             &env.limits,
-            runner.parts.expect("host vocabulary").diagnostic_prefix(),
+            runner.parts.expect("host vocabulary"),
         );
         if let Some(party) = service_party(sent.called.call.tool, outcome) {
             printed.file = super::FileEnd::Service { party };
@@ -1107,13 +1107,13 @@ pub(super) fn answered(
         }
         finish(sent.called, printed, out);
     } else if let Some(operation) = runner.kept.remove(&key) {
-        let line = render::outcome::kept(
+        let line = render::outcome::kept_with_parts(
             &operation,
             outcome,
             runner.kept_json,
             me(runner, client),
             &env.limits,
-            runner.parts.expect("host vocabulary").diagnostic_prefix(),
+            runner.parts.expect("host vocabulary"),
         );
         out.push(Out::Kept { line });
     }

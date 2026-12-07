@@ -568,7 +568,7 @@ fn accept_page(
             finish(reading, printed, out);
             return;
         };
-        match reply.page(reading.thread.as_mut().expect("talk thread"), *page.clone(), &env.limits) {
+        match reply.page(reading.thread.as_mut().expect("talk thread"), *page.clone(), &env.limits, reading.parts) {
             Ok(Some(next)) => read(runner, &mut reading, local, next, out),
             Ok(None) => {}
             Err(printed) => {
@@ -1003,7 +1003,7 @@ fn complete_output(
         reading.output = Some(output);
         render::reads(&reading, client, runner.me(), &env.limits, reading.parts, env.wall)
     } else {
-        output.print(json, &env.limits)
+        output.print(json, &env.limits, reading.parts)
     };
     finish(reading, printed, out);
 }
