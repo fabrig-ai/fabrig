@@ -292,6 +292,8 @@ mod goal_questions;
 #[path = "forge_routes/question_deferrals.rs"]
 mod question_deferrals;
 
+mod change_claims;
+mod finding_claim_landings;
 mod goal_delivery;
 #[path = "forge_routes/goal_landing.rs"]
 pub(super) mod goal_landing;

@@ -20,7 +20,7 @@ mod milestones;
 mod refusals;
 mod ways;
 mod work;
-pub(crate) use findings::{finding_blame_act_to_domain, finding_blame_to_record};
+pub(crate) use findings::{finding_blame_act_to_domain, finding_blame_to_record, flake_trials_row_to_record};
 pub(crate) use history::{
     history_cursor_to_domain, history_cursor_to_record, history_departure_to_record, priority_to_record,
 };
@@ -340,6 +340,7 @@ pub fn to_root(
                         | w::Request::SetUp(_)
                         | w::Request::FileFinding(_)
                         | w::Request::HandFinding(_)
+                        | w::Request::AnswerFinding(_)
                         | w::Request::TriageFinding(_)
                         | w::Request::TryAccount(_)
                         | w::Request::Dismiss(_)
@@ -587,6 +588,17 @@ pub fn to_root(
                         digest,
                         carried,
                         request: root::Application::HandFinding(maps::hand_finding_to_domain(value)),
+                    }));
+                }
+                w::Request::AnswerFinding(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::AnswerFinding(maps::answer_finding_to_domain(value)),
                     }));
                 }
                 w::Request::TriageFinding(value) => {
@@ -1070,6 +1082,7 @@ pub fn answer(
         }
         Some(root::ApplicationAnswer::FileFinding(value)) => findings::file_answer(value)?,
         Some(root::ApplicationAnswer::HandFinding(value)) => findings::hand_answer(value)?,
+        Some(root::ApplicationAnswer::AnswerFinding(value)) => findings::acceptance_answer(value)?,
         Some(root::ApplicationAnswer::TriageFinding(value)) => findings::triage_answer(value)?,
         Some(root::ApplicationAnswer::Try(root::TryAnswer::Tried)) => w::Outcome::Tried,
         Some(root::ApplicationAnswer::Try(root::TryAnswer::NotTheirs)) => w::Outcome::NotTheirs,

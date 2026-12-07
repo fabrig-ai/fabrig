@@ -723,10 +723,21 @@ pub fn write_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     }
 }
 
+/// The trial job's declaration (temper/docs/design/domain/worker/jobs.md, 2).
+#[must_use]
+pub fn trial_bound() -> JobBound {
+    JobBound {
+        kind: JobKind(temper_engine_domain_forge::TRIAL_KIND),
+        spec: temper_protocol_worker_wire::TRIAL_SPEC_BYTES,
+        result: temper_protocol_worker_wire::TRIAL_RESULT_BYTES,
+        deadline: temper_service_core::limits::hook_job_deadline_limit(),
+    }
+}
+
 /// The engine's declared kinds, ascending (temper/docs/design/domain/worker/jobs.md).
 #[must_use]
 pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
-    let mut jobs = List::with_capacity(7);
+    let mut jobs = List::with_capacity(8);
     for bound in prepare_jobs(jig).iter().chain(merge_jobs(jig).iter()).chain(close_jobs(jig).iter()) {
         jobs.push(*bound).expect("bounded engine job kinds");
     }
@@ -740,6 +751,10 @@ pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     if !write_jobs(jig).is_empty() {
         jobs.push(publish_ways_bound()).expect("bounded engine job kinds");
     }
+    let trial = trial_bound();
+    if trial.spec <= jig.core.tasks.spec_bytes && trial.result <= jig.core.tasks.result_bytes {
+        jobs.push(trial).expect("bounded engine job kinds");
+    }
     jobs.into_boxed()
 }
 
@@ -748,13 +763,14 @@ mod making_tests {
     #[test]
     fn the_stock_engine_declares_both_hook_kinds_at_the_ceiling_limit() {
         let jobs = jobs(&jig_protocol_config::stock());
-        let [_, merge, close, finish, _, _, _] = jobs.as_ref() else {
-            panic!("stock declares prepare, merge, close, finish, head, write and publish ways")
+        let [_, merge, close, finish, _, _, _, trial] = jobs.as_ref() else {
+            panic!("stock declares prepare, merge, close, finish, head, write, publish ways and trial")
         };
         let deadline = Duration::from_secs(86_400);
         assert_eq!((merge.kind, merge.deadline), (JobKind(MERGE_KIND), deadline));
         assert_eq!((close.kind, close.deadline), (JobKind(temper_engine_domain_forge::CLOSE_KIND), deadline));
         assert_eq!((finish.kind, finish.deadline), (JobKind(temper_engine_domain_forge::FINISH_KIND), deadline));
+        assert_eq!((trial.kind, trial.deadline), (JobKind(temper_engine_domain_forge::TRIAL_KIND), deadline));
     }
     #[test]
     fn prepared_head_kind_requires_its_whole_bounds() {

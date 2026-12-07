@@ -5,6 +5,7 @@
 mod files;
 mod hooks;
 mod pre_merge;
+mod trial;
 use super::Worker;
 use alloc::boxed::Box;
 use jig_domain_link::{OutputEnding, OutputPipe};
@@ -39,10 +40,18 @@ struct Process {
     told: bool,
     killed: Option<io::kernel::Reason>,
     aborted: bool,
-    check: bool,
+    mode: Mode,
+    cpu: Duration,
     tail: ByteRing,
     setup: Box<[u8]>,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Mode {
+    Command,
+    Check,
+    Trial,
+}
+
 #[derive(Debug)]
 enum Observed {
     Exit(io::kernel::Exit),
@@ -227,18 +236,42 @@ impl Worker {
         time: Option<Timeout>,
         check: bool,
     ) {
+        let mode = if check { Mode::Check } else { Mode::Command };
+        self.spawn_job_process(owner, spawn, deadline, time, mode);
+    }
+    fn spawn_job_process(
+        &mut self,
+        owner: Token,
+        spawn: io::kernel::Spawn,
+        deadline: Time,
+        time: Option<Timeout>,
+        mode: Mode,
+    ) {
         let token = self.next_owner();
         let tail = self.env.limits.tooling.tail_bytes;
-        let tail = if check { tail.min(self.payload.diagnostic_output) } else { tail };
+        let tail = match mode {
+            Mode::Command => tail,
+            Mode::Check => tail.min(self.payload.diagnostic_output),
+            Mode::Trial => root::trial::LOG_BYTES,
+        };
         let (output_owner, member) = self.pre_merge_output(owner).unwrap_or((owner, None));
-        let label = process_label(&self.path, &spawn, check, member);
+        let label = if mode == Mode::Trial {
+            root::tooling::hook_label(root::trial::HOOK)
+        } else {
+            process_label(&self.path, &spawn, mode == Mode::Check, member)
+        };
         let mut process = Process::new(owner, deadline, tail, &self.path, &spawn);
         process.output_owner = output_owner;
         process.label = label;
         process.time = time;
-        process.check = check;
+        process.mode = mode;
         self.jobs.processes.insert(token, process).expect("root bounds jobs");
-        self.io.push(io::Request::Spawn { owner: token, spawn });
+        let request = if mode == Mode::Trial {
+            io::Request::SpawnMeasured { owner: token, spawn }
+        } else {
+            io::Request::Spawn { owner: token, spawn }
+        };
+        self.io.push(request);
     }
     fn job_not_run(&mut self, owner: Token, exit: Exit, tail: Box<[u8]>) {
         above(&mut self.events, owner, Event::Exited { owner, exit, tail });
@@ -278,7 +311,13 @@ impl Worker {
             }
         }
         if check.ended() {
-            let end = self.jobs.checks.remove(&owner).expect("drained hook check").end();
+            let check = self.jobs.checks.remove(&owner).expect("drained hook check");
+            let trial = check.trial;
+            let end = check.end();
+            if trial {
+                self.trial_checked(owner, end);
+                return Ok(());
+            }
             if self.jobs.pre_merges.contains_key(&owner) {
                 self.pre_merge_checked(owner, end);
                 return Ok(());
@@ -350,7 +389,7 @@ impl Worker {
         }
         let token = found.expect("owned job event");
         let process = self.jobs.processes.get_mut(&token).expect("job process");
-        let most = self.env.limits.tooling.tail_bytes.min(if process.check {
+        let most = self.env.limits.tooling.tail_bytes.min(if process.mode == Mode::Check {
             self.payload.diagnostic_output
         } else {
             self.env.limits.host.detail_bytes
@@ -528,7 +567,8 @@ impl Process {
             told: false,
             killed: None,
             aborted: false,
-            check: false,
+            mode: Mode::Command,
+            cpu: Duration::ZERO,
             tail: ByteRing::new(tail_bytes),
             setup: joined(&[b"spawn command ", &spawn.program, b" in ", root, b"/", &spawn.dir]),
         }
@@ -605,7 +645,7 @@ impl Process {
                 let index = usize::from(self.pipes.first() != Some(&Some(owner)));
                 match up {
                     stream::Up::Bytes(bytes) => {
-                        if index == 1 || self.check {
+                        if index == 1 || self.mode != Mode::Command {
                             self.tail.write(&bytes);
                         }
                         if !self.aborted {
@@ -623,7 +663,11 @@ impl Process {
             }
             io::Event::Closed { owner } if owner == token || self.child == Some(owner) => {
                 self.tell(most, events);
-                above(events, self.owner, Event::Gone { owner: self.owner });
+                if self.mode == Mode::Trial {
+                    self.trial_exited(events);
+                } else {
+                    above(events, self.owner, Event::Gone { owner: self.owner });
+                }
                 return true;
             }
             io::Event::Failed { error, .. } => {
@@ -642,9 +686,16 @@ impl Process {
                     io::Error::Other => b"Other",
                 });
                 if self.exit.is_none() {
-                    self.exit = Some(Exit::Signal);
+                    self.exit = Some(if self.mode == Mode::Trial && self.child.is_none() {
+                        Exit::NotRun
+                    } else {
+                        Exit::Signal
+                    });
                 }
                 self.deadline = None;
+            }
+            io::Event::ChildUsage { usage, .. } => {
+                self.cpu = usage.user.saturating_add(usage.system);
             }
             io::Event::Listening { .. }
             | io::Event::Accepted { .. }
@@ -683,7 +734,9 @@ impl Process {
             let label = core::mem::replace(&mut self.label, Box::new([]));
             self.output(events, ProcessOutput::Began { label, wall });
         }
-        above(events, self.owner, Event::Spawned { owner: self.owner });
+        if self.mode != Mode::Trial {
+            above(events, self.owner, Event::Spawned { owner: self.owner });
+        }
         if let Some(reason) = self.killed {
             io.push(io::Request::Signal {
                 child,
@@ -740,6 +793,10 @@ impl Process {
         }
         self.told = true;
         self.deadline = None;
+        if self.mode == Mode::Trial {
+            // Accounting only arrives at reap, after the streams have ended.
+            return;
+        }
         let exit = self.exit.take().unwrap_or(Exit::Signal);
         let ring = core::mem::replace(&mut self.tail, ByteRing::new(0));
         let mut cut = ring.dropped();
@@ -753,7 +810,7 @@ impl Process {
                 tail = tail_after_line(&line, &tail, bound);
             }
         }
-        let event = if self.check {
+        let event = if self.mode == Mode::Check {
             Event::CheckExited { owner: self.owner, exit, tail, cut }
         } else {
             Event::Exited { owner: self.owner, exit, tail }

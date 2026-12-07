@@ -3,14 +3,14 @@ use crate::jig::{
     self,
     render::{self, Text},
     runner::reads::Reading,
-    table::{Keyed, Tool},
+    table::{Keyed, Reach, Tool},
 };
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Readable, Readout, contract as c};
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
-pub const AT: u8 = 142;
+pub const AT: u8 = 145;
 pub const ROW: Tool = Tool {
     name: b"status",
     line: b"Read what the deployment's owner must act on",
@@ -18,6 +18,7 @@ pub const ROW: Tool = Tool {
     result: b"status",
     forms: &[&[]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 3,
     notes: b"Only the deployment's owner may read it; the engine's refusal exits 2.\nJSON gives restart rows with repository, revision and full commit, then more, the count beyond the first 32.\n",
 };

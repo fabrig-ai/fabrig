@@ -1,5 +1,39 @@
 use super::{LIMITS, tests};
-use crate::{Failures, Format, ManyTests, Outcome, Unreadable, failed, many_tests, report, selection};
+use crate::{
+    Enumeration, Failures, Format, ManyTests, Outcome, TestObservation, Unreadable, enumerate, failed, many_tests,
+    report, selection,
+};
+
+#[test]
+fn junit_enumeration_distinguishes_pass_failure_error_and_skip() {
+    use TestObservation::{Failed, NotListed, Passed};
+    let file = br"<testsuite>
+        <testcase classname='s' name='ok'/>
+        <testcase classname='s' name='failed'><failure/></testcase>
+        <testcase classname='s' name='error'><error/></testcase>
+        <testcase classname='s' name='skipped'><skipped/></testcase>
+        <testcase classname='s' name='failed'/>
+    </testsuite>";
+    let wanted = [b"s.ok".as_slice(), b"s.failed", b"s.error", b"s.skipped", b"s.absent"].map(Box::from);
+    assert_eq!(
+        enumerate(Format::Junit, file, false, Box::new(wanted.clone())),
+        Some(Enumeration { tests: Box::new([Passed, Failed, Failed, NotListed, NotListed]), complete: true }),
+    );
+    assert_eq!(enumerate(Format::Lines, b"s.failed\n", false, Box::new(wanted.clone())), None);
+    assert_eq!(enumerate(Format::Junit, b"<testsuite/>", false, Box::new(wanted)), None);
+}
+
+#[test]
+fn cut_junit_enumeration_keeps_only_whole_cases() {
+    use TestObservation::{NotListed, Passed};
+    let cut = br"<testsuite><testcase name='ok'/><testcase name='open'><failure/>";
+    let wanted = ["ok", "open"];
+    assert_eq!(
+        enumerate(Format::Junit, cut, true, super::ids(&wanted)),
+        Some(Enumeration { tests: Box::new([Passed, NotListed]), complete: false }),
+    );
+    assert_eq!(enumerate(Format::Junit, cut, false, super::ids(&wanted)), None);
+}
 
 fn names(ids: &[&str], more: u32, cut: bool) -> ManyTests {
     ManyTests { tests: super::ids(ids), more, cut }

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use temper_worker_domain_checkout::git;
 use temper_worker_protocol_git::{
     documents::Step as Documents,
+    history::{self, Step as History},
     invocation::{self, Command, CopyCommand, Source},
     overlay::{Dir, Plan, Step as Overlay},
     reds::CheckCommand,
@@ -169,6 +170,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Tracked { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
+            | Command::History(_)
             | Command::BringsList { .. }
             | Command::IsAncestor { .. }
             | Command::Project(_)
@@ -364,6 +366,7 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::Tracked { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::BringsList { .. }
         | Command::Project(_)
         | Command::Overlay(_)
@@ -641,6 +644,14 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
             }
             Command::BringsList { bases: ids.into(), base }
         }
+        [b"merge-base", pin, commit] => {
+            Command::History(History::Base { pin: invocation::object(pin)?, commit: invocation::object(commit)? })
+        }
+        [b"rev-list", b"--max-count=257", commit, base, b"--"] => Command::History(History::Range {
+            base: invocation::object(base.strip_prefix(b"^")?)?,
+            commit: invocation::object(commit)?,
+        }),
+        [b"cat-file", history::BATCH] => Command::History(History::Batch { ids: Box::new([]), count: 0 }),
         [b"cat-file", b"commit", commit] => Command::ReadMessage { commit: invocation::object(commit)? },
         [b"merge-base", b"--is-ancestor", old, commit] => {
             Command::IsAncestor { expected: invocation::object(old)?, commit: invocation::object(commit)? }

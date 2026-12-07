@@ -82,6 +82,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         | Application::Overturn { project, .. }
         | Application::FileFinding(forge::FileFinding { project, .. })
         | Application::HandFinding(forge::HandFinding { project, .. })
+        | Application::AnswerFinding(forge::AnswerFinding { project, .. })
         | Application::TriageFinding(forge::TriageFinding { project, .. }) => {
             people::ApplicationScope::Project(*project)
         }
@@ -109,6 +110,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         | Application::RemoveDevice { .. }
         | Application::FileFinding(_)
         | Application::HandFinding(_)
+        | Application::AnswerFinding(_)
         | Application::TriageFinding(_) => carried,
     };
     if request == Application::Forge(forge::Ask::StartPlayground) {
@@ -157,7 +159,8 @@ fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
         | Application::LinkAccount(_)
         | Application::RemoveDevice { .. }
         | Application::FileFinding(_)
-        | Application::HandFinding(_) => Box::new([]),
+        | Application::HandFinding(_)
+        | Application::AnswerFinding(_) => Box::new([]),
     }
 }
 
@@ -260,6 +263,10 @@ pub(super) fn admitted(
                 facts.roster.as_ref(),
             );
             answer_application(domain, env, decision, request, token, forge::Answered::HandFinding(answer));
+        }
+        Application::AnswerFinding(call) => {
+            let answer = super::findings::person::answer(domain, env, decision, person, call, facts.roster.as_ref());
+            answer_application(domain, env, decision, request, token, forge::Answered::AnswerFinding(answer));
         }
         Application::TriageFinding(call) => {
             let answer = super::findings::triage_finding(
@@ -503,6 +510,7 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
         Some(forge::Answered::Device(answer)) => Some(ApplicationAnswer::Device(answer)),
         Some(forge::Answered::FileFinding(answer)) => Some(ApplicationAnswer::FileFinding(answer)),
         Some(forge::Answered::HandFinding(answer)) => Some(ApplicationAnswer::HandFinding(answer)),
+        Some(forge::Answered::AnswerFinding(answer)) => Some(ApplicationAnswer::AnswerFinding(answer)),
         Some(forge::Answered::TriageFinding(answer)) => Some(ApplicationAnswer::TriageFinding(answer)),
         None => None,
     }

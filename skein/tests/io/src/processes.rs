@@ -211,6 +211,7 @@ impl Process {
             | Event::Connecting { .. }
             | Event::Connected { .. }
             | Event::Usage { .. }
+            | Event::ChildUsage { .. }
             | Event::Resized
             | Event::Window { .. }
             | Event::Shutdown { .. } => panic!("unexpected process event: {event:?}"),

@@ -138,6 +138,8 @@ pub enum Event {
         /// The exit named by the checked delivery, if any.
         way: Option<Box<[u8]>>,
     },
+    /// Deliver a job without claiming findings. Answered by exactly one `Pushed`.
+    PushJob { hold: Token, message: Message },
     /// Keep work in progress unchecked on each push branch; answered by `Pushed`.
     /// A step in flight settles, but no new step starts at or after `deadline`.
     PushUnchecked { hold: Token, deadline: Time },
@@ -333,10 +335,11 @@ pub struct OfferTarget {
     pub expected: Option<Commit>,
 }
 
-/// The extra facts attached only to a checked offer or a replay's leased push.
+/// The extra facts attached to an admitted push.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Admission {
     Ordinary,
+    Checked(AdmitClaims),
     Publication {
         base: Commit,
     },
@@ -352,6 +355,19 @@ pub enum Admission {
         change: crate::documents::Change,
         parent: Option<Commit>,
     },
+}
+
+/// The distinct claim and revert lines from a checked change's own commits.
+#[derive(PartialEq, Eq, Debug)]
+pub struct AdmitClaims {
+    pub lines: Box<[ClaimLine]>,
+    pub reverts: Box<[[u8; 32]]>,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub struct ClaimLine {
+    pub finding: u32,
+    pub test: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

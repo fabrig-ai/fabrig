@@ -51,21 +51,19 @@ fn reports_roundtrip_at_bounds_and_the_ask_envelope_holds_the_worker_ceiling() {
 fn reports_decode_only_within_the_engines_key_bounds_and_flake_ceilings() {
     let limits = fixtures::limits();
     for (passed, path) in [(true, v1::paths::CHECK_RESULTS_PASSED), (false, v1::paths::CHECK_RESULTS_FAILED)] {
-        for (count, length) in [(3, 12), (1, 13)] {
-            let mut parts = largest_report(&limits);
-            parts.flakes = List::with_capacity(0);
-            if passed {
-                parts.passed = keys(count, length);
-            } else {
-                parts.failed = keys(count, length);
-            }
-            let ask = v1::Ask::Results(parts);
-            let bytes = crate::ask(&ask);
-            let Err(error) = v1::Ask::decode(&limits, &mut Reader::new(&bytes)) else {
-                panic!("over-bound report decoded");
-            };
-            assert_eq!(error.path, path);
+        let mut parts = largest_report(&limits);
+        parts.flakes = List::with_capacity(0);
+        if passed {
+            parts.passed = keys(67, 512);
+        } else {
+            parts.failed = keys(67, 512);
         }
+        let ask = v1::Ask::Results(parts);
+        let bytes = crate::ask(&ask);
+        let Err(error) = v1::Ask::decode(&limits, &mut Reader::new(&bytes)) else {
+            panic!("over-bound report decoded");
+        };
+        assert_eq!(error.path, path);
     }
     // Length prefixes past a schema ceiling must be refused before reading their payload.
     for (count, key, log, path) in [

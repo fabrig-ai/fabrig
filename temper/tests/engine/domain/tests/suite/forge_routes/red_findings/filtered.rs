@@ -98,6 +98,8 @@ fn filtered_findings_keep_owned_and_suspected_reds_in_every_state_and_their_deta
             area: None,
             title: b"No blame".as_slice().into(),
             body: b"Not an after-landing verdict".as_slice().into(),
+            proof: None,
+            proof_why: None,
         }),
     );
     assert!(

@@ -220,6 +220,7 @@ fn ask_offer(
         (CHANNEL, run.task, run.attempt),
         wire::Admit {
             documents_parent: None,
+            claims: None,
             documents: None,
             tag: item.tag,
             branch: branch.into(),
@@ -1530,6 +1531,7 @@ fn replay_chat(
             (CHANNEL, task, run.attempt),
             wire::Admit {
                 documents_parent: None,
+                claims: None,
                 documents: None,
                 tag: item.tag,
                 branch: Box::from(copy_branch),

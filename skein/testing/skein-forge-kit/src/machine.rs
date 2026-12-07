@@ -637,6 +637,10 @@ impl Machine {
             self.connection_generations.insert(owner, (*forge, generation.number));
         }
     }
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the fixture checks every socket request and rejects the other operations"
+    )]
     fn io(&mut self, request: skein_io::Request) {
         match request {
             skein_io::Request::Connect { owner, addr } => {
@@ -734,6 +738,7 @@ impl Machine {
             | skein_io::Request::Output { .. }
             | skein_io::Request::Spawn { .. }
             | skein_io::Request::SpawnAlone { .. }
+            | skein_io::Request::SpawnMeasured { .. }
             | skein_io::Request::Signal { .. }
             | skein_io::Request::Usage { .. }
             | skein_io::Request::Window { .. }) => panic!("unexpected io {other:?}"),

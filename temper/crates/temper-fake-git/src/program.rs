@@ -8,6 +8,7 @@ use skein_shell::Host;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_worker_protocol_git::{
     documents::Step as Documents,
+    history::Step as History,
     invocation::{Command, CopyCommand},
 };
 
@@ -113,6 +114,7 @@ impl<T: Transport> Git<T> {
             if matches!(
                 checked.command,
                 Command::CommitTree { .. }
+                    | Command::History(History::Batch { .. })
                     | Command::Project(temper_worker_protocol_git::invocation::Project::Make { .. })
                     | Command::Overlay(
                         temper_worker_protocol_git::overlay::Step::Make { .. }
@@ -177,6 +179,7 @@ impl<T: Transport> Git<T> {
                 | Command::CommitTree { .. }
                 | Command::MergeBases { .. }
                 | Command::ReadMessage { .. }
+                | Command::History(_)
                 | Command::BringsList { .. }
                 | Command::IsAncestor { .. }
                 | Command::Push { .. } => jobs.push_back(match &checked.git_dir {
@@ -288,6 +291,7 @@ impl<T: Transport> Git<T> {
             | Command::MergeBases { .. }
             | Command::SnapshotCheck(_)
             | Command::ReadMessage { .. }
+            | Command::History(_)
             | Command::BringsList { .. }
             | Command::Project(_)
             | Command::Documents(

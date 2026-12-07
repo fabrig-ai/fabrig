@@ -8,7 +8,7 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional, switch,
+            Reach, Tool, flag, positional, switch,
         },
     },
     root::Limits,
@@ -42,6 +42,7 @@ pub const MAKE: Tool = Tool {
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"It makes the starter workflow and adopts the default branch, owned,\nwith CI. A project has one home: add --no-home if it has one already,\nand make the call under a new key. --timeout needs --until adopted.\nA wait exits 1 on a failed row, 2 on timeout; the request goes on.\nRepeat the same call with the same key to get kept and wait again.\n",
 };
@@ -60,6 +61,7 @@ pub const COPY: Tool = Tool {
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"ADDRESS is HOST/OWNER/NAME, with optional https:// and .git. It must\nbe public. An invalid address sends nothing. --as chooses another\norganization and name. Adoption is owned, on its default branch,\nwith CI. A home refused needs --no-home and a new key.\n--timeout needs --until adopted. A wait exits 1 on failure, 2 on\ntimeout; the copy goes on. The same key answers kept and waits again.\n",
 };

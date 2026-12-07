@@ -28,6 +28,7 @@ pub struct Tool {
     pub result: &'static [u8],
     pub forms: &'static [&'static [Argument]],
     pub keyed: Keyed,
+    pub reach: Reach,
     pub area: u8,
     /// What this tool alone does beyond its line; lines end with `\n`.
     pub notes: &'static [u8],
@@ -58,6 +59,13 @@ pub enum Keyed {
     Never,
     Optional,
     Required,
+}
+/// What a call can do (client/ctl/tools.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    Read,
+    Act,
+    Shell { lock: bool },
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -210,6 +218,7 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"A.P",
     b"HOLD",
     b"FINDING",
+    b"PROOF",
     b"ESCALATION",
     b"AREA",
     b"PARTY",
@@ -287,6 +296,7 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"TEXT",
     b"WORDS",
     b"REASON",
+    b"WHY",
     b"KEY",
     b"GROUP",
     b"VERB",

@@ -506,6 +506,7 @@ pub enum Application {
     RemoveDevice { number: u32 },
     FileFinding(forge::FileFinding),
     HandFinding(forge::HandFinding),
+    AnswerFinding(forge::AnswerFinding),
     TriageFinding(forge::TriageFinding),
 }
 pub use temper_engine_domain_ways::work::{
@@ -542,6 +543,7 @@ pub enum ApplicationAnswer {
     Device(forge::DeviceAnswer),
     FileFinding(forge::FileFindingAnswer),
     HandFinding(forge::HandFindingAnswer),
+    AnswerFinding(forge::AnswerFindingAnswer),
     TriageFinding(forge::TriageFindingAnswer),
 }
 /// The trial's terminal answer (temper/docs/design/domain/trial.md, 6).

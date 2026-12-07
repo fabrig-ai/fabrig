@@ -75,6 +75,8 @@ fn a_refused_unsaved_documents_offer_retries_the_same_generation_at_its_due() {
                 area: None,
                 title: format!("Finding {number}").into_bytes().into_boxed_slice(),
                 body: b"Hold it at the goal".as_slice().into(),
+                proof: None,
+                proof_why: None,
             }),
         );
     }
