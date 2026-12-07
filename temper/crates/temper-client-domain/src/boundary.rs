@@ -46,7 +46,7 @@ pub enum Event {
     Projects {
         open: bool,
     },
-    /// Whether the launchpad's Status tab stands (client/tui/pages/launchpad.md, 3).
+    /// Whether the launchpad's Status tab stands (client/tui/pages/status.md, 1).
     StatusTab {
         shown: bool,
     },

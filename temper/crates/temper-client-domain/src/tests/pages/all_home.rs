@@ -233,11 +233,17 @@ pub(super) struct Across {
 }
 impl Across {
     pub fn new(projects: &[u32], address: Address) -> Self {
-        let mut fixture = Self::waiting(address);
+        Self::with_unreleased(projects, address, crate::Unreleased::NONE)
+    }
+    pub fn with_unreleased(projects: &[u32], address: Address, unreleased: crate::Unreleased) -> Self {
+        let mut fixture = Self::waiting_with(address, unreleased);
         fixture.frame(projects);
         fixture
     }
     fn waiting(address: Address) -> Self {
+        Self::waiting_with(address, crate::Unreleased::NONE)
+    }
+    fn waiting_with(address: Address, unreleased: crate::Unreleased) -> Self {
         let mut limits = f::limits();
         limits.client.domain.handles = READ_HANDLES;
         limits.client.domain.watches = READ_HANDLES;
@@ -251,6 +257,9 @@ impl Across {
         limits.client.domain.long_text = 512;
         limits.client.domain.turn_text = 512;
         let mut root = crate::unlinked(&limits, f::SEED);
+        if unreleased != crate::Unreleased::NONE {
+            root.release_for_tests(unreleased);
+        }
         let me = f::start(&mut root, List::uncapped());
         let mut fixture = Self { root, limits, now: Time::ZERO, me, opened: List::uncapped() };
         fixture.go(address);

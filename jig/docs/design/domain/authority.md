@@ -389,9 +389,9 @@ would. Project 0 names no project and has no policy (people/README.md, section
 
 An application may start, in a project, work done for one person
 rather than for the project: temper's brief, written for the person who
-looks (temper's `domain/forge/attention.md`, 3). It is that person's
+looks (temper's `domain/forge/status-agent.md`, 1). It is that person's
 work, paid as theirs, where a connector's repair is the project's
-(section 6, *The deployment*).
+(`authority.md`, section 6, *The deployment*).
 
 - **Who makes it:** the application, for a party with a role in the
   project: `Core::pool_seed(project, person) -> Option<RepairSeed>`,

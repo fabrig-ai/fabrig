@@ -4005,7 +4005,7 @@ pub enum Request {
         adoption: Adoption,
         repository: skein_forge::api::Repository,
     },
-    /// Make Home's brief task (temper/docs/design/domain/forge/attention.md, 3).
+    /// Make Home's brief task (temper/docs/design/domain/forge/status-agent.md, 1).
     StatusRun {
         project: u32,
         party: u64,

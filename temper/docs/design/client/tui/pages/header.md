@@ -75,7 +75,7 @@ out of front, the first row blank in both:
   date in front and a sign-in not kept (`launchpad.md`, 1, *Before a
   project*), or with a project the tab row; the headline, the brief
   and its byline and the playground's banner are the Status
-  tab's (`launchpad.md`, 3); on the welcome, out of date, its first
+  tab's (`status.md`, 1); on the welcome, out of date, its first
   section (`../box.md`, *The welcome*). The project's name and
   "playground" are the quiet line's alone (`README.md`, section 1, *The quiet line*;
   `../box.md`).

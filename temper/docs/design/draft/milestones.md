@@ -376,8 +376,8 @@ so:
   that no page claims complete from a partial list. Until they are read,
   a page says what it holds and never "complete".
 - **The status agent's input** gains the live and recently ended
-  milestones with these facts (`../domain/forge/attention.md`, section
-  3).
+  milestones with these facts (`../domain/forge/status-agent.md`, section
+  1).
 
 ## 9. Out
 

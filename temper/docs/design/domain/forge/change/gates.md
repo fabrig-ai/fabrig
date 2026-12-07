@@ -278,7 +278,7 @@ merge, kind 4, on a pattern of landing branches (jig's
   whose approvals a merge's judgement counted are kept with the change
   once it lands, who signed, at which head and when, for Work's "signed
   by", Team's counts and the brief (`../../../client/pages/work.md`, 1;
-  `../../../client/pages/team.md`, 1; `../attention.md`, 3).
+  `../../../client/pages/team.md`, 1; `../status-agent.md`, 1).
   - *Who:* each distinct person `approval_count` counts for an approval
     of an enforcing rule covering the merge, at the head and with the
     `Touched` the admitting judgement read (requirement 5, above), or for
@@ -316,7 +316,7 @@ merge, kind 4, on a pattern of landing branches (jig's
     someone else merged keeps none in the log.
   - *Read* through each landed row of the project's changes document
     (`../../../client/forge/records.md`, *A project's changes*) and in
-    the status agent's words (`../attention.md`, 3). They change no
+    the status agent's words (`../status-agent.md`, 1). They change no
     judgement and no wait.
 - **Landing rules** are settings, the forge's own kinds (3): the
   deployment's and each project's, each covering a pattern of landing

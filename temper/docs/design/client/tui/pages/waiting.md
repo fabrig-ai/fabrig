@@ -133,7 +133,7 @@ Ended
   a column as wide as the widest tag the list draws, live and ended,
   painted by its way's place in the project's offer, `tui-way-1` to
   `tui-way-6` (`../theme.md`, 1, *The ways' colours*), as the Status tab paints a
-  piece's (`launchpad.md`, 3, *Your work in flight*), and `tui-hint`
+  piece's (`status.md`, 1, *Your work in flight*), and `tui-hint`
   past six, no longer offered, with no way, or before the offer is read
   (3, *The project's ways*); its title, cut at a word with "…" so that
   its other columns fit; its state (3, *Its state*); and its time (3,

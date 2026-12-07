@@ -1,4 +1,4 @@
-//! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2, 3).
+//! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2, temper/docs/design/domain/forge/status-agent.md, 1).
 use super::*;
 use crate::tests::project_released;
 use jig_domain_contract as contract;

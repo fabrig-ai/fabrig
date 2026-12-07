@@ -288,7 +288,7 @@ impl Joint {
 
 impl Joint {
     /// Stock funding and delegation beside the landing stand; the person adds their plan by sign-in
-    /// (temper/docs/design/domain/forge/attention.md, 3; temper/docs/design/protocol/configuration/stock.md).
+    /// (temper/docs/design/domain/forge/status-agent.md, 1; temper/docs/design/protocol/configuration/stock.md).
     #[must_use]
     pub fn with_plan_status(seed: u64, limits: client::Limits) -> Self {
         let mut bounds = temper_engine_domain_world::forge_routes::box_limits();

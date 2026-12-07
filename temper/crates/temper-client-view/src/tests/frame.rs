@@ -2245,8 +2245,9 @@ fn opening_rename_takes_focus_from_a_shown_document_section() {
 #[test]
 #[expect(clippy::disallowed_types, clippy::disallowed_methods, reason = "ordinary tests inspect semantic menu rows")]
 fn the_persons_menu_keeps_accounts_remembered_and_sign_out_ordered() {
-    use temper_client_domain::Address;
-    let root = fixtures::root_at(Address::Home { project: fixtures::PROJECT }, &fixtures::domain_limits()).0;
+    use temper_client_domain::{Address, Unreleased};
+    let mut root = fixtures::root_at(Address::Home { project: fixtures::PROJECT }, &fixtures::domain_limits()).0;
+    root.release_for_tests(Unreleased { remembered: true, told: true });
     let mut view = fixtures::browser_page_view(&root);
     let nodes = view.tree().nodes();
     let at = nodes.iter().position(|n| n.role == Role::Menu && n.name.as_deref() == Some(b"Pat")).unwrap();

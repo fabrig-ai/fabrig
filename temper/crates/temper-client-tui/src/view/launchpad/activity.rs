@@ -1,4 +1,4 @@
-//! Chats' and work's rows (temper/docs/design/client/tui/pages/launchpad.md, 3–4).
+//! Chats' and work's rows (temper/docs/design/client/tui/pages/status.md, 1, and temper/docs/design/client/tui/pages/launchpad.md, 4).
 use super::{Entry, Launchpad, add_tick, columns, cut, ink, item, padded, push, span};
 use crate::{
     Row, Tab, Tui, look,

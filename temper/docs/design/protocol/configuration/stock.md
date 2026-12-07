@@ -19,7 +19,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   | 2, the implementer's | makes each change, repairs it and resolves its conflicts |
   | 4, a reviewer's | reviews each change at its head, and holds it until it approves |
   | 5, the goal's agent's | designs a goal's draft, cuts it into changes, and answers what they ask |
-  | 9, the status agent's | writes your brief at the top of Home, up to four points on what landed and what waits, and groups the work by purpose (`../../domain/forge/attention.md`, 3) |
+  | 9, the status agent's | writes your brief at the top of Home, up to four points on what landed and what waits, and groups the work by purpose (`../../domain/forge/status-agent.md`, 1) |
   | 10, a trial's | answers one word, so that a new model is known to run |
   | 11, Ask temper's | explains how work runs here, and proposes changes to it |
   | 17, the chat's | works with you on the code in a copy of its own, and offers what you make through the project's exits |
@@ -238,7 +238,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   project's period and the rules' period spend are one chat's more, 81 × 24K,
   1,944K. A pool reserves its whole budget from the period when it opens, and
   what the deployment itself starts draws on what no pool reserved
-  (`../../domain/forge/attention.md`, 3), so that 24K stands outside the pools, and what
+  (`../../domain/forge/status-agent.md`, 1), so that 24K stands outside the pools, and what
   a person may spend is the same as without it. A deployment whose models change
   between starts gets new defaults, a release's revision (`settings.md`, 5, step 1).
 - **Budgets off at first.** temper gives jig's core budgets off for a

@@ -402,7 +402,7 @@ fn queue_entry_obeys_the_mark_bound_and_a_reopen_reads_the_new_place() {
             engine::Delivery::ForgeDocument { watcher, document }
                 if *watcher == Token::new(919) && matches!(document.as_ref(), forge::Document::Status(status) if status.queued == 36)
         )),
-        "design client/forge/records.md 11: the marked status counts all 36 queued changes"
+        "design client/forge/records-status.md 1: the marked status counts all 36 queued changes"
     );
     assert!(
         !driver.delivered.iter().any(|delivery| matches!(delivery,

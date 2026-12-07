@@ -1,4 +1,4 @@
-//! Home's status agent through the root and its durable document (temper/docs/design/domain/forge/attention.md, 3).
+//! Home's status agent through the root and its durable document (temper/docs/design/domain/forge/status-agent.md, 1).
 use super::*;
 use jig_domain_core::test_access;
 use jig_domain_core::{engine::store as engine_store, reads};

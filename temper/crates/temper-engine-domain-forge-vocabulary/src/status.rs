@@ -1,4 +1,4 @@
-//! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2, 3).
+//! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2, temper/docs/design/domain/forge/status-agent.md, 1).
 use alloc::boxed::Box;
 use skein_lib::{Duration, Wall};
 
@@ -57,7 +57,7 @@ impl Brief {
         bytes
     }
 }
-/// A status run in flight (temper/docs/design/domain/forge/attention.md, 3); task none until the root has made it.
+/// A status run in flight (temper/docs/design/domain/forge/status-agent.md, 1); task none until the root has made it.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StatusRunning {
     pub task: Option<u64>,
@@ -75,7 +75,7 @@ pub struct ProjectFacts {
     pub last_main: Wall,
     pub recent_main: Box<[Wall]>,
 }
-/// Each person's brief and run (temper/docs/design/domain/forge/attention.md, 3).
+/// Each person's brief and run (temper/docs/design/domain/forge/status-agent.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PersonBrief {
     pub party: u64,

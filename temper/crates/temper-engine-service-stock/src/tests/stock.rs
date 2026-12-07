@@ -2208,8 +2208,9 @@ fn stock_words_hold_no_placeholder_a_run_cannot_fill() {
 
 #[test]
 fn the_status_charters_words_are_the_requests() {
-    let attention = include_str!("../../../../docs/design/domain/forge/attention.md");
-    let (_, instructions) = attention.split_once("- **Its instructions,**").expect("status instructions in section 3");
+    let status_agent = include_str!("../../../../docs/design/domain/forge/status-agent.md");
+    let (_, instructions) =
+        status_agent.split_once("- **Its instructions,**").expect("status instructions in section 1");
     let (_, quote) = instructions.split_once("\n\n  > ").expect("start of the instructions' quote");
     let (quote, _) = quote.split_once("\n\n").expect("end of the instructions' quote");
     let words = include_str!("../stock/status.txt");

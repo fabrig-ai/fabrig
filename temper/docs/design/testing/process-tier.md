@@ -647,7 +647,7 @@
     no brief; past the sitting, the status run the plan pays for is
     admitted and its brief shown; the plan is usable after. It runs on
     the stock's budgets, the person's pool in the project funding the
-    brief as their own work (`../domain/forge/attention.md`, 3;
+    brief as their own work (`../domain/forge/status-agent.md`, 1;
     `../protocol/configuration/stock.md`), and fails without that funding.
   - **Home's landing count across restarts,** `suite::status::a_restart_keeps_the_rows`:
     a real landing counted, Skip pressed before it, and after the

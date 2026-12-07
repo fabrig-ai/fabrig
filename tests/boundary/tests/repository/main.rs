@@ -5,6 +5,7 @@ mod check_counts;
 mod cli;
 mod cli_names;
 mod client_layouts;
+mod client_releases;
 mod codec_arrays;
 mod codec_impls;
 mod codecs;

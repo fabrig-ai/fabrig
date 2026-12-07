@@ -316,7 +316,7 @@ guide and `.temper/hooks` as their hooks directory, and nothing else
     `## Steps`' "The rest is the implementer's." covers. The file ends
     no longer than it was.
   - **A project's brief,** charter 9's, the lines at the top of Home
-    (`../forge/attention.md`, 3): one sentence of at most 25 words on
+    (`../forge/status-agent.md`, 1): one sentence of at most 25 words on
     what moved for the person, then at most two plain sentences, 70
     words in all, so the 200- and 600-byte fits that save it never cut
     it mid-word. It says no count the page's headline says, names at
