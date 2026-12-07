@@ -19,6 +19,18 @@ pub enum WorkState {
     Paused,
 }
 
+/// The Work tile and purpose tallies list the same live states in this order.
+pub(in crate::pages) const TILE_STATE_ORDER: [WorkState; 8] = [
+    WorkState::NeedsYou,
+    WorkState::Stuck,
+    WorkState::Failed,
+    WorkState::Repairing,
+    WorkState::Landing,
+    WorkState::Moving,
+    WorkState::Waiting,
+    WorkState::Paused,
+];
+
 /// Classify a way root and rank its attention independently of the displayed state.
 pub(super) fn piece(
     row: &c::TaskLine,

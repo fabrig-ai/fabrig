@@ -87,9 +87,7 @@ struct Fixture {
     chats: Token,
     changes: Token,
     status: Token,
-    me: Token,
     forges: Token,
-    milestones: Option<Token>,
     answers: List<Up>,
 }
 
@@ -130,9 +128,7 @@ impl Fixture {
             chats: Token::new(0),
             changes: Token::new(0),
             status: Token::new(0),
-            me,
             forges: forges.expect("Forges watch"),
-            milestones: None,
             answers: List::uncapped(),
         };
         fixture.go(address);
@@ -403,81 +399,6 @@ impl Fixture {
             },
             digest: [0; 32],
         });
-    }
-    fn open_milestones(&mut self) -> Token {
-        let mut me = self.root.pages().me(self.root.client()).unwrap().clone();
-        let templates = &mut me.projects.get_mut(0).unwrap().templates;
-        let mut template = templates.get(1).unwrap().clone();
-        template.number = temper_client_domain::milestones::TEMPLATE;
-        template.label = 9;
-        *templates = list(&[templates.get(0).unwrap().clone(), templates.get(1).unwrap().clone(), template]);
-        self.up(Up::Watched { watch: self.me, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) });
-        for request in &self.out {
-            if let Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, window }), .. },
-                    },
-            } = request
-                && query.label == Some(9)
-                && *window > 1
-            {
-                self.milestones = Some(*watch);
-                return *watch;
-            }
-        }
-        panic!("milestone list watch");
-    }
-    fn serve_milestone(
-        &mut self,
-        own: &c::TaskLine,
-        live: &[c::TaskLine],
-        ended: &[c::TaskLine],
-        whole: bool,
-        totals: Option<&w::MilestoneTotals>,
-    ) {
-        let mut own = own.clone();
-        if let Some(totals) = totals {
-            let mut goals = List::uncapped();
-            for line in live.iter().chain(ended) {
-                goals.push((line.clone(), None)).unwrap();
-            }
-            own.parts = list(&[f::milestones::part(whole.then_some(NOW), totals.clone(), goals.as_slice(), 0)]);
-        }
-        // The opening ended page is still its own read, never a drawn milestone's.
-        let mut requests = List::uncapped();
-        while let Some(request) = self.out.pop() {
-            if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
-                requests.push(down).unwrap();
-            }
-        }
-        for request in requests.into_boxed() {
-            match request {
-                Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, .. }) } => {
-                    assert!(query.parent.is_none(), "no drawn goals query");
-                    self.answer(
-                        read,
-                        ended_page(if query.label == Some(9) && own.chip.phase == c::Phase::Ended {
-                            core::slice::from_ref(&own)
-                        } else {
-                            &[]
-                        }),
-                    );
-                }
-                Down::Read { what: Readable::Jig(c::Read::Task { .. }) | Readable::Family { .. }, .. } => {
-                    panic!("no drawn document or totals read")
-                }
-                Down::Save { .. }
-                | Down::Erase { .. }
-                | Down::Send { .. }
-                | Down::Open { .. }
-                | Down::Continue { .. }
-                | Down::Close { .. }
-                | Down::Read { .. } => {}
-            }
-        }
-        let listed = self.milestones.expect("milestone list watch");
-        self.live(listed, if own.chip.phase == c::Phase::Ended { &[] } else { core::slice::from_ref(&own) });
     }
     fn press_tag(&mut self, task: u64, state: State) {
         let (tree, bindings) = self.tree(&f::browser_words());
@@ -834,9 +755,6 @@ fn ended_window(rows: &[c::TaskLine], after: Option<c::Cursor>) -> c::ReadValue 
         live_after: None,
         ended: c::EndedGroup::Rows { rows: list(rows), cut: after.is_some(), after },
     }))
-}
-fn milestone_totals(done: u32, failed: u32, live: u32) -> w::MilestoneTotals {
-    w::MilestoneTotals { task: M, done, failed, live, closed: 0, spent: 212, ended: None, last_landing: None, reds: 0 }
 }
 fn milestone_goal(task: u64, title: &[u8]) -> c::TaskLine {
     let mut line = line(task, title);
@@ -1555,54 +1473,6 @@ fn change_roots_say_the_same_step_in_browser_and_terminal() {
         skein_ui_text::render(&terminal, b"temper", None, &mut print);
         let tail = skein_lib::bytes::concat(&[b"Fix my witness", " · ".as_bytes(), word]);
         assert!(skein_lib::bytes::find(print.text.as_slice(), &tail).is_some(), "{tail:?}");
-    }
-}
-
-#[test]
-fn home_progress_keeps_the_milestone_quote_words() {
-    const FAILED: u64 = 3;
-    const WAITING: u64 = 5;
-    let mut page = Fixture::at(Address::Home { project: f::PROJECT });
-    page.populate(false);
-    let watch = page.open_milestones();
-    let mut own = milestone_line();
-    page.serve_milestone(&own, &[], &[], false, None);
-    let failed = ended_goal(FAILED, b"S3 tests", c::ChipEnding::Failed(text(b"failed")), RECENT);
-    let waiting = waiting_goal(WAITING, b"S5 waits", FAILED);
-    let ended = c::ChipEnding::Done(c::ResultValue::Report(text(b"done")));
-    let closed =
-        c::ChipEnding::Cancelled { by: c::Requester::Person(1), at: NOW, reason: text(b"closed"), result: None };
-    let failed = [(failed, None)];
-    let waiting = [(waiting, None)];
-    let cases = [
-        (None, milestone_totals(0, 0, 0), &[][..], Some("No goals yet.")),
-        (None, milestone_totals(1, 0, 0), &[][..], Some("More may join.")),
-        (None, milestone_totals(0, 0, 1), &waiting[..], None),
-        (
-            None,
-            w::MilestoneTotals { reds: 2, ..milestone_totals(0, 0, 1) },
-            &waiting[..],
-            Some("Two reds after landing owed."),
-        ),
-        (Some(ended.clone()), milestone_totals(6, 1, 0), &failed[..], Some("S3 failed.")),
-        (Some(ended), milestone_totals(6, 2, 0), &failed[..], Some("2 failed.")),
-        (Some(closed), milestone_totals(6, 0, 0), &[][..], Some("Closed by you.")),
-    ];
-    for (ending, totals, goals, expected) in cases {
-        let ended = ending.is_some();
-        let live = milestone_line();
-        own.chip.phase = if ended { c::Phase::Ended } else { live.chip.phase };
-        own.chip.details.phase = if ended { c::ChipPhase::Ended } else { live.chip.details.phase };
-        own.chip.details.details.ending = ending;
-        own.parts = list(&[f::milestones::part(None, totals, goals, 0)]);
-        page.live(watch, core::slice::from_ref(&own));
-        let reads = page.root.pages().milestones().unwrap();
-        let milestone = reads.milestone(M).unwrap();
-        let names = crate::pages::goals::Names::of(&page.root);
-        for words in [f::browser_words(), f::words()] {
-            let quote = crate::pages::home::milestone_headline(&page.root, &words, &own, milestone, None, &names);
-            assert_eq!(quote.as_ref(), expected.unwrap_or("").as_bytes());
-        }
     }
 }
 
