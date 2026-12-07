@@ -36,3 +36,5 @@
     chat's suggestion;
     [../client/forge/records.md](../client/forge/records.md) has the
     `decided` document's asked rows carry it.
+- **Open:** 5.2, a held chat's work's questions: wait for its release
+  or the bound, or pass to its person at once (section 11).
