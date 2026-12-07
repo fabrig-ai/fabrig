@@ -944,43 +944,33 @@ fn row(name: &str, words: &str, selected: bool) -> (String, String, bool) {
     (name.to_owned(), words.to_owned(), selected)
 }
 #[test]
-fn speeds_follow_the_chosen_model_and_say_what_each_costs() {
+fn speeds_follow_the_chosen_model_by_name() {
     assert_eq!(
         crate::shared::list_head(d::pages::terminal::Listing::Speed),
         b"Speed. A change applies from the next turn."
     );
     let root = sol_root(None);
-    let rows = [
-        row("standard", "the usual price", true),
-        row("fast", "2× the price", false),
-        row("ultrafast", "6× the price", false),
-    ];
+    let rows = [row("standard", "", true), row("fast", "", false), row("ultrafast", "", false)];
     assert_eq!(speed_rows(&root), rows);
     let acts: Vec<_> = crate::shared::speeds(&root, None, &model_words()).iter().map(|row| row.act.clone()).collect();
     assert_eq!(
         acts,
         [None, Some(0), Some(1)].map(|index| d::pages::Act::Choice(d::pages::choice::Act::Speed { index }))
     );
-    for (own, fast, words) in [(3, 8, "2.7× the price"), (0, 8, "a higher price")] {
+    for (own, fast) in [(3, 8), (0, 8)] {
         let (mut root, _) = speeds_root(None, (own, fast));
         edit(&mut root, d::pages::choice::Act::Model { index: 1, account: None });
-        assert_eq!(speed_rows(&root)[1], row("fast", words, false), "{own} and {fast}");
+        assert_eq!(speed_rows(&root), rows, "{own} and {fast}");
     }
 }
 #[test]
-fn an_anthropic_subscriptions_fast_comes_from_usage_credits() {
-    for (kind, words) in [
-        (c::AccountKind::Program, "2× the price · from usage credits beyond your plan"),
-        (c::AccountKind::SignIn, "2× the price · from usage credits beyond your plan"),
-        (c::AccountKind::Key, "2× the price"),
-    ] {
+fn a_subscription_offer_also_lists_the_speed_without_surcharge_words() {
+    for kind in [c::AccountKind::Program, c::AccountKind::SignIn, c::AccountKind::Key] {
         let (mut root, accounts_watch) = speeds_root(None, (10_000, 20_000));
         let mut doc = d::pages::accounts::document(root.client()).unwrap().clone();
         doc.accounts.get_mut(0).unwrap().sources = List::from_boxed(Box::new([source(kind, true)]));
         delivered(&mut root, accounts_watch, c::Delivery::Accounts(Box::new(doc)));
-        // Opus 5.5 is the resolved default.
-        let rows = [row("standard", "the usual price", true), row("fast", words, false)];
-        assert_eq!(speed_rows(&root), rows, "{kind:?}");
+        assert_eq!(speed_rows(&root), [row("standard", "", true), row("fast", "", false)], "{kind:?}");
     }
 }
 #[test]
@@ -1019,13 +1009,7 @@ fn the_speed_group_follows_effort_and_presses_the_current_speed() {
     assert_eq!(names, [b"standard".as_slice(), b"fast", b"ultrafast"]);
     let pressed: Vec<_> = buttons.iter().map(|n| n.states.as_slice().contains(&skein_ui::State::Pressed)).collect();
     assert_eq!(pressed, [true, false, false]);
-    for (button, words) in buttons.iter().zip(["the usual price", "2× the price", "6× the price"]) {
-        let at = view.tree().nodes().iter().position(|n| n.id == button.id).unwrap();
-        let inside = &view.tree().nodes()[at..at + usize::try_from(button.size).unwrap()];
-        let tag = inside.iter().position(|n| n.styles.as_slice().contains(&crate::look::MODEL_TAG)).unwrap();
-        let tag = &inside[tag..tag + usize::try_from(inside[tag].size).unwrap()];
-        assert!(String::from_utf8_lossy(&fixtures::nodes_text(tag)).ends_with(words), "{words}");
-    }
+    assert!(!group.iter().any(|node| node.styles.as_slice().contains(&crate::look::MODEL_TAG)), "no speed tags");
     let (plain, _, _) = picker_fixture(false, true, false);
     assert!(fixtures::find(fixtures::page_view(&plain).tree(), Role::Group, b"Speed").is_none());
 }
@@ -1061,9 +1045,9 @@ fn the_terminal_prints_speeds_after_efforts() {
     let printed = String::from_utf8_lossy(print.text.as_slice());
     assert!(printed.lines().any(|line| line.trim() == "Speed:"), "{printed}");
     assert!(printed.find("Effort:").unwrap() < printed.find("Speed:").unwrap(), "{printed}");
-    assert!(printed.lines().any(|line| line.ends_with("standard · the usual price (pressed)")), "{printed}");
-    assert!(printed.contains("ultrafast · 6× the price"), "{printed}");
-    assert!(printed.find("Speed:").unwrap() < printed.find("ultrafast · 6× the price").unwrap(), "{printed}");
+    assert!(printed.lines().any(|line| line.ends_with("standard (pressed)")), "{printed}");
+    assert!(printed.contains("ultrafast"), "{printed}");
+    assert!(printed.find("Speed:").unwrap() < printed.find("ultrafast").unwrap(), "{printed}");
 }
 #[test]
 fn the_browsers_terminal_lists_speeds_for_slash_speed() {

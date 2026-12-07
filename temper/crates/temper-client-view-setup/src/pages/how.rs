@@ -155,7 +155,7 @@ pub(crate) fn reaches(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut 
     let on = if parts.several { Word::HowReachesEach } else { Word::HowReachesOn };
     text(b, Role::Text, &w.say(on, &[Hole::Name(project_name(root, w, project))]), look::HOW_WAY);
     b.close();
-    if parts.reaches {
+    if w.shell == crate::words::Shell::Terminal && parts.reaches {
         let classes = root
             .pages()
             .project_ways()

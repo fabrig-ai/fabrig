@@ -177,7 +177,6 @@ pub struct Repository {
     pub name: Box<[u8]>,
     pub ci: bool,                    // adopted with CI
     pub checks: Box<[u32]>,          // its checks, for a repository adopted without CI
-    pub contexts: Box<[Box<[u8]>]>,  // the landing branch's required checks, as the forge's protection holds them
     pub workflows: Box<[Box<[u8]>]>, // the landing branch's CI workflows by file, as the forge holds them, the dispatched left out
     pub gates: Box<[Box<[u8]>]>,     // its test gates' names (landing by turn)
     pub tiers: Box<[Tier]>,
@@ -203,26 +202,11 @@ pub struct Agent {
     pub asked: Box<[u8]>, // `first_sentence(...)` of its instructions
 }
 
-/// Charter words for cards alone, read from the deployment and the tree being drawn.
+/// A named deployment charter's model, for the recipes that run with its settings.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct CardCharters {
-    pub deployment: Box<[CharterLine]>,
-    pub project: Box<[CharterLine]>,
-    pub gallery: Box<[CharterLine]>,
-}
-
-impl CardCharters {
-    #[must_use]
-    pub fn empty() -> Self {
-        Self { deployment: Box::default(), project: Box::default(), gallery: Box::default() }
-    }
-}
-
-/// A named charter's bounded line, kept apart from the words a run reads.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct CharterLine {
+pub struct NamedModel {
     pub name: Box<[u8]>,
-    pub line: Box<[u8]>,
+    pub fact: Fact,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -237,7 +221,7 @@ pub struct Inputs {
     pub by: temper_engine_domain_forge_change::Way,
     pub roles: Box<[Role]>,
     pub agents: Box<[Agent]>, // one per charter the path names
-    pub card_charters: CardCharters,
+    pub models: Box<[NamedModel]>,
 }
 
 /// How a way is offered through chat (temper/docs/design/domain/forge/change/branch-path.md, 2.1).

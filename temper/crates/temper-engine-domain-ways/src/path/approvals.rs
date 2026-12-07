@@ -1,15 +1,15 @@
 //! One sign-off per role (temper/docs/design/domain/forge/change/branch-path.md, step 5 and An approval's card).
 use super::{
-    Card, Inputs, Opens, Role, VALUE, WORDS,
-    cards::{card, fact, number, text},
+    Card, Inputs, Opens, Role, WORDS,
+    cards::{card, number, text},
     rules::opens_rule,
-    scopes::{Coverage, by_path, patterns, set_names},
+    scopes::{Coverage, by_path},
     way::Landing,
 };
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
-use temper_engine_domain_forge_vocabulary::{JudgeFreshness, settings::Held};
-use temper_protocol_temper_dir::{Approval as RecipeApproval, Freshness, WayRule};
+use temper_engine_domain_forge_vocabulary::settings::Held;
+use temper_protocol_temper_dir::Approval as RecipeApproval;
 
 pub(super) fn count_words(count: u32) -> Box<[u8]> {
     match count {
@@ -67,7 +67,6 @@ pub(super) struct Approval {
     pub every: u32,
     pub coverage: Coverage,
     pub opens: Opens,
-    pub clean: bool,
     pub way: bool,
 }
 pub(super) fn collect(inputs: &Inputs, held: &[Held], row: bool, landings: &[Landing]) -> List<Approval> {
@@ -85,7 +84,6 @@ pub(super) fn collect(inputs: &Inputs, held: &[Held], row: bool, landings: &[Lan
                         approval.every = approval.every.max(ask.people);
                     }
                     approval.coverage.add(inputs, &held.rule);
-                    approval.clean &= ask.freshness == JudgeFreshness::Clean;
                     present = true;
                     break;
                 }
@@ -100,7 +98,6 @@ pub(super) fn collect(inputs: &Inputs, held: &[Held], row: bool, landings: &[Lan
                         every: if coverage.all { ask.people } else { 0 },
                         coverage,
                         opens: opens_rule(held),
-                        clean: ask.freshness == JudgeFreshness::Clean,
                         way: false,
                     })
                     .expect("role approvals fit memory");
@@ -129,7 +126,6 @@ fn add_way(inputs: &Inputs, approvals: &mut List<Approval>, landing: &Landing, a
                 approval.way = true;
                 approval.count = approval.count.max(ask.people);
                 approval.coverage.add_way(by_path);
-                approval.clean &= ask.freshness == Freshness::Clean;
                 present = true;
                 break;
             }
@@ -144,7 +140,6 @@ fn add_way(inputs: &Inputs, approvals: &mut List<Approval>, landing: &Landing, a
                     every: 0,
                     coverage,
                     opens: landing.opens(),
-                    clean: ask.freshness == Freshness::Clean,
                     way: true,
                 })
                 .expect("role approvals fit memory");
@@ -152,70 +147,20 @@ fn add_way(inputs: &Inputs, approvals: &mut List<Approval>, landing: &Landing, a
     }
 }
 
-fn only_for(inputs: &Inputs, landings: &[Landing], approval: &Approval) -> Box<[u8]> {
-    let mut words = patterns(inputs, approval.coverage.sets.as_slice(), VALUE);
-    if approval.coverage.way {
-        for landing in landings {
-            for rule in &landing.change.rules {
-                if asks_role(rule, approval.role.number) {
-                    words = bytes::concat(&[
-                        &words,
-                        if words.is_empty() { b"" } else { "; ".as_bytes() },
-                        if rule.unless_only { b"unless only " } else { b"" },
-                        &super::scopes::join_patterns(&rule.patterns, VALUE),
-                    ]);
-                }
-            }
-        }
-    }
-    words
-}
-
-fn asks_role(rule: &WayRule, number: u32) -> bool {
-    for ask in &rule.approvals {
-        if ask.role == number {
-            return true;
-        }
-    }
-    false
-}
-
-pub(super) fn approval_card(inputs: &Inputs, held: &[Held], landings: &[Landing], approval: &Approval) -> Card {
-    let mut facts = List::uncapped();
-    if !approval.coverage.all {
-        facts.push(fact(b"Only for", &only_for(inputs, landings, approval))).expect("approval facts");
-    }
-    let together = approval.role.yours && approval.role.holders > 1;
-    let role = if together {
-        bytes::concat(&[&approval.role.name, b": the ", &count_words(approval.role.holders), b" of you"])
+pub(super) fn approval_card(approval: &Approval) -> Card {
+    let role = &approval.role.name;
+    let subject = sign_words(&Role { yours: false, ..approval.role.clone() }, approval.count, false, false);
+    if approval.count == 1 {
+        let who = bytes::concat(&["a person · ".as_bytes(), &subject, b" decides whether it lands"]);
+        let line = bytes::concat(&[b"Nothing lands until ", &subject, b" approves it."]);
+        card(&who, role, Box::default(), &line)
     } else {
-        approval.role.name.clone()
-    };
-    facts.push(fact(b"Role", &role)).expect("approval facts");
-    let mut asks = bytes::concat(&[&number(approval.count), if together { b" of you" } else { b" of them" }]);
-    for held in held {
-        if held.rule.enforce && by_path(&held.rule, &inputs.sets) {
-            for ask in &held.rule.approvals {
-                if ask.role == approval.role.number && ask.people > approval.count {
-                    asks = bytes::concat(&[
-                        &asks,
-                        b"; ",
-                        &set_names(&held.rule, &inputs.sets),
-                        b": ",
-                        &number(ask.people),
-                    ]);
-                }
-            }
-        }
+        let who = "people · decide whether it lands".as_bytes();
+        let line = bytes::concat(&[
+            b"It lands only after ",
+            &count_words(approval.count),
+            b" people in this role approve it.",
+        ]);
+        card(who, role, Box::default(), &line)
     }
-    facts.push(fact(b"Asks", &asks)).expect("approval facts");
-    let counts = if approval.clean {
-        b"code counts the sign-offs at this head; a clean update keeps them".as_slice()
-    } else {
-        b"code counts the sign-offs at this head".as_slice()
-    };
-    facts.push(fact(b"Counts", counts)).expect("approval facts");
-    card("a person · decides whether it lands".as_bytes(), &approval.role.name, facts.into_boxed(), SIGN_OFF_LINE)
 }
-
-pub(super) const SIGN_OFF_LINE: &[u8] = b"People in this role sign off before the change can land.";

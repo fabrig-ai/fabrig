@@ -29,6 +29,7 @@ pub enum Keep {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
     Select { name: Box<[u8]> },
+    Examples { open: bool },
     Add { name: Box<[u8]> },
     Remove { name: Box<[u8]> },
     Restore { name: Box<[u8]> },
@@ -55,6 +56,7 @@ pub struct ProjectWays {
     edit: Edit,
     editable_watch: bool,
     selected: Option<Box<[u8]>>,
+    examples: bool,
     keep: Keep,
     offer_limit: u32,
 }
@@ -218,6 +220,7 @@ impl ProjectWays {
             edit: Edit::Clean,
             editable_watch: false,
             selected: None,
+            examples: false,
             keep: Keep::Idle,
             offer_limit: match wire_limits(&env.limits.forge) {
                 Some(bounds) => bounds.ways_batch_read_offer,
@@ -247,8 +250,14 @@ impl ProjectWays {
     pub(crate) fn leave_settings(&mut self, out: &mut Queue<Request>) {
         self.edit.leave(out);
         self.selected = None;
+        self.examples = false;
         self.keep = Keep::Idle;
     }
+    #[must_use]
+    pub const fn examples(&self) -> bool {
+        self.examples
+    }
+
     #[must_use]
     pub const fn edit(&self) -> &Edit {
         &self.edit
@@ -373,6 +382,10 @@ impl ProjectWays {
             if self.contains(&name) {
                 self.selected = Some(name);
             }
+            return;
+        }
+        if let Act::Examples { open } = act {
+            self.examples = open && self.too_large(client).is_none() && self.panel().is_some();
             return;
         }
         if !self.can_edit(client) {

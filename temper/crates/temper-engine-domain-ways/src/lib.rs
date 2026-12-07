@@ -13,7 +13,7 @@ mod ways;
 mod words;
 pub mod work;
 
-pub use path::cards::role_card;
+pub use path::cards::{model_fact, role_card};
 pub use path::*;
 pub use resolving::{
     ChangeResolving, CharterNames, RECIPE_CHANGE, RECIPE_LLM, RECIPE_OFFERS, Resolved, Resolving, Unresolved,
@@ -21,5 +21,4 @@ pub use resolving::{
     landing_offer_prompt, loosens, resolve, resolve_chat,
 };
 pub use ways::*;
-pub(crate) use words::AGENT_LINE;
 pub use words::{asked_room, can, chat_can, cut_on_word, first_sentence, instruction_line, line_from_asked, role_who};

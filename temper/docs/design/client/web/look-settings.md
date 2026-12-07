@@ -25,23 +25,18 @@ Settings and accounts' look is split from [the browser's look](look.md).
   under the `--temper-*` tokens reaches these pages: the old rows' and pages'
   rules go, rather than being overridden. A flow's path takes `Ask`'s
   crumbs' values, its "‹" alone at 760 px and under.
-- **Choosing ways** (`../pages/settings-workflow.md`, 1): the How work
-  runs tab's column (`temper-how-wide`) is at most 1020 px; Repositories
-  keeps the shared Settings width and the phone keeps its width. At every
-  width the ways tabs form a wrapping row with 4 px gaps, 10 px above the
-  full-width pane. Each tab has 6 px 14 px padding. Headlines are 15 px
-  at weight 600, on one line with an ellipsis where they don't fit; the
-  whole headline is on hover and in the tab's accessible name. The selected
-  tab and pane take `--gf-hover`. The pane's corners are 8 px and padding
-  18 px 24 px 14 px, leaving at most 972 px inside. Its line is at
-  14 px on 1.55, in two line-heights and at most 560 px, and ends in an
-  ellipsis at the second line where the pane is too narrow for it; the
-  whole line is on hover and in its accessible name. If the small
-  underlined acts do not fit beside it they go beneath. Change, Remove
-  and Add show their name once. A removed row has a faint pill; its
-  pane's content fades to .35, with Put back remaining usable. The gallery is two
-  columns, one on a phone; names mono 13.5 px at weight 500, lines 13 px
-  muted. The foot has a hairline and wraps as its available width asks.
+- **Choosing ways** (`../pages/settings-workflow.md`, 1): the column is
+  at most 1020 px. The wrapping segmented switch has a sunk `--gf-hover`
+  track, 3 px padding and 2 px gaps. Its 14.5 px tabs keep their full
+  accessible names. The selected tab is raised on `--gf-surface` with a
+  soft shadow, or on `#3b3b37` at night. The pane has no ground, radius
+  or side padding. The line is 15 px on 1.6, up to 560 px and two lines,
+  with the whole line on hover.
+- **Examples** sits beside Your own at 900 px of column width, otherwise
+  stacks and caps at 560 px. Below 420 px of card width its decorative
+  sketch hides. The modal is at most 1040 px wide and snaps horizontally
+  one slide at a time; it also has arrows, dots and arrow keys. On a
+  phone it is a bottom sheet with the readable stop lists, not SVG rails.
 - **The ways rail** draws in a 972 × 186 px scene scaled to its figure.
   At x 966 the right-aligned margin words are "judgement" in signal at
   y 35, and "authority" and "mechanics" in muted ink at y 105 and 174.
@@ -49,8 +44,8 @@ Settings and accounts' look is split from [the browser's look](look.md).
 
   Stop words are mono 11.5 px, measured at 7 px a byte, on one line per
   row: y 35 for people and agents, y 174 for code and intermediate
-  branches. The first label starts at x 12; the others on these rows are
-  centred on their stops. Place stops left to right with each gap at least
+  branches. The labels on these rows are centred on their stops. The
+  first stop is at the greater of 12 and half its label width rounded up. Place stops left to right with each gap at least
   64 px between two top stops or 48 px otherwise, at least enough for
   18 px clearance from the previous words on the same row, and at least
   an even share. Use the largest share that keeps each row's last words
@@ -71,7 +66,10 @@ Settings and accounts' look is split from [the browser's look](look.md).
   keeps its thin upright. The final bar at x 966 is 3 × 20 px, centred on
   the base, with its branch name right-aligned there at y 132.
 
-  A gathering's band is ink at .035, rounded 8 px, from y 1 to 185.
+  A gathering's band is solid `--gf-hover`, rounded 8 px, from y 1 to
+  185. Hollow marks use the ground beneath them. Hover keeps the arrow
+  and opens the bold stop's card without a box. A focused stop has a
+  2 px `--gf-composer-focus-line` ring.
   Its left edge is halfway between the preceding label's end and the
   band's first label's start, but at least 16 px before the first stop
   (at the scene edge if there is no preceding stop). Its right edge is

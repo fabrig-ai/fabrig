@@ -290,21 +290,29 @@ fn settings_intro_and_foot_use_the_ways_dismissal_not_home_or_skip() {
             let view = view(&page.root, browser);
             let tree = view.tree();
             let col = styled(tree, look::SETTINGS_COL);
-            let tabs = styled(tree, look::SETTINGS_TABS);
+            let tabs = styled_opt(tree, look::SETTINGS_TABS);
+            assert_eq!(tabs.is_none(), browser);
             let intro = styled_opt(tree, look::SETTINGS_INTRO);
-            assert_eq!(intro.is_none(), kept);
+            assert_eq!(intro.is_none(), !browser && kept);
             assert!(f::find(tree, Role::Link, b"Ask temper to change this").is_none());
-            assert_eq!(f::find(tree, Role::Button, b"Later").is_some(), !kept);
+            assert_eq!(f::find(tree, Role::Button, b"Later").is_some(), !browser && !kept);
             if let Some(intro) = intro {
                 assert_eq!(col[1].id, intro.id);
-                assert_eq!(col[usize::try_from(intro.size).unwrap() + 1].id, tabs[0].id);
+                if let Some(tabs) = tabs {
+                    assert_eq!(col[usize::try_from(intro.size).unwrap() + 1].id, tabs.id);
+                }
                 let intro = subtree(tree, intro);
                 named(intro, Role::Paragraph, "Shop · how work runs".as_bytes());
-                named(intro, Role::Text, b"Optional");
-                named(intro, Role::Heading { level: 1 }, b"Talk first, then pick how it runs");
-                named(intro, Role::Paragraph, b"Once a chat's work takes shape, it offers one of these ways; you accept, and code runs it. They're plain files you can keep, change or add to, now or any time.");
+                assert_eq!(intro.iter().any(|node| node.name.as_deref() == Some(b"Optional")), !kept);
+                if browser {
+                    named(intro, Role::Heading { level: 1 }, b"Say how you work. Agents do the rest.");
+                    named(intro, Role::Paragraph, b"Decide in which ways your agents should work, and what the path to a landed change should be. Any work you task your agents to do will follow one of these ways.");
+                } else {
+                    named(intro, Role::Heading { level: 1 }, b"Talk first, then pick how it runs");
+                    named(intro, Role::Paragraph, b"Once a chat's work takes shape, it offers one of these ways; you accept, and code runs it. They're plain files you can keep, change or add to, now or any time.");
+                }
             } else {
-                assert_eq!(col[1].id, tabs[0].id);
+                assert_eq!(col[1].id, tabs.unwrap().id);
             }
         }
     }
@@ -424,6 +432,12 @@ fn drafting_ways_uses_the_home_repository_and_change_needs_edits() {
             let mut view = view(&root, browser);
             let tree = view.tree();
             let label = f::find(tree, Role::Heading { level: 3 }, b"Your own");
+            if browser {
+                assert_eq!(label.is_some(), case.read != 0);
+                assert!(f::find(tree, Role::Button, b"Describe a way").is_none());
+                assert!(f::find(tree, Role::Button, b"Change").is_none());
+                continue;
+            }
             let line = f::find(tree, Role::Paragraph, LINE);
             assert_eq!((label.is_some(), line.is_some()), (describe, describe), "{}", case.name);
             let describe_act = f::find(tree, Role::Button, b"Describe a way");

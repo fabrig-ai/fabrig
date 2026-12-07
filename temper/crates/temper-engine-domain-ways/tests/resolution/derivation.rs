@@ -6,9 +6,9 @@ use temper_engine_domain_forge_vocabulary::{
     settings::{Held, LandingRule, RuleApproval, RuleGate},
 };
 use temper_engine_domain_ways::{
-    ASKED, Actor, Agent, CardCharters, CharterLine, FACTS, Gathered, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Offer,
-    Opens, Path, PathRules, Repository, Role, STOPS, Start, Step, Stop, VALUE, WHO, WORDS, candidate_start, derive,
-    derive_offered, offered_stop_count, stop_count, way_start,
+    ASKED, Actor, Agent, FACTS, Gathered, Inputs, LABEL, NAME, NESTED_STOPS, NamedModel, OVER, Offer, Opens, Path,
+    PathRules, Repository, Role, STOPS, Start, Step, Stop, VALUE, WHO, WORDS, candidate_start, derive, derive_offered,
+    offered_stop_count, stop_count, way_start,
 };
 
 #[path = "../../src/tests/invariants.rs"]
@@ -32,7 +32,6 @@ pub(super) fn floor() -> Inputs {
             name: name(b"repository"),
             ci: true,
             checks: Box::default(),
-            contexts: Box::default(),
             workflows: Box::default(),
             gates: Box::default(),
             tiers: Box::default(),
@@ -57,7 +56,7 @@ pub(super) fn floor() -> Inputs {
         by: LandingWay::Queue,
         roles: Box::new([Role { number: OWNER_ROLE, name: name(b"owner"), yours: true, holders: 1 }]),
         agents: Box::default(),
-        card_charters: CardCharters::empty(),
+        models: Box::default(),
     }
 }
 
@@ -157,7 +156,7 @@ contract = "change"
 fn a_lensed_review_follows_the_floor_and_names_its_judge() {
     let room = Room::new();
     for (advisory, who) in
-        [(false, "an agent · holds a change until it approves"), (true, "an agent · advises; holds nothing")]
+        [(false, "an agent · holds the change until it approves"), (true, "an agent · advises on the change")]
     {
         let work = project(
             &room,
@@ -181,14 +180,7 @@ advisory = {advisory}
         assert_eq!(own.card.name.as_ref(), b"data-safety-reviewer");
         assert_eq!(own.card.who.as_ref(), who.as_bytes());
         let facts: Box<[_]> = own.card.facts.iter().map(|fact| (&*fact.label, &*fact.value)).collect();
-        assert_eq!(
-            facts.as_ref(),
-            [
-                (b"Charter".as_slice(), b"data-safety-reviewer, the project's".as_slice()),
-                (b"Model", b"claude-opus-5-5"),
-                (b"Judges by", b"data safety"),
-            ]
-        );
+        assert_eq!(facts.as_ref(), [(b"Model".as_slice(), "claude-opus-5-5 · xhigh".as_bytes())]);
     }
 }
 
@@ -228,42 +220,18 @@ fn recipe_stop<'a>(path: &'a Path, recipe: &[u8]) -> &'a Stop {
 }
 
 #[test]
-fn a_way_agents_line_comes_from_its_own_charter() {
+fn stops_explain_the_step_not_the_charter_and_keep_only_the_model() {
     let mut inputs = card_way_inputs();
-    inputs.card_charters.project = Box::new([CharterLine {
+    inputs.models = Box::new([NamedModel {
         name: name(b"implementer"),
-        line: name(b"Builds changes and fixes what checks find."),
+        fact: temper_engine_domain_ways::Fact { label: name(b"Model"), value: name(b"test model") },
     }]);
     let path = derive(&inputs);
-    for (recipe, expected) in [
-        (b"change".as_slice(), b"Builds changes and fixes what checks find.".as_slice()),
-        (b"safety", b"Review the boundaries."),
-        (b"composed", b"Consult the notes"),
-    ] {
-        assert_eq!(recipe_stop(&path, recipe).card.line.as_deref(), Some(expected), "{recipe:?}");
-    }
-}
-
-#[test]
-fn a_gallery_charter_card_names_its_own_source() {
-    let mut inputs = card_way_inputs();
-    inputs.card_charters.gallery =
-        Box::new([CharterLine { name: name(b"reviewer"), line: name(b"Checks security boundaries.") }]);
-    let path = derive(&inputs);
-    let card = &recipe_stop(&path, b"safety").card;
-    assert_eq!(card.line.as_deref(), Some(b"Checks security boundaries.".as_slice()));
-    assert_eq!(card.facts.first().unwrap().value.as_ref(), b"reviewer, the gallery's");
-}
-
-#[test]
-fn a_deployment_recipe_uses_the_named_charters_line() {
-    let room = Room::new();
-    let way = stock(b"milestone");
-    let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("stock way resolves");
-    let mut inputs = floor();
-    inputs.card_charters.deployment = Box::new([CharterLine { name: name(b"goal"), line: name(b"Plan the work.") }]);
-    let path = drawn(&work, inputs);
-    assert_eq!(stop(&path, Step::Plan).card.line.as_deref(), Some(b"Plan the work.".as_slice()));
+    let build = &recipe_stop(&path, b"change").card;
+    assert_eq!(build.line.as_deref(), Some(b"It writes the change on its own branch.".as_slice()));
+    assert_eq!(build.facts.as_ref(), [inputs.models[0].fact.clone()]);
+    let review = &recipe_stop(&path, b"safety").card;
+    assert_eq!(review.line.as_deref(), Some(b"It reads the change before it can land.".as_slice()));
 }
 
 #[test]
@@ -370,10 +338,10 @@ fn a_handed_preview_names_the_chat_and_only_includes_a_listed_delivery_check() {
         assert_eq!(path.stops.len(), offered_stop_count(&inputs, delivery_hook));
         let (prefix, landing) = path.stops.split_at(if delivery_hook { 4 } else { 3 });
         let expected = [
-            (Actor::Person, Step::Ask, b"you talk".as_slice(), b"You and the chat work out what to do.".as_slice()),
-            (Actor::Agent, Step::Produce, b"it makes", b"The chat makes the change in its copy, with you."),
-            (Actor::Code, Step::Check, b"check", b"The delivery check runs before you accept the change."),
-            (Actor::Person, Step::Approve, b"you accept", b"People in this role sign off before the change can land."),
+            (Actor::Person, Step::Ask, b"you talk".as_slice(), b"You and the agent work out what to do.".as_slice()),
+            (Actor::Agent, Step::Produce, b"it makes", b"The agent makes the change in its own copy."),
+            (Actor::Code, Step::Check, b"check", b"It runs when the agent offers the change."),
+            (Actor::Person, Step::Approve, b"you accept", b"Nothing lands until you accept it."),
         ];
         let expected = expected.iter().filter(|(actor, _, _, _)| delivery_hook || *actor != Actor::Code);
         for (stop, (actor, step, words, line)) in prefix.iter().zip(expected) {
@@ -410,7 +378,7 @@ fn the_preview_renames_ci_but_not_its_review_repair_or_tiers() {
     let recorded = derive(&inputs);
     assert_eq!(recorded.stops.len(), path.stops.len());
     assert_eq!(path.stops[0].words.as_ref(), b"you talk");
-    assert_eq!(path.stops[0].card.facts[0].value.as_ref(), b"when you accept the chat's offer");
+    assert!(path.stops[0].card.facts.is_empty());
     assert_eq!((&path.stops[1].step, path.stops[1].words.as_ref()), (&Step::Plan, b"plan".as_slice()));
     assert_eq!((&path.stops[2].step, path.stops[2].words.as_ref()), (&Step::ProduceMany, "build ×n".as_bytes()));
     let ci: Box<[_]> = path.stops.iter().enumerate().filter(|(_, stop)| stop.words.as_ref() == b"CI").collect();
@@ -570,13 +538,14 @@ fn one_landing_milestone_draws_its_branch_before_main() {
         for (needed, expected) in [
             (
                 true,
-                b"the coordinator's call, as the milestone's branch's landings touch the goal's open work".as_slice(),
+                b"It keeps the goal's branch up to date as the milestone's branch moves; a conflict goes to resolve."
+                    .as_slice(),
             ),
-            (false, b"after each landing into main"),
+            (false, b"It keeps the milestone's branch up to date as main moves; a conflict goes to resolve."),
         ] {
             let catch_up = path.stops.iter().find(|stop| stop.step == CatchUp && stop.needed == needed).unwrap();
-            let when = catch_up.card.facts.iter().find(|fact| fact.label.as_ref() == b"When").unwrap();
-            assert_eq!(when.value.as_ref(), expected);
+            assert_eq!(catch_up.card.line.as_deref(), Some(expected));
+            assert!(catch_up.card.facts.is_empty());
         }
     }
 }

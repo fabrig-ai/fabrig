@@ -153,7 +153,7 @@ impl World {
     }
 
     fn press_role(&mut self, role: Role, name: &[u8]) -> Queue<d::Request> {
-        let mut view = view(&self.root, true);
+        let mut view = view(&self.root, false);
         let id = f::find(view.tree(), role, name).expect("reachable catalogue control");
         let action = crate::act(&mut view, id, Act::Press).expect("catalogue control bound to a page act");
         self.step(d::Event::Act { action })
@@ -325,13 +325,13 @@ fn a_pushed_save_names_its_branch_and_landing_instruction() {
     let mut world = World::open(Some(w::WrittenDefault { key: None }));
     let (attempt, key) = submit(&mut world, b"Move goal earlier");
     world.answer(attempt, push(BRANCH));
-    receipt(&view(&world.root, true), PUSHED);
+    receipt(&view(&world.root, false), PUSHED);
 
     let (attempt, next_key) = submit(&mut world, b"Move milestone earlier");
     assert_ne!(key, next_key);
     world.answer(attempt, push(NEXT_BRANCH));
     world.writing(VISIBLE_CHANGE);
-    let view = view(&world.root, true);
+    let view = view(&world.root, false);
     receipt(&view, NEXT_PUSHED);
     assert!(f::find(view.tree(), Role::Paragraph, PUSHED).is_none());
     let link = f::find(view.tree(), Role::Link, REVIEW).expect("live written change");
@@ -359,9 +359,7 @@ fn a_pushed_save_draws_the_whole_wire_branch_twice() {
         &shown,
         b" --way NAME once one is offered, or on your forge",
     ]);
-    for browser in [false, true] {
-        receipt(&view(&world.root, browser), &words);
-    }
+    receipt(&view(&world.root, false), &words);
 }
 
 #[test]
@@ -370,7 +368,7 @@ fn an_opened_save_links_to_its_admitted_change() {
     let (attempt, _) = submit(&mut world, b"Move goal earlier");
     world.answer(attempt, w::Outcome::Opened(w::Opened { task: SAVED_CHANGE }));
     world.writing(VISIBLE_CHANGE);
-    let mut view = view(&world.root, true);
+    let mut view = view(&world.root, false);
     let link = f::find(view.tree(), Role::Link, REVIEW).unwrap();
     assert_eq!(
         crate::act(&mut view, link, Act::Press),
@@ -390,7 +388,7 @@ fn a_faulted_preview_draws_its_fault_and_withholds_save() {
     let mut world = World::open(Some(w::WrittenDefault { key: None }));
     let (read, batch, _) = world.draft(b"Move goal earlier");
     world.preview(read, &batch, Some(PREVIEW_FAULT));
-    let view = view(&world.root, true);
+    let view = view(&world.root, false);
     assert!(f::find(view.tree(), Role::Paragraph, PREVIEW_FAULT).is_some());
     let button = f::find(view.tree(), Role::Button, REVIEW).expect("disabled review");
     assert!(view.tree().find(button).unwrap().states.as_slice().contains(&skein_ui::State::Disabled));
@@ -403,7 +401,7 @@ fn a_pending_save_draws_no_success() {
     let (attempt, _) = submit(&mut world, b"Move goal earlier");
     up(&mut world.root, Up::Answer { attempt, envelope: RequestEnvelope::Again, why: Some(Retry::Busy), answer: None });
     world.writing(VISIBLE_CHANGE);
-    let pending = view(&world.root, true);
+    let pending = view(&world.root, false);
     assert!(f::find(pending.tree(), Role::Paragraph, "Saving ways…".as_bytes()).is_some());
     let link = f::find(pending.tree(), Role::Link, REVIEW).expect("independent watch link");
     assert!(
@@ -428,9 +426,9 @@ fn a_refused_save_draws_its_fault_and_no_success() {
         attempt,
         w::Outcome::WaysRefused(w::WaysRefused { faults: List::from_boxed(Box::new([WRITE_FAULT.into()])), past: 2 }),
     );
-    let refused = view(&world.root, true);
+    let refused = view(&world.root, false);
     assert!(f::find(refused.tree(), Role::Paragraph, WRITE_FAULT).is_some());
-    let words = f::browser_words().say(crate::words::Word::WaysMoreFaults, &[skein_ui::phrases::Hole::Number(2)]);
+    let words = f::words().say(crate::words::Word::WaysMoreFaults, &[skein_ui::phrases::Hole::Number(2)]);
     assert!(f::find(refused.tree(), Role::Paragraph, &words).is_some());
     no_success(&refused);
 }
@@ -464,7 +462,7 @@ fn tabs_keep_their_named_way_across_reordered_and_removed_offers() {
         assert_eq!(f::find(tree, Role::Paragraph, b"An unselected way's line.").is_some(), !browser);
         assert!(!tree.nodes().iter().any(|n| n.styles.as_slice().contains(&crate::look::WAY_RAIL)));
         assert!(!pane.iter().any(|n| n.drawing.is_some()));
-        assert!(f::find(tree, Role::Button, b"Move goal earlier").is_some());
+        assert_eq!(f::find(tree, Role::Button, b"Move goal earlier").is_some(), !browser);
     }
     world.panel.offered.swap_remove(1).unwrap();
     world.publish_panel();
@@ -524,8 +522,8 @@ fn catalogue_buttons_draw_their_bound_labels_once() {
     world.panel.gallery = List::from_boxed(Box::new([gallery(HOTFIX, w::GalleryKind::Way, None)]));
     world.publish_panel();
     world.select(GOAL);
-    for browser in [true, false] {
-        let mut page = view(&world.root, browser);
+    {
+        let mut page = view(&world.root, false);
         for (label, act) in [
             (b"Change".as_slice(), Edit::Change { name: GOAL.into(), words: GOAL_CHANGE_PROMPT.into() }),
             (b"Remove", Edit::Remove { name: GOAL.into() }),
@@ -540,7 +538,7 @@ fn catalogue_buttons_draw_their_bound_labels_once() {
                 Some(d::Action::Pages(pages::Act::WaysEdit { project: f::PROJECT, act }))
             );
         }
-        if !browser {
+        {
             let printed = super::super::home::printed(&page);
             let printed = core::str::from_utf8(&printed).unwrap();
             for label in ["Change", "Remove", "Add", "Move goal earlier"] {
@@ -564,7 +562,7 @@ fn the_gallery_lists_its_kinds_and_marks_a_named_addition_pending() {
         gallery(b"held", w::GalleryKind::Way, Some(b"Needs a model")),
     ]));
     world.publish_panel();
-    let page = view(&world.root, true);
+    let page = view(&world.root, false);
     let tree = page.tree();
     super::named(tree.nodes(), Role::Text, b"the 3 that come with temper");
     let gallery = super::styled(tree, crate::look::CATALOGUE_GALLERY);
@@ -584,7 +582,7 @@ fn the_gallery_lists_its_kinds_and_marks_a_named_addition_pending() {
     );
     let (_, batch, _) = world.draft(b"Add");
     assert_eq!(batch.offer.last().unwrap().as_ref(), b"hotfix");
-    let page = view(&world.root, true);
+    let page = view(&world.root, false);
     let gallery = super::styled(page.tree(), crate::look::CATALOGUE_GALLERY);
     super::named(gallery, Role::Text, b"Added");
     assert!(!gallery.iter().any(|node| node.role == Role::Button));
@@ -600,21 +598,21 @@ fn the_removed_way_keeps_its_tab_and_the_last_exit_has_a_named_guard() {
     landing.takes = List::from_boxed(Box::new([w::ExitTake::Diff]));
     world.panel.offered.get_mut(2).unwrap().line = Some(b"Goal line".as_slice().into());
     world.publish_panel();
-    let page = view(&world.root, true);
+    let page = view(&world.root, false);
     let remove = super::named(page.tree().nodes(), Role::Button, b"Remove");
     assert!(remove.states.as_slice().contains(&skein_ui::State::Disabled));
     assert_eq!(remove.description.as_deref(), Some(b"A chat needs at least one way to offer".as_slice()));
     world.select(GOAL);
     let (read, batch, _) = world.draft(b"Remove");
     world.preview(read, &batch, None);
-    let page = view(&world.root, true);
+    let page = view(&world.root, false);
     let tab = super::named(page.tree().nodes(), Role::Tab, GOAL);
     assert!(tab.states.as_slice().contains(&skein_ui::State::Selected));
     let pill = super::named(super::subtree(page.tree(), tab), Role::Text, b"removed");
     assert!(pill.styles.as_slice().contains(&crate::look::CATALOGUE_PILL));
     let selected_way = super::styled(page.tree(), crate::look::CATALOGUE_PANE);
     assert!(
-        super::named(selected_way, Role::Paragraph, b"Goal line")
+        super::named(super::styled(page.tree(), crate::look::CATALOGUE_TABS), Role::Paragraph, b"Goal line")
             .styles
             .as_slice()
             .contains(&crate::look::CATALOGUE_REMOVED)
@@ -713,7 +711,7 @@ fn the_keep_refusal_stays_local_and_later_is_offered_without_changes() {
     let mut world = World::open(Some(w::WrittenDefault { key: None }));
     world.panel.own_ways = false;
     world.publish_panel();
-    let page = view(&world.root, true);
+    let page = view(&world.root, false);
     super::named(page.tree().nodes(), Role::Button, b"Later");
     super::named(page.tree().nodes(), Role::Button, b"Keep these");
     let mut out = world.press(b"Keep these");
@@ -738,7 +736,7 @@ fn the_keep_refusal_stays_local_and_later_is_offered_without_changes() {
             })
             .expect("Keep these asks for its dismissal");
     world.answer(attempt, w::Outcome::Unknown);
-    let page = view(&world.root, true);
+    let page = view(&world.root, false);
     super::named(page.tree().nodes(), Role::Paragraph, b"temper couldn't keep that. Try again.");
     super::named(page.tree().nodes(), Role::Button, b"Keep these");
 }
@@ -749,7 +747,7 @@ fn a_fresh_settings_visit_links_to_the_live_written_change_without_a_keyed_recei
     world.writing(VISIBLE_CHANGE);
     event(&mut world.root, d::Event::Went { place: d::Place::Address(Address::Ask { project: f::PROJECT }) });
     event(&mut world.root, d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
-    let mut view = view(&world.root, true);
+    let mut view = view(&world.root, false);
     super::named(view.tree().nodes(), Role::Paragraph, b"Change how work runs");
     let id = f::find(view.tree(), Role::Link, REVIEW).expect("the ways watch names its live change");
     assert_eq!(
@@ -821,12 +819,12 @@ fn a_matching_preview_projects_its_selected_headline_line_and_path() {
             result: Readout::Family { family: wire::FORGE, record: Some(answer.encode(&w::CEILINGS).unwrap()) },
         },
     );
-    for browser in [true, false] {
-        let view = view(&world.root, browser);
+    {
+        let view = view(&world.root, false);
         let tree = view.tree();
         let selected = super::named(super::styled(tree, crate::look::CATALOGUE_TABS), Role::Tab, b"Preview's goal");
         assert!(selected.states.as_slice().contains(&skein_ui::State::Selected));
-        let container = if browser { crate::look::CATALOGUE_PANE } else { crate::look::CATALOGUE_TABS };
+        let container = crate::look::CATALOGUE_TABS;
         super::named(super::styled(tree, container), Role::Paragraph, b"Only the batch's line.");
         let pane = super::styled(tree, crate::look::CATALOGUE_PANE);
         let figure = pane
@@ -851,4 +849,46 @@ fn a_matching_preview_projects_its_selected_headline_line_and_path() {
             }
         }
     }
+}
+
+#[test]
+fn browser_opens_a_read_only_carousel_without_a_request() {
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    let mut example = gallery(b"hotfix", w::GalleryKind::Way, None);
+    example.path = Some(super::path());
+    world.panel.gallery = List::from_boxed(Box::new([
+        gallery(CHANGE, w::GalleryKind::Way, None),
+        example,
+        gallery(b"standing-triage", w::GalleryKind::Grant, None),
+    ]));
+    world.publish_panel();
+    let mut page = view(&world.root, true);
+    let tree = page.tree();
+    assert!(f::find(tree, Role::Dialog, b"Examples").is_none());
+    for removed in [b"Change".as_slice(), b"Remove", b"Keep these", b"Add", b"Describe a way"] {
+        assert!(f::find(tree, Role::Button, removed).is_none());
+    }
+    let card = f::find(tree, Role::Button, b"Examples").expect("one card opens the examples");
+    let action = crate::act(&mut page, card, Act::Press).expect("bound examples card");
+    assert!(world.step(d::Event::Act { action }).is_empty(), "opening only changes the local view");
+    let mut page = view(&world.root, true);
+    let tree = page.tree();
+    let dialog = super::named(tree.nodes(), Role::Dialog, b"Examples");
+    assert!(dialog.states.as_slice().contains(&skein_ui::State::FoldsAway));
+    let dialog = super::subtree(tree, dialog);
+    let slides: Vec<_> = dialog.iter().filter(|n| n.styles.as_slice().contains(&crate::look::GALLERY_SLIDE)).collect();
+    assert_eq!(
+        slides.iter().map(|n| n.name.as_deref().unwrap()).collect::<Vec<_>>(),
+        [b"hotfix".as_slice(), b"standing-triage"]
+    );
+    let hotfix = super::subtree(tree, slides[0]);
+    super::named(hotfix, Role::List, b"The way a change goes");
+    let grant = super::subtree(tree, slides[1]);
+    super::named(grant, Role::Text, b"for a standing role");
+    assert!(!grant.iter().any(|n| n.role == Role::List));
+    assert!(f::find(tree, Role::Button, b"Add").is_none());
+    let close = f::find(tree, Role::Button, b"Close").expect("the sheet's close control");
+    let action = crate::act(&mut page, close, Act::Press).expect("bound close control");
+    assert!(world.step(d::Event::Act { action }).is_empty(), "closing stays local too");
+    assert!(f::find(view(&world.root, true).tree(), Role::Dialog, b"Examples").is_none());
 }

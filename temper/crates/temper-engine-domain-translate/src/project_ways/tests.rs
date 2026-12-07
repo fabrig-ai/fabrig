@@ -1,4 +1,4 @@
-use super::{Preview, draw_catalogue, forge, gallery as rows, offers::Catalog, read_card_lines, way_row, ways};
+use super::{Preview, draw_catalogue, forge, gallery as rows, offers::Catalog, way_row, ways};
 use skein_lib::List;
 use temper_engine_domain_forge::{CopyExitKind, CopyExitTake};
 use temper_protocol_ways::{GalleryEntry, GalleryKind, Way, gallery, read_way, read_ways_toml, stock_ways_toml};
@@ -31,7 +31,7 @@ fn inputs() -> ways::Inputs {
         by: temper_engine_domain_forge_change::Way::Turn,
         roles: Box::default(),
         agents: Box::default(),
-        card_charters: ways::CardCharters::empty(),
+        models: Box::default(),
     }
 }
 
@@ -220,14 +220,8 @@ fn a_way_row_describes_its_exit_and_derives_its_chat_preview() {
             (&talk.actor, &talk.step, talk.words.as_ref()),
             (&Actor::Person, &Step::Ask, b"you talk".as_slice())
         );
-        assert_eq!(talk.card.line.as_deref(), Some(b"You and the chat work out what to do.".as_slice()));
-        if exit == Some(CopyExitKind::Delegate) {
-            let [starts] = talk.card.facts.as_ref() else { panic!("a delegate exit's start fact") };
-            assert_eq!(starts.label.as_ref(), b"Starts");
-            assert_eq!(starts.value.as_ref(), b"when you accept the chat's offer");
-        } else {
-            assert!(talk.card.facts.is_empty());
-        }
+        assert_eq!(talk.card.line.as_deref(), Some(b"You and the agent work out what to do.".as_slice()));
+        assert!(talk.card.facts.is_empty());
         assert_eq!(
             (&path.stops[1].actor, &path.stops[1].step, path.stops[1].words.as_ref()),
             (&Actor::Agent, &next, words)
@@ -296,18 +290,8 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
                         overlay.push((file.path, file.text)).unwrap();
                     }
                     let charters = forge::project_charters(overlay.as_slice());
-                    let mut inputs = inputs.clone();
-                    inputs.card_charters.project = read_card_lines(overlay.as_slice());
                     let way = fixture(entry.name);
-                    let mut expected = way_row(&way, defaults, None, &charters, &inputs, PREVIEW).path.unwrap();
-                    if entry.name == b"second-opinion" {
-                        let safety = charter_fact(&mut expected, b"safety");
-                        assert_eq!(safety.value.as_ref(), b"data-safety-reviewer, the project's");
-                        safety.value = b"data-safety-reviewer, the gallery's".as_slice().into();
-                        let mut drawn = row.path.clone().unwrap();
-                        assert_eq!(charter_fact(&mut drawn, b"safety"), safety);
-                        assert_eq!(charter_fact(&mut drawn, b"review"), charter_fact(&mut expected, b"review"));
-                    }
+                    let expected = way_row(&way, defaults, None, &charters, &inputs, PREVIEW).path.unwrap();
                     assert_eq!(row.path.as_ref(), Some(&expected), "{:?}", way.name);
                 }
                 GalleryKind::Defaults => {
@@ -320,7 +304,12 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
                         let [manifest, change, milestone] = base;
                         assert_eq!(files, [manifest, change, milestone, b".temper/landing.toml"]);
                     }
-                    assert!(row.path.is_none());
+                    let path = row.path.as_ref().expect("defaults shown on their first offered way");
+                    let mut builds = false;
+                    for stop in &path.stops {
+                        builds |= stop.step == ways::Step::Produce;
+                    }
+                    assert!(builds);
                 }
                 GalleryKind::Floor => panic!("no floor-only example in this gallery"),
                 GalleryKind::Grant => {
@@ -331,21 +320,6 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
             }
         }
     }
-}
-
-fn charter_fact<'a>(path: &'a mut ways::Path, recipe: &[u8]) -> &'a mut ways::Fact {
-    for stop in &mut path.stops {
-        if let ways::Opens::Recipe(name) = &stop.opens
-            && name.as_ref() == recipe
-        {
-            for fact in &mut stop.card.facts {
-                if fact.label.as_ref() == b"Charter" {
-                    return fact;
-                }
-            }
-        }
-    }
-    panic!("missing Charter fact for recipe")
 }
 
 #[test]

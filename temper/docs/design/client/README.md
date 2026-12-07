@@ -41,7 +41,9 @@ section 5.
 - **Its pages,** on jig's (jig's `client/domain/pages.md`): the inbox
   (home), the chats, a chat, a project's goals, a task's page, the
   changes, the forge's adoption form, the forges, and the LLM accounts
-  (`pages/README.md`); "How work runs" and a proposal of settings' review (`pages/settings.md`, 2).
+  (`pages/README.md`); "How work runs" reads the project's ways and offers
+  shipped examples in the browser (`pages/settings-workflow.md`, 1).
+  A proposal of settings has its own review (`pages/settings.md`, 2).
   The mockups design them: their look, parts, words and acts. What no page
   shows is open (section 5).
 - **A project's Home after To begin** (`pages/home.md`, 1.1) opens a

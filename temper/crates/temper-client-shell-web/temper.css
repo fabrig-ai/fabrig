@@ -3455,7 +3455,6 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 #app > :is(.temper-settings, .temper-home) .temper-how-follow p { margin: 0; font-size: 13px; }
 #app > .temper-settings .temper-how-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 #app > :is(.temper-settings, .temper-home) .temper-how-who-code::before { width: 7px; height: 7px; border-radius: 1.5px; background: var(--gf-muted); }
-#app > .temper-settings .temper-how-reaches { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 #app > .temper-settings .temper-how-reach { background: var(--gf-surface); border: 1px solid var(--gf-line); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
 #app > .temper-settings .temper-how-reach > ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 #app > :is(.temper-settings, .temper-home) .temper-how-who-agent,
@@ -4027,39 +4026,239 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 
 /* Choosing ways (client/web/look-settings.md, 1). */
 .temper-catalogue-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.temper-catalogue-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.temper-catalogue-tabs { display: flex; flex-wrap: wrap; }
 /* Cap the keyed slots so even a single long headline fits the row. */
 .temper-catalogue-tabs > * { min-width: 0; max-width: 100%; }
-.temper-catalogue-tab { display: block; position: relative; min-width: 0; padding: 6px 14px; border-radius: 8px; color: var(--gf-ink); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.temper-catalogue-tab:has(> .temper-catalogue-pill) { padding-inline-end: 84px; }
-.temper-catalogue-tab > .temper-catalogue-pill { position: absolute; inset-inline-end: 12px; top: 50%; translate: 0 -50%; }
-.temper-catalogue-tab:hover,
-.temper-catalogue-selected,
-.temper-catalogue-pane { background: var(--gf-hover); }
-.temper-catalogue-pane { min-width: 0; padding: 18px 24px 14px; border-radius: 8px; }
+.temper-catalogue-tab { display: block; position: relative; min-width: 0; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.temper-catalogue-pane { min-width: 0; }
+#app .temper-catalogue-pane { padding: 12px 0 0; border-radius: 0; background: none; }
 .temper-catalogue-pane-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px 16px; }
-.temper-catalogue-line,
-.temper-catalogue-pane-head > .temper-catalogue-removed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; max-width: 560px; min-height: 3.1em; font-size: 14px; line-height: 1.55; }
-.temper-catalogue-removed { opacity: .35; }
-.temper-catalogue-acts, .temper-catalogue-foot-acts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
-.temper-catalogue-quiet { border: 0; padding: 0; background: none; color: var(--gf-muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
-.temper-catalogue-quiet:hover:not(:disabled) { color: var(--gf-ink); }
-.temper-catalogue-quiet:disabled { opacity: .55; cursor: default; }
-.temper-catalogue-quiet.temper-catalogue-move { font-size: 0; text-decoration: none; }
-.temper-catalogue-move::before { content: "↑" / ""; font-size: 15px; }
-.temper-catalogue-guard + [id^="skein-ui-description-"] { color: var(--gf-muted); font-size: 12px; }
+.temper-catalogue-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; max-width: 560px; min-height: 3.1em; font-size: 14px; line-height: 1.55; }
 .temper-catalogue-pill { padding: 1px 6px; border: 1px solid var(--gf-line-2); border-radius: 999px; color: var(--gf-muted); font-size: 11.5px; font-weight: 400; }
 .temper-catalogue-note { margin: 24px 0 0; }
 .temper-catalogue-note h3, .temper-catalogue-note p { margin: 0 0 4px; }
 .temper-catalogue-muted, .temper-catalogue-status { color: var(--gf-muted); font-size: 13px; overflow-wrap: anywhere; }
-.temper-catalogue-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; margin: 8px 0 0; padding: 0; list-style: none; }
-.temper-catalogue-gallery-row { border-top: 1px solid var(--gf-line); padding: 10px 0; }
-.temper-catalogue-name { font-family: var(--gf-mono); font-size: 13.5px; font-weight: 500; }
-.temper-catalogue-foot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; border-top: 1px solid var(--gf-line); padding-top: 14px; margin-top: 18px; }
-.temper-catalogue-foot > p { margin: 0; flex: 1 1 100%; }
-.temper-catalogue-foot-acts .temper-settings-primary:disabled { opacity: .45; cursor: default; }
+/* Delete project: the page's last part, a quiet box that wakes on hover. */
+#app .temper-how-delete {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px;
+  margin: 28px 0 0; padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--temper-red) 28%, var(--gf-line));
+  border-radius: 12px; background: var(--gf-surface);
+}
+#app .temper-how-delete-words { min-width: 0; flex: 1 1 320px; }
+#app .temper-how-delete-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--gf-ink); }
+#app .temper-how-delete-detail { margin: 2px 0 0; font-size: 15px; line-height: 1.6; color: var(--gf-muted); }
+#app .temper-how-delete-button {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 40px;
+  border: 1px solid color-mix(in srgb, var(--temper-red) 55%, transparent); border-radius: 8px;
+  background: transparent; color: var(--temper-red); font: 500 14px/1 var(--gf-sans); cursor: pointer;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+/* The words are centred between the borders, the bin standing in the left padding, and the capitals are
+   centred top to bottom. The bin, drawn in two parts so that its lid can lift, centred on its ink. */
+#app .temper-how-delete-button::before,
+#app .temper-how-delete-button::after {
+  content: ""; position: absolute; top: calc(50% - 8px); left: 15px; width: 16px; height: 16px; background: currentColor;
+  mask: var(--temper-bin) center / 16px 16px no-repeat; -webkit-mask: var(--temper-bin) center / 16px 16px no-repeat;
+}
+#app .temper-how-delete-button::before { --temper-bin: url(files/bin-can.svg); }
+#app .temper-how-delete-button::after {
+  --temper-bin: url(files/bin-lid.svg); transform-origin: 13px 4px; transition: transform .2s ease;
+}
+#app .temper-how-delete-button:hover {
+  background: var(--temper-red); border-color: var(--temper-red); color: var(--gf-surface);
+}
+#app .temper-how-delete-button:hover::after { transform: translate(1px, -2px) rotate(-18deg); }
+#app .temper-how-delete-button:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+  #app .temper-how-delete-button::after { transition: none; }
+  #app .temper-how-delete-button:hover::after,
+  #app .temper-how-delete-button:active { transform: none; }
+}
 @media (max-width: 760px) {
-  .temper-catalogue-gallery { grid-template-columns: minmax(0, 1fr); }
+  #app .temper-how-delete-button { min-height: 44px; }
+}
+
+/* The ways' tabs as a segmented switch, Home's Brief and Dashboard switch's look (look.md): a sunk track, the chosen
+   way raised on the surface. */
+#app .temper-catalogue-tabs {
+  justify-self: start; gap: 2px; padding: 3px; border-radius: 10px; background: var(--gf-hover);
+}
+#app .temper-catalogue-tab {
+  padding: 5px 14px; border-radius: 8px; color: var(--gf-muted); font-size: 14.5px; font-weight: 500;
+  transition: color .15s, background-color .15s, box-shadow .15s;
+}
+#app .temper-catalogue-tab:hover { background: none; color: var(--gf-ink); }
+#app .temper-catalogue-tab.temper-catalogue-selected {
+  background: var(--gf-surface); color: var(--gf-ink);
+  box-shadow: 0 1px 2px var(--gf-selection-shadow), 0 0 0 .5px var(--gf-line-2);
+}
+html:root[data-night] #app .temper-catalogue-tab.temper-catalogue-selected { background: #3b3b37; box-shadow: none; }
+
+/* Your own in two halves, the words and the examples' card. */
+#app .temper-how-own {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 20px 40px;
+  margin-top: 36px;
+}
+#app .temper-how-own-words > h3 { margin: 0 0 8px; }
+#app .temper-how-own-words > p { margin: 0; color: var(--gf-ink-2); font-size: 15px; line-height: 1.6; }
+#app .temper-how-own-words > .temper-how-own-more { margin-top: 12px; }
+#app .temper-how-own code {
+  padding: 1px 5px; border-radius: 5px; background: var(--gf-hover); color: var(--gf-ink);
+  font: 13.5px var(--gf-mono);
+}
+/* The examples' card: white, one row: a sketch of a way, the words, the round arrow. Two cards peek under it, the
+   rest of the deck; pointed at, it lifts and the deck fans. */
+#app .temper-how-gallery-deck { position: relative; padding-bottom: 10px; }
+#app .temper-how-gallery-deck::before, #app .temper-how-gallery-deck::after {
+  content: ""; position: absolute; bottom: 0; height: 30px; border: 1px solid var(--gf-line); border-radius: 0 0 12px 12px;
+  background: var(--gf-surface); transition: translate .2s ease;
+}
+#app .temper-how-gallery-deck::before { left: 24px; right: 24px; opacity: .55; }
+#app .temper-how-gallery-deck::after { left: 12px; right: 12px; bottom: 5px; opacity: .9; }
+#app .temper-how-gallery-card {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 18px; width: 100%; margin: 0;
+  padding: 16px 18px 16px 14px; border: 1px solid var(--gf-line); border-radius: 14px; background: var(--gf-surface);
+  color: var(--gf-ink); text-align: start; font: inherit; cursor: pointer; box-shadow: 0 1px 2px var(--gf-selection-shadow);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+#app .temper-how-gallery-deck:hover .temper-how-gallery-card {
+  transform: translateY(-2px); border-color: var(--gf-line-2); box-shadow: 0 10px 28px var(--gf-dialog-shadow);
+}
+#app .temper-how-gallery-deck:hover::before { translate: 0 3px; }
+#app .temper-how-gallery-deck:hover::after { translate: 0 1px; }
+#app .temper-how-gallery-card:focus-visible { outline: 2px solid var(--gf-composer-focus-line); outline-offset: 2px; }
+.temper-how-gallery-sketch { position: relative; flex: none; display: block; width: 124px; height: 56px; }
+.temper-how-gallery-sketch::before, .temper-how-gallery-sketch::after, .temper-how-gallery-sketch > span {
+  content: ""; position: absolute; inset: 0; mask: var(--temper-sketch) center / contain no-repeat;
+}
+.temper-how-gallery-sketch::before {
+  --temper-sketch: url(files/way-sketch-road.svg);
+  background: linear-gradient(color-mix(in srgb, var(--gf-signal) 42%, transparent) 50%, var(--gf-faint) 50%);
+}
+.temper-how-gallery-sketch > span { --temper-sketch: url(files/way-sketch-judgement.svg); background: var(--gf-signal); }
+.temper-how-gallery-sketch::after { --temper-sketch: url(files/way-sketch-mechanics.svg); background: var(--gf-ink); }
+.temper-how-gallery-card-words { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.temper-how-gallery-card-title { font-size: 16px; font-weight: 600; line-height: 1.4; }
+.temper-how-gallery-card-detail { color: var(--gf-muted); font-size: 14px; line-height: 1.5; }
+.temper-how-gallery-card-go {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--gf-ink); color: var(--gf-surface); transition: translate .2s ease;
+}
+.temper-how-gallery-card-go::before {
+  content: ""; width: 14px; height: 14px; background: currentColor; rotate: -90deg;
+  mask: url(files/chevron.svg) center / contain no-repeat; -webkit-mask: url(files/chevron.svg) center / contain no-repeat;
+}
+#app .temper-how-gallery-deck:hover .temper-how-gallery-card-go { translate: 3px 0; }
+html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: var(--gf-ink); }
+/* Side by side only where both halves have room (a column of 900 px or more); else the card goes under the words,
+   and a card narrower than 420 px leaves its sketch out. */
+#app > .temper-settings .temper-settings-section:has(.temper-how-own) { container-type: inline-size; }
+@container (max-width: 899px) {
+  #app .temper-how-own { grid-template-columns: minmax(0, 1fr); }
+  #app .temper-how-gallery-deck { max-width: 560px; }
+}
+#app .temper-how-gallery-deck { container-type: inline-size; }
+@container (max-width: 419px) {
+  .temper-how-gallery-sketch { display: none; }
+  #app .temper-how-gallery-card { padding-left: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .temper-how-gallery-card, #app .temper-how-gallery-card *, #app .temper-how-gallery-deck::before,
+  #app .temper-how-gallery-deck::after { transition: none; }
+  #app .temper-how-gallery-deck:hover .temper-how-gallery-card { transform: none; }
+  #app .temper-how-gallery-deck:hover::before, #app .temper-how-gallery-deck:hover::after,
+  #app .temper-how-gallery-deck:hover .temper-how-gallery-card-go { translate: none; }
+}
+
+/* The page's text bigger: reading text 15 px (was 13 to 14), the asides and the roles' lines 14 px (was 13);
+   the rail's key, labels, pills and tags unchanged. */
+#app > .temper-settings .temper-catalogue-line { font-size: 15px; line-height: 1.6; }
+#app > .temper-settings .temper-settings-section-head > .temper-catalogue-muted,
+#app > .temper-settings .temper-how-way { font-size: 14px; }
+#app > .temper-settings .temper-settings-setting > div > .temper-settings-detail { font-size: 15px; line-height: 1.6; }
+#app > .temper-settings .temper-how-follow p { font-size: 15px; line-height: 1.6; }
+#app > .temper-settings .temper-how-role > summary { font-size: 15px; }
+#app > .temper-settings .temper-how-role > summary > span { font-size: 14px; }
+#app > .temper-settings .temper-how-role [role=definition] { font-size: 14px; }
+#app > .temper-settings .temper-how-role-more { font-size: 14px; }
+
+/* The examples: an overlay of the ways that come with temper, one at a time, each drawn by the ways rail. Its
+   frame is the confirmation sheet's (dialog.temper-confirm), wider. */
+#app dialog.temper-gallery {
+  width: min(1040px, calc(100% - 48px)); max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 0;
+  border-radius: 14px; background: var(--gf-surface); color: var(--gf-ink);
+  box-shadow: 0 24px 64px var(--gf-dialog-shadow); font: 15px/1.55 var(--gf-sans); overflow: hidden;
+}
+#app dialog.temper-gallery[open] { display: flex; flex-direction: column; }
+#app dialog.temper-gallery::backdrop { background: var(--gf-backdrop); }
+#app dialog.temper-gallery[open] { animation: temper-gallery-in .18s ease-out; }
+@keyframes temper-gallery-in { from { opacity: 0; transform: translateY(8px) scale(.99); } }
+.temper-gallery-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 28px 4px; }
+.temper-gallery-kicker { margin: 0; font-size: 14px; color: var(--gf-muted); }
+.temper-gallery-head h2 { margin: 2px 0 0; font: 500 19px/1.3 var(--gf-sans); letter-spacing: -.01em; }
+.temper-gallery-head-end { display: flex; align-items: center; gap: 10px; }
+.temper-gallery-count { color: var(--gf-muted); font: 12.5px var(--gf-mono); font-variant-numeric: tabular-nums; }
+.temper-gallery-close {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px;
+  background: none; color: var(--gf-muted); font: 22px/1 var(--gf-sans); cursor: pointer;
+}
+.temper-gallery-close:hover { background: var(--gf-hover); color: var(--gf-ink); }
+.temper-gallery-track {
+  flex: 1 1 auto; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.temper-gallery-track:focus-visible { outline: 2px solid var(--gf-composer-focus-line); outline-offset: -2px; }
+.temper-gallery-track::-webkit-scrollbar { display: none; }
+.temper-gallery-slide { min-width: 0; overflow-y: auto; padding: 16px 28px 10px; scroll-snap-align: start; scroll-snap-stop: always; }
+.temper-gallery-slide-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.temper-gallery-name { margin: 0; font: 600 15px/1.4 var(--gf-mono); }
+.temper-gallery-line { margin: 4px 0 18px; max-width: 680px; min-height: 3.2em; color: var(--gf-ink-2); font-size: 15px; line-height: 1.6; }
+.temper-gallery-slide .temper-way-rail-figure { margin-top: 6px; }
+.temper-gallery-slide .temper-way-rail-key { margin-top: 8px; }
+/* An example without a path: its words where the rail would be, on the band's ground. */
+.temper-gallery-none {
+  display: grid; place-items: center; aspect-ratio: 972 / 186; padding: 0 12%; border-radius: 10px;
+  background: var(--gf-hover); text-align: center;
+}
+.temper-gallery-none > p { margin: 0; color: var(--gf-muted); font-size: 15px; }
+.temper-gallery-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;
+  margin-top: 8px; padding: 14px 28px 20px; border-top: 1px solid var(--gf-line);
+}
+.temper-gallery-hint { margin: 0; color: var(--gf-muted); font-size: 14px; }
+.temper-gallery-nav { display: flex; align-items: center; gap: 14px; }
+.temper-gallery-prev, .temper-gallery-next {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--gf-line-2);
+  border-radius: 50%; background: var(--gf-surface); color: var(--gf-ink); cursor: pointer;
+  transition: border-color .15s, opacity .15s;
+}
+.temper-gallery-prev::before, .temper-gallery-next::before {
+  content: ""; width: 14px; height: 14px; background: currentColor;
+  mask: url(files/chevron.svg) center / contain no-repeat; -webkit-mask: url(files/chevron.svg) center / contain no-repeat;
+}
+.temper-gallery-prev::before { rotate: 90deg; }
+.temper-gallery-next::before { rotate: -90deg; }
+.temper-gallery-prev:hover:not(:disabled), .temper-gallery-next:hover:not(:disabled) { border-color: var(--gf-control-hover-line); }
+.temper-gallery-prev:disabled, .temper-gallery-next:disabled { opacity: .35; cursor: default; }
+.temper-gallery-dots { display: flex; align-items: center; gap: 6px; }
+.temper-gallery-dot {
+  width: 7px; height: 7px; padding: 0; border: 0; border-radius: 4px; background: var(--gf-line-2); cursor: pointer;
+  transition: width .2s ease, background-color .2s;
+}
+.temper-gallery-dot:hover { background: var(--gf-faint); }
+.temper-gallery-dot[aria-current] { width: 20px; background: var(--gf-ink); }
+@media (max-width: 760px) {
+  #app dialog.temper-gallery { width: 100%; max-width: none; max-height: 92dvh; margin: auto 0 0; border-radius: 14px 14px 0 0; }
+  .temper-gallery-head, .temper-gallery-slide { padding-inline: 18px; }
+  .temper-gallery-foot { padding-inline: 18px; }
+  .temper-gallery-prev, .temper-gallery-next { width: 44px; height: 44px; }
+  /* On a phone the gallery lists a way's stops, as a chat's way view does (the drawn rail is hidden there). */
+  .temper-gallery-line { min-height: 0; margin-bottom: 10px; }
+  .temper-gallery-none { aspect-ratio: auto; padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app dialog.temper-gallery[open] { animation: none; }
+  .temper-gallery-dot { transition: none; }
 }
 
 /* The Settings way's rail, not the project's own path. */
@@ -4075,17 +4274,19 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 .temper-way-rail-fade-top { stop-color: var(--gf-signal); stop-opacity: .42; }
 .temper-way-rail-fade-base { stop-color: var(--gf-faint); }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-trail { stroke-width: 3; }
-.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-band { fill: var(--gf-ink); opacity: .035; }
+.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-band { fill: var(--gf-hover); opacity: 1; }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-band-words { fill: var(--gf-muted); font: 10px var(--gf-mono); }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-words { fill: var(--gf-ink-2); font: 11.5px var(--gf-mono); }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-over { fill: var(--gf-muted); }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-axis-top { fill: var(--gf-signal); }
-.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-person { stroke: var(--gf-signal); stroke-width: 1.6; fill: var(--gf-hover); }
+.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-person { stroke: var(--gf-signal); stroke-width: 1.6; fill: var(--temper-rail-ground, var(--gf-paper)); }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-model { fill: var(--gf-signal); }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-code,
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-dot { fill: var(--gf-ink); }
-.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-model.temper-way-rail-needed { fill: var(--gf-hover); stroke: var(--gf-signal); stroke-width: 1.25; }
-.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-code.temper-way-rail-needed { fill: var(--gf-hover); stroke: var(--gf-ink); stroke-width: 1.25; }
+.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-model.temper-way-rail-needed { fill: var(--temper-rail-ground, var(--gf-paper)); stroke: var(--gf-signal); stroke-width: 1.25; }
+.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-code.temper-way-rail-needed { fill: var(--temper-rail-ground, var(--gf-paper)); stroke: var(--gf-ink); stroke-width: 1.25; }
+.temper-gallery .temper-way-rail { --temper-rail-ground: var(--gf-surface); }
+.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-banded { --temper-rail-ground: var(--gf-hover); }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-bar { fill: var(--gf-muted); }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-final { fill: var(--gf-ink); }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-dot[data-rail-above] { fill: var(--gf-signal); }
@@ -4093,9 +4294,9 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 .temper-way-rail-figure [data-rail-hidden] { visibility: hidden; }
 .temper-way-rail-stop { pointer-events: none; }
 .temper-way-rail-figure[data-rail-local] .temper-way-rail-hit,
-.temper-way-rail-figure[data-rail-local] .temper-way-rail-hit ~ .temper-way-rail-words { pointer-events: all; cursor: help; }
-.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-stop:is([data-rail-open], [data-rail-focus]) .temper-way-rail-hit {
-  stroke: var(--gf-signal); stroke-width: 1.25;
+.temper-way-rail-figure[data-rail-local] .temper-way-rail-hit ~ .temper-way-rail-words { pointer-events: all; cursor: default; }
+.temper-way-rail-figure[data-drawn] > svg .temper-way-rail-stop[data-rail-focus] .temper-way-rail-hit {
+  stroke: var(--gf-composer-focus-line); stroke-width: 2;
 }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-stop:is([data-rail-open], [data-rail-focus], [data-rail-lit]) .temper-way-rail-words {
   fill: var(--gf-ink); font-weight: 600;
@@ -4139,10 +4340,10 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 
 @media (max-width: 760px) {
   .temper-way-rail { display: none; }
-  .temper-view .temper-way-rail { display: block; }
-  .temper-view .temper-way-rail-figure > svg,
-  .temper-view .temper-way-rail-key { display: none; }
-  .temper-view .temper-way-rail-figure[data-drawn] > .temper-way-rail-stops {
+  :is(.temper-view, .temper-gallery) .temper-way-rail { display: block; }
+  :is(.temper-view, .temper-gallery) .temper-way-rail-figure > svg,
+  :is(.temper-view, .temper-gallery) .temper-way-rail-key { display: none; }
+  :is(.temper-view, .temper-gallery) .temper-way-rail-figure[data-drawn] > .temper-way-rail-stops {
     position: static; width: auto; height: auto; margin: 0; padding-inline-start: 1.5em;
     overflow: visible; clip-path: none; white-space: normal;
   }

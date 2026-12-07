@@ -627,7 +627,7 @@ pub fn terminal_speeds(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut
 }
 /// "Speed", shown only while the chosen model declares speeds (temper/docs/design/client/pages/chat/composer.md, 1).
 fn speeds_at(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
-    let choices = speed_choices(root, w);
+    let choices = speed_choices(root);
     if choices.is_empty() {
         return;
     }
@@ -648,13 +648,6 @@ fn speeds_at(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings)
         if terminal {
             b.text(Run::Plain, &choice.name);
         }
-        b.open(Role::Slot);
-        b.style(look::MODEL_TAG);
-        if terminal {
-            w.text(b, W::ToolSeparator, &[]);
-        }
-        b.text(Run::Plain, &choice.words);
-        b.close();
         b.close();
     }
     b.close();
@@ -797,9 +790,8 @@ pub(crate) fn effort_choices(root: &Domain) -> Box<[crate::shared::Choice]> {
     }
     choices.into_boxed()
 }
-/// "standard", then the chosen model's speeds by name in the offer's order, each with what it
-/// costs; none where the model declares none (temper/docs/design/client/pages/chat/composer.md, 1, "Speed").
-pub(crate) fn speed_choices(root: &Domain, w: &Words) -> Box<[crate::shared::Choice]> {
+/// "standard", then the chosen model's speeds by name in the offer's order; none where the model declares none (temper/docs/design/client/pages/chat/composer.md, 1, "Speed").
+pub(crate) fn speed_choices(root: &Domain) -> Box<[crate::shared::Choice]> {
     let Some(me) = temper_client_domain::pages::accounts::current_me(root.client()) else { return Box::default() };
     let draft = root.pages().choice();
     let Some(index) = draft.selected(me) else { return Box::default() };
@@ -811,12 +803,11 @@ pub(crate) fn speed_choices(root: &Domain, w: &Words) -> Box<[crate::shared::Cho
     }
     let chosen = draft.chosen(me);
     let current = current_speed(chosen, Some(model));
-    let credits = from_credits(root, chosen, model, w);
     let mut choices = skein_lib::List::with_capacity(model.speeds.len().checked_add(1).expect("wire speeds fit"));
     choices
         .push(crate::shared::Choice {
             name: choice::STANDARD.into(),
-            words: w.say(W::SpeedUsual, &[]),
+            words: Box::default(),
             selected: current == choice::STANDARD,
             act: Act::Choice(C::Speed { index: None }),
         })
@@ -825,53 +816,13 @@ pub(crate) fn speed_choices(root: &Domain, w: &Words) -> Box<[crate::shared::Cho
         choices
             .push(crate::shared::Choice {
                 name: speed.name.bytes().into(),
-                words: cost(model.prices.output, speed.output_price, credits, w),
+                words: Box::default(),
                 selected: current == speed.name.bytes(),
                 act: Act::Choice(C::Speed { index: Some(index) }),
             })
             .expect("choices fit offered speeds");
     }
     choices.into_boxed()
-}
-/// Whether an `anthropic` model's account, the choice's else the model's first, pays as
-/// "your subscription", whose fast mode is paid from usage credits
-/// (temper/docs/design/draft/archive/model-speeds.md, 9).
-fn from_credits(root: &Domain, chosen: Option<&c::LlmChoice>, model: &c::MeModel, w: &Words) -> bool {
-    let offer = provider(root, model.provider);
-    let Some(named) = offer else { return false };
-    if named.name.bytes() != b"anthropic" {
-        return false;
-    }
-    let first = model.accounts.get(0).copied();
-    let account = match chosen {
-        Some(chosen) => chosen.account.or(first),
-        None => first,
-    };
-    let Some(account) = account else { return false };
-    pays(root, account, offer, w) == w.say(W::ModelSubscription, &[])
-}
-/// A speed's muted cost: "N× the price", or "a higher price" where the model's own is zero.
-fn cost(own: u64, price: u64, credits: bool, w: &Words) -> Box<[u8]> {
-    let words = match times(own, price) {
-        Some(times) => w.say(W::SpeedTimes, &[Hole::Name(times)]),
-        None => w.say(W::SpeedHigher, &[]),
-    };
-    if credits {
-        crate::accounts::words::join(&[&words, " · ".as_bytes(), &w.say(W::SpeedCredits, &[])])
-    } else {
-        words
-    }
-}
-/// A price over the model's own, whole or to one decimal rounded up; none over zero.
-fn times(own: u64, price: u64) -> Option<Box<[u8]>> {
-    let own = u128::from(own);
-    let tenths = u128::from(price).checked_mul(10)?.checked_add(own)?.checked_sub(1)?.checked_div(own)?;
-    let whole = skein_lib::Decimal::of(u64::try_from(tenths.checked_div(10)?).ok()?);
-    let tenth = u64::try_from(tenths.checked_rem(10)?).ok()?;
-    if tenth == 0 {
-        return Some(whole.as_bytes().into());
-    }
-    Some(crate::accounts::words::join(&[whole.as_bytes(), b".", skein_lib::Decimal::of(tenth).as_bytes()]))
 }
 fn terminal_option(
     b: &mut Builder,

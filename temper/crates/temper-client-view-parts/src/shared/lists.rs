@@ -35,11 +35,11 @@ pub fn models(root: &Domain, _task: Option<&c::Task>, w: &Words) -> Box<[Choice]
 pub fn efforts(root: &Domain, _task: Option<&c::Task>, _w: &Words) -> Box<[Choice]> {
     crate::choice::picker::effort_choices(root)
 }
-/// "standard", then the chosen model's speeds, each with what it costs
+/// "standard", then the chosen model's speeds by name
 /// (temper/docs/design/client/pages/chat/composer.md, 1).
 #[must_use]
-pub fn speeds(root: &Domain, _task: Option<&c::Task>, w: &Words) -> Box<[Choice]> {
-    crate::choice::picker::speed_choices(root, w)
+pub fn speeds(root: &Domain, _task: Option<&c::Task>, _w: &Words) -> Box<[Choice]> {
+    crate::choice::picker::speed_choices(root)
 }
 /// Live chats, newest first, without the open one (temper/docs/design/client/tui/pages/README.md, 2).
 #[must_use]

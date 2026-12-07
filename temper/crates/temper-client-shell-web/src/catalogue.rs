@@ -83,18 +83,6 @@ pub fn patched(document: &web_sys::Document, had_tab_focus: bool) {
             }
         }
     }
-    if let Some(button) = document
-        .query_selector(".temper-catalogue-quiet[title]:not(.temper-catalogue-guard)")
-        .expect("old catalogue guard selector")
-    {
-        button.remove_attribute("title").expect("remove old removal help");
-    }
-    if let Some(button) = document.query_selector("button.temper-catalogue-guard").expect("catalogue guard selector")
-        && let Some(reason) = button.get_attribute("aria-describedby").and_then(|id| document.get_element_by_id(&id))
-        && let Some(words) = reason.text_content()
-    {
-        button.set_attribute("title", &words).expect("catalogue removal help");
-    }
 }
 
 #[cfg(target_arch = "wasm32")]

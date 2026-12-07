@@ -228,7 +228,6 @@ fn derive_keeps_the_branch_and_repository() {
                 name: b"name".as_slice().into(),
                 ci: false,
                 checks: Box::default(),
-                contexts: Box::default(),
                 workflows: Box::default(),
                 gates: Box::default(),
                 tiers: Box::default(),
@@ -247,7 +246,7 @@ fn derive_keeps_the_branch_and_repository() {
             by: temper_engine_domain_forge_change::Way::Queue,
             roles: Box::default(),
             agents: Box::default(),
-            card_charters: CardCharters::empty(),
+            models: Box::default(),
         };
         let path = derive(&inputs);
         assert_eq!(path.branch.as_ref(), b"topic");

@@ -94,7 +94,7 @@ pub fn inputs(
         by: forge.landing_way(project),
         roles: ordered.into_boxed(),
         agents: agents.into_boxed(),
-        card_charters: card_charters(forge, facts, project),
+        models: named_models(facts),
     }
 }
 
@@ -128,51 +128,18 @@ fn preview_rules(rules: Box<[forge::settings::Held]>, items: &[ways::Item]) -> B
     result.into_boxed()
 }
 
-fn card_charters(forge: &forge::Domain, facts: &ProjectFacts, project: u32) -> ways::CardCharters {
-    let mut deployment = List::uncapped();
+fn named_models(facts: &ProjectFacts) -> Box<[ways::NamedModel]> {
+    let mut models = List::uncapped();
     for charter in &facts.charters {
-        if let Some(name) = &charter.name {
-            deployment
-                .push(ways::CharterLine {
-                    name: name.clone(),
-                    line: ways::instruction_line(&charter.instructions.bytes),
-                })
+        if let Some(name) = &charter.name
+            && let Some(agent) = agent(facts, charter.number, false)
+        {
+            models
+                .push(ways::NamedModel { name: name.clone(), fact: ways::model_fact(&agent) })
                 .expect("settings bound the deployment's named charters");
         }
     }
-    let mut files = List::uncapped();
-    if let forge::InForce::Revision(revision) = forge.temper_in_force(project) {
-        for file in &revision.files {
-            files.push((file.path.as_ref(), file.bytes.as_ref())).expect("the retained tree is bounded");
-        }
-    }
-    ways::CardCharters {
-        deployment: deployment.into_boxed(),
-        project: read_card_lines(files.as_slice()),
-        gallery: Box::default(),
-    }
-}
-
-/// Card words from a tree's charter files. Fill the project or gallery source with these;
-/// the gallery source identifies the entry's own charters, not the project's.
-#[must_use]
-#[expect(clippy::disallowed_methods, reason = "the shared project charter parser takes UTF-8 text")]
-pub fn read_card_lines(files: &[(&[u8], &[u8])]) -> Box<[ways::CharterLine]> {
-    let mut lines = List::uncapped();
-    for &(path, body) in files {
-        let Some(name) = path.strip_prefix(b".temper/charters/") else { continue };
-        let Some(name) = name.strip_suffix(b".md") else { continue };
-        if let Ok(text) = core::str::from_utf8(body)
-            && let Ok(charter) = temper_protocol_temper_dir::read_charter_file(text)
-        {
-            let line = match charter.line {
-                Some(line) => line.into_boxed_bytes(),
-                None => ways::instruction_line(charter.instructions.as_bytes()),
-            };
-            lines.push(ways::CharterLine { name: name.into(), line }).expect("the tree bounds its charters");
-        }
-    }
-    lines.into_boxed()
+    models.into_boxed()
 }
 
 fn holders(facts: &ProjectFacts, role: u32) -> u32 {
@@ -232,10 +199,6 @@ fn repository_inputs(
         name: repository.name.clone(),
         ci: repository.ci,
         checks: repository.checks.clone(),
-        contexts: match &repository.protection {
-            forge::Protection::Rule(rule) => rule.contexts.clone(),
-            forge::Protection::Unknown | forge::Protection::Absent => Box::default(),
-        },
         workflows: workflows.into_boxed(),
         gates: gates.into_boxed(),
         tiers: tiers.into_boxed(),

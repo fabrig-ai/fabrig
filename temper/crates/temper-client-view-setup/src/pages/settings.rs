@@ -34,15 +34,37 @@ pub fn how_work_runs(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut B
     super::how::budgets(b, root, w, project);
     link(b, w, bindings, Word::LimitsTab, Address::Limits);
     if temper_client_domain::pages::delete_project::offered(root.pages().me(root.client()), project) {
-        b.open(Role::Button);
-        b.name(&w.say(Word::DeleteProject, &[]));
-        b.bind(bindings.insert(Act::DeleteProject { project }));
-        b.close();
+        delete_project(b, root, w, bindings, project);
     }
     b.close();
     b.close();
     crate::confirm::delete_project(b, root, w, bindings);
     b.close();
+}
+
+fn delete_project(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
+    let browser = w.shell == crate::words::Shell::Browser;
+    if browser {
+        let title = w.say(Word::HowDeleteTitle, &[Hole::Name(project_name(root, w, project))]);
+        b.open(Role::Group);
+        b.name(&title);
+        b.style(look::HOW_DELETE);
+        b.open(Role::Slot);
+        b.style(look::HOW_DELETE_WORDS);
+        text(b, Role::Heading { level: 2 }, &title, look::HOW_DELETE_TITLE);
+        text(b, Role::Paragraph, &w.say(Word::HowDeleteDetail, &[]), look::HOW_DELETE_DETAIL);
+        b.close();
+    }
+    b.open(Role::Button);
+    if browser {
+        b.style(look::HOW_DELETE_BUTTON);
+    }
+    b.name(&w.say(Word::DeleteProject, &[]));
+    b.bind(bindings.insert(Act::DeleteProject { project }));
+    b.close();
+    if browser {
+        b.close();
+    }
 }
 
 fn row_line(b: &mut Builder, label: &[u8], small: &[u8]) {
