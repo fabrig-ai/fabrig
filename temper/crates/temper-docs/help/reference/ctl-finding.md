@@ -10,7 +10,7 @@ Findings: file, read, hand on and triage them.
 finding list --project PROJECT [--state new|routed|backlog|dropped|claimed] [--mine] [--goal TASK] [--milestone TASK]
   --project PROJECT: a project's name or number; required. The project
   --state new|routed|backlog|dropped|claimed: one of new, routed, backlog, dropped or claimed; optional. Only this state
-  --mine: a switch. Only findings held by you or a role you hold
+  --mine: a switch. Findings held by you or a role you hold, and acceptances asked of you
   --goal TASK: a number; optional. Blamed on this goal; not with --milestone, --state or --mine
   --milestone TASK: a number; optional. Blamed on this milestone's goals; not with --goal, --state or --mine
 Read a project's areas, triager and findings, newest first
@@ -28,7 +28,7 @@ Reads the findings subject once. At most 128 findings; a cut is marked.
 finding show FINDING
   FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
 Read one finding whole
-Prints: Its line, proof and why, filer, filing time, holding if held by a task, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook
+Prints: Its line, proof and why, claim, acceptance and evidence, filer, filing time, holding if held by a task, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook
 --json: the record finding.
 Key: none.
 FINDING is P/N, P the project's name or number.
@@ -169,4 +169,29 @@ Prints: proof changed: P/N
 --json: the record finding_proof_changed.
 Key: --key KEY, required.
 Only its holder or a project owner changes the proof, and not once claimed or closed.
+```
+
+## finding accept
+
+```
+finding accept FINDING --key KEY
+  FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
+Accept a claimed finding's fix and close the finding
+Prints: accepted: P/N
+--json: the record finding_accepted.
+Key: --key KEY, required.
+Only the party asked or a project owner may answer an acceptance.
+```
+
+## finding reject
+
+```
+finding reject FINDING TEXT --key KEY
+  FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
+  TEXT (why): text, at most 1048576 bytes, or - to read stdin; required. Why, one line of 1 to 200 bytes
+Reject a claimed finding's fix and send it back to its owner
+Prints: rejected: P/N, back to HOLDER
+--json: the record finding_rejected.
+Key: --key KEY, required.
+Only the party asked or a project owner may answer an acceptance.
 ```

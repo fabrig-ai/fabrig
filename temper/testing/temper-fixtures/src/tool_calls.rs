@@ -109,6 +109,8 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     FINDING_BLAME_NONE_CALL,
     FINDING_ESCALATE_CALL,
     &["finding", "proof", "3/12", "person", "visual check", "--key", "proof"],
+    &["finding", "accept", "3/12", "--key", "accept-finding"],
+    &["finding", "reject", "shop/12", "reset still fails", "--key", "reject-finding"],
     &[
         "need",
         "ask",

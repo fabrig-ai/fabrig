@@ -300,7 +300,9 @@ fn stock_release(
             Executor::Job(6),
             Executor::Job(7),
             Executor::Procedure(8),
-            Executor::Job(8)
+            Executor::Job(8),
+            Executor::Procedure(9),
+            Executor::Job(9),
         ],
         "release's ordered brought list"
     );
@@ -612,13 +614,15 @@ fn append_release_executors(kinds: &mut Box<[u8]>) {
         job(7),
         wire::Executor::Procedure(wire::ExecutorProcedure { value: 8 }),
         job(8),
+        wire::Executor::Procedure(wire::ExecutorProcedure { value: 9 }),
+        job(9),
     ]
     .into_iter()
     .enumerate()
     {
         let piece = executor.encode(&wire::CEILINGS).expect("executor piece");
         let present = held.contains(&piece.as_ref());
-        assert_eq!(present, index < 4, "the kept project holds the earlier brought executors but not Save");
+        assert_eq!(present, index < 4, "the kept project holds the earlier executors but not Save or trials");
         if !present {
             let len = u32::try_from(piece.len()).expect("executor length");
             next.extend_from_slice(&len.to_be_bytes());
@@ -631,21 +635,22 @@ fn append_release_executors(kinds: &mut Box<[u8]>) {
 fn release_executors(value: &mut jig_protocol_store::settings_v3::Value) {
     use jig_protocol_store::settings_v3 as wire;
     fn insert(kinds: &mut skein_lib::List<wire::Executor>) {
-        let added = [
-            wire::Executor::Job(wire::ExecutorJob { kind: 7 }),
-            wire::Executor::Procedure(wire::ExecutorProcedure { number: 8 }),
-            wire::Executor::Job(wire::ExecutorJob { kind: 8 }),
-        ];
         let old = kinds.as_slice();
         let at =
             kinds.iter().position(|kind| matches!(kind, wire::Executor::Role(_))).expect("stock roles follow jobs");
-        assert_eq!(
-            old[..at].iter().find(|kind| **kind == added[0]),
-            Some(&added[0]),
+        assert!(
+            old[..at].contains(&wire::Executor::Job(wire::ExecutorJob { kind: 7 })),
             "the kept default already holds the write job before the roles"
         );
-        let missing: Vec<_> = added.into_iter().filter(|kind| !old.contains(kind)).collect();
-        assert!(missing.is_empty() || missing.len() == 2, "Save and publication join together");
+        let mut missing = Vec::new();
+        for number in [8, 9] {
+            let procedure = wire::Executor::Procedure(wire::ExecutorProcedure { number });
+            let job = wire::Executor::Job(wire::ExecutorJob { kind: number });
+            assert_eq!(old.contains(&procedure), old.contains(&job), "procedure {number} and its job join together");
+            if !old.contains(&procedure) {
+                missing.extend([procedure, job]);
+            }
+        }
         let next = old[..at].iter().cloned().chain(missing).chain(old[at..].iter().cloned()).collect();
         *kinds = skein_lib::List::from_boxed(next);
     }

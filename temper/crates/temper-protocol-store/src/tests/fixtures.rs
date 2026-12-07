@@ -1288,7 +1288,7 @@ pub fn tier_row() -> top::TierRow {
             .unwrap();
     }
     top::TierRow {
-        whole_run: Some(24),
+        whole_run: None,
         many: None,
         posting: None,
         hold: None,

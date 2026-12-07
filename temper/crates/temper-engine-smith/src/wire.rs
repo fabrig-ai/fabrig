@@ -10,7 +10,7 @@ use crate::calls::{SPECS, Spec};
 /// The engine's host-tool family.
 pub const FAMILY: &str = "temper-host-tools";
 /// The current host-tool contract's version.
-pub const VERSION: u16 = 27;
+pub const VERSION: u16 = 28;
 /// The first version with the unified start offer.
 pub const START_VERSION: u16 = 22;
 /// The oldest host-tool contract this engine answers.
