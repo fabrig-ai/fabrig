@@ -8,6 +8,19 @@ use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain_world::{direct::Driver, kinds, oracle, store::Store};
 
+pub(super) fn show_path_rules(event: &mut super::Event, rules: &temper_client_protocol_wire::v1::PathRules) {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    if let super::Event::Root(super::RootEvent::Client {
+        event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { record, .. } },
+    }) = event
+        && record.family == wire::FORGE
+        && let Some(mut panel) = wire::decode_ways_panel(&record.bytes, &w::CEILINGS)
+    {
+        panel.rules = rules.clone();
+        record.bytes = wire::ways_panel(&panel);
+    }
+}
+
 #[derive(Clone, Copy)]
 pub enum Reader {
     Owner,

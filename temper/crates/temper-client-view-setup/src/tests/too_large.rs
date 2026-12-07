@@ -204,14 +204,7 @@ pub(super) fn shown(root: &Domain, words: &Words) -> Tree {
     let mut times = Times::new(f::NOW);
     match root.pages().address() {
         Address::Team { .. } => pages::team::main(&mut b, root, words, PROJECT, &mut bindings, &mut times),
-        Address::Settings { .. } => pages::settings::how_work_runs(
-            &mut b,
-            root,
-            words,
-            &mut bindings,
-            &mut crate::forge::bindings::Bindings::new(128, 16, wire::FORGE, 512),
-            PROJECT,
-        ),
+        Address::Settings { .. } => pages::settings::how_work_runs(&mut b, root, words, &mut bindings, PROJECT),
         Address::Accounts => {
             pages::accounts::main(&mut b, root, words, &mut accounts_bindings(), &mut bindings, None, 512, &mut times);
         }

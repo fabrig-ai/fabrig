@@ -18,12 +18,13 @@ use temper_client_domain::{
     pages::{
         Act,
         chat::Copy,
-        delegation, launchpad, needs, rail,
+        delegation, home, launchpad, needs, rail,
         terminal::{Command, Listing},
     },
+    views::Part,
 };
-use temper_client_view_parts::shared;
-use temper_client_view_words::words::TimeForm;
+use temper_client_view_parts::{shared, views};
+use temper_client_view_words::words::{TimeForm, Word as SharedWord};
 
 pub(super) enum Read {
     Other(Options),
@@ -213,28 +214,34 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
 }
 
 /// A reply may stand behind typed words, but never behind another prompt.
-pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Option<Options> {
+pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words, wall: Wall, offer_choices: bool) -> Option<Options> {
     if shared::running(root, words.view(), wall).is_some() || shared::question(root, words.view()).is_some() {
         return None;
     }
-    let (turn, text) = crate::view::chat::read::last_reply(root)?;
+    let (turn, text, newest) = crate::view::chat::read::last_reply(root)?;
     if tui.reply_aside() == Some(turn) {
         return None;
     }
-    let choices = crate::reply_choices(&text)?;
     let mut items = List::uncapped();
-    for choice in choices.choices {
-        let number = u64::from(items.len()).checked_add(1).expect("choice number fits");
-        items
-            .push(OptionItem {
-                name: numbered(&choice.words, number, words),
-                words: choice.reason.unwrap_or_default(),
-                side: Box::default(),
-                selected: items.is_empty(),
-                disabled: false,
-                event: Event::Answer { words: choice.words },
-            })
-            .expect("reply choices fit memory");
+    if offer_choices
+        && newest
+        && let Some(choices) = crate::reply_choices(text)
+    {
+        for choice in choices.choices {
+            let number = u64::from(items.len()).checked_add(1).expect("choice number fits");
+            items
+                .push(OptionItem {
+                    name: numbered(&choice.words, number, words),
+                    words: choice.reason.unwrap_or_default(),
+                    side: Box::default(),
+                    selected: items.is_empty(),
+                    disabled: false,
+                    event: Event::Answer { words: choice.words },
+                })
+                .expect("reply choices fit memory");
+        }
+    } else {
+        items.push(handoff(root, text, words)?).expect("one hand-off choice");
     }
     let number = u64::from(items.len()).checked_add(1).expect("else number fits");
     items
@@ -256,6 +263,30 @@ pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Opti
         name: words.say(Word::Reply, &[]),
         items: items.into_boxed(),
         escape: Event::ReplyAside { turn },
+    })
+}
+
+fn handoff(root: &Domain, text: &[u8], words: &Words) -> Option<OptionItem> {
+    let mut prompt = None;
+    for part in views::parts(text).iter().rev() {
+        match part {
+            Part::Chat(bytes) => {
+                prompt = Some(*bytes);
+                break;
+            }
+            Part::Text(_) | Part::View(_) => {}
+        }
+    }
+    let prompt = prompt?;
+    let project = root.pages().chat()?.task(root.client())?.project;
+    home::chat_repository(root, project)?;
+    Some(OptionItem {
+        name: numbered(&words.view().say(SharedWord::ChatHandoff, &[]), 1, words),
+        words: Box::default(),
+        side: Box::default(),
+        selected: true,
+        disabled: false,
+        event: Event::Act { act: Act::ChatWith { project, words: copy_of(prompt) } },
     })
 }
 

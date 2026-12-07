@@ -277,10 +277,16 @@ fn drafting_home(adopted: Option<bool>, may_change: bool, written_default: bool)
     root
 }
 
-fn catalogue_acts() -> [(WaysAct, &'static [u8]); 2] {
+const RULE: &[u8] = b"Help me change the project's landing rules in .temper/landing.toml.";
+
+fn hand_offs() -> [(Act, &'static [u8]); 3] {
     [
-        (WaysAct::Describe { words: DESCRIBE.into() }, DESCRIBE),
-        (WaysAct::Change { name: LAND.into(), words: CHANGE.into() }, CHANGE),
+        (Act::WaysEdit { project: f::PROJECT, act: WaysAct::Describe { words: DESCRIBE.into() } }, DESCRIBE),
+        (
+            Act::WaysEdit { project: f::PROJECT, act: WaysAct::Change { name: LAND.into(), words: CHANGE.into() } },
+            CHANGE,
+        ),
+        (Act::ChatWith { project: f::PROJECT, words: RULE.into() }, RULE),
     ]
 }
 
@@ -300,17 +306,17 @@ fn draft_act(root: &mut Domain, act: Act) -> Queue<Request> {
 fn assert_unsent(out: &Queue<Request>) {
     for request in out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Send { .. } } } = request {
-            panic!("a way's composer sent a request");
+            panic!("a prefilled composer sent a request");
         }
     }
 }
 
 #[test]
-fn a_way_chat_opens_with_its_words_unsent() {
-    for (draft, words) in catalogue_acts() {
+fn a_prepared_chat_opens_with_its_words_unsent() {
+    for (draft, words) in hand_offs() {
         let mut root = drafting_home(Some(true), true, true);
         draft_act(&mut root, Act::ChatWords { words: OLD_DRAFT.into() });
-        let mut out = draft_act(&mut root, Act::WaysEdit { project: f::PROJECT, act: draft });
+        let mut out = draft_act(&mut root, draft);
         assert_eq!(out.pop(), Some(Request::Show { address: Address::NewChat, replace: false }));
         assert!(out.is_empty());
         assert_eq!(root.pages().chats().unwrap().words.as_ref(), OLD_DRAFT, "wait for navigation");
@@ -323,15 +329,15 @@ fn a_way_chat_opens_with_its_words_unsent() {
 }
 
 #[test]
-fn a_way_chat_drops_held_words_when_navigation_is_interrupted() {
-    for (draft, _) in catalogue_acts() {
+fn a_prepared_chat_drops_held_words_when_navigation_is_interrupted() {
+    for (draft, _) in hand_offs() {
         for (interruption, project) in [
             (Event::Went { place: Place::Address(Address::Accounts) }, f::PROJECT),
             (Event::Returned { place: Place::Address(Address::NewChat) }, f::PROJECT),
             (Event::Went { place: Place::Address(Address::Settings { project: OTHER }) }, OTHER),
         ] {
             let mut root = drafting_home(Some(true), true, true);
-            let mut out = draft_act(&mut root, Act::WaysEdit { project: f::PROJECT, act: draft.clone() });
+            let mut out = draft_act(&mut root, draft.clone());
             assert_eq!(out.pop(), Some(Request::Show { address: Address::NewChat, replace: false }));
             draft_event(&mut root, interruption);
             let out = draft_event(&mut root, Event::Went { place: Place::Address(Address::NewChat) });
@@ -350,10 +356,10 @@ fn drafting_a_way_requires_a_home_and_changing_one_requires_edits() {
         (Some(true), false, true, true),
         (Some(true), true, false, true),
     ] {
-        let [add, change] = catalogue_acts();
-        for ((draft, _), shown) in [(add, describe), (change, false)] {
+        let [add, change, rule] = hand_offs();
+        for ((draft, _), shown) in [(add, describe), (change, false), (rule, describe)] {
             let mut root = drafting_home(adopted, may_change, written_default);
-            let mut out = draft_act(&mut root, Act::WaysEdit { project: f::PROJECT, act: draft });
+            let mut out = draft_act(&mut root, draft);
             assert_eq!(out.pop(), shown.then_some(Request::Show { address: Address::NewChat, replace: false }));
             assert!(out.is_empty());
         }
@@ -412,7 +418,7 @@ fn parts_and_facts_follow_the_project_rules() {
         period: Some(how::Period { week: true, next: Some(began) }),
         standing: rows,
         roles: false,
-        asking: false,
+        home_repository: false,
         read: Read::Reading,
         classes: false,
         several: false,
@@ -422,7 +428,7 @@ fn parts_and_facts_follow_the_project_rules() {
     assert_eq!(parts.standing, facts.standing);
 
     for (read, path) in [(Read::Reading, Path::Reading), (Read::Ended, Path::Ended), (Read::Shown, Path::Shown)] {
-        // With no rules, Ask availability cannot change these parts.
+        // With no rules, home availability cannot change these parts.
         for roles in [false, true] {
             for (classes, several) in [(false, false), (true, false), (false, true), (true, true)] {
                 assert_eq!(
@@ -432,7 +438,7 @@ fn parts_and_facts_follow_the_project_rules() {
                         period: None,
                         standing: Box::default(),
                         roles,
-                        asking: false,
+                        home_repository: false,
                         read,
                         classes,
                         several
@@ -463,7 +469,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 period: None,
                 standing: Box::default(),
                 roles: false,
-                asking: false,
+                home_repository: false,
                 read: Read::Reading,
                 classes: false,
                 several: false,
@@ -479,7 +485,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 period: None,
                 standing: Box::default(),
                 roles: false,
-                asking: true,
+                home_repository: false,
                 read: Read::Shown,
                 classes: false,
                 several: false,
@@ -495,7 +501,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 period: None,
                 standing: Box::default(),
                 roles: false,
-                asking: false,
+                home_repository: false,
                 read: Read::Shown,
                 classes: false,
                 several: false,
@@ -511,7 +517,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 period: None,
                 standing: Box::default(),
                 roles: false,
-                asking: true,
+                home_repository: false,
                 read: Read::Ended,
                 classes: false,
                 several: false,
@@ -527,7 +533,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 period: None,
                 standing: Box::default(),
                 roles: false,
-                asking: true,
+                home_repository: false,
                 read: Read::Reading,
                 classes: false,
                 several: false,
@@ -543,7 +549,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 period: None,
                 standing: Box::default(),
                 roles: false,
-                asking: false,
+                home_repository: false,
                 read: Read::Reading,
                 classes: false,
                 several: false,
@@ -574,7 +580,7 @@ fn parts_and_facts_follow_the_project_rules() {
                     period: None,
                     standing: Box::default(),
                     roles: false,
-                    asking: false,
+                    home_repository: false,
                     read: Read::Reading,
                     classes: false,
                     several
@@ -740,7 +746,7 @@ fn parts_and_facts_follow_the_project_rules() {
             period: None,
             standing: Box::default(),
             roles: false,
-            asking: false,
+            home_repository: false,
             read: Read::Reading,
             classes: false,
             several: false
@@ -749,9 +755,9 @@ fn parts_and_facts_follow_the_project_rules() {
 }
 
 #[test]
-fn rules_follow_the_shown_rows_and_ask_offering() {
-    for asking in [false, true] {
-        let mut root = fixture(asking, false, Read::Reading, None, ClassesRead::Unread, false);
+fn rules_follow_the_shown_rows_and_home_repository() {
+    for adopted in [None, Some(false), Some(true)] {
+        let mut root = drafting_home(adopted, false, false);
         event(&mut root, Event::Went { place: Place::Address(Address::Repositories { project: f::PROJECT }) });
         let out = event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
         let watch = opened(&out);
@@ -774,8 +780,11 @@ fn rules_follow_the_shown_rows_and_ask_offering() {
             let facts = how::facts(&root, f::PROJECT);
             assert_eq!(facts.rules.len(), u32::try_from(reviews.len()).unwrap());
             let parts = how::parts(&facts);
-            let expected =
-                if reviews.is_empty() { None } else { Some(how::Rules { add: asking, review: review_column }) };
+            let expected = if reviews.is_empty() {
+                None
+            } else {
+                Some(how::Rules { add: adopted == Some(true), review: review_column })
+            };
             assert_eq!(parts.rules, expected);
             assert_eq!(how::parts(&Facts { read: Read::Reading, ..facts.clone() }).rules, None);
             assert_eq!(how::parts(&Facts { read: Read::Ended, ..facts }).rules, None);

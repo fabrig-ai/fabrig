@@ -39,7 +39,11 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     judgement, start or page reads kind 8.
   - *No new value:* the forge refuses an item setting any of them
     (below); a removal or a reset of one is good, and a project's
-    deletion erases them as before.
+    deletion erases them as before. The kinds it has retired and their
+    words are one list in its settings vocabulary, which its judgement
+    and `propose_settings` at an asking call both read
+    (`../../domain/agent/ask-temper.md`, 2), so that a kind retired later
+    joins both by joining it.
   - *Their records,* `ProjectWays` and `ProjectWords`, keep their places
     as `SettingValue`'s variants in the store's text, a variant having no
     tombstone (skein's `docs/design/data/codec/README.md`, 3), but every
@@ -55,7 +59,9 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   requester (`../../domain/forge/change/questions.md`, 1). The stock
   gives it none and nothing reads one; the forge refuses an item
   setting it, whatever its value (below), and a removal or a reset of
-  one is good. A value stored before stays in the store, read by no
+  one is good. Its words, ``questions always go up``, are on the one
+  list of retired kinds above, so an asking call refuses it too
+  (`../../draft/project-as-code.md`, 8). A value stored before stays in the store, read by no
   one, and its `ProjectQuestions` record, its route alone, keeps its
   fields; a client's read of it is answered as before.
 - **A table's record** is a `ProjectClasses` in temper's codec, the

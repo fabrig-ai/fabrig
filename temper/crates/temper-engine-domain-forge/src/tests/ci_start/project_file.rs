@@ -94,6 +94,7 @@ fn a_file_past_a_lowered_batch_warns_and_falls_back() {
     let mut d = restored(&ONE_MEMBER, Some(HOME_FILE), None);
     let out = start(&mut d, &env().with(ONE_MEMBER));
     assert_eq!(d.landing_file_in_force(PROJECT), None);
+    assert_eq!(d.file_landing_rules(PROJECT), None);
     assert_eq!(d.landing_settings(PROJECT), Some(&kind_four()));
     assert_eq!(d.landing_rules(PROJECT).as_ref(), [held_rule(true)]);
     let fault = b".temper/landing.toml:9: `batch`: 2 is past this deployment's forge.landing_members, 1";
@@ -157,6 +158,7 @@ fn a_read_moves_rules_before_its_landing_takes_effect() {
     let saved = w.saved.last().expect("landing file saved").clone();
     let expected = (saved.number, tip);
     assert_eq!(w.d.landing_rules(PROJECT).as_ref(), [held_rule(false)]);
+    assert_eq!(w.d.file_landing_rules(PROJECT), Some(([held_rule(false)].as_slice(), tip)));
     assert_eq!(w.d.landing_settings(PROJECT), Some(&kind_four()));
     assert_eq!(w.d.landing_file_in_force(PROJECT), None);
 

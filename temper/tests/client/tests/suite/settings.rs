@@ -33,25 +33,55 @@ pub(super) fn world() -> ClientWorld {
 }
 
 #[test]
-fn a_projects_questions_set_on_the_tab_reach_its_next_change() {
-    let mut world = world();
-    let person = world.client(fixtures::PARTY, Address::Settings { project: PROJECT });
-    run(&mut world, person, vec![see(Find::named(Role::Select, b"Questions a goal can answer from its plan"))]);
-    let option = world
-        .tree(person)
-        .nodes()
-        .iter()
-        .find(|node| node.role == Role::Option && node.name.as_deref() == Some(b"Asked of me too".as_slice()))
-        .expect("up option")
-        .id;
-    world.act(person, option, skein_ui::Act::Press);
-    run(&mut world, person, vec![see(Find::named(Role::Option, b"Asked of me too"))]);
-    assert_eq!(
-        world.root(person).person().forge().questions(PROJECT),
-        Some(temper_client_domain::forge::ways::Route::Up)
+fn how_work_runs_hands_a_rule_to_an_unsent_chat() {
+    use skein_lib::List;
+    use temper_client_protocol_wire::v1 as w;
+    const PROMPT: &[u8] = b"Help me change the project's landing rules in .temper/landing.toml.";
+    let mut world = World::new(
+        Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
+        Joint::with_change_landing(fixtures::SEED, &fixtures::domain_limits()),
     );
-    let agent = fixtures::agent(&mut world);
-    assert_eq!(start_change(&mut world, agent), temper_engine_domain_forge_change::Route::Up);
+    fixtures::adopt_client_ways(world.front(), &[b"build"], &fixtures::landing_way_files());
+    world.front().ways_rules = Some(w::PathRules {
+        rows: List::from_boxed(Box::new([w::PathRule {
+            paths: b"src/**".as_slice().into(),
+            review: Box::default(),
+            sign_off: b"you".as_slice().into(),
+            lands: b"once you sign off".as_slice().into(),
+        }])),
+        note: Box::default(),
+    });
+    let person = world.client(fixtures::PARTY, Address::Settings { project: PROJECT });
+    run(
+        &mut world,
+        person,
+        vec![
+            see(Find::named(Role::Heading { level: 2 }, b"Rules by path")),
+            Step::Gone {
+                find: Find::named(Role::Select, b"Questions a goal can answer from its plan"),
+                within: fixtures::WITHIN,
+            },
+            see(Find::named(Role::Link, b"+ A rule")),
+            Step::Press { find: Find::named(Role::Link, b"+ A rule") },
+            see(Find::named(Role::TextArea, b"What do you want done?")),
+        ],
+    );
+    let pages = world.root(person).person().pages();
+    assert_eq!(pages.address(), &Address::NewChat);
+    assert_eq!(pages.project(), Some(PROJECT));
+    let chats = pages.chats().expect("NewChat opens a composer");
+    assert_eq!(chats.words.as_ref(), PROMPT);
+    assert!(chats.start.is_none());
+    assert_eq!(world.front().settings_changes, [], "handing off words changes no settings");
+    assert!(
+        !world.front().engine.store.rows.keys().any(|key| matches!(
+            key,
+            engine::Key::Core(jig_domain_core::Key::Tasks(
+                jig_domain_tasks::Key::Live(_) | jig_domain_tasks::Key::Ended(_)
+            ))
+        )),
+        "handing off words creates no task"
+    );
 }
 
 pub(super) fn start_change(world: &mut ClientWorld, agent: ClientId) -> temper_engine_domain_forge_change::Route {

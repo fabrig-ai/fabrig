@@ -1,6 +1,6 @@
 //! The forge's adoption form, playground read, panel watch and receiving state.
 use alloc::boxed::Box;
-use skein_lib::{Env, Queue, Time};
+use skein_lib::{Env, Queue};
 pub mod admin;
 pub mod approvals;
 pub mod change;
@@ -433,7 +433,6 @@ fn answered(side: &mut Side, request: skein_lib::Token, answer: Answer, limits: 
 fn act_on(side: &mut Side, limits: Limits, act: Act, out: &mut Queue<Request>) {
     match act {
         Act::Sheet(act) => sheet::act(side, limits, act, out),
-        Act::Ways(act) => ways::act(side, limits, act, out),
         Act::Forges(act) => forges::act(side, limits, act, out),
         Act::Go { address } => out.push(Request::Show { address }),
         Act::AdminWay(way) => admin::way(side, way),
@@ -509,10 +508,6 @@ fn act_on(side: &mut Side, limits: Limits, act: Act, out: &mut Queue<Request>) {
             }
         }
     }
-}
-#[must_use]
-pub const fn next_deadline(side: &Side) -> Option<Time> {
-    ways::next_deadline(side)
 }
 pub const fn reclaim(_side: &mut Side) {}
 #[must_use]

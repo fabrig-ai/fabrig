@@ -712,13 +712,10 @@ fn an_owners_asking_chat_proposes_and_hears_it_accepted() {
 }
 
 #[test]
-fn project_questions_have_no_stock_and_charter_words_still_read() {
+fn charter_words_read_at_their_stock_or_are_absent() {
     let mut world = World::new(member_config());
     let member = world.member();
     let run = world.chat(ASK_TEMPLATE, member, 20);
-    let (body, error) = host_tool(&mut world.driver, &run, 2, b"see", br#"{"address":"settings project-questions"}"#);
-    assert!(error);
-    assert!(std::str::from_utf8(&body).unwrap().contains("not read: no such setting."), "{body:?}");
     for (completion, address, answer) in [
         (3, "charter-words 4", "charter-words 4, revision 1\n\"reviews each change at its head, and holds it until it approves\"\ndefault, 67 bytes\n".to_owned()),
         (4, "charter-words 7", "charter-words 7, revision 1\ncharter-words 7: none kept; Roles says the charter by its instructions' first sentence.\n".to_owned()),
@@ -1309,6 +1306,12 @@ fn an_asking_chat_reads_each_address() {
             "template-goal 4: none kept;",
             "its coordinator plans and makes no close-out.",
             false,
+        ),
+        (
+            "settings project-questions",
+            "see: no address settings project-questions; addresses: ",
+            temper_engine_smith::ADDRESSES,
+            true,
         ),
         ("revisions", "revision 2, against revision 1,", "revision 1, against revision 0,", false),
         ("revision 2", "revision 2, against revision 1,", "The newest chat instructions.", false),
@@ -2550,6 +2553,90 @@ fn an_asking_chat_is_refused_an_unsatisfiable_approval_at_the_call() {
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
     let items = approval_items(&mut world, &run, 40, 0, 1);
     assert_eq!(parts_call(&mut world, &run, 41, 1, &items, false), ("propose_settings: not proposed, as acceptance would refuse it: project 1: the playground's forge has no accounts, so no one can approve there. Name a branch pattern or a project that leaves its repository out, or remove the approval requirement.".into(), true));
+}
+
+#[test]
+fn an_asking_chat_refuses_retired_sets_but_can_remove_one() {
+    use temper_engine_domain_forge::settings;
+
+    let mut world = World::new(settings_config());
+    let run = world.chat(ASK_TEMPLATE, world.owner, 20);
+    let before = world.driver.store.rows.clone();
+    for kind in 1..=22 {
+        let Some(why) = settings::retired_refusal(kind) else { continue };
+        let expected = format!(
+            "propose_settings: not proposed, as acceptance would refuse it: {}",
+            std::str::from_utf8(&why.words()).expect("UTF-8 forge refusal")
+        );
+        assert_eq!(retired_settings_call(&mut world, &run, u64::from(kind), kind, false, false), (expected, true));
+        assert_eq!(world.driver.store.rows, before, "no proposal, card or call record for kind {kind}");
+    }
+
+    let held = retired_settings_call(&mut world, &run, 30, 10, true, false);
+    assert_eq!(
+        held,
+        (
+            "propose_settings: holding 1 item for revision 1, 1 in all; nothing is proposed until a call without more."
+                .into(),
+            false
+        )
+    );
+    assert_eq!(
+        retired_settings_call(&mut world, &run, 31, 8, false, true),
+        (
+            "propose_settings: not proposed, as acceptance would refuse it: kind 10, a project's words, is retired"
+                .into(),
+            true
+        )
+    );
+    assert_eq!(world.driver.store.rows, before, "a held retirement records nothing either");
+
+    let (answer, error) = retired_settings_call(&mut world, &run, 32, 8, false, true);
+    assert!(!error, "{answer}");
+    assert!(matches!(world.driver.answered(32), Some(engine::CallAnswer::Proposed { .. })), "{answer}");
+}
+
+/// The host's JSON form does not advertise retired kinds. Test the decoded
+/// tool boundary with an opaque payload, since retirement is by kind alone.
+fn retired_settings_call(
+    world: &mut World,
+    run: &engine::Assignment,
+    call: u64,
+    kind: u32,
+    more: bool,
+    remove: bool,
+) -> (String, bool) {
+    use temper_engine_domain_forge::settings;
+
+    let setting = s::Setting::Application { kind, scope: PROJECT, number: 1 };
+    let (edit, kinds): (s::Edit, Box<[engine::KindValue]>) = if remove {
+        (s::Edit::Removed, Box::default())
+    } else {
+        let value = settings::SizedValue { value: settings::Value::Ways, size: 0 };
+        let kinds = Box::new([engine::KindValue { kind, scope: PROJECT, number: 1, value }]);
+        (s::Edit::Set(s::Value::Application(Box::default())), kinds)
+    };
+    temper_engine_domain_world::fixtures::tool_call(
+        &mut world.driver,
+        run,
+        call,
+        engine::Tool::ProposeSettings {
+            against: 1,
+            items: Box::new([s::Item { setting, edit }]),
+            reason: REASON.as_bytes().into(),
+            kinds,
+            more,
+        },
+    );
+    let (body, error) = temper_engine_smith::answer_for_task(
+        world.driver.answered(call).expect("settled proposal call"),
+        b"propose_settings",
+        world.driver.env.limits.call_answer_bytes,
+        run.task,
+        temper_engine_smith::ForgeReadBounds::STOCK,
+    )
+    .into_parts();
+    (String::from_utf8(body.into_vec()).expect("UTF-8 proposal answer"), error)
 }
 
 fn assert_review_settings(world: &mut World, run: &engine::Assignment, proposal: u64, expected: &[s::Setting]) {

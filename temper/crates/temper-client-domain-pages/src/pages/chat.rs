@@ -1928,6 +1928,7 @@ impl Chat {
             | Act::SignOut
             | Act::AskLine { .. }
             | Act::AskWith { .. }
+            | Act::ChatWith { .. }
             | Act::ChatWords { .. }
             | Act::AskQuestion(_)
             | Act::StartChat

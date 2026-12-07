@@ -651,9 +651,16 @@ impl Domain {
     }
 
     fn file_rules(&self, project: u32) -> Option<&[settings::Held]> {
+        Some(self.file_landing_rules(project)?.0)
+    }
+
+    /// The rules the forge holds from the home file and their commit. These
+    /// follow the revision taken, not the `[landing]` taken at the last start.
+    #[must_use]
+    pub fn file_landing_rules(&self, project: u32) -> Option<(&[settings::Held], skein_forge::api::Commit)> {
         let rules = self.held_rules.file_projects.get(&project)?;
-        self.home_landing_revision(project)?;
-        Some(rules.as_ref())
+        let commit = self.home_landing_revision(project)?.commit?;
+        Some((rules.as_ref(), commit))
     }
 
     #[must_use]

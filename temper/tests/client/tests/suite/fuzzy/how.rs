@@ -46,7 +46,7 @@ fn facts(rng: &mut Rng) -> Facts {
             .collect(),
         standing_too_large: None,
         roles: false,
-        asking: rng.chance(500),
+        home_repository: rng.chance(500),
         read: match rng.below(3) {
             0 => Read::Reading,
             1 => Read::Ended,
@@ -72,7 +72,7 @@ fn random_rules(rng: &mut Rng) -> List<w::PathRule> {
     rows
 }
 
-// Rules by path need a shown row; the template independently allows adding a rule.
+// Rules by path need a shown row; the home repository independently allows adding a rule.
 fn check_parts(facts: &Facts, seed: u64, step: u32) {
     let shown = how::parts(facts);
     assert_eq!(shown.reaches, facts.classes, "seed {seed}, step {step}, {facts:?}: reaches follows its read");
@@ -85,7 +85,7 @@ fn check_parts(facts: &Facts, seed: u64, step: u32) {
     };
     assert_eq!(shown.path, path, "seed {seed}, step {step}, {facts:?}: path follows the read");
     let rules = if path == Path::Shown && !facts.rules.is_empty() {
-        Some(how::Rules { add: facts.asking, review: facts.rules.iter().any(|row| !row.review.is_empty()) })
+        Some(how::Rules { add: facts.home_repository, review: facts.rules.iter().any(|row| !row.review.is_empty()) })
     } else {
         None
     };
@@ -191,7 +191,7 @@ fn combination(facts: &Facts) -> Combination {
         Read::TooLarge(_) => 4,
         Read::Shown => 2,
     };
-    (read, facts.asking, facts.classes, facts.several)
+    (read, facts.home_repository, facts.classes, facts.several)
 }
 
 fn sweep(
@@ -221,7 +221,7 @@ fn sweep(
             2 => settings.several = !settings.several,
             3 => settings.read = Read::Ended,
             4 => settings.read = Read::Reading,
-            _ => settings.asking = !settings.asking,
+            _ => settings.home_repository = !settings.home_repository,
         }
         check_parts(&settings, seed, step);
         check_drawing(&route, bounds, seed, step);

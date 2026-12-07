@@ -17,13 +17,11 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 mod ways_edit;
 
 fn event(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
+    event_in(root, event, &f::domain_limits())
+}
+fn event_in(root: &mut d::Domain, event: d::Event, limits: &d::Limits) -> Queue<d::Request> {
     let mut out = Queue::uncapped();
-    d::step(
-        root,
-        &skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits: f::domain_limits() },
-        event,
-        &mut out,
-    );
+    d::step(root, &skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits: *limits }, event, &mut out);
     out
 }
 fn up(root: &mut d::Domain, up: Up) {
@@ -468,6 +466,37 @@ fn ask_draws_no_path_and_a_reply_draws_it_read_only() {
     }
 }
 
+const ADD_RULE_PROMPT: &[u8] = b"Help me change the project's landing rules in .temper/landing.toml.";
+
+fn deliver_rules(root: &mut d::Domain, watch: Token, rows: &[w::PathRule], note: &[u8]) {
+    let panel = w::WaysPanel {
+        project: f::PROJECT,
+        own: path(),
+        may_change: false,
+        files: List::with_capacity(0),
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
+        writing: None,
+        own_ways: false,
+        written_default: None,
+        classes: None,
+        rules: w::PathRules { rows: List::from_boxed(rows.into()), note: note.into() },
+        stock: None,
+    };
+    up(
+        root,
+        Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::ways_panel(&panel),
+            },
+            digest: [0; 32],
+        },
+    );
+}
+
 #[test]
 fn rules_draw_the_reads_words_between_reaches_and_roles() {
     let row = |paths: &[u8], review: &[u8], sign_off: &[u8], lands: &[u8]| w::PathRule {
@@ -478,40 +507,15 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
     };
     let payments = row(b"payments/**", b"an agent", b"two of you", b"once two have signed this head");
     let bare = row(b"src/**", b"", b"", b"on its own");
-    for asking in [false, true] {
+    for (repository, asking) in [(None, true), (Some(false), true), (Some(true), false)] {
         let (mut root, watch) =
-            fixture(&Case { name: "rules", may_change: false, asking, roles: Some(true), ..own_way() });
+            fixture(&Case { name: "rules", may_change: false, repository, asking, roles: Some(true), ..own_way() });
         for (rows, note, review) in [
             (vec![], b"not drawn without rows".as_slice(), false),
             (vec![bare.clone()], b"".as_slice(), false),
             (vec![bare.clone(), payments.clone()], b"The engine's note, unchanged.".as_slice(), true),
         ] {
-            let panel = w::WaysPanel {
-                project: f::PROJECT,
-                own: path(),
-                may_change: false,
-                files: List::with_capacity(0),
-                offered: List::with_capacity(0),
-                gallery: List::with_capacity(0),
-                writing: None,
-                own_ways: false,
-                written_default: None,
-                classes: None,
-                rules: w::PathRules { rows: List::from_boxed(rows.clone().into_boxed_slice()), note: note.into() },
-                stock: None,
-            };
-            up(
-                &mut root,
-                Up::FamilyDelivered {
-                    watch,
-                    record: jig_client::Family {
-                        family: wire::FORGE,
-                        version: wire::CLIENT_VERSION,
-                        bytes: wire::ways_panel(&panel),
-                    },
-                    digest: [0; 32],
-                },
-            );
+            deliver_rules(&mut root, watch, &rows, note);
             for browser in [false, true] {
                 let mut page = view(&root, browser);
                 let tree = page.tree();
@@ -588,23 +592,63 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
                     );
                 }
                 let add = tree.nodes().iter().find(|n| n.role == Role::Link && n.name.as_deref() == Some(b"+ A rule"));
-                assert_eq!(add.is_some(), asking);
+                assert_eq!(add.is_some(), repository == Some(true));
                 if let Some(add) = add {
                     let id = add.id;
                     assert!(add.styles.as_slice().contains(&look::HOW_ADD));
                     assert_eq!(
                         crate::href(&mut page, id, root.pages().me(root.client())).as_deref(),
-                        Some(b"/Shop/ask".as_slice())
+                        Some(b"/chats/new".as_slice())
                     );
                     assert_eq!(
                         crate::act(&mut page, id, Act::Press),
-                        Some(d::Action::Pages(pages::Act::Go { address: Address::Ask { project: f::PROJECT } }))
+                        Some(d::Action::Pages(pages::Act::ChatWith {
+                            project: f::PROJECT,
+                            words: ADD_RULE_PROMPT.into()
+                        }))
                     );
                 }
             }
         }
         up(&mut root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });
         assert!(!view(&root, true).tree().nodes().iter().any(|n| n.name.as_deref() == Some(b"Rules by path")));
+    }
+}
+
+#[test]
+fn adding_a_rule_opens_a_new_chat_without_sending_or_writing() {
+    let mut limits = f::domain_limits();
+    limits.client.domain.long_text = u32::try_from(ADD_RULE_PROMPT.len()).expect("the prompt fits the composer");
+    for browser in [false, true] {
+        let (mut root, watch) = fixture(&Case { repository: Some(true), asking: false, ..own_way() });
+        deliver_rules(
+            &mut root,
+            watch,
+            &[w::PathRule {
+                paths: b"src/**".as_slice().into(),
+                review: Box::default(),
+                sign_off: b"you".as_slice().into(),
+                lands: b"once signed".as_slice().into(),
+            }],
+            b"",
+        );
+        let mut page = view(&root, browser);
+        let id = f::find(page.tree(), Role::Link, b"+ A rule").expect("action for a home repository");
+        let act = crate::act_event(&mut page, id, Act::Press).expect("bound link");
+        let mut out = event_in(&mut root, act, &limits);
+        assert_eq!(out.pop(), Some(d::Request::Show { address: Address::NewChat, replace: false }));
+        assert!(out.is_empty(), "+ A rule only requests navigation");
+        let out = event_in(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat) }, &limits);
+        for request in &out {
+            if let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Send { .. } } } =
+                request
+            {
+                panic!("Opening NewChat sent a request instead of prefilling the composer");
+            }
+        }
+        let chats = root.pages().chats().expect("NewChat opens a composer");
+        assert_eq!(chats.words.as_ref(), ADD_RULE_PROMPT);
+        assert!(chats.start.is_none());
     }
 }
 

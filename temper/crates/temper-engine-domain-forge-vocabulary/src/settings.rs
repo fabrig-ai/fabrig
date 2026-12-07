@@ -554,6 +554,18 @@ impl Refusal {
     }
 }
 
+/// A set of this kind is refused both at acceptance and in the asking tool.
+#[must_use]
+pub const fn retired_refusal(number: u32) -> Option<Refusal> {
+    match number {
+        6 => Some(Refusal::QuestionsAlwaysUp),
+        7 => Some(Refusal::RetiredWays),
+        8 => Some(Refusal::RetiredClasses),
+        10 => Some(Refusal::RetiredProjectWords),
+        _ => None,
+    }
+}
+
 fn within(len: usize, bound: u32) -> bool {
     match u32::try_from(len) {
         Ok(len) => len <= bound,
@@ -630,6 +642,9 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
     };
     if item.number == 0 || item.number > numbers {
         return Err(Refusal::Number);
+    }
+    if let Some(refusal) = retired_refusal(item.kind) {
+        return if item.value.is_some() { Err(refusal) } else { Ok(()) };
     }
     let rule = match kind {
         Kind::Limits => {
@@ -757,10 +772,9 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 ) => Err(Refusal::Value),
             };
         }
-        Kind::ProjectQuestions => return if item.value.is_some() { Err(Refusal::QuestionsAlwaysUp) } else { Ok(()) },
-        Kind::ProjectClasses => return if item.value.is_some() { Err(Refusal::RetiredClasses) } else { Ok(()) },
-        Kind::ProjectWays => return if item.value.is_some() { Err(Refusal::RetiredWays) } else { Ok(()) },
-        Kind::ProjectWords => return if item.value.is_some() { Err(Refusal::RetiredProjectWords) } else { Ok(()) },
+        Kind::ProjectQuestions | Kind::ProjectClasses | Kind::ProjectWays | Kind::ProjectWords => {
+            unreachable!("retired kinds judged above")
+        }
         Kind::CharterWords => {
             return match &item.value {
                 Some(Value::CharterWords(line)) => {

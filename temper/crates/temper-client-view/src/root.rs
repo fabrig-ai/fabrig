@@ -332,14 +332,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             view.limits.tree.text_per_node,
         );
     } else if let temper_client_domain::Address::Settings { project } = root.pages().address() {
-        crate::pages::settings::how_work_runs(
-            &mut builder,
-            root,
-            &view.forge_words,
-            &mut view.pages,
-            &mut view.forge,
-            *project,
-        );
+        crate::pages::settings::how_work_runs(&mut builder, root, &view.forge_words, &mut view.pages, *project);
     } else if let temper_client_domain::Address::Models { project } = root.pages().address() {
         crate::pages::models::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &mut times);
     } else if let temper_client_domain::Address::Builders { project } = root.pages().address() {
@@ -532,6 +525,9 @@ pub fn href(view: &mut View, node: NodeId, me: Option<&jig_client::contract::Me>
         ),
         Action::Pages(temper_client_domain::pages::Act::Go { address }) => {
             temper_client_domain::address::print(&address, me)
+        }
+        Action::Pages(temper_client_domain::pages::Act::ChatWith { .. }) => {
+            temper_client_domain::address::print(&temper_client_domain::Address::NewChat, me)
         }
         Action::Pages(temper_client_domain::pages::Act::OpenDashboard { project }) => {
             temper_client_domain::address::print_dashboard(project, me)

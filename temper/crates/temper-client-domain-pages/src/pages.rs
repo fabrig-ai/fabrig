@@ -197,6 +197,10 @@ pub enum Act {
     AskWith {
         words: Box<[u8]>,
     },
+    ChatWith {
+        project: u32,
+        words: Box<[u8]>,
+    },
     Terminal(terminal::Act),
     /// Ready's Create, or its name field's Enter.
     MakeDefault,
@@ -838,6 +842,18 @@ impl Pages {
             self.shown = self.shown.checked_add(1).expect("pages shown fits");
         }
     }
+    /// The terminal answers a `NewChat` show with its launchpad, which owns its new-chat box.
+    #[must_use]
+    pub fn launchpad_chat_prefill(&mut self) -> Option<Address> {
+        let held = self.chat_prefill.as_mut()?;
+        if !self.launchpad || held.address != Address::NewChat {
+            return None;
+        }
+        let address = Address::Home { project: held.project };
+        held.address = address.clone();
+        Some(address)
+    }
+
     /// Write to the ordinary composer after navigation, without starting a chat.
     #[must_use]
     pub fn prefill_new_chat(&mut self, project: u32, words: Box<[u8]>, limits: &Limits) -> Option<Handle> {
@@ -939,6 +955,12 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
         return;
     }
     let mut chat_repository = false;
+    if let Event::Act { act: Act::ChatWith { project, .. } } = &event {
+        chat_repository = home::chat_repository(root, *project).is_some();
+        if !chat_repository {
+            return;
+        }
+    }
     if let Event::Act { act: Act::WaysEdit { project, act } } = &event {
         use project_ways::Act as WaysAct;
         match act {
@@ -1276,6 +1298,11 @@ fn step_inner(
                 if let Some(project) = project {
                     hold_chat_words(pages, &env.limits, Address::Ask { project }, project, words, out);
                 }
+            }
+        }
+        Event::Act { act: Act::ChatWith { project, words } } => {
+            if chat_repository {
+                hold_chat_words(pages, &env.limits, Address::NewChat, project, words, out);
             }
         }
         Event::Act { act: Act::ChatWords { words } } => {
@@ -2802,6 +2829,14 @@ fn open(
     {
         chat.leave_talk(client, &mut pages.serial, out);
     }
+    // NewChat has no project in its address; a hand-off supplies the destination project.
+    if !returning
+        && address == Address::NewChat
+        && let Some(held) = &pages.chat_prefill
+        && held.address == address
+    {
+        choose_project(pages, client, held.project);
+    }
     went(pages, env, client, address, returning, out);
     if let Some(project) = address_project(&pages.address) {
         choose_project(pages, client, project);
@@ -3747,6 +3782,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::SignOut
         | Act::AskLine { .. }
         | Act::AskWith { .. }
+        | Act::ChatWith { .. }
         | Act::ChatWords { .. }
         | Act::AskQuestion(_)
         | Act::StartChat

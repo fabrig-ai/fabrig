@@ -2756,8 +2756,27 @@ fn reply_host_draft(draft: bool) -> Host {
     reply_host_with_draft(draft.then(pane_document))
 }
 fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
+    let has_draft = draft.is_some();
+    let host = reply_host_with_text(
+        draft,
+        "Choose.\n\n1. Move it at once — no mixed state\n2. Side by side\n3. Tell me something else".as_bytes(),
+        false,
+    );
+    if has_draft {
+        assert_eq!(temper_client_tui::reply_number(&host.view, b"3"), Some(Event::ReplyAside { turn: REPLY_TURN }));
+    }
+    host
+}
+fn reply_host_with_text(draft: Option<w::NotePage>, words: &[u8], home: bool) -> Host {
     use smith_transcript as s;
-    let (mut host, me_watch, _) = signed_host(true);
+    let (mut host, me_watch, duties) = signed_host(true);
+    if home {
+        back::family(
+            &mut host,
+            playground::forges_watch(&duties),
+            goal::forges(temper_client_protocol_wire::v1::Mode::Owned),
+        );
+    }
     let mut me = launchpad_me(true);
     let mut reader = Reader::new(&me.projects);
     let project = skein_codec::piece::split(&mut reader).unwrap().unwrap();
@@ -2788,18 +2807,12 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     task.acts = message_offer();
     let duties = delivery(&mut host, task_watch, &w::DeliveryValue::Task(Box::new(task)));
     let duties = admit_watches(&mut host, duties);
-    let has_draft = draft.is_some();
     if let Some(page) = draft {
         let read = read_exchange(&duties, "notes");
         read_reply(&mut host, read, &w::ReadValue::Notes(page));
     }
     let mut turn = s::decode_archived(&s::CEILINGS, &records::full_turn()).unwrap();
-    let text = s::Block::Text(s::Text {
-        text: "Choose.\n\n1. Move it at once — no mixed state\n2. Side by side\n3. Tell me something else"
-            .as_bytes()
-            .into(),
-        replay: None,
-    });
+    let text = s::Block::Text(s::Text { text: words.into(), replay: None });
     turn.messages = List::from_boxed(Box::new([s::Message {
         role: s::Role::Assistant,
         blocks: List::from_boxed(Box::new([text])),
@@ -2812,9 +2825,6 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     page.cut = false;
     read_reply(&mut host, activity, &w::ReadValue::Activity(page));
     host.frame();
-    if has_draft {
-        assert_eq!(temper_client_tui::reply_number(&host.view, b"3"), Some(Event::ReplyAside { turn: REPLY_TURN }));
-    }
     host
 }
 
@@ -3885,6 +3895,50 @@ fn reply_keys_send_choices_or_keep_the_composer() {
             host.frame();
             assert_eq!(temper_client_tui::reply_number(&host.view, b"1"), None, "{case}: set aside");
         }
+    }
+}
+
+const HANDOFF_WORDS: &[u8] = b"Help me add a landing rule.\nRequire two reviews on main.";
+
+fn handoff_host() -> Host {
+    let reply = [b"Here you go:\n```chat\n", HANDOFF_WORDS, b"\n```"].concat();
+    reply_host_with_text(None, &reply, true)
+}
+
+#[test]
+fn chat_handoff_opens_the_launchpad_box_with_unsent_words() {
+    for input in [b"".as_slice(), b"1"] {
+        let mut host = handoff_host();
+        host.report(Report::Key(Key::Paste(input.into())));
+        host.frame();
+        let duties = host.report(Report::Key(Key::Enter));
+        no_box_writes(&duties);
+        let asks = sent_ask(&duties);
+        assert!(asks.is_empty(), "the hand-off sent {asks:?}");
+        assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
+        assert_eq!(host.words(), HANDOFF_WORDS);
+        assert!(host.root.pages().chats().unwrap().start.is_none());
+    }
+}
+
+#[test]
+fn chat_handoff_can_be_set_aside_without_sending() {
+    for (input, key, kept) in [
+        (b"2".as_slice(), Some(Key::Enter), b"".as_slice()),
+        (b"", Some(Key::Escape), b""),
+        (b"My own words", None, b"My own words"),
+    ] {
+        let mut host = handoff_host();
+        no_box_writes(&host.report(Report::Key(Key::Paste(input.into()))));
+        host.frame();
+        if let Some(key) = key {
+            no_box_writes(&host.report(Report::Key(key)));
+            host.frame();
+        }
+        assert_eq!(host.root.pages().address(), &Address::Chat { task: 7 });
+        assert_eq!(host.state().reply_aside(), Some(REPLY_TURN));
+        assert_eq!(host.words(), kept);
+        assert_eq!(temper_client_tui::reply_number(&host.view, b"1"), None);
     }
 }
 

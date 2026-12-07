@@ -22,7 +22,8 @@ pub(crate) fn rules(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bi
     super::settings::section_head(b, &w.say(Word::HowRules, &[]));
     if parts.add {
         let name = w.say(Word::HowAddRule, &[]);
-        crate::bindings::link(b, &name, bindings.insert(Act::Go { address: Address::Ask { project } }));
+        let words = w.say(Word::HowAddRulePrompt, &[]);
+        crate::bindings::link(b, &name, bindings.insert(Act::ChatWith { project, words }));
         b.style(look::HOW_ADD);
         b.text(Run::Plain, &name);
         b.close();
@@ -133,14 +134,7 @@ pub(crate) fn draw_budgets(b: &mut Builder, w: &Words, parts: &how::Parts) {
     b.close();
 }
 /// The project's classes and live rows (client/pages/settings.md, 2, *What reaches you* and *Its rows*).
-pub(crate) fn reaches(
-    b: &mut Builder,
-    root: &Domain,
-    w: &Words,
-    bindings: &mut Bindings,
-    forge: &mut crate::forge::bindings::Bindings,
-    project: u32,
-) {
+pub(crate) fn reaches(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
     let parts = how::parts(&how::facts(root, project));
     b.open(Role::Slot);
     b.style(look::SETTINGS_SECTION);
@@ -178,7 +172,6 @@ pub(crate) fn reaches(
         b.close();
         text(b, Role::Paragraph, &w.say(Word::HowReachWritten, &[]), look::HOW_REACH_NOTE);
     }
-    super::settings::questions(b, root, w, forge, project);
     super::settings::dial(b, root, w, bindings, project);
     b.close();
 }
