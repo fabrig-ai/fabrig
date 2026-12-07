@@ -91,17 +91,24 @@ pub struct Facts<'a> {
 }
 #[must_use]
 pub fn facts(task: &c::Task) -> Facts<'_> {
+    facts_with_result(task, None)
+}
+
+/// The same result wording when a separate result read supplies the outcome.
+#[must_use]
+pub fn facts_with_result<'a>(task: &'a c::Task, result: Option<&'a c::Result>) -> Facts<'a> {
     let kind = kind(&task.result_contract);
-    let ended = match &task.result {
-        Some(c::TaskResult::Document(result)) => {
-            let (state, value, reason) = ending(&result.ending);
-            Some((state, result.value.as_ref().or(value), reason))
+    let ended = if let Some(result) = result {
+        Some(result_ending(result))
+    } else {
+        match &task.result {
+            Some(c::TaskResult::Document(result)) => Some(result_ending(result)),
+            Some(c::TaskResult::Ending(how)) => Some(owner_ending(how)),
+            None => match &task.chip.details.details.ending {
+                Some(how) => Some(owner_ending(how)),
+                None => None,
+            },
         }
-        Some(c::TaskResult::Ending(how)) => Some(owner_ending(how)),
-        None => match &task.chip.details.details.ending {
-            Some(how) => Some(owner_ending(how)),
-            None => None,
-        },
     };
     let (mut state, value, reason) = ended.unwrap_or((
         if task.hold.is_some() || task.chip.phase == c::Phase::Held { State::Held } else { State::Running },
@@ -151,6 +158,11 @@ pub fn facts(task: &c::Task) -> Facts<'_> {
         },
     }
 }
+fn result_ending(result: &c::Result) -> (State, Option<&c::ResultValue>, Option<&[u8]>) {
+    let (state, value, reason) = ending(&result.ending);
+    (state, result.value.as_ref().or(value), reason)
+}
+
 /// An ended line's outcome, with words for a completed or failed result.
 #[must_use]
 pub fn line_ending(line: &c::TaskLine) -> (State, Option<&[u8]>) {

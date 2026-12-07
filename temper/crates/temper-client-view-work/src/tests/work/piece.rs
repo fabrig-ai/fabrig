@@ -573,7 +573,10 @@ fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
 }
 
 #[test]
-fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
+fn a_part_has_its_own_need_and_routes_titles_by_kind() {
+    const PERSON: u64 = 106;
+    const JOB: u64 = 107;
+    const AGENT: u64 = 108;
     let mut task = document(GOAL, GOAL_TITLE, b"goal");
     task.work = MILESTONE;
     task.requester = c::Requester::Task(MILESTONE);
@@ -583,16 +586,22 @@ fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
     let mut page = open(&task);
     let read = read(&page, &c::Read::Task { task: MILESTONE });
     page.answer(read, c::ReadValue::Task(Box::new(document(MILESTONE, MILESTONE_TITLE, b"milestone"))));
-    let leaves = [timeline::LEAF_ASIDE, 106, 107, 108].map(|task| {
-        let mut leaf = part(task, GOAL, b"Do one step", b"change");
-        end(&mut leaf, c::ChipEnding::Done(c::ResultValue::Report(text(b"SECRET LEAF REPORT"))));
-        if task == timeline::LEAF_ASIDE {
-            leaf.parts = List::uncapped();
-            leaf.chip.details.details.procedure = None;
-        }
-        leaf
-    });
-    table(&mut page, GOAL, &[], &leaves);
+    let mut person = part(PERSON, GOAL, b"Check the wording", b"check");
+    person.chip.executor = c::ChipExecutor::Party { party: f::chat::PARTY };
+    let mut job = part(JOB, GOAL, b"Check the files", b"check");
+    job.chip.executor = c::ChipExecutor::Job { kind: 1 };
+    let mut agent = part(AGENT, GOAL, b"Review the headings", b"check");
+    agent.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: None };
+    let mut change = change_part(timeline::LEAF_ASIDE, b"Change the headings", None);
+    end(&mut change, c::ChipEnding::Done(c::ResultValue::Report(text(b"No change"))));
+    let mut leaves = [person, job, agent];
+    for row in &mut leaves {
+        row.parts = list(&[c::RowPart::Nothing]);
+        end(row, c::ChipEnding::Done(c::ResultValue::Report(text(b"SECRET LEAF REPORT"))));
+    }
+    let [person, job, agent] = leaves;
+    let rows = [change, person, job, agent];
+    table(&mut page, GOAL, &[], &rows);
     questions(&mut page, GOAL, &[&task.chip]);
     ways(
         &mut page,
@@ -601,7 +610,7 @@ fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
         b"A milestone:",
         Some(b"each part is a goal that lands on its own."),
     );
-    timeline::nested(&mut page, &leaves);
+    timeline::nested(&mut page);
     let (tree, bindings) = tree(&page);
     head(&tree, true);
     let trail = children(&tree, one(&tree, look::PIECE_TRAIL, Role::Navigation));
@@ -620,10 +629,10 @@ fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
     );
     let rows = parts(&tree, "Parts · 4".as_bytes());
     for (row, (path, state)) in rows.into_iter().zip([
-        (b"/tasks/105", "– set aside"),
-        (b"/tasks/106", "✓ done"),
-        (b"/tasks/107", "✓ done"),
-        (b"/tasks/108", "✓ done"),
+        (b"/work/105".as_slice(), "– set aside"),
+        (b"/Shop/tasks/106", "✓ done"),
+        (b"/Shop/tasks/107", "✓ done"),
+        (b"/Shop/tasks/108", "✓ done"),
     ]) {
         let cells = children(&tree, row);
         href(&page, &tree, &bindings, children(&tree, cells[1])[0], path);
@@ -711,8 +720,8 @@ fn parts_keep_a_persons_close_and_a_failure_but_not_a_requesters_cancellation() 
     let rows = parts(&tree, "Parts · 2".as_bytes());
     assert_eq!(rows.len(), 2);
     for (row, (url, at, outcome, mark)) in rows.into_iter().zip([
-        (b"/tasks/102", b"07:54", "✕ failed", look::FLIGHT_SIGNAL),
-        (b"/tasks/103", b"07:40", "– closed", look::FLIGHT_MUTED),
+        (b"/Shop/tasks/102", b"07:54", "✕ failed", look::FLIGHT_SIGNAL),
+        (b"/Shop/tasks/103", b"07:40", "– closed", look::FLIGHT_MUTED),
     ]) {
         let cells = children(&tree, row);
         assert_eq!(cells.len(), 5);
