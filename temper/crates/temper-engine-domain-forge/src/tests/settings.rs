@@ -944,6 +944,29 @@ fn repair_settings_need_landed_and_bounded_counts_and_deadline() {
 }
 
 #[test]
+fn retired_kinds_and_their_refusals() {
+    use crate::settings::retired_refusal;
+
+    for number in 1..=22 {
+        let expected = match number {
+            7 => Some(b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files".as_slice()),
+            8 => Some(
+                b"kind 8, a project's classes, is retired: what reaches a person is written in .temper/ways.toml"
+                    .as_slice(),
+            ),
+            10 => Some(b"kind 10, a project's words, is retired".as_slice()),
+            _ => None,
+        };
+        let refusal = retired_refusal(number);
+        if let Some(words) = expected {
+            assert_eq!(refusal.expect("retired kind").words().as_ref(), words, "kind {number}");
+        } else {
+            assert_eq!(refusal, None, "kind {number}");
+        }
+    }
+}
+
+#[test]
 fn retired_project_settings_refuse_new_values_and_accept_clears() {
     use crate::settings::{Asked, Edit, Judged, SizedValue};
 

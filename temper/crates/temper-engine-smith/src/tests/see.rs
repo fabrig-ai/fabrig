@@ -40,7 +40,6 @@ fn tokens_round_trip_and_malformed_tokens_stay_unknown() {
         ("settings policy 1", 6120, "settings+policy+1@6120"),
         ("a+b@c%d", 1, "a%2Bb%40c%25d@1"),
         ("settings charter-words 4", 12, "settings+charter-words+4@12"),
-        ("settings project-questions", 12, "settings+project-questions@12"),
         ("settings project-areas", 12, "settings+project-areas@12"),
         ("settings project-triager", 12, "settings+project-triager@12"),
     ] {
@@ -434,7 +433,7 @@ fn errors_and_pages_use_the_address_form() {
                 held: List::with_capacity(0),
                 pending: List::with_capacity(0),
             }),
-            "settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-questions · settings limits · settings temper-limits · revisions · help settings",
+            "settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings limits · settings temper-limits · revisions · help settings",
         ),
         (
             jig_domain_core::SettingsAnswer::Revisions(jig_domain_core::reads::RevisionsPage {
@@ -462,7 +461,6 @@ fn errors_and_pages_use_the_address_form() {
         (Setting::Application { kind: 1, scope: 0, number: 1 }, "settings landing · settings · help landing-rule"),
         (Setting::Application { kind: 2, scope: 7, number: 1 }, "settings landing · settings · help landing-rule"),
         (Setting::Application { kind: 3, scope: 0, number: 1 }, "settings · revisions · help settings-fields"),
-        (Setting::Application { kind: 6, scope: 7, number: 1 }, "settings · revisions · help settings-fields"),
         (Setting::Application { kind: 11, scope: 0, number: 4 }, "settings template N · ways · help settings-fields"),
     ] {
         let answer = jig_domain_core::SettingsAnswer::Setting(jig_domain_core::reads::SettingDocument {
@@ -777,8 +775,7 @@ fn the_address_table_keeps_the_instructions_forms_and_short_lines() {
     assert_eq!(text.as_ref(), ADDRESSES.as_bytes());
     let instructions = temper_engine_service_stock::stock::ASK_INSTRUCTIONS;
     let line = instructions.split_once("see reads by address, in your project:\n").unwrap().1.lines().next().unwrap();
-    // The stock charter still advertises the retired addresses; it is not the address registry.
-    assert_eq!(ADDRESSES, line.replace(" | project-ways", "").replace(" | project-words", ""));
+    assert_eq!(ADDRESSES, line);
     let mut seen = alloc::collections::BTreeSet::new();
     for group in GROUPS {
         assert!(!group.rows.is_empty(), "{}: no addresses", group.form);

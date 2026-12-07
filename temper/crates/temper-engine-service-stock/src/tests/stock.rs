@@ -560,7 +560,22 @@ fn ask_temper_is_charter_11_and_template_5() {
     );
     let (_, configuring) = words.split_once("## Configuring\n\n").expect("Configuring part");
     let (configuring, _) = configuring.split_once("## Showing").expect("Showing follows Configuring");
-    assert!(configuring.lines().any(|line| line == r#"A project's own ways are files in its repository's .temper/, landed by a change: help way-file has every part of one, help way-gallery the ways temper ships. A chat in its own copy writes a way; nothing you do writes those files. Send a person who wants a way to How work runs' "Describe a way" or a way's "Change". In the terminal, send them to a chat in its own copy."#));
+    for words in [
+        "This project's `.temper/`:",
+        "A chat in its own copy lands changes",
+        "This deployment: propose its settings for an owner to accept.",
+        "Your own: your dial and what I remember about you.",
+        "This machine's `temper.toml`: its operator edits it, then restarts temper.",
+        "Say pressing it opens a new chat with the words unsent",
+        r#"How work runs' "Describe a way" or a way's "Change""#,
+    ] {
+        assert!(configuring.contains(words), "Configuring must say {words:?}");
+    }
+    let (_, block) = configuring.split_once("\n```chat\n").expect("top-level chat fence");
+    let (request, _) = block.split_once("\n```\n").expect("closed chat fence");
+    assert!(!request.trim().is_empty() && request.len() <= 4_096, "the example fits the hand-off");
+    assert!(request.contains(".temper/landing.toml"), "an example request for the chat to land");
+    assert!(!words.contains("project-questions") && !words.contains("change-question routes"));
     assert!(configuring.contains("A new template, charter or policy takes the lowest number from 33 that the settings don't hold and a name of its own that no item of its kind has, never a stock item's; a stock item keeps its name. A model you add takes the highest free number."));
     assert!(configuring.contains("With it, write charter-words for each charter, saying in their terms what it does. A way's headline and line belong in its file."));
     assert!(configuring.lines().any(|line| line == r#"Once you understand their way of working, keep "How this project works" with document: a section a topic, open questions last. Draw in it what it describes, as Showing says: a proposal that waits from its own view until it is decided, never the project's path. In your reply, say in one sentence what the document now adds; never repeat its text."#));

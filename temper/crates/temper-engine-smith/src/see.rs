@@ -162,7 +162,6 @@ fn following(line: &[u8], answer: &SeeAnswer) -> &'static [u8] {
                     1 => "settings landing-rule N",
                     2 => "settings landing-rule N project",
                     3 => "settings forge-charter N",
-                    6 => "settings project-questions",
                     9 => "settings charter-words N",
                     14 => "settings project-areas",
                     15 => "settings project-triager",

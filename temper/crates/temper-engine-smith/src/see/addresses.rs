@@ -4,7 +4,7 @@
 use skein_lib::{Overflow, Writer};
 
 /// The compact line an unknown address answers with, held to this table and ask.txt by a step test.
-pub const ADDRESSES: &str = "me · project · goals [ended] · tasks · task N [tree | activity | turn A.T] · change N · changes · inbox · ways · settings [KIND N | rules | landing-rule N | landing-rule N project | landing | gates OWNER/NAME | project-questions | charter-words N | project-areas | project-triager | agents | welcome | limits | temper-limits] · revisions · revision N · proposal tN/K or pN/K · help [NAME | search WORDS] · file OWNER/NAME PATH [BRANCH] · more TOKEN";
+pub const ADDRESSES: &str = "me · project · goals [ended] · tasks · task N [tree | activity | turn A.T] · change N · changes · inbox · ways · settings [KIND N | rules | landing-rule N | landing-rule N project | landing | gates OWNER/NAME | charter-words N | project-areas | project-triager | agents | welcome | limits | temper-limits] · revisions · revision N · proposal tN/K or pN/K · help [NAME | search WORDS] · file OWNER/NAME PATH [BRANCH] · more TOKEN";
 
 pub(crate) struct Group {
     pub form: &'static str,
@@ -116,12 +116,12 @@ pub(crate) const GROUPS: &[Group] = &[
         }],
     },
     Group {
-        form: "settings [KIND N | rules | landing-rule N | landing-rule N project | landing | gates OWNER/NAME | project-questions | charter-words N | project-areas | project-triager | agents | welcome | limits | temper-limits]",
+        form: "settings [KIND N | rules | landing-rule N | landing-rule N project | landing | gates OWNER/NAME | charter-words N | project-areas | project-triager | agents | welcome | limits | temper-limits]",
         rows: &[
             Address {
                 form: "settings",
                 line: "Newest revision; settings and their last revisions, held revisions, waiting proposals; project repositories, people, forge accounts and offer.",
-                next: "settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-questions · settings limits · settings temper-limits · revisions · help settings",
+                next: "settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings limits · settings temper-limits · revisions · help settings",
             },
             Address {
                 form: "settings charter N",
@@ -207,11 +207,6 @@ pub(crate) const GROUPS: &[Group] = &[
                 form: "settings gates OWNER/NAME",
                 line: "Repository gates and tiers: workflows, ignored paths, blocking, artifacts, followed branches and descriptions; set in configuration, never by proposal.",
                 next: "settings landing · file OWNER/NAME PATH",
-            },
-            Address {
-                form: "settings project-questions",
-                line: "This project's questions; stock where none is stored, marked so.",
-                next: "settings · revisions · help settings-fields",
             },
             Address {
                 form: "settings charter-words N",
