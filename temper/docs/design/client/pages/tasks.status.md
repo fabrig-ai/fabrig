@@ -8,7 +8,6 @@
 
 
 
-- **Not yet:** 3 and 3.1: a person task's page is refused as not allowed; no question's page draws what it asked, what it offered or the answer [in flight: change 37700].
 
 - **Design departs:** 1: the single phase rule takes a behavior-preserving extraction in Jig's core and shared domain vocabulary. Its former private location could not serve the client. Nothing changes in the census behavior, wire, store or worker.
 
