@@ -555,7 +555,7 @@ fn options(role: Role, text: &[u8], disabled: bool) -> Tree {
 }
 
 #[test]
-fn control_p_and_n_move_to_the_options_endpoints() {
+fn control_p_and_n_wrap_through_enabled_options() {
     let tree = options(Role::TextField, b"/", false);
     let node = Some(named(&tree, b"Field"));
     let first = named(&tree, b"/model");
@@ -565,9 +565,21 @@ fn control_p_and_n_move_to_the_options_endpoints() {
         let key = Key::Control(letter);
         assert_eq!(command(&key, &tree, &mut focus, &LIMITS), Command::Moved);
         assert_eq!((focus.node, focus.active), (node, Some(end)));
+        assert_eq!(command(&key, &tree, &mut focus, &LIMITS), Command::Moved);
+        assert_eq!((focus.node, focus.active), (node, Some(start)));
+        assert_eq!(command(&Key::Enter, &tree, &mut focus, &LIMITS), Command::Act { node: start, act: Act::Press });
+    }
+}
+
+#[test]
+fn arrows_leave_a_single_option_active() {
+    let tree = options_scopes();
+    let field = named(&tree, b"Nearest");
+    let item = named(&tree, b"Nearest item");
+    for key in [Key::Up, Key::Down] {
+        let mut focus = Focus { node: Some(field), active: Some(item), ..Focus::default() };
         assert_eq!(command(&key, &tree, &mut focus, &LIMITS), Command::Nothing);
-        assert_eq!((focus.node, focus.active), (node, Some(end)));
-        assert_eq!(command(&Key::Enter, &tree, &mut focus, &LIMITS), Command::Act { node: end, act: Act::Press });
+        assert_eq!((focus.node, focus.active), (Some(field), Some(item)));
     }
 }
 
@@ -586,9 +598,9 @@ fn fields_options_move_press_complete_and_keep_escape() {
         let cancel = tree.get(7).expect("cancel").id;
         for (key, active, wanted, next, caret) in [
             (Key::Down, first, Command::Moved, last, 1),
-            (Key::Down, last, Command::Nothing, last, 1),
+            (Key::Down, last, Command::Moved, first, 1),
             (Key::Up, last, Command::Moved, first, 1),
-            (Key::Up, first, Command::Nothing, first, 1),
+            (Key::Up, first, Command::Moved, last, 1),
             (Key::Enter, last, Command::Act { node: last, act: Act::Press }, last, 1),
             (Key::Tab, last, input(b"/help", field), last, 5),
             (Key::Escape, last, Command::Act { node: cancel, act: Act::Press }, last, 1),

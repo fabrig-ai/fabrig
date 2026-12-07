@@ -34,13 +34,15 @@ pub enum Act {
     Night,
     /// A command pressed or sent whole.
     Run { command: Command },
+    /// Take a TUI model row and offer its efforts (temper/docs/design/client/tui/pages/README.md, 2).
+    ChooseModel { index: u32, account: Option<u32> },
     /// Close a list and clear a command prefix.
     Dismiss,
 }
 impl Look {
     pub(crate) fn act(&mut self, act: Act, out: &mut skein_lib::Queue<super::Request>) {
         match act {
-            Act::Run { .. } | Act::Dismiss => return,
+            Act::Run { .. } | Act::ChooseModel { .. } | Act::Dismiss => return,
             Act::Enter => self.terminal = true,
             Act::Leave => self.terminal = false,
             Act::Night => self.night = !self.night,
@@ -61,7 +63,7 @@ impl Look {
         match act {
             Act::Enter => out.push(super::Request::Screen { on: true }),
             Act::Leave => out.push(super::Request::Screen { on: false }),
-            Act::Theme | Act::Font | Act::Night | Act::Run { .. } | Act::Dismiss => {}
+            Act::Theme | Act::Font | Act::Night | Act::Run { .. } | Act::ChooseModel { .. } | Act::Dismiss => {}
         }
     }
 }
@@ -193,6 +195,11 @@ pub enum Listing {
     Speed,
     Chats,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OpenList {
+    Standalone(Listing),
+    ModelEffort,
+}
 /// The page's notes after the conversation, never sent (client/pages/README.md).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Note {
@@ -223,7 +230,11 @@ impl super::Pages {
     /// The list a command opened, while it is open.
     #[must_use]
     pub fn listing(&self) -> Option<Listing> {
-        self.listing
+        match self.listing {
+            Some(OpenList::Standalone(listing)) => Some(listing),
+            Some(OpenList::ModelEffort) => Some(Listing::Effort),
+            None => None,
+        }
     }
     /// The terminal's notes, oldest first, at most eight.
     #[must_use]
@@ -274,6 +285,7 @@ impl super::Pages {
         use super::{Act as P, chat::document::Mode};
         let command = match act {
             Act::Run { command } => command,
+            Act::ChooseModel { .. } => return None,
             Act::Dismiss => {
                 if self.terminal_words().starts_with(b"/") {
                     self.clear_terminal_words();
@@ -292,15 +304,15 @@ impl super::Pages {
         self.clear_terminal_words();
         let act = match command {
             Command::Model => {
-                self.listing = Some(Listing::Model);
+                self.listing = Some(OpenList::Standalone(Listing::Model));
                 return None;
             }
             Command::Effort => {
-                self.listing = Some(Listing::Effort);
+                self.listing = Some(OpenList::Standalone(Listing::Effort));
                 return None;
             }
             Command::Speed => {
-                self.listing = Some(Listing::Speed);
+                self.listing = Some(OpenList::Standalone(Listing::Speed));
                 return None;
             }
             Command::Chats => {
@@ -319,7 +331,7 @@ impl super::Pages {
                 if let Some(page) = &mut self.chats {
                     page.configure(me, self.project, &env.limits, out);
                 }
-                self.listing = Some(Listing::Chats);
+                self.listing = Some(OpenList::Standalone(Listing::Chats));
                 return None;
             }
             Command::Draft => {
@@ -432,7 +444,27 @@ pub(super) fn prepare(
         | Event::Saved { .. }
         | Event::Link { .. }) => event,
     };
+    // A follow-up effort is part of the same amendment. Any other input keeps
+    // the effort shown when the model was picked.
+    if let Event::Act { act } = &event
+        && pages.listing == Some(OpenList::ModelEffort)
+    {
+        if let P::Choice(super::choice::Act::Effort { .. }) = act {
+            pages.listing = None;
+            pages.redraw();
+            return Some(event);
+        }
+        super::choice::finish_model(pages, client, out);
+    }
     match event {
+        Event::Act { act: P::Terminal(Act::ChooseModel { index, account }) } => {
+            if pages.listing == Some(OpenList::Standalone(Listing::Model)) {
+                pages.listing = None;
+                super::choice::terminal_model(pages, client, index, account, out);
+                pages.redraw();
+            }
+            None
+        }
         Event::Act { act: P::Terminal(act) } => {
             pages.listing = None;
             pages.redraw();

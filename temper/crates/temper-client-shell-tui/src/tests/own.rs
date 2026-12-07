@@ -358,8 +358,10 @@ fn commands_keep_the_place_but_navigation_and_sign_out_end_it() {
     host.frame();
     assert_eq!(
         host.event_of(&Key::Enter),
-        Some(Event::Act { act: Act::Choice(root::pages::choice::Act::Model { index: 0, account: None }) })
+        Some(Event::Act { act: Act::Terminal(root::pages::terminal::Act::ChooseModel { index: 0, account: None }) })
     );
+    host.report(Report::Key(Key::Enter));
+    host.frame();
     host.report(Report::Key(Key::Enter));
     assert_eq!(host.state().place(), Some(Own::Ask));
     assert!(host.root.pages().listing().is_none());
@@ -389,6 +391,106 @@ fn a_places_empty_box_has_no_launchpad_or_pane_keys() {
     assert!(host.state().walk().is_none());
     assert!(!text(&mut host).contains("needs you · Tab"));
     assert!(!text(&mut host).contains("Ctrl-o"));
+}
+
+fn pickers_with_current_values() -> Host {
+    let mut plain = picker_model(List::with_capacity(0));
+    plain.number = 2;
+    plain.name = b"plain".as_slice().into();
+    plain.efforts = List::with_capacity(0);
+    plain.effort = None;
+    let models = List::from_boxed(Box::new([plain, picker_model(List::from_boxed(Box::new([picker_speed(b"fast")])))]));
+    let defaults = List::from_boxed(Box::new([w::MeDefault {
+        template: jig_client::shapes::CHAT,
+        choice: w::LlmChoice {
+            account: None,
+            main: w::ModelEffort {
+                model: b"model".as_slice().into(),
+                effort: Some(b"high".as_slice().into()),
+                speed: Some(b"fast".as_slice().into()),
+            },
+            subagents: List::with_capacity(0),
+            later: None,
+        },
+    }]));
+    picker_host_with_catalogue(&models, &defaults)
+}
+
+fn active_option(host: &Host) -> &[u8] {
+    let active = host.focus.active.expect("menu has an active option");
+    host.tree().find(active).unwrap().name.as_deref().unwrap()
+}
+
+#[test]
+fn pickers_start_at_current_and_keep_it_marked() {
+    let mut host = pickers_with_current_values();
+    for (command, current, other) in [
+        ("/model", "model (current)", "plain"),
+        ("/effort", "high (current)", "low"),
+        ("/speed", "fast (current)", "standard"),
+    ] {
+        key_words(&mut host, command);
+        empty(&host.report(Report::Key(Key::Enter)));
+        host.frame();
+        assert_eq!(active_option(&host), current.as_bytes(), "{command}");
+        empty(&host.report(Report::Key(Key::Up)));
+        let frame = text(&mut host);
+        assert_eq!(active_option(&host), other.as_bytes(), "{command}");
+        assert!(frame.contains(current), "{command}: {frame}");
+        empty(&host.report(Report::Key(Key::Escape)));
+    }
+}
+
+fn current_model_taken() -> Host {
+    let mut host = pickers_with_current_values();
+    key_words(&mut host, "/model");
+    for key in [Key::Enter, Key::Enter] {
+        host.frame();
+        empty(&host.report(Report::Key(key)));
+    }
+    host.frame();
+    host
+}
+
+#[test]
+fn pressing_the_current_model_opens_the_current_effort() {
+    let host = current_model_taken();
+    assert_eq!(host.root.pages().listing(), Some(terminal::Listing::Effort));
+    assert_eq!(active_option(&host), b"high (current)");
+}
+
+#[test]
+fn tab_does_not_copy_an_effort_into_the_box() {
+    let mut host = current_model_taken();
+    empty(&host.report(Report::Key(Key::Tab)));
+    assert_eq!(host.words(), b"");
+    assert_eq!(host.root.pages().listing(), Some(terminal::Listing::Effort));
+}
+
+#[test]
+fn a_model_without_efforts_returns_to_the_box() {
+    let mut host = pickers_with_current_values();
+    key_words(&mut host, "/model");
+    for key in [Key::Enter, Key::Up, Key::Enter] {
+        host.frame();
+        empty(&host.report(Report::Key(key)));
+    }
+    assert_eq!(host.root.pages().listing(), None);
+    let me = host.root.pages().me(host.root.client()).unwrap();
+    let choice = host.root.pages().choice().chosen(me).unwrap();
+    assert_eq!(choice.main.model.bytes(), b"plain");
+    assert!(choice.main.effort.is_none());
+}
+
+pub(super) fn picker_speed(name: &[u8]) -> w::SettingSpeed {
+    w::SettingSpeed {
+        name: name.into(),
+        also: List::with_capacity(0),
+        input_price: 1,
+        cached_price: 1,
+        cache_write_price: None,
+        output_price: 1,
+    }
 }
 
 pub(super) fn picker_host() -> Host {
