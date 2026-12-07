@@ -139,11 +139,14 @@ pub fn golden_ranges(directory: &Path) {
                 assert_eq!(key.len(), 10, "extent's log number");
                 let _: [u8; 8] = value.as_slice().try_into().expect("extent's length");
                 seen.insert("log extent");
-            } else if let Some(keys::Own::History { .. } | keys::Own::TurnLog { .. } | keys::Own::LogAttempt { .. }) =
-                component
+            } else if let Some(
+                place @ (keys::Own::History { .. } | keys::Own::TurnLog { .. } | keys::Own::LogAttempt { .. }),
+            ) = component
             {
-                assert!(families.is_empty(), "reserved log place {key:02x?} in {families:?}");
-                let name = log_place(component.as_ref().expect("log place"), value);
+                let expected: &[&str] =
+                    if matches!(place, keys::Own::History { .. }) { &["jig-store-component"] } else { &[] };
+                assert_eq!(families, expected, "log place {key:02x?}");
+                let name = log_place(&place, value);
                 seen.insert(name);
             } else if let Some(keys::Own::Layout { .. } | keys::Own::Text(_) | keys::Own::Job { .. }) = component {
                 assert_eq!(families, ["jig-store-registry"], "component registry key {key:02x?}");

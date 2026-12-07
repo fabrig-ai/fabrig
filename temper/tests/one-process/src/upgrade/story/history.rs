@@ -13,7 +13,13 @@ use wire::Record as _;
     clippy::too_many_lines,
     reason = "history reports every permitted source-to-target difference in one comparison"
 )]
-pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delegation: &RestartDelegation) {
+pub(super) fn history(
+    before: &Maps,
+    after: &Maps,
+    upgrade_started: Wall,
+    delegation: &RestartDelegation,
+    source_killed: bool,
+) {
     assert_eq!(after.active, before.active + 1, "one whole copied generation");
     assert_eq!(before.secrets, after.secrets, "every secret record preserved");
     let registry = crate::upgrade::registry_upgrade(before, after);
@@ -21,7 +27,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     let keys: std::collections::BTreeSet<_> = before.store.keys().chain(after.store.keys()).collect();
     let mut source = MapReader::new(&before.store);
     let mut target = MapReader::new(&after.store);
-    let indexes = ended_indexes(before, &mut source, &mut target, &delegation.limits);
+    let indexes = ended_indexes(before, after, &mut source, &mut target, &delegation.limits, source_killed);
     let mut release = stock_release(before, &mut source, &mut target, upgrade_started);
     let mut allowed = Vec::new();
     for key in keys {
@@ -126,13 +132,15 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     eprintln!("upgrade history allowed: {allowed:?}");
 }
 
-/// Check each backfilled key and value against the source's retained summaries
-/// (jig/docs/design/protocol/store/jobs.md, 3).
+/// Check the ended indexes against the source's retained summaries. Only
+/// missing rows count as history differences (jig/docs/design/protocol/store/jobs.md, 3).
 fn ended_indexes(
     before: &Maps,
+    after: &Maps,
     source: &mut MapReader<'_>,
     target: &mut MapReader<'_>,
     limits: &wire::Limits,
+    source_killed: bool,
 ) -> std::collections::BTreeMap<Vec<u8>, &'static str> {
     use jig_domain_people::Key as PeopleKey;
     use std::collections::{BTreeMap, BTreeSet};
@@ -148,6 +156,7 @@ fn ended_indexes(
         })
         .collect();
     let mut indexed = BTreeMap::new();
+    let mut kept_csv = false;
     for key in before.store.keys() {
         let Some(Key::Tasks(tasks::Key::Summary(task))) = keys::decode(key) else { continue };
         if forgotten.contains(&task) {
@@ -171,11 +180,21 @@ fn ended_indexes(
         let ended_at = summary.ended_at;
         let newest = tasks::Newest::of(ended_at);
         if summary.work != 0 && summary.work == task {
-            let key = tasks::Key::EndedWorkByProject { project, ended_at: newest, task };
+            let key = Key::Tasks(tasks::Key::EndedWorkByProject { project, ended_at: newest, task });
             let row = wire::Value::EndedWorkByProject(wire::EndedWorkByProject { project, ended_at, task });
-            let key = backfilled(before, target, limits, &Key::Tasks(key), &row);
-            let reason = "ended-work-by-project indexed a retained work root at its original end time";
-            assert!(indexed.insert(key, reason).is_none());
+            if source_killed && project == 1 && task == 2 {
+                // The live source runs the CSV change to its end before starting
+                // the probe whose forge write is in flight at the kill.
+                let encoded = keys::encode(&key, 64).expect("ended index key");
+                let old = before.store.get(encoded.as_ref()).expect("source indexed the ended CSV work root");
+                assert_eq!(after.store.get(encoded.as_ref()), Some(old), "kept {key:?} byte for byte");
+                index_value(target, limits, &encoded, &key, &row);
+                kept_csv = true;
+            } else {
+                let key = backfilled(before, target, limits, &key, &row);
+                let reason = "ended-work-by-project indexed a retained work root at its original end time";
+                assert!(indexed.insert(key, reason).is_none());
+            }
         }
         if summary.tracked.is_some() {
             let key = tasks::Key::EndedTrackedByProject { project, ended_at: newest, task };
@@ -185,6 +204,7 @@ fn ended_indexes(
             assert!(indexed.insert(key, reason).is_none());
         }
     }
+    assert_eq!(kept_csv, source_killed, "the killed source keeps the ended CSV work root");
     indexed
 }
 
@@ -197,10 +217,14 @@ fn backfilled(
 ) -> Vec<u8> {
     let encoded = keys::encode(key, 64).expect("ended index key");
     assert!(!before.store.contains_key(encoded.as_ref()), "the source does not keep {key:?}");
-    let bytes = serving_task(target, &encoded);
-    let found = wire::Row::decode(limits, &mut Reader::new(&bytes)).expect("backfilled index row");
-    assert_eq!(&found.value, row, "backfilled {key:?}");
+    index_value(target, limits, &encoded, key, row);
     encoded.into_vec()
+}
+
+fn index_value(target: &mut MapReader<'_>, limits: &wire::Limits, encoded: &[u8], key: &Key, row: &wire::Value) {
+    let bytes = serving_task(target, encoded);
+    let found = wire::Row::decode(limits, &mut Reader::new(&bytes)).expect("ended index row");
+    assert_eq!(&found.value, row, "index value for {key:?}");
 }
 
 /// Bringing delegation writes both parts. The cold change is checked separately;
