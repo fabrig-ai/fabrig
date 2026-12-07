@@ -355,6 +355,7 @@ impl Host for Script {
                 Ok(
                     Done::Signalled(skein_io::kernel::Signalled::WindowChanged)
                     | Done::Window(_)
+                    | Done::ChildUsage(_)
                     | Done::Usage(_)
                     | Done::Nothing
                     | Done::Bound(_)

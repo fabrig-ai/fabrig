@@ -251,6 +251,7 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
                 | w::Request::FileFinding(_)
+                | w::Request::AnswerFinding(_)
                 | w::Request::HandFinding(_)
                 | w::Request::TriageFinding(_)
                 | w::Request::Checkpoint

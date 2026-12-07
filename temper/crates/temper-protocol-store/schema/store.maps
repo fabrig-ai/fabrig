@@ -674,7 +674,9 @@ record WayPathRule = d::change_way::WayPathRule { patterns slice, gates slice }
 record ChangeShare = d::change_way::ChangeShare { with slice }
 record ChangeWay = d::change_way::ChangeWay { gates slice, rules slice }
 record HandedDocuments = d::HandedDocuments
-record ChangeCold = d::ChangeCold { prepared_source = source, way_policy boxed, source = opened_source }
+record ClaimTest = d::findings::ClaimTest
+record ChangeClaim = d::ChangeClaim
+record ChangeCold = d::ChangeCold { prepared_source = source, way_policy boxed, source = opened_source, claims slice, reverts slice }
 record Regate = d::Regate
 record CloseRefused = c::CloseRefused
 enum CloseOutdated = c::CloseOutdated
@@ -740,6 +742,19 @@ record SettingRow by hand
 enum FindingKind = d::FindingKind
 enum Severity = d::Severity
 enum FindingState = d::FindingState
+enum FindingProof = d::findings::FindingProof
+record FindingProofChoice = d::findings::ProofChoice
+record ClaimIntegration = d::findings::ClaimIntegration { at via s::wall }
+record MissedSource = d::findings::MissedSource
+record FindingClaim = d::findings::FindingClaim { commits slice, sources slice, missed slice }
+record FlakeRate = d::findings::FlakeRate
+record FlakeTrials = d::findings::FlakeTrials
+record FindingAsk = d::findings::FindingAsk { since via s::wall, due via s::wall }
+record ProvedRun = d::findings::ProvedRun
+record ProvedTrials = d::findings::ProvedTrials
+record ProvedPerson = d::findings::ProvedPerson
+enum ProofEvidence = d::findings::ProofEvidence { run tuple, trials tuple, person tuple }
+record FindingProved = d::findings::FindingProved { at via s::wall }
 enum Filer = d::Filer { task tuple, party tuple }
 enum BlameStrength = d::BlameStrength { none = Unblamed }
 record BlamedGoal = d::BlamedGoal

@@ -1,6 +1,5 @@
 //! Landing views (domain/landing.md, 14; client/ctl/tools.md, 1).
 pub mod history;
-mod refused;
 pub(crate) mod waits;
 use crate::{
     jig::{
@@ -23,7 +22,7 @@ use skein_lib::{Env, Queue};
 use temper_client_domain_forge::{forge, owner::Owner, readout::hex};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_client_tools_history::details::{self, optional_hex};
+use temper_client_tools_history::details::{self, optional_hex, refused};
 
 pub const READ: Tool = Tool {
     name: b"landing show",

@@ -112,6 +112,7 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
         | git::Op::FinishHook { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. } => None,
@@ -178,6 +179,7 @@ pub(crate) fn pick(
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
         | git::Op::FinishHook { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. } => {

@@ -190,6 +190,8 @@ pub fn opening_row() -> ChangeRow {
         branch: Box::from(b"temper/51".as_slice()),
         base: Box::from(b"main".as_slice()),
         title: Box::from(b"Small fix".as_slice()),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         priority: 1,
         ci: None,

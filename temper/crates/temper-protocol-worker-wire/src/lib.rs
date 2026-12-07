@@ -28,6 +28,41 @@ pub const FINISH_SPEC_BYTES: u32 = 4_096;
 pub const FINISH_RESULT_BYTES: u32 = 8_192;
 /// The write job's whole spec envelope (temper/docs/design/domain/worker/jobs.md, 2).
 pub const WRITE_SPEC_BYTES: u32 = 131_072;
+/// The trial job's whole spec and typed result (temper/docs/design/domain/worker/jobs.md, 2).
+pub const TRIAL_SPEC_BYTES: u32 = 65_536;
+pub const TRIAL_RESULT_BYTES: u32 = 4_096;
+
+/// The commandless envelope of a trial job; its pinned checkout travels in Items.
+#[must_use]
+pub fn trial_spec(request: &v1::TrialRequest, limits: &v1::Limits) -> Option<Box<[u8]>> {
+    let bytes = v1::JobSpec {
+        command: Box::new([]),
+        request: request.encode(limits).ok()?,
+        refusal: false,
+        result: TRIAL_RESULT_BYTES,
+        outdated: false,
+    }
+    .encode(limits)
+    .ok()?;
+    if skein_lib::len_u64(bytes.len()) > u64::from(TRIAL_SPEC_BYTES) {
+        return None;
+    }
+    Some(bytes)
+}
+
+/// Decode exactly one bounded trial result.
+#[must_use]
+pub fn trial_result(bytes: &[u8], limits: &v1::Limits) -> Option<v1::TrialResult> {
+    if skein_lib::len_u64(bytes.len()) > u64::from(TRIAL_RESULT_BYTES) {
+        return None;
+    }
+    let mut reader = skein_lib::Reader::new(bytes);
+    let record = v1::TrialResult::decode(limits, &mut reader).ok()?;
+    if !reader.is_empty() {
+        return None;
+    }
+    Some(record)
+}
 
 /// Domain bounds shared by both sides of the channel (protocol/channel.md,
 /// section 8).
@@ -49,6 +84,7 @@ pub struct Bounds {
 /// Derive every schema limit from its domain bound, refusing past a ceiling.
 #[must_use]
 pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
+    let report_keys = bounds.reds.saturating_add(v1::CEILINGS.reds_watch);
     let limits = v1::Limits {
         repository_name: bounds.name_bytes,
         merge_branch: bounds.name_bytes,
@@ -80,6 +116,11 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         write_file_text: v1::CEILINGS.write_file_text,
         write_request_message: v1::CEILINGS.write_request_message,
         write_request_files: v1::CEILINGS.write_request_files,
+        trial_request_source: v1::CEILINGS.trial_request_source,
+        trial_request_ids: v1::CEILINGS.trial_request_ids,
+        trial_request_ids_item: v1::CEILINGS.trial_request_ids_item,
+        trial_failed_log: v1::CEILINGS.trial_failed_log,
+        trial_unrun_words: v1::CEILINGS.trial_unrun_words,
         guide_repository: v1::CEILINGS.guide_repository,
         guide_commit: v1::CEILINGS.guide_commit,
         guide_path: v1::CEILINGS.guide_path,
@@ -103,15 +144,16 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         flake_log: v1::CEILINGS.flake_log,
         check_results_tree: v1::CEILINGS.check_results_tree,
         check_results_base_some: v1::CEILINGS.check_results_base_some,
-        check_results_passed: bounds.reds,
-        check_results_passed_item: bounds.red_key_bytes,
-        check_results_failed: bounds.reds,
-        check_results_failed_item: bounds.red_key_bytes,
+        check_results_passed: report_keys.min(v1::CEILINGS.check_results_passed),
+        check_results_failed: report_keys.min(v1::CEILINGS.check_results_failed),
         check_results_flakes: v1::CEILINGS.check_results_flakes,
         reds_reds: bounds.reds,
         red_key: bounds.red_key_bytes,
         red_head: v1::CEILINGS.red_head,
         admit_branch: bounds.name_bytes,
+        admit_claims_lines: v1::CEILINGS.admit_claims_lines,
+        admit_claims_reverts: v1::CEILINGS.admit_claims_reverts,
+        claim_line_test_some: v1::CEILINGS.claim_line_test_some,
         check_offer_way_branch: bounds.name_bytes,
         check_offer_way_way_some: v1::CEILINGS.check_offer_way_way_some,
         admit_publication_branch: bounds.name_bytes,
@@ -135,6 +177,7 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         hand_piece_name: v1::CEILINGS.hand_piece_name,
         hand_piece_bytes: v1::CEILINGS.hand_piece_bytes,
         piece_bytes: v1::CEILINGS.piece_bytes,
+        ..v1::CEILINGS
     };
     match v1::check_limits(&limits) {
         Ok(()) => Some(limits),

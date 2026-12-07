@@ -86,7 +86,9 @@ fn a_logged_landing_keeps_its_checks_revision_across_restart() {
 fn body_finding_lines_are_exact_distinct_sorted_and_bounded() {
     let mut d = configured_domain(&[]);
     add_change(&mut d, CHANGE, b"main");
-    d.changes.get_mut(&CHANGE).unwrap().body = b"Fixes-finding: 12\nFixes-finding: 7\r\nFixes-finding: 12\n Fixes-finding: 1\nFixes-finding: +2\nFixes-finding: 3 extra\nFixes-finding: 4 \nFixes-finding: 4294967296\nFixes #5\nFixes-finding: \nFixes-finding:  6\nFixes-finding: 0007".as_slice().into();
+    let body = b"Fixes-finding: 12\nFixes-finding: 7\r\nFixes-finding: 12\n Fixes-finding: 1\nFixes-finding: +2\nFixes-finding: 3 extra\nFixes-finding: 4 \nFixes-finding: 4294967296\nFixes #5\nFixes-finding: \nFixes-finding:  6\nFixes-finding: 0007";
+    let claims = d.body_claims(5, REPO, body);
+    d.changes.get_mut(&CHANGE).unwrap().claims = claims;
     merged(&mut d, CHANGE, FIRST);
     assert_eq!(d.landing_log(REPO).unwrap().landings[0].changes[0].fixes.as_ref(), [7, 12]);
     // Distinct entries fill the eight slots; repeats do not consume one.
@@ -98,9 +100,21 @@ fn body_finding_lines_are_exact_distinct_sorted_and_bounded() {
             body.put(b"\n").unwrap();
         }
     }
-    d.changes.get_mut(&CHANGE).unwrap().body = body.to_boxed();
+    let claims = d.body_claims(5, REPO, body.as_slice());
+    d.changes.get_mut(&CHANGE).unwrap().claims = claims;
     merged(&mut d, CHANGE, LAST);
     assert_eq!(d.landing_log(REPO).unwrap().landings[1].changes[0].fixes.as_ref(), [1, 2, 3, 4, 5, 6, 7, 8]);
+}
+
+#[test]
+fn a_landing_logs_claimed_findings_from_its_change_row() {
+    let mut d = configured_domain(&[]);
+    add_change(&mut d, CHANGE, b"main");
+    let row = d.changes.get_mut(&CHANGE).unwrap();
+    row.body = b"Fixes-finding: 5".as_slice().into();
+    row.claims = Box::new([ChangeClaim { finding: 4, test: None }, ChangeClaim { finding: 7, test: None }]);
+    merged(&mut d, CHANGE, FIRST);
+    assert_eq!(d.landing_log(REPO).unwrap().landings[0].changes[0].fixes.as_ref(), [4, 7]);
 }
 
 #[test]

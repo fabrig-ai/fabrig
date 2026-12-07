@@ -28,7 +28,7 @@ pub(super) fn preflight(
     env: &Env<Limits>,
     out: &mut Queue<Request>,
 ) -> State {
-    if let To::Branches { way } = &push.to {
+    if let To::Branches { way, .. } = &push.to {
         for (index, item) in holding.repositories.iter().enumerate() {
             if let Some(target) = &item.offer {
                 let repository = count(index);
@@ -158,6 +158,7 @@ pub(super) fn after(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged

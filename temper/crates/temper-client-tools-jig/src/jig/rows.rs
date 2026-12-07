@@ -1731,6 +1731,9 @@ pub const FINDING_DROP_AT: u8 = 92;
 pub const FINDING_REPAIR_AT: u8 = 113;
 pub const FINDING_BLAME_AT: u8 = 114;
 pub const FINDING_ESCALATE_AT: u8 = 128;
+pub const FINDING_PROOF_AT: u8 = 142;
+pub const FINDING_ACCEPT_AT: u8 = 143;
+pub const FINDING_REJECT_AT: u8 = 144;
 pub const NEED_ASK_AT: u8 = 93;
 const FINDING: super::table::Argument = positional(
     b"finding",
@@ -1739,6 +1742,7 @@ const FINDING: super::table::Argument = positional(
     Required,
     b"P/N: the project's name or number and its finding number",
 );
+const FINDING_PROOFS: Kind = Kind::Word { set: &[b"runs", b"test", b"person"] };
 const FINDING_GROUP: super::table::Argument = positional(
     b"findings",
     b"FINDING",
@@ -1754,20 +1758,20 @@ pub const FINDING_LIST: Tool = Tool {
     result: b"findings",
     forms: &[&[
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project"),
-        flag(b"state", b"new|routed|backlog|dropped", Kind::Word { set: &[b"new", b"routed", b"backlog", b"dropped"] }, Optional, b"Only this state"),
-        switch(b"mine", b"Only findings held by you or a role you hold"),
+        flag(b"state", b"new|routed|backlog|dropped|claimed", Kind::Word { set: &[b"new", b"routed", b"backlog", b"dropped", b"claimed"] }, Optional, b"Only this state"),
+        switch(b"mine", b"Findings held by you or a role you hold, and acceptances asked of you"),
         flag(b"goal", b"TASK", Kind::Number, Optional, b"Blamed on this goal; not with --milestone, --state or --mine"),
         flag(b"milestone", b"TASK", Kind::Number, Optional, b"Blamed on this milestone's goals; not with --goal, --state or --mine"),
     ]],
     keyed: Keyed::Never,
     reach: Reach::Read,
     area: 2,
-    notes: b"Reads the findings subject once. At most 128 findings; a cut is marked.\n--goal and --milestone take neither each other nor --state or --mine.\n--json rows carry delivery, goal, reason and cleared, null where absent.\n",
+    notes: b"Reads the findings subject once. At most 128 findings; a cut is marked.\n--goal and --milestone take neither each other nor --state or --mine.\n--json rows carry proof, proof_why, delivery, goal, reason and cleared, null where absent.\n",
 };
 pub const FINDING_SHOW: Tool = Tool {
     name: b"finding show",
     line: b"Read one finding whole",
-    prints: b"Its line, filer, filing time, holding if held by a task, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook",
+    prints: b"Its line, proof and why, claim, acceptance and evidence, filer, filing time, holding if held by a task, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook",
     result: b"finding",
     forms: &[&[FINDING]],
     keyed: Keyed::Never,
@@ -1799,11 +1803,50 @@ pub const FINDING_FILE: Tool = Tool {
         flag(b"area", b"AREA", Kind::Literal, Optional, b"The area's name; the triager's when absent"),
         positional(b"title", b"TEXT", Kind::Text, Required, b"Its title, 1 to 200 bytes"),
         positional(b"body", b"FILE", Kind::File, Required, b"Its body, at most 4096 bytes; - reads stdin"),
+        flag(b"proof", b"runs|test|person", FINDING_PROOFS, Optional, b"The kind's default when absent"),
+        flag(b"why", b"WHY", Kind::Text, Optional, b"Why depart from the default, one line of 1 to 200 bytes"),
     ]],
     keyed: Keyed::Required,
     reach: Reach::Shell { lock: true },
     area: 2,
     notes: b"An unknown area exits 2 naming the project's areas.\n",
+};
+pub const FINDING_PROOF: Tool = Tool {
+    name: b"finding proof",
+    line: b"Change a finding's proof, with why",
+    prints: b"proof changed: P/N",
+    result: b"finding_proof_changed",
+    forms: &[&[
+        FINDING,
+        positional(b"proof", b"PROOF", FINDING_PROOFS, Required, b"runs, test or person"),
+        positional(b"why", b"WHY", Kind::Text, Required, b"Why, one line of 1 to 200 bytes"),
+    ]],
+    keyed: Keyed::Required,
+    reach: Reach::Act,
+    area: 2,
+    notes: b"Only its holder or a project owner changes the proof, and not once claimed or closed.\n",
+};
+pub const FINDING_ACCEPT: Tool = Tool {
+    name: b"finding accept",
+    line: b"Accept a claimed finding's fix and close the finding",
+    prints: b"accepted: P/N",
+    result: b"finding_accepted",
+    forms: &[&[FINDING]],
+    keyed: Keyed::Required,
+    reach: Reach::Act,
+    area: 2,
+    notes: b"Only the party asked or a project owner may answer an acceptance.\n",
+};
+pub const FINDING_REJECT: Tool = Tool {
+    name: b"finding reject",
+    line: b"Reject a claimed finding's fix and send it back to its owner",
+    prints: b"rejected: P/N, back to HOLDER",
+    result: b"finding_rejected",
+    forms: &[&[FINDING, positional(b"why", b"TEXT", Kind::Text, Required, b"Why, one line of 1 to 200 bytes")]],
+    keyed: Keyed::Required,
+    reach: Reach::Act,
+    area: 2,
+    notes: b"Only the party asked or a project owner may answer an acceptance.\n",
 };
 pub const FINDING_HAND: Tool = Tool {
     name: b"finding hand",

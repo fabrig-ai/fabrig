@@ -1,19 +1,17 @@
 //! The admitted step and ordered journal release (jig's domain/root.md, 3).
 
 use crate::boundary::{Event, Fact, Read, Released, Request, Work};
-use crate::limits::{Limits, backlog, core_limits, environment_core, run_policy_bound, valid};
-use crate::route::{forge_route, policy_translate, route_engine_requests, route_into, step_routed};
+use crate::limits::{Limits, backlog, core_limits, environment_core};
+use crate::route::{forge_route, route_engine_requests, route_into, step_routed};
 use crate::store_route::request_load;
-use crate::translate::{Config, RootConfig, environment_forge, forge_declaration};
+use crate::translate::{Config, RootConfig, environment_forge};
 use crate::{CallKey, Decision, Delivery, Journal, JournalOutput as Output, Range, Write, loads};
 use alloc::boxed::Box;
 use jig_domain_contract::{StartProblem, Up, requests};
 use jig_domain_core::Timer;
 use jig_domain_core::engine::{self, Admit, Engine, application::FundingPeriod};
-use jig_domain_core::settings::{CatalogueModel, Setting, catalogue};
+use jig_domain_core::settings::{CatalogueModel, Setting};
 use jig_domain_core::start::{Failure, Linked};
-use jig_domain_core_vocabulary::authority;
-use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{Duration, Env, List, Lru, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
@@ -136,6 +134,7 @@ pub struct Domain {
     pub(crate) waiting_workspaces: Map<u64, Box<jig_domain_contract::parts::Preparation>>,
     pub(crate) worker_admissions: Map<Token, crate::link::Worker>,
     pub(crate) claimed_runs: Map<u64, crate::link::Run>,
+    pub(crate) reported_checks: Map<(u64, u64), Map<u64, u64>>,
     pub(crate) job_workspaces: Map<u64, crate::boundary::JobWorkspace>,
     pub(crate) push_claims: temper_engine_domain_procedures::workspace_claims::Claims,
     pub(crate) forge: forge::Domain,
@@ -183,6 +182,7 @@ pub struct Domain {
     next_subscription_request: u64,
     pub(crate) forge_reading: Map<Token, (ReplyTo, CallKey, Repository, Option<Commit>)>,
     pub(crate) catch_up: temper_engine_domain_procedures::catch_up::Flights,
+    pub(crate) flake_trials: crate::route::flake_trials::Flights,
     pub(crate) status_reading: temper_engine_domain_procedures::status::Reads,
     pub(crate) forge_left: Map<(u64, u64), Box<[forge::Pushed]>>,
     pub(crate) forge_effects: temper_engine_domain_procedures::effects::Flights,
@@ -607,210 +607,25 @@ impl Domain {
     /// # Errors
     /// The engine refuses its worker membership or connector declarations.
     #[expect(clippy::too_many_lines, reason = "the root allocates every child and bounded handoff table together")]
-    pub fn new(mut config: Config, limits: &Limits) -> Result<Domain, StartProblem> {
-        assert!(valid(limits), "root limits are valid");
-        assert!(
-            config.core.settings.deployment_provider != 0,
-            "deployment service provider differs from forge sign-in provider 0"
-        );
-        assert!(config.core.connectors.len() == 1, "the forge is the deployment's one connector");
-        let forge_connector = *config.core.connectors.first().expect("one connector");
-        for charter in &config.core.defaults.charters {
-            assert!(
-                match run_policy_bound(&charter.policy, limits) {
-                    Some(bytes) => bytes <= u64::from(limits.journal.run_bytes),
-                    None => false,
-                },
-                "each charter's run policy fits the assignment bound: charter {} needs {:?}, bound {}",
-                charter.number,
-                run_policy_bound(&charter.policy, limits),
-                limits.journal.run_bytes
-            );
-        }
-        assert!(
-            config.core.settings.resume_bytes > 0
-                && config.core.settings.resume_bytes <= limits.journal.transcript_bytes,
-            "configured task transcript bound fits the root's owned-byte limit"
-        );
-        assert!(
-            limits.forge.judge_projects >= limits.authority.projects
-                && limits.forge.judge_criteria >= limits.authority.requirements,
-            "forge judge table covers authority policy bounds"
-        );
-        assert!(
-            config.core.seed_projects.len() <= usize::try_from(limits.authority.projects).expect("project bound"),
-            "permission policy project bound"
-        );
-        for project in &config.core.seed_projects {
-            let mappings = &project.policy.permissions;
-            let count = skein_lib::len_u64(mappings.len());
-            let unit = u64::try_from(size_of::<people::PermissionRole>()).expect("type size fits u64");
-            assert!(
-                match count.checked_mul(unit) {
-                    Some(bytes) => bytes <= u64::from(limits.journal.transcript_bytes),
-                    None => false,
-                },
-                "permission policy bound"
-            );
-        }
-        for owner in &config.core.owners {
-            if owner.project == people::DEPLOYMENT {
-                continue;
-            }
-            assert!(
-                seed_policy(&config.core.seed_projects, owner.project).is_some(),
-                "bootstrap owner names configured policy"
-            );
-            assert!(
-                match seed_policy(&config.core.seed_projects, owner.project).expect("known policy").escalation_role {
-                    Some(role) => role <= 3,
-                    None => false,
-                },
-                "current root requires final escalation role"
-            );
-        }
-        let mut forge_config = core::mem::replace(
-            &mut config.forge,
-            temper_engine_domain_forge::Config { push: None, namespace: Box::new([]), writers: Box::new([]) },
-        );
-        forge_config.namespace = Box::from(config.core.deployment);
-        let mut forge = forge::Domain::new(
-            &crate::translate::forge_limits(limits),
-            config.core.seed,
-            forge_config,
-            &config.identities,
-            &config.forges,
-            config.under_box,
-        )
-        .expect("valid forge configuration");
-        if let Some(machine) = config.machine.take() {
-            forge.set_machine(machine);
-        }
-        let playground_policy = match config.core.defaults.policies.first() {
-            Some((number, _)) => Some(*number),
-            None => None,
-        };
-        let playground_endpoint = match &config.playground {
-            Some(configured) => playground_endpoint(&config.core.settings, configured.provider),
-            None => None,
-        };
-        forge.configure_playground(config.playground.take());
-        assert!(
-            add_configured_requirements(
-                &mut config.core.defaults.rules,
-                &policy_translate::standing_requirements(forge_connector),
-                &limits.authority,
-            ),
-            "standing landing requirements fit authority configuration"
-        );
-        forge.hold_landings(config.landing_held);
-        let mut declares_forge_kinds = false;
-        for kind in &config.core.kinds {
-            declares_forge_kinds |= kind.connector == forge_connector;
-        }
-        let stock = config.kinds_stock;
-        let kinds_stock = if declares_forge_kinds {
-            Some(stock)
-        } else {
-            forge.give_settings_defaults(stock);
-            None
-        };
-        let mut prepare_kind = None;
-        let mut merge_kind = None;
-        let mut close_kind = None;
-        let mut head_kind = None;
-        let mut write_kind = None;
-        let mut publish_kind = None;
-        let mut finish_kind = None;
-        for bound in &config.core.jobs {
-            if bound.kind.0 == forge::PREPARE_KIND {
-                prepare_kind = Some(*bound);
-            }
-            if bound.kind.0 == forge::CLOSE_KIND {
-                close_kind = Some(jig_domain_link::JobBound {
-                    result: temper_protocol_worker_wire::CLOSE_RESULT_BYTES,
-                    ..*bound
-                });
-            }
-            if bound.kind.0 == forge::FINISH_KIND {
-                finish_kind = Some(*bound);
-            }
-            if bound.kind.0 == forge::HEAD_KIND {
-                head_kind = Some(*bound);
-            }
-            if bound.kind.0 == forge::PUBLISH_WAYS_KIND {
-                publish_kind = Some(*bound);
-            }
-            if bound.kind.0 == forge::WRITE_KIND {
-                write_kind = Some(*bound);
-            }
-            if bound.kind.0 == forge::MERGE_KIND {
-                merge_kind = Some(*bound);
-            }
-        }
-        if let Some(bound) = merge_kind {
-            forge.merge_kind(bound.spec, bound.result);
-        }
-        if let Some(bound) = close_kind {
-            forge.close_kind(bound.spec, bound.result);
-        }
-        let root_config = RootConfig {
-            prepare_capacity: (limits.tasks.spec_bytes, limits.tasks.result_bytes),
-            turn_capacity: turn_capacity(limits),
-            prepare_kind,
-            merge_kind,
-            close_kind,
-            finish_kind,
-            head_kind,
-            write_kind,
-            publish_kind,
-            forge_connector,
-            deployment_id: config.core.deployment,
-            tool_families: config.core.settings.tools,
-        };
-        config.core.kept_starts = Box::new([
-            tasks::KeptStart { connector: forge_connector, code: forge_route::CHANGE_CODE },
-            tasks::KeptStart { connector: forge_connector, code: forge_route::GOAL_CLOSER_CODE },
-        ]);
-        let chat = crate::room::COPY_CHAT_CHARTER;
-        for charter in &config.core.defaults.charters {
-            if charter.number == chat && charter.name.as_deref() == Some(b"chat") {
-                config.core.charter_capabilities =
-                    Some(jig_domain_core::settings::CharterCapabilities { target: chat, source: 2 });
-                break;
-            }
-        }
-        let declarations = [forge_declaration(forge_connector, limits.forge.tasks)];
-        // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
-        config.core.person_answers = true;
-        config.core.answering_charters = Box::new([chat]);
-        config.core.budgets = jig_domain_core::settings::Budgets::Off;
-        config.core.charter_admission = Some(crate::room::engine_terms(&config.host_part));
-        let model_catalogue = if config.core.defaults.models.is_empty() {
-            catalogue::defaults(&config.core.settings)
-        } else {
-            ordered_catalogue(&config.core.defaults.models)
-        };
-        let models = catalogue::rows(&model_catalogue);
-        let connectors = u32::try_from(config.core.connectors.len()).expect("bounded connectors");
-        let work_settings = crate::route::work_settings::WorkSettings::new(&config.core.defaults);
-        let configured = jig_domain_core_vocabulary::settings::preview::PreviewValues::configured_charters(
-            &config.core.defaults.charters,
-            &model_catalogue,
-            config.core.charter_capabilities,
-        );
-        let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
-        let status = crate::engine::status(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
-        forge.give_deployment_charters(crate::deployment_charters::snapshot_preview(
-            configured.preview(),
-            forge.charters().review,
-            &core_limits(limits),
-            &config.host_part,
-            &[],
-        ));
+    pub fn new(config: Config, limits: &Limits) -> Result<Domain, StartProblem> {
+        let temper_engine_domain_settings::startup::Prepared {
+            engine,
+            forge,
+            root_config,
+            host_part,
+            period_span,
+            playground_policy,
+            playground_endpoint,
+            kinds_stock,
+            model_catalogue,
+            models,
+            status,
+            connectors,
+            work_settings,
+        } = temper_engine_domain_settings::startup::prepare(config, limits)?;
         Ok(Domain {
             rehearsal: None,
-            host_part: Box::new(config.host_part),
+            host_part: Box::new(host_part),
             stock_model_limits: crate::room::ModelLimits {
                 alternatives: limits.settings.alternatives,
                 run_bytes: limits.journal.run_bytes,
@@ -830,10 +645,7 @@ impl Domain {
             models,
             funding_periods: Map::with_capacity(limits.people.projects),
             period_spend: Map::with_capacity(limits.people.projects),
-            calendar: calendar::Calendar::new(
-                &calendar::Limits { projects: limits.authority.projects },
-                config.period_span,
-            ),
+            calendar: calendar::Calendar::new(&calendar::Limits { projects: limits.authority.projects }, period_span),
             scratch: Queue::uncapped(),
             settled: None,
             settling: crate::settling::Phase::Running,
@@ -876,6 +688,7 @@ impl Domain {
             waiting_workspaces: Map::with_capacity(limits.tasks.tasks),
             worker_admissions: Map::with_capacity(limits.fleet.workers),
             claimed_runs: Map::with_capacity(limits.tasks.tasks),
+            reported_checks: Map::with_capacity(limits.tasks.tasks),
             job_workspaces: Map::with_capacity(limits.tasks.tasks),
             push_claims: temper_engine_domain_procedures::workspace_claims::Claims::new(limits.tasks.tasks),
             forge,
@@ -925,6 +738,7 @@ impl Domain {
             next_subscription_request: 1,
             forge_reading: Map::with_capacity(limits.fleet.calls),
             catch_up: temper_engine_domain_procedures::catch_up::Flights::default(),
+            flake_trials: crate::route::flake_trials::Flights::default(),
             status_reading: temper_engine_domain_procedures::status::Reads::default(),
             forge_limit_holds: temper_engine_domain_procedures::limit_holds::Holds::new(limits.tasks.tasks),
             landing: temper_engine_domain_procedures::landing::Flights::new(limits.tasks.tasks),
@@ -1217,19 +1031,6 @@ impl Domain {
     pub const fn facts_lost(&self) -> u64 {
         self.facts_lost
     }
-}
-
-fn ordered_catalogue(given: &[CatalogueModel]) -> Box<[CatalogueModel]> {
-    let mut rows = List::with_capacity(tasks::MODELS);
-    for number in 1..=tasks::MODELS {
-        for row in given {
-            if row.number == number {
-                rows.push(row.clone()).expect("catalogue bound");
-                break;
-            }
-        }
-    }
-    rows.into_boxed()
 }
 
 pub(crate) fn internal(number: u64) -> ReplyTo {
@@ -1835,195 +1636,4 @@ fn released_into(
         | Delivery::SourceSignedOut { .. }
         | Delivery::Result { .. }) => out.push(crate::boundary::delivery_output(delivery)),
     }
-}
-
-/// Configuration `Domain::new` asserts against (or, for `Workers`, returns),
-/// refused at start before the root is made (domain/root-translation.md, 1), each naming
-/// the part that breaks it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Refused {
-    /// Configured worker membership exceeds its priced count or name bound.
-    Workers(StartProblem),
-    /// The charter at this index: its run policy's bytes, `None` past `u64`,
-    /// beyond `journal.run_bytes`.
-    Run { charter: usize, bytes: Option<u64> },
-    /// The configured `core.resume_bytes` is 0 or beyond `journal.transcript_bytes`.
-    Resume { bytes: u32 },
-    /// The forge's judges hold fewer projects than the authority's policies.
-    JudgeProjects,
-    /// The forge's judges hold fewer criteria than the authority's requirements.
-    JudgeCriteria,
-    /// A seeded owner's project names no escalation role from 0 to 3.
-    Escalation { project: u32 },
-    /// The deployment's landing rules (`None`) or a project's: beyond
-    /// document bridge's byte, rule or gate bounds.
-    Landing { project: Option<u32> },
-    /// A project's permission mappings, `None` past `u64`, beyond
-    /// `journal.transcript_bytes`.
-    Permissions { project: u32, bytes: Option<u64> },
-    /// The full seed policy, `None` past
-    /// accounting bounds, beyond `policy_bytes`.
-    Policy { project: u32, bytes: Option<u64> },
-    /// The forges' writers or git identities beyond the forge's repositories,
-    /// or the namespace and writers beyond the forge client's `op_bytes`.
-    Forges,
-}
-
-/// Hold the configuration to the root's limits as `Domain::new` does, and
-/// return each part it would assert on; empty, the root can be made.
-#[must_use]
-#[expect(clippy::too_many_lines, reason = "one pass mirrors the root's construction step by step")]
-pub fn refused(mut config: Config, limits: &Limits) -> Box<[Refused]> {
-    let room = u32::try_from(config.core.defaults.charters.len().saturating_add(config.core.owners.len()))
-        .expect("bounded configuration")
-        .saturating_add(u32::try_from(config.core.seed_projects.len()).expect("bounded projects").saturating_mul(2))
-        .saturating_add(7);
-    let mut refused = List::with_capacity(room);
-    if let Err(problem) = jig_domain_core::worker_membership(&config.core.defaults.workers, &core_limits(limits)) {
-        refused.push(Refused::Workers(StartProblem::Membership(problem))).expect("counted refusals");
-    }
-    for (charter, configured) in config.core.defaults.charters.iter().enumerate() {
-        let bytes = run_policy_bound(&configured.policy, limits);
-        let fits = match bytes {
-            Some(bytes) => bytes <= u64::from(limits.journal.run_bytes),
-            None => false,
-        };
-        if !fits {
-            refused.push(Refused::Run { charter, bytes }).expect("counted refusals");
-        }
-    }
-    let resume = config.core.settings.resume_bytes;
-    if resume == 0 || resume > limits.journal.transcript_bytes {
-        refused.push(Refused::Resume { bytes: resume }).expect("counted refusals");
-    }
-    if limits.forge.judge_projects < limits.authority.projects {
-        refused.push(Refused::JudgeProjects).expect("counted refusals");
-    }
-    if limits.forge.judge_criteria < limits.authority.requirements {
-        refused.push(Refused::JudgeCriteria).expect("counted refusals");
-    }
-    for seed in &config.core.seed_projects {
-        let project = seed.number;
-        let mappings = &seed.policy.permissions;
-        let bytes = skein_lib::len_u64(mappings.len())
-            .checked_mul(u64::try_from(size_of::<people::PermissionRole>()).expect("type size fits u64"));
-        let fits = match bytes {
-            Some(bytes) => bytes <= u64::from(limits.journal.transcript_bytes),
-            None => false,
-        };
-        if !fits {
-            refused.push(Refused::Permissions { project, bytes }).expect("counted refusals");
-        }
-    }
-    for (index, owner) in config.core.owners.iter().enumerate() {
-        if owner.project == people::DEPLOYMENT {
-            continue;
-        }
-        let mut named = false;
-        for earlier in config.core.owners.iter().take(index) {
-            named |= earlier.project == owner.project;
-        }
-        let escalates = match seed_policy(&config.core.seed_projects, owner.project) {
-            Some(policy) => match policy.escalation_role {
-                Some(role) => role <= 3,
-                None => false,
-            },
-            None => false,
-        };
-        if !named && !escalates {
-            refused.push(Refused::Escalation { project: owner.project }).expect("counted refusals");
-        }
-    }
-    let Some(&connector) = config.core.connectors.first() else {
-        return refused.into_boxed();
-    };
-    let mut forge_config = core::mem::replace(
-        &mut config.forge,
-        temper_engine_domain_forge::Config { push: None, namespace: Box::new([]), writers: Box::new([]) },
-    );
-    forge_config.namespace = Box::from(config.core.deployment);
-    let Ok(_forge) = forge::Domain::new(
-        &crate::translate::forge_limits(limits),
-        config.core.seed,
-        forge_config,
-        &config.identities,
-        &config.forges,
-        config.under_box,
-    ) else {
-        refused.push(Refused::Forges).expect("counted refusals");
-        return refused.into_boxed();
-    };
-    if !add_configured_requirements(
-        &mut config.core.defaults.rules,
-        &policy_translate::standing_requirements(connector),
-        &limits.authority,
-    ) {
-        refused.push(Refused::Landing { project: None }).expect("counted refusals");
-    }
-    for seed in &config.core.seed_projects {
-        let bytes = match jig_domain_core::policy_snapshot(
-            &seed.policy.policy,
-            &seed.policy.permissions,
-            &seed.policy.templates,
-        ) {
-            Some(snapshot) => people::policy_bytes(&snapshot),
-            None => None,
-        };
-        let fits = match bytes {
-            Some(bytes) => bytes <= limits.policy_bytes,
-            None => false,
-        };
-        if !fits {
-            refused.push(Refused::Policy { project: seed.number, bytes }).expect("counted refusals");
-        }
-    }
-    refused.into_boxed()
-}
-
-fn seed_policy(seeds: &[jig_domain_core::SeedProject], project: u32) -> Option<&authority::Policy> {
-    for seed in seeds {
-        if seed.number == project {
-            return Some(&seed.policy.policy);
-        }
-    }
-    None
-}
-
-// Augment the binary's defaults before jig constructs authority from Current.
-fn add_configured_requirements(
-    rules: &mut authority::Rules,
-    additions: &[authority::Requirement],
-    limits: &authority::Limits,
-) -> bool {
-    let Some(combined) = policy_translate::combine_requirements(&rules.requirements, additions, limits.requirements)
-    else {
-        return false;
-    };
-    rules.requirements = combined;
-    authority::valid_rules(rules, limits)
-}
-
-// A turn needs its carriers and resource slots before it may be selected by settings.
-fn turn_capacity(limits: &Limits) -> Option<&'static [u8]> {
-    let members = limits.forge.landing_members;
-    if limits.authority.writes < members {
-        Some(b"batch: forge.landing_members passes authority.writes")
-    } else if limits.forge.resources_per_task <= members {
-        Some(b"batch: forge.resources_per_task must hold forge.landing_members + 1")
-    } else if limits.forge.holds < limits.forge.landings.saturating_mul(members) {
-        Some(b"batch: forge.holds must hold forge.landings * forge.landing_members")
-    } else if limits.tasks.holdings < members {
-        Some(b"batch: forge.landing_members passes tasks.holdings")
-    } else {
-        None
-    }
-}
-
-fn playground_endpoint(settings: &jig_domain_core::Settings, provider: u32) -> Option<u32> {
-    for model in &settings.models {
-        if model.provider == provider {
-            return Some(model.endpoint);
-        }
-    }
-    None
 }

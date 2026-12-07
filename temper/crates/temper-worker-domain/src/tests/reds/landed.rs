@@ -147,9 +147,12 @@ fn a_landed_answer_catches_up_the_requesting_hold_once() {
 }
 #[test]
 fn only_landed_is_true_and_every_other_answer_refuses_once() {
-    for answer in
-        [Some(wire::Answer::Unlanded), None, Some(wire::Answer::Kept), Some(wire::Answer::Reds { reds: Box::new([]) })]
-    {
+    for answer in [
+        Some(wire::Answer::Unlanded),
+        None,
+        Some(wire::Answer::Kept),
+        Some(wire::Answer::Reds { reds: Box::new([]), watch: Box::new([]) }),
+    ] {
         let mut h = prepared();
         let (_, owner, cookie) = asking(&mut h);
         let number = sent(&mut h, owner, cookie);

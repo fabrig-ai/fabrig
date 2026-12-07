@@ -716,6 +716,7 @@ fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client
         | temper_client_protocol_wire::v1::Request::Overturn(_)
         | temper_client_protocol_wire::v1::Request::Looked(_)
         | temper_client_protocol_wire::v1::Request::FileFinding(_)
+        | temper_client_protocol_wire::v1::Request::AnswerFinding(_)
         | temper_client_protocol_wire::v1::Request::HandFinding(_)
         | temper_client_protocol_wire::v1::Request::TriageFinding(_)
         | temper_client_protocol_wire::v1::Request::Checkpoint

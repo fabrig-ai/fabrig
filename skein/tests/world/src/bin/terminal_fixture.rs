@@ -79,7 +79,8 @@ impl Terminal {
             | Event::Connected { .. }
             | Event::Spawned { .. }
             | Event::Exited { .. }
-            | Event::Usage { .. } => {}
+            | Event::Usage { .. }
+            | Event::ChildUsage { .. } => {}
         }
     }
 }
