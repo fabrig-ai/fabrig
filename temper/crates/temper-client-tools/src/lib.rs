@@ -29,6 +29,7 @@ pub mod key;
 pub mod landing;
 pub mod limits;
 mod making;
+pub mod mcp;
 mod milestone;
 pub mod recovery;
 mod role_grant;

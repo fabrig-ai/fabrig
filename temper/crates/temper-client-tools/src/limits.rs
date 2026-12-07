@@ -15,6 +15,21 @@ pub const PART: u32 = 65_536;
 /// A result keeps 1 MiB of source at six JSON bytes per source byte
 /// (`\u00XX` in skein's encoder), plus 1 KiB for its framing.
 pub const RESULT_BYTES: u64 = 6_292_480;
+
+// MCP admission (temper/docs/design/client/ctl/mcp.md, 9).
+pub const MCP_CALLS: u32 = 4;
+pub const MCP_WAITS: u32 = 2;
+pub const MCP_ACTS: u32 = 2;
+pub const MCP_STARTS: u32 = 4;
+const KEPT_REQUESTS: u64 = 16;
+/// One kept outcome per restored request, with room for its line ending,
+/// plus a dropped-record notice. A parked request's line is smaller.
+pub(crate) const MCP_KEPT_BYTES: u64 = (RESULT_BYTES + 1) * KEPT_REQUESTS + 256;
+/// An answer holds the text block (up to six bytes per source byte), the
+/// structured record if asked for, and room for the envelope and notices.
+/// The JSON case is the larger of the text and JSON cases.
+pub const MCP_ANSWER_BYTES: u64 = (RESULT_BYTES + MCP_KEPT_BYTES) * 6 + RESULT_BYTES + 4096;
+
 pub const DEADLINE: Duration = Duration::from_secs(30);
 /// The checkpoint act replaces the ordinary deadline (protocol/checkpoints.md, 3).
 pub const CHECKPOINT_WAIT: Duration = Duration::from_secs(600);
@@ -27,7 +42,7 @@ pub const WAIT_MOST: Duration = Duration::from_secs(3600);
 #[expect(clippy::arithmetic_side_effects, reason = "the request count is the nonzero constant declared here")]
 pub fn client() -> client::Limits {
     let requests = RequestLimits {
-        requests: 16,                   // Durable keyed requests.
+        requests: u32::try_from(KEPT_REQUESTS).expect("bounded kept records"),
         bytes: 16_777_216,              // Whole request-table payload bytes.
         out: 32,                        // Table outputs per iteration.
         first: Duration::from_secs(1),  // First request retry span.
