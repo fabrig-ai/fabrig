@@ -1,7 +1,8 @@
 # A landing's settings
 
 How a project's landing is set: its way and its repositories' gates and
-tiers, temper's settings kinds 4 and 5, and the operator's hold that
+tiers, temper's settings kinds 4 and 5, the files that hold them in a
+repository's `.temper/` (1.4 and 1.5), and the operator's hold that
 lets a deployment set them before anything lands. Moved out of
 `landing.md`, section 13, on 2026-11-16, when the document's
 `application.landing` became these kinds (`../draft/config.md`, 6.5;
@@ -185,9 +186,11 @@ runs by the file alone, while kinds 4 and 5 stay.
   start: FAULT``. The read after the start judges the tree under the new
   bounds, the last good revision holding.
 - **Kind 4's tries:** a gate's `gate_retries` and `gate_timeout_ms` and a
-  tier's `tier_retries` that the file sets override kind 4's for that
-  gate or tier alone; left out, kind 4's. Kind 4's other members, and
-  kind 4 for every repository without a file, stay the project's.
+  tier's `tier_retries` that the file sets override the project's for
+  that gate or tier alone; left out, the project's: its home's
+  `landing.toml`'s where that holds (1.5), else kind 4's. The project's
+  other members, and its tries for every repository without a file,
+  stay the project's.
 - **In force and waiting:** the forge keeps in memory, per repository,
   where its gates and tiers in force at this start came from: kind 5,
   or the file at its revision's number and commit. Where the stored
@@ -227,6 +230,70 @@ runs by the file alone, while kinds 4 and 5 stay.
   (`../protocol/ci-file.md`, 6), as a change of that repository's, which
   an owner signs (`forge/temper-dir.md`, 5); an owner may write it by
   hand. Nothing rewrites a file or clears a setting by itself.
+
+### 1.5 Held by the home's `landing.toml`
+
+From `../draft/project-as-code.md`, 4.1 and 4.3, step 1: a project whose
+home's last good revision (`forge/temper-dir.md`, 3) holds
+`.temper/landing.toml` (`../protocol/landing-file.md`) lands by the
+file, while kinds 2 and 4 stay.
+
+- **Each part when its kind is taken today:**
+  - *The rules,* as kind 2's are (`forge/change/gates.md`, 3): the forge
+    holds the file's rules as the project's, in place of kind 2's and
+    the stock's rule 1 under them, from the decision that takes a
+    revision whose file's rules differ from those it holds, and steps
+    each live change of the project's repositories then, as a committed
+    kind 2 change does, so that a landed rule holds from a live change's
+    next step. A revision taken without the file gives kind 2's back
+    the same way. At a start, from the revision as the store holds it.
+  - *`[landing]`,* as kind 4 is (1.1): at each start, from the revision
+    as the store holds it then, kept until the next start; a revision
+    taken while the engine runs waits for it. `copy_idle_ask_seconds`,
+    which a copy reads from kind 4 at each use (`copies/README.md`, 5),
+    is read from the revision in force at each use.
+  - *What the file doesn't hold* is read where it is today: `combine`
+    from `ways.toml`'s `[defaults]` where it holds one, else kind 4
+    (`landing-share.md`, 4), and the hooks' ceiling and
+    `live_copies_per_person` from kind 4, until the deployment's limits
+    hold them (`../draft/project-as-code.md`, 4.1).
+  - *`ci.toml`'s tries* that a repository's file leaves out are
+    `[landing]`'s (1.4).
+- **A file the start can't take:** a stored file that faults under the
+  start's figures (`../protocol/landing-file.md`, 5), a limit lowered
+  since it was read, or whose `turn` the start refuses as it would kind
+  4's (1.1), isn't taken: the project lands by kinds 2 and 4 for that
+  start, its rules too until a revision is taken, and the start says
+  once on stderr ``OWNER/NAME: .temper/landing.toml at COMMIT12 is not
+  taken at this start: FAULT``, the home's name. The read after the
+  start judges the tree under the new figures, the last good revision
+  holding.
+- **In force:** the forge keeps in memory, per project, the revision
+  whose `[landing]` this start took, its number and commit, none where
+  kind 4's; the rules follow the revision taken.
+- **Kinds 2 and 4 refused, naming the file:** while the home's last
+  good revision holds `landing.toml`, an item of the project's kind 2
+  that adds a rule or sets one otherwise than it stands, and a kind 4
+  value differing from the stored one in a member the file holds, every
+  one but `combine` and the two caps, are refused, ``a project's
+  landing is in .temper/landing.toml at COMMIT12: change it by a
+  landing``, COMMIT12 the revision's commit's first twelve hex digits.
+  A value kept as it stands, a removal or a reset is good. It is judged
+  where kind 5's is while a repository's file holds (1.4), at an apply
+  and at a proposal's acceptance.
+- **Written out:** `temper ctl settings show project-landing --as-file`
+  (`../client/ctl/tools-reads.md`, 1) and Ask temper's `see settings
+  landing` (`agent/ask-temper.md`, 1) give the project's kinds 2 and 4
+  as stored written out as a file (`../protocol/landing-file.md`, 6):
+  its rules as kind 2 holds them, the stock's rule 1 under its own, by
+  number, and kind 4's value, or its defaults where none is stored. The
+  forge writes it, whether or not the file holds, so that a project's
+  first file is landed from it (`../draft/project-as-code.md`, 4.3,
+  step 2); a read of kind 4 carries it to a client as `SettingAnswer`'s
+  `as_file`, at most 65,536 bytes of text, none where it can't be
+  written (`../client/forge/records.md`, 13).
+- **Moving is a landing,** as 1.4 has it: nothing rewrites a file or
+  clears a setting by itself.
 
 ## 2. Open questions
 
