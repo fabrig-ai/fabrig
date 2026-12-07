@@ -259,16 +259,19 @@ fn validate(row: &w::Finding) -> Result<(), Undecodable> {
     if row.why.is_some() == row.hander.is_some() {
         return Ok(());
     }
+    if row.why.is_none() {
+        return Err(Undecodable::Malformed);
+    }
     // A failed proof, rejection or revert returns a claim with a why but no hander.
     // The claim count remains even after the claim leaves (temper/docs/design/domain/finding-proofs.md, 7).
-    if row.why.is_some() && row.claims.unwrap_or(0) != 0 {
+    if row.claims.unwrap_or(0) != 0 {
         return Ok(());
     }
-    // Goal judging returns a landed red with a why but no hander. A
-    // retry keeps that why while routing the finding to the new goal.
+    // A goal's end returns a finding with a why and no hander
+    // (temper/docs/design/domain/finding-acceptance.md, 7). Red judging keeps a repair.
     let returned = match row.kind {
-        w::FindingKind::Red => row.why.is_some() && row.blame.is_some() && row.repair.is_some(),
-        w::FindingKind::Qa | w::FindingKind::Flake | w::FindingKind::Review | w::FindingKind::Feedback => false,
+        w::FindingKind::Red => row.blame.is_some() && row.repair.is_some(),
+        w::FindingKind::Qa | w::FindingKind::Flake | w::FindingKind::Review | w::FindingKind::Feedback => true,
     };
     if returned { Ok(()) } else { Err(Undecodable::Malformed) }
 }

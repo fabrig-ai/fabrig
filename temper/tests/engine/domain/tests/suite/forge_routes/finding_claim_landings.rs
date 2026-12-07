@@ -1,6 +1,7 @@
 //! Claims follow enclosing landings (temper/docs/design/domain/finding-proofs.md, 5–8).
 use super::{
-    Until, World, change_claims, engine, forge_top, forge_world, goal_closes, goal_landing, goal_tier, translate,
+    Until, World, cancel_task, change_claims, engine, forge_top, forge_world, goal_closes, goal_landing, goal_tier,
+    translate,
 };
 use forge_top::{ClaimIntegration, ClaimTest, Finding, FindingClaim, FindingKind, FindingState};
 use skein_forge::api::Commit;
@@ -110,7 +111,7 @@ fn a_restored_goal_claim_integrates_when_its_closer_lands() {
     assert_eq!(claim.branch.as_ref(), MAIN);
     assert_eq!(claim.commits.as_ref(), [head, merge, integrated]);
     assert_eq!(claim.integrated, Some(ClaimIntegration { commit: integrated, at: since }));
-    let holding = row.holding.as_ref().expect("the goal's former holding");
+    let holding = row.holding.as_ref().expect("the route kept a holding of no task");
     assert_eq!(
         (holding.holder, &holding.state, holding.due),
         (None, &forge_top::findings::HoldingState::Settled, None)
@@ -145,8 +146,26 @@ fn the_first_goal_cannot_carry_a_replacement_claim() {
     let row = finding(&world, NUMBER);
     let claim = row.claim.as_ref().expect("the replacement claim");
     assert_eq!((row.claims, claim.number, claim.change), (SECOND_CLAIM, SECOND_CLAIM, replacement));
+    assert_eq!((row.state, row.goal), (FindingState::Routed, Some(first.task)));
     assert_eq!((claim.branch.as_ref(), claim.integrated), (other_branch.as_ref(), None));
     assert_eq!(claim.commits.as_ref(), [head, merged(&world, replacement)]);
+    world.oracle_settle();
+}
+
+#[test]
+fn a_cancelled_goal_returns_a_finding_with_its_claim() {
+    let (mut world, goal, branch) = first_goal();
+    land_goal_change(&mut world, &goal, &branch, CHANGE);
+    let claim = finding(&world, NUMBER).claim.clone().expect("a current claim on the goal branch");
+    cancel_task(&mut world, goal.task);
+
+    let why = format!("task {} was cancelled", goal.task);
+    let row = finding(&world, NUMBER);
+    assert_eq!(
+        (row.state, row.goal, row.hander, row.why.as_deref()),
+        (FindingState::New, None, None, Some(why.as_bytes()))
+    );
+    assert_eq!((row.claims, row.claim.as_ref()), (FIRST_CLAIM, Some(&claim)));
     world.oracle_settle();
 }
 

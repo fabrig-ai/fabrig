@@ -1,4 +1,5 @@
-//! Findings are routed in the deciding decision (temper/docs/design/domain/areas.md, 3 to 7).
+//! Findings are routed in the deciding decision (temper/docs/design/domain/areas.md, 3 to 7;
+//! temper/docs/design/domain/finding-acceptance.md, 2).
 #[cfg(test)]
 mod tests;
 use super::{Decision, Domain, Env, Limits, Work, forge, forge_route, tasks};
@@ -272,7 +273,6 @@ pub(super) fn commit(
             let roster = roster(domain, env, row.project);
             holdings::new_recipient(domain, row, roster.as_ref())
         }
-        forge::FindingState::Routed if row.cleared.is_none() => row.goal,
         forge::FindingState::Routed
         | forge::FindingState::Backlog
         | forge::FindingState::Dropped
@@ -282,8 +282,10 @@ pub(super) fn commit(
         row.holding.clone_from(&current.holding);
     }
     holdings::assign(domain, env.wall, row, recipient);
+    // A route wakes the goal without assigning a holding there.
+    let wake = if row.state == forge::FindingState::Routed && row.cleared.is_none() { row.goal } else { recipient };
     if notice != Notice::RedAlreadyTold
-        && let Some(task) = recipient
+        && let Some(task) = wake
         && let Some(subscription) = subscribe(domain, env, decision, task, row.project)
     {
         let words = news_words(row, notice == Notice::Hand, env.limits.tasks.message_bytes);
