@@ -2,8 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [branches-closer.md](branches-closer.md).
 
-- **Not yet:** 1, *The goal's acceptance of its routed findings*: the closer checks no routed finding before its land step or its report [in flight: change 38266].
-- **Not yet:** 1, *The goal's acceptance of its routed findings*: the land step's change merges at any head [in flight: change 38285].
 
 
 
