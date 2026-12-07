@@ -8,6 +8,7 @@ mod copy;
 mod drift;
 pub(crate) mod fixtures;
 mod goal;
+mod pages;
 mod report;
 
 #[test]

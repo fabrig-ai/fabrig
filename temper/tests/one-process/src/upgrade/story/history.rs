@@ -270,6 +270,7 @@ fn live_layout(
 }
 
 const IMPLEMENTER: u32 = 2;
+const REVIEWER: u32 = 4;
 const COORDINATOR: u32 = 5;
 const STATUS: u32 = 9;
 const TRIAGER: u32 = 14;
@@ -292,8 +293,9 @@ fn stock_release(
     use skein_lib::Reader;
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
     // Charter number, whether shared instructions change, and which parts change words.
-    const CHARTERS: [(u32, bool, &[usize]); 9] = [
+    const CHARTERS: [(u32, bool, &[usize]); 10] = [
         (IMPLEMENTER, true, &[]),
+        (REVIEWER, true, &[]),
         (COORDINATOR, true, &[DESIGNER_PART, QUESTION_PART, RESULTS_PART]),
         (STATUS, true, &[]),
         (11, true, &[]), // Ask temper points to .temper/ways.toml for what reaches a person.
@@ -725,6 +727,22 @@ fn release_words(
         let old = core::str::from_utf8(&charter.policy.instructions).expect("kept implementer words");
         let expected = old.replacen(NEXT, &format!("{SENTENCE}{NEXT}"), 1);
         assert_eq!(stock.policy.instructions.as_ref(), expected.as_bytes(), "only the test rule gains a sentence");
+    }
+    if stock.number == REVIEWER {
+        assert_word_edits(
+            &charter.policy.instructions,
+            &stock.policy.instructions,
+            &[
+                (
+                    "Then give your verdict: approve it, or request changes, saying what to change and why.",
+                    "Submit your verdict by calling `finish` with form `verdict` and label `1` to approve or `2` to request changes. Put your reasons in `text`, including what to change for label `2`.",
+                ),
+                (
+                    "finish failed and say why: never request changes for that.",
+                    "call `finish` with form `failure` and give the reason.",
+                ),
+            ],
+        );
     }
     if stock.number == TRIAGER {
         release_triager(&charter.policy.instructions, &stock.policy.instructions);
