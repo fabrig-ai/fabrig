@@ -8,6 +8,7 @@ use skein_lib::Wall;
 
 fn word(number: u64) -> Word {
     Word {
+        forced: false,
         number,
         from: Party::Person(9),
         kind: MessageKind::Words,

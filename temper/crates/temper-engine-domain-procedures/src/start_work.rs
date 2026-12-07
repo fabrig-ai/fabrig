@@ -71,15 +71,24 @@ pub fn change_member(
     Ok(member)
 }
 
+/// A standing role's starts, with marks in call order for the delegates it creates.
+#[derive(Debug)]
+pub struct RoleStarts {
+    pub changes: Box<[ChangeCall]>,
+    pub wake_marks: Box<[bool]>,
+}
+
 /// Restrict the role's spellings before choosing its way.
 pub fn role_starts(
     task: &tasks::RunContext,
     context: &tasks::DelegationContext,
     batch: Box<[StartCall]>,
-) -> Result<Box<[ChangeCall]>, ChangeRefused> {
+) -> Result<RoleStarts, ChangeRefused> {
     let grant = work_tools::grant(task)?;
     control(context.authority.tools, batch.as_ref())?;
-    let mut changes = List::with_capacity(u32::try_from(batch.len()).or(Err(BAD_BATCH))?);
+    let count = u32::try_from(batch.len()).or(Err(BAD_BATCH))?;
+    let mut changes = List::with_capacity(count);
+    let mut wake_marks = List::with_capacity(count);
     for start in batch {
         let call = start.call;
         work_tools::check_grant(grant.as_ref(), &call.work, call.recipe.is_some(), Some(&call))?;
@@ -105,8 +114,9 @@ pub fn role_starts(
             }
         }
         changes.push(call).expect("one call per start");
+        wake_marks.push(start.wake_mark).expect("one mark per start");
     }
-    Ok(changes.into_boxed())
+    Ok(RoleStarts { changes: changes.into_boxed(), wake_marks: wake_marks.into_boxed() })
 }
 
 fn control(tools: tasks::Tools, batch: &[StartCall]) -> Result<(), ChangeRefused> {

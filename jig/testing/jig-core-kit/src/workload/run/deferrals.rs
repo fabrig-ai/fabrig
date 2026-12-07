@@ -11,7 +11,7 @@ use skein_world::streams::{Stream, Streams};
 enum Act {
     Answer,
     TaskEnd,
-    Time,
+    OutsideWork,
     QuestionEnd,
     Unreadable,
     Unsubscribe,
@@ -23,7 +23,7 @@ impl Act {
         match self {
             Self::Answer => kinds::MET_BY_ANSWER,
             Self::TaskEnd => kinds::MET_BY_TASK_END,
-            Self::Time => kinds::MET_BY_TIME,
+            Self::OutsideWork => kinds::REFUSED_OUTSIDE_WORK,
             Self::QuestionEnd => kinds::DEAD_BY_QUESTION_END,
             Self::Unreadable => kinds::DEAD_BY_UNREADABLE_WATCH,
             Self::Unsubscribe => kinds::DEAD_BY_UNSUBSCRIBE,
@@ -36,7 +36,6 @@ pub(super) struct Draw {
     pair: stuck::Pair,
     peer: Option<stuck::Pair>,
     acts: Vec<Act>,
-    delay: Duration,
 }
 
 pub(super) fn draw(
@@ -51,9 +50,9 @@ pub(super) fn draw(
     let peer =
         members.iter().copied().find(|other| workload.tasks[other.goal].party != workload.tasks[pair.goal].party);
     // Reuse a circle's seen, open holding. A peer in another party's tree
-    // gives a watch by reading, not by reference. Its end and the question's
-    // pass-up are irreversible, so draw those only as the final act.
-    let mut acts: Vec<_> = [Act::Answer, Act::QuestionEnd, Act::Time, Act::Unsubscribe, Act::Unreadable]
+    // can enter the asker's after list and give a watch by reading, not by reference.
+    // Its end and the question's pass-up are irreversible; draw either last.
+    let mut acts: Vec<_> = [Act::Answer, Act::QuestionEnd, Act::Unsubscribe, Act::Unreadable]
         .into_iter()
         .filter(|act| configured.contains(&act.kind()) && (*act != Act::Unreadable || peer.is_some()))
         .collect();
@@ -61,9 +60,12 @@ pub(super) fn draw(
         let choice = usize::try_from(rng.below((end + 1) as u64)).expect("bounded acts");
         acts.swap(end, choice);
     }
+    if peer.is_some() && configured.contains(&Act::OutsideWork.kind()) {
+        acts.insert(0, Act::OutsideWork);
+    }
     let last = if peer.is_some() && configured.contains(&Act::TaskEnd.kind()) { Act::TaskEnd } else { Act::PassUp };
     acts.extend(configured.contains(&last.kind()).then_some(last));
-    (!acts.is_empty()).then_some(Draw { pair, peer, acts, delay: Duration::from_millis(100 + rng.below(50)) })
+    (!acts.is_empty()).then_some(Draw { pair, peer, acts })
 }
 
 struct Held {
@@ -119,6 +121,16 @@ impl Draw {
             ops::Op::Defer { task: asker, question, until, words: b"Waiting on the condition".as_slice().into() },
         );
         world.try_drain()?;
+        if act == Act::OutsideWork {
+            let tasks::DeferUntil::Task { task } = until else { unreachable!("outside work names a task") };
+            if !matches!(receipt(world, key), Some(core::CallPart::MessageRefused(problem))
+                if problem.deferral_check() == Some(tasks::DeferralRefusal::TaskNotWork { task }))
+                || held.deferral(world).is_some()
+            {
+                return Err(held.finding(act, &format!("expected a work refusal, got {:?}", receipt(world, key))));
+            }
+            return park(world, holder);
+        }
         let deferral =
             held.deferral(world).filter(|deferred| deferred.until == until && deferred.met.is_none()).ok_or_else(
                 || held.finding(act, &format!("defer {until:?} was not committed: {:?}", receipt(world, key))),
@@ -143,7 +155,7 @@ impl Draw {
             return pass_up(world, held, deferred);
         }
         self.trigger(driver, world, held, act, until, subscription)?;
-        let met = if [Act::Answer, Act::Time, Act::TaskEnd].contains(&act) {
+        let met = if [Act::Answer, Act::TaskEnd].contains(&act) {
             Some(held.deferral(world).and_then(|deferral| deferral.met).ok_or_else(|| {
                 held.finding(act, &format!("no met entry, holder phase {:?}", row(world, holder).map(|row| &row.phase)))
             })?)
@@ -190,13 +202,47 @@ impl Draw {
                 };
                 tasks::DeferUntil::Answer { question: *message }
             }
-            Act::TaskEnd | Act::Unreadable => {
+            Act::TaskEnd | Act::Unreadable | Act::OutsideWork => {
                 let peer = self.peer.expect("task condition has a peer");
-                tasks::DeferUntil::Task { task: driver.progress[peer.goal].number.expect("watch target") }
+                let task = driver.progress[peer.goal].number.expect("watch target");
+                if act != Act::OutsideWork && !row(world, held.asker).expect("asker live").dependencies.contains(&task)
+                {
+                    let amendment = tasks::Amendment {
+                        cadence: None,
+                        name: None,
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        release: None,
+                        spec: None,
+                        wake: None,
+                        wake_mark: None,
+                        dependencies: Some(Box::new([task])),
+                        authority: None,
+                        llm: None,
+                        reason: b"Wait for related work".as_slice().into(),
+                    };
+                    let revision = row(world, held.asker).expect("asker live").revision;
+                    let key = driver.park_action(
+                        world,
+                        held.holder,
+                        ops::Op::Amend {
+                            task: held.asker,
+                            revision,
+                            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: true },
+                        },
+                    );
+                    world.try_drain()?;
+                    if !row(world, held.asker).expect("asker live").dependencies.contains(&task) {
+                        return Err(held.finding(
+                            act,
+                            &format!("could not name the asker's dependency: {:?}", receipt(world, key)),
+                        ));
+                    }
+                }
+                tasks::DeferUntil::Task { task }
             }
-            Act::Time | Act::Unsubscribe => {
-                tasks::DeferUntil::At { at: Wall::from_nanos(world.clocks().1.as_nanos() + self.delay.as_nanos()) }
-            }
+            Act::Unsubscribe => tasks::DeferUntil::Task { task: held.holder },
         })
     }
 
@@ -230,18 +276,11 @@ impl Draw {
                 read(driver, world, asker)?;
                 park(world, asker)?;
             }
-            (Act::Time, tasks::DeferUntil::At { at }) => {
-                advance_to(world, Wall::from_nanos(at.as_nanos() - 1));
-                if held.deferral(world).is_none_or(|deferral| deferral.met.is_some()) {
-                    return Err(held.finding(act, "the timer met or lost its deferral before the named time"));
-                }
-                advance_to(world, at);
-            }
-            (Act::Unsubscribe, tasks::DeferUntil::At { .. }) => {
+            (Act::Unsubscribe, tasks::DeferUntil::Task { .. }) => {
                 let key = driver.park_action(
                     world,
                     holder,
-                    ops::Op::Unsubscribe { subscription: subscription.expect("timer") },
+                    ops::Op::Unsubscribe { subscription: subscription.expect("watch") },
                 );
                 world.try_drain()?;
                 if !matches!(receipt(world, key), Some(core::CallPart::Unsubscribed)) {

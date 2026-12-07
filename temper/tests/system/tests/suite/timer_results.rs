@@ -1,4 +1,4 @@
-//! Result and timer words in model queries (temper/docs/design/testing/checks.md, 1).
+//! Marked and unmarked result words in model queries (temper/docs/design/testing/checks.md, 1).
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Message, Part, Role, Script};
 use temper_engine_domain as engine;
@@ -31,7 +31,7 @@ fn owner(words: &[u8], tracked: bool) -> (Driver, engine::Assignment) {
     });
     let mut limits = temper_engine_domain_world::walking::limits();
     limits.fleet.slots = 2;
-    // The delegate's result and a timer wake each reserve an inbox entry.
+    // The delegate's result must fit the owner's bounded inbox.
     limits.tasks.inbox_bytes = 256;
     let mut root = Driver::configured(temper_engine_domain_world::store::Store::new(), configs, &limits);
     root.settle();
@@ -136,31 +136,26 @@ fn a1_hears_a4s_merged_ending_once() {
 }
 
 #[test]
-fn the_directors_timer_is_acknowledged_before_a1s_report_and_its_removal_is_told() {
+fn the_director_marks_a1_then_reads_its_report_once() {
     let (mut root, owner) = owner(b"The director waits for A1", false);
     let child = child(&mut root, &owner, tasks::Contract::Report { words: 128 });
+    let mark = format!(r#"{{"target":{},"wake":true}}"#, child.task);
     let mut director = world::scripted_waiting_agent_for(
         &owner,
         None,
-        script(vec![call(b"subscribe", br#"{"kind":"timer","at":18446744073709551615}"#), call(b"wait", b"{}")]),
+        script(vec![call(b"amend", mark.as_bytes()), call(b"wait", b"{}")]),
     );
     world::run_assignment(&mut root, &owner, &mut director);
-    let subscriptions = &root.task(owner.task).expect("parked director").subscriptions;
-    let [subscription] = subscriptions.as_ref() else { panic!("one armed timer") };
-    let number = subscription.number;
-    let added = format!("Subscription {number} added");
-    assert!(director.prompts().iter().any(|query| occurrences(&query.messages, added.as_bytes()) == 1));
+    assert!(root.task(child.task).expect("running child").wake_mark);
+    let amended = format!("Done: task {} is at spec revision ", child.task);
+    assert!(director.prompts().iter().any(|query| occurrences(&query.messages, amended.as_bytes()) == 1));
     assert!(director.prompts().iter().all(|query| occurrences(&query.messages, REPORT) == 0));
     complete(&mut root, &child, tasks::TaskResult::Report { words: REPORT.into() });
     let resumed = root.last_assignment();
     assert_eq!(resumed.task, owner.task);
-    let mut director = world::scripted_agent_for(
-        &resumed,
-        script(vec![call(b"unsubscribe", format!("{{\"subscription\":{number}}}").as_bytes()), finish()]),
-    );
+    assert!(resumed.attempt > owner.attempt);
+    let mut director = world::scripted_agent_for(&resumed, script(vec![finish()]));
     world::run_assignment(&mut root, &resumed, &mut director);
-    let [reported, removed] = director.prompts() else { panic!("report, then removal acknowledgement") };
+    let [reported] = director.prompts() else { panic!("one result-bearing query") };
     assert_eq!(occurrences(&reported.messages, REPORT), 1);
-    assert_eq!(occurrences(&reported.messages, b"Subscription removed"), 0);
-    assert_eq!(occurrences(&removed.messages, b"Subscription removed"), 1);
 }

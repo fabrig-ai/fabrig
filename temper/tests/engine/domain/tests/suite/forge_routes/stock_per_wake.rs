@@ -38,7 +38,9 @@ fn selected(charter: &jig_domain_core::Charter, indices: &[usize]) -> Vec<u8> {
 fn wake(world: &mut World, previous: &engine::Assignment, kinds: &[tasks::MessageKind]) -> engine::Assignment {
     // A live delegate keeps the closer from ending the parked selection fixture.
     let call = engine::ChangeCall::words(b"Keep a change open".as_slice().into(), None);
-    let tool = engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let tool = engine::Tool::Start {
+        batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
+    };
     let change = work::use_tools::delegated(world, previous, DELEGATE_CALL, tool);
     let _producer = questions::next_producer(world, change);
     world.scripted_read_inbox(previous);
@@ -55,6 +57,7 @@ fn wake(world: &mut World, previous: &engine::Assignment, kinds: &[tasks::Messag
         .map(|kind| {
             header.messages += 1;
             tasks::Word {
+                forced: false,
                 number: header.messages,
                 from: tasks::Party::Task(previous.task),
                 kind: kind.clone(),

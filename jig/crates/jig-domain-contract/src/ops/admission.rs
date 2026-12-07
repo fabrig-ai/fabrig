@@ -32,6 +32,9 @@ pub enum Refusal {
         at: Wall,
     },
     NotStanding,
+    NotRequester {
+        requester: Party,
+    },
     TalkOpen {
         party: u64,
     },
@@ -188,6 +191,10 @@ pub enum DeferralRefusal {
     Task {
         task: u64,
     },
+    TaskNotWork {
+        task: u64,
+    },
+    AtNotAllowed,
     AtPast,
     AtBound {
         question: u64,
@@ -314,6 +321,19 @@ impl Refusal {
         let reason: &[u8] = match self {
             Self::Concluded { .. } => b"concluded",
             Self::NotStanding => b"the task does not stand",
+            Self::NotRequester { requester } => {
+                let (kind, number) = match requester {
+                    Party::Task(task) => (b"task ".as_slice(), task),
+                    Party::Person(person) => (b"person ".as_slice(), person),
+                    Party::Deployment { .. } => return b"only the deployment is the requester".as_slice().into(),
+                };
+                return concat(&[
+                    b"only the requester, ",
+                    kind,
+                    Decimal::of(number).as_bytes(),
+                    b", may change the wake mark",
+                ]);
+            }
             Self::TalkOpen { .. } => b"another party has an open talk",
             Self::NoTalk => b"no talk of yours to leave",
             Self::Placed { .. } => b"held by a placed hold",

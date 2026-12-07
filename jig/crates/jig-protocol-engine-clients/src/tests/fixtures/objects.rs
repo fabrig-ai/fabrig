@@ -76,6 +76,7 @@ pub fn proposed_task() -> d::ProposedTask {
 
 pub fn person_goal() -> t::New {
     t::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),

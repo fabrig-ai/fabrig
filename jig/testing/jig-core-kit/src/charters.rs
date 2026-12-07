@@ -32,6 +32,7 @@ impl World {
             ReplyTo::new(Token::new(201)),
             ops::Op::Create {
                 batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                    wake_mark: false,
                     recipe: None,
                     recipes: None,
                     charter: None,

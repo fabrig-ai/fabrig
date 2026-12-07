@@ -453,7 +453,7 @@ fn produce_with_status(
 fn recipe_start(recipe: &[u8], words: &[u8]) -> engine::StartCall {
     let mut call = engine::ChangeCall::words(words.into(), None);
     call.recipe = Some(recipe.into());
-    engine::StartCall { call, advisor: None, agree: None }
+    engine::StartCall { wake_mark: false, call, advisor: None, agree: None }
 }
 
 fn numbered_history(world: &mut World, goal: &engine::Assignment, branch: &[u8]) {

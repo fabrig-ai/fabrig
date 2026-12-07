@@ -407,6 +407,7 @@ fn readdressing_an_offered_task_restarts_its_clock_but_not_its_notice() {
                 message: old.notice.unwrap().message + 1,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,
@@ -462,6 +463,7 @@ fn person_stall_news_and_the_result_keep_room_before_ordinary_words() {
         operation: tasks::Message {
             task: 1,
             word: tasks::Word {
+                forced: false,
                 number: 50,
                 from: PERSON_PARTY,
                 kind: tasks::MessageKind::Words,

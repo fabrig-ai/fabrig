@@ -4076,6 +4076,7 @@ impl World {
         }
         let mut inbox = target.inbox.into_vec();
         inbox.push(tasks::Word {
+            forced: false,
             number: question,
             from: tasks::Party::Task(delegate),
             kind: kind.clone(),

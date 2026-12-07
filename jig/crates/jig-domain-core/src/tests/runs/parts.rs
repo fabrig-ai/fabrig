@@ -85,6 +85,7 @@ fn preparation_offers_person_words_and_keeps_an_uncovered_question() {
                 operation: tasks::Message {
                     task: 1,
                     word: tasks::Word {
+                        forced: false,
                         number,
                         from,
                         kind,
@@ -208,6 +209,7 @@ fn sent_words_follow_prepared_parts_and_always_complete_their_route() {
         }
         let prepared = core.preparation.context(1).unwrap().clone();
         let word = tasks::Word {
+            forced: false,
             number: 1,
             from,
             kind,
@@ -246,6 +248,7 @@ fn arrive(core: &mut Core, limits: &Limits, from: tasks::Party, kind: tasks::Mes
             operation: tasks::Message {
                 task: 1,
                 word: tasks::Word {
+                    forced: false,
                     number: 1,
                     from,
                     kind,
@@ -508,6 +511,7 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
                 operation: tasks::Message {
                     task: 1,
                     word: tasks::Word {
+                        forced: false,
                         number,
                         from,
                         kind,

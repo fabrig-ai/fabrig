@@ -163,6 +163,7 @@ fn admitting_a_message_without_a_phase_move_does_not_refresh_a_holder() {
     let mut h = pair(task(HOLDER, &[]), task(CLAIMANT, &[]));
     let phase = h.domain.task(HOLDER).expect("holder ready").phase.clone();
     let word = Word {
+        forced: false,
         number: 1,
         from: Party::Person(PERSON),
         kind: MessageKind::Words,

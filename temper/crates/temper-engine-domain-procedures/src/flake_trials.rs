@@ -374,6 +374,7 @@ fn member(
     let mut authority = temper_engine_domain_translate::change_delegate::close_authority(&delegation);
     authority.grants = Box::new([]);
     Some(procedures::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

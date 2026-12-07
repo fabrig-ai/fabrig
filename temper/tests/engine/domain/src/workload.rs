@@ -848,7 +848,7 @@ impl Driver {
                 change.questions = Some(engine::ChangeQuestions::Up);
                 change.recipe = Some(if goal.train { b"train-member".as_slice() } else { b"change" }.into());
                 let tool = engine::Tool::Start {
-                    batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]),
+                    batch: Box::new([engine::StartCall { wake_mark: false, call: change, advisor: None, agree: None }]),
                 };
                 let task = delegated(self.call(run, tool))?;
                 self.names.name(&next.name, task)?;

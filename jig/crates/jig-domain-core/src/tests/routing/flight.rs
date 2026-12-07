@@ -851,6 +851,7 @@ fn a_procedure_is_offered_the_words_that_arrive_before_its_timer() {
             operation: tasks::Message {
                 task: 1,
                 word: tasks::Word {
+                    forced: false,
                     number: 1,
                     from: tasks::Party::Person(1),
                     kind: tasks::MessageKind::Words,

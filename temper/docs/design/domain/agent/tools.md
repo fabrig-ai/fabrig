@@ -181,7 +181,9 @@
   files a copy lacks (`tools-ways.md`). It decides nothing and keeps no
   named-call record.
 - **A run's subscriptions take its task's room.** `subscribe`, to a task
-  or a timer, and `subscribe_forge` each take one of the task's
+  or a timer, and `subscribe_forge`, offered to no run since the host
+  tools' version 27 (`declarations.md`, 4) and answered for a run an
+  earlier build declared them to, each take one of the task's
   subscriptions, in its one room of `tasks.subscriptions` and one more
   (jig's `domain/tasks/messages.md`, 4, and `jig/docs/design/domain/tasks/README.md`, 6
   ), where the topics the core keeps for a goal
@@ -300,8 +302,8 @@
 - **`finding`,** of the delegate family, so that a goal's coordinator and a standing role
   file and triage findings in their task's project (`../findings.md`,
   sections 4 and 6; `../areas.md`, sections 5 and 7). The compact
-  declaration shows `until` as an object, with its three alternatives
-  in the description: “Defer until {answer}, {task} or {at} (epoch ns).
+  declaration shows `until` as an object, with its two alternatives
+  in the description: “Findings. Defer via until {answer} or {task}.
   read_docs host-tools.” The whole form names their types
   and bounds. One tool, its `act` saying which:
   - `{"act": "file", "kind", "severity", "area", "title", "body"}`,
@@ -334,12 +336,13 @@
     blame to no landing.", COMMIT its first twelve digits
     (`../red-repairs.md`, section 3);
   - `{"act": "defer", "number", "until", "why"}`, `until` an object
-    naming one of `answer` (a question number), `task` (a task number)
-    and `at` (Unix-epoch nanoseconds), as `message`'s `defer` form takes
-    it, and `why` as `hand` takes it, by the task holding the finding's
-    live holding: "Deferred finding P/N until UNTIL: WHY.", UNTIL `the
-    answer to question Q`, `task T ends` or `Unix-epoch ns TIME`
-    (`../finding-holdings.md`, 6);
+    naming one of `answer` (a question number) and `task` (a task
+    number of the holder's own work), as `message`'s `defer` form takes
+    it, never a time (jig's `domain/tasks/deferrals.md`, 3), and `why`
+    as `hand` takes it, by the task holding the finding's live holding:
+    "Deferred finding P/N until UNTIL: WHY.", UNTIL `the answer to
+    question Q` or `task T ends`, and `Unix-epoch ns TIME` for a
+    deferral an earlier build admitted (`../finding-holdings.md`, 6);
   - `{"act": "list", "state", "mine"}`, both optional: the project's
     areas, a line each, `NAME (OWNER, HOLDER): WORDS`, its triager's
     line, then its findings newest first, a line each, `P/N STATE KIND

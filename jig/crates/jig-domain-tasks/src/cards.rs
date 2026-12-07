@@ -174,6 +174,7 @@ pub(crate) fn member(parent: &crate::TaskRecord, person: u64, number: u64, words
         dependencies: Box::new([]),
         holdings: Box::new([]),
         wake: WakePolicy::DEFAULT,
+        wake_mark: false,
         recurring: None,
         cadence: None,
         tracked: None,

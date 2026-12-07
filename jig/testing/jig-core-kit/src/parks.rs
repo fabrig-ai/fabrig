@@ -18,7 +18,8 @@ pub const WATCHES_A_TASK_THAT_CAN_ANSWER: Kind =
 pub const REMINDER: Kind = Kind { family: FAMILY, name: "an unanswered holding wakes its holder by reminder" };
 pub const MET_BY_ANSWER: Kind = Kind { family: FAMILY, name: "an answer meets a deferral" };
 pub const MET_BY_TASK_END: Kind = Kind { family: FAMILY, name: "a task's end meets a deferral" };
-pub const MET_BY_TIME: Kind = Kind { family: FAMILY, name: "a time meets a deferral" };
+pub const REFUSED_OUTSIDE_WORK: Kind =
+    Kind { family: FAMILY, name: "a deferral refuses a task outside the holder's work" };
 pub const DEAD_BY_QUESTION_END: Kind = Kind { family: FAMILY, name: "an unanswered question ends a deferral" };
 pub const DEAD_BY_UNREADABLE_WATCH: Kind = Kind { family: FAMILY, name: "an unreadable watch ends a deferral" };
 pub const DEAD_BY_UNSUBSCRIBE: Kind = Kind { family: FAMILY, name: "unsubscribing ends a deferral" };

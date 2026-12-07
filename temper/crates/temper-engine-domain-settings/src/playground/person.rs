@@ -72,6 +72,7 @@ pub(super) fn template_delegate(
     };
     authority.budget.spend = spend;
     Some(core::Delegate {
+        wake_mark: false,
         charter: None,
         recipe: None,
         recipes: None,

@@ -151,6 +151,7 @@ fn word(h: &mut Harness, task: u64, from: Party, number: u64, kind: MessageKind)
         operation: crate::Message {
             task,
             word: crate::Word {
+                forced: false,
                 number,
                 from,
                 kind,
@@ -365,6 +366,7 @@ fn two_person_answers_in_one_compound_are_refused_whole() {
             crate::Operation::Message(crate::Message {
                 task: 1,
                 word: crate::Word {
+                    forced: false,
                     number,
                     from: Party::Person(9),
                     kind: MessageKind::Answer { question: 1 },

@@ -390,21 +390,22 @@ fn work_tool(
     let right = to.into_token();
     let to = ReplyTo::new(right);
     let role = super::work::tool::role(&caller.context);
-    let (tool, start) = match tool {
+    let (tool, wake_marks) = match tool {
         WorkTool::Start(batch) if role => {
             match temper_engine_domain_procedures::start_work::role_starts(&caller.context, &caller.delegation, batch) {
-                Ok(changes) => (WorkTool::Change(changes), true),
+                Ok(starts) => (WorkTool::Change(starts.changes), Some(starts.wake_marks)),
                 Err(why) => return finish_work(domain, env, to, key, Err(why)),
             }
         }
-        tool @ (WorkTool::Start(_) | WorkTool::Change(_) | WorkTool::Goal(_)) => (tool, false),
+        tool @ (WorkTool::Start(_) | WorkTool::Change(_) | WorkTool::Goal(_)) => (tool, None),
     };
     let expanded = match tool {
         WorkTool::Start(batch) => running_start(domain, env, caller, &batch, right),
         WorkTool::Change(changes) => {
             let plan = if role {
                 use forge_route::work_change::Standing;
-                match forge_route::work_change::standing(domain, env, decision, caller, &changes, start) {
+                match forge_route::work_change::standing(domain, env, decision, caller, &changes, wake_marks.is_some())
+                {
                     Ok(Standing::Delegate(plan)) => Ok(plan),
                     Ok(Standing::Propose { batch, reason }) => {
                         propose_batch(domain, to, key, batch, reason, true);
@@ -416,7 +417,12 @@ fn work_tool(
                 forge_route::change_batch(domain, env, caller, &changes)
             };
             match plan {
-                Ok(plan) => {
+                Ok(mut plan) => {
+                    if let Some(marks) = wake_marks {
+                        for (member, mark) in plan.batch.iter_mut().zip(&marks) {
+                            member.wake_mark = *mark;
+                        }
+                    }
                     super::host_route::change_ignored(domain, right, plan.ignored);
                     Ok(plan.batch)
                 }
@@ -603,6 +609,7 @@ fn running_start(
                 }
             }
         };
+        member.wake_mark = start.wake_mark;
         member.dependencies =
             change::change_dependencies(&start.call, changes.as_slice().get(..index).expect("earlier starts"))?;
         batch.push(member).expect("one delegate per start");
