@@ -732,6 +732,60 @@ fn welcome_column_keeps_the_requested_padding() {
 }
 
 #[test]
+fn playground_tour_icons_keep_their_day_and_night_tints() {
+    for (selector, background, ink) in [
+        (".temper-playground-card-icon", "#dbe9fc", "#26538b"),
+        (".temper-playground-card-milestone .temper-playground-card-icon", "#d2eef0", "#006369"),
+        (":root[data-night] .temper-playground-card-icon", "rgba(88, 148, 224, .2)", "#b8d7ff"),
+        (
+            ":root[data-night] .temper-playground-card-milestone .temper-playground-card-icon",
+            "rgba(0, 169, 177, .2)",
+            "#a1e2e5",
+        ),
+    ] {
+        assert_eq!(property_values(selector, "background"), [background], "{selector}");
+        assert_eq!(property_values(selector, "color"), [ink], "{selector}");
+    }
+}
+
+#[test]
+fn playground_tours_go_to_one_column_at_760_pixels() {
+    let selector = ".temper-playground-tours";
+    let tracks = "grid-template-columns";
+    assert_eq!(property_values(selector, tracks), ["repeat(2, minmax(0, 1fr))", "minmax(0, 1fr)"]);
+    assert!(
+        media_blocks("@media (max-width: 760px)")
+            .iter()
+            .any(|block| property_values_in(block, selector, tracks) == ["minmax(0, 1fr)"]),
+        "the single track is a phone rule",
+    );
+}
+
+#[test]
+fn welcome_shows_a_spinner_and_holds_setup_while_the_playground_starts() {
+    let busy = "#app > .temper-welcome .temper-welcome-card > button.temper-welcome-starting";
+    assert_eq!(property_values(busy, "cursor"), ["progress"]);
+    assert_eq!(property_values(busy, "opacity"), ["1"]);
+    let spinner = ".temper-welcome-starting::before";
+    assert_eq!(property_values(spinner, "width"), ["13px"]);
+    assert_eq!(property_values(spinner, "height"), ["13px"]);
+    assert_eq!(property_values(spinner, "border-top-color"), ["var(--gf-ink-2)"]);
+    assert_eq!(property_values(spinner, "animation"), ["temper-welcome-spin .8s linear infinite"]);
+    assert!(CSS.contains("@keyframes temper-welcome-spin { to { transform: rotate(360deg); } }"));
+    assert!(
+        media_blocks("@media (prefers-reduced-motion: reduce)").iter().any(|block| property_values_in(
+            block,
+            spinner,
+            "animation-duration"
+        ) == ["2.4s"]),
+        "the spinner slows under reduced motion",
+    );
+    let held = "#app > .temper-welcome .temper-welcome-card > a.temper-welcome-held";
+    assert_eq!(property_values(held, "opacity"), [".45"]);
+    assert_eq!(property_values(held, "pointer-events"), ["none"]);
+}
+
+#[test]
 fn account_usage_keeps_the_requested_rules() {
     for rule in [
         "#app > .temper-settings .temper-settings-row > summary > .temper-usage { display: grid; gap: 4px; margin-top: 10px; }",

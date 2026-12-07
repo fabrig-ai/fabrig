@@ -1142,6 +1142,11 @@ dialog { position: fixed; inset: 0; z-index: 20; height: fit-content; margin: au
 #app > :is(.temper-page, .temper-settings) :is(.temper-welcome-away, .temper-welcome-paste) .temper-flow-primary:hover { border-color: var(--gf-primary-hover); background: var(--gf-primary-hover); color: var(--gf-primary-ink); }
 #app > .temper-welcome .temper-flow-quiet { font: 400 15px/1.6 var(--gf-sans); color: var(--gf-ink); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
 #app > .temper-welcome .temper-flow-quiet:hover { text-decoration-color: var(--gf-ink); }
+#app > .temper-welcome .temper-welcome-card > button.temper-welcome-starting { display: inline-flex; align-items: center; gap: 9px; color: var(--gf-ink-2); cursor: progress; opacity: 1; }
+.temper-welcome-starting::before { content: ''; width: 13px; height: 13px; box-sizing: border-box; border: 2px solid var(--gf-line-2); border-top-color: var(--gf-ink-2); border-radius: 50%; animation: temper-welcome-spin .8s linear infinite; }
+@keyframes temper-welcome-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .temper-welcome-starting::before { animation-duration: 2.4s; } }
+#app > .temper-welcome .temper-welcome-card > a.temper-welcome-held { opacity: .45; pointer-events: none; }
 /* Under the cards: a note, then back and the way out. */
 #app > .temper-welcome .temper-welcome-after { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--gf-muted); }
 #app > .temper-welcome .temper-welcome-box-note { margin-top: 28px; }
@@ -3723,7 +3728,6 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 #app > :is(.temper-welcome, .temper-main) .temper-welcome-forge-status > p > .temper-flow-muted { color: var(--gf-muted); font-size: inherit; }
 #app > .temper-welcome .temper-welcome-sep { color: var(--gf-muted); }
 #app > :is(.temper-welcome, .temper-page, .temper-main) .temper-welcome-spin { flex: none; width: 14px; height: 14px; border: 2px solid var(--gf-line-2); border-top-color: var(--gf-ink); border-radius: 50%; animation: temper-welcome-spin .9s linear infinite; }
-@keyframes temper-welcome-spin { to { transform: rotate(360deg); } }
 #app > :is(.temper-welcome, .temper-main) .temper-welcome-ok { color: var(--gf-good); font-weight: 600; }
 #app > :is(.temper-welcome, .temper-main) .temper-welcome-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 32px 0; }
 #app > :is(.temper-welcome, .temper-main) .temper-welcome-forge-status > details > summary { width: fit-content; margin-top: 6px; cursor: pointer; font-size: 13px; color: var(--gf-muted); }
@@ -4208,6 +4212,41 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 .temper-playground-list > li[aria-current] { padding-inline: 10px; background: var(--gf-paper); }
 .temper-playground-list h3 { margin: 0; font-size: 15px; }
 .temper-playground-list p { margin: 3px 0 0; }
-.temper-playground-list button { margin-top: 5px; }
 .temper-playground-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 #app .temper-playground-ring { outline: 2px solid var(--gf-primary); outline-offset: -2px; }
+
+/* The arrival guide, after Ask temper's cards and Home's tile labels. */
+#app > dialog.temper-playground-guide:not(.temper-playground-tour) { padding: 28px 28px 20px; border: 0; border-radius: 16px; box-shadow: 0 24px 64px var(--gf-shadow), 0 0 0 1px var(--gf-line); }
+.temper-playground-head { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; row-gap: 2px; align-items: center; }
+.temper-playground-mark { grid-row: 1 / span 2; align-self: start; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--gf-signal-pale); color: var(--gf-signal); box-shadow: inset 0 0 0 1px var(--gf-signal-line); }
+.temper-playground-mark::before { content: ''; width: 18px; height: 18px; background: currentColor; mask: url(files/star.svg) center / contain no-repeat; }
+#app > .temper-playground-guide .temper-playground-head > h2 { margin: 0 42px 0 0; font: 600 20px/1.35 var(--gf-sans); color: var(--gf-ink); }
+#app > .temper-playground-guide .temper-playground-head > p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--gf-muted); }
+#app > .temper-playground-guide .temper-playground-label { margin: 24px 0 8px; font: 12.5px/1.5 var(--gf-mono); color: var(--gf-muted); }
+.temper-playground-tours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.temper-playground-tours > li { display: flex; }
+#app > .temper-playground-guide .temper-playground-tours button { position: relative; width: 100%; min-height: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-content: start; margin: 0; padding: 13px 34px 14px 14px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); color: var(--gf-ink); font: 400 14px/1.5 var(--gf-sans); text-align: left; box-shadow: 0 1px 2px rgba(24, 24, 27, .04); }
+#app > .temper-playground-guide .temper-playground-tours .temper-playground-card-started { width: 100%; min-height: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-content: start; margin: 0; padding: 13px 34px 14px 14px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); color: var(--gf-ink); font: 400 14px/1.5 var(--gf-sans); text-align: left; box-shadow: 0 1px 2px rgba(24, 24, 27, .04); }
+#app > .temper-playground-guide .temper-playground-tours button:hover { background: var(--gf-hover); border-color: var(--gf-line); }
+#app > .temper-playground-guide .temper-playground-tours button::after { content: '›'; position: absolute; inset: 0 14px 0 auto; display: grid; place-items: center; font-size: 20px; color: var(--gf-faint); }
+#app > .temper-playground-guide .temper-playground-tours button:hover::after { color: var(--gf-ink); }
+.temper-playground-card-icon { grid-row: 1 / span 2; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: #dbe9fc; color: #26538b; }
+.temper-playground-card-icon::before { content: ''; width: 18px; height: 18px; background: currentColor; mask: url(files/tour-pair.svg) center / contain no-repeat; }
+.temper-playground-card-milestone .temper-playground-card-icon { background: #d2eef0; color: #006369; }
+.temper-playground-card-milestone .temper-playground-card-icon::before { mask-image: url(files/tour-milestone.svg); }
+.temper-playground-card-title { font-weight: 500; }
+.temper-playground-card-length { font-size: 13px; line-height: 1.45; color: var(--gf-muted); }
+#app > .temper-playground-guide .temper-playground-terminal { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 9px 12px; border-radius: 8px; background: var(--gf-paper); font-size: 13.5px; line-height: 1.5; color: var(--gf-muted); }
+.temper-playground-terminal::before { content: ''; flex: none; width: 16px; height: 16px; background: currentColor; mask: url(files/steps-day.svg) center / contain no-repeat; }
+.temper-playground-terminal code { padding: 1px 6px; border: 1px solid var(--gf-line); border-radius: 5px; background: var(--gf-surface); color: var(--gf-ink); font: 12.5px/1.5 var(--gf-mono); }
+#app > .temper-playground-guide:not(.temper-playground-tour) .temper-playground-foot { justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--gf-line); }
+#app > .temper-playground-guide .temper-playground-foot > .temper-playground-quiet { border-color: transparent; background: none; color: var(--gf-muted); }
+#app > .temper-playground-guide .temper-playground-foot > .temper-playground-quiet:hover { background: var(--gf-hover); color: var(--gf-ink); }
+:root[data-night] .temper-playground-card-icon { background: rgba(88, 148, 224, .2); color: #b8d7ff; }
+:root[data-night] .temper-playground-card-milestone .temper-playground-card-icon { background: rgba(0, 169, 177, .2); color: #a1e2e5; }
+:root[data-night] #app > .temper-playground-guide .temper-playground-tours button { box-shadow: none; }
+:root[data-night] #app > .temper-playground-guide .temper-playground-tours .temper-playground-card-started { box-shadow: none; }
+:root[data-night] #app > dialog.temper-playground-guide:not(.temper-playground-tour) { box-shadow: 0 24px 64px rgba(0, 0, 0, .5), 0 0 0 1px var(--gf-line-2); }
+@media (max-width: 760px) {
+  .temper-playground-tours { grid-template-columns: minmax(0, 1fr); }
+}
