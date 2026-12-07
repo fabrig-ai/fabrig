@@ -266,7 +266,8 @@ fn authority_limits() -> authority::Limits {
         facts: 2,
         grants: 1,
         executors: 1,
-        segments: 1,
+        // The adopted `temper/` prefix needs eight segments in a work branch's authority name.
+        segments: temper_engine_forge_world::LIMITS.authority_segments,
         segment_bytes: 32,
         implications: 0,
         batch: 1,

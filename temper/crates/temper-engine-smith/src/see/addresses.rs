@@ -200,12 +200,12 @@ pub(crate) const GROUPS: &[Group] = &[
             },
             Address {
                 form: "settings landing",
-                line: "Project landing: queue or turn, after-landing retries and bound, repository gate and tier counts; `from .temper/landing.toml at COMMIT12` if this start took its landing settings from that file.",
+                line: "Project landing: queue or turn, retries and verification bound, gate and tier counts; `from .temper/landing.toml at COMMIT12` if taken from that file.",
                 next: "settings gates OWNER/NAME · settings landing-rule N · settings landing-rule N project · help landing",
             },
             Address {
                 form: "settings gates OWNER/NAME",
-                line: "Repository gates and tiers: workflows, ignored paths, blocking, artifacts, followed branches and descriptions; the `.temper/ci.toml` commit in force, or settings written out as `.temper/ci.toml` to propose.",
+                line: "Gates/tiers: workflows, ignored paths, blocking, artifacts, branch follows, descriptions; `.temper/ci.toml` commit in force or settings as that file to propose.",
                 next: "settings landing · file OWNER/NAME PATH",
             },
             Address {
