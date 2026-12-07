@@ -247,7 +247,7 @@ impl Life {
                 temper_client_view::sign_in::Ways::NONE,
             );
             if !MOUNT.is_empty() {
-                host.standalone_playground();
+                host.standalone_playground(MOUNT);
             }
             let page: Rc<RefCell<Page<'static>>> =
                 Rc::new(RefCell::new(host::page(&host.bounds.tree, self.facts.primary)));

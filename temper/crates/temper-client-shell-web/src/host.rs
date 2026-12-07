@@ -97,6 +97,7 @@ pub struct Host {
     address: Address,
     waiting_path: bool,
     playground_entry: PlaygroundEntry,
+    playground_mount: &'static str,
     restart_frame: RestartFrame,
     path: Option<Box<[u8]>>,
     hidden: bool,
@@ -125,7 +126,8 @@ fn tasks_detail_mode(address: &Address) -> Option<(u32, u64, bool)> {
 
 impl Host {
     /// Configure the view before rendering the self-contained site playground.
-    pub fn standalone_playground(&mut self) {
+    pub fn standalone_playground(&mut self, mount: &'static str) {
+        self.playground_mount = mount;
         self.view.standalone_playground();
     }
 
@@ -156,6 +158,7 @@ impl Host {
             address: Address::AllHome,
             waiting_path: false,
             playground_entry: PlaygroundEntry::Welcome,
+            playground_mount: "",
             restart_frame: RestartFrame::Ordinary,
             path: None,
             hidden: false,
@@ -209,6 +212,7 @@ impl Host {
         root.hold_playground_replacement(root::shown(&self.root));
         let mut next = Self::session(root, self.view, self.bounds, Env { now, wall, limits });
         next.path = self.path;
+        next.playground_mount = self.playground_mount;
         next.restart_frame = RestartFrame::Held;
         next
     }
@@ -324,7 +328,13 @@ impl Host {
         if self.root.playground_restart_held() {
             return None;
         }
-        view::href(&mut self.view, node, self.root.pages().me(self.root.client()))
+        let path = view::href(&mut self.view, node, self.root.pages().me(self.root.client()))?;
+        if self.playground_mount.is_empty() || !skein_ui_web::platform::worker::shown(&path) {
+            return Some(path);
+        }
+        let mut mounted = self.playground_mount.as_bytes().to_vec();
+        mounted.extend_from_slice(&path);
+        Some(mounted.into_boxed_slice())
     }
     /// A page's path from the same project names the host draws.
     #[must_use]
