@@ -49,7 +49,14 @@ impl Turn {
     }
 
     fn with_path(single: bool, path: &[u8], fault: bool, files: &[raw::File]) -> Self {
-        let mut forge = World::new(33, Vec::new());
+        let landing = skein_lib::bytes::concat(&[standing::UNMATCHED_RULE, b"[landing]\nby = 'turn'\n"]);
+        Self::with_home(single, path, fault, files, &landing, false)
+    }
+
+    fn with_home(single: bool, path: &[u8], fault: bool, files: &[raw::File], landing: &[u8], in_tree: bool) -> Self {
+        let base_files =
+            if in_tree { vec![file(temper_protocol_temper_dir::LANDING_TOML, landing)] } else { Vec::new() };
+        let mut forge = World::new(33, base_files);
         let base = forge.tip();
         fork(&mut forge, MAIN, base);
         fork(&mut forge, b"temper/51", base);
@@ -59,6 +66,7 @@ impl Turn {
         }
         let first = open(&mut forge, b"temper/51");
         let mut d = landing_fixture();
+        standing::keep_home_at(&mut d, PROJECT, base, landing);
         install_change(&mut d, FIRST, b"temper/51", first, head);
         let mut row = merge_landing_row(single);
         row.landing.members[0].head = Some(head);
@@ -1151,7 +1159,8 @@ contract = "verdict"
 "#
     );
     let files = [file(METHOD, way.as_bytes()), file(b".temper/ways.toml", OFFERS), file(REVIEW_FILE, REVIEW_TEXT)];
-    let mut turn = Turn::with_method(true, true, false, &files);
+    let landing = skein_lib::bytes::concat(&[standing::UNMATCHED_RULE, b"[landing]\nby = 'turn'\n"]);
+    let mut turn = Turn::with_home(true, METHOD, false, &files, &landing, true);
     // Three segments with three reviews each, the held branches' catch-up stops, and the milestone's approval.
     // The goal's recipe review shares the floor's review exactly when its charter's words match.
     let mut rule = standing::rule();
@@ -1159,7 +1168,7 @@ contract = "verdict"
     let gates = (1..=floor_gates)
         .map(|number| RuleGate { number, blocking: false, freshness: JudgeFreshness::Clean })
         .collect();
-    standing::keep(&mut turn.d, PROJECT, 1, LandingRule { enforce: false, gates, ..rule });
+    standing::keep(&mut turn.d, 0, 1, LandingRule { enforce: false, gates, ..rule });
     turn.d.give_deployment_charters(review_deployment(review_words));
     turn
 }

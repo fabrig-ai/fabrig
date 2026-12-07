@@ -12,6 +12,7 @@ use skein_lib::{Buffer, Wall};
 use temper_engine_domain_forge_vocabulary as d;
 
 pub(super) const DEV: &str = include_str!("fixtures/dev-store-v25.schema");
+pub(super) const DEV_050B8FE3D20E: &str = include_str!("fixtures/dev-050b8fe3d20e-store-v25.schema");
 
 /// Encode with the binary's codec, then drop only what dev's text does not hold.
 pub(super) struct Dev {
@@ -76,26 +77,10 @@ fn a_deployed_repository_has_no_train_refusals() {
 
 #[test]
 fn dev_project_landing_drops_commands_and_check_timeout() {
-    use d::settings::{Edit, ProjectLanding, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
-    use temper_engine_domain_forge_change::Way;
-    use temper_engine_domain_forge_landing::Combine;
+    use d::settings::{SettingSlot, Value};
 
-    let key = SettingKey { kind: 4, scope: 5, number: 1, slot: SettingSlot::Default };
-    let landing = ProjectLanding {
-        by: Way::Turn,
-        batch: 7,
-        combine_main: Combine::Squash,
-        combine_other: Combine::Merge,
-        landing_attempts: 5,
-        gate_retries: 3,
-        gate_timeout_ms: 120_000,
-        tier_retries: 4,
-        verification_bound_ms: 3_600_000,
-        ..ProjectLanding::default()
-    };
-    let size = 123;
-    let expected =
-        d::Stored::Setting(SettingRow { key, edit: Edit::Set(SizedValue { value: Value::Landing(landing), size }) });
+    const SIZE: u32 = 123;
+    let expected = setting(4, 5, SettingSlot::Default, Value::Landing, SIZE);
     // Encode the Row at DEV's layout, including fields the current encoder cannot write.
     let fields: &[&[u8]] = &[
         &[0, 25, 25], // version 25, Value.setting
@@ -115,7 +100,7 @@ fn dev_project_landing_drops_commands_and_check_timeout() {
         &120_000_u64.to_be_bytes(),
         &[4], // tier retries
         &3_600_000_u64.to_be_bytes(),
-        &size.to_be_bytes(),
+        &SIZE.to_be_bytes(),
     ];
     let mut value = Buffer::with_capacity(128);
     for field in fields {
@@ -402,10 +387,33 @@ fn dev_tiers_default_waiting_and_unkept() {
     converts("tier", tier());
 }
 
+fn setting(kind: u32, scope: u32, slot: d::settings::SettingSlot, value: d::settings::Value, size: u32) -> d::Stored {
+    use d::settings::{Edit, SettingKey, SettingRow, SizedValue};
+
+    d::Stored::Setting(SettingRow {
+        key: SettingKey { kind, scope, number: 1, slot },
+        edit: Edit::Set(SizedValue { size, value }),
+    })
+}
+
+fn with_payload(dev: &mut Dev, stored: &d::Stored, defaults: &[u8], payload: &[u8]) -> JobRow {
+    use skein_lib::bytes::concat;
+
+    let d::Stored::Setting(row) = stored else { panic!("a setting row") };
+    let d::settings::Edit::Set(value) = &row.edit else { panic!("a set edit") };
+    let size = value.size.to_be_bytes();
+    let mut old = dev.row_in(Mode::Keep, stored, "setting");
+    // The size follows the payload of the selected SettingValue variant.
+    let before_payload = old.value.len().checked_sub(defaults.len().checked_add(size.len()).unwrap()).unwrap();
+    let (prefix, tail) = old.value.split_at_checked(before_payload).unwrap();
+    assert_eq!(tail, concat(&[defaults, &size]).as_ref());
+    old.value = concat(&[prefix, payload, &size]);
+    old
+}
+
 #[test]
 fn dev_project_ways_and_words_read_as_empty_settings() {
-    use d::settings::{Edit, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
-    use skein_lib::bytes::concat;
+    use d::settings::{SettingSlot, Value};
 
     let mut dev = Dev::new();
     for (kind, value, defaults, old_value) in [
@@ -418,16 +426,136 @@ fn dev_project_ways_and_words_read_as_empty_settings() {
         ),
     ] {
         let size = u32::try_from(old_value.len()).unwrap();
-        let stored = d::Stored::Setting(SettingRow {
-            key: SettingKey { kind, scope: 5, number: 1, slot: SettingSlot::Change },
-            edit: Edit::Set(SizedValue { size, value }),
-        });
-        let mut old = dev.row_in(Mode::Keep, &stored, "setting");
-        // The size follows the payload of the selected SettingValue variant.
-        let before_payload = old.value.len().checked_sub(defaults.len() + 4).unwrap();
-        let (prefix, tail) = old.value.split_at_checked(before_payload).unwrap();
-        assert_eq!(tail, concat(&[defaults, &size.to_be_bytes()]).as_ref());
-        old.value = concat(&[prefix, old_value, &size.to_be_bytes()]);
+        let stored = setting(kind, 5, SettingSlot::Change, value, size);
+        let old = with_payload(&mut dev, &stored, defaults, old_value);
         assert_eq!(dev.read(&old, "setting"), stored);
     }
+}
+
+#[test]
+fn running_dev_project_settings_read_empty_but_keep_the_rule() {
+    let mut dev = Dev::with_layout(DEV_050B8FE3D20E);
+    for (row, expected) in running_dev_settings(&mut dev) {
+        assert_eq!(dev.read(&row, "setting"), expected);
+    }
+}
+
+pub(super) fn running_dev_settings(dev: &mut Dev) -> Box<[(JobRow, d::Stored)]> {
+    use d::settings::{SettingSlot, Value};
+
+    const PROJECT: u32 = 5;
+    const RETIRED_ROUTE_PROJECT: u32 = 6;
+    const HELD_RULE_BYTES: u32 = 123;
+    let defaults = landing_payload(false, &[]);
+    let landing = landing_payload(true, &[]);
+    let gates = gates_payload();
+    // Two slots, each with a rule, landing, gates and two questions rows.
+    let mut rows = skein_lib::List::with_capacity(10);
+    for slot in [SettingSlot::Change, SettingSlot::Default] {
+        let mut rule = super::settings::rule();
+        rule.sets = Box::new([6, 1]);
+        let scope = if slot == SettingSlot::Default { 0 } else { PROJECT };
+        // Include the complete LandingRule at both the former stock and project scopes.
+        let stored = setting(2, scope, slot, Value::Rule(rule), HELD_RULE_BYTES);
+        rows.push((dev.row_in(Mode::Keep, &stored, "setting"), stored)).unwrap();
+        for (kind, scope, value, defaults, payload) in [
+            (4, PROJECT, Value::Landing, defaults.as_ref(), landing.as_ref()),
+            (5, PROJECT, Value::Gates, [0; 4].as_slice(), gates.as_ref()),
+            (6, PROJECT, Value::Questions, [0].as_slice(), [2].as_slice()), // up
+            (6, RETIRED_ROUTE_PROJECT, Value::Questions, [0].as_slice(), [1].as_slice()), // retired
+        ] {
+            let size = u32::try_from(payload.len()).unwrap();
+            let stored = setting(kind, scope, slot, value, size);
+            let row = with_payload(dev, &stored, defaults, payload);
+            rows.push((row, stored)).unwrap();
+        }
+    }
+    rows.into_boxed()
+}
+
+fn landing_payload(deployed: bool, repair_goal: &[u8]) -> Box<[u8]> {
+    use skein_lib::bytes::concat;
+
+    // The deployed field order. Only the policy differs from stock.
+    let (by, batch, wait, repairs, flakes, sign_off) = if deployed {
+        (1, 4_u16, 1, concat(&[&[1, 2, 2], &86_400_000_u64.to_be_bytes(), repair_goal]), &[1, 0][..], 0)
+    } else {
+        (0, 1_u16, 0, Box::from([0].as_slice()), &[0][..], 1)
+    };
+    concat(&[
+        &[by],
+        &batch.to_be_bytes(),
+        &[0, 1, 3, 2], // merge main, squash other, 3 landing attempts, 2 gate retries
+        &3_600_000_u64.to_be_bytes(),
+        &[2], // tier retries
+        &7_200_000_u64.to_be_bytes(),
+        &[wait],
+        &repairs,
+        flakes,
+        &3_600_u32.to_be_bytes(),
+        &[sign_off],
+        &259_200_u32.to_be_bytes(),
+        &16_u16.to_be_bytes(),
+    ])
+}
+
+fn gates_payload() -> Box<[u8]> {
+    use crate::v25 as w;
+    use skein_codec::Record as _;
+    use skein_lib::{List, bytes::concat};
+
+    fn piece(bytes: &[u8]) -> Box<[u8]> {
+        concat(&[&u32::try_from(bytes.len()).unwrap().to_be_bytes(), bytes])
+    }
+
+    let gate = w::SettingsGate {
+        name: Box::from(b"focused".as_slice()),
+        workflow: Box::from(b"test.yml".as_slice()),
+        ignored: List::from_boxed(Box::new([Box::from(b"docs".as_slice())])),
+        blocking: true,
+        base: false,
+        report: None,
+    };
+    let tier = w::SettingsTier {
+        name: Box::from(b"nightly".as_slice()),
+        workflow: Box::from(b"nightly.yml".as_slice()),
+        ignored: List::with_capacity(0),
+        artifact: Box::from(b"results".as_slice()),
+        format: w::SettingsReportFormat::Junit,
+        follows: w::SettingsFollows::Landing,
+        span_ms: 3_600_000,
+        description: Box::from(b"Nightly checks".as_slice()),
+    };
+    let repository = w::RepositoryGates {
+        forge: fixtures::REPO.forge,
+        repository: fixtures::REPO.repository,
+        gates: piece(&gate.encode(&w::CEILINGS).unwrap()),
+        tiers: piece(&tier.encode(&w::CEILINGS).unwrap()),
+    };
+    // The outer bytes field holds one length-framed repository.
+    piece(&piece(&repository.encode(&w::CEILINGS).unwrap()))
+}
+
+#[test]
+fn kind_four_reads_an_earlier_repair_goal_by_skipping_it() {
+    use d::settings::{SettingSlot, Value};
+
+    let previous = DEV_050B8FE3D20E.replace(
+        "record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 }",
+        concat!(
+            "record NamedModel { model: bytes 4096 effort: option bytes 32 speed: option bytes 32 = none }\n",
+            "record NamedLater { main: NamedModel subagents: list 64 NamedModel }\n",
+            "record NamedLlm { account: option u32 main: NamedModel subagents: list 64 NamedModel later: option NamedLater }\n",
+            "record RepairGoalSettings { charter: u32 llm: option NamedLlm priority: u32 budget: u64 }\n",
+            "record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 goal: RepairGoalSettings }",
+        ),
+    );
+    // Charter, no LLM, priority and budget.
+    let goal =
+        skein_lib::bytes::concat(&[&5_u32.to_be_bytes(), &[0], &42_u32.to_be_bytes(), &100_000_u64.to_be_bytes()]);
+    let payload = landing_payload(true, &goal);
+    let stored = setting(4, 5, SettingSlot::Change, Value::Landing, u32::try_from(payload.len()).unwrap());
+    let mut dev = Dev::with_layout(&previous);
+    let row = with_payload(&mut dev, &stored, &landing_payload(false, &[]), &payload);
+    assert_eq!(dev.read(&row, "setting"), stored);
 }

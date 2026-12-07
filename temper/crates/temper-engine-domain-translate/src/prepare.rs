@@ -126,11 +126,7 @@ fn train_combine(forge: &forge::Domain, project: u32, main: bool) -> Combine {
     if let Some((_, _, methods)) = file_combine(forge, project) {
         return landing_combine(if main { methods.main } else { methods.other });
     }
-    let (combine_main, combine_other) = match forge.landing_settings(project) {
-        Some(config) => (config.combine_main, config.combine_other),
-        None => (Combine::Merge, Combine::Squash),
-    };
-    if main { combine_main } else { combine_other }
+    if main { Combine::Merge } else { Combine::Squash }
 }
 
 /// Encode the built-in prepare job's bounded spec, with no external command.
@@ -282,7 +278,7 @@ mod tests {
     use super::*;
 
     use forge::change_way::{ChangeShare, ChangeWay, WayRequirements};
-    use forge::settings::{Asked, Edit, ProjectLanding, SizedValue, Value};
+    use forge::settings::{Asked, Edit, SizedValue, Value};
     use temper_engine_forge_world::{
         LIMITS, REPO, World, changes,
         landings::{LANDING, PROJECT, landing_row},
@@ -302,19 +298,14 @@ mod tests {
     const START_REVISION: u64 = 1;
     const LIVE_REVISION: u64 = 2;
 
-    fn keep_combine(world: &mut World, revision: u64, main: Combine, other: Combine) {
-        use temper_client_protocol_wire::v1::Record;
-
-        let value = ProjectLanding { combine_main: main, combine_other: other, ..ProjectLanding::default() };
-        let record = forge::settings::landing_record(&value);
-        let size = record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("kind 4 fits");
+    fn keep_retired_landing(world: &mut World, revision: u64) {
         world.keep_settings(
             revision,
             &[Asked {
                 kind: KIND_LANDING,
                 scope: PROJECT,
                 number: 1,
-                edit: Edit::Set(SizedValue { size, value: Value::Landing(value) }),
+                edit: Edit::Set(SizedValue { size: 0, value: Value::Landing }),
             }],
         );
     }
@@ -381,7 +372,7 @@ mod tests {
         {
             let mut world = World::turn();
             world.adopt();
-            keep_combine(&mut world, START_REVISION, Combine::Squash, Combine::Squash);
+            keep_retired_landing(&mut world, START_REVISION);
             keep_home_revision(&mut world, Some(file), true);
             world.restart();
             assert_eq!(train(&mut world, into, None).combine, expected);
@@ -389,7 +380,7 @@ mod tests {
     }
 
     #[test]
-    fn without_a_file_pair_a_new_train_uses_the_committed_combine() {
+    fn without_a_file_pair_a_new_train_uses_the_stock_combine() {
         for (home, read, file, into, expected) in [
             (false, true, Some(HELD), MAIN, Combine::Merge),
             (true, false, None, SIDE, Combine::Squash),
@@ -398,13 +389,13 @@ mod tests {
         ] {
             let mut world = World::turn();
             world.adopt();
-            keep_combine(&mut world, START_REVISION, Combine::Squash, Combine::Merge);
+            keep_retired_landing(&mut world, START_REVISION);
             let mut repository = world.domain().home(PROJECT).expect("fixture home").clone();
             repository.home = home;
             world.store_before_restart(forge::Stored::Repository(repository));
             keep_home_revision(&mut world, file, read);
             world.restart();
-            keep_combine(&mut world, LIVE_REVISION, Combine::Merge, Combine::Squash);
+            keep_retired_landing(&mut world, LIVE_REVISION);
             assert_eq!(train(&mut world, into, None).combine, expected);
         }
     }

@@ -4,8 +4,8 @@ use serde_json::json;
 
 #[test]
 fn an_asking_chat_reads_the_home_landing_rule() {
-    use temper_engine_domain_forge::{Role, settings};
-    use temper_engine_domain_world::{forge_stand::ForgeStand, kinds};
+    use temper_engine_domain_forge::{Role, Stored, settings};
+    use temper_engine_domain_world::forge_stand::ForgeStand;
     use temper_protocol_temper_dir::LANDING_TOML;
 
     const HOME_FILE: &[u8] = br#"[[rules]]
@@ -15,9 +15,6 @@ ci = false
 up_to_date = true
 "#;
     let mut world = World::new(config());
-    // A stored rule 2 must not fill a hole in the file's numbering.
-    let stored = settings::Value::Rule(settings::stock_project_rule());
-    world.change(1, 21, Box::new([kinds::item(2, PROJECT, 2, &stored)]));
     world.driver.forge =
         Some(ForgeStand::with_checks_and_files(&[(b"org", b"repo", 2)], &[], &[(2, LANDING_TOML, HOME_FILE)]));
     world.driver.connect_forges();
@@ -28,6 +25,20 @@ up_to_date = true
     let c12 = &std::str::from_utf8(&hex).expect("hex commit")[..12];
 
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
+    // A surviving rule 2 cannot fill a hole in the home's rule list.
+    let value = settings::Value::Rule(settings::stock_project_rule());
+    world.driver.store.seed(
+        Box::new([engine::Record::Forge {
+            row: Box::new(Stored::Setting(settings::SettingRow {
+                key: settings::SettingKey { kind: 2, scope: PROJECT, number: 2, slot: settings::SettingSlot::Change },
+                edit: settings::Edit::Set(settings::SizedValue {
+                    size: temper_engine_smith::kinds::size(&value),
+                    value,
+                }),
+            })),
+        }]),
+        Box::new([]),
+    );
     restart_stock_world(&mut world, &run);
     let before = world.driver.store.rows.clone();
     let (listing, _) = see_whole(&mut world.driver, &run, 1, "settings landing");
@@ -74,35 +85,7 @@ up_to_date = true
 #[test]
 #[expect(clippy::too_many_lines, reason = "one stock-world table checks the forge addresses, parts and refusals")]
 fn an_asking_chat_reads_the_forge() {
-    let mut config = config();
-    temper_engine_domain_world::oracle::config::set_landing(
-        &mut config,
-        PROJECT,
-        temper_landing_fixtures::ProjectLanding {
-            gate_retries: 2,
-            batch: 1,
-            combine_main: engine::Combine::Merge,
-            combine_other: engine::Combine::Squash,
-            gate_timeout: skein_lib::Duration::from_millis(3_600_000),
-            landing_attempts: engine::LANDING_ATTEMPTS,
-            by: temper_landing_fixtures::Way::Queue,
-            tier_retries: 2,
-            verification_bound_ms: 7_200_000,
-            wait: temper_engine_domain_forge_change::Wait::Cleared,
-            repositories: Box::new([temper_landing_fixtures::RepositoryChecks {
-                repository: skein_forge::api::Repository { forge: 1, repository: 2 },
-                gates: Box::new([temper_landing_fixtures::GateCheck {
-                    name: b"tests".as_slice().into(),
-                    workflow: b"tests.yml".as_slice().into(),
-                    ignored: Box::new([b"docs".as_slice().into()]),
-                    blocking: true,
-                    base: false,
-                    report: None,
-                }]),
-                tiers: Box::new([]),
-            }]),
-        },
-    );
+    let config = config();
     let mut bounds = limits();
     bounds.authority.segments = 8; // Repository, branch and file resource names.
     bounds.forge.client.answer_bytes = 65_536; // The long file is read whole before see cuts it.
@@ -123,16 +106,17 @@ fn an_asking_chat_reads_the_forge() {
         (
             "settings landing",
             "landing: by queue",
-            "org/repo: 1 gate",
+            "org/repo: no gates or tiers",
             false,
             "settings gates OWNER/NAME · settings landing-rule N · settings landing-rule N project · help landing",
         ),
+        ("settings gates org/repo", "gates of org/repo:", "  none", false, "settings landing · file OWNER/NAME PATH"),
         (
-            "settings gates org/repo",
-            "gates of org/repo:",
-            "tests: workflow tests.yml, blocking, ignoring docs",
+            "settings landing-rule 1 project",
+            "landing-rule 1 --project 1, from stock\n",
+            "\"ci\":true",
             false,
-            "settings landing · file OWNER/NAME PATH",
+            "settings landing · settings · help landing-rule",
         ),
         (
             "file org/repo docs/direction.md",
@@ -223,7 +207,7 @@ fn an_asking_chat_reads_the_forge() {
             assert!(!whole.contains("not a setting yet"), "{line}: {whole}");
         }
         if line == "settings gates org/repo" {
-            assert!(whole.contains("\n.temper/ci.toml to propose:\n```toml\n"), "{line}: {whole}");
+            assert!(!whole.contains(".temper/ci.toml"), "{line}: {whole}");
         }
         if line == "settings landing" {
             assert!(!whole.contains("from .temper/landing.toml at"), "{line}: {whole}");

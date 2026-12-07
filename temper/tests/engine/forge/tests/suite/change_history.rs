@@ -555,6 +555,10 @@ fn after_landing_records_red_then_cleared_and_timeout_uncleared() {
                 panic!("waiting for verification");
             };
             assert_eq!(until.as_nanos() - since.as_nanos(), 7200 * 1_000_000_000);
+            // The home also polls its method over this two-hour wait.
+            while until.as_nanos() - world.wall().as_nanos() > 300_000_000_000 {
+                world.run_for(300);
+            }
             world.run_until_wall(until);
         } else {
             verification(&mut world, merge, Some(tiers::Blame::Owns(tiers::Failures::Many)), false);

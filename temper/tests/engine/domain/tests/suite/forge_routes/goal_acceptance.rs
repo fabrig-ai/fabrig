@@ -116,6 +116,8 @@ fn a_claim_on_the_goal_branch_accepts_the_containment_head() {
     assert_eq!(acceptance.set.as_ref(), [FINDING]);
     assert!(acceptance.left.is_empty());
     assert_eq!(live_task(&world, closer).revisions.hold, 0);
+    goal_closer::wait_ended(&mut world, closer);
+    world.drain_cut();
     world.oracle_settle();
 }
 
@@ -587,6 +589,7 @@ fn a_clear_run_releases_the_closer_held_on_a_red() {
         first: Box::new([]),
         many: false,
     });
+    world.drain_cut();
     world.store.seed(Box::new([change_claims::finding_record(red)]), Box::new([]));
     world.restart_same();
     let goal = goal_closer::controlling_goal(&mut world, &goal);

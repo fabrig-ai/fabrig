@@ -12,6 +12,7 @@ const FRESH: u64 = 101;
 pub(super) fn full() -> Domain {
     let mut d = refusals::adopted_domain();
     fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
+    standing::without_standing_gate(&mut d, 5);
     for number in 1..=u64::from(env().limits.entries) {
         outputs(&mut d, Event::Enqueue { entry: refusals::entry(number) });
     }

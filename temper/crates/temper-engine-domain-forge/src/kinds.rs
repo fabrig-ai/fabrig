@@ -28,8 +28,7 @@ impl Domain {
                     None => None,
                 },
             };
-            let cleared = (item.kind == 4 || item.kind == 5) && (item.edit == Edit::Remove || item.edit == Edit::Reset);
-            let checked = if cleared { Ok(()) } else { settings::judge(&check, bounds) };
+            let checked = settings::judge(&check, bounds);
             let answer = match checked {
                 Err(refusal) => settings::Judged::Refuse(refusal),
                 Ok(()) => {
@@ -59,11 +58,7 @@ impl Domain {
         out: &mut Queue<Request>,
     ) {
         let mut before_follows = Map::uncapped();
-        let mut landing_projects = Set::with_capacity(u32::try_from(items.len()).expect("bounded settings items"));
         for item in items {
-            if (item.kind == 4 || item.kind == 5) && item.number == 1 {
-                landing_projects.insert(item.scope).expect("accepted projects");
-            }
             if item.kind == 12 {
                 before_follows
                     .insert(
@@ -76,8 +71,7 @@ impl Domain {
                     .expect("accepted follows");
             }
         }
-        let mut before = core::mem::replace(&mut self.held_rules, crate::domain::empty_rules(&env.limits));
-        core::mem::swap(&mut self.held_rules.file_projects, &mut before.file_projects);
+        let before = core::mem::replace(&mut self.held_rules.deployment, Box::new([]));
         for item in items {
             self.keep_setting(revision, proposal, item, out);
         }
@@ -85,9 +79,6 @@ impl Domain {
             self.drop_proposal_settings(proposal, out);
         }
         self.rebuild_settings();
-        for &project in &landing_projects {
-            self.refresh_project_landing(env, project, crate::landing::LandingUpdate::Settings, out);
-        }
         for item in items {
             if item.kind == 13 {
                 out.push(Request::Marked { tasks: Box::new([crate::follows_subject(item.scope)]) });
@@ -103,14 +94,9 @@ impl Domain {
             }
         }
         let mut changed = Set::with_capacity(self.repositories.capacity());
-        for (_, repository) in &self.repositories {
-            let project = repository.project;
-            if !changed.contains(&project)
-                && (before.deployment != self.held_rules.deployment
-                    || (self.file_rules(project).is_none()
-                        && held_for_project(&before, project) != held_for_project(&self.held_rules, project)))
-            {
-                changed.insert(project).expect("one project per repository");
+        if before != self.held_rules.deployment {
+            for (_, repository) in &self.repositories {
+                changed.insert(repository.project).expect("one project per repository");
             }
         }
         self.step_rule_changes(env, &changed, None, out);
@@ -190,10 +176,14 @@ impl Domain {
 
     fn keep_setting(&mut self, revision: u64, proposal: Option<u64>, item: &settings::Asked, out: &mut Queue<Request>) {
         let key = SettingKey { kind: item.kind, scope: item.scope, number: item.number, slot: SettingSlot::Change };
-        let before = match self.setting_rows.get(&key) {
-            Some(Edit::Set(value)) => Some(value),
-            Some(Edit::Remove | Edit::Reset) => None,
-            None => self.setting_default(item.kind, item.scope, item.number),
+        let before = if settings::retired_refusal(item.kind).is_some() {
+            None
+        } else {
+            match self.setting_rows.get(&key) {
+                Some(Edit::Set(value)) => Some(value),
+                Some(Edit::Remove | Edit::Reset) => None,
+                None => self.setting_default(item.kind, item.scope, item.number),
+            }
         };
         if let Some(value) = before {
             let edit = Edit::Set(value.clone());
@@ -236,6 +226,10 @@ impl Domain {
         for item in items {
             let edit = match item.edit {
                 RestoredEdit::Set { revision } => {
+                    if let Some(why) = settings::retired_refusal(item.kind) {
+                        judged.push(settings::Judged::Refuse(why)).expect("one judgement per item");
+                        continue;
+                    }
                     let key = SettingKey {
                         kind: item.kind,
                         scope: item.scope,
@@ -275,8 +269,7 @@ impl Domain {
                     None => None,
                 },
             };
-            let cleared = (item.kind == 4 || item.kind == 5) && (edit == Edit::Remove || edit == Edit::Reset);
-            let checked = if cleared { Ok(()) } else { settings::judge(&check, bounds) };
+            let checked = settings::judge(&check, bounds);
             let answer = match checked {
                 Err(why) => settings::Judged::Refuse(why),
                 Ok(()) => {
@@ -333,7 +326,7 @@ impl Domain {
     pub fn give_settings_defaults(&mut self, stock: Box<[settings::Stock]>) -> Box<[settings::DefaultState]> {
         let mut states = List::uncapped();
         for item in &stock {
-            if item.kind == 2 && item.scope == 0 {
+            if settings::retired_refusal(item.kind).is_some() {
                 continue;
             }
             let key =
@@ -384,15 +377,13 @@ impl Domain {
         })));
     }
 
-    /// The stored defaults the stock last given no longer holds, kind 2's
-    /// every-project entries (scope 0) left out as `give_settings_defaults`
-    /// leaves them out (temper/docs/design/protocol/configuration/stock.md).
+    /// The stored defaults no longer supplied, except retired rows which stay stored.
     #[must_use]
     pub fn dropped_settings_defaults(&self) -> Box<[(u32, u32, u32)]> {
         let mut dropped = List::with_capacity(self.setting_rows.capacity());
         for (key, _) in &self.setting_rows {
             if key.slot == SettingSlot::Default
-                && !(key.kind == 2 && key.scope == 0)
+                && settings::retired_refusal(key.kind).is_none()
                 && self.setting_default(key.kind, key.scope, key.number).is_none()
             {
                 dropped.push((key.kind, key.scope, key.number)).expect("one name per stored default");
@@ -405,7 +396,7 @@ impl Domain {
     pub fn remember_settings_defaults(&mut self, revision: u64, out: &mut Queue<Request>) {
         let mut replaced = List::uncapped();
         for (key, edit) in &self.setting_rows {
-            if key.slot != SettingSlot::Default {
+            if key.slot != SettingSlot::Default || settings::retired_refusal(key.kind).is_some() {
                 continue;
             }
             let change = SettingKey { slot: SettingSlot::Change, ..*key };
@@ -427,6 +418,9 @@ impl Domain {
         let mut saves = List::with_capacity(self.setting_rows.capacity());
         if let Some(stock) = &self.setting_stock {
             for item in stock {
+                if settings::retired_refusal(item.kind).is_some() {
+                    continue;
+                }
                 let key =
                     SettingKey { kind: item.kind, scope: item.scope, number: item.number, slot: SettingSlot::Default };
                 let edit = Edit::Set(item.value.clone());
@@ -437,7 +431,10 @@ impl Domain {
         }
         let mut erases = List::with_capacity(self.setting_rows.capacity());
         for (key, _) in &self.setting_rows {
-            if key.slot == SettingSlot::Default && self.setting_default(key.kind, key.scope, key.number).is_none() {
+            if key.slot == SettingSlot::Default
+                && settings::retired_refusal(key.kind).is_none()
+                && self.setting_default(key.kind, key.scope, key.number).is_none()
+            {
                 erases.push(*key).expect("bounded default rows");
             }
         }
@@ -473,7 +470,6 @@ impl Domain {
             self.erase_setting(*key, out);
         }
         self.rebuild_settings();
-        self.held_rules.projects.remove(&project);
     }
 
     /// The current welcome, read without a restart (protocol/configuration/settings-kinds.md, 1).
@@ -488,7 +484,7 @@ impl Domain {
                     | Value::AgentFigures(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::CharterWords(_)
@@ -498,8 +494,8 @@ impl Domain {
                     | Value::Dependency(_)
                     | Value::ProjectAreas(_)
                     | Value::ProjectTriager(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_),
+                    | Value::Landing
+                    | Value::Gates,
                 ..
             }) => unreachable!("welcome setting type"),
         }
@@ -547,13 +543,13 @@ impl Domain {
                     | Value::Follow(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -576,14 +572,14 @@ impl Domain {
                     | Value::Follow(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::CharterWords(_)
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -654,15 +650,8 @@ impl Domain {
         }
     }
 
-    /// Given rules used when a project's hypothetical edit removes its own rule
-    /// (temper/docs/design/protocol/configuration/stock.md).
-    #[must_use]
-    pub fn every_project_rules(&self) -> &[settings::Held] {
-        &self.held_rules.every_project
-    }
-
     /// Every rule a merge into a repository of `project` meets: the deployment's,
-    /// then the home's file rules or the project's kind 2 rules by number.
+    /// then the home's file rules or the stock's rule 1.
     #[must_use]
     pub fn landing_rules(&self, project: u32) -> Box<[settings::Held]> {
         with_file_rules(&self.held_rules, project, self.file_rules(project))
@@ -682,7 +671,7 @@ impl Domain {
 
     #[must_use]
     pub fn setting(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
-        if kind == 7 || kind == 8 || kind == 10 {
+        if settings::retired_refusal(kind).is_some() {
             return None;
         }
         let key = SettingKey { kind, scope, number, slot: SettingSlot::Change };
@@ -691,7 +680,7 @@ impl Domain {
             Some(Edit::Remove | Edit::Reset) if kind == 20 || kind == 21 || kind == 22 => {
                 self.setting_default(kind, scope, number)
             }
-            Some(Edit::Remove | Edit::Reset) => self.every_project_default(kind, scope, number),
+            Some(Edit::Remove | Edit::Reset) => None,
             None => self.setting_default(kind, scope, number),
         }
     }
@@ -709,7 +698,7 @@ impl Domain {
     /// The caller verifies that the retained revision set this item.
     #[must_use]
     pub fn revision_setting(&self, kind: u32, scope: u32, number: u32, revision: u32) -> Option<&settings::SizedValue> {
-        if kind == 7 || kind == 8 || kind == 10 {
+        if settings::retired_refusal(kind).is_some() {
             return None;
         }
         let mut next = None;
@@ -745,7 +734,9 @@ impl Domain {
     pub fn proposal_settings(&self, proposal: u64) -> Box<[(SettingKey, Edit)]> {
         let mut items = List::with_capacity(self.setting_rows.capacity());
         for (key, edit) in &self.setting_rows {
-            if key.slot == SettingSlot::Proposal(proposal) {
+            if key.slot == SettingSlot::Proposal(proposal)
+                && (settings::retired_refusal(key.kind).is_none() || *edit == Edit::Remove || *edit == Edit::Reset)
+            {
                 items.push((*key, edit.clone())).expect("bounded proposal rows");
             }
         }
@@ -753,20 +744,9 @@ impl Domain {
     }
 
     fn setting_default(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
-        if kind == 6 || kind == 7 || kind == 8 || kind == 10 {
+        if settings::retired_refusal(kind).is_some() {
             return None;
         }
-        match self.scope_default(kind, scope, number) {
-            Some(value) => Some(value),
-            None => self.every_project_default(kind, scope, number),
-        }
-    }
-
-    fn every_project_default(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
-        if kind == 2 && scope != 0 { self.scope_default(2, 0, number) } else { None }
-    }
-
-    fn scope_default(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
         match &self.setting_stock {
             Some(stock) => {
                 for item in stock {
@@ -815,33 +795,17 @@ impl Domain {
             }
         }
         let mut deployment = List::uncapped();
-        let mut every_project = List::uncapped();
-        let mut projects = Map::<u32, List<settings::Held>>::with_capacity(self.held_rules.projects.capacity());
         for ((kind, scope, number), ()) in &keys {
-            let Some(value) = self.setting(*kind, *scope, *number) else { continue };
-            if let Value::Rule(rule) = &value.value {
-                let held = settings::Held { scope: *scope, number: *number, rule: rule.clone() };
-                match *kind {
-                    1 => deployment.push(held).expect("bounded deployment rules"),
-                    2 if *scope == 0 => every_project.push(held).expect("bounded given rules"),
-                    2 => {
-                        if !projects.contains_key(scope) {
-                            projects.insert(*scope, List::uncapped()).expect("project rules checked by jig fit");
-                        }
-                        projects.get_mut(scope).expect("project inserted").push(held).expect("bounded project rules");
-                    }
-                    _ => unreachable!("rule belongs to kind 1 or 2"),
-                }
+            if *kind == 1
+                && let Some(value) = self.setting(*kind, *scope, *number)
+                && let Value::Rule(rule) = &value.value
+            {
+                deployment
+                    .push(settings::Held { scope: *scope, number: *number, rule: rule.clone() })
+                    .expect("bounded deployment rules");
             }
         }
         self.held_rules.deployment = deployment.into_boxed();
-        self.held_rules.every_project = every_project.into_boxed();
-        self.held_rules.projects = Map::with_capacity(projects.capacity());
-        for _ in 0..projects.len() {
-            let project = *projects.first().expect("counted project").0;
-            let rules = projects.remove(&project).expect("counted project rules");
-            self.held_rules.projects.insert(project, rules.into_boxed()).expect("bounded project rules");
-        }
         self.held_charters = ForgeCharters { change: self.setting_charter(1), review: self.setting_charter(2) };
     }
 
@@ -854,14 +818,14 @@ impl Domain {
                     | Value::Follow(_)
                     | Value::Rule(_)
                     | Value::Goal(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::CharterWords(_)
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -874,42 +838,18 @@ impl Domain {
 }
 
 fn with_file_rules(held: &settings::HeldRules, project: u32, file: Option<&[settings::Held]>) -> Box<[settings::Held]> {
-    let Some(file) = file else { return held_for_project(held, project) };
     let mut result = List::uncapped();
     for rule in &held.deployment {
         result.push(rule.clone()).expect("bounded deployment rules");
     }
-    for rule in file {
-        result.push(rule.clone()).expect("bounded file rules");
-    }
-    result.into_boxed()
-}
-
-fn held_for_project(held: &settings::HeldRules, project: u32) -> Box<[settings::Held]> {
-    let mut result = List::uncapped();
-    for rule in &held.deployment {
-        result.push(rule.clone()).expect("bounded deployment rules");
-    }
-    let own_len = match held.projects.get(&project) {
-        Some(rules) => rules.len(),
-        None => 0,
-    };
-    let count = held.every_project.len().checked_add(own_len).expect("bounded held rules");
-    let mut rules = Map::with_capacity(u32::try_from(count).expect("bounded held rules"));
-    if project != 0 {
-        for rule in &held.every_project {
-            rules.insert(rule.number, (project, rule)).expect("bounded given rules");
+    if let Some(file) = file {
+        for rule in file {
+            result.push(rule.clone()).expect("bounded file rules");
         }
-        if let Some(own) = held.projects.get(&project) {
-            for rule in own {
-                rules.insert(rule.number, (rule.scope, rule)).expect("bounded project rules");
-            }
-        }
-    }
-    for (_, (scope, rule)) in &rules {
+    } else if project != 0 {
         result
-            .push(settings::Held { scope: *scope, number: rule.number, rule: rule.rule.clone() })
-            .expect("bounded held rules");
+            .push(settings::Held { scope: project, number: 1, rule: settings::stock_project_rule() })
+            .expect("stock rule 1");
     }
     result.into_boxed()
 }
@@ -922,15 +862,15 @@ fn value_state(value: Option<&settings::SizedValue>) -> (u32, Option<u32>) {
                 Value::Dependency(_)
                 | Value::Rule(_)
                 | Value::Goal(_)
-                | Value::Questions(_)
+                | Value::Questions
                 | Value::Follow(_)
                 | Value::Ways
                 | Value::CharterWords(_)
                 | Value::Classes(_)
                 | Value::ProjectAreas(_)
                 | Value::AgentFigures(_)
-                | Value::Landing(_)
-                | Value::Gates(_)
+                | Value::Landing
+                | Value::Gates
                 | Value::Limits(_)
                 | Value::Welcome(_)
                 | Value::ProjectTriager(_)

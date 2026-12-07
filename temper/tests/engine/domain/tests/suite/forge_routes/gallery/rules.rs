@@ -1,17 +1,15 @@
 //! The gallery's rules by path (temper/docs/design/protocol/way-gallery.md, 5).
-use super::{PROJECT, SETTINGS, assert_taken, gallery_world, project_setting};
+use super::{DOCS_FAST_LANE, PROJECT, REVIEW_RULE, assert_taken, gallery_world, project_file_rule};
 use crate::forge_routes::{
     Token, World, approval_identity, engine, forge_top, goal_closes, goal_landing, light_rules::change_row, people,
-    raw, reviews::producer_for, translate, ways,
+    raw, reviews::producer_for, temper_dir, translate, ways, work,
 };
 use engine::ways::Step;
-use forge_top::settings::{Kind, Value};
 use jig_domain_core::test_access;
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::{State, Status};
 use temper_protocol_ways::{Into, gallery, read_way, stock_ways};
 
-const DOCS_FAST_LANE: &[u8] = b"docs-fast-lane";
 const SENSITIVE_PATHS: &[u8] = b"sensitive-paths";
 const HAND_IT_OVER: &[u8] = b"change";
 const DOCS: &[u8] = b"docs/guide.md";
@@ -21,7 +19,6 @@ const WORKER: Token = Token::new(7);
 const FORGE: u16 = 1;
 const AUTHOR: u64 = 7;
 const OTHER_OWNER: u64 = 8;
-const REVIEW_RULE: u32 = 1;
 const FIRST_START: u8 = 102;
 const SECOND_START: u8 = 103;
 
@@ -70,7 +67,7 @@ fn assert_landing_path(world: &World, task: u64, party: u64, step: &Step, over: 
 #[test]
 fn docs_fast_lane_checks_only_the_source_change() {
     let mut world = working_world(DOCS_FAST_LANE);
-    assert!(matches!(project_setting(&world, Kind::ProjectRules, REVIEW_RULE), Value::Rule(rule) if !rule.ci));
+    assert!(!project_file_rule(&world).ci);
 
     let (docs, party) = start(&mut world, FIRST_START, b"org/repo at ");
     let (_, next) = produce(&mut world, docs, DOCS, raw::Check::Pending);
@@ -153,29 +150,6 @@ fn gallery_file(entry: &[u8], path: &[u8]) -> &'static [u8] {
         .text
 }
 
-fn decoded_setting(entry: &[u8], kind: Kind, number: u32) -> Value {
-    use jig_client::contract::{Setting, SettingEdit, SettingValue};
-    use temper_engine_smith::kinds::{Bounds, decode};
-    // The ctl decoder delegates to temper-settings-form, then exposes the
-    // application record. Decode that record to compare engine types.
-    let limits = temper_client_tools::limits::tools();
-    let items = temper_client_tools::jig::settings_file::decode(gallery_file(entry, SETTINGS), &limits)
-        .expect("gallery settings file");
-    let kind = kind.number();
-    let setting = Setting::Application { kind, scope: PROJECT, number };
-    let item = items.iter().find(|item| item.setting == setting).expect("gallery project setting");
-    let SettingEdit::Set(set) = &item.edit else { panic!("gallery sets {setting:?}") };
-    let SettingValue::Application(record) = &set.value else { panic!("application setting {setting:?}") };
-    let caps = wire::CEILINGS;
-    let bounds = Bounds {
-        segments: caps.landing_pattern_segments,
-        segment_bytes: caps.landing_pattern_segments_item,
-        gates: caps.landing_rule_gates,
-        approvals: caps.landing_rule_approvals,
-    };
-    decode(kind, record, &bounds).expect("typed project setting").value
-}
-
 #[test]
 fn path_gallery_copies_differ_from_stock_only_as_documented() {
     for name in [HAND_IT_OVER, b"milestone"] {
@@ -191,13 +165,31 @@ fn path_gallery_copies_differ_from_stock_only_as_documented() {
         assert_eq!(copy, expected, "{:?} omits only CI into base", stock.name);
     }
 
-    let stock = temper_engine_service_stock::stock::forge(&temper_engine_domain_world::forge_routes::box_limits());
-    let row = stock
-        .iter()
-        .find(|row| row.kind == Kind::ProjectRules.number() && row.number == REVIEW_RULE)
-        .expect("stock project review rule");
-    let Value::Rule(mut rule) = row.value.value.clone() else { panic!("stock project review rule") };
+    let mut stock = work::method_world(
+        temper_dir::before_adoption_as(
+            &forge_top::user_key(FORGE, AUTHOR),
+            forge_top::Mode::Connected,
+            None,
+            &[],
+            temper_engine_domain_forge_change::Way::Queue,
+            None,
+        ),
+        &[],
+    );
+    assert!(stock.root.forge().file_landing_rules(PROJECT).is_none());
+    let mut rule = stock
+        .root
+        .forge()
+        .landing_rules(PROJECT)
+        .into_iter()
+        .find(|held| (held.scope, held.number) == (PROJECT, REVIEW_RULE))
+        .expect("stock project review rule")
+        .rule;
     assert!(rule.ci);
+    stock.close();
+
+    let mut fast_lane = gallery_world(DOCS_FAST_LANE);
     rule.ci = false;
-    assert_eq!(decoded_setting(DOCS_FAST_LANE, Kind::ProjectRules, REVIEW_RULE), Value::Rule(rule));
+    assert_eq!(project_file_rule(&fast_lane), &rule);
+    fast_lane.close();
 }

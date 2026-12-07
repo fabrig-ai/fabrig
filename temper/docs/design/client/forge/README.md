@@ -215,7 +215,7 @@ section 2, steps 6 and 7):
 
 - **Its result,** a connector's result (jig's
   `client/domain/objects.md`, section 8), given at cleared, or at
-  landed where its project's kind 4 says `wait: landed`
+  landed where its project's `[landing]` says `wait = "landed"`
   (`../../domain/after-landing.md`, section 6): landed, with its pull
   request's number and title, its merge commit (through GitHub's merge
   queue, the commit its group landed), and the address of each on the

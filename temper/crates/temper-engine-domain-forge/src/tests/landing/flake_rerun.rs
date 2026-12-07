@@ -41,23 +41,17 @@ fn gate_with_report(report: Option<GateReport>) -> (Domain, ReceiptKey, api::Run
     (d, key, run)
 }
 fn gate_with_flakes(flakes: crate::settings::Flakes) -> (Domain, ReceiptKey, api::Run) {
-    use crate::settings::{Edit, ProjectGates, ProjectLanding, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
     let (mut d, key, run) = reporting_gate(Format::Lines);
-    let (by, gates, ..) = d.landing.projects.get(&key.project).unwrap();
-    let landing = ProjectLanding { by: *by, flakes: Some(flakes), ..ProjectLanding::default() };
-    let gates = ProjectGates { repositories: gates.clone() };
-    for (kind, value) in [(4, Value::Landing(landing)), (5, Value::Gates(gates))] {
-        outputs(
-            &mut d,
-            Event::Restore {
-                record: Stored::Setting(SettingRow {
-                    key: SettingKey { kind, scope: key.project, number: 1, slot: SettingSlot::Change },
-                    edit: Edit::Set(SizedValue { size: 0, value }),
-                }),
-            },
-        );
-    }
-    d.restore_landing_settings(&mut Queue::uncapped());
+    let body = match flakes {
+        crate::settings::Flakes::Never => Box::from(b"[landing]\nby = 'turn'\nflakes = 'none'\n".as_slice()),
+        crate::settings::Flakes::Rerun(n) => {
+            std::format!("[landing]\nby = 'turn'\nflakes = {{ rerun = {n} }}\n").into_bytes().into_boxed_slice()
+        }
+    };
+    outputs(&mut d, Event::Restore { record: ci_start::project_file::home_file(&body) });
+    // Keep the focused gate run set up by reporting_gate; the home file supplies the flake policy.
+    let file = temper_protocol_temper_dir::read_landing_file(&body).expect("valid landing file");
+    d.landing.settings.insert(key.project, file.landing).expect("one project");
     seed_flake(&mut d);
     begin_reporting_gate(&mut d, 91);
     (d, key, run)

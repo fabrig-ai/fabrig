@@ -876,7 +876,7 @@ fn report_with_two_flakes() -> crate::wire::CheckResults {
 }
 #[test]
 fn a_project_without_flakes_keeps_red_bookkeeping_but_skips_findings() {
-    use forge::settings::{Edit, Flakes, ProjectLanding, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
+    use temper_engine_step_kit::project_kinds::{CI_COMMIT, home_revision};
     let (mut domain, env) = fixture(b"temper/8/g7");
     let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     let previous = domain
@@ -899,17 +899,18 @@ fn a_project_without_flakes_keeps_red_bookkeeping_but_skips_findings() {
         .unwrap();
     let forge::CheckFlake::Filed(previous) = previous else { panic!("seed finding") };
     domain.forge.commit_finding(&env.limits.forge, previous, &mut Queue::uncapped());
-    restore_forge(
-        &mut domain,
-        &env,
-        forge::Stored::Setting(SettingRow {
-            key: SettingKey { kind: 4, scope: project, number: 1, slot: SettingSlot::Change },
-            edit: Edit::Set(SizedValue {
-                size: 0,
-                value: Value::Landing(ProjectLanding { flakes: Some(Flakes::Never), ..ProjectLanding::default() }),
-            }),
-        }),
+    let mut repository = adopted(1);
+    repository.project = project;
+    repository.home = true;
+    let mut revision = home_revision(
+        forge::ChecksRevision { number: 1, commit: CI_COMMIT },
+        b".temper/landing.toml",
+        b"format = 1\n[landing]\nflakes = 'none'\n",
     );
+    revision.project = project;
+    revision.home = repository.provider;
+    restore_forge(&mut domain, &env, forge::Stored::Repository(repository));
+    restore_forge(&mut domain, &env, forge::Stored::DotTemperRevision(revision));
     forge::step(
         &mut domain.forge,
         &env.with(env.limits.forge),

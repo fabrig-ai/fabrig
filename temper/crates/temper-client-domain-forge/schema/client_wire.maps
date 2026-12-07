@@ -92,6 +92,3 @@ enum ForgeReason = f::Reason
 record Reached = f::family::Reached
 record Page = f::family::Page { rows slice }
 enum Outcome by hand
-enum QuestionsRoute = f::ways::Route
-# The entry frames the route as a one-field record.
-record ProjectQuestions by hand

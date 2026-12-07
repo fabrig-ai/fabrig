@@ -1314,15 +1314,25 @@ pub(super) fn write_landing_settings(directory: &Path, bytes: &[u8]) {
     super::write_private(&directory.join("native-landing-settings.json"), bytes);
 }
 
-/// Replace seeded project 1's review rule and select this fixture's producer charter.
-/// temper/docs/design/protocol/configuration/stock.md and temper/docs/design/protocol/configuration/settings.md, 4–5.
+/// Select the fixture's producer charter; the home file holds its no-review rule.
 #[must_use]
 pub fn producer_landing_settings_bytes(producer: u64) -> Vec<u8> {
-    let value = serde_json::json!({"items":[
-        {"setting":{"kind":"landing-rule","project":1,"number":1},"set":{
-            "pattern":{"segments":["6272616e6368"],"last":{"open":""}},
-            "enforce":true,"ci":true,"up_to_date":true,"gates":[],"approvals":[]}},
-        {"setting":{"kind":"forge-charter","number":1},"set":producer}
-    ]});
-    serde_json::to_vec(&value).expect("native landing settings")
+    let value = serde_json::json!({"items":[{"setting":{"kind":"forge-charter","number":1},"set":producer}]});
+    serde_json::to_vec(&value).expect("native producer settings")
+}
+
+/// The fixture's home rule replaces stock review but keeps CI and freshness.
+/// Turn stories also use the gate named in the repository's `.temper/ci.toml`.
+#[must_use]
+pub fn no_review_landing(turn_batch: Option<u16>) -> String {
+    let mut file = String::from(
+        "format = 1\n\n[[rules]]\npattern = { segments = [\"branch\"], last = \"open\", value = \"\" }\n\
+         enforce = true\nci = true\nup_to_date = true\n",
+    );
+    if let Some(batch) = turn_batch {
+        use std::fmt::Write;
+        writeln!(file, "gates = [{{ number = 1, blocking = true, freshness = \"clean\" }}]\n\n[landing]\nby = \"turn\"\nbatch = {batch}")
+            .expect("writing a String");
+    }
+    file
 }

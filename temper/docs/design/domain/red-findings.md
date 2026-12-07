@@ -1,7 +1,7 @@
 # Red findings
 
 Provisional, 2026-11-19, from `../draft/after-landing-repairs.md`,
-sections 4 to 6. Under kind 4's `wait: landed` (`after-landing.md`,
+sections 4 to 6. Under `[landing]`'s `wait: landed` (`after-landing.md`,
 section 6), every red of a tier following its repository's landing
 branch or a named branch is a finding (`findings.md`) blamed on the
 landing, and so the goal, that caused it, and kept until a run passes
@@ -42,7 +42,7 @@ What waits is section 12.
 
 - **When:** at each judged run of a landing tier (one following its
   repository's landing branch or a named branch, `after-landing-runs.md`,
-  section 1) whose project's kind 4 says `wait: landed`, in the step
+  section 1) whose project's `[landing]` says `wait: landed`, in the step
   that keeps the verdict, the root filing in that decision. A dispatched
   run and a tip judged by its receipt alike. The run's failed jobs'
   logs are read first, as a red's news reads them (`after-landing.md`,

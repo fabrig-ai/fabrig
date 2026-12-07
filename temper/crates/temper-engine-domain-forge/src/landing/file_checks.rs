@@ -19,15 +19,6 @@ pub(super) enum StartFile {
     NotTaken { revision: ChecksRevision, refusal: DotTemperRefusal },
 }
 
-impl StartFile {
-    pub(super) fn is_taken(&self) -> bool {
-        match self {
-            Self::Taken(_) => true,
-            Self::NotTaken { .. } => false,
-        }
-    }
-}
-
 pub(super) fn read(
     d: &Domain,
     repository: Repository,

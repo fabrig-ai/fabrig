@@ -36,7 +36,7 @@ const TRAIN_MEMBER: &str = "\n[tasks.train-member]\nexecutor = 'change'\ninto = 
 const TRAIN_START: &str = "headline = 'Train'\nstart = 'train'\n[tasks.train]\nexecutor = { agent = 'goal' }\ntracked = true\ndelegates = { train-member = {} }\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
 const METHOD_FILES: u32 = 6;
 
-fn adopt_with_ways(mut world: World) -> World {
+fn adopt_with_ways(mut world: World, extra_repositories: bool) -> World {
     world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(2048);
     // The branch-holding goals use stock edges. A train's changes share the
     // repository's landing branch, whether its coordinator was gathered or not.
@@ -57,7 +57,17 @@ fn adopt_with_ways(mut world: World) -> World {
             (b".temper/charters/implementer.md", b"+++\nsettings = 'implementer'\n+++\nProduce the drawn changes.\n"),
         ],
     );
-    crate::starting::adopted(world)
+    world.declare_settings_kinds();
+    if extra_repositories {
+        world.sign_in();
+        world.until(crate::forge_routes::Until::ForgeReplies);
+        // Complete the extra adoptions before the home's method observer starts.
+        for index in 1..world.env.limits.forge.repositories {
+            adopt_bound_repository(&mut world, index);
+        }
+        world.adopted.clear();
+    }
+    crate::starting::adopted_with_kinds(world)
 }
 
 const CHANNEL: Token = Token::new(7);
@@ -74,14 +84,11 @@ pub struct Run {
     pub left: Vec<temper_workload::outcome::Left>,
 }
 
-/// Adopt writable repositories during the bounds workload's setup and sample their durable table.
-fn fill_repository_revisions(world: &mut World) -> Result<(), String> {
+/// Sample the durable table of repositories adopted during the bounds workload's setup.
+fn sample_repository_revisions(world: &mut World) -> Result<(), String> {
     use skein_world::inspect::{Entry, Inspection, Release, Table};
     let capacity = world.env.limits.forge.repositories;
     world.until(crate::forge_routes::Until::ForgeReplies);
-    for index in 1..capacity {
-        adopt_bound_repository(world, index);
-    }
     let entries = world
         .store
         .rows
@@ -1285,6 +1292,26 @@ fn shared_dependency(goal: &temper_workload::draw::Goal) -> Option<&str> {
     goal.changes.iter().all(|change| change.after.as_slice() == [dependency.as_str()]).then_some(dependency)
 }
 
+fn fixture_branches(workload: &Workload) -> u32 {
+    // Each change can keep its own head and two prepared prefixes; each goal can
+    // keep its branch and closer's prefix. Main and the verification branch are separate.
+    u32::try_from(workload.goals.iter().map(|goal| 3 * goal.changes.len() + 2).sum::<usize>() + 2)
+        .expect("bounded workload branches")
+}
+
+fn fixture_commits(workload: &Workload) -> u32 {
+    u32::try_from(
+        workload
+            .goals
+            .iter()
+            .map(|goal| 1 + goal.changes.iter().map(|change| 2 * change.files.len() + 2).sum::<usize>())
+            .sum::<usize>()
+            * 3,
+    )
+    .expect("bounded commits")
+        + METHOD_FILES
+}
+
 fn setup(
     streams: Streams,
     workload: &Workload,
@@ -1325,6 +1352,7 @@ fn setup(
         StoryLimits {
             scheduling_seed: Some(streams.seed_of(Stream::Scheduling, "engine")),
             forge_peer_repositories: bounds.filter(|story| story.revisions).map(|_| limits.forge.repositories),
+            forge_branches: Some(fixture_branches(workload)),
             // Each input file, its repair and its prepared prefix; goal landings add two commits apiece.
             forge_files: Some(
                 u32::try_from(
@@ -1338,18 +1366,7 @@ fn setup(
                 .expect("small workload")
                     + METHOD_FILES,
             ),
-            forge_commits: Some(
-                u32::try_from(
-                    workload
-                        .goals
-                        .iter()
-                        .map(|goal| 1 + goal.changes.iter().map(|change| 2 * change.files.len() + 2).sum::<usize>())
-                        .sum::<usize>()
-                        * 3,
-                )
-                .expect("bounded commits")
-                    + METHOD_FILES,
-            ),
+            forge_commits: Some(fixture_commits(workload)),
             batch: workload
                 .goals
                 .iter()
@@ -1388,9 +1405,10 @@ fn setup(
         world.workload_deadlines = Some(crate::outcome::Deadlines::default());
         world.inject_restarts(injector);
     }
-    world = adopt_with_ways(world);
-    if bounds.is_some_and(|story| story.revisions) {
-        fill_repository_revisions(&mut world)?;
+    let revisions = bounds.is_some_and(|story| story.revisions);
+    world = adopt_with_ways(world, revisions);
+    if revisions {
+        sample_repository_revisions(&mut world)?;
     }
     Ok(world)
 }

@@ -24,8 +24,10 @@ that document's, and the file's names that moved are `file.md`, 3.3's.
   (`../documentation.md`, section 8).
 - **What moved to the store or to set-up** is designed where it lives:
   the welcome, a setting (section 4); a forge's place, chosen when it's
-  set up (section 5); a project's landing, temper's kinds 4 and 5
-  (`../../domain/landing-settings.md`, 1.1), with the operator's hold that
+  set up (section 5); a project's landing, its home's
+  `.temper/landing.toml` and its repositories' `.temper/ci.toml`
+  (`../../domain/landing-settings.md`, 1.4 and 1.5), once temper's kinds
+  4 and 5, with the operator's hold that
   lets a deployment set them before anything lands
   (`../../domain/landing-settings.md`, 1.3); the engine's limits and
   its memory budget, two kinds of settings (`limit-settings.md`). A
@@ -92,7 +94,7 @@ at most 120 bytes:
 | `workers[i].programs` | `moved: temper fixes the login checks' interval` |
 | `application.workers` | `moved: a worker's workspaces are the data directory's; its git is found on PATH` |
 | `application.welcome` | `moved: the welcome is a setting; change it with temper ctl settings` |
-| `application.landing` | `moved: a project's landing is settings, project-landing and project-gates; set them with temper ctl settings apply` |
+| `application.landing` | `moved: change a project's home .temper/landing.toml and each repository's .temper/ci.toml by a landing` |
 | `application.machine` | `moved: a forge's place is chosen when it's set up, and kept with the forge` |
 | `engine.limits` (engine and standalone) | `moved: jig's limits are the setting limits; ask temper, or use temper ctl settings apply` |
 | `engine.memory_bytes` (engine and standalone) | `moved: the root's budget is transcript_memory, in the setting temper-limits` |

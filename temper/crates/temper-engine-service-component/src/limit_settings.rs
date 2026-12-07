@@ -737,12 +737,12 @@ fn temper_list(
     match value {
         settings::Value::Limits(items) => Some(items),
         settings::Value::AgentFigures(_)
-        | settings::Value::Landing(_)
-        | settings::Value::Gates(_)
+        | settings::Value::Landing
+        | settings::Value::Gates
         | settings::Value::Welcome(_)
         | settings::Value::Rule(_)
         | settings::Value::Charter(_)
-        | settings::Value::Questions(_)
+        | settings::Value::Questions
         | settings::Value::Ways
         | settings::Value::Classes(_)
         | settings::Value::CharterWords(_)

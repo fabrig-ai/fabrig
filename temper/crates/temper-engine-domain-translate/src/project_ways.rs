@@ -27,7 +27,7 @@ pub fn inputs(
     forge: &forge::Domain,
     project: u32,
     kind: jig_domain_core_vocabulary::people::Kind,
-    items: &[ways::Item],
+    _items: &[ways::Item],
     repository: Option<&forge::Repository>,
     branch: Option<&[u8]>,
 ) -> ways::Inputs {
@@ -49,8 +49,7 @@ pub fn inputs(
         Some(repository) => Some(repository_inputs(forge, project, repository, other)),
         None => None,
     };
-    let held = forge.landing_rules(project);
-    let rules = ways::laid(&held, forge.every_project_rules(), project, items);
+    let rules = forge.landing_rules(project);
     let charters = forge.charters();
     let mut by_number = Map::uncapped();
     for role in &facts.policy.roles {
@@ -456,25 +455,13 @@ pub(crate) fn landing_combine(method: temper_protocol_ways::Combine) -> forge::L
     }
 }
 
-/// Report the same methods that a new prepare request would take from the file.
-#[must_use]
-pub fn held_combine(forge: &forge::Domain, project: u32) -> Option<Box<ways::HeldCombine>> {
-    let (home, revision, combine) = file_combine(forge, project)?;
-    Some(Box::new(ways::HeldCombine {
-        home: repository_file_name(home),
-        revision,
-        main: landing_combine(combine.main),
-        other: landing_combine(combine.other),
-    }))
-}
-
 /// The inventory name as the client file-source records carry it.
 #[must_use]
 pub fn repository_file_name(repository: &forge::Repository) -> Box<[u8]> {
     text(&forge::routing::repository_name(repository), 256)
 }
 
-/// File sources shared by the ways panel and current landing and gates reads
+/// Repository CI file sources for the ways panel
 /// (temper/docs/design/domain/landing-settings.md, 1.4).
 #[must_use]
 pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::RepositoryFile]> {

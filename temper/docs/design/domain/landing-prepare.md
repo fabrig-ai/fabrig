@@ -73,7 +73,7 @@ The default, for a project with no prepare command:
   onto the prefix below in landing order by its own `combine` where its
   share names one (`landing-share.md`, 4), else by the train's `combine`,
   the project's (`landing-share.md`, 4: its home's `[defaults] combine`,
-  else kind 4's, `landing-settings.md`, 1.1). Once all
+  else the stock's, `landing-settings.md`, 1.5). Once all
   are combined, it pushes each prefix to its member's branch, expecting
   it new, lowest first. temper's prepare runs no project command. The
   two ways use `../protocol/tooling.md`, 4's messages:

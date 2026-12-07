@@ -414,7 +414,7 @@ fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
         }
     }
     // Each row varies a role source or the words the forge holds for it.
-    for (review, duplicate, missing, questions_up, words, names) in [
+    for (review, duplicate, missing, stored_questions, words, names) in [
         (false, false, false, false, RoleWords::Stock, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
         (
             true,
@@ -430,7 +430,7 @@ fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
         (false, false, false, false, RoleWords::Changed, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
         (false, false, false, false, RoleWords::Removed, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
     ] {
-        let (mut domain, env) = roles_fixture(review, duplicate, missing, questions_up, words);
+        let (mut domain, env) = roles_fixture(review, duplicate, missing, stored_questions, words);
         let mut expected = None;
         for address in [b"roles".as_slice(), b"ROLES", b"roles @revision 3", b"roles extra"] {
             let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -461,13 +461,13 @@ fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
             assert_eq!(
                 roles.len(),
                 names.len(),
-                "review {review}, duplicate {duplicate}, missing {missing}, questions_up {questions_up}"
+                "review {review}, duplicate {duplicate}, missing {missing}, stored_questions {stored_questions}"
             );
             for ((number, card), name) in roles.iter().zip(names) {
                 assert_eq!(
                     card.name.as_ref(),
                     name.as_bytes(),
-                    "review {review}, duplicate {duplicate}, missing {missing}, questions_up {questions_up}"
+                    "review {review}, duplicate {duplicate}, missing {missing}, stored_questions {stored_questions}"
                 );
                 let who = match card.name.as_ref() {
                     b"Chat" => "For each chat",
@@ -529,70 +529,45 @@ fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
     }
 }
 
-#[test]
-fn committed_rules_and_item_overlays_feed_the_same_inputs() {
-    use jig_domain_core::settings::application;
-    const RULE_BYTES: u32 = 32;
-    let (mut domain, env) = fixture();
-    let rule = settings::LandingRule {
-        sets: Box::new([]),
-        pattern: forge::GatePattern {
-            segments: Box::new([b"branch".as_slice().into()]),
-            last: forge::GateLast::Open(Box::new([])),
-        },
-        enforce: true,
-        ci: false,
-        up_to_date: false,
-        gates: Box::new([]),
-        approvals: Box::new([]),
-    };
-    // The root passes typed items to the forge at this committing ask.
-    domain.kinds = Box::new([crate::KindValue {
-        kind: 2,
-        scope: PROJECT,
-        number: 1,
-        value: settings::SizedValue { size: RULE_BYTES, value: settings::Value::Rule(rule.clone()) },
-    }]);
-    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    super::super::kinds::ask(
-        &mut domain,
-        &env,
-        &mut decision,
-        jig_domain_contract::settings::Ask::Keep {
-            facts: Box::new(jig_domain_contract::settings::Facts::rules_only(
-                1,
-                resume_fixture::config(7).core.defaults.rules,
-            )),
-            revision: 2,
-            proposal: None,
-            items: Box::new([application::Item {
-                kind: 2,
-                scope: PROJECT,
-                number: 1,
-                edit: application::Edit::Set(Box::new([])),
-            }]),
-        },
+const LIGHT_RULE_FILE: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'open', value = '' }\nenforce = true\nci = false\nup_to_date = false\n";
+
+fn take_landing_file(domain: &mut Domain, env: &Env<Limits>, body: &[u8]) {
+    use temper_engine_step_kit::project_kinds::home_revision;
+    domain.forge.restore_begin(env.wall);
+    let mut home = repository(PROJECT, true, 2, b"home");
+    home.landing = b"main".as_slice().into();
+    let mut revision =
+        home_revision(forge::ChecksRevision { number: 1, commit: [18; 32] }, b".temper/landing.toml", body);
+    revision.method = false;
+    revision.home = home.provider;
+    revision.project = PROJECT;
+    let clock = env.with(env.limits.forge);
+    let mut out = Queue::uncapped();
+    for record in [forge::Stored::Repository(home), forge::Stored::DotTemperRevision(revision)] {
+        forge::step(&mut domain.forge, &clock, forge::Event::Restore { record }, &mut out);
+    }
+    forge::step(
+        &mut domain.forge,
+        &clock,
+        forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
+        &mut out,
     );
-    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
+}
+
+#[test]
+fn a_home_rule_feeds_inputs_without_a_settings_overlay() {
+    let (mut domain, env) = fixture();
+    take_landing_file(&mut domain, &env, LIGHT_RULE_FILE);
     let got = read_inputs(&mut domain, &env, PROJECT, READER, &[], None, None);
-    assert_eq!(got.rules.as_ref(), [settings::Held { scope: PROJECT, number: 1, rule: rule.clone() }]);
-    let mut laid = rule.clone();
-    laid.ci = true;
-    let item =
-        ways::Item { kind: 2, scope: PROJECT, number: 1, edit: ways::Edit::Set(settings::Value::Rule(laid.clone())) };
-    let got = read_inputs(&mut domain, &env, PROJECT, READER, &[item], None, None);
-    assert_eq!(got.rules.as_ref(), [settings::Held { scope: PROJECT, number: 1, rule: laid }]);
-    let mut stock = rule;
-    stock.up_to_date = true;
-    domain.forge.give_settings_defaults(Box::new([settings::Stock {
-        kind: 2,
-        scope: 0,
-        number: 1,
-        value: settings::SizedValue { size: RULE_BYTES, value: settings::Value::Rule(stock.clone()) },
-    }]));
-    let item = ways::Item { kind: 2, scope: PROJECT, number: 1, edit: ways::Edit::Remove };
-    let got = read_inputs(&mut domain, &env, PROJECT, READER, &[item], None, None);
-    assert_eq!(got.rules.as_ref(), [settings::Held { scope: PROJECT, number: 1, rule: stock }]);
+    let [held] = got.rules.as_ref() else { panic!("one project rule: {:?}", got.rules) };
+    assert_eq!((held.scope, held.number), (PROJECT, 1));
+    assert!(held.rule.enforce && !held.rule.ci && !held.rule.up_to_date);
+    let mut other = held.rule.clone();
+    other.ci = true;
+    for edit in [ways::Edit::Set(settings::Value::Rule(other)), ways::Edit::Remove] {
+        let item = ways::Item { kind: 2, scope: PROJECT, number: 1, edit };
+        assert_eq!(read_inputs(&mut domain, &env, PROJECT, READER, &[item], None, None).rules, got.rules);
+    }
     assert!(read_ways(&mut domain, &env, PROJECT.checked_add(1).unwrap(), READER).is_none());
 }
 
@@ -629,7 +604,7 @@ fn roles_fixture(
     review: bool,
     duplicate: bool,
     missing: bool,
-    questions_up: bool,
+    stored_questions: bool,
     words: RoleWords,
 ) -> (Domain, Env<Limits>) {
     let mut config = resume_fixture::config(7);
@@ -685,53 +660,20 @@ fn roles_fixture(
     ];
     let (mut domain, env) = resume_fixture::root_with_records(config, &limits, &records);
     let mut defaults = List::uncapped();
-    for (kind, number, value) in [
-        (3, 1, settings::Value::Charter(3)),
-        (3, 2, settings::Value::Charter(if duplicate { 3 } else { 4 })),
-        (
-            6,
-            1,
-            settings::Value::Questions(if questions_up {
-                temper_engine_domain_forge_change::Route::Up
-            } else {
-                temper_engine_domain_forge_change::Route::None
-            }),
-        ),
-    ] {
+    for (kind, number, value) in
+        [(3, 1, settings::Value::Charter(3)), (3, 2, settings::Value::Charter(if duplicate { 3 } else { 4 }))]
+    {
         defaults
-            .push(settings::Stock {
-                kind,
-                scope: if kind == 3 { 0 } else { PROJECT },
-                number,
-                value: settings::SizedValue { size: 32, value },
-            })
+            .push(settings::Stock { kind, scope: 0, number, value: settings::SizedValue { size: 32, value } })
             .unwrap();
     }
-    if review {
+    if stored_questions {
         defaults
             .push(settings::Stock {
-                kind: 2,
-                scope: 0,
+                kind: 6,
+                scope: PROJECT,
                 number: 1,
-                value: settings::SizedValue {
-                    size: 32,
-                    value: settings::Value::Rule(settings::LandingRule {
-                        sets: Box::new([]),
-                        pattern: forge::GatePattern {
-                            segments: Box::new([b"branch".as_slice().into()]),
-                            last: forge::GateLast::Open(Box::new([])),
-                        },
-                        enforce: true,
-                        ci: false,
-                        up_to_date: false,
-                        gates: Box::new([settings::RuleGate {
-                            number: 2,
-                            blocking: true,
-                            freshness: forge::JudgeFreshness::Clean,
-                        }]),
-                        approvals: Box::new([]),
-                    }),
-                },
+                value: settings::SizedValue { size: 1, value: settings::Value::Questions },
             })
             .unwrap();
     }
@@ -741,11 +683,15 @@ fn roles_fixture(
             scope: 0,
             number: 1,
             value: settings::SizedValue {
-                size: 128,
+                size: 32,
                 value: settings::Value::CharterWords(b"talks with you and asks for the changes".as_slice().into()),
             },
         })
-        .unwrap();
+        .expect("stock chat words");
+    let gates =
+        if review { b"gates = [{ number = 2, blocking = true, freshness = 'clean' }]\n".as_slice() } else { b"" };
+    let body = skein_lib::bytes::concat(&[LIGHT_RULE_FILE, gates]);
+    take_landing_file(&mut domain, &env, &body);
     domain.forge.give_settings_defaults(defaults.into_boxed());
     let edit = match words {
         RoleWords::Stock => None,
@@ -815,6 +761,7 @@ fn legacy_sets_do_not_condition_the_document_or_rule_card() {
             })
             .into(),
     );
+    take_landing_file(&mut domain, &env, b"[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'main' }\nenforce = true\nci = false\nup_to_date = false\napprovals = [{ role = 0, people = 1, freshness = 'clean' }]\n");
     let got = read_inputs(&mut domain, &env, PROJECT, READER, &[], None, None);
     assert!(got.sets.is_empty());
     assert_eq!(got.roles.first().unwrap().holders, 1, "a service holds none");

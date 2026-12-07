@@ -1,5 +1,5 @@
 //! The forge world's ledger and streams (temper/docs/design/testing/fakes.md, 2).
-use super::{LIMITS, REPO, World, forge, raw};
+use super::{InitialHome, LIMITS, REPO, World, forge, raw};
 use crate::translate;
 use skein_world::{
     faults::{FaultLedger, Injection, Kind, Struck},
@@ -25,7 +25,7 @@ impl World {
             LIMITS.landing_members,
             None,
             Some(streams),
-            None,
+            InitialHome::default(),
         )
     }
 
@@ -59,7 +59,7 @@ impl World {
             4,
             None,
             Some(streams),
-            checks,
+            InitialHome { head_checks: checks, ..InitialHome::default() },
         )
     }
 
@@ -82,18 +82,21 @@ impl World {
             4,
             None,
             Some(streams),
-            Some(raw::Checks {
-                sequence: None,
-                head_pace: Box::new([]),
-                contexts: Box::new([b"build".as_slice().into()]),
-                cues: Box::new([]),
-                latency_min: skein_lib::Duration::ZERO,
-                latency_max: skein_lib::Duration::ZERO,
-                silent: 0,
-                passes: 1000,
-                reruns: 0,
-                cue: Some(raw::Cue::Declared { path: b"ci".as_slice().into() }),
-            }),
+            InitialHome {
+                head_checks: Some(raw::Checks {
+                    sequence: None,
+                    head_pace: Box::new([]),
+                    contexts: Box::new([b"build".as_slice().into()]),
+                    cues: Box::new([]),
+                    latency_min: skein_lib::Duration::ZERO,
+                    latency_max: skein_lib::Duration::ZERO,
+                    silent: 0,
+                    passes: 1000,
+                    reruns: 0,
+                    cue: Some(raw::Cue::Declared { path: b"ci".as_slice().into() }),
+                }),
+                ..InitialHome::default()
+            },
         )
     }
 

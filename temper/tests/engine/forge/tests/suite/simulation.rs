@@ -53,7 +53,7 @@ fn prepare_goal_history(world: &mut World, commits: u32, files: u32, content: us
         })
         .collect();
     for _ in 1..commits {
-        world.push_tree(b"temper/g", tree.clone());
+        world.push_tree_with_landing_file(b"temper/g", tree.clone());
     }
 }
 
@@ -1154,7 +1154,8 @@ fn runner_reruns_keep_gates_and_only_a_workflow_red_asks_repair() {
         (Failing::Workflow, 0, true, false),
         (Failing::Setup, 500, false, true),
     ] {
-        let mut world = World::runner_failure(42, passes, fault);
+        // With the home reads in this world, seed 48 draws a failure followed by a pass at 500.
+        let mut world = World::runner_failure(48, passes, fault);
         world.adopt();
         world.produce(b"temper/51");
         world.run_for(1);
@@ -2257,7 +2258,7 @@ fn a_landings_subscription_watches_main_without_named_resources() {
 
 #[test]
 fn landing_subscribers_share_a_watch_until_the_final_unsubscribe() {
-    let mut world = World::new(349);
+    let mut world = World::without_landing_file(349);
     world.adopt();
     for task in [51, 52] {
         world.event(top::Event::Subscribe { subscription: landing_subscription(task, b"main") });
@@ -3062,7 +3063,7 @@ fn a_released_opening_move_on_a_requesters_branch_opens_before_ci() {
 #[test]
 fn idle_forge_call_cost_does_not_follow_old_issue_history() {
     let issue = top::Name { forge: REPO.forge, repository: REPO.repository, what: top::What::Issue(1) };
-    let mut small = World::new(47);
+    let mut small = World::without_landing_file(47);
     small.preload_history(2);
     small.adopt();
     small.event(top::Event::Names {
@@ -3081,7 +3082,7 @@ fn idle_forge_call_cost_does_not_follow_old_issue_history() {
     small.run_for(60);
     let small_cost = small.calls() - before;
 
-    let mut large = World::new(47);
+    let mut large = World::without_landing_file(47);
     large.preload_history(20);
     large.adopt();
     large.event(top::Event::Names {

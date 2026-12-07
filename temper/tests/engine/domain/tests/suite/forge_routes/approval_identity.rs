@@ -90,14 +90,24 @@ pub(super) fn forge_with_workflows(world: &mut World, workflows: Box<[raw::Workf
     // Only temper is returned at adoption; the deployment owner is a separate identity.
     world.fake_env.limits.limits.users = 6;
     world.fake = fake::Domain::new(&world.fake_env.limits, 71);
+    seed_repository(world, 2, b"org/repo", Box::new([]), workflows);
+}
+
+pub(super) fn seed_repository(
+    world: &mut World,
+    id: u32,
+    name: &[u8],
+    tree: Box<[raw::File]>,
+    workflows: Box<[raw::Workflow]>,
+) {
     fake::repository(
         &mut world.fake,
         &world.fake_env.limits,
         raw::Setup {
-            id: 2,
-            name: b"org/repo".as_slice().into(),
+            id,
+            name: name.into(),
             default: b"main".as_slice().into(),
-            tree: Box::new([]),
+            tree,
             labels: Box::new([]),
             workflows,
             protection: None,
@@ -116,7 +126,7 @@ pub(super) fn forge_with_workflows(world: &mut World, workflows: Box<[raw::Workf
             },
         },
     );
-    fake::grant(&mut world.fake, b"org/repo", 1, raw::Permission::Admin);
+    fake::grant(&mut world.fake, name, 1, raw::Permission::Admin);
 }
 
 pub(super) fn approval_rule(role: u32, people: u32) -> settings::Value {
@@ -433,21 +443,15 @@ fn approval_rules_count_known_forge_people_with_the_required_role() {
     }
     for (kind, scope, role, required, link, under_box, second_forge, fake_forge, host, refusal) in [
         (1, 0, 0, 1, false, false, false, false, None, None),
-        (2, 1, 0, 1, false, false, false, false, None, None),
         (1, 0, 0, 2, false, false, false, false, None, Some(ONE_SHORT)),
-        (2, 1, 0, 2, false, false, false, false, None, Some(ONE_SHORT)),
         (1, 0, 1, 1, false, false, false, false, None, Some(WRONG_ROLE)),
-        (2, 1, 1, 1, false, false, false, false, None, Some(WRONG_ROLE)),
         (1, 0, 0, 1, true, true, false, false, None, None),
-        (2, 1, 0, 1, true, true, false, false, None, None),
         (1, 0, 0, 2, true, true, false, false, None, Some(ONE_SHORT)),
-        (2, 1, 0, 2, true, true, false, false, None, Some(ONE_SHORT)),
         (1, 0, 0, 1, true, false, false, false, None, Some(NO_LINK)),
         (1, 0, 0, 1, false, false, true, false, None, Some(OTHER_FORGE)),
-        (2, 1, 0, 1, false, false, true, false, Some(b"other.example".as_slice()), Some(OTHER_FORGE)),
-        (2, 1, 0, 1, false, false, true, false, Some(b"forge.example".as_slice()), None),
+        (1, 0, 0, 1, false, false, true, false, Some(b"other.example".as_slice()), Some(OTHER_FORGE)),
+        (1, 0, 0, 1, false, false, true, false, Some(b"forge.example".as_slice()), None),
         (1, 0, 0, 1, false, false, false, true, None, Some(FAKE)),
-        (2, 1, 0, 2, false, false, false, true, None, Some(FAKE)),
     ] {
         let (slot, snapshot, env) = &mut fixtures[usize::from(link)];
         let mut world = *slot.take().expect("one world per identity");
@@ -512,7 +516,7 @@ fn drop_approvals(world: &mut World) {
                             Some(kinds::item(key.kind, key.scope, key.number, &settings::Value::Rule(rule)))
                         }
                         settings::Value::Charter(_)
-                        | settings::Value::Questions(_)
+                        | settings::Value::Questions
                         | settings::Value::Ways
                         | settings::Value::Limits(_)
                         | settings::Value::CharterWords(_)
@@ -521,8 +525,8 @@ fn drop_approvals(world: &mut World) {
                         | settings::Value::Welcome(_)
                         | settings::Value::ProjectAreas(_)
                         | settings::Value::AgentFigures(_)
-                        | settings::Value::Landing(_)
-                        | settings::Value::Gates(_)
+                        | settings::Value::Landing
+                        | settings::Value::Gates
                         | settings::Value::ProjectTriager(_)
                         | settings::Value::ProjectWords
                         | settings::Value::Dependency(_)
@@ -534,7 +538,7 @@ fn drop_approvals(world: &mut World) {
             Record::Core(_) => None,
         })
         .collect();
-    assert_eq!(items.len(), 2, "deployment and project rules both enforce approvals");
+    assert_eq!(items.len(), 1, "the deployment rule enforces approvals");
     let before = kinds::revision(&world.store.rows);
     world.send(kinds::change(world.signed_in.expect("owner session"), before, 95, items.into_boxed_slice()));
     world.advance_ticks(200);
@@ -553,6 +557,9 @@ fn an_unknown_head_approval_waits_until_the_approval_requirement_is_removed() {
         StoryLimits { kinds: true, ..StoryLimits::default() },
     );
     forge_with_only_temper(&mut world);
+    // The deployment rule alone decides this approval, without the stock review gate.
+    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", temper_protocol_temper_dir::LANDING_TOML,
+        b"[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'fixture-uncovered' }\nenforce = false\nci = false\nup_to_date = false\n", 1).expect("seed the home rules");
     let (mut world, _, producer, branch) = change_world_in(world, Change::default());
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("producing change") };
@@ -1294,7 +1301,7 @@ fn waiting_approval_with_client(concurrent: bool) -> (World, u64) {
         world.signed_in.expect("session"),
         revision,
         96,
-        Box::new([kinds::item(1, 0, 1, &approval_rule(0, 1)), kinds::item(2, 1, 1, &approval_rule(0, 1))]),
+        Box::new([kinds::item(1, 0, 1, &approval_rule(0, 1))]),
     ));
     world.advance_ticks(200);
     assert_eq!(kinds::revision(&world.store.rows), revision + 1, "{:?}", world.web_replies);
@@ -1526,10 +1533,8 @@ fn promoting_a_seeded_maintainer_makes_owner_approval_and_sign_off_possible() {
     assert_eq!(world.web_replies.last(), Some(&people::Reply::Outcome(people::Outcome::RolesSet { project: 1 })));
     assert_eq!(collaborator_roles(&world), std::collections::BTreeMap::from([(COLLABORATOR, people::Role::Owner)]));
 
-    let landing =
-        settings::Value::Landing(settings::ProjectLanding { temper_dir_sign_off: true, ..Default::default() });
-    let sign_off = kinds::item(4, 1, 1, &landing);
-    world.send(kinds::change(owner, before, 113, Box::new([property, sign_off])));
+    assert!(world.root.forge().temper_dir_sign_off_in_force(1), "stock enables sign-off");
+    world.send(kinds::change(owner, before, 113, Box::new([property])));
     settle(&mut world);
     assert_eq!(kinds::revision(&world.store.rows), before + 1, "the promoted owner can sign: {:?}", world.web_replies);
     hello_approval_worker(&mut world);

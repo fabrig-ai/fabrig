@@ -111,10 +111,9 @@ each whole, as before:
   `[defaults] combine` (`../protocol/way-file.md`, 6) where the home's
   last good revision holds one, read in the decision that makes the
   prepare request, so a landing that changes it reaches the next round
-  formed after it; else kind 4's `combine` as the start took it
-  (`landing-settings.md`, 1.1). Kind 4's stays settable meanwhile, and
-  is ignored while the file holds one (`../draft/archive/temper-dir-settings.md`,
-  4.3).
+  formed after it; else the stock's, `merge` into main and `squash`
+  elsewhere (`landing-settings.md`, 1.5). Kind 4, which held it before,
+  is retired (`../protocol/configuration/settings-kinds.md`, 1).
 - **In the request** (`../protocol/tooling.md`, 4), a member's `combine`
   is given only where it differs from the train's; temper's own prepare
   and a project's prepare command read it alike. `head_trailers` follows
@@ -175,7 +174,7 @@ Focused, with fuzzy where it says.
   one stack each by its own; a request without it read as the train's.
 - **The project's combine:** a train's request taking `main` and `other`
   from the home's `[defaults] combine` where its revision holds one, a
-  member left out at its default, and kind 4's where it holds none or
+  member left out at its default, and the stock's where it holds none or
   the project has no home; a share's `combine` still narrowing it; a
   revision taken between two rounds reaching the second.
 - **Recorded:** a way's change and a branch landing whole recording their

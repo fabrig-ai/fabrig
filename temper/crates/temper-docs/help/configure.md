@@ -80,16 +80,11 @@ Expect: no output; `FILE` holds charter 17's whole value with new instructions
 in `items` (at most 1024, one per setting). If empty, read stderr and retry.
 To remove or reset, replace `set` with `"edit": "removed"` or `"edit": "reset"`.
 
-Keep other fields. This selects charter 2, keeping project 1's stock landing requirements:
+Keep other fields. This selects charter 2 for the forge's changes without
+changing landing rules:
 
 ```json
-{"items":[
- {"setting":{"kind":"landing-rule","project":1,"number":1},
-  "set":{"pattern":{"segments":["6272616e6368"],"last":{"open":""}},
-         "enforce":true,"ci":true,"up_to_date":true,
-         "gates":[{"number":1,"blocking":true,"freshness":"clean"}],"approvals":[]}},
- {"setting":{"kind":"forge-charter","number":1},"set":2}
-]}
+{"items":[{"setting":{"kind":"forge-charter","number":1},"set":2}]}
 ```
 
 A project-policy item accepts only `set`, no `number`, at most once per
@@ -100,7 +95,8 @@ sets only future projects' starting values.
 Set project-policy `period_spend` 8300000 beside rules `period_spend` 8400000;
 `project show PROJECT` confirms the open period's budget is 8300000.
 
-For a project's landing rule, add `"project": PROJECT` to its `setting`.
+To change a project's landing rules, land `.temper/landing.toml` in its home.
+For a repository's gates and tiers, land its `.temper/ci.toml`.
 
 ### Human approvals
 

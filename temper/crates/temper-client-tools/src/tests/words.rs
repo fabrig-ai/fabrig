@@ -151,7 +151,7 @@ fn argv_takes_a_group_and_a_verb() {
             ],
         ),
         (
-            &["settings", "show", "project-questions", "shop", "--revision", "5"][..],
+            &["settings", "show", "project-areas", "shop", "--revision", "5"][..],
             4,
             [
                 Some(Values::One(Value::Word(0))),
@@ -500,6 +500,24 @@ fn a_judged_settings_refusal_names_its_item_and_setting() {
     assert_eq!(
         jig::render::settings_refusal(&why, 128).as_ref(),
         b"refused; item 1; project-ways 2: kind 7, a project's ways, is retired: a project's ways are its .temper/ways files"
+    );
+}
+
+#[test]
+fn a_judged_project_landing_refusal_keeps_the_stored_name() {
+    use jig_client::contract::{Refusal, Setting, Text};
+    let why = Refusal::Judged {
+        at: 1,
+        setting: Setting::Application { kind: 4, scope: 2, number: 1 },
+        why: Text::new(
+            Box::from(b"a project's landing is in .temper/landing.toml: change it by a landing".as_slice()),
+            128,
+        )
+        .expect("bounded reason"),
+    };
+    assert_eq!(
+        jig::render::settings_refusal(&why, 128).as_ref(),
+        b"refused; item 1; project-landing 2: a project's landing is in .temper/landing.toml: change it by a landing"
     );
 }
 

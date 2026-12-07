@@ -368,12 +368,12 @@ fn stored_application_members_are_refused_with_their_paths_and_reads() {
         (
             b"landing".as_slice(),
             br#"{"deployment":null,"projects":[]}"#.as_slice(),
-            "application.landing: moved: a project's landing is settings, project-landing and project-gates; set them with temper ctl settings apply\n",
+            "application.landing: moved: change a project's home .temper/landing.toml and each repository's .temper/ci.toml by a landing\n",
         ),
         (
             b"landing".as_slice(),
             br#"{"projects":[{"project":1,"rules":null}]}"#.as_slice(),
-            "application.landing: moved: a project's landing is settings, project-landing and project-gates; set them with temper ctl settings apply\n",
+            "application.landing: moved: change a project's home .temper/landing.toml and each repository's .temper/ci.toml by a landing\n",
         ),
     ] {
         let mut input = format!("{{\"{}\":", core::str::from_utf8(path).unwrap()).into_bytes();

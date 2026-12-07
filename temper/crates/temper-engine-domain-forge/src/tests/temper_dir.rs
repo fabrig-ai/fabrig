@@ -506,7 +506,7 @@ fn queue_owner_sign_off_reports_readiness() {
 fn a_rule_and_owner_sign_off_share_four_things() {
     use temper_client_protocol_wire::waits::{CHANGE_QUEUED, THING_ROLE, THING_RULE};
     const RULE: u32 = 1;
-    const ROLES: [u32; 3] = [3, 4, 5]; // More distinct roles than fit alongside both sign-offs and the owner.
+    const ROLES: [u32; 3] = [1, 2, 3]; // More distinct roles than fit alongside both sign-offs and the owner.
     let mut d = fixture(first(), Way::Queue, b"main");
     let mut rule = standing::rule();
     rule.approvals =
@@ -671,11 +671,8 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     assert_eq!(breaks, 17);
 
     let mut d = fixture(first(), Way::Queue, b"main");
-    d.repositories.get_mut(&REPO).expect("adopted").home = false;
-    let mut home = adopted();
-    home.provider.repository = 9;
-    home.name = b"method".as_slice().into();
-    d.repositories.insert(home.provider, Box::new(home)).expect("home beside changed repository");
+    standing::home_beside(&mut d);
+    standing::keep(&mut d, 5, 1, standing::rule());
     gather(&mut d, BASE, Status::Passed);
     directory(&mut d, HEAD, b".temper", b"charters", EntryKind::Directory);
     file_read(&mut d, BASE, b".temper", Err(Error::Missing));
@@ -1138,8 +1135,9 @@ fn methodless_ci_changes_wait_for_an_owner_even_with_sign_off_off() {
         (true, true, b".temper/hooks/close", false),
     ] {
         let mut d = fixture(first(), Way::Queue, b"main");
+        standing::home_beside(&mut d);
+        standing::keep(&mut d, 5, 1, standing::rule());
         turn_off_sign_off(&mut d);
-        d.repositories.get_mut(&REPO).expect("adopted").home = false;
         gather(&mut d, BASE, Status::Passed);
         ci_roots(&mut d, base_ci, head_ci);
         let trees = large_ci_trees(base_ci, head_ci, path);

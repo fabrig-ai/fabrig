@@ -285,6 +285,7 @@ fn released_gating_holds_at_its_reported_stall_bound() {
     const GATE: u64 = 9;
     const STALL: Duration = Duration::from_secs(60);
     let mut d = started();
+    standing::without_standing_gate(&mut d, 5);
     let mut clock = env();
     clock.limits.change_policy.stall = STALL;
     let mut row = fence::gating();

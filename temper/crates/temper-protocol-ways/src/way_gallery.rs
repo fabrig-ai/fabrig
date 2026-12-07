@@ -95,7 +95,10 @@ const ENTRIES: &[GalleryEntry] = &[
                     path: b".temper/ways/milestone.toml",
                     text: include_bytes!("gallery/docs-fast-lane/milestone.toml"),
                 },
-                GalleryFile { path: b"settings.json", text: include_bytes!("gallery/docs-fast-lane/settings.json") },
+                GalleryFile {
+                    path: b".temper/landing.toml",
+                    text: include_bytes!("gallery/docs-fast-lane/landing.toml"),
+                },
             ],
         },
         GalleryEntry {
@@ -221,18 +224,19 @@ fn taking(entry: &GalleryEntry, out: &mut Writer) -> Result<(), Overflow> {
             out.put(b"\n```\n")?;
         }
         GalleryKind::Defaults => {
-            out.put(b"\nWrite these defaults in `.temper/ways.toml` in the project's home and land them with the two way files above.\nCopy any missing stock charters from your deployment (temper help ctl-charter).\nThe floor must stop requiring CI for the default to take effect.\n")?;
+            out.put(b"\nWrite these defaults in `.temper/ways.toml` in the project's home and land them with the two way files above.\n")?;
+            for file in entry.files {
+                if file.path == b".temper/landing.toml" {
+                    out.put(b"Land `.temper/landing.toml` beside `.temper/ways.toml`.\n")?;
+                }
+            }
+            out.put(b"Copy any missing stock charters from your deployment (temper help ctl-charter).\n")?;
         }
         GalleryKind::Floor => {
             out.put(b"\nKeep these settings outside the project files.\nA project that accepts that a landing may change this requirement can instead write a `[[defaults.rules]]` rule with `sets` in `.temper/ways.toml`.\n")?;
         }
         GalleryKind::Grant => {
             out.put(b"\nUse `temper ctl role start` with one `--way` flag per name in the grant.\nThe grant is part of the role's words, not a repository file.\n")?;
-        }
-    }
-    for file in entry.files {
-        if file.path == b"settings.json" {
-            return out.put(b"\nReplace project number 1 in the settings file with your project's number and propose the settings to its owners. The reason is optional.\n\n```\ntemper ctl DIR settings propose FILE REASON --against REVISION --key KEY\n```\n");
         }
     }
     Ok(())

@@ -2103,7 +2103,7 @@ pub(crate) fn asking_configuration(seed: u64, member: bool, connector: u16) -> e
     )
     .into_vec()
     .into_iter()
-    .filter(|kind| kind.number == 2 || kind.number == 7)
+    .filter(|kind| kind.number == 14 || kind.number == 7)
     .collect();
     config.kinds_stock = Box::new([]);
     let llm = jig_protocol_config::Llm {

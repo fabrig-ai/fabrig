@@ -1,0 +1,6 @@
+format = 1
+
+[[gates]]
+name = "gate"
+workflow = "gate.yml"
+blocking = true

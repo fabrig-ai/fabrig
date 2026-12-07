@@ -350,7 +350,7 @@ fn switching_to_landed_ends_verifying_and_red_changes_and_later_posts_from_the_l
     let verifying = produce(&mut world, &goal, 94, b"failures", b"suite.alpha\nsuite.beta\n");
     assert!(matches!(change(&world, verifying).change.state, State::Landed { .. }));
     until(&mut world, LANDING_TICKS, "restart cut", restart_cut);
-    world.restart_with_change_wait(temper_engine_domain_forge_change::Wait::Landed);
+    world.restart_with_change_wait(temper_engine_domain_forge_change::Wait::Landed, &[red, verifying]);
     until(&mut world, LANDING_TICKS, "switched changes end", |world| {
         [red, verifying].iter().all(|number| matches!(task(world, *number).phase, tasks::Phase::Ended(_)))
     });
@@ -447,7 +447,7 @@ fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() 
     assert!(body.contains("End of job "), "{body}");
     let finding = (*finding).clone();
     until(&mut world, LANDING_TICKS, "restart cut", restart_cut);
-    world.restart_with_change_wait(temper_engine_domain_forge_change::Wait::Landed);
+    world.restart_with_change_wait(temper_engine_domain_forge_change::Wait::Landed, &[number]);
     until(&mut world, LANDING_TICKS, "switched change ended", |world| {
         matches!(task(world, number).phase, tasks::Phase::Ended(_))
     });

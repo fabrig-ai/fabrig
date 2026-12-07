@@ -6,9 +6,7 @@
     reason = "frozen fixture and ordinary test assertions"
 )]
 
-use temper_protocol_temper_dir::{
-    CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, Fault, read_ci, write_ci,
-};
+use temper_protocol_temper_dir::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, Fault, read_ci};
 
 const FIXTURE: &[u8] = include_bytes!("../formats/ci/1/ci.toml");
 const DEFAULTS: &[u8] = b"[[gates]]\nname = \"gate\"\nworkflow = \"gate.yml\"\nblocking = false\n\n\
@@ -48,7 +46,7 @@ fn an_empty_file_reads_as_no_gates_or_tiers() {
 }
 
 #[test]
-fn absent_keys_take_defaults_and_write_no_overrides() {
+fn absent_keys_take_defaults() {
     let file = CiFile {
         gates: Box::new([CiGate {
             line: 1,
@@ -74,12 +72,11 @@ fn absent_keys_take_defaults_and_write_no_overrides() {
             tier_retries: None,
         }]),
     };
-    assert_eq!(read_ci(DEFAULTS), Ok(file.clone()));
-    assert_eq!(write_ci(&file).as_ref(), DEFAULTS);
+    assert_eq!(read_ci(DEFAULTS), Ok(file));
 }
 
 #[test]
-fn frozen_format_one_reads_and_writes_the_pinned_checks() {
+fn frozen_format_one_reads_the_pinned_checks() {
     let file = CiFile {
         gates: Box::new([
             CiGate {
@@ -138,8 +135,7 @@ fn frozen_format_one_reads_and_writes_the_pinned_checks() {
             },
         ]),
     };
-    assert_eq!(read_ci(FIXTURE), Ok(file.clone()));
-    assert_eq!(write_ci(&file).as_ref(), FIXTURE);
+    assert_eq!(read_ci(FIXTURE), Ok(file));
 }
 
 mod fuzzy {
@@ -150,10 +146,10 @@ mod fuzzy {
     const ROWS: u64 = 8;
 
     #[test]
-    fn ci_values_round_trip_without_their_source_lines() {
+    fn generated_ci_text_reads_to_its_values() {
         for seed in 0..SEEDS {
             let file = sample(seed);
-            let text = write_ci(&file);
+            let text = temper_landing_fixtures::ci_text(&file);
             let mut read = read_ci(&text).unwrap_or_else(|faults| panic!("seed {seed}: {faults:?}"));
             for gate in &mut read.gates {
                 gate.line = 0;

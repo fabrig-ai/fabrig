@@ -1,6 +1,5 @@
 //! Typed project settings and revision fixtures for the engine root's steps.
 use skein_lib::{Env, Queue};
-use temper_client_protocol_wire::v1::Record as _;
 use temper_engine_domain_boundary::KindValue;
 use temper_engine_domain_forge::{self as forge, settings};
 
@@ -39,17 +38,6 @@ pub fn rule(ci: bool) -> settings::SizedValue {
 }
 
 #[must_use]
-pub fn sized_landing(value: settings::Value) -> settings::SizedValue {
-    let size = if let settings::Value::Landing(v) = &value {
-        settings::landing_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
-    } else {
-        let settings::Value::Gates(v) = &value else { panic!("landing setting fixture") };
-        settings::gates_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
-    };
-    settings::SizedValue { value, size }
-}
-
-#[must_use]
 pub fn home_revision(revision: forge::ChecksRevision, path: &[u8], file: &[u8]) -> forge::DotTemperRevision {
     forge::DotTemperRevision {
         project: PROJECT,
@@ -82,18 +70,12 @@ pub fn landing_file_revision(home: skein_forge::api::Repository) -> forge::DotTe
 }
 
 #[must_use]
-pub fn stored_queue() -> settings::ProjectLanding {
-    // Kind 4's stored batch differs from the file's and the default.
-    settings::ProjectLanding { batch: 2, ..settings::ProjectLanding::default() }
-}
-
-#[must_use]
-pub fn landing_item(landing: settings::ProjectLanding) -> KindValue {
+pub fn landing_item() -> KindValue {
     KindValue {
         kind: KIND_LANDING,
         scope: PROJECT,
         number: LANDING_NUMBER,
-        value: sized_landing(settings::Value::Landing(landing)),
+        value: settings::SizedValue { size: 0, value: settings::Value::Landing },
     }
 }
 
@@ -116,7 +98,7 @@ pub fn seed_landing_kinds(
     if let Some(revision) = revision {
         restore(connector, env, forge::Stored::DotTemperRevision(revision));
     }
-    for value in [landing_item(stored_queue()), project_rule_value(PROJECT_RULE, false)] {
+    for value in [landing_item(), project_rule_value(PROJECT_RULE, false)] {
         restore(connector, env, landing_kind_row(value, settings::SettingSlot::Change));
     }
 }
@@ -139,6 +121,6 @@ pub fn changed_landing_kinds() -> [KindValue; 4] {
         project_rule_value(NEW_PROJECT_RULE, true),
         project_rule_value(PROJECT_RULE, true),
         project_rule_value(RULE, false),
-        landing_item(settings::ProjectLanding::default()),
+        landing_item(),
     ]
 }

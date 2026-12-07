@@ -186,6 +186,5 @@ fn landing(rng: &mut Rng) -> ProjectLanding {
             attempts: u8::try_from(rng.below(8).checked_add(1).unwrap()).unwrap(),
             deadline_ms: rng.below(601_200_001).checked_add(3_600_000).unwrap(),
         }),
-        ..ProjectLanding::default()
     }
 }

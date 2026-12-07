@@ -1,6 +1,6 @@
-//! A release keeps the departing kind 4 values; an owner carries them to kind 22.
+//! Restored kind 4 rows stay empty; an owner sets the live caps in kind 22.
 use super::{StoryLimits, Until, World, engine, forge_top, stock, work};
-use forge_top::settings::{ProjectLanding, Value};
+use forge_top::settings::Value;
 use jig_domain_core::{settings::Override, test_access};
 use temper_engine_domain_world::{forge_routes::box_limits, kinds, starting};
 use work::copies::{chat_request, first_turn, host_stock, reply};
@@ -32,27 +32,7 @@ fn a_store_with_project_caps_opens_unchanged_and_takes_the_deployment_limits_liv
         value: 7,
         reason: b"bound queued writes".as_slice().into(),
     };
-    let stored = [
-        (
-            4,
-            1,
-            Value::Landing(ProjectLanding {
-                hook_timeout_max_seconds: 7_200,
-                live_copies_per_person: 32,
-                ..ProjectLanding::default()
-            }),
-        ),
-        (
-            4,
-            2,
-            Value::Landing(ProjectLanding {
-                hook_timeout_max_seconds: 1_800,
-                live_copies_per_person: 16,
-                ..ProjectLanding::default()
-            }),
-        ),
-        (22, 0, Value::Limits(Box::new([existing.clone()]))),
-    ];
+    let stored = [(4, 1, Value::Landing), (4, 2, Value::Landing), (22, 0, Value::Limits(Box::new([existing.clone()])))];
     let before = kinds::seed_application_changes(&mut world, party, &stored);
     world.restart_same();
     world.until(Until::Ready);

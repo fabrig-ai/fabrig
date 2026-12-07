@@ -216,22 +216,6 @@ pub fn template_goal_to_domain(record: temper_client_protocol_wire::v1::Template
 }
 
 #[must_use]
-pub fn questions_route_to_record(value: &temper_engine_domain_forge_change::Route) -> temper_client_protocol_wire::v1::QuestionsRoute {
-    match value {
-        temper_engine_domain_forge_change::Route::None => temper_client_protocol_wire::v1::QuestionsRoute::None,
-        temper_engine_domain_forge_change::Route::Up => temper_client_protocol_wire::v1::QuestionsRoute::Up,
-    }
-}
-
-#[must_use]
-pub fn questions_route_to_domain(record: temper_client_protocol_wire::v1::QuestionsRoute) -> temper_engine_domain_forge_change::Route {
-    match record {
-        temper_client_protocol_wire::v1::QuestionsRoute::None => temper_engine_domain_forge_change::Route::None,
-        temper_client_protocol_wire::v1::QuestionsRoute::Up => temper_engine_domain_forge_change::Route::Up,
-    }
-}
-
-#[must_use]
 pub fn dependency_to_record(value: &temper_engine_domain_forge::settings::Dependency) -> temper_client_protocol_wire::v1::Dependency {
     let temper_engine_domain_forge::settings::Dependency { project: field_000000 } = value;
     temper_client_protocol_wire::v1::Dependency {

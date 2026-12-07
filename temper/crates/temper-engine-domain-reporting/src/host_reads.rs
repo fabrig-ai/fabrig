@@ -78,11 +78,7 @@ fn is_decided(answer: &CallAnswer) -> bool {
 }
 
 #[must_use]
-#[expect(
-    clippy::too_many_lines,
-    clippy::manual_map,
-    reason = "the settings flight matches each typed override without closures"
-)]
+#[expect(clippy::too_many_lines, reason = "the settings flight matches each typed override without closures")]
 pub fn settings(
     forge: &forge::Domain,
     flight: &Flight,
@@ -102,7 +98,7 @@ pub fn settings(
         },
         None => (None, None, false, None),
     };
-    // A home file replaces the project's whole list, not just the numbers it names.
+    // A home file replaces the whole project list, not just the numbers it names.
     if let Some(see) = see
         && let Some((Setting::Application { kind: 2, scope, number }, 0)) = *asked
         && scope_exists
@@ -126,35 +122,44 @@ pub fn settings(
         None => None,
     };
     let mut answer = answer;
-    if let jig_domain_core::SettingsAnswer::Unknown = answer.as_ref()
-        && let Some((setting @ Setting::Application { kind: kind @ (2 | 9 | 11 | 12), scope, number }, revision)) =
-            *asked
-        && let Some(newest) = head
-        && (revision == 0 || revision == newest)
-        && match kind {
-            9 | 11 => scope == 0 && number > 0 && number <= jig_domain_core_vocabulary::people::NUMBERS,
-            2 | 12 => scope_exists,
-            _ => false,
-        }
-        && let Some(value) = match kind {
-            2 => match forge.setting(kind, scope, number) {
-                Some(value) => Some(Some(value.clone())),
-                None => None,
-            },
-            9 | 11 => Some(forge.setting(kind, scope, number).cloned()),
+    if let Some(newest) = head {
+        let setting = match *asked {
+            Some((setting @ Setting::Application { kind: 2, scope, number }, 0))
+                if see.is_some() && scope != 0 && project == Some(scope) && scope_exists =>
+            {
+                if number == 1 {
+                    application = Some(forge::settings::SizedValue {
+                        size: 0,
+                        value: forge::settings::Value::Rule(forge::settings::stock_project_rule()),
+                    });
+                    Some(setting)
+                } else {
+                    answer = Box::new(jig_domain_core::SettingsAnswer::Unknown);
+                    None
+                }
+            }
+            Some((setting @ Setting::Application { kind: kind @ (9 | 11), scope: 0, number }, revision))
+                if let jig_domain_core::SettingsAnswer::Unknown = answer.as_ref()
+                    && (revision == 0 || revision == newest)
+                    && number > 0
+                    && number <= jig_domain_core_vocabulary::people::NUMBERS =>
+            {
+                application = forge.setting(kind, 0, number).cloned();
+                Some(setting)
+            }
             _ => None,
+        };
+        if let Some(setting) = setting {
+            answer = Box::new(jig_domain_core::SettingsAnswer::Setting(jig_domain_core::reads::SettingDocument {
+                project: None,
+                overlay: None,
+                setting,
+                revision: newest,
+                value: None,
+                application: None,
+                proposed: None,
+            }));
         }
-    {
-        application = value;
-        answer = Box::new(jig_domain_core::SettingsAnswer::Setting(jig_domain_core::reads::SettingDocument {
-            project: None,
-            overlay: None,
-            setting,
-            revision: newest,
-            value: None,
-            application: None,
-            proposed: None,
-        }));
     }
     let project_landing_rule = if see.is_some()
         && let jig_domain_core::SettingsAnswer::Unknown = answer.as_ref()
@@ -162,7 +167,7 @@ pub fn settings(
         && let Some(project) = project
         && match forge.file_landing_rules(project) {
             Some((rules, _)) => file_rule(rules, number).is_some(),
-            None => forge.setting(2, project, number).is_some(),
+            None => number == 1,
         } {
         Some(number)
     } else {

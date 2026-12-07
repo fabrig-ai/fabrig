@@ -10,6 +10,9 @@ use temper_engine_domain_limits::Limits;
 
 #[must_use]
 pub fn approval_rule(asked: &settings::Asked) -> Option<&settings::LandingRule> {
+    if asked.kind != 1 {
+        return None;
+    }
     let value = match &asked.edit {
         settings::Edit::Set(value) => &value.value,
         settings::Edit::Remove | settings::Edit::Reset => return None,
@@ -19,14 +22,14 @@ pub fn approval_rule(asked: &settings::Asked) -> Option<&settings::LandingRule> 
         settings::Value::Dependency(_)
         | settings::Value::Follow(_)
         | settings::Value::Charter(_)
-        | settings::Value::Questions(_)
+        | settings::Value::Questions
         | settings::Value::Classes(_)
         | settings::Value::Goal(_)
         | settings::Value::CharterWords(_)
         | settings::Value::ProjectAreas(_)
         | settings::Value::AgentFigures(_)
-        | settings::Value::Landing(_)
-        | settings::Value::Gates(_)
+        | settings::Value::Landing
+        | settings::Value::Gates
         | settings::Value::Limits(_)
         | settings::Value::Welcome(_)
         | settings::Value::ProjectTriager(_)
@@ -307,18 +310,8 @@ use skein_lib::Queue;
 use temper_engine_domain_boundary::{ForgeReadAnswer, KindValue};
 use temper_engine_domain_translate::project_settings::{self, dependency_words, follow_words, owner_refusal_words};
 
-#[derive(Clone, Copy, Debug)]
-pub struct OfferBounds<'a> {
-    pub prepare: bool,
-    pub slots: (u32, u32),
-    pub turn: Option<&'static [u8]>,
-    pub limits: &'a Limits,
-}
-
-#[expect(clippy::too_many_arguments, reason = "the staged edit is judged against supplied connector and owner facts")]
 pub fn restore(
     connector: &mut forge::Domain,
-    config: OfferBounds<'_>,
     bounds: &settings::Bounds,
     owner_roles: u32,
     facts: &Facts,
@@ -356,7 +349,7 @@ pub fn restore(
                 continue;
             }
             let asked = settings::Asked { kind: key.kind, scope: key.scope, number: key.number, edit: edit.clone() };
-            let why = project_refusal(connector, config, facts, &asked, false).or(owner_refusal_words(
+            let why = project_refusal(connector, facts, &asked).or(owner_refusal_words(
                 facts,
                 connector,
                 &settings::Bounds { roles: owner_roles, ..*bounds },
@@ -395,10 +388,8 @@ fn judgement(answer: settings::Judged) -> application::Judged {
 }
 
 #[must_use]
-#[expect(clippy::too_many_arguments, reason = "the staged edit is judged against supplied connector and owner facts")]
 pub fn judge(
     connector: &forge::Domain,
-    config: OfferBounds<'_>,
     kinds: &[KindValue],
     bounds: &settings::Bounds,
     owner_roles: u32,
@@ -406,6 +397,11 @@ pub fn judge(
     proposal: Option<u64>,
     item: &application::Item,
 ) -> application::Judged {
+    if let application::Edit::Set(_) = item.edit
+        && let Some(why) = settings::retired_refusal(item.kind)
+    {
+        return application::Judged::Refuse { why: why.words() };
+    }
     let Some(asked) = typed(connector, kinds, proposal, item) else {
         return application::Judged::Refuse {
             why: match item.kind {
@@ -427,15 +423,15 @@ pub fn judge(
         }
         settings::Judged::Refuse(_) => judgement(answer),
         settings::Judged::Accept { .. } | settings::Judged::Same => {
-            match project_refusal(connector, config, facts, &asked, true)
-                .or(approval_refusal(connector, facts, &asked))
-                .or(owner_refusal_words(
+            match project_refusal(connector, facts, &asked).or(approval_refusal(connector, facts, &asked)).or(
+                owner_refusal_words(
                     facts,
                     connector,
                     &settings::Bounds { roles: owner_roles, ..*bounds },
                     &asked,
                     true,
-                )) {
+                ),
+            ) {
                 Some(why) => application::Judged::Refuse { why },
                 None => judgement(answer),
             }
@@ -443,13 +439,7 @@ pub fn judge(
     }
 }
 
-fn project_refusal(
-    connector: &forge::Domain,
-    config: OfferBounds<'_>,
-    facts: &Facts,
-    asked: &settings::Asked,
-    check_file: bool,
-) -> Option<Box<[u8]>> {
+fn project_refusal(connector: &forge::Domain, facts: &Facts, asked: &settings::Asked) -> Option<Box<[u8]>> {
     let settings::Edit::Set(value) = &asked.edit else { return None };
     let standing_owner = if let settings::Value::Follow(follow) = &value.value
         && let settings::FollowOwner::Task(owner) = follow.owner
@@ -459,13 +449,7 @@ fn project_refusal(
     } else {
         false
     };
-    if let Some(why) = project_settings::refusal(facts, connector, asked, standing_owner, check_file) {
-        return Some(why);
-    }
-    if let settings::Value::Landing(landing) = &value.value {
-        return project_settings::turn_refusal(landing, config.prepare, config.slots, config.turn);
-    }
-    None
+    project_settings::refusal(facts, connector, asked, standing_owner)
 }
 
 fn approval_refusal(connector: &forge::Domain, facts: &Facts, asked: &settings::Asked) -> Option<Box<[u8]>> {
@@ -578,7 +562,7 @@ pub fn current_value(
             None => None,
         },
         revision,
-        stock: if (kind == 4 || kind == 5 || kind == 14) && setting_scope != 0 {
+        stock: if kind == 14 && setting_scope != 0 {
             match temper_engine_domain_translate::project_ways::stock_refusal(forge, setting_scope) {
                 Some(stock) => Some(Box::new(stock)),
                 None => None,
@@ -587,16 +571,8 @@ pub fn current_value(
             None
         },
         areas_from: if kind == 14 && number == 1 { held_areas(forge, setting_scope) } else { None },
-        combine_from: if kind == 4 && number == 1 {
-            temper_engine_domain_translate::project_ways::held_combine(forge, setting_scope)
-        } else {
-            None
-        },
-        files: if (kind == 4 || kind == 5) && number == 1 {
-            temper_engine_domain_translate::project_ways::repository_files(forge, setting_scope)
-        } else {
-            Box::new([])
-        },
+        combine_from: None,
+        files: Box::new([]),
     }
 }
 

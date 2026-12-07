@@ -1,0 +1,1 @@
+{"setting":{"kind":"project-areas","project":1},"revision":5,"value":{"areas":[{"name":"tests","words":"C tests","owner":{"task":42}}]}}

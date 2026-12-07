@@ -25,7 +25,7 @@ fn triager() -> (World, engine::Assignment, u64) {
 fn triager_with_grant(grant_override: Option<&[u8]>) -> (World, engine::Assignment, u64) {
     let mut world = gallery_world(ENTRY);
     let home = world.root.project_temper_revision(PROJECT).expect("gallery home read");
-    assert!(!home.method, "the grant installs no ways.toml");
+    assert!(home.files.iter().all(|file| file.path.as_ref() != super::WAYS), "the grant installs no ways.toml");
     let entry = gallery().iter().find(|entry| entry.name == ENTRY).expect("standing triage entry");
     let grant = entry.files.iter().find(|file| file.path == b"grant").expect("gallery grant");
     let words = [b"Triage the project's findings.\n\n".as_slice(), grant_override.unwrap_or(grant.text)].concat();

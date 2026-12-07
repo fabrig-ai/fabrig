@@ -19,6 +19,11 @@ const PROJECT: u32 = 1;
 #[test]
 fn a_restored_stock_goal_catches_up_and_lands_into_its_recipe_base() {
     let mut world = adopted();
+    assert!(
+        world.root.forge().landing_file_in_force(PROJECT).is_some(),
+        "fixture floor rules: {:?}",
+        world.root.forge().temper_in_force(PROJECT)
+    );
     let spend = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, CHANNEL, 0, spend, Box::new([protocol::merge_bound(), close_bound()]));
     let mut call = work::call(Some(GOAL));
@@ -76,6 +81,7 @@ fn a_restored_stock_goal_catches_up_and_lands_into_its_recipe_base() {
     });
     let updated = goal_branch::branch_tip(&mut world, branch);
     goal_landing::status(&mut world, updated, raw::Check::Passed);
+    goal_closer::wait_ended(&mut world, landing);
     goal_closer::wait_ended(&mut world, goal);
 
     let row = goal_landing::row(&world, landing);
@@ -103,6 +109,10 @@ fn adopted() -> World {
             landing_deployment: Some(Box::new([])),
             ..StoryLimits::default()
         },
+    );
+    world.configure_landing_file(
+        PROJECT,
+        forge_top::settings::ProjectLanding { temper_dir_sign_off: false, ..Default::default() },
     );
     world.declare_settings_kinds();
     world.adopt_landing(BASE);

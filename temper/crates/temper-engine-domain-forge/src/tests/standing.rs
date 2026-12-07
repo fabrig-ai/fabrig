@@ -31,23 +31,117 @@ pub(crate) fn rule() -> LandingRule {
 }
 
 pub(crate) fn keep(d: &mut Domain, scope: u32, number: u32, rule: LandingRule) {
-    d.keep_settings(
-        &env(),
-        2,
-        None,
-        &[Asked {
-            kind: if scope == 0 { 1 } else { 2 },
-            scope,
-            number,
-            edit: Edit::Set(SizedValue { value: Value::Rule(rule), size: 128 }),
-        }],
-        &mut Queue::uncapped(),
+    if scope == 0 {
+        d.keep_settings(
+            &env(),
+            2,
+            None,
+            &[Asked { kind: 1, scope, number, edit: Edit::Set(SizedValue { value: Value::Rule(rule), size: 128 }) }],
+            &mut Queue::uncapped(),
+        );
+        return;
+    }
+    let mut rules = skein_lib::List::uncapped();
+    if let Some((held, _)) = d.file_landing_rules(scope) {
+        for row in held {
+            rules.push(row.rule.clone()).expect("bounded file rule");
+        }
+    }
+    let index = number.checked_sub(1).expect("rule position");
+    if rules.len() < index {
+        let file = temper_protocol_temper_dir::read_landing_file(UNMATCHED_RULE).expect("fixture rule");
+        let dummy = &file.rules.first().expect("one rule").rule;
+        while rules.len() < index {
+            rules.push(dummy.clone()).expect("bounded file rule");
+        }
+    }
+    if let Some(slot) = rules.get_mut(index) {
+        *slot = rule;
+    } else {
+        assert_eq!(rules.len(), index);
+        rules.push(rule).expect("bounded file rule");
+    }
+    let body = temper_landing_fixtures::rule_text(rules.as_slice());
+    keep_home(d, scope, &body);
+}
+
+pub(crate) const UNMATCHED_RULE: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'uncovered' }\nenforce = false\nci = false\nup_to_date = false\n";
+
+/// Keep the method in a sibling repository when a script changes a non-home tree.
+pub(super) fn home_beside(d: &mut Domain) {
+    d.repositories.get_mut(&REPO).expect("adopted").home = false;
+    let mut home = adopted();
+    home.provider.repository = 9;
+    home.name = b"method".as_slice().into();
+    d.repositories.insert(home.provider, Box::new(home)).expect("home beside changed repository");
+}
+
+/// Use the procedure's default CI and update waits without a standing gate.
+pub(crate) fn without_standing_gate(d: &mut Domain, project: u32) {
+    keep_home_at(d, project, fixtures::BASE, UNMATCHED_RULE);
+}
+
+pub(crate) fn keep_home(d: &mut Domain, project: u32, body: &[u8]) {
+    keep_home_at(d, project, [23; 32], body);
+}
+
+pub(super) fn turn_without_standing_gate(d: &mut Domain, commit: skein_forge::api::Commit) {
+    let body = skein_lib::bytes::concat(&[UNMATCHED_RULE, b"[landing]\nby = 'turn'\n"]);
+    keep_home_at(d, 5, commit, &body);
+}
+
+pub(super) fn keep_home_at(d: &mut Domain, project: u32, commit: skein_forge::api::Commit, body: &[u8]) {
+    d.restore_begin(env().wall);
+    let home = match d.home(project) {
+        Some(home) => home.provider,
+        None => {
+            let mut row = adopted();
+            row.project = project;
+            if project != 5 {
+                row.provider.repository = 100_u32.checked_add(project).expect("fixture repository number");
+            }
+            let home = row.provider;
+            outputs(d, Event::Restore { record: Stored::Repository(row) });
+            home
+        }
+    };
+    let version = if let Some(row) = d.temper_revision(project) {
+        row.number.checked_add(1).expect("fixture revision")
+    } else {
+        1
+    };
+    outputs(
+        d,
+        Event::Restore {
+            record: Stored::DotTemperRevision(DotTemperRevision {
+                project,
+                number: version,
+                home,
+                commit: Some(commit),
+                method: false,
+                delivery_hook: false,
+                files: Box::new([DotTemperFile {
+                    path: temper_protocol_temper_dir::LANDING_TOML.into(),
+                    bytes: body.into(),
+                }]),
+                observed: version,
+                refused: None,
+            }),
+        },
     );
+    crate::temper_revision::restore(d, env().wall, &mut Queue::uncapped());
+    d.restore_home_landing_files(&mut Queue::uncapped());
+    assert!(d.file_landing_rules(project).is_some(), "fixture home has rules: {:?}", d.restore_fit_failure());
 }
 
 pub(crate) fn fixture() -> (Domain, ChangeEvidence) {
-    let mut d = domain();
+    let mut d = domain_with_limits(&Limits {
+        repositories: 3,
+        client: skein_forge_client::Limits { repositories: 3, ..LIMITS.client },
+        ..LIMITS
+    });
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    keep_home(&mut d, 5, UNMATCHED_RULE);
     let row = opening_row();
     let evidence = ChangeEvidence {
         behind: None,
@@ -345,7 +439,11 @@ fn up_to_date_by_the_landing_rules() {
 
 #[test]
 fn a_project_branch_rule_covers_repositories_adopted_after_it() {
-    let mut d = domain();
+    let mut d = domain_with_limits(&Limits {
+        repositories: 3,
+        client: skein_forge_client::Limits { repositories: 3, ..LIMITS.client },
+        ..LIMITS
+    });
     let mut first = adopted();
     first.project = 1;
     outputs(&mut d, Event::Restore { record: Stored::Repository(first.clone()) });
@@ -363,6 +461,7 @@ fn a_project_branch_rule_covers_repositories_adopted_after_it() {
     other.provider.repository += 1;
     other.name = b"other".as_slice().into();
     outputs(&mut d, Event::Restore { record: Stored::Repository(other.clone()) });
+    keep_home(&mut d, 2, UNMATCHED_RULE);
     for (repository, branch, covered) in [
         (&first, b"main".as_slice(), true),
         (&later, b"main".as_slice(), true),
@@ -430,6 +529,7 @@ fn project_rules_add_to_the_deployments() {
 #[test]
 fn held_gates_block_only_under_enforcing_rules() {
     let mut d = domain();
+    keep_home(&mut d, 5, UNMATCHED_RULE);
     let mut gates = rule();
     gates.gates = Box::new([
         RuleGate { number: 1, blocking: true, freshness: JudgeFreshness::Clean },
@@ -479,6 +579,7 @@ fn held_gates_block_only_under_enforcing_rules() {
 #[test]
 fn held_requires_reads_the_held_rules() {
     let mut d = domain();
+    keep_home(&mut d, 5, UNMATCHED_RULE);
     let repository = adopted();
     let both = Requires { ci: true, up_to_date: true };
     assert_eq!(d.held_requires(&repository, b"main", Touched::UNKNOWN), both);
@@ -970,7 +1071,7 @@ fn stored_sets_cover_every_change_of_the_branch() {
         required.up_to_date = true;
         required.gates = Box::new([RuleGate { number: 1, blocking: true, freshness: JudgeFreshness::Exact }]);
         required.approvals = Box::new([RuleApproval { role: 1, people: 1, freshness: JudgeFreshness::Exact }]);
-        keep(&mut d, 5, 1, required);
+        keep(&mut d, 0, 1, required);
         let copied = match path {
             Some(path) => Some(Box::<[u8]>::from(path)),
             None => None,
@@ -1037,6 +1138,7 @@ pub(super) fn queued_fixture() -> Domain {
     row.pull = Some(1);
     row.change.state = change::State::Queued { head: HEAD, ready_since: env().wall };
     row.change.ready_since = Some(env().wall);
+    keep_home(&mut d, 5, UNMATCHED_RULE);
     d
 }
 
@@ -1171,6 +1273,7 @@ fn approval_waits_keep_only_the_size_read_at_the_reviewed_head() {
         outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         outputs(&mut d, Event::CatchUp);
         fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
+        keep_home(&mut d, 5, UNMATCHED_RULE);
 
         let mut required = rule();
         required.approvals = Box::new([RuleApproval { role: 1, people: 1, freshness: JudgeFreshness::Exact }]);

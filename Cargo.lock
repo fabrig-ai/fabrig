@@ -6055,6 +6055,7 @@ dependencies = [
  "temper-init",
  "temper-limits-fixtures",
  "temper-playground",
+ "temper-protocol-temper-dir",
  "temper-qa-tool",
  "temper-real-loop-world",
  "temper-recordings",
@@ -7343,6 +7344,7 @@ dependencies = [
  "temper-engine-domain-forge-vocabulary",
  "temper-engine-domain-trials",
  "temper-engine-domain-ways",
+ "temper-landing-fixtures",
  "temper-protocol-member-message",
  "temper-protocol-reaches",
  "temper-protocol-store",
@@ -8254,7 +8256,6 @@ dependencies = [
  "skein-forge",
  "skein-forge-client",
  "skein-lib",
- "temper-client-protocol-wire",
  "temper-engine-domain-boundary",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
@@ -8527,6 +8528,7 @@ dependencies = [
  "temper-engine-domain-forge-landing",
  "temper-engine-domain-forge-tiers",
  "temper-engine-domain-forge-vocabulary",
+ "temper-protocol-temper-dir",
 ]
 
 [[package]]
@@ -8951,6 +8953,7 @@ dependencies = [
  "temper-charter-set",
  "temper-engine-domain-forge-vocabulary",
  "temper-engine-domain-room",
+ "temper-landing-fixtures",
  "temper-protocol-hooks",
  "temper-protocol-reaches",
  "temper-protocol-ways",
@@ -8964,7 +8967,7 @@ dependencies = [
  "skein-lib",
  "skein-toml",
  "temper-protocol-reaches",
- "temper-settings-form",
+ "temper-protocol-temper-dir",
 ]
 
 [[package]]

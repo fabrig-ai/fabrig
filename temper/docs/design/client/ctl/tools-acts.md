@@ -72,12 +72,10 @@ agent must name.
   SETTING, "overlay": OVERLAY}`, an overlay over its default, its text
   given literally or by directories of charter files (`overlays.md`). SETTING is
   `{"kind": "charter"|"template"|"policy", "number": N}`,
-  `{"kind": "rules"}`, `{"kind": "landing-rule", "number": N}` for the
-  deployment's, `{"kind": "landing-rule", "project": P, "number": N}`
-  for project P's, `{"kind": "forge-charter", "number": N}`, N 1
+  `{"kind": "rules"}`, `{"kind": "landing-rule", "number": N}`, a rule
+  of the deployment's, `{"kind": "forge-charter", "number": N}`, N 1
   the change's charter and 2 its reviews', `{"kind": "charter-words",
-  "number": N}`, N a charter's number,
-  `{"kind": "project-questions", "project": P}`, or `{"kind":
+  "number": N}`, N a charter's number, or `{"kind":
   "project-policy", "project": P}`, project P's own policy (jig's
   `domain/engine/settings.md`, 2), set alone and at most once in a file; VALUE is exactly the
   `value` member `settings show … --json` prints: for a landing rule, `README.md`, section 3
@@ -87,17 +85,17 @@ agent must name.
   path sets' numbers, `[1]`, optional, `[]` left out, and printed only
   where a stored rule names one, a file naming one refused by the
   forge (`../../protocol/configuration/settings-kinds.md`, 1), for the forge's charter a charter's
-  number, for a project's ways `{"drafts": BOOL, "goals": BOOL, "changes": BOOL,
-  "way": N}`, for a project's questions `"none"` or `"up"`,
-  for a charter's words its line as a string, for a project's words
-  `{"headline": STRING, "lede": STRING}`,
+  number, for a charter's words its line as a string,
   and for a project's policy a policy in the form `settings show
   policy NUMBER --json` prints, the stock's policy 1 a project's starting
   point. Decoded bounded (`results.md`, 4): the file's size, the item count and every
   value's bounds are jig's (`ChangeSettings`' own, and the limits the engine's
   `me` gives where it gives them). Past a bound it is refused before anything
   is sent, naming the item and the bound. Unknown members are refused,
-  naming them. A member `FIELDS` marks optional may be left out and
+  naming them, and so is a retired kind: no form has `project-landing`,
+  `project-gates`, `project-questions`, `project-ways`, `project-classes`
+  or `project-words`, and `landing-rule` takes no `project`
+  (`../../protocol/configuration/settings-kinds.md`, 1). A member `FIELDS` marks optional may be left out and
   takes the default its row names: a template's model choice is
   `{"main": {"model": M, "effort": E}}` alone, its `account` none and
   its `subagents` empty, and each model may add `"speed": S`, a speed
@@ -123,9 +121,8 @@ agent must name.
   `standard`, the same way: `settings file item 1: model M declares no
   speed S; it declares fast, ultrafast`, or `it declares none`. A model
   `me` doesn't show goes to the engine, which refuses it by name (jig's
-  `client/domain/contract/answers.md`, 1). jig's kinds are the deployment's; a landing rule names
-  its scope, the deployment's or a project's, as a project's policy
-  names its project, and a set that touches a project's needs an owner
+  `client/domain/contract/answers.md`, 1). jig's kinds are the deployment's, and so is a landing
+  rule; a project's policy names its project, and a set that touches a project's needs an owner
   of it, one that touches the deployment's too one person who owns both
   (jig's `domain/people/acts.md`, 1); `settings propose` sends such a set
   to them, and `settings apply` from one who is not both is refused
@@ -149,9 +146,7 @@ agent must name.
   noted on stderr before anything is sent, `settings file item 2:
   charter.PATH: format 1; format 2 writes it as WORDS`; format 1 is the
   newest and `FIELDS` records no move
-  (`../../protocol/configuration/file-formats.md`, 9), so kind 4's
-  `merge_job`, `close_job` and `check_timeout_ms` are unknown members,
-  refused as any is, naming it. The decoder's tests read through moves
+  (`../../protocol/configuration/file-formats.md`, 9). The decoder's tests read through moves
   of their own, a format 2 over `FIELDS`' members. `settings upgrade`
   and every other print of a settings file write no `format`. `FIELDS` holds the file's `format` row, and
   the `settings-fields` page ends with the file's formats and each

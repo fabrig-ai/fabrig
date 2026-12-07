@@ -169,8 +169,8 @@ This document holds the landing turn and its trains, split from [`landing.md`](l
   timeout it takes, and the revision they came from
   (`landing-settings.md`, 1.4), and keeps them to its end: its proofs,
   probes, keys, dispatches, statuses, holds and views read its own,
-  never the list in force, which a landed `.temper/ci.toml` or a stored
-  kind 5 value replaces at once (`landing-settings.md`, 1.1). The next
+  never the list in force, which a landed `.temper/ci.toml` replaces at
+  once (`landing-settings.md`, 1.1). The next
   landing forms with the list in force then. Kept on the landing's row
   (`../protocol/store.md`, 2), so a restart keeps them; a row stored
   without them takes the list in force as it restores. A landing into

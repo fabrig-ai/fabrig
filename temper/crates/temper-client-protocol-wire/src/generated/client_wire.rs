@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x6b, 0x33, 0xb3, 0x74, 0x52, 0x0a, 0x8b, 0x22, 0xd0, 0xa8, 0xa5, 0xb2, 0x10, 0x4b, 0x55, 0x9b, 0xfd, 0x42, 0x92,
-    0xe1, 0x3d, 0xf2, 0xee, 0x1c, 0xbf, 0x1d, 0x55, 0x1b, 0x3e, 0xd2, 0xb1, 0x4c,
+    0xd7, 0x61, 0x6e, 0x2c, 0x4e, 0x1f, 0x8f, 0x3d, 0x9e, 0x02, 0x9a, 0xc3, 0x82, 0xf3, 0x29, 0xfa, 0x4a, 0x04, 0x37,
+    0xd4, 0x29, 0x9b, 0xde, 0xb1, 0xf6, 0xaf, 0xed, 0xb4, 0x44, 0xf4, 0xc9, 0x41,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -500,7 +500,6 @@ pub struct Limits {
     pub settings_tier_description: u32,
     pub repository_gates_gates: u32,
     pub repository_gates_tiers: u32,
-    pub project_gates_repositories: u32,
     pub follow_source_branch: u32,
     pub follow_source_paths: u32,
     pub follow_source_paths_item: u32,
@@ -1021,7 +1020,6 @@ pub const CEILINGS: Limits = Limits {
     settings_tier_description: 120,
     repository_gates_gates: 1_114_240,
     repository_gates_tiers: 1_114_240,
-    project_gates_repositories: 1_114_240,
     follow_source_branch: 4_096,
     follow_source_paths: 256,
     follow_source_paths_item: 256,
@@ -1542,7 +1540,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "settings_tier_description",
     "repository_gates_gates",
     "repository_gates_tiers",
-    "project_gates_repositories",
     "follow_source_branch",
     "follow_source_paths",
     "follow_source_paths_item",
@@ -2067,7 +2064,6 @@ impl Limits {
             self.settings_tier_description,
             self.repository_gates_gates,
             self.repository_gates_tiers,
-            self.project_gates_repositories,
             self.follow_source_branch,
             self.follow_source_paths,
             self.follow_source_paths_item,
@@ -2593,7 +2589,6 @@ impl Limits {
             settings_tier_description: self.settings_tier_description.min(most),
             repository_gates_gates: self.repository_gates_gates.min(most),
             repository_gates_tiers: self.repository_gates_tiers.min(most),
-            project_gates_repositories: self.project_gates_repositories.min(most),
             follow_source_branch: self.follow_source_branch.min(most),
             follow_source_paths: self.follow_source_paths.min(most),
             follow_source_paths_item: self.follow_source_paths_item.min(most),
@@ -3127,7 +3122,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::SETTINGS_TIER_DESCRIPTION,
     paths::REPOSITORY_GATES_GATES,
     paths::REPOSITORY_GATES_TIERS,
-    paths::PROJECT_GATES_REPOSITORIES,
     paths::FOLLOW_SOURCE_BRANCH,
     paths::FOLLOW_SOURCE_PATHS,
     paths::FOLLOW_SOURCE_PATHS,
@@ -5316,7 +5310,6 @@ pub mod paths {
     pub const TEMPLATE_GOAL_CLOSE_OUT: Path = Path::new("TemplateGoal.close_out");
     pub const TEMPLATE_GOAL_TAIL: Path = Path::new("TemplateGoal (tail)");
     pub const QUESTIONS_ROUTE_TAG: Path = Path::new("QuestionsRoute (tag)");
-    pub const PROJECT_QUESTIONS_ROUTE: Path = Path::new("ProjectQuestions.route");
     pub const PROJECT_QUESTIONS_TAIL: Path = Path::new("ProjectQuestions (tail)");
     pub const SETTINGS_LANDING_WAY_TAG: Path = Path::new("SettingsLandingWay (tag)");
     pub const SETTINGS_LANDING_WAIT_TAG: Path = Path::new("SettingsLandingWait (tag)");
@@ -5327,22 +5320,6 @@ pub mod paths {
     pub const REPAIR_SETTINGS_ATTEMPTS: Path = Path::new("RepairSettings.attempts");
     pub const REPAIR_SETTINGS_DEADLINE_MS: Path = Path::new("RepairSettings.deadline_ms");
     pub const REPAIR_SETTINGS_TAIL: Path = Path::new("RepairSettings (tail)");
-    pub const PROJECT_LANDING_BY: Path = Path::new("ProjectLanding.by");
-    pub const PROJECT_LANDING_BATCH: Path = Path::new("ProjectLanding.batch");
-    pub const PROJECT_LANDING_COMBINE_MAIN: Path = Path::new("ProjectLanding.combine_main");
-    pub const PROJECT_LANDING_COMBINE_OTHER: Path = Path::new("ProjectLanding.combine_other");
-    pub const PROJECT_LANDING_LANDING_ATTEMPTS: Path = Path::new("ProjectLanding.landing_attempts");
-    pub const PROJECT_LANDING_GATE_RETRIES: Path = Path::new("ProjectLanding.gate_retries");
-    pub const PROJECT_LANDING_GATE_TIMEOUT_MS: Path = Path::new("ProjectLanding.gate_timeout_ms");
-    pub const PROJECT_LANDING_TIER_RETRIES: Path = Path::new("ProjectLanding.tier_retries");
-    pub const PROJECT_LANDING_VERIFICATION_BOUND_MS: Path = Path::new("ProjectLanding.verification_bound_ms");
-    pub const PROJECT_LANDING_WAIT: Path = Path::new("ProjectLanding.wait");
-    pub const PROJECT_LANDING_REPAIRS: Path = Path::new("ProjectLanding.repairs");
-    pub const PROJECT_LANDING_FLAKES: Path = Path::new("ProjectLanding.flakes");
-    pub const PROJECT_LANDING_HOOK_TIMEOUT_MAX_SECONDS: Path = Path::new("ProjectLanding.hook_timeout_max_seconds");
-    pub const PROJECT_LANDING_TEMPER_DIR_SIGN_OFF: Path = Path::new("ProjectLanding.temper_dir_sign_off");
-    pub const PROJECT_LANDING_COPY_IDLE_ASK_SECONDS: Path = Path::new("ProjectLanding.copy_idle_ask_seconds");
-    pub const PROJECT_LANDING_LIVE_COPIES_PER_PERSON: Path = Path::new("ProjectLanding.live_copies_per_person");
     pub const PROJECT_LANDING_TAIL: Path = Path::new("ProjectLanding (tail)");
     pub const SETTINGS_REPORT_FORMAT_TAG: Path = Path::new("SettingsReportFormat (tag)");
     pub const SETTINGS_GATE_REPORT_ARTIFACT: Path = Path::new("SettingsGateReport.artifact");
@@ -5375,7 +5352,6 @@ pub mod paths {
     pub const REPOSITORY_GATES_GATES: Path = Path::new("RepositoryGates.gates");
     pub const REPOSITORY_GATES_TIERS: Path = Path::new("RepositoryGates.tiers");
     pub const REPOSITORY_GATES_TAIL: Path = Path::new("RepositoryGates (tail)");
-    pub const PROJECT_GATES_REPOSITORIES: Path = Path::new("ProjectGates.repositories");
     pub const PROJECT_GATES_TAIL: Path = Path::new("ProjectGates (tail)");
     pub const PROJECT_WAYS_TAIL: Path = Path::new("ProjectWays (tail)");
     pub const DEPENDENCY_PROJECT: Path = Path::new("Dependency.project");
@@ -45332,18 +45308,16 @@ impl Record for QuestionsRoute {
 // Type: ProjectQuestions.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectQuestions {
-    pub route: QuestionsRoute,
 }
 
 // Record: ProjectQuestions.
 impl ProjectQuestions {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("QuestionsRoute"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 0;
 }
 
 impl Record for ProjectQuestions {
@@ -45367,14 +45341,12 @@ impl Record for ProjectQuestions {
         Ok(value)
     }
 
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.route, limits, out, paths::PROJECT_QUESTIONS_ROUTE)?;
+    fn write(&self, _limits: &Limits, _out: &mut skein_lib::Writer) -> Result<(), Problem> {
         Ok(())
     }
 
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+    fn read(_limits: &Limits, _reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            route: field::read(field::Nested, limits, reader, paths::PROJECT_QUESTIONS_ROUTE)?,
         })
     }
 }
@@ -45661,50 +45633,16 @@ impl Record for RepairSettings {
 // Type: ProjectLanding.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectLanding {
-    pub by: SettingsLandingWay,
-    pub batch: u16,
-    pub combine_main: SettingsCombine,
-    pub combine_other: SettingsCombine,
-    pub landing_attempts: u8,
-    pub gate_retries: u8,
-    pub gate_timeout_ms: u64,
-    pub tier_retries: u8,
-    pub verification_bound_ms: u64,
-    pub wait: SettingsLandingWait,
-    pub repairs: Option<RepairSettings>,
-    pub flakes: Option<SettingsFlakes>,
-    pub hook_timeout_max_seconds: u32,
-    pub temper_dir_sign_off: bool,
-    pub copy_idle_ask_seconds: u32,
-    pub live_copies_per_person: u16,
 }
 
 // Record: ProjectLanding.
 impl ProjectLanding {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("SettingsLandingWay"),
-        skein_codec::bounds::Node::Scalar(2),
-        skein_codec::bounds::Node::Named("SettingsCombine"),
-        skein_codec::bounds::Node::Named("SettingsCombine"),
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Named("SettingsLandingWait"),
-        skein_codec::bounds::Node::Named("RepairSettings"),
-        skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Named("SettingsFlakes"),
-        skein_codec::bounds::Node::Option { item: 12 },
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(2),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 53;
+    pub const ENCODED_AT_ZERO: u64 = 0;
 }
 
 impl Record for ProjectLanding {
@@ -45728,44 +45666,12 @@ impl Record for ProjectLanding {
         Ok(value)
     }
 
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.by, limits, out, paths::PROJECT_LANDING_BY)?;
-        field::write(field::U16, &self.batch, limits, out, paths::PROJECT_LANDING_BATCH)?;
-        field::write(field::Nested, &self.combine_main, limits, out, paths::PROJECT_LANDING_COMBINE_MAIN)?;
-        field::write(field::Nested, &self.combine_other, limits, out, paths::PROJECT_LANDING_COMBINE_OTHER)?;
-        field::write(field::U8, &self.landing_attempts, limits, out, paths::PROJECT_LANDING_LANDING_ATTEMPTS)?;
-        field::write(field::U8, &self.gate_retries, limits, out, paths::PROJECT_LANDING_GATE_RETRIES)?;
-        field::write(field::U64, &self.gate_timeout_ms, limits, out, paths::PROJECT_LANDING_GATE_TIMEOUT_MS)?;
-        field::write(field::U8, &self.tier_retries, limits, out, paths::PROJECT_LANDING_TIER_RETRIES)?;
-        field::write(field::U64, &self.verification_bound_ms, limits, out, paths::PROJECT_LANDING_VERIFICATION_BOUND_MS)?;
-        field::write(field::Nested, &self.wait, limits, out, paths::PROJECT_LANDING_WAIT)?;
-        field::write(field::Optional { item: field::Nested }, &self.repairs, limits, out, paths::PROJECT_LANDING_REPAIRS)?;
-        field::write(field::Optional { item: field::Nested }, &self.flakes, limits, out, paths::PROJECT_LANDING_FLAKES)?;
-        field::write(field::U32, &self.hook_timeout_max_seconds, limits, out, paths::PROJECT_LANDING_HOOK_TIMEOUT_MAX_SECONDS)?;
-        field::write(field::Boolean, &self.temper_dir_sign_off, limits, out, paths::PROJECT_LANDING_TEMPER_DIR_SIGN_OFF)?;
-        field::write(field::U32, &self.copy_idle_ask_seconds, limits, out, paths::PROJECT_LANDING_COPY_IDLE_ASK_SECONDS)?;
-        field::write(field::U16, &self.live_copies_per_person, limits, out, paths::PROJECT_LANDING_LIVE_COPIES_PER_PERSON)?;
+    fn write(&self, _limits: &Limits, _out: &mut skein_lib::Writer) -> Result<(), Problem> {
         Ok(())
     }
 
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+    fn read(_limits: &Limits, _reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            by: field::read(field::Nested, limits, reader, paths::PROJECT_LANDING_BY)?,
-            batch: field::read(field::U16, limits, reader, paths::PROJECT_LANDING_BATCH)?,
-            combine_main: field::read(field::Nested, limits, reader, paths::PROJECT_LANDING_COMBINE_MAIN)?,
-            combine_other: field::read(field::Nested, limits, reader, paths::PROJECT_LANDING_COMBINE_OTHER)?,
-            landing_attempts: field::read(field::U8, limits, reader, paths::PROJECT_LANDING_LANDING_ATTEMPTS)?,
-            gate_retries: field::read(field::U8, limits, reader, paths::PROJECT_LANDING_GATE_RETRIES)?,
-            gate_timeout_ms: field::read(field::U64, limits, reader, paths::PROJECT_LANDING_GATE_TIMEOUT_MS)?,
-            tier_retries: field::read(field::U8, limits, reader, paths::PROJECT_LANDING_TIER_RETRIES)?,
-            verification_bound_ms: field::read(field::U64, limits, reader, paths::PROJECT_LANDING_VERIFICATION_BOUND_MS)?,
-            wait: field::read(field::Nested, limits, reader, paths::PROJECT_LANDING_WAIT)?,
-            repairs: field::read(field::Optional { item: field::Nested }, limits, reader, paths::PROJECT_LANDING_REPAIRS)?,
-            flakes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::PROJECT_LANDING_FLAKES)?,
-            hook_timeout_max_seconds: field::read(field::U32, limits, reader, paths::PROJECT_LANDING_HOOK_TIMEOUT_MAX_SECONDS)?,
-            temper_dir_sign_off: field::read(field::Boolean, limits, reader, paths::PROJECT_LANDING_TEMPER_DIR_SIGN_OFF)?,
-            copy_idle_ask_seconds: field::read(field::U32, limits, reader, paths::PROJECT_LANDING_COPY_IDLE_ASK_SECONDS)?,
-            live_copies_per_person: field::read(field::U16, limits, reader, paths::PROJECT_LANDING_LIVE_COPIES_PER_PERSON)?,
         })
     }
 }
@@ -46223,18 +46129,16 @@ impl Record for RepositoryGates {
 // Type: ProjectGates.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectGates {
-    pub repositories: Box<[u8]>,
 }
 
 // Record: ProjectGates.
 impl ProjectGates {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_gates_repositories) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 4;
+    pub const ENCODED_AT_ZERO: u64 = 0;
 }
 
 impl Record for ProjectGates {
@@ -46258,14 +46162,12 @@ impl Record for ProjectGates {
         Ok(value)
     }
 
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Bytes { limit: limits.project_gates_repositories.min(CEILINGS.project_gates_repositories) }, &self.repositories, limits, out, paths::PROJECT_GATES_REPOSITORIES)?;
+    fn write(&self, _limits: &Limits, _out: &mut skein_lib::Writer) -> Result<(), Problem> {
         Ok(())
     }
 
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+    fn read(_limits: &Limits, _reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            repositories: field::read(field::Bytes { limit: limits.project_gates_repositories.min(CEILINGS.project_gates_repositories) }, limits, reader, paths::PROJECT_GATES_REPOSITORIES)?,
         })
     }
 }
@@ -49877,7 +49779,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.settings_tier_description,
     CEILINGS.repository_gates_gates,
     CEILINGS.repository_gates_tiers,
-    CEILINGS.project_gates_repositories,
     CEILINGS.follow_source_branch,
     CEILINGS.follow_source_paths,
     CEILINGS.follow_source_paths_item,

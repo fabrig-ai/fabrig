@@ -2,7 +2,6 @@
 use super::*;
 use forge_top::{self as forge, settings as s};
 use skein_lib::Wall;
-use temper_client_protocol_wire::v1::Record as CodecRecord;
 
 mod ways;
 
@@ -108,7 +107,8 @@ pub(in crate::forge_routes) fn project_two_with_goal(
     world.env.limits.brief.sections = 4;
     let client = world.env.limits.forge.client;
     let mut world = world.with_forge_client(client);
-    let mut rows = vec![landing_row(2, landing())];
+    world.configure_landing_file(2, landing());
+    let mut rows = Vec::new();
     rows.extend(
         findings
             .into_iter()
@@ -259,7 +259,8 @@ fn seed_findings_with(
     if questions {
         repairs.goals = 1;
     }
-    let mut rows = vec![landing_row(1, landing)];
+    world.configure_landing_file(1, landing);
+    let mut rows = Vec::new();
     let findings = (1..=seeded_findings).map(|number| {
         let mut row = finding(number);
         if prior && number == 1 || questions && number == 4 {
@@ -279,19 +280,6 @@ fn seed_findings_with(
     rows.extend(findings.chain(extra).map(|row| Record::Forge { row: Box::new(forge::Stored::Finding(row)) }));
     world.store.seed(rows.into(), Box::new([]));
 }
-fn landing_row(project: u32, landing: s::ProjectLanding) -> Record {
-    let setting = s::SettingRow {
-        key: s::SettingKey { kind: 4, scope: project, number: 1, slot: s::SettingSlot::Change },
-        edit: s::Edit::Set(s::SizedValue {
-            size: s::landing_record(&landing)
-                .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                .expect("repair story fixture"),
-            value: s::Value::Landing(landing),
-        }),
-    };
-    Record::Forge { row: Box::new(forge::Stored::Setting(setting)) }
-}
-
 pub(super) fn save(world: &mut World, kind: u32, value: &s::Value, key: u8) {
     save_in(world, 1, kind, value, key);
 }

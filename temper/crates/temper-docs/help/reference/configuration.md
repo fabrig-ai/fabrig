@@ -6,7 +6,7 @@ The configuration file's keys, their shapes, bounds and defaults.
 
 Every key is read at a start; changing any key needs a restart.
 
-Set the live deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in `temper-limits`, not in this file or `project-landing`. See `help limits`.
+Set the live deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in `temper-limits`, not in this file or `.temper/landing.toml`. See `help limits`.
 
 S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys alone.
 
@@ -136,7 +136,7 @@ S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys 
 - `application.push.services` → `test.push.services`.
 - `engine.llm`: moved: LLM providers are settings; see them with temper ctl settings show provider.
 - `application.demo`: moved: the playground's scripted model is the box's own.
-- `application.landing`: moved: a project's landing is settings, project-landing and project-gates; set them with temper ctl settings apply.
+- `application.landing`: moved: change a project's home .temper/landing.toml and each repository's .temper/ci.toml by a landing.
 - `engine.limits`: moved: jig's limits are the setting limits; ask temper, or use temper ctl settings apply.
 - `engine.memory_bytes`: moved: the root's budget is transcript_memory, in the setting temper-limits.
 - `application.limits`: moved: temper's limits are the setting temper-limits; ask temper, or use temper ctl settings apply.

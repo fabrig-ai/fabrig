@@ -44,20 +44,19 @@ fn new_way_records_ignore_the_stored_questions_setting() {
     const QUESTIONS_KIND: u32 = 6;
     const QUESTIONS_SETTING: u32 = 1;
     const START: u8 = 190;
-    for (stock, setting) in [true, false]
-        .into_iter()
-        .flat_map(|stock| [None, Some(Route::None), Some(Route::Up)].into_iter().map(move |setting| (stock, setting)))
+    for (stock, setting) in
+        [true, false].into_iter().flat_map(|stock| [false, true].into_iter().map(move |setting| (stock, setting)))
     {
         let adopt = if stock { temper_engine_domain_world::starting::adopted } else { goal_branch::method };
         let (mut world, request) = goal_branch::stock_goal_world_at(adopt);
-        if let Some(route) = setting {
+        if setting {
             let key = settings::SettingKey {
                 kind: QUESTIONS_KIND,
                 scope: PROJECT,
                 number: QUESTIONS_SETTING,
                 slot: settings::SettingSlot::Change,
             };
-            let value = settings::Value::Questions(route);
+            let value = settings::Value::Questions;
             let value = settings::SizedValue { size: temper_engine_smith::kinds::size(&value), value };
             let row = settings::SettingRow { key, edit: settings::Edit::Set(value.clone()) };
             world.until(Until::Ready);
@@ -77,7 +76,7 @@ fn new_way_records_ignore_the_stored_questions_setting() {
                 _ => None,
             })
             .expect("the change recipe holds its resolved text");
-        assert_eq!(read_change(text).expect("resolved change text").questions, Questions::Up, "{stock} {setting:?}");
+        assert_eq!(read_change(text).expect("resolved change text").questions, Questions::Up, "{stock} {setting}");
         world.close();
     }
 }

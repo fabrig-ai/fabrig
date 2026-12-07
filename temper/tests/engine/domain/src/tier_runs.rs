@@ -131,7 +131,7 @@ fn configured(turn: bool, tier: Tier, limits: StoryLimits) -> World {
             tier: Some(tier),
             tasks: Some(12),
             slots: limits.slots.or(limits.kinds.then_some(3)),
-            spec_bytes: Some(4096),
+            spec_bytes: Some(if turn { 16_384 } else { 4_096 }),
             ..limits
         },
     )

@@ -1,0 +1,6 @@
+on: [workflow_dispatch]
+jobs:
+  gate:
+    runs-on: docker
+    steps:
+      - run: echo ok

@@ -23,7 +23,24 @@ fn positive(value: &Value, name: &'static [u8]) -> Result<u32, Problem> {
     let n = value.small(name)?;
     if n == 0 { Err(Problem::Range(name)) } else { Ok(n) }
 }
-pub(crate) fn read(value: &Value, bytes: &[u8]) -> Result<engine::Tool, Problem> {
+// Refuse retired selectors before a forge read or the shared settings-file
+// decoder, giving callers the forge’s directions instead of a shape error.
+fn retired_selector(setting: &Value) -> Result<Option<run::HostAnswer>, Problem> {
+    let Some(kind) = setting.field(b"kind")? else { return Ok(None) };
+    let kind = kind.text(b"kind")?;
+    let number = match kind.as_ref() {
+        b"landing-rule" if setting.field(b"project")?.is_some() => 2,
+        b"project-landing" => 4,
+        b"project-gates" => 5,
+        b"project-questions" => 6,
+        _ => return Ok(None),
+    };
+    let words =
+        temper_engine_domain_forge::settings::retired_refusal(number).expect("retired project selector").words();
+    Ok(Some(run::HostAnswer::new(words, true).ok_or(Problem::TooLarge)?))
+}
+
+pub(crate) fn read(value: &Value, bytes: &[u8]) -> Result<Result<engine::Tool, run::HostAnswer>, Problem> {
     only(value, &[b"setting", b"revision", b"history", b"from"], b"settings")?;
     let from = match value.field(b"from")? {
         Some(v) => v.small(b"from")?,
@@ -47,6 +64,9 @@ pub(crate) fn read(value: &Value, bytes: &[u8]) -> Result<engine::Tool, Problem>
         SettingsRead::Revisions { before }
     } else if let Some(setting) = setting {
         only(setting, &[b"kind", b"number", b"project"], b"setting")?;
+        if let Some(answer) = retired_selector(setting)? {
+            return Ok(Err(answer));
+        }
         let kind = setting.required(b"kind")?.text(b"kind")?;
         let number = setting.field(b"number")?;
         let project = setting.field(b"project")?;
@@ -70,24 +90,12 @@ pub(crate) fn read(value: &Value, bytes: &[u8]) -> Result<engine::Tool, Problem>
             }
         }
         let mut by_project = None;
-        for name in [
-            b"project-policy".as_slice(),
-            b"project-questions",
-            b"project-landing",
-            b"project-gates",
-            b"project-areas",
-            b"project-triager",
-        ] {
+        for name in [b"project-policy".as_slice(), b"project-areas", b"project-triager"] {
             if kind.as_ref() == name {
                 by_project = Some(name);
             }
         }
-        if project.is_some()
-            && kind.as_ref() != b"landing-rule"
-            && kind.as_ref() != b"follow"
-            && kind.as_ref() != b"dependency"
-            && by_project.is_none()
-        {
+        if project.is_some() && kind.as_ref() != b"follow" && kind.as_ref() != b"dependency" && by_project.is_none() {
             return Err(Problem::Range(b"project"));
         }
         if kind.as_ref() == b"rules"
@@ -123,7 +131,7 @@ pub(crate) fn read(value: &Value, bytes: &[u8]) -> Result<engine::Tool, Problem>
     } else {
         SettingsRead::Inventory
     };
-    Ok(engine::Tool::Settings { read, from })
+    Ok(Ok(engine::Tool::Settings { read, from }))
 }
 
 fn core_setting(setting: c::Setting) -> s::Setting {
@@ -181,7 +189,15 @@ pub(crate) fn proposal(
             },
         }));
     }
-    value.required(b"items")?;
+    if let Value::Array(items) = value.required(b"items")? {
+        for item in items {
+            if let Ok(Some(setting)) = item.field(b"setting")
+                && let Ok(Some(answer)) = retired_selector(setting)
+            {
+                return Ok(Decoded::Answered(answer));
+            }
+        }
+    }
     let limits = settings_form::Limits::standard();
     let mut identities = List::with_capacity(u32::try_from(repositories.len()).expect("bounded repositories"));
     for repository in repositories {
@@ -307,7 +323,7 @@ pub fn settings_text(
         SettingsAnswer::Revisions(value) => {
             c::ReadValue::Revisions(Box::new(client::restore_revisions_page(&wire::revisions(value))))
         }
-        SettingsAnswer::Unknown => return Ok(Box::from(b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions: project, no number; charter-words, template-goal: number, no project.\n".as_slice())),
+        SettingsAnswer::Unknown => return Ok(Box::from(b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; charter-words, template-goal and landing-rule take a number and no project.\n".as_slice())),
     };
     Ok(settings_form::settings_text(&value, requested, &limits))
 }

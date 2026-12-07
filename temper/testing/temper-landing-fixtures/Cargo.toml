@@ -12,6 +12,7 @@ test = false
 doctest = false
 
 [dependencies]
+temper-protocol-temper-dir = { path = "../../crates/temper-protocol-temper-dir" }
 skein-lib.workspace = true
 skein-forge.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true

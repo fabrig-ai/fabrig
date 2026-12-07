@@ -257,6 +257,8 @@ impl ForgeStand {
     pub fn advance_file(&mut self, repository: u32, branch: &[u8], path: &[u8], words: &[u8]) -> api::Commit {
         assert!(self.quiescent(), "external push between forge calls");
         let name = self.repositories.get(&repository).expect("repository").clone();
+        let bytes = u32::try_from(words.len()).expect("fixture file bytes");
+        self.env.limits.limits.content_bytes = self.env.limits.limits.content_bytes.max(bytes);
         self.next_push();
         let head = fake::advance(&mut self.domain, &self.env, &name, branch, path, words, 1)
             .expect("external push moves the branch");

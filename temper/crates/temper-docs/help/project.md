@@ -24,9 +24,10 @@ A project is where work happens: the repositories adopted into it, one of them i
 - **Its ways** come from `.temper/` in its home repository, or from the
   stock if the home has no `ways.toml` or the project has no home. A way's
   start recipe says what work it makes; a chat's exits offer the project's
-  ways. `way list --project PROJECT` shows what is offered. Its
-  `project-questions` setting gives a change's question route when its
-  maker names none (temper help settings).
+  ways. `way list --project PROJECT` shows what is offered.
+- **Its landing** comes from `.temper/landing.toml` in its home; each
+  repository's gates and tiers come from its own `.temper/ci.toml`.
+  Change these files by a landing (temper help landing and tier).
 - **Its period** holds what its work may spend; each member's pool is
   drawn from it (temper help budget).
 

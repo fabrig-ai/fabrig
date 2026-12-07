@@ -667,10 +667,11 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
             d.refused_settings.contains_key(key),
         ),
         Stored::Setting(row) => {
-            if let crate::settings::Edit::Set(crate::settings::SizedValue {
-                value: crate::settings::Value::Rule(rule),
-                ..
-            }) = &row.edit
+            if row.key.kind == 1
+                && let crate::settings::Edit::Set(crate::settings::SizedValue {
+                    value: crate::settings::Value::Rule(rule),
+                    ..
+                }) = &row.edit
             {
                 field(K::Setting, RestoreSet::SettingGates, count(rule.gates.len()), u64::from(l.change_policy.gates))?;
                 field(K::Setting, RestoreSet::SettingApprovals, count(rule.approvals.len()), u64::from(l.roles))?;

@@ -19,6 +19,7 @@ temper-protocol-worker-wire.workspace = true
 serde_json.workspace = true
 temper-engine-domain-forge-closer.workspace = true
 temper-protocol-reaches.workspace = true
+temper-protocol-temper-dir = { path = "../../../crates/temper-protocol-temper-dir" }
 temper-client-protocol-wire.workspace = true
 temper-client-tools.workspace = true
 jig-protocol-engine-clients.workspace = true
@@ -88,7 +89,6 @@ temper-client-domain-forge.workspace = true
 temper-client-domain-pages.workspace = true
 temper-docs.workspace = true
 temper-engine-domain-reporting.workspace = true
-temper-protocol-temper-dir = { path = "../../../crates/temper-protocol-temper-dir" }
 jig-protocol-store-kit.workspace = true
 skein-fork.workspace = true
 skein-scratch.workspace = true

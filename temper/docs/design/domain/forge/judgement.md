@@ -39,7 +39,7 @@ What follows:
 
 ## 4. Whether a project's checks can flake
 
-- **The project says,** in kind 4's `flakes` (`../landing-settings.md`, 1.1): `none`, or `rerun N`, N at most the deployment's `checkout.rerun_processes`. Unset, it is `rerun` at that figure, as before.
+- **The project says,** in its `[landing]`'s `flakes` (`../../protocol/landing-file.md`, 4; `../landing-settings.md`, 1.1): `none`, or `rerun N`, N at most the deployment's `checkout.rerun_processes`. Unset, or with no file, it is `rerun` at that figure.
 - **With `none`:** every checkout a worker prepares for the project's runs and jobs has `temper-rerun 1 0` (`reds.md`, 5.2); the landing gate runs no known-flake rerun (`../landing-regate.md`, 2); and no flake of a delivery's check is filed or counted (`reds.md`, 5.8). A test that fails is the change's red, or a repair shows it isn't. A test that passes alone after failing beside others is still red, its log naming the tests before it.
 - **With `rerun N`:** a worker's marker is N, at most its own `checkout.rerun_processes`; the rest is as before.
 - **A CI runner's checkout is the project's own:** temper prepares none, so the project's command writes the marker its setting states where it finds none.

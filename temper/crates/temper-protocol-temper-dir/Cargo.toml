@@ -19,6 +19,7 @@ temper-protocol-hooks.workspace = true
 temper-protocol-ways.workspace = true
 
 [dev-dependencies]
+temper-landing-fixtures.workspace = true
 skein-scratch.workspace = true
 temper-protocol-reaches.workspace = true
 

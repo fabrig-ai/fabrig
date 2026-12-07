@@ -12613,7 +12613,7 @@ pub(super) fn restored(
     sent_files::restored(d, env, out);
     d.rebuild_settings();
     // Judge the kept trees with the repository checks and the no-file landing in place.
-    d.restore_landing_settings(out);
+    d.restore_repository_checks(out);
     crate::temper_revision::restore(d, env.wall, out);
     d.restore_home_landing_files(out);
     crate::landing_log::restored(d, out);
@@ -13744,7 +13744,7 @@ pub(crate) fn empty_rules(limits: &Limits) -> crate::settings::HeldRules {
     crate::settings::HeldRules {
         deployment: Box::new([]),
         every_project: Box::new([]),
-        projects: Map::with_capacity(limits.judge_projects),
+        projects: Map::with_capacity(0),
         file_projects: Map::with_capacity(limits.judge_projects),
     }
 }
