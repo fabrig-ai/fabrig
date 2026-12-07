@@ -198,7 +198,10 @@ temper ctl skill [--for PROGRAM | --out DIR]
   - **It makes each missing folder** on the way, as `mkdir -p` does,
     and uses the ones there as the system resolves them, a linked one
     included, since both programs read a linked folder of skills. It
-    writes the skill's file, `0o644`, through a synced temporary file
+    writes the skill's file, which holds nothing secret, in the mode
+    skein's store gives a new file, `0o666` less the umask, so `0o644`
+    under the usual one (`skein/docs/design/runtime/io/files.md`, 10),
+    through a synced temporary file
     renamed over the one there, if any, so that a program never reads
     half a file, and touches nothing else in the folder. It prints the
     path it wrote, as fenced above with FOLDER as the table gives it,
