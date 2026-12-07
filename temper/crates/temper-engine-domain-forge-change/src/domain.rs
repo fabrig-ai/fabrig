@@ -15,6 +15,9 @@ use crate::{
     Repair, Replay, StartedFrom, State, Status, Stepped, TemperDir, Took, Verification, Wait, Way,
 };
 
+/// Total review attempts at one head before holding the change.
+pub const REVIEW_ATTEMPTS: u32 = 3;
+
 /// Decide one change from current forge and task facts, independent of its wake.
 #[must_use]
 pub fn step(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: &Limits) -> Stepped {
@@ -1747,7 +1750,7 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
         return repair_due(change, why, facts, now, limits);
     }
     for failure in &change.gate_failures {
-        if failure.count >= 2 {
+        if failure.count >= REVIEW_ATTEMPTS {
             for gate in &change.gates {
                 if failure.number == gate.number {
                     return hold(change, Cause::Failed, now);
@@ -2570,7 +2573,7 @@ pub fn review_failed(change: &Change, number: u64, head: [u8; 32], now: Wall, li
     let mut count = 1;
     for failure in &change.gate_failures {
         if failure.number == number {
-            count = failure.count.saturating_add(1).min(2);
+            count = failure.count.saturating_add(1).min(REVIEW_ATTEMPTS);
         } else {
             failures.push(*failure).expect("admitted gate failures");
         }
@@ -2960,7 +2963,7 @@ fn judging(mut change: Change, facts: &Facts, standing: &Heard, now: Wall, limit
         return take_delegate(conflict_due(change, base, head, facts, standing, now, limits), number);
     }
     for failure in &change.gate_failures {
-        if failure.count >= 2 {
+        if failure.count >= REVIEW_ATTEMPTS {
             return hold(change.clone(), Cause::Failed, now);
         }
     }

@@ -63,12 +63,11 @@
   task tries again as any infrastructure failure does, and is held past
   that bound with the call's words (jig's `domain/tasks/lifecycle-holds.md`,
   1). Any other failure of its model fails the review. A failed
-  review is no verdict: the change asks for the gate again once, a
-  fresh review at the same head, whose brief says it is asked again
-  and gives the first review's failure in its words, so the reviewer
-  knows what to look past, and a second failure holds the change,
-  naming the review's failure, for its requester or a person to
-  release or amend. Released, the change's own hold goes with its
+  review is no verdict. The change allows three attempts at the same head,
+  including the first review. Each retry names the previous failure and
+  tells the reviewer how to submit the verdict with `finish`. The third
+  failure holds the change and reports the attempt count, the last
+  failure, and how to request a fresh review. Released, the change's own hold goes with its
   task's, in the same decision, and it asks for the gate afresh at that
   head, its tries counted anew, though not its tasks (`repairs.md`); amended, it decides as any amended
   change. Cancelled, its panel ends with it: a change's state is never

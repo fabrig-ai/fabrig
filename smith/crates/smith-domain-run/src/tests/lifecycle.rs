@@ -49,7 +49,7 @@ fn an_llm_that_stops_without_finishing_is_nudged_until_its_nudges_run_out() {
     let peer = PEER;
     for nudge in 1..=LIMITS.nudges {
         assert!(harness.step(Event::Used { conversation, spend: spend(5) }).is_empty(), "within the budget");
-        let text = crate::prompt::nudge(crate::Mode::Finite, Stop::EndTurn, nudge, LIMITS.nudges);
+        let text = crate::prompt::nudge(&charter(), Stop::EndTurn, nudge, LIMITS.nudges);
         assert_eq!(&*harness.step(end_turn(conversation)), &[Request::Say { peer, text }]);
     }
     assert!(harness.step(Event::Used { conversation, spend: spend(5) }).is_empty(), "within the budget");

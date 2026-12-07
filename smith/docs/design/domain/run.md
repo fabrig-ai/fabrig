@@ -384,7 +384,9 @@ with acceptance or with what is wrong; what is wrong is a list of typed
 problems (a form not allowed, an unknown label, a missing field, too few
 or too many items, an item of a kind not allowed), each named, which the
 LLM can fix. An LLM that stops without finishing is nudged, within the
-budget. A `finish` that crosses a queued message, in a run that may
+budget. In a finite run whose only successful result is a verdict, the
+nudge names the verdict form and lists the allowed labels.
+A `finish` that crosses a queued message, in a run that may
 wait, is answered with the messages instead of judged (`run-messages.md`, section 1).
 
 An accepted report, verdict or failure ends the run. A change is

@@ -179,15 +179,18 @@ pub fn review_failure_message(forge: &forge::Domain, env: &Env<Limits>, task: u6
     let tasks::Party::Task(requester) = context.requester else { return None };
     let mut reason = None;
     for failure in &row.change.gate_failures {
-        if failure.count < 2 {
+        if failure.count < forge_change::REVIEW_ATTEMPTS {
             continue;
         }
         for remark in &row.gate_remarks {
             if remark.number == failure.number && Some(remark.head) == row.change.last_head {
                 let mut words = List::with_capacity(env.limits.tasks.message_bytes);
-                append(&mut words, b"Change held: review gate ");
-                append(&mut words, &decimal(failure.number));
-                append(&mut words, b" failed twice: ");
+                append(&mut words, b"No verdict was recorded after ");
+                append(&mut words, &decimal(u64::from(failure.count)));
+                append(
+                    &mut words,
+                    b" attempts. Release to request a fresh review of this commit. The last review reported ",
+                );
                 append(&mut words, &remark.words);
                 reason = Some(words.into_boxed());
                 break;

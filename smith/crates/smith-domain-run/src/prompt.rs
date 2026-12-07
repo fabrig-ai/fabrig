@@ -533,11 +533,11 @@ fn render_duration(text: &mut Text, duration: Duration) {
 
 /// What a run says to an LLM that stopped for `stop` without finishing, in its
 /// nudge numbered `nudge` of `nudges`.
-pub(crate) fn nudge(mode: Mode, stop: Stop, nudge: u32, nudges: u32) -> Box<[u8]> {
+pub(crate) fn nudge(charter: &Charter, stop: Stop, nudge: u32, nudges: u32) -> Box<[u8]> {
     let mut measured = Text::measuring();
-    render_nudge(&mut measured, mode, stop, nudge, nudges);
+    render_nudge(&mut measured, charter, stop, nudge, nudges);
     let mut text = measured.writing();
-    render_nudge(&mut text, mode, stop, nudge, nudges);
+    render_nudge(&mut text, charter, stop, nudge, nudges);
     text.finish()
 }
 
@@ -908,7 +908,8 @@ fn render_verdict(text: &mut Text, rule: &VerdictRule) {
     }
 }
 
-fn render_nudge(text: &mut Text, mode: Mode, stop: Stop, nudge: u32, nudges: u32) {
+fn render_nudge(text: &mut Text, charter: &Charter, stop: Stop, nudge: u32, nudges: u32) {
+    let mode = charter.mode;
     text.put(match stop {
         Stop::Budget => unreachable!("only main is nudged, and it has no session final turn"),
         Stop::EndTurn => match mode {
@@ -919,10 +920,24 @@ fn render_nudge(text: &mut Text, mode: Mode, stop: Stop, nudge: u32, nudges: u32
         Stop::Refusal => b"You declined to go on.",
         Stop::NoCalls => b"You said you would call a tool, and named none.",
     });
-    text.put(match mode {
-        Mode::Finite => b" Carry on with the work, and call `finish` when it is done. This is reminder ",
-        Mode::Open => b" Carry on, and reply with text or call `wait`. This is reminder ",
-    });
+    let outcome = &charter.outcome;
+    match mode {
+        Mode::Finite if outcome.change.is_none() && outcome.report.is_none() && !outcome.verdicts.is_empty() => {
+            text.put(b" Submit the verdict by calling `finish` with form `verdict`. Choose a label from");
+            let mut separator = b" ".as_slice();
+            for rule in &outcome.verdicts {
+                text.put(separator);
+                text.put(b"`");
+                text.put(&rule.name);
+                text.put(b"`");
+                separator = b", ";
+            }
+            text.put(b" and give your reasons in `text`.");
+        }
+        Mode::Finite => text.put(b" Carry on with the work, and call `finish` when it is done."),
+        Mode::Open => text.put(b" Carry on, and reply with text or call `wait`."),
+    }
+    text.put(b" This is reminder ");
     text.put_decimal(nudge);
     text.put(b" of ");
     text.put_decimal(nudges);
@@ -1354,8 +1369,10 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
             (Stop::Refusal, "You declined to go on."),
             (Stop::NoCalls, "You said you would call a tool, and named none."),
         ];
+        let mut charter = charter();
+        charter.outcome.report = Some(TextSpec { max: 32, fields: Box::new([]) });
         for (stop, first) in cases {
-            let rendered = nudge(Mode::Finite, stop, 1, 2);
+            let rendered = nudge(&charter, stop, 1, 2);
             let rendered = text(&rendered);
             assert!(rendered.starts_with(first) && rendered.ends_with(rest), "{rendered}");
             assert_eq!(rendered.len(), first.len() + rest.len());
