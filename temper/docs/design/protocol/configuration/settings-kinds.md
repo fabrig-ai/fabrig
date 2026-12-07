@@ -152,6 +152,9 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   stored change's, a removal of a setting already removed, a reset of
   one with no change) the forge answers as the same, which jig records
   as no change of it (jig's `domain/connectors.md`, section 17).
+  The root also refuses a project's kind 2 or 4 item that changes what
+  its home's `.temper/landing.toml` holds, while the home's last good
+  revision holds that file (`../../domain/landing-settings.md`, 1.5).
   The root also checks a set rule's enforcing approvals against the
   core's project memberships and known forge user ids, including at
   proposal acceptance (`../../domain/forge/change/gates.md`, 3). For each affected

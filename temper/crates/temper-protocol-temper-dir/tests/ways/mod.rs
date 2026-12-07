@@ -162,7 +162,7 @@ class = "ask-away"
     tree.file(OFFERS, offers);
     let (reading, _) = tree.read(FILE_BYTES);
     assert_eq!(
-        reading.judge(Home::Here, &stock_deployment(), None),
+        reading.judge(Home::Here, &stock_deployment(), &LANDING_BOUNDS, None),
         Verdict { method: true, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) }
     );
     let ways = read_ways_toml(offers).expect("the former word reads on a path set");
@@ -258,7 +258,7 @@ fn judge_ways(reading: &Reading) {
 }
 
 fn judge_ways_with_warnings(reading: &Reading, warnings: &[Fault]) {
-    let verdict = reading.judge(Home::Here, &stock_deployment(), Some(reading));
+    let verdict = reading.judge(Home::Here, &stock_deployment(), &LANDING_BOUNDS, Some(reading));
     assert_eq!((verdict.method, verdict.ci, verdict.faults.as_ref(), verdict.more), (true, false, [].as_slice(), 0));
     assert_eq!(verdict.warnings.as_ref(), warnings);
 }

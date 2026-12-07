@@ -142,6 +142,8 @@ pub struct SeeLanding {
     pub after: Option<temper_engine_domain_forge::AfterLanding>,
     /// Each of the project's readable repositories, in the inventory's order.
     pub repositories: Box<[SeeRepository]>,
+    /// The commit of the home revision whose `[landing]` this start took, if any.
+    pub file_commit: Option<skein_forge::api::Commit>,
 }
 
 #[derive(PartialEq, Eq, Hash, Debug)]

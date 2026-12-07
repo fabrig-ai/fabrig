@@ -5,6 +5,7 @@ use super::fixtures::{
 use jig_client_protocol_wire as w;
 use skein_forge::api::{Answer, Entry, EntryKind, Read};
 use skein_io::kernel::Exit;
+use temper_engine_domain_forge_vocabulary::settings::Bounds;
 use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Verdict, Workflows};
 use temper_protocol_ways::{gallery, read_ways_toml};
 
@@ -239,6 +240,23 @@ fn judge(case: &Case) -> Verdict {
     const HEAD: [u8; 32] = [0x53; 32];
     const FILE_BYTES: u32 = 65_536; // temper/docs/design/protocol/temper-dir.md, 3.
     const CHARTER_FILES: u32 = 3;
+    const BOUNDS: Bounds = Bounds {
+        landing_members: 4,
+        rerun_processes: 2,
+        repositories: 6,
+        landing_gates: 8,
+        tiers: 4,
+        ignored_paths: 4,
+        landing_rules: 4,
+        gates: 2,
+        roles: 3,
+        segments: 6,
+        segment_bytes: 32,
+        follows: 4,
+        dependencies: 4,
+        follow_paths: 4,
+        name_bytes: 64,
+    };
     let mut reading = Reading::new(HEAD, FILE_BYTES, Workflows::Forgejo);
     while let Some(request) = reading.next() {
         let Read::File { head, path, max_bytes } = request else { panic!("not a file read") };
@@ -274,6 +292,7 @@ fn judge(case: &Case) -> Verdict {
     reading.judge(
         Home::Here,
         &DeploymentCharters { reviewer: None, offered: Box::new(offered), limit: CHARTER_FILES },
+        &BOUNDS,
         Some(&reading),
     )
 }

@@ -1,6 +1,7 @@
 //! Forge settings and nested-path checks in the shared `.temper/` judgement
-//! (temper/docs/design/protocol/ci-file.md, 5; temper/docs/design/protocol/way-file.md, 9).
-use crate::{Domain, Limits, Repository, ci_checks};
+//! (temper/docs/design/protocol/ci-file.md, 5; temper/docs/design/protocol/landing-file.md, 5;
+//! temper/docs/design/protocol/way-file.md, 9).
+use crate::{Domain, Limits, Repository, ci_checks, settings::Bounds};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharter;
 use skein_forge::api;
@@ -37,10 +38,11 @@ fn judge_tree_report(
     let home = super::home(d, provider);
     let deployment = d.deployment_charters();
     let ci_faults = tree_ci_faults(reading, provider, limits);
+    let bounds = Bounds::from_forge(limits);
     if track_omitted {
-        reading.judge_with_omissions(home, deployment, faults.as_slice(), ci_faults, laid_on)
+        reading.judge_with_omissions(home, deployment, &bounds, faults.as_slice(), ci_faults, laid_on)
     } else {
-        let verdict = reading.judge_with_ci_faults(home, deployment, faults.as_slice(), ci_faults, laid_on);
+        let verdict = reading.judge_with_ci_faults(home, deployment, &bounds, faults.as_slice(), ci_faults, laid_on);
         (verdict, Set::with_capacity(0))
     }
 }
@@ -76,7 +78,8 @@ impl Domain {
     pub fn judge_temper_revision(&self, revision: &DotTemperRevision, deployment: &DeploymentCharters) -> Verdict {
         let files = revision_files(revision);
         let faults = retained_way_faults(self, revision, files.as_slice(), deployment);
-        judge_files(files.as_slice(), deployment, faults.as_slice())
+        let bounds = Bounds::from_forge(&self.landing.limits);
+        judge_files(files.as_slice(), deployment, &bounds, faults.as_slice())
     }
 
     /// Judge a copy's whole tree laid on its home's last good revision, tracking omitted faults.
@@ -103,7 +106,8 @@ impl Domain {
         } else {
             List::with_capacity(0)
         };
-        judge_files_with_omissions(files.as_slice(), deployment, faults.as_slice(), laid_on.as_slice())
+        let bounds = Bounds::from_forge(&self.landing.limits);
+        judge_files_with_omissions(files.as_slice(), deployment, &bounds, faults.as_slice(), laid_on.as_slice())
     }
 }
 

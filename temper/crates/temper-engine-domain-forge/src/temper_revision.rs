@@ -125,6 +125,19 @@ impl Domain {
         self.temper_revisions.rows.get(&project)
     }
 
+    /// The current home's last good revision, when it holds a landing file.
+    #[must_use]
+    pub fn home_landing_revision(&self, project: u32) -> Option<&DotTemperRevision> {
+        let revision = self.temper_revision(project)?;
+        let home = self.home(project)?;
+        if revision.home != home.provider {
+            return None;
+        }
+        revision.commit?;
+        revision.landing_file()?;
+        Some(revision)
+    }
+
     /// The next retained revision in project order, for the root's start.
     #[must_use]
     pub fn next_temper_revision(&self, after: u32) -> Option<&DotTemperRevision> {
@@ -353,7 +366,7 @@ pub(crate) fn answered(
                 Some(tree) => Some(tree.commit),
                 None => None,
             };
-            take(d, &pending, commit, Err(effect_words::error_words(error)), out);
+            take(d, env, &pending, commit, Err(effect_words::error_words(error)), out);
             if !pending.again {
                 let retry = Retry { home: pending.home, at: env.now.saturating_add(env.limits.client.backoff) };
                 d.temper_revisions.retries.insert(project, retry).expect("one retry per observed project");
@@ -368,7 +381,7 @@ pub(crate) fn answered(
                 crate::domain::temper_dir::judge_tree(d, pending.home, &tree.reading, &env.limits, Some(&tree.reading));
             let tip = tree.commit;
             let method = judged.method;
-            take(d, &pending, Some(tip), judgement(&tree.reading, judged), out);
+            take(d, env, &pending, Some(tip), judgement(&tree.reading, judged), out);
             if method {
                 watch(d, env, &pending, tip);
             }
@@ -433,6 +446,7 @@ fn prefix(words: &[u8], room: usize) -> &[u8] {
 
 fn take(
     d: &mut Domain,
+    env: &Env<Limits>,
     pending: &Pending,
     commit: Option<Commit>,
     result: Result<Good, Box<[u8]>>,
@@ -451,6 +465,7 @@ fn take(
         refused: None,
     });
     let previous = row.number;
+    let previous_home = row.home;
     row.observed = pending.observed;
     let mut old_areas = None;
     match result {
@@ -488,6 +503,32 @@ fn take(
     d.temper_revisions.rows.insert(project, row.clone()).expect("one revision per observed project");
     let moved = row.number != previous;
     out.push(Request::SaveTemperRevision { row, moved, old_areas });
+    if moved {
+        take_landing_rules(d, env, project, previous_home, pending.home, out);
+    }
+}
+
+fn take_landing_rules(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    project: u32,
+    previous_home: Repository,
+    home: Repository,
+    out: &mut Queue<Request>,
+) {
+    use crate::landing::project_file;
+    let rules = if let Some(revision) = d.home_landing_revision(project)
+        && let Some(bytes) = revision.landing_file()
+    {
+        let file = temper_protocol_temper_dir::read_landing_file(bytes).expect("the taken tree was judged");
+        Some(project_file::rules(project, file.rules))
+    } else {
+        None
+    };
+    if previous_home != home {
+        d.held_rules.file_projects.remove(&project);
+    }
+    d.keep_file_rules(env, project, rules, out);
 }
 
 fn log_warnings(repository: &crate::Repository, commit: &Commit, warnings: &[Fault], out: &mut Queue<Request>) {
@@ -618,6 +659,7 @@ pub(crate) fn retire(d: &mut Domain, repository: Repository) {
 }
 
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
+    crate::landing::project_file::erase(d, project);
     d.temper_revisions.watches.remove(&project);
     d.temper_revisions.stamped.remove(&project);
     d.temper_revisions.read_good.remove(&project);

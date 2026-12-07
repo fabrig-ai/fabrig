@@ -143,6 +143,7 @@ const FORGE: forge::Limits = forge::Limits {
     paths_per_subscription: 4,
     // Direct connector fixture; engine() takes the configured authority.segments.
     authority_segments: 8,
+    authority_segment_bytes: 64,
     // Names retained by the forge connector.
     name_bytes: 64,
     // Output records reserved per forge step, from the engine forge world fixture.
@@ -161,6 +162,7 @@ const FORGE: forge::Limits = forge::Limits {
     // Live landing tasks (domain/landing.md, 12).
     landings: 2,
     landing_members: 2,
+    rerun_processes: 4,
     landings_kept: 16,
     landings_pending: 64,
     changes_rows: 32,

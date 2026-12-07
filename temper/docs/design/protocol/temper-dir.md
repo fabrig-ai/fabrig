@@ -15,8 +15,9 @@ is `way-file.md`, which adds its checks to this judgement.
 
 ## 1. In one page
 
-- **Temper's method files** are `ways.toml`, `ways/`, `charters/` and
-  `areas.toml`, a project's areas (`areas-file.md`); with `hooks/` and
+- **Temper's method files** are `ways.toml`, `ways/`, `charters/`,
+  `areas.toml`, a project's areas (`areas-file.md`), and `landing.toml`,
+  its landing (`landing-file.md`); with `hooks/` and
   `ci.toml`, a repository's gates and tiers (`ci-file.md`), they are what
   temper reads of `.temper/` (2). Anything else there is neither read nor
   judged.
@@ -50,9 +51,10 @@ is `way-file.md`, which adds its checks to this judgement.
 | `.temper/hooks/` | a directory | its listing; `config.toml`'s bytes (3.4) |
 | `.temper/ci.toml` | a regular file | its bytes (`ci-file.md`); then the forge's workflow directory's listing and each branch its tiers name (`ci-file.md`, 5) |
 | `.temper/areas.toml` | a regular file | its bytes (`areas-file.md`) |
+| `.temper/landing.toml` | a regular file | its bytes (`landing-file.md`) |
 
 - **A tree holds temper's method** where `.temper/` holds `ways.toml`,
-  `ways/`, `charters/` or `areas.toml`, as any kind of entry: the
+  `ways/`, `charters/`, `areas.toml` or `landing.toml`, as any kind of entry: the
   judgement says so (8), and the forge's design says what follows from
   it. A tree holding `areas.toml` alone holds method, and runs the stock
   ways, as one holding `charters/` alone does.
@@ -197,11 +199,13 @@ this judgement's, at its line. Missing, it is silent.
 - **A project's method has one home:** its home repository, the one its
   path is drawn over (`../domain/forge/change/branch-path.md`, section
   1). In another of the project's repositories, each of `ways.toml`,
-  `ways/`, `charters/` and `areas.toml` that `.temper/` holds is a fault:
+  `ways/`, `charters/`, `areas.toml` and `landing.toml` that `.temper/`
+  holds is a fault:
   ``.temper/ways.toml: a project's ways live in its home repository,
   OWNER/NAME``, or, where the project has none, ``...: a project's ways
   live in its home repository, and it has none``; for `areas.toml`, "a
-  project's areas" (`areas-file.md`, 4).
+  project's areas" (`areas-file.md`, 4); for `landing.toml`, "a
+  project's landing" (`landing-file.md`, 5).
 - **Hooks are each repository's own:** `hooks/` is judged in every
   repository.
 - **So is `ci.toml`:** it names the workflows of the repository that
@@ -219,6 +223,7 @@ this judgement's, at its line. Missing, it is silent.
 | `hooks/config.toml` | `format = N`, before any header (`hooks.md`, 2.3) | 1 |
 | `ci.toml` | `format`, a key of its top table (`ci-file.md`, 7) | 1 |
 | `areas.toml` | `format`, a key of its top table (`areas-file.md`, 6) | 1 |
+| `landing.toml` | `format`, a key of its top table (`landing-file.md`, 7) | 1 |
 
 - **The rule is `configuration/file-formats.md`'s,** whole: absent is 1;
   a format moves only for what an older file can't say, with its moves'
@@ -250,7 +255,9 @@ this judgement's, at its line. Missing, it is silent.
   deployment's charters, as the root last gave them to the forge (8.1).
   Where the tree holds `ci.toml`, also the forge's workflow directory's
   listing at the commit, whether each branch its tiers name exists, and
-  the deployment's bounds on gates and tiers. Whether an owner has an
+  the deployment's bounds on gates and tiers; where it holds
+  `landing.toml`, the deployment's figures its rules and landing are
+  judged by (`landing-file.md`, 5). Whether an owner has an
   account on the repository's forge is not given: an owner signs in
   temper wherever none has one (8.2).
 - **What the tree is laid on:** nothing, a tree, or itself. A way's
@@ -294,7 +301,8 @@ this judgement's, at its line. Missing, it is silent.
   for a charter's file, its settings charter and its room, for a way's
   file, its recipes' agreement, the guardrails and its charters
   (`way-file.md`, 9), for `ci.toml`, its checks in `ci-file.md`, 5's
-  order, and for `areas.toml`, `areas-file.md`, 4's; the charters' count
+  order, for `areas.toml`, `areas-file.md`, 4's, and for
+  `landing.toml`, `landing-file.md`, 5's; the charters' count
   after the files; home last.
 - **Bounds:** at most 64 files read, each within its section's bytes,
   at most 524,288 bytes in all. A listing or a file the forge cut is a

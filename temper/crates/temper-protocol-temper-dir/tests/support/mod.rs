@@ -2,6 +2,9 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error, Read};
 use temper_protocol_temper_dir::{Reading, Workflows};
 
+pub use landing_bounds::LANDING_BOUNDS;
+mod landing_bounds;
+
 pub const HEAD: Commit = [0x53; 32];
 pub const ROOT: &str = ".temper";
 pub const OFFERS: &str = ".temper/ways.toml";

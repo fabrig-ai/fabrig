@@ -24,7 +24,7 @@ fn legacy_up_warns_once_per_member_in_judgement_order() {
         let offers = format!("{OFFER}{member}");
         let way = land_with(member);
         let files = [(LAND.as_bytes(), way.as_bytes()), (OFFERS.as_bytes(), offers.as_bytes())];
-        let verdict = judge_files(&files, &deployment(), &[]);
+        let verdict = judge_files(&files, &deployment(), &LANDING_BOUNDS, &[]);
         assert_eq!(
             verdict,
             Verdict { method: true, ci: false, faults: Box::new([]), more: 0, warnings: warnings.into_boxed_slice() }
@@ -43,7 +43,7 @@ fn warnings_are_capped_separately_from_faults() {
         .map(|(path, text)| (path.as_bytes(), text.as_bytes()))
         .chain([(OFFERS.as_bytes(), offers.as_bytes())])
         .collect::<Vec<_>>();
-    let verdict = judge_files(&files, &deployment(), &[]);
+    let verdict = judge_files(&files, &deployment(), &LANDING_BOUNDS, &[]);
     let kept: Vec<_> =
         [retired(OFFERS, 4)].into_iter().chain(ways.iter().take(KEPT - 1).map(|(path, _)| retired(path, 9))).collect();
     assert_eq!(verdict.warnings.as_ref(), kept);
