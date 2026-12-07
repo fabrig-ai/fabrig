@@ -153,14 +153,14 @@ fn whiteboard_walks_the_pair_tour_then_the_milestone() {
     let (mut page, arrival) = arrive_for_tours();
     read_arrival_and_reopen_guide(&mut page, &arrival);
     whiteboard::tours::pair(&mut page);
-    whiteboard::tours::milestone(&mut page);
-    whiteboard::tours::read_complete(&mut page, &arrival);
+    let milestone = whiteboard::tours::milestone(&mut page);
+    whiteboard::tours::read_complete(&mut page, &arrival, milestone);
 }
 
 #[test]
 fn whiteboard_walks_the_milestone_then_the_pair_tour() {
     let (mut page, arrival) = arrive_for_tours();
-    whiteboard::tours::milestone(&mut page);
+    let milestone = whiteboard::tours::milestone(&mut page);
     whiteboard::tours::pair(&mut page);
-    whiteboard::tours::read_complete(&mut page, &arrival);
+    whiteboard::tours::read_complete(&mut page, &arrival, milestone);
 }
