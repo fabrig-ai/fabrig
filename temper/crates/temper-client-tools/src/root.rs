@@ -893,6 +893,11 @@ impl jig::render::Parts for Parts {
     fn wait_thing_is_wall(&self, code: u32) -> bool {
         waits::thing_is_wall(code)
     }
+    fn wait_thing_number(&self, code: u32, number: u64, out: &mut jig::render::Text) -> bool {
+        let Some(head) = waits::thing_head(code, number) else { return false };
+        out.put(&head);
+        true
+    }
     fn wait_thing_suffix(&self, code: u32) -> &'static [u8] {
         waits::thing_suffix(code)
     }

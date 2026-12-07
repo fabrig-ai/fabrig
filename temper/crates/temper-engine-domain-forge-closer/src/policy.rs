@@ -39,6 +39,12 @@ pub struct Acceptance {
 
 impl Acceptance {
     #[must_use]
+    pub fn allows(&self, head: Option<Commit>) -> bool {
+        self.stands == AcceptanceStands::Released
+            || (self.stands == AcceptanceStands::Passed && head.is_some() && self.head == head)
+    }
+
+    #[must_use]
     pub fn unchecked() -> Self {
         Self { stands: AcceptanceStands::Unchecked, head: None, set: Box::new([]), left: Box::new([]) }
     }
@@ -168,6 +174,7 @@ pub struct Facts {
     pub goal_branch: bool,
     /// A forge judgement on the observed tip, or on no branch. Not read by a milestone.
     pub acceptance: Option<Acceptance>,
+    pub landing_acceptance: Option<Acceptance>,
     pub land_made: bool,
     /// Whether the engine declares the close kind.
     pub close_job: CloseJob,
@@ -233,7 +240,15 @@ pub fn step(closer: &Closer, facts: &Facts) -> Stepped {
             displaced_acceptance(&mut stepped.closer);
             stepped
         }
-        Decision::Wait => stepped,
+        Decision::Wait => {
+            if let Some(acceptance) = &facts.landing_acceptance {
+                stepped.closer.acceptance.clone_from(acceptance);
+                if acceptance.stands == AcceptanceStands::Held {
+                    stepped.decision = Decision::HoldAcceptance;
+                }
+            }
+            stepped
+        }
         // An ended landing may still need containment to judge its ending.
         Decision::Check if facts.pending => stepped,
         Decision::Check

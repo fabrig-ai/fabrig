@@ -241,17 +241,34 @@ pub(super) fn goal_world_with_finding_tier(
     close: bool,
     tier: Option<temper_engine_domain_world::tier_runs::Tier>,
 ) -> (World, engine::Assignment, Box<[u8]>) {
+    finding_world(close, tier, false, method_with_findings)
+}
+
+pub(super) fn goal_world_with_checked_findings() -> (World, engine::Assignment, Box<[u8]>) {
+    finding_world(false, None, true, |world| {
+        let mut world = method_with_findings(world);
+        super::goal_landing::project_plan(&mut world);
+        world
+    })
+}
+
+fn finding_world(
+    close: bool,
+    tier: Option<temper_engine_domain_world::tier_runs::Tier>,
+    silent_ci: bool,
+    method: fn(World) -> World,
+) -> (World, engine::Assignment, Box<[u8]>) {
     let mut world = prepared_world_with_method(
         CloseKind::fixture(close),
         tier,
-        false,
+        silent_ci,
         true,
         STEPS,
         None,
         false,
         None,
         1,
-        method_with_findings,
+        method,
     );
     let (goal, branch) = start_goal_in(&mut world, 92, true, GOAL_WORDS);
     (world, goal, branch)

@@ -153,6 +153,27 @@ impl Domain {
         self.closing.rows.get(&task)
     }
 
+    /// The closer whose live Land change cannot land at this head yet.
+    pub(crate) fn acceptance_wait(&self, change: &crate::ChangeRow, head: Option<Commit>) -> Option<u64> {
+        for (task, row) in &self.closing.rows {
+            if row.done || row.closer.landing != Some(change.task) {
+                continue;
+            }
+            if row.closer.acceptance.allows(head) || self.milestone(row.goal).is_some() {
+                return None;
+            }
+            if let Some(context) = self.procedure_context(*task)
+                && let Some(subject) = context.lineage.first()
+                && subject.task == row.goal
+                && jig_domain_core_vocabulary::tasks::gathering::executor(subject.executor)
+            {
+                return None;
+            }
+            return Some(*task);
+        }
+        None
+    }
+
     /// A red at the current head of a goal's own change into its branch or
     /// its closer's Land change, not a settlement or catch-up.
     #[must_use]
@@ -378,6 +399,14 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
     {
         return_findings(d, &row, out);
     }
+    let changed_acceptance = if let Some(prior) = prior
+        && !row.done
+        && row.closer.acceptance != prior.closer.acceptance
+    {
+        row.closer.landing
+    } else {
+        None
+    };
     if row.done {
         ended(d, task);
     } else if prior != Some(&row) {
@@ -393,6 +422,18 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
     }
     d.closing.rows.insert(task, row.clone()).expect("closer is bounded by tasks");
     out.push(Request::Save { record: Stored::Closer(row), release: None, read_afresh: None });
+    if let Some(landing) = changed_acceptance {
+        crate::waits::changed(d, landing);
+        if let Some(change) = d.change(landing)
+            && !change.frozen()
+            && d.acceptance_wait(change, change.change.last_head).is_none()
+        {
+            crate::domain::wake_once(out, landing);
+            if let Some(turn) = d.landing_of(landing) {
+                crate::domain::wake_once(out, turn);
+            }
+        }
+    }
     if d.goal_closing(goal) != closing || close_repair_key(d, task) != repair_before {
         mark_parts(d, task, goal, out);
     }

@@ -69,6 +69,11 @@ pub fn facts(
         report,
         goal_branch: branch.is_some(),
         acceptance,
+        landing_acceptance: if landing_child == c::Child::Pending {
+            landing_acceptance(forge, task.project, subject, row)
+        } else {
+            None
+        },
         land_made: !row.landing_changes.is_empty(),
         close_job: options.close_job,
         catch_up: if running == c::Child::Outdated || row.closer.retry == Some(c::Step::CatchUp) || releasing_catch_up {
@@ -101,9 +106,34 @@ fn acceptance(
         return None;
     }
     let head = if branch.is_some() { Some(landing?.head()?) } else { None };
-    let forge::GoalAcceptance { set, left } = forge.goal_acceptance(project, goal, None);
+    Some(judge_acceptance(forge, project, goal, head, None))
+}
+
+fn landing_acceptance(
+    forge: &forge::Domain,
+    project: u32,
+    subject: c::Subject,
+    row: &forge::CloserRow,
+) -> Option<c::Acceptance> {
+    let c::Subject::Goal(goal) = subject else { return None };
+    let landing = forge.change(row.closer.landing?)?;
+    let head = Some(landing.change.last_head?);
+    if landing.frozen() || row.closer.acceptance.allows(head) {
+        return None;
+    }
+    Some(judge_acceptance(forge, project, goal, head, Some(&row.closer.acceptance.set)))
+}
+
+fn judge_acceptance(
+    forge: &forge::Domain,
+    project: u32,
+    goal: u64,
+    head: Option<skein_forge::api::Commit>,
+    fence: Option<&[u32]>,
+) -> c::Acceptance {
+    let forge::GoalAcceptance { set, left } = forge.goal_acceptance(project, goal, fence);
     let stands = if left.is_empty() { c::AcceptanceStands::Passed } else { c::AcceptanceStands::Held };
-    Some(c::Acceptance { stands, head, set, left })
+    c::Acceptance { stands, head, set, left }
 }
 
 #[must_use]

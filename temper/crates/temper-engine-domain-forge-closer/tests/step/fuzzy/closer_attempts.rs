@@ -35,6 +35,7 @@ fn seeded_step_endings_hold_only_for_the_branch_or_the_bound() {
             report: ReportRead::Read(ReportFields::empty()),
             goal_branch: true,
             acceptance: None,
+            landing_acceptance: None,
             land_made: false,
             close_job: CloseJob::Declared,
             catch_up: None,

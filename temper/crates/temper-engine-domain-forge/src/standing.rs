@@ -456,7 +456,13 @@ impl Domain {
         if !up_to_date && !checked {
             return Some((JudgeVerdict::Wait, None));
         }
-        let mut result = JudgeVerdict::Met;
+        // A turn may judge a prepared prefix; acceptance belongs to the Land
+        // change's own head, not to the turn's candidate.
+        let mut result = if !up_to_date && self.acceptance_wait(row, own_head).is_some() {
+            JudgeVerdict::Wait
+        } else {
+            JudgeVerdict::Met
+        };
         // An effect's evidence can predate an amendment, including a member of
         // a landing whose own task did not change. No stale blocking review
         // authorizes that merge (gates.md, 1, Valid at a spec revision).

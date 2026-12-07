@@ -779,7 +779,7 @@ impl Domain {
             if repo.project != project
                 || self.landing_of(row.task).is_some()
                 || !row.asks.is_empty()
-                || !crate::domain::temper_dir::member_checked(self, row)
+                || !member_checked(self, row)
             {
                 return Err(LandingRefusal::Repository);
             }
@@ -1029,12 +1029,16 @@ pub(crate) fn ready_state(state: &change::State) -> bool {
     if let change::State::Ready { .. } = state { true } else { false }
 }
 
+fn member_checked(d: &Domain, row: &crate::ChangeRow) -> bool {
+    crate::domain::temper_dir::member_checked(d, row) && d.acceptance_wait(row, row.change.last_head).is_none()
+}
+
 /// A change with queued asks cannot wait for a new landing (domain/landing-members.md, 3.2).
 pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
     row.change.way == change::Way::Turn
         && ready_state(&row.change.state)
         && row.asks.is_empty()
-        && crate::domain::temper_dir::member_checked(d, row)
+        && member_checked(d, row)
         && d.landing_of(row.task).is_none()
         && !d.turn_approval_wait(row)
         && row.owner_ask.is_none()
@@ -1070,7 +1074,7 @@ fn joinable(d: &Domain, project: u32, task: u64) -> bool {
     if repository.project != project {
         return false;
     }
-    if d.landing_of(task).is_some() || !row.asks.is_empty() || !crate::domain::temper_dir::member_checked(d, row) {
+    if d.landing_of(task).is_some() || !row.asks.is_empty() || !member_checked(d, row) {
         return false;
     }
     match row.change.state {

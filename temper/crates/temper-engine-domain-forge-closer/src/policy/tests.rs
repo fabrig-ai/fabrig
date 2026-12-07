@@ -5,6 +5,7 @@ fn facts() -> Facts {
         report: ReportRead::Read(ReportFields::empty()),
         goal_branch: true,
         acceptance: None,
+        landing_acceptance: None,
         land_made: false,
         close_job: CloseJob::Declared,
         catch_up: None,

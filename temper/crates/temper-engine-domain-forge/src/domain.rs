@@ -7049,6 +7049,7 @@ pub(crate) fn queue_ready(d: &Domain, row: &ChangeRow, l: &Limits) -> (List<chan
             && other.base == row.base
             && let Some(candidate) = crate::panel::ready(other)
             && !d.approval_short(other)
+            && d.acceptance_wait(other, other.change.last_head).is_none()
         {
             if other.base_repair && base_repair.is_none() {
                 base_repair = Some(other.task);
@@ -7060,7 +7061,7 @@ pub(crate) fn queue_ready(d: &Domain, row: &ChangeRow, l: &Limits) -> (List<chan
 }
 
 fn queue_first(d: &Domain, row: &ChangeRow, now: skein_lib::Wall, l: &Limits) -> bool {
-    if d.approval_short(row) {
+    if d.approval_short(row) || d.acceptance_wait(row, row.change.last_head).is_some() {
         return false;
     }
     first_in_queue(d, row, now, l) == Some(row.task)
@@ -7870,6 +7871,7 @@ fn decide_step(
         {
             row.producer_failure = Some(catch_up_job_failure(d, pending.merge_job));
         }
+        let acceptance_wait = wait_for_goal_acceptance(d, &row, &facts, &mut stepped);
         d.merge_withheld.remove(&row.task);
         if d.landing.held
             && let change::Decision::Effect(change::Effect::Merge { .. }) = stepped.decision
@@ -8194,11 +8196,42 @@ fn decide_step(
                         close_refusal,
                     },
                 );
+                if let Some(closer) = acceptance_wait {
+                    wake_once(out, closer);
+                }
                 return;
             }
         }
     }
     emit(out, Request::Refused { task: row.task });
+}
+
+fn wait_for_goal_acceptance(
+    d: &Domain,
+    row: &ChangeRow,
+    facts: &change::Facts,
+    stepped: &mut change::Stepped,
+) -> Option<u64> {
+    let head = stepped.change.last_head?;
+    if facts.branch != Some(head) {
+        return None;
+    }
+    if let change::Decision::Wait { .. } = stepped.decision {
+        return d.acceptance_wait(row, Some(head));
+    }
+    let took_head = stepped.decision == change::Decision::None && row.change.last_head != Some(head);
+    if !took_head && stepped.decision != change::Decision::Ready {
+        let change::Decision::Effect(change::Effect::Merge { .. }) = stepped.decision else { return None };
+    }
+    let closer = d.acceptance_wait(row, Some(head))?;
+    if !took_head && stepped.change.way == change::Way::Queue {
+        // Like an unsigned change, keep its readiness without taking the queue's turn.
+        let ready_since = stepped.change.ready_since.expect("a ready or merging change has a ready time");
+        stepped.change.state = change::State::Queued { head, ready_since };
+    }
+    stepped.change.owns_turn = false;
+    stepped.decision = change::Decision::Wait { until: None };
+    Some(closer)
 }
 
 fn drive_check(

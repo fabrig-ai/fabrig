@@ -355,7 +355,7 @@ fn procedure(step: u32, things: &skein_lib::List<c::Thing>, vocabulary: &dyn Par
         }
         if vocabulary.wait_thing_is_wall(thing.what) {
             clock::deadline(Wall::from_nanos(thing.number), out);
-        } else {
+        } else if !vocabulary.wait_thing_number(thing.what, thing.number, out) {
             out.number(thing.number);
         }
         out.put(vocabulary.wait_thing_suffix(thing.what));
