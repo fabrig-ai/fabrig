@@ -83,7 +83,7 @@ record AttentionRepairing { why: Reason }
 record AttentionReds { owed: u32 }
 record AttentionClose { refusal: option CloseFailures }
 enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds, close_repairing: boxed AttentionClose, held_repairing: AttentionHeld, forge_held_repairing: AttentionForgeHeld }
-enum GoalClosing { none, closing, landing }
+enum GoalClosing { none, closing, landing, resolving }
 versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }
 versioned record ChatPart { document: option bytes 512 }
 # line: jig-client-protocol-wire's TaskLine, encoded at jig's VERSION, with no parts.
@@ -104,13 +104,14 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   (`../pages/work.md`, 1), with no note or ended-delegate read. Reuse the
   attention and reds joins of section 4, including failure and repair
   from the piece's own work. An own-branch closer supplies `closing` as
-  before; a change's current place comes from `changes`. The whole live
-  direct tasks of a gathering may supply a common state and waiting count
-  as for `MilestonePart`, without the nested task lines; other roots
-  need no common state. The part is supplemental: the root's task line
-  still names it and carries its whole direct count, and In flight's bar
-  counts that line's ordinary tally (`../pages/work.md`, 1, *How a bar
-  counts*), so no page reads `waiting_tasks`; it goes, with its
+  for `GoalPart` below; a change's current place comes from `changes`.
+  The whole live direct tasks of a gathering may supply a common state
+  and waiting count as for `MilestonePart`, without the nested task
+  lines; other roots need no common state. The part is supplemental:
+  the root's task line still names it and carries its whole direct
+  count, and In flight's bar counts that line's ordinary tally
+  (`../pages/work.md`, 1, *How a bar counts*), so no page reads
+  `waiting_tasks`; it goes, with its
   tombstone, in a change of its own (7). A missing part
   doesn't remove the piece. `source_chat` carries jig's work origin
   words only for the party who accepted the start: the source chat's
@@ -142,26 +143,35 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   (`../../domain/forge/branches.md`, 1), so no mark of its own moves it.
   A part of an engine before the field reads `false`. `closing`, where
   the goal's closer stands (`../../domain/forge/branches-closer.md`, 1),
-  as the forge's closer row of the goal tells it, a row of a closer not
-  yet done: `none` with no such row; `landing` once its land step is
-  made or being made and no close or catch-up step of it runs, so that
-  the goal's close and its checks have passed, or were skipped, and its
-  branch lands into its base; `closing` otherwise, while the closer
-  settles the goal's status, runs its close and the close's checks,
-  catches the goal up, or closes again for new work beside a live
-  landing. It is the engine's fact, made afresh with each answer, and a
-  part of an engine before the field reads `none`; appended with its
-  default, it moves the client wire's layout, its version frozen
-  (`../../protocol/wires.md`, 9).
+  is the engine's fact, made afresh with each answer from the live closer
+  and the whole queue Home counts (`../pages/home.md`, 1.1, *Landing
+  queue*). The first that holds:
+  - `none` with no live closer;
+  - `resolving` while its Land change, after joining the queue, is out
+    of it resolving a conflict with main, the landing branch of the
+    project's home repository;
+  - `landing` while its Land change is counted in that queue, queued or
+    a member of the landing in flight, even beyond the listed rows, and
+    no Close or Catch-up step is being made, running or due to retry;
+  - `closing` otherwise, including before the Land change first joins,
+    after resolution until it rejoins, and while closing again for new
+    work beside a live landing.
+
+  A part of an engine before the field reads `none`. Appending
+  `resolving` keeps the existing tags and `CLIENT_VERSION` fixed but
+  changes the layout fingerprint (`../../protocol/wires.md`, 9). A
+  derived layout plan carries the older variants and refuses a value
+  holding `resolving` when the target layout lacks it; no written
+  converter is needed (`skein/docs/design/data/codec/layouts.md`, 2).
   `reds_owed` is the count of uncleared reds blamed on the goal, as
   `attention` counts them, independent of which attention wins. Work
   takes a milestone's count from its totals. For an older goal part with
   `attention: reds`, that attention still gives the count. `live_tasks`
   counts the whole direct live delegate set, not subtree phases, for the
   folded Work progress bar. None if those facts aren't supplied.
-  - *Why two words* (the requester, 2026-12-03): a goal whose close's
-    checks still run is not yet landing, so Home says "closing" until
-    they have passed, and "landing" from then on.
+  - *Why distinguish closing from landing* (the requester, 2026-12-03):
+    a goal whose close's checks still run is not yet landing. Passing
+    those checks alone does not put its Land change in the queue.
 - **`ChatPart`:** `document`, the description of the task's
   lowest-numbered note whose description doesn't begin `work:`
   (`../pages/chat/document.md`, 1), whole; none with none.
@@ -391,11 +401,11 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   the forge's row of M changes (its last landing, its end), and wherever
   a decision writes a finding whose blame names M, before the write or
   after (`../../domain/red-findings.md`, section 10). A goal's too by
-  its closer's row: the root sends `parts::Up::Marked` naming the goal
-  and its direct milestone, where there is one, wherever the forge saves
-  or forgets the goal's closer row and the part's `closing` moves, the
-  closer made, stepping or done. The goal's phase or hold moving also
-  marks the milestone by jig's task marks. What needs
+  its closer and the Home queue: the root sends `parts::Up::Marked`
+  naming the goal and its direct milestone, where there is one, when
+  the part's `closing` changes, whether from saving or forgetting the
+  closer row or from the Home queue facts alone. The goal's phase or
+  hold moving also marks the milestone by jig's task marks. What needs
   attention is marked as it changes and as it clears: a task held,
   released or ended marks its ancestors' rows through jig's own task
   marks, as does a change to the hold's decision; the core also marks

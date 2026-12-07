@@ -258,9 +258,17 @@
       3. *failed:* its attention is a task that ended failed.
       4. *repairing:* its change is repairing or its landing check was
          refused, its branch closer is repairing, or its hold can be
-         settled from inside the work (`../forge/parts.md`, 4).
-      5. *landing:* its branch closer is landing, its change is queued
-         or in the queue's turn, or its gathered live tasks are all landing.
+         settled from inside the work (`../forge/parts.md`, 4). This
+         includes a closer whose Land change is out of main's queue
+         resolving a conflict with main (`closing: resolving`,
+         `../forge/parts.md`, 3).
+      5. *landing:* its branch closer's `closing` is `landing`: its
+         Land change is counted in Home's Landing queue, queued or in
+         the landing in flight. Making the Land step doesn't suffice;
+         a goal can read landing once its change joins or rejoins that
+         queue. A change reads landing when queued or in its queue's
+         turn. A gathering reads landing when all its live tasks are
+         landing; a milestone uses this same rule for its live goals.
       6. *waiting:* it waits on a dependency or for room, or its gathered
          live tasks all wait or are paused. Cut lines don't decide this.
       7. *paused:* held by a placed hold alone and none of the above.
@@ -495,11 +503,11 @@
       - *Its figure,* the first that holds: where its card needs
         attention (`../forge/parts.md`, 5, *What needs attention,
         joined*), the fact's word, "held" for a hold, the forge's too,
-        "failed", "repairing", "waits on you" or "reds owed"; "closing"
-        for a goal whose closer settles it and runs its close's checks,
-        and "landing" once those have passed and its branch lands, as its
-        goal part's `closing` says (`../forge/parts.md`, 3); "D of N changes" for a goal, "D of
-        N goals" for a milestone, D the done units and N all of them;
+        "failed", "repairing", "waits on you" or "reds owed"; for a
+        goal, "closing", "landing" or "repairing" as its part's
+        `closing` is `closing`, `landing` or `resolving`, respectively
+        (`../forge/parts.md`, 3); "D of N changes" for a goal, "D of N
+        goals" for a milestone, D the done units and N all of them;
         none for a change or a chat, or where N is 0.
       - *Opened,* a goal's headline as its Goals row gives it
         (`work.md`, 1, *Goals*); a milestone's headline (`milestone.md`, 2)
