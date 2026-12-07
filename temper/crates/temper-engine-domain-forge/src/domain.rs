@@ -13179,7 +13179,7 @@ fn save_queue_panel(
         && let Some(repository) = d.repositories.get(&row.repository)
     {
         let project = repository.project;
-        if crate::status::refresh_queue(d, project, &env.limits) {
+        if crate::status::refresh_queue(d, project, &env.limits, out) {
             tasks.truncate(crate::MARKED.checked_sub(1).expect("one status subject fits"));
             tasks.push(crate::status_subject(project)).expect("status replaces the farthest follower");
         }

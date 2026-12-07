@@ -127,6 +127,7 @@ fn piece_figure(w: &Words, row: &ProgressPiece) -> Box<[u8]> {
     match row.closing {
         GoalClosing::Closing => return w.say(Word::HomeProgressClosing, &[]),
         GoalClosing::Landing => return w.say(Word::ChangesLanding, &[]),
+        GoalClosing::Resolving => return w.say(Word::HomeWorkRepairing, &[]),
         GoalClosing::None => {}
     }
     if row.shares.total == 0 {

@@ -2850,12 +2850,14 @@ fn home_progress_draws_one_goals_counts_and_report_before_status() {
 
 #[test]
 fn home_progress_draws_goal_closing_and_landing_after_attention() {
-    use w::GoalClosing::{Closing, Landing};
+    use w::GoalClosing::{Closing, Landing, Resolving};
     for (closing, held, figure, terminal_line) in [
         (Closing, false, "closing", "Preferences layout · closing · The menu now fits."),
         (Landing, false, "landing", "Preferences layout · landing · The menu now fits."),
+        (Resolving, false, "repairing", "Preferences layout · repairing · The menu now fits."),
         (Closing, true, "held", "Preferences layout · held · The menu now fits."),
         (Landing, true, "held", "Preferences layout · held · The menu now fits."),
+        (Resolving, true, "held", "Preferences layout · held · The menu now fits."),
     ] {
         let [mut active, _] = progress_goals();
         let attention = held.then_some(w::Attention::ForgeHeld(w::AttentionForgeHeld {
@@ -4536,6 +4538,38 @@ fn home_counts_only_its_landing_branch_in_tile_and_foot() {
             let line = f::nodes_text(subtree(tree, home_foot(tree).id));
             assert_eq!(line.as_ref(), foot.as_bytes());
             check_tile(&mut view, QUEUE_LABEL, count, lines, Some(QUEUE_ADDRESS), browser);
+        }
+    }
+}
+
+#[test]
+fn home_agrees_on_the_goal_while_its_change_resolves_and_rejoins() {
+    use w::GoalClosing::{Closing, Landing, Resolving};
+    const GOAL: u64 = TILE_WORK;
+    const LAND_CHANGE: u64 = QUEUE_FIRST_TASK;
+    const MAIN_MOVED: &str = "main moved 6 min ago";
+    for (closing, queued, queue_count, queue_line, state, work_line) in [
+        (Closing, false, "0", "nothing queued", "moving", "moving 1"),
+        (Landing, true, "1", "1 waiting", "landing", "landing 1"),
+        (Resolving, false, "0", "nothing queued", "repairing", "repairing 1"),
+        (Landing, true, "1", "1 waiting", "landing", "landing 1"),
+    ] {
+        let mut queue = home_queue(w::Way::Turn, u32::from(queued));
+        if queued {
+            let mut row = waiting_row(LAND_CHANGE, None);
+            row.goal = Some(w::ChangeFrom { task: GOAL, title: b"Preferences".as_slice().into() });
+            queue.changes.push(row).unwrap();
+        }
+        let goal = work_tile_goal(GOAL, c::ChipPhase::Active(c::RunStage::Idle), closing, None);
+        let panel = w::ChangesPanel { queues: List::from_boxed(Box::new([queue])), ..f::home::empty_changes() };
+        let root = work_tile_root_with_changes(&[goal], &[], panel);
+        check_queue_tile(&root, queue_count, &[queue_line, MAIN_MOVED], &[]);
+        for browser in [true, false] {
+            let mut view = status_view(&root, browser);
+            check_tile(&mut view, "Work", "1", &[work_line], Some(work_address()), browser);
+            let tree = view.tree();
+            let row = styled(tree, crate::look::FLIGHT_LINE);
+            assert!(f::nodes_text(subtree(tree, row.id)).ends_with(state.as_bytes()));
         }
     }
 }

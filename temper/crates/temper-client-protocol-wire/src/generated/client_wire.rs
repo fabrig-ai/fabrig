@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x08, 0xbc, 0xb8, 0x7e, 0xff, 0x35, 0x57, 0xa7, 0x03, 0xf5, 0x62, 0x2a, 0xb4, 0xdd, 0x78, 0x2d, 0xf3, 0x76, 0x2e,
-    0xd6, 0x69, 0xd8, 0xd0, 0x42, 0xaf, 0x9e, 0x81, 0x6a, 0x68, 0x90, 0xee, 0x83,
+    0x88, 0x8f, 0x0b, 0xac, 0x97, 0x1b, 0x18, 0x12, 0x1a, 0xa8, 0xbc, 0x5c, 0x93, 0x3f, 0x7d, 0x76, 0xe9, 0x7f, 0x27,
+    0x3e, 0x0c, 0x44, 0xd7, 0x0c, 0xfd, 0x1a, 0xe8, 0xf7, 0x7f, 0x64, 0x49, 0x26,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -39209,6 +39209,7 @@ pub enum GoalClosing {
     None,
     Closing,
     Landing,
+    Resolving,
 }
 
 // Record: GoalClosing.
@@ -39217,7 +39218,8 @@ impl GoalClosing {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -39250,6 +39252,7 @@ impl Record for GoalClosing {
             Self::None => field::put(out, &[0], paths::GOAL_CLOSING_TAG),
             Self::Closing => field::put(out, &[1], paths::GOAL_CLOSING_TAG),
             Self::Landing => field::put(out, &[2], paths::GOAL_CLOSING_TAG),
+            Self::Resolving => field::put(out, &[3], paths::GOAL_CLOSING_TAG),
         }
     }
 
@@ -39259,7 +39262,8 @@ impl Record for GoalClosing {
             0 => Ok(Self::None),
             1 => Ok(Self::Closing),
             2 => Ok(Self::Landing),
-            3..=u8::MAX => Err(Problem { path: paths::GOAL_CLOSING_TAG, reason: skein_codec::Reason::Tag }),
+            3 => Ok(Self::Resolving),
+            4..=u8::MAX => Err(Problem { path: paths::GOAL_CLOSING_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
