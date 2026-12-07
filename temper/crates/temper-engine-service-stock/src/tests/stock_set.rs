@@ -249,6 +249,21 @@ fn the_stock_uses_the_projects_convention_or_the_goals_plan() {
 }
 
 #[test]
+fn the_goal_claims_or_returns_its_routed_findings() {
+    let assembled = assembled_goal();
+    let findings = core::str::from_utf8(&assembled.instructions)
+        .unwrap()
+        .split("\n\n")
+        .find(|paragraph| paragraph.starts_with("**Findings you fix:**"))
+        .expect("routed findings guidance shared by designer and coordinator");
+    assert!(findings.contains("findings routed to your goal"));
+    assert!(findings.contains("Fix each with a change that claims it (`Fixes-finding: N`"));
+    assert!(findings.contains("`Finding-test: N TEST` where its proof is `test`"));
+    assert!(findings.contains("or return it with the `finding` tool's `return` act and why in a line"));
+    assert!(findings.contains("Your closer lands only once each is claimed or returned"));
+}
+
+#[test]
 fn the_goal_specs_keep_only_steps_at_the_boundary() {
     let assembled = assembled_goal();
     let instructions = core::str::from_utf8(&assembled.instructions).unwrap();
