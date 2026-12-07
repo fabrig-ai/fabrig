@@ -14,7 +14,7 @@ const LIVE: &[&str] = &["task", "list", "--project", "whiteboard", "--json"];
 // The owner's endings include the unlisted land handed over from a chat,
 // but not same-titled reviews delegated by a change.
 const ENDED: &[&str] = &["task", "list", "--project", "whiteboard", "--mine", "--ended", "--json"];
-const QUESTION: &[&str] = &["inbox", "--project", "whiteboard", "--kind", "questions", "--json"];
+const NEEDS: &[&str] = &["inbox", "--project", "whiteboard", "--json"];
 
 pub fn first_run(no_browser: bool) {
     let scratch = Scratch::new("first-run-laid-whiteboard");
@@ -76,13 +76,13 @@ fn steps(data: &Path) -> Vec<Step> {
     steps.extend(live_pages());
     steps.extend([
         Step::Run(call(ENDED)),
-        Step::Run(call(QUESTION)),
+        Step::Run(call(NEEDS)),
         Step::Then(Box::new(move |calls| {
             check_start(&second, calls, 2);
-            let [live @ .., ended, question] = &calls[4..] else { panic!("arrival reads") };
+            let [live @ .., ended, needs] = &calls[4..] else { panic!("arrival reads") };
             let ended = json(ended);
             assert!(ended["read_on"].is_null(), "the four owner endings fit in one page");
-            let branch = check_arrival(&live_rows(live), ended_rows(&ended), question);
+            let branch = check_arrival(&live_rows(live), ended_rows(&ended), needs);
             call(&["task", "list", "--project", "whiteboard", "--parent", &branch.to_string(), "--ended", "--json"])
         })),
         Step::Then(Box::new(move |calls| {
@@ -163,7 +163,7 @@ fn live_rows(calls: &[Ended]) -> Vec<serde_json::Value> {
 }
 
 fn reset(answer: &Ended) {
-    assert_eq!(answer.exit, Some(Exit::Code(0)));
+    assert_eq!(answer.exit, Some(Exit::Code(0)), "{}", crate::without_secrets(&answer.stderr));
     assert_eq!(answer.stdout, b"reset\n");
 }
 
@@ -188,7 +188,7 @@ fn check_start(data: &Path, calls: &[Ended], at: usize) -> (PathBuf, u64) {
     (place, number)
 }
 
-fn check_arrival(live: &[serde_json::Value], ended: &[serde_json::Value], question: &Ended) -> u64 {
+fn check_arrival(live: &[serde_json::Value], ended: &[serde_json::Value], inbox: &Ended) -> u64 {
     let titles = ["Add Japanese translations", "Fix cursor jitter at high zoom", "Offline mode"];
     // The laid translations chat has the same title as the work it offered.
     let work = || live.iter().filter(|row| row["flags"]["conversation"] == false);
@@ -199,13 +199,14 @@ fn check_arrival(live: &[serde_json::Value], ended: &[serde_json::Value], questi
         ended,
         &["Bump dependencies", "Export a board as SVG", "Show who's viewing a board", "Undo across reconnects"],
     );
-    let needs = json(question);
-    let needs = &needs["needs"];
-    assert_eq!(needs["cut"], false, "the project's questions fit in one page");
-    let [question] = needs["rows"].as_array().expect("waiting questions").as_slice() else {
-        panic!("one question waits on the owner")
-    };
-    assert!(question["object"]["question"]["message"].is_u64());
+    // The conflict question is held by the chat; the owner gets its person-task card.
+    let inbox = json(inbox);
+    let needs = &inbox["needs"];
+    assert_eq!(needs["cut"], false, "the project's needs fit in one page");
+    let rows = needs["rows"].as_array().expect("waiting needs");
+    let [card] = rows.as_slice() else { panic!("one question card waits on the owner, got {} needs", rows.len()) };
+    assert_eq!(card["object"], "person_task");
+    assert_eq!(card["task"]["live"]["title"]["bytes"], "Which policy should we use for conflicting offline moves?");
     work().find(|row| row["chip"]["title"]["bytes"] == "Offline mode").expect("milestone")["chip"]["task"]
         .as_u64()
         .expect("milestone task")
