@@ -1249,7 +1249,7 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
     ] {
         let defaults = crate::stock::checked_with(llm.models.clone(), 10_660).expect("representable stock");
         for charter in &defaults.charters {
-            let has_astra_first = matches!(charter.number, 5 | 11);
+            let has_astra_first = [5, 11].contains(&charter.number);
             let names = if has_astra_first { astra_first } else { ordinary };
             assert!(charter.rest);
             let first_choices: &[&[u8]] = if has_astra_first {
@@ -2282,7 +2282,7 @@ fn stock_numbers_each_model_for_good_and_withdraws_retired_models() {
             (number, provider, name.as_bytes())
         );
         assert_eq!(entry.source, jig_domain_core::settings::ModelSource::Stock);
-        let retired = matches!(number, 3 | 4 | 5 | 7);
+        let retired = [3, 4, 5, 7].contains(&number);
         assert_eq!(entry.picker, !retired, "{name}");
         assert_eq!(entry.withdrawn, retired, "{name}");
         assert!(!entry.estimated);
@@ -2353,10 +2353,8 @@ fn the_stock_declares_faster_speeds_without_choosing_them() {
 fn all_deployments_have_six_active_models_and_the_playground_default_is_scripted() {
     let bare = engine(&temper_config_shell::init_document(false));
     let models = crate::stock::models(&bare.llm);
-    assert_eq!(
-        models.iter().filter(|entry| !entry.withdrawn).map(|entry| entry.number).collect::<Vec<_>>(),
-        [1, 2, 6, 9, 10, 11]
-    );
+    let active: Box<[_]> = models.iter().filter(|entry| !entry.withdrawn).map(|entry| entry.number).collect();
+    assert_eq!(active.as_ref(), [1, 2, 6, 9, 10, 11]);
     let mut llm = with_scripted(engine(&generated()).llm);
     llm.providers = llm.providers.into_vec().into_iter().filter(|provider| provider.number == 3).collect();
     let models = crate::stock::models(&llm);
