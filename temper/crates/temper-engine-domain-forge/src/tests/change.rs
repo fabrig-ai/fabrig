@@ -12,10 +12,10 @@ mod prepared;
 mod released_resolution;
 pub(super) mod waits;
 
-/// Landing mode is selected at readiness, including work restored across a configuration change
-/// (temper/docs/design/domain/landing.md, 1).
+/// A change keeps the landing mode it registered with, including before readiness
+/// (temper/docs/design/domain/landing-settings.md, 1.1).
 #[test]
-fn an_in_flight_change_takes_its_projects_way_before_becoming_ready() {
+fn an_in_flight_change_keeps_its_registered_way_before_becoming_ready() {
     use skein_forge::api::Answer;
     use temper_engine_domain_forge_change as c;
     for (state, since, way) in [
@@ -32,12 +32,16 @@ fn an_in_flight_change_takes_its_projects_way_before_becoming_ready() {
         row.effect = c::EffectResult::None;
         row.pull = Some(1);
         let checking = matches!(state, c::State::Checking { .. });
-        row.change.state = state;
+        row.change.state = state.clone();
+        row.change.way = way;
         row.change.ready_since = since;
         outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
         assert!(d.project_landing(
             5,
-            c::Way::Turn,
+            match way {
+                c::Way::Turn => c::Way::Queue,
+                c::Way::Queue => c::Way::Turn,
+            },
             Box::new([]),
             temper_engine_domain_forge_landing::Project::DEFAULT,
             AfterLanding {
@@ -53,25 +57,41 @@ fn an_in_flight_change_takes_its_projects_way_before_becoming_ready() {
         outputs(&mut d, Event::CatchUp);
         fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
 
-        fixtures::step_change(&mut d);
-        let mut pull = fixtures::open_pull();
-        pull.ci = skein_forge::api::Ci::Pending;
-        for answer in [Answer::Commit(fixtures::HEAD), Answer::Commit(fixtures::BASE), Answer::Pull(pull)] {
-            fixtures::answer_next(&mut d, Ok(answer));
+        // A turn change already checking its head takes that result before its gating step.
+        let finishing_check = checking && way == c::Way::Turn;
+        for offset in 0..=u64::from(finishing_check) {
+            let mut step = fixtures::change_step();
+            let Event::StepChange { entry, .. } = &mut step else { unreachable!("change step fixture") };
+            *entry += offset;
+            outputs(&mut d, step);
+            let mut pull = fixtures::open_pull();
+            let check = if finishing_check {
+                skein_forge::api::Check::Passed
+            } else {
+                pull.ci = skein_forge::api::Ci::Pending;
+                skein_forge::api::Check::Pending
+            };
+            for answer in [Answer::Commit(fixtures::HEAD), Answer::Commit(fixtures::BASE), Answer::Pull(pull)] {
+                fixtures::answer_next(&mut d, Ok(answer));
+            }
+            if checking && offset == 0 {
+                fixtures::answer_next(&mut d, Ok(fixtures::checks(check)));
+            }
+            fixtures::answer_next(&mut d, Ok(fixtures::checks(check)));
+            fixtures::answer_next(&mut d, Ok(Answer::Commits { commits: Box::new([]), more: false }));
+            fixtures::answer_next_without_method(
+                &mut d,
+                Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }),
+            );
         }
-        if checking {
-            fixtures::answer_next(&mut d, Ok(fixtures::checks(skein_forge::api::Check::Pending)));
-        }
-        fixtures::answer_next(&mut d, Ok(fixtures::checks(skein_forge::api::Check::Pending)));
-        fixtures::answer_next(&mut d, Ok(Answer::Commits { commits: Box::new([]), more: false }));
-        fixtures::answer_next_without_method(
-            &mut d,
-            Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }),
-        );
         let row = d.change(fixtures::CHANGE).expect("ready change");
         assert_eq!(row.change.way, way);
         if way == c::Way::Turn {
-            assert_eq!(row.change.state, c::State::Ready { head: fixtures::HEAD, ready_since: env().wall });
+            assert_eq!(
+                row.change.state,
+                c::State::Ready { head: fixtures::HEAD, ready_since: env().wall },
+                "from {state:?}"
+            );
         }
     }
 }

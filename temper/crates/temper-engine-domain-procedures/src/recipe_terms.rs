@@ -4,7 +4,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::procedures::Delegate;
 use jig_domain_core_vocabulary::{Model, tasks};
 use skein_lib::{Env, List};
-use temper_engine_domain_boundary::{ChangeCall, ChangeLlm, ChangeQuestions};
+use temper_engine_domain_boundary::{ChangeCall, ChangeLlm};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_limits::Limits;
 use temper_engine_domain_settings::work::WorkSettings;
@@ -100,12 +100,6 @@ pub fn tool_values(
     recipe: &mut dir::WayChange,
     ignored: &mut List<Box<[u8]>>,
 ) -> Result<ChangeLlm, ChangeRefused> {
-    if let Some(questions) = &change.questions {
-        recipe.questions = match questions {
-            ChangeQuestions::None => dir::Questions::None,
-            ChangeQuestions::Up => dir::Questions::Up,
-        };
-    }
     if let Some(number) = change.producer {
         let Some(charter) = kept.offered(number) else {
             return Err(ChangeRefused::Refusal(tasks::Refusal::Executor));

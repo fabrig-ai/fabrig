@@ -517,6 +517,7 @@ fn retained_person_proposals_remap_their_models() {
 
 fn word(kind: crate::MessageKind, size: usize) -> crate::Word {
     crate::Word {
+        forced: false,
         number: 1,
         from: crate::Party::Person(9),
         kind,

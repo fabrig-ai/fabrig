@@ -2,7 +2,6 @@
 use super::*;
 
 const AFTER: &[u8] = b"after";
-const END: &[u8] = b"Tier browser run 1: ended, its tier is no longer configured";
 
 fn cold(saved: TierRow, tiers: Box<[Tier]>) -> Domain {
     let mut d = domain();
@@ -39,13 +38,15 @@ fn assert_quiet(out: &[Request]) {
 }
 
 fn assert_ended(d: &mut Domain, entry: u64, released: bool) {
+    let run = row(d).record.run.as_ref().expect("tier run to end").number;
     let out = tier_step(d, entry, released);
     assert_quiet(&out);
-    assert_eq!(choice(&out), Some(&TierDecision::Done { words: END.into() }));
+    let words = format!("Tier browser run {run}: ended, its tier is no longer configured");
+    assert_eq!(choice(&out), Some(&TierDecision::Done { words: words.as_bytes().into() }));
     let kept = row(d);
     assert!(kept.record.run.is_none());
     assert_eq!(kept.task, None);
-    assert_eq!(kept.record.sequence, 1);
+    assert_eq!(kept.record.sequence, run);
     assert!(d.entries.is_empty());
     assert!(
         out.iter().any(|request| matches!(request, Request::Save { record: Stored::Tier(saved), .. } if saved == kept))
@@ -185,4 +186,54 @@ fn a_file_that_drops_a_tier_ends_its_run() {
     restart(&mut d);
     assert_ended(&mut d, RELEASE, false);
     assert_eq!(row(&d).record.judged, saved.record.judged);
+}
+
+#[test]
+fn a_taken_ci_revision_adds_and_removes_a_running_tier() {
+    use super::super::{
+        ci_start::EMPTY_CI,
+        temper_revision::{World, file},
+    };
+    use temper_protocol_temper_dir::CI_TOML;
+    const BROWSER: &[u8] =
+        b"[[tiers]]\nname = 'browser'\nworkflow = 'tier.yml'\nartifact = 'report'\nformat = 'lines'\n";
+    let mut world = World::with_branch(
+        19,
+        vec![file(CI_TOML, EMPTY_CI), file(b".forgejo/workflows/tier.yml", b"on: workflow_dispatch\n")],
+        b"main",
+        env(),
+    );
+    world.restart_rows(&[Stored::Repository(adopted())]);
+    world.settle();
+    assert_eq!(crate::tiers::configured_all(&world.d, REPO), []);
+
+    let tip = world.push(b"main", CI_TOML, BROWSER);
+    world.trigger_repository(REPO, b"main", Some(tip));
+    world.settle();
+    assert_eq!(crate::tiers::configured_all(&world.d, REPO)[0].name.as_ref(), TIER);
+    // Finish the initial baseline, which is not attributed to a landing.
+    let landing = world.push(b"main", b"src", b"landed change");
+    seen(&mut world.d, Some(tip), landing);
+    world.settle();
+    assert_eq!(row(&world.d).record.run.as_ref().expect("baseline").tip, tip);
+    attach(&mut world.d, 1, TIER_TASK);
+    settled_step(&mut world.d, OPEN, false);
+    made(&mut world.d, OPEN, skein_forge_client::Made::Branch(tip));
+    settled_step(&mut world.d, DISPATCH, false);
+    made(&mut world.d, DISPATCH, skein_forge_client::Made::Set);
+    completed(&mut world.d, api::Conclusion::Success, None);
+    finish(&mut world.d);
+    world.settle();
+    let run = row(&world.d).record.run.as_ref().expect("the new tier runs on the landing");
+    assert_eq!(run.tip, landing);
+    assert_eq!(run.checks, world.d.checks_revision(REPO));
+    attach(&mut world.d, 2, NEXT_TASK);
+
+    world.wakes.clear();
+    let tip = world.push(b"main", CI_TOML, EMPTY_CI);
+    world.trigger_repository(REPO, b"main", Some(tip));
+    world.settle();
+    assert_eq!(crate::tiers::configured_all(&world.d, REPO), []);
+    assert!(world.wakes.contains(&NEXT_TASK), "the removed run is stepped without a restart");
+    assert_ended(&mut world.d, RELEASE + 10, false);
 }

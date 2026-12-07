@@ -1,7 +1,8 @@
 # A landing's settings
 
 How a project's landing is set: its way and its repositories' gates and
-tiers, temper's settings kinds 4 and 5, and the operator's hold that
+tiers, temper's settings kinds 4 and 5, the files that hold them in a
+repository's `.temper/` (1.4 and 1.5), and the operator's hold that
 lets a deployment set them before anything lands. Moved out of
 `landing.md`, section 13, on 2026-11-16, when the document's
 `application.landing` became these kinds (`../draft/config.md`, 6.5;
@@ -34,7 +35,6 @@ Kind 4's members, each with its default and the section it serves:
 | `combine`: how a train combines its members (`landing-prepare.md`, 1.2), `merge` or `squash`, `main` for the trains into a repository's main and `other` for those into any other branch; a member's share may name its own, and the home's `ways.toml` `[defaults] combine` replaces it while it holds one (`landing-share.md`, 4) | `merge`; `squash` | `landing-prepare.md`, 1.2, and `landing-turn.md`, 1 |
 | `prepare`, `key`: paths in the home, or none; `home_revision`; `prepare_timeout` | temper's own prepare and key | `landing-prepare.md`, 1.3, `landing-proof.md`, 1.1 |
 | `landing_attempts`: how many of a goal closer's changes for one step may end cancelled or failed before it asks, 1 to 255 | 3 | `forge/branches-closer.md`, 1 |
-| `hook_timeout_max_seconds`: the ceiling on any of the project's hooks' time, whole seconds from 1 to 86,400, and its merge and close jobs' deadline | 3,600 | `../protocol/hooks.md`, 2.3 |
 | `flakes`: whether the project's checks can flake, `none` or `rerun N`, N from 0 to the deployment's `checkout.rerun_processes` | `rerun` at that figure | `forge/judgement.md`, 4 |
 | `dependencies_join` | yes | `landing.md`, 4.1 |
 | `pins`: each a downstream and an upstream repository; `pins_follow_main` | none; no | `landing.md`, 4.1, `landing-prepare.md`, 1.3 |
@@ -45,8 +45,26 @@ Kind 4's members, each with its default and the section it serves:
 | `repairs`: `repair_goals`, `repair_attempts` and `repair_deadline`; what a repair starts is its way's; refused without `wait: landed` | none; when set 2, 2, 24 hours | `red-repairs.md`, section 7 |
 | `questions_on_forge` | off | `forge/issues.md`, 1 |
 | `temper_dir_sign_off`: when on, a change into a landing branch touching `.temper/`, hooks included, also waits for one owner's approval on every forge, including the playground. The approval is asked for in Needs you or given by a linked owner on the forge | on | `forge/temper-dir.md`, 5 |
-| `copy_idle_ask_seconds`: how long an agent's copy waits with no turn and no words before it asks its person once whether to keep it, whole seconds from 3,600 to 31,536,000; `live_copies_per_person`: how many live copies one person may hold in the project, 1 to 1,024 | 259,200 (the user, 2026-11-27); 16 (the user, 2026-11-27) | `copies/README.md`, 5 |
+| `copy_idle_ask_seconds`: how long an agent's copy waits with no turn and no words before it asks its person once whether to keep it, whole seconds from 3,600 to 31,536,000 | 259,200 (the user, 2026-11-27) | `copies/README.md`, 5 |
 
+- **Moved to the deployment's limits:** `hook_timeout_max_seconds`,
+  the ceiling on a hook's time, and `live_copies_per_person`, the live
+  copies one person may hold, are temper's limits
+  `forge.hook_timeout_max_ms` and `forge.live_copies_per_person`, one
+  figure for every project (`../protocol/configuration/limit-settings.md`,
+  2.3; `../draft/project-as-code.md`, 4.1). Kind 4's record keeps both
+  members, in the store's text and the client wire's, until kind 4
+  retires, read by no one. A change or a proposal setting either to
+  anything but its old default, 3,600 or 16, is refused naming the
+  limit, at `hook_timeout_max_seconds` with ``moved to the deployment's
+  limit forge.hook_timeout_max_ms (temper-limits)``, and likewise for
+  `live_copies_per_person`; a settings file naming either is refused
+  with the same words. A departure stored before is kept and opens with
+  the store, read by no one; the deployment's operators carry it to the
+  limits by hand (`../protocol/configuration/limit-settings.md`, 2.3,
+  *A stored departure is carried by hand*), and the project's next
+  landing settings, written with neither member, return both to those
+  values.
 - **Gone:** `merge_job`, `close_job` and `check_timeout`, which a
   repository's `.temper/hooks/` and its `config.toml` replace
   (`../protocol/hooks.md`, section 5). Kind 4's record,
@@ -59,7 +77,7 @@ Kind 4's members, each with its default and the section it serves:
   (`../protocol/configuration/file-formats.md`, 9), and an agent's
   proposal, which takes no format, is refused the same.
 - **What is built:** kind 4's `by`, `batch`, `combine`,
-  `landing_attempts`, `hook_timeout_max_seconds`, `flakes`,
+  `landing_attempts`, `flakes`,
   `gate_retries`, `gate_timeout`, `wait`, `tier_retries`,
   `verification_bound` and `repairs`, and kind 5
   whole. Each field keeps the form, bounds and default
@@ -68,15 +86,49 @@ Kind 4's members, each with its default and the section it serves:
   member (`../protocol/configuration/moved.md`, section 3). The table's
   other members join kind 4's record as each is built, each an added
   field with its default (`AGENTS.md`, 2).
-- **Taken at the next start.** The forge builds each project's landing
-  from kinds 4 and 5 as they stand when it restores its settings, and
-  keeps it until the next start; a repository whose own revision holds
-  `.temper/ci.toml` takes its gates and tiers from the file instead
-  (1.4). A change of either, accepted while the
-  engine runs, is stored and waits. Gates and tiers are positional in
-  the proofs and trains in flight (`landing-proof.md`, 2.1, and `landing-turn.md`, 2), so
-  a change mid-run would leave them naming another gate. The
-  settings-fields page and each kind's line say "at the next start".
+- **Taken at once, a train keeping its own** (`../draft/project-as-code.md`,
+  7). The forge builds each project's landing from kinds 4 and 5 as it
+  restores its settings, and builds it again in the decision that
+  stores a kind 4 or 5 value or takes a revision of a repository's
+  `.temper/` (1.4); a repository whose own revision holds
+  `.temper/ci.toml` takes its gates and tiers from the file instead.
+  Every reader takes the landing in force at its use, so nothing of a
+  project's landing waits for a start, and no page says a restart is
+  needed for it.
+  - **What holds no work in flight acts at once:** `landing_attempts`,
+    `flakes`, `verification_bound`, `suspects`, `red_pauses`,
+    `findings` and its members, `repairs`, `questions_on_forge`,
+    `copy_idle_ask_seconds` and `temper_dir_sign_off`, and a
+    repository's tiers with their `tier_retries`: tiers go by name
+    (`after-landing-runs.md`, section 1), so a tier's run in flight goes
+    on under its name, its next run takes the new definition, and a
+    tier the new list lacks ends as 1.4 says.
+  - **A change keeps what it was registered with:** `by` and `wait` are
+    read as a change is registered and kept to its end, as running work
+    keeps its way (`ways/README.md`, 9); changes registered after take
+    the new.
+  - **The rest shapes a train and is read as one forms:** `batch`, and
+    `prepare`, `key`, `pins` and `dependencies_join` as each is built,
+    and the repository's gates with their tries and timeouts, which the
+    landing keeps to its end (`landing-turn.md`, 2). Gates are
+    positional in a landing's proofs (`landing-proof.md`, 2.1), so a
+    landing never meets another list: the next landing into the
+    repository's main forms with the list in force then.
+  - **The home's `landing.toml` alike** (1.5): its `[landing]` holds kind
+    4's members and is taken as kind 4 is, in the decision that takes
+    the home's revision, each member at the time above; its rules are
+    taken at once, as 1.5 has them. A start takes the revision the store
+    holds, as it takes kinds 4 and 5.
+  - **No restart is said for a landing:** nothing of a project's landing
+    waits for a start, so no repository waits for one to take its
+    `.temper/`. The forge's `restart` read and the "restart temper to
+    take" lines on Deployment go, and `temper ctl status`, which printed
+    only them, goes too. A stored file a start's bounds
+    refused is said on its repository's rows (1.4); the next start
+    under the same bounds refuses it too.
+  - The settings-fields page and each kind's line say it: kind 4's
+    "Landing: at once; a train's shape at its next train.", kind 5's
+    "Gates at each repository's next train; tiers at once.".
 - **Judged when proposed,** by the forge with the root's facts, each
   refusal naming its field. It refuses what a start checked of the
   document's member: a bound, a path's form, a gate's or a tier's name,
@@ -156,8 +208,8 @@ kinds 4 and 5 does (`../draft/config.execution.md`, N5).
   lost: at the next start without the file it lands as it would have,
   under the settings in force then.
 - **Removed, it ends at the next start,** never while the engine runs.
-  The hold belongs to the start, as kinds 4 and 5 do, so the restart
-  that takes them takes the release too.
+  The hold belongs to the start alone; the settings it lets the owners
+  set first are taken as 1.1 says.
 - **A test** gives the fact in its world's construction, as the box's
   `under_box` is given.
 
@@ -168,32 +220,35 @@ From `../draft/archive/temper-dir-settings.md`, sections 3.2, 3.3 and 4.1
 own `.temper/ci.toml` holds its gates and tiers (`../protocol/ci-file.md`)
 runs by the file alone, while kinds 4 and 5 stay.
 
-- **At each start, by repository:** as the forge restores its settings,
-  each of a project's writable repositories takes its gates and tiers
-  from its own revision as the store holds it then
-  (`forge/temper-dir.md`, 3.1): where its last good revision holds
-  `ci.toml`, from the file alone, and kind 5's entry for it is ignored;
-  unread or absent, from kind 5's entry, as before. A revision taken
-  while the engine runs is stored and waits for the next start, never
-  taken at its read, as a kind 5 change does (1.1), and proofs and
-  trains in flight across that start meet the new list as they meet a
-  kind 5 change.
+- **By repository, at a start and at each revision:** as the forge
+  restores its settings, and in the decision that takes a revision of
+  the repository's own `.temper/` (`forge/temper-dir.md`, 3.1), each of a
+  project's writable repositories takes its gates and tiers from its own
+  revision as the store holds it then: where its last good revision
+  holds `ci.toml`, from the file alone, and kind 5's entry for it is
+  ignored; unread or absent, from kind 5's entry, as before. A revision
+  taken while the engine runs is in force at once (1.1): a landing in
+  flight keeps the gates it formed with to its end, across a restart
+  too, and the next landing into the repository's main forms with the
+  new (`landing-turn.md`, 2).
 - **A file the start can't take:** a stored file that faults under this
   start's bounds, a limit lowered since it was read, isn't taken: the
   repository runs by kind 5 for that start, and the start says once on
   stderr ``OWNER/NAME: .temper/ci.toml at COMMIT12 is not taken at this
-  start: FAULT``. The read after the start judges the tree under the new
-  bounds, the last good revision holding.
+  start: FAULT``, and its rows say so until another revision is taken
+  (`forge/temper-dir-stock.md`, 6). The read after the start judges the
+  tree under the new bounds, the last good revision holding.
 - **Kind 4's tries:** a gate's `gate_retries` and `gate_timeout_ms` and a
-  tier's `tier_retries` that the file sets override kind 4's for that
-  gate or tier alone; left out, kind 4's. Kind 4's other members, and
-  kind 4 for every repository without a file, stay the project's.
-- **In force and waiting:** the forge keeps in memory, per repository,
-  where its gates and tiers in force at this start came from: kind 5,
-  or the file at its revision's number and commit. Where the stored
-  revision is newer than what this start took, a file added, changed or
-  removed since, it waits for the next start, and the repository's rows
-  name it waiting (below).
+  tier's `tier_retries` that the file sets override the project's for
+  that gate or tier alone; left out, the project's: its home's
+  `landing.toml`'s where that holds (1.5), else kind 4's. The project's
+  other members, and its tries for every repository without a file,
+  stay the project's.
+- **In force:** the forge keeps in memory, per repository, where its
+  gates and tiers in force came from: kind 5, or the file at its
+  revision's number and commit. The stored revision differs from it
+  only where this start's bounds refused the stored file (above), and
+  the repository's rows say so (below).
 - **Kind 5's entry refused, naming the file:** while a repository's last
   good revision holds `ci.toml`, a kind 5 value whose entry for that
   repository is added, or differs from the one stored, is refused,
@@ -207,9 +262,11 @@ runs by the file alone, while kinds 4 and 5 stay.
   `LandingFollow` (family 23); a tier's run, `TierRun` (family 28); and
   a landing's log entry, `LoggedLanding` (family 30), each record, as
   `checks`, the number and commit of the revision whose file their
-  repository's gates and tiers came from at that start, absent where
-  they came from kind 5, as on every record written before
-  (`../protocol/store.md`, 2). A receipt is keyed by its gate's
+  repository's gates and tiers came from, absent where they came from
+  kind 5, as on every record written before (`../protocol/store.md`, 2):
+  for a dispatch and a log entry, the revision its landing formed with
+  (`landing-turn.md`, 2); for a tier's run, the one in force as it
+  started. A receipt is keyed by its gate's
   definition as today (`landing-proof.md`, 1.1), so a gate whose
   definition moves is run again, and one whose tries alone move is not.
 - **A tier the new list lacks** is no longer run, its record and
@@ -218,18 +275,86 @@ runs by the file alone, while kinds 4 and 5 stay.
   (`../client/pages/settings-workflow.md`) and in `temper ctl settings
   show project-gates` (`../client/ctl/tools-reads.md`): where its gates
   and tiers come from in force, the file at its commit or the settings;
-  the file's gates and tiers as the file's; a revision waiting for the
-  next start; and its last refusal. Ask temper's `see settings gates`
+  the file's gates and tiers as the file's; a stored revision this
+  start's bounds refused; and its last refusal. Ask temper's `see settings gates`
   names the file too, and writes a repository's kind 5 entry out as a
-  file (below).
+  file (below). Nothing says a revision waits for a start: none does
+  (1.1, *No restart is said for a landing*).
 - **Moving is a landing:** Ask temper proposes a repository's file from
   its kind 5 entry and kind 4's tries, written out
   (`../protocol/ci-file.md`, 6), as a change of that repository's, which
   an owner signs (`forge/temper-dir.md`, 5); an owner may write it by
   hand. Nothing rewrites a file or clears a setting by itself.
 
+### 1.5 Held by the home's `landing.toml`
+
+From `../draft/project-as-code.md`, 4.1 and 4.3, step 1: a project whose
+home's last good revision (`forge/temper-dir.md`, 3) holds
+`.temper/landing.toml` (`../protocol/landing-file.md`) lands by the
+file, while kinds 2 and 4 stay.
+
+- **Each part when its kind is taken today:**
+  - *The rules,* as kind 2's are (`forge/change/gates.md`, 3): the forge
+    holds the file's rules as the project's, in place of kind 2's and
+    the stock's rule 1 under them, from the decision that takes a
+    revision whose file's rules differ from those it holds, and steps
+    each live change of the project's repositories then, as a committed
+    kind 2 change does, so that a landed rule holds from a live change's
+    next step. A revision taken without the file gives kind 2's back
+    the same way. At a start, from the revision as the store holds it.
+  - *`[landing]`,* as kind 4 is (1.1): at each start, from the revision
+    as the store holds it then, and in the decision that takes a
+    revision of the home, each member at the time 1.1 gives it: a train
+    or a change keeps what it formed or registered with. `copy_idle_ask_seconds`,
+    which a copy reads from kind 4 at each use (`copies/README.md`, 5),
+    is read from the revision in force at each use. `sign_off` is no
+    such member: it is a guard, read from the home's last good revision
+    at each step and stepping live changes as the rules do
+    (`forge/guards.md`, 3 and 4). Where that revision holds no file,
+    the stored kind 4 setting supplies the sign-off.
+  - *What the file doesn't hold* is read where it is today: `combine`
+    from `ways.toml`'s `[defaults]` where it holds one, else kind 4
+    (`landing-share.md`, 4), and the hooks' ceiling and
+    `live_copies_per_person` from kind 4, until the deployment's limits
+    hold them (`../draft/project-as-code.md`, 4.1).
+  - *`ci.toml`'s tries* that a repository's file leaves out are
+    `[landing]`'s (1.4).
+- **A file the start can't take:** a stored file that faults under the
+  start's figures (`../protocol/landing-file.md`, 5), a limit lowered
+  since it was read, or whose `turn` the start refuses as it would kind
+  4's (1.1), isn't taken: the project lands by kinds 2 and 4 for that
+  start, its rules too until a revision is taken, and the start says
+  once on stderr ``OWNER/NAME: .temper/landing.toml at COMMIT12 is not
+  taken at this start: FAULT``, the home's name. The read after the
+  start judges the tree under the new figures, the last good revision
+  holding.
+- **In force:** the forge keeps in memory, per project, the revision
+  whose `[landing]` is in force, taken at a start and at each revision,
+  its number and commit, none where kind 4's; the rules and the sign-off follow
+  the revision taken.
+- **Kinds 2 and 4 refused, naming the file:** while the home's last
+  good revision holds `landing.toml`, an item of the project's kind 2
+  that adds a rule or sets one otherwise than it stands, and a kind 4
+  value differing from the stored one in a member the file holds, every
+  one but `combine` and the two caps, are refused, ``a project's
+  landing is in .temper/landing.toml at COMMIT12: change it by a
+  landing``, COMMIT12 the revision's commit's first twelve hex digits.
+  A value kept as it stands, a removal or a reset is good. It is judged
+  where kind 5's is while a repository's file holds (1.4), at an apply
+  and at a proposal's acceptance.
+- **Shown in force:** Ask temper's `see settings landing`
+  (`agent/ask-temper.md`, 1) shows the landing the forge lands the
+  project by, and, where the `[landing]` in force came from the file,
+  `from .temper/landing.toml at COMMIT12`, the revision in force's
+  commit.
+- **No write-out:** nothing writes kinds 2 and 4 out as a file. A
+  project's first `landing.toml` is written by its people from the
+  values they hold and landed as any change of the home; for
+  dev.fabrig.ai its owner and operators carry it at the redeploy (the
+  owner, 2026-12-07).
+- **Moving is a landing,** as 1.4 has it: nothing rewrites a file or
+  clears a setting by itself.
+
 ## 2. Open questions
 
-- **Kinds 4 and 5 taken at once.** A change waits for the next start
-  because gates are positional in the proofs in flight. Default: stays
-  so until a design reconciles a train's gates with a changed list.
+None.

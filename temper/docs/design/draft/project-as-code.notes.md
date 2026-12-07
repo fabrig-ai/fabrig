@@ -50,3 +50,11 @@ the user on 2026-12-06.
   person, answers or asks its own requester by a question of its own.
   The user judged it apart from this draft, which removes `none` alone
   and takes `up` as that goal leaves it.
+- **N9, the move by hand** (the user, 2026-12-07): dev.fabrig.ai is the
+  one deployment to move, and its owners control it. The one hard
+  requirement is that its store opens on each new build; every other
+  step of the move, settings and files included, its owners take by hand
+  at the redeploy. So no code writes stored kinds out as a file or sets
+  a limit's override from a stored value, and fabrig's `landing.toml` is
+  written from the values its owners read (4.3). `repairs` was turned on
+  on purpose, by an accepted proposal, so the file keeps it on.

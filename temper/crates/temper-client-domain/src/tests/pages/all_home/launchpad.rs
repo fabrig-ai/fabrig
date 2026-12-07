@@ -1162,10 +1162,10 @@ fn ready_home(launchpad: bool) -> (Across, Queue<Request>) {
     own_chats(&mut fixture, &out);
     assert!(looks(&fixture.frame(&[FIRST, SECOND, THIRD])).is_empty(), "forge unsettled");
     if !launchpad {
-        // An ended project ways watch settles the step without completing it.
+        // A delivered panel with no project-owned ways leaves the step known but unfinished.
         let ways = fixture.watch(pages::project_ways::watch(FIRST, &fixture.limits.forge).unwrap());
         fixture.up(Up::Watched { watch: ways, event: c::WatchEvent::Opened });
-        fixture.up(Up::WatchEnded { watch: ways, end: c::WatchEnd::SubjectEnded });
+        work_ways(&mut fixture, ways);
     }
     assert!(looks(&fixture.settle()).is_empty(), "root is still To begin");
     let dismissed = List::from_boxed(Box::new([w::PersonFact::ToBegin(w::ToBegin { project: FIRST })]));
@@ -1691,7 +1691,12 @@ impl StartFixture {
     fn deliver_watches(&mut self) {
         let limits = self.across.limits.forge;
         let watch = self.across.watch(forge::approvals::watch(&limits).unwrap());
-        let approvals = w::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) };
+        let approvals = w::Approvals {
+            rows: List::with_capacity(0),
+            more: 0,
+            follows: List::with_capacity(0),
+            stock: List::with_capacity(0),
+        };
         self.answer(StartRead::Approvals, family_frame(watch, wire::approvals(&approvals)));
         let watch = self.across.watch(task_subject(&self.across, FIRST, None, true));
         let more = self.held == Some(StartRead::Chats);

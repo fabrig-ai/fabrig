@@ -1,6 +1,7 @@
 # tools-change: status
 
-2026-12-04. Where the tree's code lags or departs from [tools-change.md](tools-change.md).
+2026-12-07. Where the tree's code lags or departs from [tools-change.md](tools-change.md).
+
 
 
 

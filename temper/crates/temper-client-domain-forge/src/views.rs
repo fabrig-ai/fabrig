@@ -1,12 +1,13 @@
-//! Top-level view blocks in committed text (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Top-level view and chat blocks in committed text (temper/docs/design/client/pages/chat/conversation.md, 3).
 use crate::Limits;
 use skein_lib::List;
 
-/// One part of a text: Markdown to read, or a view block's address.
+/// One part of a text: Markdown, a view address, or words for a new chat.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part<'a> {
     Text(&'a str),
     View(&'a [u8]),
+    Chat(&'a [u8]),
 }
 
 struct Fence {
@@ -14,12 +15,18 @@ struct Fence {
     length: usize,
     start: usize,
     body: usize,
-    view: bool,
+    kind: Kind,
     top: bool,
 }
 
-/// Split at top-level fenced blocks whose info string is exactly `view`
-/// and whose body is one nonempty line (client/pages/chat/conversation.md, 3).
+#[derive(Clone, Copy)]
+enum Kind {
+    Code,
+    View,
+    Chat,
+}
+
+/// Split out top-level view addresses and chat hand-offs.
 #[must_use]
 pub fn parts(text: &str) -> List<Part<'_>> {
     let mut parts = List::with_capacity(Limits::view_parts());
@@ -39,8 +46,7 @@ pub fn parts(text: &str) -> List<Part<'_>> {
                 let body = text.get(open.body..start).expect("fence body in text");
                 let body = body.strip_suffix('\n').unwrap_or(body);
                 let body = body.strip_suffix('\r').unwrap_or(body);
-                let address = body.trim();
-                if open.view && !body.contains(['\n', '\r']) && !address.is_empty() && address.len() <= 512 {
+                if let Some(part) = special(open.kind, body) {
                     let needed: u32 = if retained < open.start { 2 } else { 1 };
                     let tail = u32::from(offset < text.len());
                     if parts.room() < needed.saturating_add(tail) {
@@ -51,7 +57,7 @@ pub fn parts(text: &str) -> List<Part<'_>> {
                             .push(Part::Text(text.get(retained..open.start).expect("text before fence")))
                             .expect("room for text");
                     }
-                    parts.push(Part::View(address.as_bytes())).expect("room for view");
+                    parts.push(part).expect("room for block");
                     retained = offset;
                 }
                 fence = None;
@@ -60,14 +66,17 @@ pub fn parts(text: &str) -> List<Part<'_>> {
         }
         let nested = container_line(line);
         if let Some((byte, length, info)) = delimiter(nested) {
-            fence = Some(Fence {
-                byte,
-                length,
-                start,
-                body: offset,
-                view: nested.len() == line.len() && info.trim() == "view",
-                top: nested.len() == line.len(),
-            });
+            let top = nested.len() == line.len();
+            let kind = if top {
+                match info.trim() {
+                    "view" => Kind::View,
+                    "chat" => Kind::Chat,
+                    _ => Kind::Code,
+                }
+            } else {
+                Kind::Code
+            };
+            fence = Some(Fence { byte, length, start, body: offset, kind, top });
         }
     }
     if retained < text.len() {
@@ -76,14 +85,36 @@ pub fn parts(text: &str) -> List<Part<'_>> {
     parts
 }
 
+fn special(kind: Kind, body: &str) -> Option<Part<'_>> {
+    match kind {
+        Kind::View => {
+            let address = body.trim();
+            if !body.contains(['\n', '\r']) && !address.is_empty() && address.len() <= 512 {
+                Some(Part::View(address.as_bytes()))
+            } else {
+                None
+            }
+        }
+        Kind::Chat if body.len() <= 4096 && !body.trim().is_empty() => Some(Part::Chat(body.as_bytes())),
+        Kind::Code | Kind::Chat => None,
+    }
+}
+
 fn delimiter(line: &str) -> Option<(u8, usize, &str)> {
-    let byte = *line.as_bytes().first()?;
+    let (byte, length) = fence_marks(line.as_bytes())?;
+    Some((byte, length, line.get(length..).expect("ASCII delimiter")))
+}
+
+/// The byte and length of a fence's marks at the start of a line.
+#[must_use]
+pub fn fence_marks(line: &[u8]) -> Option<(u8, usize)> {
+    let byte = *line.first()?;
     if byte != b'`' && byte != b'~' {
         return None;
     }
     let mut length: usize = 0;
-    for current in line.bytes() {
-        if current != byte {
+    for current in line {
+        if *current != byte {
             break;
         }
         length = length.checked_add(1).expect("delimiter in line");
@@ -91,7 +122,7 @@ fn delimiter(line: &str) -> Option<(u8, usize, &str)> {
     if length < 3 {
         return None;
     }
-    Some((byte, length, line.get(length..).expect("ASCII delimiter")))
+    Some((byte, length))
 }
 
 // Fences in indented code, quotes and list items protect their bodies too.

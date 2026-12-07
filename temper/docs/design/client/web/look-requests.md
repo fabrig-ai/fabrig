@@ -140,8 +140,12 @@ naming the request's commit C on the project's forge as
 `docs/look/NAME`. A plan runs its focused and fuzzy suites alone,
 starts no browser to compare, and is complete when it lands:
 
-1. **Read it:** C's own diff (`git show C`) and whole message, fetched
-   from `docs/look/NAME`. C's parent holds the requests below it, which
+1. **Read it.** If the goal's or implementer's checkout lacks C, fetch
+   the branch directly from the project's public Git URL with
+   `GIT_TERMINAL_PROMPT=0 git -c credential.helper= fetch --no-tags FORGE_URL refs/heads/docs/look/NAME`.
+   Check that `git rev-parse --verify 'FETCH_HEAD^{commit}'` equals C
+   before reading or comparing it. Read C's own diff (`git show C`)
+   and whole message. C's parent holds the requests below it, which
    are its base.
 2. **Settle it with the design:** where the request departs from a
    design document, the landing changes that document with it; a

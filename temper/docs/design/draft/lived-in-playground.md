@@ -57,9 +57,9 @@ rounds of mockups with the user, kept on their machine; sections 2 and
   Home at arrival (6.2), where today it opens `NewChat`.
 - **Home as on any busy project:** its brief, Needs you's count, Work
   moving on its own, Landed with seven today. No "To begin": the
-  project's home repository, an Ask temper chat and its other chats
-  mark every step done (`to-begin.md`, 3 and 4), with no branch for the
-  playground.
+  project's home repository and its copy chats complete the first two
+  steps, and the seed keeps the ways as they are for the person, completing
+  the third (`../client/pages/home-to-begin.md`, 1).
 - **The dialog over it,** opened by itself (2.2): what this is, the two
   tours, the terminal's line, Start over and Set up temper.
 - **Fresh times:** what temper made at the start reads as minutes old,
@@ -146,9 +146,10 @@ The request "Add comments to boards".
   task's transcript, Team with the Triager, the terminal's tabs. They
   are real records on the scripted model, so every page works as on
   any project.
-- **Off the script,** the scripted model says what it is: the
-  playground's, answering only the tours' requests, which it names, and
-  a real model comes with setting temper up (`../playground.md`, 5.4).
+- **Ask temper opens on its two suggested questions** (`../client/pages/ask-temper.md`, 1).
+  The scripted model answers each in words. Off script, it says what it
+  is, names the two tours' requests, and says that setting temper up
+  connects a real model (`../playground.md`, 5.4).
 - **Leaving** is "Set up temper" in the dialog, or the rail's foot, as
   today.
 
@@ -197,8 +198,6 @@ named `whiteboard`, after it, where the playground's project was
   piece of work started in one of them.
 - **A standing Triager** (`../domain/agent/standing.md`), the project's
   triager, which shows on Team with "triage" (3.3).
-- **"Tell temper how you work" done** by an Ask temper chat (section
-  4), as on any project (`../client/pages/home-to-begin.md`).
 - **No approval rule.** An approval is a review on the forge's own page
   (`../client/pages/needs-you.md`, 1, *An approval*), and the
   playground's forge serves none (`../playground.md`, 6), so the person
@@ -240,10 +239,9 @@ way is in brackets.
   dependencies" [land]; Offline mode's "Queue edits while offline",
   "Keep boards in the browser's storage" and "Reconnect with backoff"
   [goal each].
-- **Chats (4):** "Why does a big board load slowly?", an Ask temper
-  chat answered with no change; "Plan offline mode", whose offer made
-  the milestone; "Add Japanese translations" and "Bump dependencies",
-  whose offers in the way `land` landed what the chat made in its copy.
+- **Chats (3):** "Plan offline mode", whose offer made the milestone;
+  "Add Japanese translations" and "Bump dependencies", whose offers in
+  the way `land` landed what the chat made in its copy.
 - **The Triager:** three issues read, one turned into work.
 - **Home's brief,** written by the brief's agent from a script, as on
   any project: "7 landed today, Offline mode is three fifths done, and

@@ -555,7 +555,7 @@ route a project's change takes when its maker names none.
 Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence.
 
 ## project-landing
-Landing: next start. Copy bounds: live.
+Landing: at once; a train's shape at its next train. Set the deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in application kind 22, not here.
 - by:choice;? `queue`: Default. `turn`: Prepare, prove, turn.
 - wait:choice;? `cleared`: Default. `landed`: Ends at landing.
 - combine:landing-combine-settings;? main merge, other squash.
@@ -564,10 +564,8 @@ Landing: next start. Copy bounds: live.
 - gate_retries:u8;? default 2.
 - tier_retries:u8;? default 2.
 - flakes:landing-flakes;? default rerun at checkout.rerun_processes.
-- hook_timeout_max_seconds:u32;? 1..86400; default 3600.
 - temper_dir_sign_off:bool;? on by default on every forge. Off: false.
 - copy_idle_ask_seconds:u32;? 3600..31536000 s before idle copy asks to stay; default 259200.
-- live_copies_per_person:u16;? 1..1024 live copies/person/project; default 16.
 - gate_timeout_ms:u64;? 60000..86400000; default 3600000.
 - verification_bound_ms:u64;? default 7200000.
 - repairs:repairs;? default none; needs wait landed.
@@ -584,7 +582,7 @@ Repair limits.
 - repair_deadline_ms:u64;? 3600000 to 604800000; default 86400000 (24h).
 
 ## project-gates
-Gates and tiers at next start.
+Gates at each repository's next train; tiers at once.
 - repositories:[1114240] repository-gates;! unique project repos; encoding fits settings carrier.
 
 ## landing-combine-settings

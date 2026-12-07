@@ -2,7 +2,11 @@
 use super::args;
 use crate::jig::{
     call::{Call, Value},
-    render::Text,
+    render::{ShellCall, Text},
+};
+use crate::root::{
+    Parts,
+    call_style::{SHELL_PREFIX, Suggestion},
 };
 use alloc::boxed::Box;
 use jig_client::contract as c;
@@ -20,7 +24,13 @@ pub(super) fn refused<'a>(call: &Call, me: &'a c::Me, project: u32) -> Option<&'
     if template.flags.conversation && asking { None } else { Some(membership) }
 }
 
-pub(super) fn refusal(call: &Call, project_name: &[u8], project: u32, ways: Option<&w::Ways>) -> Box<[u8]> {
+pub(super) fn refusal(
+    call: &Call,
+    project_name: &[u8],
+    project: u32,
+    ways: Option<&w::Ways>,
+    parts: &Parts,
+) -> Box<[u8]> {
     let selector = args::template_selector(call).expect("template selector");
     let digits;
     let name = if let Value::Text(name) = selector {
@@ -32,16 +42,25 @@ pub(super) fn refusal(call: &Call, project_name: &[u8], project: u32, ways: Opti
         unreachable!("parsed template selector")
     };
     let mut measure = Text::measure();
-    words(name, project_name, project, ways, &mut measure);
+    words(name, project_name, project, ways, &mut measure, parts);
     let mut out = Text::writing_exact(measure);
-    words(name, project_name, project, ways, &mut out);
+    words(name, project_name, project, ways, &mut out, parts);
     out.finish()
 }
 
-fn words(name: &[u8], project_name: &[u8], project: u32, ways: Option<&w::Ways>, out: &mut Text) {
+fn words(name: &[u8], project_name: &[u8], project: u32, ways: Option<&w::Ways>, out: &mut Text, parts: &Parts) {
     out.put(b"chat start: --template starts Ask temper alone, and ");
     out.put(name);
-    out.put(b" is no Ask temper template; start a chat with no --template, or work with work start --way NAME: ");
+    out.put(b" is no Ask temper template; start a chat with no --template, or work with ");
+    let mut work = Suggestion::new(crate::table::TOOLS, args::START.name);
+    work.placeholder(b"way", b"NAME");
+    if parts.is_mcp() {
+        work.project(project);
+        work.placeholder(b"text", b"TEXT");
+        work.placeholder(b"budget", b"AMOUNT");
+    }
+    out.put(&work.print(parts, b"", ShellCall::Text));
+    out.put(b": ");
     if let Some(ways) = ways
         && ways.state != w::WaysState::Unread
     {
@@ -57,7 +76,8 @@ fn words(name: &[u8], project_name: &[u8], project: u32, ways: Option<&w::Ways>,
             out.put(&way.name);
         }
     } else {
-        out.put(b"temper ctl way list --project ");
-        out.number(u64::from(project));
+        let mut next = Suggestion::new(crate::table::TOOLS, args::LIST.name);
+        next.project(project);
+        out.put(&next.print(parts, SHELL_PREFIX, ShellCall::Text));
     }
 }

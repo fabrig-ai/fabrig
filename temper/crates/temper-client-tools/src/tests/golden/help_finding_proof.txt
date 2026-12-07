@@ -1,0 +1,9 @@
+finding proof FINDING PROOF WHY --key KEY
+  FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
+  PROOF (proof): one of runs, test or person; required. runs, test or person
+  WHY (why): text, at most 1048576 bytes, or - to read stdin; required. Why, one line of 1 to 200 bytes
+Change a finding's proof, with why
+Prints: proof changed: P/N
+--json: the record finding_proof_changed.
+Key: --key KEY, required.
+Only its holder or a project owner changes the proof, and not once claimed or closed.

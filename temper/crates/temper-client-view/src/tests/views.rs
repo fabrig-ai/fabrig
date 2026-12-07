@@ -25,6 +25,8 @@ const MIXED: &[u8] = b"Before the picture.\n\n```view\npath acme/shop\n```\n\nAf
 const INDENTED: &[u8] = b"# Heading\n\n ```view\npath acme/shop\n```";
 const HEADED: &[u8] = b"# Heading\n\nBefore the picture.\n\n```view\npath acme/shop\n```\n\nAfter the picture.";
 const FENCED: &[u8] = b"````text\n```view\npath acme/shop\n```\n````";
+pub(super) const HANDOFF: &[u8] = b"Help me add a landing rule.\nRequire two reviews on main.";
+const CHAT_BLOCK: &[u8] = b"```chat\nHelp me add a landing rule.\nRequire two reviews on main.\n```";
 
 fn card() -> w::Card {
     w::Card {
@@ -99,11 +101,24 @@ fn activity(text: &[u8]) -> c::ActivityPage {
     }
 }
 
+fn root(text: &[u8], address: &[u8], shown: &Shown, document: bool) -> d::Domain {
+    asking_root(text, Some((address, shown)), document, None)
+}
+
+pub(super) fn handoff_root(document: bool, forges: Option<List<w::ForgeRow>>) -> d::Domain {
+    asking_root(CHAT_BLOCK, None, document, forges)
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "the fixture answers activity, document and view reads through their public events"
 )]
-fn root(text: &[u8], address: &[u8], shown: &Shown, document: bool) -> d::Domain {
+fn asking_root(
+    text: &[u8],
+    wanted: Option<(&[u8], &Shown)>,
+    document: bool,
+    forges: Option<List<w::ForgeRow>>,
+) -> d::Domain {
     let mut limits = f::domain_limits();
     limits.client.domain.long_text = 2048;
     limits.client.domain.turn_text = 2048;
@@ -113,7 +128,7 @@ fn root(text: &[u8], address: &[u8], shown: &Shown, document: bool) -> d::Domain
         b"Shop",
         None,
         Some(activity(if document { b"Reply." } else { text })),
-        None,
+        forges,
     );
     let source = f::chat::messaging_root();
     // Inline view addresses in both the chat and its document belong to Ask temper.
@@ -179,6 +194,7 @@ fn root(text: &[u8], address: &[u8], shown: &Shown, document: bool) -> d::Domain
             jig_client::Readable::Family { record, .. } => {
                 let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
                 if let w::Read::View(view) = &reading.read {
+                    let (address, shown) = wanted.expect("only the view fence requests a view");
                     assert_eq!(view.address.as_ref(), address);
                     match shown {
                         Shown::Asking => None,
@@ -206,7 +222,10 @@ fn root(text: &[u8], address: &[u8], shown: &Shown, document: bool) -> d::Domain
             );
         }
     }
-    if text != FENCED && text != INDENTED {
+    if text != FENCED
+        && text != INDENTED
+        && let Some((address, shown)) = wanted
+    {
         assert_eq!(root.pages().chat().unwrap().view(address), Some(shown));
     }
     if document {
@@ -381,6 +400,20 @@ fn view_states_draw_in_both_shells_and_committed_text_keeps_its_order() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn a_view_and_a_chat_block_keep_order_in_both_shells() {
+    let reply = [MIXED, b"\n\n", CHAT_BLOCK, b"\n\nPress it."].concat();
+    let root = root(&reply, ADDRESS, &Shown::Drawn(Box::new(w::View::Path(path(true)))), false);
+    for view in [f::browser_page_view(&root), f::page_view(&root)] {
+        let tree = view.tree();
+        let quote = f::find(tree, Role::Quote, HANDOFF).expect("chat words are quoted");
+        let quote = tree.nodes().iter().position(|node| node.id == quote).unwrap();
+        let drawing = tree.nodes().iter().position(|node| node.drawing.is_some()).expect("path is drawn");
+        assert!(drawing < quote);
+        assert!(!tree.nodes().iter().any(|node| node.role == Role::Code));
     }
 }
 

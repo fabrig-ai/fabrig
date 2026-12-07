@@ -311,6 +311,7 @@ fn shown_ways(project: u32, writing: Option<w::WaysWriting>, own_ways: bool) -> 
         own_ways,
         written_default: None,
         classes: None,
+        stock: None,
     }))
 }
 
@@ -359,17 +360,200 @@ fn the_ways_step_waits_for_its_document() {
 }
 
 #[test]
-fn a_refused_or_ended_watch_leaves_the_ways_step() {
-    for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
-        let (mut f, opening) = opening_fixture(f::chats::me(), &f::limits());
-        let subject = project_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
-        let watch = opened(&opening, &subject).expect("Home opens the ways step's watch");
-        let moved = event(&mut f.root, Event::Went { place: Place::Address(Address::Ask { project: f::PROJECT }) });
-        assert!(opened(&moved, &subject).is_none(), "Ask keeps Home's ways watch");
-        up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
-        up(&mut f.root, Up::WatchEnded { watch, end });
-        let state = f.root.pages().project_ways().unwrap().state();
-        assert_eq!(home::ways_step(f::PROJECT, state, Some(false)), Some(false), "{end:?}");
+fn returning_from_a_full_piece_opens_home_after_its_watches_close() {
+    let mut limits = f::limits();
+    // Match the browser's watch cap; the piece spends its spare slots on findings.
+    limits.client.domain.watches = 31;
+    limits.client.domain.handles = 33;
+    let (mut f, opening) = opening_fixture(asking_me(), &limits);
+    admit_watches(&mut f, &opening);
+    answer_project_members(&mut f.root, &opening);
+    ready(&mut f);
+    rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
+    live_chats(&mut f, chat_rows(), false);
+    ways(&mut f, true);
+    let status = crate::tests::fixtures::status::document(0, 0, None);
+    status_document(&mut f, &status);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).mode, home::Mode::Dashboard);
+
+    let piece = event(&mut f.root, Event::Went { place: Place::Address(Address::Work { task: CHAT }) });
+    close_watches(&mut f.root, &piece);
+    let document = opened(&piece, &Watchable::Jig(c::Subject::Task { task: CHAT })).unwrap();
+    let mut task = f::chat::task();
+    task.chip.task = CHAT;
+    task.work = CHAT;
+    let detail = deliver(&mut f.root, document, c::Delivery::Task(Box::new(task)));
+    admit_watches(&mut f, &detail);
+    let ways_subject = project_ways::watch(f::PROJECT, &limits.forge).unwrap();
+    let piece_ways = opened(&detail, &ways_subject).expect("the piece opens its own ways watch");
+    let project_ways::State::Shown(panel) = shown_ways(f::PROJECT, None, true) else { panic!("a ways panel") };
+    ways_delivery(&mut f.root, piece_ways, &panel);
+
+    fill_piece_watches(&mut f, &detail, limits.client.domain.rows);
+    event_at(&mut f.root, minute(1), Event::Visibility { shown: false });
+    event_at(&mut f.root, minute(5), Event::Visibility { shown: true });
+    let back =
+        event_at(&mut f.root, minute(5), Event::Went { place: Place::Address(Address::Home { project: f::PROJECT }) });
+    let mut closed_ways = false;
+    for request in &back {
+        closed_ways |= down(request) == Some(&Down::Close { watch: piece_ways });
+        if let Some(Down::Open { .. }) = down(request) {
+            panic!("the closing piece watches still occupy the cap");
+        }
+    }
+    assert!(closed_ways);
+    for request in &back {
+        if let Some(Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) }) = down(request)
+            && query.requester == Some(c::Requester::Person(f::PARTY))
+        {
+            answer_chats(&mut f.root, *read, chat_rows(), false, None);
+        }
+    }
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(true));
+    answer_project_members(&mut f.root, &back);
+    assert_everyday_rail(&f.root);
+
+    let reopened = close_watches(&mut f.root, &back);
+    for subject in [
+        forge::changes::watch(f::PROJECT, &limits.forge).unwrap(),
+        Watchable::Jig(c::Subject::Summary { project: f::PROJECT }),
+        Watchable::Jig(c::Subject::Inbox {
+            window: limits.client.domain.rows,
+            project: Some(f::PROJECT),
+            parts: List::from_boxed(Box::new([crate::parts::asks(wire::NEED_PART)])),
+        }),
+    ] {
+        assert!(opened(&reopened, &subject).is_some(), "Home reopens {subject:?}");
+    }
+    f.ways = opened(&reopened, &ways_subject).expect("Home opens ways when the piece's closes free room");
+    f.status = opened(&reopened, &forge::status::watch(f::PROJECT, &limits.forge).unwrap())
+        .expect("Home also opens status when there is room");
+    status_document(&mut f, &status);
+    assert_eq!(home::project_ways_step(&f.root, f::PROJECT), None, "ways is still opening");
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).mode, home::Mode::Dashboard);
+    assert_everyday_rail(&f.root);
+    ways(&mut f, true);
+    assert_everyday_rail(&f.root);
+}
+
+fn answer_project_members(root: &mut Domain, opening: &Queue<Request>) {
+    for request in opening {
+        if let Some(Down::Read { read, what: jig_client::Readable::Jig(c::Read::Project { project }) }) = down(request)
+        {
+            assert_eq!(*project, f::PROJECT);
+            let mut document = super::team::project(
+                Box::new([
+                    super::team::member(f::PARTY, c::PartyKind::Person, b"Owner", c::HeldRole::Owner),
+                    super::team::member(f::PARTY + 1, c::PartyKind::Person, b"Other", c::HeldRole::Member),
+                ]),
+                false,
+            );
+            document.number = *project;
+            up(
+                root,
+                Up::ReadDone {
+                    read: *read,
+                    result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Project(Box::new(document)))),
+                },
+            );
+        }
+    }
+}
+
+fn assert_everyday_rail(root: &Domain) {
+    use pages::rail;
+    let rail = rail::parts(&rail::facts(root, f::PROJECT, Wall::EPOCH));
+    assert!(rail.needs_you, "Needs you remains on the rail");
+    assert!(rail.team, "Team remains on the rail");
+    assert_eq!(rail.new, rail::New::Change);
+}
+
+fn fill_piece_watches(f: &mut Fixture, opening: &Queue<Request>, window: u32) {
+    const FIRST: u64 = 100;
+    const END: u64 = 132;
+    let mut read = piece_delegates(opening, None);
+    // Full cursor pages of parts make the piece use the watch cap before leaving.
+    for first in (FIRST..END).step_by(usize::try_from(window).unwrap()) {
+        let next = first.checked_add(u64::from(window)).unwrap();
+        let mut parts = List::with_capacity(window);
+        for number in first..next {
+            let mut line = super::chats::chat_line();
+            line.chip.task = number;
+            line.requester = c::Requester::Task(CHAT);
+            parts.push(line).unwrap();
+        }
+        let after =
+            if next < END { Some(c::Cursor::new(first.to_be_bytes().into(), NAME_BYTES).unwrap()) } else { None };
+        let more = answer_chats(&mut f.root, read, parts, false, after.clone());
+        admit_watches(f, &more);
+        if let Some(after) = after {
+            read = piece_delegates(&more, Some(&after));
+        }
+    }
+}
+
+fn piece_delegates(out: &Queue<Request>, after: Option<&c::Cursor>) -> Token {
+    for request in out {
+        if let Some(Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, ended, .. }) }) =
+            down(request)
+            && query.parent == Some(CHAT)
+            && query.phase == Some(c::PhaseClass::Ended)
+            && ended.as_ref() == after
+        {
+            return *read;
+        }
+    }
+    panic!("the piece reads its ended delegates");
+}
+
+fn down(request: &Request) -> Option<&Down> {
+    if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
+        Some(down)
+    } else {
+        None
+    }
+}
+
+fn close_watches(root: &mut Domain, out: &Queue<Request>) -> Queue<Request> {
+    let mut next = Queue::uncapped();
+    for request in out {
+        if let Some(Down::Close { watch }) = down(request) {
+            let mut answered = up(root, Up::WatchEnded { watch: *watch, end: c::WatchEnd::Closed });
+            while let Some(request) = answered.pop() {
+                next.push(request);
+            }
+        }
+    }
+    next
+}
+
+#[test]
+fn an_ended_ways_watch_leaves_home_on_dashboard_and_opens_again() {
+    let limits = f::limits();
+    let subject = project_ways::watch(f::PROJECT, &limits.forge).unwrap();
+    for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded, c::WatchEnd::NotServed, c::WatchEnd::Unknown] {
+        let mut f = fixture_with_me(asking_me());
+        ready(&mut f);
+        rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
+        live_chats(&mut f, chat_rows(), false);
+        ways(&mut f, true);
+        status_document(&mut f, &crate::tests::fixtures::status::document(0, 0, None));
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).mode, home::Mode::Dashboard);
+        let ended = up(&mut f.root, Up::WatchEnded { watch: f.ways, end });
+        assert!(opened(&ended, &subject).is_none());
+        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert_eq!(facts.ways, None, "{end:?} does not say how work runs");
+        assert!(!facts.to_begin());
+        assert_eq!(facts.mode, home::Mode::Dashboard);
+        let early = fire_at(&mut f.root, Time::ZERO);
+        assert!(opened(&early, &subject).is_none());
+        let retry = fire_at(&mut f.root, Time::ZERO.saturating_add(limits.client.domain.backoff.first));
+        let next = opened(&retry, &subject).expect("still on Home with a fresh ways watch");
+        assert_ne!(next, f.ways);
+        assert_eq!(home::project_ways_step(&f.root, f::PROJECT), None);
+        f.ways = next;
+        ways(&mut f, true);
+        assert_eq!(home::project_ways_step(&f.root, f::PROJECT), Some(true));
     }
 }
 
@@ -956,7 +1140,8 @@ fn to_begin_waits_for_every_fact() {
     }
     for ended in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
         let mut f = fixture();
-        for watch in [f.ways, f.live, f.forges] {
+        ways(&mut f, false);
+        for watch in [f.live, f.forges] {
             up(&mut f.root, Up::WatchEnded { watch, end: ended });
         }
         up(&mut f.root, Up::ReadDone { read: f.closed, result: Readout::Limit });

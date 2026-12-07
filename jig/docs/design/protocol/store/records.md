@@ -131,6 +131,12 @@ catalogue.
   record's changing part (`parts.md`, 2), in the tasks family (`../../domain/tasks/lifecycle-endings.md`, 3). Each family
   carries them in its registered layout (`layouts.md`, 1), a row stored
   before reading as none.
+- **A delegate's `wake` mark and a forced result**
+  (`../../domain/tasks/messages.md`, 3), in the tasks family, each an
+  added member with its default: the live task's record keeps its
+  requester's mark, `wake_mark: bool = false`, and a delegate's result
+  kept in its requester's inbox, read or not, keeps `forced: bool =
+  false`, so a restore finds both as their decisions left them.
 - **A task's record keeps a field for every executor** in the tasks
   family's layout. Its hand-written translation reads the stored executor,
   builds that executor's part from the fields the part keeps, and writes

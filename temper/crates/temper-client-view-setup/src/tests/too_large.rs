@@ -204,14 +204,7 @@ pub(super) fn shown(root: &Domain, words: &Words) -> Tree {
     let mut times = Times::new(f::NOW);
     match root.pages().address() {
         Address::Team { .. } => pages::team::main(&mut b, root, words, PROJECT, &mut bindings, &mut times),
-        Address::Settings { .. } => pages::settings::how_work_runs(
-            &mut b,
-            root,
-            words,
-            &mut bindings,
-            &mut crate::forge::bindings::Bindings::new(128, 16, wire::FORGE, 512),
-            PROJECT,
-        ),
+        Address::Settings { .. } => pages::settings::how_work_runs(&mut b, root, words, &mut bindings, PROJECT),
         Address::Accounts => {
             pages::accounts::main(&mut b, root, words, &mut accounts_bindings(), &mut bindings, None, 512, &mut times);
         }
@@ -612,6 +605,7 @@ fn how_refused_catalogue_follows_and_budgets_leave_each_other_intact() {
         written_default: Some(w::WrittenDefault { key: None }),
         classes: None,
         may_change: false,
+        stock: None,
     });
     let follows = wire::follows_panel(&follows());
     s.family(ways_watch, catalogue.clone());

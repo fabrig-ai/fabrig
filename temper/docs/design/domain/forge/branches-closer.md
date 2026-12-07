@@ -72,6 +72,13 @@ comes and lands its branch, and the report carries what the run said
      plan (`goal-plan.md`, 6).
   3. **Report:** the closer's result, below, and its end: done, which
      ends the goal (jig's `domain/tasks/lifecycle-endings.md`, 3).
+- **The goal's acceptance of its routed findings** is checked before a
+  land step is made and before the closer reports where it makes none,
+  after the `Left:` hold below, the close step made or skipped: each
+  finding routed to the goal claimed by a change its branch holds, or
+  returned, or a red already cleared; failing, it holds the closer,
+  escalated to the goal. The land step's change merges only at a head
+  that check passed on (`../finding-acceptance.md`, 5 to 7).
 - **What its goal's report leaves holds it first.** A goal's own
   record of what it has not done is its report's `Left:` line
   (`../agent/agents.md`, 3, *A goal's report*), kept as its charter
@@ -137,8 +144,8 @@ comes and lands its branch, and the report carries what the run said
   branch kept. A question any of its open steps' changes passes up
   reaches the goal through the closer (below).
 - **Its changes' questions go up to the goal.** The closer makes each
-  step's change with questions `up` (`change/questions.md`, 1; `"questions":
-  "up"` in the change it makes, whatever the project's questions), so that
+  step's change with questions `up`, as every change a task makes
+  (`change/questions.md`, 1), so that
   the change's agents, the land step's CI repair and conflict resolution
   and either step's repair, are delegated with the Message family and
   may ask; their change passes each question up to its requester, the

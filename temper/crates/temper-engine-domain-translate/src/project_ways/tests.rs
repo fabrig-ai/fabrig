@@ -71,16 +71,15 @@ fn a_ways_document_draws_the_classes_from_the_home_or_stock() {
         settings: jig_domain_core::reads::SettingsWindow { newest: 0, oldest: 0 },
         application_settings: List::with_capacity(0),
     };
-    let mut world = World::new(21);
-    world.adopt();
     for (number, files) in [
         (1, Box::default()),
         (
             2,
             Box::from(
-                [forge::DotTemperFile {
-                    path: b".temper/ways.toml".as_slice().into(),
-                    bytes: br#"offer = ['build']
+                [
+                    forge::DotTemperFile {
+                        path: b".temper/ways.toml".as_slice().into(),
+                        bytes: br#"offer = ['build']
 [defaults.reaches]
 dependency = "decide"
 
@@ -89,26 +88,34 @@ name = "budgets"
 patterns = ["tools/tiers/budgets.toml"]
 reaches = "must-ask"
 "#
-                    .as_slice()
-                    .into(),
-                }]
+                        .as_slice()
+                        .into(),
+                    },
+                    forge::DotTemperFile {
+                        path: b".temper/ways/build.toml".as_slice().into(),
+                        bytes: b"headline = 'Build'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n"
+                            .as_slice()
+                            .into(),
+                    },
+                ]
                 .as_slice(),
             ),
         ),
     ] {
-        world.event(forge::Event::Restore {
-            record: forge::Stored::DotTemperRevision(forge::DotTemperRevision {
-                project: PROJECT,
-                number,
-                home: REPO,
-                commit: Some([1; 32]),
-                method: true,
-                delivery_hook: false,
-                files,
-                observed: number,
-                refused: None,
-            }),
-        });
+        let mut world = World::new(21);
+        world.adopt();
+        world.store_before_restart(forge::Stored::DotTemperRevision(forge::DotTemperRevision {
+            project: PROJECT,
+            number,
+            home: REPO,
+            commit: Some([1; 32]),
+            method: true,
+            delivery_hook: false,
+            files,
+            observed: number,
+            refused: None,
+        }));
+        world.restart();
         let panel = super::document(&facts, world.domain(), PROJECT, Reader::Person);
         let classes = panel.classes.expect("a root document includes classes");
         if number == 1 {

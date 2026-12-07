@@ -140,7 +140,14 @@
   the page it led to. Its platform half reads the address after the
   patches; the first apply only remembers it, and an apply at the same
   address folds nothing. The shell does nothing for it. **A dialog**
-  is shown modal while it is in the tree. **A log** keeps its end in
+  is shown modal while it is in the tree, and takes its own opening
+  focus: its element carries `tabindex="-1"`, the mapping's, and each
+  time the page part shows it, it takes the focus once shown, in place
+  of the control the browser's focusing steps chose, which a browser
+  rings after a key or a page's load; so it draws no ring
+  (`README.md`, 10), and Tab reaches its first control. Where the same
+  apply's focus request names a node inside the dialog, that node keeps
+  the focus. **A log** keeps its end in
   view while the person has not scrolled away from it; away, its element
   has `data-log-away`, for a stylesheet, until it is back at its end. A
   press of a button with the state *to log end* (../tree.md, 1.2) takes every
@@ -151,7 +158,8 @@
   patches, its disclosures folded (above), the reference starts the
   page at its top, the focus on its
   main's first level-1 heading, else the main, unless a focus request
-  moved in the same apply; back and forward restore their scroll,
+  moved in the same apply or a dialog open on the page holds its
+  opening focus (above); back and forward restore their scroll,
   history's (`README.md`, section 7).
 - **Reading a log.** The page part measures a log, its scroll position,
   its height and its screen, at each scroll, and a bound log after each

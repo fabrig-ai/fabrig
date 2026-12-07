@@ -140,6 +140,9 @@ pub(super) fn own_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u3
     if let Some(wait) = owner_sign_off(d, row, phase) {
         return Some(wait);
     }
+    if let Some(wait) = goal_acceptance(d, row, phase) {
+        return Some(wait);
+    }
     if let Some(wait) = room::waited(d, &env.limits, row.task, phase) {
         return Some(wait);
     }
@@ -179,6 +182,22 @@ fn delegate_live(row: &ChangeRow, observed: Option<&Observed>) -> bool {
         change::Status::Unknown | change::Status::Pending => true,
         change::Status::Passed | change::Status::Failed => false,
     }
+}
+
+fn goal_acceptance(d: &Domain, row: &ChangeRow, phase: u32) -> Option<Reported> {
+    if phase != code::CHANGE_CHECKING
+        && phase != code::CHANGE_GATING
+        && phase != code::CHANGE_READY
+        && phase != code::CHANGE_QUEUED
+        && phase != code::CHANGE_FIRST
+    {
+        return None;
+    }
+    let head = row.change.last_head?;
+    d.acceptance_wait(row, Some(head))?;
+    let mut things = List::with_capacity(1);
+    things.push(thing(code::THING_GOAL_ACCEPTANCE, code::head_prefix(&head))).expect("one acceptance head");
+    Some(record(phase, things, row.change.since, ReportedBound::None(Unbounded::NoDeadline)))
 }
 
 fn owner_sign_off(d: &Domain, row: &ChangeRow, step: u32) -> Option<Reported> {

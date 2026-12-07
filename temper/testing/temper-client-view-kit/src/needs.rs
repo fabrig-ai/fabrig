@@ -822,10 +822,40 @@ pub fn approvals_with_follows(
     more: u32,
     follows: &[d::forge::approvals::FollowNeed],
 ) {
+    approval_needs(root, rows, more, follows, &[]);
+}
+
+pub const STOCK_COMMIT: &[u8] = b"0123456789abcdef0123456789abcdef01234567";
+pub const STOCK_FAULT: &[u8] = b".temper/charters/: 5 charters; this deployment's tasks hold at most 4";
+pub const STOCK_LINE: &[u8] = b"acme's .temper/ at 0123456789ab isn't read: .temper/charters/: 5 charters; this deployment's tasks hold at most 4; acme runs by temper's stock until a landing fixes it.";
+pub const STOCK_SHORT: &[u8] = b"Fix acme's .temper/?";
+
+#[must_use]
+pub fn stock_need(project: u32, since: Wall) -> d::forge::approvals::StockNeed {
+    d::forge::approvals::StockNeed {
+        project,
+        commit: STOCK_COMMIT.into(),
+        words: STOCK_FAULT.into(),
+        since: since.as_nanos(),
+    }
+}
+
+pub fn approval_needs(
+    root: &mut d::Domain,
+    rows: &[d::forge::approvals::Row],
+    more: u32,
+    follows: &[d::forge::approvals::FollowNeed],
+    stock: &[d::forge::approvals::StockNeed],
+) {
     f::root_event(
         root,
         Event::Forge(d::forge::Event::Approvals {
-            event: d::forge::approvals::Event::Rows { rows: rows.into(), more, follows: follows.into() },
+            event: d::forge::approvals::Event::Rows {
+                rows: rows.into(),
+                more,
+                follows: follows.into(),
+                stock: stock.into(),
+            },
         }),
     );
 }

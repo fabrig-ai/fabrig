@@ -17,6 +17,7 @@ use skein_ui_screen::{Focus, Frame, Size, render};
 use temper_client_domain::{self as d, Address, Domain, Event, Request, pages::needs::Count};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_client_view_parts::shared::NeedMark;
+use temper_client_view_parts::shared::NeedTarget;
 
 const FULL: Size = Size { columns: 80, rows: 24 };
 const WIDE: Size = Size { columns: 110, rows: 32 };
@@ -126,7 +127,7 @@ fn review_needs(part: &mut launchpad::Launchpad) {
     ] {
         part.entries
             .push(Entry::Need(NeedRow {
-                object: c::ObjectKey::Task(task),
+                target: NeedTarget::Object(c::ObjectKey::Task(task)),
                 mark,
                 words: title.as_bytes().into(),
                 asked: b"asked 20 min ago".as_slice().into(),
@@ -546,6 +547,47 @@ fn the_bare_word_launchpad_is_its_golden() {
         background: Some(crate::theme::palette(scheme)[0].1),
         focus: Focus::default(),
         want: include_bytes!("../golden/launchpad-word-80x24-dark.txt"),
+    }]);
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden embeds its reviewed print")]
+fn stock_and_follow_needs_on_the_launchpad_are_their_golden() {
+    use skein_lib::Wall;
+    use temper_client_view_kit::needs::{approval_needs, follow_need, stock_need};
+    let mut person = me(false);
+    person.projects.get_mut(0).unwrap().name = f::me(&[b"acme"]).projects.get(0).unwrap().name.clone();
+    let (mut root, _) = read_home(
+        Some(false),
+        &[],
+        &[],
+        &List::with_capacity(0),
+        None,
+        Address::Home { project: PROJECT },
+        &super::BRIEF_POINTS,
+        person,
+        None,
+        None,
+    );
+    let follow = d::forge::approvals::FollowNeed {
+        project: PROJECT,
+        since: Wall::from_nanos(NOW.as_nanos() - 2 * MINUTE),
+        bound: super::NEED_DUE,
+        ..follow_need()
+    };
+    approval_needs(&mut root, &[], 0, &[follow], &[stock_need(PROJECT, NOW)]);
+    let mut tui = on(Tab::Needs);
+    tui.step(Told::Size { columns: FULL.columns });
+    let scheme = Scheme::Dark;
+    let view = laid(&root, &mut tui, scheme, FULL, true);
+    super::super::goldens::check(&[super::super::goldens::Golden {
+        name: "launchpad-stock-80x24-dark",
+        tree: view.tree(),
+        scheme,
+        size: FULL,
+        background: Some(crate::theme::palette(scheme)[0].1),
+        focus: Focus::default(),
+        want: include_bytes!("../golden/launchpad-stock-80x24-dark.txt"),
     }]);
 }
 

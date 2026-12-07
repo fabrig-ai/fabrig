@@ -23,6 +23,9 @@ pub(super) fn repair(
     named: &[NamedTask],
     caller: Option<&tasks::RunContext>,
 ) -> Result<u64, FindingRefusal> {
+    if act.more.len() > 15 {
+        return Err(words(&[b"findings"]));
+    }
     let repairs = match domain.forge.project_repairs(project) {
         Ok(repairs) => *repairs,
         Err(why) => return Err(FindingRefusal::Words(why)),
@@ -30,12 +33,11 @@ pub(super) fn repair(
     let Some(triager) = triager(domain, project) else {
         return Err(words(&[b"no triager stands in project ", Decimal::of(u64::from(project)).as_bytes()]));
     };
-    if act.more.len() > 15 {
-        return Err(words(&[b"findings"]));
-    }
     let mut exempt = List::with_capacity(16);
     for &number in ::core::slice::from_ref(&number).iter().chain(&act.more) {
         permission(domain, project, number, by, roster)?;
+        let row = domain.forge.finding(project, number).expect("admitted finding");
+        forge::findings::check_unclaimed(row)?;
         if !super::holds(domain, project, number, by, roster)? {
             exempt.push(number).expect("bounded repair findings");
         }

@@ -483,6 +483,7 @@ impl TaskPurpose {
 /// Owned durable task state emitted to root storage; root uses `RunContext` for preparation and
 /// does not maintain a mutable copy of this ledger. (domain/tasks/README.md, section 3 and domain/tasks/lifecycle.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "the stored task facts change independently")]
 pub struct TaskRecord {
     /// Work root number, unchanged by a move of the task or an ancestor.
     pub work: u64,
@@ -493,6 +494,7 @@ pub struct TaskRecord {
     pub recipe_counts: Box<[crate::RecipeCount]>,
     /// The application's own delegate (including machinery beneath a gathering, not a party's join).
     pub application_delegate: bool,
+    pub wake_mark: bool,
     /// The question this application-made person task serves, if it is a card.
     pub card: Option<crate::CardLink>,
     /// The live closer's task number (jig/docs/design/domain/tasks/README.md, 3, and jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
@@ -2328,6 +2330,8 @@ pub enum Request {
         ending: Ending,
         /** Whether the delegate result can wake the requester as usual. */
         wake: bool,
+        /** The result overrides the agent requester's wake policy. */
+        forced: bool,
     },
     /// Owned persistence output for the parent's current atomic decision.
     Save {

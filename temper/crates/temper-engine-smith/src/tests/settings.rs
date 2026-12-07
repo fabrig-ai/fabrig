@@ -307,6 +307,7 @@ fn settings_inbox_outcomes_keep_the_revision_and_rejection_reason() {
         (tasks::SettingsOutcome::Stale { newest: 8 }, "withdrawn as stale: the newest is 8"),
     ] {
         let word = tasks::Word {
+            forced: false,
             number: 1,
             from: tasks::Party::Deployment { project: 0 },
             kind: tasks::MessageKind::SettingsDecision { proposal: 1, outcome },

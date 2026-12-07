@@ -106,9 +106,6 @@ pub fn address(line: &[u8], project: u32) -> Address {
         [b"settings", b"project-triager"] => {
             Address::Setting(Setting::Application { kind: 15, scope: project, number: 1 })
         }
-        [b"settings", b"project-questions"] => {
-            Address::Setting(Setting::Application { kind: 6, scope: project, number: 1 })
-        }
         [b"settings", b"dependency", number] => match small(number) {
             Some(number) => Address::Setting(Setting::Application { kind: 13, scope: project, number }),
             None => Address::Unknown,

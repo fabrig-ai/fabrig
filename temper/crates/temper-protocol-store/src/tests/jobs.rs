@@ -223,6 +223,7 @@ fn refused_rows(repository: Repository) -> Vec<(&'static str, Stored)> {
         (
             "Landing",
             Stored::Landing(d::LandingRow {
+                formed: None,
                 read_hold: None,
                 gate_hold: None,
                 last_event: None,

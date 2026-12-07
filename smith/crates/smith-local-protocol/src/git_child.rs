@@ -183,6 +183,7 @@ impl GitChild {
             | io::Event::Resized
             | io::Event::Window { .. }
             | io::Event::Shutdown { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. } => unreachable!("only child and pipe events route to git"),
         }
         self.advance(above, below);

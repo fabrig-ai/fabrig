@@ -23,6 +23,7 @@ fn member(authority: &tasks::Authority, resource: u64) -> core::Delegate {
     authority.budget.spend = 10;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     core::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

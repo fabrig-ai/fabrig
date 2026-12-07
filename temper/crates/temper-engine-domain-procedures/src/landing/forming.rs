@@ -152,6 +152,7 @@ pub fn seeded(
         names.push(name).expect("one branch per member");
     }
     let row = forge::LandingRow {
+        formed: None,
         read_hold: None,
         gate_hold: None,
         last_event: None,

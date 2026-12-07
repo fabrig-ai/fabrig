@@ -14,6 +14,8 @@ pub struct Story {
     pub logout: Logout,
     #[serde(default)]
     pub init: Init,
+    #[serde(default)]
+    pub mcp: Mcp,
     /// Fallback turns, counted from this process's first user message.
     #[serde(default)]
     pub turns: Vec<Turn>,
@@ -33,6 +35,21 @@ pub struct Story {
     /// Text returned by the tool-free summary invocation.
     #[serde(default)]
     pub summary: String,
+}
+
+/// How the fake program speaks MCP to its server (programs.md, section 8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Mcp {
+    /// `initialize` at 2025-06-18, `notifications/initialized`, then
+    /// requests with no protocol `_meta`: today's, the default.
+    #[default]
+    Legacy,
+    /// `server/discover` first, with 2026-07-28's `_meta`; 2026-07-28 on
+    /// every later request where it is answered with that version among
+    /// `supportedVersions`, else `initialize` as `Legacy` does.
+    Discover,
+    /// 2026-07-28's `tools/list` and `tools/call` with no discover.
+    Modern,
 }
 
 /// The local usage command's scripted answer (protocol/programs-claude-code.md, 1.11, and protocol/programs.md, 8).

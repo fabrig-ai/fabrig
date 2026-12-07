@@ -18,7 +18,7 @@ fn repairing() -> (World, engine::Assignment, u64, engine::Assignment) {
         &StoryLimits { batch: Some(4), spec_bytes: Some(4096), ..StoryLimits::default() },
         true,
     );
-    let change = make_change(&mut world, &requester, 93, engine::ChangeQuestions::Up);
+    let change = make_change(&mut world, &requester, 93);
     let producer = next_producer(&mut world, change);
     let branch = row(&world, change).branch;
     let before = world.assigned.len();

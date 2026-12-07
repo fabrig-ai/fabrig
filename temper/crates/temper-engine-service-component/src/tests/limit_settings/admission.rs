@@ -358,6 +358,8 @@ fn restart_with_temper_limits(values: Box<[s::Override]>) -> Box<crate::Service>
 
 #[test]
 fn durable_raises_reach_the_running_environment_and_in_force_together() {
+    // A lower live cap travels with the raises without becoming a codec bound (limit-settings.md, 5).
+    const HOOK_CEILING_MS: u32 = 1_500;
     let mut service = lowered_start();
     let engine = service.engine.as_mut().unwrap();
     let before = engine.env.limits;
@@ -365,6 +367,7 @@ fn durable_raises_reach_the_running_environment_and_in_force_together() {
         item(b"forge.client.entries", 16),
         item(b"forge.entries", 16),
         item(b"forge.holds", 4),
+        item(b"forge.hook_timeout_max_ms", u64::from(HOOK_CEILING_MS)),
         item(b"forge.landing_members", 2),
         item(b"forge.landings", 1),
         item(b"forge.tasks", 4),
@@ -383,6 +386,7 @@ fn durable_raises_reach_the_running_environment_and_in_force_together() {
     assert_eq!(engine.env.limits.forge.client.entries, 16);
     assert_eq!(engine.env.limits.forge.holds, 4);
     assert_eq!(engine.env.limits.forge.tasks, 4);
+    assert_eq!(engine.env.limits.forge.hook_timeout_max_ms, HOOK_CEILING_MS);
     assert_eq!(engine.env.limits.transcript_memory, 2048);
 }
 

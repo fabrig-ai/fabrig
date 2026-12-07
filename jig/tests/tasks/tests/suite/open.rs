@@ -104,6 +104,7 @@ fn say(w: &mut World, number: u64) -> Reply {
         operation: tasks::Message {
             task: 1,
             word: Word {
+                forced: false,
                 number,
                 from: Party::Person(1),
                 kind: MessageKind::Words,
@@ -301,6 +302,7 @@ fn an_open_raw_finish_while_narrowing_goes_due() {
             message: 1,
             stop_run: true,
             amendment: Box::new(Amendment {
+                wake_mark: None,
                 cadence: None,
                 name: None,
                 tracked: None,

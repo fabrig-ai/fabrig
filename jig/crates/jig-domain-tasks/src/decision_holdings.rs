@@ -1,6 +1,6 @@
 //! A task's current proposal and escalation assignments (jig/docs/design/domain/tasks/proposals.md, 7).
 use crate::connector_holdings::DeferSubject;
-use crate::deferrals::{self, UntilBound, UntilCheck};
+use crate::deferrals::{self, UntilCheck};
 use crate::domain::{record, task_mut};
 use crate::questions::holdings::{met_cause, pace};
 use crate::{
@@ -299,8 +299,7 @@ pub(crate) fn defer(
         row,
         UntilCheck {
             until: act.until,
-            at: env.wall,
-            bound: Some(UntilBound::Stall { at: wait.bound(&env.limits) }),
+            asker: None,
             subscription: admission.subscription,
             reads_project: admission.reads_project,
             replacing: old,
@@ -429,6 +428,7 @@ fn entry_word(decision: DecisionRef, state: &HoldingState, number: u64, kind: Ho
         }
     };
     Word {
+        forced: false,
         number,
         from: Party::Task(decision.owner()),
         kind,

@@ -54,6 +54,7 @@ pub(super) fn advisor(
         temper_engine_domain_translate::advisor_authority(domain.config.forge_connector, context, facts.read, spend);
     let words = goal_brief(env.limits.tasks.spec_bytes, words, ADVISOR_SCOPE, None)?;
     Ok(Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

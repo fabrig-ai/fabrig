@@ -302,7 +302,14 @@ conditions. smith keeps each as a rule of its own:
   - an MCP client of the agent's server: it lists its tools, asks the
     prompt tool before each built-in call, in the shape the agent
     expects, and acts on the answer, and calls `finish`, host tools and
-    `wait` as the story's model does;
+    `wait` as the story's model does; it speaks the era its story
+    names (`programs-claude-code.md`, 1.3): legacy, the default, opening
+    with `initialize`; or modern, with 2026-07-28's `_meta` on every
+    request, either asking `server/discover` first and falling back to
+    `initialize` where it is refused, as Claude Code's v2 runtime does,
+    or calling with no discover at all; and in either it sends
+    `notifications/cancelled` for each call it gives up, as at an
+    interrupt;
   - SIGINT ending a turn, and SIGTERM exiting 143;
   - `--system-prompt-file` in place of `--append-system-prompt-file`,
     and `--disable-slash-commands`, each a flag it takes and records;
@@ -344,6 +351,10 @@ conditions. smith keeps each as a rule of its own:
     uses that process; after main parks, its transcript is restored on the
     same fake filesystem and main resumes while its children start fresh,
     at either a named LLM's effort or main's default effort.
+  - MCP's eras (`programs-claude-code.md`, 1.3): a run whose program
+    asks `server/discover` and speaks 2026-07-28 to its end, and one
+    that calls with no discover, beside the legacy runs above; a call
+    the program gives up, never answered, its slot taken by the next.
 - **The live suite** runs the real program on a source signed in once
   (`../testing-tiers.md`, 3), and checks what the fake assumes: the
   prompt tool's shape, `system/init`'s tools and capabilities, a
@@ -357,7 +368,12 @@ conditions. smith keeps each as a rule of its own:
   followed by another in the same process; a later `system/init` and
   `system/status` are met as `programs-claude-code.md`, 1.5 says; and two children of one run
   (`programs-claude-code.md`, 1.10), each a program of its own on main's configuration directory,
-  answering side by side. The fake sends what a real run was recorded
+  answering side by side. Its MCP servers stand for the agent's in each
+  era (`programs-claude-code.md`, 1.3): one answering `initialize` alone,
+  which the program reaches by its fallback, and one answering
+  `server/discover`, under a name of its own, with which the program,
+  started as the agent starts it, with no `MCP_PROTOCOL_NEGOTIATION`,
+  speaks 2026-07-28. The fake sends what a real run was recorded
   sending, those messages included. Each probe's program dies with its
   test, however the test ends: it starts dying with the test's thread,
   through `spawn_dying_with_parent` (skein's `runtime/shell.md`, section

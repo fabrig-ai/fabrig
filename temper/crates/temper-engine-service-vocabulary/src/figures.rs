@@ -74,8 +74,10 @@ impl Composer {
 
 fn limit_figures(jig: &config::Limits, own: &limits::Limits) -> List<(&'static str, u64)> {
     let mut values = jig_protocol_config::overrides::list(jig);
-    for &value in &limits::list(own) {
-        values.push(value).expect("uncapped figure values");
+    for &(name, value) in &limits::list(own) {
+        if !temper_service_core::limits::engine_only_live(name.as_bytes()) {
+            values.push((name, value)).expect("uncapped figure values");
+        }
     }
     List::from_boxed(values.into_boxed())
 }

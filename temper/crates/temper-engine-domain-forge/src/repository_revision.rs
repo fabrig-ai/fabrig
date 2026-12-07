@@ -306,7 +306,7 @@ fn advance(
                         Box::new([DotTemperFile { path: bytes::copy_of(CI_TOML), bytes: bytes::copy_of(ci) }]);
                     Ok(files)
                 };
-                take(d, repository, pending, Some(commit), judged, out);
+                take(d, env, repository, pending, Some(commit), judged, out);
                 watch(d, env, repository, commit);
             }
         }
@@ -324,7 +324,7 @@ fn failed(
     out: &mut Queue<Request>,
 ) {
     let words = effect_words::error_words(result.err().unwrap_or(Error::InvalidAnswer));
-    take(d, repository, pending, commit, Err(words), out);
+    take(d, env, repository, pending, commit, Err(words), out);
     if !pending.again {
         arm(d, repository, Timer { at: env.now.saturating_add(env.limits.client.backoff), before: None });
     }
@@ -332,14 +332,14 @@ fn failed(
 
 fn take(
     d: &mut Domain,
+    env: &Env<Limits>,
     repository: Repository,
     pending: &Pending,
     commit: Option<Commit>,
     judged: Result<Box<[DotTemperFile]>, Box<[u8]>>,
     out: &mut Queue<Request>,
 ) {
-    let rows = &mut d.repository_revisions.rows;
-    let mut row = rows.remove(&repository).unwrap_or(RepositoryRevision {
+    let mut row = d.repository_revisions.rows.remove(&repository).unwrap_or(RepositoryRevision {
         repository,
         project: pending.project,
         number: 0,
@@ -350,8 +350,10 @@ fn take(
     });
     row.project = pending.project;
     row.observed = pending.observed;
+    let mut taken = false;
     match judged {
         Ok(files) => {
+            taken = row.number == 0 || row.files != files || d.refused_checks_revision(repository).is_some();
             if row.number == 0 || row.files != files {
                 row.number = row.number.saturating_add(1);
                 row.commit = commit;
@@ -361,8 +363,11 @@ fn take(
         }
         Err(words) => row.refused = Some(temper_revision::refusal(commit, row.observed, words)),
     }
-    rows.insert(repository, row.clone()).expect("one revision per adopted repository");
+    d.repository_revisions.rows.insert(repository, row.clone()).expect("one revision per adopted repository");
     out.push(Request::Save { record: Stored::RepositoryRevision(row), read_afresh: None, release: None });
+    if taken {
+        d.refresh_project_landing(env, pending.project, crate::landing::LandingUpdate::Repository(repository), out);
+    }
 }
 
 fn arm(d: &mut Domain, repository: Repository, timer: Timer) {

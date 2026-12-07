@@ -25,9 +25,11 @@ pub struct Tool {
     pub line: &'static [u8],
     /// What it prints, one line.
     pub prints: &'static [u8],
+    /// The JSON record's name, or empty for a command without a JSON result.
     pub result: &'static [u8],
     pub forms: &'static [&'static [Argument]],
     pub keyed: Keyed,
+    pub reach: Reach,
     pub area: u8,
     /// What this tool alone does beyond its line; lines end with `\n`.
     pub notes: &'static [u8],
@@ -59,6 +61,13 @@ pub enum Keyed {
     Optional,
     Required,
 }
+/// What a call can do (client/ctl/tools.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    Read,
+    Act,
+    Shell { lock: bool },
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Number,
@@ -88,7 +97,15 @@ pub enum Kind {
     Text,
     /// A literal name: a dash is a name, never stdin.
     Literal,
+    /// An argv file whose contents are passed inline in a JSON call.
+    Content {
+        /// The byte bound, or the host's ask bound when absent.
+        most: Option<u64>,
+    },
+    /// A file name or stdin, never inline contents.
     File,
+    /// A literal local path, not a general name.
+    Path,
     Duration,
     Proposal,
     /// A project name or number and a finding number, P/N.
@@ -110,6 +127,21 @@ pub enum Kind {
     Order,
     Tool,
 }
+impl Kind {
+    #[must_use]
+    pub const fn is_content(self) -> bool {
+        if let Self::Content { .. } = self {
+            return true;
+        }
+        false
+    }
+
+    /// An argument that names a local file or directory, not its contents.
+    #[must_use]
+    pub fn is_path(self) -> bool {
+        self == Self::File || self == Self::Path
+    }
+}
 /// What the parser accepts of an argument beyond its kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bound {
@@ -129,11 +161,8 @@ pub fn bound(argument: &Argument, limits: &Limits) -> Bound {
         Kind::Places => Bound::Numbers { least: 1, most: u64::from(u32::MAX) },
         Kind::Worker => Bound::Bytes { most: u64::from(limits.settings.worker_setting_name) },
         Kind::Number if argument.name == b"forge" => Bound::Numbers { least: 0, most: 65_535 },
-        Kind::Text | Kind::Literal => Bound::Bytes { most: limits.ask_bytes },
-        Kind::File if argument.name == b"items" || argument.name == b"instructions" || argument.name == b"spec" => {
-            Bound::Bytes { most: limits.ask_bytes }
-        }
-        Kind::File if argument.name == b"body" => Bound::Bytes { most: 4096 },
+        Kind::Text | Kind::Literal | Kind::Path => Bound::Bytes { most: limits.ask_bytes },
+        Kind::Content { most } => Bound::Bytes { most: most.unwrap_or(limits.ask_bytes) },
         Kind::Duration if argument.name == b"timeout" => Bound::Seconds {
             least: 0,
             most: limits.wait_most.as_nanos().checked_div(1_000_000_000).expect("nonzero divisor"),
@@ -200,7 +229,8 @@ pub fn required(argument: &Argument) -> bool {
         Occurs::Required => true,
         Occurs::Optional => false,
         Occurs::Repeated { .. } => {
-            argument.place == Place::Positional && (argument.kind == Kind::File || argument.kind == Kind::Finding)
+            argument.place == Place::Positional
+                && (argument.kind == Kind::File || argument.kind == Kind::Finding || argument.kind.is_content())
         }
     }
 }
@@ -210,6 +240,7 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"A.P",
     b"HOLD",
     b"FINDING",
+    b"PROOF",
     b"ESCALATION",
     b"AREA",
     b"PARTY",
@@ -287,6 +318,7 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"TEXT",
     b"WORDS",
     b"REASON",
+    b"WHY",
     b"KEY",
     b"GROUP",
     b"VERB",

@@ -14,10 +14,11 @@ pub(crate) fn forge_asker() -> client::Asker {
     temper_client_domain_forge::owner::Owner::Forge.asker()
 }
 pub(crate) fn adopt_root(extra: &[&str]) -> (Harness, u32) {
-    let mut root = signed_in(PARTY);
+    adopt_root_with_style(extra, root::CallStyle::Shell)
+}
+pub(crate) fn adopt_root_with_style(extra: &[&str], style: root::CallStyle) -> (Harness, u32) {
     let words = extended(ADOPTION, extra);
-    let call = root.submit(words.as_slice());
-    (root, call)
+    read_call_with_style(words.as_slice(), style)
 }
 pub(crate) fn adopted_with_unknown_protection() -> w::Outcome {
     w::Outcome::Adopted(w::Adopted {
@@ -93,6 +94,7 @@ impl Harness {
             | w::Request::Looked(_)
             | w::Request::FileFinding(_)
             | w::Request::HandFinding(_)
+            | w::Request::AnswerFinding(_)
             | w::Request::TriageFinding(_)
             | w::Request::Reserved24
             | w::Request::WriteWays(_)

@@ -24,7 +24,7 @@ fn addresses_parse_in_the_chats_project() {
         ("settings project-ways", Address::Unknown),
         ("settings project-classes", Address::Unknown),
         ("settings project-words", Address::Unknown),
-        ("settings project-questions", Address::Setting(Setting::Application { kind: 6, scope: 7, number: 1 })),
+        ("settings project-questions", Address::Unknown),
         ("settings landing", Address::Landing),
         ("settings gates qa/pilot", Address::Gates { repository: b"qa/pilot".as_slice().into() }),
         ("revisions", Address::Revisions),

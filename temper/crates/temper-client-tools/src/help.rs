@@ -6,14 +6,11 @@ use jig::{json::Refusal, table::Limits};
 use skein_json::writer::{self, Encoder};
 use skein_lib::{Overflow, Writer};
 /// Present `task measure` beside `task release` without moving the tool indices.
-fn help_rows() -> [&'static [&'static jig::table::Tool]; 4] {
-    let (before_measure, from_measure) =
-        table::TOOLS.split_at_checked(usize::from(jig::rows::MEASURE_AT)).expect("measure tool index");
-    let (measure, after_measure) = from_measure.split_at_checked(1).expect("measure tool row");
-    let (through_release, after_release) = before_measure
-        .split_at_checked(usize::from(jig::rows::RELEASE_AT).saturating_add(1))
-        .expect("release tool index");
-    [through_release, measure, after_release, after_measure]
+pub(crate) fn help_order() -> [core::ops::Range<usize>; 4] {
+    let after_release = usize::from(jig::rows::RELEASE_AT).saturating_add(1);
+    let measure = usize::from(jig::rows::MEASURE_AT);
+    let after_measure = measure.saturating_add(1);
+    [0..after_release, measure..after_measure, after_release..measure, after_measure..table::TOOLS.len()]
 }
 /// The reference page `ctl-GROUP`, whole, as `temper-docs`' `help/reference/` holds it.
 pub fn reference(group: &Group, out: &mut Writer) -> Result<(), Overflow> {
@@ -22,13 +19,14 @@ pub fn reference(group: &Group, out: &mut Writer) -> Result<(), Overflow> {
     out.put(b"\n\nKind: reference\n\n")?;
     out.put(group.line)?;
     out.put(b".\n")?;
-    for (index, row) in help_rows().into_iter().flatten().enumerate() {
+    for (index, at) in help_order().into_iter().flatten().enumerate() {
+        let row = table::TOOLS.get(at).expect("help tool index");
         if jig::table::name_words(row.name).0 != group.name {
             continue;
         }
         let mut earlier = false;
-        for prior in help_rows().into_iter().flatten().take(index) {
-            earlier |= prior.name == row.name;
+        for prior in help_order().into_iter().flatten().take(index) {
+            earlier |= table::TOOLS.get(prior).expect("help tool index").name == row.name;
         }
         if earlier {
             continue;
@@ -55,16 +53,7 @@ pub fn text(tool: Option<u8>, out: &mut Writer) -> Result<(), Overflow> {
 }
 fn write(tool: Option<u8>, out: &mut Writer) -> Result<(), Overflow> {
     match tool {
-        None => {
-            out.put(temper_docs::find(b"ctl").expect("compiled ctl page").text.as_bytes())?;
-            for group in table::GROUPS {
-                out.put(group.name)?;
-                out.put(b"  ")?;
-                out.put(group.line)?;
-                out.put(b"\n")?;
-            }
-            Ok(())
-        }
+        None => overview(out),
         Some(index) => {
             let row = table::TOOLS.get(usize::from(index)).ok_or(Overflow)?;
             for later in table::TOOLS {
@@ -75,6 +64,17 @@ fn write(tool: Option<u8>, out: &mut Writer) -> Result<(), Overflow> {
             Ok(())
         }
     }
+}
+
+pub(crate) fn overview(out: &mut Writer) -> Result<(), Overflow> {
+    out.put(temper_docs::find(b"ctl").expect("compiled ctl page").text.as_bytes())?;
+    for group in table::GROUPS {
+        out.put(group.name)?;
+        out.put(b"  ")?;
+        out.put(group.line)?;
+        out.put(b"\n")?;
+    }
+    Ok(())
 }
 
 /// A help call selects the overview, a group's tools, or a whole tool record.
@@ -109,7 +109,8 @@ fn encode_json(selected: Selection, limits: &Limits, out: &mut Encoder) -> Resul
         }
         Selection::Group(index) => {
             let group = table::GROUPS.get(usize::from(index)).ok_or(Refusal::Text)?;
-            for row in help_rows().into_iter().flatten() {
+            for at in help_order().into_iter().flatten() {
+                let row = table::TOOLS.get(at).ok_or(Refusal::Text)?;
                 if jig::table::name_words(row.name).0 == group.name {
                     jig::json::encode_tool(row, limits, out);
                 }
@@ -138,15 +139,19 @@ pub fn selection(call: &jig::call::Call) -> Option<Selection> {
         None => None,
         Some(_) => return None,
     };
+    selection_words(group, verb)
+}
+
+pub(crate) fn selection_words(group: &[u8], verb: Option<&[u8]>) -> Option<Selection> {
     for (index, row) in table::TOOLS.iter().enumerate() {
         let (first, next) = jig::table::name_words(row.name);
-        if first == group.as_ref() {
+        if first == group {
             if next == verb {
                 return Some(Selection::Tool(u8::try_from(index).expect("tool index")));
             }
             if verb.is_none() {
                 for (index, known) in table::GROUPS.iter().enumerate() {
-                    if known.name == group.as_ref() {
+                    if known.name == group {
                         return Some(Selection::Group(u8::try_from(index).expect("group index")));
                     }
                 }
@@ -171,7 +176,8 @@ pub fn selected(selected: Selection, out: &mut Writer) -> Result<(), Overflow> {
 }
 fn group(index: u8, out: &mut Writer) -> Result<(), Overflow> {
     let group = table::GROUPS.get(usize::from(index)).ok_or(Overflow)?;
-    for row in help_rows().into_iter().flatten() {
+    for at in help_order().into_iter().flatten() {
+        let row = table::TOOLS.get(at).ok_or(Overflow)?;
         if jig::table::name_words(row.name).0 == group.name {
             jig::help::usage(row, out)?;
             out.put(b"  ")?;

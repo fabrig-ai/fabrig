@@ -70,8 +70,11 @@ pub fn call(table: &[&Tool], bytes: &[u8], from: Source, limits: &Limits) -> Res
     }
     Err(error)
 }
+/// The call object, its arguments object, and an argument's array.
+pub const CALL_DEPTH: u32 = 3;
+
 fn document(bytes: &[u8]) -> Result<Document, Usage> {
-    document_depth(bytes, 3)
+    document_depth(bytes, CALL_DEPTH)
 }
 pub fn document_depth(bytes: &[u8], depth: u32) -> Result<Document, Usage> {
     let length = u32::try_from(bytes.len()).or(Err(Usage::Json))?;
@@ -210,6 +213,8 @@ fn decode_value(table: &[&Tool], doc: &Document, at: u32, spec: &Argument, limit
         | Kind::NamedNumber { .. }
         | Kind::Literal
         | Kind::File
+        | Kind::Path
+        | Kind::Content { .. }
         | Kind::Proposal
         | Kind::Finding
         | Kind::Digest
@@ -225,10 +230,7 @@ fn decode_value(table: &[&Tool], doc: &Document, at: u32, spec: &Argument, limit
         | Kind::Tool => require(doc, at, JsonKind::String)?,
     }
     let bytes = text(doc, at)?;
-    // Amendment FILE arguments carry their loaded words in a JSON call.
-    if spec.kind == Kind::File
-        && (spec.name == b"instructions" || spec.name == b"spec" || spec.name == b"items" || spec.name == b"body")
-    {
+    if spec.kind.is_content() {
         return Ok(Value::Text(Box::from(bytes)));
     }
     // JSON durations are integer seconds, never argv's suffixed words.
@@ -246,12 +248,20 @@ fn decode_value(table: &[&Tool], doc: &Document, at: u32, spec: &Argument, limit
 }
 /// Measure then encode a checked call, with its row and form unchanged.
 pub fn write_call(table: &[&Tool], call: &Call) -> Result<Box<[u8]>, Refusal> {
+    let key = if let Some(key) = &call.key { Some(key.bytes()) } else { None };
+    write(table, call, key)
+}
+/// Write a displayed call with a new, unfilled request key instead of any input key.
+pub fn write_call_with_key(table: &[&Tool], call: &Call, key: &[u8]) -> Result<Box<[u8]>, Refusal> {
+    write(table, call, Some(key))
+}
+fn write(table: &[&Tool], call: &Call, key: Option<&[u8]>) -> Result<Box<[u8]>, Refusal> {
     let limits = writer::Limits { depth: 3, length: u32::MAX };
     let mut measured = Encoder::measure(&limits);
-    encode_call(table, call, &mut measured)?;
+    encode_call(table, call, key, &mut measured)?;
     let length = measured_length(measured)?;
     let mut output = Encoder::write(length, &limits);
-    encode_call(table, call, &mut output)?;
+    encode_call(table, call, key, &mut output)?;
     Ok(output.finish())
 }
 pub fn measured_length(encoder: Encoder) -> Result<u32, Refusal> {
@@ -261,7 +271,7 @@ pub fn measured_length(encoder: Encoder) -> Result<u32, Refusal> {
         Err(writer::Refusal::Text | writer::Refusal::Number) => Err(Refusal::Text),
     }
 }
-fn encode_call(table: &[&Tool], call: &Call, out: &mut Encoder) -> Result<(), Refusal> {
+fn encode_call(table: &[&Tool], call: &Call, key: Option<&[u8]>, out: &mut Encoder) -> Result<(), Refusal> {
     let row = table.get(usize::from(call.tool)).ok_or(Refusal::Text)?;
     let specs = row.forms.get(usize::from(call.form)).ok_or(Refusal::Text)?;
     out.object_start();
@@ -286,9 +296,9 @@ fn encode_call(table: &[&Tool], call: &Call, out: &mut Encoder) -> Result<(), Re
             }
         }
     }
-    if let Some(key) = &call.key {
+    if let Some(key) = key {
         out.key(b"key");
-        out.string(key.bytes());
+        out.string(key);
     }
     out.object_end();
     out.object_end();
@@ -296,6 +306,8 @@ fn encode_call(table: &[&Tool], call: &Call, out: &mut Encoder) -> Result<(), Re
 }
 fn encode_value(table: &[&Tool], spec: &Argument, value: &Value, out: &mut Encoder) -> Result<(), Refusal> {
     match value {
+        Value::Placeholder(word) if spec.kind.is_content() && *word == spec.shown => out.string(b"CONTENTS"),
+        Value::Placeholder(word) => out.string(word),
         Value::Switch => out.boolean(true),
         Value::Number(n) => out.unsigned(*n),
         Value::Project(crate::jig::call::Project::Number(n)) => out.unsigned(u64::from(*n)),
@@ -373,6 +385,8 @@ fn kind_word(kind: Kind) -> &'static [u8] {
         Kind::Text => b"text",
         Kind::Literal => b"literal",
         Kind::File => b"file",
+        Kind::Path => b"path",
+        Kind::Content { .. } => b"content",
         Kind::Duration => b"duration",
         Kind::Proposal => b"proposal",
         Kind::Finding => b"finding",
@@ -392,7 +406,8 @@ fn kind_word(kind: Kind) -> &'static [u8] {
 }
 
 /// JSON member names use snake case; argv keeps its flag spelling.
-fn argument_name(name: &[u8]) -> Box<[u8]> {
+#[must_use]
+pub fn argument_name(name: &[u8]) -> Box<[u8]> {
     let mut out = Writer::new(name.len());
     for byte in name {
         out.put(&[if *byte == b'-' { b'_' } else { *byte }]).expect("one byte per name byte");
@@ -491,6 +506,8 @@ fn encode_argument(spec: &Argument, limits: &Limits, out: &mut Encoder) {
         | Kind::Text
         | Kind::Literal
         | Kind::File
+        | Kind::Path
+        | Kind::Content { .. }
         | Kind::Duration
         | Kind::Proposal
         | Kind::Finding

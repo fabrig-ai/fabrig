@@ -273,6 +273,51 @@ fn partyless_watches_and_reads_leave_in_the_live_step() {
     }
 }
 
+fn deployment_owner() -> crate::Domain {
+    let mut root = crate::unlinked(&f::limits(), f::SEED);
+    let watch = f::start_at(&mut root, List::uncapped(), crate::Address::Settings { project: f::PROJECT });
+    let c::WatchEvent::Delivered(c::Delivery::Me(mut me)) = f::project_frame(f::PARTY) else { unreachable!() };
+    me.deployment_role = Some(c::HeldRole::Owner);
+    up(&mut root, jig_client::Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Me(me)) });
+    root
+}
+
+#[test]
+fn the_deployment_tabs_open_without_a_deployment_family_read() {
+    use crate::Address;
+    use jig_client::{Down, UnlinkedRequest};
+    let mut root = deployment_owner();
+    // The Settings watch has not disclosed a revision yet, so even Limits
+    // opens without a family read. The tabs' watches and jig reads can proceed.
+    for address in [
+        Address::Accounts,
+        Address::Forges,
+        Address::Models { project: f::PROJECT },
+        Address::Builders { project: f::PROJECT },
+        Address::Members,
+        Address::Limits,
+    ] {
+        let mut out = Queue::uncapped();
+        crate::step(
+            &mut root,
+            &f::env(&f::limits()),
+            crate::Event::Went { place: crate::Place::Address(address.clone()) },
+            &mut out,
+        );
+        for request in &out {
+            if let crate::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Read { what: Readable::Family { scope: c::Scope::Deployment, .. }, .. },
+                    },
+            } = request
+            {
+                panic!("{address:?}: {request:?}");
+            }
+        }
+    }
+}
+
 #[test]
 fn the_deployment_command_survives_a_gap_and_changes_with_the_answer() {
     let mut side = forge::Side::new(&f::limits().forge, f::SEED);

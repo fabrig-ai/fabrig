@@ -638,7 +638,7 @@ fn the_github_rows_external_web_link_has_its_address_and_noopener() {
                 components: &[],
                 elements: temper_client_view::look::ELEMENTS,
                 decorative_text: &[temper_client_view::look::PIECE_DOT],
-                button_labels: temper_client_view::look::ASK_BUTTON_LABELS,
+                button_labels: temper_client_view::look::BUTTON_LABELS,
                 wrapped_disclosure_names: &[],
                 draw: |_, _, _, _, _| false,
             },

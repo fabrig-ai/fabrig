@@ -73,6 +73,7 @@ pub(crate) fn source_task(words: &[u8]) -> (core::engine::Engine, core::Limits, 
 fn new_task(authority: tasks::Authority, words: &[u8]) -> tasks::New {
     let budget = authority.budget.spend;
     tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),

@@ -175,6 +175,7 @@ impl Harness {
                 | Op::DiffPaths { .. }
                 | Op::IsAncestor { .. }
                 | Op::Message { .. }
+                | Op::CommitMessages { .. }
                 | Op::ProjectHead { .. }
                 | Op::WriteFiles { .. }
                 | Op::Commit { .. } => {
@@ -437,6 +438,7 @@ fn workspace_of(op: &Op) -> Token {
         | Op::Look { at, .. }
         | Op::DiffPaths { at, .. }
         | Op::Message { at, .. }
+        | Op::CommitMessages { at, .. }
         | Op::Brings { at, .. }
         | Op::IsAncestor { at, .. }
         | Op::Contents { at, .. }
@@ -1349,7 +1351,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             Op::Counts { .. } => counts.clone(),
             Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit: *commit },
             Op::Fetch { .. } => Done::Fetched { commit: commit(1) },
-            Op::Message { .. } => panic!("this fixture has no commit messages"),
+            Op::Message { .. } | Op::CommitMessages { .. } => panic!("this fixture has no commit messages"),
             Op::DiffPaths { .. } => panic!("this prepare lists no delivery paths"),
             Op::Brings { .. } => Done::Brings { brings: false },
             Op::IsAncestor { .. } => Done::IsAncestor { contains: false },
@@ -1521,6 +1523,7 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
                 | Op::CheckOut { .. }
                 | Op::IsAncestor { .. }
                 | Op::Message { .. }
+                | Op::CommitMessages { .. }
                 | Op::Brings { .. }
                 | Op::DiffPaths { .. }
                 | Op::Contents { .. }
@@ -1573,6 +1576,7 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
                 | Op::Create { .. }
                 | Op::IsAncestor { .. }
                 | Op::Message { .. }
+                | Op::CommitMessages { .. }
                 | Op::Brings { .. }
                 | Op::DiffPaths { .. }
                 | Op::Contents { .. }
@@ -1742,6 +1746,7 @@ fn pin_count(ops: &List<Op>) -> usize {
             | Op::Create { .. }
             | Op::CheckOut { .. }
             | Op::Message { .. }
+            | Op::CommitMessages { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
             | Op::DiffPaths { .. }
@@ -1855,7 +1860,7 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
                     Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => panic!("not a checkout-owned operation"),
                     Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit },
                     Op::CheckOut { .. } | Op::Counts { .. } => Done::Succeeded,
-                    Op::Message { .. } => panic!("this fixture has no commit messages"),
+                    Op::Message { .. } |                     Op::CommitMessages { .. } => panic!("this fixture has no commit messages"),
                     Op::DiffPaths { .. } => panic!("this prepare lists no delivery paths"),
                     Op::Brings { .. } => Done::Brings { brings: false },
                     Op::IsAncestor { .. } => Done::IsAncestor { contains: false },
@@ -2146,12 +2151,13 @@ fn a_stop_bound_cut_cancels_a_push_without_verifying_and_never_starts_another_sa
     }
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, one(b"reds-cut"));
-    let _write = h.one(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]) } });
-    h.none(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]) } });
+    let _write =
+        h.one(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]), watch: Box::new([]) } });
+    h.none(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]), watch: Box::new([]) } });
     assert_eq!(h.one(Event::Cut { hold }), Request::Cancel { owner: hold });
     h.none(Event::Done { owner: hold, done: failed(Fault::Cancelled) });
     h.none(Event::Reds { hold, action: crate::git::Reds::Clear });
-    h.none(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]) } });
+    h.none(Event::Reds { hold, action: crate::git::Reds::Write { reds: Box::new([]), watch: Box::new([]) } });
 }
 
 #[test]
@@ -2691,6 +2697,7 @@ fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
         | Op::Look { .. }
         | Op::DiffPaths { .. }
         | Op::Message { .. }
+        | Op::CommitMessages { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. }
         | Op::Keep { .. }
@@ -3647,6 +3654,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Op::WriteFiles { .. }
                 | Op::Commit { .. }
                 | Op::Message { .. }
+                | Op::CommitMessages { .. }
                 | Op::Brings { .. }
                 | Op::Replay { .. }
                 | Op::FinishHook { .. }

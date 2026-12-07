@@ -252,6 +252,7 @@ impl Store {
                             | Done::Stat(_)
                             | Done::Spawned { .. }
                             | Done::Exit(_)
+                            | Done::ChildUsage(_)
                             | Done::Signalled(_)
                             | Done::Window(_)
                             | Done::Usage(_) => {}
@@ -289,6 +290,7 @@ impl Store {
             | Op::List { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }

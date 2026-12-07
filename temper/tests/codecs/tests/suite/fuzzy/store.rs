@@ -404,6 +404,7 @@ fn tier_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         })
     };
     let mut tier = forge::TierRow {
+        whole_run: None,
         many: None,
         posting: None,
         hold: None,
@@ -622,6 +623,7 @@ fn verification_row(
     });
     row_and_key(mutations, &row, rng, bounds);
     let row = forge::Stored::ChangeCold(Box::new(forge::ChangeCold {
+        landing_wait: None,
         work: None,
         person: if rng.below(2) == 0 { None } else { Some(rng.next_u64()) },
         goal_title: optional_goal_words(rng),
@@ -645,6 +647,8 @@ fn verification_row(
         catch_up: None,
         close: None,
         title: b"change".as_slice().into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         follows: None,
         report: Box::new([]),
@@ -890,6 +894,13 @@ fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rn
     };
     let mut finding = forge::Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         project: u32::try_from(rng.below(4_294_967_296)).expect("drawn field fits"),
         number: u32::try_from(rng.below(4_294_967_295) + 1).expect("drawn field fits"),
         kind: match rng.below(5) {

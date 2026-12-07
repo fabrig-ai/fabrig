@@ -93,15 +93,22 @@ impl Held {
         );
     }
 
-    pub fn defer_met(&self, world: &mut World, run: &engine::Assignment) {
-        let (owed, until, _) = self.defer(world, run);
+    pub fn defer_met(&self, world: &mut World, run: &engine::Assignment, handover: Option<u64>) {
+        let owed = self.hear(world, run);
+        let watched = handover.unwrap_or_else(|| super::finding_deferrals::watch_delegate(world, run));
+        self.defer(world, run, watched, &owed);
         park(world, run);
         disconnect(world);
         at(world, plus(world.env.wall, PACE));
         let jig = self.jig(world, run.task).expect("deferred on jig's side");
         assert!(jig.state.reminder.is_none());
         assert_eq!(live_task(world, run.task).phase, tasks::Phase::Active(tasks::Active::Idle));
-        at(world, until);
+        if handover.is_some() {
+            world.renew_sign_in();
+            super::cancel_task(world, watched);
+        } else {
+            super::finding_deferrals::finish_watch(world, watched);
+        }
         let jig = self.jig(world, run.task).expect("jig keeps the holding");
         let met = jig.state.deferral.as_ref().and_then(|defer| defer.met).expect("numbered met entry");
         assert_eq!((self.record)(world, run.task).state, owed, "forge receives deferral_ended when met");
@@ -113,40 +120,47 @@ impl Held {
     }
 
     pub fn defer_dead(&self, world: &mut World, run: &engine::Assignment) {
-        let (owed, _, timer) = self.defer(world, run);
+        let owed = self.hear(world, run);
+        let watch = self.defer(world, run, run.task, &owed);
         let (error, words) =
-            question_deferrals::host_write(world, run, b"unsubscribe", format!(r#"{{"subscription":{timer}}}"#), 3);
+            question_deferrals::host_write(world, run, b"unsubscribe", format!(r#"{{"subscription":{watch}}}"#), 3);
         assert!(!error, "{}", String::from_utf8_lossy(&words));
         let jig = self.jig(world, run.task).expect("jig keeps the owed holding");
         assert!(jig.state.deferral.is_none());
         assert_eq!((self.record)(world, run.task).state, owed, "forge receives deferral_ended when dead");
     }
 
-    fn defer(&self, world: &mut World, run: &engine::Assignment) -> (HoldingState, Wall, u64) {
-        let owed = self.hear(world, run);
+    fn defer(&self, world: &mut World, run: &engine::Assignment, task: u64, owed: &HoldingState) -> u64 {
         let too_late = plus(world.env.wall, Duration::from_secs(7 * 60 * 60));
-        let (error, words) = self.defer_until(world, run, too_late, 1);
-        assert!(error && words.starts_with(b"Refused: until at: the time is more than six hours ahead, past "));
-        assert_eq!((self.record)(world, run.task).state, owed);
+        let (error, words) = self.defer_until(world, run, &format!(r#"{{"at":{}}}"#, too_late.as_nanos()), 1);
+        assert_eq!(
+            (error, words.as_ref()),
+            (true, b"Refused: until at: a deferral waits for an answer or a task's end, never a time".as_slice())
+        );
+        assert_eq!(&(self.record)(world, run.task).state, owed);
         assert!(self.jig(world, run.task).expect("still owed").state.deferral.is_none());
 
-        let until = plus(world.env.wall, Duration::from_secs(60 * 60));
-        let (error, words) = self.defer_until(world, run, until, 2);
+        let (error, words) = self.defer_until(world, run, &format!(r#"{{"task":{task}}}"#), 2);
         assert_eq!((error, words.as_ref()), (false, format!("{} deferred", self.subject).as_bytes()));
         let holding = (self.record)(world, run.task);
-        let expected = tasks::DeferUntil::At { at: until };
+        let expected = tasks::DeferUntil::Task { task };
         assert_eq!(holding.state, HoldingState::Deferred { until: expected, words: WHY.as_bytes().into() });
         assert_eq!(holding.due, None);
         let jig = self.jig(world, run.task).expect("deferral's jig holding");
         let defer = jig.state.deferral.as_ref().expect("jig admitted the deferral");
         assert_eq!((defer.until, defer.words.as_ref()), (expected, WHY.as_bytes()));
-        (owed, until, defer.condition.expect("the timer's subscription"))
+        defer.condition.expect("the watch's subscription")
     }
 
-    fn defer_until(&self, world: &mut World, run: &engine::Assignment, at: Wall, position: u32) -> (bool, Box<[u8]>) {
+    fn defer_until(
+        &self,
+        world: &mut World,
+        run: &engine::Assignment,
+        until: &str,
+        position: u32,
+    ) -> (bool, Box<[u8]>) {
         let subject = &self.subject;
-        let time = at.as_nanos();
-        let input = format!(r#"{{"form":"defer","holding":"{subject}","words":"{WHY}","until":{{"at":{time}}}}}"#);
+        let input = format!(r#"{{"form":"defer","holding":"{subject}","words":"{WHY}","until":{until}}}"#);
         question_deferrals::host_write(world, run, b"message", input, position)
     }
 }

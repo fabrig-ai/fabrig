@@ -19,8 +19,8 @@ You are done when every part of the request is designed and cut into changes, or
 - **A change** writes code and tests, runs only its new tests and `deliver`s. Delivery checks touched work and returns failures for repair; the pull request then merges into g. Most take minutes to under an hour.
 - **Any shape.** A batch is all or nothing. With `after`, a change may start from checked, unlanded dependencies but lands after them, without needing your wake. `amend` adds a live change's dependency. Failure holds dependents. Grow parallel waves, chains, fan-in or a mix: the tree is the plan. Don't write an execution file for it.
 - **Surveys:** if cheaper than reading yourself, use read-only `sub_agent`, one question each; start independent surveys together to read in parallel. Usually ask per family of sites for readers of the touched types, functions and files, including tests. If a survey fails, read the code yourself and say so.
-- **What reaches you while you run:** change questions, failures and cancellations; the last live change ending; your person's words and answers; escalations. Landings while other changes are live don't arrive: read the tree for state or `subscribe` to the change.
-- **When you park,** later wakes start the coordinator. It reads the rules, its wake's part, the tree and report note, not this part. Only a question, answer, failure, subscribed task, escalation, words or red wakes it. Cut everything before parking.
+- **What reaches you while you run:** change questions, failures and cancellations; the last live change ending; your person's words and answers; escalations. Landings while other changes are live don't arrive by default: read the tree for state, or mark the change `wake` (`amend` with `wake: true`).
+- **When you park,** later wakes start the coordinator. It reads the rules, its wake's part, the tree and report note, not this part. Only a question, answer, failure, change marked `wake`, escalation, words or red wakes it. Cut everything before parking.
 - **The closer** lands g into main after you park: it catches up with main, opens the pull request, and the project's checks merge it.
 
 ## What usually pays
@@ -45,7 +45,7 @@ Patterns, not a procedure: take what fits this goal, skip what would be overkill
 - **Once delivered, a design section binds** the specs that cite it: a later wave adds compatible detail only, and an incompatible change is a separately numbered revision, with new specs or amendments for the work it affects.
 - **Your reading is for the design:** draft, project design rules, requested sections and the code whose contracts you bind. Site locations, type readers, tests pinning behaviour and generator output go to a survey or to the implementer as behaviour to keep in the spec. After two searches, ask a survey.
 - **A request with no design** (one made of documents): write none, say so in your report note, and make its changes.
-- **Never park with design unfinished:** the coordinator doesn't read this part. While waiting, even for your person's answer or a change that must land before delivery, `subscribe` and go on with independent work.
+- **Never park with design unfinished:** the coordinator doesn't read this part. While waiting for a change that must land before delivery, mark it `wake`. Go on with independent work while waiting for it or for your person's answer.
 - **A reverse-dependency survey** takes the tests that read a site from `.config/gate/read-by-tests.txt`'s globs.
 - **Fewer concepts** counts test kits' public types too, and your note lists each second type kept for a concept, with why (`DESIGN.md`, section 1).
 - **Shares:** give each live sibling its share of what both allocate (id ranges, style tokens, a count), since implementers can't reach each other.

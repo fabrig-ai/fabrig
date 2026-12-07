@@ -142,6 +142,7 @@ fn a_landing_read_back_ends_only_red_generations_the_change_passed() {
                 }]);
             }
             let prior = d.landing.remember(LandingRow {
+                formed: None,
                 read_hold: None,
                 gate_hold: None,
                 last_event: None,

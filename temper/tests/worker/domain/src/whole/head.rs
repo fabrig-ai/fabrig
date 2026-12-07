@@ -101,6 +101,7 @@ fn assign(request: &str, expected: u64) -> Event {
             outdated: false,
             finish: None,
             write: None,
+            trial: None,
         }),
     }
 }

@@ -91,6 +91,8 @@ Documents:
   - `adoption-person.md`: who a person is on each forge: a box's link, a person's own, and which answers.
 - `temper-dir.md`: a repository's `.temper/` read as the project's repository revision, checked before it lands, and the owners' sign-off.
   - `tree-walk.md`: which paths differ between two commits, read from their trees within a budget.
+  - `temper-dir-stock.md`: the `.temper/` in force, the stock where none reads, and the owners told.
+  - `guards.md`: the guards a change is judged by, its rules, sign-off, classes and path sets, from the home's last good revision, never its own.
 - `keeping-up.md`: the working set, fresh reads and request budget.
 - `effects.md`: effects and recovery across restarts.
 - `writes.md`: the record of temper's own writes, and drift judged against it.
@@ -175,7 +177,10 @@ Documents:
   files in conflict for a resolution; CI's failures, each with its
   failed step and the end of that step's output; reviews' remarks. And
   a fourth for any run, a document its charter names, at its branch's
-  head (`../../protocol/configuration/settings.md`, 6).
+  head (`../../protocol/configuration/settings.md`, 6); and for a run of
+  a task findings are routed to, "Findings you fix", each with its
+  kind, title and proof and how to meet its goal's acceptance
+  (`../finding-acceptance.md`, 3).
 - **Workspace items:** for each repository a run works in (../root-translation.md,
   2.1), a checkout: where it starts (a landing branch or the
   repository's default, a branch, saved work, or a merge in progress),

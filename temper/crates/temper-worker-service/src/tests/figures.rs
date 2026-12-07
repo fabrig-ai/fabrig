@@ -200,8 +200,21 @@ fn stock_service(figures: &w::Figures) -> crate::worker_alone::Service {
     startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap()
 }
 
-// figures.md, 9: take at least one accepted move for every live row and check
-// both sides of the classification, using the published rows as the oracle.
+#[test]
+fn engine_forge_caps_are_neither_waiting_nor_taken() {
+    let original = stock_figures();
+    let mut worker = stock_service(&original).worker;
+    // Valid moves down from the engine's stock, limit-settings.md, 2.3.
+    for (name, value) in [("forge.hook_timeout_max_ms", 1_500), ("forge.live_copies_per_person", 8)] {
+        let mut changed = original.clone();
+        set_limit(&mut changed, name, value);
+        hear(&mut worker, changed);
+        assert_eq!(worker.notes().pop(), None, "{name} belongs to the engine");
+    }
+}
+
+// figures.md, 9: take at least one accepted move for every worker live row
+// and check both sides of the classification against the published rows.
 #[test]
 fn the_names_tables_and_the_workers_takes_agree() {
     use temper_engine_service_startup::limits as engine;
@@ -215,12 +228,14 @@ fn the_names_tables_and_the_workers_takes_agree() {
         startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap().worker;
     let jig = config::stock();
     let own = engine::stock();
-    for (name, applies, default, known) in config::names::NAMES
-        .iter()
-        .map(|row| (row.name, row.applies, (row.value)(&jig), true))
-        .chain(engine::NAMES.iter().map(|row| {
-            (row.name, row.applies, (row.value)(&own), temper_service_core::limits::known(row.name.as_bytes()))
-        }))
+    for (name, applies, default, known) in
+        config::names::NAMES.iter().map(|row| (row.name, row.applies, (row.value)(&jig), true)).chain(
+            engine::NAMES.iter().filter(|row| !temper_service_core::limits::engine_only_live(row.name.as_bytes())).map(
+                |row| {
+                    (row.name, row.applies, (row.value)(&own), temper_service_core::limits::known(row.name.as_bytes()))
+                },
+            ),
+        )
     {
         let stock =
             base.limits.iter().find(|row| row.name.as_ref() == name.as_bytes()).map_or(default, |row| row.value);

@@ -18,6 +18,7 @@ pub enum NeedKey {
     Finding(findings::Id),
     PartyProposal { party: u64, number: u64 },
     Follow { project: u32, follow: u32, after: [u8; 32] },
+    Stock(u32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +65,9 @@ pub(super) fn print(name: Option<&[u8]>, mut filter: Filter, detail: Option<Inbo
         }
         InboxDetail::Need(NeedKey::PartyProposal { party, number }) => {
             (pair(base, b"/proposal/", party, number), b"".as_slice(), None)
+        }
+        InboxDetail::Need(NeedKey::Stock(project)) => {
+            (bytes::concat(&[base, b"/stock/", Decimal::of(u64::from(project)).as_bytes()]), b"".as_slice(), None)
         }
         InboxDetail::Need(NeedKey::Follow { project, follow, after }) => {
             let head = pair(base, b"/follow/", u64::from(project), u64::from(follow));
@@ -128,6 +132,7 @@ fn parse_detail(head: &[u8], tail: &[u8], query: &[u8]) -> Option<InboxDetail> {
     let (first, rest) = segment(tail);
     let key = match head {
         b"approval" => NeedKey::Approval(decimal(tail)?),
+        b"stock" => NeedKey::Stock(project_decimal(tail)?),
         b"finding" => {
             NeedKey::Finding(findings::Id { project: project_decimal(first)?, number: project_decimal(rest)? })
         }

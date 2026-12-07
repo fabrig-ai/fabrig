@@ -203,6 +203,9 @@ pub enum Word {
     WhyFindingOwner,
     WhyFindingRaisedDelivered,
     WhyFindingRaisedBlocked,
+    WhyFindingAccept,
+    WhyFindingAcceptLanded,
+    WhyFindingAcceptRaised,
     WhyPluralReach,
     WhyPluralWording,
     WhyPluralRetry,
@@ -226,6 +229,8 @@ pub enum Word {
     WhyPluralFindingOwner,
     WhyPluralFindingRaisedDelivered,
     WhyPluralFindingRaisedBlocked,
+    WhyPluralFindingAccept,
+    WhyPluralFindingAcceptRaised,
     HomeCardsNumberMore,
     FindingInArea,
     WhyReach,
@@ -291,10 +296,11 @@ pub enum Word {
     HowFilesLine,
     HowFileTaken,
     HowFileSettings,
-    HowFileWaiting,
-    HowFileRemoved,
+    HowFileUnderLimits,
     HowFileRefused,
     HowFileRefusedUnknown,
+    HowFileNotTaken,
+    HowFileNotTakenUnknown,
     HowFollowTitle,
     HowFollowMain,
     HowFollowBranch,
@@ -327,6 +333,7 @@ pub enum Word {
     HowRoleInstructions,
     HowRules,
     HowAddRule,
+    HowAddRulePrompt,
     HowPaths,
     HowReview,
     HowSignOff,
@@ -363,6 +370,7 @@ pub enum Word {
 
     ViewAsking,
     ViewFailed,
+    ChatHandoff,
     ViewPath,
     ViewRepositoryPath,
     ViewWayCurrent,
@@ -481,9 +489,6 @@ pub enum Word {
     DialSavedAsSet,
     DialSavedHandsOff,
     DialUnchanged,
-    SettingsQuestions,
-    SettingsUp,
-    SettingsAlone,
     SettingsWhole,
     SettingsWholeLine,
     SettingsEach,
@@ -513,6 +518,7 @@ pub enum Word {
     GoalRedRepairing,
     GoalRedBacklog,
     GoalRedDropped,
+    GoalRedClaimed,
     GoalHowTitle,
     GoalDecidedTitle,
     GoalAlwaysAsks,
@@ -1293,6 +1299,16 @@ pub enum Word {
     TasksKindHead,
     TasksKindWrite,
     TasksPerson,
+    TasksQuestionAsked,
+    TasksWaitingOnYou,
+    TasksWaitingOn,
+    TasksAnsweredBy,
+    TasksAnswered,
+    TasksClosedAt,
+    TasksClosed,
+    TasksYourAnswer,
+    TasksTheAnswer,
+    TasksItOffered,
     HomeLandingQueue,
     HomeLandedLast24Hours,
     HomeTileNamedCount,
@@ -2205,8 +2221,7 @@ pub enum Word {
     Ready,
     Playground,
     ConnectModel,
-    PlaygroundStarting,
-    PlaygroundNotStarted,
+    WelcomeStartingPlayground,
     PlaygroundGroupFailed,
     PlaygroundAccountFailed,
     PlaygroundAdoptionFailed,
@@ -2319,6 +2334,9 @@ pub enum Word {
     FindingRoute,
     FindingBacklog,
     FindingDrop,
+    FindingReject,
+    FindingAcceptQuestion,
+    FindingAcceptLandedQuestion,
     FindingArea,
     FindingWhy,
     FindingReason,
@@ -2593,6 +2611,11 @@ pub enum Word {
     FollowNeedOneMore,
     FollowNeedMore,
     FollowNeedCommands,
+    StockNeedKind,
+    StockNeedQuestion,
+    StockProject,
+    StockAt,
+    StockLine,
     ApprovalKind,
     ApprovalQuestion,
     ApprovalForgejo,
@@ -2709,6 +2732,9 @@ pub enum Word {
     WhyFactOwner,
     WhyFactRaisedDelivered,
     WhyFactRaisedBlocked,
+    WhyFactFindingAccept,
+    WhyFactFindingAcceptLanded,
+    WhyFactFindingAcceptRaised,
     WhyFactAlways,
     WhyFactReach,
     NeedsOldest,
@@ -2842,6 +2868,7 @@ pub enum Word {
     PlaygroundGuide,
     PlaygroundIntro,
     PlaygroundTours,
+    PlaygroundTakeATour,
     PlaygroundStart,
     PlaygroundTerminal,
     PlaygroundStartOver,
@@ -3007,7 +3034,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The welcome's "Continue" to Ready adds one literal phrase (client/pages/README.md).
 // The welcome's Model cards add two phrases of one hole and three segments each (3.5).
 // The welcome's temper box line, its Model cards' notes and its forge line's detail
-// add six phrases and ten segments; its ticked forge line's old phrase, one phrase
+// add seven phrases and ten segments; its ticked forge line's old phrase, one phrase
 // and five segments, is gone (client/pages/README.md).
 // The welcome's Forgejo sheet adds twelve literal phrases and segments (3.5).
 // Ready's first project adds three literal phrases and two of a hole; its
@@ -3053,7 +3080,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3654;
+// The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
+const PHRASES: u32 = 3681;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3093,10 +3121,10 @@ const PHRASES: u32 = 3654;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6812;
+const SEGMENTS: u32 = 6885;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83107;
-const ALL: [Word; 2855] = [
+const ENGLISH_BYTES: u32 = 84014;
+const ALL: [Word; 2882] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3250,6 +3278,9 @@ const ALL: [Word; 2855] = [
     Word::WhyFindingOwner,
     Word::WhyFindingRaisedDelivered,
     Word::WhyFindingRaisedBlocked,
+    Word::WhyFindingAccept,
+    Word::WhyFindingAcceptLanded,
+    Word::WhyFindingAcceptRaised,
     Word::WhyPluralReach,
     Word::WhyPluralWording,
     Word::WhyPluralRetry,
@@ -3273,6 +3304,8 @@ const ALL: [Word; 2855] = [
     Word::WhyPluralFindingOwner,
     Word::WhyPluralFindingRaisedDelivered,
     Word::WhyPluralFindingRaisedBlocked,
+    Word::WhyPluralFindingAccept,
+    Word::WhyPluralFindingAcceptRaised,
     Word::HomeCardsNumberMore,
     Word::FindingInArea,
     Word::WhyReach,
@@ -3337,10 +3370,11 @@ const ALL: [Word; 2855] = [
     Word::HowFilesLine,
     Word::HowFileTaken,
     Word::HowFileSettings,
-    Word::HowFileWaiting,
-    Word::HowFileRemoved,
+    Word::HowFileUnderLimits,
     Word::HowFileRefused,
     Word::HowFileRefusedUnknown,
+    Word::HowFileNotTaken,
+    Word::HowFileNotTakenUnknown,
     Word::HowFollowTitle,
     Word::HowFollowMain,
     Word::HowFollowBranch,
@@ -3372,6 +3406,7 @@ const ALL: [Word; 2855] = [
     Word::HowRoleInstructions,
     Word::HowRules,
     Word::HowAddRule,
+    Word::HowAddRulePrompt,
     Word::HowPaths,
     Word::HowReview,
     Word::HowSignOff,
@@ -3407,6 +3442,7 @@ const ALL: [Word; 2855] = [
     Word::WaysEnded,
     Word::ViewAsking,
     Word::ViewFailed,
+    Word::ChatHandoff,
     Word::ViewPath,
     Word::ViewRepositoryPath,
     Word::ViewWayCurrent,
@@ -3522,9 +3558,6 @@ const ALL: [Word; 2855] = [
     Word::DialSavedAsSet,
     Word::DialSavedHandsOff,
     Word::DialUnchanged,
-    Word::SettingsQuestions,
-    Word::SettingsUp,
-    Word::SettingsAlone,
     Word::SettingsWhole,
     Word::SettingsWholeLine,
     Word::SettingsEach,
@@ -3553,6 +3586,7 @@ const ALL: [Word; 2855] = [
     Word::GoalRedRepairing,
     Word::GoalRedBacklog,
     Word::GoalRedDropped,
+    Word::GoalRedClaimed,
     Word::GoalHowTitle,
     Word::GoalDecidedTitle,
     Word::GoalAlwaysAsks,
@@ -4319,6 +4353,16 @@ const ALL: [Word; 2855] = [
     Word::TasksKindHead,
     Word::TasksKindWrite,
     Word::TasksPerson,
+    Word::TasksQuestionAsked,
+    Word::TasksWaitingOnYou,
+    Word::TasksWaitingOn,
+    Word::TasksAnsweredBy,
+    Word::TasksAnswered,
+    Word::TasksClosedAt,
+    Word::TasksClosed,
+    Word::TasksYourAnswer,
+    Word::TasksTheAnswer,
+    Word::TasksItOffered,
     Word::HomeLandingQueue,
     Word::HomeLandedLast24Hours,
     Word::HomeTileNamedCount,
@@ -5209,8 +5253,7 @@ const ALL: [Word; 2855] = [
     Word::Ready,
     Word::Playground,
     Word::ConnectModel,
-    Word::PlaygroundStarting,
-    Word::PlaygroundNotStarted,
+    Word::WelcomeStartingPlayground,
     Word::PlaygroundGroupFailed,
     Word::PlaygroundAccountFailed,
     Word::PlaygroundAdoptionFailed,
@@ -5318,6 +5361,9 @@ const ALL: [Word; 2855] = [
     Word::FindingRoute,
     Word::FindingBacklog,
     Word::FindingDrop,
+    Word::FindingReject,
+    Word::FindingAcceptQuestion,
+    Word::FindingAcceptLandedQuestion,
     Word::FindingArea,
     Word::FindingWhy,
     Word::FindingReason,
@@ -5585,6 +5631,11 @@ const ALL: [Word; 2855] = [
     Word::FollowNeedOneMore,
     Word::FollowNeedMore,
     Word::FollowNeedCommands,
+    Word::StockNeedKind,
+    Word::StockNeedQuestion,
+    Word::StockProject,
+    Word::StockAt,
+    Word::StockLine,
     Word::ApprovalKind,
     Word::ApprovalQuestion,
     Word::ApprovalForgejo,
@@ -5700,6 +5751,9 @@ const ALL: [Word; 2855] = [
     Word::WhyFactOwner,
     Word::WhyFactRaisedDelivered,
     Word::WhyFactRaisedBlocked,
+    Word::WhyFactFindingAccept,
+    Word::WhyFactFindingAcceptLanded,
+    Word::WhyFactFindingAcceptRaised,
     Word::WhyFactAlways,
     Word::WhyFactReach,
     Word::NeedsOldest,
@@ -5832,6 +5886,7 @@ const ALL: [Word; 2855] = [
     Word::PlaygroundGuide,
     Word::PlaygroundIntro,
     Word::PlaygroundTours,
+    Word::PlaygroundTakeATour,
     Word::PlaygroundStart,
     Word::PlaygroundTerminal,
     Word::PlaygroundStartOver,
@@ -5959,6 +6014,7 @@ impl Word {
         match self {
             Self::ViewAsking => 4250,
             Self::ViewFailed => 4251,
+            Self::ChatHandoff => 11472,
             Self::ViewPath => 4254,
             Self::ViewRepositoryPath => 4255,
             Self::ViewWayCurrent => 11470,
@@ -5972,6 +6028,11 @@ impl Word {
             Self::FollowNeedOneMore => 10169,
             Self::FollowNeedMore => 10170,
             Self::FollowNeedCommands => 10171,
+            Self::StockNeedKind => 10172,
+            Self::StockNeedQuestion => 10173,
+            Self::StockProject => 10176,
+            Self::StockAt => 10174,
+            Self::StockLine => 10175,
             Self::ApprovalKind => 4121,
             Self::ApprovalQuestion => 4122,
             Self::ApprovalForgejo => 4123,
@@ -6116,10 +6177,11 @@ impl Word {
             Self::HowFilesLine => 5747,
             Self::HowFileTaken => 5748,
             Self::HowFileSettings => 5749,
-            Self::HowFileWaiting => 5750,
-            Self::HowFileRemoved => 5751,
+            Self::HowFileUnderLimits => 5750,
             Self::HowFileRefused => 5752,
             Self::HowFileRefusedUnknown => 5753,
+            Self::HowFileNotTaken => 5754,
+            Self::HowFileNotTakenUnknown => 5755,
             Self::HowFollowTitle => 5682,
             Self::HowFollowMain => 5683,
             Self::HowFollowBranch => 5684,
@@ -6151,6 +6213,7 @@ impl Word {
             Self::HowRoleInstructions => 5122,
             Self::HowRules => 5714,
             Self::HowAddRule => 5708,
+            Self::HowAddRulePrompt => 5756,
             Self::HowPaths => 5709,
             Self::HowReview => 5710,
             Self::HowSignOff => 5711,
@@ -6209,6 +6272,9 @@ impl Word {
             Self::WhyFindingOwner => 9252,
             Self::WhyFindingRaisedDelivered => 9282,
             Self::WhyFindingRaisedBlocked => 9283,
+            Self::WhyFindingAccept => 8045,
+            Self::WhyFindingAcceptLanded => 8046,
+            Self::WhyFindingAcceptRaised => 8047,
             Self::WhyPluralReach => 9253,
             Self::WhyPluralWording => 9254,
             Self::WhyPluralRetry => 9255,
@@ -6232,6 +6298,8 @@ impl Word {
             Self::WhyPluralFindingOwner => 9272,
             Self::WhyPluralFindingRaisedDelivered => 9284,
             Self::WhyPluralFindingRaisedBlocked => 9285,
+            Self::WhyPluralFindingAccept => 8048,
+            Self::WhyPluralFindingAcceptRaised => 8049,
             Self::HomeCardsNumberMore => 9273,
             Self::FindingInArea => 9274,
             Self::WhyReach => 4334,
@@ -6273,6 +6341,7 @@ impl Word {
             Self::GoalRedRepairing => 9906,
             Self::GoalRedBacklog => 9907,
             Self::GoalRedDropped => 9908,
+            Self::GoalRedClaimed => 9911,
             Self::GoalHowTitle => 3502,
             Self::GoalDecidedTitle => 3503,
             Self::GoalAlwaysAsks => 3504,
@@ -6374,9 +6443,6 @@ impl Word {
             Self::DialSavedAsSet => 9043,
             Self::DialSavedHandsOff => 9044,
             Self::DialUnchanged => 9045,
-            Self::SettingsQuestions => 3458,
-            Self::SettingsUp => 3460,
-            Self::SettingsAlone => 3461,
             Self::SettingsWhole => 3391,
             Self::SettingsWholeLine => 3392,
             Self::SettingsEach => 3393,
@@ -7124,6 +7190,16 @@ impl Word {
             Self::HomeWorkPausedTitle => 10368,
             Self::HomeTasks => 10338,
             Self::TasksPerson => 11100,
+            Self::TasksQuestionAsked => 11119,
+            Self::TasksWaitingOnYou => 11120,
+            Self::TasksWaitingOn => 11121,
+            Self::TasksAnsweredBy => 11122,
+            Self::TasksAnswered => 11123,
+            Self::TasksClosedAt => 11124,
+            Self::TasksClosed => 11125,
+            Self::TasksYourAnswer => 11126,
+            Self::TasksTheAnswer => 11127,
+            Self::TasksItOffered => 11128,
             Self::TasksKicker => 11000,
             Self::TasksHeadline => 11001,
             Self::TasksOneStuck => 11002,
@@ -8197,8 +8273,7 @@ impl Word {
             Self::Ready => 287,
             Self::Playground => 187,
             Self::ConnectModel => 189,
-            Self::PlaygroundStarting => 1900,
-            Self::PlaygroundNotStarted => 1901,
+            Self::WelcomeStartingPlayground => 12385,
             Self::PlaygroundGroupFailed => 1902,
             Self::PlaygroundAccountFailed => 1903,
             Self::PlaygroundAdoptionFailed => 1904,
@@ -8280,6 +8355,9 @@ impl Word {
             Self::FindingRoute => 8002,
             Self::FindingBacklog => 8003,
             Self::FindingDrop => 8004,
+            Self::FindingReject => 8042,
+            Self::FindingAcceptQuestion => 8043,
+            Self::FindingAcceptLandedQuestion => 8044,
             Self::FindingArea => 8005,
             Self::FindingWhy => 8006,
             Self::FindingReason => 8007,
@@ -8575,6 +8653,9 @@ impl Word {
             Self::WhyFactOwner => 11341,
             Self::WhyFactRaisedDelivered => 11342,
             Self::WhyFactRaisedBlocked => 11343,
+            Self::WhyFactFindingAccept => 8053,
+            Self::WhyFactFindingAcceptLanded => 8054,
+            Self::WhyFactFindingAcceptRaised => 8055,
             Self::WhyFactAlways => 11344,
             Self::WhyFactReach => 11345,
             Self::NeedsOldest => 4452,
@@ -8736,6 +8817,7 @@ impl Word {
             Self::PlaygroundGuide => 11348,
             Self::PlaygroundIntro => 11349,
             Self::PlaygroundTours => 11350,
+            Self::PlaygroundTakeATour => 12384,
             Self::PlaygroundStart => 11351,
             Self::PlaygroundTerminal => 11352,
             Self::PlaygroundStartOver => 11353,
@@ -8951,7 +9033,7 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if kind == HoleKind::Name && (word == Word::PlaygroundProgress || word == Word::PlaygroundStart) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
     }
-    if kind == HoleKind::Name && word == Word::PlaygroundTerminal {
+    if kind == HoleKind::Reference && word == Word::PlaygroundTerminal {
         return Ok(6); // temper
     }
     if kind == HoleKind::Name && (word == Word::CatalogueCleanNote || word == Word::CatalogueEditedNote) {
@@ -9025,13 +9107,31 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
             return Ok(bounds.finding_clearing_tier);
         }
     }
+    if word == Word::StockAt {
+        return Ok(12);
+    }
+    if word == Word::StockLine && !last {
+        // The fault keeps the wire's whole words. The other holes are the project name and the short commit clause.
+        let wire = temper_client_protocol_wire::v1::CEILINGS;
+        return Ok(joined.max(wire.stock_need_words).max(wire.file_refusal_words));
+    }
     // Repository files retain the wire-bound refusal words; commits are shown short.
-    if [Word::HowFileTaken, Word::HowFileWaiting, Word::HowFileRemoved, Word::HowFileRefused].contains(&word) {
-        return Ok(if word == Word::HowFileRefused && last {
-            temper_client_protocol_wire::v1::CEILINGS.file_refusal_words
-        } else {
-            12
-        });
+    if [
+        Word::HowFileTaken,
+        Word::HowFileUnderLimits,
+        Word::HowFileRefused,
+        Word::HowFileNotTaken,
+        Word::HowFileNotTakenUnknown,
+    ]
+    .contains(&word)
+    {
+        return Ok(
+            if last && [Word::HowFileRefused, Word::HowFileNotTaken, Word::HowFileNotTakenUnknown].contains(&word) {
+                temper_client_protocol_wire::v1::CEILINGS.file_refusal_words
+            } else {
+                12
+            },
+        );
     }
     // Limit names and reasons have wire bounds independent of the client's ordinary text projection.
     if word == Word::LimitsSetting && kind == HoleKind::Name {
@@ -9735,6 +9835,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
     match word {
         Word::ViewAsking => (&[b"Drawing ", b"\xe2\x80\xa6"], &[Name]),
         Word::ViewFailed => (&[b"Couldn't draw ", b"."], &[Name]),
+        Word::ChatHandoff => (&[b"Start a chat with these words"], &[]),
         Word::ViewPath => (&[b"The way a change lands on ", b""], &[Name]),
         Word::ViewRepositoryPath => (
             &[b"The way a change lands on ", b" in ", b""], &[Name, Name]
@@ -9750,6 +9851,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::FollowNeedOneMore => (&[b"One more of its landings ended so too."], &[]),
         Word::FollowNeedMore => (&[b"", b" more of its landings ended so too."], &[Number]),
         Word::FollowNeedCommands => (&[b"Start it again with ", b", or skip it with ", b"."], &[Name, Name]),
+        Word::StockNeedKind => (&[b"the stock"], &[]),
+        Word::StockNeedQuestion => (&[b"Fix ", b"'s .temper/?"], &[Name]),
+        Word::StockProject => (&[b"project ", b""], &[Number]),
+        Word::StockAt => (&[b" at ", b""], &[Name]),
+        Word::StockLine => (&[b"", b"'s .temper/", b" isn't read: ", b"; ", b" runs by temper's stock until a landing fixes it."], &[Name, Name, Name, Name]),
         Word::ApprovalKind => (&[b"an approval"], &[]),
         Word::ApprovalQuestion => (&[b"Approve ", b" on ", b""], &[Name, Name]),
         Word::ApprovalForgejo => (&[b"Forgejo"], &[]),
@@ -9893,10 +9999,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowFilesLine => (&[b"a landing changes them, an owner signs"], &[]),
         Word::HowFileTaken => (&[b"Its gates and tiers come from .temper/ci.toml at ", b"."], &[Name]),
         Word::HowFileSettings => (&[b"Its gates and tiers come from its settings."], &[]),
-        Word::HowFileWaiting => (&[b"", b" waits for the next start."], &[Name]),
-        Word::HowFileRemoved => (&[b"Its file was removed at ", b"; its settings take over at the next start."], &[Name]),
+        Word::HowFileUnderLimits => (&[b"", b" isn't taken: it doesn't read under this start's limits."], &[Name]),
         Word::HowFileRefused => (&[b"A read at ", b" was refused: ", b". The last good one holds."], &[Name, Name]),
         Word::HowFileRefusedUnknown => (&[b"A read was refused"], &[]),
+        Word::HowFileNotTaken => (&[b"", b" isn't taken at this start: ", b"."], &[Name, Name]),
+        Word::HowFileNotTakenUnknown => (&[b".temper/ci.toml isn't taken at this start: ", b"."], &[Name]),
         Word::HowFollowTitle => (&[b"", b" follows ", b""], &[Name, Name]),
         Word::HowFollowMain => (&[b"Each landing on ", b"", b" makes a change in ", b"", b"."], &[Name, Name, Name, Name]),
         Word::HowFollowBranch => (&[b"", b"'s ", b""], &[Name, Name]),
@@ -9929,6 +10036,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowPath => (&[b"The path of a change"], &[]),
         Word::HowRules => (&[b"Rules by path"], &[]),
         Word::HowAddRule => (&[b"+ A rule"], &[]),
+        Word::HowAddRulePrompt => (&[b"Help me change the project's landing rules in .temper/landing.toml."], &[]),
         Word::HowPaths => (&[b"Paths"], &[]),
         Word::HowReview => (&[b"Review"], &[]),
         Word::HowSignOff => (&[b"Sign-off"], &[]),
@@ -9977,6 +10085,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::GoalRedRepairing => (&[b"being repaired"], &[]),
         Word::GoalRedBacklog => (&[b"in the backlog"], &[]),
         Word::GoalRedDropped => (&[b"dropped: ", b""], &[Name]),
+        Word::GoalRedClaimed => (&[b"claimed"], &[]),
         Word::GoalHowTitle => (&[b"How it runs"], &[]),
         Word::GoalDecidedTitle => (&[b"Decided by the goal"], &[]),
         Word::GoalAlwaysAsks => (&[b"", b" \xc2\xb7 always asks you"], &[Name]),
@@ -10277,8 +10386,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PlaygroundGuide => (&[b"This is the playground"], &[]),
         Word::PlaygroundIntro => (&[b"A scripted model and an in-memory forge are playing whiteboard. Nothing here is real work."], &[]),
         Word::PlaygroundTours => (&[b"Tours"], &[]),
+        Word::PlaygroundTakeATour => (&[b"Take a tour"], &[]),
         Word::PlaygroundStart => (&[b"Start ", b""], &[Name]),
-        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Name]),
+        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Reference]),
         Word::PlaygroundStartOver => (&[b"Start over"], &[]),
         Word::PlaygroundGotIt => (&[b"Got it"], &[]),
         Word::PlaygroundLookAround => (&[b"Look around"], &[]),
@@ -10544,6 +10654,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedKindFollow => (&[b"follow"], &[]),
         Word::NeedKindFinding => (&[b"finding"], &[]),
         Word::NeedKindMessage => (&[b"message"], &[]),
+        Word::WhyFactFindingAccept => (&[b"its fix landed in #", b" and only a person can say whether it fixes it"], &[Number]),
+        Word::WhyFactFindingAcceptLanded => (&[b"its fix landed and only a person can say whether it fixes it"], &[]),
+        Word::WhyFactFindingAcceptRaised => (&[b"party ", b" hasn\xe2\x80\x99t answered in six hours"], &[Number]),
         Word::WhyFactDirect => (&[b"asked of you directly"], &[]),
         Word::WhyFactProposal => (&[b"a proposal always waits for whoever may accept it"], &[]),
         Word::WhyFactHeld => (&[b"It can't go on until you decide."], &[]),
@@ -10930,6 +11043,16 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksResultUnavailable => (&[b"Ended \xc2\xb7 result unavailable."], &[]),
         Word::TasksEnded => (&[b"Ended"], &[]),
         Word::TasksPerson => (&[b"person ", b""], &[Number]),
+        Word::TasksQuestionAsked => (&[b"Asked"], &[]),
+        Word::TasksWaitingOnYou => (&[b"Waiting on you"], &[]),
+        Word::TasksWaitingOn => (&[b"Waiting on ", b""], &[Name]),
+        Word::TasksAnsweredBy => (&[b"Answered by ", b""], &[Name]),
+        Word::TasksAnswered => (&[b"Answered"], &[]),
+        Word::TasksClosedAt => (&[b"\xe2\x80\x93 closed at ", b""], &[Name]),
+        Word::TasksClosed => (&[b"\xe2\x80\x93 closed"], &[]),
+        Word::TasksYourAnswer => (&[b"Your answer"], &[]),
+        Word::TasksTheAnswer => (&[b"The answer"], &[]),
+        Word::TasksItOffered => (&[b"It offered"], &[]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
         Word::HomeLandedLast24Hours => (&[b"Landed, last 24 h"], &[]),
         Word::HomeTileNamedCount => (&[b"", b" ", b""], &[Name, Number]),
@@ -11813,6 +11936,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WhyPluralFindings => (&[b"they start work on findings"], &[]),
         Word::WhyPluralSet => (&[b"they change ", b""], &[Name]),
         Word::WhyPluralAlways => (&[b"These reached you because their goals always ask you."], &[]),
+        Word::WhyFindingAccept => (&[b"Reached you because its fix landed in #", b" and only a person can say whether it fixes it."], &[Number]),
+        Word::WhyFindingAcceptLanded => (&[b"Reached you because its fix landed and only a person can say whether it fixes it."], &[]),
+        Word::WhyFindingAcceptRaised => (&[b"Reached you because party ", b" hasn\xe2\x80\x99t answered in six hours."], &[Number]),
+        Word::WhyPluralFindingAccept => (&[b"These reached you because their fixes landed and only a person can say whether they fix them."], &[]),
+        Word::WhyPluralFindingAcceptRaised => (&[b"These reached you because the persons asked haven\xe2\x80\x99t answered in six hours."], &[]),
         Word::WhyPluralDirect => (&[b"These reached you because they were asked of you directly."], &[]),
         Word::WhyPluralProposal => (&[b"These reached you because proposals always wait for whoever may accept them."], &[]),
         Word::WhyPluralHeld => (&[b"They can't go on until you decide."], &[]),
@@ -11983,9 +12111,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::DialSavedAsSet => (&[b"Your dial on ", b" is as set."], &[Name]),
         Word::DialSavedHandsOff => (&[b"Your dial on ", b" is hands-off."], &[Name]),
         Word::DialUnchanged => (&[b"Your dial didn\xe2\x80\x99t change. Try again."], &[]),
-        Word::SettingsQuestions => (&[b"Questions a goal can answer from its plan"], &[]),
-        Word::SettingsUp => (&[b"Asked of me too"], &[]),
-        Word::SettingsAlone => (&[b"Not asked: each agent decides alone"], &[]),
         Word::SettingsWhole => (&[b"Plan, tasks, land whole"], &[]),
         Word::SettingsWholeLine => (&[b"A plan, its tasks on a goal branch, landed as one change once all are checked."], &[]),
         Word::SettingsEach => (&[b"Task by task"], &[]),
@@ -12430,8 +12555,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::Ready => (&[b"Ready"], &[]),
         Word::Playground => (&[b"Playground"], &[]),
         Word::ConnectModel => (&[b"Connect a model"], &[]),
-        Word::PlaygroundStarting => (&[b"Starting"], &[]),
-        Word::PlaygroundNotStarted => (&[b"Not started"], &[]),
+        Word::WelcomeStartingPlayground => (&[b"Starting the playground\xe2\x80\xa6"], &[]),
         Word::PlaygroundGroupFailed => (&[b"The playground did not start: its fakes did not start (", b")."], &[Name]),
         Word::PlaygroundAccountFailed => (&[b"The playground did not start: the scripted model's account was refused."], &[]),
         Word::PlaygroundAdoptionFailed => (&[b"The playground did not start: ", b"/", b" was not adopted."], &[Name, Name]),
@@ -12499,6 +12623,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::FindingRoute => (&[b"Route to a goal"], &[]),
         Word::FindingBacklog => (&[b"Backlog"], &[]),
         Word::FindingDrop => (&[b"Drop with reason"], &[]),
+        Word::FindingReject => (&[b"Reject"], &[]),
+        Word::FindingAcceptQuestion => (&[b"Does #", b" fix finding ", b"/", b": ", b"?"], &[Number, Number, Number, Name]),
+        Word::FindingAcceptLandedQuestion => (&[b"Does the landed change fix finding ", b"/", b": ", b"?"], &[Number, Number, Name]),
         Word::FindingArea => (&[b"Area"], &[]),
         Word::FindingWhy => (&[b"Why hand it on"], &[]),
         Word::FindingReason => (&[b"Reason to drop"], &[]),

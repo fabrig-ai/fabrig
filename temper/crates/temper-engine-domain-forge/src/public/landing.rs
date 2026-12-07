@@ -1,7 +1,7 @@
 //! A landing reached through a public member (temper/docs/design/client/forge/README.md, 9.1).
 use super::{Names, phase, policy, w};
 use crate::{
-    Check, Domain, PrefixJudgement, ReceiptKey,
+    Check, Domain, LandingRow, PrefixJudgement, ReceiptKey,
     generated::public::{public_combined_to_record, public_judgement_to_record},
 };
 use policy::Awaited;
@@ -37,14 +37,15 @@ impl Domain {
     }
 
     pub(super) fn make_landing(&self, row: &policy::Landing, names: &mut Names) -> Option<w::PublicLanding> {
+        let kept = self.landing.rows.get(&row.task)?;
         let l = &w::CEILINGS;
         let mut members = List::with_capacity(l.public_landing_members);
         for (member_index, member) in row.members.iter().enumerate() {
             let change = self.changes.get(&member.change)?;
             let mut gates = List::with_capacity(l.public_member_gates);
             for (index, saved) in member.gates.iter().enumerate() {
-                let gate = self.landing.gates(row.project, change.repository).get(index)?;
-                let proof = self.public_proof(row, member_index, index, saved.proof)?;
+                let gate = self.train_gate(kept, change.repository, index)?;
+                let proof = self.public_proof(kept, member_index, index, saved.proof)?;
                 gates
                     .push(w::PublicGateProof {
                         number: u64::try_from(index).ok()?,
@@ -124,7 +125,7 @@ impl Domain {
     }
     fn public_proof(
         &self,
-        row: &policy::Landing,
+        kept: &LandingRow,
         member: usize,
         gate: usize,
         saved: policy::Proof,
@@ -136,8 +137,9 @@ impl Domain {
             policy::Proof::Passed { key } => (key, w::PublicProof::Passed),
             policy::Proof::Failed { key } => (key, w::PublicProof::Failed),
         };
+        let row = &kept.landing;
         let repository = self.changes.get(&row.members.get(member)?.change)?.repository;
-        let name = &self.landing.gates(row.project, repository).get(gate)?.name;
+        let name = &self.train_gate(kept, repository, gate)?.name;
         let key = ReceiptKey { project: row.project, repository, check: Check::Gate(name.clone()), key };
         if let Some(receipt) = self.receipt(&key) {
             proof = if receipt.passed { w::PublicProof::Passed } else { w::PublicProof::Failed };

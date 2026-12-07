@@ -16,7 +16,7 @@ use jig_domain_link::Grant;
 use skein_lib::{ReplyTo, Token, Wall};
 use temper_engine_domain_forge as forge;
 pub use temper_engine_domain_views::approvals::{
-    ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview,
+    ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, StockNeed, YourReview,
 };
 
 /// A complete claim's assignment, root to worker after durability; its
@@ -87,6 +87,7 @@ pub enum ForgeBriefKind {
     Documents,
     Ways,
     Recipes,
+    Findings,
 }
 
 /// Bytes handed to the worker, or why a section was unavailable.
@@ -102,9 +103,9 @@ pub use temper_engine_domain_forge::workspace::{
 
 pub use temper_engine_domain_store::{DocumentAction, FindingToolAnswer, FollowToolAnswer, RedToolAnswer};
 pub use temper_engine_domain_translate::{
-    Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, EscalationDecision,
-    FindingCall, FollowCall, KindValue, MessageForm, ProposalDecision, ProposedAction, RedCall, RememberAction,
-    RoleWork, SeeGroup, SeePage, StartCall, Tool, WaysRead, asking, no_workspace,
+    Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, EscalationDecision, FindingCall, FollowCall,
+    KindValue, MessageForm, ProposalDecision, ProposedAction, RedCall, RememberAction, RoleWork, SeeGroup, SeePage,
+    StartCall, Tool, WaysRead, asking, no_workspace,
 };
 
 /// A setup result contains no credential (protocol/credentials.md, 1).
@@ -504,6 +505,7 @@ pub enum Application {
     RemoveDevice { number: u32 },
     FileFinding(forge::FileFinding),
     HandFinding(forge::HandFinding),
+    AnswerFinding(forge::AnswerFinding),
     TriageFinding(forge::TriageFinding),
 }
 pub use temper_engine_domain_ways::work::{
@@ -540,6 +542,7 @@ pub enum ApplicationAnswer {
     Device(forge::DeviceAnswer),
     FileFinding(forge::FileFindingAnswer),
     HandFinding(forge::HandFindingAnswer),
+    AnswerFinding(forge::AnswerFindingAnswer),
     TriageFinding(forge::TriageFindingAnswer),
 }
 /// The trial's terminal answer (temper/docs/design/domain/trial.md, 6).
@@ -603,6 +606,7 @@ pub enum ForgeRead {
     },
     /// The owner's program-login environment (temper/docs/design/client/forge/records.md).
     ProgramEnvironment,
+    /// The owner's read of what waits for the next start.
     /// The explicit value set in a retained revision.
     RevisionSetting {
         kind: u32,
@@ -708,6 +712,7 @@ pub enum ForgeReadAnswer {
         files: Box<[temper_engine_domain_ways::RepositoryFile]>,
         areas_from: Option<Box<HeldAreas>>,
         combine_from: Option<Box<temper_engine_domain_ways::HeldCombine>>,
+        stock: Option<Box<forge::DotTemperRefusal>>,
     },
     /// The proposal's items and whether an enforcing approval covers an owned Forgejo (domain/forge/change/questions.md, 2).
     ProposalItems {

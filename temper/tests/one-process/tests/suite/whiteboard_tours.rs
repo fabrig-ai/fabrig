@@ -242,10 +242,15 @@ fn whiteboard_tours_cross_clients_and_start_over() {
 
     press(&mut page, b"Close playground guide");
     open_chats(&mut page);
-    page.wait(&Find::text(b"Why does a big board load slowly?"), None, WITHIN).expect("fresh Whiteboard chats");
+    page.wait(&Find::text(b"Bump dependencies"), None, WITHIN).expect("fresh Whiteboard chats");
     for old in [pair, milestone] {
         let link = format!("T{old}");
         assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::Link, link.as_bytes())), Found::Absent);
+    }
+    let ask = actionable(&mut page, &Find::exactly_named(Role::Link, b"Ask temper"));
+    page.act(ask, Act::Press).expect("open Ask temper from its rail link");
+    for question in [b"How does temper work?".as_slice(), b"What can I configure here?"] {
+        actionable(&mut page, &Find::exactly_named(Role::Button, question));
     }
     page.tui_stop();
 }

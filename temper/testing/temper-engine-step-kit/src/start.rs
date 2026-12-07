@@ -183,12 +183,15 @@ pub fn start_engine_with_reports(
                     Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }),
                 )
             }
-            notice @ jig_domain_core::Request::Ask(
+            notice @ (jig_domain_core::Request::Ask(
                 _,
                 Ask::Effects(effects::Ask::CharterHolder { .. })
                 | Ask::Procedures(procedures::Ask::Restored { .. })
                 | Ask::Resources(resources::Ask::HoldTaken { .. } | resources::Ask::WriterTaken { .. }),
-            ) => {
+            )
+            | jig_domain_core::Request::Now(Peer::Application(application::Out::SettingsRestored {
+                ..
+            }))) => {
                 notices.push(notice);
                 continue;
             }
@@ -218,7 +221,6 @@ pub fn start_engine_with_reports(
                     | application::Out::FundingPolicy { .. }
                     | application::Out::SoleOwner { .. }
                     | application::Out::FundingPeriod { .. }
-                    | application::Out::SettingsRestored { .. }
                     | application::Out::SettingsBrought(_),
                 )
                 | Peer::Account(_),

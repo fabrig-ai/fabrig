@@ -81,6 +81,9 @@ pub(super) fn piece(
     if let Some((_, state)) = state {
         return (state, rank);
     }
+    if closing == Some(&w::GoalClosing::Resolving) {
+        return (WorkState::Repairing, rank);
+    }
     if queued || closing == Some(&w::GoalClosing::Landing) || live == Some(&w::MilestoneLiveGoals::Landing) {
         return (WorkState::Landing, rank);
     }

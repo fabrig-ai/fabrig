@@ -38,6 +38,7 @@ pub(crate) fn decode(value: &Value) -> Result<Result<Tool, HostAnswer>, Problem>
 }
 
 const ADDRESS_BYTES: usize = 512;
+const NO_SETTING: &[u8] = b"not read: no such setting. This says nothing about the settings: see settings lists them.";
 
 /// The most an answer's body holds (domain/agent/ask-temper.md, 1).
 pub const SEE_PART: u32 = 6_144;
@@ -65,6 +66,7 @@ pub fn see_answer(
         SeeAnswer::NotRead(why) => {
             let message = match why {
                 engine::SeeNotRead::Unknown => b"not read: nothing you may read in this project is there.".as_slice(),
+                engine::SeeNotRead::NoSetting => NO_SETTING,
                 engine::SeeNotRead::PageGone => {
                     return refused(
                         line,
@@ -98,11 +100,7 @@ pub fn see_answer(
                         max_bytes,
                     );
                 }
-                return refused(
-                    line,
-                    b"not read: no such setting. This says nothing about the settings: see settings lists them.",
-                    max_bytes,
-                );
+                return refused(line, NO_SETTING, max_bytes);
             }
             crate::settings::settings_whole(
                 &settings.answer,
@@ -131,6 +129,7 @@ pub fn see_answer(
         SeeAnswer::Page { name } => page_text(name),
         SeeAnswer::Search { words } => search_text(words),
         SeeAnswer::Landing(landing) => landing_text(landing),
+        SeeAnswer::LandingRule { rule, commit } => Ok(landing_rule_text(rule, commit)),
         SeeAnswer::Gates(repository) => gates_text(repository),
         SeeAnswer::Areas(areas) => match areas_text(areas) {
             Ok(text) => Ok(text),
@@ -162,7 +161,6 @@ fn following(line: &[u8], answer: &SeeAnswer) -> &'static [u8] {
                     1 => "settings landing-rule N",
                     2 => "settings landing-rule N project",
                     3 => "settings forge-charter N",
-                    6 => "settings project-questions",
                     9 => "settings charter-words N",
                     14 => "settings project-areas",
                     15 => "settings project-triager",
@@ -189,6 +187,7 @@ fn following(line: &[u8], answer: &SeeAnswer) -> &'static [u8] {
         SeeAnswer::Search { .. } => "help search WORDS",
         SeeAnswer::Call { .. } => "file OWNER/NAME PATH [BRANCH]",
         SeeAnswer::Landing(_) => "settings landing",
+        SeeAnswer::LandingRule { .. } => "settings landing-rule N project",
         SeeAnswer::Gates(_) => "settings gates OWNER/NAME",
         SeeAnswer::Areas(_) => "settings project-areas",
         SeeAnswer::Proposal(_) => "proposal tN/K or pN/K",
@@ -338,8 +337,6 @@ pub(crate) fn exit_line(name: &[u8], kind: CopyExitKind) -> Box<[u8]> {
     join(&[b"- `", name, b"`, ", kind, b"\n"])
 }
 
-const NOT_SETTING: &[u8] = b"not a setting yet: whoever runs temper here sets it in temper's configuration (its landing member); no proposal changes it.\n";
-
 #[expect(clippy::unnecessary_wraps, reason = "each address text shares the renderer's refusal result")]
 fn landing_text(landing: &engine::SeeLanding) -> Result<Box<[u8]>, &'static [u8]> {
     let mut parts = List::uncapped();
@@ -376,8 +373,36 @@ fn landing_text(landing: &engine::SeeLanding) -> Result<Box<[u8]>, &'static [u8]
             .push(join(&[b"  ", &repository.name, b": ", &check_counts(&repository.checks), b"\n"]))
             .expect("admitted repository text");
     }
-    parts.push(NOT_SETTING.into()).expect("admitted landing text");
+    if let Some(commit) = &landing.file_commit {
+        let hex = engine::commit_text(commit);
+        parts
+            .push(join(&[b"from .temper/landing.toml at ", hex.get(..12).expect("commit has twelve digits"), b"\n"]))
+            .expect("landing file source");
+    }
     Ok(join_parts(&parts))
+}
+
+fn landing_rule_text(
+    rule: &temper_engine_domain_forge::settings::Held,
+    commit: &skein_forge::api::Commit,
+) -> Box<[u8]> {
+    use settings_form::{Limits, Text, render, view};
+    use temper_engine_domain_forge::settings::Value;
+
+    let setting = view::Setting::Application { kind: 2, scope: rule.scope, number: rule.number };
+    let value = view::SettingValue::Application(crate::kinds::encode(&Value::Rule(rule.rule.clone())));
+    let hex = engine::commit_text(commit);
+    let source = join(&[b", from .temper/landing.toml at ", hex.get(..12).expect("commit has twelve digits"), b"\n"]);
+    let limits = Limits::standard();
+    let mut measure = Text::measure();
+    render::setting_text(setting, &mut measure);
+    measure.put(&source);
+    render::named_value_text(setting, &value, None, &limits, &mut measure);
+    let mut out = Text::writing_exact(measure);
+    render::setting_text(setting, &mut out);
+    out.put(&source);
+    render::named_value_text(setting, &value, None, &limits, &mut out);
+    out.finish()
 }
 
 fn duration_text(bound: skein_lib::Duration) -> Box<[u8]> {
@@ -479,7 +504,6 @@ fn gates_text(gates: &engine::SeeGates) -> Result<Box<[u8]>, &'static [u8]> {
         }
         engine::SeeChecks::None => {}
     }
-    parts.push(NOT_SETTING.into()).expect("admitted gates text");
     Ok(join_parts(&parts))
 }
 

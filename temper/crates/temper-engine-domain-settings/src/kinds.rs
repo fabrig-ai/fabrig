@@ -225,23 +225,12 @@ fn fake_approval_words(project: u32) -> Box<[u8]> {
 
 #[must_use]
 pub fn bounds(limits: &Limits) -> settings::Bounds {
-    settings::Bounds {
-        landing_members: limits.forge.landing_members,
+    settings::Bounds::from_forge(&forge::Limits {
+        authority_segments: limits.authority.segments,
+        authority_segment_bytes: limits.authority.segment_bytes,
         rerun_processes: limits.rerun_processes,
-        repositories: limits.forge.repositories,
-        landing_gates: limits.forge.gates,
-        tiers: limits.forge.tiers.tiers,
-        ignored_paths: limits.forge.ignored_paths,
-        landing_rules: limits.forge.landing_rules,
-        gates: limits.forge.change_policy.gates,
-        roles: limits.forge.roles,
-        segments: limits.authority.segments,
-        segment_bytes: limits.authority.segment_bytes.min(limits.forge.name_bytes),
-        follows: limits.forge.follows,
-        dependencies: limits.forge.dependencies,
-        follow_paths: limits.forge.follow_paths,
-        name_bytes: limits.forge.name_bytes,
-    }
+        ..limits.forge
+    })
 }
 
 #[must_use]
@@ -438,8 +427,8 @@ pub fn judge(
         }
         settings::Judged::Refuse(_) => judgement(answer),
         settings::Judged::Accept { .. } | settings::Judged::Same => {
-            match approval_refusal(connector, facts, &asked)
-                .or(project_refusal(connector, config, facts, &asked, true))
+            match project_refusal(connector, config, facts, &asked, true)
+                .or(approval_refusal(connector, facts, &asked))
                 .or(owner_refusal_words(
                     facts,
                     connector,
@@ -462,7 +451,6 @@ fn project_refusal(
     check_file: bool,
 ) -> Option<Box<[u8]>> {
     let settings::Edit::Set(value) = &asked.edit else { return None };
-    let forge = connector;
     let standing_owner = if let settings::Value::Follow(follow) = &value.value
         && let settings::FollowOwner::Task(owner) = follow.owner
         && let Some(row) = project_settings::task(facts, asked.scope, owner)
@@ -471,13 +459,13 @@ fn project_refusal(
     } else {
         false
     };
-    if let settings::Value::Landing(landing) = &value.value {
-        if let Some(why) = project_settings::turn_refusal(landing, config.prepare, config.slots, config.turn) {
-            return Some(why);
-        }
-        return None;
+    if let Some(why) = project_settings::refusal(facts, connector, asked, standing_owner, check_file) {
+        return Some(why);
     }
-    project_settings::refusal(facts, forge, asked, standing_owner, check_file)
+    if let settings::Value::Landing(landing) = &value.value {
+        return project_settings::turn_refusal(landing, config.prepare, config.slots, config.turn);
+    }
+    None
 }
 
 fn approval_refusal(connector: &forge::Domain, facts: &Facts, asked: &settings::Asked) -> Option<Box<[u8]>> {
@@ -574,6 +562,44 @@ pub fn typed_items(
     asked.into_boxed()
 }
 
+/// A current setting and the files in force that belong beside it.
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
+#[must_use]
+pub fn current_value(
+    forge: &forge::Domain,
+    kind: u32,
+    setting_scope: u32,
+    number: u32,
+    revision: Option<u32>,
+) -> ForgeReadAnswer {
+    ForgeReadAnswer::Setting {
+        value: match forge.setting(kind, setting_scope, number) {
+            Some(value) => Some(Box::new(value.clone())),
+            None => None,
+        },
+        revision,
+        stock: if (kind == 4 || kind == 5 || kind == 14) && setting_scope != 0 {
+            match temper_engine_domain_translate::project_ways::stock_refusal(forge, setting_scope) {
+                Some(stock) => Some(Box::new(stock)),
+                None => None,
+            }
+        } else {
+            None
+        },
+        areas_from: if kind == 14 && number == 1 { held_areas(forge, setting_scope) } else { None },
+        combine_from: if kind == 4 && number == 1 {
+            temper_engine_domain_translate::project_ways::held_combine(forge, setting_scope)
+        } else {
+            None
+        },
+        files: if (kind == 4 || kind == 5) && number == 1 {
+            temper_engine_domain_translate::project_ways::repository_files(forge, setting_scope)
+        } else {
+            Box::new([])
+        },
+    }
+}
+
 #[must_use]
 pub fn revision_value(
     connector: &forge::Domain,
@@ -589,6 +615,7 @@ pub fn revision_value(
             files: Box::default(),
             areas_from: None,
             combine_from: None,
+            stock: None,
         };
     }
     let mut value = None;
@@ -608,5 +635,6 @@ pub fn revision_value(
         files: Box::default(),
         areas_from: None,
         combine_from: None,
+        stock: None,
     }
 }

@@ -16,6 +16,7 @@ use skein_ui::Role;
 use skein_ui_screen::{Focus, Frame, Size, render};
 use temper_client_domain::{self as d, Address, Domain, Event, Request};
 use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_client_view_parts::shared::NeedTarget;
 
 pub(super) const PROJECT: u32 = 1;
 pub(super) const OTHER_PROJECT: u32 = 2;
@@ -528,7 +529,12 @@ fn read_home(
             Down::Open { watch, subject, .. }
                 if loading.is_some() && Some(&subject) == d::forge::approvals::watch(&f::limits().forge).as_ref() =>
             {
-                let approvals = w::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) };
+                let approvals = w::Approvals {
+                    rows: List::with_capacity(0),
+                    more: 0,
+                    follows: List::with_capacity(0),
+                    stock: List::with_capacity(0),
+                };
                 Up::FamilyDelivered { watch, record: family(wire::approvals(&approvals)), digest: [0; 32] }
             }
             // Other fixtures deliver approval rows separately when a case needs them.
@@ -1808,7 +1814,10 @@ fn close_is_offered_only_for_a_picked_chat_without_work() {
                 (Some(Row::Chat { task: CHAT }), true),
                 (Some(Row::Chat { task: OLDER_CHAT }), session_close),
                 (Some(Row::Goal { task: LIST_PIECE }), false),
-                (Some(Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } }), false),
+                (
+                    Some(Row::Need { target: NeedTarget::Object(c::ObjectKey::Question { task: CHAT, message: 1 }) }),
+                    false,
+                ),
                 (Some(Row::Role { project: PROJECT, task: ROLE }), false),
                 (None, false),
             ] {
@@ -1859,7 +1868,7 @@ fn rename_and_its_help_are_offered_only_on_picked_chat_rows() {
             (Some(Row::Chat { task: CHAT }), true),
             (Some(Row::Chat { task: OLDER_CHAT }), true),
             (Some(Row::Goal { task: LIST_PIECE }), false),
-            (Some(Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } }), false),
+            (Some(Row::Need { target: NeedTarget::Object(c::ObjectKey::Question { task: CHAT, message: 1 }) }), false),
             (Some(Row::Role { project: PROJECT, task: 40 }), false),
             (None, false),
         ] {
@@ -1923,7 +1932,7 @@ fn the_quiet_line_names_the_picked_rows_keys() {
         (
             &open,
             Tab::Needs,
-            Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } },
+            Row::Need { target: NeedTarget::Object(c::ObjectKey::Question { task: CHAT, message: 1 }) },
             "Enter walks · o on the web · ? keys",
         ),
     ] {
@@ -2003,12 +2012,12 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
         (Row::Chat { task: OLDER_CHAT }, E::Act { act: Act::Go { address: Address::Chat { task: OLDER_CHAT } } }),
         (Row::Goal { task: 7 }, E::Open { address: b"http://127.0.0.1:8367/tasks/7".as_slice().into() }),
         (
-            Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } },
-            E::WalkFrom { object: c::ObjectKey::Question { task: CHAT, message: 1 } },
+            Row::Need { target: NeedTarget::Object(c::ObjectKey::Question { task: CHAT, message: 1 }) },
+            E::WalkFrom { target: NeedTarget::Object(c::ObjectKey::Question { task: CHAT, message: 1 }) },
         ),
         (
-            Row::Need { object: c::ObjectKey::Question { task: ENDED_CHAT, message: 1 } },
-            E::WalkFrom { object: c::ObjectKey::Question { task: ENDED_CHAT, message: 1 } },
+            Row::Need { target: NeedTarget::Object(c::ObjectKey::Question { task: ENDED_CHAT, message: 1 }) },
+            E::WalkFrom { target: NeedTarget::Object(c::ObjectKey::Question { task: ENDED_CHAT, message: 1 }) },
         ),
         (
             Row::Role { project: PROJECT, task: 40 },
@@ -2091,7 +2100,11 @@ fn a_picked_need_keeps_its_mark_and_dims_the_box() {
     let mut tui = on(Tab::Needs);
     let size = Size { columns: 110, rows: 32 };
     tui.step(Told::Size { columns: size.columns });
-    pick(&mut tui, Some(Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } }), true);
+    pick(
+        &mut tui,
+        Some(Row::Need { target: NeedTarget::Object(c::ObjectKey::Question { task: CHAT, message: 1 }) }),
+        true,
+    );
     let theme = crate::theme(Scheme::Dark, Some(Rgb { red: 20, green: 30, blue: 40 }));
     let mut frame = Frame::new(size);
     for notice in [None, Some(crate::Notice::SigningIn)] {
@@ -2676,11 +2689,14 @@ fn the_quiet_line_counts_and_walks_only_hello() {
     );
     f::find(view.tree(), Role::Text, b"1 needs you");
     let object = c::ObjectKey::Question { task: CHAT, message: 1 };
-    tui.step(Told::Walk { first: object });
+    tui.step(Told::Walk { first: NeedTarget::Object(object) });
     let prompt = foot::read(&root, &tui, &words, NOW).list.unwrap();
     assert_eq!(prompt.head.as_deref(), Some(b"comma or semicolon?".as_slice()));
-    assert_eq!(prompt.items.last().unwrap().event, crate::Event::Walk { object, step: crate::WalkStep::Next });
-    tui.step(Told::Walked { object });
+    assert_eq!(
+        prompt.items.last().unwrap().event,
+        crate::Event::Walk { target: NeedTarget::Object(object), step: crate::WalkStep::Next }
+    );
+    tui.step(Told::Walked { target: NeedTarget::Object(object) });
     assert!(heading(&body(build(&root, &tui).tree()), b"Nothing else needs you.").is_some());
 }
 

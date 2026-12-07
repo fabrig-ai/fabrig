@@ -72,6 +72,7 @@ fn delegate_with_person_word(kind: crate::MessageKind) -> Harness {
     let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DELEGATE)) else { panic!("delegate fixture") };
     row.last_message = WORD;
     row.inbox = Box::new([crate::Word {
+        forced: false,
         number: WORD,
         from: crate::Party::Person(PERSON),
         kind,

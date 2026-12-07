@@ -50,8 +50,8 @@ the machine, read the forge's setup file. Each:
 
 **`landing`** is no member now: a start refuses it (`moved.md`,
 section 3). Each project's way of landing is temper's kind 4, and its
-repositories' gates and tiers kind 5, settings taken at the next start
-(`../../domain/landing-settings.md`, 1.1; `settings-kinds.md`, 1). What follows gives
+repositories' gates and tiers kind 5, settings taken while the engine
+runs, a train's shape at its next train (`../../domain/landing-settings.md`, 1.1; `settings-kinds.md`, 1). What follows gives
 their fields' forms, bounds and defaults, as the member had them: a
 project's entry is kind 4's value with its `gates` as kind 5's
 `repositories`. Where a bullet says a value refuses the start at its
@@ -112,15 +112,15 @@ these names and forms instead (`../ci-file.md`;
   repository's hooks say their own time in `.temper/hooks/config.toml`
   (`../hooks.md`, 2.3), and a moment it doesn't time has the agent's
   `check_timeout` (`../../domain/agent/charter.md`, section 4).
-- **The hooks' ceiling,** in the project's landing settings alone (kind 4;
-  `../../domain/landing-settings.md`, 1.1): `hook_timeout_max_seconds`, a
-  u32 of seconds from 1 to 86,400, 3,600 when absent: the longest any of
-  the project's hooks runs, whatever its `.temper/hooks/config.toml`
-  asks, and the deadline of each of its merge and close jobs
-  (`../hooks.md`, 2.3). The engine sends it in every run's and job's
-  items (`../wires.md`, 8). `temper ctl` takes and shows it as kind 4's
-  other members, and refuses a value past its bounds, 0 among them,
-  naming the field.
+- **The hooks' ceiling,** the deployment's limit alone, in kind 22
+  (`limit-settings.md`, 2.3): `forge.hook_timeout_max_ms`, milliseconds
+  from 1,000 to 86,400,000, 3,600,000 in the stock: the longest any
+  hook runs, whatever its `.temper/hooks/config.toml` asks, and the
+  deadline of each merge and close job (`../hooks.md`, 2.3). The engine
+  sends it in every run's and job's items in whole seconds
+  (`../wires.md`, 8). `temper ctl` takes and shows it as every limit,
+  and refuses kind 4's former member, naming the limit
+  (`../../domain/landing-settings.md`, 1.1).
 - **The tiers' project settings,** beside `by`, by either way:
   `wait`, `"cleared"` or `"landed"`, `"cleared"` when absent, another
   word refused at its member, `wait`: whether a change into a branch a

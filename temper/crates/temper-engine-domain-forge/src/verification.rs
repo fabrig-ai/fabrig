@@ -55,13 +55,11 @@ impl Domain {
         if tiers.is_empty() { change::Verification::Unfollowed } else { fact(tiers) }
     }
 
-    /// Whether the change's project ends changes at landing (domain/after-landing.md, 6).
+    /// Whether the change was registered to end at landing (domain/after-landing.md, 6).
     #[must_use]
     pub fn change_waits_landed(&self, task: u64) -> bool {
         let Some(row) = self.change(task) else { return false };
-        let Some(repository) = self.repository(row.repository) else { return false };
-        let Some(after) = self.after_landing(repository.project) else { return false };
-        after.wait == change::Wait::Landed
+        self.change_verification_settings(row).1 == change::Wait::Landed
     }
 
     /// Whether the change ends at landing with a named-branch tier left to judge it later.
@@ -98,9 +96,7 @@ pub(crate) fn landed(d: &mut Domain, commit: Commit, task: u64, out: &mut Queue<
     let Some(change) = d.changes.get(&task) else { return };
     let repository = change.repository;
     let Some(adopted) = d.repositories.get(&repository) else { return };
-    if let Some(after) = d.after_landing(adopted.project)
-        && after.wait == change::Wait::Landed
-    {
+    if d.change_waits_landed(task) {
         return;
     }
     let subject = crate::views::changes_mark(d, repository);

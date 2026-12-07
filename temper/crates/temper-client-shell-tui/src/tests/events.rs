@@ -1,5 +1,6 @@
 //! Host event translations (temper/docs/design/client/tui/host.md, 1).
 use super::*;
+use temper_client_view::shared::NeedTarget;
 
 #[test]
 fn an_own_composer_opens_and_advances_its_write() {
@@ -18,7 +19,7 @@ fn an_own_composer_opens_and_advances_its_write() {
 fn check_own_view(event: &Event, walking: bool, open: Option<&[u8]>) {
     let mut host = waiting_at(false);
     let object = shared_question(&host);
-    host.tell(Told::Walk { first: object });
+    host.tell(Told::Walk { first: NeedTarget::Object(object) });
     let mut duties = Duties::default();
     host.event(event.clone(), &mut duties);
     assert_eq!(host.words(), b"", "{event:?}");
@@ -96,9 +97,9 @@ fn typing_ends_the_walk_without_a_prefix() {
     let mut host = waiting_at(false);
     let object = shared_question(&host);
     for taken in [false, true] {
-        host.tell(Told::Walk { first: object });
+        host.tell(Told::Walk { first: NeedTarget::Object(object) });
         if taken {
-            host.tell(Told::Walked { object });
+            host.tell(Told::Walked { target: NeedTarget::Object(object) });
         }
         host.typed(b"o".as_slice().into());
         assert_eq!(host.words(), b"o", "taken={taken}");
@@ -110,8 +111,8 @@ fn typing_ends_the_walk_without_a_prefix() {
 fn check_walk_step(step: &WalkStep, label: Option<&root::pages::needs::Label>, open: Option<&[u8]>) {
     let mut host = waiting_host();
     let object = shared_question(&host);
-    host.tell(Told::Walk { first: object });
-    let duties = give(&mut host, Event::Walk { object, step: step.clone() });
+    host.tell(Told::Walk { first: NeedTarget::Object(object) });
+    let duties = give(&mut host, Event::Walk { target: NeedTarget::Object(object), step: step.clone() });
     let answered = host.root.pages().needs().answered(Wall::EPOCH, root::pages::needs::ANSWERED_ON_HOME, Some(3));
     assert_eq!(
         answered
@@ -122,7 +123,7 @@ fn check_walk_step(step: &WalkStep, label: Option<&root::pages::needs::Label>, o
         "{step:?}: only a choice answers, in its words"
     );
     assert_eq!(duties.open.as_deref(), open, "{step:?}: page opened");
-    assert!(host.state().walk().is_some_and(|walk| walk.shown(&object)), "{step:?}: need shown");
+    assert!(host.state().walk().is_some_and(|walk| walk.shown(&NeedTarget::Object(object))), "{step:?}: need shown");
 }
 
 #[test]
@@ -279,24 +280,30 @@ fn a_need_row_starts_the_walk_before_up_moves_the_prompt() {
     give(&mut host, Event::Tab { tab: Tab::Needs });
     typed(&mut host, DRAFT);
     for key in [Key::Right, Key::Enter] {
-        give(&mut host, Event::Picked { row: Some(Row::Need { object }) });
-        assert_eq!(host.event_of(&key), Some(Event::WalkFrom { object }));
+        give(&mut host, Event::Picked { row: Some(Row::Need { target: NeedTarget::Object(object) }) });
+        assert_eq!(host.event_of(&key), Some(Event::WalkFrom { target: NeedTarget::Object(object) }));
         host.report(Report::Key(key));
         assert_eq!(host.state().picked(), None);
-        assert_eq!(host.state().walk().unwrap().first(), object);
+        assert_eq!(host.state().walk().unwrap().first(), NeedTarget::Object(object));
         assert_eq!(host.words(), DRAFT);
         assert!(host.frame().cursor().is_some());
         assert!(!matches!(host.event_of(&Key::Tab), Some(Event::Tab { .. })));
         host.report(Report::Key(Key::Down));
         assert_eq!(
             host.event_of(&Key::Enter),
-            Some(Event::Walk { object, step: WalkStep::Choose { words: b"Semicolon".as_slice().into() } })
+            Some(Event::Walk {
+                target: NeedTarget::Object(object),
+                step: WalkStep::Choose { words: b"Semicolon".as_slice().into() }
+            })
         );
         assert_eq!(host.event_of(&Key::Up), None);
         host.report(Report::Key(Key::Up));
         assert_eq!(
             host.event_of(&Key::Enter),
-            Some(Event::Walk { object, step: WalkStep::Choose { words: b"Comma".as_slice().into() } })
+            Some(Event::Walk {
+                target: NeedTarget::Object(object),
+                step: WalkStep::Choose { words: b"Comma".as_slice().into() }
+            })
         );
         give(&mut host, Event::EndWalk);
     }
@@ -681,7 +688,7 @@ fn tab_switches_without_typing_and_keeps_the_kind_of_focus() {
     assert_eq!(host.event_of(&Key::Char('c')), typed_c);
     give(&mut host, Event::Tab { tab: Tab::Needs });
     host.report(Report::Key(Key::Up));
-    assert_eq!(host.view.picked(), Some((Row::Need { object }, true)));
+    assert_eq!(host.view.picked(), Some((Row::Need { target: NeedTarget::Object(object) }, true)));
     assert_eq!(host.event_of(&Key::Char('c')), None);
     assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Team }));
     host.report(Report::Key(Key::Tab));

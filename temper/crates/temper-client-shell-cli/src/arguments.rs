@@ -4,8 +4,8 @@ use temper_client_tools::{
     jig::{
         argv::Usage,
         call::{Call, Parsed, Source, Value, Values},
-        rows,
-        table::Keyed,
+        json, rows,
+        table::{Kind, Reach},
     },
     table::{self, TOOLS},
 };
@@ -20,6 +20,7 @@ pub enum Class {
     Pending,
     Help,
     SettingsUpgrade,
+    Mcp,
 }
 impl Class {
     #[must_use]
@@ -33,6 +34,58 @@ impl Class {
 pub fn parse(words: &[&[u8]]) -> Result<Parsed, Usage> {
     table::parse(words)
 }
+/// Decode exactly the call that `--call` would run. Use `Source::Stdin` for
+/// an in-memory request, with no stdin left for arguments to read.
+/// # Errors
+/// Returns the shell's status and stderr line, with no stdout.
+pub fn decode_call(bytes: &[u8], from: Source) -> Result<(Call, Class), crate::calls::Value> {
+    let decoded = json::call(TOOLS, bytes, from, &temper_client_tools::limits::tools()).and_then(|call| {
+        table::check_application(&call)?;
+        Ok(call)
+    });
+    let call = decoded.map_err(|why| {
+        let mut measured = skein_lib::Writer::new(1024);
+        table::refusal(why, &[], &mut measured).expect("refusal");
+        let mut exact = skein_lib::Writer::new(measured.written());
+        table::refusal(why, &[], &mut exact).expect("refusal");
+        crate::calls::Value::refused(usage_status(why), &exact.finish())
+    })?;
+    reject_call_files(&call)?;
+    let class = class(&call);
+    if class == Class::Mcp {
+        return Err(crate::calls::Value::refused(1, b"mcp runs only as temper ctl DIRECTORY mcp"));
+    }
+    Ok((call, class))
+}
+
+/// The same check applies when the enclosing host already has a decoded call.
+pub(crate) fn reject_call_files(call: &Call) -> Result<(), crate::calls::Value> {
+    let row = TOOLS[usize::from(call.tool)];
+    let specs = row.forms[usize::from(call.form)];
+    // These copy rows also take a path from the shell when --into is absent.
+    if matches!(call.tool, table::CHARTER_COPY_AT | table::WAY_COPY_AT) {
+        return Err(crate::calls::Value::refused(
+            1,
+            &[row.name, b" takes its destination from command-line arguments, not --call"].concat(),
+        ));
+    }
+    for (spec, values) in specs.iter().zip(&call.values) {
+        if values.is_none() {
+            continue;
+        }
+        if spec.kind == Kind::Path {
+            return Err(crate::calls::Value::refused(
+                1,
+                b"chat file paths must come from command-line arguments, not --call",
+            ));
+        }
+        if spec.kind == Kind::File {
+            return Err(crate::calls::Value::refused(1, table::USAGE));
+        }
+    }
+    Ok(())
+}
+
 /// Select the display projection before a machine call file can be parsed as a tool call.
 pub(crate) fn activity_thinking(parsed: &Parsed) -> bool {
     matches!(parsed, Parsed::Call { call, json: true } if call.tool == rows::ACTIVITY_AT)
@@ -76,18 +129,18 @@ pub fn file_root(parsed: &Parsed) -> Option<Box<[u8]>> {
             if let Some(path) = chat_files::destination(call) {
                 return Some(parent(path).into());
             }
-            let name = TOOLS[usize::from(call.tool)].name;
-            if class(call) == Class::Help
-                || name == b"finding file"
-                || name == b"task amend"
-                || name == rows::UPGRADE_SETTINGS.name
-                || name == b"settings apply"
-                || name == b"settings propose"
-            {
+            if class(call) == Class::Help {
                 return None;
             }
-            call.values.iter().find_map(|values| {
-                if let Some(Values::One(Value::File(path))) = values { Some(path.as_ref()) } else { None }
+            let specs = TOOLS[usize::from(call.tool)].forms[usize::from(call.form)];
+            specs.iter().zip(&call.values).find_map(|(spec, values)| {
+                if !spec.kind.is_content()
+                    && let Some(Values::One(Value::File(path))) = values
+                {
+                    Some(path.as_ref())
+                } else {
+                    None
+                }
             })?
         }
     };
@@ -107,24 +160,30 @@ fn parent(path: &[u8]) -> &[u8] {
 #[must_use]
 pub fn class(call: &Call) -> Class {
     let tool = TOOLS.get(usize::from(call.tool)).expect("parsed tool");
-    if tool.keyed != Keyed::Never || tool.name == rows::EXPORT.name {
-        Class::Act
-    } else if tool.name == rows::SIGN_IN.name {
-        Class::SignIn
+    if tool.name == rows::SIGN_IN.name {
+        return Class::SignIn;
     } else if tool.name == rows::SIGN_OUT.name {
-        Class::SignOut
+        return Class::SignOut;
     } else if tool.name == rows::LINK.name {
-        Class::Link
+        return Class::Link;
     } else if tool.name == rows::PENDING.name {
-        Class::Pending
+        return Class::Pending;
     } else if tool.name == rows::UPGRADE_SETTINGS.name {
-        Class::SettingsUpgrade
+        return Class::SettingsUpgrade;
     } else if tool.name == rows::HELP.name {
-        Class::Help
-    } else if temper_client_tools::jig::call::waiting(tool, call) {
-        Class::Wait
-    } else {
-        Class::Read
+        return Class::Help;
+    } else if tool.name == table::MCP.name {
+        return Class::Mcp;
+    }
+    match tool.reach {
+        Reach::Act | Reach::Shell { lock: true } => Class::Act,
+        Reach::Read | Reach::Shell { lock: false } => {
+            if temper_client_tools::jig::call::waiting(tool, call) {
+                Class::Wait
+            } else {
+                Class::Read
+            }
+        }
     }
 }
 
@@ -164,16 +223,11 @@ pub fn text_files(parsed: &Parsed) -> Vec<(u8, Box<[u8]>)> {
         }
         return files;
     }
-    let name = TOOLS[usize::from(call.tool)].name;
-    if name != b"task amend"
-        && name != b"settings apply"
-        && name != b"settings propose"
-        && name != rows::UPGRADE_SETTINGS.name
-        && name != b"finding file"
-    {
-        return files;
-    }
-    for (index, slot) in call.values.iter().enumerate() {
+    let specs = TOOLS[usize::from(call.tool)].forms[usize::from(call.form)];
+    for (index, (spec, slot)) in specs.iter().zip(&call.values).enumerate() {
+        if !spec.kind.is_content() {
+            continue;
+        }
         let values = match slot {
             Some(Values::One(value)) => core::slice::from_ref(value),
             Some(Values::Many(values)) => values,
@@ -181,7 +235,7 @@ pub fn text_files(parsed: &Parsed) -> Vec<(u8, Box<[u8]>)> {
         };
         for (ordinal, value) in values.iter().enumerate() {
             if let Value::File(path) = value {
-                let id = if name == b"settings apply" { ordinal } else { index };
+                let id = if call.tool == rows::CHANGE_SETTINGS_AT { ordinal } else { index };
                 files.push((u8::try_from(id).expect("input index"), parent(path).into()));
             }
         }

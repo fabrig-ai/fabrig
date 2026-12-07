@@ -537,6 +537,7 @@ impl Worker {
                 | io::Event::Accepted { .. }
                 | io::Event::Spawned { .. }
                 | io::Event::Exited { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Window { .. }
                 | io::Event::Resized
@@ -1068,6 +1069,7 @@ impl Worker {
             root::Request::Answer { run, attempt, answer, work, preparation } => {
                 self.run_answer(run, attempt, answer, &work, preparation.as_ref());
             }
+            root::Request::Trial { owner, op } => self.trial_request(owner, op),
             root::Request::EncodeFinish { owner, answer } => {
                 let result = worker_route::finish_answer(answer, &self.payload);
                 self.events.push(root::Event::FinishEncoded { owner, result });
@@ -1768,6 +1770,7 @@ fn owner_of(event: &mut io::Event, new: Token) {
         | io::Event::Connected { .. }
         | io::Event::Stream { .. }
         | io::Event::Output { .. }
+        | io::Event::ChildUsage { .. }
         | io::Event::Usage { .. }
         | io::Event::Window { .. }
         | io::Event::Resized
@@ -1984,7 +1987,7 @@ mod merge_tests {
 
     /// temper/docs/design/domain/worker/jobs.md.
     #[test]
-    fn the_production_worker_declares_close_finish_head_and_write() {
+    fn the_production_workers_hello_declares_its_job_kinds() {
         let mut worker = crate::tests::fixtures::worker();
         let mut out = skein_lib::Queue::uncapped();
         temper_worker_domain::step(&mut worker.root, &worker.env, temper_worker_domain::Event::Ready, &mut out);
@@ -2001,6 +2004,7 @@ mod merge_tests {
             (JobBound { kind: JobKind(6), spec: 4_096, result: 512, deadline: short }, b"head", true),
             (JobBound { kind: JobKind(7), spec: 131_072, result: 512, deadline: short }, b"write", true),
             (JobBound { kind: JobKind(8), spec: 131_072, result: 512, deadline: short }, b"publish ways", true),
+            (JobBound { kind: JobKind(9), spec: 65_536, result: 4_096, deadline: day }, b"trial", false),
         ];
         assert_eq!(hello.jobs.as_ref(), expected.map(|(bound, _, _)| bound));
         let kinds = crate::worker_settings::job_kinds();

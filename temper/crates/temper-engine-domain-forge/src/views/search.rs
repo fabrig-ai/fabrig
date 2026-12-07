@@ -13,7 +13,7 @@ impl Domain {
                     forge: member.repository.forge,
                     repository: member.repository.repository,
                 };
-                let configured = self.landing.gates(row.project, repository);
+                let kept = self.landing.rows.get(&row.task)?;
                 let mut selections = List::with_capacity(self.landing.limits.gates);
                 for (index, selection) in gates.iter().enumerate() {
                     let Some(selection) = selection else { continue };
@@ -24,7 +24,7 @@ impl Domain {
                     selections
                         .push(SearchSelection {
                             gate: u16::try_from(index).ok()?,
-                            name: configured.get(index)?.name.clone(),
+                            name: self.train_gate(kept, repository, index)?.name.clone(),
                             count: u32::try_from(selection.len()).ok()?,
                             ids: ids.into_boxed(),
                         })
@@ -42,7 +42,7 @@ impl Domain {
                             member: pass.member,
                             prefix: member.candidate?,
                             gate: pass.gate,
-                            name: configured.get(usize::from(pass.gate))?.name.clone(),
+                            name: self.train_gate(kept, repository, usize::from(pass.gate))?.name.clone(),
                             run: pass.run,
                         })
                         .expect("admitted probes");

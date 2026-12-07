@@ -13,6 +13,7 @@ skein-forge.workspace = true
 skein-lib.workspace = true
 skein-toml.workspace = true
 temper-charter-set.workspace = true
+temper-engine-domain-forge-vocabulary.workspace = true
 temper-engine-domain-room.workspace = true
 temper-protocol-hooks.workspace = true
 temper-protocol-ways.workspace = true

@@ -8,7 +8,7 @@ use super::{fixtures, harness::Harness};
 use crate::checkout::git::{Commit, Done, Op};
 use crate::{Domain, Event, Request, host, tooling, wire};
 
-const CHECK_KIND: JobKind = JobKind(9);
+const CHECK_KIND: JobKind = JobKind(100);
 
 fn joined(parts: &[&[u8]]) -> Box<[u8]> {
     let mut length = 0_usize;
@@ -85,6 +85,7 @@ fn assignment(decoded: bool, writable: bool) -> Event {
         Ok(wire::JobSpec {
             finish: None,
             write: None,
+            trial: None,
             command: Box::from(b"home/tools/check".as_slice()),
             request: Box::from(b"request".as_slice()),
             refusal: false,
@@ -112,7 +113,7 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
                 Op::Documents { .. } => unreachable!("not a documents fixture"),
                 Op::Fetch { .. } => Done::Fetched { commit: Commit::new([1; 32]) },
                 Op::Commit { title, body, at, .. } => {
-                    assert_eq!(title.as_ref(), b"job 9");
+                    assert_eq!(title.as_ref(), b"job 100");
                     assert!(body.is_empty());
                     assert_eq!(at.repository.as_ref(), b"work");
                     Done::Committed { commit: Commit::new([2; 32]) }
@@ -128,7 +129,7 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
                 }
                 Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy"),
                 Op::Brings { .. } => Done::Brings { brings: false },
-                Op::Message { .. } => panic!("this fixture has no commit messages"),
+                Op::Message { .. } | Op::CommitMessages { .. } => panic!("this fixture has no commit messages"),
                 Op::Look { .. } | Op::IsAncestor { .. } => Done::IsAncestor { contains: true },
                 Op::Reds { .. }
                 | Op::Reset { .. }
@@ -565,6 +566,7 @@ fn merge_and_close_jobs_wait_for_admission_before_delivering() {
                 *ask,
                 wire::Ask::Admit {
                     documents_parent: None,
+                    claims: None,
                     documents: None,
                     offer: None,
                     rewind: false,

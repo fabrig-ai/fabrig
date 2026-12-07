@@ -157,17 +157,11 @@ fn settings_entrance(root: &Domain, items: Box<[Item]>) -> SettingsEntrance {
 fn revision_model_refusal(with_stock: bool, edit: Edit) -> Option<people::Refusal> {
     let (config, holder) = held_model(with_stock);
     let project = project_charters::revision(&[(project_charters::IMPLEMENTER, project_charters::WORDS)]);
-    let (mut root, env) = owner_root_with_records(config, &resume_fixture::limits(), &[holder, project]);
-    // The kept project was judged against the restored deployment, not the binary's defaults.
-    let current = core::test_access::core(&root.engine).settings.current();
-    let kept = crate::deployment_charters::snapshot_after(
-        current,
-        root.forge.charters().review,
-        &crate::limits::core_limits(&env.limits),
-        &root.host_part,
-        &[],
-    );
-    root.forge.give_deployment_charters(kept);
+    let (root, _) = owner_root_with_records(config, &resume_fixture::limits(), &[holder, project]);
+    let in_force = root.forge.temper_in_force(project_charters::PROJECT);
+    let forge::InForce::Revision(_) = in_force else {
+        panic!("the restored model must keep the method in force: {in_force:?}");
+    };
     assert!(project_faults(&root).is_empty(), "the revision is valid before editing the model");
     let entrance = settings_entrance(&root, Box::new([holder_item(edit)]));
     crate::deployment_charters::revision_refusal(&root, &entrance, &[])

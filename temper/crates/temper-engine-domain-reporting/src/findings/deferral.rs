@@ -29,6 +29,20 @@ pub fn refusal_words(subject: &[u8], why: DeferralRefusal) -> Box<[u8]> {
             Decimal::of(task).as_bytes(),
             b": its end cannot be watched from here",
         ]),
+        DeferralRefusal::TaskNotWork { task } => {
+            let t = Decimal::of(task);
+            bytes::concat(&[
+                REFUSED,
+                b"until task ",
+                t.as_bytes(),
+                b": ",
+                t.as_bytes(),
+                b" is not part of this task's work",
+            ])
+        }
+        DeferralRefusal::AtNotAllowed => {
+            bytes::concat(&[REFUSED, b"until at: a deferral waits for an answer or a task's end, never a time"])
+        }
         DeferralRefusal::AtPast => bytes::concat(&[REFUSED, b"until at: the time is not after now"]),
         DeferralRefusal::AtHorizon { horizon } => bytes::concat(&[
             REFUSED,

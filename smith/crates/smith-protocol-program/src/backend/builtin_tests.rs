@@ -414,9 +414,7 @@ fn a_served_sub_agent_is_listed_inspect_only() {
         .expect("direct schema UTF-8")
         .replace(r#"["inspect","modify","shell"]"#, r#"["inspect"]"#);
     assert_eq!(tool.input_schema.as_ref(), expected.as_bytes(), "only the enum changes");
-    let list = mcp::json::tool_list(&tools, backend.settings.mcp.answer_bytes, backend.settings.mcp.schema_bytes)
-        .expect("MCP inventory");
-    let list: serde_json::Value = serde_json::from_slice(&list).expect("MCP list JSON");
+    let list = fixtures::tool_inventory(&backend);
     assert_eq!(list["tools"][0]["name"], "sub_agent");
     assert_eq!(list["tools"][0]["inputSchema"], schema);
     assert_eq!(list["tools"][0]["description"].as_str().expect("description").as_bytes(), tool.description.as_ref());
@@ -552,10 +550,7 @@ fn every_charter_inventory_serves_only_object_input_schemas() {
         prompt.served = served.into_boxed_slice();
         *result = outcome.clone();
         *grant = deliver;
-        let tools = backend.tools();
-        let list = mcp::json::tool_list(&tools, backend.settings.mcp.answer_bytes, backend.settings.mcp.schema_bytes)
-            .expect("inventory");
-        let list: serde_json::Value = serde_json::from_slice(&list).expect("MCP list");
+        let list = fixtures::tool_inventory(&backend);
         assert_eq!(
             list["tools"]
                 .as_array()
@@ -580,7 +575,7 @@ fn every_charter_inventory_serves_only_object_input_schemas() {
             assert_eq!(tool["inputSchema"]["properties"]["outcome"]["oneOf"], expected["oneOf"]);
         }
         let bare = protocol::finish_schema(&outcome, backend.settings.contract_bytes).expect("finish alternatives");
-        for tool in tools.iter().filter(|tool| tool.name.as_ref() == b"finish") {
+        for tool in backend.tools().iter().filter(|tool| tool.name.as_ref() == b"finish") {
             assert_eq!(
                 tool.input_schema,
                 mcp::json::outcome_schema(&bare, backend.settings.contract_bytes).expect("object wrapper")
@@ -831,26 +826,22 @@ fn native_call(name: &str, input: serde_json::Value) -> (Backend, Queue<Below>) 
         prompt.tools = Grants { inspect: true, modify: true, shell: false };
     }
     fixtures::connect_server(&mut backend);
-    native_prompt(&mut backend, "n", name, input, &mut below);
+    native_prompt(&mut backend, 1, "n", name, input, &mut below);
     (backend, below)
 }
 
-fn native_prompt(backend: &mut Backend, id: &str, name: &str, input: serde_json::Value, below: &mut Queue<Below>) {
-    let prompt = serde_json::json!({"jsonrpc":"2.0","id":1_u32,"method":"tools/call","params":{
+fn native_prompt(
+    backend: &mut Backend,
+    rpc: u32,
+    id: &str,
+    name: &str,
+    input: serde_json::Value,
+    below: &mut Queue<Below>,
+) {
+    let prompt = serde_json::json!({"jsonrpc":"2.0","id":rpc,"method":"tools/call","params":{
         "name":"permission_prompt","arguments":{"tool_name":name,"input":input,"tool_use_id":id}
     }});
-    backend.startup.server_mut().expect("server").from_io(
-        env(0).now,
-        io::Event::Stream {
-            owner: Token::new(101),
-            up: skein_lib::stream::Up::Bytes(skein_lib::bytes::concat(&[
-                &serde_json::to_vec(&prompt).expect("prompt"),
-                b"\n",
-            ])),
-        },
-        &mut backend.server_up,
-        below,
-    );
+    server_message(backend, &prompt, below);
     let prompt = backend.server_up.pop().expect("prompt");
     backend.permission(prompt, below);
 }
@@ -1100,24 +1091,51 @@ fn queued_native_snapshots_keep_result_order_and_message_owners() {
     assert!(up.is_empty());
 }
 
-fn server_call(backend: &mut Backend, id: u32, below: &mut Queue<Below>) {
-    let call =
-        serde_json::json!({"jsonrpc":"2.0", "id":id, "method":"tools/call", "params":{"name":"foo", "arguments":{}}});
+fn server_message(backend: &mut Backend, message: &serde_json::Value, below: &mut Queue<Below>) {
     backend.startup.server_mut().expect("server").from_io(
         env(0).now,
         io::Event::Stream {
             owner: Token::new(101),
             up: skein_lib::stream::Up::Bytes(skein_lib::bytes::concat(&[
-                &serde_json::to_vec(&call).expect("RPC"),
+                &serde_json::to_vec(message).expect("RPC"),
                 b"\n",
             ])),
         },
         &mut backend.server_up,
         below,
     );
+}
+
+fn server_call(backend: &mut Backend, id: u32, below: &mut Queue<Below>) {
+    let call =
+        serde_json::json!({"jsonrpc":"2.0", "id":id, "method":"tools/call", "params":{"name":"foo", "arguments":{}}});
+    server_message(backend, &call, below);
     let call = backend.server_up.pop().expect("RPC");
     backend.calls.push(call).expect("held RPC");
     backend.match_calls(below);
+}
+
+fn cancel_rpc(backend: &mut Backend, id: u32, up: &mut Queue<ToDomain>, below: &mut Queue<Below>) {
+    let cancel = serde_json::json!({"jsonrpc":"2.0", "method":"notifications/cancelled", "params":{"requestId":id}});
+    server_message(backend, &cancel, below);
+    backend.server_events(&env(0), up, below);
+}
+
+fn no_mcp_output(below: &Queue<Below>) {
+    assert!(
+        !below.iter().any(|effect| match effect {
+            Below::Io(io::Request::Output { stream, .. }) => *stream == Token::new(201),
+            Below::Io(_) | Below::File { .. } => false,
+        }),
+        "MCP writes nothing"
+    );
+}
+
+fn server_result(backend: &mut Backend, id: &[u8], up: &mut Queue<ToDomain>, below: &mut Queue<Below>) {
+    let mut next = request(backend);
+    let FromDomain::Complete { prompt, .. } = &mut next else { panic!("complete") };
+    prompt.messages = Box::new([llm::Message { role: llm::Role::User, content: Box::new([reply_tests::result(id)]) }]);
+    backend.resume(&env(0), Complete::from_request(next), up, below);
 }
 
 fn after_partial_result() -> (Backend, Queue<Below>) {
@@ -1198,6 +1216,60 @@ fn an_unannounced_mcp_successor_is_refused_when_the_turn_ends() {
     assert_eq!(reply["result"]["content"][0]["text"], "smith: this call was not in the model's message");
 }
 
+#[test]
+fn cancelling_a_held_call_leaves_room_for_the_next_one() {
+    let (mut backend, mut below) = after_partial_result();
+    let mut up = Queue::with_capacity(32);
+    let bound = u32::from(backend.settings.mcp.calls);
+    for id in 3..=bound + 1 {
+        server_call(&mut backend, id, &mut below);
+    }
+    assert_eq!(backend.calls.len(), bound);
+    cancel_rpc(&mut backend, 2, &mut up, &mut below);
+    assert_eq!(backend.calls.len(), bound - 1);
+    no_mcp_output(&below);
+    server_call(&mut backend, bound + 2, &mut below);
+    assert_eq!(backend.calls.len(), bound);
+    backend.line(&env(0), br#"{"type":"assistant","message":{"id":"next-message","content":[{"type":"tool_use","id":"next","name":"mcp__smith__foo","input":{}}]}}"#,
+        &mut up, &mut below);
+    completed(up.pop(), COMPLETION);
+    server_result(&mut backend, b"next", &mut up, &mut below);
+    let reply = fixtures::server_reply(&mut backend, &mut below);
+    assert_eq!(reply["id"], 3_u32, "the first live request kept its place");
+    assert_eq!(reply["result"]["content"][0]["text"], "done");
+}
+
+#[test]
+fn cancelling_a_matched_call_drops_its_result_and_does_not_match_again() {
+    let mut backend = active();
+    let mut up = Queue::with_capacity(32);
+    let mut below = Queue::with_capacity(64);
+    fixtures::connect_server(&mut backend);
+    server_call(&mut backend, 1, &mut below);
+    backend.line(&env(0), br#"{"type":"assistant","message":{"id":"first","content":[{"type":"tool_use","id":"old","name":"mcp__smith__foo","input":{}}]}}"#,
+        &mut up, &mut below);
+    completed(up.pop(), COMPLETION);
+    while backend.pop_measure().is_some() {}
+    let entry = backend.ledger.get_mut(0).expect("correlated call");
+    assert!(entry.rpc.is_some());
+    entry.answer = Some(mcp::Answer::Text(b"retained answer".as_slice().into()));
+
+    cancel_rpc(&mut backend, 1, &mut up, &mut below);
+    let entry = backend.ledger.get(0).expect("retired call");
+    assert!(entry.rpc.is_none() && entry.answer.is_none() && entry.answered);
+    server_result(&mut backend, b"old", &mut up, &mut below);
+    no_mcp_output(&below);
+    server_call(&mut backend, 2, &mut below);
+    assert_eq!(backend.calls.len(), 1, "must wait for the next message's call");
+    backend.line(&env(0), br#"{"type":"assistant","message":{"id":"second","content":[{"type":"tool_use","id":"next","name":"mcp__smith__foo","input":{}}]}}"#,
+        &mut up, &mut below);
+    completed(up.pop(), COMPLETION);
+    server_result(&mut backend, b"next", &mut up, &mut below);
+    let reply = fixtures::server_reply(&mut backend, &mut below);
+    assert_eq!(reply["id"], 2_u32);
+    assert_eq!(reply["result"]["content"][0]["text"], "done");
+}
+
 fn read_record(message: &str, call: &str) -> Vec<u8> {
     let mut record: serde_json::Value = serde_json::from_slice(READ).expect("JSON");
     record["message"]["id"] = serde_json::json!(message);
@@ -1224,6 +1296,49 @@ fn read_turn(paths: &[&str]) -> (Backend, Queue<ToDomain>, Queue<Below>) {
     backend.resume(&env(0), Complete::from_request(next), &mut up, &mut below);
     fixtures::connect_server(&mut backend);
     (backend, up, below)
+}
+
+#[test]
+fn cancelling_a_held_prompt_does_not_release_its_builtin() {
+    let (mut backend, mut up, mut below) = read_turn(&["/outside", "/outside"]);
+    let input = serde_json::json!({"file_path":"/outside"});
+    let permitted = backend.permitted_message;
+    backend.permitted_message = 0;
+    native_prompt(&mut backend, 1, "0", "Read", input.clone(), &mut below);
+    assert_eq!(backend.calls.len(), 1, "the prompt waits for permission");
+    cancel_rpc(&mut backend, 1, &mut up, &mut below);
+    assert!(backend.calls.is_empty());
+    no_mcp_output(&below);
+    native_prompt(&mut backend, 2, "1", "Read", input, &mut below);
+    backend.permitted_message = permitted;
+    backend.match_calls(&mut below);
+    assert!(!backend.ledger.get(0).expect("first built-in").prompted);
+    assert!(backend.ledger.get(1).expect("second built-in").prompted);
+    assert_eq!(fixtures::server_reply(&mut backend, &mut below)["id"], 2_u32);
+}
+
+#[test]
+fn cancelling_a_prompt_waiting_on_a_native_snapshot_discards_the_load() {
+    let (mut backend, mut up, mut below) = read_turn(&["a", "/outside"]);
+    native_prompt(&mut backend, 1, "0", "Read", serde_json::json!({"file_path":"a"}), &mut below);
+    native_load(&mut backend, &mut below);
+    cancel_rpc(&mut backend, 1, &mut up, &mut below);
+    let entry = backend.ledger.get(0).expect("retired built-in");
+    assert!(entry.rpc.is_none() && entry.answer.is_none() && entry.answered);
+    assert!(backend.native.is_some(), "the submitted load must settle");
+    native_prompt(&mut backend, 2, "1", "Read", serde_json::json!({"file_path":"/outside"}), &mut below);
+    assert_eq!(backend.calls.len(), 1);
+    no_mcp_output(&below);
+    backend.native_event(
+        &env(0),
+        file::Event::Loaded { owner: backend.token(Owner::Native), bytes: b"ignored".as_slice().into() },
+        &mut up,
+        &mut below,
+    );
+    assert!(up.is_empty(), "a cancelled read teaches nothing");
+    assert!(backend.native.is_none() && backend.calls.is_empty());
+    assert_eq!(fixtures::server_reply(&mut backend, &mut below)["id"], 2_u32);
+    no_mcp_output(&below);
 }
 
 fn read_results(
@@ -1261,7 +1376,14 @@ fn several_native_read_denials_keep_their_permission_reasons_in_results() {
     ];
     let (mut backend, mut up, mut below) = read_turn(&paths);
     for (index, path) in paths.iter().enumerate() {
-        native_prompt(&mut backend, &index.to_string(), "Read", serde_json::json!({"file_path":path}), &mut below);
+        native_prompt(
+            &mut backend,
+            u32::try_from(index).expect("fixture id") + 1,
+            &index.to_string(),
+            "Read",
+            serde_json::json!({"file_path":path}),
+            &mut below,
+        );
         let reply = fixtures::server_reply(&mut backend, &mut below);
         let verdict: serde_json::Value =
             serde_json::from_str(reply["result"]["content"][0]["text"].as_str().expect("text")).expect("verdict");
@@ -1278,7 +1400,14 @@ fn several_native_reads_in_one_turn_allow_read_only_reviewer_mounts() {
     let (mut backend, mut up, mut below) = read_turn(&paths);
     for (index, path) in paths.iter().enumerate() {
         let input = serde_json::json!({"file_path":path});
-        native_prompt(&mut backend, &index.to_string(), "Read", input.clone(), &mut below);
+        native_prompt(
+            &mut backend,
+            u32::try_from(index).expect("fixture id") + 1,
+            &index.to_string(),
+            "Read",
+            input.clone(),
+            &mut below,
+        );
         assert!(backend.native.is_some(), "whole reads snapshot before allow");
         backend.load_native(&mut below);
         backend.native_event(
@@ -1322,7 +1451,7 @@ fn only_allowed_successful_background_bash_results_carry_task_metadata() {
         prompt.tools.shell = granted;
         backend.resume(&env(2), Complete::from_request(next), &mut up, &mut below);
         fixtures::connect_server(&mut backend);
-        native_prompt(&mut backend, "cmd", "Bash", input, &mut below);
+        native_prompt(&mut backend, 1, "cmd", "Bash", input, &mut below);
         let mut result = json!({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"cmd","content":"reported","is_error":error}]}});
         if let Some(id) = id {
             result["tool_use_result"] = json!({"backgroundTaskId":id});

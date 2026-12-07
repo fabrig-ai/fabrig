@@ -171,12 +171,7 @@ fn a_ways_watch_delivers_the_readers_permission_after_commit() {
         change(
             &mut driver,
             20,
-            Box::new([kinds::item(
-                6,
-                PROJECT,
-                1,
-                &settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
-            )]),
+            Box::new([kinds::item(4, PROJECT, 1, &settings::Value::Landing(settings::ProjectLanding::default()))]),
         );
         watch(&mut driver, session);
         for _ in 0..HELD_PASSES {
@@ -322,7 +317,6 @@ fn view_driver() -> (Driver, engine::Assignment) {
     limits.people.people = 4;
     limits.people.sign_ins = 3;
     limits.people.requests = 12;
-    limits.authority.segments = 4; // A forge rule names its host, owner and repository.
     config.core.kinds = temper_engine_service_stock::stock::kinds(&limits, config.core.connectors[0]);
     limits.tasks.parameters = 4; // A tier procedure carries repository, tip, tier and run.
     limits.tasks.spec_bytes = 256; // The tier specification includes its commit and branch.
@@ -384,12 +378,7 @@ fn view_driver() -> (Driver, engine::Assignment) {
     change(
         &mut driver,
         31,
-        Box::new([kinds::item(
-            6,
-            PROJECT,
-            1,
-            &settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
-        )]),
+        Box::new([kinds::item(4, PROJECT, 1, &settings::Value::Landing(settings::ProjectLanding::default()))]),
     );
     driver.settle();
     (driver, run)
@@ -851,6 +840,7 @@ fn a_projects_own_path_follows_its_ci_and_tiers() {
             own_ways,
             written_default: _,
             classes: _,
+            stock: _,
         } = panel;
         assert_eq!(*project, PROJECT);
         assert!(*may_change);

@@ -1,7 +1,9 @@
 //! A deployment's one charter and the directory tree the terminal can write to.
 use super::*;
 use skein_lib::{List, Reader};
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
+
+use crate::directory::copy::SKILL_LEAF;
 
 pub const NUMBER: u32 = 2;
 pub const NAME: &[u8] = b"implementer";
@@ -39,6 +41,7 @@ pub struct Case {
     pub asked: Vec<w::Read>,
     pub target: Option<Target>,
     pub linked_directory: Option<&'static [u8]>,
+    pub startup_link: Option<(&'static [u8], &'static [u8])>,
 }
 #[derive(Clone, Copy)]
 pub enum Target {
@@ -48,18 +51,60 @@ pub enum Target {
 }
 impl Case {
     pub fn new(charter: Charter) -> Self {
+        let mut case = Self::destination();
+        case.charters.push(charter);
+        case.opens.insert(FILE_PARENT, Vec::new());
+        case
+    }
+
+    pub fn destination() -> Self {
         Self {
-            charters: vec![charter],
+            charters: Vec::new(),
             directories: BTreeSet::from([Vec::new()]),
             tree: BTreeMap::new(),
             published: Vec::new(),
-            opens: BTreeMap::from([(FILE_PARENT, Vec::new())]),
+            opens: BTreeMap::new(),
             placed_in: None,
             destination_opened: false,
             asked: Vec::new(),
             target: None,
             linked_directory: None,
+            startup_link: None,
         }
+    }
+
+    pub fn seed_directory(&mut self, path: &[u8]) {
+        for folder in Path::new(OsStr::from_bytes(path)).ancestors() {
+            self.directories.insert(folder.as_os_str().as_bytes().into());
+        }
+    }
+
+    pub(super) fn open_startup(&mut self, path: &Path) -> Result<Fd, Error> {
+        const FIRST_STARTUP_FD: i32 = 60;
+        let given = path.as_os_str().as_bytes();
+        let resolved = if let Some((link, target)) = self.startup_link
+            && let Some(suffix) = given.strip_prefix(link)
+            && (suffix.is_empty() || suffix.starts_with(b"/"))
+        {
+            [target, suffix].concat()
+        } else if given == b"." {
+            Vec::new()
+        } else {
+            given.to_vec()
+        };
+        if self.tree.contains_key(&resolved) {
+            return Err(Error::NotADirectory);
+        }
+        if !self.directories.contains(&resolved) {
+            return Err(Error::NotFound);
+        }
+        let fd = Fd::new(FIRST_STARTUP_FD + i32::try_from(self.opens.len()).expect("fixture prefix count"));
+        self.opens.insert(fd, resolved);
+        Ok(fd)
+    }
+
+    pub(super) fn close_startup(&mut self, fd: Fd) {
+        self.opens.remove(&fd).expect("owned startup descriptor");
     }
 
     pub fn with_charter(mut self, charter: Charter) -> Self {
@@ -168,7 +213,9 @@ impl Frame {
             let path = if path == b"." {
                 base.clone()
             } else {
-                assert_eq!(how, OpenHow::DirectoryNoFollow);
+                if !charter.charters.is_empty() {
+                    assert_eq!(how, OpenHow::DirectoryNoFollow);
+                }
                 child(base, path)
             };
             if charter.linked_directory == Some(path.as_slice()) {
@@ -207,7 +254,12 @@ impl Frame {
             if no_replace && (exists || name == LEAF && charter.target.is_some()) {
                 return Err(Error::Exists);
             }
-            if name != b"ways.toml" {
+            if name == SKILL_LEAF {
+                assert!(!no_replace && from != name, "replace the skill with a temporary file");
+                if charter.directories.contains(&full) {
+                    return Err(Error::IsADirectory);
+                }
+            } else if name != b"ways.toml" {
                 assert!(no_replace, "publish a way or charter without replacing a name");
             }
             charter.placed_in = Some(path.clone());
@@ -220,7 +272,7 @@ impl Frame {
 }
 
 fn child(base: &[u8], name: &[u8]) -> Vec<u8> {
-    if base.is_empty() { name.to_vec() } else { [base, b"/", name].concat() }
+    if base.is_empty() || base.ends_with(b"/") { [base, name].concat() } else { [base, b"/", name].concat() }
 }
 fn parts(values: &[Part]) -> List<w::CharterPart> {
     let mut parts = List::with_capacity(u32::try_from(values.len()).expect("part count"));

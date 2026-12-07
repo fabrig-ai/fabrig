@@ -556,7 +556,12 @@ fn approval(name: &str, me: u64) -> temper_client_protocol_wire::v1::Approvals {
         },
         bound: None,
     };
-    w::Approvals { rows: List::from_boxed(Box::new([row])), more: 0, follows: List::with_capacity(0) }
+    w::Approvals {
+        rows: List::from_boxed(Box::new([row])),
+        more: 0,
+        follows: List::with_capacity(0),
+        stock: List::with_capacity(0),
+    }
 }
 
 fn finding() -> temper_client_protocol_wire::v1::Findings {
@@ -579,6 +584,11 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
         no_longer_run: None,
         delivery: None,
         tests: None,
+        proof: w::FindingProof::Person,
+        proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     };
     let area = w::AreaRow {
         name: b"view".as_slice().into(),

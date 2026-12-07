@@ -12,26 +12,27 @@ mod areas;
 mod dependencies;
 mod follows;
 mod landing;
-mod repairs;
 
 pub use dependencies::words as dependency_words;
 pub use follows::{defaults as follow_defaults, words as follow_words};
-pub use repairs::restored_repairs;
 
 pub use landing::turn_refusal;
 
-/// Refuse unavailable resources, and file-held gates when judging an apply or acceptance.
+/// Refuse unavailable resources, and changes to file-held settings at apply or acceptance.
 #[must_use]
 pub fn refusal(
     facts: &Facts,
     forge: &forge::Domain,
     asked: &settings::Asked,
     standing_owner: bool,
-    check_file_held_gates: bool,
+    check_file: bool,
 ) -> Option<Box<[u8]>> {
+    if check_file && let Some(why) = landing::home_file_refusal(forge, asked) {
+        return Some(why);
+    }
     follows::refusal(facts, forge, asked, standing_owner)
         .or(dependencies::refusal(&facts.projects, asked))
-        .or(landing::gates_refusal(forge, asked, check_file_held_gates))
+        .or(landing::gates_refusal(forge, asked, check_file))
 }
 
 /// Name an area owner or triager absent from the project or deployment.

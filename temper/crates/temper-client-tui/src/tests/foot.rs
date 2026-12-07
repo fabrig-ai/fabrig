@@ -12,6 +12,7 @@ use temper_client_domain::{
     pages::terminal::{Command, Listing},
 };
 use temper_client_view_parts::shared;
+use temper_client_view_parts::shared::NeedTarget;
 
 fn text(bytes: &[u8]) -> c::Text {
     c::Text::new(bytes.into(), 32).unwrap()
@@ -1761,7 +1762,7 @@ fn reply_states() {
             assert!(root.pages().chat().unwrap().draft.is_some());
         }
         if case == "walk" {
-            tui.step(Told::Walk { first: WALK_QUESTION });
+            tui.step(Told::Walk { first: NeedTarget::Object(WALK_QUESTION) });
         }
         act(&mut root, d::pages::Act::MessageWords { words: typed.into() });
         if case == "models" {
@@ -1827,6 +1828,91 @@ fn reply_states() {
             assert_eq!(crate::reply_number(&view, words), if numbered { event } else { None }, "{case}: {words:?}");
         }
     }
+}
+
+const HANDOFF_WORDS: &[u8] = b"Help me add a landing rule.\nRequire two reviews on main.";
+const HANDOFF_REPLY: &[u8] = b"Here you go:\n```chat\nEarlier words.\n```\n```chat\nHelp me add a landing rule.\nRequire two reviews on main.\n```";
+const HANDOFF_CHOICE: &[u8] = b"1. Start a chat with these words";
+
+fn handoff_reply(text: &[u8], mut input: f::conversation::Input, person_after: bool) -> Domain {
+    use f::conversation as c;
+    let mut rows = List::uncapped();
+    rows.push(c::turn(&[jig_client::contract::Block::Text(c::text(text))])).unwrap();
+    if person_after {
+        let mut said = c::words(jig_client::contract::Requester::Person(73), b"My own words");
+        said.source.position = 2;
+        rows.push(said).unwrap();
+    }
+    input.rows = rows.into_boxed();
+    c::root(&input)
+}
+
+#[test]
+fn chat_handoff_quotes_words_and_offers_the_last_block() {
+    use f::conversation::Input;
+    const PROJECT: u32 = 1;
+    let root = handoff_reply(HANDOFF_REPLY, Input { home: Some(true), ..Input::empty() }, false);
+    let tui = Tui::new(f::ADDRESS);
+    let mut view = f::view();
+    f::build(&mut view, &tui, &root);
+    let tree = view.tree();
+    f::find(tree, Role::Quote, b"Earlier words.");
+    let quote = f::find(tree, Role::Quote, HANDOFF_WORDS);
+    let leaf = tree.nodes().get(f::index(tree, quote.id).checked_add(1).unwrap()).unwrap();
+    assert_eq!(&*leaf.text.get(0).unwrap().text, HANDOFF_WORDS);
+    for node in tree.nodes() {
+        assert_ne!(node.role, Role::Code);
+    }
+    let field = f::find(tree, Role::TextArea, b"Message");
+    let first = f::find(tree, Role::MenuItem, HANDOFF_CHOICE);
+    let second = f::find(tree, Role::MenuItem, b"2. Tell it something else");
+    assert!(f::index(tree, field.id) < f::index(tree, first.id));
+    assert!(f::index(tree, first.id) < f::index(tree, second.id));
+    assert_eq!(
+        crate::event(&view, first.id, Act::Press),
+        Some(TuiEvent::Act { act: d::pages::Act::ChatWith { project: PROJECT, words: HANDOFF_WORDS.into() } })
+    );
+    let aside = Some(TuiEvent::ReplyAside { turn: super::chat::REPLY_TURN });
+    assert_eq!(crate::event(&view, second.id, Act::Press), aside);
+    assert_eq!(crate::escape(&view), aside);
+}
+
+#[test]
+fn chat_handoff_does_not_stand_when_the_reply_is_ineligible() {
+    use f::conversation::Input;
+    for (home, working, question, person_after, aside) in [
+        (None, false, false, false, false),
+        (Some(false), false, false, false, false),
+        (Some(true), true, false, false, false),
+        (Some(true), false, true, false, false),
+        (Some(true), false, false, true, false),
+        (Some(true), false, false, false, true),
+    ] {
+        let root = handoff_reply(HANDOFF_REPLY, Input { working, question, home, ..Input::empty() }, person_after);
+        let mut tui = Tui::new(f::ADDRESS);
+        if aside {
+            tui.step(Told::ReplyAside { turn: super::chat::REPLY_TURN });
+        }
+        let mut view = f::view();
+        f::build(&mut view, &tui, &root);
+        assert_eq!(crate::reply_number(&view, b"1"), None);
+        if question {
+            f::find(view.tree(), Role::MenuItem, b"1. Comma");
+        }
+    }
+}
+
+#[test]
+fn a_reply_list_takes_precedence_over_the_chat_handoff() {
+    use f::conversation::Input;
+    let reply = skein_lib::bytes::concat(&[HANDOFF_REPLY, b"\n\n", super::chat::CHOICES]);
+    let root = handoff_reply(&reply, Input { draft: true, home: Some(true), ..Input::empty() }, false);
+    let mut view = f::view();
+    f::build(&mut view, &Tui::new(f::ADDRESS), &root);
+    assert_eq!(
+        crate::reply_number(&view, b"1"),
+        Some(TuiEvent::Answer { words: b"Move it at once".as_slice().into() })
+    );
 }
 
 #[test]
@@ -3038,6 +3124,7 @@ fn walk_review(root: &mut Domain) {
             event: d::forge::approvals::Event::Rows {
                 more: 0,
                 follows: Box::new([]),
+                stock: Box::new([]),
                 rows: Box::new([d::forge::approvals::Row {
                     task: 81,
                     project: 1,
@@ -3101,9 +3188,9 @@ fn walk_states() {
             act(&mut root, d::pages::Act::ChatWords { words: b"/".as_slice().into() });
         }
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Walk { first: WALK_QUESTION });
+        tui.step(Told::Walk { first: NeedTarget::Object(WALK_QUESTION) });
         for object in shown {
-            tui.step(Told::Walked { object: *object });
+            tui.step(Told::Walked { target: NeedTarget::Object(*object) });
         }
         let part = foot::read(&root, &tui, &words, f::NOW);
         if expected.is_empty() {
@@ -3144,7 +3231,7 @@ fn walk_states() {
                     words: if index == 0 { b"Comma".as_slice().into() } else { b"Semicolon".as_slice().into() },
                 }
             };
-            assert_eq!(item.event, TuiEvent::Walk { object, step }, "{name}");
+            assert_eq!(item.event, TuiEvent::Walk { target: NeedTarget::Object(object), step }, "{name}");
             assert_eq!(item.selected, choices && object == WALK_QUESTION && index == 0, "{name}");
         }
         let view = draw(part);
@@ -3156,7 +3243,7 @@ fn walk_states() {
     // The walk owns the prompt even where the chat has its own question.
     let mut root = super::launchpad::question_root();
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Walk { first: WALK_QUESTION });
+    tui.step(Told::Walk { first: NeedTarget::Object(WALK_QUESTION) });
     let list = foot::read(&root, &tui, &words, f::NOW).list.unwrap();
     assert_eq!(list.items[0].name.as_ref(), b"1. Tell it something else");
     assert_eq!(list.escape, TuiEvent::EndWalk);
@@ -3182,10 +3269,10 @@ fn walk_notes() {
         ("cleared", true, true, true),
     ] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Walk { first: WALK_QUESTION });
+        tui.step(Told::Walk { first: NeedTarget::Object(WALK_QUESTION) });
         if done {
             for object in [WALK_QUESTION, WALK_HELD] {
-                tui.step(Told::Walked { object });
+                tui.step(Told::Walked { target: NeedTarget::Object(object) });
             }
         }
         if opened {
@@ -3245,7 +3332,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
         }
         body.entries
             .push(Entry::Need(NeedRow {
-                object: c::ObjectKey::Task(task),
+                target: NeedTarget::Object(c::ObjectKey::Task(task)),
                 mark,
                 words: title.into(),
                 asked: b"asked 20 min ago".as_slice().into(),
@@ -3256,7 +3343,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
     body.needs_count = d::pages::needs::Count { count: body.entries.len(), cut: false };
     body.seat(0, 0, &words);
     let root = walk_root(true);
-    tui.step(Told::Walk { first: WALK_QUESTION });
+    tui.step(Told::Walk { first: NeedTarget::Object(WALK_QUESTION) });
     let foot = foot::read(&root, &tui, &words, f::NOW);
     let mut view = f::view();
     view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(body), foot }, &root, &mut Queue::uncapped());
@@ -3333,7 +3420,7 @@ fn a_theme_notice_says_the_choice_and_terminals_word() {
 fn the_walk_draws_the_path_between_question_and_reason() {
     let root = walk_path_root(true, WalkPath::Judged);
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Walk { first: WALK_QUESTION });
+    tui.step(Told::Walk { first: NeedTarget::Object(WALK_QUESTION) });
     let view = draw(foot::read(&root, &tui, &f::words(), f::NOW));
     let nodes = view.tree().nodes();
     let path = f::find(view.tree(), Role::Text, "build → change 8 → your chat 9: asks you (dependency)".as_bytes());
@@ -3349,7 +3436,7 @@ fn the_walk_waits_for_the_chats_judgement_document() {
     let root = walk_path_root(true, WalkPath::Pending);
     let words = f::words();
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Walk { first: WALK_QUESTION });
+    tui.step(Told::Walk { first: NeedTarget::Object(WALK_QUESTION) });
     assert!(foot::read(&root, &tui, &words, f::NOW).list.is_none());
     assert!(foot::read_notes(&root, &tui, &words).lines.is_empty());
 }
@@ -3362,10 +3449,10 @@ fn a_walks_reason_stands_between_the_head_and_choices_but_not_on_a_sign_off() {
     walk_review(&mut root);
     for review in [false, true] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Walk { first: WALK_QUESTION });
+        tui.step(Told::Walk { first: NeedTarget::Object(WALK_QUESTION) });
         if review {
-            tui.step(Told::Walked { object: WALK_QUESTION });
-            tui.step(Told::Walked { object: WALK_HELD });
+            tui.step(Told::Walked { target: NeedTarget::Object(WALK_QUESTION) });
+            tui.step(Told::Walked { target: NeedTarget::Object(WALK_HELD) });
         }
         let part = foot::read(&root, &tui, &words, f::NOW);
         let list = part.list.as_ref().unwrap();
@@ -3477,14 +3564,14 @@ fn the_box_rule_cuts_the_chat_title_at_twenty() {
 fn a_walks_web_page_uses_the_named_origin() {
     let mut tui = Tui::new(&super::origin::named(443));
     let root = walk_root(true);
-    tui.step(Told::Walk { first: WALK_QUESTION });
-    tui.step(Told::Walked { object: WALK_QUESTION });
+    tui.step(Told::Walk { first: NeedTarget::Object(WALK_QUESTION) });
+    tui.step(Told::Walked { target: NeedTarget::Object(WALK_QUESTION) });
     let part = foot::read(&root, &tui, &f::words(), f::NOW);
     let list = part.list.expect("web need");
     assert_eq!(
         list.items[0].event,
         TuiEvent::Walk {
-            object: WALK_HELD,
+            target: NeedTarget::Object(WALK_HELD),
             step: crate::WalkStep::Open { address: b"https://dev.fabrig.ai/Hello/needs".as_slice().into() },
         }
     );

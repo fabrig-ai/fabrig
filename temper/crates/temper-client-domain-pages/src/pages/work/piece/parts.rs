@@ -2,7 +2,7 @@
 use super::super::{self as work, expand};
 use super::{Flight, Need, family, read, timeline, watch};
 use crate::pages::{self, Request};
-use crate::{Address, Limits, forge};
+use crate::{Address, Limits, address::TasksView, forge};
 use jig_client::{Client, Handle, Latest, Readout, Told, Watchable, contract as c};
 use skein_lib::{List, Map, Queue, Wall, bytes::copy_of};
 use temper_client_domain_forge::delegation;
@@ -44,8 +44,8 @@ pub struct Part {
 }
 impl Part {
     #[must_use]
-    pub const fn address(&self) -> Address {
-        address(&self.line)
+    pub fn address(&self) -> Address {
+        address(&self.line, self.change.is_some())
     }
     #[must_use]
     pub fn end(&self) -> Option<End> {
@@ -100,12 +100,19 @@ impl Part {
     }
 }
 
-const fn address(line: &c::TaskLine) -> Address {
+fn address(line: &c::TaskLine, change: bool) -> Address {
     let task = line.chip.task;
-    if line.tracked.is_some() || line.ordinary_delegates.total != 0 {
-        Address::Work { task }
-    } else {
-        Address::Task { task }
+    if change || line.tracked.is_some() || line.ordinary_delegates.total != 0 {
+        return Address::Work { task };
+    }
+    match line.chip.executor {
+        c::ChipExecutor::Procedure { .. } => Address::Work { task },
+        c::ChipExecutor::Agent { .. }
+        | c::ChipExecutor::Job { .. }
+        | c::ChipExecutor::Party { .. }
+        | c::ChipExecutor::Role { .. } => {
+            Address::Tasks { project: line.project, task: Some(task), view: TasksView::all(), raw: false }
+        }
     }
 }
 
@@ -561,7 +568,10 @@ impl Parts {
             }
             let change = temper_client_domain_forge::parts::change(line);
             let end = base_end(line, change.as_ref());
-            let title = timeline::Title { title: copy_of(line.chip.title.bytes()), address: Some(address(line)) };
+            let title = timeline::Title {
+                title: copy_of(line.chip.title.bytes()),
+                address: Some(address(line, change.is_some())),
+            };
             let forge = forge_part(line, change.as_ref());
             history
                 .insert(*task, timeline::Subject { title, forge, end, closed_by: closed_by(&line.chip) })
@@ -630,5 +640,35 @@ fn collect(query: &c::TaskQuery, into: &mut Map<u64, c::TaskLine>, rows: &[c::Ta
         if Some(line.project) == query.project && line.requester == c::Requester::Task(parent) {
             into.insert(line.chip.task, line.clone()).expect("one summary per task number");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::fixtures as f;
+    use temper_fixtures::tool_documents::task_line;
+
+    #[test]
+    fn joined_titles_take_the_project_from_the_part_line() {
+        const PART: u64 = 105;
+        const OTHER_PROJECT: u32 = 2;
+        const TITLE_BYTES: u32 = 32;
+        let piece = f::chat::task();
+        let mut line = task_line(f::chat::task(), TITLE_BYTES);
+        line.project = OTHER_PROJECT;
+        line.requester = c::Requester::Task(piece.chip.task);
+        line.chip.task = PART;
+        line.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: None };
+        let limits = f::limits();
+        let mut next = 0;
+        let mut out = Queue::uncapped();
+        let mut parts = Parts::open(&piece, &limits, &mut next, &mut out);
+        // Jig's project-scoped query cannot deliver this row; test the join's choice of scope directly.
+        parts.watch_rows.insert(PART, line).unwrap();
+        parts.join(&limits, &mut next, &mut out);
+        let expected = Address::Tasks { project: OTHER_PROJECT, task: Some(PART), view: TasksView::all(), raw: false };
+        assert_eq!(parts.rows.get(0).expect("joined part").address(), expected);
+        assert_eq!(parts.history.get(&PART).expect("joined title").title.address, Some(expected));
     }
 }

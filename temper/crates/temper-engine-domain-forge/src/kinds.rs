@@ -59,10 +59,10 @@ impl Domain {
         out: &mut Queue<Request>,
     ) {
         let mut before_follows = Map::uncapped();
-        let mut before_copy_idle = Map::uncapped();
+        let mut landing_projects = Set::with_capacity(u32::try_from(items.len()).expect("bounded settings items"));
         for item in items {
-            if item.kind == 4 && item.number == 1 {
-                before_copy_idle.insert(item.scope, self.copy_bounds(item.scope).0).expect("accepted projects");
+            if (item.kind == 4 || item.kind == 5) && item.number == 1 {
+                landing_projects.insert(item.scope).expect("accepted projects");
             }
             if item.kind == 12 {
                 before_follows
@@ -76,14 +76,8 @@ impl Domain {
                     .expect("accepted follows");
             }
         }
-        let before = core::mem::replace(
-            &mut self.held_rules,
-            settings::HeldRules {
-                deployment: Box::new([]),
-                every_project: Box::new([]),
-                projects: Map::with_capacity(env.limits.judge_projects),
-            },
-        );
+        let mut before = core::mem::replace(&mut self.held_rules, crate::domain::empty_rules(&env.limits));
+        core::mem::swap(&mut self.held_rules.file_projects, &mut before.file_projects);
         for item in items {
             self.keep_setting(revision, proposal, item, out);
         }
@@ -91,8 +85,8 @@ impl Domain {
             self.drop_proposal_settings(proposal, out);
         }
         self.rebuild_settings();
-        if !before_copy_idle.is_empty() {
-            self.refresh_copy_idle_bounds(&env.limits, Some(&before_copy_idle), out);
+        for &project in &landing_projects {
+            self.refresh_project_landing(env, project, crate::landing::LandingUpdate::Settings, out);
         }
         for item in items {
             if item.kind == 13 {
@@ -108,16 +102,74 @@ impl Domain {
                 );
             }
         }
+        let mut changed = Set::with_capacity(self.repositories.capacity());
+        for (_, repository) in &self.repositories {
+            let project = repository.project;
+            if !changed.contains(&project)
+                && (before.deployment != self.held_rules.deployment
+                    || (self.file_rules(project).is_none()
+                        && held_for_project(&before, project) != held_for_project(&self.held_rules, project)))
+            {
+                changed.insert(project).expect("one project per repository");
+            }
+        }
+        self.step_rule_changes(env, &changed, None, out);
+    }
+
+    pub(crate) fn keep_file_rules(
+        &mut self,
+        env: &Env<Limits>,
+        project: u32,
+        rules: Option<Box<[settings::Held]>>,
+        sign_off_moved: bool,
+        out: &mut Queue<Request>,
+    ) {
+        let rules_moved = self.replace_file_rules(project, rules);
+        if rules_moved || sign_off_moved {
+            let mut changed = Set::with_capacity(1);
+            changed.insert(project).expect("one changed project");
+            self.step_rule_changes(env, &changed, sign_off_moved.then_some(project), out);
+        }
+    }
+
+    fn replace_file_rules(&mut self, project: u32, rules: Option<Box<[settings::Held]>>) -> bool {
+        if self.held_rules.file_projects.get(&project) == rules.as_ref() {
+            return false;
+        }
+        let previous = match self.held_rules.file_projects.get(&project) {
+            Some(rules) => Some(rules.as_ref()),
+            None => None,
+        };
+        let before = with_file_rules(&self.held_rules, project, previous);
+        match rules {
+            Some(rules) => self.held_rules.file_projects.insert(project, rules).expect("one rule list per project"),
+            None => self.held_rules.file_projects.remove(&project),
+        };
+        before != self.landing_rules(project)
+    }
+
+    fn step_rule_changes(
+        &mut self,
+        env: &Env<Limits>,
+        changed: &Set<u32>,
+        sign_off_project: Option<u32>,
+        out: &mut Queue<Request>,
+    ) {
+        if changed.is_empty() {
+            return;
+        }
         let cursor = out.len();
-        let mut projects = Set::with_capacity(self.repositories.capacity());
+        let mut projects = Set::with_capacity(changed.len());
+        if let Some(project) = sign_off_project {
+            projects.insert(project).expect("one changed project");
+        }
         let mut wake = List::with_capacity(self.changes.capacity());
         for (task, row) in &self.changes {
             if row.terminal() {
                 continue;
             }
             let Some(repository) = self.repositories.get(&row.repository) else { continue };
-            let rules = self.landing_rules(repository.project);
-            if held_for_project(&before, repository.project) != rules {
+            if changed.contains(&repository.project) {
                 wake.push(*task).expect("one wake per live change");
                 if crate::domain::in_queue(&row.change.state) || crate::landing::ready_state(&row.change.state) {
                     projects.insert(repository.project).expect("one project per repository");
@@ -125,6 +177,9 @@ impl Domain {
             }
         }
         for task in &wake {
+            if sign_off_project.is_some() {
+                crate::domain::temper_dir::forget_pass(self, *task);
+            }
             self.wait_change(env, *task, Some(env.wall));
         }
         for project in &projects {
@@ -450,43 +505,12 @@ impl Domain {
         }
     }
 
-    /// Kind 6 of a project, or no route with none stored
-    /// (temper/docs/design/protocol/configuration/settings-kinds.md, 1 and temper/docs/design/protocol/configuration/stock.md).
-    #[must_use]
-    pub fn project_questions(&self, project: u32) -> temper_engine_domain_forge_change::Route {
-        use temper_engine_domain_forge_change::Route;
-        match self.setting(6, project, 1) {
-            Some(settings::SizedValue { value: Value::Questions(route), .. }) => *route,
-            Some(settings::SizedValue {
-                value:
-                    Value::Goal(_)
-                    | Value::Dependency(_)
-                    | Value::Follow(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Ways
-                    | Value::CharterWords(_)
-                    | Value::Classes(_)
-                    | Value::ProjectAreas(_)
-                    | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
-                    | Value::Limits(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_)
-                    | Value::ProjectWords,
-                ..
-            })
-            | None => Route::None,
-        }
-    }
-
-    /// The last good home's classes (temper/docs/design/domain/forge/attention.md, 6).
+    /// The classes from the home in force (temper/docs/design/domain/forge/attention.md, 6).
     #[must_use]
     pub fn project_classes(&self, project: u32) -> temper_protocol_reaches::Classes {
         use temper_engine_domain_ways::work::offers::{Catalog, catalog};
         use temper_protocol_reaches::{Classes, Item, PathSet, Subject};
-        let defaults = match catalog(self.home(project), self.temper_revision(project)) {
+        let defaults = match catalog(self.home(project), self.temper_in_force(project)) {
             Ok(Catalog::Own { ways, .. }) => ways.defaults,
             Ok(Catalog::Stock) => return Classes::stock(),
             Err(_) => return Classes::default(),
@@ -638,11 +662,22 @@ impl Domain {
     }
 
     /// Every rule a merge into a repository of `project` meets: the deployment's,
-    /// then the project's by number, its rule N the every-project rule N while
-    /// the project has no value of its own set (temper/docs/design/protocol/configuration/stock.md).
+    /// then the home's file rules or the project's kind 2 rules by number.
     #[must_use]
     pub fn landing_rules(&self, project: u32) -> Box<[settings::Held]> {
-        held_for_project(&self.held_rules, project)
+        with_file_rules(&self.held_rules, project, self.file_rules(project))
+    }
+
+    fn file_rules(&self, project: u32) -> Option<&[settings::Held]> {
+        Some(self.file_landing_rules(project)?.0)
+    }
+
+    /// The rules the forge holds from the home file and their commit.
+    #[must_use]
+    pub fn file_landing_rules(&self, project: u32) -> Option<(&[settings::Held], skein_forge::api::Commit)> {
+        let rules = self.held_rules.file_projects.get(&project)?;
+        let commit = self.home_landing_revision(project)?.commit?;
+        Some((rules.as_ref(), commit))
     }
 
     #[must_use]
@@ -718,7 +753,7 @@ impl Domain {
     }
 
     fn setting_default(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
-        if kind == 7 || kind == 8 || kind == 10 {
+        if kind == 6 || kind == 7 || kind == 8 || kind == 10 {
             return None;
         }
         match self.scope_default(kind, scope, number) {
@@ -836,6 +871,18 @@ impl Domain {
             | None => 0,
         }
     }
+}
+
+fn with_file_rules(held: &settings::HeldRules, project: u32, file: Option<&[settings::Held]>) -> Box<[settings::Held]> {
+    let Some(file) = file else { return held_for_project(held, project) };
+    let mut result = List::uncapped();
+    for rule in &held.deployment {
+        result.push(rule.clone()).expect("bounded deployment rules");
+    }
+    for rule in file {
+        result.push(rule.clone()).expect("bounded file rules");
+    }
+    result.into_boxed()
 }
 
 fn held_for_project(held: &settings::HeldRules, project: u32) -> Box<[settings::Held]> {

@@ -294,10 +294,10 @@ fn assert_committed_sessions(
 }
 
 #[test]
-fn a_person_reads_a_standing_roles_timer_and_charter_rules_on_team() {
+fn a_person_reads_a_standing_roles_charter_rules_on_team() {
     use jig_client_kit::harness::Settings;
-    use temper_client_domain::pages::team::{self, wakes::Interest};
-    let (front, task) = super::person_task_tools::subscribed_role();
+    use temper_client_domain::pages::team;
+    let (front, task) = super::person_task_tools::parked_role();
     let mut world: Clients =
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
     world.randomness(0, 0, 0);
@@ -310,10 +310,7 @@ fn a_person_reads_a_standing_roles_timer_and_charter_rules_on_team() {
     let rules = card.rules.as_ref().expect("charter read supplies rules");
     assert_eq!(rules.charter, 13);
     assert_eq!(rules.asked.as_ref(), b"You are a standing role.");
-    assert_eq!(card.wakes.len(), 1);
-    assert!(
-        matches!(card.wakes.get(0).unwrap().interest, Interest::Timer { period: Some(period), wakes: true, .. } if period == skein_lib::Duration::from_secs(14_400))
-    );
+    assert!(card.wakes.is_empty(), "the role did not install a subscription");
     world.person(
         owner,
         vec![
@@ -322,9 +319,6 @@ fn a_person_reads_a_standing_roles_timer_and_charter_rules_on_team() {
                 within: fixtures::WITHIN,
             },
             Step::See { find: Find::text(&rules.asked), within: fixtures::WITHIN },
-            Step::See { find: Find::exactly_named(Role::Paragraph, b"Wakes on"), within: fixtures::WITHIN },
-            Step::See { find: Find::exactly_named(Role::Text, b"A timer"), within: fixtures::WITHIN },
-            Step::See { find: Find::exactly_named(Role::Text, b"every 4 hours"), within: fixtures::WITHIN },
             Step::Press { find: Find::exactly_named(Role::Link, b"change by proposal") },
             Step::See { find: Find::exactly_named(Role::Term, b"Asked to"), within: fixtures::WITHIN },
             Step::See { find: Find::exactly_named(Role::Description, &rules.asked), within: fixtures::WITHIN },

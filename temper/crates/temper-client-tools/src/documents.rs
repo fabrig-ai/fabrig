@@ -9,7 +9,7 @@ use crate::{
         table::{
             Argument, Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional,
+            Reach, Tool, flag, positional,
         },
     },
     root::Limits,
@@ -33,6 +33,7 @@ pub const SHOW: Tool = Tool {
     result: b"documents",
     forms: &[&[TASK, flag(b"at", b"COMMIT", Kind::Literal, Optional, VERSION)]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 2,
     notes: b"Reads the settled head when --at is absent. Each file is read at the selected commit.\n",
 };
@@ -47,6 +48,7 @@ pub const VERSIONS: Tool = Tool {
         flag(b"page", b"N", Kind::NumberRange { min: 1, max: 4_294_967_295 }, Optional, b"The page, starting at 1"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 2,
     notes: b"History starts at the task's settled documents head.\n",
 };
@@ -62,6 +64,7 @@ pub const CHANGE: Tool = Tool {
         positional(b"to", b"TO", Kind::Literal, Optional, b"The other version; defaults to the settled head"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 2,
     notes: b"FROM and TO name versions as in documents show --at. The diff is made locally.\n",
 };
@@ -181,7 +184,14 @@ fn send(id: u32, part: u32, read: w::Read, out: &mut Queue<Out>) {
     out.push(Out::Client { event: Event::Read { handle: handle(id, part), read } });
 }
 
-pub(crate) fn told(documents: &mut Documents, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
+pub(crate) fn told(
+    documents: &mut Documents,
+    client: &Client,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn jig::render::Parts,
+) {
     let Told::Page { handle: received, page } = told else { return };
     let id = u32::try_from(received.number >> 32_u32).expect("call number");
     let Some(pending) = documents.calls.get(&id) else { return };
@@ -192,17 +202,19 @@ pub(crate) fn told(documents: &mut Documents, client: &Client, env: &Env<Limits>
     let mut pending = documents.calls.remove(&id).expect("the call receiving its read");
     let printed = match page {
         Readout::Family { family: wire::FORGE, record: Some(record) } => match pending.stage {
-            Stage::Versions { page } => render::versions(record, pending.task, page, pending.called.json, &env.limits),
+            Stage::Versions { page } => {
+                render::versions(record, pending.task, page, pending.called.json, &env.limits, parts)
+            }
             stage @ (Stage::From { .. } | Stage::To { .. } | Stage::Show) => match decode_show(record) {
                 Some(w::DocumentsShown::Version(version)) => match stage {
-                    Stage::Show => render::show(&version, pending.called.json, &env.limits),
+                    Stage::Show => render::show(&version, pending.called.json, &env.limits, parts),
                     Stage::From { to } => {
                         send(id, 2, show(pending.task, to), out);
                         pending.stage = Stage::To { from: Box::new(version) };
                         documents.calls.insert(id, pending);
                         return;
                     }
-                    Stage::To { from } => render::change(&from, &version, pending.called.json, &env.limits),
+                    Stage::To { from } => render::change(&from, &version, pending.called.json, &env.limits, parts),
                     Stage::Versions { .. } => unreachable!("received a version, not history"),
                 },
                 Some(w::DocumentsShown::Refused(why)) => jig::render::failure(&why.words, pending.called.json, 2),
@@ -213,7 +225,7 @@ pub(crate) fn told(documents: &mut Documents, client: &Client, env: &Env<Limits>
             jig::render::failure(b"documents read unavailable", pending.called.json, 1)
         }
         other @ (Readout::Limit | Readout::Jig(_) | Readout::Family { .. } | Readout::NotServed { .. }) => {
-            jig::render::read(other, client, *received, pending.called.json, &env.limits.tools, &crate::root::Parts)
+            jig::render::read(other, client, *received, pending.called.json, &env.limits.tools, parts)
         }
     };
     out.push(Out::Printed { number: pending.called.number, printed });

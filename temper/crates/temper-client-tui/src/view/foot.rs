@@ -264,12 +264,11 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Some(chat) => chat.draft.is_some() || chat.writing,
         None => false,
     };
-    let standing =
-        if rename.is_some() || place.is_some() || signing_in || list.is_some() || !(pane || talking.is_some()) {
-            None
-        } else {
-            lists::reply(root, tui, words, wall)
-        };
+    let standing = if rename.is_some() || place.is_some() || signing_in || list.is_some() {
+        None
+    } else {
+        lists::reply(root, tui, words, wall, pane || talking.is_some())
+    };
     let mut reply = List::uncapped();
     if let Some(standing) = standing {
         for item in &standing.items {

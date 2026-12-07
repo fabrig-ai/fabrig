@@ -1,10 +1,10 @@
-//! Session settings, project reads and immediate edits (client/pages/settings.md, 2).
+//! Session settings and proposal reads (client/pages/settings.md, 2).
 use super::fixtures as f;
 use crate::{
     Address, Domain, Event, Place, Request,
     forge::{
         self,
-        ways::{self, Act, Route},
+        ways::{self, Route},
     },
 };
 use jig_client::{Down, Link, Readable, Readout, Told, Up, Watchable, contract as c};
@@ -124,68 +124,6 @@ fn questions_bytes(route: Route) -> Box<[u8]> {
     };
     w::ProjectQuestions { route }.encode(&w::CEILINGS).unwrap()
 }
-fn value(route: Route) -> Box<[u8]> {
-    value_at(route, None)
-}
-fn value_at(route: Route, revision: Option<u32>) -> Box<[u8]> {
-    wire::setting_answer(&w::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        value: Some(questions_bytes(route)),
-        revision,
-    })
-}
-fn page(root: &mut Domain, read: Token, record: Option<Box<[u8]>>) -> Queue<Request> {
-    up(root, Up::ReadDone { read, result: Readout::Family { family: wire::FORGE, record } })
-}
-fn none() -> Box<[u8]> {
-    none_at(None)
-}
-fn none_at(revision: Option<u32>) -> Box<[u8]> {
-    wire::setting_answer(&w::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        value: None,
-        revision,
-    })
-}
-fn set(root: &mut Domain, route: Route) -> Queue<forge::Request> {
-    let mut out = Queue::uncapped();
-    forge::step(
-        &mut root.forge,
-        &f::env(&f::limits()).with(f::limits().forge),
-        forge::Event::Act { act: forge::Act::Ways(Act::Set { project: f::PROJECT, route }) },
-        &mut out,
-    );
-    out
-}
-fn sent(out: &mut Queue<forge::Request>) -> (jig_client::Key, c::ChangeSettings) {
-    let Some(forge::Request::Send { request, name: None, ask: jig_client::Ask::Jig(ask) }) = out.pop() else {
-        panic!("one settings request")
-    };
-    let c::Ask::ChangeSettings(change) = *ask else { panic!("change settings") };
-    (jig_client::Key { asker: f::FORGE_ASKER, number: request.raw() }, change)
-}
-fn answered(root: &mut Domain, key: jig_client::Key, answer: c::Answer) -> Queue<Request> {
-    let mut out = Queue::uncapped();
-    crate::route::told(
-        root,
-        &f::env(&f::limits()),
-        Told::Answered { key, outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(answer)) },
-        &mut out,
-    );
-    out
-}
-fn stale() -> c::Answer {
-    c::Answer::Refused { refusal: c::Refusal::Stale(c::RefusalStale { newest: NEXT }), at: None }
-}
-
-fn initial_read(f: &mut Fixture) -> Token {
-    let out = go(&mut f.root, Address::Settings { project: f::PROJECT });
-    reads(&out, 6)[0].0
-}
 #[test]
 fn the_watch_is_held_for_the_session_and_home_reads_it() {
     let (mut f, _) = opened();
@@ -280,298 +218,30 @@ fn opening_a_project_or_showing_another_projects_card_reads_no_kind_eight() {
     assert!(reads(&out, 8).is_empty());
 }
 #[test]
-fn kind_six_is_read_on_the_tab_alone() {
+fn how_work_runs_neither_reads_nor_writes_project_questions() {
     let (mut f, out) = opened();
-    assert!(reads(&out, 6).is_empty());
-    for project in [f::PROJECT, OTHER] {
-        let out = go(&mut f.root, Address::Settings { project });
-        let found = reads(&out, 6);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].1, project);
-        page(&mut f.root, found[0].0, Some(value(Route::Up)));
-        assert_eq!(f.root.forge().questions(project), Some(Route::Up));
-        assert!(reads(&go(&mut f.root, Address::Repositories { project }), 6).is_empty());
-        assert!(reads(&go(&mut f.root, Address::Settings { project }), 6).is_empty(), "the tab keeps its read");
-    }
-}
-#[test]
-fn no_value_is_the_stock() {
-    let mut f = fixture();
-
-    let out = go(&mut f.root, Address::Settings { project: f::PROJECT });
-    page(&mut f.root, reads(&out, 6)[0].0, Some(none()));
-    assert_eq!(f.root.forge().questions(f::PROJECT), Some(Route::None));
-}
-#[test]
-fn a_refused_read_hides_and_a_malformed_value_too() {
-    let malformed = wire::setting_answer(&w::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        revision: None,
-        value: Some(b"bad".as_slice().into()),
-    });
-    for result in [
-        Readout::Limit,
-        Readout::NotServed { family: Some(wire::FORGE) },
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)),
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
-        Readout::Family { family: wire::FORGE, record: None },
-        Readout::Family { family: wire::FORGE, record: Some(malformed) },
+    let tab = Address::Settings { project: f::PROJECT };
+    for out in [
+        out,
+        go(&mut f.root, tab),
+        document(&mut f, NEWEST, &[]),
+        document(&mut f, NEXT, &[(6, f::PROJECT, Some(NEXT), c::SettingFollows::Change)]),
+        event(&mut f.root, Event::Client { event: jig_client::Event::Stored }),
+        go(&mut f.root, Address::Repositories { project: f::PROJECT }),
     ] {
-        let mut f = fixture();
-        let read = initial_read(&mut f);
-        up(&mut f.root, Up::ReadDone { read, result: result.clone() });
-        assert_eq!(f.root.forge().questions(f::PROJECT), None, "{result:?}");
-    }
-}
-#[test]
-fn a_line_reads_again_only_for_a_newer_revision_or_a_reset() {
-    let kind = 6;
-    for line_first in [false, true] {
-        for (read_revision, last, count) in [
-            (Some(4), Some(4), 0),
-            (Some(4), Some(3), 0),
-            (Some(4), Some(5), 1),
-            (Some(4), None, 1),
-            (None, None, 0),
-            (None, Some(4), 1),
-        ] {
-            let (mut f, _) = opened();
-            let read = initial_read(&mut f);
-            let lines = [(kind, f::PROJECT, last, c::SettingFollows::Change)];
-            let out = if line_first {
-                assert!(reads(&document(&mut f, NEXT, &lines), kind).is_empty(), "read pending");
-                page(&mut f.root, read, Some(none_at(read_revision)))
-            } else {
-                assert!(reads(&page(&mut f.root, read, Some(none_at(read_revision))), kind).is_empty());
-                document(&mut f, NEXT, &lines)
-            };
-            let found = reads(&out, kind);
-            assert_eq!(
-                found.len(),
-                count,
-                "kind {kind}, line first {line_first}, read {read_revision:?}, line {last:?}"
-            );
-            if let Some((read, _)) = found.first() {
-                assert!(reads(&page(&mut f.root, *read, Some(none_at(last))), kind).is_empty());
-            }
-            assert!(reads(&document(&mut f, NEXT, &lines), kind).is_empty(), "unchanged line");
-        }
-    }
-}
-#[test]
-fn a_follows_only_change_does_not_read_again() {
-    let (mut f, _) = opened();
-    let read = initial_read(&mut f);
-    assert!(reads(&page(&mut f.root, read, Some(value_at(Route::Up, Some(4)))), 6).is_empty());
-    for follows in [c::SettingFollows::Change, c::SettingFollows::Default] {
-        assert!(reads(&document(&mut f, NEXT, &[(6, f::PROJECT, Some(4), follows)]), 6).is_empty());
-    }
-    assert_eq!(f.root.forge().questions(f::PROJECT), Some(Route::Up));
-    let found = reads(&document(&mut f, NEXT, &[]), 6);
-    assert_eq!(found.len(), 1, "a missing line resets to the stock");
-    assert!(reads(&page(&mut f.root, found[0].0, Some(none())), 6).is_empty());
-}
-#[test]
-fn a_default_answer_consumes_the_line_its_read_was_asked_for() {
-    let (mut f, _) = opened();
-    let read = initial_read(&mut f);
-    document(&mut f, NEXT, &[(6, f::PROJECT, Some(4), c::SettingFollows::Change)]);
-    let found = reads(&page(&mut f.root, read, Some(none())), 6);
-    assert_eq!(found.len(), 1, "the line arrived while the first read was pending");
-    assert!(reads(&page(&mut f.root, found[0].0, Some(none())), 6).is_empty(), "one read for that line");
-    assert!(reads(&document(&mut f, NEXT, &[(6, f::PROJECT, None, c::SettingFollows::Default)]), 6).is_empty());
-    assert_eq!(reads(&document(&mut f, NEXT, &[(6, f::PROJECT, Some(5), c::SettingFollows::Change)]), 6).len(), 1);
-}
-#[test]
-fn one_read_at_a_time() {
-    let kind = 6;
-    let asked = Route::Up;
-    let mut f = fixture();
-    let read = initial_read(&mut f);
-    for last in [NEWEST, NEXT] {
-        assert!(
-            reads(&document(&mut f, last, &[(kind, f::PROJECT, Some(last), c::SettingFollows::Change)]), kind)
-                .is_empty()
-        );
-    }
-    let out = page(&mut f.root, read, Some(none()));
-    let found = reads(&out, kind);
-    assert_eq!(found.len(), 1, "one follow-up for all changes");
-    assert!(reads(&page(&mut f.root, found[0].0, Some(value_at(asked, Some(NEXT)))), kind).is_empty());
-    assert_eq!(f.root.forge().questions(f::PROJECT), Some(asked));
-    let mut f = fixture();
-    let read = initial_read(&mut f);
-    assert!(reads(&go(&mut f.root, Address::Settings { project: OTHER }), kind).is_empty());
-    let out = page(&mut f.root, read, Some(value(asked)));
-    assert_eq!(f.root.forge().questions(f::PROJECT), None, "the old project's late answer is dropped");
-    let found = reads(&out, kind);
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].1, OTHER);
-}
-#[test]
-fn the_link_back_reads_again() {
-    for (address, six) in
-        [(Address::Repositories { project: f::PROJECT }, 0), (Address::Settings { project: f::PROJECT }, 1)]
-    {
-        let mut f = fixture();
-        let out = go(&mut f.root, address);
+        assert!(reads(&out, 6).is_empty(), "the retired select does not read kind 6");
         for request in &out {
             if let Request::Unlinked {
                 request:
-                    jig_client::UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
+                    jig_client::UnlinkedRequest::Down { down: Down::Send { request: jig_client::Ask::Jig(ask), .. } },
             } = request
-                && let w::Read::View(_) = &wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
+                && let c::Ask::ChangeSettings(_) = ask.as_ref()
             {
-                page(&mut f.root, *read, None);
+                panic!("the page sent ChangeSettings");
             }
         }
-
-        for (read, _) in &*reads(&out, 6) {
-            page(&mut f.root, *read, Some(none()));
-        }
-        for request in &out {
-            if let Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
-            } = request
-                && let w::Read::View(_) = &wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
-            {
-                page(&mut f.root, *read, None);
-            }
-        }
-        let mut out = Queue::uncapped();
-        for link in [Link::Offline, Link::Live] {
-            crate::route::told(&mut f.root, &f::env(&f::limits()), Told::Link { link }, &mut out);
-        }
-        crate::route::ways_progress(&mut f.root, &f::env(&f::limits()), &mut out);
-        assert!(reads(&out, 8).is_empty());
-        assert_eq!(reads(&out, 6).len(), six);
     }
-}
-#[test]
-fn a_set_sends_one_change_of_one_item_against_the_newest() {
-    for asked in [Route::Up, Route::None] {
-        let mut f = fixture();
-        let mut out = set(&mut f.root, asked);
-        let (_, change) = sent(&mut out);
-        assert!(out.is_empty());
-        assert_eq!(change.against, NEWEST);
-        assert_eq!(change.running, c::Running::Stays);
-        assert_eq!(change.items.len(), 1);
-        let item = change.items.get(0).unwrap();
-        assert_eq!(item.setting, c::Setting::Application { kind: 6, scope: f::PROJECT, number: 1 });
-        let c::SettingEdit::Set(c::SettingSet { value: c::SettingValue::Application(bytes) }) = &item.edit else {
-            panic!("set application")
-        };
-        let envelope = wire::decode_setting_answer(&value(asked), &w::CEILINGS).unwrap();
-        assert_eq!(Some(bytes), envelope.value.as_ref());
-    }
-}
-#[test]
-fn a_second_set_of_a_control_sends_nothing_while_one_is_out() {
-    for asked in [Route::Up, Route::None] {
-        let mut f = fixture();
-        set(&mut f.root, asked);
-        assert!(set(&mut f.root, asked).is_empty());
-        assert_eq!(f.root.forge().ways_asked(), Some(asked));
-    }
-}
-#[test]
-fn a_stale_refusal_is_sent_once_more_against_its_newest() {
-    let asked = Route::Up;
-    let mut f = fixture();
-    let (key, _) = sent(&mut set(&mut f.root, asked));
-    let mut child = Queue::uncapped();
-    assert!(ways::told(
-        &mut f.root.forge,
-        skein_lib::Time::ZERO,
-        &f.root.client,
-        &Told::Answered { key, outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(stale())) },
-        f::limits().forge,
-        &mut child
-    ));
-    let (next, change) = sent(&mut child);
-    assert_eq!(change.against, NEXT);
-    assert_ne!(key, next);
-    assert_eq!(f.root.forge().ways_refused(), None);
-    assert_eq!(f.root.forge().ways_asked(), Some(asked));
-}
-#[test]
-fn a_second_stale_is_said() {
-    let asked = Route::Up;
-    let mut f = fixture();
-    let (key, _) = sent(&mut set(&mut f.root, asked));
-    let mut child = Queue::uncapped();
-    ways::told(
-        &mut f.root.forge,
-        skein_lib::Time::ZERO,
-        &f.root.client,
-        &Told::Answered { key, outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(stale())) },
-        f::limits().forge,
-        &mut child,
-    );
-    let (key, _) = sent(&mut child);
-    assert!(answered(&mut f.root, key, stale()).is_empty());
-    assert_eq!(f.root.forge().ways_asked(), None);
-    assert_eq!(f.root.forge().ways_refused(), Some(&c::Refusal::Stale(c::RefusalStale { newest: NEXT })));
-}
-#[test]
-fn a_refusal_is_kept_until_the_next_act() {
-    let asked = Route::Up;
-    let mut f = fixture();
-    let read = initial_read(&mut f);
-    let (key, _) = sent(&mut set(&mut f.root, asked));
-    answered(
-        &mut f.root,
-        key,
-        c::Answer::Refused { refusal: c::Refusal::Role { held: Some(c::HeldRole::Member) }, at: None },
-    );
-    let refusal = c::Refusal::Role { held: Some(c::HeldRole::Member) };
-    assert_eq!(f.root.forge().ways_refused(), Some(&refusal));
-    page(&mut f.root, read, Some(none()));
-    assert_eq!(f.root.forge().ways_refused(), Some(&refusal));
-    set(&mut f.root, asked);
-    assert_eq!(f.root.forge().ways_refused(), None);
-}
-#[test]
-fn an_answer_holds_the_value_asked() {
-    let kind = 6;
-    let asked = Route::Up;
-    let stock = Route::None;
-    let mut f = fixture();
-    let read = initial_read(&mut f);
-    page(&mut f.root, read, Some(none()));
-    let (key, _) = sent(&mut set(&mut f.root, asked));
-    let out = answered(
-        &mut f.root,
-        key,
-        c::Answer::Done(c::Outcome::SettingsChanged(c::OutcomeSettingsChanged { revision: NEXT })),
-    );
-    assert_eq!(f.root.forge().questions(f::PROJECT), Some(asked));
-    assert_eq!(f.root.forge().ways_asked(), None);
-    let found = reads(&out, kind);
-    assert_eq!(found.len(), 1);
-    page(&mut f.root, found[0].0, Some(none()));
-    assert_eq!(f.root.forge().questions(f::PROJECT), Some(stock));
-}
-#[test]
-fn a_read_started_before_the_set_cannot_replace_its_answer() {
-    let kind = 6;
-    let asked = Route::Up;
-    let mut f = fixture();
-    let prior = initial_read(&mut f);
-    let (key, _) = sent(&mut set(&mut f.root, asked));
-    let out = answered(
-        &mut f.root,
-        key,
-        c::Answer::Done(c::Outcome::SettingsChanged(c::OutcomeSettingsChanged { revision: NEXT })),
-    );
-    assert!(reads(&out, kind).is_empty(), "the prior read still owns the kind");
-    let out = page(&mut f.root, prior, Some(none()));
-    assert_eq!(f.root.forge().questions(f::PROJECT), Some(asked), "a prior read cannot undo the accepted setting");
-    assert_eq!(reads(&out, kind).len(), 1, "the answer starts one fresh read");
+    assert_eq!(f.root.forge().settings_newest(), Some(NEXT), "the session still hears revisions");
 }
 
 const PROPOSAL: u64 = 91;
@@ -667,7 +337,7 @@ fn proposed_page(kind: u32, value: Box<[u8]>) -> Readout {
 }
 fn proposal_told(root: &mut Domain, told: Told) {
     let mut out = Queue::uncapped();
-    ways::told(&mut root.forge, skein_lib::Time::ZERO, &root.client, &told, f::limits().forge, &mut out);
+    ways::told(&mut root.forge, &root.client, &told, f::limits().forge, &mut out);
 }
 #[test]
 #[expect(
@@ -785,66 +455,4 @@ fn proposal_reads_keep_owned_approval_and_refusals() {
         assert_eq!(f.root.forge().owned_approval(PROPOSAL), owned);
         assert!(proposal_read_kind(&mut f.root, PROPOSAL, kind).is_empty(), "read once, including a refusal");
     }
-}
-
-#[test]
-fn a_transient_settings_read_backs_off_and_recovers_without_a_revision_change() {
-    use skein_lib::{Duration, Time};
-    let kind = 6;
-    for failure in [
-        Readout::Limit,
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)),
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Unreachable)),
-        Readout::Jig(c::ReadResult::None(c::ReadNone::SignedOut)),
-    ] {
-        let mut f = fixture();
-        let mut read = initial_read(&mut f);
-        let limits = f::limits();
-        let mut env = f::env(&limits);
-        for seconds in [1, 2, 4, 8, 16, 30, 30] {
-            let mut out = Queue::uncapped();
-            crate::step(
-                &mut f.root,
-                &env,
-                Event::Client { event: jig_client::Event::Up { up: Up::ReadDone { read, result: failure.clone() } } },
-                &mut out,
-            );
-            assert!(reads(&out, kind).is_empty(), "no immediate retry loop");
-            let due = env.now.saturating_add(Duration::from_secs(seconds));
-            assert_eq!(forge::next_deadline(f.root.forge()), Some(due), "retry must wake the shell");
-            crate::fire(&mut f.root, &env, &mut out);
-            assert!(reads(&out, kind).is_empty(), "wait until due");
-            env.now = due;
-            crate::fire(&mut f.root, &env, &mut out);
-            let retry = reads(&out, kind);
-            assert_eq!(retry.len(), 1, "one retry of the missing setting");
-            read = retry[0].0;
-        }
-        let asked = Route::None;
-        let mut out = Queue::uncapped();
-        crate::step(
-            &mut f.root,
-            &env,
-            Event::Client {
-                event: jig_client::Event::Up {
-                    up: Up::ReadDone { read, result: Readout::Family { family: wire::FORGE, record: Some(none()) } },
-                },
-            },
-            &mut out,
-        );
-        assert_eq!(forge::next_deadline(f.root.forge()), None);
-        assert!(reads(&out, kind).is_empty());
-        assert_eq!(f.root.forge().questions(f::PROJECT), Some(asked));
-        assert!(!set(&mut f.root, asked).is_empty(), "the recovered control can send its change");
-        assert!(env.now > Time::ZERO);
-    }
-}
-#[test]
-fn leaving_the_settings_scope_cancels_its_read_retry() {
-    let mut f = fixture();
-    let read = initial_read(&mut f);
-    up(&mut f.root, Up::ReadDone { read, result: Readout::Limit });
-    assert!(forge::next_deadline(f.root.forge()).is_some());
-    go(&mut f.root, Address::Home { project: f::PROJECT });
-    assert_eq!(forge::next_deadline(f.root.forge()), None);
 }

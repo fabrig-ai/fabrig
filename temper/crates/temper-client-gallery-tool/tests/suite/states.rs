@@ -58,7 +58,11 @@ fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
             );
             let inbox = root.pages().inbox().unwrap_or_else(|| panic!("{}: needs link inbox", sample.name));
             assert!(
-                root.pages().needs().needs(inbox, root.forge().approvals()).iter().any(|need| need.object() == object),
+                root.pages()
+                    .needs()
+                    .needs(inbox, root.forge().approvals())
+                    .iter()
+                    .any(|need| need.object() == Some(object)),
                 "{}: needs link object {object:?}",
                 sample.name
             );
@@ -1096,7 +1100,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Text { text: "Its gates and tiers come from .temper/ci.toml at b61485dad64b." },
             Part::Named { role: Role::Paragraph, name: "cowsql/vsr-rs" },
             Part::Text { text: "Its gates and tiers come from its settings." },
-            Part::Text { text: "9c04d7e1a2b3 waits for the next start." },
+            Part::Text { text: "9c04d7e1a2b3 isn't taken: it doesn't read under this start's limits." },
         ],
     },
     Holds {
@@ -1143,7 +1147,6 @@ static HOLDS: [Holds; samples::N] = [
             HOW_REACHES_NOTE,
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
-            Part::Named { role: Role::Select, name: "Questions a goal can answer from its plan" },
             Part::SelectedOption { select: "Your dial", option: "As set" },
             Part::Absent { role: Role::Select, name: "Away until" },
         ],
@@ -1162,7 +1165,6 @@ static HOLDS: [Holds; samples::N] = [
             HOW_REACHES_NOTE,
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
-            Part::Named { role: Role::Select, name: "Questions a goal can answer from its plan" },
             Part::SelectedOption { select: "Your dial", option: "As set" },
             Part::Absent { role: Role::Select, name: "Away until" },
             Part::Pressed { name: "Night mode" },
@@ -1175,7 +1177,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Catalogue { picked: "Draft first, with the protocol core asking you", own: true },
             Part::RailStop { name: "you (if protocol core)", actor: temper_client_protocol_wire::v1::Actor::Person },
             Part::Named { role: Role::Heading { level: 2 }, name: "Rules by path" },
-            Part::Destination { name: "+ A rule", href: "/vsr/ask" },
+            Part::Destination { name: "+ A rule", href: "/chats/new" },
             Part::Absent { role: Role::ColumnHeader, name: "Review" },
             HOW_RULES_TABLE,
             HOW_RULES_NOTE,
@@ -1216,7 +1218,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::RailStop { name: "review", actor: temper_client_protocol_wire::v1::Actor::Agent },
             Part::RailStop { name: "one of you", actor: temper_client_protocol_wire::v1::Actor::Person },
             Part::Named { role: Role::Heading { level: 2 }, name: "Rules by path" },
-            Part::Destination { name: "+ A rule", href: "/shop/ask" },
+            Part::Destination { name: "+ A rule", href: "/chats/new" },
             HOW_TEAM_TABLE,
             HOW_RULES_NOTE,
             Part::StyleCount { style: temper_client_view::look::HOW_WHO_PERSON, count: 4 },
@@ -5005,7 +5007,7 @@ fn no_state_reads_of_zero(sample: &Sample, view: &temper_client_view::View) {
 fn ask_question_card(nodes: &[skein_ui::Node]) -> bool {
     let [button, icon, label, caption] = nodes else { return false };
     button.role == Role::Button
-        && look::ASK_BUTTON_LABELS.iter().any(|style| button.styles.as_slice().contains(style))
+        && look::BUTTON_LABELS.iter().any(|style| button.styles.as_slice().contains(style))
         && [(icon, look::ASK_ICON), (label, look::ASK_Q), (caption, look::ASK_D)]
             .iter()
             .all(|(node, style)| node.role == Role::Text && node.styles.as_slice() == [*style])

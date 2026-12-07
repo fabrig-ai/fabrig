@@ -306,10 +306,12 @@ client removes no account and closes no chat of its own.
 - **Started when chosen** (`../../protocol/setup/playground.md`). "Try the
   playground", the welcome's, sends `StartPlayground` while the
   playground is offered (`../pages/welcome.md`, 1) and none is read, one start
-  at a time, held by the forge's side across pages. `NewChat` can show
-  the waiting or failed start and its retry (`../pages/welcome.md`, 2).
-  On arrival (the read says running and the project is in `me`), the
-  client that chose the start opens the project's Home. Merely reading
+  at a time, held by the forge's side across pages. The welcome's
+  Welcome step shows the waiting or failed start and its retry on its
+  card, a start chosen elsewhere opening that step first
+  (`../pages/welcome.md`, 1 and 2). On arrival (the read says running
+  and the project is in `me`), the client that chose the start opens
+  the project's Home. Merely reading
   an already running playground does not redirect an open page.
   Answered running, or unknown, the side reads the playground again. It sends no start of its own
   beyond the person's: a start a restart cut short is the engine's to
@@ -317,12 +319,13 @@ client removes no account and closes no chat of its own.
 - **Reset by "Set up temper" or "Start over"** (`../pages/welcome.md`, 2).
   Set up temper sends `EndPlayground` while a playground is read and
   no reset is under way. Start over takes the same reset, then sends
-  one fresh `StartPlayground` rather than opening Forge. The self-contained
+  one fresh `StartPlayground` and opens the welcome's Welcome step,
+  whose card shows it, rather than opening Forge. The self-contained
   browser playground instead starts a fresh worker with the same story
   and chooses Try the playground after sign-in (`../../playground.md`, 6).
   From an end's sending, the side holds the playground as leaving;
   once the read
-  answers resetting, `NewChat` shows no playground's start.
+  answers resetting, no page shows a start of it.
   Answered reset, or its read answering none while it is leaving,
   the side drops the playground. Unless starting over, it opens the
   welcome's Forge step, `Welcome { Forge }` (`/welcome?at=forge`): the
@@ -356,10 +359,10 @@ client removes no account and closes no chat of its own.
   batch (`../pages/work.md`, 1, *Its budget*).
 - **What shows:** the web tag and guide in the playground's project
   and the noninteractive leaving tag during its reset (`../view.md`, 1,
-  `../pages/welcome.md`, 2); the playground's start,
-  on `NewChat`, while a playground is read that is not resetting
-  and the person is in its project, or in none while its project is
-  not made yet (`../pages/README.md`); the context line, on the playground's start and on a
+  `../pages/welcome.md`, 2); the playground's start, on the welcome's
+  card, while this client's start is out, its read answers starting or
+  it runs before Home opens, and its failure (`../pages/welcome.md`,
+  2); the context line, on `NewChat` and on a
   chat's page in its project, while it runs; on the Forges page its
   forge, and on the accounts page its account, each in a section of
   its own, neither page offering anything to add (`../pages/README.md`; `deployment.md`

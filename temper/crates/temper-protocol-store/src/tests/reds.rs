@@ -209,6 +209,13 @@ fn red_passes_have_golden_keys_and_bytes_and_admit_only_bounded_matching_keys() 
 pub(super) fn finding() -> d::Finding {
     d::Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         escalation: None,
         holding: None,
         project: 1,
@@ -232,6 +239,17 @@ pub(super) fn finding() -> d::Finding {
         cleared: None,
     }
 }
+#[test]
+fn an_unclaimed_finding_keeps_its_return_reason_without_a_hander() {
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let stored = d::Stored::Finding(d::Finding {
+        kind: d::FindingKind::Qa,
+        why: Some(b"routed after goal 41's landing".as_slice().into()),
+        ..finding()
+    });
+    assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+}
+
 #[test]
 fn returned_red_findings_keep_their_why_without_a_hander() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
@@ -313,7 +331,8 @@ fn finding_options_have_golden_bytes_validate_signatures_and_charge_their_owned_
         } else {
             b"\0\0"
         };
-        let golden = skein_lib::bytes::concat(&[b"\0\x19\x25", &finding_prefix(), options, b"\0\0\0\0\0\0"]);
+        let golden =
+            skein_lib::bytes::concat(&[b"\0\x19\x25", &finding_prefix(), options, b"\0\0\0\0\0\0", b"\0\0\0\0\0\0\0"]);
         let stored = d::Stored::Finding(row.clone());
         assert_eq!(records::encode(&stored), golden);
         assert_eq!(records::decode(&golden, &bounds), Ok(stored));

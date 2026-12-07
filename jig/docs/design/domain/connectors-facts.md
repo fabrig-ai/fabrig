@@ -38,9 +38,11 @@
 - **A topic is a subject a connector names:** a service's alerts, its
   health, an environment's state, the landings on a branch.
 - **Subscribers are tasks,** by number, and their number per topic is
-  bounded. A task subscribes through its tool, through its creator, or
-  through the core (a goal's topics, 1.4).
-- **Offered to agents.** A connector says which kinds of its topics an
+  bounded. A task is subscribed through its creator, through the
+  application for a topic it owes the task, or through the core (a
+  goal's topics, 1.4); no agent subscribes itself (`model.md`, 12).
+- **Offered to agents** of an earlier build, whose runs were declared
+  `subscribe`, until they end. A connector says which kinds of its topics an
   agent may subscribe to with `subscribe` (engine/executors-tools.md, 1), each with
   what a call names it by, as it offers kinds of effect (`connectors-effects.md`, 1.5); asked,
   it names the resources a topic concerns, which a read grant of the

@@ -93,8 +93,9 @@ runs reached by the switcher's menu as on any phone page (*On a phone,*
 below). Both shells draw the
 rail so, the terminal reading its entries as the browser does. The view asks
 `temper_client_domain::pages::home::beginning(root, project, wall)`, true on
-those two addresses while `facts(..).to_begin()` holds; every other page draws
-every row.
+those two addresses while `facts(..).to_begin()` holds. While a step is
+unknown, including when its ways watch is unavailable, the rail and tab bar
+keep their ordinary parts. Every other page keeps its ordinary parts too.
 
 **The rail's parts** (`../draft/surfaces.md`, section 12): what the rail and
 the tab bar show is one pure function of the domain's,
