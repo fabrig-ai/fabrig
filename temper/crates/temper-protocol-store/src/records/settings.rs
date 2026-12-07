@@ -122,6 +122,9 @@ fn encode_value(value: &d::Value) -> w::SettingValue {
             w::SettingValue::Agents(crate::generated::store::agent_figures_to_record(value))
         }
         d::Value::Welcome(value) => w::SettingValue::Welcome(crate::generated::store::welcome_to_record(value)),
+        d::Value::StatusAgent(value) => {
+            w::SettingValue::StatusAgent(crate::generated::store::status_agent_to_record(value))
+        }
         d::Value::ProjectAreas(value) => {
             w::SettingValue::Areas(crate::generated::store::project_areas_to_record(value).expect(FITS))
         }
@@ -156,6 +159,9 @@ fn decode_value(value: w::SettingValue, bounds: &Bounds) -> Result<d::Value, Und
             d::Value::AgentFigures(crate::generated::store::agent_figures_to_domain(value))
         }
         w::SettingValue::Welcome(value) => d::Value::Welcome(crate::generated::store::welcome_to_domain(value)),
+        w::SettingValue::StatusAgent(value) => {
+            d::Value::StatusAgent(crate::generated::store::status_agent_to_domain(value))
+        }
         w::SettingValue::Areas(value) => {
             d::Value::ProjectAreas(crate::generated::store::project_areas_to_domain(value))
         }

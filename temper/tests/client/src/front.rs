@@ -1655,7 +1655,7 @@ impl Joint {
     fn change_landing(
         seed: u64,
         limits: &client::Limits,
-        session: Option<Duration>,
+        status_session: Option<Duration>,
         mode: LandingMode,
         approval: bool,
         changes: Option<u32>,
@@ -1695,7 +1695,7 @@ impl Joint {
             if let Some(changes) = changes {
                 limits.forge.changes = changes;
             }
-            if let Some(session) = session {
+            if let Some(session) = status_session {
                 limits.people.sign_in_lifetime = session;
             }
             let connector = config.core.connectors[0];
@@ -1918,6 +1918,9 @@ impl Joint {
             assert_eq!(out.pop(), Some(a::PolicyFact::Added { project: 1 }));
             config.core.seed_projects[0].policy.policy = domain.policy(1).expect("configured seed policy").clone();
             config.core.defaults.rules = domain.rules().clone();
+            if status_session.is_some() {
+                fixtures::declare_status_agent(&mut config, &limits);
+            }
             (config, limits)
         });
         if settings {

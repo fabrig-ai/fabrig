@@ -739,6 +739,7 @@ fn temper_list(
         settings::Value::AgentFigures(_)
         | settings::Value::Landing
         | settings::Value::Gates
+        | settings::Value::StatusAgent(_)
         | settings::Value::Welcome(_)
         | settings::Value::Rule(_)
         | settings::Value::Charter(_)

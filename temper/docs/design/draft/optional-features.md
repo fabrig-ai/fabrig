@@ -32,8 +32,8 @@ variable (possibly with a backdoor for just tests …)".
   draws no brief while off.
 - **The Config row** (5) reads the setting itself and changes it with
   jig's `ChangeSettings`, as How work runs' controls do.
-- **The playground** (6) lays its project with the switch on, so its
-  laid brief still shows.
+- **The playground** (6) keeps the switch's default: it lays no value,
+  so its project is off and its Home shows the Dashboard alone.
 - **The two pages** (7) are hidden by a switch the client's root holds,
   off in every build. Tests and the gallery turn it on with one method,
   and a boundary test checks who calls it. The engine's side of both
@@ -90,7 +90,7 @@ A temper settings kind (`../protocol/configuration/settings-kinds.md`,
 
 ## 3. The engine
 
-The status agent's decisions (`../domain/forge/attention.md`, 3) take
+The status agent's decisions (`../domain/forge/status-agent.md`, 1) take
 the switch first, read by the forge itself as `welcome()` reads kind 20
 (`Domain::setting(23, project, 1)`):
 
@@ -103,7 +103,7 @@ the switch first, read by the forge itself as `welcome()` reads kind 20
   is saved false. Everything else a look does stays as it is today: the
   sitting, `previous`, `seen`, `latest` and the read mark move as
   before, and the subject `status` is marked.
-- **The status document** (`../client/forge/records.md`, 11): the
+- **The status document** (`../client/forge/records-status.md`, 1): the
   client wire's `ProjectStatus` ends with `status_agent: bool = false`,
   the project's switch as the forge holds it when it makes the view
   (`status_view`). While off, the view's `brief_deferred` is false and
@@ -154,7 +154,7 @@ While a project's `status` delivery says `status_agent` false:
   1) joins the briefs only of projects whose `status` says the switch is
   on. With none, its lede and byline take the forms they take with no
   brief.
-- **The TUI's Status tab** (`../client/tui/pages/launchpad.md`, 3)
+- **The TUI's Status tab** (`../client/tui/pages/status.md`, 1)
   draws its headline, Your work in flight and Ended as today, but no
   brief part: no points, byline, writing line, or deferred or unpaid
   line. "Reading PROJECT's brief…" stays as the line before the first
@@ -215,13 +215,16 @@ A fourth row of the TUI's Config tab (`../client/tui/pages/config.md`,
 
 ## 6. The playground
 
-The playground lays its project with kind 23 set to on. It goes in the
-same laid settings revision as the project's triager setting, kind 15,
-when the seed has a Triager, and alone when it doesn't, with matching
-rows in jig's settings and the forge's in the same commit
-(`../protocol/setup/playground-laying.md`, 3.3, *The standing Triager*
-and *Home's brief*). Its laid brief then shows on its first Home as
-today.
+The playground keeps the status agent's default, off (the user,
+2026-12-07, later that day, replacing the laid switch this section
+first held). Its laying writes no kind 23 value, so its project reads
+off as any project that never turned it on does, and its Home shows the
+Dashboard alone: no brief, no Brief/Dashboard switch, no Refresh (4).
+Its laid brief stays laid, unshown while off
+(`../protocol/setup/playground-laying.md`, 3.3, *Home's brief*), and
+shows if an owner turns the switch on. This leaves the brief on the
+arrival's Home in `lived-in-playground.md`, 2.1 and 4, unshown; a later
+draft redesigns the arrival on the Dashboard-only Home.
 
 ## 7. The two hidden pages
 
@@ -323,9 +326,10 @@ No code.
    notices for an answer and a refusal, and both while `/project` moves;
    and To begin unchanged by kind 23. Goldens at 80x24, light and dark,
    for the row on and off.
-5. **The playground** (6): the laying test sees kind 23 on, with and
-   without a Triager in the seed, and the restart and arrival story sees
-   the laid brief drawn.
+5. **The playground** (6): the laid world reads kind 23 off, its status
+   document saying `status_agent` false, and the arrival's stories, in
+   the engine's world and the browser's, see Home on the Dashboard with
+   no brief and no switch.
 6. **The two pages** (7): with each flag off, the menu and the phone's
    row leave out its item, and its address opens the root page by every
    way in, with no read or watch of the page's; with it on, the existing
@@ -340,7 +344,7 @@ No code.
 ## 10. What doesn't change
 
 The status agent's run, words, funding and kept briefs
-(`../domain/forge/attention.md`, 3) while the switch is on; the dial
+(`../domain/forge/status-agent.md`, 1) while the switch is on; the dial
 and Decided for you; standing roles; the Remembered and Told pages'
 own design, and the engine's side of both; and the TUI's Thinking,
 Theme and Your dial rows.

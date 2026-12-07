@@ -64,6 +64,11 @@ pub fn item(kind: u32, scope: u32, number: u32, value: &settings::Value) -> s::I
 }
 
 #[must_use]
+pub fn status_agent_on(project: u32) -> s::Item {
+    item(23, project, 1, &settings::Value::StatusAgent(settings::StatusAgent { on: true }))
+}
+
+#[must_use]
 pub fn decoded(items: &[s::Item]) -> Box<[engine::KindValue]> {
     items
         .iter()

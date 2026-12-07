@@ -213,6 +213,9 @@ fn adopted(mut row: w::ForgeRow, project: u32, name: &[u8]) -> w::ForgeRow {
         .unwrap();
     row
 }
+pub(super) fn adopted_repository(root: &mut Domain, watch: Token, project: u32) {
+    rows(root, watch, Box::new([adopted(row(FORGE), project, b"hello")]));
+}
 fn rows(root: &mut Domain, watch: Token, parts: Box<[w::ForgeRow]>) {
     let mut forges = List::with_capacity(wire::FORGES);
     for row in parts {
@@ -369,7 +372,7 @@ fn returning_from_a_full_piece_opens_home_after_its_watches_close() {
     admit_watches(&mut f, &opening);
     answer_project_members(&mut f.root, &opening);
     ready(&mut f);
-    rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
+    adopted_repository(&mut f.root, f.forges, f::PROJECT);
     live_chats(&mut f, chat_rows(), false);
     ways(&mut f, true);
     let status = crate::tests::fixtures::status::document(0, 0, None);
@@ -534,7 +537,7 @@ fn an_ended_ways_watch_leaves_home_on_dashboard_and_opens_again() {
     for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded, c::WatchEnd::NotServed, c::WatchEnd::Unknown] {
         let mut f = fixture_with_me(asking_me());
         ready(&mut f);
-        rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
+        adopted_repository(&mut f.root, f.forges, f::PROJECT);
         live_chats(&mut f, chat_rows(), false);
         ways(&mut f, true);
         status_document(&mut f, &crate::tests::fixtures::status::document(0, 0, None));
@@ -1210,7 +1213,7 @@ fn to_begin_waits_for_every_fact() {
             dismissal_rows(&mut f, &[f::PROJECT]);
         }
         if repository_in {
-            rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
+            adopted_repository(&mut f.root, f.forges, f::PROJECT);
         }
         if changed {
             ways(&mut f, true);
@@ -1695,7 +1698,7 @@ fn a_last_step_sends_the_look() {
     let mut f = fixture();
     let serial = f.root.pages().serial;
     ready(&mut f);
-    rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
+    adopted_repository(&mut f.root, f.forges, f::PROJECT);
     deliver(
         &mut f.root,
         f.live,
@@ -3673,6 +3676,59 @@ fn home_mode_is_taken_on_the_first_status_of_each_entry() {
     }
 }
 
+fn refresh_status() -> w::ProjectStatus {
+    let mut status = f::status::document(6, 3, Some(5));
+    status.previous = Some(100);
+    status.brief.as_mut().unwrap().at = 120;
+    status
+}
+
+#[test]
+fn a_status_agent_off_delivery_takes_dashboard_for_the_entry() {
+    use home::{
+        Act::Choose,
+        Mode::{Brief, Dashboard},
+        Status,
+    };
+    let facts = |f: &Fixture| home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+    let mut status = refresh_status();
+    status.status_agent = false;
+    let mut f = fixture();
+    assert_eq!(facts(&f).mode, Brief);
+    status_document(&mut f, &status);
+    one_look(&settle_skipped(&mut f));
+    assert_eq!(facts(&f).mode, Dashboard, "off overrides an unread brief");
+    assert!(facts(&f).brief().is_none());
+
+    let mut f = enter_skipped();
+    status.status_agent = true;
+    status.read = Some(150);
+    status_document(&mut f, &status);
+    assert_eq!(facts(&f).mode, Dashboard);
+    status.status_agent = false;
+    status_document(&mut f, &status);
+    assert_eq!(facts(&f).mode, Dashboard);
+    status.status_agent = true;
+    status.previous = Some(200);
+    status_document(&mut f, &status);
+    assert_eq!(facts(&f).mode, Dashboard, "back on does not take a new mode");
+    let Status::Shown(shown) = facts(&f).status else { panic!("status shown") };
+    assert_eq!((shown.previous, shown.read, &shown.brief), (Some(100), Some(150), &status.brief));
+
+    event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    let out = go(&mut f.root, f::PROJECT);
+    f.status = opened(&out, &forge::status::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
+    status_document(&mut f, &status);
+    assert_eq!(facts(&f).mode, Brief, "the next entry takes its mode by the new sitting");
+
+    status_act(&mut f, 210, Choose(Dashboard), w::LookAct::Read);
+    assert!(choose(&mut f, 220, Choose(Brief)).is_empty());
+    assert_eq!(facts(&f).mode, Brief);
+    status.status_agent = false;
+    status_document(&mut f, &status);
+    assert_eq!(facts(&f).mode, Dashboard, "off overrides an explicit Brief press");
+}
+
 fn choose(f: &mut Fixture, wall: u64, act: home::Act) -> Queue<Request> {
     let mut out = Queue::uncapped();
     let mut env = f::env(&f::limits());
@@ -3716,9 +3772,7 @@ fn home_read_and_refresh_are_optimistic_on_separate_look_routes() {
         Status,
     };
     let mut f = enter_skipped();
-    let mut status = crate::tests::fixtures::status::document(6, 3, Some(5));
-    status.previous = Some(100);
-    status.brief.as_mut().unwrap().at = 120;
+    let mut status = refresh_status();
     status_document(&mut f, &status);
     let first = status_act(&mut f, 150, Choose(Dashboard), w::LookAct::Read);
     let second = status_act(&mut f, 160, Choose(Dashboard), w::LookAct::Read);
@@ -3757,6 +3811,42 @@ fn home_read_and_refresh_are_optimistic_on_separate_look_routes() {
     status_document(&mut f, &status);
     assert_eq!(facts(&f).brief().unwrap().at, 180);
     assert!(facts(&f).refreshing_from.is_none());
+}
+
+#[test]
+fn status_agent_off_discards_the_taken_refresh_and_drops_stale_acts() {
+    use home::{
+        Act::{Choose, Refresh},
+        Mode::{Brief, Dashboard},
+        Status,
+    };
+    let (mut f, opening) = enter_skipped_with_look();
+    one_look(&opening);
+    let mut status = refresh_status();
+    status.read = Some(150);
+    status.read_main = 5;
+    status_document(&mut f, &status);
+    choose(&mut f, 160, Choose(Brief));
+    status_act(&mut f, 160, Refresh, w::LookAct::Refresh);
+    let facts = |f: &Fixture| home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+    assert_eq!(facts(&f).refreshing_from, Some(120));
+
+    status.status_agent = false;
+    status.previous = status.read;
+    status.seen_main = status.read_main;
+    status.seen = 20;
+    status_document(&mut f, &status);
+    let off = facts(&f);
+    assert_eq!(off.mode, Dashboard);
+    assert_eq!(off.refreshing_from, None);
+    let Status::Shown(shown) = &off.status else { panic!("status shown") };
+    assert_eq!((shown.previous, shown.seen_main, shown.seen), (Some(100), 3, 3));
+    let serial = f.root.pages().serial;
+    for act in [Choose(Brief), Choose(Dashboard), Refresh] {
+        assert!(choose(&mut f, 170, act).is_empty(), "{act:?} is inert");
+        assert_eq!(f.root.pages().serial, serial);
+        assert_eq!(facts(&f), off);
+    }
 }
 
 use home::dashboard::WorkState;

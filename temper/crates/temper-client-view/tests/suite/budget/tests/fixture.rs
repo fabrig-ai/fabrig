@@ -762,6 +762,7 @@ fn status(queued: u32) -> f::ProjectStatus {
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
+        status_agent: true,
         brief: Some(f::StatusBrief {
             points: List::from_boxed(Box::new([
                 b"The fixtures landed.".as_slice().into(),

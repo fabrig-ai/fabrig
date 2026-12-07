@@ -243,7 +243,7 @@ Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 5: the weekly report
 - **What Home's brief reads.** A standing role's Now is what Home's brief
   reads of its area. The brief itself, its agent and its page are
   `surfaces.md`, section 3's, carried out by temper/ui; this draft changes
-  nothing of `../domain/forge/attention.md`, 3.
+  nothing of `../domain/forge/status-agent.md`, 1.
 
 ## 8. Parties outside temper
 

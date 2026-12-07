@@ -382,6 +382,7 @@ fn opening_during_read_ahead_takes_only_committed_lines() {
 #[test]
 fn a_transient_failure_waits_for_the_next_showing() {
     let mut pad = Launchpad::filled();
+    pad.world.root.release_for_tests(TOLD);
     let read = pad.waits_on_you(CHAT);
     no_activity(&failed(&mut pad.world, read, c::ReadNone::Busy));
     no_activity(&pad.rows(NEWEST, Some((CHAT, Change::Waiting))));
@@ -436,6 +437,7 @@ fn a_chat_closed_here_is_skipped_before_live_updates() {
 #[test]
 fn zero_figures_never_read_ahead_on_the_launchpad() {
     let (mut pad, _) = Launchpad::before_settings(KeptChats::NONE, OPEN);
+    pad.world.root.release_for_tests(TOLD);
     pad.closed_page();
     no_activity(&pad.settings());
     assert!(answered(&pad.world.root, f::PROJECT));

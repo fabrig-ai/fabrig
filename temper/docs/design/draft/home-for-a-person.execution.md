@@ -23,7 +23,7 @@
 - **Then F2** after F1, **and M3** after M2 and H1.
 - **Seams:** A1 and F1 both change stock charters, the triager's among them, so whichever lands second merges the other's words. F1 and M3 both change Home's view, one its cards and the other its Goals, so the second merges. B1 and M2 both feed the status agent's words, B1 findings and M2 milestones, so the second merges.
 - **Priority mark:** the UI with looks is one of v0.1.0's critical pieces, and every plan here carries its mark: each is part of Home, Work or Needs you's look, the milestones' engine parts included, since the pages draw them.
-- **What a project sets, the person's:** F1's groups appear only where a triager role stands (kind 15, `../domain/areas.md`, section 6); B1's brief only where the status agent's charter is funded (`../domain/forge/attention.md`, section 3). Neither is a plan.
+- **What a project sets, the person's:** F1's groups appear only where a triager role stands (kind 15, `../domain/areas.md`, section 6); B1's brief only where the status agent's charter is funded (`../domain/forge/status-agent.md`, section 1). Neither is a plan.
 
 ## 3. When it is done
 

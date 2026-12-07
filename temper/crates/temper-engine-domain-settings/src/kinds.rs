@@ -31,6 +31,7 @@ pub fn approval_rule(asked: &settings::Asked) -> Option<&settings::LandingRule> 
         | settings::Value::Landing
         | settings::Value::Gates
         | settings::Value::Limits(_)
+        | settings::Value::StatusAgent(_)
         | settings::Value::Welcome(_)
         | settings::Value::ProjectTriager(_)
         | settings::Value::ProjectWords

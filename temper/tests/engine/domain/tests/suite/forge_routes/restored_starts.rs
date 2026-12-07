@@ -129,6 +129,30 @@ fn sign_in_member(world: &mut World) {
     world.until(Until::SignedIn);
 }
 
+#[test]
+fn a_member_cannot_change_the_status_agent_switch() {
+    let mut world = stock_home(Store::Fresh, MAIN);
+    assert_member_cannot_enable_status_agent(&mut world);
+}
+
+pub(super) fn assert_member_cannot_enable_status_agent(world: &mut World) {
+    const KEY: u8 = 107;
+    let owner = world.signed_in;
+    sign_in_member(world);
+    let revision = world.root.settings_revision();
+    let item = kinds::status_agent_on(PROJECT);
+    world.send(kinds::change(world.signed_in.expect("member session"), revision, KEY, Box::new([item])));
+    world.until(Until::Ready);
+    assert_eq!(
+        world.web_replies.last(),
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role {
+            held: Some(people::Role::Member),
+        })))
+    );
+    assert_eq!(world.root.settings_revision(), revision);
+    world.signed_in = owner;
+}
+
 #[track_caller]
 fn denied(world: &mut World, lacking: people::Lack, start: impl FnOnce(&mut World) -> ApplicationAnswer) {
     sign_in_member(world);

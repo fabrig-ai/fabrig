@@ -328,8 +328,13 @@ pub(crate) fn sign_out(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut
     b.close();
     b.open(Role::Slot);
     b.style(look::SETTINGS_END);
-    link(b, w, bindings, Word::RememberedTitle, Address::Remembered);
-    link(b, w, bindings, Word::ToldTitle, Address::Told);
+    let unreleased = root.unreleased();
+    if unreleased.remembered {
+        link(b, w, bindings, Word::RememberedTitle, Address::Remembered);
+    }
+    if unreleased.told {
+        link(b, w, bindings, Word::ToldTitle, Address::Told);
+    }
     b.open(Role::Button);
     b.style(look::SETTINGS_BTN);
     b.style(look::SETTINGS_SMALL);

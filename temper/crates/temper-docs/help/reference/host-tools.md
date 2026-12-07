@@ -674,7 +674,7 @@ Offered to an asking run, where its authority holds the asking family.
 
 ### kind
 
-one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits|landing-rule|forge-charter|template-goal|project-policy|charter-words|follow|dependency|project-areas|project-triager|welcome|agents`.
+one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits|landing-rule|forge-charter|template-goal|project-policy|charter-words|follow|dependency|project-areas|project-triager|project-status-agent|welcome|agents`.
 
 ### approvals
 

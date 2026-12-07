@@ -36,6 +36,7 @@ fn root(push: bool, browser: Browser, count: u32) -> d::Domain {
     let seed = f::root_at(Address::Home { project: f::PROJECT }, &f::domain_limits()).0;
     let me = seed.pages().me(seed.client()).unwrap().clone();
     let mut root = d::unlinked(&f::domain_limits(), 13);
+    root.release_for_tests(d::Unreleased { told: true, ..d::Unreleased::NONE });
     let mut out = drive(
         &mut root,
         Event::Start { address: Address::Told, kept: List::uncapped(), with: Some(jig_client::With::Transport) },

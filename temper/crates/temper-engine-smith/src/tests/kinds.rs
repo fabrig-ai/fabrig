@@ -34,7 +34,7 @@ fn deployment() -> settings::LandingRule {
     }
 }
 
-fn values() -> [(u32, settings::Value); 16] {
+fn values() -> [(u32, settings::Value); 18] {
     let mut project = deployment();
     project.pattern.last = GateLast::Open(Box::from(b"topic/".as_slice()));
     project.enforce = false;
@@ -97,6 +97,8 @@ fn values() -> [(u32, settings::Value); 16] {
         (11, settings::Value::Goal(settings::TemplateGoal { design: true, close_out: true })),
         (11, settings::Value::Goal(settings::TemplateGoal { design: true, close_out: false })),
         (11, settings::Value::Goal(settings::TemplateGoal { design: false, close_out: true })),
+        (23, settings::Value::StatusAgent(settings::StatusAgent { on: false })),
+        (23, settings::Value::StatusAgent(settings::StatusAgent { on: true })),
     ]
 }
 
@@ -133,6 +135,7 @@ fn each_kind_round_trips_its_value() {
             settings::Value::AgentFigures(_) => 21,
             settings::Value::Welcome(_) => 20,
             settings::Value::Limits(_) => 22,
+            settings::Value::StatusAgent(_) => 23,
         };
         let bytes = encode(&value);
         assert_eq!(decode(kind, &bytes, &BOUNDS).expect("shaped value").value, value);
@@ -176,6 +179,11 @@ fn a_value_past_its_bounds_or_cut_short_is_out_of_shape() {
     }
     assert!(decode(3, &bytes, &BOUNDS).is_none(), "a rule is not a charter");
     assert!(decode(1, &encode(&settings::Value::Charter(23)), &BOUNDS).is_none(), "a charter is not a rule");
+}
+
+#[test]
+fn a_status_agent_value_must_encode_a_boolean() {
+    assert_eq!(decode(23, &[2], &BOUNDS), None);
 }
 
 #[test]

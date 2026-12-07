@@ -1,4 +1,5 @@
-//! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2, 3).
+//! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2,
+//! temper/docs/design/domain/forge/status-agent.md, 1 and 2).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use crate::{Answered, Domain, Key, Limits, Request, Stored, changes_subject};
 use alloc::boxed::Box;
@@ -125,7 +126,10 @@ pub(crate) fn looked(
             None => false,
         },
     };
-    let check = if sitting || refresh {
+    let check = if !d.status_agent(project) {
+        row.brief_deferred = Some(false);
+        false
+    } else if sitting || refresh {
         true
     } else {
         // A legacy decision uses the counts at the stored latest look, not this look.
@@ -198,7 +202,7 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
 }
 
 /// Derived at decision boundaries, beside the durable project landing facts
-/// (temper/docs/design/client/forge/records.md, 11).
+/// (temper/docs/design/client/forge/records-status.md, 1).
 #[derive(Debug, Hash)]
 pub(crate) struct QueueStatus {
     queued: u32,
@@ -296,6 +300,7 @@ impl Domain {
             recent_main: Box::default(),
             writing_since: None,
             brief_deferred: false,
+            status_agent: self.status_agent(project),
         };
         if let Some(row) = self.project_facts.get(&project) {
             view.landed = row.landed;
@@ -307,7 +312,8 @@ impl Domain {
         if let Some(row) = self.person_briefs.get(&(party, project)) {
             view.brief.clone_from(&row.brief);
             view.unpaid = row.unpaid.is_some();
-            if let Some(run) = &row.running
+            if view.status_agent
+                && let Some(run) = &row.running
                 && !at_least(now, run.since, HOUR)
             {
                 view.writing_since = Some(run.since);
@@ -322,7 +328,7 @@ impl Domain {
                 view.seen = row.next_seen;
                 view.seen_main = row.next_seen_main;
                 let key = (party, project);
-                if !brief_due(self, key, now) {
+                if view.status_agent && !brief_due(self, key, now) {
                     let (_, mark) = words::findings(self, project);
                     view.brief_deferred = run_decision(self, key, now, false, mark).is_deferred();
                 }
@@ -330,7 +336,7 @@ impl Domain {
                 view.previous = row.previous;
                 view.seen = row.seen;
                 view.seen_main = row.seen_main;
-                view.brief_deferred = deferred(self, row, now, limits.sitting);
+                view.brief_deferred = view.status_agent && deferred(self, row, now, limits.sitting);
             }
             view.read = row.read;
             view.read_main = row.read_main;
@@ -353,7 +359,7 @@ fn status_home(d: &Domain, project: u32) -> Option<&crate::Repository> {
     None
 }
 
-// A brief and a stuck run each get an hour (temper/docs/design/domain/forge/attention.md, 3).
+// A brief and a stuck run each get an hour (temper/docs/design/domain/forge/status-agent.md, 1).
 const HOUR: Duration = Duration::from_secs(3600);
 
 fn old(now: Wall, then: Wall) -> bool {
@@ -530,7 +536,7 @@ impl Domain {
         self.person_briefs.get(&(party, project))
     }
 
-    /// The party and project whose current status run names this task (temper/docs/design/domain/forge/attention.md, 3).
+    /// The party and project whose current status run names this task (temper/docs/design/domain/forge/status-agent.md, 1).
     #[must_use]
     pub fn status_owner(&self, task: u64) -> Option<(u64, u32)> {
         for (owner, row) in &self.person_briefs {

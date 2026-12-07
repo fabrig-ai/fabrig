@@ -73,6 +73,19 @@ fn kept(
     })
 }
 
+#[test]
+fn a_project_owner_keeps_the_status_agent_switch() {
+    const PROJECT: u32 = 1;
+    const KEY: u8 = 24;
+    let mut driver = kinds::driver();
+    let value = settings::Value::StatusAgent(settings::StatusAgent { on: true });
+    apply(&mut driver, KEY, Box::new([kinds::item(23, PROJECT, 1, &value)]));
+    assert_eq!(
+        kept(&driver, 23, PROJECT, 1, settings::SettingSlot::Change),
+        Some(&settings::Edit::Set(settings::SizedValue { value, size: 1 }))
+    );
+}
+
 fn ask(driver: &mut temper_engine_domain_world::direct::Driver, key: u8, ask: jig_domain_people::PartyIntent) {
     driver.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({

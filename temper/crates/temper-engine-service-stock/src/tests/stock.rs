@@ -2017,6 +2017,14 @@ fn kinds_are_declared_with_their_bounds() {
                 per_scope: 1,
                 charters: 0,
             },
+            Kind {
+                number: 23,
+                scope: KindScope::Project,
+                connector: CONNECTOR,
+                value_bytes: 1, // The encoded boolean.
+                per_scope: 1,
+                charters: 0,
+            },
         ]
     );
     limits.authority.segment_bytes = 6;
@@ -2032,6 +2040,7 @@ fn the_binary_gives_the_forges_stock_at_every_start() {
     let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
     let stock = crate::stock::forge(&limits);
     assert_eq!(stock.len(), ITEMS);
+    assert!(stock.iter().all(|row| row.kind != 23));
     assert_eq!(stock.last().unwrap().value.value, settings::Value::Limits(Box::new([])));
     assert!(stock.iter().all(|item| settings::retired_refusal(item.kind).is_none()));
     assert_eq!(
@@ -2208,8 +2217,9 @@ fn stock_words_hold_no_placeholder_a_run_cannot_fill() {
 
 #[test]
 fn the_status_charters_words_are_the_requests() {
-    let attention = include_str!("../../../../docs/design/domain/forge/attention.md");
-    let (_, instructions) = attention.split_once("- **Its instructions,**").expect("status instructions in section 3");
+    let status_agent = include_str!("../../../../docs/design/domain/forge/status-agent.md");
+    let (_, instructions) =
+        status_agent.split_once("- **Its instructions,**").expect("status instructions in section 1");
     let (_, quote) = instructions.split_once("\n\n  > ").expect("start of the instructions' quote");
     let (quote, _) = quote.split_once("\n\n").expect("end of the instructions' quote");
     let words = include_str!("../stock/status.txt");

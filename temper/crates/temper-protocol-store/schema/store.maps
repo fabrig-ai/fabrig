@@ -713,6 +713,7 @@ record Area = d::settings::Area
 record ProjectAreas = d::settings::ProjectAreas { areas slice }
 record ProjectTriager = d::settings::ProjectTriager
 record Welcome = d::settings::Welcome
+record StatusAgent = d::settings::StatusAgent
 record LimitOverride = jig_domain_core_vocabulary::settings::Override
 record LimitOverrides by hand
 record AgentFigure = temper_client_protocol_wire::v1::AgentFigure

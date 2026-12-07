@@ -5,7 +5,8 @@
 use crate::generated::client_wire::{
     dependency_to_domain, dependency_to_record, landing_rule_to_domain, landing_rule_to_record,
     project_areas_to_domain, project_areas_to_record, project_triager_to_domain, project_triager_to_record,
-    template_goal_to_domain, template_goal_to_record, welcome_to_domain, welcome_to_record,
+    status_agent_to_domain, status_agent_to_record, template_goal_to_domain, template_goal_to_record,
+    welcome_to_domain, welcome_to_record,
 };
 use alloc::boxed::Box;
 use skein_lib::Reader;
@@ -86,6 +87,10 @@ pub fn decode(kind: u32, bytes: &[u8], bounds: &Bounds) -> Option<settings::Size
             let record = v1::Welcome::decode(&v1::CEILINGS, &mut reader).ok()?;
             settings::Value::Welcome(welcome_to_domain(record))
         }
+        23 => {
+            let record = v1::StatusAgent::decode(&v1::CEILINGS, &mut reader).ok()?;
+            settings::Value::StatusAgent(status_agent_to_domain(record))
+        }
         _ => return None,
     };
     if !reader.is_empty() {
@@ -107,6 +112,10 @@ pub fn encode(value: &settings::Value) -> Box<[u8]> {
         }
         settings::Value::Welcome(value) => {
             let record = welcome_to_record(value);
+            record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
+        }
+        settings::Value::StatusAgent(value) => {
+            let record = status_agent_to_record(value);
             record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
         settings::Value::ProjectAreas(value) => {
@@ -201,6 +210,9 @@ pub fn size(value: &settings::Value) -> u32 {
         }
         settings::Value::Welcome(value) => {
             welcome_to_record(value).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
+        }
+        settings::Value::StatusAgent(value) => {
+            status_agent_to_record(value).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
     }
 }

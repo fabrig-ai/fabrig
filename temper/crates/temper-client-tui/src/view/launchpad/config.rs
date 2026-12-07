@@ -3,11 +3,14 @@ use super::{Entry, Launchpad, columns, cut, ink, item, padded, span};
 use crate::{
     Preference, Row, Tui, look,
     theme::ThemeChoice,
-    words::{Word, Words, dial_position},
+    words::{Word, Words, dial_position, status_agent_value},
 };
 use skein_lib::List;
 use skein_ui::{Builder, phrases::Hole};
-use temper_client_domain::{Domain, pages::how};
+use temper_client_domain::{
+    Domain,
+    pages::{how, status_agent},
+};
 
 #[derive(Debug)]
 pub(crate) struct PreferenceRow {
@@ -57,6 +60,16 @@ pub(super) fn read(part: &mut Launchpad, root: &Domain, tui: &Tui, project: u32)
         };
         part.entries.push(Entry::Preference(row)).expect("launchpad preferences");
     }
+    if let Some(choice) = status_agent::choice(root, project) {
+        let row = PreferenceRow {
+            preference: Preference::StatusAgent,
+            name: Word::ConfigStatusAgent,
+            value: status_agent_value(choice.on),
+            hint: Word::ConfigStatusAgentHint,
+            sending: choice.sending,
+        };
+        part.entries.push(Entry::Preference(row)).expect("launchpad preferences");
+    }
 }
 
 pub(super) fn name_width(entries: &List<Entry>, words: &Words) -> usize {
@@ -75,7 +88,9 @@ pub(super) fn draw(b: &mut Builder, row: &PreferenceRow, name_width: usize, part
     let value = words.say(row.value, &[]);
     let hint = match row.preference {
         Preference::Thinking | Preference::Theme => words.say(row.hint, &[]),
-        Preference::Dial => words.say(row.hint, &[Hole::Name(part.project.clone().unwrap_or_default())]),
+        Preference::Dial | Preference::StatusAgent => {
+            words.say(row.hint, &[Hole::Name(part.project.clone().unwrap_or_default())])
+        }
     };
     let value_at = name_width.saturating_add(3);
     let (value, _) = cut(&value, part.room().saturating_sub(value_at), words);

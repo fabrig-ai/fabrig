@@ -1,4 +1,4 @@
-//! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2, 3).
+//! Project landings, sittings and briefs (temper/docs/design/domain/forge/attention.md, 2, temper/docs/design/domain/forge/status-agent.md, 1).
 use super::*;
 use crate::tests::project_released;
 use jig_domain_contract as contract;
@@ -39,7 +39,7 @@ fn restore(d: &mut Domain, env: &Env<Limits>, row: Stored) {
     super::restore(d, env, row, &mut Queue::uncapped());
 }
 fn restored() -> Domain {
-    let mut d = configured_domain(&[]);
+    let mut d = status_domain();
     restore(&mut d, &env(), Stored::ProjectFacts(facts(PROJECT, 3)));
     restore(&mut d, &env(), Stored::Looked(look_row(PARTY, PROJECT)));
     restore(&mut d, &env(), Stored::PersonBrief(person(PARTY, PROJECT)));
@@ -66,6 +66,38 @@ fn view_at(d: &Domain, party: u64, now: Wall) -> StatusView {
     };
     view
 }
+fn set_status_agent(d: &mut Domain, revision: u64, on: bool) {
+    use crate::settings::{Asked, Edit, SizedValue, StatusAgent, Value};
+    d.keep_settings(
+        &env(),
+        revision,
+        None,
+        &[Asked {
+            kind: 23,
+            scope: PROJECT,
+            number: 1,
+            edit: Edit::Set(SizedValue { size: 1, value: Value::StatusAgent(StatusAgent { on }) }),
+        }],
+        &mut Queue::uncapped(),
+    );
+}
+
+fn status_domain() -> Domain {
+    let mut d = configured_domain(&[]);
+    set_status_agent(&mut d, 2, true);
+    d
+}
+
+#[test]
+fn status_shows_the_projects_current_status_agent_switch() {
+    let mut forge = configured_domain(&[]);
+    assert!(!view(&forge, PARTY).status_agent);
+    for (revision, on) in [(2, true), (3, false)] {
+        set_status_agent(&mut forge, revision, on);
+        assert_eq!(view(&forge, PARTY).status_agent, on);
+    }
+}
+
 fn rows(mut out: Queue<Request>) -> Box<[Request]> {
     let mut rows = List::with_capacity(out.len());
     for _ in 0..out.len() {
@@ -271,7 +303,7 @@ fn a_main_landing_evicts_the_oldest_at_capacity() {
 
 #[test]
 fn a_first_look_has_no_previous_and_nothing_new() {
-    let mut d = configured_domain(&[]);
+    let mut d = status_domain();
     restore(&mut d, &env(), Stored::ProjectFacts(ProjectFacts { main: 2, ..facts(PROJECT, 3) }));
     let now = BEFORE;
     let out = look(&mut d, PARTY, now);
@@ -377,7 +409,7 @@ fn a_change_landed_between_sittings_reads_as_new() {
 #[test]
 fn status_reads_the_sitting_read_mark_run_and_recent_landings_as_of_its_wall() {
     const UNSEEN_PARTY: u64 = 9;
-    let mut d = configured_domain(&[]);
+    let mut d = status_domain();
     let last = Wall::from_nanos(RECENT_SPAN.as_nanos());
     let now = Wall::from_nanos(last.as_nanos() + 1);
     let latest = Wall::from_nanos(now.as_nanos() - LIMITS.sitting.as_nanos());
@@ -1046,7 +1078,7 @@ fn the_brief_keeps_the_mark_the_run_read() {
 #[test]
 fn findings_make_facts_for_a_project_that_has_landed_nothing_only_with_room() {
     for (open, full, expected) in [(true, false, true), (true, true, false), (false, false, false)] {
-        let mut d = configured_domain(&[]);
+        let mut d = status_domain();
         restore(&mut d, &env(), Stored::Looked(look_row(PARTY, PROJECT)));
         if open {
             restore(&mut d, &env(), Stored::Finding(high_a()));
@@ -1191,8 +1223,36 @@ fn a_new_sitting_with_something_new_asks_a_run() {
     }));
 }
 #[test]
-fn only_main_landings_or_findings_make_news_for_the_brief() {
+fn a_new_sitting_with_the_status_agent_off_records_only_the_look() {
     let mut d = configured_domain(&[]);
+    restore(&mut d, &env(), Stored::Looked(look_row(PARTY, PROJECT)));
+    restore(&mut d, &env(), Stored::Finding(high_a()));
+    let now = after(1800);
+    let out = look_with(&mut d, PARTY, now, LookAct::Read);
+    let expected = Looked {
+        previous: Some(BEFORE),
+        latest: now,
+        seen: 2,
+        next_seen: 0,
+        seen_main: 1,
+        next_seen_main: 0,
+        read: Some(now),
+        read_main: 0,
+        ..look_row(PARTY, PROJECT)
+    };
+    assert_off_look(&d, &out, &expected);
+    assert!(d.person_brief(PARTY, PROJECT).is_none());
+}
+
+fn assert_off_look(d: &Domain, out: &Queue<Request>, expected: &Looked) {
+    assert_saved_look(d, out, expected);
+    assert_eq!(out.len(), 3, "only the look save, the status mark and the reply");
+    assert!(!d.project_facts.contains_key(&PROJECT), "open findings did not create facts");
+}
+
+#[test]
+fn only_main_landings_or_findings_make_news_for_the_brief() {
+    let mut d = status_domain();
     restore(&mut d, &env(), Stored::Looked(look_row(PARTY, PROJECT)));
     restore(
         &mut d,
@@ -1213,7 +1273,7 @@ fn only_main_landings_or_findings_make_news_for_the_brief() {
     let running = d.person_briefs.get(&(PARTY, PROJECT)).unwrap().running.as_ref().unwrap();
     assert_eq!((running.landed, running.main), (4, 1));
 
-    let mut d = configured_domain(&[]);
+    let mut d = status_domain();
     restore(&mut d, &env(), Stored::Looked(look_row(PARTY, PROJECT)));
     restore(&mut d, &env(), Stored::Finding(high_a()));
     let words = asks_run(look(&mut d, PARTY, after(1800))).unwrap();
@@ -1277,6 +1337,10 @@ fn near_cooldown(main: u64) -> Domain {
 fn assert_cooldown_view(d: &Domain, now: Wall, deferred: bool, writing_since: Option<Wall>) {
     let shown = view_at(d, PARTY, now);
     assert_eq!((shown.previous, shown.seen, shown.seen_main), (Some(after(PRIOR_LOOK)), 2, COVERED_MAIN));
+    assert_brief_activity(&shown, deferred, writing_since);
+}
+
+fn assert_brief_activity(shown: &StatusView, deferred: bool, writing_since: Option<Wall>) {
     assert_eq!(
         (shown.brief_deferred, shown.writing, shown.writing_since),
         (deferred, writing_since.is_some(), writing_since)
@@ -1333,6 +1397,23 @@ fn restore_pending(row: Looked) -> Domain {
 }
 
 #[test]
+fn turning_the_status_agent_off_then_on_keeps_a_deferral_until_the_next_look() {
+    let mut d = near_cooldown(UNCOVERED_MAIN);
+    let row = pending_look(&mut d);
+    assert_eq!(row.brief_deferred, Some(true));
+    let now = after(PAST_HOUR);
+    set_status_agent(&mut d, 3, false);
+    assert_cooldown_view(&d, now, false, None);
+    assert_eq!(d.looked.get(&(PARTY, PROJECT)), Some(&row), "turning off saves no look");
+
+    set_status_agent(&mut d, 4, true);
+    assert_cooldown_view(&d, now, true, None);
+    let out = look(&mut d, PARTY, now);
+    assert_saved_look(&d, &out, &Looked { latest: now, brief_deferred: Some(false), ..row });
+    assert!(asks_run(out).is_some());
+}
+
+#[test]
 fn a_restored_deferral_is_spent_even_if_the_run_fails() {
     let mut d = near_cooldown(UNCOVERED_MAIN);
     let row = pending_look(&mut d);
@@ -1372,6 +1453,39 @@ fn an_open_legacy_sitting_recovers_once_even_after_refusal() {
     assert!(asks_run(look(&mut d, PARTY, now)).is_none());
     assert_cooldown_view(&d, now, false, None);
     assert!(view_at(&d, PARTY, now).unpaid);
+}
+
+#[test]
+fn a_status_look_while_off_clears_a_saved_deferral_without_rechecking_it() {
+    let mut d = near_cooldown(COVERED_MAIN);
+    restore(&mut d, &env(), Stored::Finding(high_a()));
+    let row = pending_look(&mut d);
+    assert_eq!(row.brief_deferred, Some(true));
+    d.project_facts.remove(&PROJECT);
+    set_status_agent(&mut d, 3, false);
+
+    let now = after(PAST_HOUR);
+    let out = look(&mut d, PARTY, now);
+    let expected = Looked { latest: now, next_seen: 0, next_seen_main: 0, brief_deferred: Some(false), ..row };
+    assert_off_look(&d, &out, &expected);
+    assert!(d.person_brief(PARTY, PROJECT).unwrap().running.is_none());
+}
+
+#[test]
+fn an_open_legacy_sitting_does_not_infer_a_deferral_while_off() {
+    // The open finding, not the count at the last look, is the evidence for inference.
+    let row = Looked { next_seen_main: COVERED_MAIN, ..legacy_sitting() };
+    let mut d = restore_pending(row.clone());
+    d.project_facts.remove(&PROJECT);
+    restore(&mut d, &env(), Stored::Finding(high_a()));
+    set_status_agent(&mut d, 3, false);
+
+    let now = after(AT_HOUR);
+    assert_cooldown_view(&d, now, false, None);
+    let out = look(&mut d, PARTY, now);
+    let expected = Looked { latest: now, next_seen: 0, next_seen_main: 0, brief_deferred: Some(false), ..row };
+    assert_off_look(&d, &out, &expected);
+    assert!(d.person_brief(PARTY, PROJECT).unwrap().running.is_none());
 }
 
 #[test]
@@ -1558,6 +1672,28 @@ fn a_refresh_with_open_findings_creates_missing_facts() {
     assert!(asks_run(out).is_some());
 }
 #[test]
+fn a_refresh_while_off_counts_from_the_read_without_checking_findings() {
+    let mut d = with_read_brief(READ_MAIN);
+    d.project_facts.remove(&PROJECT);
+    restore(&mut d, &env(), Stored::Finding(high_a()));
+    set_status_agent(&mut d, 3, false);
+    let now = after(REFRESH_AT);
+    let out = look_with(&mut d, PARTY, now, LookAct::Refresh);
+    let expected = Looked {
+        previous: Some(after(READ_AT)),
+        latest: now,
+        next_seen: 0,
+        seen_main: READ_MAIN,
+        next_seen_main: 0,
+        read: Some(after(READ_AT)),
+        read_main: READ_MAIN,
+        ..look_row(PARTY, PROJECT)
+    };
+    assert_off_look(&d, &out, &expected);
+    assert!(d.person_brief(PARTY, PROJECT).unwrap().running.is_none());
+}
+
+#[test]
 fn a_run_in_flight_asks_none() {
     for task in [None, Some(TIER_TASK)] {
         let mut d = restored();
@@ -1741,6 +1877,38 @@ fn a_late_result_is_dropped() {
     assert!(status_heard(&mut d, TIER_TASK, Some(b"Late report")).is_empty());
     assert_eq!(d.person_briefs.get(&(PARTY, PROJECT)), Some(&expected));
 }
+#[test]
+fn turning_the_status_agent_off_hides_an_in_flight_run_but_saves_its_report() {
+    let mut d = restored();
+    let began = after(1800);
+    assert!(asks_run(look(&mut d, PARTY, began)).is_some());
+    outputs_at(&mut d, began, Event::StatusTask { project: PROJECT, party: PARTY, task: TIER_TASK });
+    // Even a retained pending decision must not be projected while off.
+    d.looked.get_mut(&(PARTY, PROJECT)).unwrap().brief_deferred = Some(true);
+    assert_brief_activity(&view_at(&d, PARTY, began), true, Some(began));
+
+    set_status_agent(&mut d, 3, false);
+    assert_eq!(d.status_owner(TIER_TASK), Some((PARTY, PROJECT)));
+    let shown = view_at(&d, PARTY, began);
+    assert!(!shown.status_agent);
+    assert_brief_activity(&shown, false, None);
+
+    let heard_at = after(1801);
+    let out = outputs_at(&mut d, heard_at, Event::StatusHeard { task: TIER_TASK, report: Some(REPORT_POINT.into()) });
+    let row = d.person_brief(PARTY, PROJECT).unwrap();
+    let brief = row.brief.as_ref().expect("the report was saved while off");
+    assert_eq!((brief.points[0].as_ref(), brief.at, brief.main), (REPORT_POINT, heard_at, 3));
+    assert!(row.running.is_none());
+    assert_eq!(
+        out.as_ref(),
+        [Request::Save { record: Stored::PersonBrief(row.clone()), release: None, read_afresh: None }, marked(),]
+    );
+    let shown = view_at(&d, PARTY, heard_at);
+    assert!(!shown.status_agent);
+    assert_eq!(shown.brief.as_ref(), Some(brief));
+    assert_brief_activity(&shown, false, None);
+}
+
 #[test]
 fn a_restored_run_is_still_in_flight() {
     let mut d = restored();
@@ -1997,7 +2165,7 @@ fn refused_is_unpaid_only_for_its_person_and_any_heard_result_clears_it() {
 
 #[test]
 fn past_the_person_briefs_bound_a_sitting_makes_no_row_or_run() {
-    let mut d = configured_domain(&[]);
+    let mut d = status_domain();
     restore(&mut d, &env(), Stored::ProjectFacts(facts(PROJECT, 3)));
     restore(&mut d, &env(), Stored::Looked(look_row(PARTY, PROJECT)));
     for project in 0..LOOKS {

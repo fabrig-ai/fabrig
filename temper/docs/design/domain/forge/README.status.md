@@ -141,7 +141,7 @@ without an open pull (`temper-engine-domain-forge-change/src/domain.rs`;
 forge world's `simulation::a_released_opening_move_on_a_requesters_branch_opens_before_ci`
 runs it on the fake forge.
 
-- **Design departs:** `attention.md`, 3, the shared-brief-spend departure remains `attention.status.md`, 3.
+- **Design departs:** `status-agent.md`, 1, the shared-brief-spend departure remains `status-agent.status.md`, 1.
 - **Design departs:** `change/repairs.md`, the green-repair departures remain `change/repairs.status.md` (Design departs, repair-green).
 - **Design departs:** `change/repairs.md`, the brief-capacity and story-tier departures remain `change/repairs.status.md` (Design departs, brief-failure).
 - **Design departs:** `change/questions.md`, 1, the report-target departure remains `change/questions.status.md`, 1.

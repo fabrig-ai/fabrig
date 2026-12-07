@@ -176,6 +176,7 @@ fn following(line: &[u8], answer: &SeeAnswer) -> &'static [u8] {
                     9 => "settings charter-words N",
                     14 => "settings project-areas",
                     15 => "settings project-triager",
+                    23 => "settings project-status-agent",
                     21 => "settings agents",
                     20 => "settings welcome",
                     22 => "settings temper-limits",

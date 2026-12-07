@@ -46,11 +46,11 @@ pub enum Event {
     Projects {
         open: bool,
     },
-    /// Whether the launchpad's Status tab stands (client/tui/pages/launchpad.md, 3).
+    /// Whether the launchpad's Status tab stands (client/tui/pages/status.md, 1).
     StatusTab {
         shown: bool,
     },
-    /// The launchpad's Config tab is shown (client/tui/pages/config.md, 3).
+    /// The launchpad's Config tab is shown (temper/docs/design/client/tui/pages/config.md, 3 and 4).
     Config,
     /// Offer the terminal once, keeping its watch for the client's lifetime.
     Lends {

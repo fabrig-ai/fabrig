@@ -13,6 +13,7 @@ mod dismissed;
 mod playground;
 mod told;
 mod trials;
+mod unreleased;
 
 pub(crate) mod fixtures;
 mod forge_ways;

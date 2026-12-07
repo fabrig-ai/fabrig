@@ -34,7 +34,8 @@ pub fn forge_items(stock: &[temper_engine_domain_forge::settings::Stock]) -> Vec
                 setting = json!({"kind":"welcome"});
                 json!({"shown":welcome.shown})
             }
-            settings::Value::Goal(_)
+            settings::Value::StatusAgent(_)
+            | settings::Value::Goal(_)
             | settings::Value::Questions
             | settings::Value::Ways
             | settings::Value::CharterWords(_)

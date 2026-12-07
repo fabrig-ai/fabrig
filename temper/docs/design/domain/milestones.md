@@ -312,7 +312,7 @@ The forge writes the ended milestones from its own records
 (`temper-engine-domain-forge/src/status/words/milestones.rs`); the
 project's live goals and milestones are no part of the input: the agent
 reads them itself through `see`, as its brief's person
-(`forge/attention.md`, section 3, *What it reads itself*).
+(`forge/status-agent.md`, section 1, *What it reads itself*).
 
 - **Its milestones:** those that ended since the last brief, each a
   line, at most 8, the newest end first:
@@ -330,7 +330,7 @@ reads them itself through `see`, as its brief's person
   above zero. The part is absent when none ended in the span.
 - **Its instructions** gain a sentence: "Name a goal by its milestone
   where it has one, and say when a milestone completed and when its
-  last goal landed." (`forge/attention.md`, section 3, *Its
+  last goal landed." (`forge/status-agent.md`, section 1, *Its
   instructions*).
 
 ## 10. Kept out of goals

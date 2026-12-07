@@ -15,6 +15,7 @@ pub enum Route {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Proposed {
     Classes { project: u32, classes: Classes },
+    StatusAgent { project: u32, on: Option<bool> },
 }
 #[derive(Debug, PartialEq, Eq)]
 enum Watch {
@@ -195,6 +196,11 @@ fn proposed_classes(bytes: Option<&[u8]>, bounds: &w::Limits) -> Option<Classes>
     }
     Some(classes)
 }
+fn status_agent(bytes: &[u8], bounds: &w::Limits) -> Option<bool> {
+    let mut reader = Reader::new(bytes);
+    let record = w::StatusAgent::decode(bounds, &mut reader).ok()?;
+    if reader.is_empty() { Some(record.on) } else { None }
+}
 /// Reconcile only proposals on the current chat or inbox page (client/pages/settings.md, 2).
 pub fn proposals(
     side: &mut Side,
@@ -211,7 +217,7 @@ pub fn proposals(
         let number = proposal.key.number;
         let mut needed = false;
         for item in &review.items {
-            if let c::Setting::Application { kind: 1 | 7 | 8, .. } = item.setting {
+            if let c::Setting::Application { kind: 1 | 7 | 8 | 23, .. } = item.setting {
                 needed = true;
             }
         }
@@ -283,6 +289,9 @@ fn proposal_values(page: &Readout, limits: Limits) -> Option<(List<Proposed>, bo
         };
         let value = if item.kind == 8 {
             Proposed::Classes { project: item.scope, classes: proposed_classes(bytes, &bounds)? }
+        } else if item.kind == 23 {
+            let on = if let Some(bytes) = bytes { Some(status_agent(bytes, &bounds)?) } else { None };
+            Proposed::StatusAgent { project: item.scope, on }
         } else {
             continue;
         };

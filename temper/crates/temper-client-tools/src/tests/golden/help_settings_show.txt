@@ -22,8 +22,8 @@ settings show forge-charter NUMBER [--revision REVISION]
   forge-charter (kind): one of forge-charter; required. One of the forge's charters
   NUMBER (number): a number from 1 to 2; required. 1 the change's charter, 2 its reviews'
   --revision REVISION: a number from 1 to 4294967295; optional. The value set by this retained revision; the current value when absent
-settings show project-areas|project-triager PROJECT [--revision REVISION]
-  project-areas|project-triager (kind): one of project-areas or project-triager; required. A project's areas or triager
+settings show project-areas|project-triager|project-status-agent PROJECT [--revision REVISION]
+  project-areas|project-triager|project-status-agent (kind): one of project-areas, project-triager or project-status-agent; required. A project's areas, triager or status agent
   PROJECT (project): a project's name or number; required. The project by number or name
   --revision REVISION: a number from 1 to 4294967295; optional. The value set by this retained revision; the current value when absent
 settings show charter-words NUMBER [--revision REVISION]

@@ -90,7 +90,7 @@ pub(crate) fn read(value: &Value, bytes: &[u8]) -> Result<Result<engine::Tool, r
             }
         }
         let mut by_project = None;
-        for name in [b"project-policy".as_slice(), b"project-areas", b"project-triager"] {
+        for name in [b"project-policy".as_slice(), b"project-areas", b"project-triager", b"project-status-agent"] {
             if kind.as_ref() == name {
                 by_project = Some(name);
             }

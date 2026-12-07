@@ -609,7 +609,7 @@ record ChangesLanded { signed: list 8 ChangesSigned task: u64 title: bytes 256 a
 record StatusPurpose { name: bytes 80 pieces: list 16 u64 }
 enum PointTone { none, landed, moving, trouble, needs_you }
 record StatusBrief { dropped sentence: bytes 200 = 0x dropped lede: bytes 600 = 0x points: list 4 bytes 200 = [] purposes: list 4 StatusPurpose = [] at: u64 landed: u64 main: u64 = 0 tones: list 4 PointTone = [] }
-versioned record ProjectStatus { project: u32 landed: u64 last_landed: option u64 brief: option StatusBrief previous: option u64 seen: u64 queued: u32 red: bool branch: bytes 1024 unpaid: bool main: u64 = 0 last_main: option u64 = none seen_main: u64 = 0 read: option u64 = none read_main: u64 = 0 writing: bool = false recent_main: list 512 u64 = [] writing_since: option u64 = none brief_deferred: bool = false }
+versioned record ProjectStatus { project: u32 landed: u64 last_landed: option u64 brief: option StatusBrief previous: option u64 seen: u64 queued: u32 red: bool branch: bytes 1024 unpaid: bool main: u64 = 0 last_main: option u64 = none seen_main: u64 = 0 read: option u64 = none read_main: u64 = 0 writing: bool = false recent_main: list 512 u64 = [] writing_since: option u64 = none brief_deferred: bool = false status_agent: bool = false }
 versioned record Watching { watch: Watch }
 record Queued { place: u32 ahead: list 64 u64 }
 record GateReason { gate: u64 }
@@ -810,6 +810,7 @@ record Area { name: text 32 words: text 480 owner: AreaOwner }
 record ProjectAreas { areas: list 16 Area }
 record ProjectTriager { owner: AreaOwner }
 record Welcome { shown: bool }
+record StatusAgent { on: bool }
 
 record AreaRow { name: text 32 words: text 480 owner: option AreaOwner holder: option Holder }
 versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none reds_owed: u32 = 0 }

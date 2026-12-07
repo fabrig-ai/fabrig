@@ -4,7 +4,7 @@ use jig_domain_people::ApplicationScope;
 use skein_lib::{ReplyTo, Token, Wall};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_world::{direct::Driver, fixtures, forge_stand::ForgeStand, store::Store, walking};
+use temper_engine_domain_world::{direct::Driver, fixtures, forge_stand::ForgeStand, kinds, store::Store, walking};
 
 use super::panel_before_change::seed_change_procedure;
 
@@ -328,8 +328,35 @@ fn status_brief(sentence: &[u8]) -> forge::Brief {
         main: LANDED,
     }
 }
+fn status_configuration(limits: &root::Limits) -> root::Config {
+    let mut config = walking::config(71);
+    // Declare the fixture's offered stock with the switch, and omit charter references it cannot open.
+    let charters = &config.core.defaults.charters;
+    config.kinds_stock = std::mem::take(&mut config.kinds_stock)
+        .into_iter()
+        .filter(|row| match &row.value.value {
+            forge::settings::Value::Charter(number) => charters.iter().any(|charter| charter.number == *number),
+            _ => true,
+        })
+        .collect();
+    config.core.kinds = temper_engine_service_stock::stock::kinds(limits, config.core.connectors[0])
+        .into_iter()
+        .filter(|kind| kind.number == 23 || config.kinds_stock.iter().any(|stock| stock.kind == kind.number))
+        .collect();
+    config
+}
+
 fn status_driver() -> Driver {
-    let mut driver = driver();
+    let limits = fixtures::forge_limits();
+    let mut driver =
+        Driver::configured(Store::new(), [status_configuration(&limits), status_configuration(&limits)], &limits);
+    driver.forge = Some(ForgeStand::new());
+    driver.connect_forges();
+    let mut driver = adopt(driver);
+    let revision = kinds::revision(&driver.store.rows);
+    driver.send(kinds::change(driver.session(), revision, 96, Box::new([kinds::status_agent_on(1)])));
+    driver.settle();
+    assert!(driver.root.forge().status_agent(1));
     let party = driver
         .delivered
         .iter()
@@ -399,7 +426,7 @@ fn status_driver() -> Driver {
     let store = driver.take_store();
     let now =
         Wall::from_nanos(OWN_LATEST.as_nanos().checked_add(forge::SITTING.as_nanos()).expect("the next sitting fits"));
-    let mut driver = Driver::from_store_at(store, temper_engine_domain_world::walking::config(71), &limits, now);
+    let mut driver = Driver::from_store_at(store, status_configuration(&limits), &limits, now);
     driver.forge = forge;
     driver.connect_forges();
     driver.settle();
@@ -449,6 +476,7 @@ fn a_status_document_is_the_watchers_own() {
             writing: false,
             writing_since: None,
             brief_deferred: false,
+            status_agent: true,
             queued: 0,
             red: false,
             branch: b"main".as_slice().into(),

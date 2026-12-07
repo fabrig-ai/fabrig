@@ -13529,6 +13529,22 @@ pub fn welcome_to_domain(record: crate::v25::Welcome) -> temper_engine_domain_fo
 }
 
 #[must_use]
+pub fn status_agent_to_record(value: &temper_engine_domain_forge_vocabulary::settings::StatusAgent) -> crate::v25::StatusAgent {
+    let temper_engine_domain_forge_vocabulary::settings::StatusAgent { on: field_000000 } = value;
+    crate::v25::StatusAgent {
+        on: *field_000000
+    }
+}
+
+#[must_use]
+pub fn status_agent_to_domain(record: crate::v25::StatusAgent) -> temper_engine_domain_forge_vocabulary::settings::StatusAgent {
+    let crate::v25::StatusAgent { on: field_000000 } = record;
+    temper_engine_domain_forge_vocabulary::settings::StatusAgent {
+        on: field_000000
+    }
+}
+
+#[must_use]
 pub fn limit_override_to_record(value: &jig_domain_core_vocabulary::settings::Override) -> crate::v25::LimitOverride {
     let jig_domain_core_vocabulary::settings::Override { name: field_000000, value: field_000001, reason: field_000002 } = value;
     crate::v25::LimitOverride {

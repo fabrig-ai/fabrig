@@ -80,6 +80,7 @@ fn valid(kind: u32, bytes: &[u8]) -> bool {
         21 => w::AgentFigures::decode(&w::CEILINGS, &mut reader).is_ok(),
         22 => w::LimitOverrides::decode(&w::CEILINGS, &mut reader).is_ok(),
         20 => w::Welcome::decode(&w::CEILINGS, &mut reader).is_ok(),
+        23 => w::StatusAgent::decode(&w::CEILINGS, &mut reader).is_ok(),
         _ => false,
     };
     decoded && reader.is_empty()
@@ -199,6 +200,7 @@ pub(crate) fn selector(call: &Call) -> Option<c::Setting> {
             kind: match *kind {
                 0 => 14,
                 1 => 15,
+                2 => 23,
                 _ => unreachable!("project setting kind"),
             },
             scope: *project,
@@ -279,10 +281,10 @@ pub const SETTING: Tool = Tool {
         &[
             positional(
                 b"kind",
-                b"project-areas|project-triager",
-                Kind::Word { set: &[b"project-areas", b"project-triager"] },
+                b"project-areas|project-triager|project-status-agent",
+                Kind::Word { set: &[b"project-areas", b"project-triager", b"project-status-agent"] },
                 Required,
-                b"A project's areas or triager",
+                b"A project's areas, triager or status agent",
             ),
             positional(
                 b"project",
@@ -410,15 +412,10 @@ pub(crate) fn name(setting: c::Setting, out: &mut Text) -> bool {
         10 => b"project-words ",
         14 => b"project-areas ",
         15 => b"project-triager ",
+        23 => b"project-status-agent ",
         _ => b"landing-rule ",
     });
-    out.number(u64::from(
-        if kind == 4 || kind == 5 || kind == 6 || kind == 7 || kind == 8 || kind == 10 || kind == 14 || kind == 15 {
-            scope
-        } else {
-            number
-        },
-    ));
+    out.number(u64::from(if [4, 5, 6, 7, 8, 10, 14, 15, 23].contains(&kind) { scope } else { number }));
     if kind == 2 || kind == 12 || kind == 13 {
         out.put(b" --project ");
         out.number(u64::from(scope));

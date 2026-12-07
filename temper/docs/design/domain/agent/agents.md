@@ -274,8 +274,8 @@ of `../../draft/v0.1.0.md`, 2.1.
   their login, the one name the project's people give them, which the
   status agent's "People who signed:" writes too (jig's
   `domain/engine/briefs.md`, 1, *The task's lines*; jig's
-  `domain/people/README.md`, section 4; `../forge/attention.md`, section
-  3). A person the project no longer lists keeps `[Requested by person
+  `domain/people/README.md`, section 4; `../forge/status-agent.md`, section
+  1). A person the project no longer lists keeps `[Requested by person
   N]`. Every stock charter whose task a person may request says so in a
   paragraph of its own: the goal's
   (`../../../../crates/temper-engine-service-stock/charters/goal.md`), and the standing role's, the

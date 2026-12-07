@@ -4323,7 +4323,7 @@ pub fn point_tone_to_record(value: &temper_engine_domain_forge::PointTone) -> te
 }
 
 pub fn project_status_to_record(value: &temper_engine_domain_forge::StatusView) -> Result<temper_client_protocol_wire::v1::ProjectStatus, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::StatusView { project: field_000000, landed: field_000001, last_landed: field_000002, brief: field_000003, previous: field_000004, seen: field_000005, queued: field_000006, red: field_000007, branch: field_000008, unpaid: field_000009, main: field_000010, last_main: field_000011, seen_main: field_000012, read: field_000013, read_main: field_000014, writing: field_000015, recent_main: field_000016, writing_since: field_000017, brief_deferred: field_000018 } = value;
+    let temper_engine_domain_forge::StatusView { project: field_000000, landed: field_000001, last_landed: field_000002, brief: field_000003, previous: field_000004, seen: field_000005, queued: field_000006, red: field_000007, branch: field_000008, unpaid: field_000009, main: field_000010, last_main: field_000011, seen_main: field_000012, read: field_000013, read_main: field_000014, writing: field_000015, recent_main: field_000016, writing_since: field_000017, brief_deferred: field_000018, status_agent: field_000019 } = value;
     Ok(temper_client_protocol_wire::v1::ProjectStatus {
         project: *field_000000,
         landed: *field_000001,
@@ -4388,7 +4388,8 @@ pub fn project_status_to_record(value: &temper_engine_domain_forge::StatusView) 
             }
             None => None,
         },
-        brief_deferred: *field_000018
+        brief_deferred: *field_000018,
+        status_agent: *field_000019
     })
 }
 

@@ -5,7 +5,7 @@ use jig_domain_core::{
     test_access,
 };
 use skein_fake_forge_domain::{api, commit_count};
-use skein_fake_person::{Face, Find, Found, Person, Step, Target, TreeFace};
+use skein_fake_person::{Face, Find, Found, Target, TreeFace};
 use skein_lib::{Duration, Time};
 use skein_ui::{Act, NodeId, Role, State};
 use temper_client_domain::{
@@ -14,7 +14,7 @@ use temper_client_domain::{
     pages::{self, needs},
 };
 use temper_client_view_words::look::PLAYGROUND_RING;
-use temper_client_walk_world::web::{Page, Walked};
+use temper_client_walk_world::web::Page;
 use temper_engine_domain::Domain;
 use temper_engine_domain_forge::{CopyOffer, CopyOfferState, MilestoneOutcome};
 use temper_engine_domain_forge_change::Status;
@@ -233,26 +233,6 @@ pub fn milestone(page: &mut Page<()>) {
     timed(page, &COMMENTS, |page, milestone| comments(page, milestone, deadline));
 }
 
-fn open_dashboard(page: &mut Page<()>) {
-    let dashboard = Find::exactly_named(Role::Button, b"Dashboard");
-    let button = page
-        .until(page.now().saturating_add(BOUND), |page| {
-            // Home draws its status headline only after the first status delivery.
-            // Before that delivery the mode switch cannot select Dashboard.
-            let tree = page.tree();
-            if !tree.nodes().iter().any(|row| row.role == (Role::Heading { level: 1 })) {
-                return Ok(None);
-            }
-            let mut face = TreeFace::new(tree);
-            match face.find(&dashboard) {
-                Found::Node(node) if face.allows(node, &Act::Press) => Ok(Some(node)),
-                _ => Ok(None),
-            }
-        })
-        .expect("Home's first status and its Dashboard switch");
-    page.act(button, Act::Press).expect("choose Dashboard");
-}
-
 fn expand_milestone(page: &mut Page<()>, milestone: u64) {
     let toggle = page
         .until(page.now().saturating_add(BOUND), |page| {
@@ -280,7 +260,6 @@ fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
     let repository = domain.project_home(PROJECT).expect("project home").provider;
     press(page, b"Got it");
     go(page, HOME);
-    open_dashboard(page);
     expand_milestone(page, milestone);
     page.until(page.now().saturating_add(BOUND), |page| {
         let domain = engine(page.world());
@@ -486,28 +465,11 @@ pub fn read_complete(page: &mut Page<()>) {
     see(page, QUESTION);
     assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::Button, RESOLVE)), Found::Absent);
     go(page, Address::Home { project: PROJECT });
-    let current = page
-        .until(page.now().saturating_add(BOUND), |page| {
-            let mut face = TreeFace::new(page.tree());
-            if matches!(face.find(&Find::text(COMMENTS_BRIEF)), Found::Node(_)) {
-                return Ok(Some(true));
-            }
-            Ok(matches!(face.find(&Find::text(BRIEF)), Found::Node(_)).then_some(false))
-        })
-        .expect("Home shows its saved brief");
-    if !current {
-        press(page, b"Dashboard");
-        // Refresh opens a brief dated after the person's Dashboard read.
-        let mut reader = Person::new(Box::new([Step::Pause { span: Duration::from_secs(1) }]));
-        assert_eq!(page.walk(&mut reader, BOUND), Walked::Done);
-        press(page, b"Brief");
-        press(page, b"Refresh");
-        see(page, COMMENTS_BRIEF);
+    let landed = Target::ExactRole { role: Role::Region, name: b"Landed, last 24 h".as_slice().into() };
+    page.wait(&Find::text(COMMENTS.offer).within(Box::new([landed])), None, BOUND)
+        .expect("Home's Dashboard shows the completed milestone");
+    let mut face = TreeFace::new(page.tree());
+    for point in [BRIEF, COMMENTS_BRIEF] {
+        assert_eq!(face.find(&Find::text(point)), Found::Absent);
     }
-    let saved = engine(page.world())
-        .forge()
-        .person_brief(OWNER, PROJECT)
-        .and_then(|row| row.brief.as_ref())
-        .expect("the completed brief is kept");
-    assert!(saved.points.iter().any(|point| point.as_ref() == COMMENTS_BRIEF));
 }

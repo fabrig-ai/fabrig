@@ -146,7 +146,7 @@
     deployment on this machine" in front, and names no project, where
     the draft frames a header with the project and the deployment
     (`../client/tui/pages/header.md`); what it held is the
-    launchpad's first section (`../client/tui/pages/launchpad.md`, 3). A
+    launchpad's first section (`../client/tui/pages/status.md`, 1). A
     box set up before shows a starting screen until the TUI has read
     `me`, the box's start steps on a first run's welcome stand on the
     quiet line, a group starting is the box's state, and lending the

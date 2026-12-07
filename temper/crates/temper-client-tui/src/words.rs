@@ -8,6 +8,10 @@ use skein_ui::phrases::{
 };
 use temper_client_domain::{Limits, pages::how::ReachDial};
 
+pub(crate) const fn status_agent_value(on: bool) -> Word {
+    if on { Word::StatusAgentOn } else { Word::StatusAgentOff }
+}
+
 pub(crate) const fn dial_position(position: &ReachDial) -> Word {
     match position {
         ReachDial::HandsOn => Word::DialHandsOn,
@@ -38,6 +42,12 @@ pub enum Word {
     ConfigDialHint,
     DialSaved,
     DialUnchanged,
+    ConfigStatusAgent,
+    StatusAgentOff,
+    StatusAgentOn,
+    ConfigStatusAgentHint,
+    StatusAgentSaved,
+    StatusAgentUnchanged,
     TabSwitches,
     MoreAbove,
     MoreBelow,
@@ -437,7 +447,7 @@ pub enum Word {
     NoReply,
     FileSendRefused,
 }
-pub(crate) const ALL: [Word; 418] = [
+pub(crate) const ALL: [Word; 424] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -458,6 +468,12 @@ pub(crate) const ALL: [Word; 418] = [
     Word::ConfigDialHint,
     Word::DialSaved,
     Word::DialUnchanged,
+    Word::ConfigStatusAgent,
+    Word::StatusAgentOff,
+    Word::StatusAgentOn,
+    Word::ConfigStatusAgentHint,
+    Word::StatusAgentSaved,
+    Word::StatusAgentUnchanged,
     Word::TabSwitches,
     Word::MoreAbove,
     Word::MoreBelow,
@@ -989,6 +1005,12 @@ impl Word {
             Self::ConfigDialHint => 524,
             Self::DialSaved => 525,
             Self::DialUnchanged => 526,
+            Self::ConfigStatusAgent => 575,
+            Self::StatusAgentOff => 570,
+            Self::StatusAgentOn => 571,
+            Self::ConfigStatusAgentHint => 572,
+            Self::StatusAgentSaved => 573,
+            Self::StatusAgentUnchanged => 574,
             Self::TabSwitches => 416,
             Self::MoreAbove => 417,
             Self::MoreBelow => 418,
@@ -1468,6 +1490,12 @@ impl Word {
             Self::ConfigDialHint => (&[b"how much agents ask you on ", b""], &[Slot::Label]),
             Self::DialSaved => (&[b"Your dial on ", b" is ", b"."], &[Slot::Label, Slot::Label]),
             Self::DialUnchanged => (&[b"Your dial didn't change. Try again."], &[]),
+            Self::ConfigStatusAgent => (&[b"Status agent"], &[]),
+            Self::StatusAgentOff => (&[b"off"], &[]),
+            Self::StatusAgentOn => (&[b"on"], &[]),
+            Self::ConfigStatusAgentHint => (&[b"a brief for each person on ", b""], &[Slot::Label]),
+            Self::StatusAgentSaved => (&[b"The status agent is ", b" for ", b"."], &[Slot::Label, Slot::Label]),
+            Self::StatusAgentUnchanged => (&[b"The status agent didn't change. Try again."], &[]),
             Self::TabSwitches => (&[b"Tab switches"], &[]),
             Self::MoreAbove => (&[b"\xe2\x86\x91 ", b" more"], &[Slot::Number]),
             Self::MoreBelow => (&[b"\xe2\x86\x93 ", b" more"], &[Slot::Number]),
@@ -2034,6 +2062,11 @@ impl Words {
                 &[Hole::Name(project.clone()), Hole::Name(self.say(dial_position(position), &[]))],
             ),
             crate::Notice::DialUnchanged => self.say(Word::DialUnchanged, &[]),
+            crate::Notice::StatusAgentSaved { project, on } => self.say(
+                Word::StatusAgentSaved,
+                &[Hole::Name(self.say(status_agent_value(*on), &[])), Hole::Name(project.clone())],
+            ),
+            crate::Notice::StatusAgentUnchanged => self.say(Word::StatusAgentUnchanged, &[]),
             crate::Notice::Theme { choice, terminal } => {
                 let word = match choice {
                     crate::theme::ThemeChoice::Auto => match terminal {

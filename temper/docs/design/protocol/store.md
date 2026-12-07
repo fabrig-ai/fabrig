@@ -258,7 +258,7 @@ configuration/limits.md).
     after its last variant so that every stored tag keeps its meaning.
     `source` and `kept` default to none: a stored change has neither and
     reads as before, with no version moved and no patch (`store-versions.md`, section 1).
-- **Each person's brief** (`../domain/forge/attention.md`, 3, *Kept per
+- **Each person's brief** (`../domain/forge/status-agent.md`, 1, *Kept per
   person*): 50 `PersonBrief`, keyed `PersonBrief { party, project }`,
   the party, then the project, as `Looked`; its record `{ party,
   project, brief, running, unpaid }`, `brief` none or `StatusBrief` and

@@ -3,6 +3,7 @@
 2026-11-19. Where the tree's code lags or departs from [gallery.md](gallery.md).
 
 
+
 - **Departs:** 3: the gallery's tests exceed their 1 CPU s budget:
   `cargo test -p temper-client-gallery-tool --lib`, serial, measured
   2.644 CPU s. The overrun lies in `each_state_holds_what_its_name_says`

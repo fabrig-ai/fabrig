@@ -414,6 +414,32 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     while the welcome isn't shown (`../setup/playground.md`). The
     playground is configured at start whatever the welcome says, so that
     turning it on offers the playground with no restart.
+- **A project's status agent, kind 23** (`../../draft/optional-features.md`,
+  2): a kind of temper's beside the table's, owned by the forge's
+  connector and kept, erased with its project, read and never pinned as
+  kinds 14 and 15 are. It says whether the status agent writes the
+  project's briefs, so that a project whose owners never ask for one
+  spends nothing on them (`../../draft/optional-features.md`, 3):
+  - *its scope and number:* each project's, number 1; decided by that
+    project's owners;
+  - *its value,* a `StatusAgent` record in temper's codec, `on`, a bool.
+    Its bound, the kind's, is its encoding;
+  - *with none,* off: a project with no value is off, and so is one whose
+    value was removed or reset. The stock gives it no value, so every
+    project starts off;
+  - *judged by the forge,* as kind 20 is: a value that does not decode. A
+    removal or a reset is always good, back to off;
+  - *named* `project-status-agent`, with the `project`, in a settings
+    file and a run's `settings`, `see` and `propose_settings`; its value
+    `{"on": true}`; read by any party with a role in the project, as
+    kinds 14 and 15 are. So `temper ctl settings` sets it, and Ask temper
+    proposes it as it proposes any setting;
+  - *read by* the forge at each look and in each project's status view,
+    whose `status_agent` is its current value, a save, removal or reset
+    marking the project's `status`; and by the TUI's Config tab, the one
+    control drawn for it (`../../client/tui/pages/config.md`, 1). The web
+    draws none: a proposal card names it in words
+    (`../../client/pages/settings-proposals.md`, 1).
 
 ## 2. Open questions
 

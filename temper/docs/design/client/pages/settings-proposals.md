@@ -18,7 +18,9 @@ This document holds proposals of settings, split from [`settings.md`](settings.m
   then tell you: wording choices, retries and splits, test-only changes",
   "Asks you; a hands-off dial decides: implementation choices", "Asks you,
   whatever your dial: changes to vsr’s protocol core", then a line a set, "NAME:
-  PATTERNS"; a template by its name, or "template 2"
+  PATTERNS"; kind 23 in words, "The status agent on PROJECT: on" or
+  "…: off", PROJECT the project's name, and with a removal or a reset
+  the name alone with the edit's word, as any item's; a template by its name, or "template 2"
   where the person's `me` names none; any other as "charter 2", "landing rule 1".
   A proposal's heads name jig's own settings alone, so a live card takes its
   application's items and project's policies from the proposal's review, and
@@ -28,8 +30,8 @@ This document holds proposals of settings, split from [`settings.md`](settings.m
   16 proposals' items reads; a new one past that room drops the oldest,
   even if its read is pending, and ignores its late answer. It reads the
   items afresh if that proposal still has a review and comes up for a read
-  among the page's last 16 cards. Until those values arrive, kind 8
-  is named as `temper ctl` names it. With no review, no application or
+  among the page's last 16 cards. Until those values arrive, kinds 8 and 23
+  are named as `temper ctl` names them. With no review, no application or
   project-policy rows can be recovered from the heads. A decided card has
   no review: it uses any kind 8 values still held, and otherwise
   draws its heads alone. Then

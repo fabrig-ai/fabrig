@@ -214,8 +214,16 @@ fn read_arrival((mut driver, numbers, _): (Driver, Numbers, Screenplay)) {
     let sign_in = driver.session();
     let home = arrival::home_status(&mut driver, sign_in, PROJECT);
     assert_eq!(home.main, 7);
-    assert!(!home.writing);
-    let brief = home.brief.as_ref().expect("Home already has its brief");
+    assert!(!home.status_agent && !home.writing && !home.brief_deferred);
+    assert_eq!(home.writing_since, None);
+    let (_, deployment) = numbers.deployments();
+    assert_eq!(driver.store.header().tasks, deployment.tasks, "arrival did not create a status task");
+    let brief = driver
+        .root
+        .forge()
+        .person_brief(PERSON, PROJECT)
+        .and_then(|row| row.brief.as_ref())
+        .expect("the seed still keeps its laid brief");
     assert_eq!(
         brief.points.as_ref(),
         [Box::from(b"7 landed today, Offline mode is three fifths done, and one question waits for you.".as_slice())]

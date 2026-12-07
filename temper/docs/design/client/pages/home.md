@@ -89,7 +89,7 @@
   switch at its right; the area; the list; then *Chats* where it shows,
   the foot and the Ask temper line. Two modes, Brief and Dashboard,
   change the top line, the area and the list alone. The page watches the
-  subject `status` (`../forge/records.md`, 11) while open, and the reads
+  subject `status` (`../forge/records-status.md`, 1) while open, and the reads
   its parts name below.
   - *Nothing moves:* the top line and the area each keep the room of
     their largest state, each state in one grid cell and those not shown
@@ -103,8 +103,8 @@
     The list's height may change when switching modes, moving what
     follows it, including the foot and Ask temper. The terminal draws
     the shown state alone.
-  - *The look:* `Looked { project, act: look }` (`../forge/records.md`,
-    11), sent on entering the page, not while To begin shows; once To
+  - *The look:* `Looked { project, act: look }` (`../forge/records-status.md`,
+    1), sent on entering the page, not while To begin shows; once To
     begin goes, by a skip or a last step, that entry's look is sent.
     While Home is open and the page shown, a look goes every 10 minutes
     after the last, and one when the page is shown again after being
@@ -140,7 +140,9 @@
     A link that opens Dashboard selects it for this entry instead, even
     before `status`; a later delivery does not undo that choice. It does
     not mark the brief read. A regular Home entry still uses the first
-    delivery's rule. To begin takes precedence over either mode.
+    delivery's rule. To begin takes precedence over either mode. While
+    the project's status agent is off, the mode is Dashboard, with no
+    switch, brief or Refresh (`home-status-agent.md`, 1).
   - *The switch,* `temper-home-switch`: at the right end of the top line,
     on its baseline row, the chat page's two-way control, `.temper-seg`
     (`../web/look-chats.md`, 1), with icons only: two buttons of 30 x 26 px in its
@@ -196,13 +198,13 @@
     the headline counts from the read, and the points' room and the
     byline say a brief being written (`home-writing.md`, 1). The engine asks
     the status agent as a new sitting does, the brief's hour waived
-    (`../../domain/forge/attention.md`, 3, *When*).
+    (`../../domain/forge/status-agent.md`, 1, *When*).
   - *The area,* `temper-home-area`: one grid cell holding Brief's
     headline, points and byline and Dashboard's tiles, the mode not shown
     hidden.
   - *The headline,* Brief's, the level-1 heading: the landed sentence
     alone, with N as `main` less the kept `seen_main`, the pieces of work
-    landed into main (`../forge/records.md`, 11): "One piece of work
+    landed into main (`../forge/records-status.md`, 1): "One piece of work
     landed since your last sitting." or "N pieces of work landed since
     your last sitting.", N in number words to "Nine", digits after: "10
     pieces of work landed since your last sitting."; for 0, with `main`
@@ -237,7 +239,7 @@
   - *where nothing pays* (`../../draft/brief-per-person.md`, 3): with no
     brief shown and the document's `unpaid` true, the person's last run
     having found no account to pay for it or no room in their pool
-    (`../../domain/forge/attention.md`, 3, *When nothing pays*), the
+    (`../../domain/forge/status-agent.md`, 1, *When nothing pays*), the
     points' room holds one line, as a point is drawn: "No brief: no
     account pays for your work here." then a space and the link
     "Accounts", to `Accounts` (`Address::Accounts`), drawn as *More
@@ -498,7 +500,7 @@
       Before `status` is delivered, the head alone over the rows' room. A purpose's
       grouping holds while the work goes on and its bars are live, so the
       latest brief's purposes are drawn, new to the sitting or not
-      (`../../domain/forge/attention.md`, 3, *Progress by purpose*).
+      (`../../domain/forge/status-agent.md`, 1, *Progress by purpose*).
 
     Its rows are in In flight's grammar (the look request
     `brief-graphite`, so that the Brief speaks in the colours and rows of
@@ -659,7 +661,7 @@
   | Part | Shows when |
   |---|---|
   | A project's Home's top line, area and list | To begin gone: always, each in its kept room, the mode's state shown (1, *Nothing moves*) |
-  | Home's brief and byline | on a project's Home, a brief new to the sitting; on All projects, a brief new to the person, on a project shown |
+  | Home's brief and byline | the project's status agent on (`home-status-agent.md`): on a project's Home, a brief new to the sitting; on All projects, a brief new to the person, on a project shown |
   | Home's Needs you | on All projects, an open card waits |
   | Decided for you, on All projects and on Needs you | a row shows, within its day |
   | Home's Projects | on All projects, the person is in two projects or more |
@@ -721,7 +723,7 @@
   brief written before purposes, or whose run named none, gives no
   grouping, and work started after the brief belongs to no purpose
   until the next one. The status agent's instructions stay as they are
-  (`../../domain/forge/attention.md`, 3), so a brief may still name
+  (`../../domain/forge/status-agent.md`, 1), so a brief may still name
   none. Default: the first three pieces and "N more in flight · Work",
   or pale rows while a brief is being written (`home-writing.md`, 1);
   asking every brief for purposes would be the status agent's change.

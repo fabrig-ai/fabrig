@@ -636,19 +636,6 @@ pub(crate) fn draw_settings(root: &d::Domain, card: &d::pages::inbox::Card, repl
     builder.finish()
 }
 pub(crate) fn proposed_values(root: &mut d::Domain, out: &Queue<d::Request>, owned_approval: bool) {
-    let mut read = None;
-    for request in out {
-        if let d::Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Read { read: token, what: jig_client::Readable::Family { record, .. } },
-                },
-        } = request
-            && let w::Read::ProposalItems(_) = &wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
-        {
-            read = Some(*token);
-        }
-    }
     let mut classes = temper_protocol_reaches::Classes::stock();
     classes.sets = Box::new([
         temper_protocol_reaches::PathSet {
@@ -699,7 +686,23 @@ pub(crate) fn proposed_values(root: &mut d::Domain, out: &Queue<d::Request>, own
             })
             .unwrap();
     }
-    let answer = w::ProposalItemsAnswer { items, owned_approval };
+    deliver_proposal_items(root, out, w::ProposalItemsAnswer { items, owned_approval });
+}
+
+fn deliver_proposal_items(root: &mut d::Domain, out: &Queue<d::Request>, answer: w::ProposalItemsAnswer) {
+    let mut read = None;
+    for request in out {
+        if let d::Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: jig_client::Down::Read { read: token, what: jig_client::Readable::Family { record, .. } },
+                },
+        } = request
+            && let w::Read::ProposalItems(_) = &wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
+        {
+            read = Some(*token);
+        }
+    }
     settings_up(
         root,
         jig_client::Up::ReadDone {
@@ -795,6 +798,48 @@ fn a_proposal_omits_retired_settings_even_when_it_reads_live_ones() {
         skein_lib::bytes::find(&said, b"What reaches you:").is_some(),
         "decided cards retain the application values already read"
     );
+}
+
+fn status_agent_card_line(edit: c::RevisionItemEdit, value: Option<w::SettingEdit>, expected: &[u8]) {
+    const KIND: u32 = 23;
+    let setting = c::Setting::Application { kind: KIND, scope: fixtures::PROJECT, number: 1 };
+    let (mut root, out) = settings_root(settings_page(&[(setting, edit)], true));
+    if let Some(edit) = value {
+        let mut items = List::with_capacity(1);
+        items.push(w::ProposalItem { kind: KIND, scope: fixtures::PROJECT, number: 1, edit }).unwrap();
+        deliver_proposal_items(&mut root, &out, w::ProposalItemsAnswer { items, owned_approval: false });
+    }
+    let tree = draw_settings(&root, &settings_card(&root), false);
+    assert!(fixtures::person_find(&tree, Role::Item, expected).is_some(), "{expected:?}");
+}
+
+#[test]
+fn a_status_agent_proposal_uses_ctl_words_while_unread() {
+    status_agent_card_line(c::RevisionItemEdit::Set, None, b"project-status-agent 1");
+}
+
+#[test]
+fn a_status_agent_proposal_names_the_project_and_switch_value() {
+    for (on, expected) in
+        [(true, b"The status agent on Shop: on".as_slice()), (false, b"The status agent on Shop: off")]
+    {
+        let value = w::StatusAgent { on }.encode(&w::CEILINGS).unwrap();
+        status_agent_card_line(
+            c::RevisionItemEdit::Set,
+            Some(w::SettingEdit::Set(w::SettingValue { value })),
+            expected,
+        );
+    }
+}
+
+#[test]
+fn a_status_agent_proposal_names_the_edit_without_a_value() {
+    for (edit, wire, expected) in [
+        (c::RevisionItemEdit::Reset, w::SettingEdit::Reset, b"The status agent on Shop reset".as_slice()),
+        (c::RevisionItemEdit::Removed, w::SettingEdit::Removed, b"The status agent on Shop removed"),
+    ] {
+        status_agent_card_line(edit, Some(wire), expected);
+    }
 }
 
 #[test]

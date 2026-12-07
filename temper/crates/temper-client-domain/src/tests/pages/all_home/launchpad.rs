@@ -1180,6 +1180,39 @@ fn ready_home(launchpad: bool) -> (Across, Queue<Request>) {
 }
 
 #[test]
+fn status_agent_alone_does_not_finish_to_begin() {
+    const STATUS_AGENT: u32 = 23;
+    const PROJECT_AREAS: u32 = 14;
+    const STATUS_CHANGED: u32 = 1;
+    const AREAS_CHANGED: u32 = 2;
+    let (mut fixture, entered) = picker_home(&[FIRST], true);
+    own_chats(&mut fixture, &entered);
+    fixture.settle();
+    let forges = fixture.watch(forge::forges::watch(&fixture.limits.forge).unwrap());
+    super::super::home::adopted_repository(&mut fixture.root, forges, FIRST);
+    let watch = fixture.watch(Watchable::Jig(c::Subject::Settings));
+    for (kind, newest, beginning) in [(STATUS_AGENT, STATUS_CHANGED, true), (PROJECT_AREAS, AREAS_CHANGED, false)] {
+        fixture.up(Up::Watched {
+            watch,
+            event: c::WatchEvent::Delivered(c::Delivery::Settings(Box::new(c::SettingsDocument {
+                newest,
+                settings: List::from_boxed(Box::new([c::SettingLine {
+                    name: None,
+                    setting: c::Setting::Application { kind, scope: FIRST, number: 1 },
+                    shown: None,
+                    follows: c::SettingFollows::Change,
+                    last: Some(newest),
+                    application: None,
+                }])),
+                held: List::uncapped(),
+                pending: List::uncapped(),
+            }))),
+        });
+        assert_eq!(pages::home::beginning(&fixture.root, FIRST, AT), beginning, "kind {kind}");
+    }
+}
+
+#[test]
 fn browser_home_watches_status_and_looks_without_status_tab() {
     let (fixture, ready) = ready_home(false);
     assert_eq!(fixture.watches(forge::status::watch(FIRST, &fixture.limits.forge).unwrap()), 1);

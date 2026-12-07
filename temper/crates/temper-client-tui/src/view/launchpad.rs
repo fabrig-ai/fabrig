@@ -1,4 +1,4 @@
-//! The tabs of Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 1–7).
+//! The tabs of Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 1–2, and temper/docs/design/client/tui/pages/status.md, 1, and temper/docs/design/client/tui/pages/launchpad.md, 4–7).
 mod activity;
 mod config;
 mod keys;

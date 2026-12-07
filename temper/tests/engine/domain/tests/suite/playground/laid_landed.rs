@@ -805,6 +805,8 @@ fn finish_checking_landing(driver: &mut Driver, land: u64, due: Time) {
 
 #[test]
 fn a_laid_brief_covers_the_project_until_the_next_landing() {
+    use temper_engine_domain_world::kinds;
+
     const UNSEEN_MAIN: u64 = 0;
     let mut seed = translations(false);
     seed.pieces = [goal(GOAL, GOAL_TITLE, Requester::Person, 30), seed.pieces.into_vec()].concat().into_boxed_slice();
@@ -815,22 +817,29 @@ fn a_laid_brief_covers_the_project_until_the_next_landing() {
     assert_eq!(driver.store.header().tasks, deployment.tasks, "opening did not create a status task");
     let sign_in = driver.session();
     let home = super::arrival::home_status(&mut driver, sign_in, PROJECT);
-    let shown = home.brief.clone().expect("Home reads the laid brief");
+    assert!(!home.status_agent && !home.writing && !home.brief_deferred);
+    assert_eq!(home.writing_since, None);
+    let laid = home.brief.clone().expect("the status document keeps the laid brief even while off");
     assert_eq!(
-        shown.points.as_ref(),
+        laid.points.as_ref(),
         [b"Shapes snap to the board.".as_slice().into(), b"The translated labels are being checked.".as_slice().into(),]
     );
-    assert_eq!(shown.at.as_nanos(), START.as_nanos() - brief().at.as_nanos());
+    assert_eq!(laid.at.as_nanos(), START.as_nanos() - brief().at.as_nanos());
     assert_eq!((home.landed, home.main), (2, 1), "the goal branch and main both moved");
-    assert_eq!((shown.landed, shown.main, shown.findings), (home.landed, home.main, None));
-    // Home shows the laid brief as unread work in the visitor's first sitting.
+    assert_eq!((laid.landed, laid.main, laid.findings), (home.landed, home.main, None));
+    // The visitor's first sitting has not seen the laid work.
     assert_eq!((home.previous, home.read, home.seen_main), (None, None, UNSEEN_MAIN));
-    assert!(!home.writing && !home.unpaid);
+    assert!(!home.unpaid);
+
+    let revision = kinds::revision(&driver.store.rows);
+    driver.send(kinds::change(sign_in, revision, 79, Box::new([kinds::status_agent_on(PROJECT)])));
+    driver.settle();
+    assert!(driver.root.forge().status_agent(PROJECT));
 
     look(&mut driver, 80, forge::LookAct::Look);
     let Some(Record::Forge { row }) = driver.store.rows.get(&look_key) else { panic!("the first look was saved") };
     assert!(matches!(row.as_ref(), forge::Stored::Looked(row)
-        if row.previous.is_none() && row.seen_main == UNSEEN_MAIN && row.next_seen_main == shown.main));
+        if row.previous.is_none() && row.seen_main == UNSEEN_MAIN && row.next_seen_main == laid.main));
     assert_eq!(driver.store.header().tasks, deployment.tasks, "the first look did not create a status task");
 
     // Refresh exercises the run decision without the first look's exemption or the hour's cooldown.
@@ -838,7 +847,7 @@ fn a_laid_brief_covers_the_project_until_the_next_landing() {
     look(&mut driver, 82, forge::LookAct::Refresh);
     assert_eq!(driver.store.header().tasks, deployment.tasks, "a current brief does not need a run");
     let row = driver.root.forge().person_brief(PERSON, PROJECT).expect("the person's restored brief");
-    assert_eq!(row.brief.as_ref(), Some(&shown));
+    assert_eq!(row.brief.as_ref(), Some(&laid));
     assert!(row.running.is_none() && row.unpaid.is_none());
 
     let due = driver.env.now.saturating_add(CHECK_LEFT);
@@ -847,7 +856,7 @@ fn a_laid_brief_covers_the_project_until_the_next_landing() {
     finish_checking_landing(&mut driver, task(&numbers, LAND), due);
     assert_eq!(driver.root.forge().project_landing_totals(PROJECT), (3, 2));
     let row = driver.root.forge().person_brief(PERSON, PROJECT).expect("the person's brief after landing");
-    assert_eq!(row.brief.as_ref(), Some(&shown), "a landing moves the facts, not the written brief");
+    assert_eq!(row.brief.as_ref(), Some(&laid), "a landing moves the facts, not the written brief");
 }
 
 fn look(driver: &mut Driver, key: u8, act: forge::LookAct) {

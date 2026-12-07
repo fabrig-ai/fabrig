@@ -3,7 +3,15 @@
 use super::fixtures as f;
 use crate::look;
 use skein_ui::{Act, Node, Role, Tree};
-use temper_client_domain::{self as d, Address, pages};
+use temper_client_domain::{self as d, Address, Unreleased, pages};
+
+const BOTH: Unreleased = Unreleased { remembered: true, told: true };
+const REMEMBERED: &[u8] = b"What temper remembers about you";
+const TOLD: &[u8] = b"Telling you";
+const RELEASED: [(Unreleased, &[u8]); 2] = [
+    (Unreleased { remembered: true, ..Unreleased::NONE }, REMEMBERED),
+    (Unreleased { told: true, ..Unreleased::NONE }, TOLD),
+];
 
 fn root() -> d::Domain {
     f::root_at(Address::Home { project: f::PROJECT }, &f::domain_limits()).0
@@ -18,7 +26,9 @@ fn named<'a>(nodes: &'a [Node], role: Role, name: &[u8]) -> &'a Node {
 }
 #[test]
 fn the_rails_person_is_a_menu_in_a_browser() {
-    let view = f::browser_page_view(&root());
+    let mut root = root();
+    root.release_for_tests(BOTH);
+    let view = f::browser_page_view(&root);
     let foot = styled(view.tree(), look::RAIL_FOOT);
     let menu = named(foot, Role::Menu, b"Pat");
     let person = styled(view.tree(), look::RAIL_PERSON);
@@ -34,7 +44,9 @@ fn the_rails_person_is_a_menu_in_a_browser() {
 }
 #[test]
 fn the_person_menus_items_go_to_accounts_and_sign_out() {
-    let mut view = f::browser_page_view(&root());
+    let mut root = root();
+    root.release_for_tests(BOTH);
+    let mut view = f::browser_page_view(&root);
     for (name, act) in [
         (b"Accounts".as_slice(), pages::Act::Go { address: Address::Accounts }),
         (b"What temper remembers about you", pages::Act::Go { address: Address::Remembered }),
@@ -45,6 +57,47 @@ fn the_person_menus_items_go_to_accounts_and_sign_out() {
         assert_eq!(crate::act(&mut view, id, Act::Press), Some(d::Action::Pages(act)));
     }
 }
+fn names(nodes: &[Node], role: Role) -> Vec<&[u8]> {
+    nodes.iter().filter(|n| n.role == role).map(|n| n.name.as_deref().unwrap()).collect()
+}
+
+#[test]
+fn the_person_menu_lists_only_accounts_and_sign_out_by_default() {
+    let view = f::browser_page_view(&root());
+    assert_eq!(names(styled(view.tree(), look::RAIL_PERSON), Role::MenuItem), [b"Accounts".as_slice(), b"Sign out"]);
+}
+
+#[test]
+fn each_released_page_adds_just_its_own_menu_item() {
+    for (flags, name) in RELEASED {
+        let mut root = root();
+        root.release_for_tests(flags);
+        let view = f::browser_page_view(&root);
+        assert_eq!(
+            names(styled(view.tree(), look::RAIL_PERSON), Role::MenuItem),
+            [b"Accounts".as_slice(), name, b"Sign out"]
+        );
+    }
+}
+
+#[test]
+fn the_phone_sign_out_row_has_no_links_by_default() {
+    let root = f::root_at(Address::Accounts, &f::domain_limits()).0;
+    let view = f::browser_page_view(&root);
+    let no_links: [&[u8]; 0] = [];
+    assert_eq!(names(styled(view.tree(), look::SETTINGS_SIGN_OUT), Role::Link), no_links);
+}
+
+#[test]
+fn each_released_page_adds_just_its_own_phone_link() {
+    for (flags, name) in RELEASED {
+        let mut root = f::root_at(Address::Accounts, &f::domain_limits()).0;
+        root.release_for_tests(flags);
+        let view = f::browser_page_view(&root);
+        assert_eq!(names(styled(view.tree(), look::SETTINGS_SIGN_OUT), Role::Link), [name]);
+    }
+}
+
 #[test]
 fn the_terminal_keeps_the_persons_line_and_has_no_menu() {
     let view = f::page_view(&root());
@@ -73,7 +126,8 @@ fn a_lost_sign_out_keeps_its_line_after_the_menu_which_still_offers_it() {
 }
 #[test]
 fn the_accounts_tabs_sign_out_is_marked_for_the_sheet() {
-    let root = f::root_at(Address::Accounts, &f::domain_limits()).0;
+    let mut root = f::root_at(Address::Accounts, &f::domain_limits()).0;
+    root.release_for_tests(BOTH);
     for mut view in [f::browser_page_view(&root), f::page_view(&root)] {
         let form = named(view.tree().nodes(), Role::Form, b"Sign out");
         assert!(form.styles.as_slice().contains(&look::SETTINGS_SETTING));

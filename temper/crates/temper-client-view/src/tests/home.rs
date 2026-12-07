@@ -621,9 +621,9 @@ fn home_ready_headline_and_done_steps_hold_in_both_shells() {
                 let (root, _) =
                     home_root(if repository { forge_rows(true) } else { List::with_capacity(0) }, ways, chat);
                 let left = u8::from(!ways) + u8::from(!repository) + u8::from(!chat);
-                for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
+                for (browser, mut view) in [(false, f::page_view(&root)), (true, f::browser_page_view(&root))] {
                     if left == 0 {
-                        main_find(view.tree(), Role::Button, b"Brief");
+                        assert_hidden_home_switch(&view, browser);
                         assert!(!main_nodes(view.tree()).iter().any(|node| node.role == Role::Heading { level: 1 }));
                         continue;
                     }
@@ -1136,11 +1136,11 @@ fn home_skipped_project_draws_the_everyday_intro() {
         Some(&[f::PROJECT]),
         true,
     );
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
+    for (browser, view) in [(false, f::page_view(&root)), (true, f::browser_page_view(&root))] {
         let text = f::main_text(view.tree());
         absent(&text, "To begin");
         absent(&text, "Shop is ready.");
-        main_find(view.tree(), Role::Button, b"Brief");
+        assert_hidden_home_switch(&view, browser);
         absent(&text, "Connected");
     }
 }
@@ -1553,10 +1553,30 @@ fn the_headline_counts_what_landed() {
         }
     }
 }
+fn assert_hidden_home_switch(view: &crate::View, browser: bool) {
+    use crate::look;
+    let tree = view.tree();
+    let top = children(subtree(tree, styled(tree, look::HOME_TOP_LINE).id));
+    if browser {
+        assert_eq!(top.len(), 2);
+        let placeholder = top[1];
+        assert_eq!(placeholder.role, Role::Slot);
+        assert!(placeholder.styles.as_slice().contains(&look::HOME_SWITCH));
+        assert!(placeholder.styles.as_slice().contains(&look::HOME_HIDDEN));
+        assert_eq!(placeholder.size, 1, "no children in the switch's well");
+        assert!(placeholder.name.is_none() && placeholder.text.is_empty() && placeholder.binding.is_none());
+    } else {
+        assert_eq!(top.len(), 1, "no terminal slot for the switch");
+    }
+    for button in [b"Brief".as_slice(), b"Dashboard", b"Refresh"] {
+        assert!(f::find(tree, Role::Button, button).is_none());
+    }
+}
+
 fn waiting_for_status(root: &d::Domain) {
     for browser in [false, true] {
         let view = status_view(root, browser);
-        main_find(view.tree(), Role::Button, b"Brief");
+        assert_hidden_home_switch(&view, browser);
         let text = f::main_text(view.tree());
         absent(&text, "you last looked");
         absent(&text, "Landing:");
@@ -1724,11 +1744,13 @@ fn the_foot_links_only_to_changes() {
 }
 #[test]
 fn no_foot_while_to_begin_shows() {
-    let root = status_home(status_parts(), true, true, false);
-    for browser in [false, true] {
-        let view = status_view(&root, browser);
-        main_find(view.tree(), Role::Heading { level: 1 }, b"Shop is ready.");
-        absent(&f::main_text(view.tree()), "Landing:");
+    for status_agent in [false, true] {
+        let root = status_home(w::ProjectStatus { status_agent, ..status_parts() }, true, true, false);
+        for browser in [false, true] {
+            let view = status_view(&root, browser);
+            main_find(view.tree(), Role::Heading { level: 1 }, b"Shop is ready.");
+            absent(&f::main_text(view.tree()), "Landing:");
+        }
     }
 }
 #[test]
@@ -2352,7 +2374,7 @@ fn answered_home(closed: &[jig_client::contract::TaskLine]) -> f::ReadPage {
     page
 }
 fn home_empty(root: &d::Domain, expected: bool) {
-    for view in [f::page_view(root), f::browser_page_view(root)] {
+    for (browser, view) in [(false, f::page_view(root)), (true, f::browser_page_view(root))] {
         let main = f::main_text(view.tree());
         assert_eq!(
             skein_lib::bytes::find(&main, b"No chats yet.").is_some(),
@@ -2360,7 +2382,7 @@ fn home_empty(root: &d::Domain, expected: bool) {
             "{main:?} facts={:?}",
             d::pages::home::facts(root, f::PROJECT, f::NOW)
         );
-        assert!(f::find(view.tree(), Role::Button, b"Brief").is_some());
+        assert_hidden_home_switch(&view, browser);
     }
 }
 #[test]
@@ -2398,6 +2420,58 @@ fn home_keeps_what_it_knew_through_a_dropped_link_and_a_lost_read() {
     page.collect();
     page.drop_inbox();
     home_empty(&page.root, true);
+}
+
+#[test]
+fn home_with_agent_off_draws_only_dashboard_in_both_shells() {
+    use crate::look;
+    let long_ago = Some(STATUS_NOW - 120 * STATUS_MINUTE);
+    let last_sitting = "Monday, 00:00 · your last sitting ended 2 hours ago";
+    for (saved, writing, deferred, unpaid, previous, expected) in [
+        (true, false, false, false, long_ago, last_sitting),
+        (false, true, false, false, long_ago, last_sitting),
+        (false, false, true, false, long_ago, last_sitting),
+        (false, false, false, true, Some(STATUS_NOW - STATUS_MINUTE), "Monday, 00:00"),
+        (true, false, false, false, None, "Monday, 00:00"),
+    ] {
+        let mut status = brief_parts(5, BRIEF_LEDE, STATUS_NOW - 10 * STATUS_MINUTE);
+        status.status_agent = false;
+        status.main = 6;
+        status.seen_main = 4;
+        status.read = Some(STATUS_NOW - STATUS_MINUTE);
+        status.read_main = 5;
+        status.previous = previous;
+        if !saved {
+            status.brief = None;
+        }
+        status.writing = writing;
+        status.brief_deferred = deferred;
+        status.unpaid = unpaid;
+        let root = status_home(status, true, false, false);
+        for browser in [false, true] {
+            let view = status_view(&root, browser);
+            let tree = view.tree();
+            assert_hidden_home_switch(&view, browser);
+            main_find(tree, Role::Link, b"Tasks");
+            assert_eq!(styled(tree, look::HOME_KICKER).name.as_deref(), Some(expected.as_bytes()));
+            let text = if browser { f::main_text(tree) } else { printed(&view) };
+            for words in [
+                BRIEF_LEDE,
+                "since this brief",
+                "since you read the brief",
+                "Written by the status agent",
+                "writing your brief",
+                "cooldown",
+                "no account pays",
+                "Progress",
+            ] {
+                absent(&text, words);
+            }
+            for node in main_nodes(tree) {
+                assert!(!node.styles.as_slice().contains(&look::HOME_POINTS));
+            }
+        }
+    }
 }
 
 #[test]

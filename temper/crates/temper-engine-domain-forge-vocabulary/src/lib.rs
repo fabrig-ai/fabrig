@@ -725,6 +725,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     | settings::Value::Questions
                     | settings::Value::Ways
                     | settings::Value::ProjectWords
+                    | settings::Value::StatusAgent(_)
                     | settings::Value::Welcome(_)
                     | settings::Value::Landing
                     | settings::Value::Gates

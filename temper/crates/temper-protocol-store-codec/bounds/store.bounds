@@ -658,6 +658,7 @@ SizedValue: ceilings encoded=75349 decoded=78368; at_most(3) encoded=195 decoded
 Stands: ceilings encoded=262175 decoded=262144; at_most(3) encoded=34 decoded=3
 StartedFrom: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 Status: ceilings encoded=3145802 decoded=3145728; at_most(3) encoded=83 decoded=9
+StatusAgent: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 StatusBrief: ceilings encoded=1753 decoded=1876; at_most(3) encoded=205 decoded=288
 StatusPurpose: ceilings encoded=216 decoded=208; at_most(3) encoded=35 decoded=27
 StatusRunning: ceilings encoded=66 decoded=0; at_most(3) encoded=66 decoded=0

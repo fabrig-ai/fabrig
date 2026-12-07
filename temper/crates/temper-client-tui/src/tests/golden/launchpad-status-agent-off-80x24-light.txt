@@ -1,0 +1,63 @@
+
+  ▄█▀▀   temper
+ ▄█▄█▄█  127.0.0.1:8367
+
+ Chats 12   Needs you 4+   Team 4   Status   Config                Tab switches
+                                    ──────
+ Three pieces of work landed since you last looked. One thing needs you.
+
+ Your work in flight
+   milestone  A lived-in…           waiting on 3 delegates  0 of 3  today 07:39
+   goal       Fuzz HTTP parsers     ✦ Working               2 of 4  today 07:42
+   change     Named project URLs    running                         today 07:41
+   land       Group the keys        waiting on you                  today 07:40
+
+ Ended
+   change  Index ended work                                    26 min  ✓ landed
+           Old build                                              3 h  ✕ failed
+   Show more
+
+
+────────────────────────────────────────────────────────────────────────────────
+❯ What do you want to do in Hello?  / for commands
+────────────────────────────────────────────────────────────────────────────────
+ ● Live · Hello · Claude Opus 5.5 · high                      4+ need you · Tab
+--
+................................................................................
+..abbb...cccccc.................................................................
+.aadddd..eeeeeeeeeeeeee.........................................................
+................................................................................
+.eeeeeeee...eeeeeeeeefff...eeeeee...gggggg...eeeeee................eeeeeeeeeeee.
+....................................gggggg......................................
+.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc........
+................................................................................
+.ccccccccccccccccccc............................................................
+...hhhhhhhhhhh......................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+...iiiiiiiiiii......................jjjjjjjjjjjjjjjjjjjjjjjjeeeeeeeeeeeeeeeeeee.
+...kkkkkkkkkkk......................jjjjjjjjjjjjjjjjjjjjjjjjeeeeeeeeeeeeeeeeeee.
+...eeeeeeeeeee......................ffffffffffffffffffffffffeeeeeeeeeeeeeeeeeee.
+................................................................................
+.ccccc..........................................................................
+...kkkkkkkk....................................................eeeeee..j.eeeeee.
+..................................................................eee..f.eeeeee.
+................................................................................
+................................................................................
+................................................................................
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+ffllllllllllllllllllllllllllllllllllllllllllllllll..............................
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+.jjjjjjllleeeeellleeeeeeeeeeeeeeeeeeeeee......................fffffffffffllleee.
+--
+a: fore #1B76FD
+b: fore #00C4FE
+c: bold
+d: fore #8E2CF8
+e: fore #7A736A
+f: fore #B8664E
+g: fore #B8664E bold
+h: fore #1E40AF
+i: fore #5B34C9
+j: fore #3F7D4E
+k: fore #334155
+l: fore #B5AEA3
+cursor 21 2

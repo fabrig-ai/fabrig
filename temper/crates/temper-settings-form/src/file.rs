@@ -310,6 +310,7 @@ fn setting(d: &Decoder<'_>, at: u32) -> Result<c::Setting, Error> {
         b"charter-words",
         b"project-areas",
         b"project-triager",
+        b"project-status-agent",
         b"agents",
         b"welcome",
         b"temper-limits",

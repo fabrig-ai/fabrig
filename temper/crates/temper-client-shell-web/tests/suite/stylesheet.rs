@@ -952,6 +952,9 @@ fn home_modes_share_kept_cells_and_ink_marks_the_pressed_icon() {
     let button = format!("{switch} > button");
     let pressed = format!("{button}[aria-pressed=true]");
     assert_eq!(property_values(switch, "padding"), ["3px"]);
+    assert_eq!(property_values(switch, "gap"), ["2px"]);
+    assert_eq!(property_values(&format!("{switch}:empty"), "inline-size"), ["68px"]);
+    assert_eq!(property_values(&format!("{switch}:empty"), "block-size"), ["32px"]);
     assert_eq!(property_values(&button, "width"), ["30px"]);
     assert_eq!(property_values(&button, "height"), ["26px"]);
     assert_eq!(property_values(&pressed, "background"), ["var(--gf-surface)"]);

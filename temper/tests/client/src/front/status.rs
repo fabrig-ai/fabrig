@@ -17,6 +17,7 @@ impl Joint {
         let configs = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
             config.core.connectors = Box::new([fixtures::FORGE]);
+            fixtures::declare_status_agent(&mut config, &bounds);
             // As in dismissed.rs, reserve watches for the people's facts rather than goals.
             config.core.defaults.templates = config
                 .core
@@ -28,7 +29,9 @@ impl Joint {
                 .collect();
             config
         });
-        Self::with_engine(seed, &limits, Store::new(), configs, &bounds, 1)
+        let mut front = Self::with_engine(seed, &limits, Store::new(), configs, &bounds, 1);
+        fixtures::enable_status_agent(&mut front, &[1]);
+        front
     }
 
     /// Home and a pushed change share the forge's real CI, review and landing path.
@@ -50,7 +53,14 @@ impl Joint {
         } else {
             fixtures::adopt_copy_ways(&mut front, &[b"build"]);
         }
+        fixtures::enable_status_agent(&mut front, &[1]);
         front
+    }
+
+    /// Reopen the store with the declarations used to set the switch.
+    pub fn restart_status_people(&mut self, offline: Duration) {
+        let configs = std::array::from_fn(|_| self.engine.restart_configuration());
+        self.restart_people(offline, configs);
     }
 
     /// Hand an already pushed branch to the real change procedure.
@@ -288,7 +298,7 @@ impl Joint {
 
 impl Joint {
     /// Stock funding and delegation beside the landing stand; the person adds their plan by sign-in
-    /// (temper/docs/design/domain/forge/attention.md, 3; temper/docs/design/protocol/configuration/stock.md).
+    /// (temper/docs/design/domain/forge/status-agent.md, 1; temper/docs/design/protocol/configuration/stock.md).
     #[must_use]
     pub fn with_plan_status(seed: u64, limits: client::Limits) -> Self {
         let mut bounds = temper_engine_domain_world::forge_routes::box_limits();
@@ -352,6 +362,7 @@ impl Joint {
             let scripted = config.core.defaults.charters[0].number;
             config.kinds_stock =
                 temper_engine_domain::landing_stock(&[landing], &skein_lib::Map::with_capacity(0), scripted, 4);
+            fixtures::declare_status_agent(&mut config, &bounds);
             fixtures::configure_copy_work(&mut config, &mut bounds);
             config.core.defaults.charters.iter_mut().find(|row| row.number == 4).expect("reviewer").name =
                 Some(b"reviewer".as_slice().into());
@@ -384,6 +395,7 @@ impl Joint {
         stand.grant(b"acme/shop", 2, skein_fake_forge_domain::api::Permission::None);
         front.engine.forge = Some(stand);
         fixtures::adopt_change_repository(&mut front);
+        fixtures::enable_status_agent(&mut front, &[1]);
         front
     }
 }

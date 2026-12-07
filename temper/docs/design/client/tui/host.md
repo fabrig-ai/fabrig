@@ -309,7 +309,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   launchpad's Status tab comes and goes on the screen, `true` in the
   report after which it first stands, `false` in the one after which
   it no longer does, another tab, another page or the launchpad left
-  among them (`pages/launchpad.md`, 3, *Read on demand*). No other
+  among them (`pages/status.md`, 1, *Read on demand*). No other
   shell gives any of them.
 - **The TUI's events** and what the host does with each, by screen (`pages/README.md`; `pages/launchpad.md`):
 

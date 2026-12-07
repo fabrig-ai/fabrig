@@ -39,7 +39,7 @@ words, is `../client/pages/README.md`, *The try*.
 - **In no project:** the welcome's Model step has none yet, so its task is jig's person's task (jig's
   `domain/authority.md`, 6.1), its payer the person. So no list holds it: it is not in Chats, Needs you or Home's
   counts, and it writes nothing to a project's document.
-- **No workspace:** a run with no repository, as the status agent's (`forge/attention.md`, 3).
+- **No workspace:** a run with no repository, as the status agent's (`forge/status-agent.md`, 1).
 - **Who pays and what:** the person, as for a chat. On a plan that is its included usage; on a key one short turn
   at the key's price. It spends only when something starts it (1): once as an account first becomes usable on those
   pages, and at each "Try again".

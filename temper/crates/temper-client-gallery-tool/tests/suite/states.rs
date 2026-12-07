@@ -2650,6 +2650,29 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
+        name: "home-agent-off",
+        heading: "",
+        parts: &[
+            Part::Named { role: Role::Link, name: "Landed, last 24 h" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Dashboard" },
+            Part::NoStyle { style: look::HOME_BYLINE },
+            Part::NoStyle { style: look::HOME_PROGRESS },
+        ],
+    },
+    Holds {
+        name: "night-home-agent-off",
+        heading: "",
+        parts: &[
+            Part::Pressed { name: "Night mode" },
+            Part::Named { role: Role::Link, name: "Landed, last 24 h" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Dashboard" },
+            Part::NoStyle { style: look::HOME_BYLINE },
+            Part::NoStyle { style: look::HOME_PROGRESS },
+        ],
+    },
+    Holds {
         name: "home-morning",
         heading: "41 pieces of work landed since your last sitting.",
         parts: &[
@@ -2778,7 +2801,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-with-goals",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
@@ -2790,7 +2813,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-at-work",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::Named { role: Role::Link, name: "Tasks" },
             Part::StyledText {
@@ -2811,7 +2834,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-needs-several",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
@@ -3102,7 +3125,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-morning-card",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
@@ -3112,7 +3135,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-answered",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
@@ -3122,7 +3145,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-one-need",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },

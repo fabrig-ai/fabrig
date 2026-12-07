@@ -234,28 +234,26 @@ mod tests {
         assert_eq!((to, given, held, until), (ReplyTo::new(Token::new(1)), identity, None, Some(cap)));
     }
 
+    fn settings_request(items: Box<[core::settings::Item]>) -> party::In {
+        let change = Box::new(core::settings::Change { against: 5, items, running: core::settings::Running::Stays });
+        party::In::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 2, key: [3; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [4; 32],
+                    projects: core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
+    }
+
     #[test]
     fn an_owner_settings_request_crosses_the_clients_boundary() {
-        let event = {
-            let change = Box::new(core::settings::Change {
-                against: 5,
-                items: Box::new([]),
-                running: core::settings::Running::Stays,
-            });
-            party::In::Act {
-                act: Box::new(jig_domain_contract::ops::Act::one(
-                    Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 2, key: [3; 16] },
-                    jig_domain_contract::requests::ApplicationScope::Deployment,
-                    jig_domain_contract::ops::Op::ChangeSettings {
-                        against: change.against,
-                        digest: [4; 32],
-                        projects: core::settings::application::projects(&change.items),
-                    },
-                )),
-                carrying: Some(core::Carrying::Settings(change)),
-                models: Box::new([]),
-            }
-        };
+        let event = settings_request(Box::new([]));
         let input = to_root(event).expect("client settings request");
         let root::PartyInput::Act { act, carrying: Some(jig_domain_core::Carrying::Settings(change)), .. } = &input
         else {
@@ -273,39 +271,21 @@ mod tests {
     }
 
     #[test]
-    fn a_clients_charter_words_and_template_goal_reach_the_root_typed() {
-        use temper_engine_domain_forge::settings::{TemplateGoal, Value};
+    fn a_clients_settings_values_reach_the_root_typed() {
+        use temper_engine_domain_forge::settings::{StatusAgent, TemplateGoal, Value};
         for (kind, scope, number, value) in [
             (9, 0, 1, Value::CharterWords(b"Reviews changes".as_slice().into())),
             (11, 0, 4, Value::Goal(TemplateGoal { design: true, close_out: true })),
+            (23, 1, 1, Value::StatusAgent(StatusAgent { on: true })),
         ] {
             let bytes = temper_engine_smith::kinds::encode(&value);
-            let size = u32::try_from(bytes.len()).expect("ways encoding");
-            let event = {
-                let change = Box::new(core::settings::Change {
-                    against: 5,
-                    running: core::settings::Running::Stays,
-                    items: Box::new([core::settings::Item {
-                        setting: core::settings::Setting::Application { kind, scope, number },
-                        edit: core::settings::Edit::Set(core::settings::Value::Application(bytes)),
-                    }]),
-                });
-                party::In::Act {
-                    act: Box::new(jig_domain_contract::ops::Act::one(
-                        Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 2, key: [3; 16] },
-                        jig_domain_contract::requests::ApplicationScope::Deployment,
-                        jig_domain_contract::ops::Op::ChangeSettings {
-                            against: change.against,
-                            digest: [4; 32],
-                            projects: core::settings::application::projects(&change.items),
-                        },
-                    )),
-                    carrying: Some(core::Carrying::Settings(change)),
-                    models: Box::new([]),
-                }
-            };
+            let size = u32::try_from(bytes.len()).expect("setting encoding");
+            let event = settings_request(Box::new([core::settings::Item {
+                setting: core::settings::Setting::Application { kind, scope, number },
+                edit: core::settings::Edit::Set(core::settings::Value::Application(bytes)),
+            }]));
             let root::PartyInput::Act { act: _, carrying: Some(jig_domain_core::Carrying::Settings(_)), kinds, .. } =
-                to_root(event).expect("client ways")
+                to_root(event).expect("client settings")
             else {
                 panic!("settings change")
             };
@@ -318,6 +298,28 @@ mod tests {
                     value: temper_engine_domain_forge::settings::SizedValue { value, size }
                 }]
             );
+        }
+    }
+
+    #[test]
+    fn malformed_boolean_settings_are_refused_at_the_entrance() {
+        use jig_domain_core::settings::{Edit, Item, Setting, Value};
+        for (kind, scope) in [(20, 0), (23, 1)] {
+            for bytes in [b"".as_slice(), b"\x02", b"\x01\x00"] {
+                let setting = Setting::Application { kind, scope, number: 1 };
+                let event =
+                    settings_request(Box::new([Item { setting, edit: Edit::Set(Value::Application(bytes.into())) }]));
+                let Err(answer) = to_root(event) else { panic!("kind {kind} should be refused: {bytes:?}") };
+                let kit::Event::Reply { to, reply } = *answer else { panic!("a malformed settings reply") };
+                assert_eq!(to, ReplyTo::new(Token::new(1)));
+                assert_eq!(
+                    reply,
+                    people::Reply::Refused(people::Refusal::NotWellFormed {
+                        at: 1,
+                        why: people::Malformed::Settings { setting, fault: people::SettingFault::Shape, detail: None },
+                    })
+                );
+            }
         }
     }
 

@@ -122,7 +122,7 @@ carries it out (`ask-temper.md`, section 11). Reasons: `ask-temper.notes.md`.
 ### 4.2 No workspace
 
 - **Its charter selects no repository,** as the status agent's charter 9 does
-  (`../domain/forge/attention.md`, 3), and has no inspect, modify, shell or agents
+  (`../domain/forge/status-agent.md`, 1), and has no inspect, modify, shell or agents
   family, so that its runs have no checkout, no file tools, no shell and no
   sub-agents. Charter 3 names no repository either, yet the root gives every run
   but a change's delegate the project's home repository (`../domain/root-translation.md`,

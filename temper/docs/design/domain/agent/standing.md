@@ -298,7 +298,7 @@ From `../../draft/standing-roles.md`, section 7.
   family is declared to no agent (jig's `domain/model.md`, 12), and the
   topics it names are the core's to keep (`../forge/topics.md`, 1.4).
 - **What Home's brief reads:** the status agent's words carry each live
-  standing role's Now (`../forge/attention.md`, 3), which is all it reads
+  standing role's Now (`../forge/status-agent.md`, 1), which is all it reads
   of a role's area; its instructions and Home's page are unchanged.
 
 ## 9. The world

@@ -184,6 +184,67 @@ fn keep_deployment_rule(domain: &mut Domain, env: &Env<RootLimits>) -> Decision 
     decision
 }
 
+fn assert_status_marked(edit: application::Edit) {
+    let (mut domain, env) = root();
+    let value =
+        settings::SizedValue { value: settings::Value::StatusAgent(settings::StatusAgent { on: true }), size: 1 };
+    let on = match &edit {
+        application::Edit::Set(_) => true,
+        application::Edit::Remove | application::Edit::Reset => false,
+    };
+    if on {
+        domain.kinds = Box::new([KindValue { kind: 23, scope: PROJECT, number: 1, value }]);
+    } else {
+        domain.forge.keep_settings(
+            &env.with(env.limits.forge),
+            2,
+            None,
+            &[settings::Asked { kind: 23, scope: PROJECT, number: 1, edit: settings::Edit::Set(value) }],
+            &mut Queue::uncapped(),
+        );
+    }
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let facts = facts(&domain);
+    ask(
+        &mut domain,
+        &env,
+        &mut decision,
+        jig_domain_contract::settings::Ask::Keep {
+            facts,
+            revision: 3,
+            proposal: None,
+            items: Box::new([application::Item { kind: 23, scope: PROJECT, number: 1, edit }]),
+        },
+    );
+    assert_eq!(domain.forge.status_agent(PROJECT), on);
+    let mut marked = false;
+    for work in &domain.work {
+        if let Work::ForgeSettings(out) = work {
+            for effect in out {
+                if let forge::Request::Marked { tasks } = effect {
+                    marked |= tasks.as_ref() == [forge::status_subject(PROJECT)];
+                }
+            }
+        }
+    }
+    assert!(marked, "the project's status is marked");
+}
+
+#[test]
+fn saving_the_status_agent_switch_marks_status() {
+    assert_status_marked(application::Edit::Set(Box::default()));
+}
+
+#[test]
+fn removing_the_status_agent_switch_marks_status() {
+    assert_status_marked(application::Edit::Remove);
+}
+
+#[test]
+fn resetting_the_status_agent_switch_marks_status() {
+    assert_status_marked(application::Edit::Reset);
+}
+
 fn restored(kind: u32, scope: u32, number: u32, edit: application::RestoredEdit) -> application::Restored {
     application::Restored { kind, scope, number, edit }
 }
@@ -1407,7 +1468,7 @@ fn a_restore_refuses_a_retired_project_setting() {
 fn a_project_reads_its_own_kinds_with_a_role_there() {
     use jig_domain_core::reads::{Answer, Why};
     use jig_domain_people::{ApplicationScope, DEPLOYMENT, Role};
-    for kind in [12, 13, 14, 15] {
+    for kind in [12, 13, 14, 15, 23] {
         for (role, membership, scope, query_scope, good) in [
             (Some(Role::Member), PROJECT, ApplicationScope::Project(PROJECT), PROJECT, true),
             (None, PROJECT, ApplicationScope::Project(PROJECT), PROJECT, false),
@@ -1432,6 +1493,10 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
                         owner: settings::AreaOwner::Role(0),
                     }),
                     size: 5,
+                },
+                23 => settings::SizedValue {
+                    value: settings::Value::StatusAgent(settings::StatusAgent { on: true }),
+                    size: 1,
                 },
                 _ => unreachable!("table kind"),
             };

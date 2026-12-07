@@ -328,7 +328,7 @@
     change, its first among them; and `home`, whether it is the train of
     the home repository's landing branch
     (`../../domain/forge/adoption.md`, 12), which `status`'s `branch`
-    and `red` name (11); and `batch`, at most 32, its landing in flight's
+    and `red` name (`records-status.md`, 1); and `batch`, at most 32, its landing in flight's
     other members that haven't left, in its order, as `ChangesQueued`
     rows. Past 32 queues the home's takes the last place;
   - `more`, the rows past `forge.changes_rows` (32 in `small`), counted
@@ -436,61 +436,9 @@
   subject `drafts`, `DraftsSubject` or `DraftsPanel` on the wire.
 
 ## 11. What changed
-- **What changed since the person last looked, the subject `status`:** of
-  the project's scope, for a party with a role there, its window unused;
-  on the wire `Watching`'s `status`, `StatusSubject`: `project`. `Home`
-  watches it while open. Its document, `ProjectStatus`, is each watcher's
-  own, the core naming the watcher's party (`../../domain/forge/attention.md`, 2):
-  - `project`;
-  - `landed`, u64, the changes landed into every landing branch of the
-    project; `last_landed`, the time of the latest, option;
-  - `brief`, option, `StatusBrief`, the watcher's own brief: `points`,
-    one to four, each at most 200 bytes, and their `tones`; `purposes`, at most four
-    `StatusPurpose { name, pieces }`, a name of at most 80 bytes and at
-    most 16 task numbers; `at`; `landed` and `main`, the counts it
-    covers (`../../domain/forge/attention.md`, 3, *Heard*);
-  - `unpaid`, bool: whether the watcher's last
-    status run found nothing to pay for it (`../../domain/forge/attention.md`,
-    3, *When nothing pays*);
-  - `previous`, option, the party's last look of the sitting before, as
-    of the read; and `seen`, u64, the `landed` count then;
-  - `queued`, u32, what the subject `changes` counts, every member of its
-    queues untruncated, the rows listed and `more` (9): kept by the forge
-    domain, memory-only, per project, counted by the same rules that make
-    that document's queues, both landing ways and their eligibility
-    (`../../domain/forge/queues.md`), never by making the document. It is
-    counted again for a project in each decision that marks the
-    project's `changes`, and for every project at start once the forge's
-    rows are restored; a count that moves marks `status`. So it always
-    equals what `changes`, made then, counts, and `changes` is marked
-    wherever a queue's members can move. Home's tile and foot instead add
-    `waiting` and in-flight `members` in the `changes` document's `home`
-    queue (9). `red`, whether the home repository's landing branch is red;
-    and `branch`, its name, at most 1024 bytes, empty with no home;
-  - `main`, u64, the pieces of work landed into main, a goal once and a
-    change of no goal once (`../../domain/forge/attention.md`, 2);
-    `last_main`, the time of the latest, option; `seen_main`, u64, the
-    `main` count at `previous`. A page reads these for what landed;
-    `landed`, `last_landed` and `seen` count every landing branch;
-  - `read`, option, when the watcher last read their brief, and
-    `read_main`, u64, `main` then; `writing`, bool, a run of theirs in
-    flight; `recent_main`, at most 512 times, the pieces of work landed
-    into main in the 26 hours before the read, oldest first;
-  - `writing_since`, option, none when absent: the wall at which that
-    run began, none where `writing` is false, so that Home says how long
-    the brief has been written (`../pages/home-writing.md`, 1);
-  - `brief_deferred`, bool, a brief deferred by cooldown for this sitting.
 
-  Times are nanoseconds since the epoch. It is marked with the subject
-  `changes`, and at a look, a run asked and a brief. A field moved here
-  changes the client wire's layout, its version frozen
-  (`../../protocol/wires.md`, 9): an older page is refused by name and
-  reloads.
-- **`Looked { project, act }`,** a FORGE request on the project's
-  scope, `act` the `LookAct` `look`, `read` or `refresh`: the page's
-  look, Dashboard chosen, or Brief's Refresh (`../pages/home.md`, 1;
-  `../../domain/forge/attention.md`, 2). Its outcome is `looked`; past the
-  bound of looks it is refused too large.
+Moved to [`records-status.md`](records-status.md), section 1.
+
 ## 12. Approvals
 - **The changes waiting on a person's review, the subject `approvals`:** of
   the party's own scope, with no fields, its window unused; on the wire

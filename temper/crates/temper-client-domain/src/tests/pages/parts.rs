@@ -10,7 +10,8 @@ fn home_parts_each_follow_their_own_facts() {
     let frame = HomeParts { frame: true, ..ask };
     for (case, facts, expected) in [
         ("frame even before status", empty, frame),
-        ("brief", HomeFacts { brief: true, ..empty }, HomeParts { brief: true, ..frame }),
+        ("agent off with a brief", HomeFacts { brief: true, ..empty }, frame),
+        ("brief", HomeFacts { brief: true, status_agent: true, ..empty }, HomeParts { brief: true, ..frame }),
         ("not needs or decided in a project", HomeFacts { open: 1, showing: 1, ..empty }, frame),
         ("follows on project home", HomeFacts { follows: 1, ..empty }, frame),
         ("follows across", HomeFacts { across: true, follows: 1, ..empty }, HomeParts { follows: true, ..ask }),
@@ -18,7 +19,11 @@ fn home_parts_each_follow_their_own_facts() {
         ("projects on project home", HomeFacts { projects: 2, ..empty }, frame),
         ("one across", HomeFacts { across: true, projects: 1, ..empty }, ask),
         ("two across", HomeFacts { across: true, projects: 2, ..empty }, HomeParts { projects: true, ..ask }),
-        ("to begin", HomeFacts { to_begin: true, brief: true, open: 1, showing: 1, ..empty }, HomeParts::default()),
+        (
+            "to begin",
+            HomeFacts { to_begin: true, brief: true, status_agent: true, open: 1, showing: 1, ..empty },
+            HomeParts::default(),
+        ),
         (
             "to begin keeps projects",
             HomeFacts { to_begin: true, across: true, projects: 2, brief: true, open: 1, showing: 1, ..empty },
@@ -108,7 +113,7 @@ fn project_parts_keep_to_begin_and_brief() {
                 rows: Box::default(),
                 expires: skein_lib::Wall::EPOCH,
             }),
-            HomeFacts { brief: true, ..HomeFacts::default() },
+            HomeFacts { brief: true, status_agent: true, ..HomeFacts::default() },
         ),
     ] {
         let facts = home::Facts {

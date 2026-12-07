@@ -380,6 +380,7 @@ forge, temper adds:
   - `client/pages/home-to-begin.md`: the optional setup steps and navigation on a project's Home.
   - `client/pages/home-decisions.md`: Decided for you and overturning a decision.
   - `client/pages/home-writing.md`: Home while the status agent writes the brief.
+  - `client/pages/home-status-agent.md`: Home, Home on All projects and the TUI's Status tab while a project's status agent is off.
   - `client/pages/welcome.md`: the welcome's frame, Forge and Ready.
   - `client/pages/welcome-model.md`: connecting and trying a model in the welcome.
   - `client/pages/accounts.md`: the accounts page and connecting an account.
@@ -389,6 +390,7 @@ forge, temper adds:
   - `client/tui/pages/sign-in.md`: signing in and renewing from the engine's link, and at a deployment by name.
   - `client/tui/pages/refused.md`: the screen for a build the engine refuses.
   - `client/tui/pages/launchpad.md`: the launchpad and its needs walk.
+  - `client/tui/pages/status.md`: the launchpad's Status tab.
   - `client/tui/pages/keys.md`: the launchpad's keys: its list's single keys, renaming on a row, the keys screen.
   - `client/tui/pages/chat.md`: a chat's conversation and question.
   - `client/tui/pages/every-call.md`: Ctrl-t's every call shown, each with its result whole.

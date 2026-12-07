@@ -353,3 +353,19 @@ pub fn welcome_to_domain(record: temper_client_protocol_wire::v1::Welcome) -> te
     }
 }
 
+#[must_use]
+pub fn status_agent_to_record(value: &temper_engine_domain_forge::settings::StatusAgent) -> temper_client_protocol_wire::v1::StatusAgent {
+    let temper_engine_domain_forge::settings::StatusAgent { on: field_000000 } = value;
+    temper_client_protocol_wire::v1::StatusAgent {
+        on: *field_000000
+    }
+}
+
+#[must_use]
+pub fn status_agent_to_domain(record: temper_client_protocol_wire::v1::StatusAgent) -> temper_engine_domain_forge::settings::StatusAgent {
+    let temper_client_protocol_wire::v1::StatusAgent { on: field_000000 } = record;
+    temper_engine_domain_forge::settings::StatusAgent {
+        on: field_000000
+    }
+}
+

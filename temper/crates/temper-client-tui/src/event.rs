@@ -55,6 +55,7 @@ pub enum Preference {
     Thinking,
     Theme,
     Dial,
+    StatusAgent,
 }
 
 /// A selectable row of the launchpad (temper/docs/design/client/tui/pages/launchpad.md, 7).

@@ -28,6 +28,7 @@ const TERMINAL: KeptChats = KeptChats {
     ahead_pages: 4,
     catch_up: 2,
 };
+const TOLD: crate::Unreleased = crate::Unreleased { told: true, ..crate::Unreleased::NONE };
 const HOME: Address = Address::Home { project: f::PROJECT };
 const CHAT_ADDRESS: Address = Address::Chat { task: CHAT };
 const FIRST: &[u64] = &[1, 2, 3];
@@ -376,6 +377,7 @@ fn kept_windows_evict_least_recently_used_by_count_and_weight() {
 fn a_whole_home_live_list_retires_absent_chats_even_while_home_is_away() {
     for after in [HOME, Address::Told] {
         let mut world = World::new(TERMINAL);
+        world.root.release_for_tests(TOLD);
         let home = world.go(HOME);
         let live = live_watch(&home);
         world.live(live, &[CHAT], false);

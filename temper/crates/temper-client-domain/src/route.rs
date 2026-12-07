@@ -101,6 +101,9 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             Action::Pages(crate::pages::Act::Decided(act)) => {
                 crate::pages::decided::act(&mut Routed { root, out }, env, act);
             }
+            Action::Pages(crate::pages::Act::Go { address }) if root.unreleased().hides(&address) => {
+                went(root, env, Place::Missing, false, out);
+            }
             Action::Pages(act) => pages(root, env, crate::pages::Event::Act { act }, out),
             Action::Forge(act) => forge(root, env, forge::Event::Act { act }, out),
         },
@@ -119,6 +122,13 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
     crate::pages::findings::reconcile(&mut Routed { root, out }, env);
 }
 fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out: &mut Queue<Request>) {
+    let place = if let Place::Address(address) = &place
+        && root.unreleased().hides(address)
+    {
+        Place::Missing
+    } else {
+        place
+    };
     crate::authorize::went(root, &place);
     crate::approve::went(root, &place);
     match place {

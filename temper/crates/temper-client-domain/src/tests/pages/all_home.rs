@@ -171,6 +171,26 @@ fn joined_briefs_keep_the_four_newest_new_to_you() {
     }
 }
 #[test]
+fn joined_briefs_leave_out_off_projects_without_losing_their_landings() {
+    for on in [true, false] {
+        let mut first = with_brief(FIRST, 2, 1, Some(20), 30);
+        let Status::Shown(document) = &mut first.status else { panic!("first status shown") };
+        document.status_agent = on;
+        let mut second = with_brief(SECOND, 3, 1, Some(40), 50);
+        let Status::Shown(document) = &mut second.status else { panic!("second status shown") };
+        document.status_agent = false;
+        let facts = facts(Box::new([first, second]));
+        let intro = all_home::intro(&facts);
+        assert_eq!(intro.brief, if on { Some(joined(&[FIRST], 30)) } else { None });
+        assert_eq!(intro.landed, Landed::Across { count: 3, projects: 2 });
+        assert_eq!(intro.last_looked, Some(Wall::from_nanos(40)));
+        let parts = parts::home(&facts.parts_facts());
+        assert_eq!(parts.brief, on);
+        assert!(parts.projects);
+    }
+}
+
+#[test]
 fn across_parts_use_counts_and_fresh_briefs() {
     for (case, facts, expected) in [
         (
@@ -180,6 +200,7 @@ fn across_parts_use_counts_and_fresh_briefs() {
                 across: true,
                 projects: 0,
                 brief: false,
+                status_agent: false,
                 open: 0,
                 showing: 3,
                 to_begin: false,
@@ -193,6 +214,7 @@ fn across_parts_use_counts_and_fresh_briefs() {
                 across: true,
                 projects: 2,
                 brief: true,
+                status_agent: false,
                 open: 2,
                 showing: 3,
                 to_begin: false,
@@ -233,11 +255,17 @@ pub(super) struct Across {
 }
 impl Across {
     pub fn new(projects: &[u32], address: Address) -> Self {
-        let mut fixture = Self::waiting(address);
+        Self::with_unreleased(projects, address, crate::Unreleased::NONE)
+    }
+    pub fn with_unreleased(projects: &[u32], address: Address, unreleased: crate::Unreleased) -> Self {
+        let mut fixture = Self::waiting_with(address, unreleased);
         fixture.frame(projects);
         fixture
     }
     fn waiting(address: Address) -> Self {
+        Self::waiting_with(address, crate::Unreleased::NONE)
+    }
+    fn waiting_with(address: Address, unreleased: crate::Unreleased) -> Self {
         let mut limits = f::limits();
         limits.client.domain.handles = READ_HANDLES;
         limits.client.domain.watches = READ_HANDLES;
@@ -251,6 +279,9 @@ impl Across {
         limits.client.domain.long_text = 512;
         limits.client.domain.turn_text = 512;
         let mut root = crate::unlinked(&limits, f::SEED);
+        if unreleased != crate::Unreleased::NONE {
+            root.release_for_tests(unreleased);
+        }
         let me = f::start(&mut root, List::uncapped());
         let mut fixture = Self { root, limits, now: Time::ZERO, me, opened: List::uncapped() };
         fixture.go(address);

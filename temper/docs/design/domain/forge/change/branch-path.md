@@ -325,7 +325,7 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   settings; never change anything" where its tools hold jig's settings
   family, as Ask temper's do (`../../../protocol/configuration/stock.md`),
   and otherwise "read the facts in its task; never merge", as the
-  status agent's (`../attention.md`, 3). A chat's charter, whose runs
+  status agent's (`../status-agent.md`, 1). A chat's charter, whose runs
   change a copy and push no branch (`../../copies/README.md`), has its
   own words in place of the branch's: "read the code and the forge;
   change its copy; run commands; start sub-agents; never merge". A
@@ -417,7 +417,7 @@ stands then (`../../../draft/ways-recipes.md`, 5):
      number 2, while the project's path draws a "review";
   6. "Status agent", "When you look at Home after landings or
      findings": the status agent's charter (the stock's 9), on its
-     triggers (`../attention.md`, 3), its card's "who" with its kind-9
+     triggers (`../status-agent.md`, 1), its card's "who" with its kind-9
      words within `WHO`'s 128 bytes;
   7. "Standing role", "For each standing role": the charter each of the
      project's live standing roles runs under, its tasks labelled 3

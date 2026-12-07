@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x10, 0xba, 0x7b, 0x10, 0x02, 0xf6, 0xec, 0xac, 0xff, 0x21, 0xf5, 0x9a, 0x5f, 0xea, 0xd5, 0xb8, 0xf1, 0xc8, 0xf0,
-    0x2d, 0x61, 0x7b, 0x0a, 0x13, 0xa6, 0x71, 0x3f, 0x62, 0x8f, 0x0f, 0x06, 0xb6,
+    0x88, 0x20, 0xd9, 0xd8, 0x36, 0x91, 0x28, 0x26, 0xe9, 0xe3, 0x57, 0x08, 0xbe, 0x3b, 0x05, 0x0d, 0x22, 0x1f, 0xac,
+    0x61, 0x2a, 0x8b, 0x03, 0xfa, 0x55, 0xea, 0x19, 0x5b, 0x53, 0x33, 0x91, 0xf9,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5675,6 +5675,8 @@ pub mod paths {
     pub const PROJECT_TRIAGER_TAIL: Path = Path::new("ProjectTriager (tail)");
     pub const WELCOME_SHOWN: Path = Path::new("Welcome.shown");
     pub const WELCOME_TAIL: Path = Path::new("Welcome (tail)");
+    pub const STATUS_AGENT_ON: Path = Path::new("StatusAgent.on");
+    pub const STATUS_AGENT_TAIL: Path = Path::new("StatusAgent (tail)");
     pub const LIMIT_OVERRIDE_NAME: Path = Path::new("LimitOverride.name");
     pub const LIMIT_OVERRIDE_VALUE: Path = Path::new("LimitOverride.value");
     pub const LIMIT_OVERRIDE_REASON: Path = Path::new("LimitOverride.reason");
@@ -48883,6 +48885,56 @@ impl Record for Welcome {
     }
 }
 
+// Type: StatusAgent.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct StatusAgent {
+    pub on: bool,
+}
+
+// Record: StatusAgent.
+impl StatusAgent {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for StatusAgent {
+    type Limits = Limits;
+    const TAIL: Path = paths::STATUS_AGENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StatusAgent")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StatusAgent")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.on, limits, out, paths::STATUS_AGENT_ON)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            on: field::read(field::Boolean, limits, reader, paths::STATUS_AGENT_ON)?,
+        })
+    }
+}
+
 // Type: LimitOverride.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LimitOverride {
@@ -49307,6 +49359,7 @@ pub enum SettingValue {
     ProjectGates(ProjectGates),
     Agents(AgentFigures),
     Limits(LimitOverrides),
+    StatusAgent(StatusAgent),
 }
 
 // Record: SettingValue.
@@ -49329,7 +49382,8 @@ impl SettingValue {
         skein_codec::bounds::Node::Named("ProjectGates"),
         skein_codec::bounds::Node::Named("AgentFigures"),
         skein_codec::bounds::Node::Named("LimitOverrides"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+        skein_codec::bounds::Node::Named("StatusAgent"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -49376,6 +49430,7 @@ impl Record for SettingValue {
             Self::ProjectGates(value) => { field::put(out, &[14], paths::SETTING_VALUE_TAG)?; value.write(limits, out) },
             Self::Agents(value) => { field::put(out, &[15], paths::SETTING_VALUE_TAG)?; value.write(limits, out) },
             Self::Limits(value) => { field::put(out, &[16], paths::SETTING_VALUE_TAG)?; value.write(limits, out) },
+            Self::StatusAgent(value) => { field::put(out, &[17], paths::SETTING_VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -49399,7 +49454,8 @@ impl Record for SettingValue {
             14 => Ok(Self::ProjectGates(ProjectGates::read(limits, reader)?)),
             15 => Ok(Self::Agents(AgentFigures::read(limits, reader)?)),
             16 => Ok(Self::Limits(LimitOverrides::read(limits, reader)?)),
-            17..=u8::MAX => Err(Problem { path: paths::SETTING_VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            17 => Ok(Self::StatusAgent(StatusAgent::read(limits, reader)?)),
+            18..=u8::MAX => Err(Problem { path: paths::SETTING_VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -55141,6 +55197,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Stands", nodes: Stands::SHAPE },
     skein_codec::bounds::Declaration { name: "StartedFrom", nodes: StartedFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "Status", nodes: Status::SHAPE },
+    skein_codec::bounds::Declaration { name: "StatusAgent", nodes: StatusAgent::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusBrief", nodes: StatusBrief::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusPurpose", nodes: StatusPurpose::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusRunning", nodes: StatusRunning::SHAPE },

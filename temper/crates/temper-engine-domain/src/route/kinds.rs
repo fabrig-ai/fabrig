@@ -36,6 +36,9 @@ pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 if item.kind == 14 || item.kind == 15 {
                     temper_engine_domain_forge::findings::mark_findings(item.scope, &mut out);
                 }
+                if item.kind == 23 {
+                    out.push(forge::Request::Marked { tasks: Box::new([forge::status_subject(item.scope)]) });
+                }
             }
             for project in &facts.projects {
                 let project = project.number;
@@ -438,7 +441,7 @@ fn read_allowed(
                 | crate::ForgeRead::Milestone { project: requested, .. } => *requested == project,
                 crate::ForgeRead::Setting { kind, scope, .. }
                 | crate::ForgeRead::RevisionSetting { kind, scope, .. } => {
-                    [12, 13, 14, 15].contains(kind) && *scope == project
+                    [12, 13, 14, 15, 23].contains(kind) && *scope == project
                 }
                 crate::ForgeRead::LimitHolds { .. } => true,
                 crate::ForgeRead::Limits { .. }
