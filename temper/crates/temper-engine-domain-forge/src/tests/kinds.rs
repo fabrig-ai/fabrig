@@ -15,6 +15,7 @@ use temper_client_protocol_wire::v1::Record;
 const GOAL: TemplateGoal = TemplateGoal { design: true, close_out: false };
 
 const BOUNDS: Bounds = Bounds {
+    role_budget: 10_000,
     landing_members: 4,
     rerun_processes: 4,
     repositories: 2,

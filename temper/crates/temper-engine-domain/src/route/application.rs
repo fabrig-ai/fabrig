@@ -153,6 +153,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             if phase.is_none() {
                 super::trials::restarted(domain, env);
                 domain.opened = true;
+                forge_route::role_files::started(domain);
                 domain.work.push(Work::Engine(core::Event::Application(In::EraseCharterNotes {
                     owner: DRAFTER_NOTES_OWNER,
                     charter: super::trials::DRAFTER_CHARTER,
@@ -278,10 +279,12 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             let token = to.into_token();
             if let Some(key) = domain.making_replies.remove(&token) {
                 super::making::acted(domain, key, outcome);
+            } else if domain.role_files.awaiting(token) {
+                emit(decision, &env.limits, Delivery::RoleActed { reply: token, outcome: Box::new(outcome) });
             } else if domain.playground_calls.awaiting(&token) {
                 super::playground::acted(domain, env, decision, token, outcome);
             } else {
-                unreachable!("act reply belongs to making or the playground");
+                unreachable!("act reply belongs to making, roles or the playground");
             }
         }
         Out::Numbered { .. }
@@ -360,7 +363,12 @@ fn sole_owner(domain: &mut Domain, person: Option<u64>) {
 }
 
 fn funding_period(domain: &mut Domain, env: &Env<Limits>, project: u32, period: FundingPeriod) {
+    let renewal =
+        if let Some(before) = domain.funding_periods.get(&project) { before.number < period.number } else { true };
     keep_period(domain, project, period);
+    if renewal {
+        forge_route::role_files::queue(domain, project, true);
+    }
     if !domain.opened {
         super::calendar::route(
             domain,

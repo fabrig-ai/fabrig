@@ -15,7 +15,7 @@ const DECIDE: &[u8] = b"routine repairs decide in project 2: repair findings 2/4
 const QUESTION: &[u8] = b"Two tests broke in temper. Repair them?";
 
 pub(super) fn world(words: &[u8], existing: Option<forge::Decided>) -> (World, engine::Assignment) {
-    repairs::project_two(words, vec![repairs::finding(FIRST), repairs::finding(SECOND)], existing)
+    repairs::settled_project_two(words, vec![repairs::finding(FIRST), repairs::finding(SECOND)], existing)
 }
 
 pub(super) fn table(world: &mut World, project: u32, class: Class) {
@@ -27,6 +27,8 @@ pub(super) fn table(world: &mut World, project: u32, class: Class) {
     };
     let text = format!("[defaults.reaches]\nfindings = '{class}'\n");
     decided::set_project_reaches(world, project, text.as_bytes(), true);
+    // The classification is read from the new home; its new tier run is background work.
+    settle_slow(world, 2);
 }
 
 fn hands_off(world: &mut World) {
@@ -226,7 +228,8 @@ fn finding_admission_precedes_an_asking_class() {
     let mut spent = repairs::finding(SECOND);
     spent.repair = Some(super::outlook::prior(2, false));
     let held = 6;
-    let (mut world, triager) = repairs::project_two(TRIAGE_WORDS, vec![backlog, spent, repairs::finding(held)], None);
+    let (mut world, triager) =
+        repairs::settled_project_two(TRIAGE_WORDS, vec![backlog, spent, repairs::finding(held)], None);
     table(&mut world, PROJECT, Class::Ask);
     let escalation = escalations::finding_call(
         &mut world,

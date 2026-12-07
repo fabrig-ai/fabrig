@@ -12,7 +12,6 @@ const KEY_COLUMNS: usize = 11;
 const MOVING: [&str; 8] = ["↑ ↓ ^p ^n", "PgUp PgDn", "Alt-v ^v", "Alt-PgUp", "Alt-PgDn", "^Alt-v", "Home End", "Esc"];
 const CHAT: [&str; 6] = ["Enter", "r", "d ⌫ Del", "o", "n", "c"];
 const BOX: [&str; 6] = ["Esc", "^g", "←", "?", "/", "/ a word"];
-const TABS: [&str; 3] = ["Tab ⇧Tab", "1 2 3 4 5", "Enter ␣"];
 
 // A group's phrase holds its head followed by one description per key.
 #[expect(clippy::disallowed_methods, reason = "split validated phrase text into the group's lines")]
@@ -39,7 +38,9 @@ fn stack(b: &mut Builder, keys: &[&str], group: &[u8]) {
     }
 }
 
-pub(super) fn draw(b: &mut Builder, width: u16, words: &Words) {
+pub(super) fn draw(b: &mut Builder, width: u16, team: bool, words: &Words) {
+    let digits = if team { "1 2 3 4 5" } else { "1 2 3 4" };
+    let tab_keys = ["Tab ⇧Tab", digits, "Enter ␣"];
     let moving = words.say(Word::KeysMoving, &[]);
     let chat = words.say(Word::KeysChat, &[]);
     let composer = words.say(Word::KeysBox, &[]);
@@ -58,10 +59,10 @@ pub(super) fn draw(b: &mut Builder, width: u16, words: &Words) {
             cell(b, &BOX, &composer, line);
             b.close();
         }
-        stack(b, &TABS, &tabs);
+        stack(b, &tab_keys, &tabs);
     } else {
         stack(b, &MOVING, &moving);
-        stack(b, &TABS, &tabs);
+        stack(b, &tab_keys, &tabs);
         stack(b, &CHAT, &chat);
         stack(b, &BOX, &composer);
     }

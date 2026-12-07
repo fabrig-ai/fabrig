@@ -1,5 +1,5 @@
 //! Settings at the client/engine meeting point (temper/docs/design/client/pages/settings.md, 2 and temper/docs/design/client/testing.md).
-use jig_client_kit::harness::{ClientId, Settings, Until, World};
+use jig_client_kit::harness::{ClientId, Front, Settings, Until, World};
 use skein_fake_person::{Find, Step};
 use skein_ui::Role;
 use skein_world::domain::Verdict;
@@ -24,12 +24,10 @@ fn run(world: &mut ClientWorld, person: ClientId, steps: Vec<Step<Address>>) {
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
 }
 pub(super) fn world() -> ClientWorld {
-    let mut world = World::new(
+    World::new(
         Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
-        Joint::with_settings_changes(fixtures::SEED, &fixtures::domain_limits()),
-    );
-    fixtures::adopt_change_repository(world.front());
-    world
+        Joint::with_standing_rule_change(fixtures::SEED, &fixtures::domain_limits()),
+    )
 }
 
 #[test]
@@ -84,29 +82,12 @@ fn how_work_runs_hands_a_rule_to_an_unsent_chat() {
     );
 }
 
-pub(super) fn start_change(world: &mut ClientWorld, agent: ClientId) -> temper_engine_domain_forge_change::Route {
-    // A person's change does not relay questions. This role starts the same way
-    // with an upstream requester to which the change can relay them.
-    let call = fixtures::give(
-        world,
-        agent,
-        &[
-            b"role",
-            b"start",
-            b"--project",
-            b"1",
-            b"--budget",
-            b"4.00",
-            b"--way",
-            b"change",
-            b"Triage questions",
-            b"--key",
-            b"triage",
-        ],
-    );
-    let printed = fixtures::answered(world, agent, call);
-    assert_eq!(printed.status, 0, "{}", String::from_utf8_lossy(&printed.stderr));
-    let role = fixtures::done_task(&printed);
+pub(super) fn start_change(world: &mut ClientWorld) -> temper_engine_domain_forge_change::Route {
+    // A person's change does not relay questions. The role is the change's upstream requester.
+    const ROLE: &[u8] = b"charter = 'tests'\nbrief = 'Triage questions'\nbudget = '4.00'\nways = ['change']\n";
+    let role = super::person_task_tools::adopt_file_role(world.front(), ROLE);
+    let now = world.now();
+    let _callbacks = world.front().poll(now, skein_lib::Wall::EPOCH);
     let call = engine::ChangeCall::words(b"Follow the project's questions".as_slice().into(), None);
     let answer = world.front().host_tool(
         role,

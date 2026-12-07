@@ -33,12 +33,17 @@ pub fn call(table: &[&Tool], bytes: &[u8], from: Source, limits: &Limits) -> Res
                 require(&doc, *at, JsonKind::String)?;
                 name = Some(text(&doc, *at)?);
             }
-            b"arguments" => arguments = Some(members(&doc, *at)?),
+            b"arguments" => arguments = Some(*at),
             _ => return Err(Usage::Json),
         }
     }
     let name = name.ok_or(Usage::Json)?;
-    let arguments = arguments.ok_or(Usage::Json)?;
+    for (index, row) in table.iter().enumerate() {
+        if row.name == name && row.reach == super::table::Reach::Retired {
+            return Err(Usage::Retired { tool: u8::try_from(index).or(Err(Usage::Tool))? });
+        }
+    }
+    let arguments = members(&doc, arguments.ok_or(Usage::Json)?)?;
     let mut error = Usage::Tool;
     for (index, tool) in table.iter().enumerate() {
         if tool.name != name {

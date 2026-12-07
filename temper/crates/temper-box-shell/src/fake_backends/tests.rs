@@ -316,6 +316,7 @@ fn fake_box_steps_have_no_removed_start_flag_on_new_and_retained_starts() {
                 &deployment,
                 first.clone(),
                 record,
+                false,
             )
             .expect("ordinary arguments");
             assert_eq!(steps.always.len(), 5, "four peers and serve");

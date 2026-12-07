@@ -449,6 +449,7 @@ pub fn run_proof(task: u64) -> core::Record {
         kept_part: 0,
         output: None,
         worker: None,
+        charter: None,
         accounts: Box::new([]),
         placement: None,
         account_failure: None,

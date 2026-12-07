@@ -229,7 +229,7 @@ fn a_need_the_engine_asks_is_walked_from_the_launchpad_and_answered() {
     let rows = tui.rows();
     let tabs = rows
         .iter()
-        .position(|row| row.contains("Needs you 1   Team") && row.ends_with("Tab switches"))
+        .position(|row| row.contains("Needs you 1   Status   Config") && row.ends_with("Tab switches"))
         .unwrap_or_else(|| panic!("Needs you has one in the tab row: {}", tui.text()));
     assert!(
         rows.iter().skip(tabs + 1).any(|row| row.starts_with("? ") && row.contains(QUESTION)),
@@ -280,7 +280,7 @@ fn a_need_the_engine_asks_is_walked_from_the_launchpad_and_answered() {
     let text = tui.text();
     let mut lines = text.lines();
     let tabs = lines.find(|row| row.ends_with("Tab switches")).unwrap_or_else(|| panic!("tab row: {text}"));
-    let needs = tabs.find("Needs you   Team").unwrap_or_else(|| panic!("Needs you has no count: {text}"));
+    let needs = tabs.find("Needs you   Status   Config").unwrap_or_else(|| panic!("Needs you has no count: {text}"));
     assert_eq!(
         lines.next().map(str::trim_end),
         Some(format!("{}─────────", " ".repeat(needs)).as_str()),

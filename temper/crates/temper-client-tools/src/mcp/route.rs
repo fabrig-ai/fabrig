@@ -315,6 +315,7 @@ fn wrong_tool(row: &Tool) -> Answer {
         Reach::Shell { .. } => concat(&[row.name, b" is the shell's alone: temper ctl DIR ", row.name, b" ..."]),
         Reach::Read => concat(&[row.name, b" is a read: call read"]),
         Reach::Act => concat(&[row.name, b" is an act: call act, with a key"]),
+        Reach::Retired => row.prints.into(),
     })
 }
 

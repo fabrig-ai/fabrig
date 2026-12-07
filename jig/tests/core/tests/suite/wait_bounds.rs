@@ -804,6 +804,15 @@ fn question_wait(tree: &QuestionTree) -> core::Wait {
     wait
 }
 
+fn at_first_holder(tree: &QuestionTree) -> &tasks::HoldingState {
+    live_row(&tree.world, tree.first.0)
+        .question_lines
+        .iter()
+        .find(|line| line.message == tree.question)
+        .and_then(|line| line.holding.as_ref())
+        .expect("the first holder keeps the question")
+}
+
 fn at_task(tree: &QuestionTree, task: u64, since: Wall) {
     let wait = question_wait(tree);
     assert_eq!(wait.object, core::WaitObject::Question { number: tree.question, answerer: task });
@@ -1336,24 +1345,67 @@ fn deferring_in_the_reading_turn_records_seen_and_parks_idle() {
     park_holder(&mut tree, Some(question));
 }
 
-#[test]
-fn the_question_bound_wins_over_a_meeting_at_equality() {
-    let mut tree = question_tree(17249, None);
-    let bound = plus(T, QUESTION_SPAN);
-    let condition = await_covering_answer(&mut tree);
+// An agent delegate's end meets the deferral without linking the held question
+// to the work above it. Its original offer clock still runs.
+fn defer_until_agent_ends(seed: u64) -> (QuestionTree, u64) {
+    let configured = jig_core_world::faults::plan_fixture(seed);
+    let executor = tasks::Executor::Agent { charter: 1 };
+    let leaf = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    let delegation = tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 2, depth: 1 };
+    let mut tree = question_tree_configured(seed, None, configured, Some(delegation));
+    let asker = run_for(&tree.world, tree.asker);
+    jig_core_world::stories::per_wake::park_on_wakes(&mut tree.world, asker, None);
+    let mut work = member(&tree.world, executor, b"Check the result");
+    work.authority.delegation = leaf;
+    work.authority.budget.spend = 5;
+    let watched = delegate(&mut tree.world, tree.first, 2, work);
+    defer_in_reading_turn(&mut tree, tasks::DeferUntil::Task { task: watched }, (3, 0));
     let question = tree.question;
     turn_and_read(&mut tree, question, Box::new([]));
     park_holder(&mut tree, Some(question));
+    (tree, watched)
+}
+
+fn end_watched_agent(tree: &mut QuestionTree, watched: u64, at: Wall) {
+    let (now, wall) = clocks(&tree.world, at);
+    tree.world.set_clock(now, wall);
+    let (task, attempt) = run_for(&tree.world, watched);
+    tree.world.send(root::Event::Answer {
+        channel: CHANNEL,
+        task,
+        attempt,
+        cumulative: 0,
+        end: tasks::End::Finished {
+            result: tasks::TaskResult::Report { words: ANSWER_TEXT.into() },
+            cancel_delegates: false,
+        },
+        read: None,
+        refused: Box::new([]),
+    });
+}
+
+#[test]
+fn the_deferral_meets_just_before_the_question_bound() {
+    let (mut tree, watched) = defer_until_agent_ends(17263);
+    let bound = plus(T, QUESTION_SPAN);
+    end_watched_agent(&mut tree, watched, before(bound));
+    at_task(&tree, tree.first.0, T);
+    let met = at_first_holder(&tree).deferral.as_ref().and_then(|deferral| deferral.met).expect("met before the bound");
+    assert!(tree.world.assignment().messages.iter().any(|entry| {
+        entry.number == met && entry.kind == tasks::MessageKind::DeferralMet { question: tree.question }
+    }));
+    assert_eq!(question_wait(&tree).bound, core::Bound::At { at: bound, then: core::AtBound::PassUp });
+}
+
+#[test]
+fn the_question_bound_wins_over_a_meeting_at_equality() {
+    let (mut tree, watched) = defer_until_agent_ends(17249);
+    let bound = plus(T, QUESTION_SPAN);
+    let question = tree.question;
     let first = tree.first.0;
-    let old = live_row(&tree.world, first).question_lines[0]
-        .holding
-        .as_ref()
-        .expect("held question")
-        .deferral
-        .clone()
-        .expect("before its bound");
+    let old = at_first_holder(&tree).deferral.clone().expect("before its bound");
     // Settle the condition as the first input at equality, before WaitBounds fires.
-    answer_condition(&mut tree, condition, bound);
+    end_watched_agent(&mut tree, watched, bound);
     at_task(&tree, tree.covering.0, bound);
     let offer =
         live_row(&tree.world, tree.asker).questions[0].offer.as_ref().expect("the bound passed up the question");
@@ -1407,7 +1459,13 @@ fn a_live_runs_untaken_met_entry_starts_its_next_run() {
     let condition = await_covering_answer(&mut tree);
     let question = tree.question;
     turn_and_read(&mut tree, question, Box::new([]));
+    assert_eq!(question_wait(&tree).bound, core::Bound::None(core::Unbounded::Behind(tree.first.0)));
     answer_condition(&mut tree, condition, at);
+    let recounted =
+        core::Wait { bound: core::Bound::At { at: plus(at, QUESTION_SPAN), then: core::AtBound::PassUp }, ..original };
+    let holding = at_first_holder(&tree);
+    assert_eq!(holding.escalated, None);
+    assert_eq!(holding.recount, Some(at), "answering above recounts before the fence");
     let met = tree
         .world
         .inbound
@@ -1429,19 +1487,10 @@ fn a_live_runs_untaken_met_entry_starts_its_next_run() {
     assert_eq!(next.task, tree.first.0);
     assert!(next.attempt > tree.first.1);
     assert!(next.messages.contains(&met));
-    let (task, attempt) = (next.task, next.attempt);
-    tree.world.send(root::Event::Turn {
-        channel: CHANNEL,
-        task,
-        attempt,
-        turn: 1,
-        cumulative: 0,
-        read: Some(met.number),
-        transcript: b"read the met entry".as_slice().into(),
-        opens_window: true,
-        refused: Box::new([]),
-    });
-    assert_eq!(question_wait(&tree), original, "taking the met entry clears only the deferral");
+    let next_run = (next.task, next.attempt);
+    fire_at(&mut tree.world, plus(at, 1));
+    read_entries(&mut tree.world, next_run, met.number, Box::new([]));
+    assert_eq!(question_wait(&tree), recounted, "taking the met entry clears the deferral without moving the recount");
 }
 
 #[test]

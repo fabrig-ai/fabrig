@@ -1,0 +1,4 @@
+charter = "triager"
+brief = "Triage Whiteboard's open issues"
+budget = "25"
+ways = ["change"]

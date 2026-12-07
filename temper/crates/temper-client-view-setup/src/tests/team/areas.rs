@@ -25,6 +25,7 @@ fn named(nodes: &[Node], role: Role, name: &str) -> bool {
 }
 // This checks Team's areas and assigned owners with people loaded, with people unread, and with no areas.
 #[test]
+#[expect(clippy::too_many_lines, reason = "the area table, routing and role card are checked in the same page tree")]
 fn team_draws_areas_owners_and_card_links() {
     for words in [f::browser_words(), f::words()] {
         let mut facts = facts();
@@ -39,7 +40,10 @@ fn team_draws_areas_owners_and_card_links() {
                 Role::Paragraph,
                 "Two of you. Each area has one owner. Prover hands each finding and red to its area's owner. An owner that can't decide asks you, as How work runs says.",
             ),
-            (Role::Paragraph, "A standing role · owns tests, and Anything else, since 2 November · started by you"),
+            (
+                Role::Paragraph,
+                "A standing role · owns tests, and Anything else, since 2 November · started by you · not from a file",
+            ),
             (Role::Link, "Talk to it"),
         ] {
             assert!(named(nodes, role, name), "{name}");

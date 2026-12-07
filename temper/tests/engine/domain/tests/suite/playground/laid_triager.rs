@@ -8,14 +8,28 @@ use temper_engine_domain_settings::playground::laying::Numbers;
 use temper_engine_domain_world::host_tool::host_tool;
 
 const TRIAGER: &[u8] = b"triager";
-const WORDS: &[u8] = b"Watch the board's incoming work.";
+const WORDS: &[u8] = b"Watch the board's incoming work.\n\nWays: change\n";
+const FILES: [(&[u8], &[u8]); 2] = [
+    (b".temper/charters/triager.md", b"+++\nsettings = \"standing-role\"\n+++\nTriage incoming work.\n"),
+    (
+        b".temper/roles/triager.toml",
+        b"charter = 'triager'\nbrief = \"Watch the board's incoming work.\"\nbudget = '25'\nways = ['change']\n",
+    ),
+];
+
+pub(super) fn put_files(peer: &mut super::ForgeStand, repository: u32, branch: &[u8]) {
+    for (path, bytes) in FILES {
+        peer.advance_file(repository, branch, path, bytes);
+    }
+}
+
 const HEADLINE: &[u8] = b"Watching cursor jitter";
 const NOW: &[u8] = b"Watching cursor jitter\nThe fix is in checks.";
 const REVISED_HEADLINE: &str = "Still watching cursor jitter";
 const REVISED_DETAIL: &str = "The check has not finished yet.";
 const REVISED_NOW: &[u8] = b"Still watching cursor jitter\nThe check has not finished yet.";
 const STANDING_LABEL: u32 = 3; // The stock standing role template's label.
-const TRIAGER_CHARTER: u32 = 14; // The stock project Triager's charter.
+const STANDING_CHARTER: u32 = 13; // The project Triager's settings charter.
 const FIRST_NOTE: u32 = 1;
 const REVISED_NOTE: u32 = 2;
 const FIRST_TURN: u32 = 1; // The fixture renders a single conversation turn.
@@ -55,7 +69,7 @@ fn a_laid_triager_opens_parked_with_its_change_and_status() {
     assert!(role.flags.listed && !role.flags.conversation);
     assert_eq!(role.label, STANDING_LABEL);
     assert_eq!(role.tracked, None);
-    assert_eq!(role.executor(), t::Executor::Agent { charter: TRIAGER_CHARTER });
+    assert_eq!(role.executor(), t::Executor::Agent { charter: STANDING_CHARTER });
     assert_eq!(role.wake.results, t::ResultsWake::Each);
     assert_eq!(role.requester, t::Party::Person(PERSON));
     assert_eq!(role.phase, t::Phase::Active(t::Active::Idle));

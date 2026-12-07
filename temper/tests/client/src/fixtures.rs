@@ -2489,6 +2489,18 @@ pub fn finish_change_producer(front: &mut Joint, change: u64) {
     work_ways::finish_producer_run(&mut front.engine, run, false);
 }
 
+/// Deliver a specific file edit through an assigned change's producer.
+pub fn finish_change_file(front: &mut Joint, change: u64, path: &[u8], bytes: &[u8]) {
+    let run = front
+        .assignments
+        .iter()
+        .rev()
+        .find(|run| work_ways::is_producer(&front.engine, change, run))
+        .expect("the joined world took the producer's assignment")
+        .clone();
+    work_ways::finish_producer_edit(&mut front.engine, &run, false, Some((path, bytes)));
+}
+
 /// A change with its own producer can delegate repairs rather than asking a chat to repair an offer.
 pub fn produced_change(front: &mut Joint, pending_ci: bool) -> (u64, Option<u64>) {
     adopt_produced_change_exit(front);

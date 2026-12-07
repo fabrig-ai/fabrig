@@ -801,8 +801,16 @@ fn a_changes_batch_warns_once_after_the_tasks() {
 }
 
 pub(super) fn wait_answer(world: &mut World, producer: u64, change: u64) {
+    wait_answer_with_dependency(world, producer, change, None);
+}
+
+fn wait_answer_with_dependency(world: &mut World, producer: u64, change: u64, dependency: Option<u64>) {
+    let mut setup = std::collections::BTreeSet::new();
     for _ in 0..TICKS {
         world.tick();
+        if let Some(dependency) = dependency {
+            approve_sibling_review(world, dependency, &mut setup);
+        }
         if !replies(world, producer, change).is_empty()
             && row(world, change).questions.open.is_empty()
             && world.store.pending.is_empty()
@@ -1124,7 +1132,7 @@ fn an_answer_with_a_new_dependency_waits_for_it_to_land() {
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"prerequisite", b"ready", 1)
         .expect("prerequisite pushed");
     super::delegates::fixtures::answer_producer(&mut world, &upstream);
-    wait_answer(&mut world, producer.task, change);
+    wait_answer_with_dependency(&mut world, producer.task, change, Some(dependency));
     assert_eq!(world.merges, 1);
     assert_eq!(replies(&world, producer.task, change)[0].words.as_ref(), ANSWER);
 }
@@ -1216,10 +1224,11 @@ pub(crate) fn resume_after_sibling_lands(story: &mut AddedDependency) -> engine:
     let AddedDependency { world, dependency, change, requester, upstream, producer, question, relay_number } = story;
     let branch = row(world, *dependency).branch.clone();
     world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
-    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"prerequisite", b"ready", 1)
+    let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"prerequisite", b"ready", 1)
         .expect("sibling pushed");
+    super::goal_landing::status(world, head, raw::Check::Passed);
     super::delegates::fixtures::answer_producer(world, upstream);
-    let resumed = resumed_producer(world, *change, producer, *question);
+    let resumed = wait_for_answered_producer(world, *change, producer, *question, Some(*dependency));
     let delivered = format!(
         "Your answer to question {relay_number}, held since {}, is delivered to task {}.",
         std::str::from_utf8(&since.utc_second()).expect("the UTC second is ASCII"),
@@ -1331,8 +1340,22 @@ fn resumed_producer(
     producer: &engine::Assignment,
     question: u64,
 ) -> engine::Assignment {
+    wait_for_answered_producer(world, change, producer, question, None)
+}
+
+fn wait_for_answered_producer(
+    world: &mut World,
+    change: u64,
+    producer: &engine::Assignment,
+    question: u64,
+    sibling: Option<u64>,
+) -> engine::Assignment {
+    let mut setup = std::collections::BTreeSet::new();
     for _ in 0..TICKS {
         world.tick();
+        if let Some(sibling) = sibling {
+            approve_sibling_review(world, sibling, &mut setup);
+        }
         if let Some(run) = world.assigned.iter().find(|run| run.task == producer.task && run.attempt > producer.attempt)
         {
             assert!(
@@ -1344,18 +1367,43 @@ fn resumed_producer(
             return run.clone();
         }
     }
-    panic!("the producer starts its next attempt after the answer");
+    panic!(
+        "the producer starts its next attempt after the answer; sibling: {:?}",
+        sibling.map(|sibling| row(world, sibling).change.state)
+    );
+}
+
+fn approve_sibling_review(world: &mut World, change: u64, sent: &mut std::collections::BTreeSet<u64>) {
+    let Some((reviewer, temper_engine_domain_forge_change::Delegate::Gate { .. })) = row(world, change).delegate else {
+        return;
+    };
+    if let Some(run) = world.assigned.iter().find(|run| run.task == reviewer).cloned()
+        && sent.insert(reviewer)
+    {
+        super::reviews::finish_review(
+            world,
+            &run,
+            tasks::TaskResult::Verdict {
+                code: 1,
+                fields: Box::new([]),
+                words: b"Approved for landing.".as_slice().into(),
+            },
+        );
+    }
 }
 
 fn both_land(world: &mut World, change: u64, dependency: u64) {
+    let mut setup = std::collections::BTreeSet::new();
     for _ in 0..LAND_TICKS {
         world.tick();
+        approve_sibling_review(world, dependency, &mut setup);
+        approve_sibling_review(world, change, &mut setup);
         if matches!(row(world, change).change.state, State::Landed { .. }) {
             break;
         }
     }
-    assert!(matches!(row(world, dependency).change.state, State::Landed { .. }));
-    assert!(matches!(row(world, change).change.state, State::Landed { .. }));
+    assert!(matches!(row(world, dependency).change.state, State::Landed { .. }), "{:?}", row(world, dependency));
+    assert!(matches!(row(world, change).change.state, State::Landed { .. }), "{:?}", row(world, change));
     assert_eq!(world.merges, 2);
 }
 

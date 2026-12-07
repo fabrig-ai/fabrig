@@ -1,6 +1,6 @@
 //! Follow changes keep source landings, route questions up and wait for dependencies (domain/forge/follows.md, 4).
 use super::*;
-use temper_engine_domain_forge_change::State;
+use temper_engine_domain_forge_change::{State, Way};
 
 const TICKS: u32 = 1000;
 const PRODUCER_SPEND: u64 = 60; // One producer's run reserve in this world.
@@ -123,7 +123,10 @@ fn a_procedure_batchs_follow_change_dispatches_its_own_gate_before_queue_or_turn
             StoryLimits {
                 turn,
                 tier: Some(tier_runs::Tier::default()),
-                spec_bytes: Some(2048),
+                spec_bytes: (!turn).then_some(2048),
+                // The follow's CI precondition holds in both modes. Keep the
+                // ordinary check beside the turn's dispatch workflow.
+                ci_contexts: Some(&[b"build"]),
                 kinds: true,
                 follow_ways: true,
                 tasks: Some(12),
@@ -132,6 +135,9 @@ fn a_procedure_batchs_follow_change_dispatches_its_own_gate_before_queue_or_turn
             },
         );
         world.adopt();
+        let method = world.root.project_temper_revision(1).expect("the adopted home's revision");
+        assert_eq!(method.commit, Some(translate::commit(world.main_tip())));
+        assert_eq!(world.root.forge().landing_way(1), if turn { Way::Turn } else { Way::Queue });
         fake::repository(
             &mut world.fake,
             &world.fake_env.limits,

@@ -1,6 +1,7 @@
 # project-charters: status
 
-2026-11-30. Where jig's code lags or departs from [project-charters.md](project-charters.md).
+2026-12-07. Where jig's code lags or departs from [project-charters.md](project-charters.md).
+
 
 
 - **Design departs:** 4 and 6: a binding refused (a `settings` naming

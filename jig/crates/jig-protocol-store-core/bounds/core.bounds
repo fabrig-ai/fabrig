@@ -136,8 +136,8 @@ Proposer: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 ProposerParty: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ProposerTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Role: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-Row: ceilings encoded=1073748902 decoded=1073748736; at_most(3) encoded=265 decoded=102
-RunProof: ceilings encoded=1073748899 decoded=1073748736; at_most(3) encoded=262 decoded=99
+Row: ceilings encoded=1073748907 decoded=1073748736; at_most(3) encoded=270 decoded=102
+RunProof: ceilings encoded=1073748904 decoded=1073748736; at_most(3) encoded=267 decoded=99
 SettingsRefusal: ceilings encoded=262170 decoded=262166; at_most(3) encoded=7 decoded=3
 SettledAnswer: ceilings encoded=1048582 decoded=1048576; at_most(3) encoded=9 decoded=3
 SettledAnswerDelivery: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
@@ -148,9 +148,9 @@ TaskBytes: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
 TerminalRecord: ceilings encoded=1073741852 decoded=1073741824; at_most(3) encoded=31 decoded=3
 TurnProof: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
 TurnRecord: ceilings encoded=33554484 decoded=33554432; at_most(3) encoded=55 decoded=3
-Value: ceilings encoded=1073748900 decoded=1073748736; at_most(3) encoded=263 decoded=102
+Value: ceilings encoded=1073748905 decoded=1073748736; at_most(3) encoded=268 decoded=102
 WaitFloor: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 WaitFloors: ceilings encoded=112 decoded=192; at_most(3) encoded=31 decoded=48
 WaitKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Window: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
-family: ceilings encoded=1073748902 decoded=1073748736; at_most(3) encoded=265 decoded=102
+family: ceilings encoded=1073748907 decoded=1073748736; at_most(3) encoded=270 decoded=102

@@ -49,6 +49,7 @@ fn each_rows_reach_agrees_with_its_arguments_and_key() {
         (b"settings propose", Reach::Act),
         (b"finding file", Reach::Act),
         (b"settings upgrade", Reach::Read),
+        (b"role start", Reach::Retired),
     ] {
         let mut found = false;
         for row in TOOLS {
@@ -152,7 +153,7 @@ fn advertises_three_closed_schemas_with_names_partitioned_by_reach() {
         match row.reach {
             Reach::Read => expected_reads.insert(row.name.into()),
             Reach::Act => expected_acts.insert(row.name.into()),
-            Reach::Shell { .. } => false,
+            Reach::Shell { .. } | Reach::Retired => false,
         };
     }
     assert_eq!(reads, expected_reads);

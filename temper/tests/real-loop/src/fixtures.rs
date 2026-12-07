@@ -57,6 +57,8 @@ pub fn documents(
     value.jig_over("hub.inbox", 8);
     value.jig_over("hub.held", 8);
     value.jig_over("tasks.result_bytes", 512);
+    // Ask temper's creation carries its rendered member, not only the person's words.
+    value.jig_over("people.amendment_bytes", MEMBER_BYTES);
     for worker in value["workers"].as_array_mut().expect("workers") {
         let worker = worker.as_object_mut().expect("worker");
         worker.remove("memory_bytes");
@@ -321,6 +323,7 @@ pub(crate) fn ctl(spawn: &skein_io::kernel::Spawn, inherited: &skein_world::Inhe
 
 /// The project supplied by the standalone engine fixture.
 pub const PROJECT: &str = "1";
+pub(crate) const MEMBER_BYTES: u32 = 2048;
 pub(crate) const COPY_CHARTER: u32 = 17;
 pub(crate) const COORDINATOR_CHARTER: u32 = 5;
 pub(crate) const ASK_CHARTER: u32 = 11;

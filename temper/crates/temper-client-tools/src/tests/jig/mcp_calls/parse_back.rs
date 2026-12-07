@@ -53,7 +53,7 @@ fn in_text(mut line: &str, reads_only: bool) -> usize {
             let call = parse_shell(line);
             match TOOLS[usize::from(call.tool)].reach {
                 Reach::Shell { .. } => {}
-                Reach::Read | Reach::Act => panic!("not a shell row: {line}"),
+                Reach::Read | Reach::Act | Reach::Retired => panic!("not a shell row: {line}"),
             }
             break;
         }

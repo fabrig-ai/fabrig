@@ -603,6 +603,7 @@ impl Driver {
             Delivery::Push(_)
             | Delivery::Resume(_)
             | Delivery::ProjectMade { .. }
+            | Delivery::RoleActed { .. }
             | Delivery::Bound { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::FindingsOwned { .. }
@@ -654,16 +655,18 @@ impl Driver {
 
     fn oracle_read(&mut self, sign_in: u64, read: &Read) -> Answer {
         self.serial += 1;
-        let token = Token::new(self.serial);
+        // A borrowed live root can still complete the client's own reads.
+        let token = Token::new((1_u64 << 63).checked_add(self.serial).expect("oracle reply token"));
         let reply_to = ReplyTo::new(token);
+        // Client deliveries can use the same reply ID. Include only arrivals from this send onward.
+        let before = self.delivered.len();
         self.send(engine::Event::Party(engine::PartyInput::Read { reply_to, sign_in, read: Box::new(read.clone()) }));
         for _ in 0..200 {
-            if let Some(index) = self
-                .delivered
+            if let Some(index) = self.delivered[before..]
                 .iter()
                 .position(|delivery| matches!(delivery, Delivery::Read { reply, .. } if *reply == ReplyTo::new(token)))
             {
-                let Delivery::Read { answer, .. } = self.delivered.remove(index) else { unreachable!() };
+                let Delivery::Read { answer, .. } = self.delivered.remove(before + index) else { unreachable!() };
                 return answer;
             }
             self.advance(true);
@@ -801,6 +804,36 @@ mod tests {
         assert_eq!(driver.store.rows, rows);
         assert_eq!(driver.store.applied, commits, "one cold restart per story");
         assert!(matches!(driver.broken, Fixture::Closed));
+    }
+
+    #[test]
+    fn a_closing_read_leaves_previous_deliveries_in_the_buffer() {
+        let mut driver = Driver::new(crate::store::Store::new());
+        driver.settle();
+        driver.sign_in();
+        driver.settle();
+        let sign_in = driver.session();
+        let before = driver.delivered.len();
+        let stale = Token::new(driver.serial + 1);
+        let unrelated = Token::new(driver.serial + 2);
+        driver
+            .delivered
+            .push(Delivery::Read { reply: ReplyTo::new(stale), answer: Answer::None(core::reads::Why::Unknown) });
+        driver
+            .delivered
+            .push(Delivery::Read { reply: ReplyTo::new(unrelated), answer: Answer::None(core::reads::Why::Gone) });
+
+        let answer = driver.oracle_read(sign_in, &Read::Frame);
+        assert!(
+            matches!(answer, Answer::Document(document) if matches!(*document, core::documents::Document::Frame(_))),
+            "the new Frame read must receive its own reply"
+        );
+        assert!(matches!(
+            &driver.delivered[before..],
+            [Delivery::Read { reply: first, answer: Answer::None(core::reads::Why::Unknown) },
+             Delivery::Read { reply: second, answer: Answer::None(core::reads::Why::Gone) }]
+                if *first == ReplyTo::new(stale) && *second == ReplyTo::new(unrelated)
+        ));
     }
 
     #[test]

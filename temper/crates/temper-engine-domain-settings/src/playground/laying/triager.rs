@@ -1,10 +1,49 @@
-//! The standing Triager's setting and Now (temper/docs/design/protocol/setup/playground-laying.md, 3.3).
-use super::{Laying, Numbered, PersonPool, Site, Standing, forge, jig, tasks};
+//! The standing Triager's home revision, setting and Now (temper/docs/design/protocol/setup/playground-laying.md, 3.3).
+use super::{Forged, Laying, Numbered, PersonPool, Site, Standing, forge, jig, tasks};
 use crate::playground::person;
 use alloc::boxed::Box;
 use jig::{notes, settings as s, tasks as t};
 use skein_lib::{List, bytes};
 use temper_engine_domain_forge::playground_story::{PieceState, Requester, Seed};
+
+pub(super) const REVISION: u64 = 1;
+
+pub(super) fn file<'a>(forged: &'a Forged, name: &[u8]) -> &'a forge::DotTemperFile {
+    let path = bytes::concat(&[temper_protocol_temper_dir::ROLES, b"/", name, b".toml"]);
+    for file in &forged.method_files {
+        if file.path == path {
+            return file;
+        }
+    }
+    unreachable!("the laid home holds the Triager's file")
+}
+
+pub(super) fn revision(
+    lay: &mut Laying,
+    home: &forge::Repository,
+    forged: &Forged,
+    name: &[u8],
+    task: u64,
+    file: &[u8],
+) {
+    let row = forge::DotTemperRevision {
+        project: home.project,
+        number: REVISION,
+        home: home.provider,
+        commit: Some(forged.landing),
+        method: true,
+        delivery_hook: false,
+        files: forged.method_files.clone(),
+        roles: Box::new([forge::DotTemperRole { name: name.into(), task, file: skein_lib::sha256::digest(file) }]),
+        observed: 1,
+        refused: None,
+    };
+    let set = crate::project_charters::from_home(&row, home, true)
+        .expect("the laid charter set reads")
+        .expect("the laid charter set has a home commit");
+    lay.core(jig::CoreRecord::Settings(s::Record::ProjectCharters(set)));
+    lay.forge(forge::Stored::DotTemperRevision(row));
+}
 
 pub(super) fn setting(lay: &mut Laying, site: &Site, task: u64) {
     use forge::settings::{Edit, SettingKey, SettingRow, SettingSlot};

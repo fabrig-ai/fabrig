@@ -563,13 +563,28 @@ fn an_outdated_close_catches_up_from_main_and_closes_again() {
     let OutdatedStory { mut world, goal, branch, work, closer, close, main } = outdated_close_world(SINGLE_ATTEMPT);
     let request = row(&world, close).close.clone();
     let (catch_up, merge) = next_catch_up(&mut world, goal, closer, &branch, main);
-    finish_catch_up(&mut world, catch_up, &merge, &branch, main);
+    let head = branch_tip(&mut world, &branch);
+    let tree = world.fake.object(head).expect("goal tree").tree.clone();
+    let files: Vec<_> = tree.iter().map(|(path, content)| (path.as_ref(), content.as_ref())).collect();
+    super::catch_up::push_merge_with_files(
+        &mut world,
+        super::merge_job::Writer::Job(CHANNEL, &merge),
+        head,
+        main,
+        &files,
+    );
+    let own = row(&world, catch_up).branch.clone();
+    let pushed = branch_tip(&mut world, &own);
+    status(&mut world, pushed, raw::Check::Passed);
+    super::catch_up::finish_job(&mut world, &merge, br#"{"left":[]}"#);
+    wait_ended(&mut world, catch_up);
+    assert!(matches!(row(&world, catch_up).change.state, change::State::Landed { .. }));
     let (again, job) = next_close(&mut world, closer);
     assert_ne!(again, close);
     assert_eq!(row(&world, again).close, request);
     finish_close(&mut world, again, &branch, &job);
     let landing = wait_landing(&mut world, closer);
-    pass_landing(&mut world, goal, &branch);
+    super::goal_closer::wait_ended_with_landing_ci(&mut world, goal, landing);
     assert_report(&world, goal, closer, landing, &[(work, b"Parser")]);
     let report = core::str::from_utf8(result_words(&world, closer)).expect("closer report");
     assert!(report.contains(&format!("- T{catch_up} ")), "{report}");

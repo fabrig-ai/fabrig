@@ -216,6 +216,8 @@ pub fn message_parts(op: &Op) -> Option<(u64, &MessageKind, &[u8], Option<Relaye
         | Op::AccountChange { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. }
         | Op::Application { .. } => None,
     }

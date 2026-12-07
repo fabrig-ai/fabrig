@@ -846,18 +846,25 @@ pub fn operations_with_copies(
     .map_err(convert)?;
     service::startup::operations_with_worker(config, &dirs, given, limits, part.as_ref()).map_err(convert)
 }
-#[expect(clippy::too_many_arguments, reason = "the composition names its playground separately from process facts")]
-pub fn run(
+/// The serve switches carried from the command line into one invocation.
+#[derive(Clone, Copy)]
+pub(crate) struct Invocation {
+    pub boxed: bool,
+    pub record: bool,
+    pub confine: bool,
+    pub first_link: FirstLink,
+}
+
+pub(crate) fn run(
     binary: &str,
     environment: &[EnvironmentEntry],
     working: &[u8],
     directories: &Directories,
-    boxed: bool,
-    record: bool,
-    first_link: FirstLink,
+    invocation: Invocation,
     build_name: &'static str,
     playground: Playground,
 ) -> Result<Exit, String> {
+    let Invocation { boxed, record, confine, first_link } = invocation;
     temper_service_shell::run(
         binary,
         directories,
@@ -866,6 +873,7 @@ pub fn run(
         if crate::served::timing(environment) { crate::served::TIMED } else { crate::served::SERVED },
         &skein_shell::Clock::new(),
         |listeners| box_inputs(boxed, listeners),
+        |file| configure_confinement(&mut file.reach, confine),
         |read, programs, owned, input| {
             prepare_with_limits(
                 binary,
@@ -903,6 +911,13 @@ pub fn run(
             Ok(())
         },
     )
+}
+
+fn configure_confinement(reach: &mut temper_config_shell::Reach, confine: bool) {
+    if confine {
+        reach.present = true;
+        reach.unconfined = Some(false);
+    }
 }
 
 pub(crate) struct BoxInputs {
@@ -992,6 +1007,22 @@ mod startup_tests;
 
 #[cfg(test)]
 mod input_tests {
+    #[test]
+    fn confine_overrides_a_file_opt_out_without_replacing_its_paths() {
+        use temper_config_shell::Reach;
+
+        let mut reach = Reach { unconfined: Some(true), scratch: Some("/scratch".into()), ..Reach::stock() };
+        let written = reach.clone();
+        super::configure_confinement(&mut reach, false);
+        assert_eq!(reach, written);
+        super::configure_confinement(&mut reach, true);
+        assert_eq!(reach, Reach { unconfined: Some(false), ..written });
+        assert!(reach.is_confined());
+        let mut legacy = Reach::default();
+        super::configure_confinement(&mut legacy, true);
+        assert_eq!(legacy, Reach::confined());
+    }
+
     #[test]
     fn each_box_adoption_refusal_renders_one_line_naming_what_it_lacks() {
         use temper_service::system::BoxRefusal;

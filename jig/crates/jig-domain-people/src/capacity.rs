@@ -118,6 +118,8 @@ pub(crate) fn action(intent: &PartyIntent, person: u64) -> CapacityAction {
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => unreachable!("only admitted party forms can take room"),
     }
 }

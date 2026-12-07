@@ -42,12 +42,17 @@ fn a_plain_change_starts_in_its_way_without_a_goal() {
     let base = world.main_tip();
     change_tool::deliver_change_from(&mut world, &producer, &branch, b"Small fix", base);
     change_tool::wait_for_delivered_change(&mut world, &producer);
+    let mut reviewed = false;
     for _ in 0..200 {
         world.tick();
+        if !reviewed {
+            reviewed = follow_changes::approve_review(&mut world, change_task);
+        }
         if world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(change_task)))) {
             break;
         }
     }
+    assert!(reviewed, "the deployment floor review is answered for the plain change");
     assert_eq!(world.merges, 1, "the plain change lands on the independent fake forge");
     assert!(
         matches!(

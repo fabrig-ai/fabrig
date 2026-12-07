@@ -28,6 +28,7 @@ pub enum NeedMark {
 pub enum NeedTarget {
     Object(c::ObjectKey),
     Stock { project: u32 },
+    RoleFile { project: u32, file: u64 },
 }
 
 impl NeedTarget {
@@ -37,6 +38,9 @@ impl NeedTarget {
         match self {
             Self::Object(_) => Address::Inbox { filter: Filter { project, ..Filter::ALL } },
             Self::Stock { project } => Address::Settings { project },
+            Self::RoleFile { project, .. } => {
+                Address::Inbox { filter: Filter { project: Some(project), ..Filter::ALL } }
+            }
         }
     }
 }
@@ -109,6 +113,7 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
                 (NeedTarget::Object(c::ObjectKey::Task(*key_task)), NeedMark::Other, NeedAct::Web)
             }
             Need::Stock(row) => (NeedTarget::Stock { project: row.project }, NeedMark::Other, NeedAct::Web),
+            Need::RoleFile(row) => (role_file_target(row), NeedMark::Other, NeedAct::Web),
         };
         let (since, overdue) = match need {
             Need::Card(card) => {
@@ -128,6 +133,7 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
             Need::Approval(row) => (Some(row.since), row.bound),
             Need::Follow { row, .. } => (Some(row.since), Some(row.bound)),
             Need::Stock(row) => (Some(Wall::from_nanos(row.since)), None),
+            Need::RoleFile(row) => (Some(Wall::from_nanos(row.since)), None),
         };
         let path = super::path(root, w, *need);
         let why = super::why(root, w, *need);
@@ -148,4 +154,12 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
             .expect("needs fit");
     }
     prompts.into_boxed()
+}
+
+fn role_file_target(row: &temper_client_domain::forge::approvals::RoleFileNeed) -> NeedTarget {
+    // Like a task subject, this stays the same when a retry changes the row's words or commit.
+    let hash = skein_lib::sha256::digest(&row.path);
+    let prefix = hash.get(..8).expect("digest prefix").try_into().expect("eight-byte digest prefix");
+    let file = u64::from_be_bytes(prefix);
+    NeedTarget::RoleFile { project: row.project, file }
 }

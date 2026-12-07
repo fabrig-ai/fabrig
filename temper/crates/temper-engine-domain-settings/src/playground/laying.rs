@@ -72,6 +72,9 @@ pub use temper_engine_domain_boundary::{PersonPool, Site, Standing};
 #[derive(Debug)]
 pub struct Forged {
     pub home: Commit,
+    /// The home branch after the seed's landings, with its retained method files.
+    pub landing: Commit,
+    pub method_files: Box<[forge::DotTemperFile]>,
     pub changes: Box<[ForgedChange]>,
 }
 
@@ -342,10 +345,16 @@ fn build(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall, header: boo
     for piece in &seed.pieces {
         tasks::piece(&mut laying, seed, numbers, piece, forged);
     }
+    let site = numbers.site();
+    let repository = connector::adoption(site);
     if let Some(triager) = &seed.triager {
         let entry = numbers.get(&triager.name);
-        tasks::triager(&mut laying, seed, numbers, triager);
-        triager::setting(&mut laying, numbers.site(), entry.task);
+        let file = triager::file(forged, &triager.name);
+        let role = temper_protocol_temper_dir::read_role_file(&triager.name, &file.bytes)
+            .expect("the laid Triager has a readable role file");
+        tasks::triager(&mut laying, seed, numbers, triager, role);
+        triager::revision(&mut laying, &repository, forged, &triager.name, entry.task, &file.bytes);
+        triager::setting(&mut laying, site, entry.task);
     }
     if laying.reserved != 0 {
         let mut funding = numbers.site().funding;
@@ -356,8 +365,7 @@ fn build(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall, header: boo
             .expect("the kept source has room for the seed allotments");
         laying.task(jig::tasks::Stored::Ledger(funding));
     }
-    let site = numbers.site();
-    connector::adoption(&mut laying, site);
+    laying.forge(forge::Stored::Repository(repository));
     laying.forge(forge::Stored::Playground(forge::Playground {
         state: forge::PlaygroundState::Laid,
         forge: site.forge,

@@ -1111,6 +1111,8 @@ fn decide_act(
         | Op::AccountChange { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. }
         | Op::Application { .. } => unreachable!("authority checked the run operation"),
     }
@@ -1212,6 +1214,8 @@ fn op_tool_kind(op: &Op) -> ToolKind {
         | Op::AccountChange { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. }
         | Op::Application { .. } => unreachable!("authority checked the run operation"),
     }

@@ -481,7 +481,7 @@ pub(crate) fn tag_people_part(
                             env,
                             &mut routed,
                             party,
-                            super::dispatch::Amendment { task, revision, change: *amendment, release },
+                            super::dispatch::Amendment { task, revision, change: *amendment, release, standing: None },
                             super::amendment_reads::Evidence::new(&env.limits.tasks),
                         );
                     }
@@ -762,6 +762,8 @@ pub(crate) fn tag_people_part(
                     | Op::NoteLines { .. }
                     | Op::AddKey { .. }
                     | Op::RemoveAccount { .. }
+                    | Op::MakeStanding { .. }
+                    | Op::AmendStanding { .. }
                     | Op::Close { .. } => unreachable!("only party operation forms are admitted"),
                 }
                 continue;

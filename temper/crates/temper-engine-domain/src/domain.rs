@@ -178,6 +178,7 @@ pub struct Domain {
     pub(crate) try_answers: Map<Token, (crate::TryAnswer, Time, Wall)>,
     pub(crate) adoption_restore: Map<Token, AdoptionRestore>,
     pub(crate) making_replies: Map<Token, forge::MakingKey>,
+    pub(crate) role_files: forge_route::role_files::State,
     pub(crate) forge_subscribing: Map<Token, forge::Subscriber>,
     next_subscription_request: u64,
     pub(crate) forge_reading: Map<Token, (ReplyTo, CallKey, Repository, Option<Commit>)>,
@@ -741,6 +742,7 @@ impl Domain {
             page_tasks: crate::route::page_reads::Tasks::new(limits.loads.loads),
             adoption_restore: Map::with_capacity(limits.forge.adoptions),
             making_replies: Map::with_capacity(limits.forge.makings),
+            role_files: forge_route::role_files::State::new(),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
             next_subscription_request: 1,
             forge_reading: Map::with_capacity(limits.fleet.calls),
@@ -923,6 +925,7 @@ impl Domain {
             && self.store_answers.is_empty()
             && self.adoption_restore.is_empty()
             && self.making_replies.is_empty()
+            && self.role_files.idle()
             && self.forge_subscribing.is_empty()
             && self.forge_reading.is_empty()
             && self.catch_up.is_empty()
@@ -1572,6 +1575,9 @@ fn released_into(
         }
         Delivery::FindingsOwned { project, task, words } => {
             crate::route::findings::tell_owner(domain, env, decision, project, task, words);
+        }
+        Delivery::RoleActed { reply, outcome } => {
+            forge_route::role_files::answered(domain, env, decision, reply, *outcome);
         }
         Delivery::ProjectMade { project } => {
             // Start the calendar only after the project-making decision is durable.

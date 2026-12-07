@@ -1,7 +1,7 @@
 //! A hint invalidates the procedures whose fresh facts it can concern.
 use skein_forge::api::{Change, Hint, Op, Read};
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_world::forge_routes::{hint_step, hint_world, shared_goal_hint_world};
+use temper_engine_domain_world::forge_routes::{hint_step, hint_world, hint_world_without_method};
 use temper_engine_forge_world::{REPO, World, translate};
 
 fn hint(world: &mut World, change: Change) -> Vec<u64> {
@@ -34,7 +34,7 @@ fn reads_for(world: &World, task: u64) -> Vec<Op> {
 
 #[test]
 fn a_repository_hint_wakes_only_the_changes_it_concerns() {
-    let mut world = hint_world();
+    let mut world = hint_world_without_method(false);
     for (change, expected) in [
         (Change::Branch(b"temper/a".as_slice().into()), vec![51]),
         (
@@ -52,7 +52,7 @@ fn a_repository_hint_wakes_only_the_changes_it_concerns() {
     ] {
         let wakes = hint(&mut world, change.clone());
         assert_eq!(wakes, expected, "{change:?}");
-        assert!(world.take_calls().is_empty(), "no resources held by this scripted parent");
+        assert_eq!(world.take_calls(), [], "no resources held by this scripted parent; {change:?}");
         for task in wakes {
             let expected = reads_for(&world, task);
             hint_step(&mut world, task, 100 + task);
@@ -287,7 +287,7 @@ fn waiting_step(world: &mut World, entry: u64) {
 }
 
 fn unpushed_profile() -> World {
-    let mut world = hint_world();
+    let mut world = hint_world_without_method(false);
     world.fallback(skein_lib::Duration::from_secs(300));
     let mut unpushed = temper_engine_forge_world::changes::change_row();
     unpushed.task = 53;
@@ -310,7 +310,7 @@ fn unpushed_profile() -> World {
 fn two_change_hint_request_profile() {
     use temper_engine_domain_forge_change as change;
     const LANDING_REQUEST_BOUND: usize = 18;
-    let mut world = hint_world();
+    let mut world = hint_world_without_method(false);
     world.fallback(skein_lib::Duration::from_secs(300));
     for (change, expected_wakes, common_goal) in [
         (Change::Branch(b"temper/a".as_slice().into()), vec![51], false),
@@ -319,7 +319,7 @@ fn two_change_hint_request_profile() {
         (Change::Branch(b"release".as_slice().into()), vec![51, 52], true),
     ] {
         if common_goal {
-            world = shared_goal_hint_world();
+            world = hint_world_without_method(true);
         }
         let wakes = hint(&mut world, change.clone());
         assert_eq!(wakes, expected_wakes, "{change:?}: woken changes");
@@ -343,7 +343,7 @@ fn two_change_hint_request_profile() {
                 assert!(calls.contains(&op), "gather still read {op:?}");
             }
         } else {
-            assert_eq!(calls.len(), expected_reads.len(), "{change:?}: fresh-read request count");
+            assert_eq!(calls.len(), expected_reads.len(), "{change:?}: fresh-read request count; calls {calls:?}");
             assert_eq!(calls, expected_reads, "{change:?}: only the woken changes' fresh reads");
         }
     }
@@ -365,30 +365,29 @@ fn two_change_hint_request_profile() {
         }
         assert_eq!(unpushed.take_calls(), expected_reads, "{change:?}: unpushed change reads no other facts");
     }
-    let mut world = hint_world();
+    let mut world = hint_world_without_method(false);
     let mut landing_requests = [0; 2];
     for (at, task) in [51, 52].into_iter().enumerate() {
         let Some(forge::Stored::ChangeHot(row)) = world.stored().get(&forge::Key::ChangeHot(task)) else {
             panic!("change {task}")
         };
-        let gates = Box::new([change::GateReport {
+        let head = row.change.last_head.expect("pushed head");
+        let gates = Box::new([9, 1].map(|number| change::GateReport {
             revision: 0,
-            number: 9,
-            head: row.change.last_head.expect("pushed head"),
+            number,
+            head,
             status: change::Status::Passed,
-        }]);
-        assert_eq!(
-            temper_engine_forge_world::changes::change_step_task(
-                &mut world,
-                task,
-                200 + task,
-                change::Status::Unknown,
-                gates.clone(),
-                false,
-                false,
-            ),
-            change::Decision::Ready
+        }));
+        let ready = temper_engine_forge_world::changes::change_step_task(
+            &mut world,
+            task,
+            200 + task,
+            change::Status::Unknown,
+            gates.clone(),
+            false,
+            false,
         );
+        assert_eq!(ready, change::Decision::Ready, "task {task}: {:?}", world.change(task));
         assert!(matches!(
             temper_engine_forge_world::changes::change_step_task(
                 &mut world,
@@ -419,7 +418,7 @@ fn two_change_hint_request_profile() {
         let count = calls.len() - probes;
         assert!(
             count <= LANDING_REQUEST_BOUND,
-            "landing {task}: {count} requests exceeds bound {LANDING_REQUEST_BOUND}"
+            "landing {task}: {count} requests exceeds bound {LANDING_REQUEST_BOUND}: {calls:?}"
         );
         landing_requests[at] = count;
     }

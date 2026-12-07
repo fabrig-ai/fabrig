@@ -12,7 +12,7 @@ them, and why, is `../../domain/worker/reach.md`.
 
 | Key | Form and bound | Default | What it says |
 |---|---|---|---|
-| `reach.unconfined` | a boolean | `false` where the file has a `[reach]` table, `true` where it has none (section 3) | the runs spawn with no reach, no scratch and no variables of their own: they reach what the worker's user reaches |
+| `reach.unconfined` | a boolean | `true` with stock reach, `false` with custom reach (section 3) | `false` opts in; `true` spawns runs with no reach, no scratch and no variables of their own: they reach what the worker’s account can |
 | `reach.scratch` | an absolute path | `scratch` in the worker's root (`../git.md`, section 2) | the scratch's parent: each run's own directory is made beneath it (`../../domain/worker/reach.md`, section 5) |
 | `reach.machine` | a list of 1 to 32 absolute paths | the stock paths (below) | the machine's programs, libraries and files every run reads and executes |
 | `[[reach.toolchains]]` `path`, `variables` | 0 to 16 entries: `path` an absolute path; `variables` 0 to 8 names | none | each toolchain, read and executed, and the variables that name its path |
@@ -75,27 +75,24 @@ does (`file.md`, section 6), and the binary does not start:
 - **With `reach.unconfined = true`** the rest is still checked, so a
   configuration that turns confinement on again is known to be good.
 
-## 3. A file written before the reach
+## 3. Which starts are confined
 
-- **A file with no `[reach]` table reads as `reach.unconfined = true`,**
-  as every file written before this step: the build that brings the
-  reach changes no deployment's runs by itself, and a deployment turns
-  confinement on, and off again, by its file alone. The worker's start
-  line says its runs are unconfined, and that the file has no `[reach]`
-  (`../../domain/worker/reach.md`, section 9); the read prints no notice
-  of its own, so a deployment's output is unchanged until it starts.
-- **A file with a `[reach]` table is confined** unless it says
-  `unconfined = true`. `init` writes the table, with its comment, so a
-  file written new is confined unless it says otherwise; help's examples
-  show it.
-- **The frozen fixtures stay** (`file-formats.md`, section 7): format
-  1's, with no `[reach]`, read as unconfined, which is what they meant.
-- **No format moves:** the table is an addition with a default, and no
-  file's format moves before temper's first release, nor for an addition
-  (`file-formats.md`, section 3; the user, 2026-12-01). So `temper.toml`
-  stays at format 1, and unconfined is said by an absent table as well
-  as by its word; the start line keeps it visible (section 3's first
-  point). Kept so by the goal's requester, 2026-12-02.
+- **The two `temper.toml` shapes that host runs**, standalone and worker
+  alone, default to unconfined with no `[reach]` or the stock empty
+  `[reach]` written by `init`. These runs reach what the worker account
+  can. A standalone engine hosts no runs and takes no `[reach]`.
+- **A custom reach** opts into confinement: a `machine` list, a
+  `scratch` parent, a toolchain or a cache. An explicit
+  `reach.unconfined = true` overrides that choice; `false` confines even
+  with stock paths. Rendering preserves both explicit booleans.
+- **`temper box --confine` and `temper-box serve --confine`** take
+  precedence over either the default or an explicit opt-out. They use
+  the same paths and checks and make no change to the file. On macOS
+  commands remain unconfined (`../../domain/worker/reach.md`, section 10).
+- **No file migration or format change:** `init` still writes an empty
+  `[reach]`, the frozen fixtures still read (file-formats.md, section 7),
+  and the worker's existing start line says which choice it took
+  (`../../domain/worker/reach.md`, section 9).
 
 ## 4. A worked example
 

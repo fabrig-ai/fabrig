@@ -100,9 +100,15 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         .capacity(domain)?
         .checked_add(forge.playground_tour_title)?
         .checked_add(forge.tour_step_title)?;
-    line = line.max(point).max(need).max(other_needs).max(tour_heading).max(forge.tour_step_words);
+    // A role-file notice adds the short commit and the words around the refusal.
+    let role_notice = forge.role_file_need_path.checked_add(forge.role_file_need_words)?.checked_add(96)?;
+    line = line.max(point).max(need).max(other_needs).max(tour_heading).max(forge.tour_step_words).max(role_notice);
     let tasks = domain.client.domain.rows;
-    let needs = tasks.checked_add(forge.approvals_rows)?.checked_add(forge.approvals_follows)?;
+    let needs = tasks
+        .checked_add(forge.approvals_rows)?
+        .checked_add(forge.approvals_follows)?
+        .checked_add(forge.approvals_stock)?
+        .checked_add(forge.approvals_role_files)?;
     let entries = tasks.checked_mul(2)?.max(needs).checked_add(1)?;
     let launchpad = Word::Title
         .capacity(domain)?
@@ -168,6 +174,8 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         bindings: 15_u32.max(choices).max(projects),
         ..skein_ui::Limits::EMPTY
     };
+    // A picker marks one of its rows as current.
+    let current_choice = u32::try_from(crate::view::foot::lists::CURRENT_CHOICE.len()).ok()?;
     let limits = skein_ui::Limits {
         nodes: screens
             .nodes
@@ -179,11 +187,13 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         text_per_node: screens
             .text_per_node
             .max(view.text_per_node)
+            .checked_add(current_choice)?
             .max(copy.text_per_node)
             .max(delegates.text_per_node),
         text_bytes: screens
             .text_bytes
             .max(view.text_bytes)
+            .checked_add(current_choice)?
             .checked_add(front_text)?
             .checked_add(copy.text_bytes)?
             .checked_add(delegates.text_bytes)?,

@@ -124,6 +124,7 @@ pub(crate) fn run(
     echo: temper_box_machine::host::Echo,
     front: bool,
     record: bool,
+    confine: bool,
     environment: &[crate::EnvironmentEntry],
 ) -> Result<Exit, String> {
     let binary = std::env::current_exe().map_err(|why| why.to_string())?;
@@ -143,6 +144,7 @@ pub(crate) fn run(
         echo,
         front,
         record,
+        confine,
         opening,
         environment,
     );
@@ -452,7 +454,7 @@ fn ordinary_ports(dirs: &Directories, bytes: &[u8]) -> Result<Vec<u16>, String> 
     ordinary_ports_checked(dirs, &deployment)
 }
 fn ordinary_ports_checked(dirs: &Directories, deployment: &crate::setup::Deployment) -> Result<Vec<u16>, String> {
-    let (ordinary, _) = crate::box_command::configuration_steps_checked(dirs, deployment, Box::new([]), false)?;
+    let (ordinary, _) = crate::box_command::configuration_steps_checked(dirs, deployment, Box::new([]), false, false)?;
     let mut ports = vec![1455];
     for step in
         ordinary.always.iter().chain(ordinary.asked.iter().flat_map(|group| group.steps.iter().map(|(_, step)| step)))

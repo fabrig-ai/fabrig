@@ -130,15 +130,6 @@ fn answer_above(tree: &mut QuestionTree, question: u64) {
     );
 }
 
-fn at_first_holder(tree: &QuestionTree) -> &tasks::HoldingState {
-    live_row(&tree.world, tree.first.0)
-        .question_lines
-        .iter()
-        .find(|line| line.message == tree.question)
-        .and_then(|line| line.holding.as_ref())
-        .expect("the first holder keeps the question")
-}
-
 fn outlasts_deferral(tree: &mut QuestionTree, behind: u64) {
     for seconds in [QUESTION_SPAN, PAST_HORIZON] {
         fire_at(&mut tree.world, plus(T, seconds));
@@ -246,24 +237,43 @@ fn a_stale_link_recounts_at_restart_instead_of_its_old_bound() {
     offers_after_recount(&mut tree, restarted);
 }
 
+fn restore_timed_redeferral(tree: &mut QuestionTree, at: Wall) {
+    // Reuse a numbered condition to model a stored `at` from a build that
+    // admitted it (jig/docs/design/domain/tasks/deferrals.md, 3).
+    defer_in_reading_turn(tree, tasks::DeferUntil::Task { task: tree.first.0 }, (4, 0));
+    let mut row = live_row(&tree.world, tree.first.0).clone();
+    let line = row.question_lines.iter_mut().find(|line| line.message == tree.question).expect("first position");
+    let deferral = line.holding.as_mut().and_then(|holding| holding.deferral.as_mut()).expect("re-deferral");
+    let [condition] = row.subscriptions.as_mut() else { panic!("one deferral condition") };
+    assert_eq!(deferral.condition, Some(condition.number));
+    deferral.until = tasks::DeferUntil::At { at };
+    condition.kind = tasks::SubscriptionKind::Timer { at, period: None };
+    crate::passed_messages::seed_row(&mut tree.world, row);
+    tree.world.restart_current();
+}
+
 #[test]
 fn a_timed_redeferral_meets_at_the_suppressed_offer_bound() {
     let (mut tree, above) = linked_question(17261, None);
-    let first = tree.first;
+    let holder = tree.first.0;
     let bound = plus(T, QUESTION_SPAN);
-    let until = tasks::DeferUntil::At { at: before(bound) };
-    assert_eq!(
-        defer_call(&mut tree, first, until, 4),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
-    );
-    // The met entry reaches the core before the ordinary wait alarm.
+    let timer = before(bound);
+    restore_timed_redeferral(&mut tree, timer);
+    fire_at(&mut tree.world, before(timer));
+    let deferred = at_first_holder(&tree).deferral.as_ref().expect("restored deferral");
+    assert_eq!(deferred.until, tasks::DeferUntil::At { at: timer });
+    assert_eq!(deferred.met, None);
+
+    // At the suppressed offer bound, deliver the timer restored from the stored condition, before WaitBounds.
     let (now, wall) = clocks(&tree.world, bound);
     tree.world.set_clock(now, wall);
     tree.world.send(root::Event::Timer(core::Timer::Tasks));
-    at_task(&tree, first.0, T);
+    at_task(&tree, holder, T);
+    assert_eq!(question_wait(&tree).bound, core::Bound::None(core::Unbounded::Behind(holder)));
     let holding = at_first_holder(&tree);
     assert_eq!(holding.escalated, Some(tasks::AskedAbove::Question(above)));
     assert!(holding.deferral.as_ref().and_then(|deferral| deferral.met).is_some());
+    assert!(live_row(&tree.world, holder).subscriptions.is_empty(), "the one-shot condition fired");
 }
 
 #[test]

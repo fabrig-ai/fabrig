@@ -1,6 +1,7 @@
 # standing: status
 
-2026-12-06. Where jig's code lags or departs from [standing.md](standing.md).
+2026-12-07. Where jig's code lags or departs from [standing.md](standing.md).
+
 
 
 - **Not yet:** 5.2: *Fresh* for a window that ran on another endpoint or backend than the run's source. [in flight: change 8569]

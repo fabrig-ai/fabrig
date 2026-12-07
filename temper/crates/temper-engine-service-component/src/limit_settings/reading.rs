@@ -102,7 +102,8 @@ pub(crate) fn answer(state: &LimitSettings, after: Option<&[u8]>, held: u64, bou
 }
 fn jig_unit(unit: own::Unit) -> jig::Unit {
     match unit {
-        own::Unit::Count => jig::Unit::Count,
+        // The limits wire reports spend as an integer count of spend units.
+        own::Unit::Count | own::Unit::SpendUnits => jig::Unit::Count,
         own::Unit::Bytes => jig::Unit::Bytes,
         own::Unit::Milliseconds => jig::Unit::Milliseconds,
     }

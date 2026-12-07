@@ -45,7 +45,7 @@ impl Joint {
 
     /// The people and role acts run alongside a goal's judgement.
     #[must_use]
-    pub fn with_away_people(seed: u64, limits: client::Limits) -> Self {
+    pub fn with_away_people(seed: u64, limits: client::Limits, brief: bool) -> Self {
         let mut bounds = engine_limits();
         bounds.people.sign_in_lifetime = Duration::from_secs(24 * 60 * 60);
         // The goal, membership, two Home entries and setting requests retain distinct replies.
@@ -62,9 +62,16 @@ impl Joint {
             member.decides = jig_domain_authority::Proposals(0);
             policy.roles = Box::new([owner, member]);
             fixtures::configure_work_ways(&mut config, &mut bounds);
+            if brief {
+                fixtures::declare_status_agent(&mut config, &bounds);
+            }
             config
         });
-        Self::with_engine(seed, &limits, Store::new(), configs, &bounds, 1)
+        let mut front = Self::with_engine(seed, &limits, Store::new(), configs, &bounds, 1);
+        if brief {
+            fixtures::enable_status_agent(&mut front, &[1]);
+        }
+        front
     }
 
     /// A tracked goal requested by the signed-in person, with the control tools.

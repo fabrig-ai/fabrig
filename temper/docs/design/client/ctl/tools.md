@@ -101,7 +101,7 @@
   cadence's period, shown `TIME/PERIOD`, `areas-goals.md`, 1), `PRIORITY`,
   `MODEL`, `EFFORT`, `AMOUNT`, `OWNER`, `ORG`, `REPOSITORY`, `BRANCH`,
   `PREFIX`, `GATE`, `LABEL`, `IDS`, `APP`, `ROLE`, `TOPIC` (a forge topic
-  a role hears, `role start --hears`, `../../domain/forge/topics.md`, 1.4),
+  a role hears, a role file's `hears`, `../../domain/forge/topics.md`, 1.4),
   `FILE`, `TEXT`,
   `REASON`, `KEY`, `AREA` (an area's name, `../../domain/areas.md`, section
   2), `PARTY` (a party's number), and `WORKER`, `PLACES` and `SHA256` (`workers.md`, 1). FINDING is written `P/N`, its

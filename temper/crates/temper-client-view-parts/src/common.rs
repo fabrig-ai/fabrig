@@ -15,6 +15,7 @@ pub mod home;
 pub mod how;
 pub mod inbox;
 pub mod model_check;
+pub mod role_need;
 pub mod settings;
 pub mod stock_need;
 pub mod team;

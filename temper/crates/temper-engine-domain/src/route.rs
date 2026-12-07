@@ -702,6 +702,9 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 route_engine_requests(domain, env, decision, routed);
             }
             Work::Engine(core::Event::Application(input)) => application::step(domain, env, decision, input),
+            Work::ReconcileRoles { project, retry } => {
+                forge_route::role_files::compare(domain, env, decision, project, retry);
+            }
             Work::JudgedAct { input, kinds } => application::judge_act(domain, env, decision, *input, kinds),
             Work::Engine(input) => {
                 let routed = forge_route::step_engine(domain, env, input);
@@ -1095,7 +1098,7 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
 }
 
 /// Screen application-specific values before asking the core.
-fn party_act(
+pub(crate) fn party_act(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
@@ -1106,7 +1109,10 @@ fn party_act(
 ) {
     let refusal = match roots::party(domain, env, decision, &act) {
         Some(why) => Some(why),
-        None => forge_route::owner_answer::refusal(domain, env, decision, &act),
+        None => match forge_route::role_files::party_refusal(domain, env, decision, &act) {
+            Some(why) => Some(why),
+            None => forge_route::owner_answer::refusal(domain, env, decision, &act),
+        },
     };
     if let Some(why) = refusal {
         let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };

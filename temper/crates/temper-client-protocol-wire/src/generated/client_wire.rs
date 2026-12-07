@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x94, 0x39, 0x5e, 0xc0, 0xab, 0xfc, 0x39, 0xb5, 0x06, 0x25, 0xfa, 0xc5, 0x94, 0x90, 0x03, 0xbb, 0xeb, 0xd5, 0x93,
-    0x87, 0xb7, 0x18, 0xde, 0x40, 0x65, 0xd8, 0x72, 0x13, 0xf9, 0x64, 0x34, 0x0e,
+    0xcb, 0x96, 0x75, 0xbe, 0x4f, 0xb3, 0x1f, 0x1b, 0xf4, 0x1d, 0x1e, 0x55, 0x79, 0x86, 0x27, 0x4c, 0x77, 0x52, 0xe3,
+    0x96, 0x33, 0xdb, 0x63, 0x06, 0x6a, 0x46, 0x58, 0xc2, 0x24, 0xa9, 0x98, 0xab,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -53,9 +53,13 @@ pub struct Limits {
     pub follow_need_words: u32,
     pub stock_need_commit: u32,
     pub stock_need_words: u32,
+    pub role_file_need_path: u32,
+    pub role_file_need_commit: u32,
+    pub role_file_need_words: u32,
     pub approvals_rows: u32,
     pub approvals_follows: u32,
     pub approvals_stock: u32,
+    pub approvals_role_files: u32,
     pub reach_set_name: u32,
     pub dismissals_dismissed: u32,
     pub reach_words: u32,
@@ -532,6 +536,10 @@ pub struct Limits {
     pub project_areas_areas: u32,
     pub area_row_name: u32,
     pub area_row_words: u32,
+    pub role_from_name: u32,
+    pub role_from_charter: u32,
+    pub role_from_address_some: u32,
+    pub held_roles_roles: u32,
     pub findings_rows: u32,
     pub findings_areas: u32,
     pub agent_figure_name: u32,
@@ -580,9 +588,13 @@ pub const CEILINGS: Limits = Limits {
     follow_need_words: 512,
     stock_need_commit: 64,
     stock_need_words: 1_024,
+    role_file_need_path: 51,
+    role_file_need_commit: 64,
+    role_file_need_words: 1_024,
     approvals_rows: 32,
     approvals_follows: 8,
     approvals_stock: 8,
+    approvals_role_files: 128,
     reach_set_name: 32,
     dismissals_dismissed: 8_192,
     reach_words: 120,
@@ -1059,6 +1071,10 @@ pub const CEILINGS: Limits = Limits {
     project_areas_areas: 16,
     area_row_name: 32,
     area_row_words: 480,
+    role_from_name: 32,
+    role_from_charter: 32,
+    role_from_address_some: 2_048,
+    held_roles_roles: 64,
     findings_rows: 128,
     findings_areas: 16,
     agent_figure_name: 64,
@@ -1107,9 +1123,13 @@ pub const LIMIT_NAMES: &[&str] = &[
     "follow_need_words",
     "stock_need_commit",
     "stock_need_words",
+    "role_file_need_path",
+    "role_file_need_commit",
+    "role_file_need_words",
     "approvals_rows",
     "approvals_follows",
     "approvals_stock",
+    "approvals_role_files",
     "reach_set_name",
     "dismissals_dismissed",
     "reach_words",
@@ -1586,6 +1606,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "project_areas_areas",
     "area_row_name",
     "area_row_words",
+    "role_from_name",
+    "role_from_charter",
+    "role_from_address_some",
+    "held_roles_roles",
     "findings_rows",
     "findings_areas",
     "agent_figure_name",
@@ -1638,9 +1662,13 @@ impl Limits {
             self.follow_need_words,
             self.stock_need_commit,
             self.stock_need_words,
+            self.role_file_need_path,
+            self.role_file_need_commit,
+            self.role_file_need_words,
             self.approvals_rows,
             self.approvals_follows,
             self.approvals_stock,
+            self.approvals_role_files,
             self.reach_set_name,
             self.dismissals_dismissed,
             self.reach_words,
@@ -2117,6 +2145,10 @@ impl Limits {
             self.project_areas_areas,
             self.area_row_name,
             self.area_row_words,
+            self.role_from_name,
+            self.role_from_charter,
+            self.role_from_address_some,
+            self.held_roles_roles,
             self.findings_rows,
             self.findings_areas,
             self.agent_figure_name,
@@ -2170,9 +2202,13 @@ impl Limits {
             follow_need_words: self.follow_need_words.min(most),
             stock_need_commit: self.stock_need_commit.min(most),
             stock_need_words: self.stock_need_words.min(most),
+            role_file_need_path: self.role_file_need_path.min(most),
+            role_file_need_commit: self.role_file_need_commit.min(most),
+            role_file_need_words: self.role_file_need_words.min(most),
             approvals_rows: self.approvals_rows.min(most),
             approvals_follows: self.approvals_follows.min(most),
             approvals_stock: self.approvals_stock.min(most),
+            approvals_role_files: self.approvals_role_files.min(most),
             reach_set_name: self.reach_set_name.min(most),
             dismissals_dismissed: self.dismissals_dismissed.min(most),
             reach_words: self.reach_words.min(most),
@@ -2649,6 +2685,10 @@ impl Limits {
             project_areas_areas: self.project_areas_areas.min(most),
             area_row_name: self.area_row_name.min(most),
             area_row_words: self.area_row_words.min(most),
+            role_from_name: self.role_from_name.min(most),
+            role_from_charter: self.role_from_charter.min(most),
+            role_from_address_some: self.role_from_address_some.min(most),
+            held_roles_roles: self.held_roles_roles.min(most),
             findings_rows: self.findings_rows.min(most),
             findings_areas: self.findings_areas.min(most),
             agent_figure_name: self.agent_figure_name.min(most),
@@ -2710,9 +2750,13 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FOLLOW_NEED_WORDS,
     paths::STOCK_NEED_COMMIT,
     paths::STOCK_NEED_WORDS,
+    paths::ROLE_FILE_NEED_PATH,
+    paths::ROLE_FILE_NEED_COMMIT,
+    paths::ROLE_FILE_NEED_WORDS,
     paths::APPROVALS_ROWS,
     paths::APPROVALS_FOLLOWS,
     paths::APPROVALS_STOCK,
+    paths::APPROVALS_ROLE_FILES,
     paths::REACH_SET_NAME,
     paths::DISMISSALS_DISMISSED,
     paths::REACH_WORDS,
@@ -3189,6 +3233,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PROJECT_AREAS_AREAS,
     paths::AREA_ROW_NAME,
     paths::AREA_ROW_WORDS,
+    paths::ROLE_FROM_NAME,
+    paths::ROLE_FROM_CHARTER,
+    paths::ROLE_FROM_ADDRESS,
+    paths::HELD_ROLES_ROLES,
     paths::FINDINGS_ROWS,
     paths::FINDINGS_AREAS,
     paths::AGENT_FIGURE_NAME,
@@ -3361,10 +3409,19 @@ pub mod paths {
     pub const STOCK_NEED_WORDS: Path = Path::new("StockNeed.words");
     pub const STOCK_NEED_SINCE: Path = Path::new("StockNeed.since");
     pub const STOCK_NEED_TAIL: Path = Path::new("StockNeed (tail)");
+    pub const ROLE_FILE_ACT_TAG: Path = Path::new("RoleFileAct (tag)");
+    pub const ROLE_FILE_NEED_PROJECT: Path = Path::new("RoleFileNeed.project");
+    pub const ROLE_FILE_NEED_PATH: Path = Path::new("RoleFileNeed.path");
+    pub const ROLE_FILE_NEED_ACT: Path = Path::new("RoleFileNeed.act");
+    pub const ROLE_FILE_NEED_COMMIT: Path = Path::new("RoleFileNeed.commit");
+    pub const ROLE_FILE_NEED_WORDS: Path = Path::new("RoleFileNeed.words");
+    pub const ROLE_FILE_NEED_SINCE: Path = Path::new("RoleFileNeed.since");
+    pub const ROLE_FILE_NEED_TAIL: Path = Path::new("RoleFileNeed (tail)");
     pub const APPROVALS_ROWS: Path = Path::new("Approvals.rows");
     pub const APPROVALS_MORE: Path = Path::new("Approvals.more");
     pub const APPROVALS_FOLLOWS: Path = Path::new("Approvals.follows");
     pub const APPROVALS_STOCK: Path = Path::new("Approvals.stock");
+    pub const APPROVALS_ROLE_FILES: Path = Path::new("Approvals.role_files");
     pub const APPROVALS_VERSION: Path = Path::new("Approvals (version)");
     pub const APPROVALS_TAIL: Path = Path::new("Approvals (tail)");
     pub const LOOK_ACT_TAG: Path = Path::new("LookAct (tag)");
@@ -5511,6 +5568,14 @@ pub mod paths {
     pub const AREA_ROW_OWNER: Path = Path::new("AreaRow.owner");
     pub const AREA_ROW_HOLDER: Path = Path::new("AreaRow.holder");
     pub const AREA_ROW_TAIL: Path = Path::new("AreaRow (tail)");
+    pub const ROLE_FROM_NAME: Path = Path::new("RoleFrom.name");
+    pub const ROLE_FROM_TASK: Path = Path::new("RoleFrom.task");
+    pub const ROLE_FROM_CHARTER: Path = Path::new("RoleFrom.charter");
+    pub const ROLE_FROM_ADDRESS: Path = Path::new("RoleFrom.address");
+    pub const ROLE_FROM_TAIL: Path = Path::new("RoleFrom (tail)");
+    pub const HELD_ROLES_REVISION: Path = Path::new("HeldRoles.revision");
+    pub const HELD_ROLES_ROLES: Path = Path::new("HeldRoles.roles");
+    pub const HELD_ROLES_TAIL: Path = Path::new("HeldRoles (tail)");
     pub const FINDINGS_PROJECT: Path = Path::new("Findings.project");
     pub const FINDINGS_ROWS: Path = Path::new("Findings.rows");
     pub const FINDINGS_AREAS: Path = Path::new("Findings.areas");
@@ -5519,6 +5584,7 @@ pub mod paths {
     pub const FINDINGS_CUT: Path = Path::new("Findings.cut");
     pub const FINDINGS_AREAS_FROM: Path = Path::new("Findings.areas_from");
     pub const FINDINGS_REDS_OWED: Path = Path::new("Findings.reds_owed");
+    pub const FINDINGS_ROLES_FROM: Path = Path::new("Findings.roles_from");
     pub const FINDINGS_VERSION: Path = Path::new("Findings (version)");
     pub const FINDINGS_TAIL: Path = Path::new("Findings (tail)");
     pub const AGENT_FIGURE_NAME: Path = Path::new("AgentFigure.name");
@@ -8165,6 +8231,137 @@ impl Record for StockNeed {
     }
 }
 
+// Type: RoleFileAct.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum RoleFileAct {
+    Start,
+    Change,
+    End,
+}
+
+// Record: RoleFileAct.
+impl RoleFileAct {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for RoleFileAct {
+    type Limits = Limits;
+    const TAIL: Path = paths::ROLE_FILE_ACT_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RoleFileAct")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RoleFileAct")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Start => field::put(out, &[0], paths::ROLE_FILE_ACT_TAG),
+            Self::Change => field::put(out, &[1], paths::ROLE_FILE_ACT_TAG),
+            Self::End => field::put(out, &[2], paths::ROLE_FILE_ACT_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::ROLE_FILE_ACT_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Start),
+            1 => Ok(Self::Change),
+            2 => Ok(Self::End),
+            3..=u8::MAX => Err(Problem { path: paths::ROLE_FILE_ACT_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: RoleFileNeed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RoleFileNeed {
+    pub project: u32,
+    pub path: Box<[u8]>,
+    pub act: RoleFileAct,
+    pub commit: Box<[u8]>,
+    pub words: Box<[u8]>,
+    pub since: u64,
+}
+
+// Record: RoleFileNeed.
+impl RoleFileNeed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, role_file_need_path) },
+        skein_codec::bounds::Node::Named("RoleFileAct"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, role_file_need_commit) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, role_file_need_words) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 25;
+}
+
+impl Record for RoleFileNeed {
+    type Limits = Limits;
+    const TAIL: Path = paths::ROLE_FILE_NEED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RoleFileNeed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RoleFileNeed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::ROLE_FILE_NEED_PROJECT)?;
+        field::write(field::Text { limit: limits.role_file_need_path.min(CEILINGS.role_file_need_path) }, &self.path, limits, out, paths::ROLE_FILE_NEED_PATH)?;
+        field::write(field::Nested, &self.act, limits, out, paths::ROLE_FILE_NEED_ACT)?;
+        field::write(field::Text { limit: limits.role_file_need_commit.min(CEILINGS.role_file_need_commit) }, &self.commit, limits, out, paths::ROLE_FILE_NEED_COMMIT)?;
+        field::write(field::Text { limit: limits.role_file_need_words.min(CEILINGS.role_file_need_words) }, &self.words, limits, out, paths::ROLE_FILE_NEED_WORDS)?;
+        field::write(field::U64, &self.since, limits, out, paths::ROLE_FILE_NEED_SINCE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::ROLE_FILE_NEED_PROJECT)?,
+            path: field::read(field::Text { limit: limits.role_file_need_path.min(CEILINGS.role_file_need_path) }, limits, reader, paths::ROLE_FILE_NEED_PATH)?,
+            act: field::read(field::Nested, limits, reader, paths::ROLE_FILE_NEED_ACT)?,
+            commit: field::read(field::Text { limit: limits.role_file_need_commit.min(CEILINGS.role_file_need_commit) }, limits, reader, paths::ROLE_FILE_NEED_COMMIT)?,
+            words: field::read(field::Text { limit: limits.role_file_need_words.min(CEILINGS.role_file_need_words) }, limits, reader, paths::ROLE_FILE_NEED_WORDS)?,
+            since: field::read(field::U64, limits, reader, paths::ROLE_FILE_NEED_SINCE)?,
+        })
+    }
+}
+
 // Type: Approvals.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Approvals {
@@ -8172,6 +8369,7 @@ pub struct Approvals {
     pub more: u32,
     pub follows: List<FollowNeed>,
     pub stock: List<StockNeed>,
+    pub role_files: List<RoleFileNeed>,
 }
 
 // Record: Approvals.
@@ -8184,11 +8382,13 @@ impl Approvals {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, approvals_follows), item: 3, size: size_of::<FollowNeed>() },
         skein_codec::bounds::Node::Named("StockNeed"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, approvals_stock), item: 5, size: size_of::<StockNeed>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 4, 6] },
+        skein_codec::bounds::Node::Named("RoleFileNeed"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, approvals_role_files), item: 7, size: size_of::<RoleFileNeed>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 4, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 18;
+    pub const ENCODED_AT_ZERO: u64 = 22;
 }
 
 impl Record for Approvals {
@@ -8218,6 +8418,7 @@ impl Record for Approvals {
         field::write(field::U32, &self.more, limits, out, paths::APPROVALS_MORE)?;
         field::write(field::Sequence { limit: limits.approvals_follows.min(CEILINGS.approvals_follows), minimum: 70, item: field::Nested }, &self.follows, limits, out, paths::APPROVALS_FOLLOWS)?;
         field::write(field::Sequence { limit: limits.approvals_stock.min(CEILINGS.approvals_stock), minimum: 20, item: field::Nested }, &self.stock, limits, out, paths::APPROVALS_STOCK)?;
+        field::write(field::Sequence { limit: limits.approvals_role_files.min(CEILINGS.approvals_role_files), minimum: 25, item: field::Nested }, &self.role_files, limits, out, paths::APPROVALS_ROLE_FILES)?;
         Ok(())
     }
 
@@ -8228,6 +8429,7 @@ impl Record for Approvals {
             more: field::read(field::U32, limits, reader, paths::APPROVALS_MORE)?,
             follows: field::read(field::Sequence { limit: limits.approvals_follows.min(CEILINGS.approvals_follows), minimum: 70, item: field::Nested }, limits, reader, paths::APPROVALS_FOLLOWS)?,
             stock: field::read(field::Sequence { limit: limits.approvals_stock.min(CEILINGS.approvals_stock), minimum: 20, item: field::Nested }, limits, reader, paths::APPROVALS_STOCK)?,
+            role_files: field::read(field::Sequence { limit: limits.approvals_role_files.min(CEILINGS.approvals_role_files), minimum: 25, item: field::Nested }, limits, reader, paths::APPROVALS_ROLE_FILES)?,
         })
     }
 }
@@ -48433,6 +48635,124 @@ impl Record for AreaRow {
     }
 }
 
+// Type: RoleFrom.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RoleFrom {
+    pub name: Box<[u8]>,
+    pub task: u64,
+    pub charter: Box<[u8]>,
+    pub address: Option<Box<[u8]>>,
+}
+
+// Record: RoleFrom.
+impl RoleFrom {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, role_from_name) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, role_from_charter) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, role_from_address_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 21;
+}
+
+impl Record for RoleFrom {
+    type Limits = Limits;
+    const TAIL: Path = paths::ROLE_FROM_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RoleFrom")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RoleFrom")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.role_from_name.min(CEILINGS.role_from_name) }, &self.name, limits, out, paths::ROLE_FROM_NAME)?;
+        field::write(field::U64, &self.task, limits, out, paths::ROLE_FROM_TASK)?;
+        field::write(field::Bytes { limit: limits.role_from_charter.min(CEILINGS.role_from_charter) }, &self.charter, limits, out, paths::ROLE_FROM_CHARTER)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.role_from_address_some.min(CEILINGS.role_from_address_some) } }, &self.address, limits, out, paths::ROLE_FROM_ADDRESS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Bytes { limit: limits.role_from_name.min(CEILINGS.role_from_name) }, limits, reader, paths::ROLE_FROM_NAME)?,
+            task: field::read(field::U64, limits, reader, paths::ROLE_FROM_TASK)?,
+            charter: field::read(field::Bytes { limit: limits.role_from_charter.min(CEILINGS.role_from_charter) }, limits, reader, paths::ROLE_FROM_CHARTER)?,
+            address: field::read(field::Optional { item: field::Bytes { limit: limits.role_from_address_some.min(CEILINGS.role_from_address_some) } }, limits, reader, paths::ROLE_FROM_ADDRESS)?,
+        })
+    }
+}
+
+// Type: HeldRoles.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HeldRoles {
+    pub revision: FileRevision,
+    pub roles: List<RoleFrom>,
+}
+
+// Record: HeldRoles.
+impl HeldRoles {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("FileRevision"),
+        skein_codec::bounds::Node::Named("RoleFrom"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, held_roles_roles), item: 1, size: size_of::<RoleFrom>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for HeldRoles {
+    type Limits = Limits;
+    const TAIL: Path = paths::HELD_ROLES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HeldRoles")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HeldRoles")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.revision, limits, out, paths::HELD_ROLES_REVISION)?;
+        field::write(field::Sequence { limit: limits.held_roles_roles.min(CEILINGS.held_roles_roles), minimum: 17, item: field::Nested }, &self.roles, limits, out, paths::HELD_ROLES_ROLES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            revision: field::read(field::Nested, limits, reader, paths::HELD_ROLES_REVISION)?,
+            roles: field::read(field::Sequence { limit: limits.held_roles_roles.min(CEILINGS.held_roles_roles), minimum: 17, item: field::Nested }, limits, reader, paths::HELD_ROLES_ROLES)?,
+        })
+    }
+}
+
 // Type: Findings.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Findings {
@@ -48444,6 +48764,7 @@ pub struct Findings {
     pub cut: bool,
     pub areas_from: Option<FileRevision>,
     pub reds_owed: u32,
+    pub roles_from: Option<HeldRoles>,
 }
 
 // Record: Findings.
@@ -48461,11 +48782,13 @@ impl Findings {
         skein_codec::bounds::Node::Named("FileRevision"),
         skein_codec::bounds::Node::Option { item: 9 },
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 6, 7, 8, 10, 11] },
+        skein_codec::bounds::Node::Named("HeldRoles"),
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 6, 7, 8, 10, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 51;
+    pub const ENCODED_AT_ZERO: u64 = 68;
 }
 
 impl Record for Findings {
@@ -48499,6 +48822,7 @@ impl Record for Findings {
         field::write(field::Boolean, &self.cut, limits, out, paths::FINDINGS_CUT)?;
         field::write(field::Optional { item: field::Nested }, &self.areas_from, limits, out, paths::FINDINGS_AREAS_FROM)?;
         field::write(field::U32, &self.reds_owed, limits, out, paths::FINDINGS_REDS_OWED)?;
+        field::write(field::Optional { item: field::Nested }, &self.roles_from, limits, out, paths::FINDINGS_ROLES_FROM)?;
         Ok(())
     }
 
@@ -48513,6 +48837,7 @@ impl Record for Findings {
             cut: field::read(field::Boolean, limits, reader, paths::FINDINGS_CUT)?,
             areas_from: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDINGS_AREAS_FROM)?,
             reds_owed: field::read(field::U32, limits, reader, paths::FINDINGS_REDS_OWED)?,
+            roles_from: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDINGS_ROLES_FROM)?,
         })
     }
 }
@@ -49210,6 +49535,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "HeldFaults", nodes: HeldFaults::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldRead", nodes: HeldRead::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldRecord", nodes: HeldRecord::SHAPE },
+    skein_codec::bounds::Declaration { name: "HeldRoles", nodes: HeldRoles::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldTimeout", nodes: HeldTimeout::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryAfter", nodes: HistoryAfter::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryAfterVerdict", nodes: HistoryAfterVerdict::SHAPE },
@@ -49475,6 +49801,9 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ReviewRead", nodes: ReviewRead::SHAPE },
     skein_codec::bounds::Declaration { name: "RevisionSettingRead", nodes: RevisionSettingRead::SHAPE },
     skein_codec::bounds::Declaration { name: "Role", nodes: Role::SHAPE },
+    skein_codec::bounds::Declaration { name: "RoleFileAct", nodes: RoleFileAct::SHAPE },
+    skein_codec::bounds::Declaration { name: "RoleFileNeed", nodes: RoleFileNeed::SHAPE },
+    skein_codec::bounds::Declaration { name: "RoleFrom", nodes: RoleFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "RolesView", nodes: RolesView::SHAPE },
     skein_codec::bounds::Declaration { name: "Route", nodes: Route::SHAPE },
     skein_codec::bounds::Declaration { name: "Rule", nodes: Rule::SHAPE },
@@ -49664,9 +49993,13 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.follow_need_words,
     CEILINGS.stock_need_commit,
     CEILINGS.stock_need_words,
+    CEILINGS.role_file_need_path,
+    CEILINGS.role_file_need_commit,
+    CEILINGS.role_file_need_words,
     CEILINGS.approvals_rows,
     CEILINGS.approvals_follows,
     CEILINGS.approvals_stock,
+    CEILINGS.approvals_role_files,
     CEILINGS.reach_set_name,
     CEILINGS.dismissals_dismissed,
     CEILINGS.reach_words,
@@ -50143,6 +50476,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.project_areas_areas,
     CEILINGS.area_row_name,
     CEILINGS.area_row_words,
+    CEILINGS.role_from_name,
+    CEILINGS.role_from_charter,
+    CEILINGS.role_from_address_some,
+    CEILINGS.held_roles_roles,
     CEILINGS.findings_rows,
     CEILINGS.findings_areas,
     CEILINGS.agent_figure_name,

@@ -108,30 +108,6 @@ fn retired_chat_style_slots_stay_reserved() {
 }
 
 #[test]
-fn team_hand_opens_the_sheet_with_the_first_area_and_role() {
-    let sample = samples::samples().into_iter().find(|s| s.name == "team-hand").expect("hand-off sample");
-    let root = samples::domain(&sample);
-    let open = root.pages().hand_area().expect("hand-off sheet is open");
-    assert_eq!(open.area.as_deref(), Some(b"core".as_slice()));
-    assert_eq!(open.role, Some(52));
-    assert!(open.apply);
-    let (view, _, _) = built_root(&sample, ViewInputs::new(), &root);
-    find(view.tree(), Role::Dialog, "Hand an area to a role", sample.name);
-    let mut last = 0;
-    for title in ["Prover", "Prover, from the stock", "Porter, from the stock", "Write one with Ask temper"] {
-        let id = find(view.tree(), Role::Choice, title, sample.name);
-        let position = view.tree().nodes().iter().position(|n| n.id == id).unwrap();
-        assert!(position > last, "role choices follow the gallery's order");
-        last = position;
-    }
-    for words in [
-        "Owns its area's tests: triages their reds and flakes and makes the repairs.",
-        "Keeps its area's port in step with its source.",
-    ] {
-        find(view.tree(), Role::Paragraph, words, sample.name);
-    }
-}
-#[test]
 fn goal_pages_hold_reports_counts_and_only_their_needs() {
     use temper_client_domain::pages::goals::State;
     for (name, number, done, total, state, report) in [

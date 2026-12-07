@@ -478,8 +478,8 @@ pub static ROWS: &[Row] = &[
         Public,
         &[S, W],
         Table,
-        "absent: unconfined",
-        "confine runs using the stock reach unless overridden below",
+        "absent or empty: unconfined",
+        "custom reach paths opt in unless explicitly overridden",
         &[],
         No
     ),
@@ -488,8 +488,8 @@ pub static ROWS: &[Row] = &[
         Public,
         &[S, W],
         Form::Boolean,
-        "false with [reach], true without it",
-        "let runs reach what the worker's user can",
+        "true with stock reach, false with custom reach",
+        "true lets runs reach what the worker’s user can; false opts in",
         &[],
         No
     ),

@@ -100,11 +100,10 @@ enum RailHandles {
 #[expect(clippy::partial_pub_fields, reason = "Home is public page state; navigation bookkeeping stays private")]
 pub struct Pages {
     look: terminal::Look,
-    listing: Option<terminal::Listing>,
+    listing: Option<terminal::OpenList>,
     notes: List<terminal::Note>,
     needs: needs::Session,
     limit_settings: Box<limit_settings::State>,
-    hand_area: Option<team::hand::Open>,
     decided: decided::Store,
     overturns: decided::Overturns,
     dial_writes: how::DialWrites,
@@ -257,7 +256,6 @@ pub enum Act {
         about: Option<tell::About>,
     },
     LimitSettings(limit_settings::Act),
-    HandArea(team::hand::Act),
     Decided(decided::Act),
     SetDial {
         project: u32,
@@ -512,7 +510,6 @@ impl Pages {
             notes: List::with_capacity(8),
             needs: needs::Session::default(),
             limit_settings: Box::new(limit_settings::State::new()),
-            hand_area: None,
             overturns: decided::Overturns::new(),
             dial_writes: how::DialWrites::new(),
             status_agent_writes: status_agent::Writes::new(),
@@ -1210,9 +1207,6 @@ fn step_inner(
                 page.act(client, &pages.address, chosen, pages.playground_provider, act, &mut pages.serial, out);
             }
         }
-        Event::Act { act: Act::HandArea(_) } => {
-            unreachable!("these sheet acts resolve at the root")
-        }
         Event::Act { act: Act::Terminal(_) } => unreachable!("terminal acts resolved before page dispatch"),
         Event::Act { act: Act::Told(act) } => {
             if pages.told_open {
@@ -1509,12 +1503,6 @@ fn step_inner(
         }
         Event::Act { act: act @ (Act::Pause | Act::Resume) } => {
             if let Address::Team { .. } = pages.address {
-                pages.team.send(
-                    client,
-                    if act == Act::Pause { task::Sending::Stop } else { task::Sending::Resume },
-                    &mut pages.serial,
-                    out,
-                );
                 return;
             }
             if act == Act::Resume
@@ -2041,7 +2029,12 @@ fn configure_waiting(pages: &mut Pages, env: &Env<Limits>, client: &Client, out:
 
 fn watch_project_ways(pages: &mut Pages, project: u32, env: &Env<Limits>, out: &mut Queue<Request>) {
     if pages.project_ways.is_none() {
-        pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env, out));
+        let ways = if let Address::Talk { .. } = pages.address {
+            project_ways::ProjectWays::for_talk(project, &mut pages.next, env, out)
+        } else {
+            project_ways::ProjectWays::new(project, &mut pages.next, env, out)
+        };
+        pages.project_ways = Some(ways);
     }
 }
 
@@ -2422,7 +2415,6 @@ fn leave(pages: &mut Pages, client: &Client, park: bool, kept: crate::limits::Ke
         chat.leave_talk(client, &mut pages.serial, out);
     }
     needs::select(pages, None);
-    team::hand::leave(pages, out);
     pages.rail_handles = RailHandles::None;
     pages.switcher.close();
     pages.chat_name = None;
@@ -2927,7 +2919,6 @@ fn open(
     returning: bool,
     out: &mut Queue<Request>,
 ) {
-    team::hand::leave(pages, out);
     if (returning || pages.address != address)
         && let Some(chat) = &pages.chat
     {
@@ -3471,10 +3462,6 @@ pub(crate) fn account_request_name(serial: u64) -> skein_lib::RequestKey {
 
 #[expect(clippy::too_many_lines, reason = "one dispatch keeps page replies beside their request owners")]
 fn page_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
-    if let Some(toasted) = pages.team.toasted(&told) {
-        pages.needs.say(toasted, env.now);
-        return true;
-    }
     if pages.team.told(env, client, &told, out) {
         return true;
     }
@@ -3552,7 +3539,15 @@ fn page_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, 
         if !sheet && let Some(toasted) = task.toasted(&told) {
             pages.needs.say(toasted, env.now);
         }
-        return task_told(task, &mut pages.inbox, env, client, told, out);
+        let handled = task_told(task, &mut pages.inbox, env, client, told, out);
+        if task.role_file().is_some()
+            && let Some(open) = &pages.confirm
+            && open.object == jig_client::contract::ObjectKey::Task(task.number)
+            && open.act == jig_client::contract::ActKind::Cancel
+        {
+            pages.confirm = None;
+        }
+        return handled;
     }
     if let Some(chat) = &mut pages.chat {
         let check_seen = match &told {
@@ -3861,7 +3856,6 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::Remembered(_)
         | Act::Builders(_)
         | Act::Models(_)
-        | Act::HandArea(_)
         | Act::LimitSettings(_)
         | Act::Needs(_)
         | Act::Tell { .. }
@@ -3939,6 +3933,9 @@ fn task_confirmation(pages: &mut Pages, client: &Client, act: jig_client::contra
         }
         piece.document()
     } else if let Some(page) = &pages.task {
+        if act == jig_client::contract::ActKind::Cancel && page.role_file().is_some() {
+            return;
+        }
         page.document(client)
     } else {
         None
@@ -4219,7 +4216,6 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             pages.tell_words = Box::default();
             pages.tell = tell::Store::new();
             pages.tell_said = 0;
-            team::hand::leave(pages, out);
             pages.overturns = decided::Overturns::new();
             pages.dial_writes = how::DialWrites::new();
             pages.status_agent_writes = status_agent::Writes::new();

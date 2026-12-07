@@ -396,7 +396,7 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
   day and by night, code's mark on the chips beside the agent's star; and
   walks on a box a follow's box on the target project's How work runs, its
   lag rising with a source landing and back to "caught up" once its change
-  lands, and a standing role's row once `temper ctl role start` has made
+  lands, and a standing role's row once a landing of its file has made
   one. Owner: temper/ui. Default: each difference a finding filed back as
   a repair.
 - **How work runs' fuller page** (`settings.md`, 2, *Later: the fuller page*): roles as settings, ways to

@@ -436,13 +436,16 @@ fn joined_batch_with_tests(by_test: bool) -> (World, engine::Assignment, Vec<u64
             scripted_ways: true,
             goal_files: temper_engine_domain_world::starting::MAIN_GOAL,
             turn: true,
-            landing_members: Some(0),
+            // The provider and store retain room for the held three-member batch.
+            landing_members: Some(3),
             batch: Some(3),
             dispatch_by_test: by_test,
             dispatch_tests: by_test.then_some(b"failures".as_slice()),
             ..StoryLimits::default()
         },
-    );
+    )
+    .with_landing_batch(1)
+    .with_landing_held(true);
     world.adopt();
     world.send(protocol::hello_with(
         Token::new(7),

@@ -101,6 +101,7 @@ pub fn restore_home(
             method: true,
             delivery_hook: false,
             files: stored.into_boxed(),
+            roles: Box::default(),
             observed: REVISION,
             refused: None,
         };

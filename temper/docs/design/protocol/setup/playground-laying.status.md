@@ -1,6 +1,7 @@
 # playground-laying: status
 
-2026-12-06. Where the tree's code lags or departs from [playground-laying.md](playground-laying.md).
+2026-12-07. Where the tree's code lags or departs from [playground-laying.md](playground-laying.md).
+
 
 - **Not yet:** 3.3 and 4: the adoption and the playground's row are not laid, the row has no *laid* state, and a restart resets every row reading *starting* or *running*, so no tour is armed, bound or read on the laid arrival `[in flight: change 36818]`.
 - **Not yet:** 5.1 and 5.2: the start adopts by act and plays the prelude; the root asks no laying and no service lays at its stop `[in flight: change 36823]`.

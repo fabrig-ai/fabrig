@@ -351,6 +351,7 @@ fn red_count(count: u32) -> Box<[u8]> {
         holder: w::Holder::Party(w::HolderParty { number: f::PARTY }),
         cut: true,
         areas_from: None,
+        roles_from: None,
     })
 }
 

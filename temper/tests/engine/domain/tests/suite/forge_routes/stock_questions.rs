@@ -58,12 +58,15 @@ fn new_way_records_ignore_the_stored_questions_setting() {
             };
             let value = settings::Value::Questions;
             let value = settings::SizedValue { size: temper_engine_smith::kinds::size(&value), value };
-            let row = settings::SettingRow { key, edit: settings::Edit::Set(value.clone()) };
+            let row = Record::Forge {
+                row: Box::new(forge::Stored::Setting(settings::SettingRow { key, edit: settings::Edit::Set(value) })),
+            };
             world.until(Until::Ready);
-            world.store.seed(Box::new([Record::Forge { row: Box::new(forge::Stored::Setting(row)) }]), Box::new([]));
+            world.store.seed(Box::new([row.clone()]), Box::new([]));
             world.restart_same();
             world.until(Until::Ready);
-            assert_eq!(world.root.forge().setting(QUESTIONS_KIND, PROJECT, QUESTIONS_SETTING), Some(&value));
+            assert_eq!(world.store.rows.get(&engine::Key::Forge(forge::Key::Setting(key))), Some(&row));
+            assert_eq!(world.root.forge().setting(QUESTIONS_KIND, PROJECT, QUESTIONS_SETTING), None);
         }
         let goal = goal_branch::start_goal(&mut world, START, request);
         let kept = core(world.root.test_engine()).work(goal).expect("goal's way");

@@ -594,6 +594,7 @@ fn configure_question_room(config: &mut engine::Config, limits: &mut engine::Lim
     let GoalQuestionRoom { tasks, inbox_bytes, dependencies } = room;
     // Keep the question story's report room beside its live result label.
     limits.tasks.result_bytes += RESULT_MESSAGE_BYTES;
+    limits.journal.result_bytes = limits.journal.result_bytes.max(limits.tasks.result_bytes);
     limits.forge.client.op_bytes = limits.forge.client.op_bytes.max(limits.tasks.result_bytes);
     limits.tasks.tasks = tasks;
     limits.tasks.project_tasks = tasks;
@@ -3174,6 +3175,7 @@ impl World {
                     method: revision.is_some_and(|row| row.method),
                     delivery_hook: revision.is_some_and(|row| row.delivery_hook),
                     files: files.into_boxed_slice(),
+                    roles: Box::default(),
                     observed: self.env.wall.as_secs(),
                     refused: None,
                 })),
@@ -3229,6 +3231,16 @@ impl World {
         let policy = defaults.policies.get(&1).expect("stock policy 1");
         config.core.defaults.policies.insert(1, policy.clone()).expect("stock policy 1 fits");
         self.restart_domain(config, true);
+    }
+
+    /// Restart at a committed landing cut with every job declaration but Prepare kept.
+    pub fn crash_restart_without_prepare(&mut self, seed: u64) {
+        let mut jobs = core::mem::take(&mut self.restart_config.core.jobs).into_vec();
+        let count = jobs.len();
+        jobs.retain(|bound| bound.kind != jig_domain_link::JobKind(1));
+        assert_eq!(jobs.len() + 1, count, "the former root declared Prepare");
+        self.restart_config.core.jobs = jobs.into_boxed_slice();
+        self.crash_restart(seed);
     }
 
     /// Crash at a tick boundary, not a drained cut (draft/reconciling-start.md, 7).
@@ -5416,17 +5428,23 @@ pub struct Change {
 /// stories observe `WakeProcedure` before offering each fresh-read step.
 #[must_use]
 pub fn hint_world() -> forge_world::World {
-    hint_world_for_goal(false)
+    hint_world_for_goal(false, true)
 }
 
 #[must_use]
 pub fn shared_goal_hint_world() -> forge_world::World {
-    hint_world_for_goal(true)
+    hint_world_for_goal(true, true)
 }
 
-fn hint_world_for_goal(shared_goal: bool) -> forge_world::World {
+/// Isolate procedure reads from the independent home-method branch observer.
+#[must_use]
+pub fn hint_world_without_method(shared_goal: bool) -> forge_world::World {
+    hint_world_for_goal(shared_goal, false)
+}
+
+fn hint_world_for_goal(shared_goal: bool, method: bool) -> forge_world::World {
     use temper_engine_domain_forge_change as change;
-    let mut world = forge_world::World::new(71);
+    let mut world = if method { forge_world::World::new(71) } else { forge_world::World::without_landing_file(71) };
     world.adopt();
     world.produce(b"release");
     let first_base = if shared_goal { b"release".as_slice() } else { b"main".as_slice() };

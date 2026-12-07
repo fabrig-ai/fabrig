@@ -517,7 +517,7 @@ fn budget(file: &mut File, table: Table, raw: Value) -> Option<u64> {
         ValueKind::Integer(number) if file.doc.integer_radix(table, b"budget") == Some(10) => {
             if let Ok(amount) = u64::try_from(number) { amount.checked_mul(100) } else { None }
         }
-        ValueKind::Float(text) => amount(file.doc.text(text).expect("the amount belongs to the document")),
+        ValueKind::Float(text) => crate::read_amount(file.doc.text(text).expect("the amount belongs to the document")),
         ValueKind::Integer(_)
         | ValueKind::String(_)
         | ValueKind::Table(_)
@@ -530,17 +530,4 @@ fn budget(file: &mut File, table: Table, raw: Value) -> Option<u64> {
         file.bad(raw, b"budget", b"an amount with at most two decimals, as 130 or 1.25");
     }
     found
-}
-
-pub(crate) fn amount(text: &[u8]) -> Option<u64> {
-    let Some(point) = bytes::find(text, b".") else { return bytes::decimal(text)?.checked_mul(100) };
-    let whole = bytes::decimal(text.get(..point)?)?;
-    let fraction = text.get(point.checked_add(1)?..)?;
-    let digits = bytes::decimal(fraction)?;
-    let hundredths = match fraction.len() {
-        1 => digits.checked_mul(10)?,
-        2 => digits,
-        _ => return None,
-    };
-    whole.checked_mul(100)?.checked_add(hundredths)
 }

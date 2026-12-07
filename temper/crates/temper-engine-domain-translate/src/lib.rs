@@ -39,6 +39,7 @@ pub mod push;
 pub mod remember;
 pub mod resource_hold_words;
 pub mod review;
+pub mod roles;
 #[cfg(test)]
 mod tests;
 pub mod tier_words;

@@ -1276,6 +1276,11 @@ impl World {
                                 panic!("an invalid call retains its exact problem or never ran")
                             }
                         },
+                        Decoded::Refused { text, .. } => match result {
+                            Returned::Text { text: seen, error: true, replay: None } => assert_eq!(seen, text),
+                            Returned::NotRun { .. } => {}
+                            _ => panic!("a refused call retains its exact error text or never ran"),
+                        },
                         Decoded::Builtin { .. } | Decoded::Historical => {
                             panic!("the provider must classify every live call")
                         }

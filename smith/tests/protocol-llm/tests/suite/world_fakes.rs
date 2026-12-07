@@ -36,7 +36,9 @@ fn the_session_fake_decodes_like_the_protocol() {
         let expected = match smith_protocol_llm::decode(name, arguments, grants, &[], llm::Asker::Main, &limits) {
             llm::Decoded::Owned { call } => session::Decoded::Owned { call },
             llm::Decoded::Invalid { problem } => session::Decoded::Invalid { descriptor: None, problem },
-            llm::Decoded::Builtin { .. } | llm::Decoded::Served { .. } => panic!("finite owned tools"),
+            llm::Decoded::Builtin { .. } | llm::Decoded::Served { .. } | llm::Decoded::Refused { .. } => {
+                panic!("finite owned tools")
+            }
         };
         assert_eq!(translate::decode(name, arguments), expected, "{name:?}, {arguments:?}");
         expected

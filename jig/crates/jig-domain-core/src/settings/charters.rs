@@ -306,12 +306,31 @@ impl Core {
     #[must_use]
     pub fn charter_of(&self, task: u64) -> &Charter {
         let row = self.tasks.task(task).expect("live agent task");
-        let revision = row.settings.run.unwrap_or(row.settings.task);
-        let charter = match row.executor() {
+        // Preparation may still have the previous attempt's proof. It uses
+        // the task's charter, not that proof's charter or run revision.
+        let preparing = row.phase == tasks::Phase::Active(tasks::Active::Preparing);
+        let revision = if preparing { row.settings.task } else { row.settings.run.unwrap_or(row.settings.task) };
+        let charter = match self.run_executor(row) {
             tasks::Executor::Agent { charter } => self.charter_at(charter, revision),
             tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => None,
         };
         charter.expect("agent task has configured charter")
+    }
+
+    /// The executor of the claim, not the next run's binding.
+    pub(crate) fn run_executor(&self, row: &tasks::TaskRecord) -> tasks::Executor {
+        let executor = row.executor();
+        if let tasks::Executor::Agent { .. } = executor
+            && row.settings.run.is_some()
+            && row.phase != tasks::Phase::Active(tasks::Active::Preparing)
+            && let Some(proof) = self.runs.proof(row.number)
+            && proof.attempt == row.attempt
+            && let Some(charter) = proof.charter
+        {
+            tasks::Executor::Agent { charter }
+        } else {
+            executor
+        }
     }
 
     /// Check the current task at the supplied clocks, without reserving room.

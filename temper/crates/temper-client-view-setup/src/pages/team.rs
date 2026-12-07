@@ -1,8 +1,6 @@
 //! Team's page (temper/docs/design/client/pages/team.md, 1;
 //! temper/docs/design/client/web/look.md, Team's look).
 mod areas;
-pub use hand::sheet as hand_sheet;
-mod hand;
 mod sessions;
 pub(crate) mod wakes;
 use crate::{
@@ -340,37 +338,32 @@ fn card(
                     ],
                 )
             };
-            paragraph(b, &since, look::SETTINGS_EMPTY);
+            let source = if let Some(file) = &facts.file {
+                w.say(
+                    Word::TeamRoleFrom,
+                    &[
+                        Hole::Name(temper_client_domain::pages::findings::role_file_path(&file.role.name)),
+                        Hole::Name(file.commit.get(..12).unwrap_or(&file.commit).into()),
+                    ],
+                )
+            } else {
+                w.say(Word::TeamRoleNotFrom, &[])
+            };
+            paragraph(b, &skein_lib::bytes::concat(&[&since, &source]), look::SETTINGS_EMPTY);
         }
         if let Some(hold) = &facts.hold {
             crate::cards::hold(b, facts.task, &hold.reason, w, budgets);
         }
     }
     b.close();
-    if parts.talk || parts.pause || parts.resume || parts.give_areas > 0 {
+    if parts.talk {
         b.open(Role::Slot);
         b.style(look::TEAM_ACTS);
-        if parts.talk {
-            let talk = w.say(Word::TeamTalk, &[]);
-            crate::bindings::link(b, &talk, bindings.insert(Act::Go { address: Address::Task { task: role.task } }));
-            b.style(look::TEAM_TALK);
-            b.text(Run::Plain, &talk);
-            b.close();
-        }
-        if parts.pause || parts.resume {
-            b.open(Role::Button);
-            b.style(look::GOAL_BTN);
-            b.name(&w.say(if parts.pause { Word::Pause } else { Word::Resume }, &[]));
-            b.bind(bindings.insert(if parts.pause { Act::Pause } else { Act::Resume }));
-            b.close();
-        }
-        if parts.give_areas > 0 {
-            b.open(Role::Button);
-            b.style(look::GOAL_BTN);
-            b.name(&w.say(if parts.give_areas == 1 { Word::GiveArea } else { Word::GiveAreas }, &[]));
-            b.bind(bindings.insert(Act::HandArea(team::hand::Act::GiveBack)));
-            b.close();
-        }
+        let talk = w.say(Word::TeamTalk, &[]);
+        crate::bindings::link(b, &talk, bindings.insert(Act::Go { address: Address::Task { task: role.task } }));
+        b.style(look::TEAM_TALK);
+        b.text(Run::Plain, &talk);
+        b.close();
         b.close();
     }
     b.close();
@@ -392,9 +385,12 @@ fn card(
             card_follows(b, w, &parts.card_follows);
             if parts.rules
                 && let Some(facts) = facts
-                && let Some(rules) = &facts.rules
             {
-                wakes::rules(b, w, project, rules, bindings);
+                if let Some(file) = &facts.file {
+                    wakes::file_rules(b, w, &file.role);
+                } else if let Some(rules) = &facts.rules {
+                    wakes::rules(b, w, project, rules, bindings);
+                }
             }
             b.close();
         }

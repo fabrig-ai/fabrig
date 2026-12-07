@@ -53,8 +53,8 @@ impl Intents {
         observed.extend(named::party(act.ops.as_slice(), act.compound));
         observed
     }
-    pub fn submitted(&mut self, number: Option<u64>, named: Vec<super::NamedRevision>) {
-        self.named.submitted(number, named);
+    pub fn submitted(&mut self, commit: Option<&super::Commit<'_>>, named: Vec<super::NamedRevision>) {
+        self.named.submitted(commit, named);
     }
     pub fn durable(&mut self, store: &super::Store<'_>) -> Vec<r::Observed> {
         let mut observed = self.named.durable(store.applied);

@@ -55,7 +55,7 @@ impl Book {
                 llm::Said::ToolCall { id, name, input, call, replay: _ } => {
                     let selected = match call {
                         llm::Decoded::Builtin { .. } | llm::Decoded::Owned { .. } | llm::Decoded::Served { .. } => true,
-                        llm::Decoded::Invalid { .. } => false,
+                        llm::Decoded::Invalid { .. } | llm::Decoded::Refused { .. } => false,
                     };
                     if selected {
                         let identity = skein_lib::len_u64(id.len())

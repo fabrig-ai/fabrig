@@ -36,6 +36,26 @@ fn inputs() -> ways::Inputs {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the test checks for a stop in the whole path")]
+fn a_waiting_deployment_rule_previews_only_the_branch_it_covers() {
+    use forge::settings::{Held, RuleApproval, Value, stock_project_rule};
+    let mut project = inputs();
+    // Use a project approval only in the pending deployment rule; its last
+    // path segment determines whether the normal path matcher draws it.
+    let mut proposed = stock_project_rule();
+    proposed.pattern.last = forge::GateLast::Exact(b"main".as_slice().into());
+    proposed.approvals = Box::new([RuleApproval { role: 0, people: 1, freshness: forge::JudgeFreshness::Clean }]);
+    let held = Held { scope: 5, number: 1, rule: stock_project_rule() };
+    let item = ways::Item { kind: 1, scope: 0, number: 2, edit: ways::Edit::Set(Value::Rule(proposed.clone())) };
+    project.roles = Box::new([ways::Role { number: 0, name: b"owner".as_slice().into(), holders: 1, yours: true }]);
+    project.rules = super::preview_rules(Box::new([held.clone()]), &[item]);
+    assert_eq!(project.rules.as_ref(), &[Held { scope: 0, number: 2, rule: proposed }, held]);
+    assert!(ways::derive(&project).stops.iter().any(|stop| stop.words.as_ref() == b"you approve"));
+    project.branch = b"other".as_slice().into();
+    assert!(!ways::derive(&project).stops.iter().any(|stop| stop.words.as_ref() == b"you approve"));
+}
+
+#[test]
 fn a_ways_document_draws_the_classes_from_the_home_or_stock() {
     use jig_domain_core_vocabulary::{
         authority as a,
@@ -112,6 +132,7 @@ reaches = "must-ask"
             method: true,
             delivery_hook: false,
             files,
+            roles: Box::default(),
             observed: number,
             refused: None,
         }));
@@ -155,6 +176,7 @@ fn an_offer_projects_the_catalogues_written_default() {
         method: true,
         delivery_hook: false,
         files: files.into_boxed(),
+        roles: Box::default(),
         observed: REVISION,
         refused: None,
     };

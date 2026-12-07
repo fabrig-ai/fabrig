@@ -46,9 +46,10 @@
 - **A proposal accepted in place:** a card of the talk (`Chat::cards`)
   that is a proposal of settings, accepted with `Act::Decide { act:
   Accept }` on a `Talk` page, is decided with running work moved,
-  `contract::Running::Moves`, so that the role takes its new rules at its
-  next run, which starts its talk's next session fresh from its Now
-  (`../../domain/agent/standing.md`, 7, *A rule changes its charter*);
+  `contract::Running::Moves`, so that the role takes the new revision at
+  its next run, which starts its talk's next session fresh from its Now;
+  a role's own rules never come so, as a change of its charter's file
+  instead (`../../domain/agent/standing.md`, 7);
   elsewhere a card's Accept keeps `Running::Stays`, as today. Its
   confirmation and refusal are a card's, as anywhere (`../root.md`,
   1.6).

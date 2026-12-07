@@ -245,6 +245,23 @@ fn amend_prints_done() {
     assert_eq!((answer.status, answer.stdout.as_ref()), (0, b"done: task 41, amend\n".as_slice()));
 }
 #[test]
+fn amend_prints_the_role_file_refusal_after_its_name() {
+    const ROLE_TASK: u64 = 4210;
+    const WORDS: &[u8] = b"task 4210 is the role .temper/roles/triager.toml: change the file";
+    let mut argv: Box<[_]> = f::MODEL_AMEND.into();
+    *argv.get_mut(2).expect("the task argument after task amend") = "4210";
+    let mut task = f::choice_task(c::Admission::Allowed);
+    task.chip.task = ROLE_TASK;
+    let (mut root, call) = f::send_choice_amend(&argv, task);
+    root.answered(call, c::Answer::Refused { refusal: c::Refusal::Recipe { words: WORDS.into() }, at: None });
+    let answer = root.answer(call).expect("refusal");
+    assert_eq!(
+        (answer.status, answer.stderr.as_ref()),
+        (2, b"task amend: task 4210 is the role .temper/roles/triager.toml: change the file\n".as_slice()),
+    );
+}
+
+#[test]
 fn amend_renders_an_engine_llm_refusal() {
     let (mut root, call) = f::send_choice_amend(f::MODEL_AMEND, f::choice_task(c::Admission::Allowed));
     root.answered(

@@ -166,6 +166,7 @@ impl World {
             holder: w::Holder::Role(w::HolderRole { number: 0 }),
             cut: false,
             areas_from: None,
+            roles_from: None,
         };
         self.family(forge::findings::watch(project, &self.env.limits.forge), wire::findings(&document));
     }
@@ -550,6 +551,7 @@ impl World {
             more: 0,
             follows: List::with_capacity(0),
             stock: List::with_capacity(0),
+            role_files: List::with_capacity(0),
         };
         self.family(forge::approvals::watch(&self.env.limits.forge), wire::approvals(&document));
     }
@@ -920,6 +922,7 @@ fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) 
             needs::Need::Approval(row) => Some(row.size),
             needs::Need::Card(_) | needs::Need::Follow { .. } => None,
             needs::Need::Stock(_) => None,
+            needs::Need::RoleFile(_) => None,
         })
         .collect();
     check_approval_cards(world, view, look::NEED_CARD, &expected);

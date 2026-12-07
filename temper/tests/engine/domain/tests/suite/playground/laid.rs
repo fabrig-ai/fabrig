@@ -176,7 +176,7 @@ fn ordinary_world(seed: &Seed) -> World {
 }
 
 pub(super) fn world_with_forge(forge: ForgeStand, seed: &Seed) -> World {
-    world_with_adoption(forge, seed, fixtures::adoption(1), None)
+    world_with_adoption(forge, seed, fixtures::adoption(1), None, false)
 }
 
 pub(super) fn world_with_adoption(
@@ -184,8 +184,22 @@ pub(super) fn world_with_adoption(
     seed: &Seed,
     adoption: forge::Adoption,
     restore_page_rows: Option<u32>,
+    merge_job: bool,
 ) -> World {
-    let source = starting::unadopted();
+    let source = if merge_job {
+        // Whiteboard's other checking pulls may need to catch up once this
+        // story lands. Offer the stock merge job rather than holding them.
+        use temper_engine_domain_world::forge_routes::{StoryLimits, World, box_limits};
+        let limits = box_limits();
+        World::configured_stock_limits_with(
+            &starting::stock_defaults(),
+            &stock::box_model(),
+            &limits,
+            StoryLimits { merge_kind: true, merge_authority: true, ..StoryLimits::default() },
+        )
+    } else {
+        starting::unadopted()
+    };
     let mut config = source.restart_configuration();
     let mut limits = source.env.limits;
     drop(source);
@@ -339,8 +353,8 @@ fn site(
             .defaults
             .charters
             .iter()
-            .find(|row| row.number == person::TRIAGER_CHARTER)
-            .expect("stock Triager charter")
+            .find(|row| row.number == person::STANDING_CHARTER)
+            .expect("stock standing charter")
             .wake,
         funding: person_pool(driver),
     });
@@ -414,6 +428,9 @@ fn checking_way() -> forge::change_way::ChangeWay {
 
 fn forge_part(peer: &mut ForgeStand, site: &Site, seed: &Seed, numbers: &Numbers, limits: &engine::Limits) -> Forged {
     let repository = site.repository;
+    if seed.triager.is_some() {
+        super::laid_triager::put_files(peer, repository.repository, &site.landing);
+    }
     let api::Answer::Commit(home) = peer.read(repository, api::Read::Branch { branch: site.landing.clone() }) else {
         panic!("the adopted base has a head");
     };
@@ -481,7 +498,15 @@ fn forge_part(peer: &mut ForgeStand, site: &Site, seed: &Seed, numbers: &Numbers
         );
         changes.push(ForgedChange { name: piece.name.clone(), head, pull, base: home, merge: None });
     }
-    Forged { home, changes: changes.into_boxed_slice() }
+    let repo = [site.owner.as_ref(), b"/", &site.name].concat();
+    let (domain, _) = peer.laying();
+    let head = domain.branch(&repo, &site.landing).expect("the laid home");
+    Forged {
+        home,
+        landing: home,
+        method_files: temper_fake::laid::method_files(domain, head),
+        changes: changes.into_boxed_slice(),
+    }
 }
 
 fn create_branch(

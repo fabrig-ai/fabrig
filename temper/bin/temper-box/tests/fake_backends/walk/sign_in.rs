@@ -12,12 +12,13 @@ use std::{
     net::TcpStream,
     path::Path,
 };
-use temper_client_domain::{Address, Step};
+use temper_client_domain::{Address, ModelWay, Step, WayKind};
 use temper_client_shell_terminal::client::{NativeClient, Settings, Start};
 
 #[derive(Debug)]
 enum Page {
     Starting,
+    VerifyProgram,
     Ready,
     Done,
 }
@@ -25,6 +26,8 @@ struct Judge {
     failed: Option<String>,
     page: Page,
     until: Time,
+    subscription: bool,
+    ready: fn(&NativeClient) -> bool,
 }
 impl Referee<NativeClient> for Judge {
     fn act(&mut self, now: Time, clients: &mut [NativeClient]) {
@@ -35,17 +38,25 @@ impl Referee<NativeClient> for Judge {
             let client = clients.first_mut().ok_or(String::from("native client"))?;
             match self.page {
                 Page::Starting if client.started() && named(client, Role::Status, b"Owner").is_some() => {
-                    client.go(Address::Welcome { step: Step::Ready });
-                    self.page = Page::Ready;
+                    if self.subscription {
+                        let way = ModelWay { provider: 2, source: None, kind: WayKind::Program };
+                        client.go(Address::Welcome { step: Step::Model { way: Some(way) } });
+                        self.page = Page::VerifyProgram;
+                    } else {
+                        client.go(Address::Welcome { step: Step::Ready });
+                        self.page = Page::Ready;
+                    }
+                }
+                Page::VerifyProgram => {
+                    if let Some(button) = named(client, Role::Button, "I’ve signed in".as_bytes()) {
+                        if !client.act(button.id, skein_ui::Act::Press) {
+                            return Err("the Model step refused verification".into());
+                        }
+                        self.page = Page::Ready;
+                    }
                 }
                 Page::Ready => {
-                    let model = client.tree().nodes().iter().any(|node| {
-                        node.role == Role::Paragraph
-                            && node.name.as_deref().is_some_and(|name| name.starts_with(b"ChatGPT plan"))
-                    });
-                    let create = named(client, Role::Button, b"Create your project")
-                        .is_some_and(|node| !node.states.as_slice().contains(&State::Disabled));
-                    if model && create {
+                    if (self.ready)(client) {
                         client.close();
                         self.page = Page::Done;
                     }
@@ -54,7 +65,7 @@ impl Referee<NativeClient> for Judge {
             }
             if !matches!(self.page, Page::Done) && now >= self.until {
                 return Err(format!(
-                    "Ready missing ChatGPT plan and enabled Create your project at {:?}; tree names: {:?}",
+                    "The expected model check did not settle at {:?}; tree names: {:?}",
                     self.page,
                     client
                         .tree()
@@ -91,6 +102,28 @@ impl Referee<NativeClient> for Judge {
 
 /// Ready, by the browser's bounds: the plan's model line, and Create enabled. It presses nothing.
 fn ready_can_create(config: &Path, client: &Path) {
+    ready(config, client, false, |client| {
+        let model = model_line(client, b"ChatGPT plan", |_| true);
+        let create = named(client, Role::Button, b"Create your project")
+            .is_some_and(|node| !node.states.as_slice().contains(&State::Disabled));
+        model && create
+    });
+}
+
+fn model_line(client: &NativeClient, prefix: &[u8], check: impl Fn(&[u8]) -> bool) -> bool {
+    client.tree().nodes().iter().any(|node| {
+        node.role == Role::Paragraph && node.name.as_deref().is_some_and(|name| name.starts_with(prefix) && check(name))
+    })
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn subscription_answered(config: &Path, client: &Path) {
+    ready(config, client, true, |client| {
+        model_line(client, b"Claude subscription", |line| skein_lib::bytes::find(line, b"answered in").is_some())
+    });
+}
+
+fn ready(config: &Path, client: &Path, subscription: bool, check: fn(&NativeClient) -> bool) {
     let document: serde_json::Value = serde_json::from_slice(
         &crate::support::read_start(&config.join(temper_config_shell::FILE), temper_config_shell::Shape::Standalone)
             .document,
@@ -104,8 +137,13 @@ fn ready_can_create(config: &Path, client: &Path) {
         .expect("socket");
     let root = skein_shell::open_root(client).expect("signed-in client's parent root");
     let clock = Clock::new();
-    let mut world =
-        real::World::new(Judge { failed: None, page: Page::Starting, until: clock.now().now.saturating_add(WITHIN) });
+    let mut world = real::World::new(Judge {
+        failed: None,
+        page: Page::Starting,
+        until: clock.now().now.saturating_add(WITHIN),
+        subscription,
+        ready: check,
+    });
     world.spawn_with_fds(vec![root], || {
         NativeClient::new(
             Settings {

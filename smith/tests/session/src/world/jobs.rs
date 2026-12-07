@@ -325,7 +325,7 @@ impl RefusalShape {
                 }
                 return;
             }
-            Decoded::Builtin { .. } | Decoded::Historical => return,
+            Decoded::Builtin { .. } | Decoded::Refused { .. } | Decoded::Historical => return,
         };
         match (effect, result) {
             (Effect::Write, Returned::NotRun { why: NotRun::AfterFailedWrite { call } }) => {

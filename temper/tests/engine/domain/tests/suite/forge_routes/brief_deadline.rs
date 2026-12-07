@@ -51,6 +51,7 @@ fn repair_started(assigned: &engine::Assignment, branch: &[u8]) {
 
 #[test]
 fn a_resolution_with_slow_files_starts_with_deadline_notices() {
+    const CHANGED: u32 = 12;
     let (mut world, producer, branch) = world(1000, None);
     assert!(matches!(
         world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
@@ -58,14 +59,16 @@ fn a_resolution_with_slow_files_starts_with_deadline_notices() {
     ));
     let tip = world.main_tip();
     let tree = &world.fake.object(tip).expect("landing tree").tree;
-    let files = tree
+    let files: Box<[raw::File]> = tree
         .iter()
         .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
-        .chain((0..12).map(|number| raw::File {
+        .chain((0..CHANGED).map(|number| raw::File {
             path: format!("file-{number:02}").into_bytes().into_boxed_slice(),
             content: b"branch change".as_slice().into(),
         }))
         .collect();
+    // Size only the peer's fixture tree, not the engine's files page.
+    world.fake_env.limits.limits.files = u32::try_from(files.len()).expect("method plus twelve fixture files");
     let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(tip), None, files, b"Many files")
         .expect("twelve changed files");
     assert!(matches!(
@@ -76,7 +79,7 @@ fn a_resolution_with_slow_files_starts_with_deadline_notices() {
         .expect("another change conflicts with the first file");
     // The world's files translator does not byte-cut pages. Leave the first read
     // unanswered instead: a resolution never continues onto page 2.
-    assert!(world.env.limits.forge.client.rows < 12);
+    assert!(world.env.limits.forge.client.rows < CHANGED);
     world.review_files_delay = Some(Duration::from_secs(30));
     world.forge_reads = Some(Vec::new());
     goal_landing::finish_run(

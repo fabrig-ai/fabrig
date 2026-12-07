@@ -29,7 +29,6 @@ pub fn owner_task(number: u64) -> w::AreaOwner {
 pub fn facts() -> Facts {
     Facts {
         too_large: team::Refusals::default(),
-        member: true,
         people: List::from_boxed(Box::new([
             person(true, b"Alex", HeldRole::Owner, Some(Waits::default())),
             person(false, b"Sam", HeldRole::Member, Some(Waits { questions: 1, ..Waits::default() })),
@@ -62,9 +61,7 @@ pub fn facts() -> Facts {
             made: Some(MADE),
             requester: Some(team::StartedBy::You),
             hold: None,
-            paused: false,
-            pause: true,
-            resume: false,
+            file: None,
             talk: true,
             report: None,
             now: None,

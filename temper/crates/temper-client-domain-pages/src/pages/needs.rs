@@ -36,16 +36,17 @@ pub enum Need<'a> {
     Approval(&'a forge::approvals::Row),
     Follow { row: &'a forge::approvals::FollowNeed, key_task: u64 },
     Stock(&'a forge::approvals::StockNeed),
+    RoleFile(&'a forge::approvals::RoleFileNeed),
 }
 impl Need<'_> {
-    /// The card's object, if it has one. Stock notices can't be marked Later.
+    /// The card's object, if it has one. Owner notices can't be marked Later.
     #[must_use]
     pub const fn object(self) -> Option<ObjectKey> {
         match self {
             Self::Card(card) => Some(card.object),
             Self::Approval(row) => Some(ObjectKey::Task(row.task)),
             Self::Follow { key_task, .. } => Some(ObjectKey::Task(key_task)),
-            Self::Stock(_) => None,
+            Self::Stock(_) | Self::RoleFile(_) => None,
         }
     }
     #[must_use]
@@ -55,6 +56,7 @@ impl Need<'_> {
             Self::Approval(row) => Some(row.project),
             Self::Follow { row, .. } => Some(row.project),
             Self::Stock(row) => Some(row.project),
+            Self::RoleFile(row) => Some(row.project),
         }
     }
     pub(super) fn at(self, inbox: &Inbox) -> Wall {
@@ -62,6 +64,7 @@ impl Need<'_> {
             Self::Approval(row) => return row.since,
             Self::Follow { row, .. } => return row.since,
             Self::Stock(row) => return Wall::from_nanos(row.since),
+            Self::RoleFile(row) => return Wall::from_nanos(row.since),
             Self::Card(card) => card,
         };
         let since = match &card.page {
@@ -127,6 +130,11 @@ fn forge_count(approvals: &Approvals, project: Option<u32>) -> u32 {
     for row in approvals.stock() {
         if project.is_none() || project == Some(row.project) {
             count = count.checked_add(1).expect("stock notices fit");
+        }
+    }
+    for row in approvals.role_files() {
+        if project.is_none() || project == Some(row.project) {
+            count = count.checked_add(1).expect("role notices fit");
         }
     }
     count
@@ -471,9 +479,6 @@ impl Answered {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Toasted {
     TellFiled { project: u32, goes: Option<super::tell::Goes> },
-    AreaHanded { title: Box<[u8]>, revision: u32 },
-    AreasGivenBack { revision: u32 },
-    AreasProposed,
     Overturned,
     OverturnEnded,
     OverturnAlready,
@@ -621,7 +626,7 @@ impl Session {
         }
         let mut count = 0_u32;
         for need in &self.existing_needs(inbox, approvals) {
-            if let Need::Approval(_) | Need::Follow { .. } | Need::Stock(_) = need {
+            if let Need::Approval(_) | Need::Follow { .. } | Need::Stock(_) | Need::RoleFile(_) = need {
                 count = count.checked_add(1).expect("open needs fit");
             }
         }
@@ -786,6 +791,8 @@ impl Session {
             .checked_add(u32::try_from(approvals.follows().len()).expect("follow asks fit"))
             .expect("inbox, approvals and follow asks fit")
             .checked_add(u32::try_from(approvals.stock().len()).expect("stock notices fit"))
+            .expect("open needs fit")
+            .checked_add(u32::try_from(approvals.role_files().len()).expect("role file notices fit"))
             .expect("open needs fit");
         let mut selected = Selection::All(List::with_capacity(capacity));
         self.select(inbox, approvals, &mut selected);
@@ -817,6 +824,11 @@ impl Session {
             for row in approvals.stock() {
                 if inbox.filter.project.is_none() || inbox.filter.project == Some(row.project) {
                     selected.add(self, inbox, Need::Stock(row));
+                }
+            }
+            for row in approvals.role_files() {
+                if inbox.filter.project.is_none() || inbox.filter.project == Some(row.project) {
+                    selected.add(self, inbox, Need::RoleFile(row));
                 }
             }
         }

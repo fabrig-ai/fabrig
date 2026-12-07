@@ -14,7 +14,7 @@ const STATE: &str = "/fixture/forge.state";
 const TOKEN: &str = "/fixture/forge/admin_token";
 const CI_MS: u64 = 1500;
 // The Whiteboard screenplay's root tree, not the Widget fixture's default tree.
-const WHITEBOARD_FILES: usize = 56;
+const WHITEBOARD_FILES: usize = 58;
 
 fn forge_document(landing: &str) -> Value {
     json!({"listen":{"socket":"127.0.0.1:0"},"admin_token":TOKEN,"owner":"fake",

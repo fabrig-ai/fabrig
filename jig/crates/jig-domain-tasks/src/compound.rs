@@ -187,7 +187,7 @@ pub(crate) struct Compound {
     pub reply_to: ReplyTo,
     pub operations: List<Operation>,
     pub context: CompoundContext,
-    pub conversation: Option<u64>,
+    pub closing: Option<u64>,
 }
 
 pub(crate) fn compound(domain: &mut Domain, env: &Env<Limits>, request: Compound, out: &mut Queue<Request>) {
@@ -202,7 +202,7 @@ pub(crate) fn compound(domain: &mut Domain, env: &Env<Limits>, request: Compound
     let mut admission = CompoundAdmission::new(domain, env.limits.tasks);
     for (at, operation) in request.operations.into_boxed().into_iter().enumerate() {
         let fallback = match &operation {
-            Operation::Move(Move { task, reason }) if request.conversation.is_some() => {
+            Operation::Move(Move { task, reason }) if request.closing.is_some() => {
                 Some(Operation::Cancel(Cancel { task: *task, grace: None, message: None, reason: reason.clone() }))
             }
             Operation::Move(_)
@@ -212,11 +212,11 @@ pub(crate) fn compound(domain: &mut Domain, env: &Env<Limits>, request: Compound
             | Operation::Message(_)
             | Operation::Stop { .. } => None,
         };
-        let mut checked = admission.check_for(env, context, operation, request.conversation);
+        let mut checked = admission.check_for(env, context, operation, request.closing);
         if checked.is_err()
             && let Some(cancel) = fallback
         {
-            checked = admission.check_for(env, context, cancel, request.conversation);
+            checked = admission.check_for(env, context, cancel, request.closing);
         }
         if let Err(problem) = checked {
             return out.push(Request::CompoundRefused {
@@ -365,11 +365,11 @@ impl<'a> CompoundAdmission<'a> {
         env: &Env<Limits>,
         context: CompoundContext,
         operation: Operation,
-        conversation: Option<u64>,
+        closing: Option<u64>,
     ) -> Result<(), Box<Problem>> {
         let number = operation.task();
         let mut moving_as = context.by;
-        let allowed = if let Some(chat) = conversation {
+        let allowed = if let Some(chat) = closing {
             match close_actor(self.domain, chat, context, &operation) {
                 Some(actor) => {
                     moving_as = actor;
@@ -407,11 +407,12 @@ impl<'a> CompoundAdmission<'a> {
     }
 }
 
-// A deployment's close can move only a person-funded work root beneath the chat.
+// A standing task leaves its delegates to its person; a conversation only leaves their work roots.
 fn close_actor(domain: &Domain, task: u64, context: CompoundContext, operation: &Operation) -> Option<Party> {
     let chat = domain.task(task)?;
     let Party::Person(person) = chat.requester else { return None };
-    if !chat.flags.conversation
+    let standing = chat.flags.ended_by == crate::EndedBy::Standing;
+    if (!standing && !chat.flags.conversation)
         || chat.project != context.project
         || !crate::moving::mutable(&chat.phase)
         || context.by != (Party::Deployment { project: chat.project })
@@ -422,6 +423,7 @@ fn close_actor(domain: &Domain, task: u64, context: CompoundContext, operation: 
     let delegate = subject.requester == Party::Task(task) && chat.delegates.contains(&subject.number);
     match operation {
         Operation::Cancel(_) if subject.number == task || delegate => Some(context.by),
+        Operation::Move(_) if delegate && standing => Some(Party::Person(person)),
         Operation::Move(_) if delegate && subject.work == subject.number => match subject.funder {
             Funder::Pool { project, person: funds, .. } if project == chat.project && person == funds => {
                 Some(Party::Person(person))

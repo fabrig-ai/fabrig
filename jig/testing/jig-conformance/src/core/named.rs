@@ -91,11 +91,20 @@ fn run_priority(amendment: &tasks::Amendment) -> bool {
 pub(super) struct Names {
     pending: BTreeMap<u64, Vec<super::super::NamedRevision>>,
     seen: BTreeSet<(u16, u64, u16)>,
+    standing: BTreeMap<u64, Vec<(u64, u64)>>,
 }
 impl Names {
-    pub(super) fn submitted(&mut self, number: Option<u64>, named: Vec<super::super::NamedRevision>) {
-        if let Some(number) = number {
-            self.pending.insert(number, named);
+    pub(super) fn submitted(
+        &mut self,
+        commit: Option<&super::super::Commit<'_>>,
+        named: Vec<super::super::NamedRevision>,
+    ) {
+        if let Some(commit) = commit {
+            self.pending.insert(commit.number, named);
+            let standing = revised_by_deployment(commit);
+            if !standing.is_empty() {
+                self.standing.insert(commit.number, standing);
+            }
         }
     }
     pub(super) fn durable(&mut self, applied: u64) -> Vec<r::Observed> {
@@ -103,6 +112,9 @@ impl Names {
         while let Some((&number, _)) = self.pending.first_key_value() {
             if number > applied {
                 break;
+            }
+            if let Some(standing) = self.standing.remove(&number) {
+                observed.extend(standing.into_iter().map(|(task, revision)| named(task, r::Revision::Spec(revision))));
             }
             for revision in self.pending.remove(&number).expect("pending commit") {
                 if self.seen.insert((revision.connector, revision.owner, revision.step)) {
@@ -180,4 +192,30 @@ fn placed_names(store: &super::super::Store<'_>, number: u64, revision: u64, onl
             }
         })
         .collect()
+}
+
+// A revisionless standing amendment chooses its revision at the commit, not
+// when the connector sends it. Pair its successful answer with the new row in
+// the same decision: a refused or replayed act gives no revision evidence.
+fn revised_by_deployment(commit: &super::super::Commit<'_>) -> Vec<(u64, u64)> {
+    use super::super::Write;
+    let mut revised = Vec::new();
+    for write in &commit.writes {
+        if let Write::Save(core::Record::People(people::Stored::Acted {
+            act,
+            outcome: people::Outcome::Amended { task, .. },
+            ..
+        })) = write
+            && matches!(&act.op, ops::Op::AmendStanding { task: edited, .. } if edited == task)
+            && let Some(revision) = commit.writes.iter().rev().find_map(|write| match write {
+                Write::Save(core::Record::Tasks(tasks::Stored::Live(row))) if row.number == *task => {
+                    row.revisions.spec.checked_sub(1)
+                }
+                _ => None,
+            })
+        {
+            revised.push((*task, revision));
+        }
+    }
+    revised
 }

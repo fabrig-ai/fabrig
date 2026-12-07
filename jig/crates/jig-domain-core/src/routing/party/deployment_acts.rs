@@ -1,5 +1,5 @@
 //! Deployment acts retain the same child decisions as party requests (domain/people/acts.md, 3).
-use super::dispatch::Party;
+use super::dispatch::{Party, Routed};
 use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::{Carried, Carrying, Core, Limits, Output, PersonTaskRoute, routing::Work};
@@ -154,6 +154,32 @@ pub(crate) fn route(
                 policy,
             );
         }
+        Op::MakeStanding { owner, member, charter, name } => {
+            let mut routed = Routed::new(work);
+            make_standing(core, env, &mut routed, request, scope.project(), owner, *member, charter, name);
+            let mut placed = routed.finish(work);
+            while let Some(next) = placed.pop() {
+                out.push(next);
+            }
+        }
+        Op::AmendStanding { task, amendment, charter } => {
+            let mut routed = Routed::new(work);
+            super::controls::amend_standing(
+                core,
+                env,
+                &mut routed,
+                request,
+                scope.project(),
+                task,
+                *amendment,
+                charter,
+                super::amendment_reads::Evidence::new(&env.limits.tasks),
+            );
+            let mut placed = routed.finish(work);
+            while let Some(next) = placed.pop() {
+                out.push(next);
+            }
+        }
         Op::Close { task, grace, reason } => {
             let project = scope.project();
             if !core.open_project(project) {
@@ -237,6 +263,51 @@ pub(crate) fn route(
         | Op::Application { .. } => unreachable!("people routes only admitted deployment operations"),
     }
 }
+#[expect(clippy::too_many_arguments, reason = "standing creation carries the sent member and its explicit charter")]
+fn make_standing(
+    core: &mut Core,
+    env: &Env<Limits>,
+    routed: &mut Routed,
+    request: Token,
+    project: u32,
+    owner: u64,
+    mut member: people::Member,
+    charter: Option<contract::recipes::Name>,
+    name: Option<Box<[u8]>>,
+) {
+    if !core.open_project(project) {
+        return refused(&mut routed.work, request, people::Refusal::Unknown);
+    }
+    let role = core.people.role(owner, project);
+    if role != Some(people::Role::Owner) {
+        return refused(&mut routed.work, request, people::Refusal::Role { held: role });
+    }
+    if member.flags.ended_by != people::EndedBy::Standing {
+        return refused(
+            &mut routed.work,
+            request,
+            people::Refusal::NotWellFormed { at: 0, why: people::Malformed::EndedBy },
+        );
+    }
+    if let Some(name) = charter {
+        member.charter = Some(contract::recipes::CharterRef::Project(name));
+    }
+    super::create::create(
+        core,
+        env,
+        routed,
+        super::create::Creation {
+            request,
+            project,
+            person: owner,
+            role: people::Role::Owner,
+            beneath: None,
+            batch: Box::new([member]),
+        },
+        crate::routing::CreationBy::Standing { name },
+    );
+}
+
 fn account(
     core: &mut Core,
     work: &mut Queue<Work>,
@@ -284,7 +355,8 @@ fn close(
         }
         tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {}
     }
-    if !row.flags.conversation {
+    let standing = row.flags.ended_by == tasks::EndedBy::Standing;
+    if !standing && !row.flags.conversation {
         return Err(people::Refusal::NotOffered);
     }
     let tasks::Party::Person(person) = row.requester else { return Err(people::Refusal::NotOffered) };
@@ -297,17 +369,19 @@ fn close(
     let admission = tasks::CompoundAdmission::new(&core.tasks, 0);
     let party = Party { request, person, project, role: core.people.role(person, project) };
     for &delegate in &row.delegates {
-        let move_it = if let Some(child) = admission.task(delegate)
-            && child.work == delegate
-            && let tasks::Funder::Pool { project: funded, person: funder, .. } = child.funder
-            && funded == project
-            && funder == person
-        {
-            core.move_admit(party.task(delegate), env.limits.tasks.tree_tasks, env.limits.tasks.depth, &admission)
-                .is_ok()
+        let Some(child) = admission.task(delegate) else { continue };
+        if child.requester != tasks::Party::Task(task) {
+            continue;
+        }
+        let person_funded = if let tasks::Funder::Pool { project: funded, person: funder, .. } = child.funder {
+            funded == project && funder == person
         } else {
             false
         };
+        let move_it = (standing || child.work == delegate && person_funded)
+            && core
+                .move_admit(party.task(delegate), env.limits.tasks.tree_tasks, env.limits.tasks.depth, &admission)
+                .is_ok();
         let operation = if move_it {
             tasks::Operation::Move(tasks::Move { task: delegate, reason: reason.clone() })
         } else {
@@ -338,7 +412,7 @@ fn close(
     let request = core
         .flights
         .fly_person_task(request, PersonTaskRoute::Compound { project, operations: operations.len(), first_message });
-    work.push(Work::Tasks(tasks::Event::CloseConversation {
+    work.push(Work::Tasks(tasks::Event::CloseForPerson {
         reply_to: ReplyTo::new(request),
         task,
         operations,

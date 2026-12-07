@@ -51,7 +51,9 @@ standing task's Now alone.
   malformation, as a requester's or a closer's is, at a batch, a
   template's start and a restart alike. A run's tools take no
   `ended_by` (`../../protocol/configuration-templates.md`, 2), so only a party's
-  batch, or a template a party starts, makes one.
+  batch, a template a party starts, or the deployment's `MakeStanding`
+  for a project's owner, its requester (`../people/acts.md`, 3), makes
+  one.
 - **It runs Open** (`../hosts/charters.md`, 4): granted the wait and never
   delivery, as a task its requester ends.
 - **Never told that nothing is awaited.** `lifecycle.md`, 2's rule passes
@@ -197,7 +199,9 @@ Judged where they happen, not at a wake:
 - **Rules:** its instructions change: a move to a newer revision of the
   settings (`../engine/settings.md`, 4), a move to its project's newer
   set of charters (`../engine/project-charters.md`, 4, *Following*), or
-  an amendment giving or changing its own instructions (`changes.md`). A
+  an amendment giving or changing its own instructions or its spec's
+  words (`changes.md`), or the deployment's giving it another charter
+  (`../people/acts.md`, 3, `AmendStanding`). A
   live run goes on, to its end, under the instructions it started with.
 - **Talk:** a person opens a talk (5.6), so that the talk begins a
   session of its own. A live run goes on, to its end, as at Rules.

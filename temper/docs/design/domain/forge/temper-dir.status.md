@@ -3,6 +3,7 @@
 2026-12-07. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
 
 
+
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
 

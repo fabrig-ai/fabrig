@@ -26,7 +26,6 @@ fn world() -> World {
             person_executor: true,
             slots: Some(SLOTS),
             tasks: Some(6), // The two goals, their changes, latch and one worker.
-            spec_bytes: Some(1024),
             inbox_messages: Some(4),
             ..StoryLimits::default()
         },
@@ -37,6 +36,7 @@ fn world() -> World {
     world.fake_env.limits.latency_min = Duration::ZERO;
     world.fake_env.limits.latency_max = Duration::ZERO;
     world.adopt();
+    assert_eq!(world.root.forge().landing_way(1), change::Way::Turn);
     world.send(hello_prepare_with_bounds(SLOTS, world.env.limits.tasks.message_bytes));
     world.manual_prepare_jobs();
     world
@@ -136,7 +136,17 @@ fn approve(world: &mut World, number: u64) {
             world.advance_to(world.env.now.max(next));
         }
     }
-    let reviewer = world.assigned.get(assigned).expect("review assigned").clone();
+    let reviewer = world
+        .assigned
+        .get(assigned)
+        .unwrap_or_else(|| {
+            panic!(
+                "review assigned for {number}: {:?}; task {:?}",
+                goal_landing::row(world, number),
+                live_task(world, number).phase
+            )
+        })
+        .clone();
     assert_eq!(live_task(world, reviewer.task).requester, tasks::Party::Task(number));
     reviews::finish_review(
         world,

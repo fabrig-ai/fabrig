@@ -191,6 +191,8 @@ impl Limits {
             .checked_add(12)?
             // Tell temper: head, field, About, Goes to, refusal, bound and acts (client/pages/needs-you.md, 1).
             .checked_add(28)?
+            // Needs you draws one paragraph and text leaf per role-file notice (domain/forge/role-files.md, 9).
+            .checked_add(wire.approvals_role_files.checked_mul(2)?)?
             .checked_add(findings)?
             .checked_add(follows_nodes)?
             .checked_add(file_nodes)?

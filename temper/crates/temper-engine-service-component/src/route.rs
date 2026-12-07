@@ -456,6 +456,7 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
         | root::Delivery::SourceSignedOut { .. }
         | root::Delivery::Result { .. }
         | root::Delivery::ProjectMade { .. }
+        | root::Delivery::RoleActed { .. }
         | root::Delivery::ProjectReleased { .. }
         | root::Delivery::FindingsOwned { .. }
         | root::Delivery::ForgeCommitted { .. }

@@ -95,6 +95,7 @@ pub fn reds(project: u32, rows: &[w::FindingRow], cut: bool) -> w::Findings {
         holder: w::Holder::Party(w::HolderParty { number: fixtures::chat::PARTY }),
         cut,
         areas_from: None,
+        roles_from: None,
     }
 }
 

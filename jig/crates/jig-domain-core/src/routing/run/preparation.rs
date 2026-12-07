@@ -166,6 +166,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     let offered = super::parts::offered_kinds(charter, project_words, own.is_some(), reasons, standing);
     let messages = start_messages(context.inbox, env.limits.tasks.run_inbox, offered);
     let mut proof = start_proof(core, task, attempt, conversation, &messages);
+    proof.charter = Some(charter.number);
     proof.host = allowance.choice.placement.kind;
     proof.placement = Some(allowance.choice.placement.channel);
     if proof.host == jig_domain_fleet::HostKind::Worker {

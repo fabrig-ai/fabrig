@@ -62,20 +62,21 @@ them checked on a slow link, and each opening of a conversation:
   answered, and that has nothing yet to show, says so in its body, the
   line alone, with no blank row before it, as the tab's first line
   would stand, in place of any words that would call it empty. Rows
-  its answered reads already give stand as before, with no line: Team's
-  roles before the findings document has come, for one. The line:
-  "Reading chats…" on
-  Chats, "Reading what needs you…" on Needs you, "Reading the team…" on
-  Team; "Couldn't read chats.", "Couldn't read what needs you." and
-  "Couldn't read the team." after a lasting failure; a part whose watch
-  the client refused as too large draws that refusal's notice and its
-  details instead (`../../view.md`, 4), and the tab says no "Couldn't
-  WORDS." beside them. Chats waits on its
-  live list's first window, Needs you on the project's needs and the
-  forge's approvals with each listed need's asking task, Team on its
-  roles' watch, the project's document, the listed roles' Nows and the
-  findings document. Each part is drawn as its read answers, as before;
-  the tab's count comes with it (`launchpad.md`, 1, *The tab row*).
+  its answered reads already give stand as before, with no line. The
+  line: "Reading chats…" on Chats, "Reading what needs you…" on Needs
+  you; "Couldn't read chats." and "Couldn't read what needs you." after
+  a lasting failure; a part whose watch the client refused as too large
+  draws that refusal's notice and its details instead
+  (`../../view.md`, 4), and the tab says no "Couldn't WORDS." beside
+  them. Chats waits on its live list's first window, Needs you on the
+  project's needs and the forge's approvals with each listed need's
+  asking task. Each part is drawn as its read answers, as before; the
+  tab's count comes with it (`launchpad.md`, 1, *The tab row*).
+  - *Team has no such line:* it is drawn only once its roles' watch has
+    answered with a role, or the person holds an area (`launchpad.md`,
+    7, *Team*), so it always has a row to show; its roles' Nows, the
+    project's document and the findings document fill those rows as
+    they answer, with no line.
   - *Its time* counts from the first frame that drew the project's
     launchpad in the run, "Reading PROJECT…" among them, so that a tab
     says how long the person has waited for it and changing tabs never
@@ -88,7 +89,7 @@ them checked on a slow link, and each opening of a conversation:
   - *Not said:* Config's rows stand before its dial is read
     (`config.md`), and the list of projects names them before their
     reads answer (`projects.md`, 1), so neither has nothing to show.
-  - *The domain says it:* for each of Chats, Needs you and Team,
+  - *The domain says it:* for each of Chats and Needs you,
     whether its part of the start's reads is out, answered, or ended for
     good without its value, read from the same reads as
     `pages::launchpad::answered`, whose meaning stays, so that the TUI

@@ -59,9 +59,9 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `root.journal.run_bytes` | bytes | 65,536 | next start | Bounds a run charter's owned bytes in a held assignment. |
 | `root.loads.loads` | count | 2 | next start | Bounds issued store loads, including abandoned reads awaiting their terminal answer. |
 | `root.loads.rows` | count | 2 | next start | Bounds rows requested and accepted in one incoming store page. |
-| `root.loads.bytes` | bytes | 21,079,250 | next start | Bounds a kept page prefix, counting record slots and their owned bytes. |
+| `root.loads.bytes` | bytes | 21,079,258 | next start | Bounds a kept page prefix, counting record slots and their owned bytes. |
 | `root.loads.read_bytes` | bytes | 42,158,020 | next start | Bounds owned bytes one authenticated store read brings for a person. |
-| `root.loads.reply_bytes` | bytes | 21,079,250 | next start | Bounds a decoded store answer before its kept prefix is cut. |
+| `root.loads.reply_bytes` | bytes | 21,079,258 | next start | Bounds a decoded store answer before its kept prefix is cut. |
 | `root.loads.transcript_bytes` | bytes | 21,079,010 | next start | Bounds a row's owned bytes, including transcripts and wrapped child rows, before the prefix is cut. |
 | `root.brief.briefs` | count | 2 | next start | Bounds briefs the root gathers at once. |
 | `root.brief.sections` | count | 10 | next start | Bounds brief sections the root gathers at once. |
@@ -91,6 +91,7 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `forge.holds` | count | 160 | at once | Bounds held task resources in the forge connector. |
 | `forge.hook_timeout_max_ms` | milliseconds | 3,600,000 | live | Bounds hook time and hook job deadlines across projects, from 1000 to 86400000 milliseconds. |
 | `forge.live_copies_per_person` | count | 16 | live | Bounds live copies one person may hold in a project, from 1 to 1024. |
+| `forge.role_budget` | spend units | 10,000 | live | Bounds a role file's budget per period in spend units, at least 1. |
 | `forge.subscriptions` | count | 128 | next start | Bounds subscriptions to forge topics. |
 | `forge.entries` | count | 8 | at once | Bounds durable outbox entries in the forge connector. |
 | `forge.named_calls` | count | 128 | next start | Bounds retained named calls and their connector payloads, independently of outbox entries. |

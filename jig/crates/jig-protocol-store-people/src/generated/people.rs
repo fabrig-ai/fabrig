@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 17;
 pub const LAYOUT: [u8; 32] = [
-    0x71, 0x18, 0x35, 0xc8, 0xe0, 0x6d, 0x1f, 0x1a, 0xa4, 0xd3, 0x7b, 0x3d, 0x62, 0x87, 0x0a, 0x0d, 0x4b, 0xe9, 0x2d,
-    0x8a, 0x60, 0x0c, 0x22, 0xc8, 0x75, 0x48, 0xcc, 0xf0, 0x64, 0x9e, 0x5b, 0x2b,
+    0x2d, 0xa5, 0xf1, 0x63, 0xd9, 0x43, 0x72, 0xd4, 0x8a, 0x86, 0x71, 0x1c, 0x9f, 0xa9, 0x5a, 0x4e, 0x1e, 0xd2, 0x87,
+    0x94, 0x07, 0xd9, 0xbf, 0x97, 0x40, 0xa5, 0x1f, 0x71, 0x43, 0x4d, 0xe1, 0x7d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -116,6 +116,7 @@ pub struct Limits {
     pub outcome_account_removed_failed_hosts: u32,
     pub act_close_reason: u32,
     pub act_make_project_name: u32,
+    pub act_make_standing_name_some: u32,
     pub stored_answer_models: u32,
 }
 
@@ -219,6 +220,7 @@ pub const CEILINGS: Limits = Limits {
     outcome_account_removed_failed_hosts: 128,
     act_close_reason: 262_144,
     act_make_project_name: 64,
+    act_make_standing_name_some: 256,
     stored_answer_models: 64,
 };
 
@@ -322,6 +324,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "outcome_account_removed_failed_hosts",
     "act_close_reason",
     "act_make_project_name",
+    "act_make_standing_name_some",
     "stored_answer_models",
 ];
 
@@ -429,6 +432,7 @@ impl Limits {
             self.outcome_account_removed_failed_hosts,
             self.act_close_reason,
             self.act_make_project_name,
+            self.act_make_standing_name_some,
             self.stored_answer_models,
         ].into())
     }
@@ -537,6 +541,7 @@ impl Limits {
             outcome_account_removed_failed_hosts: self.outcome_account_removed_failed_hosts.min(most),
             act_close_reason: self.act_close_reason.min(most),
             act_make_project_name: self.act_make_project_name.min(most),
+            act_make_standing_name_some: self.act_make_standing_name_some.min(most),
             stored_answer_models: self.stored_answer_models.min(most),
         }
     }
@@ -653,6 +658,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::OUTCOME_ACCOUNT_REMOVED_FAILED_HOSTS,
     paths::ACT_CLOSE_REASON,
     paths::ACT_MAKE_PROJECT_NAME,
+    paths::ACT_MAKE_STANDING_NAME,
     paths::STORED_ANSWER_MODELS,
 ];
 
@@ -1615,6 +1621,17 @@ pub mod paths {
     pub const ACT_REMOVE_PROJECT_PROJECT: Path = Path::new("ActRemoveProject.project");
     pub const ACT_REMOVE_PROJECT_GRACE: Path = Path::new("ActRemoveProject.grace");
     pub const ACT_REMOVE_PROJECT_TAIL: Path = Path::new("ActRemoveProject (tail)");
+    pub const ACT_MAKE_STANDING_PROJECT: Path = Path::new("ActMakeStanding.project");
+    pub const ACT_MAKE_STANDING_OWNER: Path = Path::new("ActMakeStanding.owner");
+    pub const ACT_MAKE_STANDING_MEMBER: Path = Path::new("ActMakeStanding.member");
+    pub const ACT_MAKE_STANDING_CHARTER: Path = Path::new("ActMakeStanding.charter");
+    pub const ACT_MAKE_STANDING_NAME: Path = Path::new("ActMakeStanding.name");
+    pub const ACT_MAKE_STANDING_TAIL: Path = Path::new("ActMakeStanding (tail)");
+    pub const ACT_AMEND_STANDING_PROJECT: Path = Path::new("ActAmendStanding.project");
+    pub const ACT_AMEND_STANDING_TASK: Path = Path::new("ActAmendStanding.task");
+    pub const ACT_AMEND_STANDING_AMENDMENT: Path = Path::new("ActAmendStanding.amendment");
+    pub const ACT_AMEND_STANDING_CHARTER: Path = Path::new("ActAmendStanding.charter");
+    pub const ACT_AMEND_STANDING_TAIL: Path = Path::new("ActAmendStanding (tail)");
     pub const ACT_TAG: Path = Path::new("Act (tag)");
     pub const STORED_ACTED_KEY: Path = Path::new("StoredActed.key");
     pub const STORED_ACTED_ACT: Path = Path::new("StoredActed.act");
@@ -22792,6 +22809,137 @@ impl Record for ActRemoveProject {
     }
 }
 
+// Type: ActMakeStanding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ActMakeStanding {
+    pub project: u32,
+    pub owner: u64,
+    pub member: Member,
+    pub charter: Option<CharterProject>,
+    pub name: Option<Box<[u8]>>,
+}
+
+// Record: ActMakeStanding.
+impl ActMakeStanding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("Member"),
+        skein_codec::bounds::Node::Named("CharterProject"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, act_make_standing_name_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 261;
+}
+
+impl Record for ActMakeStanding {
+    type Limits = Limits;
+    const TAIL: Path = paths::ACT_MAKE_STANDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ActMakeStanding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ActMakeStanding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::ACT_MAKE_STANDING_PROJECT)?;
+        field::write(field::U64, &self.owner, limits, out, paths::ACT_MAKE_STANDING_OWNER)?;
+        field::write(field::Nested, &self.member, limits, out, paths::ACT_MAKE_STANDING_MEMBER)?;
+        field::write(field::Optional { item: field::Nested }, &self.charter, limits, out, paths::ACT_MAKE_STANDING_CHARTER)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.act_make_standing_name_some.min(CEILINGS.act_make_standing_name_some) } }, &self.name, limits, out, paths::ACT_MAKE_STANDING_NAME)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::ACT_MAKE_STANDING_PROJECT)?,
+            owner: field::read(field::U64, limits, reader, paths::ACT_MAKE_STANDING_OWNER)?,
+            member: field::read(field::Nested, limits, reader, paths::ACT_MAKE_STANDING_MEMBER)?,
+            charter: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ACT_MAKE_STANDING_CHARTER)?,
+            name: field::read(field::Optional { item: field::Bytes { limit: limits.act_make_standing_name_some.min(CEILINGS.act_make_standing_name_some) } }, limits, reader, paths::ACT_MAKE_STANDING_NAME)?,
+        })
+    }
+}
+
+// Type: ActAmendStanding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ActAmendStanding {
+    pub project: u32,
+    pub task: u64,
+    pub amendment: Amendment,
+    pub charter: Option<CharterProject>,
+}
+
+// Record: ActAmendStanding.
+impl ActAmendStanding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("Amendment"),
+        skein_codec::bounds::Node::Named("CharterProject"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 223;
+}
+
+impl Record for ActAmendStanding {
+    type Limits = Limits;
+    const TAIL: Path = paths::ACT_AMEND_STANDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ActAmendStanding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ActAmendStanding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::ACT_AMEND_STANDING_PROJECT)?;
+        field::write(field::U64, &self.task, limits, out, paths::ACT_AMEND_STANDING_TASK)?;
+        field::write(field::Nested, &self.amendment, limits, out, paths::ACT_AMEND_STANDING_AMENDMENT)?;
+        field::write(field::Optional { item: field::Nested }, &self.charter, limits, out, paths::ACT_AMEND_STANDING_CHARTER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::ACT_AMEND_STANDING_PROJECT)?,
+            task: field::read(field::U64, limits, reader, paths::ACT_AMEND_STANDING_TASK)?,
+            amendment: field::read(field::Nested, limits, reader, paths::ACT_AMEND_STANDING_AMENDMENT)?,
+            charter: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ACT_AMEND_STANDING_CHARTER)?,
+        })
+    }
+}
+
 // Type: Act.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Act {
@@ -22801,6 +22949,8 @@ pub enum Act {
     RemoveAccount(ActRemoveAccount),
     Adopt(ActAdopt),
     RemoveProject(ActRemoveProject),
+    MakeStanding(Box<ActMakeStanding>),
+    AmendStanding(Box<ActAmendStanding>),
 }
 
 // Record: Act.
@@ -22812,11 +22962,15 @@ impl Act {
         skein_codec::bounds::Node::Named("ActRemoveAccount"),
         skein_codec::bounds::Node::Named("ActAdopt"),
         skein_codec::bounds::Node::Named("ActRemoveProject"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
+        skein_codec::bounds::Node::Named("ActMakeStanding"),
+        skein_codec::bounds::Node::Boxed { item: 6, size: size_of::<ActMakeStanding>() },
+        skein_codec::bounds::Node::Named("ActAmendStanding"),
+        skein_codec::bounds::Node::Boxed { item: 8, size: size_of::<ActAmendStanding>() },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 42;
+    pub const ENCODED_AT_ZERO: u64 = 262;
 }
 
 impl Record for Act {
@@ -22848,6 +23002,8 @@ impl Record for Act {
             Self::RemoveAccount(value) => { field::put(out, &[3], paths::ACT_TAG)?; value.write(limits, out) },
             Self::Adopt(value) => { field::put(out, &[4], paths::ACT_TAG)?; value.write(limits, out) },
             Self::RemoveProject(value) => { field::put(out, &[5], paths::ACT_TAG)?; value.write(limits, out) },
+            Self::MakeStanding(value) => { field::put(out, &[6], paths::ACT_TAG)?; value.write(limits, out) },
+            Self::AmendStanding(value) => { field::put(out, &[7], paths::ACT_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -22860,7 +23016,9 @@ impl Record for Act {
             3 => Ok(Self::RemoveAccount(ActRemoveAccount::read(limits, reader)?)),
             4 => Ok(Self::Adopt(ActAdopt::read(limits, reader)?)),
             5 => Ok(Self::RemoveProject(ActRemoveProject::read(limits, reader)?)),
-            6..=u8::MAX => Err(Problem { path: paths::ACT_TAG, reason: skein_codec::Reason::Tag }),
+            6 => Ok(Self::MakeStanding(Box::new(ActMakeStanding::read(limits, reader)?))),
+            7 => Ok(Self::AmendStanding(Box::new(ActAmendStanding::read(limits, reader)?))),
+            8..=u8::MAX => Err(Problem { path: paths::ACT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -22885,7 +23043,7 @@ impl StoredActed {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 112;
+    pub const ENCODED_AT_ZERO: u64 = 332;
 }
 
 impl Record for StoredActed {
@@ -23250,7 +23408,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 317;
+    pub const ENCODED_AT_ZERO: u64 = 333;
 }
 
 impl Record for Value {
@@ -23325,7 +23483,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 319;
+    pub const ENCODED_AT_ZERO: u64 = 335;
 }
 
 impl Record for Row {
@@ -23397,9 +23555,11 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Act", nodes: Act::SHAPE },
     skein_codec::bounds::Declaration { name: "ActAddKey", nodes: ActAddKey::SHAPE },
     skein_codec::bounds::Declaration { name: "ActAdopt", nodes: ActAdopt::SHAPE },
+    skein_codec::bounds::Declaration { name: "ActAmendStanding", nodes: ActAmendStanding::SHAPE },
     skein_codec::bounds::Declaration { name: "ActClose", nodes: ActClose::SHAPE },
     skein_codec::bounds::Declaration { name: "ActKey", nodes: ActKey::SHAPE },
     skein_codec::bounds::Declaration { name: "ActMakeProject", nodes: ActMakeProject::SHAPE },
+    skein_codec::bounds::Declaration { name: "ActMakeStanding", nodes: ActMakeStanding::SHAPE },
     skein_codec::bounds::Declaration { name: "ActRemoveAccount", nodes: ActRemoveAccount::SHAPE },
     skein_codec::bounds::Declaration { name: "ActRemoveProject", nodes: ActRemoveProject::SHAPE },
     skein_codec::bounds::Declaration { name: "Action", nodes: Action::SHAPE },
@@ -23836,6 +23996,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.outcome_account_removed_failed_hosts,
     CEILINGS.act_close_reason,
     CEILINGS.act_make_project_name,
+    CEILINGS.act_make_standing_name_some,
     CEILINGS.stored_answer_models,
 ];
 

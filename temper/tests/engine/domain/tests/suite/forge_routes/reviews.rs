@@ -820,28 +820,47 @@ fn assert_review_checks(answer: Result<Answer, Error>) {
     assert_eq!(checks[0].check, skein_forge::api::Check::Passed);
 }
 
-/// Charge the foreground share with a fake answer, leaving logical call room free.
-fn spend_foreground_share(world: &mut World) {
+fn forge_terminal(event: &engine::Event, token: Token) -> bool {
+    matches!(event, engine::Event::Forge(event) if matches!(event.as_ref(),
+        forge_top::Event::Client(skein_forge_client::Event::Answered { call, .. }) if *call == token))
+}
+
+/// Charge the foreground share with the branch read's own answer, leaving logical call room free.
+fn spend_foreground_share(world: &mut World) -> Time {
+    let read = Read::Branch { branch: b"main".as_slice().into() };
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Client(skein_forge_client::Event::Read {
         owner: Token::new(20_000),
         repository: forge_world::REPO,
-        read: Read::Branch { branch: b"main".as_slice().into() },
+        read: read.clone(),
     }))));
+    let started = world.env.now;
+    world.send(engine::Event::Resume);
+    let main = translate::commit(world.main_tip());
     for _ in 0..8 {
-        world.tick();
-        if let Some(index) = world.events.iter().position(|event| {
-            matches!(event,
-            engine::Event::Forge(event) if matches!(event.as_ref(),
-                forge_top::Event::Client(skein_forge_client::Event::Answered { .. })))
-        }) {
-            let mut event = world.events.remove(index).expect("selected forge terminal");
+        world.tick_without_resume();
+        let reads = world.forge_reads.as_deref().expect("recording forge reads");
+        if reads.is_empty() {
+            continue;
+        }
+        let [(token, offered)] = reads else { panic!("one foreground read before charging the window: {reads:?}") };
+        assert_eq!(offered, &read);
+        if let Some(index) = world.events.iter().position(|event| forge_terminal(event, *token)) {
+            let mut event = world.events.remove(index).expect("branch terminal");
             let engine::Event::Forge(forge) = &mut event else { unreachable!() };
-            let forge_top::Event::Client(skein_forge_client::Event::Answered { cost, .. }) = forge.as_mut() else {
-                unreachable!()
+            let forge_top::Event::Client(skein_forge_client::Event::Answered {
+                cost,
+                free: 0,
+                rate: None,
+                result: Ok(Answer::Commit(commit)),
+                ..
+            }) = forge.as_mut()
+            else {
+                panic!("successful main read")
             };
+            assert_eq!(*commit, main);
             *cost = world.env.limits.forge.client.rate - world.env.limits.forge.client.reserve;
             world.send(event);
-            return;
+            return started.saturating_add(world.env.limits.forge.client.window);
         }
     }
     panic!("foreground read did not reach the fake");
@@ -852,26 +871,53 @@ fn reviewer_reads_back_off_for_the_background_reserve() {
     let mut world = review_read_world(16, 1);
     world.pace_forge_resume_on_tick();
     let (mut world, reviewer, head) = review_in(world);
-    spend_foreground_share(&mut world);
+    let pull = change_row(&world, requester(&world, reviewer.task)).pull.expect("reviewed pull");
+    world.forge_reads = Some(Vec::new());
+    assert!(world.pending.is_empty());
+    // Expire the setup's request budget before charging a fresh window.
+    // Let the keeping poll become due, but don't resume it before admission.
+    world.jump(world.env.limits.forge.client.window);
+    let window_ends = spend_foreground_share(&mut world);
     let before = world.answers.len();
     let busy = world.busy_calls;
-    // Make the keeping read due while the charged window is still current.
-    // Fire without resuming, so the fresh read contends with the due work.
-    let client = world.root.forge().inspection_client();
-    let due = client.next_deadline().expect("keeping poll armed");
-    world.advance_to(world.env.now.max(due));
     for _ in 0..8 {
         engine::fire(&mut world.root, &world.env);
     }
-    assert!(world.root.forge().inspection_client().is_ready(), "keeping read is due");
+    let client = world.root.forge().inspection_client();
+    assert!(client.is_ready(), "keeping read is due");
+    assert!(client.has_room(), "the logical call slab has room");
     assert!(world.pending.len() < world.env.limits.forge.client.pending as usize);
-    ask_read(&mut world, &reviewer, 10, forge_world::REPO, Read::Checks { commit: head });
-    world.advance_ticks(8);
-    assert_eq!(world.answers.len(), before);
+    let checks = Read::Checks { commit: head };
+    ask_read(&mut world, &reviewer, 10, forge_world::REPO, checks.clone());
+    let mut kept = false;
+    for _ in 0..8 {
+        world.tick();
+        if let [_, (token, _)] = world.forge_reads.as_deref().expect("recording forge reads") {
+            kept |= world.events.iter().any(|event| keeping_answer(event, *token, pull));
+        }
+    }
+    assert!(world.env.now < window_ends, "the refusal and poll both use the charged window");
+    assert_eq!(world.answers.len(), before, "no model-visible read terminal during backoff");
     assert_eq!(world.busy_calls, busy + 1, "background reserve uses host backoff despite free call slots");
+    let [_, (_, keeping)] = world.forge_reads.as_deref().expect("recording forge reads") else {
+        panic!("only the keeping read uses the reserved call: {:?}", world.forge_reads)
+    };
+    assert_eq!(keeping, &Read::Item { number: pull, after: u64::MAX, since: Time::from_nanos(u64::MAX) });
+    assert!(kept, "the poll answered successfully within the reserved share");
     world.advance_ticks(110);
-    assert_review_checks(read(&mut world, &reviewer, 10, forge_world::REPO, Read::Checks { commit: head }));
+    assert!(world.env.now >= window_ends);
+    assert_review_checks(read(&mut world, &reviewer, 10, forge_world::REPO, checks.clone()));
     assert_eq!(world.answers.len(), before + 1);
+    let reads = world.forge_reads.as_ref().expect("recording forge reads");
+    assert_eq!(reads.iter().filter(|(_, read)| read == &checks).count(), 1, "only the retry reaches the forge");
+}
+
+fn keeping_answer(event: &engine::Event, token: Token, pull: u64) -> bool {
+    matches!(event,
+        engine::Event::Forge(event) if matches!(event.as_ref(),
+            forge_top::Event::Client(skein_forge_client::Event::Answered {
+                call, cost: 1, free: 0, rate: None, result: Ok(Answer::Item { item, .. })
+            }) if *call == token && item.number == pull && item.state == skein_forge::api::State::Open))
 }
 
 #[test]
@@ -1507,18 +1553,46 @@ fn wait_held(world: &mut World, task: u64) {
     panic!("change did not hold: {:?}", change_row(world, task));
 }
 
+const AFTER_REVIEW_HOLD: usize = 5; // Coordinator, producer and three review attempts.
+
 fn held_review() -> (World, u64, [u8; 32]) {
     held_review_in(review_fixture())
 }
 
 fn held_review_in(world: World) -> (World, u64, [u8; 32]) {
+    use temper_engine_domain_forge_change::{Cause, GateFailure, State};
+    const LAST_FAILURE: &[u8] = b"still cannot read";
+    // temper/docs/design/domain/forge/change/gates.md, 1: the third failure holds, with no verdict.
     let (mut world, first, head) = review_in(world);
     let change = requester(&world, first.task);
-    finish_review(&mut world, &first, tasks::TaskResult::Failure { reason: b"cannot read the pull".as_slice().into() });
-    let second = next_assignment(&mut world, 3);
-    finish_review(&mut world, &second, tasks::TaskResult::Failure { reason: b"still cannot read".as_slice().into() });
+    for (index, reason) in
+        [b"cannot read the pull".as_slice(), b"cannot judge the diff", LAST_FAILURE].into_iter().enumerate()
+    {
+        let review = if index == 0 { first.clone() } else { next_assignment(&mut world, index + 2) };
+        assert_eq!(requester(&world, review.task), change);
+        assert_review_head(&world, &review, head);
+        let failures = u32::try_from(index).expect("review count");
+        let expected = [GateFailure { number: 1, count: failures }];
+        let row = change_row(&world, change);
+        assert_eq!(row.change.gate_failures.as_ref(), if failures == 0 { &[][..] } else { &expected[..] });
+        finish_review(&mut world, &review, tasks::TaskResult::Failure { reason: reason.into() });
+    }
     wait_held(&mut world, change);
-    assert!(matches!(live_task(&world, change).phase, tasks::Phase::Held { .. }));
+    let row = change_row(&world, change);
+    let State::Held { was, hold } = &row.change.state else { panic!("review hold") };
+    assert!(matches!(was.as_ref(), State::Gating { head: held_head, .. } if *held_head == head));
+    assert_eq!(hold.cause, Cause::Failed);
+    assert!(hold.words.windows(LAST_FAILURE.len()).any(|part| part == LAST_FAILURE));
+    assert_eq!(row.change.gate_failures.as_ref(), &[GateFailure { number: 1, count: 3 }]);
+    assert_eq!(row.change.repairs, 0);
+    assert!(row.verdicts.is_empty());
+    assert_eq!(world.merges, 0);
+    assert_eq!(world.assigned.len(), AFTER_REVIEW_HOLD, "no fourth review or repair");
+    let live = live_task(&world, change);
+    let tasks::Phase::Held { why: tasks::Hold::EffectFailed, source: Some(source), .. } = &live.phase else {
+        panic!("the change task has the failed review hold")
+    };
+    assert!(matches!(source.as_ref(), tasks::HoldSource::Account { words, .. } if words == &hold.words));
     (world, change, head)
 }
 
@@ -1701,7 +1775,7 @@ fn assert_lands(world: &mut World, task: u64) {
 fn a_released_change_asks_its_review_afresh() {
     let (mut world, change, head) = held_review();
     release(&mut world, change);
-    let fresh = next_assignment(&mut world, 4);
+    let fresh = next_assignment(&mut world, AFTER_REVIEW_HOLD);
     assert_review_head(&world, &fresh, head);
     assert!(change_row(&world, change).change.gate_failures.is_empty());
     approve(&mut world, &fresh);
@@ -1712,9 +1786,10 @@ fn a_released_change_asks_its_review_afresh() {
 fn a_released_change_counts_its_review_tries_anew() {
     let (mut world, change, head) = held_review();
     release(&mut world, change);
-    let fresh = next_assignment(&mut world, 4);
+    let fresh = next_assignment(&mut world, AFTER_REVIEW_HOLD);
+    assert_review_head(&world, &fresh, head);
     finish_review(&mut world, &fresh, tasks::TaskResult::Failure { reason: b"cannot read again".as_slice().into() });
-    let retry = next_assignment(&mut world, 5);
+    let retry = next_assignment(&mut world, AFTER_REVIEW_HOLD + 1);
     assert_review_head(&world, &retry, head);
     assert_eq!(
         change_row(&world, change).change.gate_failures.as_ref(),
@@ -1812,6 +1887,9 @@ fn held_for(why: temper_engine_domain_forge_change::Cause) -> (World, u64, [u8; 
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Restore {
         record: forge_top::Stored::Change(Box::new(row)),
     })));
+    let restored = world.root.forge().change(task).expect("the held snapshot");
+    assert!(matches!(&restored.change.state, State::Held { was, hold }
+        if hold.cause == why && matches!(was.as_ref(), State::Gating { head: held_head, .. } if *held_head == head)));
     (world, task, head)
 }
 
@@ -1919,7 +1997,7 @@ fn assert_released_ready(world: &mut World, task: u64, head: [u8; 32]) {
 fn a_released_change_counts_its_repairs_anew() {
     let (mut world, task, _) = held_for(temper_engine_domain_forge_change::Cause::Repairs);
     release(&mut world, task);
-    let repair = next_assignment(&mut world, 4);
+    let repair = next_assignment(&mut world, AFTER_REVIEW_HOLD);
     assert!(matches!(live_task(&world, repair.task).contract, tasks::Contract::Change { .. }));
     assert_eq!(change_row(&world, task).change.repairs, 1);
     assert!(!matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }));
@@ -1943,7 +2021,7 @@ fn a_released_change_with_a_declined_approval_is_held_again() {
     assert_eq!(hold.words.as_ref(), [b"not measured again: its rejection at ".as_slice(), &hex[..12], b" stands; it goes on once the person answers their gate again.\n\na person rejected its required gate; resolve the rejection before releasing; change was gating"].concat());
     assert!(matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }));
     assert!(live_task(&world, task).revisions.hold > revision, "a fresh task hold matches the unchanged verdict");
-    assert_eq!(world.assigned.len(), 4, "a declined approval is not asked again at the same head");
+    assert_eq!(world.assigned.len(), AFTER_REVIEW_HOLD, "a declined approval is not asked again at the same head");
 }
 
 #[test]
@@ -1988,7 +2066,7 @@ fn a_released_change_checks_its_moved_branch_afresh() {
     let head = translate::commit(head);
     assert_ne!(head, old);
     release(&mut world, task);
-    let fresh = next_assignment(&mut world, 4);
+    let fresh = next_assignment(&mut world, AFTER_REVIEW_HOLD);
     assert_review_head(&world, &fresh, head);
     assert_eq!(change_row(&world, task).change.last_head, Some(head));
     assert_eq!(change_row(&world, task).drift, None);
@@ -2044,7 +2122,7 @@ fn a_released_moved_change_is_not_held_again_while_its_fresh_read_is_slow() {
     release(&mut world, task);
     for _ in 0..SLOW_READ_TICKS {
         world.tick();
-        if let Some(fresh) = world.assigned.get(4) {
+        if let Some(fresh) = world.assigned.get(AFTER_REVIEW_HOLD) {
             assert_review_head(&world, fresh, head);
             assert!(!matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }));
             return;
@@ -2055,24 +2133,23 @@ fn a_released_moved_change_is_not_held_again_while_its_fresh_read_is_slow() {
 
 fn past_tasks() -> (World, u64, [u8; 32]) {
     let (mut world, task, head) = held_review();
+    let original = live_task(&world, task);
+    assert_eq!(original.made, 5, "change, producer and three review attempts");
+    assert_eq!(original.authority.delegation.tasks, 6);
     release(&mut world, task);
-    for index in [4, 5] {
-        let review = next_assignment(&mut world, index);
-        finish_review(
-            &mut world,
-            &review,
-            tasks::TaskResult::Failure { reason: b"review unavailable".as_slice().into() },
-        );
+    // Release clears review tries, not lifetime tasks. The last two tasks
+    // can run; while still below the review retry limit, the next is refused.
+    for (offset, reason) in [b"review unavailable".as_slice(), b"review still unavailable"].into_iter().enumerate() {
+        let review = next_assignment(&mut world, AFTER_REVIEW_HOLD + offset);
+        assert_review_head(&world, &review, head);
+        finish_review(&mut world, &review, tasks::TaskResult::Failure { reason: reason.into() });
     }
     wait_held(&mut world, task);
-    release(&mut world, task);
-    let sixth = next_assignment(&mut world, 6);
-    finish_review(
-        &mut world,
-        &sixth,
-        tasks::TaskResult::Failure { reason: b"review still unavailable".as_slice().into() },
+    assert_eq!(live_task(&world, task).made, 7, "change and all six delegates");
+    assert_eq!(
+        change_row(&world, task).change.gate_failures.as_ref(),
+        &[temper_engine_domain_forge_change::GateFailure { number: 1, count: 2 }]
     );
-    wait_held(&mut world, task);
     (world, task, head)
 }
 
@@ -2141,6 +2218,13 @@ fn a_change_past_its_tasks_holds_naming_them() {
 #[test]
 fn a_bare_release_of_a_change_past_its_tasks_holds_it_again() {
     let (mut world, task, _) = past_tasks();
+    assert_authority_hold(
+        &world,
+        task,
+        temper_engine_domain_forge_change::AuthorityLack::Tasks,
+        b"its 6 tasks are made",
+        false,
+    );
     release(&mut world, task);
     world.advance_ticks(MAX_TICKS);
     assert_authority_hold(
@@ -2258,6 +2342,13 @@ fn no_tasks_left_holds_before_the_reviews_repair() {
 #[test]
 fn a_release_with_more_tasks_lets_it_go_on() {
     let (mut world, task, head) = past_tasks();
+    assert_authority_hold(
+        &world,
+        task,
+        temper_engine_domain_forge_change::AuthorityLack::Tasks,
+        b"its 6 tasks are made",
+        false,
+    );
     change_authority(&mut world, task, Some(8), None, None);
     release(&mut world, task);
     let fresh = next_assignment(&mut world, 7);

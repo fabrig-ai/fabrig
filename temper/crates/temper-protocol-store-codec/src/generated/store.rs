@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x88, 0x20, 0xd9, 0xd8, 0x36, 0x91, 0x28, 0x26, 0xe9, 0xe3, 0x57, 0x08, 0xbe, 0x3b, 0x05, 0x0d, 0x22, 0x1f, 0xac,
-    0x61, 0x2a, 0x8b, 0x03, 0xfa, 0x55, 0xea, 0x19, 0x5b, 0x53, 0x33, 0x91, 0xf9,
+    0x8f, 0x56, 0xfc, 0x29, 0x70, 0x68, 0xbf, 0x06, 0x84, 0xcc, 0x6d, 0x3f, 0x68, 0xa4, 0xc9, 0x91, 0xbe, 0x19, 0xc1,
+    0x03, 0xef, 0x68, 0xc8, 0x95, 0x45, 0xd1, 0xc8, 0x5b, 0x73, 0x4a, 0x9b, 0xbe,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -536,7 +536,9 @@ pub struct Limits {
     pub dot_temper_file_path: u32,
     pub dot_temper_file_bytes: u32,
     pub dot_temper_refusal_words: u32,
+    pub dot_temper_role_name: u32,
     pub dot_temper_revision_files: u32,
+    pub dot_temper_revision_roles: u32,
     pub repository_revision_files: u32,
     pub document_file_name: u32,
     pub document_file_bytes: u32,
@@ -1063,7 +1065,9 @@ pub const CEILINGS: Limits = Limits {
     dot_temper_file_path: 52,
     dot_temper_file_bytes: 65_536,
     dot_temper_refusal_words: 1_024,
+    dot_temper_role_name: 32,
     dot_temper_revision_files: 64,
+    dot_temper_revision_roles: 64,
     repository_revision_files: 64,
     document_file_name: 128,
     document_file_bytes: 65_536,
@@ -1590,7 +1594,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "dot_temper_file_path",
     "dot_temper_file_bytes",
     "dot_temper_refusal_words",
+    "dot_temper_role_name",
     "dot_temper_revision_files",
+    "dot_temper_revision_roles",
     "repository_revision_files",
     "document_file_name",
     "document_file_bytes",
@@ -2121,7 +2127,9 @@ impl Limits {
             self.dot_temper_file_path,
             self.dot_temper_file_bytes,
             self.dot_temper_refusal_words,
+            self.dot_temper_role_name,
             self.dot_temper_revision_files,
+            self.dot_temper_revision_roles,
             self.repository_revision_files,
             self.document_file_name,
             self.document_file_bytes,
@@ -2653,7 +2661,9 @@ impl Limits {
             dot_temper_file_path: self.dot_temper_file_path.min(most),
             dot_temper_file_bytes: self.dot_temper_file_bytes.min(most),
             dot_temper_refusal_words: self.dot_temper_refusal_words.min(most),
+            dot_temper_role_name: self.dot_temper_role_name.min(most),
             dot_temper_revision_files: self.dot_temper_revision_files.min(most),
+            dot_temper_revision_roles: self.dot_temper_revision_roles.min(most),
             repository_revision_files: self.repository_revision_files.min(most),
             document_file_name: self.document_file_name.min(most),
             document_file_bytes: self.document_file_bytes.min(most),
@@ -3193,7 +3203,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::DOT_TEMPER_FILE_PATH,
     paths::DOT_TEMPER_FILE_BYTES,
     paths::DOT_TEMPER_REFUSAL_WORDS,
+    paths::DOT_TEMPER_ROLE_NAME,
     paths::DOT_TEMPER_REVISION_FILES,
+    paths::DOT_TEMPER_REVISION_ROLES,
     paths::REPOSITORY_REVISION_FILES,
     paths::DOCUMENT_FILE_NAME,
     paths::DOCUMENT_FILE_BYTES,
@@ -5993,6 +6005,10 @@ pub mod paths {
     pub const DOT_TEMPER_REFUSAL_OBSERVED: Path = Path::new("DotTemperRefusal.observed");
     pub const DOT_TEMPER_REFUSAL_WORDS: Path = Path::new("DotTemperRefusal.words");
     pub const DOT_TEMPER_REFUSAL_TAIL: Path = Path::new("DotTemperRefusal (tail)");
+    pub const DOT_TEMPER_ROLE_NAME: Path = Path::new("DotTemperRole.name");
+    pub const DOT_TEMPER_ROLE_TASK: Path = Path::new("DotTemperRole.task");
+    pub const DOT_TEMPER_ROLE_FILE: Path = Path::new("DotTemperRole.file");
+    pub const DOT_TEMPER_ROLE_TAIL: Path = Path::new("DotTemperRole (tail)");
     pub const DOT_TEMPER_REVISION_PROJECT: Path = Path::new("DotTemperRevision.project");
     pub const DOT_TEMPER_REVISION_NUMBER: Path = Path::new("DotTemperRevision.number");
     pub const DOT_TEMPER_REVISION_HOME: Path = Path::new("DotTemperRevision.home");
@@ -6002,6 +6018,7 @@ pub mod paths {
     pub const DOT_TEMPER_REVISION_FILES: Path = Path::new("DotTemperRevision.files");
     pub const DOT_TEMPER_REVISION_OBSERVED: Path = Path::new("DotTemperRevision.observed");
     pub const DOT_TEMPER_REVISION_REFUSED: Path = Path::new("DotTemperRevision.refused");
+    pub const DOT_TEMPER_REVISION_ROLES: Path = Path::new("DotTemperRevision.roles");
     pub const DOT_TEMPER_REVISION_TAIL: Path = Path::new("DotTemperRevision (tail)");
     pub const REPOSITORY_REVISION_REPOSITORY: Path = Path::new("RepositoryRevision.repository");
     pub const REPOSITORY_REVISION_PROJECT: Path = Path::new("RepositoryRevision.project");
@@ -53710,6 +53727,64 @@ impl Record for DotTemperRefusal {
     }
 }
 
+// Type: DotTemperRole.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DotTemperRole {
+    pub name: Box<[u8]>,
+    pub task: u64,
+    pub file: [u8; 32],
+}
+
+// Record: DotTemperRole.
+impl DotTemperRole {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, dot_temper_role_name) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 44;
+}
+
+impl Record for DotTemperRole {
+    type Limits = Limits;
+    const TAIL: Path = paths::DOT_TEMPER_ROLE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DotTemperRole")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DotTemperRole")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.dot_temper_role_name.min(CEILINGS.dot_temper_role_name) }, &self.name, limits, out, paths::DOT_TEMPER_ROLE_NAME)?;
+        field::write(field::U64, &self.task, limits, out, paths::DOT_TEMPER_ROLE_TASK)?;
+        field::write(field::Fixed::<32>, &self.file, limits, out, paths::DOT_TEMPER_ROLE_FILE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Bytes { limit: limits.dot_temper_role_name.min(CEILINGS.dot_temper_role_name) }, limits, reader, paths::DOT_TEMPER_ROLE_NAME)?,
+            task: field::read(field::U64, limits, reader, paths::DOT_TEMPER_ROLE_TASK)?,
+            file: field::read(field::Fixed::<32>, limits, reader, paths::DOT_TEMPER_ROLE_FILE)?,
+        })
+    }
+}
+
 // Type: DotTemperRevision.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct DotTemperRevision {
@@ -53722,6 +53797,7 @@ pub struct DotTemperRevision {
     pub files: List<DotTemperFile>,
     pub observed: u64,
     pub refused: Option<DotTemperRefusal>,
+    pub roles: List<DotTemperRole>,
 }
 
 // Record: DotTemperRevision.
@@ -53739,11 +53815,13 @@ impl DotTemperRevision {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("DotTemperRefusal"),
         skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 8, 9, 11] },
+        skein_codec::bounds::Node::Named("DotTemperRole"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, dot_temper_revision_roles), item: 12, size: size_of::<DotTemperRole>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 8, 9, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 111;
+    pub const ENCODED_AT_ZERO: u64 = 115;
 }
 
 impl Record for DotTemperRevision {
@@ -53777,6 +53855,7 @@ impl Record for DotTemperRevision {
         field::write(field::Sequence { limit: limits.dot_temper_revision_files.min(CEILINGS.dot_temper_revision_files), minimum: 8, item: field::Nested }, &self.files, limits, out, paths::DOT_TEMPER_REVISION_FILES)?;
         field::write(field::U64, &self.observed, limits, out, paths::DOT_TEMPER_REVISION_OBSERVED)?;
         field::write(field::Optional { item: field::Nested }, &self.refused, limits, out, paths::DOT_TEMPER_REVISION_REFUSED)?;
+        field::write(field::Sequence { limit: limits.dot_temper_revision_roles.min(CEILINGS.dot_temper_revision_roles), minimum: 44, item: field::Nested }, &self.roles, limits, out, paths::DOT_TEMPER_REVISION_ROLES)?;
         Ok(())
     }
 
@@ -53791,6 +53870,7 @@ impl Record for DotTemperRevision {
             files: field::read(field::Sequence { limit: limits.dot_temper_revision_files.min(CEILINGS.dot_temper_revision_files), minimum: 8, item: field::Nested }, limits, reader, paths::DOT_TEMPER_REVISION_FILES)?,
             observed: field::read(field::U64, limits, reader, paths::DOT_TEMPER_REVISION_OBSERVED)?,
             refused: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DOT_TEMPER_REVISION_REFUSED)?,
+            roles: field::read(field::Sequence { limit: limits.dot_temper_revision_roles.min(CEILINGS.dot_temper_revision_roles), minimum: 44, item: field::Nested }, limits, reader, paths::DOT_TEMPER_REVISION_ROLES)?,
         })
     }
 }
@@ -54721,6 +54801,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "DotTemperFile", nodes: DotTemperFile::SHAPE },
     skein_codec::bounds::Declaration { name: "DotTemperRefusal", nodes: DotTemperRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "DotTemperRevision", nodes: DotTemperRevision::SHAPE },
+    skein_codec::bounds::Declaration { name: "DotTemperRole", nodes: DotTemperRole::SHAPE },
     skein_codec::bounds::Declaration { name: "Drift", nodes: Drift::SHAPE },
     skein_codec::bounds::Declaration { name: "DriftChange", nodes: DriftChange::SHAPE },
     skein_codec::bounds::Declaration { name: "Early", nodes: Early::SHAPE },
@@ -55826,7 +55907,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.dot_temper_file_path,
     CEILINGS.dot_temper_file_bytes,
     CEILINGS.dot_temper_refusal_words,
+    CEILINGS.dot_temper_role_name,
     CEILINGS.dot_temper_revision_files,
+    CEILINGS.dot_temper_revision_roles,
     CEILINGS.repository_revision_files,
     CEILINGS.document_file_name,
     CEILINGS.document_file_bytes,

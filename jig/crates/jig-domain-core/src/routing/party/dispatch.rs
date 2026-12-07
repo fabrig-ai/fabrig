@@ -30,11 +30,18 @@ impl Routed {
     }
 }
 
+#[derive(Hash, Debug)]
 pub(crate) struct Amendment {
     pub task: u64,
     pub revision: u64,
     pub change: people::Amendment,
     pub release: Option<u64>,
+    pub standing: Option<StandingAmendment>,
+}
+
+#[derive(Hash, Debug)]
+pub(crate) struct StandingAmendment {
+    pub charter: Option<jig_domain_contract::recipes::Name>,
 }
 
 #[derive(Clone, Copy)]

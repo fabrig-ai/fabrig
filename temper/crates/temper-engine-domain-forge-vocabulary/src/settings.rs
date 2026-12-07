@@ -381,6 +381,7 @@ pub struct SettingRow {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Bounds {
+    pub role_budget: u64,
     pub landing_members: u32,
     pub rerun_processes: u32,
     pub repositories: u32,
@@ -399,10 +400,11 @@ pub struct Bounds {
 }
 
 impl Bounds {
-    /// Deployment figures shared by setting values and the project's landing file.
+    /// Deployment figures for setting values and the project's `.temper/` files.
     #[must_use]
     pub fn from_forge(limits: &Limits) -> Self {
         Self {
+            role_budget: limits.role_budget,
             landing_members: limits.landing_members,
             rerun_processes: limits.rerun_processes,
             repositories: limits.repositories,

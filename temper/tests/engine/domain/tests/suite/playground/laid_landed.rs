@@ -496,7 +496,12 @@ pub(super) fn forge_part(
             vec![lay::Job::Ended { verdict: fake::api::Check::Passed, ago: Duration::ZERO }],
         );
     }
-    Forged { home, changes: history.changes.into_boxed_slice() }
+    Forged {
+        home,
+        landing: fake::commit_bytes(history.main.id),
+        method_files: Box::new([]),
+        changes: history.changes.into_boxed_slice(),
+    }
 }
 
 fn archived(driver: &Driver, number: u64) -> &t::TaskRecord {

@@ -207,11 +207,16 @@ fn smith_agent_shell_is_denied_outside_its_reach_and_the_run_answers() {
         query.messages.iter().flat_map(|message| message.parts.iter())
     }
 
+    const PRIOR: &[u8] = b"{\"prior\":true}\n";
     const OUTSIDE_TEXT: &[u8] = b"the ungranted file's own text";
     let scratch = Scratch::new();
     let workspace = scratch.path().join("work");
     let temporary = scratch.path().join("run-scratch");
     let outside = scratch.path().join("outside.txt");
+    let trace = scratch.path().join("trace.jsonl");
+    let destination = scratch.path().join("events.jsonl");
+    std::os::unix::fs::symlink("trace.jsonl", &destination).expect("append follows a relative link within the anchor");
+    std::fs::write(&trace, PRIOR).expect("worker precreates the trace before confining the agent");
     std::fs::create_dir(&workspace).expect("writable workspace");
     std::fs::create_dir(&temporary).expect("writable run scratch");
     std::fs::write(&outside, OUTSIDE_TEXT).expect("file beside the workspace, outside the reach");
@@ -229,36 +234,40 @@ fn smith_agent_shell_is_denied_outside_its_reach_and_the_run_answers() {
             calls(b"finish", br#"{"form":"report","text":"Continued after the command","fields":{}}"#),
         ]),
     };
-    let queries = support::sample_host::run_reached(&scratch, &workspace, script, |root, agent, document| {
-        let rule = |path: &Path, rights| {
-            // RESOLVE_BENEATH cannot follow absolute links; grant the resolved target.
-            let path = path.canonicalize().unwrap_or_else(|error| panic!("reach path {}: {error}", path.display()));
-            Rule {
-                root,
-                path: path.strip_prefix("/").expect("absolute grant").as_os_str().as_encoded_bytes().into(),
-                rights,
+    let queries =
+        support::sample_host::run_reached(&scratch, &workspace, script, &destination, |root, agent, document| {
+            let rule = |path: &Path, rights| {
+                // RESOLVE_BENEATH cannot follow absolute links; grant the resolved target.
+                let path = path.canonicalize().unwrap_or_else(|error| panic!("reach path {}: {error}", path.display()));
+                Rule {
+                    root,
+                    path: path.strip_prefix("/").expect("absolute grant").as_os_str().as_encoded_bytes().into(),
+                    rights,
+                }
+            };
+            let mut rules = vec![
+                rule(&workspace, Rights::FULL),                            // The shell's working tree.
+                rule(&temporary, Rights::FULL), // The run's private writable scratch, not its parent.
+                rule(agent, Rights::READ_FILE.union(Rights::EXECUTE)), // The shipped agent, not its build directory.
+                rule(document, Rights::READ_FILE), // The agent's startup configuration.
+                rule(&trace, Rights::READ_WRITE_FILE), // The parent has no grant.
+                rule(&scratch.path().join("root.der"), Rights::READ_FILE), // Trust the fake HTTPS provider.
+                rule(Path::new("/proc"), Rights::READ), // Process bookkeeping.
+                rule(Path::new("/usr"), Rights::READ_EXECUTE), // System programs and libraries.
+            ];
+            // Shell and dynamic loader paths, including on split-/usr machines.
+            for path in ["/bin", "/lib", "/lib64", "/usr/lib"] {
+                if Path::new(path).exists() {
+                    rules.push(rule(Path::new(path), Rights::READ_EXECUTE));
+                }
             }
-        };
-        let mut rules = vec![
-            rule(&workspace, Rights::FULL),                            // The shell's working tree.
-            rule(&temporary, Rights::FULL), // The run's private writable scratch, not its parent.
-            rule(agent, Rights::READ_FILE.union(Rights::EXECUTE)), // The shipped agent, not its build directory.
-            rule(document, Rights::READ_FILE), // The agent's startup configuration.
-            rule(&scratch.path().join("root.der"), Rights::READ_FILE), // Trust the fake HTTPS provider.
-            rule(Path::new("/proc"), Rights::READ), // Process bookkeeping.
-            rule(Path::new("/usr"), Rights::READ_EXECUTE), // System programs and libraries.
-        ];
-        // Shell and dynamic loader paths, including on split-/usr machines.
-        for path in ["/bin", "/lib", "/lib64", "/usr/lib"] {
-            if Path::new(path).exists() {
-                rules.push(rule(Path::new(path), Rights::READ_EXECUTE));
+            for device in ["/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom"] {
+                rules.push(rule(Path::new(device), Rights::READ_WRITE_FILE));
             }
-        }
-        for device in ["/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom"] {
-            rules.push(rule(Path::new(device), Rights::READ_WRITE_FILE));
-        }
-        Reach { abi: Reach::ABI, rules: rules.into_boxed_slice() }
-    });
+            Reach { abi: Reach::ABI, rules: rules.into_boxed_slice() }
+        });
+
+    check_reached_trace(&trace, PRIOR);
 
     for query in &queries {
         let mut contents = parts(query).map(|part| match part {
@@ -296,6 +305,19 @@ fn smith_agent_shell_is_denied_outside_its_reach_and_the_run_answers() {
     assert!(
         output.contains("cat: ") && output.contains("outside.txt") && output.contains(": Permission denied"),
         "cat was denied the outside file: {output}"
+    );
+}
+
+#[cfg(target_os = "linux")]
+fn check_reached_trace(trace: &std::path::Path, prior: &[u8]) {
+    let recorded = std::fs::read(trace).expect("read the settled trace");
+    let appended = recorded.strip_prefix(prior).expect("startup opens the trace without truncating it");
+    let first = appended.split(|byte| *byte == b'\n').next().expect("first appended event");
+    let event: serde_json::Value = serde_json::from_slice(first).expect("appended event record");
+    assert_eq!(
+        event.get("type").and_then(serde_json::Value::as_str),
+        Some("session.started"),
+        "the file-only grant admits the agent's startup trace"
     );
 }
 

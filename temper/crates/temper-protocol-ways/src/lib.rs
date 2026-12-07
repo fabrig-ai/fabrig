@@ -25,6 +25,7 @@ mod way_types;
 mod ways;
 
 pub use fault::Fault;
+pub use jig_domain_contract::ops::text::{CadenceFault, read_amount, read_cadence, read_deadline};
 pub use way_copy::{NoWayCopy, WayCopy, way_copy};
 pub use way_exits::{exit_kind, exits, lands_first};
 pub use way_gallery::{GalleryEntry, GalleryFile, GalleryKind, gallery, gallery_reference};
@@ -50,6 +51,7 @@ pub mod judgement {
     //! in the tree between parse phases, before the faults are reported.
     pub use crate::fault::{Report, grouped};
     pub use crate::way_checks::find;
+    pub use crate::way_grant::{GRANT_VALUES_LIMIT, GRANT_WAYS_LIMIT, read_role_grant};
     pub use crate::way_toml::{File, as_table, line, name_words, open_toml};
     pub use crate::ways::{offer_names, offers, way, way_path};
 

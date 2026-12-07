@@ -7,7 +7,10 @@ temper gives them to jig's core, which review never takes them, and what
 each run records of where its words came from. Revised 2026-11-30 from
 `../../draft/archive/temper-dir-settings.md`, 4.4
 (`../../draft/archive/temper-dir-settings.execution.md`, S2): a project's
-triager takes its words from the newest set at each wake (3). The mechanism is jig's
+triager takes its words from the newest set at each wake (3). Revised
+2026-12-07 from `../../draft/roles-as-code.md`, 3: every role from a
+file follows the newest set, and a project's role files give it its
+charters too. The mechanism is jig's
 (`jig/docs/design/domain/engine/project-charters.md`); a charter file's
 form and the check before it lands are `../../protocol/temper-dir.md`,
 3.3 and 8; the terminal's preview and copy are
@@ -18,7 +21,8 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
 - **Five sources** (2) make a run's words: smith's harness, the charter,
   the deployment's lines, the repository's guide and the task.
 - **A project's charters** (3) are its repository revision's charter
-  files, where that revision holds `.temper/ways.toml`. A task of the
+  files, where that revision holds `.temper/ways.toml` or a file of
+  `.temper/roles/`. A task of the
   deployment's charter NAME, in such a project, runs by the project's
   `NAME` where it has one, with its `settings` charter's settings and
   that charter's overlay over its words.
@@ -47,12 +51,14 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
 
 ## 3. Which tasks
 
-- **The switch is `ways.toml`:** a project's charters are the
-  `.temper/charters/NAME.md` files of its repository revision
+- **The switch is `ways.toml` or a role's file:** a project's charters
+  are the `.temper/charters/NAME.md` files of its repository revision
   (`../forge/temper-dir.md`, 3) where that revision's files hold
-  `.temper/ways.toml`. A revision holding `charters/` without
-  `ways.toml` gives none, so a project without `ways.toml` runs exactly
-  as before.
+  `.temper/ways.toml` or a file of `.temper/roles/`
+  (`../../protocol/role-file.md`), whose role binds to the project's
+  charter its file names (`../forge/role-files.md`, 4). A revision
+  holding `charters/` with neither gives none, so a project without
+  either runs exactly as before.
 - **Each file is the project's charter NAME,** run by the deployment's
   charter its front matter's `settings` names, or by the deployment's
   charter NAME where it names none (`../../protocol/temper-dir.md`,
@@ -62,22 +68,23 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
   (jig's `jig/docs/design/domain/engine/project-charters.md`, 4): a
   change's producer, a goal's agent, a chat, a standing role. Its
   charter is then the one `settings` names, for every figure and grant.
-- **The triager follows the newest set:** `.temper/charters/triager.md`
-  is the project's words for charter 14, the stock's triager, named
-  `triager`, in a charter file's form (`../../protocol/temper-dir.md`,
-  3.3), a charter of the project's set as any. A standing role is made
-  once and lives on, so where any other task keeps the set it was made
-  with for its life, each of the project's live standing tasks whose
-  charter binds by the name `triager` takes the project's newest set as
-  the core takes it (4): its words at each wake after are the newest
-  set's `triager`, or the deployment's where that set holds none, its
-  open session ending so that the next wake starts fresh with them
-  (jig's `jig/docs/design/domain/engine/project-charters.md`, 4,
-  *Following*). Its charter, and with it its models, tools, period,
-  budget and person, stay as it was made; the file's words alone move,
-  so the landing that changed them reaches the triager's next wake. No
-  other kind follows: a standing role of another charter keeps the set it
-  was made with (`../../draft/archive/temper-dir-settings.md`, 4.4).
+- **Every role from a file follows the newest set:** a role from a
+  file (`../forge/role-files.md`, 2) runs by the project's charter its
+  file names (`../../protocol/role-file.md`, 3), `triager` for a
+  triager, a charter of the project's set as any. A standing role is
+  made once and lives on, so where any other task keeps the set it was
+  made with for its life, each of the project's live standing tasks
+  whose charter binds by a name a role file of the revision names takes
+  the project's newest set as the core takes it (4): its words at each
+  wake after are the newest set's charter of that name, its open
+  session ending so that the next wake starts fresh with them (jig's
+  `jig/docs/design/domain/engine/project-charters.md`, 4,
+  *Following*). Its charter's settings, and with them its models and
+  tools, stay as its file's charter binds them; the file's words alone
+  move, so the landing that changed them reaches the role's next wake.
+  The rule names every role from a file, not the name `triager`
+  (`../../draft/roles-as-code.md`, 3); a standing role whose charter no
+  role file names keeps the set it was made with.
 - **A charter with no file** runs the deployment's charter, as today,
   for work of no way. A way's own agents never take the stock's text
   (`../../draft/ways-charters.md`, 1): the check before landing holds
@@ -92,7 +99,8 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
 - **When a revision moves:** in the decision the forge saves a
   `DotTemperRevision` whose `number` moved (`../forge/temper-dir.md`,
   3), the root gives the core the project's set at that `number`:
-  - where its `files` hold `.temper/ways.toml`, one charter for each
+  - where its `files` hold `.temper/ways.toml` or a file of
+    `.temper/roles/`, one charter for each
     `.temper/charters/NAME.md` among them, read by
     `../../protocol/temper-dir.md`, 3.3: its name, its `settings` or its
     own name, its instructions and its parts, each part's reasons as
@@ -104,12 +112,12 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
     its new tasks run as before; else nothing.
   - Its `source` is the home's name and the first 12 hex digits of the
     revision's commit: ``acme/shop at 1a2b3c4d5e6f``.
-  - Its followers, `triager` alone (3), named with every set the root
-    gives, the empty one included, so a triager left on a set that no
-    longer holds its file returns to the deployment's words.
+  - Its followers, the `charter` names the revision's role files name,
+    none twice (3; `../forge/role-files.md`, 7), named with every set
+    the root gives, the empty one included.
 - **At a start,** once the core and the forge have restored, the root
   gives the core each project's set where the project's revision holds
-  `ways.toml` and its `number` isn't the core's newest for the project,
+  `ways.toml` or a role's file and its `number` isn't the core's newest for the project,
   so a revision taken before this build gets its set at the first
   start.
 - **Under the stock** (`../forge/temper-dir-stock.md`, 3): where no

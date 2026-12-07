@@ -71,10 +71,17 @@ pub(crate) struct Signed {
 #[derive(Debug)]
 struct LaunchpadKeys {
     tab: Tab,
+    team: bool,
     closed_shown: bool,
     open_chats: u32,
     first: usize,
     page_rows: u32,
+}
+
+impl LaunchpadKeys {
+    const fn tabs(&self) -> &'static [Tab] {
+        Tab::drawn(self.team)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -232,6 +239,12 @@ impl View {
     #[must_use]
     pub fn tab(&self) -> Option<Tab> {
         Some(self.launchpad.as_ref()?.tab)
+    }
+
+    /// Whether `5` names no tab and is reserved instead of typing in the launchpad box.
+    #[must_use]
+    pub fn ignores_fifth_tab_key(&self) -> bool {
+        if let Some(keys) = &self.launchpad { self.list_entry && !keys.team } else { false }
     }
 
     /// The first selectable row of the open tab.
@@ -869,6 +882,7 @@ fn launchpad_keys(view: &mut View, signed: &Signed, root: &Domain) -> Option<Wor
     view.launchpad = match part.tab {
         Some(tab) => Some(LaunchpadKeys {
             tab,
+            team: part.team_count != 0,
             closed_shown: part.closed_shown,
             open_chats: u32::try_from(part.open_chats).expect("open chat count fits"),
             first: part.window_first(),
@@ -1192,7 +1206,7 @@ pub enum Arrow {
     EnterList,
     Tab,
     BackTab,
-    SelectTab(Tab),
+    SelectTab(u32),
     ClosedChats,
     Open,
     Web,
@@ -1221,14 +1235,20 @@ fn row_event(row: Row, web: Option<&[u8]>) -> Option<Event> {
     })
 }
 
-fn turn_tab(tab: Tab, forward: bool) -> Tab {
-    match (tab, forward) {
-        (Tab::Chats, true) | (Tab::Team, false) => Tab::Needs,
-        (Tab::Needs, true) | (Tab::Status, false) => Tab::Team,
-        (Tab::Team, true) | (Tab::Config, false) => Tab::Status,
-        (Tab::Status, true) | (Tab::Chats, false) => Tab::Config,
-        (Tab::Config, true) | (Tab::Needs, false) => Tab::Chats,
+fn turn_tab(keys: &LaunchpadKeys, forward: bool) -> Tab {
+    let tabs = keys.tabs();
+    let last = tabs.len().saturating_sub(1);
+    for (index, &tab) in tabs.iter().enumerate() {
+        if tab == keys.tab {
+            let next = if forward {
+                if index == last { 0 } else { index.saturating_add(1) }
+            } else {
+                index.checked_sub(1).unwrap_or(last)
+            };
+            return *tabs.get(next).expect("cycling stays in the drawn tabs");
+        }
     }
+    unreachable!("the open tab is drawn");
 }
 
 /// The event made by a launchpad or chat list key, or None for the key reader.
@@ -1274,7 +1294,7 @@ pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
     let keys = view.launchpad.as_ref()?;
     let last = view.rows.len().saturating_sub(1);
     if arrow == Arrow::Tab || arrow == Arrow::BackTab {
-        return Some(Event::Tab { tab: turn_tab(keys.tab, arrow == Arrow::Tab) });
+        return Some(Event::Tab { tab: turn_tab(keys, arrow == Arrow::Tab) });
     }
     let Some((index, true)) = view.picked else {
         let row = match arrow {
@@ -1306,7 +1326,10 @@ pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
         Arrow::End => last,
         Arrow::PageUp => index.saturating_sub(keys.page_rows),
         Arrow::PageDown => index.saturating_add(keys.page_rows).min(last),
-        Arrow::SelectTab(tab) => return Some(Event::Tab { tab }),
+        Arrow::SelectTab(number) => {
+            let index = usize::try_from(number.checked_sub(1)?).ok()?;
+            return Some(Event::Tab { tab: *keys.tabs().get(index)? });
+        }
         Arrow::ClosedChats => {
             return (keys.tab == Tab::Chats).then_some(Event::ClosedChats { shown: !keys.closed_shown });
         }

@@ -747,6 +747,7 @@ mod tests {
             home: skein_forge::api::Repository { forge: 1, repository: 1 },
             commit: None,
             files,
+            roles: Box::default(),
             observed: 0,
             refused: None,
         }

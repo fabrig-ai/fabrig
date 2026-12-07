@@ -110,6 +110,7 @@ fn decoded_batch_reserves_refusal_cells_before_any_payload() {
         session::llm::Decoded::Owned { .. }
         | session::llm::Decoded::Delegated { .. }
         | session::llm::Decoded::Builtin { .. }
+        | session::llm::Decoded::Refused { .. }
         | session::llm::Decoded::Historical => unreachable!("oversized payload is refused"),
     }
     match calls.get(1).expect("second call") {
@@ -117,6 +118,7 @@ fn decoded_batch_reserves_refusal_cells_before_any_payload() {
         session::llm::Decoded::Owned { .. }
         | session::llm::Decoded::Invalid { .. }
         | session::llm::Decoded::Builtin { .. }
+        | session::llm::Decoded::Refused { .. }
         | session::llm::Decoded::Historical => unreachable!("later payload-free wait fits"),
     }
 }

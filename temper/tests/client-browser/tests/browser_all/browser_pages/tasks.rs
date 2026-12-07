@@ -11,6 +11,7 @@ const INITIAL: u32 = reading::TASKS_INITIAL;
 const DESKTOP: Step = Step::Viewport { width: 1366, height: 745 };
 const PHONE_WIDTH: u32 = 390;
 const PHONE_HEIGHT: u32 = 600;
+const PHONE_PORT_HEIGHT: u32 = PHONE_HEIGHT * 3 / 5;
 const TRANSCRIPT: &[u8] = b"Transcript, as each turn commits";
 
 #[test]
@@ -91,8 +92,9 @@ fn phone() -> Vec<Step> {
     let mut steps =
         vec![Step::Viewport { width: PHONE_WIDTH, height: PHONE_HEIGHT }, Step::Back, address(LIST), see(row())];
     steps.extend(open(turn));
-    // A native press may bring the port into view. Measure page stability from then on.
-    steps.extend(focus_port());
+    // The top of the port can be behind the sticky rail after the browser scrolls.
+    // Press midway down its clock gutter, then measure page stability from there.
+    steps.extend(focus_port_at(PHONE_PORT_HEIGHT / 2));
     steps.push(mark(Find::exactly_named(Role::Region, TRANSCRIPT), "phone/column"));
     steps.extend(layout("phone"));
     steps.extend(picture("phone", turn));
@@ -121,8 +123,12 @@ fn open(turn: u32) -> [Step; 3] {
     [Step::Person(PersonStep::Press { find: row() }), address(DETAIL), see(reply(turn))]
 }
 fn focus_port() -> [Step; 2] {
+    // Start just below the 28 px fade on desktop.
+    focus_port_at(32)
+}
+fn focus_port_at(y: u32) -> [Step; 2] {
     // Click in the clock gutter, not on a disclosure or the Latest button.
-    [Step::PressAt { find: port(), at: Point { x: 4, y: 32 } }, Step::Focused(port())]
+    [Step::PressAt { find: port(), at: Point { x: 4, y } }, Step::Focused(port())]
 }
 fn scroll(key: Key, name: &str, turn: u32) -> [Step; 5] {
     let [port_box, head, words] = picture(name, turn);
@@ -200,7 +206,7 @@ fn check_earlier_and_follow(harness: &Harness) {
 fn check_phone(harness: &Harness) {
     let phone = Position::read(harness, "phone");
     let column = bounds(harness, "phone/column");
-    assert_eq!(phone.port.height, i64::from(PHONE_HEIGHT * 3 / 5), "phone port takes 60% of the screen");
+    assert_eq!(phone.port.height, i64::from(PHONE_PORT_HEIGHT), "phone port takes 60% of the screen");
     assert!(0 <= column.x && column.right() <= i64::from(PHONE_WIDTH), "Tasks column fits on the phone: {column:?}");
     assert!(column.x <= phone.port.x && phone.port.right() <= column.right(), "phone port fits in the Tasks column");
     phone.assert_head_above(harness);

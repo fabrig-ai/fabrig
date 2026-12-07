@@ -161,6 +161,8 @@ fn operation(op: &Op) -> Option<u64> {
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => None,
     }
 }

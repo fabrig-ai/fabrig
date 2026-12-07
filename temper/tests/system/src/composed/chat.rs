@@ -27,10 +27,14 @@ fn chat(turns: Vec<Turn>) -> World {
 }
 
 fn requested_chat(turns: Vec<Turn>, request: &[u8]) -> World {
+    chat_with_ways(turns, request, report_way)
+}
+
+fn chat_with_ways(turns: Vec<Turn>, request: &[u8], ways: fn(&mut World)) -> World {
     let script = Script { pace: None, cue: CUE.into(), turns: turns.into_boxed_slice() };
     let mut world =
         World::configured_limits(923, script.clone(), true, agreement::config, |limits| limits.fleet.slots = 1);
-    report_way(&mut world);
+    ways(&mut world);
     world.scripts.push_back(script);
     world.work_start.entry = Some(super::work_start::chat(request));
     world.party = parties::Party::new(
@@ -120,8 +124,43 @@ fn copy_edit(tool: &[u8], arguments: &[u8]) {
     assert_prompt(&world);
 }
 
+#[test]
+fn a_separate_land_offer_pins_the_edited_readme() {
+    use super::work_start as ways;
+    const LAND: &[u8] = b"land";
+    const README: &[u8] = b"README.md";
+    let mut turns = vec![
+        call(b"read", br#"{"path":"README.md"}"#),
+        call(b"edit", br#"{"path":"README.md","edits":[{"old":"The answer is 42.\n","new":"The answer is 42.\nTier walk: first.\n"}]}"#),
+        call(b"read", br#"{"path":"README.md"}"#),
+        call(b"deliver", br#"{"fields":{"title":"Add tier walk line","body":"Append the requested line.","way":"land"}}"#),
+    ];
+    turns.extend(text_script(b"Offer 1, way land, is ready.").turns);
+    let mut world = chat_with_ways(turns, REQUEST, |world| {
+        ways::project_ways(world, b"offer = ['land']\n", &[("land", ways::stock_way_text(LAND))]);
+        ways::project_chat_charter(world);
+    });
+    let main = world.forge.branch(b"org/repo", b"main").expect("main exists");
+    finish_chat(&mut world);
+    let copy = world.assignment().workspace.repositories[0].copy.as_ref().expect("the chat's checkout");
+    let head = world.forge.branch(b"org/repo", &copy.offer).expect("the chat's offer ref");
+    let prompt = world.agent().prompts().last().expect("prompt carrying the delivery result");
+    let replies = evidence(&prompt.messages);
+    assert!(replies.contains(&format!("pushed {} to branch ", commit_hex(head))));
+    assert!(replies.contains("; offer 1, way `land`;"), "{replies}");
+    assert_eq!(
+        world.forge.api(b"org/repo", 1, fake::Op::Read(fake::Read::File { commit: head, path: README.into() })),
+        Ok(fake::Answer::File(b"The answer is 42.\nTier walk: first.\n".as_slice().into()))
+    );
+    assert_eq!(world.forge.branch(b"org/repo", b"main"), Some(main));
+    assert_no_landing(&world);
+}
+
 fn main_commit(world: &World) -> String {
-    let head = world.forge.branch(b"org/repo", b"main").expect("main exists");
+    commit_hex(world.forge.branch(b"org/repo", b"main").expect("main exists"))
+}
+
+fn commit_hex(head: u64) -> String {
     let mut hex = String::new();
     for byte in skein_fake_forge_domain::object_bytes(head) {
         hex.push(char::from(b"0123456789abcdef"[usize::from(byte >> 4)]));

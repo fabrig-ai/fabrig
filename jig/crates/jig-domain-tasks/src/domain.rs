@@ -943,16 +943,16 @@ fn step_with_facts(
                     reply_to,
                     operations,
                     context: crate::CompoundContext { by, project, period, pool_budget, period_budget },
-                    conversation: None,
+                    closing: None,
                 },
                 out,
             );
         }
-        Event::CloseConversation { reply_to, task, operations, context } => {
+        Event::CloseForPerson { reply_to, task, operations, context } => {
             crate::compound::compound(
                 domain,
                 env,
-                crate::compound::Compound { reply_to, operations, context, conversation: Some(task) },
+                crate::compound::Compound { reply_to, operations, context, closing: Some(task) },
                 out,
             );
         }
@@ -1045,7 +1045,30 @@ fn step_with_facts(
             crate::control::measure(domain, env, reply_to, by, task, out);
         }
         Event::Amend { reply_to, by, operation, places, reads_project } => {
-            crate::control::amend(domain, env, reply_to, by, operation, &places, reads_project, out);
+            crate::control::amend(
+                domain,
+                env,
+                reply_to,
+                by,
+                operation,
+                &places,
+                reads_project,
+                crate::control::AmendmentOrigin::Ordinary,
+                out,
+            );
+        }
+        Event::AmendStanding { reply_to, by, operation, places, reads_project, binding } => {
+            crate::control::amend(
+                domain,
+                env,
+                reply_to,
+                by,
+                operation,
+                &places,
+                reads_project,
+                crate::control::AmendmentOrigin::Standing(binding),
+                out,
+            );
         }
         Event::Move { reply_to, operation, person, period, pool_budget, period_budget } => {
             let funding = crate::moving::Funding { person, period, pool_budget, period_budget };
@@ -1980,6 +2003,18 @@ pub(crate) fn save_cold(task: &Task, out: &mut Queue<Request>) {
     };
     if changed {
         out.push(Request::Save { record: task.record.live_cold() });
+    }
+}
+
+impl Domain {
+    /// Record the deployment's authorship of an admitted standing creation.
+    pub fn record_standing_made(&mut self, wall: Wall, number: u64, name: Option<Box<[u8]>>, out: &mut Queue<Request>) {
+        let project = record(self, number).expect("admitted standing creation").project;
+        crate::control::history(self, number, wall, Party::Deployment { project }, crate::Change::Made, &[], out);
+        let task = task_mut(self, number).expect("admitted standing creation");
+        task.record.name = name;
+        crate::changed::observe(task, wall);
+        out.push(Request::Save { record: Stored::Live(Box::new(task.record.clone())) });
     }
 }
 

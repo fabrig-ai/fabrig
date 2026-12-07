@@ -1487,6 +1487,7 @@ fn a_temper_revision_without_a_delivery_hook_hint_defaults_to_false() {
         method: true,
         delivery_hook: true,
         files: Box::default(),
+        roles: Box::default(),
         observed: 9,
         refused: None,
     };

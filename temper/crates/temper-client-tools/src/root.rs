@@ -842,7 +842,13 @@ impl jig::render::Parts for Parts {
         }
     }
     fn extra_watch(&self, reading: &runner::reads::Reading) -> Option<(u32, jig_client::Watchable)> {
-        crate::goal::next(reading)
+        match crate::goal::next(reading) {
+            Some(watch) => Some(watch),
+            None => crate::role::next(reading),
+        }
+    }
+    fn role_files(&self, reading: &runner::reads::Reading) -> Result<Option<jig::render::RoleFiles>, &'static [u8]> {
+        crate::role::files(reading)
     }
     fn print_read(
         &self,
@@ -928,17 +934,6 @@ impl jig::render::Parts for Parts {
     }
     fn phrasebook(&self, text: u32) -> skein_ui::phrases::Phrasebook {
         temper_client_domain_forge::words::phrasebook(text)
-    }
-    fn role_words(
-        &self,
-        text: jig_client::contract::Text,
-        ways: &[jig::call::Value],
-        may_set: &[jig::call::Value],
-        may_tighten: &[jig::call::Value],
-        hears: &[jig::call::Value],
-        words_limit: u32,
-    ) -> Result<(jig_client::contract::Text, Box<[u8]>), runner::acts::Failed> {
-        crate::role_grant::words(text, ways, may_set, may_tighten, hears, words_limit)
     }
     fn release_again_refusal(&self, task: &jig_client::contract::Task) -> Option<&'static [u8]> {
         if task.chip.executor

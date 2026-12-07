@@ -528,10 +528,11 @@ W5).
   off: an approval asks people on the forge.
 - **Its grant** names the ways it may start and the work's values it may
   set, each freely or only to tighten. It is lines of the role's own
-  spec's words (`../../protocol/way-file.md`, 7.2), written by whoever
-  starts it (`../../client/ctl/tools-acts.md`, 1), and changed only by an
-  amendment of that spec, which is a party's, its person's or a
-  maintainer's: nothing above the role is a task, so no run widens it.
+  spec's words (`../../protocol/way-file.md`, 7.2), laid down from its
+  role's file (`../../protocol/role-file.md`, 5), and changed only by a
+  landing of that file (`../forge/role-files.md`, 5): nothing above the
+  role is a task, so no run widens it, and no person's amendment does.
+  A role not from a file keeps the grant its words hold.
   A standing task whose requester is a task has no person and starts no
   way. A way's name authorizes its recipes as they resolve at each act, later
   revisions included: whatever lets a change land on the home
@@ -609,8 +610,8 @@ W5).
   or accept it proposed: a proposal is its accepter's to decide.
 - **A way brings no standing role:** a way's file names none
   (`../../protocol/way-file.md`, 3), and a start starts none
-  (`../../draft/ways.md`, 7.4). A project's roles are its own, started
-  with `role start` (`../agent/standing.md`, 6).
+  (`../../draft/ways.md`, 7.4). A project's roles are its own, the
+  files of its home's `.temper/roles/` (`../forge/role-files.md`).
 
 ## 11. Upgrades
 
@@ -643,8 +644,8 @@ W5).
   the lines as words alone. The `change` and `goal` tools' new members
   move the host tools' version, and the engine answers the version
   before by its adapters, a call of it naming none
-  (`../../protocol/wires.md`, 7). `role start` sends jig's create as
-  before, its words carrying the lines, and a proposal's batch keeps
+  (`../../protocol/wires.md`, 7). A role's create carries the lines in
+  its words, and a proposal's batch keeps
   its recipes in the store as jig's tasks family already holds them: no
   store layout and no client wire moves.
 - **Priority and deadline** add no stored member and no wire field: the

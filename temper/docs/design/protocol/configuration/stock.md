@@ -86,7 +86,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   and delivers through smith's own `deliver`, never delegating or
   effecting; charter 4, the reviewer's,
   names the read family alone, as
-  its row says (`stock-settings.md`, section 1); charter 9, the status agent’s, and charter 10, a trial’s, name none; charter 13, a standing role's, names charter 5's families and settings, so that it proposes changes to its own rules, and is declared the settings family's tools as a deployment's own charter naming it is; charter 11, Ask temper's, names asking and settings, and is
+  its row says (`stock-settings.md`, section 1); charter 9, the status agent’s, and charter 10, a trial’s, name none; charter 13, a standing role's, names charter 5's families, so that it starts changes of its own role's file and its charter's file, and not settings, so that it proposes none (`../../domain/agent/standing.md`, section 5); charter 11, Ask temper's, names asking and settings, and is
   declared its own tools alone (`../../domain/agent/tools.md`), so that no stock
   charter is declared the settings family's `settings` and the configuring
   form of `propose_settings`, which a charter of a deployment's own naming

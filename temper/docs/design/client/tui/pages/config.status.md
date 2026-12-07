@@ -1,6 +1,7 @@
 # config: status
 
-2026-12-05. Where the tree's code lags or departs from [config.md](config.md).
+2026-12-07. Where the tree's code lags or departs from [config.md](config.md).
+
 
 
 - **Design departs:** 1: the request's mock draws "❯" before the

@@ -11,6 +11,9 @@ use skein_lib::{Env, List, Queue};
 use smith_domain::{llm, run};
 use smith_protocol_llm::{self as protocol, ToDomain};
 
+const MIXED_DELIVERY: &[u8] =
+    b"Wait for the mutation result, verify the intended change, then retry deliver in a separate assistant message.";
+
 impl Backend {
     pub(super) fn resume(
         &mut self,
@@ -438,22 +441,36 @@ impl Backend {
         let Some(Complete { prompt, outcome, deliver, .. }) = self.current.request() else {
             unreachable!("active completion contract");
         };
+        // A native call is only observed by the domain. Its stand-in is not
+        // a terminal, and the program may owe its result until MCP answers.
+        let native_mutation = has_native_mutation(&completion.content);
         let mut decoded = 0_u64;
         for block in &mut completion.content {
             match block {
                 llm::Said::ToolCall { id, name, input, call, .. } => {
                     match call {
                         llm::Decoded::Builtin { .. } => {}
-                        llm::Decoded::Owned { .. } | llm::Decoded::Served { .. } | llm::Decoded::Invalid { .. } => {
-                            *call = decode_call(
-                                id,
-                                name,
-                                input,
-                                prompt,
-                                outcome,
-                                deliver.as_ref(),
-                                &self.settings.translation,
-                            );
+                        llm::Decoded::Owned { .. }
+                        | llm::Decoded::Served { .. }
+                        | llm::Decoded::Invalid { .. }
+                        | llm::Decoded::Refused { .. } => {
+                            *call = if native_mutation
+                                && name.as_ref() == b"deliver"
+                                && deliver.is_some()
+                                && prompt.served.contains(&llm::Served::Deliver)
+                            {
+                                llm::Decoded::Refused { text: MIXED_DELIVERY.into() }
+                            } else {
+                                decode_call(
+                                    id,
+                                    name,
+                                    input,
+                                    prompt,
+                                    outcome,
+                                    deliver.as_ref(),
+                                    &self.settings.translation,
+                                )
+                            };
                         }
                     }
                     decoded = match call.owned_bytes() {
@@ -590,6 +607,28 @@ impl Backend {
     }
 }
 
+fn has_native_mutation(content: &[llm::Said]) -> bool {
+    use super::policy::Builtin;
+    for block in content {
+        match block {
+            llm::Said::ToolCall {
+                name,
+                call: llm::Decoded::Builtin { effect: smith_domain::tools::Effect::Write },
+                ..
+            } => {
+                if Builtin::named(name).is_some() {
+                    return true;
+                }
+            }
+            llm::Said::ToolCall { .. }
+            | llm::Said::Text { .. }
+            | llm::Said::Refusal { .. }
+            | llm::Said::Opaque { .. } => {}
+        }
+    }
+    false
+}
+
 fn completion_room(completion: &llm::Completion, maximum: u64) -> Result<(), Rejection> {
     let mut held = 0_u64;
     for block in &completion.content {
@@ -601,8 +640,18 @@ fn completion_room(completion: &llm::Completion, maximum: u64) -> Result<(), Rej
                         .unwrap_or(u64::MAX),
                     None => u64::MAX,
                 };
+                // The session keeps a second copy of this adapter-written text
+                // in the result. It did not come from the provider's raw budget.
+                let result = match call {
+                    llm::Decoded::Refused { text } => skein_lib::len_u64(text.len()),
+                    llm::Decoded::Builtin { .. }
+                    | llm::Decoded::Owned { .. }
+                    | llm::Decoded::Served { .. }
+                    | llm::Decoded::Invalid { .. } => 0,
+                };
                 skein_lib::len_u64(id.len().saturating_add(name.len()).saturating_add(input.len()))
                     .saturating_add(extra)
+                    .saturating_add(result)
             }
             llm::Said::Text { text: bytes, .. } | llm::Said::Refusal { text: bytes, .. } => {
                 skein_lib::len_u64(bytes.len())
@@ -655,7 +704,8 @@ fn register_blocks(ledger: &mut List<calls::Call>, blocks: &[llm::Said], message
                                 llm::Decoded::Builtin { .. } => true,
                                 llm::Decoded::Owned { .. }
                                 | llm::Decoded::Served { .. }
-                                | llm::Decoded::Invalid { .. } => false,
+                                | llm::Decoded::Invalid { .. }
+                                | llm::Decoded::Refused { .. } => false,
                             },
                             owner: None,
                         })
@@ -748,7 +798,8 @@ fn decode(
         llm::Decoded::Served { .. }
         | llm::Decoded::Owned { .. }
         | llm::Decoded::Builtin { .. }
-        | llm::Decoded::Invalid { .. } => decoded,
+        | llm::Decoded::Invalid { .. }
+        | llm::Decoded::Refused { .. } => decoded,
     }
 }
 

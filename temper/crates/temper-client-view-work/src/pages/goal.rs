@@ -89,7 +89,7 @@ pub(crate) fn main(
                             needs::Need::Approval(row) => {
                                 super::approval::band(b, row, super::approval::viewer(root), words, bindings, sign_in);
                             }
-                            needs::Need::Follow { .. } | needs::Need::Stock(_) => {}
+                            needs::Need::Follow { .. } | needs::Need::Stock(_) | needs::Need::RoleFile(_) => {}
                         }
                     }
                     b.open(Role::Slot);
@@ -132,7 +132,7 @@ pub(crate) fn open_bands(root: &Domain, shell: Shell) -> Box<[needs::Need<'_>]> 
                         bands.push(*need).expect("approval rows fit");
                     }
                 }
-                needs::Need::Follow { .. } | needs::Need::Stock(_) => {}
+                needs::Need::Follow { .. } | needs::Need::Stock(_) | needs::Need::RoleFile(_) => {}
             }
         }
     }

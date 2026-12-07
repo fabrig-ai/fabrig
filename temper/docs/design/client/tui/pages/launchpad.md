@@ -54,7 +54,9 @@ its Chats tab open, the box holding the focus:
   row the header keeps under it (`header.md`), on every tab, which
   stays in view whatever the open tab holds (`../theme.md`, *Its regions*):
   the tabs' names in this order, "Chats", "Needs you", "Team", "Status",
-  "Config" (the user's request of 2026-12-05, `config.md`),
+  "Config" (the user's request of 2026-12-05, `config.md`), Team only
+  while it is drawn (7, *Team*): "Chats", "Needs you", "Status",
+  "Config" otherwise,
   three spaces between two, each but Status and Config with its count after a
   space: Chats' its open chats (4), Needs you's the quiet line's count
   of the project, "3" or "3+" (`rail::count`, 5), Team's its rows
@@ -563,8 +565,11 @@ no bare letter starts the walk. On a chat a chat's question is its own.
   there is no one to ask. In front of a box the welcome stands in its
   place (`../box.md`).
 - **Team** (`../../../draft/surfaces.md`, 11.1: "each role, its area
-  and its Now in a line"), the third tab: a row each, in the window
-  (1):
+  and its Now in a line"), the third tab, drawn while the roles' watch
+  lists a role of the project or the person holds an area of it, and
+  nowhere otherwise, so that a project with no role shows none of a
+  role's parts (`../../../draft/roles-as-code.md`, 5): a row each, in
+  the window (1):
   - *its rows,* the project's live standing roles in Team's order
     (`team::shown_at`'s `roles`, `../../pages/team.md`, 1, *Standing
     roles*), all of them, then, while the person holds an area of the
@@ -583,10 +588,11 @@ no bare letter starts the walk. On a chat a chat's question is its own.
     `shared::person_line`, `../../pages/team.md`, 1, *A person's line*);
     none while unread.
 
-  The row's words are cut at a word with "…" at the row's end. With no
-  row, once the roles' watch has answered, the line "No role works in
-  PROJECT yet." in the rows' place. Enter on a role's row talks with
-  it (`keys.md`, 3).
+  The row's words are cut at a word with "…" at the row's end. Enter on
+  a role's row talks with it (`keys.md`, 3). Until the roles' watch has
+  answered, and once it lists no role while the person holds no area,
+  the tab isn't drawn; the open tab, Team, then becomes Status.
+  Nothing in it acts on a role: a role is its file's.
 - **The list** (the user's word of 2026-11-27: the launchpad's rows are
   a list above the box): the open tab's rows, Chats' (its open chats,
   then its closed ones while shown), Needs you's, Team's (a role's row:

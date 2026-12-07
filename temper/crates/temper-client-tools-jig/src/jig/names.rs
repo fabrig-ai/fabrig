@@ -71,15 +71,6 @@ pub fn template<'a>(me: &'a c::Me, project: u32, selector: &Value) -> Option<(&'
     None
 }
 
-pub(crate) fn charter(me: &c::Me, name: &[u8]) -> Option<u32> {
-    for charter in &me.charters {
-        if charter.name.as_ref() == name {
-            return Some(charter.number);
-        }
-    }
-    None
-}
-
 pub(crate) fn resolved(call: &mut Call, argument: usize, number: u32) {
     *call.values.get_mut(argument).expect("setting reference argument") =
         Some(Values::One(Value::Number(u64::from(number))));

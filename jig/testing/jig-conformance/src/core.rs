@@ -762,7 +762,7 @@ impl Observer {
         named: Vec<NamedRevision>,
         store: impl FnOnce() -> Store<'a>,
     ) -> Result<(), String> {
-        self.intents.submitted(commit.as_ref().map(|commit| commit.number), named);
+        self.intents.submitted(commit.as_ref(), named);
         if let Some(pending) = commit {
             self.projection.submitted(&pending);
             for (person, _, seen) in self.requests.values_mut() {

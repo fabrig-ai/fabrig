@@ -29,7 +29,7 @@ row:
 
 - **Its name,** "Config", the TUI's own word, the tab row's last, with
   no count (`launchpad.md`, 1, *The tab row*). `5` opens it as `1` to
-  `4` open the others, and Tab after Status reaches it, Chats coming
+  `4` open the others, `4` while Team isn't drawn, and Tab after Status reaches it, Chats coming
   after it (`keys.md`, 2).
 - **Its rows,** one per preference, in this order, each an item of the
   tab's list as every tab's rows are (`launchpad.md`, 1, *Their rows*),

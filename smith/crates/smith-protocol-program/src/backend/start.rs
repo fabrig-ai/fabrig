@@ -85,7 +85,8 @@ impl Backend {
             self.prepare_invocation(env, up, below);
             return;
         }
-        let root = match self.settings.workspace.or(self.settings.directory) {
+        // The programs root still anchors the source, but may be path-only.
+        let root = match self.working_root() {
             Some(root) if self.settings.directory.is_some() => root,
             Some(_) | None => {
                 self.fail(env, llm::Failure::SignedOut, b"smith: the program source is not signed in", up, below);
@@ -112,7 +113,7 @@ impl Backend {
         let mut requests = Queue::uncapped();
         let check = Command::new(
             self.token(Owner::Status),
-            Launch { program, arguments, environment, root: root.descriptor, directory: Box::default(), reach: None },
+            Launch { program, arguments, environment, root, directory: Box::default(), reach: None },
             env.now.saturating_add(self.settings.startup),
             self.settings.receiving.max_failure_bytes,
             &mut requests,
@@ -285,6 +286,21 @@ impl Backend {
         }
     }
 
+    fn working_root(&self) -> Option<kernel::Fd> {
+        let private = match &self.settings.run_files {
+            super::RunFiles::Programs => match self.settings.directory {
+                Some(root) => Some(root.descriptor),
+                None => None,
+            },
+            super::RunFiles::Host { root, .. } => Some(*root),
+            super::RunFiles::Unavailable => return None,
+        };
+        match self.settings.workspace {
+            Some(workspace) => Some(workspace.descriptor),
+            None => private,
+        }
+    }
+
     pub(super) fn launch_spec(&mut self) -> Option<kernel::Spawn> {
         let prompt = &self.current.request()?.prompt;
         let outcome = &self.current.request()?.outcome;
@@ -302,15 +318,11 @@ impl Backend {
         } else {
             Box::default()
         };
-        let (root, directory) = if let Some(workspace) = self.settings.workspace {
-            (workspace.descriptor, Box::default())
+        let root = self.working_root()?;
+        let directory = if self.settings.workspace.is_some() {
+            Box::default()
         } else {
-            let root = match &self.settings.run_files {
-                super::RunFiles::Programs => self.settings.directory?.descriptor,
-                super::RunFiles::Host { root, .. } => *root,
-                super::RunFiles::Unavailable => return None,
-            };
-            (root, skein_lib::bytes::concat(&[&self.run_relative(), b"/work"]))
+            skein_lib::bytes::concat(&[&self.run_relative(), b"/work"])
         };
         let configuration = configuration_directory(&self.settings.program, &self.grant.as_ref()?.source).ok()?;
         let instructions = self.run_path(b"instructions.md");

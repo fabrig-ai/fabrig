@@ -82,17 +82,37 @@ fn client_value(value: &settings::Value) -> c::SettingValue {
         .expect("fixture's whole client value")
 }
 
+fn setting_document(setting: c::Setting, value: c::SettingValue) -> c::ReadValue {
+    c::ReadValue::Setting(Box::new(c::SettingDocument {
+        project: None,
+        overlay: None,
+        setting,
+        revision: 1,
+        value: Some(value),
+        application: None,
+        proposed: None,
+    }))
+}
+
+fn shown_json_value(shown: &[u8]) -> &str {
+    use serde_json::value::RawValue;
+    use std::collections::BTreeMap;
+
+    let fields: BTreeMap<&str, &RawValue> = serde_json::from_slice(shown).expect("setting JSON envelope");
+    fields.get("value").copied().expect("setting value member").get()
+}
+
 fn value_json(setting: c::Setting, value: c::SettingValue) -> String {
+    let shown = temper_client_tools::jig::render::settings_json(
+        &setting_document(setting, value),
+        &temper_client_tools::limits::tools(),
+    );
+    shown_json_value(&shown).to_owned()
+}
+
+fn value_text(setting: c::Setting, value: c::SettingValue) -> String {
     let text = temper_client_tools::jig::render::settings_text(
-        &c::ReadValue::Setting(Box::new(c::SettingDocument {
-            project: None,
-            overlay: None,
-            setting,
-            revision: 1,
-            value: Some(value),
-            application: None,
-            proposed: None,
-        })),
+        &setting_document(setting, value),
         None,
         &temper_client_tools::limits::tools(),
     );
@@ -292,11 +312,7 @@ fn show_value(world: &mut ClientWorld, agent: ClientId, kind: &SettingWalk) -> (
     words.extend_from_slice(kind.show);
     words.push(b"--json");
     let shown = call(world, agent, &words);
-    let value = shown.trim_end().split_once(",\"value\":").expect("setting value").1;
-    let value = match value.split_once(",\"application\":") {
-        Some((value, _)) => value,
-        None => value.strip_suffix('}').expect("setting envelope"),
-    };
+    let value = shown_json_value(shown.as_bytes());
     let file = format!(r#"{{"items":[{{"setting":{},"set":{value}}}]}}"#, kind.selector);
     let decoded =
         temper_client_tools::jig::settings_file::decode(file.as_bytes(), &temper_client_tools::limits::tools())
@@ -400,9 +416,9 @@ fn ctl_accept(world: &mut ClientWorld, agent: ClientId, proposal: &str, key: &[u
     );
 }
 
-fn walk_value_json(setting: c::Setting, value: &c::SettingValue) -> String {
-    // The text read puts the whole JSON on one line, before details such as template cadence.
-    value_json(setting, value.clone()).lines().next().expect("whole setting JSON").to_owned()
+fn review_value_text(setting: c::Setting, value: &c::SettingValue) -> String {
+    // A proposal review shows the value without detail lines such as template cadence.
+    value_text(setting, value.clone()).lines().next().expect("first value line").to_owned()
 }
 
 #[test]
@@ -415,14 +431,14 @@ fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
     let mut items = Vec::new();
     for (kind, (setting, value)) in KINDS.iter().zip(&mut changed) {
         change_one_member(*setting, value);
-        items.push(format!(r#"{{"setting":{},"set":{}}}"#, kind.selector, walk_value_json(*setting, value)));
+        items.push(format!(r#"{{"setting":{},"set":{}}}"#, kind.selector, value_json(*setting, value.clone())));
     }
     let file = format!(r#"{{"items":[{}]}}"#, items.join(","));
     let proposal = submit_file(&mut world, agent, &file, SCOPED_OWNERS);
     let review = call(&mut world, agent, &[b"proposal", b"show", proposal.as_bytes()]);
     for ((kind, (setting, original)), (_, changed)) in KINDS.iter().zip(&originals).zip(&changed) {
-        let now = format!("{} · set · now {}", kind.name, walk_value_json(*setting, original));
-        let would_be = format!(" · would be {}", walk_value_json(*setting, changed));
+        let now = format!("{} · set · now {}", kind.name, review_value_text(*setting, original));
+        let would_be = format!(" · would be {}", review_value_text(*setting, changed));
         assert!(
             review.lines().any(|shown| shown.trim_start().starts_with(&now) && shown.ends_with(&would_be)),
             "missing {now} ... {would_be}\n{review}"
@@ -439,7 +455,7 @@ fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
         let mut words = vec![b"settings".as_slice(), b"show"];
         words.extend_from_slice(kind.show);
         let shown = call(&mut world, agent, &words);
-        assert!(shown.contains(&value_json(*setting, changed.clone())), "{shown}");
+        assert!(shown.contains(&value_text(*setting, changed.clone())), "{shown}");
         assert_eq!(show_value(&mut world, agent, kind), (*setting, changed.clone()), "{}", kind.name);
         let line = revision
             .lines()
@@ -447,7 +463,7 @@ fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
             .unwrap_or_else(|| panic!("missing {}\n{revision}", kind.name));
         // temper/docs/design/client/ctl/tools-reads.md, 1: a set value is printed whole before what it replaced.
         let mut lines = revision.lines().skip(line + 1);
-        for expected in value_json(*setting, changed.clone()).lines() {
+        for expected in value_text(*setting, changed.clone()).lines() {
             assert_eq!(lines.next().expect("set value"), expected, "{revision}");
         }
         assert!(lines.next().expect("replaced line").trim_start().starts_with("was: "), "{revision}");
@@ -469,7 +485,7 @@ fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
         let proposed = if matches!(setting, c::Setting::Application { .. }) {
             "would be default".to_owned()
         } else {
-            format!("would be {}", walk_value_json(*setting, original))
+            format!("would be {}", review_value_text(*setting, original))
         };
         assert!(
             review.lines().any(|line| line.trim_start().starts_with(kind.name) && line.ends_with(&proposed)),
@@ -873,8 +889,7 @@ fn settings_show_prints_charter_words() {
 #[test]
 fn a_change_relays_questions_without_a_project_setting() {
     let mut world = super::settings::world();
-    let agent = fixtures::agent(&mut world);
-    let route = super::settings::start_change(&mut world, agent);
+    let route = super::settings::start_change(&mut world);
     assert_eq!(route, temper_engine_domain_forge_change::Route::Up);
 }
 

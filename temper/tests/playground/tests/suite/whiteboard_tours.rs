@@ -114,12 +114,18 @@ fn timeline_until(page: &mut Page<()>, tour: &Tour, number: usize, style: skein_
             area.iter().position(|row| row.role == Role::Item && row.states.as_slice().contains(&State::Current));
         let Some(at) = current else { return Ok(None) };
         let item = &area[at..at + skein_lib::usize_of(area[at].size)];
-        Ok((item[0].styles.as_slice().contains(&style)
+        let shown = item[0].styles.as_slice().contains(&style)
             && item.iter().any(|row| {
                 row.role == (Role::Heading { level: 3 })
                     && row.name.as_deref() == Some(tour.steps[number - 1].as_bytes())
-            }))
-        .then_some(()))
+            });
+        if shown && style == look::PLAYGROUND_YOURS {
+            assert!(
+                item.get(1).is_some_and(|node| node.styles.as_slice().contains(&look::PLAYGROUND_NODE)),
+                "the current person's move has its ringed marker"
+            );
+        }
+        Ok(shown.then_some(()))
     })
     .unwrap_or_else(|why| {
         panic!("{}: {} ({count}) at {} ns: {why:?}", tour.title, tour.steps[number - 1], page.now().as_nanos())
@@ -200,7 +206,7 @@ fn start(page: &mut Page<()>, tour: &Tour) -> u64 {
 }
 
 #[expect(clippy::disallowed_types, reason = "report native monotonic time separately from the world clock")]
-fn timed(page: &mut Page<()>, tour: &Tour, walk: impl FnOnce(&mut Page<()>, u64)) {
+fn timed(page: &mut Page<()>, tour: &Tour, walk: impl FnOnce(&mut Page<()>, u64)) -> u64 {
     let native = std::time::Instant::now();
     let simulated = page.now();
     let work = start(page, tour);
@@ -211,6 +217,7 @@ fn timed(page: &mut Page<()>, tour: &Tour, walk: impl FnOnce(&mut Page<()>, u64)
         page.now().saturating_since(simulated).as_nanos(),
         native.elapsed()
     );
+    work
 }
 
 pub fn pair(page: &mut Page<()>) {
@@ -241,9 +248,9 @@ fn running(domain: &Domain, id: u64) -> bool {
     tasks.task(id).is_some_and(|row| matches!(row.phase, Phase::Active(Active::Running { .. })))
 }
 
-pub fn milestone(page: &mut Page<()>) {
+pub fn milestone(page: &mut Page<()>) -> u64 {
     let deadline = page.now().saturating_add(COMMENTS_WALK);
-    timed(page, &COMMENTS, |page, milestone| comments(page, milestone, deadline));
+    timed(page, &COMMENTS, |page, milestone| comments(page, milestone, deadline))
 }
 
 fn expand_milestone(page: &mut Page<()>, milestone: u64) {
@@ -359,20 +366,20 @@ fn answer_comments(page: &mut Page<()>, chat: u64, resolve: u64) {
         panic!("one comments question")
     };
     assert_eq!((credit.number, credit.asked), (question, Party::Task(chat)));
-    match object {
-        ObjectKey::Question { task, message } => {
-            assert_eq!((task, message, credit.answerer), (chat, question, Party::Person(OWNER)));
-        }
-        ObjectKey::PersonTask(card) => {
-            let judgment = domain.forge().chat_card(chat, card).expect("the chat's ordinary Needs you card");
-            assert_eq!((judgment.asker, judgment.question), (resolve, question));
-            let card = tasks.task(card).expect("the person's task");
-            assert_eq!(card.requester, Party::Task(chat));
-            let ExecutorPart::Person(person) = &card.part else { panic!("a person's Needs you card") };
-            assert_eq!(person.address, PersonAddress::Person(OWNER));
-        }
-        other => panic!("not the comments question: {other:?}"),
-    }
+    let cards = domain.forge().chat_cards(chat);
+    let judgment = cards
+        .iter()
+        .find(|row| (row.asker, row.question) == (resolve, question))
+        .expect("the chat's person task for the tour question");
+    assert_eq!(object, ObjectKey::PersonTask(judgment.card));
+    let nodes = page.tree().nodes();
+    let at = nodes.iter().position(|row| row.styles.as_slice().contains(&look::NEED_BOX)).expect("Needs you detail");
+    let detail = &nodes[at..at + skein_lib::usize_of(nodes[at].size)];
+    assert!(detail.iter().any(|row| row.id == choice), "the focused card contains that person task's choice");
+    let card = tasks.task(judgment.card).expect("the person's task");
+    assert_eq!(card.requester, Party::Task(chat));
+    let ExecutorPart::Person(person) = &card.part else { panic!("a person's Needs you card") };
+    assert_eq!(person.address, PersonAddress::Person(OWNER));
     page.act(choice, Act::Press).expect("answer the comments question from Needs you");
 }
 
@@ -455,15 +462,20 @@ pub fn read_fresh_panel(page: &mut Page<()>) {
     find(page, &within(Find::exactly_named(Role::Button, SEND), Role::Region, PAIR.title.as_bytes()));
 }
 
-pub fn read_complete(page: &mut Page<()>, arrival: &Arrived) {
+pub fn read_complete(page: &mut Page<()>, arrival: &Arrived, milestone: u64) {
     assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::List, b"Next")), Found::Absent);
     open_arrival_card(page, arrival.project, arrival.card);
     see(page, QUESTION);
     assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::Button, RESOLVE)), Found::Absent);
     go(page, Address::Home { project: PROJECT });
-    let landed = Target::ExactRole { role: Role::Region, name: b"Landed, last 24 h".as_slice().into() };
-    page.wait(&Find::text(COMMENTS.offer).within(Box::new([landed])), None, BOUND)
-        .expect("Home's Dashboard shows the completed milestone");
+    let landed = Target::Role { role: Role::Region, name: "Landed, last 24 h · ".as_bytes().into() };
+    let link = find(page, &Find::exactly_named(Role::Link, COMMENTS.offer).within(Box::new([landed])));
+    assert!(
+        matches!(page.host().event_of(link, Act::Press), Some(Event::Act {
+            action: Action::Pages(pages::Act::Go { address: Address::Work { task } }),
+        }) if task == milestone),
+        "Home's Dashboard links its landed row to the completed milestone"
+    );
     let mut face = TreeFace::new(page.tree());
     for point in [BRIEF, COMMENTS_BRIEF] {
         assert_eq!(face.find(&Find::text(point)), Found::Absent);

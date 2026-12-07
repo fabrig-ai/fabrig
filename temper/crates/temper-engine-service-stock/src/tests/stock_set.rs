@@ -120,6 +120,24 @@ fn the_stock_chat_charter_says_where_offers_are_seen_and_how_to_name_them() {
 }
 
 #[test]
+fn the_stock_chat_waits_for_verified_edits_before_delivering() {
+    let engine = engine(&generated());
+    let chat = engine.charters.iter().find(|charter| charter.number == 17).expect("stock chat");
+    let instructions = core::str::from_utf8(&chat.policy.instructions).expect("chat charter is text");
+    let paragraph = instructions.split("\n\n").find(|part| part.starts_with("Use the `Exits`"));
+    assert_eq!(
+        paragraph.map(|part| part.split_whitespace().collect::<Box<[_]>>().join(" ")).as_deref(),
+        Some(concat!(
+            "Use the `Exits` in your brief. For a plain exit, such as landing a finished small change, ",
+            "you may offer without asking first. Otherwise, suggest the exit and wait for your person to agree. ",
+            "Before offering, wait for the edits and checks the offer depends on to succeed, and verify the intended ",
+            "change. Then call `deliver` with a title and description in a separate assistant message, never in the same ",
+            "message as a workspace mutation."
+        ))
+    );
+}
+
+#[test]
 fn the_stock_chat_charter_answers_its_works_questions() {
     let instructions = include_str!("../../charters/chat.md");
     let paragraph = instructions
