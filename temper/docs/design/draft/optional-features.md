@@ -35,8 +35,9 @@ variable (possibly with a backdoor for just tests …)".
 - **The playground** (6) lays its project with the switch on, so its
   laid brief still shows.
 - **The two pages** (7) are hidden by a switch the client's root holds,
-  off in every build. Tests turn it on with one method, and a boundary
-  test checks who calls it.
+  off in every build. Tests and the gallery turn it on with one method,
+  and a boundary test checks who calls it. The engine's side of both
+  stays as it is.
 - **No upgrade code** (8). The store takes the new kind through a plan
   derived from its schema texts. Every project on dev.fabrig.ai starts
   with its switch off, and the user turns it on where they want it.
@@ -65,8 +66,10 @@ A temper settings kind (`../protocol/configuration/settings-kinds.md`,
   file and in a run's `settings`, `see` and `propose_settings`. Its value
   is `{"on": true}`. Any party with a role in the project can read it.
   So `temper ctl settings` can set it, and Ask temper can propose it as
-  it proposes any setting. Its proposal card names it in words, "The
-  status agent on PROJECT: on", not by its number.
+  it proposes any setting (the user, 2026-12-07). A proposal card in the
+  web is the generic card for any setting, not a control of its own. It
+  names the setting in words, "The status agent on PROJECT: on", not by
+  its number.
 - **Its schema:** the store's `SettingValue` gains
   `status_agent: StatusAgent`, its last arm, and both the store's and
   the client wire's schemas gain `record StatusAgent { on: bool }`, as
@@ -233,9 +236,18 @@ client's code:
   `temper-box open`'s, runs with both pages hidden. No configuration,
   setting or address turns it on. Each page follows its own flag.
 - **The backdoor:** one method, `Domain::release_for_tests(Unreleased)`,
-  sets it. Only test crates and `#[cfg(test)]` modules call it (and the
-  gallery tool, 11). A test in the repository's boundary tests
-  (`tests/boundary/`) lists its call sites and fails on any other.
+  sets it. Only test crates, `#[cfg(test)]` modules and the gallery tool
+  call it. A test in the repository's boundary tests (`tests/boundary/`)
+  lists its call sites and fails on any other.
+- **The gallery** (`../client/web/gallery.md`), a tool that ships in no
+  build, calls the backdoor in the two pages' own samples alone,
+  turning on just that page's flag before each Remembered or Told
+  sample starts, by day and by night. Their worlds are shared with
+  other samples, so the flag belongs to the sample, not to the world.
+  This keeps their look reviewable while they are hidden (the user,
+  2026-12-07). Every other sample, `rail-person-menu` among them, draws
+  the person's menu and the phone's row with both pages hidden, as
+  every build does.
 - **While a page is hidden:**
   - the person's menu (`../client/view-navigation.md`, 1) leaves out its
     item;
@@ -249,9 +261,14 @@ client's code:
     name (`../client/web/addresses.md`, 1);
   - the page's code and design stay as they are, to be drawn again when
     the switch turns on.
-- **The engine is unchanged** (11, first question). Ask temper keeps its
-  `remember` tool, and the forge keeps `AddDevice`, `RemoveDevice` and
-  its pushes. With no page, no new device can be added.
+- **The engine is unchanged:** the client's switch alone, for now (the
+  user, 2026-12-07). Ask temper keeps its `remember` tool and its words,
+  which still say the person can see and edit what it keeps, and the
+  forge keeps `AddDevice`, `RemoveDevice` and its pushes to devices
+  already added. The engine still accepts an eligible `AddDevice`
+  (`../domain/forge/being-told.md`, 1), but no shipped client sends one
+  while Told is hidden. Neither is used on dev.fabrig.ai. Releasing the
+  pages brings the two together again.
 
 ## 8. Upgrading
 
@@ -314,9 +331,11 @@ No code.
    way in, with no read or watch of the page's; with it on, the existing
    tests of both pages (`temper/tests/client`'s `remembered_page.rs`
    among them) pass as they are. The boundary test checks the
-   backdoor's call sites. The browser tier's `browser_sign_in.rs` checks
-   the open menu without either item: it is written and compiled, and
-   runs after landing.
+   backdoor's call sites. The gallery's `rail-person-menu` test, which
+   asks for both links today, checks that both are absent, and the two
+   pages' samples still draw with their own flag on. The browser tier's
+   `browser_sign_in.rs` checks the open menu without either item: it is
+   written and compiled, and runs after landing.
 
 ## 10. What doesn't change
 
@@ -328,21 +347,4 @@ Theme and Your dial rows.
 
 ## 11. Open questions
 
-- **The engine's side of the two hidden pages.** Ask temper's words
-  still say it can remember lines the person "can see and edit", and
-  the forge still pushes to devices added before. Recommendation: the
-  client's switch alone for now, as the user's word of 2026-12-07 has
-  it ("the relevant web UI elements will be hidden"), since neither is
-  used on dev.fabrig.ai. The alternative is to also leave `remember` out
-  of charter 11's tools and words, and refuse `AddDevice` and send no
-  push, behind an engine switch with its own test backdoor.
-- **The gallery and the backdoor.** The gallery is a tool, not a test
-  (`../client/web/gallery.md`), and it draws both pages' states.
-  Recommendation: let the gallery tool call the backdoor in those two
-  pages' worlds alone, so that their look stays reviewable while
-  hidden, and draw the person's menu with both hidden everywhere else.
-  The alternative is to drop their states until the pages are released.
-- **Ask temper proposing the switch.** As a setting, it can be proposed
-  in a chat, which shows a proposal card in the web. Recommendation:
-  allow it, as for every setting. The web still draws no control of its
-  own for it.
+None: the user settled each on 2026-12-07.

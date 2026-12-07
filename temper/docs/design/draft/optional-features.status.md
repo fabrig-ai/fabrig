@@ -24,9 +24,10 @@
   no status agent setting.
 - **Design lags:** 7: `../client/view-navigation.md`, 1, and
   `../client/pages/settings.md`, 1, *Sign out*, draw both pages' items;
-  `../client/root.md`, 1.1, holds no `Unreleased`, and 1.3 routes
-  `Remembered` and `Told` as any page;
+  `../client/root.md`, 1.1, holds no `Unreleased`, 1.3 routes
+  `Remembered` and `Told` as any page, and 1.4 lists `devices` among
+  the session's watches from its start, where the code watches it on
+  Told alone and the draft opens it nowhere while Told is hidden;
   `../client/pages/address-contracts.md`, 1, lists them as pages any
-  person reaches; `../client/web/gallery.md`, 2, draws the person's
-  menu with both items.
-- **Open:** 11, each question with its recommendation.
+  person reaches; `../client/web/gallery.md`, 2, says nothing of a
+  sample that turns a hidden page on.
