@@ -124,3 +124,10 @@
 
 - **Not yet:** 1: what Ask temper can read to size temper's own way.
 
+- **Not yet:** 1, `settings landing-rule N project` and *A deployment
+  landing rule the project holds*: both read kind 2 alone, never the
+  rules of the home's `.temper/landing.toml` the forge lands by, and
+  the answer names no file or commit; 2, *A retired kind at the call*:
+  kind 6 is not on the forge's list, so an asking call doesn't refuse
+  it [in flight: change 38545].
+
