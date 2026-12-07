@@ -418,28 +418,9 @@ by the person's name for it (with the user, 2026-10-23;
 `../../draft/archive/first-run.md`, 2.3); OWNER/NAME is the playground's
 repository, and the tours are copied from its read (`../forge/family.md`, 7.1):
 
-- **The tag** is a button at the top right of every web page in the
-  playground's project, out of the page's flow and clear of other
-  controls, including the night switch on narrow screens. It reads
-  "Playground · scripted model, in-memory forge", or "Playground ·
-  TOUR, STEP of COUNT" as a tour advances. While leaving it says
-  "Leaving the playground…" and is not a button. The rail's foot keeps
-  "Set up temper" (`../view-navigation.md`, 1).
-- **The dialog** opens from the tag, once on arrival in that browser
-  client and automatically when a new step is reached. It is centred over
-  the dimmed page, 680 px wide on arrival, 560 px for a tour, within the
-  viewport on a phone. It takes its own opening focus, so that no ring
-  shows as it opens until a key moves the focus (`../web/look.md`, 15).
-  "This is the playground" explains that the
-  scripted model and in-memory forge are playing whiteboard, not doing
-  real work. The tours each have their length and a Start button. The
-  line "All of this is in your terminal too: run `temper`." precedes
-  "Start over" and "Set up temper"; both acts remain available in the
-  tour dialog (`../forge/family.md`, 7).
-- **The arrival guide in colour** (the look request `playground-arrival`),
-  after Ask temper's cards and Home's tile labels; the tour dialog, its
-  steps, "Got it", "Look around" and its other tours' Start buttons, and
-  the tag keep their look:
+- **The playground panel** (the look request `playground-timeline`) belongs to the browser frame of every page in its project. Its card is 264 px wide, fixed 12 px from the right, top and bottom; the page keeps a 288 px third grid column clear and centres in the remaining space even above 1366 px. Its head is one button: the 28 px ✦, “Playground”, and “Scripted model · in-memory forge”. The timeline scrolls between head and foot on a short window. The foot keeps Start over quiet at the left and Set up temper outlined at the right. The rail's foot keeps its exit too. On a phone (760 px and narrower) there is no gutter: a button 8 px from the sides above the tab bar shows the tour icon, title, count, current step title and ›. It opens the full panel as a dismissible sheet. With no tours the head and controls remain available, with no timeline or invented step count.
+- **The arrival guide** opens once in this browser on arrival, or when the panel head is pressed, never on a new step. “This is the playground” says “A scripted model and an in-memory forge are used as backends. Nothing here is real work.” The native modal takes opening focus (`../web/look.md`, 15); ×, Escape and backdrop dismiss it without changing tour or page. Behind it fresh Home already shows the first tour at Ask for it. Choosing a tour selects it on the panel and closes the guide, without sending or navigating. Only the guide lists the tours.
+- **The arrival guide in colour** (the look request `playground-arrival`), after Ask temper's cards and Home's tile labels:
   - *its head:* temper's ✦ mark in the signal's colours, 40 px, beside
     the heading, the description under the heading;
   - *its tours:* "Take a tour", in a tile label's look, over the tours
@@ -461,13 +442,10 @@ repository, and the tours are copied from its read (`../forge/family.md`, 7.1):
   Tab from the opened guide reaches the ×, each tour's card, "Start
   over", then "Set up temper". The terminal's launchpad and its arrival
   are unchanged.
-- **Start a tour** arms it, opens NewChat with its request typed and
-  leaves Send to the person. The tour dialog lists the steps, opening the
-  current step with its words and "Got it". On completion it offers to
-  look around or start the other tour if unused. The dialog closes by its
-  ×, Escape, the backdrop or Got it. Once closed, the current step's
-  target is ringed only where the ordinary page shows that work; nothing
-  unrelated is ringed and no page opens just to show a target.
+- **The tour timeline** takes its order, words and visible destinations from the tour read (`../forge/family.md`, 7.1). Its head shows the tour card's icon, title and “N of M”, N the step at hand, or “Done”. Pair uses Ask temper's blue; milestone its teal, with their night tints. Steps form one line of dots. A passed step has a pale tick, tinted line below it, its title in secondary ink linked to where it happened. Ahead shows only a faint title and small hollow dot. Never ring the page's cards or move focus when work advances.
+  - *The person's move:* a ringed dot calls softly every 2.4 s (not under reduced motion); title, words, the request or question quoted on the tint's wash, and the step's button. “Send it in a new chat” arms the selected unused tour and, only on that key's success, sends exactly its request once by the ordinary new-copy chat act. The new chat opens with the model answering, not a prefilled composer. “Accept the offer” accepts only the bound standing offer and shows its chat. “Answer on Needs you” opens that exact question; only the person chooses the answer. A refused start or act puts its refusal below the button. Stale or repeated presses cannot start another chat or accept a different offer.
+  - *While waiting for the offer:* Ask for it is done, the count is 2 and Accept the offer has a spinner, the agent's waiting words and where to look. Once the offer stands it becomes the person's move. A live step has a beating dot, title, elapsed time in mono, words and where to look. Name the page the person is on without a link; link other visible destinations. Name the terminal tab with its icon, not a link. Pair's Watch it go points to the chat's change card, Home's Work and Progress and the Status tab. Milestone's Work starts, Side by side, A check fails and Repaired point to its Work page, Home and Status; its question points to Needs you and the terminal's Needs you tab.
+  - *Finished:* a filled tick, what landed and its link. Below a hairline “Next” offers only the other, unused tour on its card, which selects it just as the guide does. With both taken the last tour remains finished and there is no Next.
 - **Start over** in the browser (`../forge/family.md`, 7) closes the guide and holds the current page inert and dimmed. The panel head and body fade; above the foot's buttons: “A fresh playground opens here in a moment.” Start over reads “Starting over…” with the welcome spinner, disabled and busy, Set up temper disabled. Hold this frame while ending the old playground and starting its replacement, even between memberships. Neither Welcome nor “No project yet” shows. Home opens directly with a fresh guide and timeline, by reload if necessary. A failed start shows “The playground did not start: WHY.” as below, in the foot, with “Try again” instead of Start over. Set up temper is the separate exit to Forge; while leaving the foot says “Leaving the playground…” and no panel control takes a press.
 - **The playground's start,** on the Welcome step's "Try the
   playground" card (1, *"Try the playground"*; the look request
@@ -485,14 +463,7 @@ repository, and the tours are copied from its read (`../forge/family.md`, 7.1):
   before. A failure with no playground read draws no sentence: the card
   offers "Try the playground" again. Its look is
   `../web/look-welcome.md`, 1.
-- **`NewChat` in the playground's project,** at the head of its thread
-  (`README.md`; the first run's first step): no status, the tag saying
-  it is the playground, and no start of it, waiting or failed, which
-  is the welcome's card's (above); its suggestions and Send disabled
-  while a start of it is out or has failed; the context line;
-  then the page's `.meta-line` (`README.md`), and under it a list, `.starters`, named "Suggested requests"
-  of one button per tour request in read order, named by its words. The
-  tourless Widget fixture uses its suggested requests. The model's name
+- **`NewChat` in the playground's project** shows its context and `.meta-line`, not a second tour launcher. A story with tours shows no suggested tour requests. Only a story without tours, like Widget, keeps its `.starters` list named “Suggested requests”, one button per cue in read order. The model's name
   is the picker's closed line's alone. A chat starts with its first
   message, so the start has no task and no number. Once a suggestion or
   the composer starts the chat, its copy opens in place of `NewChat` and

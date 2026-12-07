@@ -69,10 +69,7 @@
     model runs (`forge/family.md`, 7): a region named "LLM account", its words and three buttons
     (`pages/accounts-words.md`, 1), on every page but the accounts page, `ConnectModel` and
     `Welcome`;
-  - *the playground's tag and guide:* on the web, at the edge of the
-    playground project's pages, out of the main's flow, while the link
-    is live (`pages/welcome.md`, 2; `forge/family.md`, 7). The leaving
-    tag can remain until reset answers; there is no guide while leaving.
+  - *the playground's panel and arrival guide:* on the web in the playground project's frame, with its own gutter or phone bar while the link is live (`pages/welcome.md`, 2; `forge/family.md`, 7). A held restart takes precedence over the empty-project main. Neither leaving nor restarting offers a guide.
     The rail's "Set up temper" remains the way out;
   - *the main:* the page at the address (`pages/README.md`), its title its level-1
     heading, but `Home`'s, whose headline changes with what it says:

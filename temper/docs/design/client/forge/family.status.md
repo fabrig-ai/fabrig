@@ -3,6 +3,7 @@
 2026-12-07. Where the tree's code lags or departs from [family.md](family.md).
 
 
+- **Not yet:** 7: hold the initiating browser across the reset and fresh start, retry in place. [in flight: change 38896]
 - **Not yet:** 7.1: authored panel steps, visibility-checked chat and work destinations, and live-step time in the tour read. [in flight: change 38894]
 - **Not yet:** 6: the form draws no read-only line on an adopted repository (`temper-client-view/src/forge/page.rs`).
 - **Not yet:** 
