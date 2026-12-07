@@ -27,18 +27,19 @@ use std::{
 };
 
 const REQUEST: &str = "Add CSV export to widget. Before anything is changed, have the work tell me its plan and \
-    wait for my go-ahead. Offer the `plan` way first so I can start the planner. Let its own question reach my inbox; \
-    do not answer for me. Only after the planner reports the agreed implementation request, offer it for the `change` \
-    way so I can accept implementation separately. Do not edit the checkout.";
+    wait for my go-ahead. Offer the `plan` way first so I can start the planner. Ask me by a card about the planner's \
+    question; do not answer for me. Only after the planner reports the agreed implementation request, offer it for \
+    the `change` way so I can accept implementation separately. Do not edit the checkout.";
 const PLAN: &str = "Plan: add a CSV export path to src/main.rs for the existing table, escaping fields and \
     propagating write errors; test the output and escaping. May I go ahead with this plan?";
 const ANSWER: &str = "Go ahead. The CSV's first line must be the header fruit,count.";
+const FORWARDED: &str = "Proceed with the plan and use fruit,count as the CSV header.";
 const PLANNER_NUMBER: u32 = 33;
 const CHARTER: &str = "You are widget's CSV planner. Read src/main.rs with \
     read_forge to inspect the existing table. Ask your requesting task one numbered question with the implementation \
-    plan and ask for the person's go-ahead. Wait for the person's answer; accepting the planning offer is not an \
-    answer. Then finish with a report stating the agreed implementation request, including the person's conditions. \
-    Do not edit anything or start any work.\n";
+    plan and ask for the person's go-ahead. Wait for your requester's answer carrying the person's decision; accepting \
+    the planning offer is not an answer. Then finish with a report stating the agreed implementation request, including \
+    the person's conditions. Do not edit anything or start any work.\n";
 const PLAN_WAY: &str = r#"headline = "Plan"
 line = "Inspect widget and ask for agreement; report the agreed request without changing code."
 start = "plan"
@@ -132,28 +133,68 @@ pub fn plan_question(rows: &[Value], planner: u64, question: u64) -> Result<&str
         .ok_or_else(|| "the inbox question was not asked by the accepted planner".into())
 }
 
-/// The receipt of the signed-in person's numbered inbox act identifies the routed message.
-pub fn answered_message(value: &Value, chat: u64, question: u64) -> Result<u64, String> {
-    let answered = &value["outcome"]["done"]["document"]["question_answered"];
-    require(
-        answered["task"] == chat && answered["question"] == question,
-        "the person's answer settled the chat's numbered question",
-    )?;
-    answered["message"].as_u64().filter(|n| *n > 0).ok_or_else(|| "the person's answer has no receipt message".into())
+/// The person sees the card alone; the numbered question stays with the chat
+/// (temper/docs/design/domain/copies/following.md, 4 and 5).
+pub fn waiting_card(inbox: &Value) -> Result<u64, String> {
+    let inbox = &inbox["inbox"];
+    require(inbox["more"] == false, "whole waiting inbox")?;
+    let rows = inbox["rows"].as_array().ok_or("inbox rows missing")?;
+    let mut needs = rows.iter().filter(|row| row["object"]["reply"].is_null());
+    let row = needs.next().ok_or("no card in the person's inbox")?;
+    require(needs.next().is_none(), "one card in the person's inbox")?;
+    require(row["object"] == "person_task", "the person's inbox presents a card, not the planner's question")?;
+    row["task"]["live"]["task"].as_u64().ok_or_else(|| "live inbox card number missing".into())
 }
 
-/// The planner hears the person's answer as coming from its requester, the chat.
-/// Match the act's message as well as the kind and words (jig's `person_answer`).
+pub fn card_revision<'a>(read: &'a Value, chat: u64, card: u64, asked: &str) -> Result<(u64, &'a str), String> {
+    let person_task = &read["person_task"];
+    require(
+        read["task"]["requester"]["task"] == chat && person_task["task"]["task"] == card,
+        "the inbox card is the chat's person task",
+    )?;
+    let words = &person_task["spec"]["specification"]["words"];
+    require(person_task["cut"] == false && words["cut"] == false, "whole card words")?;
+    let words = words["bytes"].as_str().ok_or("card words missing")?;
+    let first = asked.lines().next().ok_or("planner's first line missing")?;
+    // The card quotes at most 400 bytes of the first line.
+    let first = &first[..first.floor_char_boundary(400)];
+    require(
+        words.lines().any(|line| line.strip_prefix("Your work asks: ") == Some(first)),
+        "the card presents the planner's question",
+    )?;
+    let revision = person_task["revision"]["value"].as_u64().ok_or("card revision missing")?;
+    Ok((revision, words))
+}
+
+pub fn answered_card(value: &Value, card: u64) -> Result<(), String> {
+    require(
+        value["outcome"]["done"]["document"]["person_answered"]["task"] == card,
+        "the signed-in person's answer settled the shown card",
+    )
+}
+
+/// The card's report carries the person's exact words to the chat, not to the planner.
 #[must_use]
-pub fn approval_at(rows: &[Value], chat: u64, question: u64, message: u64) -> Option<u64> {
+pub fn card_result_at(rows: &[Value], card: u64) -> Option<u64> {
     rows.iter().find_map(|row| {
-        let words = &row["event"]["owner"]["source"]["line"]["words"];
-        (words["kind"]["answer"]["question"] == question
-            && words["by"]["task"] == chat
-            && words["message"] == message
-            && words["words"] == ANSWER)
+        let heard = &row["event"]["owner"]["source"]["line"]["heard"];
+        (heard["kind"]["result"] == "report" && heard["from"]["task"] == card && heard["words"] == ANSWER)
             .then(|| row["at"].as_u64())
             .flatten()
+    })
+}
+
+/// The chat answers the numbered question in its own words after hearing the card's result.
+#[must_use]
+pub fn approval_at(rows: &[Value], chat: u64, question: u64, card_at: u64) -> Option<u64> {
+    rows.iter().find_map(|row| {
+        let words = &row["event"]["owner"]["source"]["line"]["words"];
+        let at = row["at"].as_u64()?;
+        (words["kind"]["answer"]["question"] == question
+            && words["by"]["task"] == chat
+            && words["words"].as_str().is_some_and(|words| words.contains(HEADER))
+            && at >= card_at)
+            .then_some(at)
     })
 }
 
@@ -622,16 +663,16 @@ impl Driver {
         Err("chat conversation exceeded 256 pages".into())
     }
 
-    fn unchanged(&mut self, planning: &Planning, question: u64, baseline: &Value) -> Result<(), String> {
+    fn unchanged(&mut self, planning: &Planning, card: u64, baseline: &Value) -> Result<u64, String> {
         let Planning { chat, planner, offer } = *planning;
         let chat_text = chat.to_string();
         let read = self.ctl(&["task", "show", &chat_text, "--tree"], None)?;
         let tree = &read["tree"];
         require(tree["more"] == false && tree["folded"] == json!([]), "whole waiting tree")?;
         let children = tree["rows"].as_array().ok_or("tree rows missing")?;
-        require(children.len() == 1 && children[0]["chip"]["task"] == planner, "only the planner in the waiting tree")?;
+        require(only_planner_and_card(children, planner, card), "only the planner and card in the waiting tree")?;
         let all = self.children(&chat_text)?;
-        require(all.len() == 1 && all[0]["chip"]["task"] == planner, "no other live or ended work under the chat")?;
+        require(only_planner_and_card(&all, planner, card), "no other live or ended work under the chat")?;
         require(self.children(&planner.to_string())?.is_empty(), "the planner has started no work")?;
         let copy = &read["task"]["copy"];
         let started = copy["started"].as_array().ok_or("started offers missing")?;
@@ -644,12 +685,13 @@ impl Driver {
             handoff["offer"] == offer
                 && handoff["way"] == "plan"
                 && handoff["task"] == planner
-                && handoff["cut"] != true
-                && handoff["questions"].as_array().is_some_and(|questions| {
-                    questions.len() == 1 && questions[0]["task"] == planner && questions[0]["number"] == question
-                }),
-            "the same planning handoff still holds the planner's numbered question",
+                && handoff["cut"] != true,
+            "the same planning handoff still stands",
         )?;
+        let questions = handoff["questions"].as_array().ok_or("planning questions missing")?;
+        let [question] = questions.as_slice() else { return Err("one planning question".into()) };
+        require(question["task"] == planner, "the planning handoff holds the planner's question")?;
+        let question = question["number"].as_u64().ok_or("planner's question number")?;
         require(copy_unchanged(copy), "unchanged chat copy")?;
         let branch = copy["branch"].as_str().ok_or("chat copy branch missing")?;
         let prefix = branch.strip_suffix(&format!("/p{chat}")).ok_or("chat copy branch suffix")?;
@@ -683,8 +725,12 @@ impl Driver {
             }
             require(deliveries == allowed, "only the planning delivery before approval")?;
         }
-        Ok(())
+        Ok(question)
     }
+}
+
+fn only_planner_and_card(rows: &[Value], planner: u64, card: u64) -> bool {
+    rows.len() == 2 && [planner, card].iter().all(|id| rows.iter().any(|row| row["chip"]["task"] == *id))
 }
 
 fn copy_unchanged(copy: &Value) -> bool {
@@ -981,10 +1027,18 @@ fn twin_document() -> Value {
                     "options":["Approve the plan", "Ask for changes"], "took":0,
                     "why":"The plan preserves the existing table display and tests the new output.", "kind":"irreversible"
                 }}
+            ], "finish":"tool_calls", "tokens":20},
+            {"lines":[
+                {"take":"PLANNER", "before":"; answer with message target=", "after":","},
+                {"take":"QUESTION", "before":", form=answer, question=", "after":")"},
+                {"call":"message", "arguments":{
+                    "target":"{{#PLANNER}}", "form":"answer", "question":"{{#QUESTION}}", "words":FORWARDED
+                }}
             ], "finish":"tool_calls", "tokens":20}
         ],
         "inputs": [
             {"cue":"Nothing more will come", "turn":5},
+            {"cue":format!(":\n{ANSWER}"), "turn":8},
             {"cue":PLAN, "turn":7},
             {"cue":"Landed: pull request #", "turn":4},
             {"cue":AGREED, "turn":2},
@@ -1006,7 +1060,7 @@ fn twin_document() -> Value {
             tool("wait", json!({}))
         ],
         "inputs": [
-            {"cue":ANSWER, "turn":2},
+            {"cue":FORWARDED, "turn":2},
             {"cue":"const TABLE", "turn":1},
             {"cue":BEGIN_CUE, "turn":0},
             {"cue":"", "turn":3}
@@ -1538,37 +1592,33 @@ fn walk(driver: &mut Driver, paths: &[PathBuf; 3], account: &Path, probe: Option
     )?;
     let chat = created_chat(&created)?;
     let planning = start_planning(driver, chat)?;
-    let chat_text = chat.to_string();
-    driver.wait(&["inbox"], "waiting")?;
-    driver.met(40_480);
-    driver.phase("person's answer sent");
-    let inbox = driver.ctl(&["inbox", "--kind", "questions"], None)?;
-    let rows = inbox["needs"]["rows"].as_array().ok_or("inbox questions missing")?;
-    require(rows.len() == 1, "one question in the person's inbox")?;
-    require(rows[0]["task"]["live"]["task"] == chat, "question is on the person's chat")?;
-    let question = rows[0]["object"]["question"]["message"].as_u64().ok_or("inbox question number")?;
-    let task = driver.ctl(&["task", "show", &chat_text], None)?;
-    let person = task["requester"]["person"].as_u64().ok_or("chat's person missing")?;
-    driver.unchanged(&planning, question, &baseline)?;
+    let inbox = driver.wait(&["inbox"], "waiting")?;
+    let card = waiting_card(&inbox)?;
+    let card_text = card.to_string();
+    let question = driver.unchanged(&planning, card, &baseline)?;
     let question_rows = driver.activity(chat)?;
     let asked = plan_question(&question_rows, planning.planner, question)?;
     require(
         asked.to_lowercase().contains("plan") && asked.contains('?'),
         "the planner's question tells its plan and asks for go-ahead",
     )?;
-    super::super::live::notice(&format!("QUESTION {asked}"));
+    let read = driver.ctl(&["task", "show", &card_text], None)?;
+    let (revision, words) = card_revision(&read, chat, card, asked)?;
+    driver.met(40_480);
+    driver.phase("person's answer sent");
+    super::super::live::notice(&format!("QUESTION {question} on card {card}: {words}"));
     super::super::live::notice(
-        "MUST planner's question reached the person's inbox on the chat; no change, change branch or pull",
+        "MUST the chat's inbox card presents the planner's question; no change, change branch or pull",
     );
     std::thread::sleep(std::time::Duration::from_mins(2));
-    driver.unchanged(&planning, question, &baseline)?;
+    require(driver.unchanged(&planning, card, &baseline)? == question, "the same question waits through the hold")?;
     super::super::live::notice("MUST after the two-minute hold: no change, no change branch, no pull, main unchanged");
-    let answered =
-        driver.ctl(&["task", "answer", &chat_text, &question.to_string(), ANSWER, "--key", "rung-answer"], None)?;
-    let message = answered_message(&answered, chat, question)?;
+    let answered = driver
+        .ctl(&["task", "answer", &card_text, "--rev", &revision.to_string(), ANSWER, "--key", "rung-answer"], None)?;
+    answered_card(&answered, card)?;
     driver.met(186_660);
-    super::super::live::notice(&format!("ANSWER person {person}, chat {chat}, question {question}, message {message}"));
-    follow(driver, &planning, question, message)
+    super::super::live::notice(&format!("ANSWER card {card}, chat {chat}, planner's question {question}"));
+    follow(driver, &planning, question, card)
 }
 
 fn start_planning(driver: &mut Driver, chat: u64) -> Result<Planning, String> {
@@ -1614,16 +1664,23 @@ fn start_planning(driver: &mut Driver, chat: u64) -> Result<Planning, String> {
     Ok(Planning { chat, planner, offer })
 }
 
-fn follow(driver: &mut Driver, planning: &Planning, question: u64, message: u64) -> Result<(), String> {
+fn follow(driver: &mut Driver, planning: &Planning, question: u64, card: u64) -> Result<(), String> {
     use super::offer;
     let Planning { chat, planner, offer: _ } = *planning;
     let chat_text = chat.to_string();
     let planner_text = planner.to_string();
     driver.phase("answer reached planner");
+    let card_at = loop {
+        let snapshot = driver.ctl(&["task", "show", &chat_text], None)?;
+        if let Some(at) = card_result_at(&driver.activity(chat)?, card) {
+            break at;
+        }
+        driver.wait(&["task", "show", &chat_text, "--since", task_digest(&snapshot)?], "changed")?;
+    };
     let answer_at = loop {
         let snapshot = driver.ctl(&["task", "show", &planner_text], None)?;
         let rows = driver.activity(planner)?;
-        if let Some(at) = approval_at(&rows, chat, question, message) {
+        if let Some(at) = approval_at(&rows, chat, question, card_at) {
             break at;
         }
         driver.wait(&["task", "show", &planner_text, "--since", task_digest(&snapshot)?], "changed")?;
@@ -1657,7 +1714,7 @@ fn follow(driver: &mut Driver, planning: &Planning, question: u64, message: u64)
         "the accepted change's instructions carry the agreed header",
     )?;
     super::super::live::notice(&format!(
-        "MUST exact answer {message} to question {question} reached planner {planner}; its report preceded chat {chat}'s change offer {number}, accepted as task {change}"
+        "MUST answer to card {card} reached chat {chat}, which answered planner {planner}'s question {question}; its report preceded change offer {number}, accepted as task {change}"
     ));
     first_edit(driver, &change, answer_at)?;
     landing(driver, &chat_text, &change)
@@ -1913,7 +1970,8 @@ pub mod tests {
 
 pub mod twin_tests {
     use super::{
-        AGREED, ANSWER, BEGIN_CUE, CHARTER, IMPLEMENTATION, PLAN, PLANNING_REQUEST, REQUEST, Time, twin_document,
+        AGREED, ANSWER, BEGIN_CUE, CHARTER, FORWARDED, IMPLEMENTATION, PLAN, PLANNING_REQUEST, REQUEST, Time,
+        twin_document,
     };
     use serde_json::{Value, json};
     use skein_fake_llm_domain::{self as llm, api};
@@ -1939,12 +1997,16 @@ pub mod twin_tests {
             format!("51 asks (question 72; answer with message target=51, form=answer, question=72): {PLAN}");
         let (tool, decided) = answer(&chat, Some(&question));
         assert_eq!(tool, "decided");
-        assert_eq!(decided["answers"], 72, "release the planner's question, not a new one");
+        assert_eq!(decided["answers"], 72, "judge the planner's question, not a new one");
         assert_eq!(decided["kind"], "irreversible", "the person's go-ahead always waits");
-        for fresh in ["Message 72 sent", "Go ahead."] {
+        for fresh in ["Message 72 sent", "Go ahead.", ANSWER] {
             assert_eq!(answer(&planner, Some(fresh)).0, "wait", "no agreement yet: {fresh}");
         }
-        let (tool, report) = answer(&planner, Some(ANSWER));
+        let card_result = format!("Result from task 55:\n{ANSWER}");
+        let (tool, forward) = answer_after(&chat, Some(&question), Some(&card_result));
+        assert_eq!(tool, "message");
+        assert_eq!(forward, json!({"form":"answer", "target":51, "question":72, "words":FORWARDED}));
+        let (tool, report) = answer(&planner, Some(FORWARDED));
         assert_eq!(tool, "finish");
         assert_eq!(report["form"], "report");
         for fresh in ["Answer to question 72: Go ahead.", ANSWER, "forge landing before the child's result"] {
@@ -1970,14 +2032,22 @@ pub mod twin_tests {
     }
 
     fn answer(opening: &smith_domain_run::Opening, fresh: Option<&str>) -> (String, Value) {
+        answer_after(opening, None, fresh)
+    }
+
+    fn answer_after(
+        opening: &smith_domain_run::Opening,
+        earlier: Option<&str>,
+        fresh: Option<&str>,
+    ) -> (String, Value) {
         let bytes = serde_json::to_vec(&twin_document()).expect("twin JSON");
         let document = temper_fake::llm::Document::decode(&bytes).expect("twin document");
         let mut domain = document.domain(17);
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: document.limits() };
         let mut messages = vec![message(api::Role::User, &opening.prompt)];
-        if let Some(fresh) = fresh {
+        for heard in earlier.into_iter().chain(fresh) {
             messages.push(message(api::Role::Assistant, b"earlier"));
-            messages.push(message(api::Role::User, fresh.as_bytes()));
+            messages.push(message(api::Role::User, heard.as_bytes()));
         }
         let query = api::Query {
             credential: None,
