@@ -232,28 +232,7 @@ fn rules_path(team: bool) -> w::BranchPath {
     let mut sign = stop(w::PathStep::Approve);
     sign.words = if team { "one of you" } else { "you" }.as_bytes().into();
     sign.over = if team { "" } else { "if protocol core" }.as_bytes().into();
-    sign.card = if team {
-        card(
-            "a person · decides whether it lands",
-            "owner",
-            &[
-                ("Role", "owner: the three of you"),
-                ("Asks", "1 of you; payments: 2"),
-                ("Counts", "code counts the sign-offs at this head; a clean update keeps them"),
-            ],
-        )
-    } else {
-        card(
-            "a person · decides whether it lands",
-            "owner",
-            &[
-                ("Only for", CORE_PATHS),
-                ("Role", "owner"),
-                ("Asks", "1 of them"),
-                ("Counts", "code counts the sign-offs at this head; a clean update keeps them"),
-            ],
-        )
-    };
+    // The scenario's scope is in the stop label; sign-off details are in Rules by path.
     let at = stops.iter().rposition(|value| value.step == w::PathStep::Conflict).expect("main conflict");
     stops.insert(at, sign);
     if !team {
@@ -362,6 +341,14 @@ fn card(who: &str, name: &str, facts: &[(&str, &str)]) -> w::Card {
     }
     w::Card { line: None, who: who.as_bytes().into(), name: name.as_bytes().into(), facts: rows }
 }
+fn stop_card(who: &str, name: &str, line: &str, facts: &[(&str, &str)]) -> w::Card {
+    w::Card { line: Some(line.as_bytes().into()), ..card(who, name, facts) }
+}
+
+fn model_stop(who: &str, name: &str, line: &str) -> w::Card {
+    stop_card(who, name, line, &[("Model", "Claude Opus 5.5 · high")])
+}
+
 fn agent(who: &str, name: &str, can: &str, asked: &str) -> w::Card {
     // The derivation keeps the sentence whole within 184 bytes, both quotation marks included.
     let asked =
@@ -393,106 +380,115 @@ fn stop(step: w::PathStep) -> w::Stop {
             Person,
             "you ask",
             w::Opens::Nothing,
-            card("a person · asks for the change", "you", &[("Starts", "a chat")]),
+            stop_card("a person · asks for the change", "you", "You say what you want changed.", &[]),
         ),
         Draft => (
             Person,
             "draft",
             w::Opens::Nothing,
-            card("a person · writes the draft with an agent", "you", &[("Starts", "a goal for a draft")]),
+            stop_card(
+                "a person · writes the draft with an agent",
+                "you",
+                "You work out what to build before starting the goal.",
+                &[],
+            ),
         ),
         Plan | w::PathStep::Design | w::PathStep::CloseOut => (
             Agent,
             "plan",
             w::Opens::Charter(w::OpensCharter { charter: 5 }),
-            agent(
+            model_stop(
                 "an agent · cuts the draft into changes",
                 "the coordinator",
-                "read the draft; plan and delegate changes; never merge",
-                "Cut the draft into changes and coordinate their work.",
+                "It designs the goal and splits it into changes.",
             ),
         ),
         Produce | ProduceMany | Repair | Resolve => {
-            let (words, who) = match step {
-                Produce => ("produce", "an agent · makes the change"),
-                ProduceMany => ("produce ×n", "agents · make the goal's changes, in parallel"),
-                Repair => ("repair", "an agent · repairs what a check or a review found, then goes back through them"),
-                Resolve => ("resolve", "an agent · settles a conflict with its branch"),
+            let (words, who, line) = match step {
+                Produce => ("produce", "an agent · makes the change", "It writes the change on its own branch."),
+                ProduceMany => {
+                    ("produce ×n", "agents · make the goal's changes, in parallel", "Each change gets its own agent.")
+                }
+                Repair => (
+                    "repair",
+                    "an agent · fixes what failed",
+                    "If CI or the review fails, an agent fixes it, then they run again.",
+                ),
+                Resolve => (
+                    "resolve",
+                    "an agent · fixes a conflict",
+                    "If the change clashes with main, an agent fixes it, then the checks run again.",
+                ),
                 _ => unreachable!("coding steps"),
             };
-            (
-                Agent,
-                words,
-                coder,
-                agent(
-                    who,
-                    "the coding agent",
-                    "read the code and the forge; change and push its branch; run commands; never merge",
-                    "Make the change on its branch and report what changed and what was checked.",
-                ),
-            )
+            (Agent, words, coder, model_stop(who, "the coding agent", line))
         }
         Check => (
             Code,
             "check",
             rule,
-            card(
-                "code · holds a change until CI passes",
+            stop_card(
+                "code · holds the change until CI passes",
                 "CI",
-                &[
-                    ("Workflows", "ci.yml"),
-                    ("Checks", "every check the repository's CI workflows report, at the change's head"),
-                ],
+                "CI runs the repository's checks on the change.",
+                &[("Workflows", "ci.yml")],
             ),
         ),
         Review => (
             Agent,
             "review",
             w::Opens::Gate(w::OpensGate { number: 1, charter: 4 }),
-            agent(
-                "an agent · holds a change until it approves",
+            model_stop(
+                "an agent · holds the change until it approves",
                 "the reviewer",
-                "read the change and its checks; never edit, push or merge",
-                "Review the change at the named head: read its pull request, the files it changes and its checks, and judge them against what the change was asked to do.",
+                "It reads the change before it can land.",
             ),
         ),
         Approve => (
             Person,
             "you approve",
             rule,
-            card(
-                "a person · decides whether it lands",
+            stop_card(
+                "a person · an owner decides whether it lands",
                 "owner",
-                &[
-                    ("Role", "owner"),
-                    ("Asks", "1 of them"),
-                    ("Counts", "code counts the sign-offs at this head; a clean update keeps them"),
-                ],
+                "Nothing lands until an owner approves it.",
+                &[],
             ),
         ),
         Conflict => (
             Code,
             "conflict",
             w::Opens::Queue,
-            card(
-                "code · main has moved in a way that clashes with the change",
+            stop_card(
+                "code · finds a clash with main",
                 "the queue",
-                &[("When", "the change reaches the front of the queue: main is merged into it, never by an agent")],
+                "When main has moved, it is merged into the change; a clash goes to resolve.",
+                &[],
             ),
         ),
         Merge => (
             Code,
             "merge",
             w::Opens::Queue,
-            card("code · lands the change", "the queue", &[("Does", "merges exactly the commit its checks saw")]),
+            stop_card("code · lands the change", "the queue", "Only the commit that passed its checks lands.", &[]),
         ),
         Verify => (
             Code,
             "verify",
             w::Opens::Tier(w::OpensTier { name: b"main checks".as_slice().into() }),
-            card("code · checks what landed", "main checks", &[("Runs", "the tier main checks after each landing")]),
+            stop_card(
+                "code · checks what landed",
+                "main checks",
+                "The tier runs on main after each landing.",
+                &[("Checks", "main checks")],
+            ),
         ),
-        Branch => (Bar, "main", w::Opens::Nothing, card("a branch · where the change lands", "main", &[])),
+        Branch => (
+            Bar,
+            "main",
+            w::Opens::Nothing,
+            stop_card("a branch · where the change lands", "main", "The finished work lands here.", &[]),
+        ),
         CatchUp | Prepare | Prove | Turn => unreachable!("the gallery ways use the queue"),
     };
     w::Stop { needed: false, over: Box::default(), actor, step, words: words.as_bytes().into(), opens, card }
@@ -538,30 +534,40 @@ fn path(index: usize) -> w::BranchPath {
         _ => unreachable!("three stock ways"),
     };
     let mut stops: Vec<_> = stops.into_iter().map(stop).collect();
+    if index == 0 {
+        stops[3].card.line = Some(b"If CI fails, an agent fixes it, then CI runs again.".as_slice().into());
+    }
     if index == 2 {
+        stops[3].card = stop_card(
+            "code · lands each change into the goal's branch",
+            "the queue",
+            "Each checked change joins the goal's branch.",
+            &[],
+        );
         let goal_check = stops.get_mut(4).expect("goal tier");
         let mut parts = goal_check.clone();
         parts.opens = w::Opens::Tier(w::OpensTier { name: b"goal checks".as_slice().into() });
-        parts.card = card(
+        parts.card = stop_card(
             "code · checks the goal's branch",
             "goal checks",
-            &[("Runs", "the tier goal checks on the goal's branch")],
+            "The tier checks work on the goal's branch.",
+            &[("Checks", "goal checks")],
         );
         *goal_check = parts;
         let repair = stops.get_mut(5).expect("goal repair");
         let mut parts = repair.clone();
         parts.opens = w::Opens::Charter(w::OpensCharter { charter: 5 });
-        parts.card = agent(
-            "an agent · repairs a red on the goal's branch",
+        parts.card = model_stop(
+            "an agent · fixes what failed",
             "the coordinator",
-            "read the draft; plan and delegate changes; never merge",
-            "Cut the draft into changes and coordinate their work.",
+            "If a gate fails, an agent fixes it, then the gates run again.",
         );
         *repair = parts;
         let goal = stops.get_mut(6).expect("goal landing");
         let mut parts = goal.clone();
         parts.words = b"goal branch".as_slice().into();
-        parts.card = card("a branch · holds the goal's changes until it lands whole", "goal branch", &[]);
+        parts.card =
+            stop_card("a branch · holds the goal's changes", "goal branch", "They land on main together, as one.", &[]);
         *goal = parts;
     }
     branch(stops)
@@ -589,7 +595,12 @@ fn delivered_path(index: usize, name: Option<&str>) -> w::BranchPath {
         for stop in &mut stops {
             if stop.step == w::PathStep::Verify {
                 let mut parts = stop.clone();
-                parts.card = card("code · checks what landed", "fuzz", &[("Checks", "fuzzing for 6 hours")]);
+                parts.card = stop_card(
+                    "code · checks what landed",
+                    "fuzz",
+                    "The tier runs on main after each landing.",
+                    &[("Checks", "fuzzing for 6 hours")],
+                );
                 *stop = parts;
             }
         }
