@@ -15,7 +15,7 @@ const SEED: u64 = 925;
 const FIRST: &[u8] = b"S\n\nF";
 const LATER: &[u8] = b"S\n\nWR";
 
-fn setup() -> Setup {
+pub(super) fn setup() -> Setup {
     let mut setup = story::setup(SEED, true);
     let config = setup.configuration.as_mut().expect("session configuration");
     config.core.settings.models[0].cache_life_ms = 300_000;
@@ -779,5 +779,34 @@ fn a_moved_standing_window_records_moved_after_ending_its_session() {
     let next = assignment(&world, run.0, LATER, false);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Fresh)]);
     assert_began(&world, next, Some(tasks::Fresh::Moved), Some(tasks::SessionEnd::Fresh));
+    world.close();
+}
+
+#[test]
+fn a_partys_amendment_of_standing_spec_words_ends_rules() {
+    let (mut world, run, _) = opened();
+    story::park(&mut world, run, None);
+    let mut amendment = jig_test_profile::fixtures::person_unchanged(b"new spec words");
+    amendment.spec = Some(people::Spec {
+        asks: false,
+        words: b"track the new work".as_slice().into(),
+        parameters: Box::new([]),
+        inputs: Box::new([]),
+    });
+    let revision = live_row(&world, run.0).revisions.spec;
+    fixtures::ask(
+        &mut world,
+        80,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: run.0,
+                revision,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            },
+        ),
+    );
+    assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Rules)]);
+    assignment(&world, run.0, b"S", false);
     world.close();
 }

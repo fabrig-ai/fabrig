@@ -35,7 +35,10 @@ pub(crate) fn made(
                 pending.push(follow.pop().expect("made output count"));
             }
         }
-        MadeRoute::Person { event, stubs } => {
+        MadeRoute::Person { event, stubs, standing } => {
+            if let Some(task) = standing {
+                core.tasks.record_standing_made(env.wall, task, pending);
+            }
             for stub in stubs {
                 let mut follow = Queue::uncapped();
                 crate::routing::step::step_tasks(core, env, tasks::Event::RememberStub { stub }, &mut follow);
@@ -137,11 +140,17 @@ fn made_flight(
             accept_task_proposal(token, proposer, proposal, message, tasks::Party::Task(key.task))
         }
         Some(Flight::Made { request, route }) => {
-            let (request, first, given, stubs) =
-                (*request, route.first, route.given, core::mem::replace(&mut route.stubs, Box::new([])));
+            let (request, first, given, stubs, deployment) = (
+                *request,
+                route.first,
+                route.given,
+                core::mem::replace(&mut route.stubs, Box::new([])),
+                route.deployment,
+            );
             core.flights.reclaim(id);
             MadeRoute::Person {
                 stubs,
+                standing: if deployment { Some(first) } else { None },
                 event: Box::new(people::Event::Decided {
                     request,
                     outcome: people::Outcome::Created { first, given, last: batch.last },

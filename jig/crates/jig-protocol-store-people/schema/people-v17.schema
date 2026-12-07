@@ -363,7 +363,9 @@ record ActRemoveAccount { account: u32 }
 record ActAdopt { project: u32 adoption: Adoption }
 record ActMakeProject { maker: u64 name: text 64 policy: u32 }
 record ActRemoveProject { project: u32 grace: option u64 }
-enum Act { make_project: ActMakeProject, close: ActClose, add_key: ActAddKey, remove_account: ActRemoveAccount, adopt: ActAdopt, remove_project: ActRemoveProject }
+record ActMakeStanding { project: u32 owner: u64 member: Member charter: option CharterProject }
+record ActAmendStanding { project: u32 task: u64 amendment: Amendment charter: option CharterProject }
+enum Act { make_project: ActMakeProject, close: ActClose, add_key: ActAddKey, remove_account: ActRemoveAccount, adopt: ActAdopt, remove_project: ActRemoveProject, make_standing: boxed ActMakeStanding, amend_standing: boxed ActAmendStanding }
 record StoredActed { key: ActKey act: Act outcome: Outcome at: u64 }
 record StoredAnswer { key: RequestKey ask: Ask models: list 64 ModelName outcome: Outcome at: u64 }
 enum DeletionStep { tasks, rows, release }

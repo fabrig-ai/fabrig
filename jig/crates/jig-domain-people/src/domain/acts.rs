@@ -45,6 +45,10 @@ impl Acted {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the deployment entrance explicitly excludes every operation of another actor"
+)]
 fn valid(limits: &Limits, scope: ApplicationScope, op: &Op) -> Result<(ActKind, Option<u16>), Refusal> {
     Ok(match op {
         Op::RemoveProject { .. } => {
@@ -62,6 +66,19 @@ fn valid(limits: &Limits, scope: ApplicationScope, op: &Op) -> Result<(ActKind, 
                 return Err(Refusal::Limit { which: LimitKind::Words });
             }
             (ActKind::Close, None)
+        }
+        Op::MakeStanding { member, charter, .. } => {
+            project(scope)?;
+            valid_standing_member(limits, member, charter.as_deref())?;
+            (ActKind::MakeStanding, None)
+        }
+        Op::AmendStanding { task, amendment, charter } => {
+            project(scope)?;
+            if *task == 0 {
+                return Err(Refusal::Unknown);
+            }
+            valid_standing_amendment(limits, amendment, charter.as_deref())?;
+            (ActKind::AmendStanding, None)
         }
         Op::Adopt { adoption } => {
             project(scope)?;
@@ -136,6 +153,42 @@ fn valid(limits: &Limits, scope: ApplicationScope, op: &Op) -> Result<(ActKind, 
         | Op::AccountChange { .. }
         | Op::Application { .. } => return Err(Refusal::NotOffered),
     })
+}
+
+fn valid_standing_member(limits: &Limits, member: &crate::Member, charter: Option<&[u8]>) -> Result<(), Refusal> {
+    if member.recipe.is_some() || member.recipes.is_some() {
+        return Err(Refusal::NotOffered);
+    }
+    let batch = core::slice::from_ref(member);
+    if !crate::batch::valid(limits, batch) || !crate::words::batch_words(batch) {
+        return Err(Refusal::Limit { which: crate::batch::invalid(limits, batch) });
+    }
+    charter_bound(charter)
+}
+
+fn valid_standing_amendment(
+    limits: &Limits,
+    amendment: &crate::Amendment,
+    charter: Option<&[u8]>,
+) -> Result<(), Refusal> {
+    if let Some(name) = &amendment.name
+        && name.len() > jig_domain_contract::ops::TASK_NAME_BYTES
+    {
+        return Err(Refusal::NotOffered);
+    }
+    if !crate::amendment::valid(limits, amendment) || !crate::words::amendment_words(amendment) {
+        return Err(Refusal::Limit { which: LimitKind::Words });
+    }
+    charter_bound(charter)
+}
+
+fn charter_bound(charter: Option<&[u8]>) -> Result<(), Refusal> {
+    if let Some(charter) = charter
+        && charter.len() > skein_lib::usize_of(jig_domain_contract::recipes::NAME_BYTES)
+    {
+        return Err(Refusal::NotOffered);
+    }
+    Ok(())
 }
 
 fn project(scope: ApplicationScope) -> Result<u32, Refusal> {

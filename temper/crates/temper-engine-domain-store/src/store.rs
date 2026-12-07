@@ -917,6 +917,12 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                 use jig_domain_contract::ops::Op;
                 let payload = match &act.op {
                     Op::Close { reason, .. } => skein_lib::len_u64(reason.len()),
+                    Op::MakeStanding { member, charter, .. } => skein_lib::len_u64(size_of::<people::Member>())
+                        .checked_add(people::member_bytes(member)?)?
+                        .checked_add(standing_charter_bytes(charter.as_deref()))?,
+                    Op::AmendStanding { amendment, charter, .. } => skein_lib::len_u64(size_of::<people::Amendment>())
+                        .checked_add(people::amendment_bytes(amendment)?)?
+                        .checked_add(standing_charter_bytes(charter.as_deref()))?,
                     Op::AddKey { .. } | Op::RemoveAccount { .. } | Op::RemoveProject { .. } => 0,
                     Op::Adopt { adoption } => adoption_bytes(adoption)?,
                     Op::MakeProject { .. } => unreachable!("project making is transient"),
@@ -973,6 +979,13 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                     .checked_add(program_answer_bytes(outcome)?)
             }
         },
+    }
+}
+
+fn standing_charter_bytes(charter: Option<&[u8]>) -> u64 {
+    match charter {
+        Some(name) => skein_lib::len_u64(name.len()),
+        None => 0,
     }
 }
 

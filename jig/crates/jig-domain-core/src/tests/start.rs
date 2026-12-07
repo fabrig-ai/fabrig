@@ -34,6 +34,7 @@ fn proof() -> crate::RunProof {
         kept_part: 0,
         output: None,
         worker: None,
+        charter: None,
         task: 1,
         attempt: 1,
         conversation: 1,

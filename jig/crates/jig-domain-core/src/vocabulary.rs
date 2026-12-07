@@ -251,7 +251,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::MoveToNewest { .. }
         | tasks::Event::Compound { .. }
         | tasks::Event::IdleBound { .. }
-        | tasks::Event::CloseConversation { .. }
+        | tasks::Event::CloseForPerson { .. }
         | tasks::Event::Resource { .. }
         | tasks::Event::ResourceAccess { .. }
         | tasks::Event::Kinds { .. }
@@ -274,6 +274,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Release { .. }
         | tasks::Event::Measure { .. }
         | tasks::Event::Amend { .. }
+        | tasks::Event::AmendStanding { .. }
         | tasks::Event::Move { .. }
         | tasks::Event::Subscribe { .. }
         | tasks::Event::SubscribeTopic { .. }

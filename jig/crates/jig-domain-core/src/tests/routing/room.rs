@@ -197,6 +197,7 @@ fn a_full_input_loading_table_names_creation_room() {
         let mut row = new_row(&core, number, tasks::Funder::Period { project: 1, period: 1 }, None);
         row.spec.inputs = Box::new([1]);
         let route = Inputs {
+            deployment: false,
             beneath: None,
             person: 1,
             project: 1,
@@ -223,6 +224,7 @@ fn a_full_holdings_flight_table_names_creation_room() {
     for (number, request) in [(2, FIRST_CREATION), (3, NEXT_CREATION)] {
         let row = new_row(&core, number, tasks::Funder::Period { project: 1, period: 1 }, None);
         let kind = CreationKind::Batch {
+            deployment: false,
             beneath: None,
             person: 1,
             given: None,

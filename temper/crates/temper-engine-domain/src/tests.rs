@@ -763,6 +763,7 @@ pub(crate) fn place_core_run_proof(
         kept_part: 0,
         output: None,
         worker,
+        charter: None,
         task,
         attempt,
         conversation: 1,

@@ -278,6 +278,7 @@ fn the_direct_host_opens_before_restore_refuses_a_run_proof_past_its_limit() {
         turn: None,
         terminal: None,
         worker: None,
+        charter: None,
         kept_part: 0,
         output: None,
     }));

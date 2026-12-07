@@ -138,12 +138,22 @@ pub enum ActKind {
     MakeProject,
     /// Delete a project (jig/docs/design/domain/people/acts.md, 2).
     RemoveProject,
+    MakeStanding,
+    AmendStanding,
 }
 
 impl ActKind {
     /// Every deployment act kind; also bounds a configured grant's owned entries.
-    pub const ALL: &[Self] =
-        &[Self::Close, Self::AddKey, Self::RemoveAccount, Self::Adopt, Self::MakeProject, Self::RemoveProject];
+    pub const ALL: &[Self] = &[
+        Self::Close,
+        Self::AddKey,
+        Self::RemoveAccount,
+        Self::Adopt,
+        Self::MakeProject,
+        Self::RemoveProject,
+        Self::MakeStanding,
+        Self::AmendStanding,
+    ];
 }
 
 /// A connector's configured deployment authority (domain/people/acts.md, 3).

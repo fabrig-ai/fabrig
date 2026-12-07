@@ -158,6 +158,8 @@ pub(crate) fn request(
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => return Err(people::Refusal::NotOffered),
     };
     match op {
@@ -234,6 +236,8 @@ pub(crate) fn request(
         | Op::NoteLines { .. }
         | Op::AddKey { .. }
         | Op::RemoveAccount { .. }
+        | Op::MakeStanding { .. }
+        | Op::AmendStanding { .. }
         | Op::Close { .. } => {}
     }
     match &subject {

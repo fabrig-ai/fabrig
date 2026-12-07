@@ -215,7 +215,9 @@ fn route_proposal(core: &mut Core, env: &Env<Limits>, mut event: tasks::Event) -
         out.push(tasks::Request::Refused { reply_to, problem });
         return tag_task_outputs(core, env, out);
     }
-    if let tasks::Event::Amend { operation: tasks::Amend { task, amendment, funder, .. }, reply_to, .. } = &mut event
+    if let tasks::Event::Amend { operation: tasks::Amend { task, amendment, funder, .. }, reply_to, .. }
+    | tasks::Event::AmendStanding { operation: tasks::Amend { task, amendment, funder, .. }, reply_to, .. } =
+        &mut event
         && let Err(why) = core.admit_amendment(*task, amendment, *funder)
     {
         let problem = tasks::Problem::new(Some(*task), why);
@@ -405,7 +407,9 @@ fn route_batch(
         None => None,
     };
     let mut out = Queue::uncapped();
-    if let tasks::Event::Amend { operation: tasks::Amend { task, amendment, funder, .. }, reply_to, .. } = &mut event
+    if let tasks::Event::Amend { operation: tasks::Amend { task, amendment, funder, .. }, reply_to, .. }
+    | tasks::Event::AmendStanding { operation: tasks::Amend { task, amendment, funder, .. }, reply_to, .. } =
+        &mut event
         && let Err(why) = core.admit_amendment(*task, amendment, *funder)
     {
         let problem = tasks::Problem::new(Some(*task), why);
@@ -413,7 +417,8 @@ fn route_batch(
         out.push(tasks::Request::Refused { reply_to, problem });
         return tag_task_outputs(core, env, out);
     }
-    if let tasks::Event::Amend { operation: tasks::Amend { task, amendment, .. }, reply_to, .. } = &mut event
+    if let tasks::Event::Amend { operation: tasks::Amend { task, amendment, .. }, reply_to, .. }
+    | tasks::Event::AmendStanding { operation: tasks::Amend { task, amendment, .. }, reply_to, .. } = &mut event
         && let Some(tasks::Tracking::Tracked { .. }) = amendment.tracked
         && let Some(row) = core.tasks.task(*task)
         && row.tracked.is_none()
@@ -462,9 +467,33 @@ fn route_batch(
             return tag_task_outputs(core, env, out);
         }
     };
-    super::step::step_tasks_with_charters(core, env, event, &bindings, &mut out);
+    apply_task_event(core, env, work, event, &bindings, out)
+}
+
+fn apply_task_event(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    event: tasks::Event,
+    bindings: &[Option<tasks::CharterBinding>],
+    mut out: Queue<tasks::Request>,
+) -> Queue<Output> {
+    let freeze = if let tasks::Event::AmendStanding { operation, binding: Some(_), .. } = &event {
+        core.legacy_run_charter(operation.task)
+    } else {
+        None
+    };
+    super::step::step_tasks_with_charters(core, env, event, bindings, &mut out);
+    let mut frozen = Queue::uncapped();
+    if let Some((task, charter)) = freeze {
+        core.freeze_rebound_legacy_charter(task, charter, &mut frozen);
+    }
     crate::effects::resources::resume(core, work);
-    tag_task_outputs(core, env, out)
+    let mut tagged = tag_task_outputs(core, env, out);
+    while let Some(next) = tagged.pop() {
+        frozen.push(next);
+    }
+    frozen
 }
 fn defer_creation(
     core: &mut Core,

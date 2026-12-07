@@ -80,6 +80,8 @@ fn grant(document: &Document, at: u32, path: &Path, problems: &mut Problems) -> 
             b"adopt" => ActKind::Adopt,
             b"make_project" => ActKind::MakeProject,
             b"remove_project" => ActKind::RemoveProject,
+            b"make_standing" => ActKind::MakeStanding,
+            b"amend_standing" => ActKind::AmendStanding,
             _ => {
                 problems.push(path, What::Form);
                 continue;

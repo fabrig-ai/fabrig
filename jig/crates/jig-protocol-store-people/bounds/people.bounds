@@ -27,12 +27,14 @@ AccountUse: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 AccountUseParty: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 AccountUseProject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AccountWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-Act: ceilings encoded=811024 decoded=811008; at_most(3) encoded=42 decoded=6
+Act: ceilings encoded=3380765 decoded=3383184; at_most(3) encoded=374 decoded=840
 ActAddKey: ceilings encoded=41 decoded=0; at_most(3) encoded=41 decoded=0
 ActAdopt: ceilings encoded=811023 decoded=811008; at_most(3) encoded=21 decoded=6
+ActAmendStanding: ceilings encoded=2971199 decoded=2973024; at_most(3) encoded=328 decoded=201
 ActClose: ceilings encoded=262169 decoded=262144; at_most(3) encoded=28 decoded=3
 ActKey: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
 ActMakeProject: ceilings encoded=80 decoded=64; at_most(3) encoded=19 decoded=3
+ActMakeStanding: ceilings encoded=3380764 decoded=3382560; at_most(3) encoded=373 decoded=216
 ActRemoveAccount: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ActRemoveProject: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 Action: ceilings encoded=27045725 decoded=27064960; at_most(3) encoded=1064 decoded=2415
@@ -334,7 +336,7 @@ SettingNumber: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 SettingRule: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 SignInRedirectWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Spec: ceilings encoded=946189 decoded=946176; at_most(3) encoded=22 decoded=9
-StoredActed: ceilings encoded=1335984 decoded=1338368; at_most(3) encoded=124 decoded=87
+StoredActed: ceilings encoded=3905725 decoded=3910544; at_most(3) encoded=456 decoded=921
 StoredAnswer: ceilings encoded=3043271603 decoded=3045707776; at_most(3) encoded=1189 decoded=2556
 StoredDeleted: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 StoredDeletion: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0

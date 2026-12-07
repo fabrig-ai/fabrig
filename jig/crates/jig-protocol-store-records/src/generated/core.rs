@@ -1979,7 +1979,7 @@ pub fn output_proof_to_domain(record: crate::core_v6::OutputProof) -> jig_domain
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn run_proof_to_record(value: &jig_domain_core_vocabulary::RunProof, context: &mut crate::codec::core::Context<'_>) -> Result<crate::core_v6::RunProof, crate::core_v6::Problem> {
-    let jig_domain_core_vocabulary::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018, output: field_000019 } = value;
+    let jig_domain_core_vocabulary::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018, output: field_000019, charter: field_000020 } = value;
     Ok(crate::core_v6::RunProof {
         task: *field_000000,
         attempt: *field_000001,
@@ -2090,13 +2090,20 @@ pub fn run_proof_to_record(value: &jig_domain_core_vocabulary::RunProof, context
                 Some(converted)
             }
             None => None,
+        },
+        charter: match field_000020 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn run_proof_to_domain(record: crate::core_v6::RunProof, context: &mut crate::codec::core::Context<'_>) -> Result<jig_domain_core_vocabulary::RunProof, crate::core_v6::Problem> {
-    let crate::core_v6::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018, output: field_000019 } = record;
+    let crate::core_v6::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018, output: field_000019, charter: field_000020 } = record;
     Ok(jig_domain_core_vocabulary::RunProof {
         task: field_000000,
         attempt: field_000001,
@@ -2213,6 +2220,13 @@ pub fn run_proof_to_domain(record: crate::core_v6::RunProof, context: &mut crate
         output: match field_000019 {
             Some(item) => {
                 let converted = output_proof_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        charter: match field_000020 {
+            Some(item) => {
+                let converted = item;
                 Some(converted)
             }
             None => None,

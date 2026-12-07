@@ -256,6 +256,8 @@ pub(crate) struct AmendPlan {
     /// A replacement by meaning; an equal request retains the old choice and its tokens.
     pub(crate) effort_names: Option<Box<[crate::SavedEffort]>>,
     pub(crate) cadence: Option<crate::CadenceState>,
+    pub(crate) binding: Option<crate::CharterBinding>,
+    pub(crate) end_rules: Option<crate::SessionEnd>,
     pub(crate) changed: bool,
     pub(crate) person_changed: bool,
     pub(crate) attempt: Option<u64>,
@@ -268,6 +270,11 @@ pub(crate) struct AmendPlan {
     pub(crate) met: Option<u64>,
 }
 
+pub(crate) enum AmendmentOrigin {
+    Ordinary,
+    Standing(Option<crate::CharterBinding>),
+}
+
 #[expect(clippy::too_many_arguments, reason = "amend takes the core's reading and loaded dependency places")]
 pub(crate) fn amend(
     domain: &mut Domain,
@@ -277,9 +284,24 @@ pub(crate) fn amend(
     change: Amend,
     places: &[DependencyPlace],
     reads_project: bool,
+    origin: AmendmentOrigin,
     out: &mut Queue<Request>,
 ) {
     let number = change.task;
+    let mut author = by;
+    let binding = if let AmendmentOrigin::Standing(binding) = origin {
+        let Some(row) = record(domain, number) else { return refused(to, Some(number), Refusal::Unknown, out) };
+        if row.flags.ended_by != crate::EndedBy::Standing
+            || !matches_person_requester(by, row.requester)
+            || change.amendment.name.is_some()
+        {
+            return refused(to, Some(number), Refusal::State, out);
+        }
+        author = Party::Deployment { project: row.project };
+        binding
+    } else {
+        None
+    };
     if change.amendment.wake_mark.is_some() && record(domain, number).is_none() {
         match check_ended_mark(domain, &Staged::new(0), env, by, &change, places) {
             Ok(plan) => {
@@ -294,9 +316,13 @@ pub(crate) fn amend(
         Ok(to) => to,
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
-    match check_amend(domain, &Staged::new(0), env, by, change, places, reads_project) {
+    match check_amend_at(domain, &Staged::new(0), env, by, change, places, reads_project, binding) {
         Ok(plan) => {
-            apply_amend(domain, env, by, plan, out);
+            let held = if plan.binding.is_some() { Some(crate::settings::before(domain)) } else { None };
+            apply_amend(domain, env, author, plan, out);
+            if let Some(held) = held {
+                crate::settings::released(domain, held, out);
+            }
             out.push(Request::Done { reply_to: to });
         }
         Err(problem) => out.push(Request::Refused { reply_to: to, problem: *problem }),
@@ -406,8 +432,25 @@ pub(crate) fn check_amend(
     places: &[DependencyPlace],
     reads_project: bool,
 ) -> Result<AmendPlan, Box<crate::Problem>> {
+    check_amend_at(domain, staged, env, by, amendment, places, reads_project, None)
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "standing charter admission shares the ordinary amendment's whole preflight"
+)]
+fn check_amend_at(
+    domain: &Domain,
+    staged: &Staged,
+    env: &Env<Limits>,
+    by: Party,
+    amendment: Amend,
+    places: &[DependencyPlace],
+    reads_project: bool,
+    binding: Option<crate::CharterBinding>,
+) -> Result<AmendPlan, Box<crate::Problem>> {
     let number = amendment.task;
-    let mut plan = match check_amend_fields(domain, staged, env, by, amendment) {
+    let mut plan = match check_amend_fields(domain, staged, env, by, amendment, binding) {
         Ok(plan) => plan,
         Err(why) => return Err(Box::new(crate::Problem::new(Some(number), why))),
     };
@@ -575,6 +618,7 @@ fn check_amend_fields(
     env: &Env<Limits>,
     by: Party,
     amendment: Amend,
+    binding: Option<crate::CharterBinding>,
 ) -> Result<AmendPlan, Refusal> {
     let Amend { task: number, message, stop_run, amendment, funder } = amendment;
     let mut amendment = *amendment;
@@ -697,7 +741,7 @@ fn check_amend_fields(
     } else if stop_run {
         return Err(Refusal::State);
     }
-    let effort_names = check_llm(domain, &old, &amendment)?;
+    let effort_names = check_llm(domain, &old, &amendment, binding.as_ref())?;
     let funding = match funder {
         Some(destination) if destination != old.funder => {
             let budget = match &amendment.authority {
@@ -717,12 +761,21 @@ fn check_amend_fields(
         Some(dependencies) => dependencies.as_ref() != old.dependencies,
         None => false,
     };
-    let changed = cadence.is_some()
+    let instructions_changed = match &amendment.instructions {
+        Some(instructions) => old.instructions != Some(instructions.as_ref()),
+        None => false,
+    };
+    let end_rules = if old.flags.ended_by == crate::EndedBy::Standing
+        && (binding.is_some() || instructions_changed || matches_new_words(amendment.spec.as_ref(), old.spec))
+    {
+        Some(crate::SessionEnd::Rules)
+    } else {
+        None
+    };
+    let changed = binding.is_some()
+        || cadence.is_some()
         || spec_changed
-        || match &amendment.instructions {
-            Some(instructions) => old.instructions != Some(instructions.as_ref()),
-            None => false,
-        }
+        || instructions_changed
         || dependencies_changed
         || match &amendment.wake {
             Some(wake) => *wake != old.wake,
@@ -818,6 +871,8 @@ fn check_amend_fields(
         amendment,
         effort_names,
         cadence,
+        binding,
+        end_rules,
         changed,
         person_changed,
         attempt,
@@ -829,6 +884,13 @@ fn check_amend_fields(
         added: Box::new([]),
         met: None,
     })
+}
+
+fn matches_new_words(spec: Option<&Spec>, old: &Spec) -> bool {
+    match spec {
+        Some(spec) => spec.words != old.words,
+        None => false,
+    }
 }
 
 fn matches_person_requester(by: Party, requester: Party) -> bool {
@@ -874,12 +936,17 @@ fn check_llm(
     domain: &Domain,
     old: &crate::CompoundTask<'_>,
     amendment: &Amendment,
+    binding: Option<&crate::CharterBinding>,
 ) -> Result<Option<Box<[crate::SavedEffort]>>, Refusal> {
     use crate::llm::{ChoiceSource, check};
 
     let authority = amendment.authority.as_ref().unwrap_or(old.authority);
+    let (executor, revision) = match binding {
+        Some(binding) => (crate::Executor::Agent { charter: binding.charter }, domain.newest()),
+        None => (old.executor, old.settings.task),
+    };
     if let Some(choice) = &amendment.llm {
-        check(domain, old.executor, old.settings.task, authority, choice, ChoiceSource::Fresh)?;
+        check(domain, executor, revision, authority, choice, ChoiceSource::Fresh)?;
         let names = crate::llm::bind(domain, choice);
         if let (Some(kept), Some(kept_names)) = (old.llm, old.effort_names)
             && crate::llm::same_choice(kept, kept_names, choice, &names)
@@ -888,14 +955,14 @@ fn check_llm(
         }
         return Ok(Some(names));
     }
-    if authority.models != old.authority.models
+    if (binding.is_some() || authority.models != old.authority.models)
         && let Some(choice) = old.llm
     {
-        check(domain, old.executor, old.settings.task, authority, choice, ChoiceSource::Kept(old.effort_names))?;
+        check(domain, executor, revision, authority, choice, ChoiceSource::Kept(old.effort_names))?;
         return Ok(None);
     }
-    if let crate::Executor::Agent { charter } = old.executor
-        && let Some(models) = domain.charter_models(charter, old.settings.task)
+    if let crate::Executor::Agent { charter } = executor
+        && let Some(models) = domain.charter_models(charter, revision)
         && !crate::llm::any_allowed(models, authority.models)
         && let Some(first) = models.first()
     {
@@ -919,6 +986,8 @@ pub(crate) fn apply_amend(
         mut amendment,
         effort_names,
         cadence,
+        binding,
+        end_rules,
         changed,
         person_changed,
         attempt,
@@ -966,7 +1035,27 @@ pub(crate) fn apply_amend(
     let was_kept = crate::run::ends::kept(domain, number).blocks_claims();
     let was_queued = crate::holds::queued(domain, record(domain, number).expect("amendment task live"));
     let question = crate::run::ends::question_at(domain, number);
+    let newest = domain.newest();
+    let moved = if let Some(binding) = binding {
+        let row = record(domain, number).expect("standing task live");
+        let (project, previous) = (row.project, row.charters);
+        let revision = domain.newest_project_charters(project);
+        let task = task_mut(domain, number).expect("standing task live");
+        crate::settings_moves::advance(&mut task.record, newest, env, out);
+        task.record.charters = revision;
+        let agent = task.record.agent_mut().expect("standing task is an agent");
+        agent.charter = binding.charter;
+        agent.scope = Some(binding.scope);
+        Some((project, previous, revision))
+    } else {
+        None
+    };
     let task = task_mut(domain, number).expect("amendment task live");
+    if let Some(end) = end_rules
+        && moved.is_none()
+    {
+        crate::session::end(&mut task.record, env.wall, end, out);
+    }
     if let Some(tracked) = amendment.tracked {
         task.record.tracked = match tracked {
             Tracking::Tracked { priority } => Some(priority),
@@ -977,7 +1066,9 @@ pub(crate) fn apply_amend(
         crate::person::readdress(task, env, change.address);
     }
     if let Some(instructions) = amendment.instructions {
-        crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Rules, out);
+        if task.record.flags.ended_by != crate::EndedBy::Standing {
+            crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Rules, out);
+        }
         task.record.agent_mut().expect("instructions admitted for an agent").instructions = Some(instructions);
     }
     if let Some(cadence) = cadence {
@@ -1036,6 +1127,12 @@ pub(crate) fn apply_amend(
     }
     task.record.phase = crate::run::ends::for_question(&task.record, question)
         .amended(task.record.executor(), task.record.phase.clone());
+    if let Some((project, previous, revision)) = moved
+        && previous != revision
+    {
+        crate::project_charters::forget(domain, project, previous, out);
+        crate::project_charters::retain(domain, project, revision);
+    }
     let queued = crate::holds::queued(domain, record(domain, number).expect("amendment task live"));
     if was_queued && !queued {
         crate::holds::leave(domain, number);

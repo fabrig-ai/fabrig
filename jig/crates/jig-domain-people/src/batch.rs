@@ -37,6 +37,7 @@ pub fn member_bytes(member: &Member) -> Option<u64> {
     named.note_resources = Box::new([]);
     total = total.checked_add(crate::authority_bytes(&named)?)?;
     total = total.checked_add(crate::llm_bytes(member.llm.as_ref())?)?;
+    total = total.checked_add(len_u64(member.symbols.len()).checked_mul(u64::try_from(size_of::<Symbol>()).ok()?)?)?;
     for parameter in &member.parameters {
         match parameter {
             Parameter::Bytes { value, .. } => total = total.checked_add(len_u64(value.len()))?,

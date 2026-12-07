@@ -1,6 +1,7 @@
 //! The deployment's keyed operations in the stored people-v17 act layout.
 
-use super::{adoption_to_domain, adoption_to_record, compound, domain, wire};
+use super::{adoption_to_domain, adoption_to_record, batch, compound, domain, policy, wire};
+use alloc::boxed::Box;
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use skein_codec::convert::{text_to_domain, text_to_record};
 
@@ -11,6 +12,24 @@ pub(super) fn encode(act: &domain::DeploymentIntent, limits: &wire::Limits) -> R
         Op::MakeProject { maker: Some(maker), name, policy } if scope == ApplicationScope::Deployment => {
             wire::Act::MakeProject(wire::ActMakeProject { maker: *maker, name: text_to_record(name), policy: *policy })
         }
+        Op::MakeStanding { owner, member, charter } => wire::Act::MakeStanding(Box::new(wire::ActMakeStanding {
+            project: project(scope).ok_or(bad)?,
+            owner: *owner,
+            member: batch::member_to_record(member, limits)?,
+            charter: match charter {
+                Some(value) => Some(wire::CharterProject { value: value.clone() }),
+                None => None,
+            },
+        })),
+        Op::AmendStanding { task, amendment, charter } => wire::Act::AmendStanding(Box::new(wire::ActAmendStanding {
+            project: project(scope).ok_or(bad)?,
+            task: *task,
+            amendment: policy::encode_amendment(amendment, limits)?,
+            charter: match charter {
+                Some(value) => Some(wire::CharterProject { value: value.clone() }),
+                None => None,
+            },
+        })),
         Op::Close { task, grace, reason } => wire::Act::Close(wire::ActClose {
             project: project(scope).ok_or(bad)?,
             task: *task,
@@ -100,6 +119,34 @@ pub(super) fn decode(act: wire::Act, limits: &wire::Limits) -> Result<domain::De
                 Err(reason) => return Err(wire::paths::ACT_MAKE_PROJECT_NAME.problem(reason)),
             };
             (Deployment, Op::MakeProject { maker: Some(maker), name, policy })
+        }
+        wire::Act::MakeStanding(value) => {
+            let wire::ActMakeStanding { project, owner, member, charter } = *value;
+            (
+                Project(project),
+                Op::MakeStanding {
+                    owner,
+                    member: Box::new(batch::member_to_domain(member, limits)?),
+                    charter: match charter {
+                        Some(name) => Some(name.value),
+                        None => None,
+                    },
+                },
+            )
+        }
+        wire::Act::AmendStanding(value) => {
+            let wire::ActAmendStanding { project, task, amendment, charter } = *value;
+            (
+                Project(project),
+                Op::AmendStanding {
+                    task,
+                    amendment: Box::new(policy::decode_amendment(amendment, limits)?),
+                    charter: match charter {
+                        Some(name) => Some(name.value),
+                        None => None,
+                    },
+                },
+            )
         }
         wire::Act::Close(wire::ActClose { project, task, grace, reason }) => {
             (Project(project), Op::Close { task, grace: compound::decode_grace(grace), reason })

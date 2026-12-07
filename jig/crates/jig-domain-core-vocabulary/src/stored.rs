@@ -640,6 +640,8 @@ pub struct RunProof {
     pub terminal: Option<Box<TerminalRecord>>,
     /// Setting number of the worker selected at preparation, none on an engine host.
     pub worker: Option<u32>,
+    /// Charter selected at claim, absent on a job or an older proof.
+    pub charter: Option<u32>,
     /// Highest part acknowledged for this attempt, including parts a turn retired.
     pub kept_part: u32,
     pub output: Option<OutputProof>,
@@ -720,6 +722,7 @@ impl RunProof {
             turn: None,
             terminal: None,
             worker: None,
+            charter: None,
             kept_part: 0,
             output: None,
         }

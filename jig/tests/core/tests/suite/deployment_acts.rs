@@ -32,6 +32,8 @@ fn configuration(seed: u64) -> (root::Config, root::Limits) {
             people::ActKind::AddKey,
             people::ActKind::RemoveAccount,
             people::ActKind::Adopt,
+            people::ActKind::MakeStanding,
+            people::ActKind::AmendStanding,
         ]),
     }]);
     for provider in &mut config.core.settings.llm_providers.providers {
@@ -802,4 +804,400 @@ fn close_cancels_party_funded_work_when_its_person_cannot_move_it() {
     cancelled(&world, work);
     cancelled(&world, ordinary);
     assert!(live_row(&world, chat).grace.is_some());
+}
+
+fn standing_member(world: &World) -> people::Member {
+    let ask = jig_core_world::fixtures::chat(world, PROJECT, b"watch the project".as_slice().into());
+    let Some(Op::Create { batch: jig::ops::Batch::People(batch) }) = ask.ops.into_boxed().into_iter().next() else {
+        panic!("one agent member")
+    };
+    let mut member = batch.into_iter().next().expect("one member");
+    member.executor = people::TaskExecutor::Agent { charter: 2 };
+    member.flags.conversation = false;
+    member.flags.ended_by = people::EndedBy::Standing;
+    member.budget = people::Budget::Named;
+    member.authority.spend = 60;
+    member
+}
+
+fn standing_world(seed: u64) -> World {
+    let mut setup = super::sessions::setup();
+    setup.seed = seed;
+    let config = setup.configuration.as_mut().expect("session configuration");
+    config.core.grants = configuration(seed).0.core.grants;
+    config.core.defaults.charters[0].name = Some(b"first-settings".as_slice().into());
+    config.core.defaults.charters[1].name = Some(b"standing-settings".as_slice().into());
+    config.core.defaults.charters[0].policy.resume = true;
+    let mut world = World::new(setup);
+    let first = jig_core_world::fixtures::run(&world);
+    jig_core_world::stories::per_wake::park(&mut world, first, None);
+    world
+}
+
+fn standing(owner: u64, member: people::Member, charter: Option<&[u8]>) -> (ApplicationScope, Op) {
+    (
+        ApplicationScope::Project(PROJECT),
+        Op::MakeStanding { owner, member: Box::new(member), charter: charter.map(Box::from) },
+    )
+}
+
+fn amended(task: u64, amendment: people::Amendment, charter: Option<&[u8]>) -> (ApplicationScope, Op) {
+    (
+        ApplicationScope::Project(PROJECT),
+        Op::AmendStanding { task, amendment: Box::new(amendment), charter: charter.map(Box::from) },
+    )
+}
+
+fn made_standing(world: &World) -> u64 {
+    let people::Outcome::Created { first, last, .. } = answered(world) else {
+        panic!("creation: {:?}", answered(world))
+    };
+    assert_eq!(first, last, "standing creation makes one task");
+    *first
+}
+
+fn deployment_history(world: &World, task: u64, change: tasks::Change) -> Option<&tasks::History> {
+    world.store.rows.values().find_map(|row| {
+        if let root::Record::Core(core::Record::Tasks(tasks::Stored::History(row))) = row
+            && row.task == task
+            && row.by == (tasks::Party::Deployment { project: PROJECT })
+            && row.change == change
+        {
+            Some(row)
+        } else {
+            None
+        }
+    })
+}
+
+#[test]
+fn make_standing_uses_the_owners_pool_and_keeps_one_answer_under_its_key() {
+    let mut world = standing_world(1855);
+    let making = standing(OWNER, standing_member(&world), None);
+    act(&mut world, KEY, making.clone());
+    let task = made_standing(&world);
+    let row = live_row(&world, task);
+    assert_eq!(row.requester, tasks::Party::Person(OWNER));
+    assert!(matches!(row.funder, tasks::Funder::Pool { project: PROJECT, person: OWNER, .. }));
+    assert_eq!(row.numbers.budget, 60);
+    assert!(deployment_history(&world, task, tasks::Change::Made).is_some());
+    let attempt = row.attempt;
+    assert_eq!(world.assignments.last(), Some(&(task, attempt)));
+    world.send(root::Event::Turn {
+        channel: Token::new(7),
+        task,
+        attempt,
+        turn: 1,
+        cumulative: 1,
+        read: None,
+        transcript: b"watched".as_slice().into(),
+        opens_window: true,
+        refused: Box::new([]),
+    });
+    assert_eq!(live_row(&world, task).numbers.spent, 1);
+    let original = answered(&world).clone();
+    let assignments = world.assignments.len();
+    act(&mut world, KEY, making);
+    assert_eq!(answered(&world), &original);
+    assert_eq!(world.assignments.len(), assignments);
+    act(&mut world, KEY, close(task, PROJECT, None));
+    assert_eq!(answered(&world), &people::Outcome::refused(people::Refusal::KeyConflict));
+    world.close();
+}
+
+#[test]
+fn make_standing_refuses_a_nonowner_a_nonstanding_member_and_unfunded_work() {
+    let mut world = standing_world(1856);
+    let member = standing_member(&world);
+    let outsider = OWNER + 1_000;
+    act(&mut world, KEY, standing(outsider, member.clone(), None));
+    assert_eq!(answered(&world), &people::Outcome::refused(people::Refusal::Role { held: None }));
+    let mut plain = member.clone();
+    plain.flags.ended_by = people::EndedBy::Result;
+    act(&mut world, KEY + 1, standing(OWNER, plain, None));
+    assert_eq!(
+        answered(&world),
+        &people::Outcome::refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::EndedBy })
+    );
+    let mut expensive = member;
+    expensive.authority.spend = u64::MAX;
+    act(&mut world, KEY + 2, standing(OWNER, expensive.clone(), None));
+    let refused = answered(&world).clone();
+    assert!(matches!(&refused, people::Outcome::Refused(_)), "{refused:?}");
+    jig_core_world::fixtures::ask(
+        &mut world,
+        KEY + 3,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Create { batch: jig::ops::Batch::People(Box::new([expensive])) },
+        ),
+    );
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(refused)));
+    world.close();
+}
+
+#[test]
+fn make_standing_is_not_offered_without_its_grant() {
+    let mut world = project_world(true);
+    let mut member = jig_test_profile::fixtures::people_member(b"stand", 1);
+    member.flags.ended_by = people::EndedBy::Standing;
+    act(&mut world, KEY, standing(OWNER, member, None));
+    assert_eq!(answered(&world), &people::Outcome::refused(people::Refusal::NotOffered));
+    assert!(!world.store.rows.contains_key(&root::Key::Core(core::Key::People(people::Key::Acted(people::ActKey {
+        connector: CONNECTOR,
+        key: [KEY; 16]
+    })))));
+    world.close();
+}
+
+fn give_charter(world: &mut World, revision: u64, name: &[u8], settings: &[u8], words: &[u8]) {
+    world.send(root::Event::Engine(core::Event::Application(application::In::Charters {
+        set: core::ProjectCharters {
+            project: PROJECT,
+            revision,
+            source: Box::new([]),
+            charters: Box::new([core::ProjectCharter {
+                name: name.into(),
+                settings: settings.into(),
+                instructions: words.into(),
+                parts: Box::new([]),
+            }]),
+            composed: Box::new([]),
+        },
+        followers: Box::new([]),
+    })));
+}
+
+#[test]
+fn make_standing_binds_a_project_only_name_and_refuses_a_missing_name() {
+    let mut world = standing_world(1857);
+    let member = standing_member(&world);
+    let name = b"project-watch";
+    give_charter(&mut world, 1, name, b"first-settings", b"read these project words");
+    act(&mut world, KEY, standing(OWNER, member.clone(), Some(b"absent")));
+    assert_eq!(answered(&world), &people::Outcome::refused(people::Refusal::NotOffered));
+    act(&mut world, KEY + 1, standing(OWNER, member, Some(name)));
+    let row = live_row(&world, made_standing(&world));
+    assert_eq!(row.executor(), tasks::Executor::Agent { charter: 1 });
+    assert_eq!(row.charters, 1);
+    assert_eq!(row.scope(), Some(&tasks::CharterRef::Project(name.as_slice().into())));
+    world.close();
+}
+
+#[test]
+fn amend_standing_changes_words_and_restarts_the_cadence_and_session() {
+    use jig_core_world::stories::per_wake as story;
+    let mut world = standing_world(1858);
+    let making = standing(OWNER, standing_member(&world), None);
+    act(&mut world, KEY, making);
+    let task = made_standing(&world);
+    let run = *world.assignments.last().expect("standing run assigned");
+    let _child = story::child(&mut world, run);
+    story::turn(&mut world, run, None);
+    story::park(&mut world, run, None);
+    assert_eq!(live_row(&world, task).session().expect("standing session open").first, run.1);
+    let mut change = jig_test_profile::fixtures::person_unchanged(b"rules changed");
+    change.name = Some(b"not a deployment title".as_slice().into());
+    act(&mut world, KEY + 1, amended(task, change.clone(), None));
+    assert_eq!(answered(&world), &people::Outcome::refused(people::Refusal::NotOffered));
+    assert_eq!(super::sessions::ends(&world, task), []);
+    change.name = None;
+    let words = b"watch the new boundary";
+    change.spec = Some(people::Spec {
+        asks: false,
+        words: words.as_slice().into(),
+        parameters: Box::new([]),
+        inputs: Box::new([]),
+    });
+    let cadence = jig::ops::Cadence { anchor: Wall::EPOCH, period: Duration::from_secs(3_600) };
+    change.cadence = Some(cadence);
+    act(&mut world, KEY + 2, amended(task, change, None));
+    assert_eq!(answered(&world), &people::Outcome::Amended { task, released: false });
+    let row = live_row(&world, task);
+    assert_eq!(row.spec.words.as_ref(), words);
+    let when = deployment_history(&world, task, tasks::Change::Amended).expect("deployment amendment").at;
+    assert_eq!(row.cadence(), Some(tasks::CadenceState { cadence, last_turn: when }));
+    assert_eq!(super::sessions::ends(&world, task), [(run.1, tasks::SessionEnd::Rules)]);
+    if world.assignments.last() == Some(&run) {
+        super::sessions::say(&mut world, task, KEY + 3);
+    }
+    let assigned = world.assigned.as_ref().expect("standing assignment");
+    assert_eq!(assigned.task, task);
+    assert_ne!(assigned.attempt, run.1);
+    assert!(assigned.transcript.is_empty());
+    assert_eq!(assigned.conversation, assigned.attempt);
+    assert!(
+        assigned.brief.iter().any(|section| matches!(
+            section, core::brief::GatherPlaced::Core { kind: core::brief::Core::Task, text }
+                if text.windows(words.len()).any(|part| part == words)
+        )),
+        "the fresh brief has the new spec words"
+    );
+    assert_eq!(live_row(&world, task).session().expect("standing session open").first, assigned.attempt);
+    world.close();
+}
+
+fn change_setting(world: &mut World) {
+    let mut charter =
+        super::sessions::setup().configuration.expect("session configuration").core.defaults.charters[0].clone();
+    charter.name = Some(b"first-settings".as_slice().into());
+    charter.policy.instructions = b"first settings changed".as_slice().into();
+    let change = Box::new(core::settings::Change {
+        against: world.domain.settings().newest(),
+        items: Box::new([core::settings::Item {
+            setting: core::settings::Setting::Charter(1),
+            edit: core::settings::Edit::Set(core::settings::Value::Charter(Box::new(charter))),
+        }]),
+        running: core::settings::Running::Stays,
+    });
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
+        act: Box::new(Act::one(
+            Actor::Party {
+                reply: ReplyTo::new(Token::new(987)),
+                sign_in: world.sign_in.expect("owner signed in"),
+                key: [99; 16],
+            },
+            ApplicationScope::Deployment,
+            Op::ChangeSettings {
+                against: change.against,
+                digest: [99; 32],
+                projects: core::settings::application::projects(&change.items),
+            },
+        )),
+        carrying: Some(core::Carrying::Settings(change)),
+        models: Box::new([]),
+    })));
+    assert_eq!(world.domain.settings().newest(), 2, "settings reply: {:?}", world.people_answers.last());
+}
+
+#[test]
+fn amend_standing_binds_the_named_charter_in_the_newest_settings_and_set() {
+    use jig_core_world::stories::per_wake as story;
+    let mut world = standing_world(1859);
+    let name = b"project-watch";
+    give_charter(&mut world, 1, name, b"standing-settings", b"old rules");
+    let making = standing(OWNER, standing_member(&world), Some(name));
+    act(&mut world, KEY, making);
+    let task = made_standing(&world);
+    let run = *world.assignments.last().expect("standing run assigned");
+    let _child = story::child(&mut world, run);
+    story::turn(&mut world, run, None);
+    story::park(&mut world, run, None);
+    let newer = b"other-watch";
+    give_charter(&mut world, 2, newer, b"first-settings", b"new rules");
+    change_setting(&mut world);
+    let row = live_row(&world, task);
+    assert_eq!((row.charters, row.settings.task), (1, 1));
+    assert_eq!(row.session().expect("standing session open").first, run.1);
+    let change = jig_test_profile::fixtures::person_unchanged(b"bind the new rules");
+    act(&mut world, KEY + 1, amended(task, change, Some(newer)));
+    assert_eq!(answered(&world), &people::Outcome::Amended { task, released: false });
+    let row = live_row(&world, task);
+    assert_eq!(row.executor(), tasks::Executor::Agent { charter: 1 });
+    assert_eq!((row.charters, row.settings.task), (2, 2));
+    assert_eq!(row.scope(), Some(&tasks::CharterRef::Project(newer.as_slice().into())));
+    assert_eq!(super::sessions::ends(&world, task), [(run.1, tasks::SessionEnd::Rules)]);
+    world.close();
+}
+
+#[test]
+fn close_standing_moves_its_task_funded_delegate_and_the_person_answers_it() {
+    use jig_core_world::stories::per_wake as story;
+    let mut world = standing_world(1860);
+    let making = standing(OWNER, standing_member(&world), None);
+    act(&mut world, KEY, making);
+    let task = made_standing(&world);
+    let run = *world.assignments.last().expect("standing run assigned");
+    let child = story::child(&mut world, run);
+    let question = story::question_from(&mut world, child, task).number;
+    let row = live_row(&world, child.0);
+    let numbers = row.numbers;
+    assert_eq!(row.funder, tasks::Funder::Task(task));
+    assert_eq!(row.questions[0].answerer, tasks::Party::Task(task));
+    act(&mut world, KEY + 1, close(task, PROJECT, Some(GRACE)));
+    assert!(matches!(answered(&world), people::Outcome::Compound { operations: 2, .. }));
+    let standing = live_row(&world, task);
+    assert_eq!(standing.grace.as_ref().expect("standing task gets grace").reason.as_ref(), REASON);
+    let row = live_row(&world, child.0);
+    assert_eq!(row.requester, tasks::Party::Person(OWNER));
+    assert!(matches!(row.funder, tasks::Funder::Pool { project: PROJECT, person: OWNER, .. }));
+    assert_eq!(row.numbers, numbers);
+    assert_eq!(row.questions[0].answerer, tasks::Party::Person(OWNER));
+    assert!(world.domain.core().waiting_entries(&world.env().limits.engine, row).iter().any(|entry| {
+        entry.whom == people::Whom::Person(OWNER) && entry.kind == (people::EntryKind::Question { message: question })
+    }));
+    let answer = b"Please continue.";
+    jig_core_world::fixtures::ask(
+        &mut world,
+        KEY + 2,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Message {
+                task: child.0,
+                kind: jig::ops::MessageKind::Answer { question },
+                words: answer.as_slice().into(),
+            },
+        ),
+    );
+    let row = live_row(&world, child.0);
+    assert!(row.questions.is_empty(), "{:?}", world.people_answers.last());
+    assert!(
+        row.inbox
+            .iter()
+            .any(|word| word.kind == (tasks::MessageKind::Answer { question }) && word.words.as_ref() == answer)
+    );
+    world.advance(GRACE);
+    cancelled(&world, task);
+    world.close();
+}
+
+#[test]
+fn a_live_standing_attempt_keeps_its_claimed_charter_when_the_next_run_rebinds() {
+    use jig_core_world::stories::per_wake as story;
+    let mut world = standing_world(1861);
+    let name = b"project-watch";
+    give_charter(&mut world, 1, name, b"standing-settings", b"old rules");
+    let making = standing(OWNER, standing_member(&world), Some(name));
+    act(&mut world, KEY, making);
+    let task = made_standing(&world);
+    let run = *world.assignments.last().expect("standing run assigned");
+    assert_eq!(world.domain.core().charter_of(task).number, 2);
+    assert_eq!(world.assigned.as_ref().expect("standing assignment").charter, 2);
+    let newer = b"other-watch";
+    give_charter(&mut world, 2, newer, b"first-settings", b"new rules");
+    change_setting(&mut world);
+    let change = jig_test_profile::fixtures::person_unchanged(b"bind the new rules");
+    act(&mut world, KEY + 1, amended(task, change, Some(newer)));
+    assert_eq!(answered(&world), &people::Outcome::Amended { task, released: false });
+    let row = live_row(&world, task);
+    assert_eq!(row.executor(), tasks::Executor::Agent { charter: 1 });
+    assert_eq!((row.settings.task, row.settings.run, row.attempt), (2, Some(1), run.1));
+    assert_eq!(world.domain.core().charter_of(task).number, 2);
+    let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof))) =
+        &world.store.rows[&root::Key::Core(core::Key::Core(core::CoreKey::RunProof(task)))]
+    else {
+        panic!("the live attempt still has its proof")
+    };
+    assert_eq!(proof.charter, Some(2));
+    world.restart_current();
+    assert_eq!(world.domain.core().charter_of(task).number, 2, "the restored attempt keeps the old binding");
+    super::restart::hello(
+        &mut world,
+        Box::new([jig_domain_link::Hosting {
+            run: Token::new(task),
+            attempt: Token::new(run.1),
+            phase: jig_domain_link::Phase::Active,
+        }]),
+    );
+    super::restart::account(&mut world);
+    story::park(&mut world, run, None);
+    if live_row(&world, task).attempt == run.1 {
+        super::sessions::say(&mut world, task, KEY + 2);
+    }
+    let assigned = world.assigned.as_ref().expect("standing assignment");
+    assert_eq!((assigned.task, assigned.charter), (task, 1));
+    assert_ne!(assigned.attempt, run.1);
+    assert_eq!(world.domain.core().charter_of(task).number, 1);
+    assert!(assigned.run.policy.instructions.windows(b"new rules".len()).any(|words| words == b"new rules"));
+    world.close();
 }

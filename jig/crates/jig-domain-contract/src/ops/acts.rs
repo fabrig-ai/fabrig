@@ -253,6 +253,16 @@ pub enum Op {
     RemoveAccount {
         account: u32,
     },
+    MakeStanding {
+        owner: u64,
+        member: Box<party::Member>,
+        charter: Option<crate::recipes::Name>,
+    },
+    AmendStanding {
+        task: u64,
+        amendment: Box<party::Amendment>,
+        charter: Option<crate::recipes::Name>,
+    },
     Close {
         task: u64,
         grace: Option<Duration>,
