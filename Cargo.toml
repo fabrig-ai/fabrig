@@ -113,6 +113,7 @@ members = [
     "skein/tests/link",
     "skein/tests/llm",
     "skein/tests/llm-connection",
+    "skein/tests/mcp",
     "skein/tests/oauth",
     "skein/tests/oauth-issuer",
     "skein/tests/oauth-accounts",

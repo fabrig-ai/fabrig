@@ -4109,6 +4109,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "skein-mcp-tests"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "skein-checks",
+ "skein-lib",
+ "skein-mcp",
+ "skein-world",
+]
+
+[[package]]
 name = "skein-oauth"
 version = "0.0.0"
 dependencies = [
