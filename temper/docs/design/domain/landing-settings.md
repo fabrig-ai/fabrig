@@ -182,8 +182,9 @@ runs by the file alone, while kinds 4 and 5 stay.
   start's bounds, a limit lowered since it was read, isn't taken: the
   repository runs by kind 5 for that start, and the start says once on
   stderr ``OWNER/NAME: .temper/ci.toml at COMMIT12 is not taken at this
-  start: FAULT``. The read after the start judges the tree under the new
-  bounds, the last good revision holding.
+  start: FAULT``, and its rows say so until the next start
+  (`forge/temper-dir-stock.md`, 6). The read after the start judges the
+  tree under the new bounds, the last good revision holding.
 - **Kind 4's tries:** a gate's `gate_retries` and `gate_timeout_ms` and a
   tier's `tier_retries` that the file sets override kind 4's for that
   gate or tier alone; left out, kind 4's. Kind 4's other members, and

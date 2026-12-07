@@ -8,7 +8,8 @@
   - 4.1: `../domain/landing-settings.md`, 1.1 holds a project's landing as kind 4; `../domain/forge/change/gates.md`, 2 and 3 read a project's rules from kind 2; `../protocol/hooks.md`, 2.3, `../domain/worker/jobs.md` and `../domain/copies/README.md`, 5 read the hooks' ceiling and `live_copies_per_person` from a project's kind 4, and `../protocol/configuration/limit-settings.md`, 2.3 names neither.
   - 4.2: `../domain/landing-settings.md`, 1.4 and `../protocol/ci-file.md` keep kind 5 for a repository with no `ci.toml`.
   - 5: `../domain/forge/temper-dir.md`, 5 keeps the sign-off in kind 4, named by no file of `.temper/`.
-  - 6: `../domain/forge/temper-dir.md`, 3 has no revision in force before the first good one, and a start naming a way waits.
   - 7: `../domain/landing-settings.md`, 1.1 and 1.4 and its section 2 take kinds 4 and 5 and `ci.toml` at the next start alone, and no page outside How work runs says that a restart waits.
   - 8: `../domain/agent/ask-temper.md`, 1 and 2 read and propose kinds 2, 4, 5 and 6; `../client/pages/settings-workflow.md`, 1 sets kind 6 and links "+ A rule" to Ask temper; `../client/pages/settings.md`, 1 and `../client/pages/settings-proposals.md`, 1 draw the kinds as stored; `../client/ctl/tools-reads.md`, 1 and `../client/ctl/tools-acts.md`, 1 read and set them.
   - 4.1: `../protocol/configuration/stock-settings.md`, 1 gives the stock's rule 1 as a stored kind 2 entry.
+- **Design departs:**
+  - 6: `../domain/forge/temper-dir-stock.md`, 2 runs the stock only where a judgement of the home's tree says why; before any read answers, or while the forge fails each, the home is unread and a start waits, since a forge's failure says nothing of the tree (`ways-temper-dir.md`, 5, *Stock only on a verified absence*; the goal's designer, 2026-12-07). Under the stock, the landing is what a home holding no `.temper/` takes, kinds 2 and 4 while they stand (4.3).

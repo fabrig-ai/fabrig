@@ -244,6 +244,22 @@
     approval does, with an approval's severity, its time its `since`, and
     a filter by project takes the project's rows; one by goal or
     milestone, or by kind, takes none, since a follow has no goal.
+  - *A `.temper/` that isn't read,* a project running by temper's stock,
+    told to its owners (`../../domain/forge/temper-dir-stock.md`, 4): a
+    row of the `approvals` document's `stock`
+    (`../forge/records-stock.md`, 1), its kind "the stock". Its mono line PROJECT, the project's name
+    as `me` gives it, then " · the stock" and " · " and its age since
+    the row's `since`, never overdue; its question and SHORT "Fix
+    PROJECT's .temper/?"; its context the domain's line, ``PROJECT's
+    .temper/ at C12 isn't read: WORDS; PROJECT runs by temper's stock
+    until a landing fixes it.``, C12 the row's `commit` at twelve
+    digits and WORDS its `words`; its one act "Open", primary, to How
+    work runs, `Settings { project }`, and no "Later", since no object
+    keys it. It merges and filters as a follow's owner does, and goes
+    when its row does. On Home as a follow's card is; in the terminal's
+    launchpad a Needs you row as an approval's is
+    (`../tui/pages/launchpad.md`, 5), its mark "•", its words
+    "PROJECT: SHORT".
   - *Whole,* since a person decides on these words. The engine's read of a
     person task cuts its words at `documents.text_bytes`, so a card whose words
     are cut reads the rest through `TaskText`, as a goal's page does (`goal.md`, 2), up to

@@ -91,6 +91,7 @@ Documents:
   - `adoption-person.md`: who a person is on each forge: a box's link, a person's own, and which answers.
 - `temper-dir.md`: a repository's `.temper/` read as the project's repository revision, checked before it lands, and the owners' sign-off.
   - `tree-walk.md`: which paths differ between two commits, read from their trees within a budget.
+  - `temper-dir-stock.md`: the `.temper/` in force, the stock where none reads, and the owners told.
 - `keeping-up.md`: the working set, fresh reads and request budget.
 - `effects.md`: effects and recovery across restarts.
 - `writes.md`: the record of temper's own writes, and drift judged against it.

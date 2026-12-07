@@ -34,7 +34,12 @@ copy of it, which writes the way's files and offers their change
     with temper" when stock runs, or "the N in .temper/ways.toml" for
     the home's own catalogue, N its offered count. Before the watch
     answers only the head stands. An ended watch or an unread catalogue
-    instead says "The ways can't be read now.".
+    instead says "The ways can't be read now.". Where the panel has
+    `stock` (`../forge/records-stock.md`, 1), under the head, small, the
+    domain's line (`../../domain/forge/temper-dir-stock.md`, 4):
+    "PROJECT's .temper/ at C12 isn't read: WORDS; PROJECT runs by
+    temper's stock until a landing fixes it.", C12 its commit's first
+    twelve hex digits and WORDS its words.
   - *The rows* show `offered`'s headlines in offer order. On the web
     they are horizontal tabs above the selected way's pane. The pane
     shows the way's `line`, not reworded, with its `path` and key
@@ -244,7 +249,9 @@ copy of it, which writes the way's files and offers their change
     at the next start." where `stored` is `absent` and `taken` names a
     file, and "A read at C12 was refused: WORDS. The last good one
     holds." where it has `refused`, its commit's, or "A read was
-    refused" where that has none. The rows' values are the gates and
+    refused" where that has none; and "C12 isn't taken at this start:
+    WORDS." where it has `not_taken`, in place of its waiting line, C12
+    and WORDS the `not_taken`'s. The rows' values are the gates and
     tiers the path above draws. No row, no section; until the `ways`
     read answers, none. Nothing in it is a control: the file changes by
     a landing.
