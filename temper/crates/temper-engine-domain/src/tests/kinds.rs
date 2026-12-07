@@ -4,7 +4,6 @@
 use jig_domain_core::test_access;
 mod copy;
 mod limit_reads;
-mod restart;
 use super::*;
 use crate::{Domain, KindValue, Limits as RootLimits, Work};
 use jig_domain_authority as authority;

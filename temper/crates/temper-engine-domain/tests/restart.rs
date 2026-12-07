@@ -6,8 +6,12 @@ use engine::{
     Record, Request, RestartAnswer, RestartRow,
 };
 use jig_domain_contract::ops::{Act, Actor, Op};
-use jig_domain_core::{self as core, CoreKey, CoreRecord, settings as core_settings};
-use jig_domain_people::{ApplicationScope, Outcome, Reply, Role};
+use jig_domain_core::{
+    self as core, CoreKey, CoreRecord,
+    reads::{Answer, Why},
+    settings as core_settings,
+};
+use jig_domain_people::{ApplicationScope, Holding, Outcome, Reply, Role, Stored};
 use skein_lib::{Env, ReplyTo, Time, Token, Wall};
 use step_start_fixture::{StartStore, config_with_project_room, limits, settle, signed_in_rows};
 use temper_client_protocol_wire::v1::{CEILINGS, Record as WireRecord};
@@ -53,6 +57,15 @@ fn open(store: &mut StartStore, env: &Env<Limits>) -> Domain {
 }
 
 fn start(records: StartStore, repositories: u32) -> (Domain, Env<Limits>) {
+    start_as(records, repositories, Some(Role::Owner), Some(Role::Owner))
+}
+
+fn start_as(
+    records: StartStore,
+    repositories: u32,
+    deployment_role: Option<Role>,
+    project_role: Option<Role>,
+) -> (Domain, Env<Limits>) {
     let mut limits = limits();
     limits.authority.projects = 2;
     limits.people.projects = 3;
@@ -70,13 +83,15 @@ fn start(records: StartStore, repositories: u32) -> (Domain, Env<Limits>) {
     };
     header.people = 1;
     header.sign_ins = READ_SIGN_IN;
-    for row in signed_in_rows(Some(Role::Owner), READ_SIGN_IN) {
+    for row in signed_in_rows(deployment_role, READ_SIGN_IN) {
         store.keep(Record::Core(core::Record::People(row)));
     }
-    store.keep(Record::Core(core::Record::People(jig_domain_people::Stored::Roles {
-        project: PROJECT,
-        holdings: Box::new([jig_domain_people::Holding { person: 1, role: Role::Owner }]),
-    })));
+    if let Some(role) = project_role {
+        store.keep(Record::Core(core::Record::People(Stored::Roles {
+            project: PROJECT,
+            holdings: Box::new([Holding { person: 1, role }]),
+        })));
+    }
     for row in records.rows.into_values() {
         store.keep(row);
     }
@@ -84,27 +99,65 @@ fn start(records: StartStore, repositories: u32) -> (Domain, Env<Limits>) {
 }
 
 fn read_restart(domain: &mut Domain, env: &Env<Limits>) -> RestartAnswer {
+    let reply = restart_delivery(domain, env, READ_SIGN_IN, ApplicationScope::Deployment);
+    let Delivery::ForgeRead { reply: READ_REPLY, answer: ForgeReadAnswer::Restart(answer) } = reply else {
+        panic!("the deployment owner's restart read: {reply:?}");
+    };
+    answer
+}
+
+fn restart_delivery(domain: &mut Domain, env: &Env<Limits>, sign_in: u64, scope: ApplicationScope) -> Delivery {
     engine::try_step(
         domain,
         env,
-        Event::Party(PartyInput::ForgeRead {
-            reply: READ_REPLY,
-            sign_in: READ_SIGN_IN,
-            scope: ApplicationScope::Deployment,
-            query: ForgeRead::Restart,
-        }),
+        Event::Party(PartyInput::ForgeRead { reply: READ_REPLY, sign_in, scope, query: ForgeRead::Restart }),
     )
     .unwrap();
     for request in settle(domain, env) {
-        if let Request::Party(PartyRequest::Deliver(Delivery::ForgeRead {
-            reply: READ_REPLY,
-            answer: ForgeReadAnswer::Restart(answer),
-        })) = request
-        {
-            return answer;
+        if let Request::Party(PartyRequest::Deliver(delivery)) = request {
+            return delivery;
         }
     }
-    panic!("the deployment owner's restart read must answer")
+    panic!("the restart read must answer")
+}
+
+#[test]
+fn only_the_deployment_owner_reads_restart() {
+    let deployment = ApplicationScope::Deployment;
+    let project = ApplicationScope::Project(PROJECT);
+    for (deployment_role, project_role, reads) in [
+        (
+            Some(Role::Owner),
+            None,
+            &[
+                (READ_SIGN_IN, deployment, None),
+                (READ_SIGN_IN, project, Some(Why::Unknown)),
+                (READ_SIGN_IN + 1, deployment, Some(Why::SignedOut)),
+            ][..],
+        ),
+        (Some(Role::Observer), None, &[(READ_SIGN_IN, deployment, Some(Why::Unknown))]),
+        (
+            None,
+            Some(Role::Owner),
+            &[(READ_SIGN_IN, project, Some(Why::Unknown)), (READ_SIGN_IN, deployment, Some(Why::Unknown))],
+        ),
+    ] {
+        let (mut domain, env) = start_as(StartStore::new(), 1, deployment_role, project_role);
+        for (sign_in, scope, refusal) in reads {
+            let expected = match refusal {
+                Some(why) => Delivery::Read { reply: READ_REPLY, answer: Answer::None(*why) },
+                None => Delivery::ForgeRead {
+                    reply: READ_REPLY,
+                    answer: ForgeReadAnswer::Restart(RestartAnswer { rows: Box::new([]), more: 0 }),
+                },
+            };
+            assert_eq!(
+                restart_delivery(&mut domain, &env, *sign_in, *scope),
+                expected,
+                "roles {deployment_role:?}/{project_role:?}, sign-in {sign_in}, scope {scope:?}"
+            );
+        }
+    }
 }
 
 fn change_setting(
