@@ -4,7 +4,7 @@ use super::Text;
 use skein_json::{Document, document::Kind};
 use skein_lib::List;
 
-pub(super) fn text(bytes: &[u8], now: skein_lib::Wall, out: &mut Text) {
+pub(super) fn text(bytes: &[u8], now: skein_lib::Wall, parts: &dyn super::super::Parts, out: &mut Text) {
     let length = u32::try_from(bytes.len()).expect("bounded model projection");
     let tokens = skein_json::tokenizer::Limits { depth: 32, string: length, number: 20, chunk: length, length };
     let retained = skein_json::document::Limits { tokens: length, text: length };
@@ -28,7 +28,7 @@ pub(super) fn text(bytes: &[u8], now: skein_lib::Wall, out: &mut Text) {
             }
         }
     }
-    super::account_text::text(bytes, None, out);
+    super::account_text::text(bytes, None, parts, out);
 }
 
 struct Panel {

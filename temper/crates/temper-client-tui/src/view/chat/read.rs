@@ -373,7 +373,7 @@ fn agent(bytes: &[u8], chat: &Chat) -> Entry {
     for part in &parts {
         match part {
             Part::Text(_) => {}
-            Part::View(_) => viewed = true,
+            Part::View(_) | Part::Chat(_) => viewed = true,
         }
     }
     if !viewed {
@@ -384,6 +384,7 @@ fn agent(bytes: &[u8], chat: &Chat) -> Entry {
         let piece = match part {
             Part::Text(text) => Piece::Text(text.as_bytes().into()),
             Part::View(address) => Piece::View(printed::read(address, chat.view(address))),
+            Part::Chat(prompt) => Piece::Chat((*prompt).into()),
         };
         pieces.push(piece).expect("one piece per text part");
     }
@@ -526,8 +527,9 @@ fn talk_lines(chat: &Chat) -> List<Line<'_>> {
     }
     kept
 }
-/// The newest committed turn's last assistant text, fenced by later words or live text.
-pub(crate) fn last_reply(root: &Domain) -> Option<(c::TurnName, Box<[u8]>)> {
+/// The last committed assistant text and whether it is in the newest turn.
+/// Later words of the person, live text or an unread turn fence it.
+pub(crate) fn last_reply(root: &Domain) -> Option<(c::TurnName, &[u8], bool)> {
     let chat = root.pages().chat()?;
     if chat.opening_history()
         || chat.thread.lines.edges.before != Edge::End
@@ -536,21 +538,19 @@ pub(crate) fn last_reply(root: &Domain) -> Option<(c::TurnName, Box<[u8]>)> {
         return None;
     }
     let mut reply = None;
+    let mut newest = None;
     for line in talk_lines(chat).into_boxed() {
         match line {
             Line::Turn { name, turn, .. } => {
-                reply = None;
+                newest = Some(name);
                 for message in &turn.messages {
-                    if message.speaker != c::Speaker::Assistant {
-                        continue;
-                    }
                     for block in &message.blocks {
-                        match block {
-                            c::Block::Text(text) => reply = Some((name, text.bytes().into())),
-                            c::Block::Call(_)
-                            | c::Block::Result { .. }
-                            | c::Block::Thinking(_)
-                            | c::Block::Opaque { .. } => {}
+                        if let c::Block::Text(text) = block {
+                            match message.speaker {
+                                c::Speaker::Assistant => reply = Some((name, text.bytes())),
+                                c::Speaker::Person if !text.bytes().is_empty() => reply = None,
+                                c::Speaker::Person | c::Speaker::Tool | c::Speaker::System => {}
+                            }
                         }
                     }
                 }
@@ -578,7 +578,8 @@ pub(crate) fn last_reply(root: &Domain) -> Option<(c::TurnName, Box<[u8]>)> {
             },
         }
     }
-    reply
+    let (turn, text) = reply?;
+    Some((turn, text, newest == Some(turn)))
 }
 
 pub(crate) fn proposal(card: &temper_client_domain::pages::inbox::Card) -> Option<Entry> {

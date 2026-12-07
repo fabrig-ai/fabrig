@@ -10,6 +10,7 @@ mod jig;
 mod json;
 mod key;
 mod limits;
+mod mcp;
 mod subject;
 mod table;
 

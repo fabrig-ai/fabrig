@@ -59,12 +59,13 @@ pub(crate) enum Format {
     Hooks,
     Ci,
     Areas,
+    Landing,
 }
 
 impl Format {
     pub(crate) fn bound(self) -> u32 {
         match self {
-            Self::Offers | Self::Way | Self::Charter | Self::Ci | Self::Areas => FILE_BYTES,
+            Self::Offers | Self::Way | Self::Charter | Self::Ci | Self::Areas | Self::Landing => FILE_BYTES,
             Self::Hooks => u32::try_from(hooks::CONFIG_BYTES).expect("hook config limit fits a request"),
         }
     }
@@ -453,7 +454,7 @@ impl Reading {
     #[must_use]
     pub fn method_file(&self, path: &[u8]) -> Option<&[u8]> {
         if let Some(Kept::File {
-            kind: Format::Offers | Format::Way | Format::Charter | Format::Areas,
+            kind: Format::Offers | Format::Way | Format::Charter | Format::Areas | Format::Landing,
             held: Held::Bytes(body),
         }) = self.entries.get(path)
         {
@@ -486,7 +487,7 @@ impl Reading {
         for (path, entry) in &self.entries {
             match entry {
                 Kept::File {
-                    kind: Format::Offers | Format::Way | Format::Charter | Format::Areas,
+                    kind: Format::Offers | Format::Way | Format::Charter | Format::Areas | Format::Landing,
                     held: Held::Bytes(body),
                 } => {
                     let file = MethodFile { path: path.clone(), bytes: body.clone() };
@@ -639,6 +640,7 @@ fn classify(parent: &[u8], entry: &Entry) -> Option<Kept> {
             b"ways.toml" => Some(regular(entry.kind, Format::Offers)),
             b"ci.toml" => Some(regular(entry.kind, Format::Ci)),
             b"areas.toml" => Some(regular(entry.kind, Format::Areas)),
+            b"landing.toml" => Some(regular(entry.kind, Format::Landing)),
             _ => None,
         };
     }

@@ -1,6 +1,7 @@
 # charter: status
 
-2026-12-02. Where the tree's code lags or departs from [charter.md](charter.md).
+2026-12-07. Where the tree's code lags or departs from [charter.md](charter.md).
+
 
 
 

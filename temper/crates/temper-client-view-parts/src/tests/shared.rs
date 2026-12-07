@@ -85,7 +85,7 @@ enum NeedAction {
 }
 #[derive(Debug, PartialEq, Eq)]
 struct NeedValue {
-    object: c::ObjectKey,
+    target: shared::NeedTarget,
     project: Option<u32>,
     mark: shared::NeedMark,
     line: shared::NeedLine,
@@ -93,7 +93,7 @@ struct NeedValue {
 }
 fn need_value(object: c::ObjectKey, mark: shared::NeedMark, words: &[u8], act: NeedAction) -> NeedValue {
     NeedValue {
-        object,
+        target: shared::NeedTarget::Object(object),
         project: Some(f::PROJECT),
         mark,
         line: shared::NeedLine {
@@ -275,7 +275,7 @@ fn need_prompts_say_each_kind() {
             .into_vec()
             .into_iter()
             .map(|prompt| NeedValue {
-                object: prompt.object,
+                target: prompt.target,
                 project: prompt.project,
                 mark: prompt.mark,
                 line: prompt.line,
@@ -370,14 +370,14 @@ fn need_prompts_keep_only_overdue_bounds() {
     let approval = d::forge::approvals::Row { bound: Some(sign_off_due), ..f::needs::approval_row() };
     f::needs::approvals(&mut root, core::slice::from_ref(&approval), 0);
     let prompts = shared::need_prompts(&root, &f::browser_words());
-    let bounds: Vec<_> = prompts.iter().map(|prompt| (prompt.object, prompt.overdue)).collect();
+    let bounds: Vec<_> = prompts.iter().map(|prompt| (prompt.target, prompt.overdue)).collect();
     assert_eq!(
         bounds,
         [
-            (f::needs::object(1), Some(card_due)),
-            (f::needs::object(2), None),
-            (f::needs::object(3), None),
-            (c::ObjectKey::Task(approval.task), Some(sign_off_due)),
+            (shared::NeedTarget::Object(f::needs::object(1)), Some(card_due)),
+            (shared::NeedTarget::Object(f::needs::object(2)), None),
+            (shared::NeedTarget::Object(f::needs::object(3)), None),
+            (shared::NeedTarget::Object(c::ObjectKey::Task(approval.task)), Some(sign_off_due)),
         ]
     );
 }
@@ -715,7 +715,7 @@ fn a_follow_prompt_keeps_its_words_wait_and_bound() {
     approvals_with_follows(&mut root, &[], 0, core::slice::from_ref(&row));
     let prompts = shared::need_prompts(&root, &f::browser_words());
     let [prompt] = prompts.as_ref() else { panic!("one follow prompt: {prompts:?}") };
-    assert_eq!(prompt.object, c::ObjectKey::Task(row.task.unwrap()));
+    assert_eq!(prompt.target, shared::NeedTarget::Object(c::ObjectKey::Task(row.task.unwrap())));
     assert_eq!(prompt.project, Some(row.project));
     assert_eq!(prompt.mark, shared::NeedMark::Other);
     assert_eq!(

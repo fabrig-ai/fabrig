@@ -436,7 +436,7 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
             .windows(b"Finding 1/1: Broken 1\nAttempt 1 of 2.\n".len())
             .any(|bytes| bytes == b"Finding 1/1: Broken 1\nAttempt 1 of 2.\n")
     );
-    assert_routed(&world, goal);
+    assert_routed(&world, goal, triager.task);
     world.drain_cut();
     world.protocol.pending_renders.clear();
     world.protocol.answers.clear();
@@ -469,7 +469,8 @@ fn a_named_repair_uses_the_title_above_its_sort() {
     world.close();
 }
 
-fn assert_routed(world: &World, goal: u64) {
+fn assert_routed(world: &World, goal: u64, triager: u64) {
+    assert_eq!(task(world, goal).connector_holdings(), []);
     let routed = news(world, goal);
     assert_eq!(routed.len(), 2, "one unread news entry per routed finding");
     let heard: Vec<_> = world
@@ -495,13 +496,14 @@ fn assert_routed(world: &World, goal: u64) {
     }
     for number in [1, 2] {
         let repair = row(world, number).repair.as_ref().expect("repair story fixture");
-        let holding = row(world, number).holding.as_ref().expect("repair makes a holding");
-        assert_eq!((holding.holder, holding.generation), (Some(goal), 2));
+        let holding = row(world, number).holding.as_ref().expect("repair keeps the former holding's generation");
+        assert_eq!(
+            (holding.holder, holding.generation, &holding.state, holding.due),
+            (None, 1, &forge::HoldingState::Settled, None)
+        );
+        let subject = format!("finding 1/{number}");
         assert!(
-            task(world, goal)
-                .connector_holdings()
-                .iter()
-                .any(|kept| kept.generation == 2 && kept.subject.as_ref() == format!("finding 1/{number}").as_bytes())
+            task(world, triager).connector_holdings().iter().all(|kept| kept.subject.as_ref() != subject.as_bytes())
         );
         assert_eq!((row(world, number).state, row(world, number).goal), (forge::FindingState::Routed, Some(goal)));
         assert_eq!(
@@ -642,7 +644,7 @@ pub(super) fn assignment(world: &mut World, goal: u64) -> engine::Assignment {
 const REPAIR_REPORT: &[u8] = b"Ran the reported tests; none required a change.";
 
 fn report_repair_goal(world: &mut World, goal: &engine::Assignment, report: &[u8]) {
-    // Read the offered news and holding before reporting.
+    // Read the offered finding news before reporting.
     world.scripted_read_inbox(goal);
     let mut event = world.protocol.answer(
         Token::new(7),

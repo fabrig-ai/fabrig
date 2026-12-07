@@ -48,6 +48,11 @@ pub enum Work {
     },
     EscalateFindings(forge::Escalation),
     RecordFindingDecision(forge::Decided),
+    RecheckAcceptance {
+        task: u64,
+        project: u32,
+        revision: u64,
+    },
     Forge(forge::Event),
     LandingAdmission {
         row: forge::LandingRow,

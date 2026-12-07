@@ -4,28 +4,27 @@ Kind: reference
 
 Temper's host tools: uses, effects, offers, and whole inputs.
 
-Use only your run's list.
-Optional unless required; bounds inclusive. Names in parentheses: Shared forms.
+Use only your run's list. Optional unless required; bounds inclusive.
+Parentheses name Shared forms.
 
 File, pull-file, compare cap: min(`core.call_answer_bytes` minus tool name,
 agents' `declared.tool_payload`). Oversize compares refuse. Refusals give bound
-(unknown checks unnamed; forge if figureless), exact size or bytes read,
-and recovery.
+(unknown checks unnamed; forge if figureless), exact size or bytes read, and recovery.
 
-`max_bytes`: raw prefix, no offset. Cuts incomplete; keep `[file truncated]`,
-size and recovery if room. Metadata too large: shorten paths or raise limits.
-Oversize pull-file pages keep paths if room; mark omitted vs absent contents.
-List head/base dirs for missing paths. Read at head/base commits (resolve base
+`max_bytes`: raw prefix, no offset. Cuts incomplete: keep `[file truncated]`,
+size and recovery if room. Shorten paths or raise limits for oversize metadata.
+Oversize pull-file pages keep paths if room; separate omitted from absent contents.
+List head/base dirs for missing paths. Read at their commits (resolve base
 separately). Page for more files.
 
 ## finding
 
-Defer until {answer}, {task} or {at} (epoch ns). read_docs host-tools.
+Findings. Defer via until {answer} or {task}. read_docs host-tools.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
-- `act`: one of `file|hand|route|backlog|drop|repair|blame|escalate|defer|list|show|proof`; required. The act.
+- `act`: one of `file|hand|route|backlog|drop|repair|blame|escalate|defer|return|list|show|proof`; required. The act.
 - `kind`: one of `qa|flake|red|review|feedback`. Finding kind.
 - `severity`: one of `low|medium|high`. Severity.
 - `area`: text. Area name.
@@ -34,11 +33,10 @@ Offered where the run's charter names the delegate family and its authority hold
 - `number`: integer. Finding number.
 - `proof`: one of `runs|test|person`. Defaults by finding kind.
 - `proof_why`: text. Required to override filing default: one line, 1-200 UTF-8 bytes.
-- `why`: text. For hand, blame, defer or proof: one line, 1-200 UTF-8 bytes.
-- `until`: object. Defer requires one: answer, task or at.
+- `why`: text. For hand, blame, defer, return or proof: one line, 1-200 UTF-8 bytes.
+- `until`: object. Defer requires one: answer or task.
   - `answer`: integer >=1. Answer to an open question you asked.
   - `task`: integer >=1. End of this task.
-  - `at`: integer >=0. Unix-epoch nanoseconds, at most six hours ahead.
 - `numbers`: array. Repair or escalate: 1-16 distinct findings, oldest first.
 - `words`: text. Repair words: 1-4,096 UTF-8 bytes.
 - `way`: text. Repair way; omit for triager's.
@@ -99,7 +97,7 @@ Offered where the run's charter names the control family and its authority holds
 
 ## start
 
-Start a way your grant names, or a recipe your work delegates, as your brief lists them; hear what happened.
+Start a granted way or delegated recipe. Set wake to hear its result regardless of policy.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it, to a standing role or a run in a way's work.
@@ -107,6 +105,7 @@ Offered where the run's charter names the delegate family and its authority hold
 - `words`: text. Complete brief. First line: a title for a person.
 - `batch`: array. All or none, in order. Use either words or batch. Each entry takes this same form without `batch`, with `words` required.
 - `repository`: text. owner/name.
+- `wake`: boolean. Mark to wake you; default false.
 - `way`: text. Way in your grant; omit for default.
 - `into`: integer >=1. Person only; use temper ctl work start --into.
 - `ci`: boolean. Require CI for base landings.
@@ -123,7 +122,6 @@ Offered where the run's charter names the delegate family and its authority hold
 - `repairs`: text. Commit.
 - `producer`: integer >=1. Charter.
 - `llm`: object. Model choices.
-- `questions`: text. none or up. (`questions`).
 
 ## goal
 
@@ -178,9 +176,7 @@ Offered only to runs declared it by a previous build.
   - `producer`: integer >=1. Producer charter; omit: forge default.
   - `llm`: object. producer/review:{main:{model,effort,speed},sub_agents:[{model,effort,speed}]}; speed by name or standard.
   - `repairs`: text. Red landing's 40/64 hex merge commit.
-  - `questions`: text. up, none; omit: project setting. (`questions`).
 - `repairs`: text. Red landing's 40/64 hex merge commit.
-- `questions`: text. up, none; omit: project setting. (`questions`).
 
 ## delegate
 
@@ -189,6 +185,7 @@ Batch direct delegates within authority. tracked {priority}: lower first.
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
+- `wake`: boolean. Mark every delegate to wake you; default false.
 - `batch`: array; required. The tasks: each with executor, spec, contract, authority; optionally deadline_seconds, tracked, dependencies, wake, llm.
   - `executor`: object; required. {kind: agent, charter}, {kind: procedure, connector, code}, {kind: person, person} or {kind: role, role}.
     - `kind`: one of `agent|procedure|person|role`; required.
@@ -218,14 +215,15 @@ Offered where the run's charter names the delegate family and its authority hold
 
 ## amend
 
-Amend a live delegate at its spec revision within authority. Omitted parameters remain; lists replace. Authority and instructions are whole.
+Amend a delegate. Top-level wake sets or clears your mark; amendment.wake is its own policy. Omitted parameters remain; lists replace.
 
 A write.
 Offered where the run's charter names the control family and its authority holds it.
 
 - `target`: integer >=1; required. The delegate's number.
-- `revision`: integer >=0. The spec revision you last read. Leave it out only to change a tracked delegate's priority alone.
-- `amendment`: object; required. The reason, which its live run hears, and what changes: tracked, instructions, spec, authority, dependencies, wake, llm.
+- `wake`: boolean. Your mark on the delegate; omit to keep it.
+- `revision`: integer >=0. The spec revision you last read. Omit for a priority alone or a wake mark alone.
+- `amendment`: object. The reason, which its live run hears, and what changes: tracked, instructions, spec, authority, dependencies, wake, llm.
   - `reason`: text; required. What the delegate's live run hears, unless new instructions replace it.
   - `tracked`: object or string. {priority} tracks it as a goal, the lower first; untracked stops tracking it.
     - Alternative: object. (`tracked`).
@@ -248,7 +246,7 @@ Offered where the run's charter names the message family and its authority holds
 
 ## message
 
-Send words, ask or answer. Defer by asker + question or exact holding subject; one until and a 1-200 byte, one-line reason.
+Send words, ask or answer. Defer by asker + question or exact holding subject until an answer or task end.
 
 A write.
 Offered where the run's charter names the message family and its authority holds it.
@@ -260,7 +258,6 @@ Offered where the run's charter names the message family and its authority holds
 - `until`: object. Defer only: exactly one condition.
   - `answer`: integer >=1. Answer to this question.
   - `task`: integer >=1. End of this task.
-  - `at`: integer >=0. Unix-epoch wall nanoseconds.
 - `holding`: text. Defer only: the exact subject from What you hold, in place of target and question.
 
 ## cancel
@@ -309,7 +306,7 @@ Offered where the run's charter names the message family and its authority holds
 Hear of a referenced task held/ended, or a timer once/periodically. Returns subscription number.
 
 A write.
-Offered where the run's charter names the subscribe family and its authority holds it.
+Offered only to runs declared it by a previous build.
 
 - `kind`: one of `task|timer`; required. task or timer.
 - `target`: integer >=1. task: task number.
@@ -323,7 +320,7 @@ Offered where the run's charter names the subscribe family and its authority hol
 Remove one of your subscriptions.
 
 A write.
-Offered where the run's charter names the subscribe family and its authority holds it.
+Offered only to runs declared it by a previous build.
 
 - `subscription`: integer >=1; required. The subscription's number, as subscribe answered it.
 
@@ -417,7 +414,7 @@ Offered where the run's charter names the recall family and its authority holds 
 Hear forge news: landings on a branch, CI on heads, pull request state, or comments and reviews on an issue or pull request.
 
 A write.
-Offered where the run's charter names the subscribe family and its authority holds it.
+Offered only to runs declared it by a previous build.
 
 - `topic`: object; required. {kind,repository?}: owner/name|{forge,repository}, else sole readable; landings+branch,ci+head,pull/participation+number
 - `own_change`: integer >=1. For landings: your change task's number; its own landing does not wake you.
@@ -699,10 +696,6 @@ one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits
 ### tracked
 
 - `priority`: integer [0, 4294967295]; required.
-
-### questions
-
-one of `none|up`.
 
 ### terminal
 

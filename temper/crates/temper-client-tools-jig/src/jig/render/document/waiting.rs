@@ -29,13 +29,19 @@ pub(super) fn encode(wait: &Waiting<'_>, limits: &Limits, vocabulary: &dyn Parts
                 subject: true,
                 digest: wait.digest,
             };
-            super::tasks::encode_ended_task(task, wait.result.expect("ended task result"), out, &mut cut);
+            super::tasks::encode_ended_task(task, wait.result.expect("ended task result"), out, &mut cut, vocabulary);
         }
         Some(c::Delivery::Task(task)) if let Some(details) = wait.details => {
             super::subjects::task_read(task, limits, wait.digest, vocabulary, Some(TaskDetails::Watched(details)), out);
         }
         Some(delivery) => {
-            super::subjects::encode_as(&Part::delivery(delivery).expect("subject form"), limits, wait.digest, out);
+            super::subjects::encode_as(
+                &Part::delivery(delivery).expect("subject form"),
+                limits,
+                wait.digest,
+                Some(vocabulary),
+                out,
+            );
         }
         None => out.null(),
     }
@@ -109,7 +115,7 @@ fn subject_text(wait: &Waiting<'_>, book: &Phrasebook, limits: &Limits, vocabula
         c::Delivery::Task(task) => {
             super::task_with_specification(task, wait.me, book, vocabulary, wait.specification, limits, out);
         }
-        c::Delivery::Tree(_) => super::super::lists::tree(delivery, None, book, out),
+        c::Delivery::Tree(_) => super::super::lists::tree(delivery, vocabulary, book, out),
         c::Delivery::Tasks(tasks) => {
             for row in tasks.rows.as_slice().iter().take(most) {
                 super::super::lists::chip(&row.chip, book, out);
@@ -118,7 +124,7 @@ fn subject_text(wait: &Waiting<'_>, book: &Phrasebook, limits: &Limits, vocabula
 
         c::Delivery::Inbox(inbox) => {
             for row in inbox.needs.as_slice().iter().chain(inbox.updates.as_slice()).take(most) {
-                super::super::lists::owner_inbox_row(row, book, out);
+                super::super::lists::owner_inbox_row(row, book, vocabulary, out);
             }
         }
 

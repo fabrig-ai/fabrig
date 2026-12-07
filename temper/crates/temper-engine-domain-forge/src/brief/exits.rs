@@ -44,7 +44,7 @@ pub(super) fn read(
 }
 
 fn project_ways(domain: &Domain, project: u32) -> Result<Box<[Way]>, Refusal> {
-    let catalog = offers::catalog(domain.home(project), domain.temper_revision(project))?;
+    let catalog = offers::catalog(domain.home(project), domain.temper_in_force(project))?;
     offers::read_offered(&catalog)
 }
 

@@ -187,6 +187,34 @@ impl World {
     fn go(&mut self, address: Address) {
         self.event(Event::Went { place: Place::Address(address) });
         self.drain();
+        if let Address::Home { project } = *self.root.pages().address() {
+            self.project_ways(project);
+            self.drain();
+        }
+    }
+
+    fn project_ways(&mut self, project: u32) {
+        // A delivered panel with no project-owned ways or change in flight leaves the step to do.
+        let panel = w::WaysPanel {
+            project,
+            own: w::BranchPath {
+                gathered: None,
+                repository: None,
+                branch: b"main".as_slice().into(),
+                stops: List::with_capacity(0),
+            },
+            rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
+            may_change: false,
+            files: List::with_capacity(0),
+            offered: List::with_capacity(0),
+            gallery: List::with_capacity(0),
+            writing: None,
+            own_ways: false,
+            written_default: None,
+            classes: None,
+            stock: None,
+        };
+        self.family(pages::project_ways::watch(project, &self.env.limits.forge), wire::ways_panel(&panel));
     }
 
     fn follow_link(&mut self, action: Action, expected: &Address) {
@@ -515,36 +543,12 @@ impl World {
         self.family(forge::dismissed::watch(&self.env.limits.forge), wire::dismissals(&w::Dismissals { dismissed }));
     }
 
-    fn project_ways(&mut self, project: u32) {
-        // A delivered panel with no project-owned ways or change in flight leaves the step to do.
-        self.family(
-            pages::project_ways::watch(project, &self.env.limits.forge),
-            wire::ways_panel(&w::WaysPanel {
-                project,
-                own: w::BranchPath {
-                    repository: None,
-                    branch: b"main".as_slice().into(),
-                    stops: List::with_capacity(0),
-                    gathered: None,
-                },
-                rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
-                may_change: false,
-                files: List::with_capacity(0),
-                offered: List::with_capacity(0),
-                gallery: List::with_capacity(0),
-                writing: None,
-                own_ways: false,
-                written_default: None,
-                classes: None,
-            }),
-        );
-    }
-
     fn approval_rows(&mut self) {
         let document = w::Approvals {
             rows: List::from_boxed(self.approvals.clone().into_boxed_slice()),
             more: 0,
             follows: List::with_capacity(0),
+            stock: List::with_capacity(0),
         };
         self.family(forge::approvals::watch(&self.env.limits.forge), wire::approvals(&document));
     }
@@ -612,7 +616,13 @@ impl World {
             assert!(matches!(self.root.pages().address(), Address::Home { .. }), "card pages own an inbox");
             return Vec::new();
         };
-        self.root.pages().needs().needs(inbox, self.root.forge().approvals()).iter().map(|need| need.object()).collect()
+        self.root
+            .pages()
+            .needs()
+            .needs(inbox, self.root.forge().approvals())
+            .iter()
+            .filter_map(|need| need.object())
+            .collect()
     }
 
     fn relations(&mut self, project: u32) {
@@ -866,6 +876,7 @@ fn check_unpaid_line(world: &mut World, view: &temper_client_view::View) {
     world.observed.insert(if expected { "unpaid line" } else { "no unpaid line" });
 }
 
+#[expect(clippy::match_same_arms, reason = "a stock notice is not an actionable need or an approval size")]
 fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) {
     use temper_client_view::look;
     if let Address::Home { project } = *world.root.pages().address() {
@@ -907,6 +918,7 @@ fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) 
         .filter_map(|need| match need {
             needs::Need::Approval(row) => Some(row.size),
             needs::Need::Card(_) | needs::Need::Follow { .. } => None,
+            needs::Need::Stock(_) => None,
         })
         .collect();
     check_approval_cards(world, view, look::NEED_CARD, &expected);
@@ -1087,7 +1099,6 @@ fn sweep(seed: u64, words: &temper_client_view::words::Words) -> BTreeSet<&'stat
             1 => {
                 world.observed.insert("project Home");
                 world.go(Address::Home { project });
-                world.project_ways(project);
             }
             2 => {
                 world.observed.insert("unfiltered Needs you");

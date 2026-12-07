@@ -40,6 +40,7 @@ fn news(world: &mut World, number: u64) {
     world.send(Event::Notice {
         task: COORDINATOR,
         word: Word {
+            forced: false,
             number,
             from: Party::Task(COORDINATOR),
             kind: MessageKind::News { subscription: TOPIC, class: NewsClass::Wakes },

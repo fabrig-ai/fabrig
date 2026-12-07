@@ -1,5 +1,5 @@
 //! Flake proof job state and decisions (temper/docs/design/domain/finding-proofs.md, 11–12).
-use crate::workspace::{self, RunWorkspace, WorkspacePlan};
+use crate::workspace::{RunWorkspace, WorkspacePlan};
 use alloc::boxed::Box;
 use forge::findings::live_trials;
 use jig_domain_contract::{ops, procedures};
@@ -305,6 +305,7 @@ pub fn drain(flights: &mut Flights, task: u64, project: u32, child: u64) -> proc
 pub fn start(
     flights: &Flights,
     forge: &forge::Domain,
+    limits: &forge::Limits,
     bound: Option<JobBound>,
     context: &tasks::RunContext,
 ) -> (ProcedureStep, bool) {
@@ -315,7 +316,7 @@ pub fn start(
         match driver.phase {
             Phase::Selected => {
                 if let Some(row) = current(forge, driver.subject) {
-                    if let Some(member) = member(forge, bound, context, row) {
+                    if let Some(member) = member(limits, bound, context, row) {
                         next.ops = Box::new([ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) }]);
                     } else {
                         unrunnable = true;
@@ -342,7 +343,7 @@ fn finished() -> StepEnd {
 }
 
 fn member(
-    forge: &forge::Domain,
+    limits: &forge::Limits,
     bound: Option<JobBound>,
     context: &tasks::RunContext,
     row: &forge::Finding,
@@ -361,7 +362,7 @@ fn member(
         },
         &v1::CEILINGS,
     )?;
-    let ceiling = workspace::hook_timeout_max_seconds(forge, row.project);
+    let ceiling = limits.hook_ceiling_seconds();
     let deadline = Duration::from_secs(u64::from(ceiling));
     if deadline > bound.deadline
         || skein_lib::len_u64(bytes.len()) > u64::from(bound.spec)
@@ -373,6 +374,7 @@ fn member(
     let mut authority = temper_engine_domain_translate::change_delegate::close_authority(&delegation);
     authority.grants = Box::new([]);
     Some(procedures::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
@@ -643,7 +645,7 @@ pub fn workspace(
             files: None,
             documents: None,
             rerun: None,
-            hook_timeout_max_seconds: workspace::hook_timeout_max_seconds(forge, context.project),
+            hook_timeout_max_seconds: env.limits.forge.hook_ceiling_seconds(),
             repositories: Box::new([repository]),
         },
         workstream: parent,

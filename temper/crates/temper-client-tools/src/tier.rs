@@ -386,7 +386,7 @@ fn print(
                 json,
                 None,
                 &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
+                &crate::root::SHELL_PARTS,
             );
         }
         return render::failure(b"unexpected tier answer", json, 1);
@@ -397,7 +397,7 @@ fn print(
         json,
         None,
         &limits.tools,
-        crate::root::DIAGNOSTIC_PREFIX,
+        &crate::root::SHELL_PARTS,
     )
 }
 fn decode_answer(bytes: &[u8]) -> Option<w::Answer> {

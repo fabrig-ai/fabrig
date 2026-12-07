@@ -151,15 +151,19 @@ pub fn sections(body: &[u8]) -> impl Iterator<Item = Section<'_>> {
     let mut first = 1;
     let mut number: u32 = 1;
     let mut heading: &[u8] = &[];
-    let mut fenced = false;
+    let mut fence = None;
     for (end, byte) in body.iter().chain(core::iter::once(&b'\n')).enumerate() {
         if *byte != b'\n' || from == body.len() {
             continue;
         }
         let line = body.get(from..end).expect("line range").trim_ascii_end();
-        if line.starts_with(b"```") {
-            fenced = !fenced;
-        } else if !fenced {
+        if let Some((mark, length)) = crate::views::fence_marks(line) {
+            match fence {
+                Some((open, minimum)) if mark == open && length >= minimum && length == line.len() => fence = None,
+                Some(_) => {}
+                None => fence = Some((mark, length)),
+            }
+        } else if fence.is_none() {
             let title = line.strip_prefix(b"# ").or(line.strip_prefix(b"## "));
             if let Some(title) = title {
                 if from > start {

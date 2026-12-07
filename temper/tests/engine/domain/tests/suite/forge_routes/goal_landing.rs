@@ -55,24 +55,6 @@ pub(super) fn assert_goal_holds(world: &World, goal: u64, branch: &[u8]) {
     }));
 }
 
-fn enable_scope_questions(world: &mut World) {
-    use temper_engine_domain_world::kinds;
-    let revision = kinds::revision(&world.store.rows);
-    world.send(kinds::change(
-        world.signed_in.expect("owner"),
-        revision,
-        191,
-        Box::new([kinds::item(
-            6,
-            1,
-            1,
-            &forge_top::settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
-        )]),
-    ));
-    world.until(Until::Ready);
-    assert_eq!(kinds::revision(&world.store.rows), revision + 1, "{:?}", world.web_replies);
-}
-
 fn settle_scope_question(
     world: &mut World,
     goal: &engine::Assignment,
@@ -149,7 +131,6 @@ pub(super) fn await_landed(world: &mut World, change: u64) {
 fn a_whole_goals_words_only_child_lands_into_its_goal_branch() {
     let (mut world, goal, branch) = goal_branch::running_stock_goal_after(|world| {
         project_plan(world);
-        enable_scope_questions(world);
     });
     let main = branch_tip(&mut world, b"main");
     // Reconstructed brief: the retained walk has no verbatim tool transcript.
@@ -641,18 +622,22 @@ fn checking_landing() -> (World, engine::Assignment, Box<[u8]>, u64, u64) {
     let head = land_into_goal(&mut world, &goal, &branch, LANDING_CALL + 1, b"plan");
     status(&mut world, head, raw::Check::Pending);
     let landing = super::goal_closer::start_landing(&mut world, &goal);
+    wait_checking(&mut world, landing, head);
+    let goal = super::goal_closer::wake_goal(&mut world, goal.task, 104);
+    (world, goal, branch, landing, head)
+}
+
+pub(super) fn wait_checking(world: &mut World, landing: u64, head: u64) {
     for _ in 0..STEPS {
         world.tick();
-        if matches!(row(&world, landing).change.state, temper_engine_domain_forge_change::State::Checking { .. }) {
+        if matches!(row(world, landing).change.state, temper_engine_domain_forge_change::State::Checking { .. }) {
             break;
         }
     }
     assert_eq!(
-        row(&world, landing).change.state,
+        row(world, landing).change.state,
         temper_engine_domain_forge_change::State::Checking { head: translate::commit(head) }
     );
-    let goal = super::goal_closer::wake_goal(&mut world, goal.task, 104);
-    (world, goal, branch, landing, head)
 }
 
 fn assert_not_held(world: &World, landing: u64) {
@@ -665,7 +650,7 @@ fn assert_not_held(world: &World, landing: u64) {
     assert_eq!(row(world, landing).change.repairs, 0);
 }
 
-fn assert_landing_at(world: &mut World, landing: u64, head: u64) {
+pub(super) fn assert_landing_at(world: &mut World, landing: u64, head: u64) {
     let number = row(world, landing).pull.expect("goal landing pull");
     status(world, head, raw::Check::Passed);
     for _ in 0..STEPS {

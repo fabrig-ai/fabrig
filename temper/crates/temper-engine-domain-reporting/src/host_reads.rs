@@ -6,7 +6,7 @@ use jig_domain_core::{self as core, engine::host, settings::Setting};
 use skein_lib::{List, ReplyTo};
 use temper_engine_domain_boundary::{AskHow, HostDelivery};
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_see::{PersonForge, ProjectPerson, SeeAnswer, SeeSettings, inventory};
+use temper_engine_domain_see::{PersonForge, ProjectPerson, SeeAnswer, SeeNotRead, SeeSettings, inventory};
 use temper_engine_domain_store::CallAnswer;
 
 #[must_use]
@@ -102,19 +102,38 @@ pub fn settings(
         },
         None => (None, None, false, None),
     };
+    // A home file replaces the project's whole list, not just the numbers it names.
+    if let Some(see) = see
+        && let Some((Setting::Application { kind: 2, scope, number }, 0)) = *asked
+        && scope_exists
+        && project == Some(scope)
+        && let Some((rules, commit)) = forge.file_landing_rules(scope)
+    {
+        let answer = match file_rule(rules, number) {
+            Some(rule) => SeeAnswer::LandingRule { rule: Box::new(rule.clone()), commit },
+            None => SeeAnswer::NotRead(SeeNotRead::NoSetting),
+        };
+        return HostDelivery::See {
+            to,
+            line: see.line.clone(),
+            from: *from,
+            page: see.page.clone(),
+            answer: Box::new(answer),
+        };
+    }
     let mut application = match head {
         Some(head) => settings_value(forge, &answer, head),
         None => None,
     };
     let mut answer = answer;
     if let jig_domain_core::SettingsAnswer::Unknown = answer.as_ref()
-        && let Some((setting @ Setting::Application { kind: kind @ (2 | 6 | 9 | 11 | 12), scope, number }, revision)) =
+        && let Some((setting @ Setting::Application { kind: kind @ (2 | 9 | 11 | 12), scope, number }, revision)) =
             *asked
         && let Some(newest) = head
         && (revision == 0 || revision == newest)
         && match kind {
             9 | 11 => scope == 0 && number > 0 && number <= jig_domain_core_vocabulary::people::NUMBERS,
-            2 | 6 | 12 => scope_exists,
+            2 | 12 => scope_exists,
             _ => false,
         }
         && let Some(value) = match kind {
@@ -123,10 +142,6 @@ pub fn settings(
                 None => None,
             },
             9 | 11 => Some(forge.setting(kind, scope, number).cloned()),
-            6 if number == 1 => match temper_engine_domain_forge::settings::project_stock(kind) {
-                Some(value) => Some(Some(value)),
-                None => None,
-            },
             _ => None,
         }
     {
@@ -145,8 +160,10 @@ pub fn settings(
         && let jig_domain_core::SettingsAnswer::Unknown = answer.as_ref()
         && let Some((Setting::Application { kind: 1, scope: 0, number }, _)) = *asked
         && let Some(project) = project
-        && forge.setting(2, project, number).is_some()
-    {
+        && match forge.file_landing_rules(project) {
+            Some((rules, _)) => file_rule(rules, number).is_some(),
+            None => forge.setting(2, project, number).is_some(),
+        } {
         Some(number)
     } else {
         None
@@ -199,6 +216,10 @@ pub fn settings(
             requested: *requested,
         },
     }
+}
+
+fn file_rule(rules: &[forge::settings::Held], number: u32) -> Option<&forge::settings::Held> {
+    rules.get(skein_lib::usize_of(number.checked_sub(1)?))
 }
 
 /// Project roles and forge identities are context of an authorized inventory alone.

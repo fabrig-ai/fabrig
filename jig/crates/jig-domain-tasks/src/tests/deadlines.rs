@@ -85,6 +85,7 @@ fn deadlines(first: TimerOwner) -> Harness {
                 row.wake.words = WakeRule::Batch { count: 2, age: span };
                 row.last_message = 1;
                 row.inbox = Box::new([Word {
+                    forced: false,
                     number: 1,
                     from: Party::Task(1),
                     kind: MessageKind::Words,
@@ -445,6 +446,7 @@ fn paced_news(h: &mut Harness, number: u64) -> Vec<Request> {
     h.send(Event::Notice {
         task: 1,
         word: Word {
+            forced: false,
             number,
             from: Party::Task(1),
             kind: MessageKind::News { subscription: 10, class: crate::NewsClass::Wakes },

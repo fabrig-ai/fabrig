@@ -18,7 +18,7 @@ when your role allows a proposal. It has no deadline.
 
 Give the grant with flags or with Ways:, May set: and May tighten:
 lines in TEXT, not both. May set names ci, up_to_date, approvals,
-llm, producer, questions, priority or deadline. May tighten names
+llm, producer, priority or deadline. May tighten names
 only ci, up_to_date or approvals. A value can be named only once.
 
 Give topics with --hears or Hears: lines in TEXT, not both.

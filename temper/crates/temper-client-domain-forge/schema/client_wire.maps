@@ -6,7 +6,7 @@ by hand crate::forge::dismissed
 direction to domain
 
 enum Role = f::Role both ways
-record Adopt = f::Adoption to record { checks slice }
+record Adopt = f::Adoption both ways { checks slice }
 record CopyAddresses
 record SetUp by hand
 enum TrialStep = f::trials::Step
@@ -92,6 +92,6 @@ enum ForgeReason = f::Reason
 record Reached = f::family::Reached
 record Page = f::family::Page { rows slice }
 enum Outcome by hand
-enum QuestionsRoute = f::ways::Route both ways
+enum QuestionsRoute = f::ways::Route
 # The entry frames the route as a one-field record.
 record ProjectQuestions by hand

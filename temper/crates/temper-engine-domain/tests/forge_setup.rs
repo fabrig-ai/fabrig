@@ -11,6 +11,9 @@ use temper_engine_domain_forge as forge;
 
 temper_engine_step_kit::start_fixture!(temper_engine_domain);
 
+#[path = "forge_setup/retired_tier.rs"]
+mod retired_tier;
+
 const SIGN_IN: u64 = 10;
 const WATCHER: Token = Token::new(30);
 

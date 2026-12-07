@@ -200,12 +200,14 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   person's is in their Needs you (`areas.md`, section 5).
 - **Each act settles** the holding it handles, in its decision, and one
   that gives the finding a new task holder starts that one's
-  (`finding-holdings.md`, 3 and 5): a hand-off, a route or a repair
-  starts the next holder's; the backlog and a drop end it; an
-  escalation holds it until its end; `blame` settles nothing.
+  (`finding-holdings.md`, 3 and 5): a hand-off starts the next holder's;
+  a route or a repair starts none, the finding then part of its goal's
+  acceptance (`finding-acceptance.md`); the backlog and a drop end it;
+  an escalation holds it until its end; `blame` settles nothing.
 - **Not now, said once:** the task holding a finding defers it with
-  `finding defer`, why and until what, at most six hours ahead
-  (`finding-holdings.md`, 6), rather than leaving it owed and reminded
+  `finding defer`, why and until an answer it asked for or the end of
+  a task of its own work, six hours at most (`finding-holdings.md`, 6),
+  rather than leaving it owed and reminded
   every 30 minutes.
 - **Its acts,** by its holder or a project owner (`areas.md`, section
   7), a task's through its `finding` tool and a party's through `temper
@@ -229,9 +231,10 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
 
   A red finding routed to a goal is judged at that goal's end, and goes
   back to its holder `new` where its tests still fail
-  (`red-repairs.md`, section 5). A finding routed to a goal is the
-  goal's holding while the goal is live, settled at its end
-  (`finding-holdings.md`, 5).
+  (`red-repairs.md`, section 5). A finding routed to a goal is part of
+  the goal's acceptance: listed in its brief, claimed or returned
+  before its closer lands it, and any other kind still routed at its
+  end goes back to its owner (`finding-acceptance.md`, 3, 5 and 7).
 - **News to a goal,** for a route: `Finding P/N for you: TITLE`, then
   its kind, severity and area as `areas.md`, section 5's second line,
   then its body, cut to `tasks.message_bytes` as there, through the
@@ -242,7 +245,8 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   leaves Needs you.
 - **A goal hears a finding** as news it may act on: the fix is a change
   like any, which claims it, `Fixes-finding: n` and its test where its
-  proof needs one (`finding-proofs.md`, 3).
+  proof needs one (`finding-proofs.md`, 3), or the goal returns it with
+  why (`finding-acceptance.md`, 4).
 
 ## 7. Closing
 

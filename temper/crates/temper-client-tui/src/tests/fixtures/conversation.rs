@@ -237,6 +237,7 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) body: Option<&'static [u8]>,
     pub(in crate::tests) draft_title: Option<&'static [u8]>,
     pub(in crate::tests) goal: Option<bool>,
+    pub(in crate::tests) home: Option<bool>,
     pub(in crate::tests) copy: Option<CopyFixture>,
     pub(in crate::tests) waiting: bool,
     /// Leave this delegate's watch unanswered.
@@ -272,6 +273,7 @@ impl Input {
             body: None,
             draft_title: None,
             goal: None,
+            home: None,
             copy: None,
             waiting: false,
             delegate_pending: None,
@@ -802,15 +804,17 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: &d::Limits) -> (Dom
                     },
             } => {
                 let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
-                    w::Watch::Forges if input.goal.is_some() || input.copy.is_some() => wire::forges(&w::Forges {
-                        playground_revision: 0,
-                        forges: match &input.copy {
-                            Some(copy) => copy_forges(copy),
-                            None => f::goal_forges(true),
-                        },
-                        full: List::with_capacity(0),
-                        linked: false,
-                    }),
+                    w::Watch::Forges if input.goal.is_some() || input.copy.is_some() || input.home.is_some() => {
+                        wire::forges(&w::Forges {
+                            playground_revision: 0,
+                            forges: match &input.copy {
+                                Some(copy) => copy_forges(copy),
+                                None => f::goal_forges(input.home.unwrap_or(true)),
+                            },
+                            full: List::with_capacity(0),
+                            linked: false,
+                        })
+                    }
                     w::Watch::Copy(subject) => {
                         assert_eq!(subject.task, TASK);
                         watches.copy = Some(watch);

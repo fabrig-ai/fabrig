@@ -355,7 +355,9 @@ fn read_change_result(world: &mut World, run: &engine::Assignment, change: u64, 
 fn delegate(world: &mut World, first: &engine::Assignment) -> engine::Assignment {
     let mut call = engine::ChangeCall::words(b"Ask the goal about its cut".as_slice().into(), None);
     call.recipe = Some(b"report".as_slice().into());
-    let tool = engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let tool = engine::Tool::Start {
+        batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
+    };
     let task = work::use_tools::delegated(world, first, DELEGATE_CALL, tool);
     starting::assigned(world, task)
 }

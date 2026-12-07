@@ -4,16 +4,18 @@ pub mod acts;
 pub mod document;
 pub mod holds;
 pub mod lists;
+mod next_step;
 mod notes;
 pub mod outcome;
 pub(crate) mod output;
 pub mod pending;
 pub(crate) mod roles;
 mod runs;
+pub mod suggestion;
 pub mod task_source;
 mod turn;
 pub(super) mod visibility;
-use crate::jig::{Limits, runner::Printed};
+use crate::jig::{Limits, call::Call, runner::Printed};
 use alloc::boxed::Box;
 use jig_client::{
     Client, Handle, Latest, Readout,
@@ -229,7 +231,7 @@ pub(crate) fn ended_proposal(value: &contract::Ended) -> Option<contract::Propos
     }
     None
 }
-fn proposal_matches_call(value: &contract::Ended, call: &crate::jig::call::Call) -> bool {
+fn proposal_matches_call(value: &contract::Ended, call: &Call) -> bool {
     if let Some(crate::jig::call::Value::Proposal(key)) = crate::jig::call::value(call, 0) {
         return value.matches(contract::ObjectKey::Proposal(*key));
     }
@@ -272,6 +274,16 @@ impl Part<'_> {
         }
     }
 }
+/// Shell spelling selected by the site; MCP always uses its own argument and key rules.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShellCall<'a> {
+    Text,
+    JsonRetry,
+    KeyPlaceholder,
+    /// A site's shell spelling when its ordering or notation differs from argv's.
+    Verbatim(&'a [u8]),
+}
+
 /// Application vocabulary for enum phrases, parts and changes, borrowed for this step alone.
 pub trait Parts: core::fmt::Debug {
     fn inbox_watch(&self) -> Option<jig_client::Watchable> {
@@ -291,7 +303,7 @@ pub trait Parts: core::fmt::Debug {
     fn inbox_offers_text(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Text) {}
     fn inbox_offers_json(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Encoder) {}
     /// A host tool can open its call with a read instead of a jig tool's dispatch.
-    fn opening_read(&self, _call: &crate::jig::call::Call) -> Option<jig_client::Readable> {
+    fn opening_read(&self, _call: &Call) -> Option<jig_client::Readable> {
         None
     }
     /// Supplemental application reads use the same retained read set and call identity.
@@ -342,6 +354,12 @@ pub trait Parts: core::fmt::Debug {
 
     fn diagnostic_prefix(&self) -> &'static [u8];
     fn command_prefix(&self) -> &'static [u8];
+    /// A next step in the host's call syntax.
+    fn print_call(&self, call: &Call, shell_prefix: &[u8], shell: ShellCall<'_>) -> Box<[u8]>;
+    /// Table index of an application-owned tool, when the host provides it.
+    fn host_tool(&self, _name: &[u8]) -> Option<u8> {
+        None
+    }
     /// The repository directory of project charter files, with its trailing slash.
     fn project_charter_directory(&self) -> &'static [u8];
     /// What a hold for failed runs asks first.
@@ -356,21 +374,21 @@ pub trait Parts: core::fmt::Debug {
         may_tighten: &[crate::jig::call::Value],
         hears: &[crate::jig::call::Value],
         words_limit: u32,
-    ) -> Result<contract::Text, crate::jig::runner::acts::Failed>;
+    ) -> Result<(contract::Text, Box<[u8]>), crate::jig::runner::acts::Failed>;
     /// An application procedure may refuse a repeat choice before the act is submitted.
     fn release_again_refusal(&self, _task: &contract::Task) -> Option<&'static [u8]> {
         None
     }
     /// A host's local file command reads the newest setting named by argument zero.
-    fn file_setting(&self, _call: &crate::jig::call::Call) -> Option<crate::jig::names::Kind> {
+    fn file_setting(&self, _call: &Call) -> Option<crate::jig::names::Kind> {
         None
     }
     /// Resolve the host's setting selector before reading the inventory.
-    fn prepare_setting(&self, call: &mut crate::jig::call::Call, me: Option<&contract::Me>) -> bool;
+    fn prepare_setting(&self, call: &mut Call, me: Option<&contract::Me>) -> bool;
     /// Select a host setting; none leaves selection to the kit's forms.
-    fn setting_selector(&self, call: &crate::jig::call::Call) -> Option<contract::Setting>;
+    fn setting_selector(&self, call: &Call) -> Option<contract::Setting>;
     /// The kind whose inventory name selects an application setting.
-    fn setting_name_kind(&self, call: &crate::jig::call::Call) -> Option<crate::jig::names::Kind>;
+    fn setting_name_kind(&self, call: &Call) -> Option<crate::jig::names::Kind>;
     /// Build the family record and scope for one application read.
     fn application_read(&self, query: crate::jig::runner::application::Query) -> jig_client::Readable;
     /// Decode a family answer into settings items and values.
@@ -384,6 +402,15 @@ pub trait Parts: core::fmt::Debug {
     fn setting_name(&self, setting: contract::Setting, out: &mut Text) -> bool;
     /// Encode a known application value, returning false without writing for other kinds.
     fn setting_value(&self, kind: u32, bytes: &[u8], out: &mut Encoder) -> bool;
+    /// Write a notice from the current answer before the setting and its value.
+    fn setting_notice_text(
+        &self,
+        _setting: contract::Setting,
+        _me: Option<&contract::Me>,
+        _page: &Readout,
+        _out: &mut Text,
+    ) {
+    }
     /// Details on the current answer that do not belong to the setting's value.
     fn setting_details_text(&self, _kind: u32, _page: &Readout, _out: &mut Text) {}
     /// Write the host's extra members beside `value`, inside the setting object.
@@ -398,6 +425,10 @@ pub trait Parts: core::fmt::Debug {
     }
     /// Whether a procedure thing's number is a wall instant (a count by default).
     fn wait_thing_is_wall(&self, _code: u32) -> bool {
+        false
+    }
+    /// Write a procedure thing's number when it is neither a count nor a wall instant.
+    fn wait_thing_number(&self, _code: u32, _number: u64, _out: &mut Text) -> bool {
         false
     }
     /// Words after a known procedure thing's number, if any.
@@ -653,13 +684,13 @@ pub(crate) fn reads(
         let Some(Readout::Jig(ReadResult::Value(ReadValue::Notes(page)))) = reading.pages.get(&1) else {
             unreachable!("validated notes page")
         };
-        return notes::print(page, &reading.called.call, reading.called.json, limits);
+        return notes::print(page, &reading.called.call, reading.called.json, limits, reading.parts);
     }
     if reading.called.call.tool == crate::jig::rows::TASK_RUNS_AT {
         let Some(Readout::Jig(ReadResult::Value(ReadValue::History(page)))) = reading.pages.get(&1) else {
             unreachable!("validated history page")
         };
-        return runs::print(page, &reading.called.call, reading.called.json, limits);
+        return runs::print(page, &reading.called.call, reading.called.json, limits, reading.parts);
     }
     document::print(document::Document::ReadSet(reading, party, wall), reading.called.json, limits, vocabulary)
 }
@@ -674,7 +705,7 @@ fn deleted_project(project: u32) -> Box<[u8]> {
     reason.finish()
 }
 
-fn check_selected(call: &crate::jig::call::Call, local: u32, value: &ReadValue) -> Result<(), ()> {
+fn check_selected(call: &Call, local: u32, value: &ReadValue) -> Result<(), ()> {
     match (call.tool, local, value) {
         (crate::jig::rows::SETTING_AT, 1, ReadValue::Setting(document))
             if crate::jig::settings_file::preview_project(call).is_some() =>

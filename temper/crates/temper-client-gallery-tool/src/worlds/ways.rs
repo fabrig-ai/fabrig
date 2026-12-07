@@ -30,6 +30,14 @@ pub(super) fn is_draft(name: &str) -> bool {
     matches!(name, "how-draft" | "how-reaches" | "how-rules" | "how-rules-card" | "how-follows")
 }
 
+pub(super) fn rules_home(name: Option<&str>) -> Option<(&'static [u8], &'static [u8])> {
+    match name {
+        Some("how-rules" | "how-rules-card") => Some((b"cowsql", b"vsr")),
+        Some("how-team") => Some((b"acme", b"shop")),
+        _ => None,
+    }
+}
+
 pub(super) fn frame(me: &mut c::Me, name: &str) {
     if matches!(name, "how-rules" | "how-rules-card" | "how-team") {
         me.projects.get_mut(0).expect("How project").name = doc(if name == "how-team" { "shop" } else { "vsr" });
@@ -101,6 +109,7 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
         own_ways: yours,
         written_default: None,
         classes: Some(classes_record(&reaches(name)).expect("the story's classes fit")),
+        stock: None,
     };
     for up in [
         jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },
@@ -179,6 +188,7 @@ fn files(name: Option<&str>) -> List<w::RepositoryFile> {
             stored: w::FileState::Held(taken.clone()),
             taken: Some(taken),
             refused: None,
+            not_taken: None,
         },
         w::RepositoryFile {
             forge: 1,
@@ -190,6 +200,7 @@ fn files(name: Option<&str>) -> List<w::RepositoryFile> {
             }),
             taken: None,
             refused: None,
+            not_taken: None,
         },
     ]))
 }

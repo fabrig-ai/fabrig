@@ -176,6 +176,7 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
     use jig_domain_tasks as tasks;
     use skein_lib::Wall;
     tasks::TaskRecord {
+        wake_mark: false,
         timeline: None,
         name: None,
         work: 0,

@@ -124,13 +124,7 @@ pub struct ForgeWorkspace {
 
 impl Default for ForgeWorkspace {
     fn default() -> Self {
-        Self {
-            rerun: None,
-            hook_timeout_max_seconds: crate::settings::ProjectLanding::default().hook_timeout_max_seconds,
-            repositories: Box::new([]),
-            documents: None,
-            files: None,
-        }
+        Self { rerun: None, hook_timeout_max_seconds: 3_600, repositories: Box::new([]), documents: None, files: None }
     }
 }
 

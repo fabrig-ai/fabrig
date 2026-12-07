@@ -119,7 +119,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   `tasks.spec_bytes` and `tasks.result_bytes` in the small profile,
   which the core holds every declared kind to, and a deadline of 86,400
   seconds, the hooks' ceiling's greatest, the small profile's constants;
-  each job's deadline is its project's `hook_timeout_max_seconds`, and
+  each job's deadline is the hooks' ceiling, the deployment's
+  `forge.hook_timeout_max_ms` in whole seconds, rounded up, and
   its command's time the hook's (`../../protocol/hooks.md`, 2.3). The engine declares the kind
   only where its tasks limits hold those bounds; a deployment that
   configures them smaller declares no kind 3 and makes no merge job.
@@ -307,8 +308,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   a spec of 16,384 bytes and a result of 4,096, the small profile's
   constants, and a deadline of 86,400 seconds, the hooks' ceiling's
   greatest, as kind 3's, in the engine's declaration and the worker's
-  alike. Each job's deadline is the longer of 10 minutes and its project's
-  `hook_timeout_max_seconds`, and the engine's declaration of it and
+  alike. Each job's deadline is the longer of 10 minutes and the hooks'
+  ceiling, as kind 3's, and the engine's declaration of it and
   the workers it places it on are
   `../../protocol/wires.md`, 8's. The engine declares the kind only
   where its tasks limits hold those bounds, as kind 3's. The engine

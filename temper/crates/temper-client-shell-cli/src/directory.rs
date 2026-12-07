@@ -1,5 +1,5 @@
 //! DIRECTORY's private files and its engine address (client/ctl/command-line.md, 1.1).
-use crate::{arguments::Class, host::Startup, limits};
+use crate::{arguments::Class, calls::Pin, host::CallStartup, limits};
 use skein_io::{
     Addr, file,
     file_layer::{self, FileIo, Limits, step},
@@ -43,6 +43,11 @@ enum Stage {
     Ready,
     Closing,
 }
+pub(crate) enum Identity {
+    Check,
+    Pinned(Pin),
+}
+
 pub(crate) struct Directory {
     sets: Option<overlays::Sets>,
     copy: Option<copy::Writing>,
@@ -59,6 +64,7 @@ pub(crate) struct Directory {
     check: Option<Token>,
     leaf: Box<[u8]>,
     class: Class,
+    identity: Option<Identity>,
     stage: Stage,
     started: Option<Time>,
     retry: Option<Time>,
@@ -98,14 +104,14 @@ pub(crate) struct Directory {
 }
 impl Directory {
     pub(crate) fn new(
-        startup: Startup,
+        startup: CallStartup,
         leaf: Box<[u8]>,
         class: Class,
         files: Vec<(u8, Fd)>,
         ask_bytes: u32,
         download: bool,
     ) -> Self {
-        let Startup { parent, file_parent, user, seed, .. } = startup;
+        let CallStartup { parent, file_parent, user, seed } = startup;
         let timeout = Duration::from_secs(30);
         let limits = Limits {
             files: FILE_SLOTS + u32::try_from(files.len()).expect("input files"),
@@ -140,6 +146,7 @@ impl Directory {
             check: None,
             leaf,
             class,
+            identity: None,
             stage: Stage::Start,
             started: None,
             retry: None,
@@ -271,9 +278,7 @@ impl Directory {
             return;
         }
         if self.stage == Stage::PartyRead {
-            self.party = if let file::Event::Loaded { bytes, .. } = event { party(&bytes) } else { None };
-            self.party_loaded = Some(());
-            self.stage = Stage::Ready;
+            self.answer_party(event);
             return;
         }
         if let file::Event::Refused { .. } = event
@@ -353,20 +358,13 @@ impl Directory {
                 self.stage = Stage::Address;
             }
             (Stage::Lock, file::Event::Busy { .. }) => self.retry = Some(now.saturating_add(limits::LOCK_TRY)),
-            (Stage::Address, file::Event::Loaded { bytes, .. }) => match address(&bytes) {
-                Ok(engine) => {
-                    self.engine = Some(engine);
-                    self.address = Some(bytes[..bytes.len() - 1].into());
-                    self.stage = Stage::Token;
-                }
-                Err(error) => self.fail(error),
-            },
+            (Stage::Address, file::Event::Loaded { bytes, .. }) => self.answer_address(&bytes),
             (Stage::Token, file::Event::Loaded { bytes, .. }) if bytes.is_empty() => {
                 self.fail(b"DIRECTORY is not signed in");
             }
             (Stage::Token, file::Event::Loaded { bytes, .. }) => {
                 self.token = Some(bytes);
-                self.stage = Stage::Ready;
+                self.stage = if self.identity.is_some() { Stage::PartyRead } else { Stage::Ready };
             }
             (Stage::Exists, file::Event::Failed { error: Error::NotFound, .. }) => {
                 self.fail(b"DIRECTORY does not exist");
@@ -518,7 +516,9 @@ impl Directory {
                 self.retry = None;
                 file::Request::Lock { owner: OWNER, root: self.private.expect("private directory") }
             }
-            Stage::Address if matches!(self.class, Class::SignIn | Class::Pending) => {
+            Stage::Address
+                if self.class == Class::SignIn || (self.class == Class::Pending && self.identity.is_none()) =>
+            {
                 self.stage = Stage::Ready;
                 return;
             }
@@ -813,8 +813,43 @@ impl Directory {
         self.link_path = Some(path[start..].into());
         self.stage = Stage::Link;
     }
+    pub(crate) fn require_identity(&mut self, identity: Identity) {
+        self.identity = Some(identity);
+    }
     pub(crate) fn load_party(&mut self) {
         self.stage = Stage::PartyRead;
+    }
+    fn answer_address(&mut self, bytes: &[u8]) {
+        match address(bytes) {
+            Ok(engine) => self.engine = Some(engine),
+            // Finish loading the identity so that an empty token still means signed out.
+            Err(_) if matches!(self.identity, Some(Identity::Pinned(_))) => {}
+            Err(error) => {
+                self.fail(error);
+                return;
+            }
+        }
+        self.address = bytes.strip_suffix(b"\n").map(Into::into);
+        self.stage = Stage::Token;
+    }
+    fn answer_party(&mut self, event: file::Event) {
+        self.party = if let file::Event::Loaded { bytes, .. } = event { party(&bytes) } else { None };
+        match &self.identity {
+            Some(Identity::Check) if self.party.is_none() => {
+                self.fail(b"DIRECTORY names no party; sign it in again to serve it over MCP");
+            }
+            Some(Identity::Pinned(pin))
+                if self.engine.is_none()
+                    || self.address.as_deref() != Some(&pin.address)
+                    || self.party != Some(pin.party) =>
+            {
+                self.fail(b"DIRECTORY was signed in again since this server started; the person restarts it");
+            }
+            None | Some(Identity::Check | Identity::Pinned(_)) => {
+                self.party_loaded = Some(());
+                self.stage = Stage::Ready;
+            }
+        }
     }
     pub(crate) fn store_party(&mut self, now: Time, party: u64) {
         self.stage = Stage::PartyStore;

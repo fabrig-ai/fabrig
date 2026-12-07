@@ -2,13 +2,18 @@
 //! The encoder walks the supplied contract and charges every structural take;
 //! presenting that bounded projection preserves JSON's omissions and digest.
 use super::Text;
+use crate::jig::{
+    call::Value,
+    render::{Parts, next_step},
+    rows,
+};
 use skein_json::{Document, document::Kind};
 use skein_lib::List;
 
 const DOT: &[u8] = b" \xc2\xb7 ";
 const READINESS_PAYERS: &[u8] = b"readiness payers: a project payer's row is for work the project pays for itself, while a party's pool work uses the party payer's row\n";
 
-pub(super) fn text(bytes: &[u8], viewer: Option<u64>, out: &mut Text) {
+pub(super) fn text(bytes: &[u8], viewer: Option<u64>, parts: &dyn Parts, out: &mut Text) {
     let length = u32::try_from(bytes.len()).expect("bounded account projection");
     let limits = skein_json::tokenizer::Limits { depth: 32, string: length, number: 20, chunk: length.max(1), length };
     let document = skein_json::parse(bytes, &limits, &skein_json::document::Limits { tokens: length, text: length })
@@ -87,10 +92,10 @@ pub(super) fn text(bytes: &[u8], viewer: Option<u64>, out: &mut Text) {
     }
     if p.kind(accounts) != Kind::Null {
         for row in &p.items(p.field(accounts, b"party")) {
-            p.acts(*row, out);
+            p.acts(*row, parts, out);
         }
         for row in &p.items(p.field(accounts, b"deployment")) {
-            p.acts(*row, out);
+            p.acts(*row, parts, out);
         }
     }
 }
@@ -226,7 +231,7 @@ impl Projection {
             }
         }
     }
-    fn acts(&self, account: u32, out: &mut Text) {
+    fn acts(&self, account: u32, parts: &dyn Parts, out: &mut Text) {
         let holder = self.field(account, b"holder");
         if self.flag(account, b"cut") {
             return;
@@ -242,13 +247,15 @@ impl Projection {
                 programs = programs.checked_add(1).expect("bounded sources");
             }
         }
+        let number =
+            skein_lib::bytes::decimal(self.bytes(self.field(account, b"number"))).expect("encoded account number");
         if programs == 1 {
-            out.put(b"  verify: account verify ");
-            self.scalar(self.field(account, b"number"), out);
-            out.put(b" --source program\n");
+            out.put(b"  verify: ");
+            out.put(&next_step::account_verify(parts, Some(u32::try_from(number).expect("account number fits"))));
+            out.put(b"\n");
         }
-        out.put(b"  forget: account forget ");
-        self.scalar(self.field(account, b"number"), out);
+        out.put(b"  forget: ");
+        out.put(&next_step::print(parts, rows::FORGET_AT, &rows::FORGET, &[(b"account", Value::Number(number))]));
         out.put(b"\n");
     }
     fn source(&self, source: u32, hosts: u32, out: &mut Text) {

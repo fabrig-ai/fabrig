@@ -187,7 +187,6 @@ fn stock_project_authority_keeps_its_tools_and_delegation() {
                 families.delegate.0
                     | families.message.0
                     | families.control.0
-                    | families.subscribe.0
                     | families.note.0
                     | families.recall.0
                     | families.read.0
@@ -227,7 +226,7 @@ fn the_stock_holds_a_goals_note_scope_and_an_observer_none() {
         .chain(policy.roles.iter().filter(|role| role.authority.budget.spend != 0).map(|role| &role.authority))
     {
         assert_eq!(authority.notes, Scopes::GOAL);
-        assert_eq!(authority.tools, Tools(4007));
+        assert_eq!(authority.tools, Tools(3975));
         assert!(authority.note_resources.is_empty());
     }
     let observer = &policy.roles.iter().find(|role| role.number == 3).expect("observer").authority;
@@ -247,11 +246,12 @@ fn configure_reference_authority_allows_coordinator_tools() {
     let policy = stock.policies.get(&1).unwrap().policy.clone();
     let before = reference_domain(stock.rules.clone(), policy.clone(), engine.limits.core.authority);
     assert_eq!(reference_call(&before, &policy.roles[0].authority, 8, Call::Tool), Answer::Refuse);
-    for family in [32, 128, 256] {
+    assert_eq!(reference_call(&before, &policy.roles[0].authority, 32, Call::Tool), Answer::Refuse);
+    for family in [128, 256] {
         assert_eq!(reference_call(&before, &policy.roles[0].authority, family, Call::Tool), Answer::Allow);
     }
     let required = reference_requirements();
-    assert_eq!(required.tools, 440);
+    assert_eq!(required.tools, 408);
     assert_eq!(required.notes, 3);
     let mut rules = stock.rules.clone();
     let mut configured = policy.clone();
@@ -280,7 +280,8 @@ fn configure_reference_authority_allows_coordinator_tools() {
     }
     let after = reference_domain(rules, configured.clone(), engine.limits.core.authority);
     let caller = &configured.roles[0].authority;
-    for family in [8, 16, 32, 128, 256] {
+    assert_eq!(reference_call(&after, caller, 32, Call::Tool), Answer::Refuse);
+    for family in [8, 16, 128, 256] {
         assert_eq!(reference_call(&after, caller, family, Call::Tool), Answer::Allow);
     }
     for scope in [NoteScope::Goal, NoteScope::Project] {
@@ -295,7 +296,7 @@ fn configure_reference_authority_allows_coordinator_tools() {
 
 fn assert_reference_authority(old: &jig_domain_authority::Authority, new: &jig_domain_authority::Authority) {
     use jig_domain_authority::{Executor, Scopes, Tools};
-    assert_eq!(new.tools, Tools(4031));
+    assert_eq!(new.tools, Tools(3999));
     assert_eq!(new.notes, Scopes(3));
     for retired in [6, 7, 8, 12, 13] {
         assert!(!new.delegation.kinds.contains(&Executor::Charter(retired)));
@@ -456,7 +457,9 @@ fn the_coordinator_waits_for_started_from_dependencies_before_answering() {
     assert!(words.contains("`after` permits starting from checked, unlanded work,\n  named by `[Started from …]`"));
     assert!(words.contains("Failures there belong to that dependency, not a red\n  to record"));
     assert!(words.contains("If delivery passes, answer: leave it under `## Left`"));
-    assert!(words.contains("If refused,\n  `subscribe` to the dependency; answer only once it lands"));
+    assert!(words.contains(
+        "If refused,\n  defer the question until the dependency's end (`message`'s `defer`, `until`\n  that task); answer only once it lands"
+    ));
     assert!(words.contains("The engine relays your\n  answer at once to the producer that started from it"));
     assert!(words.contains("its next run first merges\n  g\'s landing tip, then delivers"));
 }
@@ -468,10 +471,11 @@ fn the_coordinators_charter_makes_no_landing_or_close_out() {
     let goal = set.goal.unwrap();
     assert!(goal.contains("Only the closer lands g and ends the goal."));
     assert!(set.design.unwrap().starts_with("# How this project keeps design\n"));
-    assert!(goal.contains("never to main's"));
-    assert!(goal.contains("Then `subscribe` to it"));
+    assert!(goal.contains("the core sends you g's landings once its first change is made"));
+    assert!(goal.contains("Its result is their answer, and reaches you running or parked."));
     assert!(set.designer.unwrap().contains("Your changes' questions and failures reach you as you work"));
     let coordinator = set.coordinator.unwrap();
+    assert!(coordinator.contains("or one marked `wake`"));
     assert!(coordinator.contains("**A failure:** read its report."));
     assert!(coordinator.contains("**Your closer's escalation**"));
     assert!(coordinator.contains("Never write or land g yourself."));
@@ -508,14 +512,14 @@ fn stock_agent_values_are_preserved_for_each_charter() {
     // every_stock_charter_names_its_first_choices_and_the_rest.
     for (number, waiting, resume, turns, time, reserve, tools) in [
         (2, 10, true, 800, 28_800, 300, 514),
-        (5, 0, false, 800, 28_800, 300, 1023),
+        (5, 0, false, 800, 28_800, 300, 991),
         (9, 10, true, 4, 300, 60, 2048),
         (10, 10, false, 2, 120, 60, 0),
         (11, 10, true, 64, 3600, 300, 3072),
-        (13, 0, true, 800, 28_800, 300, 2047),
-        (14, 0, true, 800, 28_800, 300, 2047),
-        (15, 0, true, 800, 28_800, 300, 2047),
-        (16, 0, true, 800, 28_800, 300, 2047),
+        (13, 0, true, 800, 28_800, 300, 2015),
+        (14, 0, true, 800, 28_800, 300, 2015),
+        (15, 0, true, 800, 28_800, 300, 2015),
+        (16, 0, true, 800, 28_800, 300, 2015),
         (17, 0, true, 0, 0, 300, 514),
     ] {
         let charter = stock.charters.iter().find(|charter| charter.number == number).expect("stock agent");
@@ -567,7 +571,22 @@ fn ask_temper_is_charter_11_and_template_5() {
     );
     let (_, configuring) = words.split_once("## Configuring\n\n").expect("Configuring part");
     let (configuring, _) = configuring.split_once("## Showing").expect("Showing follows Configuring");
-    assert!(configuring.lines().any(|line| line == r#"A project's own ways are files in its repository's .temper/, landed by a change: help way-file has every part of one, help way-gallery the ways temper ships. A chat in its own copy writes a way; nothing you do writes those files. Send a person who wants a way to How work runs' "Describe a way" or a way's "Change". In the terminal, send them to a chat in its own copy."#));
+    for words in [
+        "This project's `.temper/`:",
+        "A chat in its own copy lands changes",
+        "This deployment: propose its settings for an owner to accept.",
+        "Your own: your dial and what I remember about you.",
+        &format!("This machine's `{}`: its operator edits it, then restarts temper.", temper_config_shell::FILE),
+        "Say pressing it opens a new chat with the words unsent",
+        r#"How work runs' "Describe a way" or a way's "Change""#,
+    ] {
+        assert!(configuring.contains(words), "Configuring must say {words:?}");
+    }
+    let (_, block) = configuring.split_once("\n```chat\n").expect("top-level chat fence");
+    let (request, _) = block.split_once("\n```\n").expect("closed chat fence");
+    assert!(!request.trim().is_empty() && request.len() <= 4_096, "the example fits the hand-off");
+    assert!(request.contains(".temper/landing.toml"), "an example request for the chat to land");
+    assert!(!words.contains("project-questions") && !words.contains("change-question routes"));
     assert!(configuring.contains("A new template, charter or policy takes the lowest number from 33 that the settings don't hold and a name of its own that no item of its kind has, never a stock item's; a stock item keeps its name. A model you add takes the highest free number."));
     assert!(configuring.contains("With it, write charter-words for each charter, saying in their terms what it does. A way's headline and line belong in its file."));
     assert!(configuring.lines().any(|line| line == r#"Once you understand their way of working, keep "How this project works" with document: a section a topic, open questions last. Draw in it what it describes, as Showing says: a proposal that waits from its own view until it is decided, never the project's path. In your reply, say in one sentence what the document now adds; never repeat its text."#));
@@ -638,7 +657,7 @@ fn the_standing_role_resumes_in_parts_and_keeps_its_period_budget() {
     }
     assert!(charter.policy.resume);
     assert_eq!(charter.policy.waiting, skein_lib::Duration::ZERO);
-    assert_eq!(charter.policy.tools.0, 2047);
+    assert_eq!(charter.policy.tools.0, 2015);
     assert!(!charter.policy.inspect && !charter.policy.modify && !charter.policy.shell && !charter.policy.agents);
     assert!(charter.documents.is_empty());
     let coordinator = defaults.charters.iter().find(|charter| charter.number == 5).unwrap();
@@ -1062,7 +1081,7 @@ fn the_triager_reads_what_it_holds_and_defers_groups() {
     ));
     assert_eq!(
         paragraphs.next().unwrap(),
-        "Settle each finding you hold with one act, or defer it with the `finding` tool's `defer`: `why` in a line, and `until` an answer you asked for, a task's end or a time at most six hours ahead. Defer what you mean to act on together rather than leave it, as \"grouping with 2/162 and 2/163\". A finding you heard and left is reminded every 30 minutes until you settle or defer it."
+        "Settle each finding you hold with one act, or defer it with the `finding` tool's `defer`: `why` in a line, and `until` an answer you asked for, or your own end or a delegate's. Defer what you mean to act on together rather than leave it, as \"grouping with 2/162 and 2/163\". A finding you heard and left is reminded every 30 minutes until you settle or defer it."
     );
     let (_, first) = words.split_once("## part, on: first\n\n").unwrap();
     let (first, _) = first.split_once("\n\n## part, on:").unwrap();
@@ -1606,6 +1625,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     authority.delegation.tasks = 0;
     authority.delegation.depth = 0;
     let delegate = Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
@@ -2117,7 +2137,7 @@ fn the_stock_reports_follow_the_deployment_result_bound_and_keep_its_floor() {
     expected.parts = coordinator.parts.clone();
     expected.policy.resume = false;
     expected.policy.waiting = skein_lib::Duration::ZERO;
-    expected.policy.tools = jig_domain_tasks::Tools(1023);
+    expected.policy.tools = jig_domain_tasks::Tools(991);
     expected.wake = jig_domain_tasks::WakePolicy {
         words: jig_domain_tasks::WakeRule::Immediate,
         notices: jig_domain_tasks::WakeRule::Immediate,

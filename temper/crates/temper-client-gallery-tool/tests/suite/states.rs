@@ -58,7 +58,11 @@ fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
             );
             let inbox = root.pages().inbox().unwrap_or_else(|| panic!("{}: needs link inbox", sample.name));
             assert!(
-                root.pages().needs().needs(inbox, root.forge().approvals()).iter().any(|need| need.object() == object),
+                root.pages()
+                    .needs()
+                    .needs(inbox, root.forge().approvals())
+                    .iter()
+                    .any(|need| need.object() == Some(object)),
                 "{}: needs link object {object:?}",
                 sample.name
             );
@@ -1157,7 +1161,6 @@ static HOLDS: [Holds; samples::N] = [
             HOW_REACHES_NOTE,
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
-            Part::Named { role: Role::Select, name: "Questions a goal can answer from its plan" },
             Part::SelectedOption { select: "Your dial", option: "As set" },
             Part::Absent { role: Role::Select, name: "Away until" },
         ],
@@ -1176,7 +1179,6 @@ static HOLDS: [Holds; samples::N] = [
             HOW_REACHES_NOTE,
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
-            Part::Named { role: Role::Select, name: "Questions a goal can answer from its plan" },
             Part::SelectedOption { select: "Your dial", option: "As set" },
             Part::Absent { role: Role::Select, name: "Away until" },
             Part::Pressed { name: "Night mode" },
@@ -1189,7 +1191,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Catalogue { picked: "Draft first, with the protocol core asking you", own: true },
             Part::RailStop { name: "you (if protocol core)", actor: temper_client_protocol_wire::v1::Actor::Person },
             Part::Named { role: Role::Heading { level: 2 }, name: "Rules by path" },
-            Part::Destination { name: "+ A rule", href: "/vsr/ask" },
+            Part::Destination { name: "+ A rule", href: "/chats/new" },
             Part::Absent { role: Role::ColumnHeader, name: "Review" },
             HOW_RULES_TABLE,
             HOW_RULES_NOTE,
@@ -1230,7 +1232,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::RailStop { name: "review", actor: temper_client_protocol_wire::v1::Actor::Agent },
             Part::RailStop { name: "one of you", actor: temper_client_protocol_wire::v1::Actor::Person },
             Part::Named { role: Role::Heading { level: 2 }, name: "Rules by path" },
-            Part::Destination { name: "+ A rule", href: "/shop/ask" },
+            Part::Destination { name: "+ A rule", href: "/chats/new" },
             HOW_TEAM_TABLE,
             HOW_RULES_NOTE,
             Part::StyleCount { style: temper_client_view::look::HOW_WHO_PERSON, count: 4 },

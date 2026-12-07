@@ -5,6 +5,7 @@ use alloc::boxed::Box;
 use jig_client::{Family, Handle, Latest, Link, Told, Watchable, contract as c};
 use skein_lib::{List, Queue, Wall};
 use temper_client_protocol_wire::v1::Record;
+pub use temper_client_protocol_wire::v1::StockNeed;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 #[cfg(test)]
@@ -92,7 +93,7 @@ pub struct FollowNeed {
 #[derive(Debug)]
 enum State {
     Unknown,
-    Rows { rows: Box<[Row]>, more: u32, follows: Box<[FollowNeed]> },
+    Rows { rows: Box<[Row]>, more: u32, follows: Box<[FollowNeed]>, stock: Box<[StockNeed]> },
     Ended,
 }
 /// The session's approvals document: no rows until delivered, and none once refused or ended.
@@ -135,6 +136,14 @@ impl Approvals {
     pub fn follows(&self) -> &[FollowNeed] {
         match &self.state {
             State::Rows { follows, .. } => follows,
+            State::Unknown | State::Ended => &[],
+        }
+    }
+    /// The projects running by stock, for their owners (client/forge/records-stock.md, 1).
+    #[must_use]
+    pub fn stock(&self) -> &[StockNeed] {
+        match &self.state {
+            State::Rows { stock, .. } => stock,
             State::Unknown | State::Ended => &[],
         }
     }
@@ -192,7 +201,7 @@ pub fn configure(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
 /// A whole approvals delivery, or the end of its watch (client/forge/records.md).
 #[derive(Debug)]
 pub enum Event {
-    Rows { rows: Box<[Row]>, more: u32, follows: Box<[FollowNeed]> },
+    Rows { rows: Box<[Row]>, more: u32, follows: Box<[FollowNeed]>, stock: Box<[StockNeed]> },
     Ended,
 }
 pub(crate) fn told(client: &jig_client::Client, told: &Told, limits: Limits) -> Option<Event> {
@@ -228,7 +237,7 @@ pub(crate) fn receive(side: &mut Side, event: Event, out: &mut Queue<Request>) {
         return;
     }
     side.approvals.state = match event {
-        Event::Rows { rows, more, follows } => State::Rows { rows, more, follows },
+        Event::Rows { rows, more, follows, stock } => State::Rows { rows, more, follows, stock },
         Event::Ended => {
             end(side, out);
             State::Ended
@@ -255,5 +264,10 @@ fn rows(record: &Family, limits: Limits) -> Option<Event> {
     for value in document.follows.into_boxed() {
         follows.push(maps::follow_need_to_domain(value)).expect("wire bounds follow needs");
     }
-    Some(Event::Rows { rows: rows.into_boxed(), more: document.more, follows: follows.into_boxed() })
+    Some(Event::Rows {
+        rows: rows.into_boxed(),
+        more: document.more,
+        follows: follows.into_boxed(),
+        stock: document.stock.into_boxed(),
+    })
 }

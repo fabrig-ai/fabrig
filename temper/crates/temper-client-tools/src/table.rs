@@ -6,6 +6,7 @@ use crate::jig::{
     rows,
     table::{Keyed, Kind, Occurs, Reach, Tool, flag, positional},
 };
+use crate::root::call_style::help_for;
 /// A tool's first word: a noun of temper's, or one of the client's own names.
 #[derive(Debug)]
 pub struct Group {
@@ -19,6 +20,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"link", line: b"Write a fresh one-time sign-in link to a private file" },
     Group { name: b"pending", line: b"List the requests DIR keeps, without reaching the engine" },
     Group { name: b"help", line: b"Read the page ctl and the groups, a group's tools, or one tool's record" },
+    Group { name: MCP.name, line: MCP.line },
     Group { name: b"me", line: b"Read your party: its projects, what it may start, and what waits on it" },
     Group { name: crate::status::ROW.name, line: crate::status::ROW.line },
     Group { name: b"inbox", line: b"Read what waits on your party, then its updates" },
@@ -218,7 +220,27 @@ pub const TOOLS: &[&Tool] = &[
     &rows::FINDING_ACCEPT,
     &rows::FINDING_REJECT,
     &crate::status::ROW,
+    &MCP,
 ];
+
+/// Start the stdio server from the command line (temper/docs/design/client/ctl/mcp.md, 2).
+pub const MCP: Tool = Tool {
+    name: b"mcp",
+    line: b"Serve ctl tools over MCP on standard input and output",
+    prints: b"Only MCP messages on standard output",
+    result: b"",
+    forms: &[&[flag(
+        b"wait-most",
+        b"DURATION",
+        Kind::Duration,
+        Occurs::Optional,
+        b"Limit a wait to 1 through 1500 whole seconds; 240 when absent",
+    )]],
+    keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
+    area: 0,
+    notes: b"Requires a private, signed-in DIRECTORY with a loopback address.\nTakes no --json and runs only from command-line arguments.\n",
+};
 
 /// The handed-file download row.
 pub const TASK_FILE_AT: u8 = 141;
@@ -251,7 +273,17 @@ Never writes over a way or a charter already there. Takes its destination from c
 };
 pub fn parse(words: &[&[u8]]) -> Result<Parsed, Usage> {
     let parsed = argv::parse(TOOLS, words, &crate::limits::tools())?;
-    if let Parsed::Call { call, .. } = &parsed {
+    if let Parsed::Call { call, json } = &parsed {
+        if *json
+            && let Some(row) = TOOLS.get(usize::from(call.tool))
+            && row.name == MCP.name
+        {
+            for (at, word) in words.iter().enumerate() {
+                if *word == b"--json" {
+                    return Err(Usage::Unknown { at: u16::try_from(at).or(Err(Usage::Tool))? });
+                }
+            }
+        }
         check_application(call)?;
     }
     Ok(parsed)
@@ -259,17 +291,28 @@ pub fn parse(words: &[&[u8]]) -> Result<Parsed, Usage> {
 
 /// The caller supplies argv to render the offending group and verb.
 pub fn refusal(why: Usage, words: &[&[u8]], out: &mut skein_lib::Writer) -> Result<(), skein_lib::Overflow> {
+    refusal_with_parts(why, words, out, &crate::root::SHELL_PARTS)
+}
+
+pub(crate) fn refusal_with_parts(
+    why: Usage,
+    words: &[&[u8]],
+    out: &mut skein_lib::Writer,
+    parts: &crate::root::Parts,
+) -> Result<(), skein_lib::Overflow> {
     match why {
         Usage::NoGroup { at } => {
             out.put(b"no group ")?;
             out.put(words.get(usize::from(at)).ok_or(skein_lib::Overflow)?)?;
-            out.put(b"; temper ctl help lists them")
+            out.put(b"; ")?;
+            out.put(&help_for(parts, b""))?;
+            out.put(b" lists them")
         }
         Usage::NeedsVerb { at } => {
             let group = words.get(usize::from(at)).ok_or(skein_lib::Overflow)?;
             out.put(group)?;
-            out.put(b" needs a verb; temper ctl help ")?;
-            out.put(group)?;
+            out.put(b" needs a verb; ")?;
+            out.put(&help_for(parts, group))?;
             out.put(b" lists them")
         }
         Usage::NoTool { group, verb } => {
@@ -278,21 +321,24 @@ pub fn refusal(why: Usage, words: &[&[u8]], out: &mut skein_lib::Writer) -> Resu
             out.put(group)?;
             out.put(b" ")?;
             out.put(words.get(usize::from(verb)).ok_or(skein_lib::Overflow)?)?;
-            out.put(b"; temper ctl help ")?;
-            out.put(group)?;
+            help_suffix(parts, group, out)?;
             out.put(b" lists them")
         }
-        Usage::Timeout => out.put(b"--timeout needs --since or --until"),
+        Usage::Timeout => {
+            out.put(b"--timeout needs --since or --until")?;
+            context_help_suffix(parts, words, out)
+        }
         Usage::KeyName { tool } => {
             let row = TOOLS.get(usize::from(tool)).ok_or(skein_lib::Overflow)?;
             out.put(row.name)?;
-            out.put(b": --key KEY takes 1 to 64 lower-case letters, digits or hyphens; temper ctl help ")?;
-            out.put(row.name)
+            out.put(b": --key KEY takes 1 to 64 lower-case letters, digits or hyphens")?;
+            help_suffix(parts, row.name, out)
         }
         Usage::TerminalPhase { phase } => {
             out.put(b"--until phase:")?;
             out.put(crate::jig::subject::phase_word(phase))?;
-            out.put(b" never holds: a task's watch ends with the task; use --until ended")
+            out.put(b" never holds: a task's watch ends with the task; use --until ended")?;
+            context_help_suffix(parts, words, out)
         }
         Usage::WaitPart { tool, argument } => {
             let row = TOOLS.get(usize::from(tool)).ok_or(skein_lib::Overflow)?;
@@ -300,39 +346,116 @@ pub fn refusal(why: Usage, words: &[&[u8]], out: &mut skein_lib::Writer) -> Resu
             let spec = args.get(usize::from(argument)).ok_or(skein_lib::Overflow)?;
             out.put(row.name)?;
             out.put(b" waits on its subject alone: drop --")?;
-            out.put(spec.name)
+            out.put(spec.name)?;
+            mcp_help_suffix(parts, row.name, out)
         }
         Usage::Kind { tool, form, argument } | Usage::Rows { tool, form, argument } => {
-            argument_refusal(tool, form, argument, ArgumentRule::Value { long: false }, out)
+            argument_refusal(tool, form, argument, ArgumentRule::Value { long: false }, out, parts)
         }
         Usage::Long { tool, form, argument } => {
-            argument_refusal(tool, form, argument, ArgumentRule::Value { long: true }, out)
+            argument_refusal(tool, form, argument, ArgumentRule::Value { long: true }, out, parts)
         }
-        Usage::Missing { tool, form, argument } => argument_refusal(tool, form, argument, ArgumentRule::Missing, out),
-        Usage::Twice { tool, form, argument } => argument_refusal(tool, form, argument, ArgumentRule::Twice, out),
-        Usage::Many { tool, form, argument } => argument_refusal(tool, form, argument, ArgumentRule::Many, out),
+        Usage::Missing { tool, form, argument } => {
+            argument_refusal(tool, form, argument, ArgumentRule::Missing, out, parts)
+        }
+        Usage::Twice { tool, form, argument } => {
+            argument_refusal(tool, form, argument, ArgumentRule::Twice, out, parts)
+        }
+        Usage::Many { tool, form, argument } => argument_refusal(tool, form, argument, ArgumentRule::Many, out, parts),
         Usage::Together { tool, form, first, second } => {
             let row = TOOLS.get(usize::from(tool)).ok_or(skein_lib::Overflow)?;
             let args = row.forms.get(usize::from(form)).ok_or(skein_lib::Overflow)?;
             let first = args.get(usize::from(first)).ok_or(skein_lib::Overflow)?;
             let second = args.get(usize::from(second)).ok_or(skein_lib::Overflow)?;
             if row.name == crate::way::args::START.name && first.name == b"way" && second.name == b"into" {
-                return out.put(b"work start: --into's way decides; give no --way beside it");
+                out.put(b"work start: --into's way decides; give no --way beside it")?;
+                return mcp_help_suffix(parts, row.name, out);
             }
             out.put(row.name)?;
             out.put(b": --")?;
             out.put(first.name)?;
             out.put(b" cannot be used with --")?;
-            out.put(second.name)
+            out.put(second.name)?;
+            mcp_help_suffix(parts, row.name, out)
         }
-        Usage::AmendmentRevision => out.put(b"task amend needs --rev REV"),
-        Usage::Unknown { at } => unknown_flag(words, at, out),
-        Usage::Tool | Usage::Extra { .. } | Usage::Stdin | Usage::Key | Usage::Condition | Usage::Json => {
-            out.put(USAGE)
+        Usage::AmendmentRevision => {
+            out.put(b"task amend needs --rev REV")?;
+            mcp_help_suffix(parts, b"task amend", out)
         }
+        Usage::Unknown { at } => unknown_flag(words, at, out, parts),
+        Usage::Extra { .. } | Usage::Stdin | Usage::Key | Usage::Condition | Usage::Json => {
+            if let Some(name) = mcp_known_tool(parts, words) {
+                named_usage(parts, name, b": invalid arguments", out)
+            } else {
+                out.put(USAGE)
+            }
+        }
+        Usage::Tool => out.put(USAGE),
     }
 }
-fn unknown_flag(words: &[&[u8]], at: u16, out: &mut skein_lib::Writer) -> Result<(), skein_lib::Overflow> {
+fn help_suffix(
+    parts: &crate::root::Parts,
+    name: &[u8],
+    out: &mut skein_lib::Writer,
+) -> Result<(), skein_lib::Overflow> {
+    out.put(b"; ")?;
+    out.put(&help_for(parts, name))
+}
+fn mcp_help_suffix(
+    parts: &crate::root::Parts,
+    name: &[u8],
+    out: &mut skein_lib::Writer,
+) -> Result<(), skein_lib::Overflow> {
+    if parts.is_mcp() { help_suffix(parts, name, out) } else { Ok(()) }
+}
+
+fn context_help_suffix(
+    parts: &crate::root::Parts,
+    words: &[&[u8]],
+    out: &mut skein_lib::Writer,
+) -> Result<(), skein_lib::Overflow> {
+    if let Some(name) = mcp_known_tool(parts, words) { help_suffix(parts, name, out) } else { Ok(()) }
+}
+
+// A JSON caller may supply the checked name as one word, rather than argv.
+fn mcp_known_tool(parts: &crate::root::Parts, words: &[&[u8]]) -> Option<&'static [u8]> {
+    if !parts.is_mcp() {
+        return None;
+    }
+    let command = if let [b"--json", command @ ..] = words { command } else { words };
+    let first = command.first()?;
+    for row in TOOLS {
+        if *first == row.name {
+            return Some(row.name);
+        }
+        let (group, verb) = crate::jig::table::name_words(row.name);
+        if group == *first && verb == command.get(1).copied() {
+            return Some(row.name);
+        }
+    }
+    None
+}
+
+fn named_usage(
+    parts: &crate::root::Parts,
+    name: &[u8],
+    why: &[u8],
+    out: &mut skein_lib::Writer,
+) -> Result<(), skein_lib::Overflow> {
+    out.put(name)?;
+    out.put(why)?;
+    help_suffix(parts, name, out)
+}
+
+fn unknown_flag(
+    words: &[&[u8]],
+    at: u16,
+    out: &mut skein_lib::Writer,
+    parts: &crate::root::Parts,
+) -> Result<(), skein_lib::Overflow> {
+    if let Some(name) = mcp_known_tool(parts, words) {
+        return named_usage(parts, name, b": unknown argument", out);
+    }
     let command = if let [b"--json", command @ ..] = words { command } else { words };
     if let [group, verb, args @ ..] = command
         && let Some(flag) = args.get(usize::from(at))
@@ -374,6 +497,7 @@ fn argument_refusal(
     argument: u8,
     rule: ArgumentRule,
     out: &mut skein_lib::Writer,
+    parts: &crate::root::Parts,
 ) -> Result<(), skein_lib::Overflow> {
     let row = TOOLS.get(usize::from(tool)).ok_or(skein_lib::Overflow)?;
     let args = row.forms.get(usize::from(form)).ok_or(skein_lib::Overflow)?;
@@ -382,18 +506,21 @@ fn argument_refusal(
         && spec.name == b"budget"
         && let ArgumentRule::Missing = rule
     {
-        return out.put(b"work start needs --budget AMOUNT or --as-allowed; temper ctl help work start");
+        out.put(b"work start needs --budget AMOUNT or --as-allowed")?;
+        return help_suffix(parts, row.name, out);
     }
     // The prefix and final newline leave 227 of the error's 240 bytes.
     let mut measured = skein_lib::Writer::measure(227);
-    let compact = argument_words(rule, row, spec, false, &mut measured).is_err();
-    argument_words(rule, row, spec, compact, out)
+    let help_call = help_for(parts, row.name);
+    let compact = argument_words(rule, row, spec, false, &help_call, &mut measured).is_err();
+    argument_words(rule, row, spec, compact, &help_call, out)
 }
 fn argument_words(
     rule: ArgumentRule,
     row: &Tool,
     spec: &crate::jig::table::Argument,
     compact: bool,
+    help_call: &[u8],
     out: &mut skein_lib::Writer,
 ) -> Result<(), skein_lib::Overflow> {
     use crate::jig::{
@@ -454,8 +581,8 @@ fn argument_words(
             }
         }
     }
-    out.put(if short_words.is_some() { b", listed by temper ctl help " } else { b"; temper ctl help " })?;
-    out.put(row.name)
+    out.put(if short_words.is_some() { b", listed by " } else { b"; " })?;
+    out.put(help_call)
 }
 pub const USAGE: &[u8] = b"usage: temper ctl DIR GROUP VERB [ARGUMENT...]; temper ctl help GROUP VERB prints one tool";
 
@@ -469,6 +596,12 @@ pub fn check_application(call: &Call) -> Result<(), Usage> {
     crate::documents::check(call)?;
     if tool.name == crate::landing::history::HISTORY.name {
         crate::landing::history::check(call)?;
+    }
+    if tool.name == MCP.name
+        && let Some(crate::jig::call::Value::Duration(most)) = crate::jig::call::value(call, 0)
+        && (*most < skein_lib::Duration::from_secs(1) || *most > crate::limits::MCP_WAIT_MOST)
+    {
+        return Err(Usage::Rows { tool: call.tool, form: call.form, argument: 0 });
     }
     Ok(())
 }

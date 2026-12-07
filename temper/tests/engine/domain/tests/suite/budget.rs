@@ -436,7 +436,9 @@ contract = 'change'
     );
     let mut call = engine::ChangeCall::words(b"Small fix".as_slice().into(), None);
     call.recipe = Some(b"change".as_slice().into());
-    let change = engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let change = engine::Tool::Start {
+        batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
+    };
     let refused = world.scripted_call(&run, 94, change.clone());
     assert!(
         matches!(&refused, engine::CallAnswer::DelegationRefused(problem) if problem.why == tasks::Refusal::Funding),

@@ -284,6 +284,7 @@ mod tests {
                 task,
                 revision: 0,
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

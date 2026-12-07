@@ -524,6 +524,7 @@ fn quiet_news_left_unread_waits_for_the_next_activation() {
 
 fn inbox_notice(number: u64, kind: tasks::MessageKind) -> tasks::Word {
     tasks::Word {
+        forced: false,
         number,
         from: tasks::Party::Deployment { project: 1 },
         kind,

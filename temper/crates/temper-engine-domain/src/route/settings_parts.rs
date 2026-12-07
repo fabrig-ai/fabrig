@@ -130,9 +130,18 @@ pub(crate) fn call(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: Tool, c
 
 fn propose(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: Tool, roster: &Roster, asking: bool) {
     let Tool::ProposeSettings { against, items, reason, kinds, .. } = tool else { unreachable!("whole proposal") };
-    if asking && let Some(why) = super::kinds::call_approval_refusal(domain, roster, &kinds) {
-        answer(domain, to, PartsAnswer::Approvals { why });
-        return;
+    if asking {
+        // These are set items only, in the order of the held parts and this call.
+        for value in kinds.as_ref() {
+            if let Some(why) = temper_engine_domain_forge::settings::retired_refusal(value.kind) {
+                answer(domain, to, PartsAnswer::Retired { why: why.words() });
+                return;
+            }
+        }
+        if let Some(why) = super::kinds::call_approval_refusal(domain, roster, &kinds) {
+            answer(domain, to, PartsAnswer::Approvals { why });
+            return;
+        }
     }
     let (op, carrying) = core::settings::Proposed { against, items, reason }.into_act_parts();
     let act = Box::new(Act::one(Actor::Run { call: key, reply: to }, ApplicationScope::Project(roster.scope), op));

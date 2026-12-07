@@ -1,26 +1,30 @@
 //! Supplied activity and run text; the host is the sole source of provisional words.
-use super::{Text, lists, task_source, turn};
-use crate::jig::{Limits, call::Call, runner::specification::Specification};
+use super::{Parts, ShellCall, Text, lists, task_source, turn};
+use crate::jig::{
+    Limits,
+    call::{Call, Value, Values},
+    runner::specification::Specification,
+};
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,
     thread::{Line, Thread},
 };
-pub(super) fn page(page: &c::ActivityPage, call: &Call, limits: &Limits, out: &mut Text) {
+pub(super) fn page(page: &c::ActivityPage, call: &Call, limits: &Limits, parts: &dyn Parts, out: &mut Text) {
     let task = crate::jig::call::number(call, 0).expect("activity task");
     if call.tool == crate::jig::rows::ACTIVITY_AT {
         out.put(b"brief: ");
-        task_source::call(task, c::TaskTextField::Specification, 0, out);
+        out.put(&task_source::read_on(task, c::TaskTextField::Specification, 0, Some(parts)));
         out.put(b"\ninstructions: ");
-        task_source::call(task, c::TaskTextField::Instructions, 0, out);
+        out.put(&task_source::read_on(task, c::TaskTextField::Instructions, 0, Some(parts)));
         out.put(b"\n");
     }
     let rows = lists::activity_limit(call, limits.rows);
     let first = page.rows.len().saturating_sub(rows);
     for row in page.rows.as_slice().iter().skip(usize::try_from(first).expect("rows fit")) {
-        line(row, task, call, limits, out);
+        line(row, task, call, limits, parts, out);
     }
-    match read_on(page, call, limits.rows) {
+    match read_on(page, call, limits.rows, parts) {
         Some(next) => {
             if call.tool == 3 {
                 out.put(b"read with: ");
@@ -34,35 +38,37 @@ pub(super) fn page(page: &c::ActivityPage, call: &Call, limits: &Limits, out: &m
         None => {}
     }
 }
-pub(super) fn read_on(page: &c::ActivityPage, call: &Call, rows: u32) -> Option<Box<[u8]>> {
+pub(super) fn read_on(page: &c::ActivityPage, call: &Call, rows: u32, parts: &dyn Parts) -> Option<Box<[u8]>> {
     if page.rows.len() > lists::activity_limit(call, rows) {
-        let mut measure = Text::measure();
-        replay(call, &mut measure);
-        let mut out = Text::writing_exact(measure);
-        replay(call, &mut out);
-        return Some(out.finish());
+        return Some(replay(call, parts));
     }
     if call.tool == 5
         && let Some(cursor) = &page.before
     {
-        return Some(lists::read_on(call, 1, cursor));
+        return Some(lists::read_on(parts, call, 1, cursor));
     }
     None
 }
-fn replay(call: &Call, out: &mut Text) {
-    if call.tool == 3 {
-        out.put(b"task activity ");
-        out.number(crate::jig::call::number(call, 0).expect("task number"));
+fn replay(call: &Call, parts: &dyn Parts) -> Box<[u8]> {
+    let call = if call.tool == crate::jig::rows::TASK_AT {
+        let task = crate::jig::call::number(call, 0).expect("task number");
+        Call {
+            tool: crate::jig::rows::ACTIVITY_AT,
+            form: 0,
+            values: Box::new([Some(Values::One(Value::Number(task))), None, None]),
+            key: None,
+        }
     } else {
         let mut call = call.clone();
         *call.values.get_mut(2).expect("activity limit") = None;
-        lists::write_call(&call, out);
-    }
+        call
+    };
+    parts.print_call(&call, b"", ShellCall::Text)
 }
 
-fn line(row: &c::DecodedActivityLine, task: u64, call: &Call, limits: &Limits, out: &mut Text) {
+fn line(row: &c::DecodedActivityLine, task: u64, call: &Call, limits: &Limits, parts: &dyn Parts, out: &mut Text) {
     match &row.decoded {
-        Some(value) => turn::text(task, value.name, &value.turn, call, limits, out),
+        Some(value) => turn::text(task, value.name, &value.turn, call, limits, parts, out),
         None => owner(&row.source, out),
     }
 }
@@ -213,29 +219,36 @@ fn message_words(kind: &c::MessageKind, words: &c::Text, out: &mut Text) {
     out.words(words.bytes());
 }
 
-pub(super) fn chat(thread: &Thread, asked: Option<&Specification>, call: &Call, limits: &Limits, out: &mut Text) {
+pub(super) fn chat(
+    thread: &Thread,
+    asked: Option<&Specification>,
+    call: &Call,
+    limits: &Limits,
+    parts: &dyn Parts,
+    out: &mut Text,
+) {
     if let Some(asked) = asked {
         // Keep room for the page's lines before spending any on the request.
         let mut room = Text::with_room(out.room());
         if room.room() > 0 {
-            chat_lines(thread, call, limits, &mut room);
+            chat_lines(thread, call, limits, parts, &mut room);
         }
         out.put(b"asked: ");
-        task_source::asked_text(thread.task, asked, room.room(), out);
+        task_source::asked_text(thread.task, asked, room.room(), parts, out);
         out.put(b"\n");
     }
-    chat_lines(thread, call, limits, out);
+    chat_lines(thread, call, limits, parts, out);
 }
 
-fn chat_lines(thread: &Thread, call: &Call, limits: &Limits, out: &mut Text) {
+fn chat_lines(thread: &Thread, call: &Call, limits: &Limits, parts: &dyn Parts, out: &mut Text) {
     let start = out.written();
     for entry in thread.lines().into_boxed() {
         match entry {
             Line::Turn { name, turn: value, .. } => {
-                turn::text(thread.task, name, &c::TurnRead::Decoded(value.clone()), call, limits, out);
+                turn::text(thread.task, name, &c::TurnRead::Decoded(value.clone()), call, limits, parts, out);
             }
             Line::Undecoded { name, why, .. } => {
-                turn::text(thread.task, name, &c::TurnRead::Undecodable { why }, call, limits, out);
+                turn::text(thread.task, name, &c::TurnRead::Undecodable { why }, call, limits, parts, out);
             }
             Line::Words { by, words, .. } => {
                 if let Some(by) = by {
@@ -253,7 +266,7 @@ fn chat_lines(thread: &Thread, call: &Call, limits: &Limits, out: &mut Text) {
                 out.put(b"\n");
             }
 
-            Line::Activity { line: row } => line(row, thread.task, call, limits, out),
+            Line::Activity { line: row } => line(row, thread.task, call, limits, parts, out),
         }
     }
     for part in thread.parts(limits.rows, thread.live.as_slice()).into_boxed() {
@@ -263,7 +276,7 @@ fn chat_lines(thread: &Thread, call: &Call, limits: &Limits, out: &mut Text) {
         jig_client::thread::window::Edge::More(cursor) => Some(cursor),
         jig_client::thread::window::Edge::End | jig_client::thread::window::Edge::Dropped => None,
     };
-    lists::next(call, 1, after, out.written() == start, out);
+    lists::next(parts, call, 1, after, out.written() == start, out);
 }
 pub(super) fn run(delivery: &c::Delivery, text: Option<&c::RunText>, out: &mut Text) {
     out.put(b"run: ");

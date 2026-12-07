@@ -36,10 +36,14 @@ pub(super) fn stock_request() -> engine::StartWork {
 }
 
 pub(super) fn stock_goal_world() -> (World, engine::StartWork) {
-    stock_goal_world_with_inbox(None)
+    stock_goal_world_at(starting::adopted)
 }
 
-fn stock_goal_world_with_inbox(inbox: Option<u32>) -> (World, engine::StartWork) {
+pub(super) fn stock_goal_world_at(adopt: fn(World) -> World) -> (World, engine::StartWork) {
+    stock_goal_world_with_inbox(None, adopt)
+}
+
+fn stock_goal_world_with_inbox(inbox: Option<u32>, adopt: fn(World) -> World) -> (World, engine::StartWork) {
     let defaults = stock_defaults();
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     limits.documents.lines = 8;
@@ -55,7 +59,7 @@ fn stock_goal_world_with_inbox(inbox: Option<u32>) -> (World, engine::StartWork)
         &limits,
         StoryLimits { settings_owner: Some(forge_top::user_key(1, 7)), ..StoryLimits::default() },
     );
-    let mut world = starting::adopted(world);
+    let mut world = adopt(world);
     let mut event = protocol::hello_slots(Token::new(7), 3, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -83,7 +87,7 @@ pub(super) fn running_stock_goal_after(before: fn(&mut World)) -> (World, engine
 }
 
 pub(super) fn running_stock_goal_with_inbox(room: u32) -> (World, engine::Assignment, Box<[u8]>) {
-    let (world, request) = stock_goal_world_with_inbox(Some(room));
+    let (world, request) = stock_goal_world_with_inbox(Some(room), starting::adopted);
     run_stock_goal(world, request)
 }
 
@@ -152,12 +156,8 @@ pub(super) const COORDINATOR: (&[u8], &[u8]) =
     (b".temper/charters/coordinator.md", b"+++\nsettings = 'goal'\n+++\nCoordinate the goal.\n");
 pub(super) const BUILDER: (&[u8], &[u8]) =
     (b".temper/charters/builder.md", b"+++\nsettings = 'implementer'\n+++\nBuild the change.\n");
-const SCRIPTED_FILES: &[(&[u8], &[u8])] = &[
-    (b".temper/ways.toml", b"offer = ['goal']\n[defaults]\nquestions = 'up'\n"),
-    (b".temper/ways/goal.toml", SCRIPTED_GOAL),
-    COORDINATOR,
-    BUILDER,
-];
+const SCRIPTED_FILES: &[(&[u8], &[u8])] =
+    &[(b".temper/ways.toml", b"offer = ['goal']\n"), (b".temper/ways/goal.toml", SCRIPTED_GOAL), COORDINATOR, BUILDER];
 
 pub(super) fn method_room(world: &mut World) {
     // The tiny scripted peer normally holds only source files and their edits.

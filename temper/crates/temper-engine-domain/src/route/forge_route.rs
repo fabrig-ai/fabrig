@@ -99,6 +99,7 @@ pub(super) mod role_topics;
 use reads::read_answer;
 pub(crate) use reads::read_call;
 mod holds;
+pub(super) use closer_route::recheck_acceptance;
 pub(super) use holds::hold_changed_charter;
 pub(crate) mod limit_holds;
 mod relay;
@@ -708,7 +709,7 @@ pub(crate) fn holdings_scope<'a>(domain: &'a Domain, env: &'a Env<Limits>) -> Ho
     }
 }
 
-pub(crate) use temper_engine_domain_procedures::workspace::{RunWorkspace, WorkspacePlan};
+pub(crate) use temper_engine_domain_procedures::workspace::WorkspacePlan;
 
 /// Translate committed tracked-task facts into one bounded issue projection.
 pub(crate) fn project_goal(
@@ -881,6 +882,7 @@ fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, ended_by: t
             | Work::RepairFindings { .. }
             | Work::EscalateFindings(_)
             | Work::RecordFindingDecision(_)
+            | Work::RecheckAcceptance { .. }
             | Work::Forge(_)
             | Work::ProjectGoal { .. }
             | Work::AgreedGoal(_)
@@ -2447,7 +2449,7 @@ fn outputs_judging(
             forge::Request::UnreadableAreas { project, commit } => {
                 super::diagnostics::emit(domain, crate::Fact::UnreadableAreas { project, commit });
             }
-            forge::Request::SaveTemperRevision { row, moved, old_areas } => {
+            forge::Request::SaveTemperRevision { row, moved, ways_moved, old_areas } => {
                 let project = row.project;
                 if let Some(areas) = old_areas {
                     super::findings::areas_changed(domain, env, decision, project, &areas, out);
@@ -2455,6 +2457,8 @@ fn outputs_judging(
                 }
                 if moved {
                     project_charters::moved(domain, env, decision, &row);
+                }
+                if ways_moved {
                     follow_route::ways_read(domain, project);
                 }
                 save(
@@ -2675,6 +2679,9 @@ fn outputs_judging(
             forge::Request::AskFinding { project, number, claim } => {
                 super::findings::person::ask_at_integration(domain, env, decision, project, number, claim);
             }
+            forge::Request::RecheckAcceptance { task, project, revision } => {
+                domain.work.push(Work::RecheckAcceptance { task, project, revision });
+            }
             forge::Request::ReturnFinding(row) => {
                 // A later member of the same turn may already have replaced this return's claim.
                 if let Some(current) = domain.forge.finding(row.project, row.number)
@@ -2869,7 +2876,7 @@ fn outputs_judging(
                 for _ in 0..keys.len() {
                     super::forge_up(domain, keys.pop().expect("one notification per restored key"));
                 }
-                project_charters::begin_restore(domain, env, decision);
+                super::forge_up(domain, Up::Lifecycle(lifecycle::Up::Done { stage: forge::RestartStage::Restored }));
             }
             forge::Request::Up(Up::Lifecycle(lifecycle::Up::Done { stage })) => {
                 if !domain.stopping && !domain.settling.active() {
@@ -3664,7 +3671,10 @@ pub fn prepared_change(
 /// Route the specialised preparation workspaces before ordinary run planning.
 pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts::Preparation) -> Option<WorkspacePlan> {
     if let tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER | STATUS_CHARTER } = context.executor {
-        return Some(WorkspacePlan::required(status_route::workspace(domain, context.project, context.task)));
+        return Some(WorkspacePlan::required(temper_engine_domain_procedures::status::workspace(
+            &env.limits.forge,
+            context.task,
+        )));
     }
     if context.executor == (tasks::Executor::Job { kind: forge::TRIAL_KIND }) {
         return super::flake_trials::workspace(domain, env, context);

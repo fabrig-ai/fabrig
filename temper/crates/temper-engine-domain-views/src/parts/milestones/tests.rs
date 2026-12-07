@@ -202,6 +202,11 @@ fn land_delegates(last: u64, last_state: &change::State) -> forge::Domain {
         change.repository = repository;
         change.branch = skein_lib::bytes::concat(&[b"temper/", skein_lib::Decimal::of(land).as_bytes()]);
         change.change.state = if number == last { last_state.clone() } else { QUEUED };
+        if let change::State::Queued { head, .. } = change.change.state {
+            change.change.last_head = Some(head);
+            row.closer.acceptance.stands = closer::AcceptanceStands::Passed;
+            row.closer.acceptance.head = Some(head);
+        }
         if let change::State::Queued { .. } | change::State::Resolving { .. } = change.change.state {
             change.change.ready_since = Some(NOW);
         }

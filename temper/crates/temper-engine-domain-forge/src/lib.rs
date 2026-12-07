@@ -60,6 +60,7 @@ pub use temper_engine_domain_forge_vocabulary::boundary;
 mod brief;
 mod brief_ci;
 mod brief_document;
+mod brief_findings;
 pub use brief_words::{BriefFate, BriefUnread};
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 use temper_engine_domain_forge_vocabulary::brief_words;
@@ -109,8 +110,8 @@ pub use findings::{
     AnswerFinding, AnswerFindingAnswer, AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because,
     BlameAct, Delivery, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer,
     FindingDone, FindingKind, FindingRefusal, FindingReply, FindingRow, FindingState, FindingWrite, Findings,
-    HandFinding, HandFindingAnswer, Holder, RepairAct, Severity, Triage, TriageFinding, TriageFindingAnswer,
-    VerdictFiling, findings_subject, owner,
+    GoalAcceptance, HandFinding, HandFindingAnswer, Holder, RepairAct, ReturnFinding, Severity, Triage, TriageFinding,
+    TriageFindingAnswer, VerdictFiling, findings_subject, owner,
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod dismissed;

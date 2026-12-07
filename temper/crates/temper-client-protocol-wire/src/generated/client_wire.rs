@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x21, 0xe4, 0x60, 0x30, 0x72, 0xf8, 0xa6, 0x1f, 0x1a, 0x39, 0xe1, 0x52, 0x96, 0x95, 0x13, 0xed, 0xe1, 0xc0, 0x88,
-    0xc9, 0x71, 0xf7, 0xbb, 0x0b, 0xbc, 0x3b, 0x54, 0xb0, 0x4b, 0xbb, 0x58, 0x9c,
+    0xdc, 0xea, 0xff, 0xdf, 0xb0, 0xb6, 0x45, 0x97, 0x0e, 0xea, 0x89, 0x52, 0x03, 0x74, 0x9a, 0xe7, 0x3c, 0x21, 0xb9,
+    0xa1, 0xf6, 0x4f, 0xcc, 0x05, 0x1c, 0xe4, 0x9f, 0x36, 0x0f, 0x89, 0xd0, 0x3c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -51,8 +51,11 @@ pub struct Limits {
     pub approval_row_can_sign: u32,
     pub follow_need_title: u32,
     pub follow_need_words: u32,
+    pub stock_need_commit: u32,
+    pub stock_need_words: u32,
     pub approvals_rows: u32,
     pub approvals_follows: u32,
+    pub approvals_stock: u32,
     pub reach_set_name: u32,
     pub dismissals_dismissed: u32,
     pub reach_words: u32,
@@ -571,8 +574,11 @@ pub const CEILINGS: Limits = Limits {
     approval_row_can_sign: 8,
     follow_need_title: 256,
     follow_need_words: 512,
+    stock_need_commit: 64,
+    stock_need_words: 1_024,
     approvals_rows: 32,
     approvals_follows: 8,
+    approvals_stock: 8,
     reach_set_name: 32,
     dismissals_dismissed: 8_192,
     reach_words: 120,
@@ -1091,8 +1097,11 @@ pub const LIMIT_NAMES: &[&str] = &[
     "approval_row_can_sign",
     "follow_need_title",
     "follow_need_words",
+    "stock_need_commit",
+    "stock_need_words",
     "approvals_rows",
     "approvals_follows",
+    "approvals_stock",
     "reach_set_name",
     "dismissals_dismissed",
     "reach_words",
@@ -1615,8 +1624,11 @@ impl Limits {
             self.approval_row_can_sign,
             self.follow_need_title,
             self.follow_need_words,
+            self.stock_need_commit,
+            self.stock_need_words,
             self.approvals_rows,
             self.approvals_follows,
+            self.approvals_stock,
             self.reach_set_name,
             self.dismissals_dismissed,
             self.reach_words,
@@ -2140,8 +2152,11 @@ impl Limits {
             approval_row_can_sign: self.approval_row_can_sign.min(most),
             follow_need_title: self.follow_need_title.min(most),
             follow_need_words: self.follow_need_words.min(most),
+            stock_need_commit: self.stock_need_commit.min(most),
+            stock_need_words: self.stock_need_words.min(most),
             approvals_rows: self.approvals_rows.min(most),
             approvals_follows: self.approvals_follows.min(most),
+            approvals_stock: self.approvals_stock.min(most),
             reach_set_name: self.reach_set_name.min(most),
             dismissals_dismissed: self.dismissals_dismissed.min(most),
             reach_words: self.reach_words.min(most),
@@ -2673,8 +2688,11 @@ const LIMIT_PATHS: &[Path] = &[
     paths::APPROVAL_ROW_CAN_SIGN,
     paths::FOLLOW_NEED_TITLE,
     paths::FOLLOW_NEED_WORDS,
+    paths::STOCK_NEED_COMMIT,
+    paths::STOCK_NEED_WORDS,
     paths::APPROVALS_ROWS,
     paths::APPROVALS_FOLLOWS,
+    paths::APPROVALS_STOCK,
     paths::REACH_SET_NAME,
     paths::DISMISSALS_DISMISSED,
     paths::REACH_WORDS,
@@ -3314,9 +3332,15 @@ pub mod paths {
     pub const FOLLOW_NEED_SINCE: Path = Path::new("FollowNeed.since");
     pub const FOLLOW_NEED_BOUND: Path = Path::new("FollowNeed.bound");
     pub const FOLLOW_NEED_TAIL: Path = Path::new("FollowNeed (tail)");
+    pub const STOCK_NEED_PROJECT: Path = Path::new("StockNeed.project");
+    pub const STOCK_NEED_COMMIT: Path = Path::new("StockNeed.commit");
+    pub const STOCK_NEED_WORDS: Path = Path::new("StockNeed.words");
+    pub const STOCK_NEED_SINCE: Path = Path::new("StockNeed.since");
+    pub const STOCK_NEED_TAIL: Path = Path::new("StockNeed (tail)");
     pub const APPROVALS_ROWS: Path = Path::new("Approvals.rows");
     pub const APPROVALS_MORE: Path = Path::new("Approvals.more");
     pub const APPROVALS_FOLLOWS: Path = Path::new("Approvals.follows");
+    pub const APPROVALS_STOCK: Path = Path::new("Approvals.stock");
     pub const APPROVALS_VERSION: Path = Path::new("Approvals (version)");
     pub const APPROVALS_TAIL: Path = Path::new("Approvals (tail)");
     pub const LOOK_ACT_TAG: Path = Path::new("LookAct (tag)");
@@ -3991,6 +4015,7 @@ pub mod paths {
     pub const REPOSITORY_FILE_STORED: Path = Path::new("RepositoryFile.stored");
     pub const REPOSITORY_FILE_TAKEN: Path = Path::new("RepositoryFile.taken");
     pub const REPOSITORY_FILE_REFUSED: Path = Path::new("RepositoryFile.refused");
+    pub const REPOSITORY_FILE_NOT_TAKEN: Path = Path::new("RepositoryFile.not_taken");
     pub const REPOSITORY_FILE_TAIL: Path = Path::new("RepositoryFile (tail)");
     pub const HELD_AREAS_HOME: Path = Path::new("HeldAreas.home");
     pub const HELD_AREAS_REVISION: Path = Path::new("HeldAreas.revision");
@@ -4007,6 +4032,7 @@ pub mod paths {
     pub const SETTING_ANSWER_FILES: Path = Path::new("SettingAnswer.files");
     pub const SETTING_ANSWER_AREAS_FROM: Path = Path::new("SettingAnswer.areas_from");
     pub const SETTING_ANSWER_COMBINE_FROM: Path = Path::new("SettingAnswer.combine_from");
+    pub const SETTING_ANSWER_STOCK: Path = Path::new("SettingAnswer.stock");
     pub const SETTING_ANSWER_VERSION: Path = Path::new("SettingAnswer (version)");
     pub const SETTING_ANSWER_TAIL: Path = Path::new("SettingAnswer (tail)");
     pub const SETTING_VALUE_VALUE: Path = Path::new("SettingValue.value");
@@ -4133,6 +4159,7 @@ pub mod paths {
     pub const WAYS_PANEL_OWN_WAYS: Path = Path::new("WaysPanel.own_ways");
     pub const WAYS_PANEL_WRITTEN_DEFAULT: Path = Path::new("WaysPanel.written_default");
     pub const WAYS_PANEL_CLASSES: Path = Path::new("WaysPanel.classes");
+    pub const WAYS_PANEL_STOCK: Path = Path::new("WaysPanel.stock");
     pub const WAYS_PANEL_VERSION: Path = Path::new("WaysPanel (version)");
     pub const WAYS_PANEL_TAIL: Path = Path::new("WaysPanel (tail)");
     pub const VIEW_READ_PROJECT: Path = Path::new("ViewRead.project");
@@ -8059,12 +8086,75 @@ impl Record for FollowNeed {
     }
 }
 
+// Type: StockNeed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct StockNeed {
+    pub project: u32,
+    pub commit: Box<[u8]>,
+    pub words: Box<[u8]>,
+    pub since: u64,
+}
+
+// Record: StockNeed.
+impl StockNeed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, stock_need_commit) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, stock_need_words) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 20;
+}
+
+impl Record for StockNeed {
+    type Limits = Limits;
+    const TAIL: Path = paths::STOCK_NEED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StockNeed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StockNeed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::STOCK_NEED_PROJECT)?;
+        field::write(field::Text { limit: limits.stock_need_commit.min(CEILINGS.stock_need_commit) }, &self.commit, limits, out, paths::STOCK_NEED_COMMIT)?;
+        field::write(field::Text { limit: limits.stock_need_words.min(CEILINGS.stock_need_words) }, &self.words, limits, out, paths::STOCK_NEED_WORDS)?;
+        field::write(field::U64, &self.since, limits, out, paths::STOCK_NEED_SINCE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::STOCK_NEED_PROJECT)?,
+            commit: field::read(field::Text { limit: limits.stock_need_commit.min(CEILINGS.stock_need_commit) }, limits, reader, paths::STOCK_NEED_COMMIT)?,
+            words: field::read(field::Text { limit: limits.stock_need_words.min(CEILINGS.stock_need_words) }, limits, reader, paths::STOCK_NEED_WORDS)?,
+            since: field::read(field::U64, limits, reader, paths::STOCK_NEED_SINCE)?,
+        })
+    }
+}
+
 // Type: Approvals.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Approvals {
     pub rows: List<ApprovalRow>,
     pub more: u32,
     pub follows: List<FollowNeed>,
+    pub stock: List<StockNeed>,
 }
 
 // Record: Approvals.
@@ -8075,11 +8165,13 @@ impl Approvals {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("FollowNeed"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, approvals_follows), item: 3, size: size_of::<FollowNeed>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 4] },
+        skein_codec::bounds::Node::Named("StockNeed"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, approvals_stock), item: 5, size: size_of::<StockNeed>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 14;
+    pub const ENCODED_AT_ZERO: u64 = 18;
 }
 
 impl Record for Approvals {
@@ -8108,6 +8200,7 @@ impl Record for Approvals {
         field::write(field::Sequence { limit: limits.approvals_rows.min(CEILINGS.approvals_rows), minimum: 88, item: field::Nested }, &self.rows, limits, out, paths::APPROVALS_ROWS)?;
         field::write(field::U32, &self.more, limits, out, paths::APPROVALS_MORE)?;
         field::write(field::Sequence { limit: limits.approvals_follows.min(CEILINGS.approvals_follows), minimum: 70, item: field::Nested }, &self.follows, limits, out, paths::APPROVALS_FOLLOWS)?;
+        field::write(field::Sequence { limit: limits.approvals_stock.min(CEILINGS.approvals_stock), minimum: 20, item: field::Nested }, &self.stock, limits, out, paths::APPROVALS_STOCK)?;
         Ok(())
     }
 
@@ -8117,6 +8210,7 @@ impl Record for Approvals {
             rows: field::read(field::Sequence { limit: limits.approvals_rows.min(CEILINGS.approvals_rows), minimum: 88, item: field::Nested }, limits, reader, paths::APPROVALS_ROWS)?,
             more: field::read(field::U32, limits, reader, paths::APPROVALS_MORE)?,
             follows: field::read(field::Sequence { limit: limits.approvals_follows.min(CEILINGS.approvals_follows), minimum: 70, item: field::Nested }, limits, reader, paths::APPROVALS_FOLLOWS)?,
+            stock: field::read(field::Sequence { limit: limits.approvals_stock.min(CEILINGS.approvals_stock), minimum: 20, item: field::Nested }, limits, reader, paths::APPROVALS_STOCK)?,
         })
     }
 }
@@ -21355,6 +21449,7 @@ pub struct RepositoryFile {
     pub stored: FileState,
     pub taken: Option<FileRevision>,
     pub refused: Option<FileRefusal>,
+    pub not_taken: Option<FileRefusal>,
 }
 
 // Record: RepositoryFile.
@@ -21368,11 +21463,13 @@ impl RepositoryFile {
         skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Named("FileRefusal"),
         skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7] },
+        skein_codec::bounds::Node::Named("FileRefusal"),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 46;
+    pub const ENCODED_AT_ZERO: u64 = 56;
 }
 
 impl Record for RepositoryFile {
@@ -21403,6 +21500,7 @@ impl Record for RepositoryFile {
         field::write(field::Nested, &self.stored, limits, out, paths::REPOSITORY_FILE_STORED)?;
         field::write(field::Optional { item: field::Nested }, &self.taken, limits, out, paths::REPOSITORY_FILE_TAKEN)?;
         field::write(field::Optional { item: field::Nested }, &self.refused, limits, out, paths::REPOSITORY_FILE_REFUSED)?;
+        field::write(field::Optional { item: field::Nested }, &self.not_taken, limits, out, paths::REPOSITORY_FILE_NOT_TAKEN)?;
         Ok(())
     }
 
@@ -21414,6 +21512,7 @@ impl Record for RepositoryFile {
             stored: field::read(field::Nested, limits, reader, paths::REPOSITORY_FILE_STORED)?,
             taken: field::read(field::Optional { item: field::Nested }, limits, reader, paths::REPOSITORY_FILE_TAKEN)?,
             refused: field::read(field::Optional { item: field::Nested }, limits, reader, paths::REPOSITORY_FILE_REFUSED)?,
+            not_taken: field::read(field::Optional { item: field::Nested }, limits, reader, paths::REPOSITORY_FILE_NOT_TAKEN)?,
         })
     }
 }
@@ -21604,6 +21703,7 @@ pub struct SettingAnswer {
     pub files: List<RepositoryFile>,
     pub areas_from: Option<HeldAreas>,
     pub combine_from: Option<HeldCombine>,
+    pub stock: Option<FileRefusal>,
 }
 
 // Record: SettingAnswer.
@@ -21619,11 +21719,13 @@ impl SettingAnswer {
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Named("HeldCombine"),
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5, 7, 9] },
+        skein_codec::bounds::Node::Named("FileRefusal"),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5, 7, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 56;
+    pub const ENCODED_AT_ZERO: u64 = 66;
 }
 
 impl Record for SettingAnswer {
@@ -21651,9 +21753,10 @@ impl Record for SettingAnswer {
         field::put(out, &VERSION.to_be_bytes(), paths::SETTING_ANSWER_VERSION)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.setting_answer_value_some.min(CEILINGS.setting_answer_value_some) } }, &self.value, limits, out, paths::SETTING_ANSWER_VALUE)?;
         field::write(field::Optional { item: field::U32 }, &self.revision, limits, out, paths::SETTING_ANSWER_REVISION)?;
-        field::write(field::Sequence { limit: limits.setting_answer_files.min(CEILINGS.setting_answer_files), minimum: 13, item: field::Nested }, &self.files, limits, out, paths::SETTING_ANSWER_FILES)?;
+        field::write(field::Sequence { limit: limits.setting_answer_files.min(CEILINGS.setting_answer_files), minimum: 14, item: field::Nested }, &self.files, limits, out, paths::SETTING_ANSWER_FILES)?;
         field::write(field::Optional { item: field::Nested }, &self.areas_from, limits, out, paths::SETTING_ANSWER_AREAS_FROM)?;
         field::write(field::Optional { item: field::Nested }, &self.combine_from, limits, out, paths::SETTING_ANSWER_COMBINE_FROM)?;
+        field::write(field::Optional { item: field::Nested }, &self.stock, limits, out, paths::SETTING_ANSWER_STOCK)?;
         Ok(())
     }
 
@@ -21662,9 +21765,10 @@ impl Record for SettingAnswer {
         Ok(Self {
             value: field::read(field::Optional { item: field::Bytes { limit: limits.setting_answer_value_some.min(CEILINGS.setting_answer_value_some) } }, limits, reader, paths::SETTING_ANSWER_VALUE)?,
             revision: field::read(field::Optional { item: field::U32 }, limits, reader, paths::SETTING_ANSWER_REVISION)?,
-            files: field::read(field::Sequence { limit: limits.setting_answer_files.min(CEILINGS.setting_answer_files), minimum: 13, item: field::Nested }, limits, reader, paths::SETTING_ANSWER_FILES)?,
+            files: field::read(field::Sequence { limit: limits.setting_answer_files.min(CEILINGS.setting_answer_files), minimum: 14, item: field::Nested }, limits, reader, paths::SETTING_ANSWER_FILES)?,
             areas_from: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_ANSWER_AREAS_FROM)?,
             combine_from: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_ANSWER_COMBINE_FROM)?,
+            stock: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_ANSWER_STOCK)?,
         })
     }
 }
@@ -23787,6 +23891,7 @@ pub struct WaysPanel {
     pub own_ways: bool,
     pub written_default: Option<WrittenDefault>,
     pub classes: Option<ProjectClasses>,
+    pub stock: Option<FileRefusal>,
 }
 
 // Record: WaysPanel.
@@ -23809,11 +23914,13 @@ impl WaysPanel {
         skein_codec::bounds::Node::Option { item: 13 },
         skein_codec::bounds::Node::Named("ProjectClasses"),
         skein_codec::bounds::Node::Option { item: 15 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 3, 5, 7, 9, 11, 12, 14, 16] },
+        skein_codec::bounds::Node::Named("FileRefusal"),
+        skein_codec::bounds::Node::Option { item: 17 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 3, 5, 7, 9, 11, 12, 14, 16, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 82;
+    pub const ENCODED_AT_ZERO: u64 = 92;
 }
 
 impl Record for WaysPanel {
@@ -23843,13 +23950,14 @@ impl Record for WaysPanel {
         field::write(field::Nested, &self.own, limits, out, paths::WAYS_PANEL_OWN)?;
         field::write(field::Nested, &self.rules, limits, out, paths::WAYS_PANEL_RULES)?;
         field::write(field::Boolean, &self.may_change, limits, out, paths::WAYS_PANEL_MAY_CHANGE)?;
-        field::write(field::Sequence { limit: limits.ways_panel_files.min(CEILINGS.ways_panel_files), minimum: 13, item: field::Nested }, &self.files, limits, out, paths::WAYS_PANEL_FILES)?;
+        field::write(field::Sequence { limit: limits.ways_panel_files.min(CEILINGS.ways_panel_files), minimum: 14, item: field::Nested }, &self.files, limits, out, paths::WAYS_PANEL_FILES)?;
         field::write(field::Sequence { limit: limits.ways_panel_offered.min(CEILINGS.ways_panel_offered), minimum: 19, item: field::Nested }, &self.offered, limits, out, paths::WAYS_PANEL_OFFERED)?;
         field::write(field::Sequence { limit: limits.ways_panel_gallery.min(CEILINGS.ways_panel_gallery), minimum: 15, item: field::Nested }, &self.gallery, limits, out, paths::WAYS_PANEL_GALLERY)?;
         field::write(field::Optional { item: field::Nested }, &self.writing, limits, out, paths::WAYS_PANEL_WRITING)?;
         field::write(field::Boolean, &self.own_ways, limits, out, paths::WAYS_PANEL_OWN_WAYS)?;
         field::write(field::Optional { item: field::Nested }, &self.written_default, limits, out, paths::WAYS_PANEL_WRITTEN_DEFAULT)?;
         field::write(field::Optional { item: field::Nested }, &self.classes, limits, out, paths::WAYS_PANEL_CLASSES)?;
+        field::write(field::Optional { item: field::Nested }, &self.stock, limits, out, paths::WAYS_PANEL_STOCK)?;
         Ok(())
     }
 
@@ -23860,13 +23968,14 @@ impl Record for WaysPanel {
             own: field::read(field::Nested, limits, reader, paths::WAYS_PANEL_OWN)?,
             rules: field::read(field::Nested, limits, reader, paths::WAYS_PANEL_RULES)?,
             may_change: field::read(field::Boolean, limits, reader, paths::WAYS_PANEL_MAY_CHANGE)?,
-            files: field::read(field::Sequence { limit: limits.ways_panel_files.min(CEILINGS.ways_panel_files), minimum: 13, item: field::Nested }, limits, reader, paths::WAYS_PANEL_FILES)?,
+            files: field::read(field::Sequence { limit: limits.ways_panel_files.min(CEILINGS.ways_panel_files), minimum: 14, item: field::Nested }, limits, reader, paths::WAYS_PANEL_FILES)?,
             offered: field::read(field::Sequence { limit: limits.ways_panel_offered.min(CEILINGS.ways_panel_offered), minimum: 19, item: field::Nested }, limits, reader, paths::WAYS_PANEL_OFFERED)?,
             gallery: field::read(field::Sequence { limit: limits.ways_panel_gallery.min(CEILINGS.ways_panel_gallery), minimum: 15, item: field::Nested }, limits, reader, paths::WAYS_PANEL_GALLERY)?,
             writing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAYS_PANEL_WRITING)?,
             own_ways: field::read(field::Boolean, limits, reader, paths::WAYS_PANEL_OWN_WAYS)?,
             written_default: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAYS_PANEL_WRITTEN_DEFAULT)?,
             classes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAYS_PANEL_CLASSES)?,
+            stock: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAYS_PANEL_STOCK)?,
         })
     }
 }
@@ -49333,6 +49442,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "StatusPurpose", nodes: StatusPurpose::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusSubject", nodes: StatusSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "Step", nodes: Step::SHAPE },
+    skein_codec::bounds::Declaration { name: "StockNeed", nodes: StockNeed::SHAPE },
     skein_codec::bounds::Declaration { name: "StockWay", nodes: StockWay::SHAPE },
     skein_codec::bounds::Declaration { name: "Stop", nodes: Stop::SHAPE },
     skein_codec::bounds::Declaration { name: "Stopped", nodes: Stopped::SHAPE },
@@ -49454,8 +49564,11 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.approval_row_can_sign,
     CEILINGS.follow_need_title,
     CEILINGS.follow_need_words,
+    CEILINGS.stock_need_commit,
+    CEILINGS.stock_need_words,
     CEILINGS.approvals_rows,
     CEILINGS.approvals_follows,
+    CEILINGS.approvals_stock,
     CEILINGS.reach_set_name,
     CEILINGS.dismissals_dismissed,
     CEILINGS.reach_words,

@@ -6,7 +6,7 @@ use jig_domain_core::{self as core, ComposedCharter, ProjectCharters};
 use skein_fake_forge_domain as fake;
 use skein_lib::{List, bytes};
 use step_project_fixture::{World, old_store, start};
-use temper_engine_domain::{Fact, ProjectChartersDiagnostic, ProjectChartersFault};
+use temper_engine_domain::Fact;
 use temper_engine_step_kit::{project_charters::*, start::limits};
 
 temper_engine_step_kit::start_fixture!(temper_engine_domain);
@@ -149,25 +149,9 @@ fn start_backfills_an_old_revision_and_does_not_offer_it_again() {
 }
 
 #[test]
-fn start_reports_a_core_refusal_or_an_unreadable_file_and_keeps_the_previous_set() {
+fn start_does_not_backfill_a_faulted_revision_over_the_held_set() {
     let limits = limits();
-    for (text, expected) in [
-        (
-            CAREFUL_WORDS,
-            ProjectChartersFault::Refused(core::ProjectChartersFault::Count {
-                charter: b"implementer".as_slice().into(),
-                bound: 1,
-            }),
-        ),
-        (
-            BAD_WORDS,
-            ProjectChartersFault::Unreadable {
-                path: CAREFUL.into(),
-                line: 1,
-                why: "`## part, on: frist`: `frist` is no reason a part is selected by".into(),
-            },
-        ),
-    ] {
+    for text in [CAREFUL_WORDS, BAD_WORDS] {
         let mut store = old_store(&limits, true);
         let previous = ProjectCharters {
             composed: Box::new([]),
@@ -179,11 +163,7 @@ fn start_reports_a_core_refusal_or_an_unreadable_file_and_keeps_the_previous_set
         store.keep(saved_set(previous.clone()));
         store.keep(revision(&[(CAREFUL, text), (IMPLEMENTER, WORDS), (WAYS, OFFERS), (WAY, BUILD)]));
         let (mut root, _) = start(&limits, &mut store, true);
-        assert_eq!(
-            next_charter_fact(&mut root),
-            Some(Fact::ProjectCharters(ProjectChartersDiagnostic { project: PROJECT, revision: 4, fault: expected }))
-        );
-        assert!(next_charter_fact(&mut root).is_none(), "the rejected revision was offered once");
+        assert!(next_charter_fact(&mut root).is_none(), "the faulted revision was not offered");
         assert_eq!(test_access::core(root.test_engine()).project_charters(PROJECT), 3);
         assert_eq!(test_access::core(root.test_engine()).project_charter_set(PROJECT, 3), Some(&previous));
     }

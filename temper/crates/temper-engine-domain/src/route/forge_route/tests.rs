@@ -3495,7 +3495,7 @@ fn repairs_without_control_is_refused_as_a_plan_member() {
     else {
         panic!("repairs refused")
     };
-    assert_eq!(words.as_ref(), b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
+    assert_eq!(words.as_ref(), b"change's landing, branch, name, after, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
 }
 
 #[test]
@@ -3657,6 +3657,7 @@ fn live_delegate_amendment(
         let revision = skein_lib::len_u64(index).checked_add(1).unwrap();
         inbox
             .push(tasks::Word {
+                forced: false,
                 number: revision,
                 from: change.requester,
                 kind: tasks::MessageKind::Amendment { revision },
@@ -3733,6 +3734,7 @@ fn change_with_offered_answer() -> (super::Domain, skein_lib::Env<super::Limits>
     record.waiting_on = Box::new([]);
     record.phase = tasks::Phase::Active(tasks::Active::Idle);
     record.inbox = Box::new([tasks::Word {
+        forced: false,
         number: 26,
         from: record.requester,
         kind: tasks::MessageKind::Answer { question: QUESTION },
@@ -4302,14 +4304,22 @@ fn a_changes_start_keeps_parameter_elevens_charter_and_role_choices() {
 
 #[test]
 fn a_requesters_branch_and_role_choices_reach_start_together() {
-    use super::{Work, forge};
-    let (domain, mut env, delegation) = change_choice_world();
+    use super::{Work, forge, forge_change};
+    use forge::settings::{Edit, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
+    let (mut domain, mut env, delegation) = change_choice_world();
+    restore_forge(
+        &mut domain,
+        &env,
+        forge::Stored::Setting(SettingRow {
+            key: SettingKey { kind: 6, scope: delegation.project, number: 1, slot: SettingSlot::Change },
+            edit: Edit::Set(SizedValue { size: 1, value: Value::Questions(forge_change::Route::None) }),
+        }),
+    );
     env.limits.tasks.parameters = 7; // Branch, title, role choices and question route beside repository/base.
     let llm = crate::ChangeLlm { producer: Some(choice(1, None)), review: Some(choice(2, None)) };
     let change = crate::ChangeCall {
         branch: Some(crate::ChangeBranch::Mine),
         producer: Some(6),
-        questions: Some(crate::ChangeQuestions::Up),
         llm: llm.clone(),
         ..crate::ChangeCall::words(b"Land the goal\r\nWhole branch".as_slice().into(), None)
     };
@@ -4916,7 +4926,6 @@ fn a_held_branch_change_refuses_each_parameter_past_capacity() {
     context.authority.delegation.depth = 4;
     env.limits.authority.segments = 6; // forge, host, owner, repository, branch and base.
     let mut change = crate::ChangeCall::words(b"Land the goal\r\nIts report".as_slice().into(), None);
-    change.questions = Some(crate::ChangeQuestions::Up);
     change.producer = Some(6);
     change.llm = crate::ChangeLlm { producer: Some(choice(1, None)), review: Some(choice(2, None)) };
     for capacity in 0..=PARAMETERS {
@@ -6276,6 +6285,7 @@ fn a_prepare_inbox_answer_precedes_a_live_child_without_a_record() {
     row.job = None;
     let mut context = test_access::core(&domain.engine).tasks.run_context(row.landing.task).expect("landing context");
     context.inbox = Box::new([tasks::Word {
+        forced: false,
         number: 1,
         from: tasks::Party::Task(100),
         kind: tasks::MessageKind::Result(tasks::ResultKind::Job),
@@ -6383,6 +6393,7 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
                 message: 1,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

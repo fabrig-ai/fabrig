@@ -283,7 +283,11 @@ deployment's rules       the most any project may have; requirements on effects
 - **A person's creating offer,** read by the application through
   `Core::creating_offer`, is the role's authority and models, its task
   allowance within the tree limit, its depth, and the spend its pool
-  allows, before a root takes its own slot and level. The read admits
+  allows, before a root takes its own slot and level. Where the rules'
+  ceiling no longer grants the subscribe family, the offer leaves it out
+  even if the role holds it, since a role kept from before the family
+  was declared to no agent (`model.md`, 12) still does; the role's grant is
+  not rewritten, and a request naming the family is still refused. The read admits
   nothing: a `Create` still checks the batch whole.
 - **Permissions stay primitive.** A role says which executors and
   charters a party in it may create with (its delegation's kinds), which

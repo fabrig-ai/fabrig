@@ -158,7 +158,7 @@ pub fn told(
     client: &Client,
     domain: &DomainLimits,
     limits: &Limits,
-    diagnostic_prefix: &[u8],
+    parts: &dyn render::Parts,
     told: &Told,
     out: &mut Queue<Out>,
 ) {
@@ -184,7 +184,7 @@ pub fn told(
         }
         Told::Answered { key, outcome } => {
             if let Some(sending) = state.sending.remove(key) {
-                answer(state, domain.forge, limits, diagnostic_prefix, sending, outcome, out);
+                answer(state, domain.forge, limits, parts, sending, outcome, out);
             }
         }
         Told::Link { .. } | Told::Pending { .. } | Told::Kept { .. } | Told::Dropped { .. } | Told::Text { .. } => {}
@@ -318,7 +318,7 @@ fn answer(
     state: &mut Decisions,
     forge_limits: forge::Limits,
     limits: &Limits,
-    diagnostic_prefix: &[u8],
+    parts: &dyn render::Parts,
     sending: Sending,
     outcome: &Outcome,
     out: &mut Queue<Out>,
@@ -335,7 +335,7 @@ fn answer(
                 };
                 fail(act.called, words, 2, out);
             } else {
-                overturn_failed(act.called, outcome, limits, diagnostic_prefix, out);
+                overturn_failed(act.called, outcome, limits, parts, out);
             }
         }
         Sending::Message { called, number, target } => {
@@ -353,7 +353,7 @@ fn answer(
                 | Outcome::Unsent
                 | Outcome::Full { .. }
                 | Outcome::Lost => {
-                    let printed = other_outcome(outcome, &jig::rows::MESSAGE, false, limits, diagnostic_prefix);
+                    let printed = other_outcome(outcome, &jig::rows::MESSAGE, false, limits, parts);
                     Some(Box::from(printed.stderr.strip_suffix(b"\n").unwrap_or(&printed.stderr)))
                 }
             };
@@ -363,7 +363,13 @@ fn answer(
     }
 }
 
-fn overturn_failed(called: Called, outcome: &Outcome, limits: &Limits, diagnostic_prefix: &[u8], out: &mut Queue<Out>) {
+fn overturn_failed(
+    called: Called,
+    outcome: &Outcome,
+    limits: &Limits,
+    parts: &dyn render::Parts,
+    out: &mut Queue<Out>,
+) {
     match outcome {
         Outcome::Answered(Answered::Jig(c::Answer::Refused { refusal, .. })) => {
             fail(called, &refusal_words(refusal, limits), 2, out);
@@ -377,7 +383,7 @@ fn overturn_failed(called: Called, outcome: &Outcome, limits: &Limits, diagnosti
         | Outcome::Unsent
         | Outcome::Full { .. }
         | Outcome::Lost => {
-            let printed = other_outcome(outcome, &OVERTURN, called.json, limits, diagnostic_prefix);
+            let printed = other_outcome(outcome, &OVERTURN, called.json, limits, parts);
             finish(called, printed, out);
         }
     }
@@ -416,11 +422,11 @@ fn other_outcome(
     tool: &'static Tool,
     json: bool,
     limits: &Limits,
-    diagnostic_prefix: &[u8],
+    parts: &dyn render::Parts,
 ) -> jig::Printed {
     let request = Ask::Family { scope: c::Scope::Own, record: family(Box::default()) };
     let operation = render::outcome::Operation::for_call(&request, tool);
-    render::outcome::print(&operation, outcome, json, None, limits, diagnostic_prefix)
+    render::outcome::print(&operation, outcome, json, None, limits, parts)
 }
 
 fn refuse_row(called: Called, number: u32, why: &[u8], out: &mut Queue<Out>) {

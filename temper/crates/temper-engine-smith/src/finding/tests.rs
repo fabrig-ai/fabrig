@@ -86,6 +86,36 @@ fn blame_decodes_full_commits_or_none_and_checks_why_like_hand() {
 }
 
 #[test]
+#[expect(clippy::disallowed_types, reason = "ordinary Rust text fixtures at byte bounds")]
+fn return_takes_only_a_finding_number_and_a_why_like_hand() {
+    for why in ["x".into(), "é".repeat(100)] {
+        let input = format!(r#"{{"act":"return","number":3,"why":"{why}"}}"#);
+        assert_eq!(
+            decided(b"finding", input.as_bytes()).unwrap().tool,
+            engine::Tool::Finding(Call::Return { number: 3, why: why.into_bytes().into() })
+        );
+    }
+    for why in [String::new(), format!("{}x", "é".repeat(100)), r"line\nline".into(), r"tab\tline".into()] {
+        let input = format!(r#"{{"act":"return","number":3,"why":"{why}"}}"#);
+        assert_eq!(
+            decided(b"finding", input.as_bytes()),
+            Err(Problem::Range(b"why: one line of 1 to 200 UTF-8 bytes, no control characters"))
+        );
+    }
+    for (input, expected) in [
+        (br#"{"act":"return","number":0,"why":"not mine"}"#.as_slice(), Problem::Range(b"number")),
+        (br#"{"act":"return","why":"not mine"}"#, Problem::Missing(b"number")),
+        (br#"{"act":"return","number":3}"#, Problem::Missing(b"why")),
+        (
+            br#"{"act":"return","number":3,"why":"not mine","area":"tests"}"#,
+            Problem::Range(b"finding: member does not belong to this act"),
+        ),
+    ] {
+        assert_eq!(decided(b"finding", input), Err(expected));
+    }
+}
+
+#[test]
 fn repair_and_blame_answers_use_only_the_kept_reply_context() {
     for (done, more, landing, expected) in [
         (
@@ -255,7 +285,7 @@ fn finding_text_bounds() {
 fn finding_forms() {
     let schema = crate::json::parse(crate::finding::SPEC.schema).unwrap();
     let properties = schema.required(b"properties").unwrap();
-    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 12);
+    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 13);
     for field in [
         b"kind".as_slice(),
         b"severity",
@@ -294,7 +324,6 @@ fn finding_defer_checks_its_condition_and_words_and_prints_each_until() {
     for (condition, until, text) in [
         (r#"{"answer":43}"#, DeferUntil::Answer { question: 43 }, "the answer to question 43"),
         (r#"{"task":44}"#, DeferUntil::Task { task: 44 }, "task 44 ends"),
-        (r#"{"at":45}"#, DeferUntil::At { at: Wall::from_nanos(45) }, "Unix-epoch ns 45"),
     ] {
         let input = format!(r#"{{"act":"defer","number":12,"why":"grouping","until":{condition}}}"#);
         assert_eq!(
@@ -318,8 +347,31 @@ fn finding_defer_checks_its_condition_and_words_and_prints_each_until() {
         (r"two\nlines".into(), false),
         (r"two\u2028lines".into(), false),
     ] {
-        let input = format!(r#"{{"act":"defer","number":12,"why":"{why}","until":{{"at":45}}}}"#);
+        let input = format!(r#"{{"act":"defer","number":12,"why":"{why}","until":{{"task":44}}}}"#);
         assert_eq!(decided(b"finding", input.as_bytes()).is_ok(), fits, "{why}");
+    }
+}
+
+#[test]
+fn finding_at_reaches_admission_only_from_kept_deferral_contracts() {
+    use crate::tests::{FIRST_CONTRACT_WITHOUT_AT, decoded_for_contract};
+    let input = br#"{"act":"defer","number":12,"why":"grouping","until":{"at":45}}"#;
+    // v29 removed `at` from the offer; being kept does not restore it.
+    for version in 19..FIRST_CONTRACT_WITHOUT_AT {
+        let crate::Decoded::Call(call) = decoded_for_contract(version, b"finding", input).unwrap() else {
+            panic!("a kept finding defer reaches admission")
+        };
+        assert_eq!(
+            call.tool,
+            engine::Tool::Finding(Call::Defer {
+                number: 12,
+                until: f::findings::DeferUntil::At { at: Wall::from_nanos(45) },
+                why: b"grouping".as_slice().into(),
+            })
+        );
+    }
+    for version in FIRST_CONTRACT_WITHOUT_AT..=crate::wire::VERSION {
+        assert_eq!(decoded_for_contract(version, b"finding", input).unwrap_err(), Problem::Malformed, "v{version}");
     }
 }
 

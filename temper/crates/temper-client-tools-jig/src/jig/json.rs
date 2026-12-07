@@ -70,8 +70,11 @@ pub fn call(table: &[&Tool], bytes: &[u8], from: Source, limits: &Limits) -> Res
     }
     Err(error)
 }
+/// The call object, its arguments object, and an argument's array.
+pub const CALL_DEPTH: u32 = 3;
+
 fn document(bytes: &[u8]) -> Result<Document, Usage> {
-    document_depth(bytes, 3)
+    document_depth(bytes, CALL_DEPTH)
 }
 pub fn document_depth(bytes: &[u8], depth: u32) -> Result<Document, Usage> {
     let length = u32::try_from(bytes.len()).or(Err(Usage::Json))?;
@@ -225,10 +228,7 @@ fn decode_value(table: &[&Tool], doc: &Document, at: u32, spec: &Argument, limit
         | Kind::Tool => require(doc, at, JsonKind::String)?,
     }
     let bytes = text(doc, at)?;
-    // Amendment FILE arguments carry their loaded words in a JSON call.
-    if spec.kind == Kind::File
-        && (spec.name == b"instructions" || spec.name == b"spec" || spec.name == b"items" || spec.name == b"body")
-    {
+    if file_takes_words(spec) {
         return Ok(Value::Text(Box::from(bytes)));
     }
     // JSON durations are integer seconds, never argv's suffixed words.
@@ -244,14 +244,28 @@ fn decode_value(table: &[&Tool], doc: &Document, at: u32, spec: &Argument, limit
     }
     argv::value::decode(table, spec.kind, bound(spec, limits), bytes).ok_or(Usage::Json)
 }
+/// Amendment FILE arguments carry their loaded words in a JSON call.
+#[must_use]
+pub fn file_takes_words(spec: &Argument) -> bool {
+    spec.kind == Kind::File
+        && (spec.name == b"instructions" || spec.name == b"spec" || spec.name == b"items" || spec.name == b"body")
+}
 /// Measure then encode a checked call, with its row and form unchanged.
 pub fn write_call(table: &[&Tool], call: &Call) -> Result<Box<[u8]>, Refusal> {
+    let key = if let Some(key) = &call.key { Some(key.bytes()) } else { None };
+    write(table, call, key)
+}
+/// Write a displayed call with a new, unfilled request key instead of any input key.
+pub fn write_call_with_key(table: &[&Tool], call: &Call, key: &[u8]) -> Result<Box<[u8]>, Refusal> {
+    write(table, call, Some(key))
+}
+fn write(table: &[&Tool], call: &Call, key: Option<&[u8]>) -> Result<Box<[u8]>, Refusal> {
     let limits = writer::Limits { depth: 3, length: u32::MAX };
     let mut measured = Encoder::measure(&limits);
-    encode_call(table, call, &mut measured)?;
+    encode_call(table, call, key, &mut measured)?;
     let length = measured_length(measured)?;
     let mut output = Encoder::write(length, &limits);
-    encode_call(table, call, &mut output)?;
+    encode_call(table, call, key, &mut output)?;
     Ok(output.finish())
 }
 pub fn measured_length(encoder: Encoder) -> Result<u32, Refusal> {
@@ -261,7 +275,7 @@ pub fn measured_length(encoder: Encoder) -> Result<u32, Refusal> {
         Err(writer::Refusal::Text | writer::Refusal::Number) => Err(Refusal::Text),
     }
 }
-fn encode_call(table: &[&Tool], call: &Call, out: &mut Encoder) -> Result<(), Refusal> {
+fn encode_call(table: &[&Tool], call: &Call, key: Option<&[u8]>, out: &mut Encoder) -> Result<(), Refusal> {
     let row = table.get(usize::from(call.tool)).ok_or(Refusal::Text)?;
     let specs = row.forms.get(usize::from(call.form)).ok_or(Refusal::Text)?;
     out.object_start();
@@ -286,9 +300,9 @@ fn encode_call(table: &[&Tool], call: &Call, out: &mut Encoder) -> Result<(), Re
             }
         }
     }
-    if let Some(key) = &call.key {
+    if let Some(key) = key {
         out.key(b"key");
-        out.string(key.bytes());
+        out.string(key);
     }
     out.object_end();
     out.object_end();
@@ -296,6 +310,7 @@ fn encode_call(table: &[&Tool], call: &Call, out: &mut Encoder) -> Result<(), Re
 }
 fn encode_value(table: &[&Tool], spec: &Argument, value: &Value, out: &mut Encoder) -> Result<(), Refusal> {
     match value {
+        Value::Placeholder(word) => out.string(word),
         Value::Switch => out.boolean(true),
         Value::Number(n) => out.unsigned(*n),
         Value::Project(crate::jig::call::Project::Number(n)) => out.unsigned(u64::from(*n)),

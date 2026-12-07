@@ -558,3 +558,29 @@ fn every_key_name_refusal_fits_one_line_with_its_help_call() {
         assert!(line.strip_suffix(b"\n").expect("newline").ends_with(&help), "{row:?}");
     }
 }
+
+#[test]
+fn mcp_argument_refusal_ends_with_the_tools_help_call() {
+    const USAGE_BYTES: usize = 240; // The argument diagnostic bound in client/ctl/results.md, 3.
+    for (json, words, expected) in [
+        (
+            br#"{"tool":"task activity","arguments":{"task":2,"limit":40}}"#.as_slice(),
+            &[][..],
+            br#"task activity: --limit COUNT takes a count from 1 to 32; help {"tool":"task activity"}"#.as_slice(),
+        ),
+        (
+            br#"{"tool":"task activity","arguments":{"task":2,"unknown":true}}"#.as_slice(),
+            &[b"task activity".as_slice()][..],
+            br#"task activity: invalid arguments; help {"tool":"task activity"}"#.as_slice(),
+        ),
+    ] {
+        let why = fixtures::json(json).expect_err("rejected argument");
+        let mut measure = skein_lib::Writer::measure(USAGE_BYTES);
+        table::refusal_with_parts(why, words, &mut measure, &crate::root::MCP_PARTS).expect("bounded usage");
+        let mut out = skein_lib::Writer::new(measure.written());
+        table::refusal_with_parts(why, words, &mut out, &crate::root::MCP_PARTS).expect("bounded usage");
+        let line = out.finish();
+        assert_eq!(line.as_ref(), expected);
+        super::jig::assert_printed_calls(&line, 1);
+    }
+}

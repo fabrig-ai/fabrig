@@ -32,7 +32,8 @@
   amender's authority as a batch's is (`README.md`, section 4); a standing
   task's cadence, set anew and counted from the amendment's decision, in a
   party's amendment alone (`cadence.md`, section 2); its name, by
-  its requester alone (*A name*, below). An amendment is
+  its requester alone (*A name*, below); its `wake` mark, by its
+  requester task alone (*The `wake` mark*, below). An amendment is
   refused once a task is closing, but for one held from a closing that
   ends it done, which may drop its dependencies ended failed or
   cancelled (section 2). Its label and its flags are never
@@ -125,6 +126,17 @@
     then names it by its new title. Its history records it as any
     amendment's, with the name before and after. One that changes more is
     the message the rest makes.
+- **The `wake` mark** (`messages.md`, 3): whether the delegate's result
+  wakes its requester whatever the requester's policy. Its requester
+  task alone amends it, setting or clearing it, at any time; another
+  task's or a party's amendment naming it is refused naming the
+  requester (`NotRequester`). An amendment of the mark alone moves no
+  revision and needs none, puts no word in the delegate's inbox and
+  reaches none of its runs, as a name's alone; a live delegate's history
+  records it. On a delegate already ended, an amendment setting the mark alone is
+  admitted while that delegate's result waits in its requester's inbox
+  untaken by any fence, and forces the result in its decision; any
+  other amendment of an ended task is refused as before.
 
 ## 2. Adding and removing dependencies
 

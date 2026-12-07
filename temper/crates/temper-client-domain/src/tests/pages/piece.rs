@@ -705,6 +705,7 @@ fn way_panel() -> Box<[u8]> {
         own_ways: true,
         written_default: None,
         classes: None,
+        stock: None,
     })
 }
 

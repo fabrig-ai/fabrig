@@ -13,7 +13,10 @@ Ask temper is reached from the rail and the phone's tab bar
 (`../view-navigation.md`, 1). The ways offer "Describe a way" and "Change"
 where the project has a home repository: each opens a new chat in its own
 copy of it, which writes the way's files and offers their change
-(*Your own*, below; `../../draft/describe-a-way.md`).
+(*Your own*, below; `../../draft/describe-a-way.md`); Rules by path's
+"+ A rule" opens one for the project's landing rules. No control here
+changes a stored setting: a project's settings are its `.temper/`,
+changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
 
 - **The page,** `Settings { project }` (`settings.md`, 1), is How work runs,
   the project's process (`../../draft/surfaces.md`, section 7), its look the
@@ -34,7 +37,12 @@ copy of it, which writes the way's files and offers their change
     with temper" when stock runs, or "the N in .temper/ways.toml" for
     the home's own catalogue, N its offered count. Before the watch
     answers only the head stands. An ended watch or an unread catalogue
-    instead says "The ways can't be read now.".
+    instead says "The ways can't be read now.". Where the panel has
+    `stock` (`../forge/records-stock.md`, 1), under the head, small, the
+    domain's line (`../../domain/forge/temper-dir-stock.md`, 4):
+    "PROJECT's .temper/ at C12 isn't read: WORDS; PROJECT runs by
+    temper's stock until a landing fixes it.", C12 its commit's first
+    twelve hex digits and WORDS its words.
   - *The rows* show `offered`'s headlines in offer order. On the web
     they are horizontal tabs above the selected way's pane. The pane
     shows the way's `line`, not reworded, with its `path` and key
@@ -157,18 +165,20 @@ copy of it, which writes the way's files and offers their change
     .temper/ways.toml; a change there changes it.", naming the file to
     change. Until the `ways` document is delivered with its classes, and
     after its watch is refused or ended, the section holds its head and
-    its rows alone. Then its rows (*Its rows,* below): "Questions a goal
-    can answer from its plan", kind 6, and "Your dial". The section has
+    its rows alone. Then its row, "Your dial" (*Its rows,* below). The section has
     no control of the classes: they change by a change to `.temper/`,
     reviewed as code, as a chat in its own copy makes one (*Your own*). The
     columns draw the table as it is written, never shifted by the dial:
     the dial is its own row.
   - *Rules by path,* while the `ways` read gives a row of them
     (`../../draft/surfaces.md`, section 7; `../../draft/what-reaches-you.md`,
-    section 7): a section "Rules by path", at its head's right "+ A rule",
-    a link to `Ask { project }` while `me` lists Ask temper's template among
-    the project's (`ask-temper.md`, 1, *Ask temper's page*), since a rule
-    changes by proposal as every setting does; then a table,
+    section 7): a section "Rules by path", at its head's right "+ A rule"
+    where the project has a home repository as `NewChat` reads it, which
+    opens `NewChat` with "Help me change the project's landing rules in
+    .temper/landing.toml.", held and written as "Describe a way"'s words
+    are (*Your own*), nothing sent, since a project's rules are its
+    `.temper/`'s and change by a landing (`../../draft/project-as-code.md`,
+    8); Ask temper's template in `me` decides nothing here; then a table,
     its rows the read's `rules` (`../../domain/forge/change/branch-path.md`,
     *Rules by path*), in order, under a header row "Paths", "Review",
     "Sign-off" and "Lands", "Review" left out where no row has one. A
@@ -244,7 +254,9 @@ copy of it, which writes the way's files and offers their change
     at the next start." where `stored` is `absent` and `taken` names a
     file, and "A read at C12 was refused: WORDS. The last good one
     holds." where it has `refused`, its commit's, or "A read was
-    refused" where that has none. The rows' values are the gates and
+    refused" where that has none; and "C12 isn't taken at this start:
+    WORDS." where it has `not_taken`, in place of its waiting line, C12
+    and WORDS the `not_taken`'s. The rows' values are the gates and
     tiers the path above draws. No row, no section; until the `ways`
     read answers, none. Nothing in it is a control: the file changes by
     a landing.
@@ -295,7 +307,7 @@ copy of it, which writes the way's files and offers their change
   temper's page (`chat/conversation.md`, 3, *Its layout*). Nothing disabled is drawn: a
   mechanism not built has no row until it is.
 - **Its parts** are one pure function, `pages::how::parts`, of the facts
-  `pages::how::facts` gathers (Ask temper's template in `me`, the `ways`
+  `pages::how::facts` gathers (the home repository as `NewChat` reads it, the `ways`
   read's state, rules by path and classes, `me` listing two projects or more, the project's
   open period from its document, and its live standing roles), which the
   web and the terminal share (`../../draft/surfaces.md`, section 12): the
@@ -310,10 +322,9 @@ copy of it, which writes the way's files and offers their change
   the reader: a box a follow, in the document's order, then the tiers'
   box, or none (*What follows a landing,* above).
 - **Its rows:**
-  - *What reaches you's rows,* under its columns, each a `.setting`:
-    - "Questions a goal can answer from its plan", a select, live, kind 6:
-      "Asked of me too" (`up`), "Not asked: each agent decides alone"
-      (`none`), with no foreman (`../../domain/forge/change/questions.md`, 1);
+  - *What reaches you's row,* under its columns, a `.setting`; a
+    project's questions always go up, so no row chooses where
+    (`../../draft/project-as-code.md`, 3):
     - "Your dial" (`../../draft/autonomy-dial.md`, 4 and 6;
       `../../domain/forge/attention.md`, 4), a select, live, small
       "Yours alone on PROJECT. Hands-on asks you what agents would
@@ -330,22 +341,12 @@ copy of it, which writes the way's files and offers their change
       function, `pages::how::dial`, of the document and the project, gives
       the selected choice, which the web and the terminal share.
 - **What the client holds:** jig's `settings` watch, for the session, as the
-  `dismissed` and `forges` watches are held, Home reading the same one. It reads
-  kind 6 on the tab, through the forge's reads in that project's scope (`../forge/served.md`
-  ). Each read answers with the revision it read, none at the default
-  (`../../protocol/configuration/settings-kinds.md`, 1, *Read from the
-  forge*), and the setting is read again only when the document's line
-  names a newer one (`last`), or none where the read named one, whichever
-  of the two came first; and when the link comes back from offline. The
+  `dismissed` and `forges` watches are held, Home reading the same one;
+  the tab reads no setting of its own through the forge. The
   `ways` document's `classes` decode to the kit's table
   (`temper-protocol-reaches`, `classes_from`), which `Classes::check`
-  refuses as a lasting refusal. A transient read failure (busy, unreachable, local
-  read capacity, or sign-in still settling) retries after one second, doubling
-  to at most 30 seconds; a successful answer resets the wait. Kind 6
-  retries while the tab is open; leaving it drops its retry. Until first read, or after a lasting refusal, Goals and Changes
+  refuses as a lasting refusal. Until first read, or after a lasting refusal, Goals and Changes
   hide none of Work's filters (`work.md`, 1, *Its filters*).
-  The tab's live controls draw the stock, disabled; a value of none reads as
-  the stock (`../../protocol/configuration/stock.md`).
   How work runs also holds, while it is open: the forge's `follows`
   document of the project (`../../domain/forge/follows.md`, section 7;
   `forge::follows::watch`), watched as the `ways` read is and dropped on
@@ -356,13 +357,10 @@ copy of it, which writes the way's files and offers their change
   open period are the project's document that every project page reads
   (`team.md`, 1; jig's `Read::Project`), read again on each `me`
   delivery; How work runs reads no other copy of it.
-- **Its acts:** each live control sends at once jig's `ChangeSettings` with one
-  item, running work staying, against the newest revision the person has, the
-  one exception to the pages sending proposals alone. The
-  control is disabled while it is out; the value asked shows meanwhile. A refusal is said under its row in jig's
-  words, `full` and a person who is no owner too, the control back at its
-  value. A `stale` refusal is sent once more against the revision it names.
-  Answered, the client takes the value at once and reads it again.
+- **Its acts** send no `ChangeSettings`: the ways' edits go as their
+  batch (*Edits*), the dial through `SetDial`, and "Describe a way",
+  "Change" and "+ A rule" open a chat in the project's own copy, whose
+  change lands (`../../draft/project-as-code.md`, 8).
 - **The line client:** each way's row and line, with "Change" and "Describe a
   way" as the page's other acts, then the switches as checks, the selects as selects, a disabled
   one marked so; What reaches you's columns one after another, each its chip's
@@ -388,8 +386,8 @@ copy of it, which writes the way's files and offers their change
   landing that changes `.temper/ways.toml`'s classes, its subject moving
   from "Asks you" to "Agents decide, then tell you", and the "What reaches
   you" link bringing the section into view; the dial's select, which no mockup
-  draws (`../../draft/autonomy-dial.md`, 6), drawn as the page's other
-  selects. Owner: temper/ui. Default: each difference a finding filed
+  draws (`../../draft/autonomy-dial.md`, 6), drawn as a select is.
+  Owner: temper/ui. Default: each difference a finding filed
   back as a repair.
 - **What follows a landing and Budgets after landing** (`settings.md`, 2, *What follows a
   landing* and *Budgets*): temper/ui compares main with those sections of

@@ -14,7 +14,7 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
 | 3, the forge's charters | the deployment | 1, the change's; 2, its reviews' | a charter's number, a u32 | the deployment's owners |
 | 4, a project's landing | each project | 1 | how the project lands, by queue or by turn, and the turn's settings (`../../domain/landing-settings.md`, 1.1), taken at the next start | that project's owners |
 | 5, a project's gates | each project | 1 | each of the project's repositories' test gates and tiers (`../../domain/landing-settings.md`, 1.1), taken at the next start | that project's owners |
-| 6, a project's questions | each project | 1 | the question route a change of the project takes when its maker names none: none or up (`../../domain/forge/change/questions.md`, 1) | that project's owners |
+| 6, a project's questions | each project | 1 | no new value (below): once the question route a change of the project took when its maker named none, a `ProjectQuestions` | that project's owners |
 | 7, a project's ways | each project | 1 | retired (below): once what the project showed and the way a goal started by, a `ProjectWays` | that project's owners |
 | 8, a project's classes | each project | 1 | retired (below): once what agents decided for a person and what reached them, a `ProjectClasses` | that project's owners |
 | 9, a charter's words | the deployment | a charter's, 1 to 64 (jig's `domain/engine/settings.md`, 1) | what the charter does, in a line, a `CharterWords` (below) | the deployment's owners |
@@ -39,7 +39,11 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     judgement, start or page reads kind 8.
   - *No new value:* the forge refuses an item setting any of them
     (below); a removal or a reset of one is good, and a project's
-    deletion erases them as before.
+    deletion erases them as before. The kinds it has retired and their
+    words are one list in its settings vocabulary, which its judgement
+    and `propose_settings` at an asking call both read
+    (`../../domain/agent/ask-temper.md`, 2), so that a kind retired later
+    joins both by joining it.
   - *Their records,* `ProjectWays` and `ProjectWords`, keep their places
     as `SettingValue`'s variants in the store's text, a variant having no
     tombstone (skein's `docs/design/data/codec/README.md`, 3), but every
@@ -50,8 +54,16 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     `ProjectClasses` keeps its members, a stored value of it left unread,
     since the `ways` document carries the project's table in the same
     record (`../../client/forge/records.md`).
-- **A project's questions' value** is its route alone, a
-  `ProjectQuestions` record.
+- **Kind 6 takes no new value** (`../../draft/project-as-code.md`, 3):
+  every change a task makes relays its agents' questions to its
+  requester (`../../domain/forge/change/questions.md`, 1). The stock
+  gives it none and nothing reads one; the forge refuses an item
+  setting it, whatever its value (below), and a removal or a reset of
+  one is good. Its words, ``questions always go up``, are on the one
+  list of retired kinds above, so an asking call refuses it too
+  (`../../draft/project-as-code.md`, 8). A value stored before stays in the store, read by no
+  one, and its `ProjectQuestions` record, its route alone, keeps its
+  fields; a client's read of it is answered as before.
 - **A table's record** is a `ProjectClasses` in temper's codec, the
   table of `../../domain/forge/attention.md`, 6, member for member: `items`, at most 20 `ClassItem { subject, words, class }`, its
   `subject` a `ClassSubject`, `kind` with a `ReachKind` or `set` with a
@@ -124,7 +136,8 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   - *the forge's charter* outside 1 to 64, a charter's numbers (jig's
     `domain/engine/settings.md`, 1), or removed: the forge always has all three charters, and an owner who
     wants the stock's back resets it;
-  - *a project's questions* that is not one of the three routes;
+  - *an item setting kind 6,* whatever its value (above): ``questions
+    always go up``;
   - *words* of kind 9 that are empty, past their bound, not UTF-8
     or holding a control character, or at a number outside 1
     to 64, a charter's numbers; a removed or reset item is
@@ -135,8 +148,8 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     what reaches a person is written in .temper/ways.toml``, ``kind 10, a
     project's words, is retired``;
     a removed or reset item of kind 6, 7, 8 or 10 is always good, the
-    project going back to the stock (`stock.md`), which has none of 7, 8
-    or 10;
+    project going back to the stock (`stock.md`), which has none of 6,
+    7, 8 or 10;
   - *any item* whose value is not its kind's (a rule for
     kind 1 or 2, a charter's number for kind 3, a `CharterWords` for kind
     9), or whose kind, scope or number
@@ -145,6 +158,9 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   stored change's, a removal of a setting already removed, a reset of
   one with no change) the forge answers as the same, which jig records
   as no change of it (jig's `domain/connectors.md`, section 17).
+  The root also refuses a project's kind 2 or 4 item that changes what
+  its home's `.temper/landing.toml` holds, while the home's last good
+  revision holds that file (`../../domain/landing-settings.md`, 1.5).
   The root also checks a set rule's enforcing approvals against the
   core's project memberships and known forge user ids, including at
   proposal acceptance (`../../domain/forge/change/gates.md`, 3). For each affected
@@ -233,11 +249,6 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   which then does not start, and at a restore of a settings revision
   holding it, which then changes nothing. A proposal or a change setting
   either is refused as an unknown value is.
-- **A project's questions are read when a change is made,** as its
-  charters are: a `change` that names no route takes its project's
-  kind 6 (`none` on the stock), kept on the change's row as its
-  questions parameter (`../../domain/forge/change/README.md`, 1), and a later change
-  of the setting reaches only the changes made after it.
 - **A goal template's work, kind 11** (`../../draft/archive/stock-ways.md`, section
   4; `../../draft/whole-story.execution.md`, P3f): whether the coordinator
   of a goal started from a template designs first and whether it makes a

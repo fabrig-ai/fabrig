@@ -252,6 +252,7 @@ pub struct World {
     pub fail_job_reads: bool,
     comparisons_too_large: bool,
     fail_tree_reads: bool,
+    fail_temper_reads: bool,
     /// Refuse the named section reads while a repair is preparing.
     pub fail_brief_reads: Option<(bool, bool, skein_forge::api::Error)>,
     /// Lose access on each repair brief's item read and reconnect before other reads.
@@ -2193,6 +2194,7 @@ impl World {
             fail_job_reads: false,
             comparisons_too_large: false,
             fail_tree_reads: false,
+            fail_temper_reads: false,
             fail_brief_reads: None,
             interrupt_repair_briefs: false,
             slow_brief_reads: false,
@@ -2743,11 +2745,11 @@ impl World {
         self
     }
 
-    /// Set the project's hook ceiling before restoring its settings.
+    /// Set the deployment's hook ceiling, in milliseconds, before startup.
     #[must_use]
-    pub fn with_hook_ceiling(mut self, seconds: u32) -> Self {
+    pub fn with_hook_ceiling(mut self, millis: u32) -> Self {
         assert_eq!(self.env.now, Time::ZERO, "hook ceiling precedes startup");
-        crate::oracle::config::landing(&mut self.restart_config, 1).hook_timeout_max_seconds = seconds;
+        self.env.limits.forge.hook_timeout_max_ms = millis;
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid hook ceiling configuration");
         self
@@ -3034,6 +3036,11 @@ impl World {
         self.restart_domain(crate::oracle::config::copy(&self.restart_config), true);
     }
 
+    /// Set the host's charter allowance for the next start, without changing jig's limits.
+    pub fn next_host_charter_allowance(&mut self, allowance: u64) {
+        self.restart_config.host_part.allowance = allowance;
+    }
+
     /// Reopen the same directory under another build, then restart the engine over that open.
     pub fn restart_with_owner_sets(&mut self, sets: jig_protocol_store::OwnerSets) {
         assert!(self.pending.is_empty(), "API answers precede a restart");
@@ -3160,6 +3167,11 @@ impl World {
 
     pub fn refuse_tree_reads(&mut self, refused: bool) {
         self.fail_tree_reads = refused;
+    }
+
+    /// Refuse the initial `.temper/` listing without refusing other tree reads.
+    pub fn refuse_temper_reads(&mut self, refused: bool) {
+        self.fail_temper_reads = refused;
     }
 
     pub fn external(&mut self, user: u64, op: raw::Op) -> raw::Answer {
@@ -3513,8 +3525,11 @@ impl World {
                         ))));
                         continue;
                     }
-                    if self.fail_tree_reads
-                        && matches!(op, skein_forge::api::Op::Read(skein_forge::api::Read::Tree { .. }))
+                    let temper_read = matches!(&op, skein_forge::api::Op::Read(skein_forge::api::Read::File { path, .. })
+                        if path.as_ref() == b".temper");
+                    if (self.fail_temper_reads && temper_read)
+                        || (self.fail_tree_reads
+                            && matches!(op, skein_forge::api::Op::Read(skein_forge::api::Read::Tree { .. })))
                     {
                         self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Client(
                             skein_forge_client::Event::Answered {
@@ -4076,6 +4091,7 @@ impl World {
         }
         let mut inbox = target.inbox.into_vec();
         inbox.push(tasks::Word {
+            forced: false,
             number: question,
             from: tasks::Party::Task(delegate),
             kind: kind.clone(),
@@ -4990,6 +5006,7 @@ const CHANGE_RECIPE: &str = "[tasks.change]
 executor = 'change'
 into = 'base'
 producer = 'build'
+questions = 'up'
 gates = []
 landing = { ci = false, up_to_date = false }
 [tasks.build]

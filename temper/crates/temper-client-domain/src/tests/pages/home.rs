@@ -311,6 +311,7 @@ fn shown_ways(project: u32, writing: Option<w::WaysWriting>, own_ways: bool) -> 
         own_ways,
         written_default: None,
         classes: None,
+        stock: None,
     }))
 }
 

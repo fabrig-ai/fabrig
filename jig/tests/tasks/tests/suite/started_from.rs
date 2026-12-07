@@ -41,6 +41,7 @@ fn mark(world: &mut World, dependencies: &[u64]) {
 
 fn amendment(dependencies: &[u64]) -> tasks::Amendment {
     tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -114,6 +115,7 @@ fn a_mark_naming_no_dependency_refuses_the_step_whole() {
                 messages: Box::new([tasks::ProcedureMessage::ordinary(tasks::Message {
                     task: DEPENDENCY,
                     word: tasks::Word {
+                        forced: false,
                         number: 1,
                         from: Party::Task(PROCEDURE),
                         kind: tasks::MessageKind::Words,

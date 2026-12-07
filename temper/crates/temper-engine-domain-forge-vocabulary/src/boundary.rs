@@ -59,6 +59,8 @@ pub enum BriefSource {
     Ways { project: u32, grant: BriefGrant },
     /// The delegate edges of this task's recipe in its work's record.
     Recipes { delegates: Box<[BriefRecipe]> },
+    /// A snapshot of routed finding lines at plan time, with the total before cuts.
+    Findings { lines: Box<[u8]>, count: u64 },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -2567,6 +2569,40 @@ pub struct DotTemperRevision {
     pub refused: Option<DotTemperRefusal>,
 }
 
+/// Why a project runs by temper's stock (temper/docs/design/domain/forge/temper-dir-stock.md, 2).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct TemperStock {
+    /// The commit whose tree isn't read.
+    pub commit: skein_forge::api::Commit,
+    /// The first fault and the count past it, as in the record's refusal.
+    pub words: Box<[u8]>,
+    /// When this engine began running the stock for the project.
+    pub since: skein_lib::Wall,
+}
+
+/// What a project's readers take of its home `.temper/` (temper/docs/design/domain/forge/temper-dir-stock.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum InForce<'a> {
+    Unread,
+    Revision(&'a DotTemperRevision),
+    Stock(&'a TemperStock),
+}
+
+impl DotTemperRevision {
+    /// A landing file in the last good revision, if a good read has been taken.
+    #[must_use]
+    pub fn landing_file(&self) -> Option<&[u8]> {
+        if self.number != 0 {
+            for file in &self.files {
+                if file.path.as_ref() == b".temper/landing.toml" {
+                    return Some(&file.bytes);
+                }
+            }
+        }
+        None
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DotTemperFile {
     pub path: Box<[u8]>,
@@ -3994,6 +4030,12 @@ pub enum Request {
     },
     /// Return a judged finding through the root's holder and news path.
     ReturnFinding(crate::Finding),
+    /// A finding write or landing touched a held closer's acceptance check.
+    RecheckAcceptance {
+        task: u64,
+        project: u32,
+        revision: u64,
+    },
     /// Resolve the filer's project role in the decision integrating this claim.
     AskFinding {
         project: u32,
@@ -4260,10 +4302,11 @@ pub enum Request {
         release: Option<u64>,
         read_afresh: Option<Name>,
     },
-    /// Save the whole repository revision. Only a moved number changes what readers take.
+    /// Save the whole repository revision and say whether the read moved the ways in force.
     SaveTemperRevision {
         row: DotTemperRevision,
         moved: bool,
+        ways_moved: bool,
         old_areas: Option<Box<[crate::AreaInForce]>>,
     },
     /// A retained home file does not read under this build.

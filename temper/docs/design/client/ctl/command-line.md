@@ -10,6 +10,7 @@ This document holds the ctl command line, split from [`README.md`](README.md).
 temper ctl DIRECTORY GROUP VERB [ARGUMENT...] [--json]
 temper ctl DIRECTORY me | inbox | sign-in | sign-out | link | pending [ARGUMENT...] [--json]
 temper ctl DIRECTORY --call FILE [--json]
+temper ctl DIRECTORY mcp [--wait-most DURATION]
 temper ctl help [GROUP [VERB]]
 temper ctl skill [--for PROGRAM | --out DIR]
 ```
@@ -20,6 +21,9 @@ temper ctl skill [--for PROGRAM | --out DIR]
   DIRECTORY of either name is given as `./help` or `./skill`.
 - **`GROUP VERB`** is a tool's name (`tools.md`, 1); `temper ctl DIRECTORY GROUP
   VERB --help` prints its row, as `temper ctl help GROUP VERB` does.
+- **`mcp`** serves the tools to a coding agent over MCP, on standard
+  input and output, each `read` or `act` call one call as `--call` runs
+  it (`mcp.md`).
 
 - **DIRECTORY** is the client's private directory, as for `temper-box open`
   (`../line.md`, 1): its credential, `token`, its small store, `store`,

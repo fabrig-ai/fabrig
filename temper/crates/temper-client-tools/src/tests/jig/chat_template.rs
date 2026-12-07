@@ -69,8 +69,12 @@ fn offered_me() -> c::Me {
     me
 }
 
-fn rejected_with_catalog(template: &str, page: jig_client::Readout, suffix: &str) {
-    let mut root = f::choice_root(offered_me());
+fn template_catalog_refusal(
+    template: &str,
+    page: jig_client::Readout,
+    style: crate::root::CallStyle,
+) -> crate::jig::Printed {
+    let mut root = f::choice_root_with_style(offered_me(), style);
     root.stock_ways = false;
     root.pending_reads.push(root.next.checked_add(1).expect("call number"));
     let call = root.submit(&["chat", "start", "--project", "1", "--template", template, "hello", "--key", "refused"]);
@@ -82,6 +86,13 @@ fn rejected_with_catalog(template: &str, page: jig_client::Readout, suffix: &str
     let answer = root.answer(call).expect("refusal answered");
     assert_eq!(answer.status, 1);
     assert!(answer.stdout.is_empty());
+    assert!(root.sends.is_empty() && root.saved.is_empty());
+    assert!(root.notices.is_empty());
+    answer
+}
+
+fn rejected_with_catalog(template: &str, page: jig_client::Readout, suffix: &str) {
+    let answer = template_catalog_refusal(template, page, crate::root::CallStyle::Shell);
     let expected = skein_lib::bytes::concat(&[
         b"chat start: --template starts Ask temper alone, and ",
         template.as_bytes(),
@@ -90,8 +101,6 @@ fn rejected_with_catalog(template: &str, page: jig_client::Readout, suffix: &str
         b"\n",
     ]);
     assert_eq!(answer.stderr, expected);
-    assert!(root.sends.is_empty() && root.saved.is_empty());
-    assert!(root.notices.is_empty());
 }
 
 #[test]
@@ -216,4 +225,11 @@ fn chat_start_keeps_other_not_offered_failures() {
     assert!(root.sends.is_empty());
     let answer = root.answer(call).expect("not offered");
     assert_eq!((answer.status, answer.stderr.as_ref()), (1, b"chat not offered\n".as_slice()));
+}
+
+#[test]
+fn mcp_template_refusal_offers_the_work_and_catalog_calls() {
+    let answer = template_catalog_refusal("support", jig_client::Readout::Limit, crate::root::CallStyle::Mcp);
+    assert!(skein_lib::bytes::find(&answer.stderr, br#"act {"tool":"work start","arguments":{"project":1,"text":"TEXT","way":"NAME","budget":"AMOUNT","key":"KEY"}}: read {"tool":"way list","arguments":{"project":1}}"#).is_some(), "{answer:?}");
+    super::assert_printed_calls(&answer.stderr, 2);
 }

@@ -7,8 +7,8 @@
 | resolving a conflict (../forge/change/repairs.md) | as producing | the workspace's, from a merge in progress; `finish` with a change; `message`, as producing | the merge is resolved, checked and pushed |
 | a review (../forge/change/gates.md, 1), a triage | none | reads; `finish` with a verdict | its verdict meets its contract |
 | a chat in its own copy (`../copies/README.md`, 3 and 4) | its person's words, and news of accepted offers and their work (`../copies/offers.md`, 3 and 5) | reads and edits in its copy, `save`, `deliver` to offer a way, `finish` and `wait`; an accepted offer starts work | its person closes it |
-| a coordinator | questions, results, overlapping landings, the answers to its own questions (2); proposals and escalations to decide; while its run lives, its changes' results its wake policy wakes it for (below) | `delegate`, `start` along its recipe’s edges (`tools-start.md`, 4), `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `subscribe_forge`, `note`, `message`; `deliver` mid-run, its design straight to its goal branch, where its charter sets `modify` (`tools.md`; ../forge/branches.md, 3); `wait` | its goal's report is written |
-| a standing role (`standing.md`) | its person's words; its own work's questions, results and the answers to its own questions; its cadence's turns (jig's `domain/tasks/cadence.md`) and its timers; news its subscriptions, the topics it names among them (`../forge/topics.md`, 1.4), class as waking, at a pace; proposals and escalations to decide | `start` in its granted ways (`tools-start.md`, 3), `delegate`, `decided`, `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `subscribe`, `subscribe_forge`, `note`, its Now among its notes, `recall`, `message`, the forge's reads, `propose_settings` for its own rules; `wait` | only a cancel: a finish parks it (jig's `domain/tasks/standing.md`, section 2) |
+| a coordinator | questions, results, overlapping landings, the answers to its own questions (2); proposals and escalations to decide; while its run lives, its changes' results its wake policy wakes it for (below), and, live or parked, its person tasks' results and those of the changes it marks `wake` (jig's `domain/tasks/messages.md`, 3) | `delegate`, `start` along its recipe’s edges (`tools-start.md`, 4), `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `note`, `message`; `deliver` mid-run, its design straight to its goal branch, where its charter sets `modify` (`tools.md`; ../forge/branches.md, 3); `wait` | its goal's report is written |
+| a standing role (`standing.md`) | its person's words; its own work's questions, results and the answers to its own questions; its cadence's turns (jig's `domain/tasks/cadence.md`); news the topics it names (`../forge/topics.md`, 1.4) class as waking, at a pace; proposals and escalations to decide | `start` in its granted ways (`tools-start.md`, 3), `delegate`, `decided`, `amend`, `cancel`, `release`, `measure`, `decide`, `decide_escalation`, `propose`, `note`, its Now among its notes, `recall`, `message`, the forge's reads, `propose_settings` for its own rules; `wait` | only a cancel: a finish parks it (jig's `domain/tasks/standing.md`, section 2) |
 | Ask temper (`ask-temper.md`) | its person's words; its proposals' outcomes: accepted, rejected with a reason, withdrawn as stale (1) | `see`, `document`, `remember`, `propose_settings` in its asking form; `wait` | its person closes it |
 
 **A coordinator hears its changes while it designs.** A coordinator's
@@ -219,17 +219,17 @@ otherwise teach.
 A person who wants to agree a plan before anything is changed: rung B0
 of `../../draft/v0.1.0.md`, 2.1.
 
-- **The work that waits asks; a change asks only as it is made to.** A
-  change is decided work, asked for once what to change is agreed. Made
-  with `questions` `"none"` (`tools-change.md`, 1), the default, its agents, the
-  table's first four rows, ask no one: the change procedure delegates
-  each with the Message family taken out of the tool families it passes
-  on, which a child's authority otherwise keeps (jig's
-  `domain/authority.md`, section 3). The change itself takes no
-  questions, answers or words (../forge/change/README.md, 1); its amendments and its
-  cancel reach it as ../forge/README.md says. A plan's maker that wants its
-  changes' producers to ask makes them with `"up"`, and
-  the change relays their questions (`../forge/change/questions.md`, 1).
+- **The work that waits asks; a change relays.** A change is decided
+  work, asked for once what to change is agreed. Every change a task
+  makes relays its producers' questions to its requester
+  (`../forge/change/questions.md`, 1). One routed `none`, one a build
+  before made so or one a person or the deployment requested, keeps its
+  agents, the table's first four rows, from asking: the change procedure
+  delegates each with the Message family taken out of the tool families
+  it passes on, which a child's authority otherwise keeps (jig's
+  `domain/authority.md`, section 3), and the change itself takes no
+  questions, answers or words (../forge/change/README.md, 1); its
+  amendments and its cancel reach it as ../forge/README.md says.
 - **A chat offers work,** naming a way from its exits. Its person accepts
   the offer before anything starts (`../copies/offers.md`, 3). The way's
   recipe says what is made; the chat does not call `goal` or `change`.

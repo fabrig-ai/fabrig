@@ -4,21 +4,25 @@
 
 ### Its questions
 
-A change made with questions `up` (`README.md`, 1) relays its agents'
-questions: its producing, its repairs and its resolutions ask it, it
-passes each to its requester, and it answers the asker. A goal's
-closer, the requester of each change it makes and a procedure, passes
-each on to its goal and relays the answer back down
+Every change a task makes relays its agents' questions, its route
+`up` (`README.md`, 1): its producing, its repairs and its resolutions
+ask it, it passes each to its requester, and it answers the asker. A
+goal's closer, the requester of each change it makes and a procedure,
+passes each on to its goal and relays the answer back down
 (`../branches-closer.md`, 1). It decides
 nothing itself (jig's `domain/tasks/proposals.md`
 ): the requester decides, and the change relays
-(`../../../draft/reference-code-production.notes.md`, N1). A change made with questions `none`
-relays none. The routes are `none` and `up` alone: `foreman`, which had
-a delegate of the forge's charter 3 settle each question first, is
-retired (`../../../draft/stock-charters.md`, 3), since the implementer
-now checks its spec itself before it asks. A `change` naming it, alone
-or in a batch, is refused by name (`../../agent/tools-change.md`, 1), and a
-stored setting naming it is refused, not read, naming the setting
+(`../../../draft/reference-code-production.notes.md`, N1). No call, way
+or setting chooses another route (`../../../draft/project-as-code.md`,
+3): what an agent may decide for a person is `[reaches]`'s and the
+dial's, judged at each question (`../attention.md`, 6). A change routed
+`none` relays none: one a build before made so, which keeps its route
+until it ends (`../../ways/README.md`, 9), and one a person or the
+deployment requested, which has no task to relay to. The routes are
+`none` and `up` alone: `foreman`, which had a delegate of the forge's
+charter 3 settle each question first, is retired
+(`../../../draft/stock-charters.md`, 3), and a stored setting naming it
+is refused, not read, naming the setting
 (`../../../protocol/configuration/settings-kinds.md`, 1).
 
 - **Its agents may ask.** It delegates its producing, its repairs and

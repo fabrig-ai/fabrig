@@ -1422,7 +1422,7 @@ impl Domain {
         })
     }
 
-    /// Raise every holder of the at-once limits (configuration/limit-settings.md, 5).
+    /// Update the live caps and raise every holder of the at-once limits (configuration/limit-settings.md, 5).
     fn raise(&mut self, limits: &Limits) {
         self.catching_up_seen.raise(limits.forges);
         let before = self.landing.limits;
@@ -1433,7 +1433,7 @@ impl Domain {
                 && limits.client.entries >= before.client.entries,
             "at-once limits only rise"
         );
-        let mut raised = before;
+        let mut raised = before.with_live_from(limits);
         raised.tasks = limits.tasks;
         raised.holds = limits.holds;
         raised.entries = limits.entries;
@@ -2684,6 +2684,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 | crate::BriefSource::Exits { .. }
                 | crate::BriefSource::Ways { .. }
                 | crate::BriefSource::Recipes { .. }
+                | crate::BriefSource::Findings { .. }
                 | crate::BriefSource::Request { .. }
                 | crate::BriefSource::Reviews { .. }
                 | crate::BriefSource::Pull { .. } => 0,
@@ -2708,7 +2709,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::Adopt { request } => adoption::adopt(d, env, request, out),
         Event::TakeAdoption { repository, request } => {
-            crate::temper_revision::adopted(d, env, repository, request);
+            crate::temper_revision::adopted(d, env, repository, request, out);
             crate::repository_revision::adopted(d, env, repository, request);
         }
         Event::ForgetAdoption { repository, restore } => {
@@ -7048,6 +7049,7 @@ pub(crate) fn queue_ready(d: &Domain, row: &ChangeRow, l: &Limits) -> (List<chan
             && other.base == row.base
             && let Some(candidate) = crate::panel::ready(other)
             && !d.approval_short(other)
+            && d.acceptance_wait(other, other.change.last_head).is_none()
         {
             if other.base_repair && base_repair.is_none() {
                 base_repair = Some(other.task);
@@ -7059,7 +7061,7 @@ pub(crate) fn queue_ready(d: &Domain, row: &ChangeRow, l: &Limits) -> (List<chan
 }
 
 fn queue_first(d: &Domain, row: &ChangeRow, now: skein_lib::Wall, l: &Limits) -> bool {
-    if d.approval_short(row) {
+    if d.approval_short(row) || d.acceptance_wait(row, row.change.last_head).is_some() {
         return false;
     }
     first_in_queue(d, row, now, l) == Some(row.task)
@@ -7869,6 +7871,7 @@ fn decide_step(
         {
             row.producer_failure = Some(catch_up_job_failure(d, pending.merge_job));
         }
+        let acceptance_wait = wait_for_goal_acceptance(d, &row, &facts, &mut stepped);
         d.merge_withheld.remove(&row.task);
         if d.landing.held
             && let change::Decision::Effect(change::Effect::Merge { .. }) = stepped.decision
@@ -8193,11 +8196,42 @@ fn decide_step(
                         close_refusal,
                     },
                 );
+                if let Some(closer) = acceptance_wait {
+                    wake_once(out, closer);
+                }
                 return;
             }
         }
     }
     emit(out, Request::Refused { task: row.task });
+}
+
+fn wait_for_goal_acceptance(
+    d: &Domain,
+    row: &ChangeRow,
+    facts: &change::Facts,
+    stepped: &mut change::Stepped,
+) -> Option<u64> {
+    let head = stepped.change.last_head?;
+    if facts.branch != Some(head) {
+        return None;
+    }
+    if let change::Decision::Wait { .. } = stepped.decision {
+        return d.acceptance_wait(row, Some(head));
+    }
+    let took_head = stepped.decision == change::Decision::None && row.change.last_head != Some(head);
+    if !took_head && stepped.decision != change::Decision::Ready {
+        let change::Decision::Effect(change::Effect::Merge { .. }) = stepped.decision else { return None };
+    }
+    let closer = d.acceptance_wait(row, Some(head))?;
+    if !took_head && stepped.change.way == change::Way::Queue {
+        // Like an unsigned change, keep its readiness without taking the queue's turn.
+        let ready_since = stepped.change.ready_since.expect("a ready or merging change has a ready time");
+        stepped.change.state = change::State::Queued { head, ready_since };
+    }
+    stepped.change.owns_turn = false;
+    stepped.decision = change::Decision::Wait { until: None };
+    Some(closer)
 }
 
 fn drive_check(
@@ -12540,7 +12574,10 @@ pub(super) fn restored(
     }
     sent_files::restored(d, env, out);
     d.rebuild_settings();
+    // Judge the kept trees with the repository checks and the no-file landing in place.
     d.restore_landing_settings(out);
+    crate::temper_revision::restore(d, env.wall, out);
+    d.restore_home_landing_files(out);
     crate::landing_log::restored(d, out);
     d.restore_phase = RestorePhase::Restoring;
     d.restart_reads_started = false;
@@ -12694,7 +12731,7 @@ fn read_afresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 // A permanently retired forge has no future observation to await. Its
 // kept task names retain repository rows; live watches and release gates retire.
 /// Drop the forge's local reads now; the event's environment retires its watches before returning.
-pub(crate) fn retire_forge(d: &mut Domain, forge: u16) {
+pub(crate) fn retire_forge(d: &mut Domain, forge: u16, out: &mut Queue<Request>) {
     let mut repositories = List::with_capacity(d.repositories.len());
     for (repository, _) in &d.repositories {
         if repository.forge == forge {
@@ -12702,7 +12739,7 @@ pub(crate) fn retire_forge(d: &mut Domain, forge: u16) {
         }
     }
     for repository in repositories.into_boxed() {
-        release::retire(d, repository);
+        release::retire(d, repository, out);
     }
     connection_wait::retire(d, forge);
     outage::retire(d, forge);
@@ -12721,7 +12758,7 @@ fn retire_ended(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         return;
     }
     for forge in ended.into_boxed() {
-        retire_forge(d, forge);
+        retire_forge(d, forge, out);
         let mut entries = List::with_capacity(d.entries.capacity());
         for (number, row) in &d.entries {
             if row.entry.repository.forge == forge {
@@ -13665,10 +13702,11 @@ fn catch_up_job_failure(d: &Domain, authorized: bool) -> Box<[u8]> {
     Box::from(words)
 }
 
-fn empty_rules(limits: &Limits) -> crate::settings::HeldRules {
+pub(crate) fn empty_rules(limits: &Limits) -> crate::settings::HeldRules {
     crate::settings::HeldRules {
         deployment: Box::new([]),
         every_project: Box::new([]),
         projects: Map::with_capacity(limits.judge_projects),
+        file_projects: Map::with_capacity(limits.judge_projects),
     }
 }

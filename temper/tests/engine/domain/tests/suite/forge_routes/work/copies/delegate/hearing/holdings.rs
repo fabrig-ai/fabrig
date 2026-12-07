@@ -169,8 +169,8 @@ fn naming_a_live_work_line_in_message_defer_settles_it() {
     take_at_fence(&mut world, &wake);
     record(&mut world, &goal, 3, "third line", ENTERED);
     assert_work_line(&world, chat, 3, &notices(&world, chat)[2]);
-    let at = world.env.wall.as_nanos() + PACE.as_nanos();
-    let input = format!(r#"{{"form":"defer","holding":"work line 3","words":"to read later","until":{{"at":{at}}}}}"#);
+    let input =
+        format!(r#"{{"form":"defer","holding":"work line 3","words":"to read later","until":{{"task":{chat}}}}}"#);
     let (error, words) = host_write(&mut world, &wake, b"message", input.clone(), 1);
     assert_eq!((error, words.as_ref()), (false, b"work line 3 deferred".as_slice()));
     assert_eq!(live_task(&world, chat).connector_holdings(), []);

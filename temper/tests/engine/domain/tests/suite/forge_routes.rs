@@ -130,6 +130,7 @@ fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
 pub(super) mod approval_identity;
 mod fabrig_ways;
 mod gallery;
+mod landing_file;
 mod owner_ask;
 mod person_links;
 mod restored_starts;
@@ -139,6 +140,7 @@ mod roots_tools;
 mod rules_by_path;
 mod temper_dir;
 mod temper_dir_goal;
+mod temper_stock;
 mod ways;
 #[path = "forge_routes/work.rs"]
 pub(super) mod work;
@@ -152,6 +154,7 @@ mod kind_charters;
 mod opened_panel;
 #[path = "forge_routes/resource_admission.rs"]
 pub(crate) mod resource_admission;
+mod restored_caps;
 
 #[path = "forge_routes/asks_no_one.rs"]
 mod asks_no_one;
@@ -169,6 +172,7 @@ mod producer_words;
 pub(crate) mod questions;
 mod rulings;
 
+mod goal_acceptance;
 #[path = "forge_routes/goal_closer.rs"]
 pub(crate) mod goal_closer;
 #[path = "forge_routes/goal_closes.rs"]
@@ -291,6 +295,7 @@ mod finding_deferrals;
 mod goal_questions;
 #[path = "forge_routes/question_deferrals.rs"]
 mod question_deferrals;
+mod stock_questions;
 
 mod change_claims;
 mod finding_claim_landings;
