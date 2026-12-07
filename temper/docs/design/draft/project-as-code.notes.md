@@ -17,8 +17,8 @@ the user on 2026-12-06.
   job is to place it. The user chose that a project's settings have no
   exception: "project = code, deployment = store" is a rule a person
   learns once.
-- **N3, the route:** the user can think of no use for `none` (section
-  3). `[reaches]` and the dial already decide what an agent settles for
+- **N3, the route:** the user can think of no use for `none`
+  ([project-as-code.md](project-as-code.md), 3). `[reaches]` and the dial already decide what an agent settles for
   a person, question by question.
 - **N4, the guards:** of three ways to keep a landing from loosening its
   own guards, the user took the guards in the file, judged from the

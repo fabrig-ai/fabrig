@@ -118,11 +118,19 @@ for the pages and Ask temper (section 10).
   is refused at once, naming the same.
 - **Running work keeps its route:** a change made with `none` keeps it
   until it ends (`../domain/ways/README.md`, 9).
-- **A change no task requested:** one a person or the deployment
-  requested relays nothing, as the code does today and no design says
-  (`temper-engine-domain-procedures`, `registration.rs`): no task is
-  there to answer, so its agents decide and say so in their reports. It
-  is no setting. Open in section 12.
+- **A change no task requested** (the user, 2026-12-07): today one a
+  person or the deployment requested relays nothing, as the code does
+  and no design says (`temper-engine-domain-procedures`,
+  `registration.rs`), so its agents decide in a person's place, as
+  `none` let them.
+  - *A person's change* asks that person: its agents' questions reach
+    them by the card goal 37099 gives a chat's person, judged by
+    `[reaches]` as any question is, and wait under the same bound and
+    hold.
+  - *The deployment's change,* a base repair among them, has no one to
+    ask: its agents decide and say so in their reports, which reach the
+    owners as its result does.
+  - Neither is a setting. It follows goal 37099, whose card it takes.
 - **One mismatch goes with it:** the stock's `questions = "up"`
   (`../protocol/way-file.md`, 6) is never read today, so a repository
   with no `ways.toml`, or one naming no `questions`, takes kind 6, whose
@@ -195,8 +203,9 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
   that gate or tier, as they win over kind 4's today
   (`../domain/landing-settings.md`, 1.4).
 - **`[[defaults.rules]]` stays** in `ways.toml`, the rules by path a
-  way's change takes at its start (`../domain/ways/README.md`, 3). Folding
-  the two into one is open (section 12).
+  way's change takes at its start (`../domain/ways/README.md`, 3). The
+  two stay apart (the user, 2026-12-07): folding rules by path into rules
+  by branch is a design of its own (section 11).
 
 ### 4.2 `.temper/ci.toml`, the one home of gates and tiers
 
@@ -282,7 +291,10 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
 - **The stock may be looser** than the project's own rules, an approval
   rule dropped meanwhile. A `.temper/` that doesn't read reaches the
   landing branch only from outside temper or by an upgrade, never
-  through temper's check, and the owners are told. Open in section 12.
+  through temper's check, and the owners are told. The stock runs all
+  the same, and no landing is held for it (the user, 2026-12-07): with
+  one owner, being told is enough, and the fix waits for that owner
+  under the stock's sign-off.
 
 ## 7. Taken without a restart
 
@@ -293,11 +305,11 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
   (`../domain/landing-turn.md`, 2). As code, that reads as "I landed it
   and nothing changed".
 - **At once,** for what holds no work in flight: the rules, the
-  sign-off, `landing_attempts`, the hooks' ceiling, `flakes`, `wait` for
-  changes made after, `verification_bound`, `suspects`, `red_pauses`,
-  `findings` and its members, `repairs`, `questions_on_forge` and the
-  copies' figures. The classes, `combine` and the copies' figures are
-  taken so today.
+  sign-off, `landing_attempts`, `flakes`, `wait` for changes made after,
+  `verification_bound`, `suspects`, `red_pauses`, `findings` and its
+  members, `repairs`, `questions_on_forge` and `copy_idle_ask_seconds`.
+  The classes, `combine` and `copy_idle_ask_seconds` are taken so
+  today; the two caps, as limits, are taken at once by kind 22 (4.1).
 - **At each repository's next train,** for the rest: `by`, `batch`,
   `prepare`, `key`, `pins`, `dependencies_join`, and the gates and
   tiers with their tries and timeouts. A train or a proof keeps the
@@ -404,6 +416,12 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
    where `ci.toml` lands while a train is in flight: the train ends on
    its own revision's gates, the next forms with the new ones, and no
    restart.
+10. **A person's change asks that person** (section 3), after goal 37099
+    and part 1. `registration.rs` forces no route for a person's change;
+    its questions reach the person by goal 37099's card. *Check:* a
+    forge world where a person's change asks and its person's answer
+    reaches the agent; one where the deployment's base repair decides
+    and its report says so.
 
 ## 11. Later
 
@@ -415,23 +433,18 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
   (`../client/pages/ask-temper.md`, 1).
 - **A deployment's Ask temper,** on Deployment, reading no project's
   work, once a deployment has more than one owner.
+- **One kind of rule:** `landing.toml`'s `[[rules]]`, by branch and read
+  at each step, and `ways.toml`'s `[[defaults.rules]]`, by path, a way's
+  change's alone and recorded at its start, folded into one in a design
+  of their own (4.1).
+- **jig's project settings:** the project's templates, whose deadlines
+  and priorities a way's recipe falls back to
+  (`../domain/ways/README.md`, 3), and its policy are still stored; by
+  section 2's rule they are the project's, and moving them changes jig's
+  settings, so they take a draft of their own.
 
 ## 12. Open questions
 
-- **A change no task requested** (section 3): a person's or the
-  deployment's change relays nothing, its agents deciding. Default: as
-  it is, until a walk shows a question lost; then a person's change
-  asks that person, through what reaches them.
-- **One kind of rule** (4.1): the project's `[[rules]]` cover every
-  merge and are read at each step; `ways.toml`'s `[[defaults.rules]]`
-  are by path, join a way's change alone and are recorded at its start.
-  Default: both, as they are, until the floor's design folds them.
-- **The stock while nothing reads** (section 6): it may drop a
-  project's approval rule. Default: it runs, said to the owners; hold
-  every landing but `.temper/`'s fix if one is ever lost that way.
-- **Taken at the next train** (section 7): in this draft's parts, or a
-  draft of its own. Default: part 9, last, with part 6's line first.
-- **jig's project settings:** the project's templates, whose deadlines
-  and priorities a way's recipe falls back to
-  (`../domain/ways/README.md`, 3), and its policy, stay stored. Default:
-  surveyed in a draft of their own.
+None. The user settled the last five on 2026-12-07: sections 3 and 6,
+4.1's two kinds of rule, section 7's part 9 in this draft, and jig's
+project settings in section 11.
