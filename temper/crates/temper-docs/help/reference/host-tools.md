@@ -24,7 +24,7 @@ Findings. Defer via until {answer} or {task}. read_docs host-tools.
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
-- `act`: one of `file|hand|route|backlog|drop|repair|blame|escalate|defer|list|show|proof`; required. The act.
+- `act`: one of `file|hand|route|backlog|drop|repair|blame|escalate|defer|return|list|show|proof`; required. The act.
 - `kind`: one of `qa|flake|red|review|feedback`. Finding kind.
 - `severity`: one of `low|medium|high`. Severity.
 - `area`: text. Area name.
@@ -33,7 +33,7 @@ Offered where the run's charter names the delegate family and its authority hold
 - `number`: integer. Finding number.
 - `proof`: one of `runs|test|person`. Defaults by finding kind.
 - `proof_why`: text. Required to override filing default: one line, 1-200 UTF-8 bytes.
-- `why`: text. For hand, blame, defer or proof: one line, 1-200 UTF-8 bytes.
+- `why`: text. For hand, blame, defer, return or proof: one line, 1-200 UTF-8 bytes.
 - `until`: object. Defer requires one: answer or task.
   - `answer`: integer >=1. Answer to an open question you asked.
   - `task`: integer >=1. End of this task.

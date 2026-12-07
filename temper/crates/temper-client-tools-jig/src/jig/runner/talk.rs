@@ -35,6 +35,7 @@ impl Reply {
         thread: &mut Thread,
         page: c::ActivityPage,
         limits: &Limits,
+        parts: &dyn render::Parts,
     ) -> Result<Option<c::Read>, Printed> {
         let cut = page.cut;
         let previous = self.position;
@@ -55,14 +56,20 @@ impl Reply {
             }
             return Err(render::failure(b"talk words not found in activity", false, 1));
         };
-        let next = self.forward(thread, position, limits)?;
+        let next = self.forward(thread, position, limits, parts)?;
         if next.is_some() && self.position == previous {
             return Err(render::failure(b"activity page made no progress", false, 1));
         }
         Ok(next)
     }
 
-    fn forward(&mut self, thread: &mut Thread, position: u64, limits: &Limits) -> Result<Option<c::Read>, Printed> {
+    fn forward(
+        &mut self,
+        thread: &mut Thread,
+        position: u64,
+        limits: &Limits,
+        parts: &dyn render::Parts,
+    ) -> Result<Option<c::Read>, Printed> {
         let through = self.through.unwrap_or(u64::MAX);
         let mut done = position >= through;
         let mut first = None;
@@ -95,7 +102,7 @@ impl Reply {
             }
         }
         if let Some(first) = first {
-            let chunk = render::roles::reply_page(thread, first, last, limits)?;
+            let chunk = render::roles::reply_page(thread, first, last, limits, parts)?;
             self.bytes = self.bytes.saturating_add(skein_lib::len_u64(chunk.len()));
             if self.bytes > limits.result_bytes {
                 return Err(render::failure(b"result limit", false, 1));

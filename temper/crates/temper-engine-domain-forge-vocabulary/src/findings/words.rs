@@ -4,6 +4,8 @@ use super::{self as forge, Filer};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List};
 
+const FINDING_LINE_BYTES: usize = 256;
+
 pub fn ownership_words(project: u32, numbers: &[u32], limit: u32) -> Box<[u8]> {
     let mut out = List::uncapped();
     append(&mut out, b"Findings on project ");
@@ -130,10 +132,23 @@ pub fn holding_line(finding: &forge::Finding) -> Box<[u8]> {
     append(&mut out, b": ");
     append(&mut out, &finding.title);
     let words = out.as_slice();
-    skein_lib::bytes::utf8_prefix(words, 256).into()
+    skein_lib::bytes::utf8_prefix(words, FINDING_LINE_BYTES).into()
 }
 
-fn append_description(out: &mut List<u8>, row: &forge::Finding) {
+/// One finding in the goal's acceptance brief (temper/docs/design/domain/finding-acceptance.md, 3).
+pub fn routed_brief_line(finding: &forge::Finding) -> Box<[u8]> {
+    let mut out = List::uncapped();
+    append(&mut out, &holding_subject(finding.project, finding.number));
+    append(&mut out, b": ");
+    append_kind_severity(&mut out, finding);
+    append(&mut out, b", proof ");
+    append(&mut out, finding.proof().word());
+    append(&mut out, b": ");
+    append(&mut out, &finding.title);
+    skein_lib::bytes::utf8_prefix(out.as_slice(), FINDING_LINE_BYTES).into()
+}
+
+fn append_kind_severity(out: &mut List<u8>, row: &forge::Finding) {
     let kind: &[u8] = match row.kind {
         forge::FindingKind::Qa => b"qa",
         forge::FindingKind::Flake => b"flake",
@@ -149,6 +164,10 @@ fn append_description(out: &mut List<u8>, row: &forge::Finding) {
     append(out, kind);
     append(out, b", ");
     append(out, severity);
+}
+
+fn append_description(out: &mut List<u8>, row: &forge::Finding) {
+    append_kind_severity(out, row);
     append(out, b", ");
     match &row.area {
         Some(area) => {

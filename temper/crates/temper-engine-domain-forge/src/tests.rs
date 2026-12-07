@@ -794,6 +794,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
+        | Request::RecheckAcceptance { .. }
         | Request::AskFinding { .. }
         | Request::SettleFindingHolding { .. }
         | Request::HoldingBackstop { .. }
@@ -926,6 +927,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
+        | Request::RecheckAcceptance { .. }
         | Request::AskFinding { .. }
         | Request::SettleFindingHolding { .. }
         | Request::HoldingBackstop { .. }
@@ -1051,6 +1053,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
+        | Request::RecheckAcceptance { .. }
         | Request::AskFinding { .. }
         | Request::SettleFindingHolding { .. }
         | Request::HoldingBackstop { .. }

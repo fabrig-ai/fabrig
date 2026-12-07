@@ -389,6 +389,17 @@ pub(super) fn host_write(
     input: String,
     position: u32,
 ) -> (bool, Box<[u8]>) {
+    host_write_for_contract(world, run, tool, input, position, temper_engine_smith::wire::VERSION)
+}
+
+pub(super) fn host_write_for_contract(
+    world: &mut World,
+    run: &engine::Assignment,
+    tool: &[u8],
+    input: String,
+    position: u32,
+    contract: u16,
+) -> (bool, Box<[u8]>) {
     let completion = live_task(world, run.task).turn() + 1;
     let name: Box<[u8]> = [run.attempt.to_be_bytes().as_slice(), &completion.to_be_bytes(), &position.to_be_bytes()]
         .concat()
@@ -397,7 +408,7 @@ pub(super) fn host_write(
     world.send(protocol::up(
         CHANNEL,
         host::LinkUp::Call {
-            contract: temper_engine_smith::wire::VERSION,
+            contract,
             run: Token::new(run.task),
             attempt: Token::new(run.attempt),
             call: name.clone(),

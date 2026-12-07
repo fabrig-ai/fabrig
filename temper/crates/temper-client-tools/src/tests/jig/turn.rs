@@ -483,3 +483,39 @@ fn invalid_run_ends_print_their_reason() {
         assert!(bytes::find(&json.stdout, failed).is_some(), "{invalid_reason:?}: {:?}", json.stdout);
     }
 }
+
+#[test]
+fn a_cut_turn_part_prints_the_same_mcp_read_in_both_forms() {
+    const CALL: &str = r#"read {"tool":"task turn","arguments":{"task":41,"turn":"3.7","part":1,"from":65536}}"#;
+    for (json, copies) in [(false, 2), (true, 1)] {
+        // Text repeats its continuation before and after the part.
+        let argv = fixtures::extended(fixtures::TURN_PART_CALL, if json { &["--json"] } else { &[] });
+        let (mut root, call) = fixtures::read_call_with_style(argv.as_slice(), crate::root::CallStyle::Mcp);
+        root.serve(call, fixtures::turn_text(fixtures::LONG_PART));
+        let answer = root.answer(call).expect("cut turn answered");
+        if json {
+            let record: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("turn record");
+            assert_eq!(record["turn"]["decoded"]["messages"][0]["blocks"][0]["text"]["read_on"], CALL);
+        } else {
+            let expected = fixtures::appended(b"1 bytes left; read on with: ", CALL.as_bytes());
+            let expected = fixtures::appended(&expected, b"\n");
+            assert!(answer.stdout.ends_with(&expected), "turn continuation");
+        }
+        super::mcp_calls::assert_printed_calls(&answer.stdout, copies);
+    }
+}
+
+#[test]
+fn activity_offers_a_large_turn_and_its_source_as_mcp_reads() {
+    const CALL_COUNT: usize = 3; // Brief, instructions and standalone turn.
+    const CALLS: &str = r#"brief: read {"tool":"task text","arguments":{"task":41,"field":"specification","from":0}}
+instructions: read {"tool":"task text","arguments":{"task":41,"field":"instructions","from":0}}
+turn 3.7 · 1025 KB · read with: read {"tool":"task turn","arguments":{"task":41,"turn":"3.7"}}
+no more
+"#;
+    let (mut root, call) = fixtures::read_call_with_style(fixtures::ACTIVITY_CALL, crate::root::CallStyle::Mcp);
+    root.serve(call, fixtures::activity_too_large());
+    let answer = root.answer(call).expect("activity answered");
+    assert_eq!(answer.stdout.as_ref(), CALLS.as_bytes());
+    super::mcp_calls::assert_printed_calls(&answer.stdout, CALL_COUNT);
+}

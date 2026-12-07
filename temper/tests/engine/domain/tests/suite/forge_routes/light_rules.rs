@@ -132,7 +132,18 @@ fn pushed_path_change_as_after_adoption(
 
 /// The producer has pushed, but the root has not heard its result yet.
 pub(super) fn pushed_path_change_before_result(
+    world: World,
+    landing: &[u8],
+    edits: &[(&[u8], &[u8])],
+    base_edit: Option<&[u8]>,
+    pull_author: Option<u64>,
+) -> (World, u64, u64, u64, engine::Event) {
+    pushed_path_change_with_key(world, 92, landing, edits, base_edit, pull_author)
+}
+
+pub(super) fn pushed_path_change_with_key(
     mut world: World,
+    key: u8,
     landing: &[u8],
     edits: &[(&[u8], &[u8])],
     base_edit: Option<&[u8]>,
@@ -156,7 +167,7 @@ pub(super) fn pushed_path_change_before_result(
     call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
     call.values.ci = Some(false);
     call.values.up_to_date = Some(false);
-    let task = starting::task(&mut world, 92, call, b"change");
+    let task = starting::task(&mut world, key, call, b"change");
     let producer = super::questions::next_producer(&mut world, task);
     pushed_path_result(world, task, &producer, None, start, landing, edits, base_edit, pull_author)
 }

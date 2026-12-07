@@ -149,21 +149,22 @@ fn history_json_keeps_all_row_fields_and_named_kind_fields() {
     );
     assert_eq!(events[1]["what"], serde_json::from_slice::<serde_json::Value>(br#"{"kind":"formed","members":[{"change":51,"unit":1,"head":"1111111111111111111111111111111111111111111111111111111111111111"}],"place":1}"#).unwrap());
 }
+const LANDING_SPAN: &[&str] = &[
+    "landing",
+    "history",
+    "--project",
+    "1",
+    "--landing",
+    "61",
+    "--since",
+    "2026-10-24T17:00Z",
+    "--until",
+    "2026-10-24T18:00Z",
+];
 #[test]
 fn a_cut_empty_history_page_prints_the_whole_continuation() {
     let mut root = f::signed_in(f::PARTY);
-    let call = root.submit(&[
-        "landing",
-        "history",
-        "--project",
-        "1",
-        "--landing",
-        "61",
-        "--since",
-        "2026-10-24T17:00Z",
-        "--until",
-        "2026-10-24T18:00Z",
-    ]);
+    let call = root.submit(LANDING_SPAN);
     serve(&mut root, call, page(List::with_capacity(0), Some(cursor())));
     let answer = root.answer(call).unwrap();
     assert_eq!(answer.stdout.as_ref(), b"project 1: events through 40, whole since 1970-01-01 00:00 UTC\ntemper ctl DIR landing history --project 1 --landing 61 --since 2026-10-24T17:00Z --until 2026-10-24T18:00Z --after 0100000000000000280000000000000020\n");
@@ -427,5 +428,34 @@ fn settled_and_conflict_left_are_named_in_history_text_and_json() {
                 assert!(f::has(&answer, words), "{:?}", answer.stdout);
             }
         }
+    }
+}
+
+#[test]
+fn mcp_landing_history_retains_scope_range_and_cursor() {
+    let (mut root, call) = f::read_call_with_style(LANDING_SPAN, crate::root::CallStyle::Mcp);
+    serve(&mut root, call, page(List::with_capacity(0), Some(cursor())));
+    let answer = root.answer(call).expect("history page answered");
+    assert!(f::has(&answer, br#"read {"tool":"landing history","arguments":{"project":1,"landing":61,"since":"2026-10-24T17:00Z","until":"2026-10-24T18:00Z","after":"0100000000000000280000000000000020"}}"#));
+    crate::tests::jig::assert_printed_calls(&answer.stdout, 1);
+}
+
+#[test]
+fn mcp_swept_landing_history_reads_again_without_the_cursor() {
+    for argv in [
+        &["landing", "history", "--project", "1", "--change", "51", "--after", CURSOR][..],
+        &["landing", "history", "--project", "1", "--change", "51", "--after", CURSOR, "--json"],
+    ] {
+        let (mut root, call) = f::read_call_with_style(argv, crate::root::CallStyle::Mcp);
+        serve(&mut root, call, w::HistoryReply::Gone(w::HistoryGone { from: 32, first: Some(35) }));
+        let answer = root.answer(call).expect("gone cursor answered");
+        let expected = br#"read again: read {"tool":"landing history","arguments":{"project":1,"change":51}}"#;
+        if argv.contains(&"--json") {
+            let error: serde_json::Value = serde_json::from_slice(&answer.stderr).expect("refusal JSON");
+            assert!(error.get("error").expect("error").as_str().expect("refusal").as_bytes().ends_with(expected));
+        } else {
+            assert!(skein_lib::bytes::find(&answer.stderr, expected).is_some());
+        }
+        crate::tests::jig::assert_printed_calls(&answer.stderr, 1);
     }
 }

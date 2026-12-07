@@ -5,7 +5,7 @@ use crate::{
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use skein_io::kernel::{Complete, Done, Error, Exit, Fd, Kind, Op, OpenHow, ServiceSignal, Signalled, Stat, Submit};
-use skein_lib::{Duration, Time, Wall};
+use skein_lib::{Duration, Queue, Time, Wall};
 use skein_shell::Host;
 use std::collections::{BTreeMap, VecDeque};
 macro_rules! encode {
@@ -26,12 +26,14 @@ pub mod charter;
 pub mod chat;
 pub mod chat_files;
 pub mod local;
+pub mod mcp;
 pub mod moves;
 pub mod playground;
 pub mod recovery;
 pub mod service;
 pub mod setup;
 pub mod skill;
+pub mod values;
 pub mod waits;
 pub use recovery::{dropped, kept_chat, other_party, small_store};
 pub const LINK: &[u8] = b"http://127.0.0.1:4000/jig/v1/sign-in/link?secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
@@ -39,9 +41,16 @@ const LINK_FILE: Fd = Fd::new(23);
 pub const FILE_PARENT: Fd = Fd::new(6);
 pub const CHAT: &[&[u8]] =
     &[b"chat", b"start", b"--template", b"ask-temper", b"hello", b"--project", b"shop", b"--key", b"start-chat"];
-const DIRECTORY: Fd = Fd::new(20);
-const ADDRESS: Fd = Fd::new(21);
-const TOKEN: Fd = Fd::new(22);
+const DIRECTORY: i32 = 20;
+const ADDRESS: i32 = 21;
+const TOKEN: i32 = 22;
+const STORE: i32 = 24;
+const PARTY: i32 = 25;
+const CALL_PARENT: i32 = 18;
+const NATIVE_ROOT: i32 = 19;
+const PRIVATE_PARENT: i32 = 26;
+const NATIVE_PARENT: i32 = 27;
+const NATIVE_DIRECTORY: i32 = 28;
 const STDERR: Fd = Fd::new(3);
 const USER: u32 = 7;
 pub const TOKEN_BYTES: &[u8] = b"0123456789012345678901234567890123456789";
@@ -116,8 +125,12 @@ pub struct Frame {
     pub busy_watches: bool,
     pub link_posts: Vec<Box<[u8]>>,
     pub hold_stores: Option<()>,
+    hold_store_after: Option<u32>,
     pub hold_connect: bool,
     pub quiet: Vec<&'static [u8]>,
+    pub heartbeat: Duration,
+    pub me_retention: Option<Duration>,
+    pub me_party: Option<u64>,
     store: Option<Box<[u8]>>,
     offers: Option<recovery::Offers>,
     answer_kept: Option<()>,
@@ -130,6 +143,8 @@ pub struct Frame {
     stored: BTreeMap<Box<[u8]>, Vec<u8>>,
     sockets: BTreeMap<Fd, Socket>,
     held: Vec<Submit>,
+    ready: Queue<Complete>,
+    descriptor_base: i32,
     opened: Vec<Box<[u8]>>,
     requests: Vec<Box<[u8]>>,
     pub first_request_locked: Option<bool>,
@@ -140,6 +155,7 @@ pub struct Frame {
     wait_task: Option<u64>,
     stopping: Option<()>,
     change: bool,
+    pub task_changed: bool,
     playground: Option<playground::Restart>,
     activity: Option<activity::Read>,
     chat: Option<chat::Read>,
@@ -153,6 +169,7 @@ pub struct Frame {
     start: Time,
     signal: Option<Submit>,
     pub act_retry: Option<w::KeyedAnswer>,
+    replay: Option<mcp::Replay>,
     pub complete_acts: bool,
     pub me_busy: bool,
     pub act_attempts: Vec<Time>,
@@ -167,7 +184,7 @@ pub struct Frame {
     pub address_error: Option<Error>,
     pub token_error: Option<Error>,
     pub locks: u32,
-    locked: Option<()>,
+    locked: Option<Fd>,
     pub released_after: Option<u32>,
     pub token_reads: u32,
     pub private_opens: u32,
@@ -254,8 +271,12 @@ impl Frame {
             busy_watches: false,
             link_posts: Vec::new(),
             hold_stores: None,
+            hold_store_after: None,
             hold_connect: false,
             quiet: Vec::new(),
+            heartbeat: Duration::from_secs(60),
+            me_retention: None,
+            me_party: None,
             store: None,
             offers: None,
             answer_kept: None,
@@ -268,6 +289,8 @@ impl Frame {
             stored: BTreeMap::new(),
             sockets: BTreeMap::new(),
             held: Vec::new(),
+            ready: Queue::uncapped(),
+            descriptor_base: 0,
             opened: Vec::new(),
             requests: Vec::new(),
             first_request_locked: None,
@@ -278,6 +301,7 @@ impl Frame {
             wait_task: None,
             stopping: None,
             change: false,
+            task_changed: false,
             playground: None,
             activity: None,
             chat: None,
@@ -291,6 +315,7 @@ impl Frame {
             start: Time::ZERO,
             signal: None,
             act_retry: None,
+            replay: None,
             complete_acts: false,
             me_busy: false,
             act_attempts: Vec::new(),
@@ -408,53 +433,56 @@ impl Frame {
     }
     pub fn run(&mut self) {
         for _ in 0..2000 {
-            for mut submit in std::mem::take(&mut self.held) {
-                if matches!(submit.kind, Op::Sync { .. }) && self.hold_stores.is_none()
-                    || matches!(&submit.kind, Op::Recv { fd, .. } if self.sockets.get(fd).is_some_and(|s| !s.reply.is_empty() || s.eof.is_some()))
-                {
-                    let result = self.answer(&mut submit.kind);
-                    self.host.completions().push(Complete { op: submit.op, kind: submit.kind, result });
-                } else {
-                    self.held.push(submit);
-                }
+            self.reap_held();
+            while let Some(complete) = self.ready.pop() {
+                self.host.completions().push(complete);
             }
             self.host.iterate(self.now, Wall::EPOCH);
             self.probe_reply();
-            let mut answered = false;
-            while let Some(mut submit) = self.host.submissions().pop() {
-                if self.hold_connect && matches!(submit.kind, Op::Connect { .. }) {
-                    self.held.push(submit);
-                    continue;
-                }
-                if self.hold_record_create
-                    && matches!(&submit.kind, Op::Open { path, how: OpenHow::CreateNoFollow { .. }, .. } if path.as_ref() == b"record")
-                {
-                    self.held.push(submit);
-                    continue;
-                }
-                if self.hold_stores.is_some() && matches!(submit.kind, Op::Sync { .. }) {
-                    self.held.push(submit);
-                    continue;
-                }
-                if matches!(submit.kind, Op::ReadSignal { .. }) {
-                    self.signal = Some(submit);
-                    continue;
-                }
-                if let Op::Recv { fd, .. } = &submit.kind
-                    && self.sockets.get(fd).is_some_and(|s| s.reply.is_empty() && s.eof.is_none())
-                {
-                    self.held.push(submit);
-                    continue;
-                }
-                let result = self.answer(&mut submit.kind);
-                self.host.completions().push(Complete { op: submit.op, kind: submit.kind, result });
-                answered = true;
+            while let Some(submit) = self.host.submissions().pop() {
+                self.submit(submit);
             }
-            if !answered && !self.host.work_pending(self.now) {
+            if self.ready.is_empty() && !self.host.work_pending(self.now) {
                 return;
             }
         }
         panic!("host did not settle");
+    }
+    fn reap_held(&mut self) {
+        for mut submit in std::mem::take(&mut self.held) {
+            if matches!(submit.kind, Op::Sync { .. }) && self.hold_stores.is_none()
+                || matches!(&submit.kind, Op::Recv { fd, .. } if self.sockets.get(fd).is_some_and(|s| !s.reply.is_empty() || s.eof.is_some()))
+            {
+                let result = self.answer(&mut submit.kind);
+                self.ready.push(Complete { op: submit.op, kind: submit.kind, result });
+            } else {
+                self.held.push(submit);
+            }
+        }
+    }
+    fn submit(&mut self, mut submit: Submit) {
+        if self.hold_store_after == Some(self.store_writes)
+            && matches!(submit.kind, Op::Sync { fd } if self.files.contains_key(&fd))
+        {
+            self.hold_store_after = None;
+            self.hold_stores = Some(());
+        }
+        if matches!(submit.kind, Op::ReadSignal { .. }) {
+            self.signal = Some(submit);
+        } else if self.hold_connect && matches!(submit.kind, Op::Connect { .. })
+            || self.hold_record_create
+                && matches!(&submit.kind, Op::Open { path, how: OpenHow::CreateNoFollow { .. }, .. } if path.as_ref() == b"record")
+            || self.hold_stores.is_some() && matches!(submit.kind, Op::Sync { .. })
+            || matches!(&submit.kind, Op::Recv { fd, .. } if self.sockets.get(fd).is_some_and(|s| s.reply.is_empty() && s.eof.is_none()))
+        {
+            self.held.push(submit);
+        } else {
+            let result = self.answer(&mut submit.kind);
+            self.ready.push(Complete { op: submit.op, kind: submit.kind, result });
+        }
+    }
+    fn fd(&self, local: i32) -> Fd {
+        Fd::new(self.descriptor_base + local)
     }
     fn stat(&self, fd: Fd) -> Done {
         if fd == LINK_FILE
@@ -462,23 +490,27 @@ impl Frame {
         {
             return Done::Stat(stat);
         }
-        let (kind, size, mode, links) = if fd == DIRECTORY {
-            (Kind::Directory, 0, if self.refused { 0o777 } else { 0o700 }, 2)
-        } else {
-            (Kind::File, skein_lib::len_u64(self.contents(fd).len()), 0o600, 1)
-        };
+        let (kind, size, mode, links) =
+            if fd == self.fd(DIRECTORY) || self.descriptor_base != 0 && fd == self.fd(NATIVE_DIRECTORY) {
+                (Kind::Directory, 0, if self.refused { 0o777 } else { 0o700 }, 2)
+            } else {
+                (Kind::File, skein_lib::len_u64(self.contents(fd).len()), 0o600, 1)
+            };
         Done::Stat(Stat { kind, size, mode, owner: USER, links })
     }
+    fn party_bytes(&self) -> Option<&[u8]> {
+        self.stored(b"party").or(self.party)
+    }
     fn contents(&self, fd: Fd) -> &[u8] {
-        if fd == ADDRESS {
+        if fd == self.fd(ADDRESS) {
             self.address
-        } else if fd == TOKEN {
+        } else if fd == self.fd(TOKEN) {
             self.token
-        } else if fd == Fd::new(25) {
-            self.party.expect("party file")
+        } else if fd == self.fd(PARTY) {
+            self.party_bytes().expect("party file")
         } else if fd == LINK_FILE {
             self.link
-        } else if fd == Fd::new(24) {
+        } else if fd == self.fd(STORE) {
             self.store.as_deref().expect("existing store")
         } else {
             self.files.get(&fd).expect("fixture file")
@@ -492,6 +524,10 @@ impl Frame {
         Done::Count(u32::try_from(count).expect("fixture count"))
     }
     fn open_file(&mut self, root: Fd, path: &[u8], how: OpenHow) -> Result<Done, Error> {
+        if root == values::PARENT {
+            assert_eq!((path, how), (b".".as_slice(), OpenHow::DirectoryNoFollow));
+            return Ok(Done::Fd(self.fd(CALL_PARENT)));
+        }
         self.opened.push(path.into());
         if let Some(opened) = self.open_charter(root, path, how) {
             return opened;
@@ -548,7 +584,7 @@ impl Frame {
             return Ok(Done::Fd(LINK_FILE));
         }
         if path == b"store" {
-            return self.store.as_ref().map_or(Err(Error::NotFound), |_| Ok(Done::Fd(Fd::new(24))));
+            return self.store.as_ref().map_or(Err(Error::NotFound), |_| Ok(Done::Fd(self.fd(STORE))));
         }
         if path == b"directory" {
             if how == OpenHow::ReadNoFollow {
@@ -557,17 +593,26 @@ impl Frame {
             if self.absent {
                 return Err(Error::NotFound);
             }
-            Ok(Done::Fd(DIRECTORY))
+            let local = if root == self.fd(NATIVE_PARENT) { NATIVE_DIRECTORY } else { DIRECTORY };
+            Ok(Done::Fd(self.fd(local)))
         } else if path == b"address" {
-            self.address_error.map_or(Ok(Done::Fd(ADDRESS)), Err)
+            self.address_error.map_or(Ok(Done::Fd(self.fd(ADDRESS))), Err)
         } else if path == b"party" {
-            self.party_error.map_or_else(|| self.party.map_or(Err(Error::NotFound), |_| Ok(Done::Fd(Fd::new(25)))), Err)
+            self.party_error
+                .map_or_else(|| self.party_bytes().map_or(Err(Error::NotFound), |_| Ok(Done::Fd(self.fd(PARTY)))), Err)
         } else if path == b"token" {
             self.token_reads += 1;
-            self.token_error.map_or(Ok(Done::Fd(TOKEN)), Err)
+            self.token_error.map_or(Ok(Done::Fd(self.fd(TOKEN))), Err)
         } else {
             assert_eq!(path, b".");
-            Ok(Done::Fd(Fd::new(19)))
+            let local = if self.descriptor_base != 0 && root == self.fd(NATIVE_ROOT) {
+                NATIVE_PARENT
+            } else if self.descriptor_base != 0 && how == OpenHow::DirectoryNoFollow {
+                PRIVATE_PARENT
+            } else {
+                NATIVE_ROOT
+            };
+            Ok(Done::Fd(self.fd(local)))
         }
     }
     fn rename_file(&mut self, from: &[u8], to: &[u8]) -> Result<Done, Error> {
@@ -584,12 +629,12 @@ impl Frame {
         Ok(Done::Nothing)
     }
     fn lock_directory(&mut self, fd: Fd) -> Result<Done, Error> {
-        assert_eq!(fd, DIRECTORY);
+        assert_eq!(fd, self.fd(DIRECTORY));
         self.locks += 1;
-        if self.busy {
+        if self.busy || self.locked.is_some() {
             Err(Error::Busy)
         } else {
-            self.locked = Some(());
+            self.locked = Some(fd);
             Ok(Done::Nothing)
         }
     }
@@ -620,7 +665,7 @@ impl Frame {
             }
             Op::Stat { fd } => Ok(self.stat(*fd)),
             Op::Read { fd, buf, at } => {
-                if *fd == Fd::new(25) {
+                if *fd == self.fd(PARTY) {
                     self.party_reads += 1;
                 }
                 if *fd == LINK_FILE {
@@ -655,7 +700,7 @@ impl Frame {
                 self.first_connect = self.first_connect.or(Some(*addr));
                 self.connect()
             }
-            Op::Close { fd } if *fd == DIRECTORY && self.locked.is_some() => {
+            Op::Close { fd } if self.locked == Some(*fd) => {
                 self.locked = None;
                 self.released_after = Some(self.store_count());
                 Ok(Done::Nothing)
@@ -724,14 +769,14 @@ impl Frame {
                 } else {
                     Err(Error::Cancelled)
                 };
-            self.host.completions().push(Complete { op, kind, result });
+            self.ready.push(Complete { op, kind, result });
             return Ok(Done::Nothing);
         }
         if self.signal.as_ref().is_none_or(|signal| signal.op != target) {
             return Err(Error::TooLate);
         }
         let Submit { op, kind } = self.signal.take().expect("signal stays in flight");
-        self.host.completions().push(Complete { op, kind, result: Err(Error::Cancelled) });
+        self.ready.push(Complete { op, kind, result: Err(Error::Cancelled) });
         Ok(Done::Nothing)
     }
 }
@@ -800,7 +845,7 @@ impl Frame {
                 } else {
                     w::SignInAnswer::SignedIn(w::SignedIn {
                         token: self.keep_link.is_none().then(|| skein_lib::Secret::new(TOKEN_BYTES.into())),
-                        party: 7,
+                        party: self.me_party.unwrap_or(7),
                         expires: u64::MAX,
                     })
                 };
@@ -874,7 +919,7 @@ impl Frame {
                     } else if self.chat.is_some() {
                         self.deliver_chat_run(open.watch, &subject);
                     } else {
-                        self.deliver_task(false);
+                        self.deliver_task(self.task_changed);
                     }
                 }
             }
@@ -884,6 +929,8 @@ impl Frame {
                 if let Some(answer) = &self.act_retry {
                     let body = encode!(answer);
                     self.reply(fd, &body);
+                } else if self.replay.is_some() {
+                    self.replay_reply(fd, &body);
                 } else if self.service_mode {
                     self.service_reply(fd, &body);
                 } else {
@@ -923,12 +970,18 @@ impl Frame {
         }
     }
     fn deliver_me(&mut self) {
-        let me = match self.offers {
+        let mut me = match self.offers {
             Some(recovery::Offers::Chat) => recovery::chat_me(),
             Some(recovery::Offers::Projects(count)) => recovery::project_me(count),
             None if self.move_mode => recovery::chat_me(),
             None => jig_client_test_records::frame_record(),
         };
+        if let Some(retention) = self.me_retention {
+            me.retention = retention;
+        }
+        if let Some(party) = self.me_party {
+            me.party.number = party;
+        }
         if let Some(hello) = self.opening.take() {
             let event = jig_client_test_records::opened_with_layouts(
                 hello,

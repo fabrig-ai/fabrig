@@ -1093,7 +1093,14 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 Some(block) => bytes(block),
                 None => 0,
             };
-            total.checked_add(row.relay.held_bytes()?)?.checked_add(goal_left)?.checked_add(goal_asked)
+            let acceptance = skein_lib::len_u64(row.closer.acceptance.set.len())
+                .checked_add(skein_lib::len_u64(row.closer.acceptance.left.len()))?
+                .checked_mul(4)?;
+            total
+                .checked_add(row.relay.held_bytes()?)?
+                .checked_add(goal_left)?
+                .checked_add(goal_asked)?
+                .checked_add(acceptance)
         }
         Stored::Change(row) => skein_lib::len_u64(row.signed.len())
             .checked_add(match &row.source {

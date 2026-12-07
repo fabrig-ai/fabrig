@@ -2797,6 +2797,7 @@ fn the_setting_wire_carries_file_combine_beside_an_empty_value() {
                 main: forge::LandingCombine::Squash,
                 other: forge::LandingCombine::Merge,
             })),
+            stock: None,
         },
         &[],
         &w::CEILINGS,
@@ -2833,6 +2834,7 @@ fn the_setting_wire_carries_the_home_areas_in_file_order() {
                 names: Box::new(names.clone()),
             })),
             combine_from: None,
+            stock: None,
         },
         &[],
         &w::CEILINGS,
@@ -2858,6 +2860,7 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
         root::ForgeReadAnswer::Setting {
             areas_from: None,
             combine_from: None,
+            stock: None,
             files: Box::default(),
             value: Some(Box::new(value.clone())),
             revision: Some(4),
@@ -2876,6 +2879,7 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
             root::ForgeReadAnswer::Setting {
                 areas_from: None,
                 combine_from: None,
+                stock: None,
                 files: Box::default(),
                 value: None,
                 revision,
@@ -3604,7 +3608,66 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         own_ways: false,
         written_default: None,
         classes: None,
+        stock: None,
     }
+}
+
+#[test]
+fn stock_notices_and_start_refusals_keep_their_faults_on_the_wire() {
+    const PROJECT: u32 = 7;
+    const SINCE: u64 = 10_000_000_123;
+    const COMMIT: [u8; 32] = [0xab; 32];
+    const HEX: &[u8] = b"abababababababababababababababababababababababababababababababab";
+    const METHOD_FAULT: &[u8] = b".temper/ways.toml:1: unknown way";
+    const CI_FAULT: &[u8] = b".temper/ci.toml:5: gates: passes forge.gates";
+    let notice = forge::DotTemperRefusal { commit: Some(COMMIT), observed: 0, words: METHOD_FAULT.into() };
+    let (path, _) = ways_path();
+    let mut panel = ways_document(&path);
+    panel.stock = Some(notice.clone());
+    panel.files = Box::new([ways::RepositoryFile {
+        forge: 1,
+        repository: 2,
+        name: b"org/repo".as_slice().into(),
+        stored: ways::FileState::Held(forge::ChecksRevision { number: 2, commit: COMMIT }),
+        taken: None,
+        refused: None,
+        not_taken: Some(forge::DotTemperRefusal { commit: Some(COMMIT), observed: 2, words: CI_FAULT.into() }),
+    }]);
+    let setting = root::ForgeReadAnswer::Setting {
+        value: None,
+        revision: None,
+        files: panel.files.clone(),
+        areas_from: None,
+        combine_from: None,
+        stock: Some(Box::new(notice)),
+    };
+    let bytes = family::ways_panel(panel, &w::CEILINGS).expect("encode ways panel");
+    let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).expect("decode ways panel");
+    let bytes = family::forge_read(setting, &[], &w::CEILINGS).expect("encode setting answer");
+    let setting = wire::decode_setting_answer(&bytes, &w::CEILINGS).expect("decode setting answer");
+    assert_eq!(panel.stock, Some(w::FileRefusal { commit: Some(HEX.into()), words: METHOD_FAULT.into() }));
+    assert_eq!(panel.stock, setting.stock);
+    assert_eq!(panel.files, setting.files);
+    let [file] = panel.files.as_slice() else { panic!("one repository file") };
+    assert_eq!(file.not_taken, Some(w::FileRefusal { commit: Some(HEX.into()), words: CI_FAULT.into() }));
+
+    let document = root::Approvals {
+        rows: Box::default(),
+        more: 0,
+        follows: Box::default(),
+        stock: Box::new([root::StockNeed {
+            project: PROJECT,
+            commit: COMMIT,
+            words: METHOD_FAULT.into(),
+            since: skein_lib::Wall::from_nanos(SINCE),
+        }]),
+    };
+    let bytes = family::approvals(document, &fixtures::forge_table(&[]), &w::CEILINGS).expect("encode approvals");
+    let approvals = wire::decode_approvals(&bytes, &w::CEILINGS).expect("decode approvals");
+    assert_eq!(
+        approvals.stock.as_slice(),
+        &[w::StockNeed { project: PROJECT, commit: HEX.into(), words: METHOD_FAULT.into(), since: SINCE }]
+    );
 }
 
 #[test]
@@ -4229,6 +4292,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         own_ways: true,
         written_default: Some(ways::WrittenDefault { key: Some(repeated(b'k', w::CEILINGS.written_default_key_some)) }),
         classes: Some(temper_protocol_reaches::largest()),
+        stock: None,
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
@@ -4363,6 +4427,7 @@ fn worst_ways_files() -> Box<[ways::RepositoryFile]> {
                     observed: 2,
                     words: repeated(b'w', w::CEILINGS.file_refusal_words),
                 }),
+                not_taken: None,
             })
             .unwrap();
     }
@@ -4914,7 +4979,7 @@ fn approvals_encode_each_row_with_its_kind_and_files_address() {
         .unwrap();
     }
     let rows = rows.into_boxed();
-    let document = root::Approvals { rows, more: 6, follows: Box::new([]) };
+    let document = root::Approvals { rows, more: 6, follows: Box::new([]), stock: Box::new([]) };
     let bytes = family::approvals(document.clone(), &forges, &w::CEILINGS).unwrap();
     let decoded = wire::decode_approvals(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(decoded.more, 6);

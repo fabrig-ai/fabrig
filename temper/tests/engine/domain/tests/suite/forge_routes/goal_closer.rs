@@ -233,6 +233,55 @@ pub(super) fn start_goal_in(world: &mut World, key: u8, branch: bool, words: &[u
     (goal, branch)
 }
 
+pub(super) fn goal_world_with_findings(close: bool) -> (World, engine::Assignment, Box<[u8]>) {
+    goal_world_with_finding_tier(close, None)
+}
+
+pub(super) fn goal_world_with_finding_tier(
+    close: bool,
+    tier: Option<temper_engine_domain_world::tier_runs::Tier>,
+) -> (World, engine::Assignment, Box<[u8]>) {
+    finding_world(close, tier, false, method_with_findings)
+}
+
+pub(super) fn goal_world_with_checked_findings() -> (World, engine::Assignment, Box<[u8]>) {
+    finding_world(false, None, true, |world| {
+        let mut world = method_with_findings(world);
+        super::goal_landing::project_plan(&mut world);
+        world
+    })
+}
+
+fn finding_world(
+    close: bool,
+    tier: Option<temper_engine_domain_world::tier_runs::Tier>,
+    silent_ci: bool,
+    method: fn(World) -> World,
+) -> (World, engine::Assignment, Box<[u8]>) {
+    let mut world = prepared_world_with_method(
+        CloseKind::fixture(close),
+        tier,
+        silent_ci,
+        true,
+        STEPS,
+        None,
+        false,
+        None,
+        1,
+        method,
+    );
+    let (goal, branch) = start_goal_in(&mut world, 92, true, GOAL_WORDS);
+    (world, goal, branch)
+}
+
+fn method_with_findings(mut world: World) -> World {
+    // The routed finding still adds a required Holdings section.
+    world.env.limits.brief.sections += 1;
+    world.env.limits.people.requests = 16;
+    let client = world.env.limits.forge.client;
+    goal_branch::method(world.with_forge_client(client))
+}
+
 pub(super) fn goal_world_for_words(
     words: &[u8],
     tier: temper_engine_domain_world::tier_runs::Tier,
@@ -775,15 +824,11 @@ pub(super) fn wait_held(world: &mut World, task: u64, goal: u64) {
     )
 }
 
-#[test]
-fn a_closers_failed_close_change_holds_it_and_its_release_retries() {
-    let (mut world, goal, branch) = goal_world(true, true);
-    world.pace_forge_resume_on_tick();
-    let closer = make_closer(&mut world, &goal, 93);
+pub(super) fn refuse_close(world: &mut World) -> u64 {
     let mut close = None;
     for _ in 0..=world.env.limits.tasks.retries.permanent.retries {
-        let job = close_job(&mut world);
-        let tasks::Party::Task(task) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
+        let job = close_job(world);
+        let tasks::Party::Task(task) = live_task(world, job.run.raw()).requester else { panic!("close change") };
         close = Some(task);
         let event = world.protocol.answer_job(
             CHANNEL,
@@ -797,7 +842,15 @@ fn a_closers_failed_close_change_holds_it_and_its_release_retries() {
         );
         world.send(event);
     }
-    let close = close.expect("close attempted");
+    close.expect("close attempted")
+}
+
+#[test]
+fn a_closers_failed_close_change_holds_it_and_its_release_retries() {
+    let (mut world, goal, branch) = goal_world(true, true);
+    world.pace_forge_resume_on_tick();
+    let closer = make_closer(&mut world, &goal, 93);
+    let close = refuse_close(&mut world);
     wait_held(&mut world, close, goal.task);
     assert!(matches!(
         row(&world, close).change.state,

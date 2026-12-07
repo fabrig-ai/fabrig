@@ -1040,6 +1040,7 @@ fn world_in_layout(
                                 files: List::with_capacity(0),
                                 revision: None,
                                 value: None,
+                                stock: None,
                             };
                             family_page(&mut root, read, wire::setting_answer(&value), &mut out);
                         }

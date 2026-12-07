@@ -63,7 +63,7 @@ pub struct OfferResolution<'a> {
 
 impl OfferResolution<'_> {
     fn catalog(&self) -> Result<Catalog<'_>, Refusal> {
-        offers::catalog(self.forge.home(self.project), self.forge.temper_revision(self.project))
+        offers::catalog(self.forge.home(self.project), self.forge.temper_in_force(self.project))
     }
 
     fn resolve(&self, selection: &Selection<'_>, values: &WorkValues) -> Result<Resolved, Refusal> {

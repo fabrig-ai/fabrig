@@ -16,6 +16,7 @@ pub mod how;
 pub mod inbox;
 pub mod model_check;
 pub mod settings;
+pub mod stock_need;
 pub mod team;
 pub mod terminal;
 pub mod too_large;

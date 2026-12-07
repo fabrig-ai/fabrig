@@ -372,7 +372,7 @@ fn no_forge_account(mode: forge_top::Mode, files: &[(&[u8], &[u8])]) -> World {
     restore_adoption(world)
 }
 
-fn sign_off_wait(world: &mut World, task: u64) -> reads::WaitRow {
+pub(super) fn sign_off_wait(world: &mut World, task: u64) -> reads::WaitRow {
     let query = reads::WaitQuery { project: PROJECT, kind: Some(WaitKind::SignOff), party: None, due: None };
     let answer = world.party_read(reads::Read::Waits { query, after: None });
     let reads::Answer::Waits(page) = answer else {

@@ -343,6 +343,9 @@
     "Deferred finding P/N until UNTIL: WHY.", UNTIL `the answer to
     question Q` or `task T ends`, and `Unix-epoch ns TIME` for a
     deferral an earlier build admitted (`../finding-holdings.md`, 6);
+  - `{"act": "return", "number", "why"}`, `why` as `hand` takes it, by
+    the task the finding is routed to: "Returned finding P/N; it is
+    HOLDER's." (`../finding-acceptance.md`, 4);
   - `{"act": "list", "state", "mine"}`, both optional: the project's
     areas, a line each, `NAME (OWNER, HOLDER): WORDS`, its triager's
     line, then its findings newest first, a line each, `P/N STATE KIND
@@ -354,7 +357,8 @@
     (`../finding-holdings.md`, 9).
 
   `HOLDER` is `task N`, `party N` or `role N`, by `../areas.md`, section
-  4. Its refusals are `../areas.md`, section 7's words, and
+  4. Its refusals are `../areas.md`, section 7's words, `return`'s
+  `../finding-acceptance.md`, 4's, and
   `repair`'s and `blame`'s `../red-repairs.md`, 4.2's and section 3's,
   and `escalate`'s `../escalations.md`, section 2's, marked an error,
   and the run goes on. The writes are named and decided once, as
@@ -362,8 +366,9 @@
   in a red finding's outlook (`../red-findings.md`, section 4, *Read by
   its holder*). `repair` and `blame` came with the host tools'
   contract's next version, and `escalate` and `answered` with the one
-  after, and `defer` with the next one again; a `finding` call of a
-  version before is handed on unchanged.
+  after, `defer` with the next one again, and `return` with a version
+  of its own; a `finding` call of a version before is handed on
+  unchanged.
 
 - **`red`,** of the delegate family, declared where `finding` is, so
   that a goal's coordinator records the failures its branch carries

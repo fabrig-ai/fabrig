@@ -549,6 +549,9 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::CopySettingsRevision(number));
             }
             store::Write::Erase(key) => {
+                if let core::Key::People(people::Key::Roles(project)) = &key {
+                    ways::roles_changed(domain, *project);
+                }
                 if let core::Key::People(people::Key::Person(_) | people::Key::Roles(_)) = &key {
                     refresh_signers(domain);
                 }
@@ -647,10 +650,13 @@ fn engine_output(
         }
         core::Request::Held(Peer::Store(load)) => {
             if load == store::Out::Switch {
+                // The core's restored settings are in. Link the forge and judge its
+                // kept trees before backfilling any project charter set.
                 forge_route::restore_links(domain, env, decision);
-                if domain.start_stop.is_some() {
-                    return None;
+                if domain.start_stop.is_none() {
+                    forge_route::project_charters::begin_restore(domain, env, decision);
                 }
+                return None;
             }
             if let store::Out::Load { range: store::Range::Start { ranges, after }, .. } = &load {
                 domain.start_page = domain.start_walk.waiting(ranges, after.as_ref());
@@ -668,6 +674,7 @@ fn advance_ready(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision
             || playground::advance(domain, env, decision))
 }
 
+#[expect(clippy::too_many_lines, reason = "the work queue is dispatched in one exhaustive match")]
 pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     loop {
         if domain.start_stop().is_some() {
@@ -729,6 +736,9 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 forge_route::outputs(domain, env, decision, &mut out);
             }
             Work::RecordFindingDecision(row) => findings::record_decision(domain, env, decision, row),
+            Work::RecheckAcceptance { task, project, revision } => {
+                forge_route::recheck_acceptance(domain, env, decision, task, project, revision);
+            }
             Work::RepairFindings { writes, answered } => {
                 // The repair make already confirmed the goal's live write.
                 if let Some(task) = answered {

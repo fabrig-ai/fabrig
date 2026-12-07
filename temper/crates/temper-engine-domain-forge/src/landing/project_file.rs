@@ -6,7 +6,7 @@ use temper_protocol_temper_dir::{
     FileRule, LANDING_TOML, LandingFile, Verdict, landing_file_checks, read_landing_file,
 };
 
-use crate::{Domain, RepositoryGates, Request, settings};
+use crate::{Domain, InForce, RepositoryGates, Request, settings};
 
 pub(super) fn at_start(
     d: &Domain,
@@ -14,12 +14,18 @@ pub(super) fn at_start(
     gates: &[RepositoryGates],
     out: &mut Queue<Request>,
 ) -> Option<((u64, api::Commit), LandingFile)> {
-    let revision = d.home_landing_revision(project)?;
+    let (revision, taken) = match d.temper_in_force(project) {
+        InForce::Revision(revision) => (revision, true),
+        // A file refused on its own still gets the start warning, but cannot supply landing.
+        InForce::Stock(_) => (d.temper_revision(project)?, false),
+        InForce::Unread => return None,
+    };
     let home = d.repository(revision.home)?;
     let commit = revision.commit?;
     let body = revision.landing_file()?;
     match checked(d, project, body, gates) {
-        Ok(file) => Some(((revision.number, commit), file)),
+        Ok(file) if taken => Some(((revision.number, commit), file)),
+        Ok(_) => None,
         Err(fault) => {
             super::startup_file_warning(home, LANDING_TOML, commit, &fault, out);
             None

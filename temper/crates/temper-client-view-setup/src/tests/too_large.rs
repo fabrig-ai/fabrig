@@ -605,6 +605,7 @@ fn how_refused_catalogue_follows_and_budgets_leave_each_other_intact() {
         written_default: Some(w::WrittenDefault { key: None }),
         classes: None,
         may_change: false,
+        stock: None,
     });
     let follows = wire::follows_panel(&follows());
     s.family(ways_watch, catalogue.clone());

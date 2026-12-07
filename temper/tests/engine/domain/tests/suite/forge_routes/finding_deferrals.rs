@@ -2,7 +2,10 @@
 use super::*;
 use forge_top::findings::{FindingHeard, FindingHolding, HoldingState};
 use skein_lib::Wall;
-use temper_engine_domain_world::starting::{HELD_MAIN_GOAL, REPORT_GOAL};
+use temper_engine_domain_world::{
+    starting::{HELD_MAIN_GOAL, REPORT_GOAL},
+    tier_runs,
+};
 
 const CHANNEL: Token = Token::new(7);
 const PROJECT: u32 = 2;
@@ -12,7 +15,7 @@ const HORIZON: Duration = Duration::from_secs(6 * 60 * 60);
 const MESSAGE_FINDING: u8 = 174;
 const MESSAGE_WHY: &str = "grouping with 2/162";
 const GOAL_FINDING: u8 = 1;
-const ROUTED_GENERATION: u64 = 2; // The triager's holding is the first generation.
+const FIRST_GENERATION: u64 = 1; // The triager held the finding before the route.
 const LANDED_PATH: &[u8] = b"fix.txt";
 const LANDED_CONTENT: &[u8] = b"Correction for the routed finding";
 
@@ -210,9 +213,11 @@ fn finding_deferral_refusals_leave_both_halves_unchanged() {
     route(&mut world, &triager, 2, forge_top::Triage::Backlog);
     let kept = finding_holding(&world, 1).clone();
     let sent = jig_holding(&world, triager.task).clone();
-    let input = format!(r#"{{"at":{}}}"#, later(&world, Duration::from_secs(7 * 60 * 60)).as_nanos());
+    // Only kept contracts can send a time to admission.
+    let at = later(&world, Duration::from_secs(7 * 60 * 60)).as_nanos();
+    let timed = format!(r#"{{"act":"defer","number":1,"until":{{"at":{at}}},"why":"{WHY}"}}"#);
     assert_reply(
-        defer(&mut world, &triager, 1, &input, 1),
+        super::question_deferrals::host_write_for_contract(&mut world, &triager, b"finding", timed, 1, 28),
         true,
         "Refused: until at: a deferral waits for an answer or a task's end, never a time",
     );
@@ -221,6 +226,7 @@ fn finding_deferral_refusals_leave_both_halves_unchanged() {
         true,
         "Refused: until task 9999: 9999 is not part of this task's work",
     );
+    let input = format!(r#"{{"task":{}}}"#, goal.task);
     assert_reply(
         defer(&mut world, &goal, 1, &input, 1),
         true,
@@ -236,46 +242,141 @@ fn finding_deferral_refusals_leave_both_halves_unchanged() {
 }
 
 #[test]
-fn a_goal_can_defer_the_finding_routed_to_it() {
-    let (mut world, triager) = red_findings::project_two_triager_with_goal(REPORT_GOAL);
-    let goal = defer_routed_finding(&mut world, &triager);
+fn a_route_wakes_the_goal_without_giving_it_a_holding() {
+    let (mut world, triager, goal) = routed_finding(REPORT_GOAL);
+    let number = u32::from(GOAL_FINDING);
+    let holding = finding_holding(&world, number);
+    assert_eq!(
+        (holding.holder, holding.generation, &holding.state, holding.due),
+        (None, FIRST_GENERATION, &HoldingState::Settled, None)
+    );
     assert_eq!(live_task(&world, triager.task).connector_holdings(), []);
-    assert_admitted(&world, &goal, ROUTED_GENERATION, tasks::DeferUntil::Task { task: goal.task }, None);
+    assert_eq!(live_task(&world, goal.task).connector_holdings(), []);
+
+    park(&mut world, &goal);
+    let goal = next_run(&mut world, &goal);
+    assert!(goal.messages.iter().any(|message| message.words.starts_with(b"Finding 2/1 for you: Broken test\n")));
+    assert!(!goal.messages.iter().any(|message| message.kind == tasks::MessageKind::Holding));
+    assert!(
+        goal.sections.iter().all(|section| section.kind != engine::BriefKind::Core(jig_domain_brief::Core::Holdings))
+    );
+
+    let show = world.scripted_call(&goal, 62, engine::Tool::Finding(engine::FindingCall::Show { number }));
+    let list = world.scripted_call(
+        &goal,
+        63,
+        engine::Tool::Finding(engine::FindingCall::List { state: Some(forge_top::FindingState::Routed), mine: false }),
+    );
+    let show = temper_engine_smith::answer(&show);
+    let list = temper_engine_smith::answer(&list);
+    assert!(!show.error() && !list.error());
+    let show = str::from_utf8(show.text()).expect("finding show words");
+    let list = str::from_utf8(list.text()).expect("finding list words");
+    assert!(show.contains("2/1 routed qa"), "{show}");
+    assert!(!show.contains("\nholding:"), "{show}");
+    assert!(list.contains(&format!("2/1 routed qa high - task {} -: Broken test", triager.task)), "{list}");
+
     world.close();
 }
 
 #[test]
-fn a_goal_lands_while_its_routed_finding_waits_for_its_end() {
-    let (mut world, triager) = red_findings::project_two_triager_with_goal(HELD_MAIN_GOAL);
-    let goal = defer_routed_finding(&mut world, &triager);
+fn a_goal_cannot_defer_the_finding_routed_to_it() {
+    let (mut world, triager, goal) = routed_finding(REPORT_GOAL);
+    assert_reply(
+        defer(&mut world, &goal, u32::from(GOAL_FINDING), &format!(r#"{{"task":{}}}"#, goal.task), 1),
+        true,
+        "finding 2/1 is held by no task",
+    );
+    assert_eq!(live_task(&world, triager.task).connector_holdings(), []);
+    assert_eq!(live_task(&world, goal.task).connector_holdings(), []);
+    world.close();
+}
+
+#[test]
+fn an_unclaimed_finding_goes_back_when_its_goal_finishes() {
+    let (mut world, triager, goal) = routed_finding(REPORT_GOAL);
+    world.scripted_read_inbox(&goal);
+    goal_landing::finish_goal(&mut world, &goal);
+
+    assert_returned(&world, triager.task, &format!("routed after goal {}'s landing", goal.task));
+    world.close();
+}
+
+#[test]
+fn a_failed_goal_returns_its_finding_to_the_triager() {
+    let (mut world, triager, goal) = routed_finding(REPORT_GOAL);
+    world.scripted_read_inbox(&goal);
+    goal_landing::finish_run(&mut world, &goal, tasks::TaskResult::Failure { reason: b"No result".as_slice().into() });
+    tier_runs::until(&mut world, tier_runs::LANDING_TICKS, "goal failed", |world| {
+        goal_landing::ended(world, goal.task)
+            .is_some_and(|row| matches!(row.phase, tasks::Phase::Ended(tasks::Ending::Failed { .. })))
+    });
+    world.until(Until::Ready);
+
+    assert_returned(&world, triager.task, &format!("task {} failed", goal.task));
+    world.close();
+}
+
+fn assert_returned(world: &World, triager: u64, why: &str) {
+    let row = finding_row(world, u32::from(GOAL_FINDING));
+    assert_eq!(
+        (row.state, row.goal, row.hander, row.why.as_deref()),
+        (forge_top::FindingState::New, None, None, Some(why.as_bytes()))
+    );
+    let holding = row.holding.as_ref().expect("a holding starts at the owner");
+    let generation = FIRST_GENERATION + 1;
+    assert_eq!(
+        (holding.holder, holding.generation, &holding.state),
+        (Some(triager), generation, &HoldingState::Delivered)
+    );
+    assert_eq!(jig_holding(world, triager).generation, generation);
+    let back = format!("Back: {why}");
+    let news = red_findings::news(world, triager);
+    assert!(
+        news.iter().any(|message| message.words.split(|&byte| byte == b'\n').nth(2) == Some(back.as_bytes())),
+        "{news:?}"
+    );
+}
+
+fn routed_finding(files: &'static [(&'static [u8], &'static [u8])]) -> (World, engine::Assignment, engine::Assignment) {
+    let (mut world, triager) = red_findings::project_two_triager_with_goal(files);
+    file(&mut world, GOAL_FINDING);
+    let goal = goal(&mut world);
+    route(&mut world, &triager, u32::from(GOAL_FINDING), forge_top::Triage::Route(goal.task));
+    (world, triager, goal)
+}
+
+#[test]
+fn a_goal_lands_after_a_person_releases_its_routed_finding_check() {
+    let (mut world, triager, goal) = routed_finding(HELD_MAIN_GOAL);
     let branch = goal.workspace.repositories[0].push.as_deref().expect("writable goal branch");
     let head = world.run_push_edit(&goal, branch, LANDED_PATH, LANDED_CONTENT, 1);
     goal_landing::status(&mut world, head, raw::Check::Passed);
     // A real turn takes the route's news so it cannot ask for another run before the closer.
     world.scripted_read_inbox(&goal);
-    goal_landing::finish_goal(&mut world, &goal);
+    let closer = goal_closer::make_closer(&mut world, &goal, 65);
+    goal_closer::wait_held(&mut world, closer, goal.task);
+    let revision = live_task(&world, closer).revisions.hold;
+    let released = super::milestones::ask(
+        &mut world,
+        66,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Release { task: closer, revision, again: None },
+        ),
+    );
+    assert!(matches!(released, jig_domain_people::Outcome::Released { .. }), "{released:?}");
+    goal_landing::wait_finished_goal(&mut world, goal.task);
 
     let main = goal_branch::branch_tip(&mut world, b"main");
     assert_eq!(
         world.fake.object(main).expect("landed tree").tree.get(LANDED_PATH).map(Box::as_ref),
         Some(LANDED_CONTENT)
     );
-    let holding = finding_holding(&world, u32::from(GOAL_FINDING));
-    assert_eq!(
-        (holding.holder, holding.generation, &holding.state, holding.due),
-        (None, ROUTED_GENERATION, &HoldingState::Settled, None)
-    );
+    assert_returned(&world, triager.task, &format!("goal {} landed without it", goal.task));
     let ended = goal_landing::ended(&world, goal.task).expect("goal ended through its closer");
     assert_eq!(ended.connector_holdings(), []);
     world.close();
-}
-
-fn defer_routed_finding(world: &mut World, triager: &engine::Assignment) -> engine::Assignment {
-    file(world, GOAL_FINDING);
-    let goal = goal(world);
-    route(world, triager, u32::from(GOAL_FINDING), forge_top::Triage::Route(goal.task));
-    defer_task(world, &goal, goal.task, 1);
-    goal
 }
 
 fn file(world: &mut World, number: u8) {
@@ -318,18 +419,17 @@ fn route(world: &mut World, run: &engine::Assignment, number: u32, act: forge_to
 }
 
 fn offered(world: &mut World, before: &engine::Assignment) -> engine::Assignment {
-    let newer = |run: &engine::Assignment| run.task == before.task && run.attempt > before.attempt;
-    for _ in 0..temper_engine_domain_world::tier_runs::LANDING_TICKS {
-        world.tick();
-        if world.assigned.iter().any(newer) {
-            break;
-        }
-    }
-    let run = world.assigned.iter().rev().find(|run| newer(run)).unwrap_or_else(|| {
-        panic!("the holding offer wakes task {}: {:?}", before.task, live_task(world, before.task).phase)
-    });
+    let run = next_run(world, before);
     assert!(run.messages.iter().any(|word| word.kind == tasks::MessageKind::Holding), "{:?}", run.messages);
-    run.clone()
+    run
+}
+
+fn next_run(world: &mut World, before: &engine::Assignment) -> engine::Assignment {
+    let newer = |run: &engine::Assignment| run.task == before.task && run.attempt > before.attempt;
+    tier_runs::until(world, tier_runs::LANDING_TICKS, "finding wakes the task", |world| {
+        world.assigned.iter().any(newer)
+    });
+    world.assigned.iter().rev().find(|run| newer(run)).expect("the next assignment").clone()
 }
 
 fn finish_turn(world: &mut World, run: &engine::Assignment, take_entries: bool) {
@@ -394,13 +494,17 @@ fn assert_reply((error, text): (bool, Box<[u8]>), refused: bool, words: &str) {
 }
 
 fn finding_holding(world: &World, number: u32) -> &FindingHolding {
+    finding_row(world, number).holding.as_ref().expect("kept finding holding")
+}
+
+fn finding_row(world: &World, number: u32) -> &forge_top::Finding {
     let Some(Record::Forge { row }) =
         world.store.rows.get(&Key::Forge(forge_top::Key::Finding { project: PROJECT, number }))
     else {
         panic!("committed finding 2/{number}");
     };
     let forge_top::Stored::Finding(row) = row.as_ref() else { panic!("finding row") };
-    row.holding.as_ref().expect("kept finding holding")
+    row
 }
 
 fn jig_holding(world: &World, task: u64) -> &tasks::ConnectorHolding {

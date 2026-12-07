@@ -49,6 +49,32 @@ pub fn adopt_to_record(value: &crate::forge::Adoption) -> Result<temper_client_p
 }
 
 #[must_use]
+pub fn adopt_to_domain(record: temper_client_protocol_wire::v1::Adopt) -> crate::forge::Adoption {
+    let temper_client_protocol_wire::v1::Adopt { project: field_000000, home: field_000001, forge: field_000002, owner: field_000003, name: field_000004, prefix: field_000005, role: field_000006, landing: field_000007, ci: field_000008, checks: field_000009 } = record;
+    crate::forge::Adoption {
+        project: field_000000,
+        home: field_000001,
+        forge: field_000002,
+        owner: field_000003,
+        name: field_000004,
+        prefix: field_000005,
+        role: role_to_domain(field_000006),
+        landing: field_000007,
+        ci: field_000008,
+        checks: {
+            let source = field_000009;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
 pub fn trial_step_to_domain(record: temper_client_protocol_wire::v1::TrialStep) -> crate::forge::trials::Step {
     match record {
         temper_client_protocol_wire::v1::TrialStep::Starts => crate::forge::trials::Step::Starts,

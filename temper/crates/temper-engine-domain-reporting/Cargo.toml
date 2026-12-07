@@ -29,6 +29,7 @@ temper-engine-domain-translate.workspace = true
 jig-domain-people.workspace = true
 jig-domain-tasks.workspace = true
 jig-test-profile.workspace = true
+skein-forge-client.workspace = true
 temper-engine-step-kit.workspace = true
 temper-limits-fixtures.workspace = true
 

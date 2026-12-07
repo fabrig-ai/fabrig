@@ -97,6 +97,9 @@ pub(crate) fn landed(
             }
         }
     }
+    if let Some(goal) = d.goal_branch_holder(&crate::branch_name(change.repository, destination)) {
+        super::acceptance::landing(d, project, goal, out);
+    }
 }
 
 #[expect(clippy::manual_find, reason = "step code seeks a matching claim without closures")]
@@ -150,6 +153,7 @@ pub(crate) fn send_back(
 ) {
     returned(&mut finding, why);
     // Later members of this turn must see the new claim count before the root assigns the holding.
+    super::acceptance::finding_write(d, finding.project, finding.number, Some(&finding), out);
     d.keep_finding_row(limits, finding.clone());
     out.push(Request::ReturnFinding(finding));
 }
@@ -160,6 +164,7 @@ impl Domain {
         let trials = row.trials.take();
         returned(&mut row, why);
         row.trials = trials;
+        super::acceptance::finding_write(self, row.project, row.number, Some(&row), out);
         self.keep_finding_row(limits, row.clone());
         out.push(Request::ReturnFinding(row));
     }

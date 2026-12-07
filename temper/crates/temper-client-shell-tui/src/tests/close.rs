@@ -1,6 +1,7 @@
 //! Closing a chat through the shipped host (temper/docs/design/client/tui/pages/chat.md, 1; launchpad.md, 7).
 use super::*;
 use temper_client_tui::Notice;
+use temper_client_view::shared::NeedTarget;
 
 #[path = "close/copy.rs"]
 mod copy;
@@ -726,7 +727,7 @@ fn delete_and_backspace_do_nothing_on_non_chat_rows() {
     let mut need = waiting_at(false);
     let object = shared_question(&need);
     give(&mut need, Event::Tab { tab: Tab::Needs });
-    ignores_deletion(&mut need, Row::Need { object });
+    ignores_deletion(&mut need, Row::Need { target: NeedTarget::Object(object) });
     let mut team = talk::roles_host();
     give(&mut team, Event::Tab { tab: Tab::Team });
     ignores_deletion(&mut team, Row::Role { project: PROJECT, task: 7 });

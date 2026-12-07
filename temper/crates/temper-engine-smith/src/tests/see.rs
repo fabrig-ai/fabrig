@@ -789,6 +789,7 @@ fn ways_document() -> WaysDocument {
         own_ways: false,
         written_default: None,
         classes: None,
+        stock: None,
     }
 }
 

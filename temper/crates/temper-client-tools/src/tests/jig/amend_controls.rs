@@ -866,3 +866,19 @@ fn amend_tasks_needs_a_whole_authority_and_the_shown_revision() {
         Err(Usage::Kind { tool: 31, form: 0, argument: 13 })
     );
 }
+
+#[test]
+fn mcp_moved_amend_refusal_reads_the_current_task() {
+    let (mut root, call) = f::read_call_with_style(
+        &["task", "amend", "41", "--rev", "6", "--to-party", "1", "because"],
+        crate::root::CallStyle::Mcp,
+    );
+    root.serve(call, f::task_result(person()));
+    let answer = root.answer(call).expect("moved amendment refused");
+    assert!(
+        skein_lib::bytes::find(&answer.stderr, br#"read again: read {"tool":"task show","arguments":{"task":41}}"#)
+            .is_some(),
+        "{answer:?}"
+    );
+    super::assert_printed_calls(&answer.stderr, 1);
+}

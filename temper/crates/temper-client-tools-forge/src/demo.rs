@@ -1,11 +1,11 @@
 //! The playground's start and recovery read (temper/docs/design/client/ctl/areas-forges.md, 1).
 use crate::{
+    Limits,
     jig::{
         self,
         render::{self, Text},
         runner::{Called, Out},
     },
-    root::Limits,
 };
 use alloc::boxed::Box;
 use jig_client::{Client, Event, Handle, Key, Link, Outcome, Readout, contract as c};
@@ -244,9 +244,15 @@ pub(crate) fn answer(outcome: &Outcome, limits: &Limits) -> Option<StartAnswer> 
         | Outcome::Lost => None,
     }
 }
-pub(crate) fn unanswered(outcome: &Outcome, as_json: bool, kept: bool, limits: &Limits) -> jig::Printed {
+pub(crate) fn unanswered(
+    outcome: &Outcome,
+    as_json: bool,
+    kept: bool,
+    limits: &Limits,
+    shell: &dyn render::Parts,
+) -> jig::Printed {
     match outcome {
-        Outcome::Full { held, room_at } => render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at),
+        Outcome::Full { held, room_at } => render::answers_full(crate::DIAGNOSTIC_PREFIX, *held, *room_at),
         Outcome::Answered(_) | Outcome::Unknown => {
             render::failure(b"playground start answer decoding failed", as_json, 1)
         }
@@ -259,17 +265,10 @@ pub(crate) fn unanswered(outcome: &Outcome, as_json: bool, kept: bool, limits: &
                     file: jig::FileEnd::Keep,
                     status: 1,
                     stdout: Box::default(),
-                    stderr: render::outcome::kept(
-                        &operation,
-                        outcome,
-                        as_json,
-                        None,
-                        &limits.tools,
-                        crate::root::DIAGNOSTIC_PREFIX,
-                    ),
+                    stderr: render::outcome::kept(&operation, outcome, as_json, None, &limits.tools, shell),
                 };
             }
-            render::outcome::print(&operation, outcome, as_json, None, &limits.tools, crate::root::DIAGNOSTIC_PREFIX)
+            render::outcome::print(&operation, outcome, as_json, None, &limits.tools, shell)
         }
     }
 }

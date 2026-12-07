@@ -1,6 +1,7 @@
 //! The view's events (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
 use alloc::boxed::Box;
 use temper_client_domain::pages::terminal::Command;
+use temper_client_view_parts::shared::NeedTarget;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Event {
@@ -28,10 +29,10 @@ pub enum Event {
     Tab { tab: Tab },
     ClosedChats { shown: bool },
     Keys { shown: bool },
-    WalkFrom { object: jig_client::contract::ObjectKey },
+    WalkFrom { target: NeedTarget },
     Own { command: Own },
     Open { address: Box<[u8]> },
-    Walk { object: jig_client::contract::ObjectKey, step: WalkStep },
+    Walk { target: NeedTarget, step: WalkStep },
     EndWalk,
     Calls,
     ChangePreference { preference: Preference },
@@ -63,7 +64,7 @@ pub enum Row {
     Goal { task: u64 },
     EndedSummary { task: u64 },
     ShowMoreEnded { project: u32 },
-    Need { object: jig_client::contract::ObjectKey },
+    Need { target: NeedTarget },
     Role { project: u32, task: u64 },
     Preference { preference: Preference },
 }

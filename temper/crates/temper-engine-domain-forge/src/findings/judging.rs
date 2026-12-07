@@ -1,5 +1,6 @@
-//! Routed reds are judged at their goal's end (domain/red-repairs.md, 4.3, 5–6).
-use super::{Finding, FindingCleared, FindingRepair, FindingState, FindingWrite, RepairJudging};
+//! Routed findings at their goal's end (temper/docs/design/domain/finding-acceptance.md, 7;
+//! temper/docs/design/domain/red-repairs.md, 4.3, 5–6).
+use super::{Finding, FindingCleared, FindingKind, FindingRepair, FindingState, FindingWrite, RepairJudging};
 use crate::{Domain, Follows, Limits, LoggedVerdict, ReleaseEnding, Request, TierRow};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, List, Queue, Wall};
@@ -17,6 +18,14 @@ impl Domain {
     ) {
         let mut rows = List::uncapped();
         for (_, finding) in self.findings(project) {
+            if finding.kind != FindingKind::Red
+                && finding.state == FindingState::Routed
+                && finding.goal == Some(goal)
+                && (ending != ReleaseEnding::Done || finding.claim.is_none())
+            {
+                return_routed(finding.clone(), goal, ending, out);
+                continue;
+            }
             let routed = routed_to(finding, goal, ending);
             let capped = match &finding.repair {
                 Some(repair) => repair.goal == goal && repair.until.is_some(),
@@ -197,11 +206,25 @@ fn assess(d: &mut Domain, env: &Env<Limits>, mut finding: Finding, row: Option<&
     }
 }
 fn back(mut finding: Finding, why: Box<[u8]>, out: &mut Queue<Request>) {
+    finding.repair.as_mut().expect("judging repair").judging = None;
+    return_finding(finding, why, out);
+}
+
+fn return_routed(finding: Finding, goal: u64, ending: ReleaseEnding, out: &mut Queue<Request>) {
+    let goal = Decimal::of(goal);
+    let why = match ending {
+        ReleaseEnding::Done => joined(&[b"routed after goal ", goal.as_bytes(), b"'s landing"]),
+        ReleaseEnding::Cancelled => joined(&[b"task ", goal.as_bytes(), b" was cancelled"]),
+        ReleaseEnding::Failed => joined(&[b"task ", goal.as_bytes(), b" failed"]),
+    };
+    return_finding(finding, why, out);
+}
+
+fn return_finding(mut finding: Finding, why: Box<[u8]>, out: &mut Queue<Request>) {
     finding.state = FindingState::New;
     finding.goal = None;
     finding.why = Some(why);
     finding.hander = None;
-    finding.repair.as_mut().expect("judging repair").judging = None;
     out.push(Request::ReturnFinding(finding));
 }
 fn goal_words(repair: &FindingRepair) -> Box<[u8]> {

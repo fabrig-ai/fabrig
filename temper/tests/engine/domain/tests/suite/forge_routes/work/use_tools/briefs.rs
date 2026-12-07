@@ -129,7 +129,7 @@ fn a_roles_ways_say_when_temper_is_unread() {
     let mut world = world();
     world.drain_cut();
     world.store.seed(Box::new([]), Box::new([Key::Forge(forge_top::Key::DotTemperRevision { project: PROJECT })]));
-    put_files(&mut world, &[(WAY_FILE, b"offer = []")]);
+    world.refuse_temper_reads(true);
     world.restart_same();
     world.sign_in();
     for _ in 0..BOUND {

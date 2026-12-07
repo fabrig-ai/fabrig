@@ -719,6 +719,7 @@ fn people_reads_triage_and_capacity_keep_their_rules() {
 #[test]
 fn a_route_tells_a_live_goal_but_refuses_a_chat() {
     let (mut driver, run) = goal_driver();
+    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
     application(&mut driver, Application::FileFinding(file(None)));
     let request =
         Application::TriageFinding(forge::TriageFinding { project: 1, number: 1, act: forge::Triage::Route(run.task) });
@@ -727,6 +728,7 @@ fn a_route_tells_a_live_goal_but_refuses_a_chat() {
         ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Refused(forge::FindingRefusal::NoGoal))
     );
     let goal = start_goal(&mut driver, 80, b"fix finding");
+    let before = driver.transactions.len();
     assert_eq!(
         application(
             &mut driver,
@@ -735,8 +737,22 @@ fn a_route_tells_a_live_goal_but_refuses_a_chat() {
         ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged)
     );
     assert!(news(&driver, goal).iter().any(|word| word.words.starts_with(b"Finding 1/1 for you: Broken test\n")));
-    assert_eq!(row(&driver, 1).state, forge::FindingState::Routed);
-    assert_eq!(row(&driver, 1).goal, Some(goal));
+    let routed = row(&driver, 1);
+    assert_eq!((routed.state, routed.goal), (forge::FindingState::Routed, Some(goal)));
+    holdings::settled(&driver, 1, 1);
+    assert!(
+        driver.transactions[before..].iter().any(|writes| {
+            writes.iter().any(|write| {
+                matches!(write, Write::Save(Record::Forge { row })
+            if matches!(row.as_ref(), forge::Stored::Finding(row) if row == routed))
+            }) && writes.iter().any(|write| {
+                matches!(write,
+                Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))))
+                if row.number == run.task && row.connector_holdings().is_empty())
+            })
+        }),
+        "the route and jig's settlement are saved together"
+    );
 }
 
 fn fixture_roster(root: &engine::Domain, scope: u32) -> jig_domain_contract::settings::Roster {

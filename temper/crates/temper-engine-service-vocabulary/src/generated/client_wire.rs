@@ -1835,7 +1835,7 @@ pub fn file_state_to_record(value: &temper_engine_domain::ways::FileState) -> te
 
 #[must_use]
 pub fn repository_file_to_record(value: &temper_engine_domain::ways::RepositoryFile) -> temper_client_protocol_wire::v1::RepositoryFile {
-    let temper_engine_domain::ways::RepositoryFile { forge: field_000000, repository: field_000001, name: field_000002, stored: field_000003, taken: field_000004, refused: field_000005 } = value;
+    let temper_engine_domain::ways::RepositoryFile { forge: field_000000, repository: field_000001, name: field_000002, stored: field_000003, taken: field_000004, refused: field_000005, not_taken: field_000006 } = value;
     temper_client_protocol_wire::v1::RepositoryFile {
         forge: *field_000000,
         repository: *field_000001,
@@ -1849,6 +1849,13 @@ pub fn repository_file_to_record(value: &temper_engine_domain::ways::RepositoryF
             None => None,
         },
         refused: match field_000005 {
+            Some(item) => {
+                let converted = crate::family::file_refusal_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        not_taken: match field_000006 {
             Some(item) => {
                 let converted = crate::family::file_refusal_to_record(item);
                 Some(converted)
@@ -2231,7 +2238,7 @@ pub fn project_classes_to_record(value: &temper_protocol_reaches::Classes) -> Re
 }
 
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008, written_default: field_000009, classes: field_000010 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008, written_default: field_000009, classes: field_000010, stock: field_000011 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         own: branch_path_to_record(field_000001)?,
@@ -2285,6 +2292,13 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
         classes: match field_000010 {
             Some(item) => {
                 let converted = project_classes_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        },
+        stock: match field_000011 {
+            Some(item) => {
+                let converted = crate::family::file_refusal_to_record(item);
                 Some(converted)
             }
             None => None,

@@ -240,6 +240,17 @@ pub(super) fn finding() -> d::Finding {
     }
 }
 #[test]
+fn an_unclaimed_finding_keeps_its_return_reason_without_a_hander() {
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let stored = d::Stored::Finding(d::Finding {
+        kind: d::FindingKind::Qa,
+        why: Some(b"routed after goal 41's landing".as_slice().into()),
+        ..finding()
+    });
+    assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+}
+
+#[test]
 fn returned_red_findings_keep_their_why_without_a_hander() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     let why: Box<[u8]> = b"repair goal 41 ended and slow run 3 still fails 1 of its tests".as_slice().into();

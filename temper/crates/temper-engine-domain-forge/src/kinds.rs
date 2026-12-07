@@ -487,12 +487,12 @@ impl Domain {
         }
     }
 
-    /// The last good home's classes (temper/docs/design/domain/forge/attention.md, 6).
+    /// The classes from the home in force (temper/docs/design/domain/forge/attention.md, 6).
     #[must_use]
     pub fn project_classes(&self, project: u32) -> temper_protocol_reaches::Classes {
         use temper_engine_domain_ways::work::offers::{Catalog, catalog};
         use temper_protocol_reaches::{Classes, Item, PathSet, Subject};
-        let defaults = match catalog(self.home(project), self.temper_revision(project)) {
+        let defaults = match catalog(self.home(project), self.temper_in_force(project)) {
             Ok(Catalog::Own { ways, .. }) => ways.defaults,
             Ok(Catalog::Stock) => return Classes::stock(),
             Err(_) => return Classes::default(),

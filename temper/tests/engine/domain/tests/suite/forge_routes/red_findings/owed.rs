@@ -198,18 +198,18 @@ fn blamed_filing_routing_and_clearing_mark_filtered_watches_and_milestone_parts(
         matches!(answer, engine::CallAnswer::Finding(answer) if matches!(answer.as_ref(), engine::FindingToolAnswer::Write(forge_top::FindingReply { result: Ok(_), .. })))
     );
     assert_eq!(observed(&world), routed, "no blame marks none of these watches");
-    assert_eq!(findings(&world)[0].holding.as_ref().expect("routed red holding").holder, Some(goal.task));
-    assert_eq!(task(&world, goal.task).connector_holdings().len(), 1);
+    let holding = findings(&world)[0].holding.clone().expect("the routed red has no holder");
+    assert_eq!(
+        (holding.holder, holding.generation, &holding.state, holding.due),
+        (None, 1, &forge_top::HoldingState::Settled, None)
+    );
+    assert_eq!(task(&world, goal.task).connector_holdings(), []);
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"failures", b"", 1).unwrap();
     filtered::judged(&mut world, 3);
     world.until(Until::Ready);
     assert_eq!(observed(&world), routed.map(|n| n + 1), "judged clearing marks every blamed watch");
-    let holding = findings(&world)[0].holding.as_ref().expect("clearing keeps the generation");
-    assert_eq!(
-        (holding.holder, holding.generation, &holding.state, holding.due),
-        (None, 2, &forge_top::HoldingState::Settled, None)
-    );
-    assert_eq!(task(&world, goal.task).connector_holdings(), [], "the clearing run settles its holding");
+    assert_eq!(findings(&world)[0].holding.as_ref(), Some(&holding), "clearing changes no holding");
+    assert_eq!(task(&world, goal.task).connector_holdings(), []);
     let reads::Answer::Tasks(page) = world.party_read(reads::Read::Tasks { query: goals, live: None, ended: None })
     else {
         panic!("goal query")

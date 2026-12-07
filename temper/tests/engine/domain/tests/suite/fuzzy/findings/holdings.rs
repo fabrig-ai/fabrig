@@ -120,9 +120,6 @@ impl Evidence {
                     forge::Holder::Task(task) => Some(task),
                     _ => None,
                 },
-                forge::FindingState::Routed if finding.cleared.is_none() => {
-                    finding.goal.filter(|&t| is_live(driver, t))
-                }
                 _ => None,
             };
             let holding = finding.holding.as_ref().unwrap_or_else(|| panic!("{}: no record holding", context()));

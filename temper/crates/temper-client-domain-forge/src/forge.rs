@@ -608,6 +608,18 @@ pub fn ask(adoption: &Adoption, limits: &Limits) -> Option<jig_client::Ask> {
         record: family::request(adoption, &wire_limits(limits)?)?,
     })
 }
+/// Decode a retained adoption ask with the same bounds as a new one.
+#[must_use]
+pub fn restored_adoption(ask: &jig_client::Ask, limits: &Limits) -> Option<Adoption> {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    let jig_client::Ask::Family { record, .. } = ask else { return None };
+    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
+        return None;
+    }
+    let requesting = wire::decode_requesting(&record.bytes, &wire_limits(limits)?)?;
+    let w::Request::Adopt(adopt) = requesting.request else { return None };
+    Some(crate::generated::client_wire::adopt_to_domain(adopt))
+}
 /// Encode a checked making request in its destination's scope (client/forge/records.md).
 #[must_use]
 pub fn make_repository(

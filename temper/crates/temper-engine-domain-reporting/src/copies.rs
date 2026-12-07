@@ -47,7 +47,7 @@ pub fn view(
 }
 
 fn read_exits(forge: &forge::Domain, project: u32) -> Box<[forge::CopyExitView]> {
-    let Ok(catalogue) = offers::catalog(forge.home(project), forge.temper_revision(project)) else {
+    let Ok(catalogue) = offers::catalog(forge.home(project), forge.temper_in_force(project)) else {
         return Box::default();
     };
     let Ok(exits) = exits(&catalogue) else { return Box::default() };

@@ -75,7 +75,7 @@ impl Frame {
                 last: owner.version,
             })
             .expect("second family");
-        self.opening = Some(w::Hello { stream: [1; 16], served, heartbeat: Duration::from_secs(60) });
+        self.opening = Some(w::Hello { stream: [1; 16], served, heartbeat: self.heartbeat });
         if self.deliver.is_some() {
             self.deliver_me();
         }

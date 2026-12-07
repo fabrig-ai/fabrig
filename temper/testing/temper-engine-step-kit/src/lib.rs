@@ -8,3 +8,4 @@ pub mod project_kinds;
 pub mod room;
 pub mod see;
 pub mod start;
+pub mod temper_dir;

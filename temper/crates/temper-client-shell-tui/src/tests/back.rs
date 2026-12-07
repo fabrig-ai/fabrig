@@ -131,7 +131,12 @@ pub(super) fn home_except(held: Option<root::pages::launchpad::Part>) -> (Host, 
     };
     let arrived = delivery(&mut host, watch(&duties, &w::Subject::Settings), &w::DeliveryValue::Settings(settings));
     admit(&mut host, arrived);
-    let approvals = f::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) };
+    let approvals = f::Approvals {
+        rows: List::with_capacity(0),
+        more: 0,
+        follows: List::with_capacity(0),
+        stock: List::with_capacity(0),
+    };
     family(
         &mut host,
         family_watch(&duties, &root::forge::approvals::watch(&limits).unwrap()),

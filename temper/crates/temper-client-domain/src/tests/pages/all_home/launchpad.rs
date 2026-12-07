@@ -1691,7 +1691,12 @@ impl StartFixture {
     fn deliver_watches(&mut self) {
         let limits = self.across.limits.forge;
         let watch = self.across.watch(forge::approvals::watch(&limits).unwrap());
-        let approvals = w::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) };
+        let approvals = w::Approvals {
+            rows: List::with_capacity(0),
+            more: 0,
+            follows: List::with_capacity(0),
+            stock: List::with_capacity(0),
+        };
         self.answer(StartRead::Approvals, family_frame(watch, wire::approvals(&approvals)));
         let watch = self.across.watch(task_subject(&self.across, FIRST, None, true));
         let more = self.held == Some(StartRead::Chats);

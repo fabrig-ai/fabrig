@@ -345,14 +345,7 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | Outcome::Lost => {
             let mut operation = render::outcome::Operation::of(request);
             operation.word = if number == 0 { b"push-add" } else { b"push-remove" };
-            return render::outcome::print(
-                &operation,
-                outcome,
-                json,
-                None,
-                &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
-            );
+            return render::outcome::print(&operation, outcome, json, None, &limits.tools, &crate::root::SHELL_PARTS);
         }
     };
     let Some(answer) = answer else {

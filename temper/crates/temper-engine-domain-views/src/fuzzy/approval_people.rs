@@ -132,6 +132,7 @@ fn check_context(row: &ApprovalRow, me: u64, words: &Words) {
                 rows: Box::new([row.clone()]),
                 more: 0,
                 follows: Box::new([]),
+                stock: Box::new([]),
             },
         }),
         &mut Queue::uncapped(),

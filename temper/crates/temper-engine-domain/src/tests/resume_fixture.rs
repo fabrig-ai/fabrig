@@ -160,10 +160,19 @@ fn restore_forge(
     notices: Queue<jig_domain_core::Request>,
 ) {
     let mut decision = engine::Decision::decide(&mut root.journal, &env.limits.journal);
+    let mut method = false;
     for row in records {
         if let engine::Record::Forge { row } = row {
             root.forge.restore_begin(env.wall);
             let record = *row.clone();
+            // The retained-method fixtures name their synthetic home in the revision.
+            if let forge::Stored::DotTemperRevision(revision) = &record {
+                method = true;
+                let mut home = temper_engine_step_kit::project_charters::owned_repository(revision.home.forge);
+                home.project = revision.project;
+                home.provider = revision.home;
+                root.work.push(engine::Work::Forge(forge::Event::Restore { record: forge::Stored::Repository(home) }));
+            }
             if let forge::Stored::LimitHold(row) = record {
                 engine::route::forge_route::limit_holds::restore(root, row);
             } else {
@@ -175,5 +184,13 @@ fn restore_forge(
     // As at a real start, the connector takes notices after loading its rows.
     if !notices.is_empty() {
         engine::route::route_engine_requests(root, env, &mut decision, notices);
+    }
+    if method {
+        forge::step(
+            &mut root.forge,
+            &env.with(env.limits.forge),
+            forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
+            &mut Queue::uncapped(),
+        );
     }
 }
