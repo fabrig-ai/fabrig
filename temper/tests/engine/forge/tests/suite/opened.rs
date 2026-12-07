@@ -16,6 +16,9 @@ fn step(world: &mut World, entry: u64, gates: Box<[change::GateReport]>) -> chan
 }
 fn taken(mut world: World) -> World {
     world.adopt();
+    take_adopted(world)
+}
+fn take_adopted(mut world: World) -> World {
     world.produce_on(SOURCE, b"main");
     changes::open_change(&mut world, 51, SOURCE, None);
     let head = translate::commit(world.branch(SOURCE));
@@ -85,7 +88,7 @@ fn an_opened_queue_change_checks_gates_updates_checks_again_and_merges() {
 
 #[test]
 fn an_opened_changes_landing_repair_pins_the_rounds_newer_base_not_its_source() {
-    let world = World::public_turn(
+    let mut world = World::public_turn(
         31,
         raw::Workflow {
             requirements: Box::new([]),
@@ -102,7 +105,7 @@ fn an_opened_changes_landing_repair_pins_the_rounds_newer_base_not_its_source() 
             cue: Some(raw::Cue::File { path: b"file".as_slice().into(), green: b"fixed".as_slice().into() }),
         },
     );
-    let mut world = taken(world);
+    world.adopt();
     assert!(world.project_landing(
         PROJECT,
         change::Way::Turn,
@@ -119,6 +122,7 @@ fn an_opened_changes_landing_repair_pins_the_rounds_newer_base_not_its_source() 
             tiers: Box::new([]),
         }])
     ));
+    let mut world = take_adopted(world);
     let source = world.change(51).kept.expect("taken source");
     world.push_file(b"main", b"base", b"main moved after taking");
     let base = translate::commit(world.branch(b"main"));
@@ -173,10 +177,16 @@ fn an_opened_changes_landing_repair_pins_the_rounds_newer_base_not_its_source() 
     assert_eq!(item.pin, Some(base));
 }
 
+fn taken_turn() -> World {
+    let mut world = World::turn();
+    world.adopt();
+    assert!(world.project_landing(PROJECT, change::Way::Turn, Box::new([])));
+    take_adopted(world)
+}
+
 #[test]
 fn pushing_the_source_again_neither_reads_it_nor_moves_the_taken_change() {
-    let mut world = taken(World::turn());
-    assert!(world.project_landing(5, change::Way::Turn, Box::new([])));
+    let mut world = taken_turn();
     assert_eq!(step(&mut world, 3, Box::new([])), change::Decision::Ready);
     let before = world.change(51).clone();
     let own = world.branch(OWN);
@@ -198,8 +208,7 @@ fn pushing_the_source_again_neither_reads_it_nor_moves_the_taken_change() {
 
 #[test]
 fn another_identity_pushing_the_taken_branch_holds_it_as_drift() {
-    let mut world = taken(World::turn());
-    assert!(world.project_landing(5, change::Way::Turn, Box::new([])));
+    let mut world = taken_turn();
     assert_eq!(step(&mut world, 3, Box::new([])), change::Decision::Ready);
     let kept = world.change(51).kept;
     world.push_as(OWN, b"other", b"outside", 2);

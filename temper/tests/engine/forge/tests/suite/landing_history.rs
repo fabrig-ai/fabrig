@@ -39,10 +39,15 @@ fn events(world: &World, change: u64) -> Vec<h::Event> {
     events
 }
 fn batch(count: u64) -> World {
-    batch_workflow(count, None)
+    batch_workflow(count, None, landing::Project::DEFAULT)
 }
-fn batch_workflow(count: u64, workflow: Option<skein_fake_forge_domain::api::Workflow>) -> World {
+fn batch_workflow(
+    count: u64,
+    workflow: Option<skein_fake_forge_domain::api::Workflow>,
+    policy: landing::Project,
+) -> World {
     let mut world = landings::turn_in(World::batch_turn(11, workflow));
+    world.gate_policy(policy);
     world.batch(u16::try_from(count).expect("small batch"));
     for task in 51..51 + count {
         let branch = format!("temper/c{task}");
@@ -290,12 +295,13 @@ fn landing_holds_and_releases_pair_for_every_member() {
             workflow.latency_min = skein_lib::Duration::from_secs(100);
             workflow.latency_max = workflow.latency_min;
         }
-        let mut world = batch_workflow(3, Some(workflow));
-        if timeout {
-            world
-                .gate_policy(landing::Project { gate_timeout: skein_lib::Duration::ZERO, ..landing::Project::DEFAULT });
+        let policy = if timeout {
+            landing::Project { gate_timeout: skein_lib::Duration::ZERO, ..landing::Project::DEFAULT }
         } else {
-            world.gate_policy(landing::Project { gate_retries: 0, ..landing::Project::DEFAULT });
+            landing::Project { gate_retries: 0, ..landing::Project::DEFAULT }
+        };
+        let mut world = batch_workflow(3, Some(workflow), policy);
+        if !timeout {
             world.runner_setup_faults(1000);
         }
         for entry in 100..240 {

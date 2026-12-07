@@ -95,7 +95,14 @@ fn restore(d: &mut Domain, item: &Asked, slot: SettingSlot) {
 }
 
 fn landing_wait(wait: temper_engine_domain_forge_change::Wait) -> SizedValue {
-    let value = crate::settings::ProjectLanding { wait, ..crate::settings::ProjectLanding::default() };
+    landing_choices(temper_engine_domain_forge_change::Way::Queue, wait)
+}
+
+fn landing_choices(
+    by: temper_engine_domain_forge_change::Way,
+    wait: temper_engine_domain_forge_change::Wait,
+) -> SizedValue {
+    let value = crate::settings::ProjectLanding { by, wait, ..crate::settings::ProjectLanding::default() };
     SizedValue {
         size: crate::settings::landing_record(&value)
             .measure(&temper_client_protocol_wire::v1::CEILINGS)
@@ -105,37 +112,89 @@ fn landing_wait(wait: temper_engine_domain_forge_change::Wait) -> SizedValue {
 }
 
 #[test]
-fn landing_wait_is_restored_and_a_kept_change_waits_for_the_next_start() {
-    use temper_engine_domain_forge_change::Wait;
+fn committed_landing_settings_reach_new_changes_but_keep_registered_choices() {
+    use temper_engine_domain_forge_change::{Wait, Way};
+    const PROJECT: u32 = 5;
+    const NEXT: u64 = CHANGE + 1;
     for (initial, changed) in [(Wait::Cleared, Wait::Landed), (Wait::Landed, Wait::Cleared)] {
         let mut d = domain();
-        let initial_item = item(4, 5, 1, Edit::Set(landing_wait(initial)));
+        outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+        let initial_item = item(4, PROJECT, 1, Edit::Set(landing_choices(Way::Queue, initial)));
         restore(&mut d, &initial_item, SettingSlot::Change);
         outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-        assert_eq!(d.after_landing(5).unwrap().wait, initial);
-        let asked = item(4, 5, 1, Edit::Set(landing_wait(changed)));
+        assert_eq!(d.after_landing(PROJECT).unwrap().wait, initial);
+        let saved = register_with_choices(&mut d, CHANGE, Way::Queue, initial);
+        let value = landing_choices(Way::Turn, changed);
+        let asked = item(4, PROJECT, 1, Edit::Set(value.clone()));
         assert_eq!(
             d.judge_settings(&BOUNDS, from_ref(&asked)).as_ref(),
-            &[Judged::Accept { size: landing_wait(changed).size, charter: None }]
+            &[Judged::Accept { size: value.size, charter: None }]
         );
         let mut out = Queue::uncapped();
         d.keep_settings(&env(), 2, None, from_ref(&asked), &mut out);
         assert_eq!(out.pop(), Some(save(&initial_item, SettingSlot::Replaced(2))));
         assert_eq!(out.pop(), Some(save(&asked, SettingSlot::Change)));
         assert!(out.is_empty());
-        assert_eq!(d.setting(4, 5, 1), Some(&landing_wait(changed)));
-        assert_eq!(d.after_landing(5).unwrap().wait, initial, "the running forge holds its restored wait");
+        assert_eq!(d.setting(4, PROJECT, 1), Some(&value));
+        assert_eq!(d.after_landing(PROJECT).unwrap().wait, changed, "the running forge takes the new wait");
+        check_choices(&d, CHANGE, Way::Queue, initial);
+        let next = register_with_choices(&mut d, NEXT, Way::Turn, changed);
         let mut restarted = domain();
+        outputs(&mut restarted, Event::Restore { record: Stored::Repository(adopted()) });
+        for record in saved.into_iter().chain(next) {
+            outputs(&mut restarted, Event::Restore { record });
+        }
         for (key, edit) in &d.setting_rows {
             restore(&mut restarted, &item(key.kind, key.scope, key.number, edit.clone()), key.slot);
         }
         outputs(&mut restarted, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-        assert_eq!(restarted.after_landing(5).unwrap().wait, changed);
+        assert_eq!(restarted.after_landing(PROJECT).unwrap().wait, changed);
+        check_choices(&restarted, CHANGE, Way::Queue, initial);
+        check_choices(&restarted, NEXT, Way::Turn, changed);
     }
 }
 
+fn register_with_choices(
+    d: &mut Domain,
+    task: u64,
+    way: temper_engine_domain_forge_change::Way,
+    wait: temper_engine_domain_forge_change::Wait,
+) -> [Stored; 2] {
+    let mut row = opening_row();
+    row.task = task;
+    row.change.task = task;
+    row.branch = std::format!("temper/{task}").into_bytes().into();
+    row.pending = None;
+    row.effect = temper_engine_domain_forge_change::EffectResult::None;
+    let out = outputs(d, Event::Change { row });
+    check_choices(d, task, way, wait);
+    let mut cold = None;
+    let mut hot = None;
+    for request in out {
+        if let Request::Save { record, .. } = request {
+            if let Stored::ChangeCold(_) = &record {
+                cold = Some(record);
+            } else if let Stored::ChangeHot(_) = &record {
+                hot = Some(record);
+            }
+        }
+    }
+    [cold.expect("registration saved the cold part"), hot.expect("registration saved the hot part")]
+}
+
+fn check_choices(
+    d: &Domain,
+    task: u64,
+    way: temper_engine_domain_forge_change::Way,
+    wait: temper_engine_domain_forge_change::Wait,
+) {
+    let row = d.change(task).expect("registered change");
+    assert_eq!(row.change.way, way);
+    assert_eq!(d.change_verification_settings(row).1, wait);
+}
+
 #[test]
-fn copy_idle_time_follows_committed_kind_four_without_retaking_landing() {
+fn copy_idle_time_and_landing_follow_committed_kind_four() {
     use temper_engine_domain_forge_change::Wait;
     let mut d = domain();
     let project = 5;
@@ -151,7 +210,7 @@ fn copy_idle_time_follows_committed_kind_four_without_retaking_landing() {
     d.keep_settings(&env(), 2, None, from_ref(&kept), &mut out);
     assert_eq!(d.copy_idle_ask_seconds(project), 3_600);
     assert_eq!(d.copy_idle_ask_seconds(project + 1), 259_200);
-    assert_eq!(d.after_landing(project).unwrap().wait, Wait::Cleared);
+    assert_eq!(d.after_landing(project).unwrap().wait, Wait::Landed);
 }
 
 #[test]

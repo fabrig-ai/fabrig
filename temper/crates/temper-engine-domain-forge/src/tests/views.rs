@@ -325,6 +325,7 @@ fn ended_landings_are_listed_only_when_asked() {
 #[test]
 fn saving_a_landing_marks_its_subject_and_its_projects_lists() {
     let mut d = setup();
+    d.changes.get_mut(&fixtures::CHANGE).expect("landing member").change.way = change::Way::Turn;
     let mut row = row(61, policy::Phase::Waiting);
     row.landing.members[0].gates[0].proof = policy::Proof::Unkeyed;
     let got = outputs(&mut d, Event::Landing { row });

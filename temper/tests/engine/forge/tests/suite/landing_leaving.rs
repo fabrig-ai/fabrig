@@ -13,9 +13,15 @@ use temper_engine_forge_world::{
 const MEMBER: &[u8] = b"temper/51";
 
 fn configured(latency: u64, failure: bool, advisory: bool) -> World {
-    configured_with_wait(latency, failure, advisory, false)
+    configured_with_policy(latency, failure, advisory, false, landing::Project::DEFAULT)
 }
-fn configured_with_wait(latency: u64, failure: bool, advisory: bool, waiting: bool) -> World {
+fn configured_with_policy(
+    latency: u64,
+    failure: bool,
+    advisory: bool,
+    waiting: bool,
+    policy: landing::Project,
+) -> World {
     let mut world = World::public_turn(
         31,
         raw::Workflow {
@@ -73,6 +79,7 @@ fn configured_with_wait(latency: u64, failure: bool, advisory: bool, waiting: bo
         change::Way::Turn,
         Box::new([top::RepositoryGates { repository: REPO, gates: gates.into_boxed_slice(), tiers: Box::new([]) }])
     ));
+    world.gate_policy(policy);
     world.produce(MEMBER);
     world.push_file(b"main", b"base", b"base moved");
     landings::ready_change(&mut world, CHANGE, MEMBER);
@@ -263,8 +270,8 @@ fn a_real_failure_snapshots_each_failed_job_and_only_changed_keys_run_after_repa
 }
 #[test]
 fn runner_faults_past_the_projects_retries_hold_without_repair() {
-    let mut world = configured(2, false, false);
-    world.gate_policy(landing::Project { gate_retries: 1, ..landing::Project::DEFAULT });
+    let policy = landing::Project { gate_retries: 1, ..landing::Project::DEFAULT };
+    let mut world = configured_with_policy(2, false, false, false, policy);
     world.runner_setup_faults(1000);
     proving(&mut world);
     for entry in 200..260 {
@@ -288,8 +295,8 @@ fn runner_faults_past_the_projects_retries_hold_without_repair() {
 #[test]
 fn a_run_past_the_projects_timeout_holds_naming_its_run() {
     for waiting in [false, true] {
-        let mut world = configured_with_wait(100, false, false, waiting);
-        world.gate_policy(landing::Project { gate_timeout: Duration::from_secs(5), ..landing::Project::DEFAULT });
+        let policy = landing::Project { gate_timeout: Duration::from_secs(5), ..landing::Project::DEFAULT };
+        let mut world = configured_with_policy(100, false, false, waiting, policy);
         proving(&mut world);
         assert!(
             !world.take_calls().iter().any(|op| matches!(op, api::Op::Read(api::Read::JobState { .. }))),

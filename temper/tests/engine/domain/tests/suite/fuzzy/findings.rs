@@ -128,6 +128,14 @@ fn check(
                 continue;
             }
             let text = std::str::from_utf8(&word.words).expect("news is UTF-8");
+            sent.push((word.number, task.number, word.words.clone()));
+            // The fixture grants issue creation, not edits or comments. A projection refusal
+            // is replayed with the other news but is not a finding notification.
+            if word.kind == (tasks::MessageKind::News { subscription: 0, class: tasks::NewsClass::Kept })
+                && text == "Projection write refused"
+            {
+                continue;
+            }
             if let Some(numbers) = text.strip_prefix("Findings on project 1 are yours now: ") {
                 let before = before_save.expect("owner news only follows a save");
                 let mut gained: Vec<_> = doc
@@ -154,7 +162,6 @@ fn check(
                 }
                 assert_eq!(named, gained[..named.len()], "only gained findings, in number order");
                 assert_eq!(named.len() + omitted, gained.len(), "all gained findings accounted for");
-                sent.push((word.number, task.number, word.words.clone()));
                 continue;
             }
             let address = text.strip_prefix("Finding 1/").expect("finding news");
@@ -165,7 +172,6 @@ fn check(
             } else {
                 assert_eq!(finding.row.holder, forge::Holder::Task(task.number), "news uses the rule in that step");
             }
-            sent.push((word.number, task.number, word.words.clone()));
         }
     }
     if let Some(before) = before_save {
