@@ -3,7 +3,6 @@
 2026-12-07. Where the design lags or departs from [external-agents.md](external-agents.md).
 
 - **Design lags:**
-  - 3: `temper/docs/design/client/ctl/command-line.md`, 1.1 has no `skill`; `temper/docs/design/protocol/documentation.md`, 6 does not test the skill.
   - 5: `smith/docs/design/protocol/programs-claude-code.md`, 1.3 names no MCP version and no cancel.
   - 6, 7: `temper/docs/design/client/ctl/command-line.md`, 1.1 has no `mcp`; `temper/docs/design/client/ctl/README.md`, section 11 names only the engine's endpoint, with sessions.
 - **Design departs:**
