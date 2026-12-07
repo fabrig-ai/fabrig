@@ -183,11 +183,8 @@ fn document() -> w::Findings {
         areas_from: None,
     }
 }
-fn read_findings(root: &mut Domain, parts: w::Findings) {
-    let out = super::welcome::event(
-        root,
-        Event::Went { place: Place::Address(Address::Inbox { filter: crate::address::Filter::ALL }) },
-    );
+fn read_findings(root: &mut Domain, parts: w::Findings) -> Token {
+    let out = go(root, Address::Tell { project: 1 });
     let mut found = None;
     for request in &out {
         if let Request::Unlinked {
@@ -202,7 +199,7 @@ fn read_findings(root: &mut Domain, parts: w::Findings) {
             found = Some(*watch);
         }
     }
-    let watch = found.expect("Needs you reads findings");
+    let watch = found.expect("Tell reads findings");
     super::welcome::event(
         root,
         Event::Client {
@@ -219,6 +216,7 @@ fn read_findings(root: &mut Domain, parts: w::Findings) {
             },
         },
     );
+    watch
 }
 fn about(address: Address) -> About {
     About { address, title: Some(b"Prover".as_slice().into()) }
@@ -444,39 +442,7 @@ fn tell_skips_an_ask_temper_chat_but_keeps_other_chats_and_talks() {
 #[test]
 fn tell_watches_its_findings_and_releases_them_when_left() {
     let mut root = setup();
-    let out = go(&mut root, Address::Tell { project: 1 });
-    let mut watch = None;
-    for request in &out {
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch: token, subject: jig_client::Watchable::Family { record, .. }, .. },
-                },
-        } = request
-            && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
-            && let w::Watch::Findings(subject) = &watching.watch
-            && subject.project == 1
-        {
-            watch = Some(*token);
-        }
-    }
-    let watch = watch.expect("Tell watches its findings");
-    super::welcome::event(
-        &mut root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: Up::FamilyDelivered {
-                    watch,
-                    record: jig_client::Family {
-                        family: wire::FORGE,
-                        version: wire::CLIENT_VERSION,
-                        bytes: wire::findings(&document()),
-                    },
-                    digest: [0; 32],
-                },
-            },
-        },
-    );
+    let watch = read_findings(&mut root, document());
     assert!(pages::tell::goes(&root, 1, None).is_some());
     let out = go(&mut root, Address::Changes { project: 1 });
     let mut closed = false;

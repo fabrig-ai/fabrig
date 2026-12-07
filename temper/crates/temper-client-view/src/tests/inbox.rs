@@ -794,7 +794,9 @@ fn section_counts_use_listed_cards_and_the_sources_cut_fact() {
     }
 }
 #[test]
-fn the_kind_disclosure_names_the_choice_and_keeps_the_six_buttons_folded() {
+fn the_kind_disclosure_names_the_choice_and_keeps_the_buttons_folded() {
+    // All kinds, Proposal, Question, Stuck and Person task; no standalone findings.
+    const KIND_BUTTONS: u32 = 5;
     for (kind, name, pressed) in [
         (None, b"Kind".as_slice(), b"All kinds".as_slice()),
         (Some(Kind::Question), "Kind · Question".as_bytes(), b"Question"),
@@ -824,7 +826,7 @@ fn the_kind_disclosure_names_the_choice_and_keeps_the_six_buttons_folded() {
                 }
             }
         }
-        assert_eq!((buttons, selected), (6, 1));
+        assert_eq!((buttons, selected), (KIND_BUTTONS, 1));
     }
 }
 #[test]

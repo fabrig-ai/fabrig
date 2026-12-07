@@ -1,8 +1,6 @@
-//! The person answers a kept finding claim over the client wire (temper/docs/design/domain/finding-proofs.md, 9).
-use jig_client_kit::harness::{Settings, Until, World};
-use skein_fake_person::{Find, Step};
+//! The person answers a kept finding claim through ctl (temper/docs/design/domain/finding-proofs.md, 9).
+use jig_client_kit::harness::{Settings, World};
 use skein_lib::Wall;
-use skein_ui::Role;
 use temper_client_world::{
     app::Temper,
     fixtures,
@@ -17,7 +15,6 @@ const NUMBER: u32 = 1;
 const CLAIM: u32 = 3;
 const PULL: u64 = 48;
 const TITLE: &[u8] = b"The reset fails";
-const QUESTION: &[u8] = b"Does #48 fix finding 1/1: The reset fails?";
 
 fn integrated_finding() -> Joint {
     let limits = front::engine_limits();
@@ -89,28 +86,19 @@ fn integrated_finding() -> Joint {
 }
 
 #[test]
-fn accepting_the_card_proves_the_finding_and_removes_its_ask() {
+fn accepting_through_ctl_proves_the_finding_and_removes_its_ask() {
     let mut world = World::<Temper, Joint>::new(
         Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
         integrated_finding(),
     );
     world.randomness(0, 0, 0);
-    let person =
-        world.client_with(fixtures::PARTY, fixtures::inbox(), fixtures::domain_limits(), fixtures::browser_root);
-    let link = super::need_link(QUESTION);
-    let accept = Find::exactly_named(Role::Button, b"Accept");
-    world.person(
-        person,
-        vec![
-            Step::See { find: link.clone(), within: fixtures::WITHIN },
-            Step::Press { find: link },
-            Step::See { find: accept.clone(), within: fixtures::WITHIN },
-            Step::Press { find: accept.clone() },
-            Step::Gone { find: accept, within: fixtures::WITHIN },
-        ],
-    );
-    let outcome = world.run(Until::Done);
-    assert_eq!(outcome.verdict, skein_world::domain::Verdict::Passed, "{outcome:?}");
+    let person = fixtures::agent(&mut world);
+    let finding = format!("{PROJECT}/{NUMBER}");
+    let call =
+        fixtures::give(&mut world, person, &[b"finding", b"accept", finding.as_bytes(), b"--key", b"accept-fix"]);
+    let answer = fixtures::answered(&mut world, person, call);
+    assert_eq!(answer.status, 0, "{answer:?}");
+    assert_eq!(answer.stdout.as_ref(), b"accepted: 1/1\n");
     let finding = world.front().engine.root.forge().finding(PROJECT, NUMBER).expect("kept finding");
     assert!(finding.closed());
     assert!(finding.ask.is_none());
