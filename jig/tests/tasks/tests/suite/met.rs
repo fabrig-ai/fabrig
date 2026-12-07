@@ -20,6 +20,7 @@ fn amend(world: &mut World, dependencies: &[u64]) {
                 message,
                 stop_run: false,
                 amendment: Box::new(Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,
@@ -205,6 +206,7 @@ fn a_live_met_leaves_all_ordinary_sender_room_available() {
     met(&world, DEPENDENCY, false, Party::Task(DEPENDENCY), 1);
     for _ in 0..LIMITS.inbox_messages {
         let message = tasks::Word {
+            forced: false,
             number: world.record(KEPT).last_message + 1,
             from: AMENDER,
             kind: MessageKind::Words,

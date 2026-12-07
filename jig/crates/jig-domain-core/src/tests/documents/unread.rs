@@ -3,6 +3,7 @@ use crate::tests::*;
 
 fn word(number: u64, from: tasks::Party, words: &[u8]) -> tasks::Word {
     tasks::Word {
+        forced: false,
         number,
         from,
         kind: tasks::MessageKind::Words,

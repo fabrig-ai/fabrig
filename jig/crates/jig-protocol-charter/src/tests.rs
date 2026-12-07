@@ -976,6 +976,7 @@ fn hosted_fixture() -> jig_domain_core_vocabulary::Assignment {
         run: Box::new(assignment_fixture(b"Do the task", 128, 40, 8)),
         messages: Box::new([
             tasks::Word {
+                forced: false,
                 number: 11,
                 from: tasks::Party::Person(2),
                 kind: tasks::MessageKind::FinishRequested { revision: 3 },
@@ -987,6 +988,7 @@ fn hosted_fixture() -> jig_domain_core_vocabulary::Assignment {
                 passed: None,
             },
             tasks::Word {
+                forced: false,
                 number: 12,
                 from: tasks::Party::Task(4),
                 kind: tasks::MessageKind::EffectNotMade { entry: 9 },

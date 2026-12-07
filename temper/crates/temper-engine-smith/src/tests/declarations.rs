@@ -109,13 +109,31 @@ fn only_standing_runs_are_offered_role_start_members() {
 }
 
 #[test]
+fn kept_subscriptions_are_never_offered_to_runs() {
+    use jig_domain_tasks::Tools;
+    let subscribe = Tools(jig_domain_core::ToolFamilies::JIG.subscribe.0);
+    for charter in [Tools(0), subscribe, temper_engine_domain::RunPolicy::EVERY_FAMILY] {
+        for authority in [Tools(0), subscribe, temper_engine_domain::RunPolicy::EVERY_FAMILY] {
+            for work in [super::WorkTools::None, super::WorkTools::Standing, super::WorkTools::Recipe] {
+                let tools = super::tools_for(Duration::from_secs(1), charter, authority, work, true);
+                for tool in &tools {
+                    assert!(
+                        ![b"subscribe".as_slice(), b"unsubscribe", b"subscribe_forge"].contains(&tool.name.as_ref())
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
 #[expect(clippy::print_stderr, reason = "report the stock roles' declared UTF-8 byte totals")]
 fn stock_roles_offers_are_exact_and_within_their_bounds() {
     use jig_domain_tasks::Tools;
-    const RECIPE_GOAL_TOOLS: u32 = 24; // declarations.md, 1: the goal's tools plus start.
+    const RECIPE_GOAL_TOOLS: u32 = 21; // declarations.md, 1: the goal's tools plus start.
     let stock = crate::tests::room::stock_defaults();
     let authority = Tools(stock.policies.get(&1).unwrap().policy.ceiling.tools.0);
-    assert_eq!(authority, Tools(4_007));
+    assert_eq!(authority, Tools(3_975));
     // Change producers retain their holder's families except settings; questions up keeps message
     // (temper-engine-domain's route/forge_route.rs, change_delegate).
     let producer = Tools(authority.0 & !jig_domain_core::ToolFamilies::JIG.settings);
@@ -132,9 +150,6 @@ fn stock_roles_offers_are_exact_and_within_their_bounds() {
         "cancel",
         "release",
         "measure",
-        "subscribe",
-        "unsubscribe",
-        "subscribe_forge",
         "note",
         "recall",
         "read_task",
@@ -163,8 +178,8 @@ fn stock_roles_offers_are_exact_and_within_their_bounds() {
     ];
     let reviewer = ["read_task", "read_docs", "read_forge", "read_issues", "read_ci", "read_ways"];
     for (number, families, authority, names, bound, work) in [
-        (5, Tools(1_023), authority, goal.as_slice(), 14_336, crate::calls::WorkTools::None),
-        (5, Tools(1_023), authority, recipe_goal.as_slice(), 14_336, crate::calls::WorkTools::Recipe),
+        (5, Tools(991), authority, goal.as_slice(), 14_336, crate::calls::WorkTools::None),
+        (5, Tools(991), authority, recipe_goal.as_slice(), 14_336, crate::calls::WorkTools::Recipe),
         (2, Tools(514), producer, coder.as_slice(), 4_096, crate::calls::WorkTools::None),
         (4, Tools(512), authority, reviewer.as_slice(), usize::MAX, crate::calls::WorkTools::None),
     ] {
@@ -352,14 +367,14 @@ fn start_offers_the_callers_members_and_only_with_control_its_plan() {
             assert!(tool(b"change").is_none());
             assert_eq!(tool(b"start").is_some(), delegate && unified);
             let Some(start) = tool(b"start") else { continue };
-            assert_eq!(start.description.as_ref(), b"Start a way your grant names, or a recipe your work delegates, as your brief lists them; hear what happened.");
             assert_eq!(
-                tool(b"delegate").unwrap().description.as_ref(),
-                b"Batch direct delegates within authority. tracked {priority}: lower first. To start work, call start."
+                start.description.as_ref(),
+                b"Start a granted way or delegated recipe. Set wake to hear its result regardless of policy."
             );
+            assert_eq!(tool(b"delegate").unwrap().description.as_ref(), crate::calls::START_DELEGATE);
             let schema = json::parse(&start.schema).unwrap();
             for (members, offered) in [
-                ([b"words".as_slice(), b"repository", b"batch"].as_slice(), true),
+                ([b"words".as_slice(), b"repository", b"batch", b"wake"].as_slice(), true),
                 (ROLE, work == WorkTools::Standing),
                 (RECIPE, work == WorkTools::Recipe),
                 (PLAN, plan),

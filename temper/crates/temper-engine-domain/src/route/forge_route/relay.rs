@@ -134,6 +134,7 @@ mod tests {
         ] {
             let words = b"Keep both";
             row.inbox = Box::new([tasks::Word {
+                forced: false,
                 number: 12,
                 from,
                 kind,
@@ -166,6 +167,7 @@ mod tests {
         let requester = 48;
         row.requester = tasks::Party::Task(requester);
         row.inbox = Box::new([tasks::Word {
+            forced: false,
             number: 12,
             from: row.requester,
             kind: tasks::MessageKind::Answer { question: 11 },

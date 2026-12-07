@@ -242,6 +242,7 @@ fn a_result_ended_conversation_parks_until_its_requester_speaks() {
         operation: crate::Message {
             task: TASK,
             word: crate::Word {
+                forced: false,
                 number: MESSAGE,
                 from: crate::Party::Person(REQUESTER),
                 kind: crate::MessageKind::Words,
@@ -577,6 +578,7 @@ fn timeline_first_start_is_accepted_once_not_claimed_or_retried() {
         operation: Message {
             task: 1,
             word: Word {
+                forced: false,
                 number: 10,
                 from: Party::Person(9),
                 kind: MessageKind::Words,

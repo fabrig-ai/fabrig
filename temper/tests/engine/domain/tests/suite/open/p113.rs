@@ -87,7 +87,9 @@ fn a_change_waits_on_another_goal() {
         &mut world,
         &parent,
         94,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call: change, advisor: None, agree: None }]),
+        },
     );
     let Some(engine::CallAnswer::Delegated(made)) = world.answers.get(answers) else {
         panic!(

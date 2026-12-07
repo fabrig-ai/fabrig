@@ -196,10 +196,11 @@ fn assert_state(
 pub(super) fn exercise(seed: u64) -> Vec<forge::FindingHolding> {
     let mut rng = Rng::new(seed);
     let mut limits = f::limits();
+    limits.call_records = 3; // The delegate and both deferral calls share a completion.
     limits.tasks.inbox_messages = 4;
     limits.tasks.run_inbox = 1;
     limits.brief.budgets.holdings = 90;
-    let (mut driver, first) = f::driver_with_limits(&limits);
+    let (mut driver, first) = f::driver_for_holding_watches(&limits);
     let mut evidence = Evidence::default();
     let channel = Token::new(7);
     let task = first.task;
@@ -260,31 +261,8 @@ pub(super) fn exercise(seed: u64) -> Vec<forge::FindingHolding> {
     // This oracle follows fence receipts. The focused dead-deferral story covers
     // the distinct receipt created by an unheard finding's defer act.
     let before = held(&driver, 1).clone();
-    for (position, delay, refused) in [(1_u32, Duration::from_secs(7 * 60 * 60), true), (2, PACE, false)] {
-        let at = Wall::from_nanos(driver.env.wall.as_nanos() + delay.as_nanos());
-        let until = tasks::DeferUntil::At { at };
-        let words: Box<[u8]> = b"batch with similar findings".as_slice().into();
-        driver.call(
-            channel,
-            task,
-            run.attempt,
-            u64::from(position),
-            engine::Call {
-                completion: fence_count + 1,
-                position,
-                tool: engine::Tool::Finding(engine::FindingCall::Defer { number: 1, until, why: words.clone() }),
-            },
-        );
-        driver.settle();
-        let reply = driver.answered(u64::from(position)).expect("defer reply");
-        assert_eq!(temper_engine_smith::answer(reply).error(), refused, "seed {seed:#x}: {reply:?}");
-        evidence.check(&driver, seed, ("defer", position));
-        if refused {
-            assert_eq!(held(&driver, 1), &before);
-        } else {
-            assert_eq!(held(&driver, 1).state, HoldingState::Deferred { until, words });
-        }
-    }
+    let watched = watch_delegate(&mut driver, channel, &run, fence_count + 1);
+    defer(&mut driver, &mut evidence, channel, &run, watched, fence_count + 1, seed);
 
     // Draw whether the restart precedes the first due pass or follows it.
     let restart_first = rng.below(2) == 0;
@@ -292,6 +270,8 @@ pub(super) fn exercise(seed: u64) -> Vec<forge::FindingHolding> {
         restore(&mut driver, &mut evidence, channel, &run, seed);
     }
     advance(&mut driver, &mut evidence, seed, PACE);
+    end_watch(&mut driver, watched);
+    evidence.check(&driver, seed, "watch met");
     assert_eq!(held(&driver, 1), &before, "seed {seed:#x}: a met deferral preserves its fence receipt");
     if !restart_first {
         restore(&mut driver, &mut evidence, channel, &run, seed);
@@ -299,6 +279,98 @@ pub(super) fn exercise(seed: u64) -> Vec<forge::FindingHolding> {
     advance(&mut driver, &mut evidence, seed, SIX_HOURS);
     assert!(held(&driver, 5).raised, "seed {seed:#x}: an unheard holding survives to the six-hour raise");
     filings(&driver).map(|finding| finding.holding.clone().expect("checked holding")).collect()
+}
+
+fn end_watch(driver: &mut Driver, task: u64) {
+    driver.sign_in();
+    driver.settle();
+    let sign_in = driver
+        .delivered
+        .iter()
+        .rev()
+        .find_map(|delivery| {
+            if let Delivery::WebReply { reply: jig_domain_people::Reply::SignedIn { sign_in, .. }, .. } = delivery {
+                Some(*sign_in)
+            } else {
+                None
+            }
+        })
+        .expect("fresh owner session after the clock jump");
+    driver.serial += 1;
+    let serial = driver.serial;
+    let mut key = [0; 16];
+    key[..8].copy_from_slice(&serial.to_be_bytes());
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(serial)), sign_in, key },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: b"review ended".as_slice().into(), grace: None },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    driver.settle();
+    assert!(driver.task(task).is_none(), "the watched person task ended: {:?}", driver.delivered.last());
+}
+
+fn defer(
+    driver: &mut Driver,
+    evidence: &mut Evidence,
+    channel: Token,
+    run: &engine::Assignment,
+    watched: u64,
+    completion: u32,
+    seed: u64,
+) {
+    let before = held(driver, 1).clone();
+    let outside = tasks::DeferUntil::Task { task: 9999 };
+    let own = tasks::DeferUntil::Task { task: watched };
+    for (position, until, refused) in [(1_u32, outside, true), (2, own, false)] {
+        let words: Box<[u8]> = b"batch with similar findings".as_slice().into();
+        driver.call(
+            channel,
+            run.task,
+            run.attempt,
+            u64::from(position + 1),
+            engine::Call {
+                completion,
+                position: position + 1,
+                tool: engine::Tool::Finding(engine::FindingCall::Defer { number: 1, until, why: words.clone() }),
+            },
+        );
+        driver.settle();
+        let reply = driver
+            .answered(u64::from(position + 1))
+            .unwrap_or_else(|| panic!("defer reply {position} at completion {completion}"));
+        assert_eq!(temper_engine_smith::answer(reply).error(), refused, "seed {seed:#x}: {reply:?}");
+        evidence.check(driver, seed, ("defer", position));
+        if refused {
+            assert_eq!(held(driver, 1), &before);
+        } else {
+            assert_eq!(held(driver, 1).state, HoldingState::Deferred { until, words });
+        }
+    }
+}
+
+fn watch_delegate(driver: &mut Driver, channel: Token, run: &engine::Assignment, completion: u32) -> u64 {
+    const CALL: u64 = 1;
+    let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Compare another report", Box::new([]));
+    delegate.authority.tools = tasks::Tools(0);
+    delegate.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
+    delegate.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
+    driver.call(
+        channel,
+        run.task,
+        run.attempt,
+        CALL,
+        engine::Call { completion, position: 1, tool: engine::Tool::Delegate { batch: Box::new([delegate]) } },
+    );
+    driver.settle();
+    let Some(engine::CallAnswer::Delegated(made)) = driver.answered(CALL) else {
+        panic!("watched delegate made: {:?}", driver.answered(CALL));
+    };
+    made[0].task
 }
 
 fn restore(driver: &mut Driver, evidence: &mut Evidence, channel: Token, run: &engine::Assignment, seed: u64) {

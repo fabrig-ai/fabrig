@@ -12,7 +12,9 @@ fn a_stock_goal_starts_a_change_that_relays_and_answers() {
     let answer = world.scripted_call(
         &goal,
         93,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { call, advisor: None, agree: None, wake_mark: false }]),
+        },
     );
     let engine::CallAnswer::Delegated(changes) = answer else { panic!("start: {answer:?}") };
     let [change] = changes.as_ref() else { panic!("one child") };

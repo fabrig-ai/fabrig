@@ -98,6 +98,7 @@ pub fn held_assignment() -> Assignment {
 #[must_use]
 pub fn funded_task(number: u64, project: u32, executor: tasks::Executor, authority: tasks::Authority) -> tasks::New {
     tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),

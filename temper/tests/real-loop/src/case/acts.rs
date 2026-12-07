@@ -72,7 +72,6 @@ pub enum Read {
     DirectorEnded,
     AEnded,
     DirectorActivity,
-    DirectorTimer,
     BenchmarkWaiting,
     BenchmarkEnded,
     BEnded,
@@ -119,17 +118,15 @@ pub fn step_4_1() -> Vec<calls::Step> {
 const CHECK_BENCHMARK_WAITING: usize = 3;
 const CHECK_BENCHMARK_ENDED: usize = 5;
 const CHECK_DIRECTOR_ACTIVITY: usize = 6;
-const CHECK_DIRECTOR_TIMER: usize = 7;
 pub const READS_4_3: &[(Read, usize)] = &[
     (Read::BenchmarkWaiting, CHECK_BENCHMARK_WAITING),
     (Read::BenchmarkEnded, CHECK_BENCHMARK_ENDED),
     (Read::DirectorActivity, CHECK_DIRECTOR_ACTIVITY),
-    (Read::DirectorTimer, CHECK_DIRECTOR_TIMER),
 ];
 
-/// The check follows the opener's sign-in; `base` is its first recorded call.
+/// The check follows the opener's sign-in.
 #[must_use]
-pub fn step_4_3(base: usize) -> Vec<calls::Step> {
+pub fn step_4_3() -> Vec<calls::Step> {
     use super::{B, BENCHMARK, CHECK, CHECK_PERSON};
     vec![
         work("benchmark", "check", "0.55", CHECK_PERSON),
@@ -142,18 +139,6 @@ pub fn step_4_3(base: usize) -> Vec<calls::Step> {
         ended(CHECK),
         call(D1, argv!["task", "show", number(BENCHMARK), "--activity", "32", "--json"]),
         call(D1, argv!["task", "show", number(CHECK), "--activity", "32", "--json"]),
-        // The latest page starts after the timer: follow its supplied cursor.
-        call(
-            D1,
-            argv![
-                "task",
-                "activity",
-                number(CHECK),
-                "--before",
-                calls::activity_before(base + CHECK_DIRECTOR_ACTIVITY),
-                "--json"
-            ],
-        ),
     ]
 }
 
@@ -173,8 +158,7 @@ pub fn step_4_1_4_3() -> Vec<calls::Step> {
         .expect("director's reply wait")
         + 1;
     steps.insert(placed, calls::add_worker("s1"));
-    let base = OPENER_CALLS;
-    steps.extend(step_4_3(base));
+    steps.extend(step_4_3());
     steps
 }
 

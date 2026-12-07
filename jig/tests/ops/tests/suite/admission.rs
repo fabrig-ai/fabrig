@@ -210,9 +210,13 @@ fn worker_call(owner: Token, writes: bool) -> host::FromAgent {
         owner,
         call: Box::new(name),
         ask: host::Ask::Relay {
-            tool: b"subscribe".as_slice().into(),
+            tool: if writes { b"message".as_slice().into() } else { b"recall".as_slice().into() },
             writes,
-            input: if writes { br#"{"kind":"timer","at":10000000000}"#.as_slice().into() } else { Box::new([]) },
+            input: if writes {
+                br#"{"target":99,"form":"words","words":"check the incident"}"#.as_slice().into()
+            } else {
+                Box::new([])
+            },
             deadline: Duration::from_secs(30),
         },
     }
@@ -438,7 +442,7 @@ fn a_call_answer_and_its_released_callback_enter_under_pressure() {
         to,
         answer: Some(core::SettledCall {
             serial: 0,
-            tool: b"subscribe".as_slice().into(),
+            tool: b"message".as_slice().into(),
             answer: core::SettledAnswer::Host { error: true, body: b"invalid call".as_slice().into() },
         }),
     })));

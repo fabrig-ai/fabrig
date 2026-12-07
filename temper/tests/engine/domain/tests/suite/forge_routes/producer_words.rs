@@ -175,6 +175,7 @@ fn a_restart_passes_waiting_words_and_tells_each_once() {
             header.messages += 1;
             let mut inbox = target.inbox.into_vec();
             inbox.push(tasks::Word {
+                forced: false,
                 number: header.messages,
                 from: tasks::Party::Task(change),
                 kind: tasks::MessageKind::Words,
@@ -232,6 +233,7 @@ fn a_batch_of_one_keeps_words_taken_without_room_then_passes_before_telling() {
     for from in [producer.task, requester.task] {
         header.messages += 1;
         inbox.push(tasks::Word {
+            forced: false,
             number: header.messages,
             from: tasks::Party::Task(from),
             kind: tasks::MessageKind::Words,

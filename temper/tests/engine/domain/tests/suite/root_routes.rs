@@ -2946,6 +2946,7 @@ fn a_recurring_procedure_uses_the_root_period_route() {
     hello(&mut driver);
     driver.settle();
     let mut member = tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),

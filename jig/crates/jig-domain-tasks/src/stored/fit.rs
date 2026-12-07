@@ -557,6 +557,9 @@ fn inbox(value: &TaskRecord, limits: &Limits) -> Result<(), RestoreCause> {
     let mut cadence_waiting = false;
     let mut ordinary_count = 0_usize;
     for word in &value.inbox {
+        if word.forced && !word.forced_result() {
+            return Err(RestoreCause::Accounting);
+        }
         if let MessageKind::Cadence { .. } = word.kind {
             if cadence_waiting || word.each || value.cadence().is_none() {
                 return Err(RestoreCause::Accounting);

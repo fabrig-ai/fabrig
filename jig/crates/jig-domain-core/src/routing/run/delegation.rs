@@ -254,6 +254,7 @@ fn delegate_validated(
                 dependencies: dependencies.into_boxed(),
                 holdings: Box::new([]),
                 wake: member.wake.unwrap_or(crate::admission::amendments::default_wake(core, effective)),
+                wake_mark: member.wake_mark,
                 recurring: None,
                 tracked: member.tracked,
             })
@@ -494,6 +495,7 @@ pub(crate) fn propose_batch(
                 dependencies: dependencies.into_boxed(),
                 holdings: Box::new([]),
                 wake: member.wake.unwrap_or(crate::admission::amendments::default_wake(core, &member.executor)),
+                wake_mark: member.wake_mark,
                 recurring: None,
                 tracked: tracked.or(member.tracked),
             })
@@ -734,6 +736,7 @@ pub(crate) fn procedure_step(
                         dependencies: dependencies.into_boxed(),
                         holdings: Box::new([]),
                         wake: member.wake.unwrap_or(crate::admission::amendments::default_wake(core, effective)),
+                        wake_mark: member.wake_mark,
                         recurring: None,
                         tracked: member.tracked,
                     })
@@ -925,6 +928,7 @@ pub(crate) fn start_recurring(
         reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
         creator: tasks::Party::Deployment { project },
         batch: Box::new([tasks::New {
+            wake_mark: false,
             recipe: None,
             recipes: None,
             symbols: Box::new([]),

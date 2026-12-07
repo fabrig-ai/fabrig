@@ -253,7 +253,7 @@ delegate from what it knows:
   naming the family, as it decides the delegate. What each member sets is
   checked as the rest of the batch is: its landing branch by the change's
   grants on the repository, its dependencies by jig's batch.
-- **`questions`:** no member from the contract's version 27
+- **`questions`:** no member from the contract's version 30
   (`declarations.md`, 4): every change relays its agents' questions to
   its requester (../forge/change/questions.md, 1). Until dev.fabrig.ai
   runs that build, a call naming it, alone or in a batch's member, of

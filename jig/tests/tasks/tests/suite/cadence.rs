@@ -210,6 +210,7 @@ fn a_quiet_cadence_keeps_one_reserved_inbox_slot_and_merges_later_turns() {
         operation: tasks::Message {
             task: TASK,
             word: tasks::Word {
+                forced: false,
                 number: 1,
                 from: Party::Person(PERSON),
                 kind: MessageKind::Words,
@@ -287,6 +288,7 @@ fn amend_at(world: &mut World, wall: Wall, cadence: Option<Cadence>) -> Reply {
             message,
             stop_run: false,
             amendment: Box::new(tasks::Amendment {
+                wake_mark: None,
                 cadence,
                 name: None,
                 tracked: None,

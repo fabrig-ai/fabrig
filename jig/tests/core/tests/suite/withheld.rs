@@ -77,6 +77,7 @@ fn delegate(world: &mut World) -> (u64, root::Assignment) {
         ReplyTo::new(Token::new(501)),
         ops::Op::Create {
             batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 charter: None,

@@ -475,7 +475,9 @@ fn producing_goal() -> (World, engine::Assignment, engine::Assignment, u64) {
     let answer = world.scripted_call(
         &goal,
         93,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call, agree: None, advisor: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call, agree: None, advisor: None }]),
+        },
     );
     let engine::CallAnswer::Delegated(made) = answer else { panic!("goal's change admitted: {answer:?}") };
     let producer = super::reviews::next_assignment(&mut world, 1);

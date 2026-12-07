@@ -336,7 +336,7 @@ fn a_roles_raw_batch_and_start_refusals_name_its_granted_ways() {
         &mut world,
         &run,
         93,
-        Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+        Tool::Start { batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]) },
         "way `goal` is not in the grant; granted ways: change, milestone; the standing role asks its person to decide or start the work",
     );
     world.oracle_settle();
@@ -444,7 +444,8 @@ fn a_role_defaults_to_a_granted_delegate_exit_taking_diff() {
     let role = world.standing(PROJECT, TRIAGER, SPEND, b"Watch the project\n\nWays: land, goal, milestone\n");
     let run = assigned_chat(&mut world, 90, role);
     let call = engine::ChangeCall::words(WORDS.into(), None);
-    let tool = Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let tool =
+        Tool::Start { batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]) };
     let task = delegated(&mut world, &run, 91, tool);
     let recipes = test_access::core(world.root.test_engine()).work(task).expect("the work's recipes");
     assert_eq!(recipes.name.as_ref(), b"goal");
