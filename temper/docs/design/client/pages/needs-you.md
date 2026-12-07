@@ -375,6 +375,19 @@
       it in six hours: it was offered and never taken." where its state
       is `delivered`, "…: it couldn’t be handed to it." where `blocked`.
       It leaves with the raise.
+    - *A finding's acceptance asked*
+      (`../../domain/finding-proofs.md`, 9): a finding whose row's `ask`
+      names the party, or names the owners or is raised, for a party
+      holding role 0: "Reached you because its fix landed in #M and only
+      a person can say whether it fixes it.", M the claim's pull request;
+      raised, "Reached you because party P hasn’t answered in six hours."
+      The card's question is `Does #M fix finding P/N: TITLE?`, with
+      **Accept** and **Reject**, a reject taking a reason, sent as
+      `AnswerFinding` with the claim's number it showed. It leaves when
+      the ask does. `Holds` gains `Accept { raised: bool }`, and the
+      plural says "These reached you because their fixes landed and only
+      a person can say whether they fix them." and "…because the persons
+      asked haven’t answered in six hours."
     - *The domain's reason,* `pages::needs::Why`, gains `Finding {
       project: u32, holds: needs::Holds }`, `Holds` one of `Area { name:
       Box<[u8]> }`, `Triager`, `Owner` and `Raised { task: u64, blocked:

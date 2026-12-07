@@ -473,6 +473,7 @@ impl World {
                 | IoRequest::Output { .. }
                 | IoRequest::Spawn { .. }
                 | IoRequest::SpawnAlone { .. }
+                | IoRequest::SpawnMeasured { .. }
                 | IoRequest::Window { .. }
                 | IoRequest::Usage { .. }
                 | IoRequest::Signal { .. }) => panic!("unexpected io {other:?}"),

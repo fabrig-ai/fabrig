@@ -37,6 +37,13 @@ enum Signalling {
     Closing,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Kind {
+    Group,
+    Alone,
+    Measured,
+}
+
 #[derive(Debug)]
 pub(crate) struct Child {
     owner: Token,
@@ -45,12 +52,12 @@ pub(crate) struct Child {
     phase: Phase,
     signalling: Signalling,
     closing: bool,
-    alone: bool,
+    kind: Kind,
     killed: bool,
 }
 
 impl Child {
-    fn new(owner: Token, pipes: Box<[Id<Entity>]>, alone: bool) -> Child {
+    fn new(owner: Token, pipes: Box<[Id<Entity>]>, kind: Kind) -> Child {
         Child {
             owner,
             pipes,
@@ -58,7 +65,7 @@ impl Child {
             phase: Phase::Spawning,
             signalling: Signalling::Idle,
             closing: false,
-            alone,
+            kind,
             killed: false,
         }
     }
@@ -70,7 +77,7 @@ impl Child {
     }
 }
 
-pub(crate) fn spawn(io: &mut Io, owner: Token, mut spawn: Spawn, alone: bool, subs: &mut Queue<Submit>) {
+pub(crate) fn spawn(io: &mut Io, owner: Token, mut spawn: Spawn, kind: Kind, subs: &mut Queue<Submit>) {
     if !kernel::reach_admitted(&spawn) {
         io.tables.refused.push((owner, Error::Reach(kernel::Unenforced::Bounds)));
         return;
@@ -137,7 +144,7 @@ pub(crate) fn spawn(io: &mut Io, owner: Token, mut spawn: Spawn, alone: bool, su
     }
     let id = io
         .entities
-        .insert(Entity::Child(Child::new(owner, pipes.into_boxed(), alone)))
+        .insert(Entity::Child(Child::new(owner, pipes.into_boxed(), kind)))
         .expect("reserved a slot for the child");
     io.tables.submit(subs, id, Purpose::Spawn, Op::Spawn { spawn: Box::new(spawn) });
 }
@@ -205,6 +212,7 @@ pub(crate) fn landed(io: &mut Io, landed: Landed, up: &mut Queue<Event>, subs: &
                     | Done::Bound(_)
                     | Done::Stat(_)
                     | Done::Exit(_)
+                    | Done::ChildUsage(_)
                     | Done::Usage(_)
                     | Done::Signalled(_)
                     | Done::Window(_),
@@ -222,9 +230,27 @@ pub(crate) fn landed(io: &mut Io, landed: Landed, up: &mut Queue<Event>, subs: &
                 }
             };
             if reaping {
-                assert!(result.is_ok(), "a reaping wait follows an observed exit");
                 let fd = match io.entities.get_mut(id) {
                     Some(Entity::Child(child)) => {
+                        match result {
+                            Ok(Done::ChildUsage(usage)) => up.push(Event::ChildUsage { owner: child.owner, usage }),
+                            Ok(Done::Exit(_)) => {}
+                            Err(_)
+                            | Ok(
+                                Done::Nothing
+                                | Done::Count(_)
+                                | Done::Fd(_)
+                                | Done::Accepted { .. }
+                                | Done::Bound(_)
+                                | Done::Stat(_)
+                                | Done::Spawned { .. }
+                                | Done::Usage(_)
+                                | Done::Signalled(_)
+                                | Done::Window(_),
+                            ) => {
+                                unreachable!("reaping an observed exit returns its exit or usage");
+                            }
+                        }
                         child.phase = Phase::Releasing;
                         child.pidfd.expect("a child has its pidfd until close")
                     }
@@ -249,6 +275,7 @@ pub(crate) fn landed(io: &mut Io, landed: Landed, up: &mut Queue<Event>, subs: &
                     | Done::Bound(_)
                     | Done::Stat(_)
                     | Done::Spawned { .. }
+                    | Done::ChildUsage(_)
                     | Done::Usage(_)
                     | Done::Signalled(_)
                     | Done::Window(_),
@@ -324,11 +351,11 @@ fn begin_close(io: &mut Io, id: Id<Entity>, subs: &mut Queue<Submit>) {
     if !child.closing || child.killed || child.signalling != Signalling::Idle {
         return;
     }
-    if child.alone && child.phase != Phase::Running {
+    if child.kind == Kind::Alone && child.phase != Phase::Running {
         return;
     }
     let pidfd = child.pidfd.expect("a closing child has its pidfd");
-    let to = if child.alone { Target::Child } else { Target::Group };
+    let to = if child.kind == Kind::Alone { Target::Child } else { Target::Group };
     child.signalling = Signalling::Closing;
     io.tables.submit(subs, id, Purpose::Signal, Op::Signal { pidfd, signal: Signal::Kill, to, reason: Reason::Closed });
 }
@@ -346,7 +373,7 @@ pub(crate) fn release(io: &mut Io, id: Id<Entity>, subs: &mut Queue<Submit>) {
             | None => {}
         }
     }
-    if !child.killed && !child.alone {
+    if !child.killed && child.kind != Kind::Alone {
         let child = match io.entities.get_mut(id) {
             Some(Entity::Child(child)) => child,
             Some(Entity::Named(_) | Entity::Joined(_)) => unreachable!("a releasing child remains"),
@@ -363,7 +390,9 @@ pub(crate) fn release(io: &mut Io, id: Id<Entity>, subs: &mut Queue<Submit>) {
     };
     let Some(Entity::Child(child)) = io.entities.get_mut(id) else { unreachable!("a live child remains") };
     child.phase = Phase::Reaping;
-    io.tables.submit(subs, id, Purpose::Wait, Op::Wait { pidfd: fd, reap: true });
+    let wait =
+        if child.kind == Kind::Measured { Op::ReapWithUsage { pidfd: fd } } else { Op::Wait { pidfd: fd, reap: true } };
+    io.tables.submit(subs, id, Purpose::Wait, wait);
 }
 
 fn spawn_error(error: kernel::Error) -> Error {

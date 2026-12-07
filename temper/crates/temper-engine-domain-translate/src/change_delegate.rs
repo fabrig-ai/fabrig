@@ -104,7 +104,7 @@ impl Inputs<'_> {
                 forge::FINISH_KIND,
                 forge::jobs::finish(bound.spec, bound.result, hook, push)?,
                 bound.result,
-                skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(self.forge, context.project))),
+                skein_lib::Duration::from_secs(u64::from(self.forge_limits.hook_ceiling_seconds())),
                 close_authority(&context),
             ));
         }
@@ -136,7 +136,7 @@ impl Inputs<'_> {
                 forge::MERGE_KIND,
                 forge::jobs::merge(&repository.name, &head, &base, bound.spec)?,
                 bound.result,
-                skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(self.forge, repository.project))),
+                skein_lib::Duration::from_secs(u64::from(self.forge_limits.hook_ceiling_seconds())),
                 authority,
             ));
         }
@@ -147,7 +147,7 @@ impl Inputs<'_> {
                 forge::CLOSE_KIND,
                 forge::jobs::close(&repository.name, row.close.as_deref()?, bound.spec)?,
                 bound.result,
-                skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(self.forge, repository.project))),
+                skein_lib::Duration::from_secs(u64::from(self.forge_limits.hook_ceiling_seconds())),
                 authority,
             ));
         }
@@ -298,7 +298,7 @@ impl Inputs<'_> {
         let words = delegate_words(
             row,
             &kind,
-            (change.revisions.spec, &change.spec.words),
+            (change.revisions.spec, &change.spec.words, change.requester),
             questions,
             failure.as_ref(),
             (parameters.as_slice(), self.task_limits.spec_bytes),
@@ -416,14 +416,6 @@ pub fn review_llm(row: &forge::ChangeRow, number: u64) -> Option<&tasks::LlmChoi
     }
     // A shared review has the floor's number, not a way gate's number.
     row.way_policy.as_ref()?.gate(number)?.llm.as_ref()
-}
-
-#[must_use]
-pub fn hook_timeout_max_seconds(forge: &forge::Domain, project: u32) -> u32 {
-    match forge.landing_settings(project) {
-        Some(settings) => settings.hook_timeout_max_seconds,
-        None => forge::settings::ProjectLanding::default().hook_timeout_max_seconds,
-    }
 }
 
 #[must_use]

@@ -487,22 +487,10 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
         let taken = forge.checks_revision(key);
         let not_taken = forge.checks_not_taken(key);
         let revision = forge.repository_revision(key);
-        let (stored, refused) = match revision {
-            Some(row) => {
-                let stored = match row.commit {
-                    Some(commit) if row.number != 0 => {
-                        let revision = forge::ChecksRevision { number: row.number, commit };
-                        if row.ci().is_some() {
-                            ways::FileState::Held(revision)
-                        } else {
-                            ways::FileState::Absent(revision)
-                        }
-                    }
-                    Some(_) | None => ways::FileState::Unread,
-                };
-                (stored, row.refused.clone())
-            }
-            None => (ways::FileState::Unread, None),
+        let stored = stored_file(revision);
+        let refused = match revision {
+            Some(row) => row.refused.clone(),
+            None => None,
         };
         if let ways::FileState::Unread | ways::FileState::Absent(_) = stored
             && taken.is_none()
@@ -525,6 +513,66 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
     }
     files.into_boxed()
 }
+fn stored_file(row: Option<&forge::RepositoryRevision>) -> ways::FileState {
+    let Some(row) = row else { return ways::FileState::Unread };
+    match row.commit {
+        Some(commit) if row.number != 0 => {
+            let revision = forge::ChecksRevision { number: row.number, commit };
+            if row.ci().is_some() { ways::FileState::Held(revision) } else { ways::FileState::Absent(revision) }
+        }
+        Some(_) | None => ways::FileState::Unread,
+    }
+}
+
+/// The deployment's waiting repositories (temper/docs/design/client/forge/records-deployment.md, 1).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RestartAnswer {
+    pub rows: Box<[RestartRow]>,
+    pub more: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RestartRow {
+    pub name: Box<[u8]>,
+    pub revision: forge::ChecksRevision,
+}
+
+/// Read the last good revision against what this start took or refused.
+#[must_use]
+pub fn restart(forge: &forge::Domain) -> RestartAnswer {
+    let mut waiting = Map::with_capacity(32);
+    let mut more = 0_u32;
+    for repository in forge.writable_adoptions() {
+        let provider = repository.provider;
+        let taken = forge.checks_revision(provider);
+        let revision = match stored_file(forge.repository_revision(provider)) {
+            ways::FileState::Held(revision) if Some(revision) != taken => revision,
+            ways::FileState::Absent(revision) if taken.is_some() => revision,
+            ways::FileState::Held(_) | ways::FileState::Absent(_) | ways::FileState::Unread => continue,
+        };
+        if forge.refused_checks_revision(provider) == Some(revision) {
+            continue;
+        }
+        // How work runs traverses the adoptions in provider key order within each project.
+        let key = (repository.project, provider);
+        if waiting.len() == waiting.capacity() {
+            more = more.checked_add(1).expect("waiting count bounded by adopted repositories");
+            let (&last, _) = waiting.last().expect("full restart answer");
+            if key >= last {
+                continue;
+            }
+            waiting.remove(&last);
+        }
+        waiting.insert(key, (repository, revision)).expect("bounded restart rows");
+    }
+    let mut rows = List::with_capacity(waiting.len());
+    for (_, (repository, revision)) in &waiting {
+        rows.push(RestartRow { name: repository_file_name(repository), revision: *revision })
+            .expect("bounded restart rows");
+    }
+    RestartAnswer { rows: rows.into_boxed(), more }
+}
+
 fn text(bytes: &[u8], limit: usize) -> Box<[u8]> {
     let mut end = bytes.len().min(limit);
     for _ in 0_u8..4 {

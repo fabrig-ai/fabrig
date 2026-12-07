@@ -769,6 +769,7 @@ fn running_tier(d: &mut Domain, number: u64, tip: skein_forge::api::Commit, comm
         .insert(
             (REPO, tier.clone()),
             TierRow {
+                whole_run: None,
                 many: None,
                 posting: None,
                 hold: None,

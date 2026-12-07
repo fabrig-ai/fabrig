@@ -14,7 +14,7 @@ pub(super) struct Checks {
 #[derive(Hash, Debug)]
 pub(super) enum StartFile {
     Taken(Checks),
-    NotTaken(DotTemperRefusal),
+    NotTaken { revision: ChecksRevision, refusal: DotTemperRefusal },
 }
 
 pub(super) fn restore(d: &mut Domain, projects: &mut Map<u32, ()>, out: &mut Queue<Request>) {
@@ -25,6 +25,7 @@ pub(super) fn restore(d: &mut Domain, projects: &mut Map<u32, ()>, out: &mut Que
             continue;
         }
         let (Some(file), Some(commit)) = (revision.ci(), revision.commit) else { continue };
+        let checks_revision = ChecksRevision { number: revision.number, commit };
         let read = match read_ci(file) {
             Ok(file) => crate::ci_checks(&file, *repository, &d.landing.limits),
             Err(faults) => Err(faults),
@@ -49,7 +50,7 @@ pub(super) fn restore(d: &mut Domain, projects: &mut Map<u32, ()>, out: &mut Que
                 let refusal = DotTemperRefusal { commit: Some(commit), observed: revision.observed, words: fault };
                 d.landing
                     .file_checks
-                    .insert(*repository, StartFile::NotTaken(refusal))
+                    .insert(*repository, StartFile::NotTaken { revision: checks_revision, refusal })
                     .expect("one file per restored repository");
                 continue;
             }
@@ -59,15 +60,7 @@ pub(super) fn restore(d: &mut Domain, projects: &mut Map<u32, ()>, out: &mut Que
         d.tier_ops.dirty |= !gates.tiers.is_empty();
         d.landing
             .file_checks
-            .insert(
-                *repository,
-                StartFile::Taken(Checks {
-                    project,
-                    revision: ChecksRevision { number: revision.number, commit },
-                    gates,
-                    tries,
-                }),
-            )
+            .insert(*repository, StartFile::Taken(Checks { project, revision: checks_revision, gates, tries }))
             .expect("one file per restored repository");
     }
 }

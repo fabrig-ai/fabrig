@@ -20,7 +20,7 @@ const PRESENCE: &[u8] = b"presence";
 pub(super) const CURSOR: &[u8] = b"cursor";
 const CURSOR_PATH: &[u8] = b"board";
 const CURSOR_BYTES: &[u8] = b"stable cursor\n";
-const SLOW: &[u8] = b"slow";
+const ASK: &[u8] = b"ask";
 pub(super) const MAIN: &[u8] = b"main";
 pub(super) const PROJECT: u32 = 1; // The world's ordinary seeded project.
 pub(super) const PERSON: u64 = 1; // The first sign-in, by the configured owner.
@@ -34,14 +34,14 @@ pub(super) const START: Wall = Wall::from_nanos(Duration::from_secs(300).as_nano
 const QUESTION: &[u8] = b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?";
 const CARD_QUESTION: &[u8] = b"Which policy should we use for conflicting offline moves?";
 const CHOICES: [&[u8]; 2] = [b"Keep the last move", b"Keep both and flag it"];
-const SLOW_FIRST: &[u8] = b"A big board loads every shape before it can draw the first one.";
-const SLOW_NEXT: &[u8] = b"Load the visible shapes first, then fill in the rest.";
+const ASK_FIRST: &[u8] = b"Questions that only you can answer wait on Needs you.";
+const ASK_NEXT: &[u8] = b"Home also shows how many are waiting.";
 pub(super) const TRANSCRIPT_ENDPOINT: &[u8] = b"openai";
 
 pub(super) fn small_seed() -> Seed {
     let milestone = b"Offline mode".as_slice();
     let plan = b"Plan offline mode".as_slice();
-    let slow = b"Why does a big board load slowly?".as_slice();
+    let ask = b"Where can I see questions for me?".as_slice();
     let chats = Box::new([
         SeedChat {
             name: PLAN.into(),
@@ -57,11 +57,11 @@ pub(super) fn small_seed() -> Seed {
             times: past(120, 45),
         },
         SeedChat {
-            name: SLOW.into(),
+            name: ASK.into(),
             kind: ChatKind::AskTemper,
-            words: slow.into(),
+            words: ask.into(),
             offer: None,
-            conversation: conversation(&slow_script(), slow),
+            conversation: conversation(&ask_script(), ask),
             times: past(50, 40),
         },
     ]);
@@ -127,9 +127,9 @@ pub(super) fn piece(name: &[u8], way: &[u8], title: &[u8], requester: Requester,
     }
 }
 
-pub(super) fn slow_script() -> llm::Script {
+pub(super) fn ask_script() -> llm::Script {
     // Match the opening of the stock Ask temper charter's system text.
-    script(b"You are temper;", &[SLOW_FIRST, SLOW_NEXT])
+    script(b"You are temper;", &[ASK_FIRST, ASK_NEXT])
 }
 
 pub(super) fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
@@ -799,7 +799,7 @@ fn a_laid_seed_opens_as_laid() {
     assert!(driver.root.ready());
     let (before, laid) = numbers.deployments();
     let header = driver.store.header();
-    for name in [PLAN, SLOW, OFFLINE, MERGE, PRESENCE, CURSOR] {
+    for name in [PLAN, ASK, OFFLINE, MERGE, PRESENCE, CURSOR] {
         let task = task(&numbers, name);
         assert!(task > before.tasks && task <= laid.tasks && task <= header.tasks);
         let row = driver.task(task).expect("a numbered seed task is live");
@@ -850,17 +850,17 @@ fn a_laid_chat_answers_new_words_by_its_script() {
     const NEXT_PLACE: u32 = 2; // The conversation has one laid turn.
     let seed = small_seed();
     let (mut driver, numbers) = lay_and_open(&seed);
-    let slow = task(&numbers, SLOW);
-    let laid_attempt = driver.task(slow).expect("laid chat").attempt;
+    let asking = task(&numbers, ASK);
+    let laid_attempt = driver.task(asking).expect("laid chat").attempt;
     driver.use_service_window_text();
     connect_worker(&mut driver, 1);
     driver.sign_in();
     driver.settle();
 
-    let message = driver.say(slow, NEW_WORDS);
+    let message = driver.say(asking, NEW_WORDS);
     let run = driver.last_assignment();
-    let chat = seed.chats.iter().find(|chat| chat.name.as_ref() == SLOW).expect("slow seed");
-    assert_eq!(run.task, slow);
+    let chat = seed.chats.iter().find(|chat| chat.name.as_ref() == ASK).expect("Ask temper seed");
+    assert_eq!(run.task, asking);
     assert!(run.attempt > laid_attempt);
     assert!(run.run.policy.resume);
     assert_eq!(run.transcript, chat.conversation);
@@ -872,13 +872,13 @@ fn a_laid_chat_answers_new_words_by_its_script() {
     let replies: Vec<_> = model_turn.messages.iter().filter(|words| words.role == Role::Assistant).collect();
     let [reply] = replies.as_slice() else { panic!("one assistant reply: {replies:?}") };
     let [Block::Text { text, .. }] = reply.content.as_ref() else { panic!("one text block: {reply:?}") };
-    assert_eq!(text.as_ref(), SLOW_NEXT);
+    assert_eq!(text.as_ref(), ASK_NEXT);
 
-    let read_turn = reads::Read::Turn { task: slow, attempt: run.attempt, turn: turn.turn };
+    let read_turn = reads::Read::Turn { task: asking, attempt: run.attempt, turn: turn.turn };
     let body = turn.body.clone();
     driver.send(protocol::up(
         CHANNEL,
-        LinkUp::Turn { run: Token::new(slow), attempt: Token::new(run.attempt), turn },
+        LinkUp::Turn { run: Token::new(asking), attempt: Token::new(run.attempt), turn },
         engine::Parts::none(),
     ));
     let answer = read(&mut driver, read_turn);
@@ -954,7 +954,7 @@ pub(super) fn scripted_start(
 fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain::Turn) {
     use smith_agent_world::messages_referee::Seen;
 
-    let (mut agent, settings, endpoints) = scripted_agent(run, slow_script());
+    let (mut agent, settings, endpoints) = scripted_agent(run, ask_script());
     agent.acknowledge_each_turn();
     agent.run(SCRIPT_STEPS);
     let turns: Vec<_> =

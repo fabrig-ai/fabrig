@@ -20,7 +20,7 @@ mod milestones;
 mod refusals;
 mod ways;
 mod work;
-pub(crate) use findings::{finding_blame_act_to_domain, finding_blame_to_record};
+pub(crate) use findings::{finding_blame_act_to_domain, finding_blame_to_record, flake_trials_row_to_record};
 pub(crate) use history::{
     history_cursor_to_domain, history_cursor_to_record, history_departure_to_record, priority_to_record,
 };
@@ -340,6 +340,7 @@ pub fn to_root(
                         | w::Request::SetUp(_)
                         | w::Request::FileFinding(_)
                         | w::Request::HandFinding(_)
+                        | w::Request::AnswerFinding(_)
                         | w::Request::TriageFinding(_)
                         | w::Request::TryAccount(_)
                         | w::Request::Dismiss(_)
@@ -589,6 +590,17 @@ pub fn to_root(
                         request: root::Application::HandFinding(maps::hand_finding_to_domain(value)),
                     }));
                 }
+                w::Request::AnswerFinding(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::AnswerFinding(maps::answer_finding_to_domain(value)),
+                    }));
+                }
                 w::Request::TriageFinding(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -708,7 +720,8 @@ pub fn to_root(
                     | w::Read::Setting(_)
                     | w::Read::RevisionSetting(_)
                     | w::Read::ProposalItems(_)
-                    | w::Read::ProgramEnvironment) => forge_settings_query(read),
+                    | w::Read::ProgramEnvironment
+                    | w::Read::Restart) => forge_settings_query(read),
                 };
                 if let Some(query) = query {
                     return Ok(root::Event::Party(root::PartyInput::ForgeRead { reply, sign_in, scope, query }));
@@ -1069,6 +1082,7 @@ pub fn answer(
         }
         Some(root::ApplicationAnswer::FileFinding(value)) => findings::file_answer(value)?,
         Some(root::ApplicationAnswer::HandFinding(value)) => findings::hand_answer(value)?,
+        Some(root::ApplicationAnswer::AnswerFinding(value)) => findings::acceptance_answer(value)?,
         Some(root::ApplicationAnswer::TriageFinding(value)) => findings::triage_answer(value)?,
         Some(root::ApplicationAnswer::Try(root::TryAnswer::Tried)) => w::Outcome::Tried,
         Some(root::ApplicationAnswer::Try(root::TryAnswer::NotTheirs)) => w::Outcome::NotTheirs,
@@ -1847,6 +1861,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             let record = w::ProgramEnvironmentAnswer { environment: program_environment.into() };
             record.encode(limits).ok()
         }
+        root::ForgeReadAnswer::Restart(value) => maps::restart_answer_to_record(&value).ok()?.encode(limits).ok(),
         root::ForgeReadAnswer::Setting { value, revision, files, areas_from, combine_from, stock } => {
             setting_answer(value, revision, &files, areas_from, combine_from.as_deref(), stock.as_deref(), limits)
         }
@@ -1964,6 +1979,7 @@ fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
         w::Read::Finding(value) => Some(root::ForgeRead::Finding { project: value.project, number: value.number }),
         w::Read::Milestone(value) => Some(root::ForgeRead::Milestone { project: value.project, task: value.task }),
         w::Read::ProgramEnvironment => Some(root::ForgeRead::ProgramEnvironment),
+        w::Read::Restart => Some(root::ForgeRead::Restart),
         w::Read::Setting(value) => {
             Some(root::ForgeRead::Setting { kind: value.kind, scope: value.scope, number: value.number })
         }

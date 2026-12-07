@@ -58,7 +58,7 @@ struct Related {
     report: Handle,
     reporting: Flight,
     headline: Option<Box<[u8]>>,
-    ways: Option<Handle>,
+    ways: project_ways::Watch,
     offered: List<w::WayRow>,
     change: Option<Handle>,
     parts: parts::Parts,
@@ -239,12 +239,23 @@ impl Piece {
     }
 
     pub(in crate::pages) const fn next_deadline(&self) -> Option<Time> {
-        self.timeline.next_deadline()
+        let ways = match &self.related {
+            Some(related) => related.ways.next_deadline(),
+            None => None,
+        };
+        pages::activity::earliest(self.timeline.next_deadline(), ways)
     }
 
-    pub(in crate::pages) fn fire(&mut self, now: Time, next: &mut u64, out: &mut Queue<Request>) {
-        self.timeline.fire(now, next, out);
+    pub(in crate::pages) fn fire(
+        &mut self,
+        env: &Env<Limits>,
+        client: &Client,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) {
+        self.timeline.fire(env.now, next, out);
         if let Some(related) = &mut self.related {
+            related.ways.fire(client, next, env, out);
             related.parts.apply_history(&self.timeline);
         }
     }
@@ -275,7 +286,6 @@ impl Piece {
         next: &mut u64,
         out: &mut Queue<Request>,
     ) -> bool {
-        let limits = &env.limits;
         match told {
             Told::Changed { handle } if *handle == self.watch => {
                 if let Some(document) = client.document(*handle)
@@ -283,7 +293,7 @@ impl Piece {
                     && let Some(Latest::Jig(c::Delivery::Task(task))) = document.latest
                     && task.chip.task == self.number
                 {
-                    let marked = self.receive(task, None, limits, next, out);
+                    let marked = self.receive(task, None, env, next, out);
                     self.sync_timeline(client, marked, next, out);
                 }
                 return true;
@@ -316,7 +326,7 @@ impl Piece {
             Told::Page { handle, page } if Some(*handle) == self.retained => {
                 self.retained = None;
                 if let Some((task, at)) = decided::task_read(page, self.number) {
-                    let marked = self.receive(task, at, limits, next, out);
+                    let marked = self.receive(task, at, env, next, out);
                     self.sync_timeline(client, marked, next, out);
                 } else {
                     self.document_read =
@@ -348,7 +358,7 @@ impl Piece {
             related.parts.apply_history(&self.timeline);
             return true;
         }
-        if !related.told(document, client, limits, told, next, out) {
+        if !related.told(document, client, env, told, next, out) {
             return false;
         }
         let marked = related.history_mark(client, told);
@@ -396,7 +406,7 @@ impl Piece {
         &mut self,
         task: &c::Task,
         at: Option<Wall>,
-        limits: &Limits,
+        env: &Env<Limits>,
         next: &mut u64,
         out: &mut Queue<Request>,
     ) -> bool {
@@ -438,7 +448,7 @@ impl Piece {
                 related.parts.refresh(out);
             }
         } else {
-            self.related = Some(Related::open(task, limits, next, out));
+            self.related = Some(Related::open(task, env, next, out));
         }
         activity || lineage
     }
@@ -518,7 +528,8 @@ fn making(
 }
 
 impl Related {
-    fn open(task: &c::Task, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) -> Self {
+    fn open(task: &c::Task, env: &Env<Limits>, next: &mut u64, out: &mut Queue<Request>) -> Self {
+        let limits = &env.limits;
         let window = limits.client.domain.rows;
         let tree = watch(Watchable::Jig(c::Subject::Tree { task: task.chip.task, window }), next, out);
         let inbox = watch(
@@ -527,11 +538,7 @@ impl Related {
             out,
         );
         let report = pages::handle(next);
-        let ways = if let Some(subject) = project_ways::watch(task.project, &limits.forge) {
-            Some(watch(subject, next, out))
-        } else {
-            None
-        };
+        let ways = project_ways::Watch::new(task.project, next, env, out);
         let mut change = None;
         if head_history(task)
             && let Some(subject) =
@@ -572,11 +579,23 @@ impl Related {
         &mut self,
         task: &c::Task,
         client: &Client,
-        limits: &Limits,
+        env: &Env<Limits>,
         told: &Told,
         next: &mut u64,
         out: &mut Queue<Request>,
     ) -> bool {
+        match self.ways.told(told, client, env, out) {
+            project_ways::Update::Unrelated => {}
+            project_ways::Update::Shown(panel) => {
+                self.offered = panel.offered;
+                return true;
+            }
+            project_ways::Update::Behind => return true,
+            project_ways::Update::TooLarge | project_ways::Update::Ended => {
+                self.offered.clear();
+                return true;
+            }
+        }
         let handled = match told {
             Told::Changed { handle } if *handle == self.tree || *handle == self.inbox => {
                 self.needs.refresh(task, out);
@@ -586,15 +605,6 @@ impl Related {
                 true
             }
             Told::Changed { handle } if Some(*handle) == self.change => true,
-            Told::Changed { handle } if Some(*handle) == self.ways => {
-                if let Some(record) = family(client, *handle)
-                    && let Some(panel) = project_ways::panel(record, limits.forge)
-                    && panel.project == task.project
-                {
-                    self.offered = panel.offered;
-                }
-                true
-            }
             Told::Page { handle, page } if *handle == self.report && self.reporting.active() => {
                 if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(notes))) = page {
                     self.headline = match report::newest(&notes.rows) {
@@ -616,7 +626,7 @@ impl Related {
             | Told::Pending { .. }
             | Told::Kept { .. }
             | Told::Dropped { .. } => {
-                self.needs.told(task, told, next, out) || self.parts.told(client, limits, told, next, out)
+                self.needs.told(task, told, next, out) || self.parts.told(client, &env.limits, told, next, out)
             }
         };
         if handled {
@@ -655,11 +665,10 @@ impl Related {
         false
     }
     fn leave(&self, out: &mut Queue<Request>) {
-        for handle in
-            [Some(self.tree), Some(self.inbox), Some(self.report), self.ways, self.change].into_iter().flatten()
-        {
+        for handle in [Some(self.tree), Some(self.inbox), Some(self.report), self.change].into_iter().flatten() {
             pages::unwatch(handle, out);
         }
+        self.ways.leave(out);
         self.parts.leave(out);
         self.needs.leave(out);
     }

@@ -109,7 +109,9 @@ pub fn after_title<'a>(words: &'a c::DocumentText, title: &[u8]) -> &'a [u8] {
     words_past_title(words.bytes(), title).unwrap_or(words.bytes())
 }
 
-pub(crate) fn words_past_title<'a>(words: &'a [u8], title: &[u8]) -> Option<&'a [u8]> {
+/// The words after an exact matching title line, if the first line matches.
+#[must_use]
+pub fn words_past_title<'a>(words: &'a [u8], title: &[u8]) -> Option<&'a [u8]> {
     let Some(end) = skein_lib::bytes::find(words, b"\n") else {
         return if words == title { Some(b"") } else { None };
     };

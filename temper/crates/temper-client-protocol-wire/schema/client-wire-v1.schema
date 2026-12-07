@@ -131,8 +131,9 @@ record DeviceRow { number: u32 label: bytes 60 at: u64 endpoint: bytes 1024 }
 versioned record Devices { rows: list 8 DeviceRow }
 enum FindingKind { qa, flake, red, review, feedback }
 enum Severity { low, medium, high }
-record FileFinding { project: u32 kind: FindingKind severity: Severity area: option text 32 title: text 200 body: text 4096 }
-enum FindingState { new, routed, backlog, dropped }
+enum FindingProof { runs, test, person }
+record FileFinding { project: u32 kind: FindingKind severity: Severity area: option text 32 title: text 200 body: text 4096 proof: option FindingProof = none proof_why: option text 200 = none }
+enum FindingState { new, routed, backlog, dropped, claimed }
 record FindingsTriage { state: option FindingState mine: bool }
 record FindingsGoal { goal: u64 }
 record FindingsMilestone { milestone: u64 }
@@ -152,20 +153,31 @@ record FindingDeferred { until: FindingDeferUntil words: text 200 }
 enum FindingHoldingState { delivered, blocked, heard: FindingHeard, deferred: FindingDeferred, settled }
 record FindingHeld { task: u64 generation: u64 since: u64 state: FindingHoldingState raised: bool }
 enum FindingDelivery { unknown, held: FindingHeld }
-record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none delivery: option FindingDelivery = none tests: option u32 = none }
+record FindingClaimRow { number: u32 change: u64 pull: option u64 integrated: option u64 test: option text 512 }
+record FindingAskRow { claim: u32 asked: option u64 since: u64 raised: bool why: option text 200 }
+record ProvedRunRow { source: text 64 run: u64 test: text 512 }
+record ProvedTrialsRow { count: u32 commit: fixed 32 cpu_ms: u64 }
+record ProvedPersonRow { party: u64 }
+enum FindingEvidence { run: ProvedRunRow, trials: ProvedTrialsRow, person: ProvedPersonRow }
+record FindingProvedRow { claim: u32 at: u64 evidence: FindingEvidence }
+record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none delivery: option FindingDelivery = none tests: option u32 = none proof: FindingProof = test proof_why: option text 200 = none claim: option FindingClaimRow = none ask: option FindingAskRow = none proved: option FindingProvedRow = none }
 enum BlameStrength { owned, suspected, unblamed, moved }
 record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedMember { change: u64 piece: option u64 }
 record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal members: list 64 BlamedMember = [] }
 record FindingBlame { strength: BlameStrength landings: list 256 BlamedLanding }
-record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" }
+record FlakeRateRow { failed: u32 opportunities: u32 frozen: bool }
+record FlakeTrialsRow { claim: u32 pinned: option fixed 32 count: u32 passed: u32 cpu_ms: u64 waited: bool log: option text 2048 }
+record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" rate: option FlakeRateRow = none trials: option FlakeTrialsRow = none }
 record FindingRepair { more: list 15 u32 words: text 4096 answered: option u64 = none way: option text 32 = none }
 enum EscalateBecause { class, decision }
 record Escalate { more: list 15 u32 question: text 400 context: text 4096 choices: list 6 text 120 noun: text 64 phrase: text 180 repair: option u8 because: EscalateBecause }
 record FindingBlameAct { landing: option bytes 32 why: text 200 }
 record Triaged { goal: option u64 escalation: option u64 = none }
-enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct, escalate: Escalate }
+record FindingProofAct { proof: FindingProof why: text 200 }
+enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct, escalate: Escalate, proof: FindingProofAct }
 record TriageFinding { project: u32 number: u32 act: Triage }
+record AnswerFinding { project: u32 number: u32 claim: option u32 accept: bool why: option text 200 }
 enum FindingRefusal { no_area: FindingAreas, full: FindingsFull, not_yours: FindingNotYours, no_finding, no_goal, ended, words: FindingWords }
 record FindingRefused { reason: FindingRefusal }
 enum FindingResult { finding: boxed FindingDetail, no_finding }
@@ -225,7 +237,7 @@ record StartTour { project: u32 name: bytes 64 }
 # The reserved request tag carries no act. Keep the following request bytes stable for keyed replay.
 record SendFile { task: u64 name: bytes 128 size: u32 sha256: fixed 32 }
 record FilePiece { task: u64 number: u64 offset: u32 bytes: bytes 65536 }
-enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat, start_tour: StartTour, send_file: SendFile, file_piece: FilePiece }
+enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat, start_tour: StartTour, send_file: SendFile, file_piece: FilePiece, answer_finding: AnswerFinding }
 versioned record Requesting { request: Request }
 enum ForgeTable { forges, setup_runs }
 record ForgeFull { table: ForgeTable figure: u32 }
@@ -450,7 +462,7 @@ enum CopySince { base, turn }
 record CopyChangesRead { task: u64 since: CopySince path: option bytes 4096 = none diff: bool = false }
 record ChatsRead { project: option u32 }
 record HandedFileRead { task: u64 number: u64 from: u32 }
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead, handed_file: HandedFileRead }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead, handed_file: HandedFileRead, restart }
 versioned record Reading { read: Read }
 
 # temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
@@ -524,6 +536,8 @@ versioned record PlaygroundAnswer { forge: u16 project: option u32 provider: u32
 # The deployment's read (temper/docs/design/client/forge/records.md).
 versioned record DeploymentAnswer { welcome: bool owned: bool program_login: option bytes 8192 push: option fixed 65 }
 versioned record ProgramEnvironmentAnswer { environment: bytes 49216 }
+record RestartRow { name: text 256 revision: FileRevision }
+versioned record RestartAnswer { rows: list 32 RestartRow more: u32 }
 
 # A change's watched panel (client/forge/records.md; client/forge/served.md, 2).
 record ChangeSubject { task: u64 }
@@ -626,7 +640,7 @@ record AttentionReds { owed: u32 }
 record CloseFailures { names: list 80 text 256 more: u64 }
 record AttentionClose { refusal: option CloseFailures }
 enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds, close_repairing: boxed AttentionClose, held_repairing: AttentionHeld, forge_held_repairing: AttentionForgeHeld }
-enum GoalClosing { none, closing, landing }
+enum GoalClosing { none, closing, landing, resolving }
 versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }
 versioned record ChatPart { document: option bytes 512 }
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }

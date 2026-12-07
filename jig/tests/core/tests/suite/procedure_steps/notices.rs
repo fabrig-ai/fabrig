@@ -12,7 +12,7 @@ const BATCH: u32 = 1;
 const NOTICE_BYTES: usize = tasks::ANSWER_NOTICE_BYTES;
 
 fn step(ops: Box<[ops::Op]>, notices: Box<[core::StepNotice]>) -> core::ProcedureStep {
-    core::ProcedureStep { ops, notices, ..core::ProcedureStep::new(core::StepEnd::Wait) }
+    core::ProcedureStep { card: None, ops, notices, ..core::ProcedureStep::new(core::StepEnd::Wait) }
 }
 
 fn notice(question: u64, target: u64, words: &[u8]) -> core::StepNotice {
@@ -86,7 +86,7 @@ fn refuses_whole(world: &mut World, asker: u64, recipient: u64, notices: Box<[co
     decide(
         world,
         asker,
-        core::ProcedureStep { words: Some(b"must not commit".as_slice().into()), ..step(ops, notices) },
+        core::ProcedureStep { card: None, words: Some(b"must not commit".as_slice().into()), ..step(ops, notices) },
     );
     assert_eq!(live_row(world, asker), &parent);
     assert_eq!(live_row(world, recipient), &child);

@@ -164,6 +164,14 @@ reference project's check reads and writes them as
   feed. A file of the header alone is no reds. It is written to
   `temper/reds.tmp` beside it and renamed over it, so the check reads a
   whole file or none.
+- **`temper/watch`,** beside it and of its form, its header `temper-watch
+  1`: the keys the answer names to watch (5.4), each once, in key order,
+  written before `temper/reds` in each such repository, so a check that
+  finds `temper/reds` finds it too. The check reports each it selected as
+  it reports a red's key (5.5), and judges it as any test of the change:
+  a watched key is a flake's, counted on its rate
+  (`../finding-proofs.md`, 10), never inherited. Removed when
+  `temper/reds` is (5.3).
 - **`temper/reds-wait`,** beside it: the line `temper-reds-wait 1 MS`,
   MS the decimal milliseconds the check waits for `temper/reds` at its
   start, `checkout.reds_read_ms` plus 1,000. The worker writes it in each
@@ -223,9 +231,12 @@ reference project's check reads and writes them as
 - **temper's bytes,** `temper-worker-wire`'s (`../../protocol/channel.md`):
   the ask `Ask`, an enumeration whose one variant, `reds`, carries
   nothing, the run's identity being jig's; the answer `Answer`, an
-  enumeration whose one variant, `reds`, is `Reds { reds }`, a list of at
+  enumeration whose one variant, `reds`, is `Reds { reds, watch }`, a list of at
   most `forge.branch_reds` `Red { key, head }`, the key at most
-  `forge.red_key_bytes` and the head 20 or 32 bytes, in key order. An
+  `forge.red_key_bytes` and the head 20 or 32 bytes, in key order, and
+  `watch`, an added member, none by default: at most 64 keys of at most
+  512 bytes, the keys of the run's project's open `check` flakes whose
+  rate isn't frozen, lowest finding first (`../finding-proofs.md`, 10). An
   ask the engine refuses, or answers with bytes that don't decode, is a
   read that failed (5.3).
 - **Across layouts:** `ask` and `asked` are kinds of `jig-worker-wire`
@@ -257,11 +268,11 @@ with the check. The reference's check writes it as
   - `check TREE BASE VERDICT`: TREE the tree it checked and BASE its
     base, each 40 or 64 lowercase hexadecimal digits, BASE `-` where it
     had none; VERDICT `passed` or `refused`, as its exit says;
-  - `passed KEY`: an entry of `temper/reds` its run selected and that
-    passed outright: not ignored, starved, cancelled or unobserved, and
-    not passing only when its process ran again;
-  - `failed KEY`: an entry of `temper/reds` its run selected that failed,
-    inherited as it was;
+  - `passed KEY`: an entry of `temper/reds` or `temper/watch` its run
+    selected and that passed outright: not ignored, starved, cancelled or
+    unobserved, and not passing only when its process ran again;
+  - `failed KEY`: an entry of `temper/reds` or `temper/watch` its run
+    selected that failed, a red's inherited as it was;
   - `flake KEY`: a test that failed in its run and passed when its
     process ran again (`../../draft/archive/branch-reds.md`, 7; the reference's,
     `../../../../../tools/pre-pr/design.md`, 4), then its log under load,
@@ -305,7 +316,7 @@ with the check. The reference's check writes it as
   `Flake { key, log }`, the log its `|` lines' text joined by line feeds.
   `Answer` gains `kept`, which carries nothing. Bounds: on the engine,
   `passed` and `failed` at most `forge.branch_reds` keys of
-  `forge.red_key_bytes`; on the worker, the schema's ceilings, 256 keys
+  `forge.red_key_bytes`, and 64 watched keys of 512 bytes beside them; on the worker, the schema's ceilings, 256 keys
   of 512 bytes; on both, at most 16 flakes, each key at most 512 bytes
   and log at most 2,048 bytes. A report the engine can't decode is
   refused, as 5.4's ask is.
@@ -399,6 +410,11 @@ with the check. The reference's check writes it as
   the report stands.
 - **Once per check:** each report is decided once (5.6), so a flake is
   filed or counted once per check identity.
+- **Its rate's opportunities:** in the same decision, each open `check`
+  flake of the report's repository whose rate isn't frozen, its key in
+  the report's `passed`, `failed` or `flakes`, counts one opportunity,
+  and one failure where it is in `failed` or `flakes`; one this report
+  files starts at one of each (`../finding-proofs.md`, 10).
 
 ## 6. Kept
 

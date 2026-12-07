@@ -54,7 +54,7 @@ pub use boundary::Request as Output;
 pub use boundary::*;
 pub use deadline::{Due, due};
 pub use deployment_charters::snapshot_after as deployment_charters_after;
-pub use domain::{Domain, Refused, StartStop, fire, refused, release, step};
+pub use domain::{Domain, StartStop, fire, release, step};
 pub use jig_domain_core::{
     CarriedModels, Charter, Delegate, Dependency, Model, ProcedureStep, RunCharter, RunPolicy, StepEnd,
 };
@@ -70,6 +70,7 @@ pub use temper_engine_domain_see::{
     SeeChecks, SeeGates, SeeLanding, SeeName, SeeNames, SeeNotRead, SeePerson, SeeProposal, SeeRead, SeeRepository,
     SeeSettings, SeeWords, see_lists_group,
 };
+pub use temper_engine_domain_settings::startup::{Refused, refused};
 pub use translate::{Config, LANDING_ATTEMPTS, LandingRules, forge_declaration, landing_stock};
 
 /// Startup's secret-free decision (protocol/credentials.md, 2.2).

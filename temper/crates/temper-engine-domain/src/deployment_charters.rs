@@ -14,7 +14,6 @@ impl Domain {
 
 use temper_engine_domain_settings::charter_room::snapshot;
 pub use temper_engine_domain_settings::charter_room::snapshot_after;
-pub(crate) use temper_engine_domain_settings::charter_room::snapshot_preview;
 
 pub(crate) fn revision_refusal(domain: &Domain, asked: &SettingsEntrance, kinds: &[KindValue]) -> Option<Refusal> {
     temper_engine_domain_settings::charter_room::revision_refusal(

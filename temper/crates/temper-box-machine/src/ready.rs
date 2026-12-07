@@ -59,6 +59,7 @@ impl Ready {
             | Event::Spawned { .. }
             | Event::Exited { .. }
             | Event::Usage { .. }
+            | Event::ChildUsage { .. }
             | Event::Resized
             | Event::Window { .. }
             | Event::Shutdown { .. } => return false,
@@ -136,6 +137,7 @@ impl Ready {
             | Event::Spawned { .. }
             | Event::Exited { .. }
             | Event::Usage { .. }
+            | Event::ChildUsage { .. }
             | Event::Resized
             | Event::Window { .. }
             | Event::Shutdown { .. } => unreachable!("version check owns only its connection"),

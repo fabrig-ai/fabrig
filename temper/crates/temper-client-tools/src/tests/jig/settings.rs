@@ -2802,7 +2802,8 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
             if kind == 4 {
                 assert!(text.contains("\"temper_dir_sign_off\":false"), "{text}");
                 assert!(text.contains("\"copy_idle_ask_seconds\":259200"), "{text}");
-                assert!(text.contains("\"live_copies_per_person\":16"), "{text}");
+                assert!(!text.contains("live_copies_per_person"), "{text}");
+                assert!(!text.contains("hook_timeout_max_seconds"), "{text}");
             }
             if json {
                 let expected = match kind {

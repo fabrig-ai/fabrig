@@ -159,14 +159,15 @@ impl<'a> Line<'a> {
                     ..Origin::empty()
                 };
                 let title = &card.row.title;
+                let question = super::super::findings::question(card, w);
                 (
                     Word::NeedKindFinding,
                     None,
-                    title.clone(),
-                    title.clone(),
+                    question.clone(),
+                    question,
                     title.clone(),
                     from,
-                    Some(Wall::from_nanos(card.row.at)),
+                    Some(card.since()),
                     false,
                 )
             }
@@ -289,9 +290,14 @@ impl<'a> Line<'a> {
             b.close();
             b.close();
         }
-        if let Some(why) = findings::why(root, self.need)
-            && let Some(words) = crate::shared::why_fact(root, w, &why)
-        {
+        let why = if let MergedNeed::Finding(card) = self.need {
+            crate::shared::why_finding(root, w, card, true)
+        } else if let Some(why) = findings::why(root, self.need) {
+            crate::shared::why_fact(root, w, &why)
+        } else {
+            None
+        };
+        if let Some(words) = why {
             fact(b, w, Word::NeedsWhyYou, false);
             b.text(Run::Plain, &words);
             b.close();

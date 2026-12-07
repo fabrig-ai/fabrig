@@ -9,7 +9,7 @@ pub use temper_engine_domain_room::{
 };
 
 pub use temper_engine_domain_room::check_configured;
-pub(crate) use temper_engine_domain_room::{ModelLimits, engine_refusal, engine_terms, engine_words};
+pub(crate) use temper_engine_domain_room::{ModelLimits, engine_refusal, engine_words};
 
 pub(crate) fn limit_change(domain: &crate::Domain, kinds: &[crate::KindValue]) -> LimitChange {
     temper_engine_domain_settings::charter_room::limit_change(&domain.forge, domain.stock_model_limits, kinds)

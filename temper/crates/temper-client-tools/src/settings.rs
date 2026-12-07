@@ -121,8 +121,6 @@ fn project_name(scope: u32, me: Option<&c::Me>) -> Option<&[u8]> {
     None
 }
 
-pub(crate) use settings_form::provenance::{revision_json, short_commit};
-
 pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
     if (kind == 4 || kind == 5 || kind == 14)
         && let Some(answer) = setting_answer(page)
@@ -417,6 +415,7 @@ pub const SETTING: Tool = Tool {
         rows::SETTING.forms[2],
         rows::CHARTER_PREVIEW,
     ],
+    reach: crate::jig::table::Reach::Read,
     ..rows::SETTING
 };
 

@@ -12,6 +12,8 @@ fn file(title: Box<[u8]>) -> v1::FileFinding {
         area: Some(b"tests".as_slice().into()),
         title,
         body: filled(4096),
+        proof: None,
+        proof_why: None,
     }
 }
 
@@ -86,6 +88,7 @@ fn finding_requests_subjects_and_reads_round_trip_with_bounded_words() {
         Some(v1::FindingState::Routed),
         Some(v1::FindingState::Backlog),
         Some(v1::FindingState::Dropped),
+        Some(v1::FindingState::Claimed),
     ] {
         for mine in [false, true] {
             let watching = v1::Watching {
@@ -386,8 +389,47 @@ fn row() -> v1::FindingRow {
         at: u64::MAX,
         why: Some(filled(200)),
         hander: Some(v1::Filer::Party(v1::HolderParty { number: u64::MAX })),
+        proof: v1::FindingProof::Person,
+        proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
+#[test]
+fn the_wire_keeps_a_claimed_findings_integration_and_test() {
+    const CLAIM: u32 = 1;
+    const CHANGE: u64 = 74;
+    const PULL: u64 = 9;
+    const INTEGRATED: u64 = 1_786_000_000_000_000_000;
+    const TEST: &[u8] = b"suite.findings::claimed";
+    let row = v1::FindingRow {
+        state: v1::FindingState::Claimed,
+        kind: v1::FindingKind::Qa,
+        cleared: None,
+        claim: Some(v1::FindingClaimRow {
+            number: CLAIM,
+            change: CHANGE,
+            pull: Some(PULL),
+            integrated: Some(INTEGRATED),
+            test: Some(TEST.into()),
+        }),
+        ..row()
+    };
+    let answer = v1::FindingAnswer {
+        result: v1::FindingResult::Finding(Box::new(v1::FindingDetail {
+            row,
+            body: Box::default(),
+            filer: v1::Filer::Party(v1::HolderParty { number: 1 }),
+            blame: None,
+            outlook: Box::default(),
+            rate: None,
+            trials: None,
+        })),
+    };
+    assert_eq!(crate::decode_finding_answer(&crate::finding_answer(&answer), &v1::CEILINGS), Some(answer));
+}
+
 fn blame() -> v1::FindingBlame {
     let mut landings = List::with_capacity(2);
     for (commit, goal, milestone, person) in [([1; 32], 820, Some(812), Some(4)), ([2; 32], 821, None, None)] {
@@ -489,6 +531,8 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
             filer: v1::Filer::Task(v1::HolderTask { number: u64::MAX }),
             blame: Some(blame()),
             outlook: Box::default(),
+            rate: None,
+            trials: None,
         })),
         v1::FindingResult::Finding(Box::new(v1::FindingDetail {
             row: row(),
@@ -496,6 +540,8 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
             filer: v1::Filer::Task(v1::HolderTask { number: u64::MAX }),
             blame: Some(blame()),
             outlook: filled(1024),
+            rate: None,
+            trials: None,
         })),
     ] {
         let answer = v1::FindingAnswer { result };
@@ -633,6 +679,11 @@ record FindingRow { number: u32 kind: FindingKind severity: Severity area: optio
             no_longer_run: None,
             delivery: None,
             tests: None,
+            proof: v1::FindingProof::Test,
+            proof_why: None,
+            claim: None,
+            ask: None,
+            proved: None,
         })
     );
 }

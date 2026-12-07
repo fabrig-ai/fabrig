@@ -124,14 +124,15 @@ impl Home {
         &mut self,
         client: &Client,
         next: &mut u64,
-        limits: &crate::Limits,
+        env: &Env<crate::Limits>,
         out: &mut Queue<Request>,
     ) {
+        let limits = &env.limits;
         if !self.launchpad || self.status_tab.is_some() {
             self.watch_status(next, limits.forge, out);
         }
         if let Some(tab) = &mut self.status_tab {
-            tab.configure(self.project, client, next, limits, out);
+            tab.configure(self.project, client, next, env, out);
         }
         if !self.launchpad {
             self.watch_dashboard(next, out);
@@ -905,7 +906,7 @@ pub fn project_ways_step(root: &dyn Root, project: u32) -> Option<bool> {
         return None;
     }
     if ways.too_large(root.client()).is_some() {
-        return kept;
+        return None;
     }
     ways_step(project, ways.state(), kept)
 }
@@ -921,8 +922,7 @@ pub fn ways_step(project: u32, state: &super::project_ways::State, kept: Option<
     match state {
         State::Shown(panel) if panel.project == project && (panel.writing.is_some() || panel.own_ways) => Some(true),
         State::Shown(panel) if panel.project == project => kept,
-        State::Ended => kept,
-        State::Loading | State::Shown(_) => None,
+        State::Loading | State::Ended | State::Shown(_) => None,
     }
 }
 

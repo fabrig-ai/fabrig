@@ -600,6 +600,10 @@ fn root_at_with_documents(
                     let answer = w::LimitHoldsAnswer { rows: List::with_capacity(0), next: None };
                     playground_record(&mut root, token, Some(wire::limit_holds_answer(&answer)));
                 }
+                w::Read::Restart => {
+                    let answer = w::RestartAnswer { rows: List::with_capacity(0), more: 0 };
+                    playground_record(&mut root, token, Some(wire::restart_answer(&answer)));
+                }
                 w::Read::RevisionSetting(_)
                 | w::Read::Finding(_)
                 | w::Read::History(_)

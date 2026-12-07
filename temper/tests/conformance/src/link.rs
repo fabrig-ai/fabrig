@@ -61,6 +61,7 @@ pub(crate) fn push(
                 decoded: Some(Box::new(engine::wire::Ask::Admit {
                     goals: engine::wire::goals::Delivery::NotRead,
                     documents_parent: None,
+                    claims: None,
                     documents: None,
                     tag: item.tag,
                     branch: branch.into(),

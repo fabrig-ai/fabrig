@@ -468,11 +468,11 @@ pub fn finish_offered(work: &mut Queue<Work>, task: u64, offer: (u16, u32, u64),
 }
 
 #[must_use]
-pub fn workspace(forge: &forge::Domain, project: u32, task: u64) -> RunWorkspace {
+pub fn workspace(limits: &forge::Limits, task: u64) -> RunWorkspace {
     RunWorkspace {
         size: 0,
         workspace: ForgeWorkspace {
-            hook_timeout_max_seconds: crate::workspace::hook_timeout_max_seconds(forge, project),
+            hook_timeout_max_seconds: limits.hook_ceiling_seconds(),
             ..ForgeWorkspace::default()
         },
         workstream: task,

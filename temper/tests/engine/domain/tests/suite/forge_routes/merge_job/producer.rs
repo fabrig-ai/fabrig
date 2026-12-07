@@ -203,7 +203,7 @@ fn a_conflict_waits_for_the_producers_last_push_and_terminal() {
     world.forge_reads = Some(Vec::new());
     finish_resolution(&mut world, &producer);
     let job = next_job(&mut world, task, false);
-    check_job_with_settings(&world, task, &job, head, base, DEFAULT_CEILING);
+    check_job(&world, task, &job, head, base);
     assert_eq!(world.assigned.len(), 3, "the merge job precedes the resolution");
     finish_job(&mut world, &job, NONE);
     let deadline =

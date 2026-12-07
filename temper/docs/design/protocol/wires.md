@@ -390,9 +390,11 @@ them.
   `/`, then the kind's hook (`hooks.md`, 4.2 and 4.3), and `JobSpec`
   has no field asking.
 - **A hook's ceiling rides in the items:** `Items`' `hook_timeout_max_seconds`,
-  a `u32` defaulting to 3,600, the project's
-  `hook_timeout_max_seconds` on every run's items and every job's
-  (`hooks.md`, 2.3).
+  a `u32` defaulting to 3,600, the deployment's
+  `forge.hook_timeout_max_ms` in whole seconds, rounded up, on every
+  run's items and every job's, read as each starts (`hooks.md`, 2.3;
+  `configuration/limit-settings.md`, 2.3). The field keeps its name and
+  unit, so a worker reads it as before.
 - **The prepare, merge and close kinds' deadline** is the ceiling's
   greatest, 86,400 seconds, in the engine's declaration and the
   worker's alike. Each merge or close job's deadline is its project's

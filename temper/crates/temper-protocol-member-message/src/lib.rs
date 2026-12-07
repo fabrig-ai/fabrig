@@ -198,6 +198,16 @@ fn whole_lines(block: &[u8], room: usize) -> &[u8] {
 /// Lines past `TRAILER_BYTES`, with their LF, are dropped from the end.
 #[must_use]
 pub fn trailers(text: &[u8]) -> Box<[u8]> {
+    bounded_trailers(text, TRAILER_BYTES)
+}
+
+/// The same trailers without the member message's output cap. The caller bounds `text`.
+#[must_use]
+pub fn all_trailers(text: &[u8]) -> Box<[u8]> {
+    bounded_trailers(text, text.len())
+}
+
+fn bounded_trailers(text: &[u8], limit: usize) -> Box<[u8]> {
     let Some(paragraph) = trailer_paragraph(text) else {
         return Box::new([]);
     };
@@ -205,7 +215,7 @@ pub fn trailers(text: &[u8]) -> Box<[u8]> {
     if valid.len() != paragraph.len() {
         return Box::new([]);
     }
-    let mut out = List::with_capacity(u32::try_from(TRAILER_BYTES).expect("trailer bound"));
+    let mut out = List::with_capacity(u32::try_from(paragraph.len().min(limit)).expect("bounded message"));
     let mut full = false;
     for line in valid.split('\n') {
         let line = line.trim_end();
@@ -279,6 +289,66 @@ fn reserved_trailer(token: &str) -> bool {
         || token.eq_ignore_ascii_case("Pull-request")
         || token.eq_ignore_ascii_case("Head")
         || token.eq_ignore_ascii_case("Goal")
+}
+
+/// A claim line or a revert in a member's message (temper/docs/design/domain/finding-proofs.md, 3 and 6).
+#[derive(PartialEq, Eq, Debug)]
+pub enum ClaimLineRead {
+    Fixes(u32),
+    Test { finding: u32, test: Box<[u8]> },
+    Reverts(Commit),
+}
+
+#[must_use]
+pub fn claim_line(line: &[u8]) -> Option<ClaimLineRead> {
+    let line = line.strip_suffix(b"\r").unwrap_or(line);
+    if let Some(number) = line.strip_prefix(b"Fixes-finding: ") {
+        return Some(ClaimLineRead::Fixes(finding_number(number)?));
+    }
+    if let Some(rest) = line.strip_prefix(b"Finding-test: ") {
+        let space = bytes::find(rest, b" ")?;
+        let finding = finding_number(rest.get(..space)?)?;
+        let test = rest.get(space..)?.strip_prefix(b" ")?;
+        if !valid_test_id(test) {
+            return None;
+        }
+        return Some(ClaimLineRead::Test { finding, test: test.into() });
+    }
+    let sha = line.strip_prefix(b"This reverts commit ")?.strip_suffix(b".")?;
+    if sha.len() != 40 && sha.len() != 64 {
+        return None;
+    }
+    // As in the git adapter, SHA-1 occupies the first 20 bytes, with a zero tail.
+    let mut commit = [0; 32];
+    for (&[high, low], byte) in sha.as_chunks::<2>().0.iter().zip(&mut commit) {
+        if high.is_ascii_uppercase() || low.is_ascii_uppercase() {
+            return None;
+        }
+        *byte = (bytes::hex_value(high)? << 4_u8) | bytes::hex_value(low)?;
+    }
+    Some(ClaimLineRead::Reverts(commit))
+}
+
+fn finding_number(number: &[u8]) -> Option<u32> {
+    u32::try_from(bytes::decimal(number)?).ok()
+}
+
+/// The claim wire's test id has the same bounds and syntax as a trailer's.
+#[must_use]
+pub fn valid_test_id(test: &[u8]) -> bool {
+    if test.is_empty() || test.len() > 512 {
+        return false;
+    }
+    let valid = utf8_prefix(test);
+    if valid.len() != test.len() {
+        return false;
+    }
+    for character in valid.chars() {
+        if character.is_control() {
+            return false;
+        }
+    }
+    true
 }
 
 /// Only an exact Head line in the last paragraph names this member's head.

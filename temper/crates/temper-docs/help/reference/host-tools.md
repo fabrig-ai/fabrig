@@ -25,30 +25,32 @@ Defer until {answer}, {task} or {at} (epoch ns). read_docs host-tools.
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
-- `act`: one of `file|hand|route|backlog|drop|repair|blame|escalate|defer|list|show`; required. The act.
+- `act`: one of `file|hand|route|backlog|drop|repair|blame|escalate|defer|list|show|proof`; required. The act.
 - `kind`: one of `qa|flake|red|review|feedback`. Finding kind.
 - `severity`: one of `low|medium|high`. Severity.
 - `area`: text. Area name.
 - `title`: text. Finding title.
 - `body`: text. Finding body.
 - `number`: integer. Finding number.
-- `why`: text. Why hand, move blame or defer: one line of 1 to 200 UTF-8 bytes.
-- `until`: object. Required for defer: one of answer, task or at.
+- `proof`: one of `runs|test|person`. Defaults by finding kind.
+- `proof_why`: text. Required to override filing default: one line, 1-200 UTF-8 bytes.
+- `why`: text. For hand, blame, defer or proof: one line, 1-200 UTF-8 bytes.
+- `until`: object. Defer requires one: answer, task or at.
   - `answer`: integer >=1. Answer to an open question you asked.
   - `task`: integer >=1. End of this task.
   - `at`: integer >=0. Unix-epoch nanoseconds, at most six hours ahead.
-- `numbers`: array. For repair and escalate: 1 to 16 distinct finding numbers, oldest first.
-- `words`: text. Repair's words: 1 to 4,096 UTF-8 bytes.
+- `numbers`: array. Repair or escalate: 1-16 distinct findings, oldest first.
+- `words`: text. Repair words: 1-4,096 UTF-8 bytes.
 - `way`: text. Repair way; omit for triager's.
-- `answered`: integer >=1. Optional for repair: the answered escalation number.
-- `question`: text. Required for escalate: one line of 1 to 400 UTF-8 bytes.
-- `choices`: array. Required for escalate: 2 to 6 choices, each one line of 1 to 120 UTF-8 bytes. Put the recommended choice first.
-- `context`: text. Optional for escalate: 1 to 4,096 UTF-8 bytes; no line starts with Saw:, Choice:, Findings: or Group: plus a space.
-- `noun`: text. Required for escalate: the group noun, one line of 1 to 64 UTF-8 bytes.
-- `phrase`: text. Optional for escalate: the group phrase, one line of 1 to 180 UTF-8 bytes.
-- `repair`: integer [0, 5]. Optional for escalate: zero-based index of the choice that starts a repair.
-- `because`: one of `class|decision`. Required for escalate: class if repair was refused by project classes; decision if asking for a person's judgment.
-- `commit`: text. Blame's landing: 40 or 64 lowercase hex digits; omit for none.
+- `answered`: integer >=1. Answered escalation for repair.
+- `question`: text. Escalate requires one line, 1-400 UTF-8 bytes.
+- `choices`: array. Escalate requires 2-6 choices (one line, 1-120 UTF-8 bytes each); recommended first.
+- `context`: text. Escalate context: 1-4,096 UTF-8 bytes; no line starts with Saw:, Choice:, Findings: or Group: plus a space.
+- `noun`: text. Escalate requires a group noun: one line, 1-64 UTF-8 bytes.
+- `phrase`: text. Escalate group phrase: one line, 1-180 UTF-8 bytes.
+- `repair`: integer [0, 5]. Escalate repair choice index, zero-based.
+- `because`: one of `class|decision`. Escalate requires class if project classes refused repair; decision if asking a person to judge.
+- `commit`: text. Blame landing: 40 or 64 lowercase hex digits; omit for none.
 - `goal`: integer. Goal task.
 - `reason`: text. Why drop it.
 - `state`: text. State filter.

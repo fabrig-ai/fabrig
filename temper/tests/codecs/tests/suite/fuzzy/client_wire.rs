@@ -365,6 +365,8 @@ fn drawn_request(rng: &mut Rng) -> v1::Request {
             area: if rng.chance(500) { Some(drawn_words(rng, 32)) } else { None },
             title: drawn_words(rng, 200),
             body: drawn_words(rng, 4096),
+            proof: None,
+            proof_why: None,
         }),
         4 => v1::Request::HandFinding(v1::HandFinding {
             project: u32::try_from(rng.below(1_u64 << 32)).expect("u32 draw"),

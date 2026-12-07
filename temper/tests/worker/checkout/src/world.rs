@@ -1315,6 +1315,7 @@ impl World {
             | Op::Documents { .. }
             | Op::PushLeased { .. }
             | Op::Message { .. }
+            | Op::CommitMessages { .. }
             | Op::Replay { .. }
             | Op::FinishHook { .. }
             | Op::Brings { .. }
@@ -1390,6 +1391,7 @@ impl World {
                 | Done::ParentUnreachable { .. }
                 | Done::Looked { .. }
                 | Done::Message { .. }
+                | Done::CommitMessages { .. }
                 | Done::Replayed { .. }
                 | Done::FinishHook { .. }
                 | Done::Brings { .. }
@@ -1463,6 +1465,7 @@ impl World {
             | Op::DiffPaths { .. }
             | Op::Tracked { .. }
             | Op::Message { .. }
+            | Op::CommitMessages { .. }
             | Op::Replay { .. }
             | Op::FinishHook { .. }
             | Op::Brings { .. }
@@ -1570,6 +1573,7 @@ impl World {
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
             | Done::Brings { .. }
@@ -1749,6 +1753,7 @@ fn in_git(path: &[u8]) -> bool {
 fn describe_event(event: &Event) -> String {
     match event {
         Event::DependencyLanded { hold, landed } => format!("dependency landed {} {landed}", hold.raw()),
+        Event::PushJob { hold, message } => format!("push job {} {:?}", hold.raw(), message.title),
         Event::PushAdmission { hold, answer } => format!("push admission {} {answer:?}", hold.raw()),
         Event::FilesAnswered { hold, .. } => format!("files answered {}", hold.raw()),
         Event::HandFiles { hold } => format!("hand files {}", hold.raw()),

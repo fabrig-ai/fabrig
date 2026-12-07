@@ -13,6 +13,8 @@ pub const LIMITS: forge::Limits = forge::Limits {
     changes: 8,
     issues: 8,
     resources_per_task: 4,
+    hook_timeout_max_ms: forge::Limits::STOCK_HOOK_TIMEOUT_MAX_MS,
+    live_copies_per_person: forge::settings::LIVE_COPIES_PER_PERSON_DEFAULT,
     paths_per_subscription: 4,
     authority_segments: 8,
     name_bytes: 128,

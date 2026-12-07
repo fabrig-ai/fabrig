@@ -287,6 +287,7 @@ fn outputs(
             | Request::FileRedFinding { .. }
             | Request::FileVerdict { .. }
             | Request::ReturnFinding(_)
+            | Request::AskFinding { .. }
             | Request::SettleFindingHolding { .. }
             | Request::HoldingBackstop { .. }
             | Request::FailRepair { .. }

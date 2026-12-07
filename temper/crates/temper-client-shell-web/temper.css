@@ -1142,6 +1142,11 @@ dialog { position: fixed; inset: 0; z-index: 20; height: fit-content; margin: au
 #app > :is(.temper-page, .temper-settings) :is(.temper-welcome-away, .temper-welcome-paste) .temper-flow-primary:hover { border-color: var(--gf-primary-hover); background: var(--gf-primary-hover); color: var(--gf-primary-ink); }
 #app > .temper-welcome .temper-flow-quiet { font: 400 15px/1.6 var(--gf-sans); color: var(--gf-ink); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
 #app > .temper-welcome .temper-flow-quiet:hover { text-decoration-color: var(--gf-ink); }
+#app > .temper-welcome .temper-welcome-card > button.temper-welcome-starting { display: inline-flex; align-items: center; gap: 9px; color: var(--gf-ink-2); cursor: progress; opacity: 1; }
+.temper-welcome-starting::before { content: ''; width: 13px; height: 13px; box-sizing: border-box; border: 2px solid var(--gf-line-2); border-top-color: var(--gf-ink-2); border-radius: 50%; animation: temper-welcome-spin .8s linear infinite; }
+@keyframes temper-welcome-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .temper-welcome-starting::before { animation-duration: 2.4s; } }
+#app > .temper-welcome .temper-welcome-card > a.temper-welcome-held { opacity: .45; pointer-events: none; }
 /* Under the cards: a note, then back and the way out. */
 #app > .temper-welcome .temper-welcome-after { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--gf-muted); }
 #app > .temper-welcome .temper-welcome-box-note { margin-top: 28px; }
@@ -2510,9 +2515,9 @@ body:has(#app > .temper-terminal) { overflow: hidden; }
 :is(.temper-need-detail, .temper-home) .temper-ask-context dl { margin: 0; }
 :is(.temper-need-detail, .temper-home) .temper-ask-context dt { margin-top: 8px; color: var(--gf-muted); font-size: 13px; }
 :is(.temper-need-detail, .temper-home) .temper-ask-context dd { margin: 0; }
-:is(.temper-need-detail, .temper-home) .temper-ask-saw { font-size: 14px; color: var(--gf-muted); }
-:is(.temper-need-detail, .temper-home) .temper-ask-saw summary { cursor: pointer; width: fit-content; }
-#app > :is(.temper-need-detail, .temper-home) .temper-ask-saw p { margin: 6px 0 0; color: inherit; }
+:is(.temper-need-detail, .temper-tasks-question, .temper-home) .temper-ask-saw { font-size: 14px; color: var(--gf-muted); }
+:is(.temper-need-detail, .temper-tasks-question, .temper-home) .temper-ask-saw summary { cursor: pointer; width: fit-content; }
+#app > :is(.temper-need-detail, .temper-tasks-question, .temper-home) .temper-ask-saw p { margin: 6px 0 0; color: inherit; }
 :is(.temper-need-detail, .temper-home) .temper-ask-reply { display: flex; flex-direction: column; gap: 8px; }
 :is(.temper-need-detail, .temper-home) textarea { min-height: 72px; padding: 10px 12px; border: 1px solid var(--gf-line-2); border-radius: 8px; resize: vertical; background: var(--gf-paper); color: inherit; font: inherit; }
 :is(.temper-need-detail, .temper-home) .temper-ask-reply-acts { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2588,6 +2593,10 @@ body:has(#app > .temper-terminal) { overflow: hidden; }
 .temper-work-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid var(--gf-line); border-radius: 999px; background: var(--gf-surface); color: var(--gf-ink-2); font-size: 12px; white-space: nowrap; text-decoration: none; }
 .temper-work-chip.temper-work-current { border-color: var(--gf-signal-line); background: var(--gf-signal-pale); color: var(--gf-signal-ink); }
 .temper-work-section { display: flex; flex-direction: column; gap: 14px; }
+/* Only the join from a ruled head to its list loses the gap (temper/docs/design/client/web/look.md, 1). */
+.temper-work-section:has(> .temper-flight-rows, > .temper-work-rows > .temper-work-day-row) { gap: 0; }
+/* Keep the other joins on the preceding item, so a note keeps its own margins. */
+.temper-work-section:has(> .temper-flight-rows, > .temper-work-rows > .temper-work-day-row) > :has(+ *):not(.temper-work-section-head:has(+ .temper-flight-rows, + .temper-work-rows)) { margin-bottom: 14px; }
 .temper-work-section-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
 .temper-work-section-head > h2 { margin: 0; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: normal; color: var(--gf-ink); }
 .temper-work-section-head > :is(p, a) { margin: 0; font-size: 13px; color: var(--gf-muted); }
@@ -2655,12 +2664,14 @@ a.temper-flight-link:hover { text-decoration: underline; }
 .temper-needs > section > .temper-work-rows,
 .temper-tasks-page .temper-work-rows { margin-inline: -8px; }
 .temper-wait-row { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--gf-line); overflow-wrap: anywhere; }
+.temper-work-section > .temper-wait-row + .temper-wait-row { margin-top: -14px; }
 .temper-wait-overdue { color: var(--gf-signal); }
 .temper-work-byline { margin: 0; font-size: 12px; color: var(--gf-faint); }
 @media (max-width: 760px) {
   #app > .temper-work-page { padding: 8px 20px 112px; gap: 32px; }
   .temper-work-headline { min-height: 1.3em; font-size: 25px; line-height: 1.3; letter-spacing: -.015em; }
   .temper-work-history .temper-flight-rows { grid-template-columns: 76px minmax(0, 1fr) 44px 64px; }
+  .temper-home-list > .temper-work-section > .temper-flight-rows > .temper-flight-line,
   .temper-work-history .temper-flight-line { padding-block: 11px; }
   .temper-work-history .temper-flight-count { display: none; }
   .temper-work-history .temper-work-ended-rows .temper-flight-count { display: block; grid-column: 3; }
@@ -2820,6 +2831,7 @@ a.temper-flight-link:hover { text-decoration: underline; }
 #app:has(> .temper-rail) .temper-goal-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 36px; }
 /* Shared milestone strip and tag (client/pages/milestone.md, 2). */
 #app .temper-ms-goal { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--gf-line); }
+#app .temper-goal-report > .temper-ms-goal + .temper-ms-goal { margin-top: -16px; }
 #app .temper-ms-goal .temper-goal-line a { color: var(--gf-ink); text-decoration: none; }
 #app .temper-ms-goal .temper-goal-line a:hover { text-decoration: underline; }
 #app .temper-goal-report .temper-goal-landed-fold > .temper-ms-goal:first-of-type { margin-top: 6px; }
@@ -2967,6 +2979,7 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 #app:has(> .temper-rail) .temper-team .temper-how-who-agent::before { content: ''; flex: none; width: 11px; height: 11px; background: var(--gf-ink); -webkit-mask: url(files/star.svg) center / contain no-repeat; mask: url(files/star.svg) center / contain no-repeat; }
 #app:has(> .temper-rail) .temper-team .temper-how-who-person::before { content: ''; flex: none; box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid var(--gf-signal); border-radius: 50%; }
 #app:has(> .temper-rail) .temper-team .temper-how-empty { color: var(--gf-muted); font-size: 13px; }
+#app:has(> .temper-rail) .temper-team > .temper-settings-section > .temper-settings-section-head + .temper-team-areas { margin-top: -14px; }
 #app:has(> .temper-rail) .temper-team-areas { overflow-x: auto; }
 #app:has(> .temper-rail) .temper-team .temper-how-table { width: 100%; min-width: 700px; border-collapse: collapse; font-size: 14px; }
 #app:has(> .temper-rail) .temper-team .temper-how-table th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--gf-muted); padding: 8px 10px; border-bottom: 1px solid var(--gf-line); white-space: nowrap; }
@@ -2988,7 +3001,10 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 #app:has(> .temper-rail) .temper-team-columns:has(> .temper-team-left):has(> .temper-team-right) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #app:has(> .temper-rail) .temper-team-left, #app:has(> .temper-rail) .temper-team-right, #app:has(> .temper-rail) .temper-team-now, #app:has(> .temper-rail) .temper-team-report { min-width: 0; display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
 #app:has(> .temper-rail) .temper-team-kicker { color: var(--gf-muted); font-size: 13px; }
-#app:has(> .temper-rail) .temper-team-rules, #app:has(> .temper-rail) .temper-team-wakes { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+#app:has(> .temper-rail) .temper-team-rules { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+#app:has(> .temper-rail) .temper-team-wakes { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+#app:has(> .temper-rail) .temper-team-wakes > .temper-team-kicker { margin-bottom: 12px; }
+#app:has(> .temper-rail) .temper-team-wakes > .temper-team-wake-row + .temper-settings-empty { margin-top: 12px; }
 #app:has(> .temper-rail) .temper-team-wake-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gf-line); align-items: baseline; }
 #app:has(> .temper-rail) .temper-team-wake-class { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border: 1px solid var(--gf-line); border-radius: 5px; font: 500 12px/1.6 var(--gf-sans); color: var(--gf-ink-2); white-space: nowrap; }
 #app:has(> .temper-rail) .temper-team-wake-class::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 1.5px; background: var(--gf-muted); }
@@ -3426,6 +3442,7 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 /* How work runs (temper/docs/design/client/web/look.md). */
 #app > .temper-settings .temper-settings-col.temper-how-wide { width: 100%; min-width: 0; max-width: 1020px; }
 #app > .temper-settings .temper-how-wide .temper-settings-body > .temper-settings-section { gap: 14px; }
+#app > .temper-settings .temper-how-wide .temper-settings-body > .temper-settings-section:has(> .temper-how-roles, > .temper-how-row) { gap: 0; }
 #app > .temper-settings .temper-how-wide .temper-settings-section-head { flex-wrap: wrap; gap: 4px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
 #app > .temper-settings .temper-how-wide .temper-settings-section-head > .temper-settings-section-title { font-size: 15px; font-weight: 600; letter-spacing: normal; text-transform: none; color: var(--gf-ink); }
 #app > .temper-settings .temper-how-way { margin-left: auto; font-size: 13px; color: var(--gf-muted); }
@@ -3711,7 +3728,6 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 #app > :is(.temper-welcome, .temper-main) .temper-welcome-forge-status > p > .temper-flow-muted { color: var(--gf-muted); font-size: inherit; }
 #app > .temper-welcome .temper-welcome-sep { color: var(--gf-muted); }
 #app > :is(.temper-welcome, .temper-page, .temper-main) .temper-welcome-spin { flex: none; width: 14px; height: 14px; border: 2px solid var(--gf-line-2); border-top-color: var(--gf-ink); border-radius: 50%; animation: temper-welcome-spin .9s linear infinite; }
-@keyframes temper-welcome-spin { to { transform: rotate(360deg); } }
 #app > :is(.temper-welcome, .temper-main) .temper-welcome-ok { color: var(--gf-good); font-weight: 600; }
 #app > :is(.temper-welcome, .temper-main) .temper-welcome-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 32px 0; }
 #app > :is(.temper-welcome, .temper-main) .temper-welcome-forge-status > details > summary { width: fit-content; margin-top: 6px; cursor: pointer; font-size: 13px; color: var(--gf-muted); }
@@ -3768,7 +3784,7 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
   #app > .temper-home .temper-home-head > :is(a, button),
   #app > .temper-need-detail .temper-need-tell > button,
   #app > .temper-need-detail .temper-ask-quiet,
-  #app > .temper-need-detail .temper-ask-saw > summary,
+  #app > :is(.temper-need-detail, .temper-tasks-question) .temper-ask-saw > summary,
   #app > .temper-need-detail .temper-ask-context > a,
   #app > .temper-needs .temper-needs-home,
   #app .temper-decision-act > button,
@@ -3783,7 +3799,7 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
   #app > .temper-home .temper-home-head > :is(a, button)::after,
   #app > .temper-need-detail .temper-need-tell > button::after,
   #app > .temper-need-detail .temper-ask-quiet::after,
-  #app > .temper-need-detail .temper-ask-saw > summary::after,
+  #app > :is(.temper-need-detail, .temper-tasks-question) .temper-ask-saw > summary::after,
   #app > .temper-need-detail .temper-ask-context > a::after,
   #app > .temper-needs .temper-needs-home::after,
   #app .temper-decision-act > button::after,
@@ -3896,6 +3912,23 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 .temper-tasks-page .temper-work-chip::before { margin-inline-end: 0; }
 .temper-tasks-detail-body { display: flex; flex-direction: column; gap: 16px; }
 .temper-tasks-detail-body > .temper-work-kicker { align-self: flex-start; }
+.temper-tasks-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.temper-tasks-detail-head > .temper-tasks-kind-open { --temper-home-kind: var(--gf-signal); }
+.temper-tasks-waiting { color: var(--gf-signal); }
+.temper-tasks-question .temper-tasks-fact a { color: inherit; text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
+.temper-tasks-question .temper-tasks-fact a:hover { text-decoration-color: var(--gf-ink); }
+.temper-tasks-answer { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 14px; border-radius: 10px; background: var(--gf-good-pale); }
+.temper-tasks-answer-head { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+.temper-tasks-answer-head::before { content: "✓"; color: var(--gf-good); font-weight: 600; }
+.temper-tasks-answer-label { font-weight: 500; color: var(--gf-ink); }
+.temper-tasks-answer-when { margin-inline-start: auto; font: 12px/20px var(--gf-mono); color: var(--gf-muted); }
+.temper-tasks-answer-words { color: var(--gf-ink-2); font-size: 15px; line-height: 1.5; }
+.temper-tasks-asked { line-height: 1.5; }
+.temper-tasks-offered h2 { margin: 0 0 8px; font: 500 13px/20px var(--gf-sans); color: var(--gf-muted); }
+.temper-tasks-offered ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.temper-tasks-offered li { display: flex; align-items: baseline; gap: 10px; padding: 2px 0 2px 12px; border-inline-start: 2px solid var(--gf-line); font-size: 14px; color: var(--gf-ink-2); }
+.temper-tasks-offered-tag { flex: none; margin-inline-start: auto; font-size: 12px; color: var(--gf-muted); }
+.temper-tasks-offered-chosen > :first-child::before { content: "✓"; margin-inline-end: 8px; color: var(--gf-good); font-weight: 600; }
 .temper-tasks-transcript-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .temper-tasks-transcript-head > button:first-of-type { margin-inline-start: auto; }
 .temper-tasks-transcript-head > button:not(.temper-work-chip) { border: 0; background: none; color: var(--gf-ink-2); font: 14px/1.5 var(--gf-sans); cursor: pointer; }
@@ -3968,6 +4001,8 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 .temper-tasks-call-outcome { color: var(--gf-muted); font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .temper-tasks-detail-facts { grid-template-columns: minmax(0, 1fr); }
+  .temper-tasks-offered li { flex-direction: column; gap: 2px; }
+  .temper-tasks-offered-tag { margin-inline-start: 0; }
   .temper-tasks-transcript-scroll { max-height: 60dvh; }
   .temper-tasks-transcript-head > button, .temper-tasks-transcript-latest { min-height: 44px; }
   .temper-tasks-knob { grid-template-columns: minmax(0, 1fr); }
@@ -4177,6 +4212,41 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 .temper-playground-list > li[aria-current] { padding-inline: 10px; background: var(--gf-paper); }
 .temper-playground-list h3 { margin: 0; font-size: 15px; }
 .temper-playground-list p { margin: 3px 0 0; }
-.temper-playground-list button { margin-top: 5px; }
 .temper-playground-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 #app .temper-playground-ring { outline: 2px solid var(--gf-primary); outline-offset: -2px; }
+
+/* The arrival guide, after Ask temper's cards and Home's tile labels. */
+#app > dialog.temper-playground-guide:not(.temper-playground-tour) { padding: 28px 28px 20px; border: 0; border-radius: 16px; box-shadow: 0 24px 64px var(--gf-shadow), 0 0 0 1px var(--gf-line); }
+.temper-playground-head { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; row-gap: 2px; align-items: center; }
+.temper-playground-mark { grid-row: 1 / span 2; align-self: start; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--gf-signal-pale); color: var(--gf-signal); box-shadow: inset 0 0 0 1px var(--gf-signal-line); }
+.temper-playground-mark::before { content: ''; width: 18px; height: 18px; background: currentColor; mask: url(files/star.svg) center / contain no-repeat; }
+#app > .temper-playground-guide .temper-playground-head > h2 { margin: 0 42px 0 0; font: 600 20px/1.35 var(--gf-sans); color: var(--gf-ink); }
+#app > .temper-playground-guide .temper-playground-head > p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--gf-muted); }
+#app > .temper-playground-guide .temper-playground-label { margin: 24px 0 8px; font: 12.5px/1.5 var(--gf-mono); color: var(--gf-muted); }
+.temper-playground-tours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.temper-playground-tours > li { display: flex; }
+#app > .temper-playground-guide .temper-playground-tours button { position: relative; width: 100%; min-height: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-content: start; margin: 0; padding: 13px 34px 14px 14px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); color: var(--gf-ink); font: 400 14px/1.5 var(--gf-sans); text-align: left; box-shadow: 0 1px 2px rgba(24, 24, 27, .04); }
+#app > .temper-playground-guide .temper-playground-tours .temper-playground-card-started { width: 100%; min-height: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-content: start; margin: 0; padding: 13px 34px 14px 14px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); color: var(--gf-ink); font: 400 14px/1.5 var(--gf-sans); text-align: left; box-shadow: 0 1px 2px rgba(24, 24, 27, .04); }
+#app > .temper-playground-guide .temper-playground-tours button:hover { background: var(--gf-hover); border-color: var(--gf-line); }
+#app > .temper-playground-guide .temper-playground-tours button::after { content: '›'; position: absolute; inset: 0 14px 0 auto; display: grid; place-items: center; font-size: 20px; color: var(--gf-faint); }
+#app > .temper-playground-guide .temper-playground-tours button:hover::after { color: var(--gf-ink); }
+.temper-playground-card-icon { grid-row: 1 / span 2; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: #dbe9fc; color: #26538b; }
+.temper-playground-card-icon::before { content: ''; width: 18px; height: 18px; background: currentColor; mask: url(files/tour-pair.svg) center / contain no-repeat; }
+.temper-playground-card-milestone .temper-playground-card-icon { background: #d2eef0; color: #006369; }
+.temper-playground-card-milestone .temper-playground-card-icon::before { mask-image: url(files/tour-milestone.svg); }
+.temper-playground-card-title { font-weight: 500; }
+.temper-playground-card-length { font-size: 13px; line-height: 1.45; color: var(--gf-muted); }
+#app > .temper-playground-guide .temper-playground-terminal { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 9px 12px; border-radius: 8px; background: var(--gf-paper); font-size: 13.5px; line-height: 1.5; color: var(--gf-muted); }
+.temper-playground-terminal::before { content: ''; flex: none; width: 16px; height: 16px; background: currentColor; mask: url(files/steps-day.svg) center / contain no-repeat; }
+.temper-playground-terminal code { padding: 1px 6px; border: 1px solid var(--gf-line); border-radius: 5px; background: var(--gf-surface); color: var(--gf-ink); font: 12.5px/1.5 var(--gf-mono); }
+#app > .temper-playground-guide:not(.temper-playground-tour) .temper-playground-foot { justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--gf-line); }
+#app > .temper-playground-guide .temper-playground-foot > .temper-playground-quiet { border-color: transparent; background: none; color: var(--gf-muted); }
+#app > .temper-playground-guide .temper-playground-foot > .temper-playground-quiet:hover { background: var(--gf-hover); color: var(--gf-ink); }
+:root[data-night] .temper-playground-card-icon { background: rgba(88, 148, 224, .2); color: #b8d7ff; }
+:root[data-night] .temper-playground-card-milestone .temper-playground-card-icon { background: rgba(0, 169, 177, .2); color: #a1e2e5; }
+:root[data-night] #app > .temper-playground-guide .temper-playground-tours button { box-shadow: none; }
+:root[data-night] #app > .temper-playground-guide .temper-playground-tours .temper-playground-card-started { box-shadow: none; }
+:root[data-night] #app > dialog.temper-playground-guide:not(.temper-playground-tour) { box-shadow: 0 24px 64px rgba(0, 0, 0, .5), 0 0 0 1px var(--gf-line-2); }
+@media (max-width: 760px) {
+  .temper-playground-tours { grid-template-columns: minmax(0, 1fr); }
+}

@@ -8,7 +8,7 @@ use skein_lib::{Env, List, Map, Queue};
 use temper_engine_domain_forge::{self as forge, settings};
 
 use crate::{Decision, Domain, Limits, Work};
-use temper_engine_domain_translate::project_settings;
+use temper_engine_domain_translate::{project_settings, project_ways};
 
 pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ask: application::Ask) {
     let mut out = Queue::uncapped();
@@ -244,6 +244,7 @@ pub(super) fn read(
         | crate::ForgeRead::Finding { .. }
         | crate::ForgeRead::View { .. }
         | crate::ForgeRead::ProgramEnvironment
+        | crate::ForgeRead::Restart
         | crate::ForgeRead::RevisionSetting { .. }
         | crate::ForgeRead::Setting { .. }
         | crate::ForgeRead::ProposalItems { .. }) => read_visible(domain, env, decision, reply, sign_in, scope, other),
@@ -332,6 +333,7 @@ fn read_visible(
         }
         crate::ForgeRead::LimitHolds { after } => limit_holds(domain, env, decision, &frame, scope, after),
         crate::ForgeRead::ProgramEnvironment => crate::ForgeReadAnswer::ProgramEnvironment,
+        crate::ForgeRead::Restart => crate::ForgeReadAnswer::Restart(project_ways::restart(&domain.forge)),
         crate::ForgeRead::Setting { kind, scope: setting_scope, number } => {
             let setting = jig_domain_core::settings::Setting::Application { kind, scope: setting_scope, number };
             let revision = setting_revision(domain, env, decision, &frame, scope, setting);
@@ -425,7 +427,7 @@ fn read_allowed(
             | crate::ForgeRead::Finding { project, .. }
             | crate::ForgeRead::Ways { project }
             | crate::ForgeRead::Milestone { project, .. } => member(domain, env, decision, frame, *project),
-            crate::ForgeRead::ProgramEnvironment => {
+            crate::ForgeRead::ProgramEnvironment | crate::ForgeRead::Restart => {
                 frame.deployment_role == Some(jig_domain_core_vocabulary::people::Role::Owner)
             }
             crate::ForgeRead::LimitHolds { .. }
@@ -459,7 +461,8 @@ fn read_allowed(
                 crate::ForgeRead::LimitHolds { .. } => true,
                 crate::ForgeRead::Limits { .. }
                 | crate::ForgeRead::ProposalItems { .. }
-                | crate::ForgeRead::ProgramEnvironment => false,
+                | crate::ForgeRead::ProgramEnvironment
+                | crate::ForgeRead::Restart => false,
             };
             project != DEPLOYMENT && own_kind && member(domain, env, decision, frame, project)
         }

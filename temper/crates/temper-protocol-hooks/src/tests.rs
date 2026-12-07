@@ -1,6 +1,6 @@
 use crate::{CONFIG_BYTES, Fault, Times, cut_text, times};
 
-const SILENT: Times = Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None };
+const SILENT: Times = Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None, trial: None };
 const PAST_CONFIG_BYTES: usize = CONFIG_BYTES + 1;
 const WORKER: &[u8] = b"temper-worker";
 
@@ -44,6 +44,17 @@ fn reports_a_duplicate_pre_merge_table_on_its_line() {
 fn reports_a_misspelled_pre_merge_as_an_unknown_table() {
     let fault = times(b"[pre-merg]\n").expect_err("unknown table");
     assert_eq!(fault.text(WORKER).as_ref(), b".temper/hooks/config.toml:1: unknown table `pre-merg`");
+}
+
+#[test]
+fn a_trial_hook_and_its_time_are_read_without_accepting_unknown_tables() {
+    assert_eq!(
+        crate::hook_path(b"repo/.temper/hooks/trial"),
+        Some((b"repo".as_slice(), b".temper/hooks/trial".as_slice()))
+    );
+    assert_eq!(times(b"[trial]\ntimeout_seconds = 42\n"), Ok(Times { trial: Some(42), ..SILENT }));
+    let fault = times(b"[trial]\ntimeout_seconds = 42\n[trials]\n").expect_err("unknown table");
+    assert_eq!(fault.text(WORKER).as_ref(), b".temper/hooks/config.toml:3: unknown table `trials`");
 }
 
 #[test]

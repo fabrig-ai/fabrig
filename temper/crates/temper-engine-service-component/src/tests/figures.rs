@@ -517,6 +517,23 @@ fn held_limits_send_no_live_figures() {
 }
 
 #[test]
+fn changing_only_forge_caps_sends_no_worker_figures() {
+    let mut service = live_limits_world(false);
+    let engine = service.engine.as_mut().unwrap();
+    let mut linked = Peer::open(engine, Opening::Link);
+    settle(engine);
+    notes(engine);
+    let before = linked.figures.len();
+    // Values below stock, limit-settings.md, 2.3.
+    let caps = Box::new([item(b"forge.hook_timeout_max_ms", 1_500), item(b"forge.live_copies_per_person", 8)]);
+    engine.step(limits::party(Box::new([limits::temper(caps)]), false, 2));
+    settings_changed(engine, 3);
+    linked.settle(engine);
+    assert_eq!(linked.figures.len(), before, "the caps belong to the engine");
+    assert!(notes(engine).is_empty());
+}
+
+#[test]
 fn a_new_opening_uses_the_live_hello_timer() {
     let mut service = live_limits_world(false);
     let engine = service.engine.as_mut().unwrap();
