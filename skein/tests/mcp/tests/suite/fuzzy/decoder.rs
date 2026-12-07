@@ -1,18 +1,16 @@
 //! Arbitrary streams and byte edits to the MCP corpus in every initial state.
 
-use skein_checks::{Mutation, MutationBatch, mutation};
 use skein_lib::Rng;
 use skein_mcp::Line;
 use skein_world::{sweep::cases, this_test};
 
 use super::{
-    corpus::{PING, ROWS},
+    edits::judge_edits,
     peer::{LINE_BYTES, Peer, STATES, pick},
     wire::{Input, Reply, split},
 };
 
 const BYTE_CASES: u64 = 128;
-const EDITS: u64 = 6;
 
 #[test]
 fn arbitrary_bytes_in_every_state() {
@@ -31,56 +29,12 @@ fn arbitrary_bytes_in_every_state() {
 
 #[test]
 fn mutated_messages_in_every_state() {
-    let rows = u64::try_from(ROWS.len()).expect("small corpus");
-    let mut judged = MutationBatch::default();
-    // Gate seeds run each (row, edit) pair once; replay uses the same mapping.
-    cases(this_test!("mutated_messages_in_every_state"), 0..rows * EDITS, |seed| {
-        let mut rng = Rng::new(seed);
-        let row = usize::try_from((seed / EDITS) % rows).expect("index within the corpus");
-        judged.judge(edit(ROWS[row], seed % EDITS, &mut rng), |mut stream| {
-            stream.push(b'\n');
-            // A known frame checks recovery after oversized or malformed frames.
-            stream.extend_from_slice(b"{\"jsonrpc\":\"2.0\",\"id\":\"after\",\"method\":\"ping\"}\r\n");
-            sweep(&stream, rng.state());
-        });
-        Ok::<(), std::convert::Infallible>(())
-    })
-    .expect("edited messages stay within the wire and step bounds");
-    judged.finish();
-}
-
-fn edit(source: &[u8], operation: u64, rng: &mut Rng) -> Mutation<Vec<u8>> {
-    let mut bytes = source.to_vec();
-    let at = pick(rng, bytes.len());
-    match operation {
-        0 => return bytes.into(), // Also read each unedited row.
-        1 => {
-            // Cut to a prefix or suffix; neither retains the entire input.
-            if rng.chance(500) {
-                bytes.truncate(at);
-            } else {
-                bytes = bytes[at + 1..].to_vec();
-            }
-        }
-        2 => {
-            // Splice from the standalone examples, keeping at most one call
-            // candidate in an array. This also holds for fresh campaign seeds.
-            let other = ROWS[pick(rng, ROWS.len())];
-            let other = if other.starts_with(b"[") { PING } else { other };
-            bytes.truncate(at);
-            bytes.extend_from_slice(&other[pick(rng, other.len())..]);
-        }
-        3 => bytes[at] ^= 1 << pick(rng, 8),
-        4 => {
-            let inserted = if rng.chance(250) { b'\n' } else { rng.next_u64().to_le_bytes()[0] };
-            bytes.insert(pick(rng, bytes.len() + 1), inserted);
-        }
-        5 => {
-            bytes.remove(at);
-        }
-        _ => unreachable!("one of EDITS operations"),
-    }
-    mutation(bytes)
+    judge_edits(this_test!("mutated_messages_in_every_state"), |mut stream, seed| {
+        stream.push(b'\n');
+        // A known frame checks recovery after oversized or malformed frames.
+        stream.extend_from_slice(b"{\"jsonrpc\":\"2.0\",\"id\":\"after\",\"method\":\"ping\"}\r\n");
+        sweep(&stream, seed);
+    });
 }
 
 fn sweep(stream: &[u8], seed: u64) {

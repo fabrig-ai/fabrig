@@ -23,7 +23,7 @@ skein/tests/forge/dialect/tests/common/mod.rs
 skein/tests/forge/machine/tests/suite/fuzzy/machine/sweep.rs
 skein/tests/http/src/generate.rs
 skein/tests/http/src/requests.rs
-skein/tests/mcp/tests/suite/fuzzy/decoder.rs
+skein/tests/mcp/tests/suite/fuzzy/edits.rs
 smith/tests/local-process/tests/suite/fuzzy/store/sweep.rs
 temper/crates/temper-engine-domain-forge/src/tests/tiers/filing/runs/repairs.rs
 temper/crates/temper-engine-service-startup/src/tests/relations/mutations.rs
