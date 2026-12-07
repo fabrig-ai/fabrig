@@ -202,7 +202,6 @@ pub fn next_deadline(root: &Domain) -> Option<Time> {
         root.copy.next_deadline(),
         crate::approve::next_deadline(root),
         crate::pages::next_deadline(&root.pages),
-        forge::next_deadline(&root.forge),
         root.client.next_deadline(),
     ]
     .into_iter()

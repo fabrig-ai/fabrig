@@ -70,13 +70,13 @@ fn ways_exposes_its_refusal_beside_the_held_settings_revision() {
     let mut settings = jig_client_test_records::settings::settings_document();
     let delivery = c::Delivery::Settings(Box::new(settings.clone()));
     let told = change(&mut delivered(&mut client, watch, delivery));
-    assert!(ways::told(&mut side, Time::ZERO, &client, &told, limits, &mut out));
+    assert!(ways::told(&mut side, &client, &told, limits, &mut out));
     assert_eq!(side.settings_newest(), Some(settings.newest));
     assert_eq!(side.ways_too_large(&client), None);
 
     let refusal = TooLarge { field: "SettingsDocument.settings", bound: 16 };
     let told = change(&mut refused(&mut client, watch, refusal));
-    assert!(ways::told(&mut side, Time::ZERO, &client, &told, limits, &mut out));
+    assert!(ways::told(&mut side, &client, &told, limits, &mut out));
     assert_eq!(side.ways_too_large(&client), Some(refusal));
     assert_eq!(side.settings_newest(), Some(settings.newest));
     assert!(out.is_empty());
@@ -84,7 +84,7 @@ fn ways_exposes_its_refusal_beside_the_held_settings_revision() {
     settings.newest = settings.newest.checked_add(1).unwrap();
     let newest = settings.newest;
     let told = change(&mut delivered(&mut client, watch, c::Delivery::Settings(Box::new(settings))));
-    assert!(ways::told(&mut side, Time::ZERO, &client, &told, limits, &mut out));
+    assert!(ways::told(&mut side, &client, &told, limits, &mut out));
     assert_eq!(side.settings_newest(), Some(newest));
     assert_eq!(side.ways_too_large(&client), None);
 }

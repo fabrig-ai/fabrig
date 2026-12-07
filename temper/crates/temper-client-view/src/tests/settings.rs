@@ -12,7 +12,6 @@ use skein_lib::{List, Queue};
 use skein_ui::{Act, Node, Role, State, Style, Tree};
 use temper_client_domain::{self as d, Address, pages};
 use temper_client_protocol_wire::v1 as w;
-use temper_client_protocol_wire::v1::Record;
 
 fn subtree(tree: &Tree, id: skein_ui::NodeId) -> &[Node] {
     let at = tree.nodes().iter().position(|n| n.id == id).unwrap();
@@ -557,29 +556,9 @@ fn sign_out_lost_moves_with_it() {
     }
 }
 
-use d::forge::ways::Route;
 use skein_lib::Token;
 fn settings() -> Address {
     Address::Settings { project: f::PROJECT }
-}
-fn how() -> d::Domain {
-    let (mut root, watch, ..) =
-        f::root_at_with_values(settings(), &f::domain_limits(), b"Shop", None, None, None, Some(&[]), true);
-    let mut me = root.pages().me(root.client()).unwrap().clone();
-    let stock = f::chat::messaging_root();
-    let template = stock.pages().me(stock.client()).unwrap().projects.get(0).unwrap().templates.get(0).unwrap();
-    let project = me.projects.get_mut(0).unwrap();
-    project.templates = List::with_capacity(2);
-    for (number, name, shown) in [(11, None, "One agent, one branch"), (4, Some("draft-goal"), "goal landed whole")] {
-        let mut template = template.clone();
-        template.number = number;
-        template.name = name.map(|name| name.as_bytes().into());
-        template.shown = c::DocumentText::complete(c::Text::new(shown.as_bytes().into(), 32).unwrap());
-        template.tracked = Some(1);
-        project.templates.push(template).unwrap();
-    }
-    f::deliver_me(&mut root, watch, me);
-    root
 }
 fn how_view(root: &d::Domain, browser: bool) -> crate::View {
     let words = if browser { f::browser_words() } else { f::words() };
@@ -606,85 +585,6 @@ fn section_nodes<'a>(tree: &'a Tree, title: &[u8]) -> &'a [Node] {
 }
 fn node(tree: &Tree, id: skein_ui::NodeId) -> &Node {
     tree.nodes().iter().find(|n| n.id == id).unwrap()
-}
-fn send(root: &mut d::Domain, view: &mut crate::View, id: skein_ui::NodeId, act: Act) -> (Token, c::ChangeSettings) {
-    let event = crate::act_event(view, id, act).expect("offered act");
-    let mut out = drive(root, event);
-    let mut stored = drive(root, d::Event::Client { event: jig_client::Event::Stored });
-    while let Some(request) = stored.pop() {
-        out.push(request);
-    }
-    let sent: Vec<_> = out
-        .iter()
-        .filter_map(|request| {
-            if let d::Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Send { attempt, request: jig_client::Ask::Jig(ask), .. },
-                    },
-            } = request
-            {
-                let c::Ask::ChangeSettings(change) = ask.as_ref() else { panic!("change settings") };
-                Some((*attempt, change.clone()))
-            } else {
-                None
-            }
-        })
-        .collect();
-    assert_eq!(sent.len(), 1, "one act sends one request");
-    sent.into_iter().next().unwrap()
-}
-fn sent_value(change: &c::ChangeSettings, kind: u32) -> &[u8] {
-    assert_eq!(change.items.len(), 1);
-    assert_eq!(change.running, c::Running::Stays);
-    let item = change.items.get(0).unwrap();
-    assert_eq!(item.setting, c::Setting::Application { kind, scope: f::PROJECT, number: 1 });
-    let c::SettingEdit::Set(c::SettingSet { value: c::SettingValue::Application(bytes) }) = &item.edit else {
-        panic!("whole application value")
-    };
-    bytes
-}
-#[test]
-fn the_questions_select_sends_its_route() {
-    for browser in [false, true] {
-        for (label, route, value) in [
-            ("Asked of me too", w::QuestionsRoute::Up, b"up".as_slice()),
-            ("Not asked: each agent decides alone", w::QuestionsRoute::None, b"none".as_slice()),
-        ] {
-            let mut root = how();
-            let mut view = how_view(&root, browser);
-            let id = find(view.tree(), Role::Option, label.as_bytes());
-            let (_, change) = send(&mut root, &mut view, id, Act::Press);
-            let decoded =
-                w::ProjectQuestions::decode(&w::CEILINGS, &mut skein_lib::Reader::new(sent_value(&change, 6))).unwrap();
-            assert_eq!(decoded.route, route);
-            // The binding table also accepts a route supplied as whole select input.
-            let mut bindings = crate::forge::bindings::Bindings::new(1, 1, f::FORGE, f::tree_limits().text_per_node);
-            let bound = bindings.insert(crate::forge::bindings::Meaning::Ways(d::forge::ways::Act::Set {
-                project: f::PROJECT,
-                route: Route::None,
-            }));
-            let expected = match route {
-                w::QuestionsRoute::Up => Route::Up,
-                w::QuestionsRoute::None => Route::None,
-            };
-            assert_eq!(
-                crate::forge::bindings::decode(&bindings, bound.token, Act::Input { value: value.into() }),
-                Some(d::Action::Forge(d::forge::Act::Ways(d::forge::ways::Act::Set {
-                    project: f::PROJECT,
-                    route: expected
-                })))
-            );
-            assert_eq!(
-                crate::forge::bindings::decode(
-                    &bindings,
-                    bound.token,
-                    Act::Input { value: b"invalid".as_slice().into() }
-                ),
-                None
-            );
-        }
-    }
 }
 #[test]
 fn forges_keep_the_projects_heading_lede_and_tabs() {
@@ -1563,21 +1463,6 @@ fn assert_role_page(root: &d::Domain, address: &Address, value: Option<&w::View>
 }
 
 #[test]
-fn the_questions_select_has_only_two_routes() {
-    let root = how();
-    for browser in [false, true] {
-        let view = how_view(&root, browser);
-        let row = setting_row(view.tree(), b"Questions a goal can answer from its plan");
-        let options: Vec<_> =
-            row.iter().filter(|node| node.role == Role::Option).map(|node| node.name.as_deref()).collect();
-        assert_eq!(
-            options,
-            [Some(b"Asked of me too".as_slice()), Some(b"Not asked: each agent decides alone".as_slice())]
-        );
-    }
-}
-
-#[test]
 fn full_forge_tables_draw_above_rows_in_both_views_and_age_with_the_client_clock() {
     let (mut root, watch) = f::forge_root_watch(Address::Forges, making_rows(true, w::MakingState::Making));
     let full = List::from_boxed(Box::new([
@@ -1633,19 +1518,13 @@ fn full_forge_tables_draw_above_rows_in_both_views_and_age_with_the_client_clock
 }
 
 #[test]
-fn what_reaches_you_has_only_the_question_routing_select() {
-    let root = f::root_for(settings());
+fn what_reaches_you_has_only_the_dial_once_read() {
+    const DETAIL: &[u8] = b"Yours alone on vsr. Hands-on asks you what agents would decide; hands-off decides what would ask you, but for what asks whatever your dial.";
+    let (root, _) = super::how::with_dial_watch();
     for view in [how_view(&root, false), how_view(&root, true)] {
         let section = section_nodes(view.tree(), REACH_TITLE.as_bytes());
-        let rows: Vec<_> =
-            section.iter().filter(|n| n.role == Role::Select).map(|n| n.name.as_deref().unwrap()).collect();
-        assert_eq!(rows, [b"Questions a goal can answer from its plan".as_slice()]);
+        assert!(!section.iter().any(|n| n.styles.as_slice().contains(&look::SETTINGS_SETTING)));
     }
-}
-
-#[test]
-fn what_reaches_you_draws_the_three_dial_choices_after_questions() {
-    const DETAIL: &[u8] = b"Yours alone on vsr. Hands-on asks you what agents would decide; hands-off decides what would ask you, but for what asks whatever your dial.";
     for (position, selected) in [(None, b"As set".as_slice()), (Some(w::ReachDial::HandsOn), b"Hands-on".as_slice())] {
         let (mut root, watch) = super::how::with_dial_watch();
         super::how::deliver_dial(&mut root, watch, position);
@@ -1655,7 +1534,11 @@ fn what_reaches_you_draws_the_three_dial_choices_after_questions() {
             let section = section_nodes(tree, REACH_TITLE.as_bytes());
             let selects: Vec<_> =
                 section.iter().filter(|n| n.role == Role::Select).map(|n| n.name.as_deref().unwrap()).collect();
-            assert_eq!(selects, [b"Questions a goal can answer from its plan".as_slice(), b"Your dial"]);
+            assert_eq!(selects, [b"Your dial".as_slice()]);
+            assert_eq!(section.iter().filter(|n| n.styles.as_slice().contains(&look::SETTINGS_SETTING)).count(), 1);
+            assert!(
+                !main(tree).iter().any(|n| n.name.as_deref() == Some(b"Questions a goal can answer from its plan"))
+            );
             let row = setting_row(tree, b"Your dial");
             assert!(
                 row.iter()

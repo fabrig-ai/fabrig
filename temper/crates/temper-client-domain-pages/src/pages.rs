@@ -195,6 +195,10 @@ pub enum Act {
     AskWith {
         words: Box<[u8]>,
     },
+    ChatWith {
+        project: u32,
+        words: Box<[u8]>,
+    },
     Terminal(terminal::Act),
     /// Ready's Create, or its name field's Enter.
     MakeDefault,
@@ -936,6 +940,12 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
         return;
     }
     let mut chat_repository = false;
+    if let Event::Act { act: Act::ChatWith { project, .. } } = &event {
+        chat_repository = home::chat_repository(root, *project).is_some();
+        if !chat_repository {
+            return;
+        }
+    }
     if let Event::Act { act: Act::WaysEdit { project, act } } = &event {
         use project_ways::Act as WaysAct;
         match act {
@@ -1271,6 +1281,11 @@ fn step_inner(
                 if let Some(project) = project {
                     hold_chat_words(pages, &env.limits, Address::Ask { project }, project, words, out);
                 }
+            }
+        }
+        Event::Act { act: Act::ChatWith { project, words } } => {
+            if chat_repository {
+                hold_chat_words(pages, &env.limits, Address::NewChat, project, words, out);
             }
         }
         Event::Act { act: Act::ChatWords { words } } => {
@@ -3729,6 +3744,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::SignOut
         | Act::AskLine { .. }
         | Act::AskWith { .. }
+        | Act::ChatWith { .. }
         | Act::ChatWords { .. }
         | Act::AskQuestion(_)
         | Act::StartChat

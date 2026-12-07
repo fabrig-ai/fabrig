@@ -706,50 +706,13 @@ pub(crate) fn welcome_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Q
     }
 }
 
-/// Reconcile the session's reads with the open project and How work runs tab.
+/// Reconcile the session's proposal reads with the open cards.
 #[expect(
     clippy::disallowed_methods,
     reason = "map lends each card read value without a list (client/domain-crates.md, 3.1)"
 )]
 pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut child = Queue::uncapped();
-    let on_tab = match root.pages.address() {
-        Address::Settings { .. } => true,
-        Address::Goals { .. }
-        | Address::Waits { .. }
-        | Address::Tasks { .. }
-        | Address::WorkOverview { .. }
-        | Address::Changes { .. }
-        | Address::Team { .. }
-        | Address::Home { .. }
-        | Address::AllHome
-        | Address::Inbox { .. }
-        | Address::InboxDetail { .. }
-        | Address::Chats { .. }
-        | Address::NewChat
-        | Address::Chat { .. }
-        | Address::Talk { .. }
-        | Address::Task { .. }
-        | Address::Work { .. }
-        | Address::Told
-        | Address::Remembered
-        | Address::Members
-        | Address::Limits
-        | Address::Accounts
-        | Address::ConnectModel { .. }
-        | Address::Forges
-        | Address::ConnectForge { .. }
-        | Address::Tell { .. }
-        | Address::Adopt { .. }
-        | Address::Repositories { .. }
-        | Address::Models { .. }
-        | Address::Builders { .. }
-        | Address::Role { .. }
-        | Address::Rule { .. }
-        | Address::Ask { .. }
-        | Address::Welcome { .. } => false,
-    };
-    forge::ways::progress(&mut root.forge, env.now, root.pages.project(), on_tab, env.limits.forge, &mut child);
     if let Some(cards) = root.pages.cards() {
         forge::ways::proposals(
             &mut root.forge,
@@ -762,7 +725,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
 }
 fn forge_ways(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Told, out: &mut Queue<Request>) -> bool {
     let mut child = Queue::uncapped();
-    let consumed = forge::ways::told(&mut root.forge, env.now, &root.client, told, env.limits.forge, &mut child);
+    let consumed = forge::ways::told(&mut root.forge, &root.client, told, env.limits.forge, &mut child);
     route_forge(root, env, &mut child, out);
     if consumed
         && let jig_client::Told::Changed { handle } | jig_client::Told::Ended { handle, .. } = told

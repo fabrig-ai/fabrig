@@ -327,6 +327,7 @@ pub enum Word {
     HowRoleInstructions,
     HowRules,
     HowAddRule,
+    HowAddRulePrompt,
     HowPaths,
     HowReview,
     HowSignOff,
@@ -481,9 +482,6 @@ pub enum Word {
     DialSavedAsSet,
     DialSavedHandsOff,
     DialUnchanged,
-    SettingsQuestions,
-    SettingsUp,
-    SettingsAlone,
     SettingsWhole,
     SettingsWholeLine,
     SettingsEach,
@@ -3053,7 +3051,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3654;
+const PHRASES: u32 = 3652;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3093,10 +3091,10 @@ const PHRASES: u32 = 3654;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6812;
+const SEGMENTS: u32 = 6810;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83107;
-const ALL: [Word; 2855] = [
+const ENGLISH_BYTES: u32 = 83083;
+const ALL: [Word; 2853] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3372,6 +3370,7 @@ const ALL: [Word; 2855] = [
     Word::HowRoleInstructions,
     Word::HowRules,
     Word::HowAddRule,
+    Word::HowAddRulePrompt,
     Word::HowPaths,
     Word::HowReview,
     Word::HowSignOff,
@@ -3522,9 +3521,6 @@ const ALL: [Word; 2855] = [
     Word::DialSavedAsSet,
     Word::DialSavedHandsOff,
     Word::DialUnchanged,
-    Word::SettingsQuestions,
-    Word::SettingsUp,
-    Word::SettingsAlone,
     Word::SettingsWhole,
     Word::SettingsWholeLine,
     Word::SettingsEach,
@@ -6151,6 +6147,7 @@ impl Word {
             Self::HowRoleInstructions => 5122,
             Self::HowRules => 5714,
             Self::HowAddRule => 5708,
+            Self::HowAddRulePrompt => 5754,
             Self::HowPaths => 5709,
             Self::HowReview => 5710,
             Self::HowSignOff => 5711,
@@ -6374,9 +6371,6 @@ impl Word {
             Self::DialSavedAsSet => 9043,
             Self::DialSavedHandsOff => 9044,
             Self::DialUnchanged => 9045,
-            Self::SettingsQuestions => 3458,
-            Self::SettingsUp => 3460,
-            Self::SettingsAlone => 3461,
             Self::SettingsWhole => 3391,
             Self::SettingsWholeLine => 3392,
             Self::SettingsEach => 3393,
@@ -9929,6 +9923,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowPath => (&[b"The path of a change"], &[]),
         Word::HowRules => (&[b"Rules by path"], &[]),
         Word::HowAddRule => (&[b"+ A rule"], &[]),
+        Word::HowAddRulePrompt => (&[b"Help me change the project's landing rules in .temper/landing.toml."], &[]),
         Word::HowPaths => (&[b"Paths"], &[]),
         Word::HowReview => (&[b"Review"], &[]),
         Word::HowSignOff => (&[b"Sign-off"], &[]),
@@ -11983,9 +11978,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::DialSavedAsSet => (&[b"Your dial on ", b" is as set."], &[Name]),
         Word::DialSavedHandsOff => (&[b"Your dial on ", b" is hands-off."], &[Name]),
         Word::DialUnchanged => (&[b"Your dial didn\xe2\x80\x99t change. Try again."], &[]),
-        Word::SettingsQuestions => (&[b"Questions a goal can answer from its plan"], &[]),
-        Word::SettingsUp => (&[b"Asked of me too"], &[]),
-        Word::SettingsAlone => (&[b"Not asked: each agent decides alone"], &[]),
         Word::SettingsWhole => (&[b"Plan, tasks, land whole"], &[]),
         Word::SettingsWholeLine => (&[b"A plan, its tasks on a goal branch, landed as one change once all are checked."], &[]),
         Word::SettingsEach => (&[b"Task by task"], &[]),
