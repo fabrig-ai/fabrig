@@ -512,6 +512,7 @@ fn save_roles(
             &env.limits,
             crate::Write::Save(crate::Record::Forge { row: Box::new(forge::Stored::DotTemperRevision(row)) }),
         );
+        super::marked(domain, &forge::findings::findings_subjects(project));
     }
 }
 

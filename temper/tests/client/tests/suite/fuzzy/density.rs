@@ -166,6 +166,7 @@ impl World {
             holder: w::Holder::Role(w::HolderRole { number: 0 }),
             cut: false,
             areas_from: None,
+            roles_from: None,
         };
         self.family(forge::findings::watch(project, &self.env.limits.forge), wire::findings(&document));
     }

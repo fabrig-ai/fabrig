@@ -2456,6 +2456,8 @@ fn outputs_judging(
                 if let Some(areas) = old_areas {
                     super::findings::areas_changed(domain, env, decision, project, &areas, out);
                     forge::findings::mark_findings(project, out);
+                } else if moved && !row.roles.is_empty() {
+                    forge::findings::mark_findings(project, out);
                 }
                 if moved {
                     project_charters::moved(domain, env, decision, &row);

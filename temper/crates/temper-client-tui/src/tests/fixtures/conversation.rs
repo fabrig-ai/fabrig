@@ -576,6 +576,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: &d::Limits) -> (Dom
                         holder,
                         cut: false,
                         areas_from: None,
+                        roles_from: None,
                     };
                     Some(jig_client::Up::FamilyDelivered {
                         watch,

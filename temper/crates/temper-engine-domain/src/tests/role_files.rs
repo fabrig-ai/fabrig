@@ -3,7 +3,10 @@ use super::{
     step_project_fixture::World,
     step_start_fixture::{self, StartStore},
 };
-use crate::{Config, Domain, Event, Limits, Record, Request, RoleAct, StoreInput, StoreRequest, Write};
+use crate::{
+    Config, Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Record, Request, RoleAct, StoreInput,
+    StoreRequest, Write,
+};
 use jig_domain_contract::{
     ops::{Act, Actor, Cadence, Op as PartyOp},
     requests::ApplicationScope,
@@ -21,6 +24,7 @@ use temper_protocol_temper_dir::read_role_file;
 const OWNER: u64 = 1;
 const SECOND_OWNER: u64 = 2;
 const OWNER_SIGN_IN: u64 = 1;
+const FINDINGS_WATCH: Token = Token::new(415);
 const CHARTER: &[u8] = b".temper/charters/triager.md";
 const ROLE: &[u8] = b".temper/roles/triager.toml";
 const SORTER: &[u8] = b".temper/roles/sorter.toml";
@@ -137,6 +141,15 @@ fn world() -> World {
 /// Drive this world's existing store and forge replies. A cut persists jig's
 /// decision but drops the acknowledgement before the application sees it.
 fn settle(world: &mut World, cut: bool, fail_read: bool) -> Option<people::ActKey> {
+    settle_watching(world, cut, fail_read, &mut List::uncapped())
+}
+
+fn settle_watching(
+    world: &mut World,
+    cut: bool,
+    fail_read: bool,
+    findings: &mut List<forge::Findings>,
+) -> Option<people::ActKey> {
     let mut out = Queue::uncapped();
     for _ in 0..256_u32 {
         crate::release(&mut world.root, &world.env, &mut out);
@@ -182,6 +195,16 @@ fn settle(world: &mut World, cut: bool, fail_read: bool) -> Option<people::ActKe
                     result: core_store::Answer::Rows(core_store::Rows::Read { rows: Box::new([]), next: None }),
                 })));
             }
+            Some(Request::Party(PartyRequest::Deliver(Delivery::ForgeDocument {
+                watcher: FINDINGS_WATCH,
+                document,
+            }))) => {
+                let forge::Document::Findings(document) = *document else {
+                    panic!("the findings watch got another document")
+                };
+                findings.push(document).unwrap();
+                world.event(Event::Party(PartyInput::Delivered { watcher: FINDINGS_WATCH }));
+            }
             Some(Request::Party(_)) => {}
             Some(Request::ToChild(released)) => world.event(Event::Released(released)),
             Some(other) => panic!("unexpected role output: {other:?}"),
@@ -196,11 +219,20 @@ fn revision(world: &World) -> &forge::DotTemperRevision {
 }
 
 fn observe(world: &mut World, cut: bool, fail_read: bool) -> Option<people::ActKey> {
+    observe_watching(world, cut, fail_read, &mut List::uncapped())
+}
+
+fn observe_watching(
+    world: &mut World,
+    cut: bool,
+    fail_read: bool,
+    findings: &mut List<forge::Findings>,
+) -> Option<people::ActKey> {
     let before = revision(world).observed;
     world.notice();
     for _ in 0..16_u32 {
         world.event(Event::Resume);
-        let saved = settle(world, cut, fail_read);
+        let saved = settle_watching(world, cut, fail_read, findings);
         if saved.is_some() || revision(world).observed > before {
             return saved;
         }
@@ -222,6 +254,47 @@ fn observe(world: &mut World, cut: bool, fail_read: bool) -> Option<people::ActK
 fn land(world: &mut World, path: &[u8], content: &[u8]) {
     world.advance(path, content);
     observe(world, false, false);
+}
+
+#[test]
+fn a_role_write_marks_findings_with_the_files_charter_and_revision() {
+    const PROVER: &[u8] = b"charter = 'checks'\nbrief = 'Sort the project notes.'\nbudget = '0.60'\n";
+    let mut world = world();
+    land(&mut world, b".temper/charters/checks.md", WORDS);
+    let connector = world.root.config.forge_connector;
+    let filter = forge::FindingsFilter::Triage { state: Some(forge::FindingState::New), mine: false };
+    world.event(Event::Party(PartyInput::Watch {
+        watcher: FINDINGS_WATCH,
+        sign_in: OWNER_SIGN_IN,
+        subject: core::documents::Watched::Application {
+            scope: ApplicationScope::Project(PROJECT),
+            connector,
+            subject: Token::new(forge::findings_subject(PROJECT, filter).unwrap()),
+        },
+        window: core::documents::Window { rows: 1, after: None },
+    }));
+    let mut docs = List::uncapped();
+    assert!(settle_watching(&mut world, false, false, &mut docs).is_none());
+    let [before] = docs.as_slice() else { panic!("initial findings document: {docs:?}") };
+    assert!(before.roles_from.is_none());
+    assert!(before.areas_from.is_none());
+
+    world.advance(b".temper/roles/prover.toml", PROVER);
+    let mut docs = List::uncapped();
+    assert!(observe_watching(&mut world, false, false, &mut docs).is_none());
+    let [after] = docs.as_slice() else { panic!("role write must mark the watch: {docs:?}") };
+    let row = revision(&world);
+    let roles = after.roles_from.as_ref().expect("there is now a role from a file");
+    assert_eq!(roles.revision, forge::AreaRevision { number: row.number, commit: row.commit.unwrap() });
+    assert_eq!(
+        roles.roles.as_ref(),
+        &[forge::findings::RoleFrom {
+            name: b"prover".as_slice().into(),
+            task: row.roles.first().unwrap().task,
+            charter: b"checks".as_slice().into(),
+            address: None,
+        }]
+    );
 }
 
 fn reset(world: &mut World, tip: u64) {
@@ -382,7 +455,7 @@ fn acted_rows(world: &World) -> u32 {
 }
 
 fn party(world: &mut World, key: u8, op: PartyOp) {
-    world.event(Event::Party(crate::PartyInput::Act {
+    world.event(Event::Party(PartyInput::Act {
         act: Box::new(Act::one(
             Actor::Party { sign_in: OWNER_SIGN_IN, key: [key; 16], reply: ReplyTo::new(Token::new(u64::from(key))) },
             ApplicationScope::Project(PROJECT),
@@ -426,7 +499,7 @@ fn jig_tasks(world: &mut World, event: tasks::Event) {
 
 fn period(world: &mut World, period: u64) {
     let next = Wall::from_nanos(86_400_000_000_000);
-    world.event(Event::Party(crate::PartyInput::Period { project: PROJECT, period, budget: 1000, next: Some(next) }));
+    world.event(Event::Party(PartyInput::Period { project: PROJECT, period, budget: 1000, next: Some(next) }));
 }
 
 #[test]

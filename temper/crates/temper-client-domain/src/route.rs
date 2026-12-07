@@ -95,9 +95,6 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             Action::Pages(crate::pages::Act::Playground) => crate::playground::start(root, env, false, out),
             Action::Playground(act) => crate::playground::act(root, env, act, out),
             Action::Pages(crate::pages::Act::Suggest { cue }) => suggest(root, env, cue, out),
-            Action::Pages(crate::pages::Act::HandArea(act)) => {
-                crate::pages::team::hand::act(&mut Routed { root, out }, env, act);
-            }
             Action::Pages(crate::pages::Act::Decided(act)) => {
                 crate::pages::decided::act(&mut Routed { root, out }, env, act);
             }
@@ -510,9 +507,6 @@ pub(crate) fn told(root: &mut Domain, env: &Env<Limits>, told: jig_client::Told,
 fn tell(root: &mut Domain, env: &Env<Limits>, told: jig_client::Told, out: &mut Queue<Request>) {
     use jig_client::Told;
     crate::sign_in_tab::told(root, &told, out);
-    if crate::pages::team::hand::told(&mut Routed { root, out }, env, &told) {
-        return;
-    }
     let asker = match &told {
         Told::Link { link } => {
             pages(root, env, crate::pages::Event::Link { link: *link }, out);

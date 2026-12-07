@@ -5136,8 +5136,42 @@ pub fn area_row_to_record(value: &temper_engine_domain_forge::AreaRow) -> temper
     }
 }
 
+#[must_use]
+pub fn role_from_to_record(value: &temper_engine_domain_forge::findings::RoleFrom) -> temper_client_protocol_wire::v1::RoleFrom {
+    let temper_engine_domain_forge::findings::RoleFrom { name: field_000000, task: field_000001, charter: field_000002, address: field_000003 } = value;
+    temper_client_protocol_wire::v1::RoleFrom {
+        name: field_000000.clone(),
+        task: *field_000001,
+        charter: field_000002.clone(),
+        address: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn held_roles_to_record(value: &temper_engine_domain_forge::findings::HeldRoles) -> Result<temper_client_protocol_wire::v1::HeldRoles, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::findings::HeldRoles { revision: field_000000, roles: field_000001 } = value;
+    Ok(temper_client_protocol_wire::v1::HeldRoles {
+        revision: crate::family::file_revision_to_record(field_000000),
+        roles: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::HELD_ROLES_ROLES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = role_from_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
 pub fn findings_to_record(value: &temper_engine_domain_forge::Findings) -> Result<temper_client_protocol_wire::v1::Findings, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::Findings { project: field_000000, rows: field_000001, areas: field_000002, triager: field_000003, holder: field_000004, cut: field_000005, areas_from: field_000006, reds_owed: field_000007 } = value;
+    let temper_engine_domain_forge::Findings { project: field_000000, rows: field_000001, areas: field_000002, triager: field_000003, holder: field_000004, cut: field_000005, areas_from: field_000006, reds_owed: field_000007, roles_from: field_000008 } = value;
     Ok(temper_client_protocol_wire::v1::Findings {
         project: *field_000000,
         rows: {
@@ -5176,7 +5210,14 @@ pub fn findings_to_record(value: &temper_engine_domain_forge::Findings) -> Resul
             }
             None => None,
         },
-        reds_owed: *field_000007
+        reds_owed: *field_000007,
+        roles_from: match field_000008 {
+            Some(item) => {
+                let converted = held_roles_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

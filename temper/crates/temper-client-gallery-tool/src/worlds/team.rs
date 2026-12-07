@@ -93,29 +93,6 @@ pub(super) fn world(name: &str) -> Domain {
             Down::Read { read, what: Readable::Jig(c::Read::Activity { task: 52, .. }) } if role => {
                 answer(&mut root, read, c::ReadValue::Activity(Box::new(sessions::page())), &mut out);
             }
-            Down::Read { read, what: Readable::Family { record, .. } } if role => {
-                if let Some(reading) = wire::decode_reading(&record.bytes, &w::CEILINGS)
-                    && let w::Read::View(view) = &reading.read
-                    && view.address.as_ref() == b"charter 13"
-                {
-                    let answer = w::ViewAnswer { view: charter() };
-                    step(
-                        &mut root,
-                        Event::Client {
-                            event: jig_client::Event::Up {
-                                up: Up::ReadDone {
-                                    read,
-                                    result: jig_client::Readout::Family {
-                                        family: wire::FORGE,
-                                        record: Some(wire::view_answer(&answer)),
-                                    },
-                                },
-                            },
-                        },
-                        &mut out,
-                    );
-                }
-            }
             Down::Open { watch, subject: Watchable::Family { record, .. }, .. }
                 if wire::decode_watching(&record.bytes, &w::CEILINGS)
                     .is_some_and(|watching| watching.watch == w::Watch::Approvals) =>
@@ -243,6 +220,18 @@ fn areas(reader: u64) -> w::Findings {
         holder,
         cut: false,
         areas_from: None,
+        roles_from: Some(w::HeldRoles {
+            revision: w::FileRevision {
+                number: 1,
+                commit: b"1a2b3c4d5e6f0000000000000000000000000000".as_slice().into(),
+            },
+            roles: List::from_boxed(Box::new([w::RoleFrom {
+                name: b"prover".as_slice().into(),
+                task: 52,
+                charter: b"prover".as_slice().into(),
+                address: None,
+            }])),
+        }),
     }
 }
 
@@ -460,18 +449,4 @@ fn provers_report() -> c::NotePage {
         ).expect("report fits"));
     }
     page
-}
-
-fn charter() -> w::View {
-    let fact = w::Fact {
-        label: b"Asked to".as_slice().into(),
-        value: b"Reproduce before routing: a finding gets a seed or a test first.".as_slice().into(),
-    };
-    let card = w::Card {
-        line: None,
-        who: b"an agent".as_slice().into(),
-        name: b"Prover".as_slice().into(),
-        facts: List::from_boxed(Box::new([fact])),
-    };
-    w::View::Charter(w::CharterView { charter: 13, card })
 }

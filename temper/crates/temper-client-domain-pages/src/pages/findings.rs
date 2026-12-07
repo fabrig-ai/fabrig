@@ -16,6 +16,23 @@ use jig_client::{Client, Handle, Latest, Told, contract as c};
 use skein_lib::{Env, List, Map, Queue, Set, Wall};
 use temper_client_protocol_wire::v1 as w;
 
+/// The file provenance for this task in its project's findings document.
+#[expect(clippy::manual_find, reason = "the step subset spells out the task lookup without a closure")]
+pub(super) fn role_from(held: &w::HeldRoles, task: u64) -> Option<&w::RoleFrom> {
+    for role in &held.roles {
+        if role.task == task {
+            return Some(role);
+        }
+    }
+    None
+}
+
+/// The path of a role file, shared by Team and the task page.
+#[must_use]
+pub fn role_file_path(name: &[u8]) -> Box<[u8]> {
+    skein_lib::bytes::concat(&[b".temper/roles/", name, b".toml"])
+}
+
 /// A question's rows, in the order its line names them (client/pages/needs-you.md, 1).
 #[derive(Debug)]
 pub struct Group<'a> {

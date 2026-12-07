@@ -1758,6 +1758,7 @@ impl StartFixture {
             holder: w::Holder::Party(w::HolderParty { number: f::PARTY }),
             cut: false,
             areas_from: None,
+            roles_from: None,
         };
         self.answer(StartRead::Findings, family_frame(watch, wire::findings(&findings)));
     }

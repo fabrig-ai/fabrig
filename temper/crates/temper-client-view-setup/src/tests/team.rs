@@ -6,7 +6,6 @@
     reason = "ordinary tests construct table rows and inspect semantic subtrees"
 )]
 mod areas;
-mod hand;
 use super::fixtures as f;
 use crate::look;
 use f::team::person;
@@ -42,7 +41,6 @@ fn read(label: &'static str, people: Vec<Person>, cut: bool, lede: &'static str,
         label,
         shown: Shown::Read(Box::new(Facts {
             too_large: Refusals::default(),
-            member: true,
             people: List::from_boxed(people.into_boxed_slice()),
             cut,
             areas: None,
@@ -328,7 +326,6 @@ fn team_draws_a_standing_roles_row_head_and_now() {
     for w in [f::browser_words(), f::words()] {
         let facts = Facts {
             too_large: Refusals::default(),
-            member: true,
             people: List::with_capacity(0),
             cut: false,
             areas: None,
@@ -348,10 +345,8 @@ fn team_draws_a_standing_roles_row_head_and_now() {
                 made: Some(made),
                 requester: Some(team::StartedBy::You),
                 hold: None,
-                paused: false,
-                pause: true,
-                resume: false,
-                talk: false,
+                file: None,
+                talk: true,
                 report: None,
                 sessions: List::with_capacity(0),
                 rules: None,
@@ -373,8 +368,8 @@ fn team_draws_a_standing_roles_row_head_and_now() {
             (Role::Heading { level: 2 }, "Standing roles"),
             (Role::Text, "21 of 40"),
             (Role::Paragraph, "Only the first 16 are shown."),
-            (Role::Paragraph, "A standing role · since 2 November · started by you"),
-            (Role::Button, "Pause"),
+            (Role::Paragraph, "A standing role · since 2 November · started by you · not from a file"),
+            (Role::Link, "Talk to it"),
             (Role::Paragraph, "Status · updated at 02:41"),
             (Role::Item, "A finding"),
             (Role::Paragraph, "Its next step."),
@@ -416,16 +411,16 @@ fn team_draws_a_standing_roles_row_head_and_now() {
             bindings.decode(head.binding.unwrap().token, skein_ui::Act::Press),
             Some(Action::Pages(Act::Go { address: Address::Task { task: 52 } }))
         );
-        let pause = nodes.iter().find(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Pause")).unwrap();
+        let talk = nodes.iter().find(|n| n.role == Role::Link && n.name.as_deref() == Some(b"Talk to it")).unwrap();
         assert_eq!(
-            bindings.decode(pause.binding.unwrap().token, skein_ui::Act::Press),
-            Some(Action::Pages(Act::Pause))
+            bindings.decode(talk.binding.unwrap().token, skein_ui::Act::Press),
+            Some(Action::Pages(Act::Go { address: Address::Task { task: 52 } }))
         );
         assert!(!nodes.iter().any(|n| n.styles.as_slice().contains(&look::TEAM_RIGHT)), "no empty right column");
         let mut unread = facts;
         let card = unread.card.as_mut().unwrap();
         card.now = None;
-        card.pause = false;
+        card.talk = false;
         card.made = None;
         card.requester = None;
         let mut b = Builder::new(&f::tree_limits());
@@ -565,7 +560,6 @@ fn team_draws_rules_and_wakes_in_their_columns() {
     for w in [f::browser_words(), f::words()] {
         let mut facts = Facts {
             too_large: Refusals::default(),
-            member: true,
             people: List::with_capacity(0),
             cut: false,
             areas: None,
@@ -585,9 +579,7 @@ fn team_draws_rules_and_wakes_in_their_columns() {
                 made: None,
                 requester: None,
                 hold: None,
-                paused: false,
-                pause: false,
-                resume: false,
+                file: None,
                 talk: false,
                 now: Some(team::Now { body: b"A finding.".as_slice().into(), changed: None, cut: false }),
                 rules: Some(team::Rules { charter: 13, asked: b"Reproduce before routing.".as_slice().into() }),
@@ -695,7 +687,6 @@ fn team_draws_signoffs_after_waits_or_alone_and_never_at_zero() {
         kit.signed = Some(temper_client_domain::pages::team::Signed { count: 0, floor: true });
         let shown = Shown::Read(Box::new(Facts {
             too_large: Refusals::default(),
-            member: true,
             people: List::from_boxed(Box::new([reader, sam, kit])),
             cut: false,
             areas: None,
@@ -788,4 +779,63 @@ fn shop_me() -> jig_client::contract::Me {
     let mut me = temper_client_view_kit::fixture_me(b"shop");
     me.projects.get_mut(0).unwrap().project = 7;
     me
+}
+
+#[test]
+fn team_names_the_role_file_and_links_only_a_served_charter() {
+    use temper_client_domain::pages::team;
+    use temper_client_protocol_wire::v1 as w;
+    const COMMIT: &[u8] = b"1a2b3c4d5e6f0000000000000000000000000000";
+    const ADDRESS: &[u8] =
+        b"https://github.com/acme/proto/blob/1a2b3c4d5e6f0000000000000000000000000000/.temper/charters/checks.md";
+    const LEGACY: &[u8] = "A standing role · since 2 November · started by you · not from a file".as_bytes();
+    const FROM_FILE: &[u8] =
+        "A standing role · since 2 November · started by you · from .temper/roles/prover.toml at 1a2b3c4d5e6f"
+            .as_bytes();
+    let words = f::browser_words();
+    for (charter, address, head, rules) in [
+        (None, None, LEGACY, "Its rules · change by proposal"),
+        (Some(b"prover".as_slice()), None, FROM_FILE, "Its rules · .temper/charters/prover.md"),
+        (Some(b"checks".as_slice()), Some(ADDRESS), FROM_FILE, "Its rules · .temper/charters/checks.md"),
+    ] {
+        let mut facts = f::team::facts();
+        facts.areas = None;
+        let card = facts.card.as_mut().unwrap();
+        card.rules = Some(team::Rules { charter: 13, asked: b"Reproduce before routing.".as_slice().into() });
+        card.file = charter.map(|charter| team::RoleFile {
+            commit: COMMIT.into(),
+            role: w::RoleFrom {
+                name: b"prover".as_slice().into(),
+                task: 52,
+                charter: charter.into(),
+                address: address.map(Box::from),
+            },
+        });
+        let mut b = Builder::new(&f::tree_limits());
+        draw(
+            &mut b,
+            &words,
+            b"shop",
+            &Shown::Read(Box::new(facts)),
+            7,
+            &mut crate::bindings::Bindings::new(f::tree_limits().bindings),
+            &mut crate::words::Times::new(skein_lib::Wall::from_nanos(1_793_700_000_000_000_000)),
+        );
+        let tree = b.finish();
+        assert!(f::find(&tree, Role::Paragraph, head).is_some());
+        assert!(f::find(&tree, Role::Paragraph, rules.as_bytes()).is_some());
+        assert!(f::find(&tree, Role::Link, b"Talk to it").is_some());
+        for control in [b"Pause".as_slice(), b"Resume", b"+ Hand an area to a role", b"Give the area back"] {
+            assert!(f::find(&tree, Role::Button, control).is_none());
+        }
+        assert!(f::find(&tree, Role::Dialog, b"Hand an area to a role").is_none());
+        assert_eq!(f::find(&tree, Role::Link, b"change by proposal").is_some(), charter.is_none());
+        assert_eq!(f::find(&tree, Role::Paragraph, b"Reproduce before routing.").is_some(), charter.is_none());
+        assert!(f::find(&tree, Role::Link, b".temper/charters/prover.md").is_none());
+        let link = tree
+            .nodes()
+            .iter()
+            .find(|node| node.role == Role::Link && node.name.as_deref() == Some(b".temper/charters/checks.md"));
+        assert_eq!(link.and_then(|node| node.external.as_deref()), address);
+    }
 }

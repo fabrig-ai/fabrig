@@ -236,7 +236,63 @@ pub fn document(
             Some(source) => Some(source.revision),
             None => None,
         },
+        roles_from: roles_from(domain.forge, project),
     }
+}
+
+fn roles_from(domain: &forge::Domain, project: u32) -> Option<Box<forge::findings::HeldRoles>> {
+    let forge::InForce::Revision(row) = domain.temper_in_force(project) else { return None };
+    if row.roles.is_empty() {
+        return None;
+    }
+    let commit = row.commit?;
+    let mut roles = List::with_capacity(u32::try_from(row.roles.len()).expect("bounded role count"));
+    for role in &row.roles {
+        let path = skein_lib::bytes::concat(&[temper_protocol_temper_dir::ROLES, b"/", &role.name, b".toml"]);
+        let mut charter = None;
+        for file in &row.files {
+            if file.path == path {
+                if let Ok(parsed) = temper_protocol_temper_dir::read_role_file(&role.name, &file.bytes) {
+                    charter = Some(parsed.charter);
+                }
+                break;
+            }
+        }
+        let (charter, address) = if let Some(charter) = charter {
+            let address = charter_link(domain, row.home, commit, &charter);
+            (charter, address)
+        } else {
+            (role.name.clone(), None)
+        };
+        roles
+            .push(forge::findings::RoleFrom { name: role.name.clone(), task: role.task, charter, address })
+            .expect("one source per kept role");
+    }
+    Some(Box::new(forge::findings::HeldRoles {
+        revision: forge::AreaRevision { number: row.number, commit },
+        roles: roles.into_boxed(),
+    }))
+}
+
+fn charter_link(
+    domain: &forge::Domain,
+    repository: skein_forge::api::Repository,
+    commit: skein_forge::api::Commit,
+    charter: &[u8],
+) -> Option<Box<[u8]>> {
+    let home = domain.repository(repository)?;
+    let configured = domain.configured(repository.forge)?;
+    if configured.mode == forge::Mode::Fake {
+        return None;
+    }
+    forge::charter_address(
+        configured.kind,
+        &configured.git,
+        configured.web.as_deref(),
+        (&home.owner, &home.name),
+        commit,
+        charter,
+    )
 }
 
 fn triage_kept(

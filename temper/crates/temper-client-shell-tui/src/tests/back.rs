@@ -151,6 +151,7 @@ pub(super) fn home_except(held: Option<root::pages::launchpad::Part>) -> (Host, 
         holder: f::Holder::Party(f::HolderParty { number: 7 }),
         cut: false,
         areas_from: None,
+        roles_from: None,
     };
     family(
         &mut host,

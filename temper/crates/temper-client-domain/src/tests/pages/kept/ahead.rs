@@ -103,6 +103,7 @@ impl Launchpad {
                 holder: w::Holder::Party(w::HolderParty { number: f::PARTY }),
                 cut: false,
                 areas_from: None,
+                roles_from: None,
             }),
         );
         let mut pad = Self { world, live, settings, closed: closed.expect("launchpad requested a closed page") };

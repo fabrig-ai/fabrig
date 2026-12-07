@@ -99,13 +99,6 @@ pub(super) fn draw(
     }
     let title = words.say(Word::TeamAreas, &[]);
     super::super::settings::section_head(b, &title);
-    if parts.hand_area {
-        b.open(Role::Button);
-        b.style(look::GOAL_BTN);
-        b.name(&words.say(Word::TeamHandArea, &[]));
-        b.bind(bindings.insert(Act::HandArea(team::hand::Act::Open)));
-        b.close();
-    }
     b.close();
     if let Some(refused) = facts.too_large.areas {
         crate::common::too_large::part(b, words, &title, refused);

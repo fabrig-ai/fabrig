@@ -457,9 +457,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
         );
     }
     crate::frame::toast(&mut builder, root, &view.forge_words, &mut view.pages);
-    if let Some(open) = root.pages().hand_area() {
-        crate::pages::team::hand_sheet(&mut builder, root, open, &view.forge_words, &mut view.pages);
-    }
     if !reading && !no_project && rail_project.is_some() {
         crate::playground::guide(&mut builder, root, &view.forge_words, &mut view.forge);
     }

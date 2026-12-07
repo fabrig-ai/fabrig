@@ -683,6 +683,12 @@ pub fn findings_filter(subject: u64, project: u32) -> Option<FindingsFilter> {
     None
 }
 pub fn mark_findings(project: u32, out: &mut Queue<Request>) {
+    out.push(Request::Marked { tasks: findings_subjects(project) });
+}
+
+/// The project's triage watches, regardless of filter.
+#[must_use]
+pub fn findings_subjects(project: u32) -> Box<[u64]> {
     // A key per state filter with and without `mine`.
     let mut subjects = List::with_capacity(12);
     for state in TRIAGE_STATES {
@@ -692,7 +698,7 @@ pub fn mark_findings(project: u32, out: &mut Queue<Request>) {
                 .expect("room for all finding subjects");
         }
     }
-    out.push(Request::Marked { tasks: subjects.into_boxed() });
+    subjects.into_boxed()
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingRow {
@@ -807,6 +813,21 @@ pub struct Findings {
     pub cut: bool,
     pub reds_owed: u32,
     pub areas_from: Option<AreaRevision>,
+    pub roles_from: Option<Box<HeldRoles>>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HeldRoles {
+    pub revision: AreaRevision,
+    pub roles: Box<[RoleFrom]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RoleFrom {
+    pub name: Box<[u8]>,
+    pub task: u64,
+    pub charter: Box<[u8]>,
+    pub address: Option<Box<[u8]>>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingAnswer {

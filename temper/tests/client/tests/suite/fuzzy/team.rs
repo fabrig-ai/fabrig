@@ -292,9 +292,7 @@ fn sweep(seed: u64) -> bool {
             made: None,
             requester: None,
             hold: held,
-            paused: rng.chance(500),
-            pause: rng.chance(500),
-            resume: rng.chance(500),
+            file: None,
             talk: rng.chance(500),
             report: if rng.chance(500) {
                 Some(team::Now {
@@ -332,16 +330,6 @@ fn sweep(seed: u64) -> bool {
     assert_eq!(parts.roles_cut, facts.roles_cut, "seed {seed}: cut belongs to the watch");
     assert_eq!(parts.card, chosen, "seed {seed}: listed selection, else first");
     assert_eq!(parts.talk, detail.is_some_and(|card| card.talk));
-    assert_eq!(
-        parts.pause,
-        detail.is_some_and(|card| card.hold.is_none() && card.pause),
-        "seed {seed}: Pause needs Stop and no hold"
-    );
-    assert_eq!(
-        parts.resume,
-        detail.is_some_and(|card| card.hold.is_some() && card.paused && card.resume),
-        "seed {seed}: Resume needs Release and paused alone"
-    );
     assert_eq!(
         parts.sessions,
         detail.is_some_and(|card| !card.sessions.is_empty()),

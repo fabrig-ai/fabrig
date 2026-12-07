@@ -107,6 +107,7 @@ pub(in crate::tests) fn findings(fixture: &Fixture<'_>) -> w::Findings {
         holder: task(41),
         cut: false,
         areas_from: None,
+        roles_from: None,
     }
 }
 pub(in crate::tests) fn root(fixture: Fixture<'_>) -> Domain {

@@ -83,6 +83,9 @@ fn areas_parts_follow_holders_and_offered_talk() {
     assert_eq!(parts.standing.as_slice(), &[52]);
 }
 pub(super) fn send(f: &mut Reads, areas: team::Areas) {
+    send_with_roles(f, areas, None);
+}
+fn send_with_roles(f: &mut Reads, areas: team::Areas, roles_from: Option<w::HeldRoles>) {
     let (handle, watch, subject) = f.findings.last().unwrap().clone();
     let mut rows = List::with_capacity(areas.rows.len());
     for area in areas.rows.into_boxed() {
@@ -97,6 +100,7 @@ pub(super) fn send(f: &mut Reads, areas: team::Areas) {
         holder: areas.holder,
         cut: false,
         areas_from: areas.source.as_deref().cloned(),
+        roles_from,
     };
     client(
         f,
@@ -196,4 +200,55 @@ fn team_watches_areas_redraws_and_closes_without_retrying_refusals() {
     assert_eq!(f.findings.len(), 3);
     assert_eq!(f.findings.last().unwrap().2.project, OTHER_PROJECT);
     assert_eq!(team::shown(&f.root, OTHER_PROJECT), team::Shown::Reading);
+}
+
+#[test]
+fn a_findings_update_projects_only_the_selected_roles_file() {
+    const TASK: u64 = 52;
+    const COMMIT: &[u8] = b"1a2b3c4d5e6f0000000000000000000000000000";
+    let mut f = reads_fixture();
+    feed(&mut f, Feed::Open);
+    feed(&mut f, Feed::Project(Box::new(read_people(&[YOU]))));
+    let (handle, watch) = f.roles.unwrap();
+    let mut line = super::super::chats::chat_line();
+    line.chip.task = TASK;
+    line.project = PROJECT;
+    line.label = 3;
+    line.ended_at = None;
+    delivered(
+        &mut f,
+        handle,
+        watch,
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::from_boxed(Box::new([line])),
+            more: false,
+        })),
+    );
+    let revision = w::FileRevision { number: 7, commit: COMMIT.into() };
+    let role = w::RoleFrom {
+        name: b"prover".as_slice().into(),
+        task: TASK,
+        charter: b"checks".as_slice().into(),
+        address: None,
+    };
+    for (number, expected) in
+        [(TASK + 1, None), (TASK, Some(team::RoleFile { commit: COMMIT.into(), role: role.clone() }))]
+    {
+        send_with_roles(
+            &mut f,
+            areas(),
+            Some(w::HeldRoles {
+                revision: revision.clone(),
+                roles: List::from_boxed(Box::new([w::RoleFrom { task: number, ..role.clone() }])),
+            }),
+        );
+        let shown = team::shown(&f.root, PROJECT);
+        let facts = shown.facts().unwrap();
+        assert_eq!(facts.card.as_deref().unwrap().file, expected);
+        assert_eq!(team::parts(facts).rules, expected.is_some());
+    }
+    send(&mut f, areas());
+    assert!(team::shown(&f.root, PROJECT).facts().unwrap().card.as_deref().unwrap().file.is_none());
 }

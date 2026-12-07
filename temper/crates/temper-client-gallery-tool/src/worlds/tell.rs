@@ -136,5 +136,6 @@ fn document() -> w::Findings {
         triager: Some(w::AreaOwner::Task(w::AreaTask { number: 52 })),
         holder: w::Holder::Task(w::HolderTask { number: 52 }),
         areas_from: None,
+        roles_from: None,
     }
 }

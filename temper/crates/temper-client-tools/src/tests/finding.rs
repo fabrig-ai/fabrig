@@ -78,6 +78,7 @@ fn document() -> w::Findings {
         holder: held(41),
         cut: true,
         areas_from: None,
+        roles_from: None,
     }
 }
 fn deliver(root: &mut f::Harness, state: Option<w::FindingState>, mine: bool) {

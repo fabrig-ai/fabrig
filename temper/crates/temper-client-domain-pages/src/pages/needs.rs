@@ -471,9 +471,6 @@ impl Answered {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Toasted {
     TellFiled { project: u32, goes: Option<super::tell::Goes> },
-    AreaHanded { title: Box<[u8]>, revision: u32 },
-    AreasGivenBack { revision: u32 },
-    AreasProposed,
     Overturned,
     OverturnEnded,
     OverturnAlready,

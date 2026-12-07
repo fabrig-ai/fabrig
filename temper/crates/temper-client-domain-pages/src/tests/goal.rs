@@ -121,6 +121,7 @@ fn deliver_findings(
         holder: w::Holder::Party(w::HolderParty { number: fixtures::PARTY }),
         cut,
         areas_from: None,
+        roles_from: None,
     };
     h.fixture.client.step_unlinked(
         Time::ZERO,

@@ -813,7 +813,9 @@ record Welcome { shown: bool }
 record StatusAgent { on: bool }
 
 record AreaRow { name: text 32 words: text 480 owner: option AreaOwner holder: option Holder }
-versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none reds_owed: u32 = 0 }
+record RoleFrom { name: bytes 32 task: u64 charter: bytes 32 address: option bytes 2048 }
+record HeldRoles { revision: FileRevision roles: list 64 RoleFrom }
+versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none reds_owed: u32 = 0 roles_from: option HeldRoles = none }
 
 # The agents setting (protocol/configuration/figures.md, 5).
 record AgentFigure { name: text 64 value: u64 }
