@@ -664,21 +664,29 @@ fn deployment_page_command(table: &skein_shell::Table, arguments: &[Box<[u8]>]) 
 }
 
 fn page_command(line: &str) -> Result<Option<&'static str>, String> {
+    let command = line
+        .strip_prefix("claude mcp add --transport stdio --scope user temper -- ")
+        .or_else(|| line.strip_prefix("codex mcp add temper -- "))
+        .unwrap_or(line);
     if !matches!(
-        line.split_ascii_whitespace().next(),
+        command.split_ascii_whitespace().next(),
         Some("temper" | "temper-box" | "temper-engine" | "temper-worker")
     ) {
         return Ok(None);
     }
     let parse = || {
-        let words = command_words(line).map_err(String::from)?;
+        let words = command_words(command).map_err(String::from)?;
         let words = words.iter().map(String::as_str).collect::<Vec<_>>();
         let environment = [(Box::from(b"HOME".as_slice()), Box::from(b"/home/test".as_slice()))];
         match words.as_slice() {
             ["temper", "ctl", arguments @ ..] => {
                 let arguments = arguments.iter().map(|word| word.as_bytes()).collect::<Vec<_>>();
                 match crate::ctl::parse(&arguments) {
-                    Ok(crate::ctl::Command::Tool { .. } | crate::ctl::Command::Skill(_)) => Ok(Some("ctl")),
+                    Ok(
+                        crate::ctl::Command::Tool { .. }
+                        | crate::ctl::Command::Skill(_)
+                        | crate::ctl::Command::Mcp { .. },
+                    ) => Ok(Some("ctl")),
                     Err(why) => Err(why),
                 }
             }
@@ -748,6 +756,8 @@ fn the_skill_checks_fenced_commands_including_its_head() {
 fn page_commands_use_each_binarys_table_and_take_its_arguments() {
     for (line, expected) in [
         ("temper ctl DIR me", Some("ctl")),
+        ("claude mcp add --transport stdio --scope user temper -- temper ctl DIRECTORY mcp", Some("ctl")),
+        ("codex mcp add temper -- temper ctl DIRECTORY mcp --wait-most 240", Some("ctl")),
         ("temper-box serve --config CONFIG", Some("box")),
         ("temper box --config CONFIG", Some("front")),
         ("temper-engine forge fetch --config CONFIG --data DATA --cache CACHE 1", Some("engine")),
@@ -759,6 +769,7 @@ fn page_commands_use_each_binarys_table_and_take_its_arguments() {
         assert_eq!(page_command(line), Ok(expected), "{line}");
     }
     for line in [
+        "codex mcp add temper -- temper ctl DIRECTORY mcp --wait-most 0",
         "temper-worker forge fetch --config CONFIG --data DATA --cache CACHE 1",
         "temper-engine program-login --config CONFIG claude",
         "temper-engine forge fetch --config CONFIG",

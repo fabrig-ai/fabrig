@@ -7,7 +7,9 @@ use alloc::boxed::Box;
 use skein_lib::Duration;
 use temper_client_protocol_wire::v1 as w;
 
-pub(crate) const ROW: Tool = Tool {
+/// The checkpoint act replaces the ordinary deadline (protocol/checkpoints.md, 3).
+pub const WAIT: Duration = Duration::from_secs(600);
+pub const ROW: Tool = Tool {
     name: b"deployment checkpoint",
     line: b"Take a checkpoint of the serving deployment as its owner",
     prints: b"The checkpoint's name, commit, secrets position and file figures; --json gives its fields",
@@ -18,15 +20,13 @@ pub(crate) const ROW: Tool = Tool {
     area: 6,
     notes: b"Only a deployment owner takes one. A refusal exits 2. Past the wait,\nit exits 3; the checkpoint goes on in the engine.\n",
 };
-pub(crate) fn owns(call: &jig::call::Call) -> bool {
-    crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name == ROW.name
+#[must_use]
+pub fn owns(name: &[u8]) -> bool {
+    name == ROW.name
 }
-pub(crate) fn wait(call: &jig::call::Call) -> Duration {
-    if let Some(jig::call::Value::Duration(value)) = jig::call::value(call, 0) {
-        *value
-    } else {
-        crate::limits::CHECKPOINT_WAIT
-    }
+#[must_use]
+pub fn wait(call: &jig::call::Call) -> Duration {
+    if let Some(jig::call::Value::Duration(value)) = jig::call::value(call, 0) { *value } else { WAIT }
 }
 pub(crate) fn timeout(call: &jig::call::Call) -> jig::Printed {
     let seconds = wait(call).as_nanos().checked_div(1_000_000_000).expect("nonzero divisor");
@@ -41,7 +41,7 @@ fn timeout_text(seconds: u64, out: &mut render::Text) {
     out.number(seconds);
     out.put(b"s; the checkpoint goes on in the engine\n");
 }
-pub(crate) fn print(answer: w::Outcome, json: bool, limits: &crate::root::Limits) -> jig::Printed {
+pub(crate) fn print(answer: w::Outcome, json: bool, limits: &crate::Limits) -> jig::Printed {
     let printed = match answer {
         w::Outcome::Checkpointed(value) => success(&value, json, limits),
         w::Outcome::CheckpointRefused(value) => {
@@ -136,7 +136,7 @@ fn refused(why: &w::CheckpointWhy, out: &mut render::Text) {
     }
     out.put(b"\n");
 }
-fn success(value: &w::Checkpointed, json: bool, limits: &crate::root::Limits) -> jig::Printed {
+fn success(value: &w::Checkpointed, json: bool, limits: &crate::Limits) -> jig::Printed {
     let bytes = if json {
         let bounds = skein_json::writer::Limits { depth: 2, length: limits.tools.text };
         let mut measure = skein_json::writer::Encoder::measure(&bounds);

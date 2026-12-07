@@ -1,16 +1,25 @@
 //! Whole turns in activity JSON.
 use super::{Cut, Limits, read_turns::ThinkingRoom, turn_window::Window};
-use crate::jig::call::{Call, number};
+use crate::jig::{
+    call::{Call, number},
+    render::Parts,
+};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 
 // Settle the ordinary page's rows, continuations and text cuts before
 // admitting any thinking in the dedicated task activity JSON path.
-pub(super) fn json_page(page: &c::ActivityPage, call: &Call, limits: &Limits, bounds: JsonLimits) -> Option<Box<[u8]>> {
+pub(super) fn json_page(
+    page: &c::ActivityPage,
+    call: &Call,
+    limits: &Limits,
+    parts: &dyn Parts,
+    bounds: JsonLimits,
+) -> Option<Box<[u8]>> {
     let mut budget = page_budget(call, limits, Some(ThinkingRoom::empty()));
     let mut measure = Encoder::measure(&bounds);
-    encode_page(page, call, limits, &mut measure, &mut budget);
+    encode_page(page, call, limits, parts, &mut measure, &mut budget);
     let ordinary = measure.measured().ok()?;
     let spare = bounds.length.checked_sub(ordinary).expect("ordinary page fits");
     let mut size = ordinary;
@@ -24,12 +33,12 @@ pub(super) fn json_page(page: &c::ActivityPage, call: &Call, limits: &Limits, bo
         let room = ThinkingRoom { seen: false, text: budget.room, encoded: spare };
         let mut budget = page_budget(call, limits, Some(room));
         let mut measure = Encoder::measure(&bounds);
-        encode_page(page, call, limits, &mut measure, &mut budget);
+        encode_page(page, call, limits, parts, &mut measure, &mut budget);
         size = measure.measured().expect("thinking spends only spare encoded room");
         thinking_room = Some(room);
     }
     let mut out = Encoder::write(size, &bounds);
-    encode_page(page, call, limits, &mut out, &mut page_budget(call, limits, thinking_room));
+    encode_page(page, call, limits, parts, &mut out, &mut page_budget(call, limits, thinking_room));
     Some(out.finish())
 }
 
@@ -42,12 +51,18 @@ pub(super) fn page_window(call: &Call, limits: &Limits, thinking: Option<Thinkin
     Window::new(call, task, c::TurnName { attempt: 0, number: 0 }, limits.part).with_thinking(thinking)
 }
 
-pub(super) fn encode_activity(value: &jig_client::contract::DecodedActivityLine, out: &mut Encoder, budget: &mut Cut) {
-    encode_activity_owner(&value.source, value.decoded.as_ref(), out, budget);
+pub(super) fn encode_activity(
+    value: &jig_client::contract::DecodedActivityLine,
+    parts: &dyn Parts,
+    out: &mut Encoder,
+    budget: &mut Cut,
+) {
+    encode_activity_owner(&value.source, value.decoded.as_ref(), parts, out, budget);
 }
 
 pub(super) fn encode_activity_line(
     value: &jig_client::contract::DecodedActivityLine,
+    parts: &dyn Parts,
     out: &mut Encoder,
     budget: &mut Cut,
 ) {
@@ -57,12 +72,19 @@ pub(super) fn encode_activity_line(
     out.key(b"at");
     out.unsigned(value.source.at.as_nanos());
     out.key(b"event");
-    encode_activity(value, out, budget);
+    encode_activity(value, parts, out, budget);
     out.object_end();
 }
 
-pub(super) fn encode_page(value: &c::ActivityPage, call: &Call, limits: &Limits, out: &mut Encoder, budget: &mut Cut) {
-    let read_on = super::super::activity::read_on(value, call, limits.rows);
+pub(super) fn encode_page(
+    value: &c::ActivityPage,
+    call: &Call,
+    limits: &Limits,
+    parts: &dyn Parts,
+    out: &mut Encoder,
+    budget: &mut Cut,
+) {
+    let read_on = super::super::activity::read_on(value, call, limits.rows, parts);
     let rows = super::super::lists::activity_limit(call, limits.rows);
     out.object_start();
     out.key(b"cut");
@@ -71,7 +93,7 @@ pub(super) fn encode_page(value: &c::ActivityPage, call: &Call, limits: &Limits,
     out.array_start();
     let first = value.rows.len().saturating_sub(rows);
     for item_1 in value.rows.as_slice().iter().skip(usize::try_from(first).expect("rows fit")) {
-        encode_activity_line(item_1, out, budget);
+        encode_activity_line(item_1, parts, out, budget);
     }
     out.array_end();
     out.key(b"before");
@@ -96,7 +118,12 @@ pub(super) fn encode_page(value: &c::ActivityPage, call: &Call, limits: &Limits,
     out.object_end();
 }
 
-pub(super) fn encode_archived_turn(value: &jig_client::contract::ArchivedTurn, out: &mut Encoder, budget: &mut Cut) {
+pub(super) fn encode_archived_turn(
+    value: &jig_client::contract::ArchivedTurn,
+    parts: &dyn Parts,
+    out: &mut Encoder,
+    budget: &mut Cut,
+) {
     out.object_start();
     out.key(b"task");
     out.unsigned(value.task);
@@ -117,13 +144,14 @@ pub(super) fn encode_archived_turn(value: &jig_client::contract::ArchivedTurn, o
     if let Some(window) = &mut budget.turn {
         window.reset(value.name);
     }
-    super::encode_turn_read(&value.turn, out, budget);
+    super::encode_turn_read(&value.turn, parts, out, budget);
     out.object_end();
 }
 
 fn encode_activity_owner(
     source: &jig_client::contract::ActivityLine,
     decoded: Option<&jig_client::contract::ArchivedTurn>,
+    parts: &dyn Parts,
     out: &mut Encoder,
     budget: &mut Cut,
 ) {
@@ -135,7 +163,7 @@ fn encode_activity_owner(
     out.key(b"decoded");
     match decoded {
         Some(item_1) => {
-            encode_archived_turn(item_1, out, budget);
+            encode_archived_turn(item_1, parts, out, budget);
         }
         None => out.null(),
     }

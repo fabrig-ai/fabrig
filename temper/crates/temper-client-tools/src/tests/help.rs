@@ -112,8 +112,15 @@ fn review_recipe_quotes_the_waiting_changes_output() {
     approval.freshness = w::RuleFreshness::Exact;
     *parts.approvals.get_mut(0).expect("waiting approval") = approval;
     let panel = parts;
-    let output =
-        crate::change::print(Some(&panel), false, None, b"", &fixtures::limits_root(), &crate::change::Holds::new());
+    let output = crate::change::print(
+        Some(&panel),
+        false,
+        None,
+        b"",
+        &fixtures::limits_root(),
+        &crate::change::Holds::new(),
+        &crate::root::SHELL_PARTS,
+    );
     assert_eq!(output.status, 0);
     let output = core::str::from_utf8(&output.stdout).expect("text output");
     let mut quoted = List::with_capacity(2);
@@ -587,6 +594,11 @@ fn the_playground_push_and_deployment_references_are_what_the_table_renders() {
 fn decided_help_matches_its_reference() {
     reference_matches(b"decided", b"ctl-decided");
 }
+#[test]
+fn mcp_help_matches_its_reference() {
+    reference_matches(b"mcp", b"ctl-mcp");
+}
+
 #[test]
 fn dial_help_matches_its_reference() {
     reference_matches(b"dial", b"ctl-dial");

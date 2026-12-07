@@ -1,9 +1,11 @@
 //! Keyed repository requests and adoption waits (temper/docs/design/client/ctl/tools-acts.md, 1, and temper/docs/design/client/ctl/tools-waiting.md, 1).
+use crate::jig::render::suggestion::Suggestion;
 use crate::{
+    Context, DIRECTORY_PREFIX, Limits,
     jig::{
         self,
         call::{Call, Value, argument},
-        render::{self, Text},
+        render::{self, Parts, ShellCall, Text},
         runner::{Called, Out},
         table::{
             Keyed, Kind,
@@ -11,7 +13,6 @@ use crate::{
             Reach, Tool, flag, positional, switch,
         },
     },
-    root::Limits,
 };
 use alloc::boxed::Box;
 use jig_client::{Answered, Ask, Client, Event, Family, Handle, Key, Latest, Outcome, State, Told, contract as c};
@@ -65,14 +66,14 @@ pub const COPY: Tool = Tool {
     area: 1,
     notes: b"ADDRESS is HOST/OWNER/NAME, with optional https:// and .git. It must\nbe public. An invalid address sends nothing. --as chooses another\norganization and name. Adoption is owned, on its default branch,\nwith CI. A home refused needs --no-home and a new key.\n--timeout needs --until adopted. A wait exits 1 on failure, 2 on\ntimeout; the copy goes on. The same key answers kept and waits again.\n",
 };
-fn tool(call: &Call) -> &'static Tool {
-    crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool")
+fn tool(call: &Call, context: &Context) -> &'static Tool {
+    context.tools.get(usize::from(call.tool)).expect("parsed tool")
 }
-fn arg<'a>(call: &'a Call, name: &[u8]) -> Option<&'a Value> {
-    argument(tool(call), call, name)
+fn arg<'a>(call: &'a Call, name: &[u8], context: &Context) -> Option<&'a Value> {
+    argument(tool(call, context), call, name)
 }
-fn text_arg<'a>(call: &'a Call, name: &[u8]) -> Option<&'a [u8]> {
-    match arg(call, name) {
+fn text_arg<'a>(call: &'a Call, name: &[u8], context: &Context) -> Option<&'a [u8]> {
+    match arg(call, name, context) {
         Some(Value::Text(text)) => Some(text),
         Some(
             Value::SettingsFile(_)
@@ -91,16 +92,18 @@ fn text_arg<'a>(call: &'a Call, name: &[u8]) -> Option<&'a [u8]> {
             | Value::Cursor(_)
             | Value::Group(_)
             | Value::Order(_)
-            | Value::Tool(_),
+            | Value::Tool(_)
+            | Value::Placeholder(_),
         )
         | None => None,
     }
 }
-pub(crate) fn owns(call: &Call) -> bool {
-    tool(call).name == MAKE.name || tool(call).name == COPY.name
+#[must_use]
+pub fn owns(name: &[u8]) -> bool {
+    name == MAKE.name || name == COPY.name
 }
 #[derive(Debug)]
-pub(crate) struct Maker {
+pub struct Maker {
     waiting: Map<u32, Called>,
     pending: Map<Key, Pending>,
     watches: Map<Handle, Watching>,
@@ -119,10 +122,13 @@ struct Watching {
     deadline: Time,
 }
 impl Maker {
-    pub(crate) fn new() -> Self {
+    #[expect(clippy::new_without_default, reason = "the tools root constructs its child explicitly")]
+    #[must_use]
+    pub fn new() -> Self {
         Self { waiting: Map::uncapped(), pending: Map::uncapped(), watches: Map::uncapped(), json: false }
     }
-    pub(crate) fn calls(&self) -> usize {
+    #[must_use]
+    pub fn calls(&self) -> usize {
         usize::try_from(
             self.waiting
                 .len()
@@ -133,10 +139,11 @@ impl Maker {
         )
         .expect("calls fit")
     }
-    pub(crate) fn kept_json(&mut self, json: bool) {
+    pub fn kept_json(&mut self, json: bool) {
         self.json = json;
     }
-    pub(crate) fn next_deadline(&self) -> Option<Time> {
+    #[must_use]
+    pub fn next_deadline(&self) -> Option<Time> {
         let mut next = None;
         for (_, watch) in &self.watches {
             next = Some(match next {
@@ -147,29 +154,43 @@ impl Maker {
         next
     }
 }
-pub(crate) fn call(state: &mut Maker, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
+pub fn call(
+    state: &mut Maker,
+    client: &Client,
+    env: &Env<Limits>,
+    called: Called,
+    out: &mut Queue<Out>,
+    context: &Context,
+) {
     if crate::forge::me(client).is_some() {
-        send(state, client, env, called, out);
+        send(state, client, env, called, out, context);
     } else {
         state.waiting.insert(called.call_number, called).expect("correlation map");
     }
 }
-pub(crate) fn ready(state: &mut Maker, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
+pub fn ready(state: &mut Maker, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>, context: &Context) {
     if crate::forge::me(client).is_none() {
         return;
     }
     for _ in 0..state.waiting.len() {
         let Some((&number, _)) = state.waiting.first() else { break };
         let called = state.waiting.remove(&number).expect("waiting call");
-        send(state, client, env, called, out);
+        send(state, client, env, called, out, context);
     }
 }
-fn send(state: &mut Maker, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
-    if called.value.is_some() || jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools).is_err() {
+fn send(
+    state: &mut Maker,
+    client: &Client,
+    env: &Env<Limits>,
+    called: Called,
+    out: &mut Queue<Out>,
+    context: &Context,
+) {
+    if called.value.is_some() || jig::argv::check(context.tools, &called.call, &env.limits.tools).is_err() {
         fail(called, b"invalid repository call", out);
         return;
     }
-    if arg(&called.call, b"timeout").is_some() && arg(&called.call, b"until").is_none() {
+    if arg(&called.call, b"timeout", context).is_some() && arg(&called.call, b"until", context).is_none() {
         fail(called, b"--timeout needs --until adopted", out);
         return;
     }
@@ -186,7 +207,7 @@ fn send(state: &mut Maker, client: &Client, env: &Env<Limits>, called: Called, o
         fail(called, b"unknown project", out);
         return;
     }
-    let make = match prepare(&called.call, project) {
+    let make = match prepare(&called.call, project, context) {
         Ok(make) => make,
         Err(why) => {
             fail(called, why, out);
@@ -215,22 +236,22 @@ fn target(name: &[u8]) -> Option<(&[u8], &[u8])> {
     let repository = name.get(at.checked_add(1)?..)?;
     if source::org(org) && source::repository(repository) { Some((org, repository)) } else { None }
 }
-fn prepare(call: &Call, project: u32) -> Result<w::MakeRepository, &'static [u8]> {
-    let copy = tool(call).name == COPY.name;
-    let address = if copy { text_arg(call, b"address") } else { None };
+fn prepare(call: &Call, project: u32, context: &Context) -> Result<w::MakeRepository, &'static [u8]> {
+    let copy = tool(call, context).name == COPY.name;
+    let address = if copy { text_arg(call, b"address", context) } else { None };
     let (org, name) = match address {
         Some(address) => {
             let source = source::parse(address)
                 .or(Err(b"ADDRESS must be HOST/OWNER/NAME, with optional https:// and .git".as_slice()))?;
-            match text_arg(call, b"as") {
+            match text_arg(call, b"as", context) {
                 Some(name) => target(name).ok_or(b"--as must be ORG/NAME".as_slice())?,
                 None => (source.owner, source.name),
             }
         }
-        None => target(text_arg(call, b"repository").expect("required repository"))
+        None => target(text_arg(call, b"repository", context).expect("required repository"))
             .ok_or(b"destination must be ORG/NAME".as_slice())?,
     };
-    let forge = match arg(call, b"forge") {
+    let forge = match arg(call, b"forge", context) {
         Some(Value::Number(number)) => u16::try_from(*number).expect("checked forge"),
         Some(
             Value::SettingsFile(_)
@@ -249,11 +270,12 @@ fn prepare(call: &Call, project: u32) -> Result<w::MakeRepository, &'static [u8]
             | Value::Cursor(_)
             | Value::Group(_)
             | Value::Order(_)
-            | Value::Tool(_),
+            | Value::Tool(_)
+            | Value::Placeholder(_),
         )
         | None => 1,
     };
-    let into = w::MakeInto { project, home: arg(call, b"no-home").is_none() };
+    let into = w::MakeInto { project, home: arg(call, b"no-home", context).is_none() };
     making::ask(forge, org, name, address, Some(into))
         .or(Err(b"destination must be ORG/NAME; use --as ORG/NAME for a copy".as_slice()))
 }
@@ -274,7 +296,15 @@ fn restored(request: &Ask, limits: &Limits) -> Option<w::MakeRepository> {
     let w::Request::MakeRepository(make) = request.request else { return None };
     Some(make)
 }
-pub(crate) fn told(state: &mut Maker, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
+pub fn told(
+    state: &mut Maker,
+    client: &Client,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+    context: &Context,
+) {
     match told {
         Told::Kept { key, request } => {
             if let Some(make) = restored(request, &env.limits) {
@@ -290,13 +320,13 @@ pub(crate) fn told(state: &mut Maker, client: &Client, env: &Env<Limits>, told: 
                 Some(called) => called.json,
                 None => state.json,
             };
-            let printed = answer(&pending, outcome, json, &env.limits);
+            let printed = answer(&pending, outcome, json, &env.limits, parts, context);
             match pending.called {
-                Some(called) if printed.status == 0 && arg(&called.call, b"until").is_some() => {
+                Some(called) if printed.status == 0 && arg(&called.call, b"until", context).is_some() => {
                     out.push(Out::Progress {
                         line: if json { render::outcome::newline(&printed.stdout) } else { printed.stdout },
                     });
-                    let Some(Value::Duration(timeout)) = arg(&called.call, b"timeout") else {
+                    let Some(Value::Duration(timeout)) = arg(&called.call, b"timeout", context) else {
                         unreachable!("defaulted wait")
                     };
                     let deadline = env.now.saturating_add(*timeout);
@@ -382,7 +412,7 @@ fn complete(state: &mut Maker, handle: Handle, printed: jig::Printed, out: &mut 
     out.push(Out::Client { event: Event::Unwatch { handle } });
     finish(watch.called, printed, out);
 }
-pub(crate) fn fire(state: &mut Maker, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
+pub fn fire(state: &mut Maker, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
     for _ in 0..state.watches.len() {
         let mut expired = None;
         for (handle, watch) in &state.watches {
@@ -407,7 +437,14 @@ fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
 }
 
 #[expect(clippy::too_many_lines, reason = "the reply enumerates every forge outcome at this boundary")]
-fn answer(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> jig::Printed {
+fn answer(
+    pending: &Pending,
+    outcome: &Outcome,
+    json: bool,
+    limits: &Limits,
+    parts: &dyn Parts,
+    context: &Context,
+) -> jig::Printed {
     let kept = pending.called.is_none();
     let row = match &pending.make.from {
         w::MakeFrom::Empty => &MAKE,
@@ -507,24 +544,10 @@ fn answer(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> 
                     file: jig::FileEnd::Keep,
                     status: 1,
                     stdout: Box::default(),
-                    stderr: render::outcome::kept(
-                        &operation,
-                        outcome,
-                        json,
-                        None,
-                        &limits.tools,
-                        crate::root::DIAGNOSTIC_PREFIX,
-                    ),
+                    stderr: render::outcome::kept(&operation, outcome, json, None, &limits.tools, parts),
                 };
             }
-            return render::outcome::print(
-                &operation,
-                outcome,
-                json,
-                None,
-                &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
-            );
+            return render::outcome::print(&operation, outcome, json, None, &limits.tools, parts);
         }
     };
     let output = if json {
@@ -538,9 +561,14 @@ fn answer(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> 
         if kept { render::outcome::newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        answer_text(pending, kept, row.result, words, why.is_some(), &mut measure);
+        let retry = if why.is_some() && words.starts_with(b"The project has a home") {
+            Some(retry_call(&pending.make, parts, context))
+        } else {
+            None
+        };
+        answer_text(kept, row.result, words, why.is_some(), retry.as_deref(), &mut measure);
         let mut out = Text::writing_exact(measure);
-        answer_text(pending, kept, row.result, words, why.is_some(), &mut out);
+        answer_text(kept, row.result, words, why.is_some(), retry.as_deref(), &mut out);
         out.finish()
     };
     printed(output, status, limits, json)
@@ -558,7 +586,7 @@ fn refusal(why: &w::MakeRefusal) -> (&'static [u8], &'static [u8]) {
         w::MakeRefusal::NotFailed => (b"not_failed", b"It is not failed."),
     }
 }
-fn answer_text(pending: &Pending, kept: bool, operation: &[u8], words: &[u8], refused: bool, out: &mut Text) {
+fn answer_text(kept: bool, operation: &[u8], words: &[u8], refused: bool, retry: Option<&[u8]>, out: &mut Text) {
     if kept {
         out.put(b"kept: ");
         out.put(operation);
@@ -569,31 +597,33 @@ fn answer_text(pending: &Pending, kept: bool, operation: &[u8], words: &[u8], re
     }
     out.put(words);
     out.put(b"\n");
-    if refused && words.starts_with(b"The project has a home") {
-        out.put(b"  temper ctl DIR repository ");
-        match &pending.make.from {
-            w::MakeFrom::Empty => out.put(b"make"),
-            w::MakeFrom::Copy(_) => out.put(b"copy"),
-        }
-        out.put(b" --project ");
-        if let Some(into) = &pending.make.into {
-            out.number(u64::from(into.project));
-        }
-        out.put(b" --forge ");
-        out.number(u64::from(pending.make.forge));
-        out.put(b" ");
-        match &pending.make.from {
-            w::MakeFrom::Empty => {}
-            w::MakeFrom::Copy(copy) => {
-                render::lists::argument(&copy.address, out);
-                out.put(b" --as ");
-            }
-        }
-        out.put(&pending.make.org);
-        out.put(b"/");
-        out.put(&pending.make.name);
-        out.put(b" --no-home --key KEY\n");
+    if let Some(retry) = retry {
+        out.put(b"  ");
+        out.put(retry);
+        out.put(b"\n");
     }
+}
+fn retry_call(make: &w::MakeRepository, parts: &dyn Parts, context: &Context) -> Box<[u8]> {
+    let destination = bytes::concat(&[&make.org, b"/", &make.name]);
+    let mut next = match &make.from {
+        w::MakeFrom::Empty => {
+            let mut next = Suggestion::new(context.tools, MAKE.name);
+            next.text(b"repository", &destination);
+            next
+        }
+        w::MakeFrom::Copy(copy) => {
+            let mut next = Suggestion::new(context.tools, COPY.name);
+            next.text(b"address", &copy.address);
+            next.text(b"as", &destination);
+            next
+        }
+    };
+    if let Some(into) = &make.into {
+        next.project(into.project);
+    }
+    next.number(b"forge", u64::from(make.forge));
+    next.arg(b"no-home", Value::Switch);
+    next.print(parts, DIRECTORY_PREFIX, ShellCall::KeyPlaceholder)
 }
 fn answer_json(why: Option<&[u8]>, kept: bool, operation: &[u8], out: &mut Encoder) {
     if kept {

@@ -1,5 +1,11 @@
 //! Supplied preferences and next-run waits (jig's client/domain/contract/documents.md, 1).
 use super::{Cut, Text, accounts};
+use crate::jig::{
+    call::{Call, Value},
+    render::{Parts, ShellCall, next_step},
+    rows,
+};
+use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_json::writer::Encoder;
 
@@ -200,14 +206,14 @@ pub(super) fn no_account(task: &c::Task) -> bool {
 pub(super) fn waits_for_account(task: &c::Task) -> bool {
     task.waits_on == c::WaitsOn::Nothing && task.hold.is_none() && no_account(task)
 }
-pub(super) fn text_wait(task: &c::Task, limits: &crate::jig::Limits, out: &mut Text) {
+pub(super) fn text_wait(task: &c::Task, limits: &crate::jig::Limits, parts: &dyn Parts, out: &mut Text) {
     let Some(value) = task.run_wait else { return };
     out.put(b"\nnext run:");
     if !no_account(task) {
         out.put(b" ");
         run_wait_text(value, out);
     }
-    wait_explanation(task, value, limits, out);
+    wait_explanation(task, value, limits, parts, out);
 }
 
 pub(super) fn run_wait_text(value: c::TaskRunWait, out: &mut Text) {
@@ -242,10 +248,25 @@ pub(super) fn run_wait_text(value: c::TaskRunWait, out: &mut Text) {
     }
 }
 
-fn wait_explanation(task: &c::Task, wait: c::TaskRunWait, limits: &crate::jig::Limits, out: &mut Text) {
+fn wait_explanation(
+    task: &c::Task,
+    wait: c::TaskRunWait,
+    limits: &crate::jig::Limits,
+    parts: &dyn Parts,
+    out: &mut Text,
+) {
     use c::{TaskRunWait as W, TaskSourceState as S, TaskWaitWhy as R};
     match wait {
-        W::Credential => out.put(b"\n  it needs a credential from its forge: forge list"),
+        W::Credential => {
+            out.put(b"\n  it needs a credential from its forge: ");
+            if let Some(tool) = parts.host_tool(b"forge list") {
+                // The host's forge list has three optional wait flags.
+                let call = Call { tool, form: 0, values: Box::new([None, None, None]), key: None };
+                out.put(&parts.print_call(&call, b"", ShellCall::Text));
+            } else {
+                out.put(b"forge list");
+            }
+        }
         W::Host => out.put(b"\n  no host has room, or none is connected; it starts when one does"),
         W::Worker { .. } => {}
         W::Refused(why) => {
@@ -257,27 +278,25 @@ fn wait_explanation(task: &c::Task, wait: c::TaskRunWait, limits: &crate::jig::L
                 out.put(b"\n  its program started without its tools on worker ");
                 out.number(u64::from(worker));
                 out.put(b"; it runs on another worker that can take it, or there once it reconnects or the login is checked again: ");
-                account_command(b"verify", account, out);
-                out.put(b" --source program");
+                out.put(&next_step::account_verify(parts, account));
             }
             R::Refreshing | R::Source(S::Asking | S::Granted) => {}
-            R::Empty => empty_account_explanation(task, limits, out),
+            R::Empty => empty_account_explanation(task, limits, parts, out),
             R::Host => {
                 out.put(b"\n  its login isn't signed in on a host: ");
                 out.put(limits.program_login);
                 out.put(b" NAME, then ");
-                account_command(b"verify", account, out);
-                out.put(b" --source program");
+                out.put(&next_step::account_verify(parts, account));
             }
             R::Invalid(why) => {
                 out.put(b"\n  its account cannot serve this work: ");
                 out.put(account_why(why));
             }
-            R::Source(state) => source_explanation(state, account, out),
+            R::Source(state) => source_explanation(state, account, parts, out),
         },
     }
 }
-fn empty_account_explanation(task: &c::Task, limits: &crate::jig::Limits, out: &mut Text) {
+fn empty_account_explanation(task: &c::Task, limits: &crate::jig::Limits, parts: &dyn Parts, out: &mut Text) {
     out.put(b"\n  no account serving this work yet");
     if let Some(choice) = &task.llm {
         out.put(b" (shown model: ");
@@ -285,36 +304,67 @@ fn empty_account_explanation(task: &c::Task, limits: &crate::jig::Limits, out: &
         out.put(b")");
     }
     out.put(b"\n  without an explicit model, a usable account may select another offered model");
-    out.put(b"\n  provider sign-in, where offered: account connect PROVIDER --key KEY");
-    out.put(b"\n  API key, where offered: account add-key PROVIDER FILE --key KEY");
-    out.put(b"\n  Claude Code: account declare PROVIDER claude_code NAME --key KEY, then ");
+    out.put(b"\n  provider sign-in, where offered: ");
+    out.put(&account_connect(parts));
+    out.put(b"\n  API key, where offered: ");
+    let add = next_step::call(
+        rows::ADD_KEY_AT,
+        &rows::ADD_KEY,
+        0,
+        &[(b"provider", Value::Placeholder(b"PROVIDER")), (b"file", Value::Placeholder(b"FILE"))],
+    );
+    out.put(&parts.print_call(&add, b"", ShellCall::KeyPlaceholder));
+    out.put(b"\n  Claude Code: ");
+    let declare = next_step::call(
+        rows::DECLARE_AT,
+        &rows::DECLARE,
+        0,
+        &[
+            (b"provider", Value::Placeholder(b"PROVIDER")),
+            (b"adapter", Value::Text(Box::from(b"claude_code".as_slice()))),
+            (b"name", Value::Placeholder(b"NAME")),
+        ],
+    );
+    out.put(&parts.print_call(&declare, b"", ShellCall::KeyPlaceholder));
+    out.put(b", then ");
     out.put(limits.program_login);
     out.put(b" NAME");
-    out.put(b"\n  skip program-login if NAME's directory is already signed in; then account list and account verify ACCOUNT --source program");
+    out.put(b"\n  skip program-login if NAME's directory is already signed in; then ");
+    out.put(&next_step::account_list(parts, false));
+    out.put(b" and ");
+    out.put(&next_step::account_verify(parts, None));
 }
-fn account_command(verb: &[u8], account: Option<u32>, out: &mut Text) {
-    out.put(b"account ");
-    out.put(verb);
-    out.put(b" ");
-    match account {
-        Some(number) => out.number(u64::from(number)),
-        None => out.put(b"ACCOUNT"),
-    }
+
+fn account_connect(parts: &dyn Parts) -> Box<[u8]> {
+    let call = next_step::call(rows::CONNECT_AT, &rows::CONNECT, 0, &[(b"provider", Value::Placeholder(b"PROVIDER"))]);
+    parts.print_call(&call, b"", ShellCall::KeyPlaceholder)
 }
-fn source_explanation(state: c::TaskSourceState, account: Option<u32>, out: &mut Text) {
+
+fn source_explanation(state: c::TaskSourceState, account: Option<u32>, parts: &dyn Parts, out: &mut Text) {
     use c::TaskSourceState as S;
+    let account = match account {
+        Some(account) => Value::Number(u64::from(account)),
+        None => Value::Placeholder(b"ACCOUNT"),
+    };
     match state {
         S::Asking | S::Granted => {}
         S::Limited { .. } => {
             out.put(b"\n  its account is limited: ");
-            account_command(b"retry", account, out);
+            out.put(&next_step::print(parts, rows::RETRY_AT, &rows::RETRY, &[(b"account", account)]));
         }
         S::Refused => {
             out.put(b"\n  its account's source was refused: ");
-            account_command(b"replace-key", account, out);
-            out.put(b" FILE");
+            out.put(&next_step::print(
+                parts,
+                rows::REPLACE_KEY_AT,
+                &rows::REPLACE_KEY,
+                &[(b"account", account), (b"file", Value::Placeholder(b"FILE"))],
+            ));
         }
-        S::NeedsSignIn => out.put(b"\n  its account needs sign-in: account connect PROVIDER --key KEY"),
+        S::NeedsSignIn => {
+            out.put(b"\n  its account needs sign-in: ");
+            out.put(&account_connect(parts));
+        }
         S::Moving => out.put(b"\n  its account is moving out"),
         S::Later { .. } => out.put(b"\n  its account will be retried later"),
         S::Misconfigured => out.put(b"\n  its account's source is misconfigured"),

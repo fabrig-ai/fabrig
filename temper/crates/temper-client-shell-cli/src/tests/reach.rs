@@ -1,4 +1,7 @@
-use super::fixtures::{self, Frame};
+use super::fixtures::{
+    self, Frame,
+    mcp::{Client, Era},
+};
 use crate::{
     arguments::{self, Class},
     limits,
@@ -105,17 +108,22 @@ fn assert_shell(row: &Tool) {
     let Reach::Shell { .. } = row.reach else { panic!("expected a shell row: {row:?}") };
 }
 
+const WAIT: &[&str] = &["me", "--until", "changed", "--timeout", "1s"];
+const WAIT_SPAN: skein_lib::Duration = skein_lib::Duration::from_secs(1);
+
+fn read_examples() -> impl Iterator<Item = (&'static [&'static str], Call)> {
+    EVERY_TOOL.iter().copied().chain([WAIT]).filter_map(|words| {
+        let call = example(words);
+        (TOOLS[usize::from(call.tool)].reach == Reach::Read).then_some((words, call))
+    })
+}
+
 #[test]
 fn read_examples_send_only_reads_and_watches_and_leave_files_alone() {
-    const WAIT: &[&str] = &["me", "--until", "changed", "--timeout", "1s"];
     let mut seen: Vec<_> = TOOLS.iter().map(|row| vec![false; row.forms.len()]).collect();
-    for words in EVERY_TOOL.iter().copied().chain([WAIT]) {
-        let call = example(words);
+    for (words, call) in read_examples() {
         let at = usize::from(call.tool);
         let row = TOOLS[at];
-        if row.reach != Reach::Read {
-            continue;
-        }
         seen[at][usize::from(call.form)] = true;
         let mut f = Frame::act_words_with(&[b"--call", b"-"], fixtures::kept_chat());
         f.call_input = json::write_call(TOOLS, &call).expect("fixture JSON").into_vec().into();
@@ -123,7 +131,7 @@ fn read_examples_send_only_reads_and_watches_and_leave_files_alone() {
         f.sign_in_then_deliver_me();
         if words == WAIT {
             assert_eq!(f.exit(), None, "{words:?} waits with the link live");
-            f.advance_past(skein_lib::Duration::from_secs(1));
+            f.advance_past(WAIT_SPAN);
             assert_eq!(f.exit(), Some(Exit::Code(3)), "{words:?} times out");
         } else if f.exit().is_none() {
             f.advance_past(limits::DEADLINE);
@@ -136,21 +144,61 @@ fn read_examples_send_only_reads_and_watches_and_leave_files_alone() {
         } else {
             assert!(f.routes().iter().any(|route| route.starts_with(b"/jig/v1/stream")), "{words:?}: {:?}", f.stderr());
         }
-        assert!(
-            f.routes().iter().all(|route| matches!(
-                route.split(|byte| *byte == b'?').next().expect("route"),
-                b"/jig/v1/stream" | b"/jig/v1/read" | b"/jig/v1/watch" | b"/jig/v1/unwatch" | b"/jig/v1/batch"
-            )),
-            "{words:?}: {:?}",
-            f.routes()
-        );
-        assert_eq!(f.file_mutations, 0, "{words:?}");
-        assert_eq!(f.locks, 0, "{words:?}");
+        assert_only_read_traffic_and_no_writes(&f, words);
     }
     for (row, forms) in TOOLS.iter().zip(seen) {
         if row.reach == Reach::Read {
             assert!(forms.iter().all(|used| *used), "missing read form: {row:?}, {forms:?}");
         }
+    }
+}
+
+fn assert_only_read_traffic_and_no_writes(f: &Frame, words: &[&str]) {
+    assert!(
+        f.routes().iter().all(|route| matches!(
+            route.split(|byte| *byte == b'?').next().expect("route"),
+            b"/jig/v1/stream" | b"/jig/v1/read" | b"/jig/v1/watch" | b"/jig/v1/unwatch" | b"/jig/v1/batch"
+        )),
+        "{words:?}: {:?}",
+        f.routes()
+    );
+    assert!(f.act_keys().is_empty() && f.asked_attempts.is_empty(), "{words:?}");
+    assert_eq!(f.file_mutations, 0, "{words:?}");
+    assert_eq!(f.locks, 0, "{words:?}");
+}
+
+#[test]
+fn mcp_read_examples_never_act_ask_write_or_lock() {
+    for (words, call) in read_examples() {
+        let row = TOOLS[usize::from(call.tool)];
+        let mut engine = Frame::act_with(fixtures::kept_chat());
+        engine.refuse_reads = true;
+        let mut client = Client::with_engine(engine, WAIT_SPAN);
+        if row.name == b"help" {
+            client.call(Era::Modern, 1, "help", &serde_json::json!({}));
+        } else {
+            let input = json::write_call(TOOLS, &call).expect("fixture JSON");
+            client.call(Era::Modern, 1, "read", &serde_json::from_slice(&input).expect("fixture call"));
+        }
+        // If there is a watch, let it meet its timeout before taking its result.
+        client.advance(WAIT_SPAN);
+        let answer = client.answer(1);
+        if matches!(row.name, b"help" | b"pending") {
+            assert!(!answer.is_error, "{words:?}: {}", answer.text);
+            assert!(!answer.text.is_empty(), "{words:?}");
+            if row.name == b"pending" {
+                assert!(answer.text.starts_with("chat, party 7, not sent, unanswered:"), "{}", answer.text);
+            }
+            assert_eq!(client.engine.requests(), 0, "{words:?}");
+        } else {
+            assert!(
+                client.engine.routes().iter().any(|route| route.starts_with(b"/jig/v1/stream")),
+                "{words:?}: {}",
+                answer.text
+            );
+        }
+        client.end();
+        assert_only_read_traffic_and_no_writes(&client.engine, words);
     }
 }
 

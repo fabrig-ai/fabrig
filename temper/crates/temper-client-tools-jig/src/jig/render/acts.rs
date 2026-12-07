@@ -1,5 +1,10 @@
 //! Offers keep the engine's order and admission facts.
-use super::Text;
+use super::{Parts, ShellCall, Text, holds, next_step};
+use crate::jig::{
+    call::{Call, Project, Value, Values},
+    rows,
+};
+use alloc::boxed::Box;
 use jig_client::{
     contract::{
         ActKind, Admission, AuthorityDocument, AuthorityExecutor, Beyond, Bounds, Grant, Me, Pattern, PatternEnd,
@@ -7,6 +12,7 @@ use jig_client::{
     },
     words::Word,
 };
+use skein_lib::{Decimal, bytes::concat};
 use skein_ui::phrases::{Hole, Phrasebook};
 /// The closed act vocabulary in the tools' words.
 #[must_use]
@@ -40,16 +46,24 @@ pub fn name(act: ActKind) -> &'static [u8] {
     }
 }
 /// Proposal withdrawal is offered by the engine to its maker alone.
-pub fn proposal_offers(value: &jig_client::contract::Proposal, limits: &crate::jig::Limits, out: &mut Text) {
+pub fn proposal_offers(
+    value: &jig_client::contract::Proposal,
+    limits: &crate::jig::Limits,
+    parts: &dyn Parts,
+    out: &mut Text,
+) {
     for offer in &value.acts {
         if offer.act != ActKind::Withdraw {
             continue;
         }
-        out.put(b"acts:\n  proposal withdraw ");
-        super::document::settings::proposal_text(value.key, out);
-        out.put(b" --project ");
-        out.number(u64::from(value.project));
-        out.put(b" --key KEY");
+        out.put(b"acts:\n  ");
+        let call = next_step::call(
+            rows::WITHDRAW_AT,
+            &rows::WITHDRAW,
+            0,
+            &[(b"proposal", Value::Proposal(value.key)), (b"project", Value::Project(Project::Number(value.project)))],
+        );
+        out.put(&parts.print_call(&call, b"", ShellCall::KeyPlaceholder));
         match &offer.admission {
             Admission::Allowed => {}
             Admission::Refused(why) => {
@@ -62,7 +76,7 @@ pub fn proposal_offers(value: &jig_client::contract::Proposal, limits: &crate::j
         out.put(b"\n");
     }
 }
-pub fn text(task: &Task, me: Option<&Me>, book: &Phrasebook, out: &mut Text) {
+pub fn text(task: &Task, me: Option<&Me>, book: &Phrasebook, parts: &dyn Parts, out: &mut Text) {
     out.put(b"acts:\n");
     for offer in &task.acts {
         out.put(b"  ");
@@ -81,14 +95,14 @@ pub fn text(task: &Task, me: Option<&Me>, book: &Phrasebook, out: &mut Text) {
                 out.put(b": ");
                 refusal(why, book, out);
             }
-            Admission::Allowed => call(task, offer.act, out),
+            Admission::Allowed => call(task, offer.act, parts, out),
             Admission::Proposed { to } => {
-                call(task, offer.act, out);
+                call(task, offer.act, parts, out);
                 proposed(to, me, out);
             }
-            Admission::Bounded { .. } if offer.act == ActKind::Amend => call(task, offer.act, out),
+            Admission::Bounded { .. } if offer.act == ActKind::Amend => call(task, offer.act, parts, out),
             Admission::Bounded { within, beyond } => {
-                call(task, offer.act, out);
+                call(task, offer.act, parts, out);
                 out.put(b" within ");
                 bounds(within, out);
                 match beyond {
@@ -102,17 +116,17 @@ pub fn text(task: &Task, me: Option<&Me>, book: &Phrasebook, out: &mut Text) {
         }
         out.put(b"\n");
         if offer.act == ActKind::Release {
-            lift(task, out);
+            lift(task, parts, out);
         }
     }
 }
-fn lift(task: &Task, out: &mut Text) {
+fn lift(task: &Task, parts: &dyn Parts, out: &mut Text) {
     if let Some(holding) = &task.hold
         && let Some(hold) = holding.placed()
         && hold.may_lift
     {
         out.put(b"  ");
-        super::holds::lift_command(hold.number, hold.revision.value, out);
+        out.put(&holds::lift_command(parts, hold.number, hold.revision.value));
         out.put(b"\n");
     }
 }
@@ -147,66 +161,39 @@ fn has_tool(_task: &Task, act: ActKind) -> bool {
         | ActKind::Withdraw => false,
     }
 }
-fn call(task: &Task, act: ActKind, out: &mut Text) {
-    match act {
-        ActKind::Message | ActKind::Answer | ActKind::Stop | ActKind::Cancel | ActKind::Release => {
-            out.put(name(act));
-            out.put(b" ");
-            out.number(task.chip.task);
-            match act {
-                ActKind::Message => out.put(b" TEXT"),
-                ActKind::Answer => out.put(b" QUESTION TEXT"),
-                ActKind::Stop | ActKind::Cancel => out.put(b" REASON"),
-                ActKind::Release => hold(task, out),
-                ActKind::Talk
-                | ActKind::Leave
-                | ActKind::Take
-                | ActKind::HandBack
-                | ActKind::Accept
-                | ActKind::Reject
-                | ActKind::PassUp
-                | ActKind::LeaveHeld
-                | ActKind::Amend
-                | ActKind::Move
-                | ActKind::Reorder
-                | ActKind::Seen
-                | ActKind::EditNote
-                | ActKind::DeleteNote
-                | ActKind::Adopt
-                | ActKind::ChangePolicy
-                | ActKind::SetRoles
-                | ActKind::RemoveProject
-                | ActKind::Rename
-                | ActKind::MakeService
-                | ActKind::SetPool
-                | ActKind::Withdraw => {}
-            }
+fn call(task: &Task, act: ActKind, parts: &dyn Parts, out: &mut Text) {
+    let number = task.chip.task;
+    let task_value = Value::Number(number);
+    let text = Value::Placeholder(b"TEXT");
+    let reason = Value::Placeholder(b"REASON");
+    let call = match act {
+        ActKind::Message => {
+            next_step::call(rows::MESSAGE_AT, &rows::MESSAGE, 0, &[(b"task", task_value), (b"text", text)])
         }
-        ActKind::Accept | ActKind::Reject => {
-            proposal(task, out);
-            out.put(if act == ActKind::Accept { b" accept" } else { b" reject REASON" });
+        ActKind::Answer => next_step::call(
+            rows::ANSWER_AT,
+            &rows::ANSWER,
+            0,
+            &[(b"task", task_value), (b"question", Value::Placeholder(b"QUESTION")), (b"text", text)],
+        ),
+        ActKind::Stop => next_step::call(rows::STOP_AT, &rows::STOP, 0, &[(b"task", task_value), (b"reason", reason)]),
+        ActKind::Cancel => {
+            next_step::call(rows::CANCEL_AT, &rows::CANCEL, 0, &[(b"task", task_value), (b"reason", reason)])
         }
-        ActKind::PassUp if task.hold.is_none() => {
-            proposal(task, out);
-            out.put(b" pass-up REASON");
-        }
+        ActKind::Release => holds::release_call(number, hold_revision(task), false),
+        ActKind::Accept | ActKind::Reject => proposal(task, u8::from(act != ActKind::Accept)),
+        ActKind::PassUp if task.hold.is_none() => proposal(task, 2),
         ActKind::PassUp | ActKind::LeaveHeld => {
-            out.put(b"task decide ");
-            out.number(task.chip.task);
-            hold(task, out);
-            out.put(if act == ActKind::PassUp { b" pass-up REASON" } else { b" leave REASON" });
+            out.put(&held_decision(task, act == ActKind::PassUp, parts));
+            return;
         }
         ActKind::Adopt => {
-            out.put(b"repository adopt --project ");
-            out.number(u64::from(task.project));
-            out.put(b" --owner OWNER --name REPOSITORY --landing BRANCH");
+            adopt(task.project, parts, out);
+            return;
         }
         ActKind::Amend => {
-            out.put(b"task amend ");
-            out.number(task.chip.task);
-            out.put(b" --rev ");
-            out.number(task.spec_revision.value);
-            out.put(b" CHANGE... REASON");
+            out.put(&amend(parts, task.chip.task, Some(task.spec_revision.value)));
+            return;
         }
         // Non-tool offers have already been printed without their admission.
         ActKind::Talk
@@ -225,39 +212,108 @@ fn call(task: &Task, act: ActKind, out: &mut Text) {
         | ActKind::MakeService
         | ActKind::SetPool
         | ActKind::Withdraw => return,
-    }
-    out.put(b" --key KEY");
+    };
+    out.put(&parts.print_call(&call, b"", ShellCall::KeyPlaceholder));
 }
-fn hold(task: &Task, out: &mut Text) {
-    out.put(b" --hold ");
-    match &task.hold {
-        Some(hold) => out.number(hold.revision().value),
-        None => out.put(b"REV"),
-    }
+
+fn hold_revision(task: &Task) -> Option<u64> {
+    Some(task.hold.as_ref()?.revision().value)
 }
-fn proposal(task: &Task, out: &mut Text) {
-    out.put(b"proposal decide ");
-    match task.proposals.get(0) {
-        Some(key) => {
-            match key.proposer {
-                jig_client::contract::Proposer::Task(number) => {
-                    out.put(b"t");
-                    out.number(number);
-                }
-                jig_client::contract::Proposer::Party(number) => {
-                    out.put(b"p");
-                    out.number(number);
-                }
-            }
-            out.put(b"/");
-            out.number(key.number);
-        }
-        None => {
-            out.put(b"t");
-            out.number(task.chip.task);
-            out.put(b"/K");
-        }
+
+fn held_decision(task: &Task, pass_up: bool, parts: &dyn Parts) -> Box<[u8]> {
+    let number = task.chip.task;
+    let revision = hold_revision(task);
+    let (decision, words): (u8, &[u8]) = if pass_up { (2, b" pass-up") } else { (1, b" leave") };
+    let hold = match revision {
+        Some(value) => Value::Number(value),
+        None => Value::Placeholder(b"REV"),
+    };
+    let call = next_step::call(
+        rows::TASK_DECIDE_AT,
+        &rows::TASK_DECIDE,
+        0,
+        &[
+            (b"task", Value::Number(number)),
+            (b"hold", hold),
+            (b"outcome", Value::Word(decision)),
+            (b"reason", Value::Placeholder(b"REASON")),
+        ],
+    );
+    let revision_digits = Decimal::of(revision.unwrap_or_default());
+    let revision = if revision.is_some() { revision_digits.as_bytes() } else { b"REV" };
+    let shell =
+        concat(&[b"task decide ", Decimal::of(number).as_bytes(), b" --hold ", revision, words, b" REASON --key KEY"]);
+    parts.print_call(&call, b"", ShellCall::Verbatim(&shell))
+}
+
+fn proposal(task: &Task, decision: u8) -> Call {
+    let key = match task.proposals.get(0) {
+        Some(key) => Value::Proposal(*key),
+        // The task number is known but the proposal number is for the reader to fill in.
+        None => Value::Text(concat(&[b"t", Decimal::of(task.chip.task).as_bytes(), b"/K"])),
+    };
+    let mut call =
+        next_step::call(rows::DECIDE_AT, &rows::DECIDE, 0, &[(b"proposal", key), (b"outcome", Value::Word(decision))]);
+    if decision != 0 {
+        next_step::set(&mut call, &rows::DECIDE, b"reason", Value::Placeholder(b"REASON"));
     }
+    call
+}
+
+fn adopt(project: u32, parts: &dyn Parts, out: &mut Text) {
+    let Some(tool) = parts.host_tool(b"repository adopt") else {
+        out.put(b"repository adopt --project ");
+        out.number(u64::from(project));
+        out.put(b" --owner OWNER --name REPOSITORY --landing BRANCH --key KEY");
+        return;
+    };
+    // The host's adopt row orders project, forge, owner, name and landing first.
+    let call = Call {
+        tool,
+        form: 0,
+        key: None,
+        values: Box::new([
+            Some(Values::One(Value::Project(Project::Number(project)))),
+            None,
+            Some(Values::One(Value::Placeholder(b"OWNER"))),
+            Some(Values::One(Value::Placeholder(b"REPOSITORY"))),
+            Some(Values::One(Value::Placeholder(b"BRANCH"))),
+            None,
+            None,
+            None,
+            None,
+            None,
+        ]),
+    };
+    out.put(&parts.print_call(&call, b"", ShellCall::KeyPlaceholder));
+}
+
+pub(super) fn amend(parts: &dyn Parts, task: u64, revision: Option<u64>) -> Box<[u8]> {
+    // CHANGE... is not an argument; offer one named control to fill in instead.
+    let mut call = next_step::call(
+        rows::AMEND_AT,
+        &rows::AMEND,
+        0,
+        &[
+            (b"task", Value::Number(task)),
+            (b"title", Value::Placeholder(b"TITLE")),
+            (b"reason", Value::Placeholder(b"REASON")),
+        ],
+    );
+    let digits = Decimal::of(task);
+    let shell = if let Some(revision) = revision {
+        next_step::set(&mut call, &rows::AMEND, b"rev", Value::Number(revision));
+        concat(&[
+            b"task amend ",
+            digits.as_bytes(),
+            b" --rev ",
+            Decimal::of(revision).as_bytes(),
+            b" CHANGE... REASON --key KEY",
+        ])
+    } else {
+        concat(&[b"task amend ", digits.as_bytes(), b" --key KEY"])
+    };
+    parts.print_call(&call, b"", ShellCall::Verbatim(&shell))
 }
 pub(super) fn proposed(to: &Recipient, me: Option<&Me>, out: &mut Text) {
     out.put(b" (proposed to ");

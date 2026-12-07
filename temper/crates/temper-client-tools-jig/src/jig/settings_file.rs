@@ -131,7 +131,8 @@ pub(crate) fn request(call: &Call, limits: &Limits) -> Result<c::ChangeSettings,
             | Value::Cursor(_)
             | Value::Group(_)
             | Value::Order(_)
-            | Value::Tool(_) => {
+            | Value::Tool(_)
+            | Value::Placeholder(_) => {
                 return Err(Box::from(b"settings file: FILE: input not loaded".as_slice()));
             }
         };

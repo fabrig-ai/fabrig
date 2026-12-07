@@ -4,8 +4,8 @@ use temper_client_tools::{
     jig::{
         argv::Usage,
         call::{Call, Parsed, Source, Value, Values},
-        rows,
-        table::Reach,
+        json, rows,
+        table::{Kind, Reach},
     },
     table::{self, TOOLS},
 };
@@ -20,6 +20,7 @@ pub enum Class {
     Pending,
     Help,
     SettingsUpgrade,
+    Mcp,
 }
 impl Class {
     #[must_use]
@@ -33,6 +34,48 @@ impl Class {
 pub fn parse(words: &[&[u8]]) -> Result<Parsed, Usage> {
     table::parse(words)
 }
+/// Decode exactly the call that `--call` would run. Use `Source::Stdin` for
+/// an in-memory request, with no stdin left for arguments to read.
+/// # Errors
+/// Returns the shell's status and stderr line, with no stdout.
+pub fn decode_call(bytes: &[u8], from: Source) -> Result<(Call, Class), crate::calls::Value> {
+    let decoded = json::call(TOOLS, bytes, from, &temper_client_tools::limits::tools()).and_then(|call| {
+        table::check_application(&call)?;
+        Ok(call)
+    });
+    let call = decoded.map_err(|why| {
+        let mut measured = skein_lib::Writer::new(1024);
+        table::refusal(why, &[], &mut measured).expect("refusal");
+        let mut exact = skein_lib::Writer::new(measured.written());
+        table::refusal(why, &[], &mut exact).expect("refusal");
+        crate::calls::Value::refused(usage_status(why), &exact.finish())
+    })?;
+    reject_call_files(&call)?;
+    let class = class(&call);
+    if class == Class::Mcp {
+        return Err(crate::calls::Value::refused(1, b"mcp runs only as temper ctl DIRECTORY mcp"));
+    }
+    Ok((call, class))
+}
+
+/// The same check applies when the enclosing host already has a decoded call.
+pub(crate) fn reject_call_files(call: &Call) -> Result<(), crate::calls::Value> {
+    let row = TOOLS[usize::from(call.tool)];
+    let specs = row.forms[usize::from(call.form)];
+    let why = if chat_files::paths(call).is_some() || chat_files::destination(call).is_some() {
+        b"chat file paths must come from command-line arguments, not --call".as_slice().into()
+    } else if matches!(call.tool, table::CHARTER_COPY_AT | table::WAY_COPY_AT) {
+        [row.name, b" takes its destination from command-line arguments, not --call"].concat().into_boxed_slice()
+    } else if specs.iter().zip(call.values.iter()).any(|(spec, value)| {
+        spec.kind == Kind::File && matches!(value, Some(Values::One(Value::File(_) | Value::Stdin)))
+    }) {
+        table::USAGE.into()
+    } else {
+        return Ok(());
+    };
+    Err(crate::calls::Value::refused(1, &why))
+}
+
 /// Select the display projection before a machine call file can be parsed as a tool call.
 pub(crate) fn activity_thinking(parsed: &Parsed) -> bool {
     matches!(parsed, Parsed::Call { call, json: true } if call.tool == rows::ACTIVITY_AT)
@@ -119,6 +162,8 @@ pub fn class(call: &Call) -> Class {
         return Class::SettingsUpgrade;
     } else if tool.name == rows::HELP.name {
         return Class::Help;
+    } else if tool.name == table::MCP.name {
+        return Class::Mcp;
     }
     match tool.reach {
         Reach::Act | Reach::Shell { lock: true } => Class::Act,

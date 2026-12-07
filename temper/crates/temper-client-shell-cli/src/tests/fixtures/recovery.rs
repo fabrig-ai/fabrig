@@ -261,6 +261,10 @@ impl Frame {
         records
     }
     pub fn answer_restored(&mut self) {
+        self.reply_to_restored();
+        self.run();
+    }
+    pub(super) fn reply_to_restored(&mut self) {
         self.answer_kept = Some(());
         let mut requests = Vec::new();
         for (fd, socket) in &self.sockets {
@@ -275,7 +279,6 @@ impl Frame {
         for (fd, bytes) in requests {
             self.act_reply(fd, &bytes);
         }
-        self.run();
     }
     fn adopt_reply(&mut self, fd: Fd, keyed: &w::Keyed) {
         use temper_client_protocol_wire::{self as wire, v1 as f};

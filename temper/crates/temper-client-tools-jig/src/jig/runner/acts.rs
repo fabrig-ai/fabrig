@@ -1003,7 +1003,8 @@ fn send(
         && !(rows::WORKER_ADD_AT..=rows::WORKER_REMOVE_AT).contains(&called.call.tool)
         && !super::worker::asking(called.call.tool)
     {
-        operation.retry = Some(render::outcome::retry(&called.call, called.json));
+        let shell = if called.json { render::ShellCall::JsonRetry } else { render::ShellCall::Text };
+        operation.retry = Some(runner.parts.expect("host vocabulary").print_call(&called.call, b"", shell));
     }
     if called.call.tool == rows::ADD_KEY_AT
         || called.call.tool == rows::REPLACE_KEY_AT
@@ -1115,13 +1116,13 @@ pub(super) fn answered(
             );
             return;
         }
-        let mut printed = render::outcome::print(
+        let mut printed = render::outcome::print_with_parts(
             &sent.operation,
             outcome,
             sent.called.json,
             me(runner, client),
             &env.limits,
-            runner.parts.expect("host vocabulary").diagnostic_prefix(),
+            runner.parts.expect("host vocabulary"),
         );
         if let Some(party) = service_party(sent.called.call.tool, outcome) {
             printed.file = super::FileEnd::Service { party };
@@ -1136,13 +1137,13 @@ pub(super) fn answered(
         add_warnings(&sent.warnings, &mut printed);
         finish(sent.called, printed, out);
     } else if let Some(operation) = runner.kept.remove(&key) {
-        let line = render::outcome::kept(
+        let line = render::outcome::kept_with_parts(
             &operation,
             outcome,
             runner.kept_json,
             me(runner, client),
             &env.limits,
-            runner.parts.expect("host vocabulary").diagnostic_prefix(),
+            runner.parts.expect("host vocabulary"),
         );
         out.push(Out::Kept { line });
     }

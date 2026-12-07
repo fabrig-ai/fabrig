@@ -1,16 +1,17 @@
 //! Draft task controls through the amendment editor (temper/docs/design/client/ctl/areas-goals.md, 1).
 use alloc::boxed::Box;
 use jig_client::contract as c;
-use skein_lib::{List, Writer};
+use skein_lib::List;
 use temper_client_tools_jig::jig::{
     Limits, argv,
     call::{Call, Value, Values, number, value},
-    rows::{AMEND_CADENCE, AMEND_TITLE},
+    render::{Parts, ShellCall},
+    rows::{AMEND_CADENCE, AMEND_TITLE, TASK_AT},
     runner::acts::{Failed, Prepared, Request, choice, words},
 };
 
 #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
-pub fn prepare(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prepared {
+pub fn prepare(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits, parts: &dyn Parts) -> Prepared {
     let address = if let Some(party) = number(call, 14) {
         Some(c::PersonAddress::Party(party))
     } else {
@@ -26,7 +27,6 @@ pub fn prepare(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prep
                 return Err(amend_error(
                     task,
                     b" is not a person task: only a person task takes --to-party or --to-role",
-                    None,
                     b"",
                 ));
             }
@@ -45,12 +45,7 @@ pub fn prepare(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prep
         && call.key.is_none()
         && draft.revision() != shown
     {
-        return Err(amend_error(
-            task,
-            b" moved: its spec revision is ",
-            Some((draft.revision().value, shown.value)),
-            b"",
-        ));
+        return Err(moved(task.chip.task, draft.revision().value, shown.value, parts));
     }
     controls(&mut draft, call, task, me, limits)?;
     let name = title(call)?;
@@ -68,7 +63,7 @@ pub fn prepare(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prep
         draft.amendment()
     };
     let Some(drafted) = drafted else {
-        return Err(amend_error(task, b"", None, b"amend changes nothing on task "));
+        return Err(amend_error(task, b"", b"amend changes nothing on task "));
     };
     if drafted.revision.is_some() && shown.is_none() && addressed.is_none() {
         return Err(Failed::Fixed(b"task amend needs --rev REV"));
@@ -229,40 +224,29 @@ fn named_authority(call: &Call, task: &c::Task) -> Result<Option<c::Authority>, 
     Ok(Some(authority))
 }
 
-fn amend_error(task: &c::Task, suffix: &[u8], moved: Option<(u64, u64)>, prefix: &[u8]) -> Failed {
+fn amend_error(task: &c::Task, suffix: &[u8], prefix: &[u8]) -> Failed {
     let prefix = if prefix.is_empty() { b"task ".as_slice() } else { prefix };
-    let task_number = skein_lib::Decimal::of(task.chip.task);
-    let mut length = prefix
-        .len()
-        .checked_add(task_number.as_bytes().len())
-        .expect("error length")
-        .checked_add(suffix.len())
-        .expect("error length");
-    if let Some((now, shown)) = moved {
-        length = length
-            .checked_add(skein_lib::Decimal::of(now).as_bytes().len())
-            .expect("revision length")
-            .checked_add(b", not ".len())
-            .expect("separator length")
-            .checked_add(skein_lib::Decimal::of(shown).as_bytes().len())
-            .expect("shown revision length")
-            .checked_add(b"; read again: task show ".len())
-            .expect("retry length")
-            .checked_add(task_number.as_bytes().len())
-            .expect("task length");
-    }
-    let mut out = Writer::new(length);
-    out.put(prefix).expect("error prefix");
-    out.put(skein_lib::Decimal::of(task.chip.task).as_bytes()).expect("task number");
-    out.put(suffix).expect("error suffix");
-    if let Some((now, shown)) = moved {
-        out.put(skein_lib::Decimal::of(now).as_bytes()).expect("revision");
-        out.put(b", not ").expect("separator");
-        out.put(skein_lib::Decimal::of(shown).as_bytes()).expect("shown revision");
-        out.put(b"; read again: task show ").expect("retry");
-        out.put(skein_lib::Decimal::of(task.chip.task).as_bytes()).expect("task number");
-    }
-    Failed::Detail(out.finish())
+    Failed::Detail(skein_lib::bytes::concat(&[prefix, skein_lib::Decimal::of(task.chip.task).as_bytes(), suffix]))
+}
+
+fn moved(task: u64, now: u64, shown: u64, parts: &dyn Parts) -> Failed {
+    let call = Call {
+        tool: TASK_AT,
+        form: 0,
+        key: None,
+        values: Box::new([Some(Values::One(Value::Number(task))), None, None, None, None, None, None, None]),
+    };
+    let retry = parts.print_call(&call, b"", ShellCall::Text);
+    Failed::Detail(skein_lib::bytes::concat(&[
+        b"task ",
+        skein_lib::Decimal::of(task).as_bytes(),
+        b" moved: its spec revision is ",
+        skein_lib::Decimal::of(now).as_bytes(),
+        b", not ",
+        skein_lib::Decimal::of(shown).as_bytes(),
+        b"; read again: ",
+        &retry,
+    ]))
 }
 
 fn controls(
@@ -320,5 +304,5 @@ fn whole(result: Result<(), temper_client_domain_forge::amend::Cut>, task: &c::T
         }
         Err(Cut::Spec) => b"'s spec is cut in this read; amend its words from a client with wider bounds".as_slice(),
     };
-    Err(amend_error(task, suffix, None, b""))
+    Err(amend_error(task, suffix, b""))
 }

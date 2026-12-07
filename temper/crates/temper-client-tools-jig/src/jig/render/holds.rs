@@ -1,5 +1,9 @@
 //! Supplied hold facts in the same words for task reads and change panels.
-use super::{Parts, Text, document};
+use super::{Parts, ShellCall, Text, document, next_step};
+use crate::jig::{
+    call::{Call, Value},
+    rows,
+};
 use alloc::boxed::Box;
 use jig_client::{contract as c, words::Word};
 use skein_ui::phrases::Hole;
@@ -32,34 +36,51 @@ pub(crate) fn text(task: &c::Task, vocabulary: &dyn Parts, out: &mut Text) {
 }
 
 pub fn way_out(task: &c::Task, vocabulary: &dyn Parts, out: &mut Text) {
-    let uncertain = task.hold.as_ref().expect("supplied hold").uncertain();
+    let hold = task.hold.as_ref().expect("supplied hold");
+    let uncertain = hold.uncertain();
     if uncertain {
         out.put(b"check whether the effect happened before deciding to repeat it; ");
     } else {
-        out.put(recovery(task.hold.as_ref().expect("supplied hold"), vocabulary));
+        out.put(recovery(hold, vocabulary));
     }
-    release_command(task.chip.task, task.hold.as_ref().expect("supplied hold").revision().value, out);
+    out.put(&release_command(vocabulary, task.chip.task, hold.revision().value, uncertain));
     if uncertain {
-        out.put(b" --again (only to repeat the effect)");
+        out.put(b" (only to repeat the effect)");
     }
-    out.put(b"; or cancel it: task cancel ");
-    out.number(task.chip.task);
-    out.put(b" REASON");
+    out.put(b"; or cancel it: ");
+    out.put(&next_step::print(
+        vocabulary,
+        rows::CANCEL_AT,
+        &rows::CANCEL,
+        &[(b"task", Value::Number(task.chip.task)), (b"reason", Value::Placeholder(b"REASON"))],
+    ));
 }
 
-pub(super) fn release_command(task: u64, revision: u64, out: &mut Text) {
-    out.put(b"task release ");
-    out.number(task);
-    out.put(b" --hold ");
-    out.number(revision);
+pub(super) fn release_call(task: u64, revision: Option<u64>, again: bool) -> Call {
+    let hold = match revision {
+        Some(value) => Value::Number(value),
+        None => Value::Placeholder(b"REV"),
+    };
+    let mut call =
+        next_step::call(rows::RELEASE_AT, &rows::RELEASE, 0, &[(b"task", Value::Number(task)), (b"hold", hold)]);
+    if again {
+        next_step::set(&mut call, &rows::RELEASE, b"again", Value::Switch);
+    }
+    call
 }
 
-pub(super) fn lift_command(hold: u64, revision: u64, out: &mut Text) {
-    out.put(b"hold lift ");
-    out.number(hold);
-    out.put(b" --rev ");
-    out.number(revision);
-    out.put(b" --with-tasks");
+pub(super) fn release_command(parts: &dyn Parts, task: u64, revision: u64, again: bool) -> Box<[u8]> {
+    parts.print_call(&release_call(task, Some(revision), again), b"", ShellCall::Text)
+}
+
+pub(super) fn lift_command(parts: &dyn Parts, hold: u64, revision: u64) -> Box<[u8]> {
+    let call = next_step::call(
+        rows::LIFT_AT,
+        &rows::LIFT,
+        0,
+        &[(b"hold", Value::Number(hold)), (b"rev", Value::Number(revision)), (b"with-tasks", Value::Switch)],
+    );
+    parts.print_call(&call, b"", ShellCall::Text)
 }
 
 fn recovery(hold: &c::ChipHold, vocabulary: &dyn Parts) -> &'static [u8] {

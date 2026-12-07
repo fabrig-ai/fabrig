@@ -309,7 +309,7 @@ fn print(p: &Pending, client: &Client, outcome: &Outcome, json: bool, limits: &L
                 json,
                 None,
                 &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
+                &crate::root::SHELL_PARTS,
             );
         }
         return render::failure(b"unexpected task accept answer", json, 1);
@@ -317,7 +317,7 @@ fn print(p: &Pending, client: &Client, outcome: &Outcome, json: bool, limits: &L
     if let Outcome::Answered(jig_client::Answered::Jig(c::Answer::Refused { refusal, .. })) = outcome {
         return core_refused(tool, refusal, json, limits);
     }
-    render::outcome::print(&operation, outcome, json, None, &limits.tools, crate::root::DIAGNOSTIC_PREFIX)
+    render::outcome::print(&operation, outcome, json, None, &limits.tools, &crate::root::SHELL_PARTS)
 }
 
 fn named_number(out: &mut Text, name: &[u8], number: u64) {

@@ -88,8 +88,8 @@ impl Output {
         &self.page
     }
 
-    pub(super) fn print(self, json: bool, limits: &Limits) -> Printed {
-        render::output::print(&self.page, self.base, json, limits)
+    pub(super) fn print(self, json: bool, limits: &Limits, parts: &dyn render::Parts) -> Printed {
+        render::output::print(&self.page, self.base, json, limits, parts)
     }
 
     pub(super) fn accept(&mut self, answer: Readout) -> Advance {

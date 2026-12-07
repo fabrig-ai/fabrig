@@ -215,7 +215,7 @@ pub fn told(
     client: &Client,
     forge_limits: forge::Limits,
     limits: &Limits,
-    diagnostic_prefix: &[u8],
+    parts: &dyn render::Parts,
     told: &Told,
     out: &mut Queue<Out>,
 ) {
@@ -236,7 +236,7 @@ pub fn told(
         }
         Told::Answered { key, outcome } => {
             if let Some(setting) = state.sending.remove(key) {
-                let printed = answer(&setting, outcome, forge_limits, limits, diagnostic_prefix);
+                let printed = answer(&setting, outcome, forge_limits, limits, parts);
                 finish(setting.called, printed, out);
             }
         }
@@ -295,7 +295,7 @@ fn answer(
     outcome: &Outcome,
     forge_limits: forge::Limits,
     limits: &Limits,
-    prefix: &[u8],
+    parts: &dyn render::Parts,
 ) -> jig::Printed {
     let json = setting.called.json;
     if let Outcome::Answered(Answered::Family(_)) = outcome {
@@ -309,18 +309,18 @@ fn answer(
         if answer != Some(w::Outcome::Unknown) {
             return render::failure(b"invalid dial set answer", json, 1);
         }
-        return other_outcome(&Outcome::Unknown, json, limits, prefix);
+        return other_outcome(&Outcome::Unknown, json, limits, parts);
     }
     if let Outcome::Answered(Answered::Jig(c::Answer::Done(_))) = outcome {
         return render::failure(b"invalid dial set answer", json, 1);
     }
-    other_outcome(outcome, json, limits, prefix)
+    other_outcome(outcome, json, limits, parts)
 }
 
-fn other_outcome(outcome: &Outcome, json: bool, limits: &Limits, prefix: &[u8]) -> jig::Printed {
+fn other_outcome(outcome: &Outcome, json: bool, limits: &Limits, parts: &dyn render::Parts) -> jig::Printed {
     let request = Ask::Family { scope: c::Scope::Own, record: family(Box::default()) };
     let operation = render::outcome::Operation::for_call(&request, &SET);
-    render::outcome::print(&operation, outcome, json, None, limits, prefix)
+    render::outcome::print(&operation, outcome, json, None, limits, parts)
 }
 
 fn fail(called: Called, words: &[u8], status: u8, out: &mut Queue<Out>) {

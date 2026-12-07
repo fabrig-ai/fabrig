@@ -1,13 +1,16 @@
 //! Forge connections (temper/docs/design/client/ctl/areas.md).
 use super::{ACCEPT, CONNECT, Forges, INSTALL, REPLACE, domain, finish};
+use crate::jig::render::suggestion::Suggestion;
+use crate::jig::render::{Parts, ShellCall};
+use crate::{Context, DIRECTORY_PREFIX};
 use crate::{
+    Limits,
     jig::{
         self,
         call::{Project, Value},
         render::{self, Text},
         runner::{Called, Out},
     },
-    root::Limits,
 };
 use alloc::boxed::Box;
 use jig_client::{Answered, Ask, Family, contract as c};
@@ -29,8 +32,8 @@ pub(super) struct Pending {
     first: Option<super::Intent>,
     called: Option<Called>,
 }
-pub(super) fn owns(call: &jig::call::Call) -> bool {
-    let name = crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name;
+pub(super) fn owns(call: &jig::call::Call, context: &Context) -> bool {
+    let name = context.tools.get(usize::from(call.tool)).expect("parsed tool").name;
     name == CONNECT.name || name == INSTALL.name || name == ACCEPT.name || name == REPLACE.name
 }
 #[expect(clippy::too_many_arguments, reason = "the connection forms share one request encoder")]
@@ -72,19 +75,19 @@ fn request(
         record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: record.encode(&bounds).ok()? },
     })
 }
-fn pasted_app(call: &jig::call::Call) -> Option<(u64, bool)> {
-    Some((number(call, 2)?, value(call, 4).is_some()))
+fn pasted_app(call: &jig::call::Call, context: &Context) -> Option<(u64, bool)> {
+    Some((number(call, 2, context)?, value(call, 4, context).is_some()))
 }
 // The bundle's item is AdminToken (1), not AppKey (11). Preserve every byte.
 fn admin_token(token: &[u8]) -> Option<skein_lib::Secret> {
     temper_client_domain_forge::forge::forges::pasted_admin_token(token)
 }
-fn admin_how(call: &jig::call::Call, limits: &Limits) -> Result<w::ForgejoAdmin, &'static [u8]> {
+fn admin_how(call: &jig::call::Call, limits: &Limits, context: &Context) -> Result<w::ForgejoAdmin, &'static [u8]> {
     let invalid = b"invalid first repository, project or runner label".as_slice();
     let bounds = temper_client_domain_forge::forge::wire_limits(&limits.domain.forge).ok_or(invalid)?;
-    let first = match value(call, 3) {
+    let first = match value(call, 3, context) {
         None => {
-            if value(call, 4).is_some() || value(call, 5).is_some() {
+            if value(call, 4, context).is_some() || value(call, 5, context).is_some() {
                 return Err(b"--project and --label require --first");
             }
             None
@@ -103,7 +106,7 @@ fn admin_how(call: &jig::call::Call, limits: &Limits) -> Result<w::ForgejoAdmin,
             if org.is_empty() || repository.is_empty() || repository.contains(&b'/') {
                 return Err(invalid);
             }
-            let label = match value(call, 5) {
+            let label = match value(call, 5, context) {
                 Some(Value::Text(label)) => label.as_ref(),
                 _ => b"docker",
             };
@@ -148,27 +151,28 @@ pub(super) fn send(
     env: &Env<Limits>,
     mut called: Called,
     out: &mut Queue<Out>,
+    context: &Context,
 ) {
-    if jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools).is_err() {
+    if jig::argv::check(context.tools, &called.call, &env.limits.tools).is_err() {
         let printed = render::failure(b"invalid forge call", called.json, 1);
         finish(called, printed, out);
         return;
     }
-    let tool = crate::table::TOOLS.get(usize::from(called.call.tool)).expect("parsed tool").name;
+    let tool = context.tools.get(usize::from(called.call.tool)).expect("parsed tool").name;
     if tool == REPLACE.name {
-        replace(state, env, called, out);
+        replace(state, env, called, out, context);
         return;
     }
     let tokens = tool == CONNECT.name && (called.call.form == 2 || called.call.form == 7);
-    let installation = if tool == ACCEPT.name { number(&called.call, 1) } else { None };
+    let installation = if tool == ACCEPT.name { number(&called.call, 1, context) } else { None };
     let install = tool == INSTALL.name || installation.is_some();
     let manifest = !install && (called.call.form == 1 || called.call.form == 5);
-    let forge = u16::try_from(number(&called.call, 0).unwrap_or(0)).expect("checked forge number");
-    let app = if install || tokens { None } else { pasted_app(&called.call) };
+    let forge = u16::try_from(number(&called.call, 0, context).unwrap_or(0)).expect("checked forge number");
+    let app = if install || tokens { None } else { pasted_app(&called.call, context) };
     let admin = !install && (called.call.form == 3 || called.call.form == 6);
-    let first = admin && value(&called.call, 3).is_some();
+    let first = admin && value(&called.call, 3, context).is_some();
     let admin_how = if admin {
-        match admin_how(&called.call, &env.limits) {
+        match admin_how(&called.call, &env.limits, context) {
             Ok(how) => Some(how),
             Err(why) => {
                 let printed = render::failure(why, called.json, 1);
@@ -181,7 +185,7 @@ pub(super) fn send(
     };
     let first = if first {
         let first = admin_how.as_ref().expect("admin request").first.as_ref().expect("first repository");
-        let project = super::selected_project(value(&called.call, 4), &first.repository, client);
+        let project = super::selected_project(value(&called.call, 4, context), &first.repository, client);
         if let Project::Name(name) = &project
             && (name.is_empty()
                 || name.len() > usize::try_from(env.limits.domain.forge.field_bytes).expect("field bound fits"))
@@ -212,7 +216,7 @@ pub(super) fn send(
     }
     let new = if called.call.form >= 4 && tool == CONNECT.name {
         if admin || tokens {
-            match managed(&called.call, &env.limits) {
+            match managed(&called.call, &env.limits, context) {
                 Some(forge) => Some(if tokens { w::ForgeAsk::Connected(forge) } else { w::ForgeAsk::Managed(forge) }),
                 None => {
                     let printed = render::failure(MANAGED_FAILURE, called.json, 1);
@@ -277,7 +281,7 @@ pub(super) fn send(
     );
     out.push(Out::Client { event });
 }
-fn replace(state: &mut Forges, env: &Env<Limits>, mut called: Called, out: &mut Queue<Out>) {
+fn replace(state: &mut Forges, env: &Env<Limits>, mut called: Called, out: &mut Queue<Out>, context: &Context) {
     let Some(file) = called.value.take() else {
         let printed = render::failure(b"forge replace requires a private credential file", called.json, 1);
         finish(called, printed, out);
@@ -301,7 +305,7 @@ fn replace(state: &mut Forges, env: &Env<Limits>, mut called: Called, out: &mut 
         finish(called, printed, out);
         return;
     };
-    let forge = u16::try_from(number(&called.call, 0).expect("forge argument")).expect("checked forge");
+    let forge = u16::try_from(number(&called.call, 0, context).expect("forge argument")).expect("checked forge");
     let request = w::Request::Replace(w::Replace { forge });
     let Some(request) = super::lifecycle::ask(request, &env.limits) else {
         let printed = render::failure(b"forge request encoding failed", called.json, 1);
@@ -325,7 +329,14 @@ fn replace(state: &mut Forges, env: &Env<Limits>, mut called: Called, out: &mut 
     );
     out.push(Out::Client { event: Event::Carry { key, name, request, value: Some(value) } });
 }
-pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) -> bool {
+pub(super) fn told(
+    state: &mut Forges,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+    context: &Context,
+) -> bool {
     match told {
         Told::Kept { key, request: Ask::Family { scope: c::Scope::Deployment, record } }
             if record.family == wire::FORGE && record.version == wire::CLIENT_VERSION =>
@@ -400,7 +411,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 Some(called) => called.json,
                 None => state.json,
             };
-            let printed = print(&pending, outcome, json, &env.limits);
+            let printed = print(&pending, outcome, json, &env.limits, parts, context);
             if printed.status == 0
                 && let Some(intent) = pending.first.take()
             {
@@ -514,7 +525,15 @@ fn answer(value: &Answered, limits: &Limits) -> Option<Answer> {
         | w::Outcome::EndRefused(_) => None,
     }
 }
-fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &mut Text) {
+fn text(
+    pending: &Pending,
+    answer: &Answer,
+    kept: bool,
+    limits: &Limits,
+    out: &mut Text,
+    parts: &dyn Parts,
+    context: &Context,
+) {
     let forge = pending.forge;
     let install = pending.install;
     let manifest = pending.manifest;
@@ -535,10 +554,8 @@ fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &m
             out.number(*installation);
             out.put(b" on forge ");
             out.number(u64::from(forge));
-            out.put(b"\ntemper ctl DIR forge repositories ");
-            out.number(u64::from(forge));
-            out.put(b" --installation ");
-            out.number(*installation);
+            out.put(b"\n");
+            out.put(&super::repositories::repositories_call(forge, Some(*installation), None, parts, context));
             out.put(b"\n");
         }
         Answer::ForgeRefused(why) => accept_refusal(pending, why, out),
@@ -556,15 +573,18 @@ fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &m
                 );
             }
             if !install && !manifest && pending.first.is_none() && forge != 0 {
-                out.put(b"temper ctl DIR forge list --until connected:");
-                out.number(u64::from(forge));
+                let forge = skein_lib::Decimal::of(u64::from(forge));
+                let until = skein_lib::bytes::concat(&[b"connected:", forge.as_bytes()]);
+                out.put(&list_call(&until, parts, context));
                 out.put(b"\n");
             }
         }
         Answer::Link(address) => {
             out.put(b"Open this address in a browser on the engine's machine:\n");
             out.put(address);
-            out.put(b"\ntemper ctl DIR forge list --until settled\n");
+            out.put(b"\n");
+            out.put(&list_call(b"settled", parts, context));
+            out.put(b"\n");
         }
         Answer::Refused(why) => {
             out.put(&domain::connect_refusal(why).1);
@@ -577,6 +597,12 @@ fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &m
         Answer::Unknown => out.put(b"unknown\n"),
     }
 }
+fn list_call(until: &[u8], parts: &dyn Parts, context: &Context) -> Box<[u8]> {
+    let mut next = Suggestion::new(context.tools, super::READ.name);
+    next.text(b"until", until);
+    next.print(parts, DIRECTORY_PREFIX, ShellCall::Text)
+}
+
 fn json(answer: &Answer, kept: bool, pending: &Pending, out: &mut Encoder) {
     if kept {
         out.object_start();
@@ -647,12 +673,19 @@ fn json(answer: &Answer, kept: bool, pending: &Pending, out: &mut Encoder) {
         out.object_end();
     }
 }
-fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits) -> jig::Printed {
+fn print(
+    pending: &Pending,
+    outcome: &Outcome,
+    structured: bool,
+    limits: &Limits,
+    parts: &dyn Parts,
+    context: &Context,
+) -> jig::Printed {
     let install = pending.install;
     let kept = pending.called.is_none();
     let answer = match outcome {
         Outcome::Full { held, room_at } => {
-            return render::answers_full(crate::root::DIAGNOSTIC_PREFIX, *held, *room_at);
+            return render::answers_full(crate::DIAGNOSTIC_PREFIX, *held, *room_at);
         }
         Outcome::Answered(value) => answer(value, limits),
         Outcome::Unknown => Some(Answer::Unknown),
@@ -678,24 +711,10 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
                     file: jig::FileEnd::Keep,
                     status: 1,
                     stdout: Box::default(),
-                    stderr: render::outcome::kept(
-                        &operation,
-                        outcome,
-                        structured,
-                        None,
-                        &limits.tools,
-                        crate::root::DIAGNOSTIC_PREFIX,
-                    ),
+                    stderr: render::outcome::kept(&operation, outcome, structured, None, &limits.tools, parts),
                 };
             }
-            return render::outcome::print(
-                &operation,
-                outcome,
-                structured,
-                None,
-                &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
-            );
+            return render::outcome::print(&operation, outcome, structured, None, &limits.tools, parts);
         }
     };
     let Some(answer) = answer else { return render::failure(b"forge answer decoding failed", structured, 1) };
@@ -725,9 +744,9 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
         if kept { render::outcome::newline(&bytes) } else { bytes }
     } else {
         let mut measure = Text::measure();
-        text(pending, &answer, kept, limits, &mut measure);
+        text(pending, &answer, kept, limits, &mut measure, parts, context);
         let mut out = Text::writing_exact(measure);
-        text(pending, &answer, kept, limits, &mut out);
+        text(pending, &answer, kept, limits, &mut out, parts, context);
         out.finish()
     };
     if bytes.len() > usize::try_from(limits.tools.text).expect("text fits") {
@@ -780,22 +799,20 @@ fn forge_reason_name(why: &w::ForgeReason) -> &'static [u8] {
     }
 }
 
-fn value(call: &jig::call::Call, index: usize) -> Option<&Value> {
-    let new =
-        crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name == CONNECT.name && call.form >= 4;
+fn value<'a>(call: &'a jig::call::Call, index: usize, context: &Context) -> Option<&'a Value> {
+    let new = context.tools.get(usize::from(call.tool)).expect("parsed tool").name == CONNECT.name && call.form >= 4;
     let index = if new { index.checked_sub(1)? } else { index };
     jig::call::value(call, index)
 }
-fn number(call: &jig::call::Call, index: usize) -> Option<u64> {
-    let new =
-        crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name == CONNECT.name && call.form >= 4;
+fn number(call: &jig::call::Call, index: usize, context: &Context) -> Option<u64> {
+    let new = context.tools.get(usize::from(call.tool)).expect("parsed tool").name == CONNECT.name && call.form >= 4;
     let index = if new { index.checked_sub(1)? } else { index };
     jig::call::number(call, index)
 }
-fn managed(call: &jig::call::Call, limits: &Limits) -> Option<w::ManagedForge> {
+fn managed(call: &jig::call::Call, limits: &Limits, context: &Context) -> Option<w::ManagedForge> {
     let bounds = temper_client_domain_forge::forge::wire_limits(&limits.domain.forge)?;
     let (api_at, tls_at, git_at, web_at, program_at) = if call.form == 7 { (3, 4, 5, 6, 7) } else { (6, 7, 8, 9, 10) };
-    let Some(Value::Text(api)) = value(call, api_at) else { return None };
+    let Some(Value::Text(api)) = value(call, api_at, context) else { return None };
     let mut split = None;
     for (index, byte) in api.iter().enumerate() {
         if *byte == b':' {
@@ -822,13 +839,13 @@ fn managed(call: &jig::call::Call, limits: &Limits) -> Option<w::ManagedForge> {
         Some(host) => host.strip_suffix(b"]")?,
         None => host,
     };
-    let Some(Value::Text(git)) = value(call, git_at) else { return None };
+    let Some(Value::Text(git)) = value(call, git_at, context) else { return None };
     if host.is_empty() || git.is_empty() {
         return None;
     }
-    let tls = text_option(call, tls_at).ok()?;
-    let web = text_option(call, web_at).ok()?;
-    let git_program = text_option(call, program_at).ok()?;
+    let tls = text_option(call, tls_at, context).ok()?;
+    let web = text_option(call, web_at, context).ok()?;
+    let git_program = text_option(call, program_at, context).ok()?;
     {
         let value = w::ManagedForge { host: host.into(), port, tls, git: git.clone(), web, git_program };
         value.measure(&bounds).ok()?;
@@ -836,8 +853,8 @@ fn managed(call: &jig::call::Call, limits: &Limits) -> Option<w::ManagedForge> {
     }
 }
 
-fn text_option(call: &jig::call::Call, index: usize) -> Result<Option<Box<[u8]>>, ()> {
-    let value = value(call, index);
+fn text_option(call: &jig::call::Call, index: usize, context: &Context) -> Result<Option<Box<[u8]>>, ()> {
+    let value = value(call, index, context);
     if value.is_none() {
         return Ok(None);
     }

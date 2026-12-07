@@ -1,5 +1,5 @@
 //! A private native shell adopts its own parent while DIRECTORY keeps the lock.
-use crate::{directory, host::Startup};
+use crate::{directory, host::CallStartup};
 use jig_client_shell_native::Shell;
 use skein_io::kernel::{Complete, Done, Fd, Op, OpenHow, Submit};
 use skein_lib::{Duration, Queue, Secret, Time, Token};
@@ -29,14 +29,14 @@ pub(crate) struct Signing {
     pub(crate) exchange: Option<Token>,
     pub(crate) opening: bool,
     closing: bool,
-    startup: Startup,
+    startup: CallStartup,
 }
 impl Signing {
     pub(crate) fn held(
         engine: skein_io::Addr,
         parent: Fd,
         leaf: Box<[u8]>,
-        startup: Startup,
+        startup: CallStartup,
         out: &mut Queue<Submit>,
         connections: jig_client_shell_native::Limits,
         io: skein_io::Limits,
@@ -74,7 +74,7 @@ impl Signing {
         bytes: &[u8],
         parent: Fd,
         leaf: Box<[u8]>,
-        startup: Startup,
+        startup: CallStartup,
         out: &mut Queue<Submit>,
         connections: jig_client_shell_native::Limits,
         io: skein_io::Limits,
@@ -132,7 +132,7 @@ impl Signing {
         bytes: &[u8],
         parent: Fd,
         leaf: Box<[u8]>,
-        startup: Startup,
+        startup: CallStartup,
         out: &mut Queue<Submit>,
         connections: jig_client_shell_native::Limits,
         io: skein_io::Limits,
