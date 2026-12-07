@@ -58,8 +58,11 @@ pub const LIMITS: d::Limits = d::Limits {
     changes: 8,
     issues: 8,
     resources_per_task: 4,
+    hook_timeout_max_ms: d::Limits::STOCK_HOOK_TIMEOUT_MAX_MS,
+    live_copies_per_person: d::settings::LIVE_COPIES_PER_PERSON_DEFAULT,
     paths_per_subscription: 4,
     authority_segments: 8,
+    authority_segment_bytes: 64,
     name_bytes: 128,
     output: 80,
     facts: 16,
@@ -70,6 +73,7 @@ pub const LIMITS: d::Limits = d::Limits {
     collaborators: 8,
     landings: 8,
     landing_members: 2,
+    rerun_processes: 4,
     landings_kept: 16,
     landings_pending: 64,
     changes_rows: 32,
@@ -198,6 +202,7 @@ fn entry(repository: Repository, number: u64, head: [u8; 32], parked: bool) -> d
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u8; 32]>) -> d::Stored {
     d::Stored::Change(Box::new(d::ChangeRow {
+        landing_wait: None,
         work: None,
         settling: false,
         behind_wait: None,
@@ -221,6 +226,8 @@ fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u
         branch: b"temper/change".as_slice().into(),
         base: b"main".as_slice().into(),
         title: b"change".as_slice().into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         priority: 0,
         ci: None,

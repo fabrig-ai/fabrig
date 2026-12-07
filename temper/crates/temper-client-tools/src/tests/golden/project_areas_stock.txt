@@ -1,0 +1,4 @@
+acme's .temper/ at 0123456789ab isn't read: ways.toml:2: expected a way name; acme runs by temper's stock until a landing fixes it.
+project-areas 1, revision 5
+{"areas":[{"name":"tests","words":"C tests","owner":{"task":42}}]}
+changed at revision 5, 4 bytes

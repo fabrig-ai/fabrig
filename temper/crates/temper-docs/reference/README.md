@@ -65,9 +65,9 @@ stock's charters 5 and 2 with its fields and no text; its runs read the stock's 
 policy 1's ceiling and the creator-role authority before starting a goal in the project's way.
 
 Required: delegate 1, message 2, control 4 (`amend`, `cancel`, `release`, `decided`),
-decide 8 (`decide`, `decide_escalation`), propose 16, subscribe 32
-(`subscribe`, `subscribe_forge`), note 128, recall 256, forge reads 512.
-Stock tools 3975 include note 128 and settings 1024; widening gives tools 4031.
+decide 8 (`decide`, `decide_escalation`), propose 16, note 128, recall 256,
+forge reads 512. Stock tools 3975 include note 128 and settings 1024;
+widening gives tools 3999.
 Writes need goal and project note scopes, bits 1 and 2: notes 3.
 
 `ROLE`: creator role (stock owner 0). `PROJECT`: existing project number.
@@ -77,7 +77,7 @@ Preserve budgets, grants, other fields and granted bits:
 temper ctl DIR settings show rules --json > reference-rules.json
 temper ctl DIR settings show policy 1 --json > reference-policy.json
 cat > reference-authority.json <<'JSON'
-{"tools": [8, 16, 32, 128, 256], "notes": [1, 2],
+{"tools": [8, 16, 128, 256], "notes": [1, 2],
  "kinds": [{"charter": 5},
            {"procedure": 2}, {"procedure": 6}, {"job": 3}, {"job": 4}, {"role": 0}]}
 JSON

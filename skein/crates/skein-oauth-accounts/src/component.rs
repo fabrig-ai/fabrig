@@ -576,6 +576,7 @@ impl Component {
             | LowerEvent::Output { owner, .. }
             | LowerEvent::Spawned { owner, .. }
             | LowerEvent::Exited { owner, .. }
+            | LowerEvent::ChildUsage { owner, .. }
             | LowerEvent::Usage { owner, .. } => *owner,
             LowerEvent::Resized | LowerEvent::Window { .. } | LowerEvent::Shutdown { .. } => return,
         };

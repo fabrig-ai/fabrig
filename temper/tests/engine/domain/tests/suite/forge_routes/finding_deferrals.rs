@@ -2,25 +2,26 @@
 use super::*;
 use forge_top::findings::{FindingHeard, FindingHolding, HoldingState};
 use skein_lib::Wall;
-use temper_engine_domain_world::starting::{HELD_MAIN_GOAL, REPORT_GOAL};
+use temper_engine_domain_world::{
+    starting::{HELD_MAIN_GOAL, REPORT_GOAL},
+    tier_runs,
+};
 
 const CHANNEL: Token = Token::new(7);
 const PROJECT: u32 = 2;
 const WHY: &str = "grouping with 2/2";
-const HOUR: Duration = Duration::from_secs(60 * 60);
 const PACE: Duration = Duration::from_secs(30 * 60);
 const HORIZON: Duration = Duration::from_secs(6 * 60 * 60);
 const MESSAGE_FINDING: u8 = 174;
 const MESSAGE_WHY: &str = "grouping with 2/162";
 const GOAL_FINDING: u8 = 1;
-const ROUTED_GENERATION: u64 = 2; // The triager's holding is the first generation.
-const FINISH_DELAY: Duration = Duration::from_secs(3 * 60 * 60);
+const FIRST_GENERATION: u64 = 1; // The triager held the finding before the route.
 const LANDED_PATH: &[u8] = b"fix.txt";
 const LANDED_CONTENT: &[u8] = b"Correction for the routed finding";
 
 #[test]
 fn a_finding_deferred_by_message_keeps_its_reason_and_wakes_owed_when_met() {
-    let (mut world, run, receipt, at) = deferred_by_message();
+    let (mut world, run, receipt, watched) = deferred_by_message();
     let shown = world.scripted_call(
         &run,
         64,
@@ -28,11 +29,11 @@ fn a_finding_deferred_by_message_keeps_its_reason_and_wakes_owed_when_met() {
     );
     let words = temper_engine_smith::answer(&shown);
     assert!(!words.error());
-    let expected = format!("deferred until Unix-epoch ns {}, because {MESSAGE_WHY}", at.as_nanos());
+    let expected = format!("deferred until task {watched} ends, because {MESSAGE_WHY}");
     let text = words.text();
     assert!(text.windows(expected.len()).any(|part| part == expected.as_bytes()), "{words:?}");
     park_offline(&mut world, &run);
-    world.advance_to(skein_lib::Time::from_nanos(at.as_nanos()));
+    finish_watch(&mut world, watched);
     world.until(Until::Ready);
     assert_eq!(live_task(&world, run.task).phase, tasks::Phase::Active(tasks::Active::Due));
     assert_message_owed(&world, receipt);
@@ -40,14 +41,14 @@ fn a_finding_deferred_by_message_keeps_its_reason_and_wakes_owed_when_met() {
 }
 
 #[test]
-fn a_finding_deferred_by_message_returns_to_owed_when_its_timer_is_removed() {
+fn a_finding_deferred_by_message_returns_to_owed_when_its_watch_is_removed() {
     let (mut world, run, receipt, _) = deferred_by_message();
     let holding = live_task(&world, run.task)
         .connector_holdings()
         .iter()
         .find(|holding| holding.subject.as_ref() == b"finding 2/174")
         .expect("jig keeps the finding");
-    let subscription = holding.state.deferral.as_ref().and_then(|defer| defer.condition).expect("timer condition");
+    let subscription = holding.state.deferral.as_ref().and_then(|defer| defer.condition).expect("watch condition");
     let input = format!(r#"{{"subscription":{subscription}}}"#);
     let (error, words) = super::question_deferrals::host_write(&mut world, &run, b"unsubscribe", input, 2);
     assert!(!error, "{}", String::from_utf8_lossy(&words));
@@ -61,7 +62,7 @@ fn a_finding_deferred_by_message_returns_to_owed_when_its_timer_is_removed() {
     world.close();
 }
 
-fn deferred_by_message() -> (World, engine::Assignment, FindingHeard, Wall) {
+fn deferred_by_message() -> (World, engine::Assignment, FindingHeard, u64) {
     let (mut world, first) = red_findings::triager_after_finding(u32::from(MESSAGE_FINDING) - 1);
     park(&mut world, &first);
     file(&mut world, MESSAGE_FINDING);
@@ -72,10 +73,9 @@ fn deferred_by_message() -> (World, engine::Assignment, FindingHeard, Wall) {
         panic!("the fence heard the finding")
     };
     let receipt = FindingHeard { attempt, at };
-    let at = later(&world, HOUR);
-    let nanos = at.as_nanos();
+    let watched = watch_delegate(&mut world, &run);
     let input = format!(
-        r#"{{"form":"defer","holding":"finding 2/{number}","words":"{MESSAGE_WHY}","until":{{"at":{nanos}}}}}"#
+        r#"{{"form":"defer","holding":"finding 2/{number}","words":"{MESSAGE_WHY}","until":{{"task":{watched}}}}}"#
     );
     assert_reply(
         super::question_deferrals::host_write(&mut world, &run, b"message", input, 1),
@@ -85,10 +85,13 @@ fn deferred_by_message() -> (World, engine::Assignment, FindingHeard, Wall) {
     let holding = finding_holding(&world, number);
     assert_eq!(
         holding.state,
-        HoldingState::Deferred { until: tasks::DeferUntil::At { at }, words: MESSAGE_WHY.as_bytes().into() }
+        HoldingState::Deferred {
+            until: tasks::DeferUntil::Task { task: watched },
+            words: MESSAGE_WHY.as_bytes().into()
+        }
     );
     assert_eq!((holding.heard, holding.due, holding.raised), (Some(receipt), None, false));
-    (world, run, receipt, at)
+    (world, run, receipt, watched)
 }
 
 fn assert_message_owed(world: &World, receipt: FindingHeard) {
@@ -98,13 +101,13 @@ fn assert_message_owed(world: &World, receipt: FindingHeard) {
 }
 
 #[test]
-fn a_triagers_timer_defers_the_heard_finding_until_it_wakes_owed() {
+fn a_triager_waits_for_a_delegates_result_before_the_finding_wakes_owed() {
     let (mut world, first) = red_findings::project_two_triager();
     let run = file_and_offer(&mut world, &first);
     let receipt = hear(&mut world, &run);
-    let at = later(&world, HOUR);
-    defer_at(&mut world, &run, at, 1);
-    assert_admitted(&world, &run, 1, tasks::DeferUntil::At { at }, Some(receipt));
+    let watched = watch_delegate(&mut world, &run);
+    defer_task(&mut world, &run, watched, 1);
+    assert_admitted(&world, &run, 1, tasks::DeferUntil::Task { task: watched }, Some(receipt));
 
     finish_turn(&mut world, &run, false);
     park_offline(&mut world, &run);
@@ -115,7 +118,7 @@ fn a_triagers_timer_defers_the_heard_finding_until_it_wakes_owed() {
     assert_eq!(live_task(&world, run.task).phase, tasks::Phase::Active(tasks::Active::Idle));
     assert!(jig_holding(&world, run.task).state.reminder.is_none());
 
-    world.advance_to(skein_lib::Time::from_nanos(at.as_nanos()));
+    finish_watch(&mut world, watched);
     world.until(Until::Ready);
     assert!(jig_holding(&world, run.task).state.deferral.as_ref().unwrap().met.is_some(), "numbered met entry");
     assert_eq!(live_task(&world, run.task).phase, tasks::Phase::Active(tasks::Active::Due));
@@ -123,11 +126,10 @@ fn a_triagers_timer_defers_the_heard_finding_until_it_wakes_owed() {
     world.close();
 }
 
-#[test]
-fn an_unmet_task_watch_returns_an_unheard_finding_to_the_reminder_pace() {
-    let (mut world, triager) = red_findings::project_two_triager();
-    let tasks::Party::Person(requester) = live_task(&world, triager.task).requester else {
-        panic!("the triager's requester is a person")
+pub(super) fn watch_delegate(world: &mut World, run: &engine::Assignment) -> u64 {
+    let requester = live_task(world, run.task).root;
+    let tasks::Party::Person(requester) = live_task(world, requester).requester else {
+        panic!("the test tree has a person requester")
     };
     let mut delegate =
         temper_engine_domain_world::fixtures::report_delegate(b"Compare a related finding", Box::new([]));
@@ -135,11 +137,37 @@ fn an_unmet_task_watch_returns_an_unheard_finding_to_the_reminder_pace() {
     delegate.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     delegate.authority.tools = tasks::Tools(0);
     delegate.authority.budget.spend = 1;
-    let answer = world.scripted_call(&triager, 60, engine::Tool::Delegate { batch: Box::new([delegate]) });
+    let answer = world.scripted_call(run, 60, engine::Tool::Delegate { batch: Box::new([delegate]) });
     let engine::CallAnswer::Delegated(made) = answer else { panic!("watched delegate made: {answer:?}") };
     let watched = made[0].task;
     world.until(Until::Ready);
-    assert!(live_task(&world, watched).ended_at.is_none());
+    assert!(live_task(world, watched).ended_at.is_none());
+
+    watched
+}
+
+pub(super) fn finish_watch(world: &mut World, task: u64) {
+    world.renew_sign_in();
+    let row = live_task(world, task);
+    review_person(
+        world,
+        194,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(row.project),
+            jig_domain_contract::ops::Op::AnswerPerson {
+                task,
+                revision: row.revisions.person,
+                result: jig_domain_people::PersonResult::Report { words: b"Reviewed".as_slice().into() },
+            },
+        ),
+    );
+    world.until(Until::Ready);
+}
+
+#[test]
+fn an_unmet_task_watch_returns_an_unheard_finding_to_the_reminder_pace() {
+    let (mut world, triager) = red_findings::project_two_triager();
+    let watched = watch_delegate(&mut world, &triager);
 
     // File after the triager's assignment: its brief can't have taken this entry.
     file(&mut world, 1);
@@ -185,18 +213,20 @@ fn finding_deferral_refusals_leave_both_halves_unchanged() {
     route(&mut world, &triager, 2, forge_top::Triage::Backlog);
     let kept = finding_holding(&world, 1).clone();
     let sent = jig_holding(&world, triager.task).clone();
-    let input = format!(r#"{{"at":{}}}"#, later(&world, Duration::from_secs(7 * 60 * 60)).as_nanos());
-    let before = later(&world, HORIZON);
-    let (error, text) = defer(&mut world, &triager, 1, &input, 1);
-    assert!(error);
-    let text = std::str::from_utf8(&text).unwrap();
-    let horizon = text.strip_prefix("Refused: until at: the time is more than six hours ahead, past ").unwrap();
-    assert!((before.as_nanos()..=later(&world, HORIZON).as_nanos()).contains(&horizon.parse::<u64>().unwrap()));
+    // Only kept contracts can send a time to admission.
+    let at = later(&world, Duration::from_secs(7 * 60 * 60)).as_nanos();
+    let timed = format!(r#"{{"act":"defer","number":1,"until":{{"at":{at}}},"why":"{WHY}"}}"#);
+    assert_reply(
+        super::question_deferrals::host_write_for_contract(&mut world, &triager, b"finding", timed, 1, 28),
+        true,
+        "Refused: until at: a deferral waits for an answer or a task's end, never a time",
+    );
     assert_reply(
         defer(&mut world, &triager, 1, r#"{"task":9999}"#, 2),
         true,
-        "Refused: until task 9999: its end cannot be watched from here",
+        "Refused: until task 9999: 9999 is not part of this task's work",
     );
+    let input = format!(r#"{{"task":{}}}"#, goal.task);
     assert_reply(
         defer(&mut world, &goal, 1, &input, 1),
         true,
@@ -212,52 +242,141 @@ fn finding_deferral_refusals_leave_both_halves_unchanged() {
 }
 
 #[test]
-fn a_goal_can_defer_the_finding_routed_to_it() {
-    let (mut world, triager) = red_findings::project_two_triager_with_goal(REPORT_GOAL);
-    let (goal, at) = defer_routed_finding(&mut world, &triager, HOUR);
+fn a_route_wakes_the_goal_without_giving_it_a_holding() {
+    let (mut world, triager, goal) = routed_finding(REPORT_GOAL);
+    let number = u32::from(GOAL_FINDING);
+    let holding = finding_holding(&world, number);
+    assert_eq!(
+        (holding.holder, holding.generation, &holding.state, holding.due),
+        (None, FIRST_GENERATION, &HoldingState::Settled, None)
+    );
     assert_eq!(live_task(&world, triager.task).connector_holdings(), []);
-    assert_admitted(&world, &goal, ROUTED_GENERATION, tasks::DeferUntil::At { at }, None);
+    assert_eq!(live_task(&world, goal.task).connector_holdings(), []);
+
+    park(&mut world, &goal);
+    let goal = next_run(&mut world, &goal);
+    assert!(goal.messages.iter().any(|message| message.words.starts_with(b"Finding 2/1 for you: Broken test\n")));
+    assert!(!goal.messages.iter().any(|message| message.kind == tasks::MessageKind::Holding));
+    assert!(
+        goal.sections.iter().all(|section| section.kind != engine::BriefKind::Core(jig_domain_brief::Core::Holdings))
+    );
+
+    let show = world.scripted_call(&goal, 62, engine::Tool::Finding(engine::FindingCall::Show { number }));
+    let list = world.scripted_call(
+        &goal,
+        63,
+        engine::Tool::Finding(engine::FindingCall::List { state: Some(forge_top::FindingState::Routed), mine: false }),
+    );
+    let show = temper_engine_smith::answer(&show);
+    let list = temper_engine_smith::answer(&list);
+    assert!(!show.error() && !list.error());
+    let show = str::from_utf8(show.text()).expect("finding show words");
+    let list = str::from_utf8(list.text()).expect("finding list words");
+    assert!(show.contains("2/1 routed qa"), "{show}");
+    assert!(!show.contains("\nholding:"), "{show}");
+    assert!(list.contains(&format!("2/1 routed qa high - task {} -: Broken test", triager.task)), "{list}");
+
     world.close();
 }
 
 #[test]
-fn a_goal_lands_before_its_routed_findings_deferral_is_due() {
-    let (mut world, triager) = red_findings::project_two_triager_with_goal(HELD_MAIN_GOAL);
-    let (goal, at) = defer_routed_finding(&mut world, &triager, FINISH_DELAY);
+fn a_goal_cannot_defer_the_finding_routed_to_it() {
+    let (mut world, triager, goal) = routed_finding(REPORT_GOAL);
+    assert_reply(
+        defer(&mut world, &goal, u32::from(GOAL_FINDING), &format!(r#"{{"task":{}}}"#, goal.task), 1),
+        true,
+        "finding 2/1 is held by no task",
+    );
+    assert_eq!(live_task(&world, triager.task).connector_holdings(), []);
+    assert_eq!(live_task(&world, goal.task).connector_holdings(), []);
+    world.close();
+}
+
+#[test]
+fn an_unclaimed_finding_goes_back_when_its_goal_finishes() {
+    let (mut world, triager, goal) = routed_finding(REPORT_GOAL);
+    world.scripted_read_inbox(&goal);
+    goal_landing::finish_goal(&mut world, &goal);
+
+    assert_returned(&world, triager.task, &format!("routed after goal {}'s landing", goal.task));
+    world.close();
+}
+
+#[test]
+fn a_failed_goal_returns_its_finding_to_the_triager() {
+    let (mut world, triager, goal) = routed_finding(REPORT_GOAL);
+    world.scripted_read_inbox(&goal);
+    goal_landing::finish_run(&mut world, &goal, tasks::TaskResult::Failure { reason: b"No result".as_slice().into() });
+    tier_runs::until(&mut world, tier_runs::LANDING_TICKS, "goal failed", |world| {
+        goal_landing::ended(world, goal.task)
+            .is_some_and(|row| matches!(row.phase, tasks::Phase::Ended(tasks::Ending::Failed { .. })))
+    });
+    world.until(Until::Ready);
+
+    assert_returned(&world, triager.task, &format!("task {} failed", goal.task));
+    world.close();
+}
+
+fn assert_returned(world: &World, triager: u64, why: &str) {
+    let row = finding_row(world, u32::from(GOAL_FINDING));
+    assert_eq!(
+        (row.state, row.goal, row.hander, row.why.as_deref()),
+        (forge_top::FindingState::New, None, None, Some(why.as_bytes()))
+    );
+    let holding = row.holding.as_ref().expect("a holding starts at the owner");
+    let generation = FIRST_GENERATION + 1;
+    assert_eq!(
+        (holding.holder, holding.generation, &holding.state),
+        (Some(triager), generation, &HoldingState::Delivered)
+    );
+    assert_eq!(jig_holding(world, triager).generation, generation);
+    let back = format!("Back: {why}");
+    let news = red_findings::news(world, triager);
+    assert!(
+        news.iter().any(|message| message.words.split(|&byte| byte == b'\n').nth(2) == Some(back.as_bytes())),
+        "{news:?}"
+    );
+}
+
+fn routed_finding(files: &'static [(&'static [u8], &'static [u8])]) -> (World, engine::Assignment, engine::Assignment) {
+    let (mut world, triager) = red_findings::project_two_triager_with_goal(files);
+    file(&mut world, GOAL_FINDING);
+    let goal = goal(&mut world);
+    route(&mut world, &triager, u32::from(GOAL_FINDING), forge_top::Triage::Route(goal.task));
+    (world, triager, goal)
+}
+
+#[test]
+fn a_goal_lands_after_a_person_releases_its_routed_finding_check() {
+    let (mut world, triager, goal) = routed_finding(HELD_MAIN_GOAL);
     let branch = goal.workspace.repositories[0].push.as_deref().expect("writable goal branch");
     let head = world.run_push_edit(&goal, branch, LANDED_PATH, LANDED_CONTENT, 1);
     goal_landing::status(&mut world, head, raw::Check::Passed);
     // A real turn takes the route's news so it cannot ask for another run before the closer.
     world.scripted_read_inbox(&goal);
-    goal_landing::finish_goal(&mut world, &goal);
+    let closer = goal_closer::make_closer(&mut world, &goal, 65);
+    goal_closer::wait_held(&mut world, closer, goal.task);
+    let revision = live_task(&world, closer).revisions.hold;
+    let released = super::milestones::ask(
+        &mut world,
+        66,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Release { task: closer, revision, again: None },
+        ),
+    );
+    assert!(matches!(released, jig_domain_people::Outcome::Released { .. }), "{released:?}");
+    goal_landing::wait_finished_goal(&mut world, goal.task);
 
-    assert!(world.env.wall < at, "the deferral did not fire before the landing");
     let main = goal_branch::branch_tip(&mut world, b"main");
     assert_eq!(
         world.fake.object(main).expect("landed tree").tree.get(LANDED_PATH).map(Box::as_ref),
         Some(LANDED_CONTENT)
     );
-    let holding = finding_holding(&world, u32::from(GOAL_FINDING));
-    assert_eq!(
-        (holding.holder, holding.generation, &holding.state, holding.due),
-        (None, ROUTED_GENERATION, &HoldingState::Settled, None)
-    );
+    assert_returned(&world, triager.task, &format!("goal {} landed without it", goal.task));
     let ended = goal_landing::ended(&world, goal.task).expect("goal ended through its closer");
     assert_eq!(ended.connector_holdings(), []);
     world.close();
-}
-
-fn defer_routed_finding(
-    world: &mut World,
-    triager: &engine::Assignment,
-    delay: Duration,
-) -> (engine::Assignment, Wall) {
-    file(world, GOAL_FINDING);
-    let goal = goal(world);
-    route(world, triager, u32::from(GOAL_FINDING), forge_top::Triage::Route(goal.task));
-    let at = later(world, delay);
-    defer_at(world, &goal, at, 1);
-    (goal, at)
 }
 
 fn file(world: &mut World, number: u8) {
@@ -300,18 +419,17 @@ fn route(world: &mut World, run: &engine::Assignment, number: u32, act: forge_to
 }
 
 fn offered(world: &mut World, before: &engine::Assignment) -> engine::Assignment {
-    let newer = |run: &engine::Assignment| run.task == before.task && run.attempt > before.attempt;
-    for _ in 0..temper_engine_domain_world::tier_runs::LANDING_TICKS {
-        world.tick();
-        if world.assigned.iter().any(newer) {
-            break;
-        }
-    }
-    let run = world.assigned.iter().rev().find(|run| newer(run)).unwrap_or_else(|| {
-        panic!("the holding offer wakes task {}: {:?}", before.task, live_task(world, before.task).phase)
-    });
+    let run = next_run(world, before);
     assert!(run.messages.iter().any(|word| word.kind == tasks::MessageKind::Holding), "{:?}", run.messages);
-    run.clone()
+    run
+}
+
+fn next_run(world: &mut World, before: &engine::Assignment) -> engine::Assignment {
+    let newer = |run: &engine::Assignment| run.task == before.task && run.attempt > before.attempt;
+    tier_runs::until(world, tier_runs::LANDING_TICKS, "finding wakes the task", |world| {
+        world.assigned.iter().any(newer)
+    });
+    world.assigned.iter().rev().find(|run| newer(run)).expect("the next assignment").clone()
 }
 
 fn finish_turn(world: &mut World, run: &engine::Assignment, take_entries: bool) {
@@ -358,12 +476,11 @@ fn later(world: &World, duration: Duration) -> Wall {
     Wall::from_nanos(world.env.wall.as_nanos() + duration.as_nanos())
 }
 
-fn defer_at(world: &mut World, run: &engine::Assignment, at: Wall, position: u32) {
-    let at = at.as_nanos();
+fn defer_task(world: &mut World, run: &engine::Assignment, task: u64, position: u32) {
     assert_reply(
-        defer(world, run, 1, &format!(r#"{{"at":{at}}}"#), position),
+        defer(world, run, 1, &format!(r#"{{"task":{task}}}"#), position),
         false,
-        &format!("Deferred finding 2/1 until Unix-epoch ns {at}: {WHY}."),
+        &format!("Deferred finding 2/1 until task {task} ends: {WHY}."),
     );
 }
 
@@ -377,13 +494,17 @@ fn assert_reply((error, text): (bool, Box<[u8]>), refused: bool, words: &str) {
 }
 
 fn finding_holding(world: &World, number: u32) -> &FindingHolding {
+    finding_row(world, number).holding.as_ref().expect("kept finding holding")
+}
+
+fn finding_row(world: &World, number: u32) -> &forge_top::Finding {
     let Some(Record::Forge { row }) =
         world.store.rows.get(&Key::Forge(forge_top::Key::Finding { project: PROJECT, number }))
     else {
         panic!("committed finding 2/{number}");
     };
     let forge_top::Stored::Finding(row) = row.as_ref() else { panic!("finding row") };
-    row.holding.as_ref().expect("kept finding holding")
+    row
 }
 
 fn jig_holding(world: &World, task: u64) -> &tasks::ConnectorHolding {

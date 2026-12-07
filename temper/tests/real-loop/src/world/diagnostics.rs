@@ -284,6 +284,7 @@ fn kind(op: &Op) -> &'static str {
         Op::List { .. } => "list",
         Op::Spawn { .. } => "spawn",
         Op::Wait { .. } => "wait",
+        Op::ReapWithUsage { .. } => "reap-with-usage",
         Op::Signal { .. } => "signal",
         Op::Usage => "usage",
         Op::Window { .. } => "window",

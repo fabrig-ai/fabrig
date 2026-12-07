@@ -7,6 +7,7 @@
 )]
 pub(super) mod admission;
 mod heap;
+mod live_root;
 mod reading;
 use super::fixtures;
 use crate::{

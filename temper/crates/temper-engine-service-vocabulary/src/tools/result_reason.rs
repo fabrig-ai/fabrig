@@ -55,6 +55,7 @@ pub(super) fn translate(problem: Problem) -> tasks::End {
         Problem::ActMember { tool, member } => {
             invalid(&[PREFIX, tool, b": member ", &member, b" does not belong to this act"])
         }
+        Problem::QuestionRoute => invalid(&[PREFIX, b"questions always go up; host call member refused: questions"]),
         Problem::UnknownTool => invalid(&[PREFIX, b"unknown tool"]),
         Problem::Unasked(kind) => invalid(&[PREFIX, kind.as_bytes(), b" is an unasked kind"]),
     }

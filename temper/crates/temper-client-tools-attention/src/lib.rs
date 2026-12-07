@@ -1,5 +1,5 @@
 //! The ctl tools for chat attendance, standing offers, Decided for you,
-//! project dials, finding readouts and task amendments.
+//! project dials, finding readouts, task amendments and deployment status.
 //! See temper/docs/design/client/ctl/tools-reads.md and tools-acts.md, 1.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -54,3 +54,4 @@ fn watch(scope: c::Scope, watch: w::Watch) -> Watchable {
 fn finish(called: Called, printed: Printed, out: &mut Queue<Out>) {
     out.push(Out::Printed { number: called.number, printed });
 }
+pub mod revision;

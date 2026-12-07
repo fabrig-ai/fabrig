@@ -12,6 +12,7 @@ use temper_engine_protocol_forge_world::{fixtures, protocol::Protocol};
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 fn change_row() -> top::ChangeRow {
     top::ChangeRow {
+        landing_wait: None,
         work: None,
         settling: false,
         behind_wait: None,
@@ -35,6 +36,8 @@ fn change_row() -> top::ChangeRow {
         branch: Box::from(&b"temper/51"[..]),
         base: Box::from(&b"main"[..]),
         title: Box::from(&b"Small fix"[..]),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::from(&b"Fix the file"[..]),
         priority: 1,
         ci: None,
@@ -666,6 +669,8 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::FileRedFinding { .. }
                 | top::Request::FileVerdict { .. }
                 | top::Request::ReturnFinding(_)
+                | top::Request::RecheckAcceptance { .. }
+                | top::Request::AskFinding { .. }
                 | top::Request::SettleFindingHolding { .. }
                 | top::Request::HoldingBackstop { .. }
                 | top::Request::FailRepair { .. }

@@ -185,6 +185,7 @@ fn propose_member_batch(world: &mut World) -> u64 {
     given.delegation.tasks = 0;
     given.delegation.depth = 0;
     let delegate = core::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

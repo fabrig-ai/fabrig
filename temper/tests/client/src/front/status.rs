@@ -80,7 +80,9 @@ impl Joint {
         let answer = self.host_tool(
             goal,
             1,
-            engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+            engine::Tool::Start {
+                batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
+            },
         );
         let HostAnswer::Tool(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal change: {answer:?}") };
         made[0].task

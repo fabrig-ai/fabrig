@@ -65,9 +65,12 @@ const LIMITS: Limits = Limits {
     changes: 8,
     issues: 8,
     resources_per_task: 4,
+    hook_timeout_max_ms: Limits::STOCK_HOOK_TIMEOUT_MAX_MS,
+    live_copies_per_person: settings::LIVE_COPIES_PER_PERSON_DEFAULT,
     paths_per_subscription: 4,
     // forge/host/owner/repository/branch/temper/root/marker-task.
     authority_segments: 8,
+    authority_segment_bytes: 64,
     name_bytes: 128,
     output: 80,
     facts: 16,
@@ -78,6 +81,7 @@ const LIMITS: Limits = Limits {
     collaborators: 8,
     landings: 8,
     landing_members: 2,
+    rerun_processes: 4,
     landings_kept: 16,
     landings_pending: 64,
     changes_rows: 32,
@@ -367,6 +371,7 @@ fn setup_with_limits(limits: &Limits) -> Domain {
         )
         .expect("project");
     let row = LandingRow {
+        formed: None,
         read_hold: None,
         gate_hold: None,
         last_event: None,
@@ -885,6 +890,7 @@ fn maximal() -> (Domain, Limits, Box<[PublicTask]>) {
     for offset in 0..65_u64 {
         let task = LANDING.checked_add(10_000).expect("landing task").checked_add(offset).expect("fixture task");
         let row = LandingRow {
+            formed: None,
             read_hold: None,
             gate_hold: None,
             last_event: None,

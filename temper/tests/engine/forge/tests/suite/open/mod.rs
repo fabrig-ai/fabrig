@@ -63,6 +63,7 @@ pub(super) fn reported_gate(seed: u64, failing_tests: &[&[u8]], blame: bool) -> 
             }]),
         }]),
     ));
+    world.gate_policy(landing::Project { gate_retries: 1, ..landing::Project::DEFAULT });
     world.produce_file(b"temper/51", b"file", b"broken");
     world.push_file(b"main", b"base", b"base moved");
     landings::ready_change(&mut world, CHANGE, b"temper/51");

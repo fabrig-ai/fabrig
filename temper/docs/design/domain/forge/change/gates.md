@@ -499,6 +499,12 @@ sizes and never reads them (jig's `domain/connectors.md`, section 17).
   changed scope covers is stepped: a gate a rule added is asked for, a
   gate it dropped is no longer waited on, and a change queued for a
   gate it now needs leaves its queue until it has its verdict (1).
+- **A project's file holds in their place:** where the project's home's
+  last good revision holds `.temper/landing.toml`, the forge holds the
+  file's rules as the project's, kind 2's and the stock's rule 1 under
+  them unread, taken in the decision that takes the revision and
+  stepped as a committed change's are (`../../landing-settings.md`,
+  1.5); the deployment's rules hold over them as over kind 2's.
 - **It reads the newest:** every merge is judged by the rules held at
   its decision, whatever revision its change was made in.
 - **A change keeps its charters and its LLM choices.** Its charters are

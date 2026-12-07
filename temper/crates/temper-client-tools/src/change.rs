@@ -6,15 +6,18 @@ use crate::{
         self,
         call::{Value, number, value},
         digest::Digest,
-        render::{self, Text},
+        render::{self, Parts, ShellCall, Text},
         runner::{Called, Out},
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional,
+            Reach, Tool, flag, positional,
         },
     },
-    root::Limits,
+    root::{
+        Limits,
+        call_style::{DIRECTORY_PREFIX, Suggestion},
+    },
 };
 use alloc::{boxed::Box, collections::BTreeMap};
 use jig_client::{Client, Event, Handle, Latest, Readable, Readout, State, Told, Watchable, Why, contract as c};
@@ -39,6 +42,7 @@ pub const READ: Tool = Tool {
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 6,
     notes: b"Outstanding landing-rule approval lists each requirement, counted people,\nreview heads, remaining count and unmapped reviews, then the pull for review.\nUnread/incomplete evidence differs from zero qualifying approvals.\nSign-offs are listed separately, with the person, review head and time.\nNext: `temper ctl DIR change show TASK --until landed`; held, `temper ctl DIR\ntask show N`; verifying/red, `temper ctl DIR change show TASK --until cleared`;\nlanded, its merge. No-change completion prints `result: completed, no change`\nand that task-show command for its report.\nUnmet waits: `not met: ended`, `not met: ended: cancelled` or\n`not met: ended: failed` (exit 3); landing waits at a hold: `not met: held` (3).\nGone record: last 8 history events and the all-events read (0), up to 16 pages,\nnaming more. Empty history: record and history gone (2). JSON: events/read\nor history: gone. A wait without a panel: `no change panel for task N` (2).\nRead the forge for its diff, reviews and logs.\n",
 };
@@ -120,15 +124,15 @@ impl Holds {
     pub(crate) fn new() -> Self {
         Self { own: None, run: None, completion: Completion::Unknown, question_deferral: None, sign_off_wait: None }
     }
-    fn task(&mut self, task: &c::Task) {
+    fn task(&mut self, task: &c::Task, parts: &dyn Parts) {
         self.question_deferral = own_question_deferral(task).cloned();
         self.sign_off_wait = own_sign_off_wait(task).cloned();
         self.own = if task.chip.phase == c::Phase::Held && task.hold.is_some() {
             let mut measure = Text::measure();
-            render::holds::way_out(task, &crate::root::Parts, &mut measure);
+            render::holds::way_out(task, parts, &mut measure);
             let mut out = Text::writing_exact(measure);
-            render::holds::way_out(task, &crate::root::Parts, &mut out);
-            Some(Held { reason: render::holds::summary(task, &crate::root::Parts), way_out: out.finish() })
+            render::holds::way_out(task, parts, &mut out);
+            Some(Held { reason: render::holds::summary(task, parts), way_out: out.finish() })
         } else {
             None
         };
@@ -436,6 +440,7 @@ fn task_read(
     client: &Client,
     env: &Env<Limits>,
     out: &mut Queue<Out>,
+    parts: &dyn Parts,
 ) -> Option<jig::Printed> {
     let Readout::Jig(c::ReadResult::Value(value)) = page else {
         if !watch.waiting
@@ -456,7 +461,7 @@ fn task_read(
             Handle { asker: crate::root::RUNNER.asker(), number: 0 },
             watch.called.json,
             &env.limits.tools,
-            &crate::root::Parts,
+            parts,
         ));
     };
     let Some((task, result)) = render::read_task(value) else {
@@ -466,9 +471,9 @@ fn task_read(
         return Some(render::failure(b"unexpected task document", watch.called.json, 1));
     }
     watch.task_state = TaskState::Known;
-    watch.holds.task(task);
+    watch.holds.task(task, parts);
     watch.holds.completion = completion(task, result);
-    if let Some(printed) = unregistered(watch, task) {
+    if let Some(printed) = unregistered(watch, task, parts) {
         return Some(printed);
     }
     // The first task read supplies the project; a read remains a read once.
@@ -482,7 +487,7 @@ fn task_read(
     }
     if watch.waiting {
         if terminal(task) {
-            if let Some(printed) = task_ended(watch, task, result, env, out) {
+            if let Some(printed) = task_ended(watch, task, result, env, out, parts) {
                 return Some(printed);
             }
         } else {
@@ -492,9 +497,14 @@ fn task_read(
             }
         }
     }
-    continue_panel(watch, env, out)
+    continue_panel(watch, env, out, parts)
 }
-fn continue_panel(watch: &mut Watching, env: &Env<Limits>, out: &mut Queue<Out>) -> Option<jig::Printed> {
+fn continue_panel(
+    watch: &mut Watching,
+    env: &Env<Limits>,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+) -> Option<jig::Printed> {
     if watch.final_panel {
         return None;
     }
@@ -502,17 +512,17 @@ fn continue_panel(watch: &mut Watching, env: &Env<Limits>, out: &mut Queue<Out>)
         if let Some(run) = &panel.runs {
             read_run(watch, *run, out);
         } else {
-            return delivered(watch, env);
+            return delivered(watch, env, parts);
         }
     }
     None
 }
-fn unregistered(watch: &Watching, task: &c::Task) -> Option<jig::Printed> {
+fn unregistered(watch: &Watching, task: &c::Task, parts: &dyn Parts) -> Option<jig::Printed> {
     if watch.panel_state == PanelState::Missing
         && task.chip.phase == c::Phase::Held
         && let c::TaskContractDocument::Change { connector: wire::FORGE, kind: 1, .. } = task.result_contract
     {
-        let reason = render::holds::summary(task, &crate::root::Parts);
+        let reason = render::holds::summary(task, parts);
         let mut measure = Text::measure();
         measure.put(b"held before registration: ");
         measure.put(&reason);
@@ -529,18 +539,31 @@ fn task_ended(
     result: Option<&c::Result>,
     env: &Env<Limits>,
     out: &mut Queue<Out>,
+    parts: &dyn Parts,
 ) -> Option<jig::Printed> {
     if watch.holds.completion != Completion::Change {
         let why = ending(task, result);
         watch.ended = Some(why);
         if watch.last.is_some() {
-            return Some(print(watch.last.as_deref(), watch.called.json, Some(false), why, &env.limits, &watch.holds));
+            return Some(print(
+                watch.last.as_deref(),
+                watch.called.json,
+                Some(false),
+                why,
+                &env.limits,
+                &watch.holds,
+                parts,
+            ));
         }
         if watch.panel.is_none() {
             return Some(missing(watch.task, watch.called.json));
         }
     } else if watch.final_panel {
-        return if watch.last.is_some() { delivered(watch, env) } else { Some(missing(watch.task, watch.called.json)) };
+        return if watch.last.is_some() {
+            delivered(watch, env, parts)
+        } else {
+            Some(missing(watch.task, watch.called.json))
+        };
     } else {
         watch.final_panel = true;
         if watch.panel.is_none() {
@@ -587,8 +610,9 @@ fn read_page(
     client: &Client,
     env: &Env<Limits>,
     out: &mut Queue<Out>,
+    parts: &dyn Parts,
 ) -> Option<jig::Printed> {
-    let Some(run) = watch.run_read.take() else { return task_read(watch, page, client, env, out) };
+    let Some(run) = watch.run_read.take() else { return task_read(watch, page, client, env, out, parts) };
     let Readout::Jig(c::ReadResult::Value(value)) = page else {
         return Some(render::read(
             page,
@@ -596,7 +620,7 @@ fn read_page(
             Handle { asker: crate::root::RUNNER.asker(), number: 0 },
             watch.called.json,
             &env.limits.tools,
-            &crate::root::Parts,
+            parts,
         ));
     };
     let Some((task, _)) = render::read_task(value) else {
@@ -616,7 +640,7 @@ fn read_page(
         return None;
     }
     watch.holds.run = if latest.is_some() && task.chip.phase == c::Phase::Held {
-        Some(render::holds::summary(task, &crate::root::Parts))
+        Some(render::holds::summary(task, parts))
     } else {
         None
     };
@@ -627,7 +651,7 @@ fn read_page(
             event: Event::Watch { handle, subject: Watchable::Jig(c::Subject::Task { task: run }) },
         });
     }
-    delivered(watch, env)
+    delivered(watch, env, parts)
 }
 fn panel_changed(
     watch: &mut Watching,
@@ -635,6 +659,7 @@ fn panel_changed(
     env: &Env<Limits>,
     handle: Handle,
     out: &mut Queue<Out>,
+    parts: &dyn Parts,
 ) -> Option<jig::Printed> {
     let doc = client.document(handle)?;
     if doc.state == State::Opening || doc.state == State::Behind {
@@ -652,14 +677,7 @@ fn panel_changed(
     match panel {
         Some(panel) if panel.task == watch.task => {
             if let Some(page) = watch.task_absent.take() {
-                return Some(render::read(
-                    &page,
-                    client,
-                    handle,
-                    watch.called.json,
-                    &env.limits.tools,
-                    &crate::root::Parts,
-                ));
+                return Some(render::read(&page, client, handle, watch.called.json, &env.limits.tools, parts));
             }
             watch.last = Some(Box::new(panel));
             watch.panel_state = PanelState::Expected;
@@ -674,7 +692,7 @@ fn panel_changed(
                 let run = *run;
                 read_run(watch, run, out);
             } else {
-                return delivered(watch, env);
+                return delivered(watch, env, parts);
             }
         }
         _ => panel_ended(watch, env, out),
@@ -701,10 +719,11 @@ fn read_answer(
     client: &Client,
     env: &Env<Limits>,
     out: &mut Queue<Out>,
+    parts: &dyn Parts,
 ) -> Option<jig::Printed> {
     watch.read = Reading::Idle;
     if watch.history.is_some() {
-        return history::answer(watch, page, client, env, out);
+        return history::answer(watch, page, client, env, out, parts);
     }
     if watch.waiting && *page == Readout::Jig(c::ReadResult::None(c::ReadNone::Unreachable)) {
         // A read cut by a restart (including a not-ready HTTP answer)
@@ -712,10 +731,17 @@ fn read_answer(
         watch.read = Reading::Retry(env.now.saturating_add(env.limits.domain.client.domain.backoff.first));
         None
     } else {
-        read_page(watch, page, client, env, out)
+        read_page(watch, page, client, env, out, parts)
     }
 }
-pub(crate) fn told(state: &mut Changes, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
+pub(crate) fn told(
+    state: &mut Changes,
+    client: &Client,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn Parts,
+) {
     let handle = match told {
         Told::Changed { handle } | Told::Ended { handle, .. } | Told::Page { handle, .. } => *handle,
         Told::Link { .. }
@@ -730,10 +756,10 @@ pub(crate) fn told(state: &mut Changes, client: &Client, env: &Env<Limits>, told
     let mut printed = None;
     match told {
         Told::Page { page, .. } if watch.read.handle() == Some(handle) => {
-            printed = read_answer(watch, page, client, env, out);
+            printed = read_answer(watch, page, client, env, out, parts);
         }
         Told::Changed { .. } if watch.panel == Some(handle) => {
-            printed = panel_changed(watch, client, env, handle, out);
+            printed = panel_changed(watch, client, env, handle, out, parts);
         }
         Told::Changed { .. } if run_handle(watch) == Some(handle) => {
             let Some(doc) = client.document(handle) else { return };
@@ -744,11 +770,11 @@ pub(crate) fn told(state: &mut Changes, client: &Client, env: &Env<Limits>, told
                 let (_, run) = watch.run_watch.expect("run watch");
                 if task.chip.task == run {
                     watch.holds.run = if task.chip.phase == c::Phase::Held {
-                        Some(render::holds::summary(task, &crate::root::Parts))
+                        Some(render::holds::summary(task, parts))
                     } else {
                         None
                     };
-                    printed = delivered(watch, env);
+                    printed = delivered(watch, env, parts);
                 } else {
                     printed = Some(render::failure(b"unexpected task document", watch.called.json, 1));
                 }
@@ -777,9 +803,9 @@ pub(crate) fn told(state: &mut Changes, client: &Client, env: &Env<Limits>, told
                     read_task(watch, out);
                 } else {
                     watch.task_state = TaskState::Known;
-                    watch.holds.task(task);
+                    watch.holds.task(task, parts);
                     if watch.last.is_some() {
-                        printed = delivered(watch, env);
+                        printed = delivered(watch, env, parts);
                     }
                     if printed.is_none() && watch.panel.is_none() && watch.activity != Some(task.activity) {
                         watch.activity = Some(task.activity);
@@ -817,13 +843,13 @@ pub(crate) fn told(state: &mut Changes, client: &Client, env: &Env<Limits>, told
         complete(state, number, printed, out);
     }
 }
-fn delivered(watch: &mut Watching, env: &Env<Limits>) -> Option<jig::Printed> {
+fn delivered(watch: &mut Watching, env: &Env<Limits>, parts: &dyn Parts) -> Option<jig::Printed> {
     if watch.task_state == TaskState::Unknown || (watch.read.active() && watch.run_read.is_none()) {
         return None;
     }
     let panel = watch.last.as_deref().expect("delivered panel");
     if !watch.waiting {
-        return Some(print(Some(panel), watch.called.json, None, b"", &env.limits, &watch.holds));
+        return Some(print(Some(panel), watch.called.json, None, b"", &env.limits, &watch.holds, parts));
     }
     let Some(digest) = digest(panel, &env.limits, &watch.holds) else {
         return Some(render::failure(b"result limit", watch.called.json, 1));
@@ -851,23 +877,23 @@ fn delivered(watch: &mut Watching, env: &Env<Limits>) -> Option<jig::Printed> {
         _ => unreachable!("checked condition"),
     };
     if let Some(why) = watch.ended {
-        return Some(print(Some(panel), watch.called.json, Some(false), why, &env.limits, &watch.holds));
+        return Some(print(Some(panel), watch.called.json, Some(false), why, &env.limits, &watch.holds, parts));
     }
     let met = jig::wait::met(watch.since, watch.first, digest, holds);
     watch.first = Some(watch.first.unwrap_or(digest));
     if !met && (condition == Some(b"landed") || condition == Some(b"cleared")) && watch.holds.any(panel) {
-        return Some(print(Some(panel), watch.called.json, Some(false), b"held", &env.limits, &watch.holds));
+        return Some(print(Some(panel), watch.called.json, Some(false), b"held", &env.limits, &watch.holds, parts));
     }
     if met
         || watch.final_panel
         || (progress(&panel.step) == Progress::Ended || progress(&panel.step) == Progress::Cleared)
     {
-        Some(print(Some(panel), watch.called.json, Some(met), b"ended", &env.limits, &watch.holds))
+        Some(print(Some(panel), watch.called.json, Some(met), b"ended", &env.limits, &watch.holds, parts))
     } else {
         None
     }
 }
-pub(crate) fn fire(state: &mut Changes, env: &Env<Limits>, out: &mut Queue<Out>) {
+pub(crate) fn fire(state: &mut Changes, env: &Env<Limits>, out: &mut Queue<Out>, parts: &dyn Parts) {
     for _ in 0..state.calls.len() {
         let mut due = None;
         for (&number, watch) in &state.calls {
@@ -881,7 +907,7 @@ pub(crate) fn fire(state: &mut Changes, env: &Env<Limits>, out: &mut Queue<Out>)
         let Some(number) = due else { break };
         let watch = state.calls.get(&number).expect("active change");
         let printed =
-            print(watch.last.as_deref(), watch.called.json, Some(false), b"timeout", &env.limits, &watch.holds);
+            print(watch.last.as_deref(), watch.called.json, Some(false), b"timeout", &env.limits, &watch.holds, parts);
         complete(state, number, printed, out);
     }
     for watch in state.calls.values_mut() {
@@ -1335,13 +1361,14 @@ fn text(
     why: &[u8],
     holds: &Holds,
     out: &mut Text,
+    parts: &dyn Parts,
 ) {
     if let Some(panel) = panel {
         text_heading(panel, out);
         if holds.completion == Completion::NoChange {
             out.put(b"result: completed, no change\n");
         }
-        text_state(panel, holds, out);
+        text_state(panel, holds, out, parts);
         text_checks(panel, out);
         text_questions(&panel.questions, holds.question_deferral.as_ref(), out);
         if let Some(digest) = digest {
@@ -1349,7 +1376,7 @@ fn text(
             out.put(&digest.hex());
             out.put(b"\n");
         }
-        text_next(panel, holds, out);
+        text_next(panel, holds, out, parts);
     }
     match met {
         Some(true) => out.put(b"met\n"),
@@ -1434,7 +1461,7 @@ fn text_pull(panel: &w::ChangePanel, out: &mut Text) {
     }
 }
 
-fn text_state(panel: &w::ChangePanel, holds: &Holds, out: &mut Text) {
+fn text_state(panel: &w::ChangePanel, holds: &Holds, out: &mut Text, parts: &dyn Parts) {
     text_way(panel, out);
     if let Some(hold) = &panel.hold {
         out.put(b"held: ");
@@ -1446,7 +1473,7 @@ fn text_state(panel: &w::ChangePanel, holds: &Holds, out: &mut Text) {
     text_holds(panel, holds, out);
     if let Some(wait) = &holds.sign_off_wait {
         out.put(b"wait: ");
-        render::document::wait_text(wait, None, &crate::root::Parts, out);
+        render::document::wait_text(wait, None, parts, out);
         out.put(b"\n");
     } else if let Some(queue) = words::queue(&panel.step) {
         out.put(b"queued: place ");
@@ -1474,12 +1501,14 @@ fn text_change_words((word, arguments): words::Said, out: &mut Text) {
     unreachable!("closed change vocabulary");
 }
 
-fn text_next(panel: &w::ChangePanel, holds: &Holds, out: &mut Text) {
+fn text_next(panel: &w::ChangePanel, holds: &Holds, out: &mut Text, parts: &dyn Parts) {
     let ended = holds.completion == Completion::NoChange || panel.step == w::Step::Ended;
     if ended || holds.own.is_some() || holds.run.is_some() {
         let task = if ended || holds.own.is_some() { panel.task } else { panel.runs.expect("held delegate") };
-        out.put(b"next: temper ctl DIR task show ");
-        out.number(task);
+        let mut next = Suggestion::new(crate::table::TOOLS, b"task show");
+        next.number(b"task", task);
+        out.put(b"next: ");
+        out.put(&next.print(parts, DIRECTORY_PREFIX, ShellCall::Text));
         out.put(b"\n");
     } else if approval_wait(panel) && progress(&panel.step) == Progress::Before {
         out.put(b"next: review the pull request");
@@ -1489,15 +1518,24 @@ fn text_next(panel: &w::ChangePanel, holds: &Holds, out: &mut Text) {
         }
         out.put(b" for the required role; only a mapped project person counts\n");
     } else if progress(&panel.step) == Progress::Verifying {
-        out.put(b"next: temper ctl DIR change show ");
-        out.number(panel.task);
-        out.put(b" --until cleared\n");
+        out.put(b"next: ");
+        out.put(&show_call(panel.task, Some(b"cleared"), parts));
+        out.put(b"\n");
     } else if landed(&panel.step).is_none() && panel.step != w::Step::Ended {
-        out.put(b"next: temper ctl DIR change show ");
-        out.number(panel.task);
-        out.put(b" --until landed\n");
+        out.put(b"next: ");
+        out.put(&show_call(panel.task, Some(b"landed"), parts));
+        out.put(b"\n");
     }
 }
+pub(crate) fn show_call(task: u64, until: Option<&[u8]>, parts: &dyn Parts) -> Box<[u8]> {
+    let mut next = Suggestion::new(crate::table::TOOLS, READ.name);
+    next.number(b"task", task);
+    if let Some(until) = until {
+        next.word(b"until", until);
+    }
+    next.print(parts, DIRECTORY_PREFIX, ShellCall::Text)
+}
+
 fn text_approvals(panel: &w::ChangePanel, out: &mut Text) {
     for line in &panel.approvals {
         out.put(b"approval: scope ");
@@ -1654,6 +1692,7 @@ pub(crate) fn print(
     why: &[u8],
     limits: &Limits,
     holds: &Holds,
+    parts: &dyn Parts,
 ) -> jig::Printed {
     let digest = match panel {
         Some(panel) => match digest(panel, limits, holds) {
@@ -1672,9 +1711,9 @@ pub(crate) fn print(
         out.finish()
     } else {
         let mut measure = Text::measure();
-        text(panel, digest, met, why, holds, &mut measure);
+        text(panel, digest, met, why, holds, &mut measure, parts);
         let mut out = Text::writing_exact(measure);
-        text(panel, digest, met, why, holds, &mut out);
+        text(panel, digest, met, why, holds, &mut out, parts);
         out.finish()
     };
     if bytes.len() > usize::try_from(limits.tools.text).expect("text fits") {

@@ -395,6 +395,7 @@ fn recurring_lifetime_allotments_are_not_simultaneous_live_capacity() {
 fn member() -> tasks::New {
     let row = task();
     tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -423,6 +424,7 @@ fn member() -> tasks::New {
 
 fn amendment() -> Box<tasks::Amendment> {
     Box::new(tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,

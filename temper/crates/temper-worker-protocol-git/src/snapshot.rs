@@ -28,6 +28,7 @@ pub(crate) fn enabled(op: &git::Op) -> bool {
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Contents { .. }
@@ -154,6 +155,7 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::BringsList { .. }
         | Command::IsAncestor { .. }
         | Command::Push { .. } => None,
@@ -182,6 +184,7 @@ fn parameters(op: &git::Op) -> (&git::Commit, &Option<git::Commit>, &git::Snapsh
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Contents { .. }

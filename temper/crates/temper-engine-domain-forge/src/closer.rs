@@ -7,7 +7,7 @@ use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::{Duration, Env, List, Map, Queue, Token, Wall, bytes};
 use temper_client_protocol_wire::v1::GoalClosing;
 use temper_engine_domain_forge_change::Status;
-use temper_engine_domain_forge_closer::{LandingCheck, Step, relay::Stands};
+use temper_engine_domain_forge_closer::{AcceptanceStands, LandingCheck, Step, relay::Stands};
 pub use temper_engine_domain_forge_vocabulary::closer::*;
 
 #[derive(Hash, Debug)]
@@ -153,6 +153,27 @@ impl Domain {
         self.closing.rows.get(&task)
     }
 
+    /// The closer whose live Land change cannot land at this head yet.
+    pub(crate) fn acceptance_wait(&self, change: &crate::ChangeRow, head: Option<Commit>) -> Option<u64> {
+        for (task, row) in &self.closing.rows {
+            if row.done || row.closer.landing != Some(change.task) {
+                continue;
+            }
+            if row.closer.acceptance.allows(head) || self.milestone(row.goal).is_some() {
+                return None;
+            }
+            if let Some(context) = self.procedure_context(*task)
+                && let Some(subject) = context.lineage.first()
+                && subject.task == row.goal
+                && jig_domain_core_vocabulary::tasks::gathering::executor(subject.executor)
+            {
+                return None;
+            }
+            return Some(*task);
+        }
+        None
+    }
+
     /// A red at the current head of a goal's own change into its branch or
     /// its closer's Land change, not a settlement or catch-up.
     #[must_use]
@@ -240,7 +261,15 @@ impl Domain {
     pub fn goal_closing(&self, goal: u64) -> GoalClosing {
         for (_, row) in &self.closing.rows {
             if row.goal == goal && !row.done {
-                return goal_closing(row);
+                let mut step = None;
+                if let Some(task) = land_change(row)
+                    && let Some(change) = self.change(task)
+                    && let Some(repository) = self.repository(change.repository)
+                    && let Some(queues) = self.queue_status.get(&repository.project)
+                {
+                    step = queues.home.get(&task);
+                }
+                return goal_closing(row, step);
             }
         }
         GoalClosing::None
@@ -298,7 +327,19 @@ impl Domain {
         if *checked_step == step { Some(result) } else { None }
     }
 }
-fn goal_closing(row: &CloserRow) -> GoalClosing {
+fn land_change(row: &CloserRow) -> Option<u64> {
+    if let Some(running) = row.closer.running
+        && running.step == Step::Land
+    {
+        return Some(running.change);
+    }
+    row.closer.landing
+}
+
+fn goal_closing(row: &CloserRow, land: Option<&GoalClosing>) -> GoalClosing {
+    if land == Some(&GoalClosing::Resolving) {
+        return GoalClosing::Resolving;
+    }
     let running = match row.closer.running {
         Some(running) => Some(running.step),
         None => None,
@@ -308,10 +349,41 @@ fn goal_closing(row: &CloserRow) -> GoalClosing {
             return GoalClosing::Closing;
         }
     }
-    if row.closer.landing.is_some() || running == Some(Step::Land) || row.making == Some(Step::Land) {
-        GoalClosing::Landing
-    } else {
-        GoalClosing::Closing
+    if land == Some(&GoalClosing::Landing) { GoalClosing::Landing } else { GoalClosing::Closing }
+}
+
+/// The home queue may change without a save of the closer or its Land delegate.
+pub(crate) fn home_queue_changed(
+    d: &Domain,
+    before: Option<&crate::status::HomeQueue>,
+    after: &crate::status::HomeQueue,
+    out: &mut Queue<Request>,
+) {
+    for (_, row) in &d.closing.rows {
+        if row.done {
+            continue;
+        }
+        let Some(change) = land_change(row) else { continue };
+        let old = match before {
+            Some(before) => before.get(&change),
+            None => None,
+        };
+        if goal_closing(row, old) != goal_closing(row, after.get(&change)) {
+            mark_parts(d, row.task, row.goal, out);
+        }
+    }
+}
+
+fn mark_parts(d: &Domain, task: u64, goal: u64, out: &mut Queue<Request>) {
+    out.push(Request::PartMarked { task: goal });
+    // The closer's requester lineage comes from jig while the tasks are live.
+    if let Some(context) = d.procedure_context(task)
+        && let Some(requester) = context.lineage.first()
+        && requester.task == goal
+        && let Some(parent) = context.lineage.get(1)
+        && jig_domain_core_vocabulary::tasks::gathering::executor(parent.executor)
+    {
+        out.push(Request::PartMarked { task: parent.task });
     }
 }
 
@@ -321,6 +393,20 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
     let closing = d.goal_closing(goal);
     let prior = d.closer(task);
     let repair_before = close_repair_key(d, task);
+    if let Some(prior) = prior
+        && prior.closer.acceptance.stands == AcceptanceStands::Held
+        && row.closer.acceptance.stands == AcceptanceStands::Released
+    {
+        return_findings(d, &row, out);
+    }
+    let changed_acceptance = if let Some(prior) = prior
+        && !row.done
+        && row.closer.acceptance != prior.closer.acceptance
+    {
+        row.closer.landing
+    } else {
+        None
+    };
     if row.done {
         ended(d, task);
     } else if prior != Some(&row) {
@@ -336,19 +422,43 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
     }
     d.closing.rows.insert(task, row.clone()).expect("closer is bounded by tasks");
     out.push(Request::Save { record: Stored::Closer(row), release: None, read_afresh: None });
-    if d.goal_closing(goal) != closing || close_repair_key(d, task) != repair_before {
-        out.push(Request::PartMarked { task: goal });
-        // The closer's requester lineage comes from jig while the tasks are live.
-        if let Some(context) = d.procedure_context(task)
-            && let Some(requester) = context.lineage.first()
-            && requester.task == goal
-            && let Some(parent) = context.lineage.get(1)
-            && jig_domain_core_vocabulary::tasks::gathering::executor(parent.executor)
+    if let Some(landing) = changed_acceptance {
+        crate::waits::changed(d, landing);
+        if let Some(change) = d.change(landing)
+            && !change.frozen()
+            && d.acceptance_wait(change, change.change.last_head).is_none()
         {
-            out.push(Request::PartMarked { task: parent.task });
+            crate::domain::wake_once(out, landing);
+            if let Some(turn) = d.landing_of(landing) {
+                crate::domain::wake_once(out, turn);
+            }
         }
     }
+    if d.goal_closing(goal) != closing || close_repair_key(d, task) != repair_before {
+        mark_parts(d, task, goal, out);
+    }
     crate::waits::changed(d, task);
+}
+
+fn return_findings(d: &Domain, row: &CloserRow, out: &mut Queue<Request>) {
+    let project = *d.closing.projects.get(&row.task).expect("a closer taking a release is bound to its project");
+    let why = bytes::concat(&[b"goal ", skein_lib::Decimal::of(row.goal).as_bytes(), b" landed without it"]);
+    for &number in &row.closer.acceptance.left {
+        if let Some(finding) = d.finding(project, number)
+            && crate::findings::acceptance::routed_to(finding, row.goal)
+        {
+            let mut finding = finding.clone();
+            finding.state = crate::FindingState::New;
+            finding.goal = None;
+            finding.why = Some(why.clone());
+            finding.hander = None;
+            if let Some(repair) = &mut finding.repair {
+                repair.until = None;
+                repair.judging = None;
+            }
+            out.push(Request::ReturnFinding(finding));
+        }
+    }
 }
 
 fn close_repair_key(d: &Domain, task: u64) -> Option<(u64, Wall)> {
@@ -522,7 +632,7 @@ pub(crate) fn answered(
                 return;
             }
             if ancestor == base {
-                contained(d, env, reading, out);
+                contained(d, env, reading, head, out);
                 return;
             }
             reading.stage = Stage::Contains { tips: Tips { head, base }, ancestor };
@@ -532,7 +642,7 @@ pub(crate) fn answered(
         Stage::Contains { tips, ancestor } => {
             match crate::domain::ancestry_status(result) {
                 Status::Passed => {
-                    contained(d, env, reading, out);
+                    contained(d, env, reading, tips.head, out);
                     return;
                 }
                 Status::Failed => {}
@@ -546,7 +656,7 @@ pub(crate) fn answered(
                 return;
             }
             if !reading.own_plan {
-                finish(d, env, reading, Ok(LandingCheck::HeldBranch), out);
+                finish(d, env, reading, Ok(LandingCheck::HeldBranch { head: tips.head }), out);
                 return;
             }
             // The base no longer contains the recorded merge for this exact tip.
@@ -617,10 +727,12 @@ pub(crate) fn answered(
             let roots = Roots { tips, head: head != dot_goal::Probe::None, base: base != dot_goal::Probe::None };
             remember_roots(d, reading.repository, roots);
             let checked = match head {
-                dot_goal::Probe::Holds { files, others } => LandingCheck::Prepared { files, others },
+                dot_goal::Probe::Holds { files, others } => LandingCheck::Prepared { head: tips.head, files, others },
                 dot_goal::Probe::None => match base {
-                    dot_goal::Probe::None => LandingCheck::HeldBranch,
-                    dot_goal::Probe::Holds { .. } => LandingCheck::Prepared { files: Box::new([]), others: 0 },
+                    dot_goal::Probe::None => LandingCheck::HeldBranch { head: tips.head },
+                    dot_goal::Probe::Holds { .. } => {
+                        LandingCheck::Prepared { head: tips.head, files: Box::new([]), others: 0 }
+                    }
                 },
             };
             finish(d, env, reading, Ok(checked), out);
@@ -714,10 +826,10 @@ fn ask(d: &mut Domain, env: &Env<Limits>, owner: Token, reading: Reading, read: 
     crate::domain::child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
 }
 
-fn contained(d: &mut Domain, env: &Env<Limits>, reading: Reading, out: &mut Queue<Request>) {
+fn contained(d: &mut Domain, env: &Env<Limits>, reading: Reading, head: Commit, out: &mut Queue<Request>) {
     let checked = match reading.repair {
         Some(head) => LandingCheck::Repair { unchanged: Some(head) },
-        None => LandingCheck::Contained,
+        None => LandingCheck::Contained { head },
     };
     finish(d, env, reading, Ok(checked), out);
 }

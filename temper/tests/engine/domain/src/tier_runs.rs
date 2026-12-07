@@ -130,7 +130,7 @@ fn configured(turn: bool, tier: Tier, limits: StoryLimits) -> World {
             turn,
             tier: Some(tier),
             tasks: Some(12),
-            slots: limits.kinds.then_some(3),
+            slots: limits.slots.or(limits.kinds.then_some(3)),
             spec_bytes: Some(4096),
             ..limits
         },
@@ -140,16 +140,23 @@ fn configured(turn: bool, tier: Tier, limits: StoryLimits) -> World {
 /// Room for the red's header, test ids, run URL and log, and both change results.
 #[must_use]
 pub fn news_world() -> World {
-    news_world_with(Tier::default(), false, crate::starting::MAIN_GOAL)
+    news_world_with(Tier::default(), false, crate::starting::MAIN_GOAL, None)
 }
 
 /// The news world with a second tier following goal branches every 20 minutes.
 #[must_use]
 pub fn goal_world() -> World {
+    goal_world_with_slots(None)
+}
+
+/// The goal-tier world with room for several hosted goal attempts.
+#[must_use]
+pub fn goal_world_with_slots(slots: Option<u32>) -> World {
     news_world_with(
         Tier { goals: true, wait: temper_engine_domain_forge_change::Wait::Landed, ..Tier::default() },
         false,
         &[],
+        slots,
     )
 }
 
@@ -161,13 +168,13 @@ pub fn findings_world() -> World {
 
 #[must_use]
 pub fn findings_world_with(tier: Tier) -> World {
-    news_world_with(tier, true, &[])
+    news_world_with(tier, true, &[], None)
 }
 
 /// A finding world in which gathered goals land each change directly on main.
 #[must_use]
 pub fn findings_world_for_milestones(tier: Tier) -> World {
-    news_world_with(tier, true, BASE_MILESTONE)
+    news_world_with(tier, true, BASE_MILESTONE, None)
 }
 
 // Keep milestone ancestry but judge the goal's changes on main.
@@ -198,9 +205,15 @@ contract = 'change'
     ),
 ];
 
-fn news_world_with(options: Tier, kinds: bool, goal_files: &'static [(&'static [u8], &'static [u8])]) -> World {
+fn news_world_with(
+    options: Tier,
+    kinds: bool,
+    goal_files: &'static [(&'static [u8], &'static [u8])],
+    slots: Option<u32>,
+) -> World {
     let mut limits = StoryLimits {
         kinds,
+        slots,
         message_bytes: Some(NEWS_MESSAGE_BYTES),
         message_result_bytes: Some(NEWS_RESULT_BYTES),
         message_inbox_bytes: Some(NEWS_INBOX_BYTES),

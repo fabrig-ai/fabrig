@@ -112,6 +112,12 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
   `ways.toml` and its `number` isn't the core's newest for the project,
   so a revision taken before this build gets its set at the first
   start.
+- **Under the stock** (`../forge/temper-dir-stock.md`, 3): where no
+  revision of the home's `.temper/` reads, the root gives the core no
+  set, the start's included, and the core keeps the set it holds, the
+  last good revision's, its words read and checked when given. Once a
+  revision is in force again, a good read whose `number` moved gives
+  its set as above; one whose `number` didn't finds it held.
 - **Judged before:** the read judged the same files before the revision
   took them (`../../protocol/temper-dir.md`, 8), so a revision's charter
   files always read. One that doesn't is the build's fault: the root
@@ -130,7 +136,8 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
   4), so it runs kind 3's reviewer whatever the project's
   `.temper/charters/` holds (`../../draft/ways.md`, 5.4).
 - **Why:** the floor is the owners' guard. A project's charters land
-  under the project's rules alone, the owners' sign-off off by default
+  under the guards in force, the base's (`../forge/guards.md`, 1), and
+  under the project's rules alone where its owners turn the sign-off off
   (`../forge/temper-dir.md`, 5), so a charter a change can edit must
   never shape the review that judges that change.
 - **A way's own gate** runs its recipe's charter, from the work's set

@@ -13,6 +13,9 @@ use skein_fake_forge_domain::{api as raw, commit_bytes, commit_count};
 use skein_forge::api::{self, Answer, Commit, Error, Op, Read, Write};
 use temper_engine_domain_forge_change as change;
 
+#[path = "../landing_checks.rs"]
+mod landing_checks;
+
 const TASK: u64 = 61;
 const FIRST: u64 = fixtures::CHANGE;
 const SECOND: u64 = 52;
@@ -348,9 +351,21 @@ impl Turn {
                                 });
                                 self.read(&read)
                             }
+                            ReadFault::SignOffTurnsOn
+                                if matches!(&read, Read::File { head, path, .. } if *head == self.head && path.as_ref() == b".temper")
+                                    && !self.d.temper_dir_sign_off_in_force(PROJECT) =>
+                            {
+                                check_temper_dir::take_landing_file(
+                                    &mut self.d,
+                                    [22; 32],
+                                    check_temper_dir::SIGN_OFF_ON,
+                                );
+                                self.read(&read)
+                            }
                             ReadFault::None
                             | ReadFault::File
                             | ReadFault::MoveTip
+                            | ReadFault::SignOffTurnsOn
                             | ReadFault::RemoveSettings { .. } => self.read(&read),
                         }
                     }
@@ -488,6 +503,7 @@ enum ReadFault {
     None,
     File,
     MoveTip,
+    SignOffTurnsOn,
     RemoveSettings { at: Commit },
 }
 
@@ -648,6 +664,44 @@ fn the_turn_requires_sign_off_without_judging_a_hooks_only_tree() {
     assert_eq!(judge(&members[0], &[]), Some(JudgeVerdict::Wait));
     assert_eq!(judge(&members[1], &[]), Some(JudgeVerdict::Met));
     assert_eq!(judge(&members[0], &[owner_at(turn.head)]), Some(JudgeVerdict::Met));
+}
+
+#[test]
+fn the_turn_rechecks_coverage_when_sign_off_turns_on_during_a_gather() {
+    const ENTRY: u64 = 91;
+    let mut turn = Turn::with_path(false, b".temper/hooks/deliver", false, &[]);
+    check_temper_dir::take_landing_file(&mut turn.d, [21; 32], check_temper_dir::SIGN_OFF_OFF);
+    let requests = turn.step(ENTRY, ReadFault::SignOffTurnsOn);
+    let facts = &evidence(&requests, ENTRY)[0].facts;
+    assert_eq!(
+        turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, facts.head.unwrap(), facts, (&[], None)),
+        Some(JudgeVerdict::Wait),
+    );
+    assert_eq!(turn.forge.branch_tip(MAIN), turn.base);
+}
+
+#[test]
+fn a_turn_releases_a_members_ask_when_the_home_turns_sign_off_off() {
+    const ENTRY: u64 = 91;
+    let mut turn = Turn::with_path(false, b".temper/hooks/deliver", false, &[]);
+    check_temper_dir::take_landing_file(&mut turn.d, [21; 32], check_temper_dir::SIGN_OFF_ON);
+    let ask = OwnerAsk { task: 71, revision: 1, head: turn.head, since: Wall::from_nanos(1) };
+    turn.event(Event::OwnerAskLinked { change: FIRST, ask });
+    assert_eq!(turn.d.change(FIRST).unwrap().owner_ask, Some(ask));
+    check_temper_dir::take_landing_file(&mut turn.d, [22; 32], check_temper_dir::SIGN_OFF_OFF);
+    let requests = turn.step(ENTRY, ReadFault::None);
+    assert!(requests.contains(&Request::WithdrawOwnerAsk {
+        change: FIRST,
+        task: ask.task,
+        reason: b"the sign-off in force no longer covers its change",
+    }));
+    assert!(turn.d.change(FIRST).unwrap().owner_ask.is_none());
+    let facts = &evidence(&requests, ENTRY)[0].facts;
+    assert_eq!(
+        turn.d.judge_landing(PROJECT, LANDING_REQUIREMENT, 0, TASK, facts.head.unwrap(), facts, (&[], None)),
+        Some(JudgeVerdict::Met),
+    );
+    turn.merge(ENTRY);
 }
 
 #[test]

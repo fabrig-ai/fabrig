@@ -221,6 +221,7 @@ fn a_delegates_question_marks_a_query_listing_its_parent() {
             operation: tasks::Message {
                 task: CHILD,
                 word: tasks::Word {
+                    forced: false,
                     number: QUESTION,
                     from: tasks::Party::Task(FIRST),
                     kind: tasks::MessageKind::Question,
@@ -263,6 +264,7 @@ fn generated_event(core: &Core, draw: u64, iteration: u64) -> CoreEvent {
                 message: FIRST_GENERATED.checked_add(iteration).unwrap(),
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,

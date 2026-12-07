@@ -60,7 +60,7 @@ approvals = [{{ role = {role}, people = {people}, freshness = 'clean' }}]
         change_method_with(world, ChangeOwner::Untracked, false, bound, &[(b".temper/ways.toml", ways.as_bytes())]);
     host_change_owner(&mut world);
     let requester = start_change_owner(&mut world, 92, b"Make the fix", tasks::TemplateBudget::AsAllowed { cap: None });
-    let change = super::questions::make_change(&mut world, &requester, 93, engine::ChangeQuestions::Up);
+    let change = super::questions::make_change(&mut world, &requester, 93);
     let producer = super::questions::next_producer(&mut world, change);
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
     (world, producer)

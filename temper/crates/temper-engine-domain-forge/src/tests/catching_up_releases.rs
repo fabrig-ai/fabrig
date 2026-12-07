@@ -606,6 +606,7 @@ fn landing_criteria_wait_until_rebuild_and_the_fresh_reads() {
         reviews_complete: true,
     };
     let row = LandingRow {
+        formed: None,
         read_hold: None,
         gate_hold: None,
         last_event: None,

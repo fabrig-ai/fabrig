@@ -24,6 +24,8 @@ pub enum SeeAnswer {
     Search { words: Box<[u8]> },
     /// `settings landing` (filled by `see-forge`).
     Landing(Box<SeeLanding>),
+    /// A project's rule and the revision that supplies it from `.temper/landing.toml`.
+    LandingRule { rule: Box<temper_engine_domain_forge::settings::Held>, commit: skein_forge::api::Commit },
     /// `settings gates OWNER/NAME` (filled by `see-forge`).
     Gates(Box<SeeGates>),
     /// `settings project-areas` (after the settings read is authorized).
@@ -38,6 +40,8 @@ pub enum SeeAnswer {
 pub enum SeeNotRead {
     /// Answered unknown: "nothing you may read in this project is there."
     Unknown,
+    /// The project has a landing file but does not hold the requested rule number.
+    NoSetting,
     /// The first read of a continuation answered unknown.
     PageGone,
     /// Answered busy: "temper is busy; read it again."
@@ -142,6 +146,8 @@ pub struct SeeLanding {
     pub after: Option<temper_engine_domain_forge::AfterLanding>,
     /// Each of the project's readable repositories, in the inventory's order.
     pub repositories: Box<[SeeRepository]>,
+    /// The commit of the home revision whose `[landing]` this start took, if any.
+    pub file_commit: Option<skein_forge::api::Commit>,
 }
 
 #[derive(PartialEq, Eq, Hash, Debug)]

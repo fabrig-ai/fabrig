@@ -37,6 +37,7 @@ pub(super) fn before_restart() -> World {
 
 pub(super) fn held_landing() -> top::LandingRow {
     top::LandingRow {
+        formed: None,
         read_hold: None,
         gate_hold: None,
         last_event: None,

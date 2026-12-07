@@ -40,7 +40,7 @@ pub(super) fn answered(
                 sent.called.json,
                 acts::me(runner, client),
                 &env.limits,
-                runner.parts.expect("host vocabulary").diagnostic_prefix(),
+                runner.parts.expect("host vocabulary"),
             )
         };
         finish(sent.called, printed, out);
@@ -51,7 +51,7 @@ pub(super) fn answered(
             sent.called.json,
             acts::me(runner, client),
             &env.limits,
-            runner.parts.expect("host vocabulary").diagnostic_prefix(),
+            runner.parts.expect("host vocabulary"),
         );
         printed.file = if let Outcome::Answered(Answered::Jig(c::Answer::Refused {
             refusal: c::Refusal::AccountMove { why: c::AccountMoveWhy::Cancelled },

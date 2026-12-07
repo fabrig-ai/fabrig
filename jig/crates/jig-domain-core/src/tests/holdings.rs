@@ -307,6 +307,7 @@ fn delegate(core: &Core) -> Delegate {
     let mut member = new_row(core, CHILD, tasks::Funder::Task(OWNER), None);
     member.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
@@ -443,6 +444,7 @@ fn procedure_batch(resources: &[u16]) -> (Core, Env<Limits>, u64, List<(u16, Tok
             step: step_number,
             code: 1,
             decision: ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(batch),
                 }]),

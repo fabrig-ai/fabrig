@@ -427,3 +427,20 @@ fn a_read_only_adoption_says_so() {
         assert_eq!(skein_lib::bytes::find(&printed.stdout, line).is_some(), role == w::Role::Owned);
     }
 }
+
+#[test]
+fn mcp_adoption_retry_keeps_options_and_fills_a_fresh_key() {
+    for (reason, retry) in [
+        (w::ForgeReason::HomeHeld, br#"act {"tool":"repository adopt","arguments":{"project":1,"forge":2,"owner":"o","name":"n","landing":"main","role":"fork","prefix":"old'/","no_home":true,"no_ci":true,"check":[3],"key":"KEY"}}"#.as_slice()),
+        (w::ForgeReason::PrefixOccupied, br#"act {"tool":"repository adopt","arguments":{"project":1,"forge":2,"owner":"o","name":"n","landing":"main","role":"fork","prefix":"UNUSED-PREFIX/","no_ci":true,"check":[3],"key":"KEY"}}"#.as_slice()),
+    ] {
+        let (mut root, call) = fixtures::adopt_root_with_style(
+            &["--forge", "2", "--role", "fork", "--no-ci", "--check", "3", "--prefix", "old'/"],
+            crate::root::CallStyle::Mcp,
+        );
+        root.adoption_answer(call, fixtures::forge_refused(reason));
+        let answer = root.answer(call).expect("refusal answered");
+        assert!(skein_lib::bytes::find(&answer.stderr, retry).is_some(), "{answer:?}");
+        super::jig::assert_printed_calls(&answer.stderr, 1);
+    }
+}

@@ -156,7 +156,11 @@ impl Words {
             let join = if thing.what == waits::THING_PULL { b" #".as_slice() } else { b" " };
             let wall;
             let digits;
-            let number = if waits::thing_is_wall(thing.what) {
+            let head;
+            let number = if let Some(prefix) = waits::thing_head(thing.what, thing.number) {
+                head = prefix;
+                head.as_slice()
+            } else if waits::thing_is_wall(thing.what) {
                 wall = times.say(self, TimeForm::Clock, Wall::from_nanos(thing.number));
                 wall.as_ref()
             } else {

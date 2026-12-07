@@ -20,7 +20,7 @@ pub(crate) enum Effect {
     Seen(crate::Seen),
     Fault(crate::Fault),
     Received(serde_json::Value),
-    McpStart { configuration: serde_json::Value, directory: String },
+    McpStart { configuration: serde_json::Value, directory: String, era: crate::Mcp },
     McpCall { id: String, tool: String, input: serde_json::Value },
     McpCancel,
     Bash(String),

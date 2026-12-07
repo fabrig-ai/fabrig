@@ -263,6 +263,7 @@ pub(crate) fn git_done(domain: &mut Domain, env: &Env<Limits>, owner: Token, don
         | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
+        | Done::CommitMessages { .. }
         | Done::Brings { .. }
         | Done::Merged
         | Done::Conflicted { .. }

@@ -1118,6 +1118,10 @@ pub(crate) fn conversation_lines(
     } else {
         None
     };
+    let handoff = match proposals {
+        Some(root) => handoff_project(root),
+        None => None,
+    };
     let mut started = super::chat_sheet::started(proposals);
     let mut day = None;
     // A chat started with no words opens on its first words line (3.5).
@@ -1191,6 +1195,7 @@ pub(crate) fn conversation_lines(
                     card_look,
                     requester: speakers.requester,
                     document: document_chat,
+                    handoff,
                 },
                 (&mut tasks, &mut shown),
                 bindings,
@@ -1689,6 +1694,12 @@ struct CardLook {
     focused: Option<u64>,
 }
 
+pub(crate) fn handoff_project(root: &Domain) -> Option<u32> {
+    let project = root.pages().chat()?.task(root.client())?.project;
+    temper_client_domain::pages::home::chat_repository(root, project)?;
+    Some(project)
+}
+
 struct Committed<'a> {
     key: Key,
     delegations: Option<(&'a Chat, &'a jig_client::Client)>,
@@ -1700,6 +1711,7 @@ struct Committed<'a> {
     projected: bool,
     requester: bool,
     document: Option<&'a Chat>,
+    handoff: Option<u32>,
     card_look: CardLook,
 }
 #[expect(clippy::too_many_arguments, reason = "the block walk shares its drawing state and run with the conversation")]
@@ -1828,7 +1840,9 @@ fn committed<'a>(
                             Some((chat, _)) => Some(chat),
                             None => None,
                         },
+                        if message.speaker == c::Speaker::Assistant { drawing.handoff } else { None },
                         words,
+                        bindings,
                     );
                     b.close();
                     b.close();

@@ -21,9 +21,6 @@ refuses hnd::finding_result_to_record
 refuses hnd::finding_signature_to_domain
 refuses hnd::follow_files_to_domain
 refuses hnd::forge_link_to_domain
-refuses hnd::landing_follows_to_domain
-refuses hnd::landing_follows_to_record
-refuses hnd::landing_state_to_domain
 refuses hnd::logged_landing_to_domain
 refuses hnd::logged_verdict_to_domain
 refuses hnd::pending_release_to_domain
@@ -42,7 +39,6 @@ refuses hnd::summary_to_domain
 refuses hnd::tier_posted_blame_to_domain
 refuses s::text_to_domain
 with context hnd::follow_files_to_domain
-with context hnd::landing_follows_to_domain
 with context hnd::logged_landing_to_domain
 with context hnd::pending_release_to_domain
 with context hnd::protection_to_domain
@@ -420,7 +416,11 @@ record LandingSearch = l::Search
 record LandingSearched = l::Searched { changes slice }
 record LandingRound = l::Round
 record LandingLastPrepare = l::LastPrepare { suffix slice, again via s::wall }
-record LandingState by hand
+enum SettingsReportFormat = p::Format
+record SettingsGateReport = l::GateReport
+record SettingsGate = l::Gate { ignored slice }
+record ChecksRevision = d::ChecksRevision
+record FormedGate = d::FormedGate
 record LandingAskSlot stands for ask
 enum LandingOperation = d::Operation
 record LandingRun = d::LandingRun
@@ -434,10 +434,8 @@ record ReceiptName stands for name
 enum ReceiptCheck = d::Check { gate tuple, tier tuple }
 record ReceiptKey = d::ReceiptKey { check_name = check }
 record LandingFlakeRerun = d::FlakeRerun { findings slice, pending slice }
-record ChecksRevision = d::ChecksRevision
 record LandingFollow = d::LandingFollow { start via s::time, since via s::time, wall via s::wall, reruns slice }
 record LandingFollows by hand
-record LandingRow = d::LandingRow { last_event via s::wall, turn_since via s::wall, asks = previous_asks slice, entries slice, flake_reruns slice, follows, step_since via s::wall }
 record ReceiptRun = d::ReceiptRun
 record FailedTests
 enum Failures by hand
@@ -513,9 +511,6 @@ enum SettingsFlakes = d::settings::Flakes { rerun tuple }
 enum SettingsCombine = l::Combine
 record RepairSettings = d::settings::RepairSettings
 record ProjectLanding = d::settings::ProjectLanding
-enum SettingsReportFormat = p::Format
-record SettingsGateReport = l::GateReport
-record SettingsGate = l::Gate { ignored slice }
 record SettingsBranch stands for name
 enum SettingsFollows = d::Follows { branch tuple }
 record SettingsTier by hand
@@ -587,6 +582,8 @@ enum ClosingForm = o::relay::Form { answer { number = question } }
 record ClosingMessage = o::relay::Message
 record ClosingRelay = o::relay::Relay { replies slice, waiting slice }
 enum ClosingReportCheck = o::ReportCheck
+enum ClosingAcceptanceStands = o::AcceptanceStands
+record ClosingAcceptance = o::Acceptance { set slice, left slice }
 record Closer by hand
 record LandedDraft by hand
 record FollowCommit = d::FollowCommit
@@ -674,7 +671,9 @@ record WayPathRule = d::change_way::WayPathRule { patterns slice, gates slice }
 record ChangeShare = d::change_way::ChangeShare { with slice }
 record ChangeWay = d::change_way::ChangeWay { gates slice, rules slice }
 record HandedDocuments = d::HandedDocuments
-record ChangeCold = d::ChangeCold { prepared_source = source, way_policy boxed, source = opened_source }
+record ClaimTest = d::findings::ClaimTest
+record ChangeClaim = d::ChangeClaim
+record ChangeCold = d::ChangeCold { prepared_source = source, way_policy boxed, source = opened_source, claims slice, reverts slice }
 record Regate = d::Regate
 record CloseRefused = c::CloseRefused
 enum CloseOutdated = c::CloseOutdated
@@ -740,6 +739,19 @@ record SettingRow by hand
 enum FindingKind = d::FindingKind
 enum Severity = d::Severity
 enum FindingState = d::FindingState
+enum FindingProof = d::findings::FindingProof
+record FindingProofChoice = d::findings::ProofChoice
+record ClaimIntegration = d::findings::ClaimIntegration { at via s::wall }
+record MissedSource = d::findings::MissedSource
+record FindingClaim = d::findings::FindingClaim { commits slice, sources slice, missed slice }
+record FlakeRate = d::findings::FlakeRate
+record FlakeTrials = d::findings::FlakeTrials
+record FindingAsk = d::findings::FindingAsk { since via s::wall, due via s::wall }
+record ProvedRun = d::findings::ProvedRun
+record ProvedTrials = d::findings::ProvedTrials
+record ProvedPerson = d::findings::ProvedPerson
+enum ProofEvidence = d::findings::ProofEvidence { run tuple, trials tuple, person tuple }
+record FindingProved = d::findings::FindingProved { at via s::wall }
 enum Filer = d::Filer { task tuple, party tuple }
 enum BlameStrength = d::BlameStrength { none = Unblamed }
 record BlamedGoal = d::BlamedGoal

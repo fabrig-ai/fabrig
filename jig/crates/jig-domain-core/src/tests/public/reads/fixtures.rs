@@ -104,6 +104,7 @@ pub(super) fn make_in_decision(
         None => tasks::Party::Person(1),
     };
     let new = tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -209,6 +210,7 @@ pub(super) fn amend_in_decision(
             message,
             stop_run: false,
             amendment: Box::new(tasks::Amendment {
+                wake_mark: None,
                 cadence: None,
                 name: None,
                 tracked: tracking,

@@ -1463,7 +1463,7 @@ fn work_refusals_order_offer_resolution_signers_and_admission() {
 }
 
 #[test]
-fn work_with_a_home_waits_for_its_first_good_read_and_not_an_old_home() {
+fn work_with_a_home_takes_stock_after_a_judged_fault_but_not_an_old_home() {
     let mut world = unadopted();
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", WAY_FILE, b"format = 99\n", 7).unwrap();
     world.adopt();
@@ -1476,9 +1476,9 @@ fn work_with_a_home_waits_for_its_first_good_read_and_not_an_old_home() {
     world.work_answers = Some(Vec::new());
     assert_eq!(invalid.number, 0);
     let call = call(Some(b"missing"));
-    assert_eq!(start(&mut world, 151, call.clone()), ApplicationAnswer::Work(WorkOutcome::Unread));
+    refused(start(&mut world, 151, call.clone()), "it offers land, change, goal, milestone");
     let read = ways(&mut world);
-    assert_eq!(read.state, WorkWaysState::Unread);
+    assert_eq!(read.state, WorkWaysState::Stock);
     assert_eq!(read.refused, invalid.refused.as_ref().map(|refused| refused.words.clone()));
 
     let old_home = forge_top::DotTemperRevision {
@@ -1493,6 +1493,7 @@ fn work_with_a_home_waits_for_its_first_good_read_and_not_an_old_home() {
         Box::new([Record::Forge { row: Box::new(forge_top::Stored::DotTemperRevision(old_home)) }]),
         Box::new([]),
     );
+    world.refuse_temper_reads(true);
     world.crash_restart(93);
     world.sign_in();
     assert_eq!(start(&mut world, 152, call), ApplicationAnswer::Work(WorkOutcome::Unread));
@@ -1582,7 +1583,7 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
         .seed(Box::new([Record::Forge { row: Box::new(forge_top::Stored::DotTemperRevision(kept)) }]), Box::new([]));
     world.crash_restart(94);
     world.sign_in();
-    refused(application(&mut world, 159, 159, move_work), "does not resolve: charter `missing` isn't offered");
+    refused(application(&mut world, 159, 159, move_work), "way `give` isn't offered");
     assert_eq!(test_access::core(world.root.test_engine()).work(task).unwrap().revision, new.number);
     world.close();
 }

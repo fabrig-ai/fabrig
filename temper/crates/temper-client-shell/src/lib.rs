@@ -155,7 +155,13 @@ fn run(command: Command<'_>, captured: &Capture) -> Result<u8, (u8, String)> {
         Command::FetchBox(arguments) => box_binary::fetch(arguments, captured),
         Command::Ctl(arguments) => {
             let arguments: Vec<_> = arguments.iter().map(|word| OsStr::from_bytes(word).to_owned()).collect();
-            Ok(temper_client_shell_cli::start::run(&arguments, &Clock::new()))
+            Ok(temper_client_shell_cli::start::run(
+                &arguments,
+                &captured.environment,
+                &captured.version,
+                &captured.commit,
+                &Clock::new(),
+            ))
         }
     }
 }

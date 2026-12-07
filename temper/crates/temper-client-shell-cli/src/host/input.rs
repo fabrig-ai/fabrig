@@ -5,7 +5,6 @@ use temper_client_tools::{
     jig::{
         self,
         call::{Source, Value, Values},
-        table::Kind,
     },
     table::TOOLS,
 };
@@ -77,11 +76,7 @@ impl OneShot {
                 } else if let Some((index, path)) = super::chat_files::next_attachment(call, self.attachments.len()) {
                     self.directory.load_attachment(index, path);
                 } else if let Some((index, path)) = text_file(call) {
-                    self.directory.load_text(
-                        index,
-                        path,
-                        matches!(call.tool, jig::rows::CHANGE_SETTINGS_AT | jig::rows::PROPOSE_SETTINGS_AT),
-                    );
+                    self.directory.load_text(index, path, false);
                 } else if self.class != Class::SignIn && call.values.contains(&Some(Values::One(Value::Stdin))) {
                     self.input = Some(Vec::new());
                     self.read_input();
@@ -145,32 +140,9 @@ impl OneShot {
             return;
         }
         match self.call.take().expect("input's call") {
-            Parsed::File { file, json } => match jig::json::call(TOOLS, &bytes, file, &self.root_env.limits.tools)
-                .and_then(|call| {
-                    temper_client_tools::table::check_application(&call)?;
-                    Ok(call)
-                }) {
-                Ok(call) => {
-                    if chat_files::paths(&call).is_some() || chat_files::destination(&call).is_some() {
-                        self.fail(b"chat file paths must come from command-line arguments, not --call");
-                        return;
-                    }
-                    if matches!(
-                        call.tool,
-                        temper_client_tools::table::CHARTER_COPY_AT | temper_client_tools::table::WAY_COPY_AT
-                    ) {
-                        let tool = TOOLS[usize::from(call.tool)].name;
-                        self.fail(&[tool, b" takes its destination from command-line arguments, not --call"].concat());
-                        return;
-                    }
-                    let specs = TOOLS[usize::from(call.tool)].forms[usize::from(call.form)];
-                    if specs.iter().zip(call.values.iter()).any(|(spec, value)| {
-                        spec.kind == Kind::File && matches!(value, Some(Values::One(Value::File(_) | Value::Stdin)))
-                    }) {
-                        self.fail(temper_client_tools::table::USAGE);
-                        return;
-                    }
-                    self.class = arguments::class(&call);
+            Parsed::File { file, json } => match arguments::decode_call(&bytes, file) {
+                Ok((call, class)) => {
+                    self.class = class;
                     if !super::settings_input::settings(&call) {
                         self.directory.start(self.class);
                     }
@@ -178,11 +150,8 @@ impl OneShot {
                     self.prepare_start();
                 }
                 Err(why) => {
-                    let mut measured = skein_lib::Writer::new(1024);
-                    temper_client_tools::table::refusal(why, &[], &mut measured).expect("refusal");
-                    let mut exact = skein_lib::Writer::new(measured.written());
-                    temper_client_tools::table::refusal(why, &[], &mut exact).expect("refusal");
-                    self.fail_with_status(&exact.finish(), arguments::usage_status(why));
+                    self.output.push(true, why.stderr);
+                    self.finish(why.status, false);
                 }
             },
             Parsed::Call { call, json } if arguments::key_file(&call).is_some() => {
@@ -236,7 +205,7 @@ impl OneShot {
                 let specs = TOOLS[usize::from(call.tool)].forms[usize::from(call.form)];
                 for (index, (spec, slot)) in specs.iter().zip(call.values.iter_mut()).enumerate() {
                     if file == Some(index) || (file.is_none() && *slot == Some(Values::One(Value::Stdin))) {
-                        let text = if spec.kind == Kind::File && spec.name != b"body" {
+                        let text = if spec.kind.is_content() && spec.name != b"body" {
                             bytes.strip_suffix(b"\n").unwrap_or(&bytes)
                         } else {
                             &bytes
@@ -333,12 +302,11 @@ fn text_file_index(call: &jig::call::Call) -> Option<usize> {
     Some(usize::from(index))
 }
 fn text_file(call: &jig::call::Call) -> Option<(u8, &[u8])> {
-    let name = TOOLS[usize::from(call.tool)].name;
-    if name != b"task amend" && name != b"settings apply" && name != b"settings propose" && name != b"finding file" {
-        return None;
-    }
-    for (index, slot) in call.values.iter().enumerate() {
-        if let Some(Values::One(Value::File(path))) = slot {
+    let specs = TOOLS[usize::from(call.tool)].forms[usize::from(call.form)];
+    for (index, (spec, slot)) in specs.iter().zip(&call.values).enumerate() {
+        if spec.kind.is_content()
+            && let Some(Values::One(Value::File(path))) = slot
+        {
             return Some((u8::try_from(index).expect("argument index"), path));
         }
     }

@@ -5,6 +5,7 @@ use skein_lib::Wall;
 
 fn refused_news(number: u64, words: &[u8]) -> crate::Word {
     crate::Word {
+        forced: false,
         number,
         from: Party::Task(1),
         kind: MessageKind::News { subscription: 10, class: crate::NewsClass::Wakes },

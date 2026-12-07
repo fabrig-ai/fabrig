@@ -623,12 +623,12 @@ fn model_rows(held: &c::MeProject, provider: Option<u32>, out: &mut Encoder, cut
     }
     out.array_end();
 }
-pub(super) fn text(value: Accounts<'_>, limits: &Limits, out: &mut Text) {
+pub(super) fn text(value: Accounts<'_>, limits: &Limits, parts: &dyn super::super::Parts, out: &mut Text) {
     let bytes = value.bytes(limits, false);
     if let Some((_, _, now)) = value.models {
-        super::account_lines::text(&bytes, now, out);
+        super::account_lines::text(&bytes, now, parts, out);
     } else {
-        super::account_text::text(&bytes, value.viewer, out);
+        super::account_text::text(&bytes, value.viewer, parts, out);
     }
     out.put(b"\ndigest: ");
     out.put(if value.models.is_some() { b"models" } else { b"accounts" });

@@ -1,5 +1,6 @@
-//! Taking a repository's CI file at the start (temper/docs/design/domain/landing-settings.md, 1.4).
+//! Taking CI and landing files at the start (temper/docs/design/domain/landing-settings.md, 1.4–1.5).
 #![expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "ordinary forge world setup and assertions")]
+mod project_file;
 use super::ci_checks::{GATE_A, GATE_B};
 use super::repository_revision::{MAIN, adopted_row};
 use super::temper_revision::{PROJECT, World, file};
@@ -48,12 +49,16 @@ pub(crate) fn stored_gates(tiers: Box<[Tier]>) -> Stored {
 }
 
 pub(crate) fn revision(file: Option<&[u8]>) -> Stored {
+    revision_at(file, CHECKS)
+}
+
+pub(super) fn revision_at(file: Option<&[u8]>, checks: ChecksRevision) -> Stored {
     Stored::RepositoryRevision(RepositoryRevision {
         repository: REPO,
         project: PROJECT,
-        number: STAMP,
-        commit: Some(TIP),
-        observed: STAMP,
+        number: checks.number,
+        commit: Some(checks.commit),
+        observed: checks.number,
         files: match file {
             Some(bytes) => Box::new([DotTemperFile { path: CI_TOML.into(), bytes: bytes.into() }]),
             None => Box::new([]),
@@ -63,7 +68,17 @@ pub(crate) fn revision(file: Option<&[u8]>) -> Stored {
 }
 
 pub(super) fn restore_ci(d: &mut Domain, file: &[u8], landing: ProjectLanding, tiers: Box<[Tier]>) {
-    for record in [setting(4, Value::Landing(landing)), stored_gates(tiers), revision(Some(file))] {
+    restore_ci_at(d, file, landing, tiers, CHECKS);
+}
+
+pub(super) fn restore_ci_at(
+    d: &mut Domain,
+    file: &[u8],
+    landing: ProjectLanding,
+    tiers: Box<[Tier]>,
+    checks: ChecksRevision,
+) {
+    for record in [setting(4, Value::Landing(landing)), stored_gates(tiers), revision_at(Some(file), checks)] {
         outputs(d, Event::Restore { record });
     }
 }
@@ -134,16 +149,28 @@ fn a_file_past_the_start_bound_warns_once_and_falls_back() {
     let out = start(&mut d, &env().with(ONE_GATE));
     assert_eq!(gates(&d), [STOCK]);
     assert_eq!(d.checks_revision(REPO), None);
-    let warnings: Vec<_> = out
-        .iter()
+    let fault = b".temper/ci.toml:5: gates: passes forge.gates";
+    let line = [b"org/repo: .temper/ci.toml at abababababab is not taken at this start: ".as_slice(), fault].concat();
+    assert_eq!(warnings(&out), [line.as_slice()]);
+    assert_eq!(
+        d.checks_not_taken(REPO),
+        Some(&DotTemperRefusal { commit: Some(TIP), observed: STAMP, words: fault.as_slice().into() })
+    );
+
+    let mut next = stored_config(&LIMITS, adopted(), Some(revision(Some(body.as_bytes()))));
+    start(&mut next, &env());
+    assert_eq!(next.checks_revision(REPO), Some(CHECKS));
+    assert!(next.checks_not_taken(REPO).is_none());
+}
+
+fn warnings(out: &[Request]) -> Vec<&[u8]> {
+    out.iter()
         .filter_map(|request| if let Request::StartupWarning { line } = request { Some(line.as_ref()) } else { None })
-        .collect();
-    let line = b"org/repo: .temper/ci.toml at abababababab is not taken at this start: .temper/ci.toml:5: gates: passes forge.gates";
-    assert_eq!(warnings, [line.as_slice()]);
+        .collect()
 }
 
 #[test]
-fn a_saved_read_waits_for_the_next_start() {
+fn a_saved_read_takes_the_repository_checks_at_once() {
     let mut w = World::with_branch(
         19,
         vec![file(CI_TOML, GATE_A.as_bytes()), file(b".forgejo/workflows/alpha.yml", b"on: workflow_dispatch\n")],
@@ -155,12 +182,7 @@ fn a_saved_read_waits_for_the_next_start() {
     w.settle();
     let saved = w.saved_repositories.last().expect("read saved").clone();
     assert_eq!(saved.ci(), Some(GATE_A.as_bytes()));
-    assert_eq!(gates(&w.d), [STOCK]);
-    assert_eq!(w.d.checks_revision(REPO), None);
     let expected = ChecksRevision { number: saved.number, commit: saved.commit.expect("a last good commit") };
-    let mut rows = records();
-    rows.push(Stored::RepositoryRevision(saved));
-    w.restart_rows(&rows);
     assert_eq!(gates(&w.d), [ALPHA]);
     assert_eq!(w.d.checks_revision(REPO), Some(expected));
 }

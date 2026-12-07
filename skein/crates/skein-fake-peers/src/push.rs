@@ -159,6 +159,7 @@ impl Peer {
             | io::Event::Connected { .. }
             | io::Event::Spawned { .. }
             | io::Event::Exited { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Resized
             | io::Event::Window { .. }

@@ -2,8 +2,9 @@ project-gates 1, revision 5
 {"repositories":[{"forge":1,"repository":7,"gates":[{"name":"gate","workflow":"gate.yml","blocking":true,"report":{"artifact":"report","format":"lines","fuzzy":"slow::","matched":"slow","rest":"quick"}}],"tiers":[{"name":"slow","workflow":"slow.yml","artifact":"report","format":"junit","branch":"goal"}]}]}
 repository team/taken: gates and tiers from .temper/ci.toml at abcdabcdabcd, revision 7; its entry here is ignored
 repository team/waiting: gates and tiers from its settings
-  .temper/ci.toml at dcbaabcdabcd, revision 8, waits for the next start
+  .temper/ci.toml at dcbaabcdabcd, revision 8, isn't taken: it doesn't read under this start's limits
 repository team/removed: gates and tiers from .temper/ci.toml at abcdabcdabcd, revision 7; its entry here is ignored
-  its file was removed at dcbaabcdabcd, revision 8; its settings take over at the next start
   a read at deadbeefabcd was refused: tier needs a workflow
+repository team/not-taken: gates and tiers from its settings
+  .temper/ci.toml at beefdeadabcd isn't taken at this start: too many tiers
 changed at revision 5, 4 bytes

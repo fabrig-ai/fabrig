@@ -426,6 +426,7 @@ fn watch_step(domain: &mut Domain, out: &mut Queue<Out>, task: u64, offered: Opt
 fn delegation(batch: Option<Box<[procedures::Delegate]>>) -> procedures::ProcedureStep {
     match batch {
         Some(batch) => procedures::ProcedureStep {
+            card: None,
             ops: Box::new([ops::Op::Create { batch: ops::Batch::Tasks(batch) }]),
             ..procedures::ProcedureStep::new(procedures::StepEnd::Wait)
         },

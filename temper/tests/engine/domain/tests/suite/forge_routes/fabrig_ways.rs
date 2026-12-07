@@ -29,6 +29,13 @@ fn fabrigs_home_ways_start_work_and_offer_chat_exits() {
     let root = skein_scratch::paths::workspace();
     let home = HOME_PATHS.map(|path| {
         let bytes = std::fs::read(root.join(path)).unwrap_or_else(|why| panic!("read {path}: {why}"));
+        if path.starts_with(".temper/charters/") {
+            // temper/docs/design/draft/waits-and-proofs.md, 11.
+            let words = String::from_utf8_lossy(&bytes).to_ascii_lowercase();
+            for retired in ["subscri", "timer"] {
+                assert!(!words.contains(retired), "{path} still names {retired}");
+            }
+        }
         (path.as_bytes(), bytes)
     });
     let files = home.each_ref().map(|(path, bytes)| (*path, bytes.as_slice()));

@@ -131,9 +131,12 @@ pub(crate) const LIMITS: Limits = Limits {
     changes: 8,
     issues: 8,
     resources_per_task: 4,
+    hook_timeout_max_ms: Limits::STOCK_HOOK_TIMEOUT_MAX_MS,
+    live_copies_per_person: crate::settings::LIVE_COPIES_PER_PERSON_DEFAULT,
     paths_per_subscription: 4,
     // forge/host/owner/repository/branch/temper/root/marker-task.
     authority_segments: 8,
+    authority_segment_bytes: 64,
     name_bytes: 128,
     output: 80,
     facts: 16,
@@ -144,6 +147,7 @@ pub(crate) const LIMITS: Limits = Limits {
     collaborators: 8,
     landings: 8,
     landing_members: 2,
+    rerun_processes: 4,
     landings_kept: 16,
     landings_pending: 64,
     changes_rows: 32,
@@ -267,6 +271,7 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
     let mut row = fixtures::opening_row();
     row.pull = Some(1);
+    row.change.way = temper_engine_domain_forge_change::Way::Turn;
     row.pending = None;
     row.effect = temper_engine_domain_forge_change::EffectResult::None;
     outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
@@ -292,6 +297,7 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
         &mut d,
         Event::Landing {
             row: LandingRow {
+                formed: None,
                 read_hold: None,
                 gate_hold: None,
                 last_event: None,
@@ -790,6 +796,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
+        | Request::RecheckAcceptance { .. }
+        | Request::AskFinding { .. }
         | Request::SettleFindingHolding { .. }
         | Request::HoldingBackstop { .. }
         | Request::FailRepair { .. }
@@ -921,6 +929,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
+        | Request::RecheckAcceptance { .. }
+        | Request::AskFinding { .. }
         | Request::SettleFindingHolding { .. }
         | Request::HoldingBackstop { .. }
         | Request::FailRepair { .. }
@@ -1045,6 +1055,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
+        | Request::RecheckAcceptance { .. }
+        | Request::AskFinding { .. }
         | Request::SettleFindingHolding { .. }
         | Request::HoldingBackstop { .. }
         | Request::FailRepair { .. }

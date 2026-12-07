@@ -126,6 +126,7 @@ impl<'b, B: Backend> Run<'b, B> {
             | Op::MakeDirectory { .. }
             | Op::List { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }
@@ -356,6 +357,7 @@ impl<'b, B: Backend> Run<'b, B> {
                     | Done::Bound(_)
                     | Done::Stat(_)
                     | Done::Exit(_)
+                    | Done::ChildUsage(_)
                     | Done::Usage(_)
                     | Done::Signalled(_)
                     | Done::Window(_)
@@ -875,6 +877,7 @@ impl Summary {
                 pipes: spawn.pipes.len(),
             },
             Op::Wait { pidfd, reap } => Summary::Wait { pidfd: *pidfd, reap: *reap },
+            Op::ReapWithUsage { pidfd } => Summary::Wait { pidfd: *pidfd, reap: true },
             Op::Signal { pidfd, signal, to, .. } => Summary::Signal { pidfd: *pidfd, signal: *signal, to: *to },
             Op::ReadSignal { fd } => Summary::ReadSignal { fd: *fd },
             Op::PipeRead { fd, buf } => Summary::PipeRead { fd: *fd, len: buf.len() },
@@ -929,6 +932,7 @@ fn boxes_of(op: &Op) -> Vec<&[u8]> {
         | Op::Lock { .. }
         | Op::Stat { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -964,6 +968,7 @@ fn entries_of(op: &Op) -> Option<&[Entry]> {
         | Op::MakeDirectory { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -989,6 +994,7 @@ fn handed_back<P>(flight: &Flight<P>, complete: &Complete) {
             | Done::Stat(_)
             | Done::Spawned { .. }
             | Done::Exit(_)
+            | Done::ChildUsage(_)
             | Done::Usage(_)
             | Done::Signalled(_)
             | Done::Window(_),

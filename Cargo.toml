@@ -42,6 +42,7 @@ members = [
     "skein/crates/skein-link",
     "skein/crates/skein-llm",
     "skein/crates/skein-llm-connection",
+    "skein/crates/skein-mcp",
     "skein/crates/skein-oauth",
     "skein/crates/skein-oauth-codec",
     "skein/crates/skein-oauth-accounts",
@@ -112,6 +113,7 @@ members = [
     "skein/tests/link",
     "skein/tests/llm",
     "skein/tests/llm-connection",
+    "skein/tests/mcp",
     "skein/tests/oauth",
     "skein/tests/oauth-issuer",
     "skein/tests/oauth-accounts",
@@ -382,6 +384,7 @@ members = [
     "temper/crates/temper-client-domain-pages",
     "temper/crates/temper-client-tools",
     "temper/crates/temper-client-tools-attention",
+    "temper/crates/temper-client-tools-forge",
     "temper/crates/temper-client-tools-history",
     "temper/crates/temper-client-tools-jig",
     "temper/crates/temper-service",
@@ -549,6 +552,7 @@ skein-http = { path = "skein/crates/skein-http" }
 skein-json = { path = "skein/crates/skein-json" }
 skein-llm = { path = "skein/crates/skein-llm" }
 skein-llm-connection = { path = "skein/crates/skein-llm-connection" }
+skein-mcp = { path = "skein/crates/skein-mcp" }
 skein-oauth = { path = "skein/crates/skein-oauth" }
 skein-oauth-codec = { path = "skein/crates/skein-oauth-codec" }
 skein-oauth-issuer = { path = "skein/crates/skein-oauth-issuer" }
@@ -833,6 +837,7 @@ temper-qa-tool = { path = "temper/crates/temper-qa-tool" }
 temper-stage-one-tool = { path = "temper/crates/temper-stage-one-tool" }
 temper-client-tools = { path = "temper/crates/temper-client-tools" }
 temper-client-tools-attention = { path = "temper/crates/temper-client-tools-attention" }
+temper-client-tools-forge = { path = "temper/crates/temper-client-tools-forge" }
 temper-client-tools-history = { path = "temper/crates/temper-client-tools-history" }
 temper-client-tools-jig = { path = "temper/crates/temper-client-tools-jig" }
 temper-box-shell = { path = "temper/crates/temper-box-shell" }

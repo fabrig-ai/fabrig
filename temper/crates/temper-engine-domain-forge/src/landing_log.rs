@@ -1,7 +1,7 @@
 //! Pending landings and retained verdicts (temper/docs/design/domain/after-landing-storage.md, 1).
 use crate::{
-    Domain, Follows, Key, LandingLog, LoggedChange, LoggedLanding, LoggedTier, LoggedVerdict, RecentLanding,
-    RecentMain, Request, Stored,
+    ChecksRevision, Domain, Follows, Key, LandingLog, LoggedChange, LoggedLanding, LoggedTier, LoggedVerdict,
+    RecentLanding, RecentMain, Request, Stored,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
@@ -46,13 +46,28 @@ pub(crate) fn observe_goal_branch(d: &mut Domain, task: u64, branch: &[u8], at: 
     out.push(Request::Save { read_afresh: None, release: None, record: Stored::ChangeHot(Box::new(hot)) });
 }
 
-/// Log `task`'s landing at `commit`, in the decision that saw it.
+/// Log a change observed landing outside its train's record step.
 pub(crate) fn landed(
     d: &mut Domain,
     now: Wall,
     commit: Commit,
     task: u64,
     signed: Box<[crate::SignOff]>,
+    out: &mut Queue<Request>,
+) {
+    let Some(change) = d.changes.get(&task) else { return };
+    let checks = d.checks_revision(change.repository);
+    landed_with_checks(d, now, commit, task, signed, checks, out);
+}
+
+/// Log `task`'s landing at `commit`, in the decision that saw it.
+pub(crate) fn landed_with_checks(
+    d: &mut Domain,
+    now: Wall,
+    commit: Commit,
+    task: u64,
+    signed: Box<[crate::SignOff]>,
+    checks: Option<ChecksRevision>,
     out: &mut Queue<Request>,
 ) {
     let Some(change) = d.changes.get(&task) else { return };
@@ -110,14 +125,7 @@ pub(crate) fn landed(
         let count = limits.landings_kept.checked_add(limits.landings_pending).expect("checked landing count");
         let mut landings = List::from_boxed(core::mem::replace(&mut row.landings, Box::new([])));
         landings.raise(count.checked_add(1).expect("one new landing"));
-        let landing = LoggedLanding {
-            commit,
-            branch,
-            at: now,
-            changes: Box::new([logged]),
-            tiers,
-            checks: d.checks_revision(repository),
-        };
+        let landing = LoggedLanding { commit, branch, at: now, changes: Box::new([logged]), tiers, checks };
         landings.push(landing).expect("ring room");
         row.landings = landings.into_boxed();
         retain(&mut row, limits);
@@ -144,7 +152,7 @@ pub fn logged_change(change: &crate::ChangeRow, signed: Box<[crate::SignOff]>) -
     LoggedChange {
         work: change.work.clone(),
         task: change.task,
-        fixes: fixes(&change.body),
+        fixes: fixes(&change.claims),
         pull: change.pull,
         title: crate::text::fit(&change.title, LOGGED_TITLE_BYTES, b"..."),
         signed,
@@ -247,30 +255,12 @@ fn goal_landed_on_main(d: &Domain, project: u32, goal: u64, repository: Reposito
     false
 }
 
-/// Keep the first eight distinct exact body lines, sorted by finding number (red-findings.md, 6).
-fn fixes(body: &[u8]) -> Box<[u32]> {
+fn fixes(claims: &[crate::ChangeClaim]) -> Box<[u32]> {
     let mut fixes = List::with_capacity(8);
-    let mut rest = body;
-    for _byte in body {
-        if rest.is_empty() {
-            break;
-        }
-        let end = skein_lib::bytes::find(rest, b"\n").unwrap_or(rest.len());
-        let line = rest.get(..end).expect("line end within body");
-        rest = rest.get(end..).expect("remaining body").strip_prefix(b"\n").unwrap_or(b"");
-        let line = line.strip_suffix(b"\r").unwrap_or(line);
-        let Some(number) = line.strip_prefix(b"Fixes-finding: ") else { continue };
-        let Some(number) = skein_lib::bytes::decimal(number) else { continue };
-        if let Ok(value) = u32::try_from(number)
-            && !fixes.as_slice().contains(&value)
-            && fixes.room() > 0
-        {
-            fixes.push(value).expect("finding room checked");
-        }
+    for claim in claims {
+        fixes.push(claim.finding).expect("a row holds at most eight claims");
     }
-    let mut fixes = fixes.into_boxed();
-    fixes.sort_unstable();
-    fixes
+    fixes.into_boxed()
 }
 
 pub(crate) fn erased(d: &mut Domain, repository: Repository, out: &mut Queue<Request>) {

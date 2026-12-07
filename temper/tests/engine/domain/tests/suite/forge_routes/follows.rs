@@ -97,7 +97,7 @@ fn ordinary_changes_still_start_early_without_a_follow_parameter() {
 #[test]
 fn a_model_cannot_delegate_a_follow_change_for_an_absent_follow_queue() {
     let (mut world, requester) = questions::plan_world(None);
-    let first = questions::make_change(&mut world, &requester, 109, engine::ChangeQuestions::None);
+    let first = questions::make_change(&mut world, &requester, 109);
     next_producer(&mut world, first);
     assert_eq!(make(&mut world, &requester, first), None);
     let error = &world.call_errors.last().expect("follow refused").text;

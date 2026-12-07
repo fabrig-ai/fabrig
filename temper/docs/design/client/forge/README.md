@@ -81,6 +81,7 @@ and links to the forge for code. What is still open is listed in
   - `records.md`: the family and work's read models.
   - `records-requests.md`: requests, outcomes and refusals.
   - `records-deployment.md`: deployment reads and the forges' subject.
+  - `records-stock.md`: the fields that say a project runs by the stock.
   - `deployment.md`: the Forges page and each forge's row.
   - `deployment-connect.md`: choosing, connecting and setting up a forge.
 

@@ -172,6 +172,7 @@ fn invalid(problem: Problem) -> Box<[u8]> {
             (b"host call member belongs in each change, not beside changes", Some(member))
         }
         Problem::BesideStart(member) => (b"host call member belongs in each start, not beside batch", Some(member)),
+        Problem::QuestionRoute => (b"questions always go up; host call member refused", Some(b"questions")),
         Problem::UnknownTool => (b"unknown tool", None),
         Problem::Unasked(_) => (b"host call answer of an unasked kind", None),
     };

@@ -109,8 +109,9 @@
   place of the composer's: one request, the same template, model and
   refusal, its refusal under the composer, the composer's own words left
   as they were. The chat names no repository.
-  On How work runs, Change prefills this composer with the way's name
-  and a request, leaving the send to the person (`settings-workflow.md`, 1).
+  How work runs writes no words here: its "Describe a way", "Change" and
+  "+ A rule" open a new chat in the project's own copy
+  (`settings-workflow.md`, 1).
 - **temper's own way,** the stock page `how-temper-builds-temper`
   (`../../protocol/documentation.md`, 2.2), has no way in from this page
   (the look request `ask-temper-ways`, the user, 2026-11-08): the client
@@ -130,6 +131,35 @@
   starters; the composer of this layout, its text area "Message" as a
   chat's, and none on an ended chat; the rail's "Ask temper" and the tab
   bar's "Ask" are current. Its address stays `/chats/<task>`. A chat in its own copy has the ordinary chat page.
+- **The hand-off** (`../../draft/project-as-code.md`, 8;
+  `../../draft/one-door.md`, 3.4): a change to a project's `.temper/` is a
+  chat's, in the project's own copy, which writes it and offers it to
+  land; Ask temper proposes none, and writes the words that chat would
+  take. The client makes the move on the person's yes; no agent has a
+  tool for it, and nothing is sent until the person sends it.
+  - *The block:* in a turn's text or a chat's document, a fenced block at
+    the top level, its info string `chat`, its lines the words, not empty
+    and at most 4,096 bytes, split from the text as a `view` block is
+    (`chat/conversation.md`, 3, *The block*); one indented, inside another
+    block, empty or longer stays code. Any chat's text may hold one, drawn
+    the same; Ask temper's instructions alone teach it
+    (`../../domain/agent/ask-temper.md`, *Its instructions*).
+  - *On the web:* its words as a quote, then the link "Start a chat with
+    these words", which opens `NewChat` in the chat's project with them
+    held and written into its composer, nothing sent, as How work runs'
+    "Describe a way" holds its own (`settings-workflow.md`, 1, *Your
+    own*). Where the project has no home repository as `NewChat` reads
+    it, or none read yet, the words alone, with no link.
+  - *In the terminal:* its words print quoted, in the conversation. On a
+    chat's last committed agent text holding one, with no words of the
+    person's after it and the chat not working, a list stands under the
+    box as a reply's choices do (`../tui/pages/design-session.md`, 1, *A
+    reply's choices*): "1. Start a chat with these words", the text's
+    last block's, then "2. Tell it something else". Taking the first opens
+    a new chat as `/new` does, its box holding the words, unsent; the
+    second, Esc or typed words set it aside for that reply. A held
+    question of the chat's, or a reply's choices, stands in its place,
+    and with no home repository it stands not at all.
 
 ## 2. Open questions
 

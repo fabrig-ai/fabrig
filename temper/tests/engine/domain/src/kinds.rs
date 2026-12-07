@@ -111,6 +111,105 @@ pub fn change(sign_in: u64, against: u32, key: u8, items: Box<[s::Item]>) -> eng
     })
 }
 
+/// A forge world plays the service: take the committed figures before changing its environment.
+pub fn commit_limits(world: &mut crate::forge_routes::World, key: u8, values: &[s::Override]) {
+    use crate::forge_routes::Until;
+    let revision = world.root.settings_revision();
+    let item = item(22, 0, 1, &settings::Value::Limits(values.into()));
+    assert!(world.limit_settings.is_empty(), "no previous figures waiting to be taken");
+    world.send(change(world.signed_in.expect("signed-in owner"), revision, key, Box::new([item])));
+    assert!(world.limit_settings.is_empty(), "acceptance alone sends no raised figures");
+    world.until(Until::Ready);
+    let [engine::Request::LimitSettingsCommitted { revision: durable, jig, temper }] = world.limit_settings.as_slice()
+    else {
+        panic!("the raise must be accepted and durable: {:?}, {:?}", world.limit_settings, world.web_replies);
+    };
+    assert_eq!(*durable, revision + 1);
+    assert!(jig.is_empty());
+    assert_eq!(temper.as_ref(), values);
+    world.limit_settings.clear();
+}
+
+/// Seed the records of a party's first changes to application settings without today's judge.
+/// The cold root reads both owners' records from the store, not from its defaults.
+pub fn seed_application_changes(
+    world: &mut crate::forge_routes::World,
+    party: u64,
+    values: &[(u32, u32, settings::Value)],
+) -> u32 {
+    use jig_domain_core::{CoreKey, CoreRecord, Record as Core};
+    use temper_engine_domain_forge::{Key as ForgeKey, Stored};
+
+    let core = |record| Record::Core(Core::Core(CoreRecord::Settings(record)));
+    let forge = |key, value| Record::Forge {
+        row: Box::new(Stored::Setting(settings::SettingRow { key, edit: settings::Edit::Set(value) })),
+    };
+    world.drain_cut();
+    let against = revision(&world.store.rows);
+    let number = against + 1;
+    let mut records = Vec::new();
+    let mut applications = Vec::new();
+    for (kind, scope, value) in values {
+        let (kind, scope) = (*kind, *scope);
+        let setting = s::Setting::Application { kind, scope, number: 1 };
+        let size = temper_engine_smith::kinds::size(value);
+        let row_key = settings::SettingKey { kind, scope, number: 1, slot: settings::SettingSlot::Change };
+        assert!(!world.store.rows.contains_key(&Key::Forge(ForgeKey::Setting(row_key))));
+        records.push(forge(row_key, settings::SizedValue { size, value: value.clone() }));
+        let state = s::application::State {
+            follows: s::application::Follows::Changed { revision: number },
+            size,
+            charters: Box::new([]),
+        };
+        let replaced = if let Some(default) = world.root.forge().setting(kind, scope, 1) {
+            let replaced_key =
+                settings::SettingKey { slot: settings::SettingSlot::Replaced(u64::from(number)), ..row_key };
+            records.push(forge(replaced_key, default.clone()));
+            s::application::Replaced::Default
+        } else {
+            s::application::Replaced::NotOffered
+        };
+        records.push(core(s::Record::Application { setting, state }));
+        applications.push(s::application::RevisionRecorded {
+            kind,
+            scope,
+            number: 1,
+            edit: s::application::SizedEdit::Set { size },
+            replaced,
+        });
+    }
+    let held = Key::Core(jig_domain_core::Key::Core(CoreKey::Settings(s::Key::Held(against))));
+    let Record::Core(Core::Core(CoreRecord::Settings(s::Record::Revision { revision: previous, .. }))) =
+        &world.store.rows[&held]
+    else {
+        panic!("the store has a current revision");
+    };
+    records.push(core(s::Record::Revision { history: true, revision: previous.clone() }));
+    let extent = Key::Core(jig_domain_core::Key::Core(CoreKey::Settings(s::Key::Extent)));
+    let Record::Core(Core::Core(CoreRecord::Settings(s::Record::Extent { oldest, keys }))) = world.store.rows[&extent]
+    else {
+        panic!("the store has a settings extent");
+    };
+    records.push(core(s::Record::Extent { oldest: if oldest == 0 { against } else { oldest }, keys }));
+    records.push(core(s::Record::Revision {
+        history: false,
+        revision: s::Revision {
+            head: s::Head {
+                number,
+                against,
+                at: world.env.wall,
+                by: s::Decider::Party(party),
+                proposal: None,
+                moved: false,
+            },
+            items: Box::new([]),
+            applications: applications.into_boxed_slice(),
+        },
+    }));
+    world.store.seed(records.into_boxed_slice(), Box::new([held]));
+    number
+}
+
 #[must_use]
 pub fn proposal(sign_in: u64, against: u32, key: u8, items: Box<[s::Item]>) -> engine::Event {
     let kinds = decoded(&items);

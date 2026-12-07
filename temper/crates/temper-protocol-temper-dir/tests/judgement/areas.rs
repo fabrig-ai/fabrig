@@ -104,10 +104,15 @@ fn an_areas_only_tree_holds_method_and_keeps_the_file() {
     let files = reading.method_files();
     assert_eq!(files.as_ref(), [MethodFile { path: AREAS_TOML.into(), bytes: FIXTURE.into() }]);
     assert_eq!(
-        reading.judge(Home::Here, &deployment(), Some(&reading)),
-        Verdict { method: true, ci: false, faults: Box::default(), more: 0 }
+        reading.judge(Home::Here, &deployment(), &LANDING_BOUNDS, Some(&reading)),
+        Verdict { method: true, ci: false, faults: Box::default(), more: 0, warnings: Box::new([]) }
     );
-    let away = reading.judge(Home::Elsewhere { name: b"owner/home".as_slice().into() }, &deployment(), Some(&reading));
+    let away = reading.judge(
+        Home::Elsewhere { name: b"owner/home".as_slice().into() },
+        &deployment(),
+        &LANDING_BOUNDS,
+        Some(&reading),
+    );
     assert_eq!(
         away.faults.iter().map(shown).collect::<Vec<_>>(),
         [".temper/areas.toml: a project's areas live in its home repository, owner/home"]
@@ -125,7 +130,7 @@ fn area_faults_follow_entry_and_file_order_with_home_faults_last() {
     for (home, name) in
         [(Home::Elsewhere { name: b"owner/home".as_slice().into() }, "owner/home"), (Home::None, "and it has none")]
     {
-        let verdict = reading.judge(home, &deployment(), Some(&reading));
+        let verdict = reading.judge(home, &deployment(), &LANDING_BOUNDS, Some(&reading));
         assert_eq!(
             verdict.faults.iter().map(shown).collect::<Vec<_>>(),
             [
@@ -148,7 +153,7 @@ fn a_wrong_kind_areas_entry_is_method_but_is_not_read() {
         assert_eq!(paths, [ROOT]);
         assert_eq!(reading.method_present(), Some(true));
         assert!(reading.method_files().is_empty());
-        let verdict = reading.judge(Home::None, &deployment(), Some(&reading));
+        let verdict = reading.judge(Home::None, &deployment(), &LANDING_BOUNDS, Some(&reading));
         assert_eq!(
             verdict.faults.iter().map(shown).collect::<Vec<_>>(),
             [
@@ -164,7 +169,7 @@ fn the_areas_file_stops_at_its_byte_bound() {
     let comment = ci_comment(0);
     for (body, cut) in [(&comment, false), (&ci_comment(1), true)] {
         let (reading, _) = tree(&[At::File(PATH, body)]).read(FILE_BYTES.saturating_add(1));
-        let verdict = reading.judge(Home::Here, &deployment(), Some(&reading));
+        let verdict = reading.judge(Home::Here, &deployment(), &LANDING_BOUNDS, Some(&reading));
         assert_eq!(reading.method_file(AREAS_TOML).is_none(), cut);
         if cut {
             assert_eq!(verdict.faults.iter().map(shown).collect::<Vec<_>>(), [format!("{PATH}: {CUT}")]);

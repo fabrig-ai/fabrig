@@ -17,6 +17,7 @@ pub fn branch_name(branch: &[u8]) -> top::Name {
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 pub fn change_row() -> top::ChangeRow {
     top::ChangeRow {
+        landing_wait: None,
         work: None,
         settling: false,
         behind_wait: None,
@@ -40,6 +41,8 @@ pub fn change_row() -> top::ChangeRow {
         branch: Box::from(&b"temper/51"[..]),
         base: Box::from(&b"main"[..]),
         title: Box::from(&b"Small fix"[..]),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::from(&b"Fix the file"[..]),
         priority: 1,
         ci: None,

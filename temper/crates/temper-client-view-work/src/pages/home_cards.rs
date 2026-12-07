@@ -57,7 +57,7 @@ fn existing(
             b.open(Role::Paragraph);
             b.style(look::NEED_FROM);
             super::findings::group_from(b, root, group, w, times, across);
-            if root.pages().needs().later(need.object()) {
+            if root.pages().needs().need_later(*need) {
                 b.text(Run::Plain, &w.say(Word::NeedsLaterMeta, &[]));
             }
             b.close();
@@ -66,7 +66,9 @@ fn existing(
         }
         let question = match need {
             needs::Need::Card(card) => ask::question(&ask::read(card, w, budgets), w),
-            needs::Need::Approval(_) | needs::Need::Follow { .. } => Some(super::home::need_words(need, w, budgets).1),
+            needs::Need::Approval(_) | needs::Need::Follow { .. } | needs::Need::Stock(_) => {
+                Some(super::home::need_words(root, need, w, budgets).1)
+            }
         };
         if let Some(question) = question {
             ask::text(b, Role::Paragraph, &question, look::ASK_QUESTION);
@@ -107,6 +109,11 @@ fn existing(
                     follow_need::context(b, row, w);
                 }
             }
+            needs::Need::Stock(row) => {
+                if first {
+                    super::stock_need::context(b, root, row, w);
+                }
+            }
         }
         if first && let needs::Need::Approval(row) = need {
             for line in &super::approval::sentences(row, super::approval::viewer(root), w) {
@@ -115,7 +122,11 @@ fn existing(
         }
         b.open(Role::Slot);
         b.style(look::NEED_ACTS);
-        let detail = detail_address(root, across, findings::Need::Existing(*need));
+        let detail = if let needs::Need::Stock(_) = need {
+            None
+        } else {
+            detail_address(root, across, findings::Need::Existing(*need))
+        };
         existing_acts(b, root, *need, w, bindings, detail.as_ref(), group.is_some());
         b.close();
         if w.shell == Shell::Browser
@@ -189,6 +200,7 @@ fn existing_acts(
             tell(b, &need, w, bindings, false, detail, group);
         }
         needs::Need::Follow { row, .. } => follow_need::acts(b, row, w, bindings),
+        needs::Need::Stock(row) => super::stock_need::open(b, row, w, bindings),
     }
 }
 
@@ -240,7 +252,8 @@ fn tell(
     {
         super::needs::link(b, bindings, &label, address.clone(), style);
     } else {
-        let act = Act::Needs(needs::Act::Open { object: need.object() });
+        let Some(object) = need.object() else { return };
+        let act = Act::Needs(needs::Act::Open { object });
         if group {
             crate::bindings::link(b, &label, bindings.insert(act));
             b.style(style);
@@ -273,6 +286,10 @@ fn from(
         needs::Need::Follow { row, .. } => {
             (row.title.clone(), row.task, Some(row.project), follow_need::when(row, w, times))
         }
+        needs::Need::Stock(row) => {
+            super::stock_need::from(b, root, row, w, times);
+            return;
+        }
     };
     b.open(Role::Paragraph);
     b.style(look::NEED_FROM);
@@ -286,7 +303,7 @@ fn from(
     ask::from_title(b, need, &title, source, bindings, true);
     b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
     b.text(Run::Plain, &when);
-    if root.pages().needs().later(need.object()) {
+    if root.pages().needs().need_later(need) {
         b.text(Run::Plain, &w.say(Word::NeedsLaterMeta, &[]));
     }
     b.close();
@@ -401,13 +418,14 @@ fn more(
                     return;
                 }
                 let budgets = crate::shared::budgets(root);
-                let (_, short, _) = super::home::need_words(need, w, budgets);
+                let (_, short, _) = super::home::need_words(root, need, w, budgets);
                 b.text(Run::Plain, &short);
                 b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
                 let when = match need {
                     needs::Need::Card(card) => ask::need_when(card, w, times, budgets),
                     needs::Need::Approval(row) => super::approval::when(row, w, times),
                     needs::Need::Follow { row, .. } => follow_need::when(row, w, times),
+                    needs::Need::Stock(row) => super::stock_need::when(row, w, times),
                 };
                 b.text(Run::Plain, &when);
             }

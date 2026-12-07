@@ -282,6 +282,7 @@ fn deployment_root(world: &mut World, source: u64) -> u64 {
     let mut authority = source.authority.clone();
     authority.budget.spend = 100;
     let batch = Box::new([tasks::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -487,6 +488,7 @@ fn a_procedure_can_make_a_delegate_wait_on_another_readable_tree() {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(Box::new([dependent(&world, prerequisite)])),
                 }]),

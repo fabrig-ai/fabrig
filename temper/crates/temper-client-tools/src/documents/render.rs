@@ -1,5 +1,7 @@
 //! Text and JSON from whole immutable versions; the diff never goes back to the engine.
 use super::{Record, commit, w};
+use crate::jig::render::{Parts, ShellCall};
+use crate::root::call_style::{DIRECTORY_PREFIX, Suggestion};
 use crate::{
     jig::{self, render::Text},
     root::Limits,
@@ -25,11 +27,18 @@ enum Result<'a> {
     Change { from: &'a [u8; 32], to: &'a [u8; 32], files: List<Diff> },
 }
 
-pub(super) fn show(version: &w::DocumentsVersion, json: bool, limits: &Limits) -> jig::Printed {
-    print(&Result::Show(version), json, limits)
+pub(super) fn show(version: &w::DocumentsVersion, json: bool, limits: &Limits, parts: &dyn Parts) -> jig::Printed {
+    print(&Result::Show(version), json, limits, parts)
 }
 
-pub(super) fn versions(record: &[u8], task: u64, page: u32, json: bool, limits: &Limits) -> jig::Printed {
+pub(super) fn versions(
+    record: &[u8],
+    task: u64,
+    page: u32,
+    json: bool,
+    limits: &Limits,
+    parts: &dyn Parts,
+) -> jig::Printed {
     let mut reader = Reader::new(record);
     let Ok(answer) = w::DocumentsVersionsAnswer::decode(&w::CEILINGS, &mut reader) else {
         return jig::render::failure(b"malformed documents history", json, 1);
@@ -38,7 +47,9 @@ pub(super) fn versions(record: &[u8], task: u64, page: u32, json: bool, limits: 
         return jig::render::failure(b"malformed documents history", json, 1);
     }
     match answer.result {
-        w::DocumentsListed::Page(answer) => print(&Result::Versions { task, page, answer: &answer }, json, limits),
+        w::DocumentsListed::Page(answer) => {
+            print(&Result::Versions { task, page, answer: &answer }, json, limits, parts)
+        }
         w::DocumentsListed::Refused(why) => jig::render::failure(&why.words, json, 2),
     }
 }
@@ -48,9 +59,10 @@ pub(super) fn change(
     to: &w::DocumentsVersion,
     json: bool,
     limits: &Limits,
+    parts: &dyn Parts,
 ) -> jig::Printed {
     let files = difference(from, to);
-    print(&Result::Change { from: &from.commit, to: &to.commit, files }, json, limits)
+    print(&Result::Change { from: &from.commit, to: &to.commit, files }, json, limits, parts)
 }
 
 fn difference(from: &w::DocumentsVersion, to: &w::DocumentsVersion) -> List<Diff> {
@@ -92,7 +104,7 @@ fn difference(from: &w::DocumentsVersion, to: &w::DocumentsVersion) -> List<Diff
     }
 }
 
-fn print(value: &Result<'_>, structured: bool, limits: &Limits) -> jig::Printed {
+fn print(value: &Result<'_>, structured: bool, limits: &Limits, parts: &dyn Parts) -> jig::Printed {
     let bound = u32::try_from(limits.tools.result_bytes).expect("result bound");
     let stdout = if structured {
         let bounds = JsonLimits { depth: 8, length: bound };
@@ -104,18 +116,18 @@ fn print(value: &Result<'_>, structured: bool, limits: &Limits) -> jig::Printed 
         out.finish()
     } else {
         let mut measure = Text::measure();
-        text(value, &mut measure);
+        text(value, &mut measure, parts);
         if measure.structural() > skein_lib::usize_of(bound) {
             return jig::render::failure(b"documents result limit", false, 1);
         }
         let mut out = Text::writing_exact(measure);
-        text(value, &mut out);
+        text(value, &mut out, parts);
         out.finish()
     };
     jig::Printed { file: jig::FileEnd::Keep, status: 0, stdout, stderr: Box::default() }
 }
 
-fn text(value: &Result<'_>, out: &mut Text) {
+fn text(value: &Result<'_>, out: &mut Text, parts: &dyn Parts) {
     match value {
         Result::Show(version) => {
             out.put(b"documents at ");
@@ -149,10 +161,11 @@ fn text(value: &Result<'_>, out: &mut Text) {
             if answer.more {
                 out.put(b"More versions follow.");
                 if let Some(next) = page.checked_add(1) {
-                    out.put(b" Run temper ctl DIR documents versions ");
-                    out.number(*task);
-                    out.put(b" --page ");
-                    out.number(u64::from(next));
+                    let mut call = Suggestion::new(crate::table::TOOLS, super::VERSIONS.name);
+                    call.number(b"task", *task);
+                    call.number(b"page", u64::from(next));
+                    out.put(b" Run ");
+                    out.put(&call.print(parts, DIRECTORY_PREFIX, ShellCall::Text));
                 }
                 out.put(b"\n");
             } else {

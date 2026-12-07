@@ -160,6 +160,27 @@ both do. `--until changed` returns at the subject's next change.
   temper owns there, its branches, its pull requests and their
   landing, changes only through temper.
 
+### MCP setup
+
+Sign in a private `DIRECTORY` for each agent as a service with only
+the role it needs. Run the line for your program:
+
+```sh
+claude mcp add --transport stdio --scope user temper -- temper ctl DIRECTORY mcp
+codex mcp add temper -- temper ctl DIRECTORY mcp
+```
+
+In Claude Code's `settings.json`, put `mcp__temper__help` and
+`mcp__temper__read` in `permissions.allow` and `mcp__temper__act` in
+`permissions.ask`.
+
+In Codex's `config.toml`, under `[mcp_servers.temper]`, set
+`default_tools_approval_mode = "writes"` and `tool_timeout_sec = 300`.
+
+Append `--wait-most DURATION` to the server command to cap each wait:
+1 to 1,500 whole seconds, default 240. Keep Codex's `tool_timeout_sec`
+above that cap.
+
 ## Limits
 
 `temper help configuration`: what needs a restart.

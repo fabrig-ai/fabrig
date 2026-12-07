@@ -89,7 +89,7 @@ pub(crate) fn main(
                             needs::Need::Approval(row) => {
                                 super::approval::band(b, row, super::approval::viewer(root), words, bindings, sign_in);
                             }
-                            needs::Need::Follow { .. } => {}
+                            needs::Need::Follow { .. } | needs::Need::Stock(_) => {}
                         }
                     }
                     b.open(Role::Slot);
@@ -132,7 +132,7 @@ pub(crate) fn open_bands(root: &Domain, shell: Shell) -> Box<[needs::Need<'_>]> 
                         bands.push(*need).expect("approval rows fit");
                     }
                 }
-                needs::Need::Follow { .. } => {}
+                needs::Need::Follow { .. } | needs::Need::Stock(_) => {}
             }
         }
     }
@@ -755,6 +755,7 @@ fn finding_stands(words: &Words, stands: findings::Stands) -> Box<[u8]> {
         findings::Stands::Repairing(Some(goal)) => words.say(Word::GoalRedRepairingGoal, &[Hole::Number(goal)]),
         findings::Stands::Repairing(None) => words.say(Word::GoalRedRepairing, &[]),
         findings::Stands::Backlog => words.say(Word::GoalRedBacklog, &[]),
+        findings::Stands::Claimed => words.say(Word::GoalRedClaimed, &[]),
         findings::Stands::Dropped(reason) => words.say(Word::GoalRedDropped, &[Hole::Name(reason)]),
     }
 }

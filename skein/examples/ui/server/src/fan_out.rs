@@ -187,6 +187,7 @@ impl Streams {
                 | Request::Output { .. }
                 | Request::Spawn { .. }
                 | Request::SpawnAlone { .. }
+                | Request::SpawnMeasured { .. }
                 | Request::Signal { .. }
                 | Request::Usage { .. }
                 | Request::Window { .. }

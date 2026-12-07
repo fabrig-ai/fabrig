@@ -811,6 +811,7 @@ impl Application {
                 | io::Event::Connected { .. }
                 | io::Event::Output { .. }
                 | io::Event::Exited { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Resized
                 | io::Event::Window { .. }

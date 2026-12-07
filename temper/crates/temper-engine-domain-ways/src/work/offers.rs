@@ -1,4 +1,4 @@
-//! Select from the project's last good home revision (domain/ways/README.md, 2 and 4).
+//! Select from the project's home `.temper/` in force (temper/docs/design/domain/ways/README.md, 2 and 4).
 use super::{OfferedWorkWay, Refusal, WorkWays, WorkWaysState, bounded_text};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharters;
@@ -16,15 +16,13 @@ pub enum Catalog<'a> {
     Stock,
 }
 
-pub fn catalog<'a>(
-    home: Option<&forge::Repository>,
-    row: Option<&'a forge::DotTemperRevision>,
-) -> Result<Catalog<'a>, Refusal> {
+pub fn catalog<'a>(home: Option<&forge::Repository>, in_force: forge::InForce<'a>) -> Result<Catalog<'a>, Refusal> {
     let Some(home) = home else { return Ok(Catalog::Stock) };
-    let Some(row) = row else { return Err(Refusal::Unread) };
-    if row.home != home.provider || row.number == 0 || row.commit.is_none() {
-        return Err(Refusal::Unread);
-    }
+    let row = match in_force {
+        forge::InForce::Unread => return Err(Refusal::Unread),
+        forge::InForce::Revision(row) => row,
+        forge::InForce::Stock(_) => return Ok(Catalog::Stock),
+    };
     let Some(file) = file(row, WAYS_TOML) else { return Ok(Catalog::Stock) };
     let ways = match method::read_ways_toml(&file.bytes) {
         Ok(ways) => ways,

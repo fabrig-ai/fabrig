@@ -63,6 +63,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         RecordKind::PersonLink => Stored::PersonLink(PersonLink { forge: 1, person: n, user: n, at: 0 }),
         RecordKind::Forge => Stored::Forge(records::record(u16::try_from(number).expect("fixture forge"))),
         RecordKind::Landing => Stored::Landing(LandingRow {
+            formed: None,
             read_hold: None,
             gate_hold: None,
             last_event: None,
@@ -306,6 +307,13 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         }),
         RecordKind::Finding => Stored::Finding(Finding {
             filed_tests: None,
+            proof: None,
+            claims: 0,
+            claim: None,
+            rate: None,
+            trials: None,
+            ask: None,
+            proved: None,
             escalation: None,
             holding: None,
             project: 1,
@@ -832,6 +840,7 @@ fn landing(members: u32, gates: u32) -> LandingRow {
         landed: None,
     };
     LandingRow {
+        formed: None,
         read_hold: None,
         gate_hold: None,
         last_event: None,
@@ -1184,6 +1193,7 @@ fn setting_rule_fields_fit_at_the_bound_and_refuse_one_more_before_insertion() {
 
 fn tier_row(number: u32) -> TierRow {
     TierRow {
+        whole_run: None,
         many: None,
         posting: None,
         hold: None,

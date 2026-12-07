@@ -9,7 +9,7 @@ use skein_lib::Queue;
 mod clearing;
 mod words;
 pub(crate) use words::filed_by_tier;
-pub(super) use words::first as log_first;
+pub(super) use words::{first as log_first, flake_run};
 
 struct Filings {
     rows: List<VerdictFiling>,
@@ -25,6 +25,7 @@ pub(super) fn observe(
 ) {
     clearing::judged(d, env, row, verdict, out);
     crate::findings::judging::judged(d, env, row, verdict, out);
+    super::proofs::judged(d, env, row, verdict, out);
 }
 
 pub(super) fn finish(
@@ -34,16 +35,19 @@ pub(super) fn finish(
     verdict: &p::Verdict,
     out: &mut Queue<Request>,
 ) -> bool {
-    observe(d, env, row, verdict, out);
-    let mut filings = prepare(d, row, verdict, &env.limits, &[]);
+    let prepared = prepare(d, row, verdict, &env.limits, &[]);
     let mut needs_logs = false;
-    for filing in &filings.rows {
+    for filing in &prepared.rows {
         needs_logs |= filing.kind == FindingKind::Red;
     }
-    if needs_logs {
+    let logs = if needs_logs {
         let Some(logs) = red::logs(d, env, row, out) else { return false };
-        filings = prepare(d, row, verdict, &env.limits, &logs);
-    }
+        logs
+    } else {
+        Box::new([])
+    };
+    observe(d, env, row, verdict, out);
+    let filings = prepare(d, row, verdict, &env.limits, &logs);
     let project = d.repositories.get(&row.repository).expect("adopted tier").project;
     for number in filings.counted.into_boxed() {
         let mut finding = d.finding(project, number).expect("matched flake").clone();

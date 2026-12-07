@@ -1,11 +1,10 @@
 records temper_client_protocol_wire::v1
 use c = jig_client::contract
-use f = temper_client_domain_forge::forge
 by hand crate::settings
 direction to domain
 
-enum Role = f::Role
-record Adopt = f::Adoption { checks slice }
+enum Role by hand
+record Adopt by hand
 record ManagedForge by hand
 enum Making by hand
 record SetUp by hand

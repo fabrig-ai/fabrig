@@ -19,9 +19,9 @@ pub(crate) fn stepped(
     to: ReplyTo,
     number: u64,
     (step, read): (u64, Option<u64>),
-    decision: ProcedureDecision,
+    mut decision: ProcedureDecision,
     reads_project: bool,
-    bindings: &[Option<crate::CharterBinding>],
+    (bindings, card_number): (&[Option<crate::CharterBinding>], Option<u64>),
     out: &mut Queue<Request>,
 ) {
     if let Err(problem) = fence(domain, number, step, read) {
@@ -33,7 +33,11 @@ pub(crate) fn stepped(
         .procedure_mut()
         .expect("procedure step fenced")
         .room_wait = None;
-    let checked = match check(domain, env, number, step, read, &decision, reads_project, bindings) {
+    let card = match prepare_card(domain, &env.limits, number, card_number, &mut decision) {
+        Ok(card) => card,
+        Err(problem) => return out.push(Request::ProcedureRefused { task: number, step, problem }),
+    };
+    let checked = match check(domain, env, number, step, read, &decision, reads_project, (bindings, card)) {
         Ok(checked) => checked,
         Err(problem) => {
             if let Some(room) = crate::freeing_count(&problem) {
@@ -63,20 +67,19 @@ pub(crate) fn stepped(
     for release in checked.released {
         crate::notice_room::give_back(domain, &env.limits, release.target, release.credit);
     }
+    let origin = match card {
+        Some(card) => crate::MakeOrigin::ProcedureCard { number: card.number },
+        None => crate::MakeOrigin::Ordinary(None),
+    };
     let numbers = if decision.batch.is_empty() {
         None
     } else {
-        Some(make_admitted(
-            domain,
-            env,
-            Party::Task(number),
-            crate::MakeOrigin::Ordinary(None),
-            decision.batch,
-            bindings,
-            out,
-        ))
+        Some(make_admitted(domain, env, Party::Task(number), origin, decision.batch, bindings, out))
     };
     apply_parts(domain, env, number, checked.plans, out);
+    if let Some(card) = card {
+        crate::cards::link_step(domain, env, number, card.number, card.link, out);
+    }
     end_step(domain, env, number, decision.end, out);
     // The owner records this step before a retained wake offers another one.
     match numbers {
@@ -91,6 +94,36 @@ pub(crate) fn stepped(
     if woken && idle {
         crate::domain::wake_procedure(domain, env, number, out);
     }
+}
+
+#[derive(Clone, Copy)]
+struct PreparedCard {
+    number: u64,
+    link: crate::CardLink,
+}
+
+fn prepare_card(
+    domain: &Domain,
+    limits: &Limits,
+    task: u64,
+    number: Option<u64>,
+    decision: &mut ProcedureDecision,
+) -> Result<Option<PreparedCard>, crate::Problem> {
+    let Some(card) = decision.card.take() else { return Ok(None) };
+    let parent = record(domain, task).expect("step task fenced");
+    let Party::Person(person) = parent.requester else { return Err(problem(task, Refusal::Reference)) };
+    let number = number.ok_or(problem(task, Refusal::Busy))?;
+    let mut batch = List::with_capacity(limits.batch.saturating_add(1));
+    let ordinary = core::mem::replace(&mut decision.batch, Box::new([]));
+    if ordinary.len() > skein_lib::usize_of(limits.batch) {
+        return Err(problem(task, Refusal::Batch));
+    }
+    for member in ordinary {
+        batch.push(member).expect("bounded step batch");
+    }
+    batch.push(crate::cards::member(parent, person, number, card.words)).expect("one card apart from the batch");
+    decision.batch = batch.into_boxed();
+    Ok(Some(PreparedCard { number, link: crate::CardLink { asker: card.asker, question: card.question } }))
 }
 
 fn apply_parts(
@@ -109,6 +142,7 @@ fn apply_parts(
             crate::compound::Plan::Message(_)
             | crate::compound::Plan::Cancel(_)
             | crate::compound::Plan::Amend(_)
+            | crate::compound::Plan::ForceResult(_)
             | crate::compound::Plan::Proposal(_)
             | crate::compound::Plan::Move { .. }
             | crate::compound::Plan::Release(_)
@@ -167,7 +201,7 @@ fn check(
     read: Option<u64>,
     decision: &ProcedureDecision,
     reads_project: bool,
-    bindings: &[Option<crate::CharterBinding>],
+    (bindings, card): (&[Option<crate::CharterBinding>], Option<PreparedCard>),
 ) -> Result<Checked, crate::Problem> {
     let task = record(domain, number).expect("step task checked");
     check_words(task, &env.limits, decision.words.as_deref())?;
@@ -189,14 +223,18 @@ fn check(
         }
     }
     if !decision.batch.is_empty() {
-        crate::batch::check(
+        let card = match card {
+            Some(card) => Some(card.number),
+            None => None,
+        };
+        crate::batch::check_step(
             domain,
             &env.limits,
             Party::Task(number),
             &decision.batch,
             reads_project,
             bindings,
-            crate::RecipeOrigin::ProcedureStep,
+            card,
         )?;
     }
     let started_from = started_from(task, &env.limits, &decision.started_from)?;
@@ -279,18 +317,11 @@ fn check_parts(
 ) -> Result<(), crate::Problem> {
     let project = record(domain, number).expect("step task checked").project;
     for part in &decision.amendments {
-        let plan = match crate::control::check_amend(
-            domain,
-            staged,
-            env,
-            Party::Task(number),
-            part.clone(),
-            &[],
-            reads_project,
-        ) {
-            Ok(plan) => crate::compound::Plan::Amend(Box::new(plan)),
-            Err(problem) => return Err(*problem),
-        };
+        let plan =
+            match crate::compound::check_amend(domain, staged, env, Party::Task(number), part.clone(), reads_project) {
+                Ok(plan) => plan,
+                Err(problem) => return Err(*problem),
+            };
         retain(domain, staged, env, plan)?;
     }
     for part in &decision.messages {

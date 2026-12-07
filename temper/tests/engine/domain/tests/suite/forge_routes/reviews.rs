@@ -1285,7 +1285,7 @@ fn waiting_review_repair(other_change: Option<u64>) -> (World, engine::Assignmen
         super::super::panel_before_change::seed_change_procedure(&mut world.store, task, 0, None, None);
     }
     let (mut world, requester) = super::questions::start_plan_world(world, true);
-    let change = super::questions::make_change(&mut world, &requester, 93, engine::ChangeQuestions::Up);
+    let change = super::questions::make_change(&mut world, &requester, 93);
     let producer = super::questions::next_producer(&mut world, change);
     let branch = change_row(&world, change).branch;
     produce(&mut world, &producer, &branch);

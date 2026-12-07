@@ -41,7 +41,11 @@ fn workflow(seconds: u64) -> raw::Workflow {
     workflow
 }
 pub(super) fn start(seconds: u64) -> World {
+    start_with_policy(seconds, landing::Project::DEFAULT)
+}
+fn start_with_policy(seconds: u64, policy: landing::Project) -> World {
     let mut world = landings::turn_in(World::batch_turn(31, Some(workflow(seconds))));
+    world.gate_policy(policy);
     world.produce(b"temper/51");
     world.push_file(b"main", b"base", b"main moved");
     landings::ready_change(&mut world, CHANGE, b"temper/51");
@@ -127,9 +131,8 @@ fn receipts_prove_each_gate_without_a_run() {
 }
 #[test]
 fn a_runner_fault_and_its_same_id_rerun_have_distinct_attempts() {
-    let mut world = start(30);
+    let mut world = start_with_policy(30, landing::Project { gate_retries: 1, ..landing::Project::DEFAULT });
     world.runner_setup_faults(1000);
-    world.gate_policy(landing::Project { gate_retries: 1, ..landing::Project::DEFAULT });
     until_dispatch(&mut world);
     world.lose_rerun_answer();
     let mut restarted = false;
@@ -172,8 +175,8 @@ fn landing_events(world: &World) -> Vec<history::Event> {
 }
 #[test]
 fn timeout_closes_the_running_gate_once() {
-    let mut world = start(300);
-    world.gate_policy(landing::Project { gate_timeout: Duration::from_secs(10), ..landing::Project::DEFAULT });
+    let policy = landing::Project { gate_timeout: Duration::from_secs(10), ..landing::Project::DEFAULT };
+    let mut world = start_with_policy(300, policy);
     until_dispatch(&mut world);
     for entry in 200..240 {
         if matches!(step(&mut world, entry), landing::Decision::Hold(_)) {

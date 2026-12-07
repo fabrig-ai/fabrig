@@ -142,6 +142,7 @@ impl Fetch {
             | io::Event::Accepted { .. }
             | io::Event::Spawned { .. }
             | io::Event::Exited { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Window { .. }
             | io::Event::Resized

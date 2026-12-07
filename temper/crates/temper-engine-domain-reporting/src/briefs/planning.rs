@@ -138,6 +138,7 @@ impl Planning<'_> {
             | forge::BriefSource::Exits { .. }
             | forge::BriefSource::Ways { .. }
             | forge::BriefSource::Recipes { .. }
+            | forge::BriefSource::Findings { .. }
             | forge::BriefSource::Ci { .. }
             | forge::BriefSource::Reviews { .. }
             | forge::BriefSource::Pull { .. }
@@ -172,7 +173,7 @@ impl Planning<'_> {
             ops::Party::Person(_) | ops::Party::Deployment { .. } => None,
         };
         let mut plan =
-            List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(4));
+            List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(5));
         if let ops::Executor::Agent { .. } = context.executor {
             // The copy holder identifies both a chat and a Pair from the previous build.
             if self.forge.copy(context.task).is_some() {
@@ -210,6 +211,10 @@ impl Planning<'_> {
             self.bind_documents(context, &mut plan);
             if let Some(parent) = parent {
                 self.plan_delegate(context, parent, &mut plan);
+            }
+            let limit = forge_brief_budget(&ForgeBriefKind::Findings, &self.limits.brief);
+            if let Some(source) = self.forge.findings_brief(context.project, context.task, limit) {
+                self.plan_forge_section(context.task, source, None, 5, limit, &mut plan);
             }
         }
         plan.into_boxed()
@@ -380,6 +385,7 @@ fn numbered_brief_kind(kind: u16) -> ForgeBriefKind {
         6 => ForgeBriefKind::Documents,
         7 => ForgeBriefKind::Ways,
         8 => ForgeBriefKind::Recipes,
+        9 => ForgeBriefKind::Findings,
         _ => unreachable!("unknown fixed forge section kind"),
     }
 }

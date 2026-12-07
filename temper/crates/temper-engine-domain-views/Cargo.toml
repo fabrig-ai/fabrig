@@ -28,6 +28,7 @@ jig-domain-tasks.workspace = true
 jig-client.workspace = true
 jig-test-profile.workspace = true
 skein-codec.workspace = true
+skein-forge-client.workspace = true
 skein-ui.workspace = true
 temper-client-domain.workspace = true
 temper-client-view.workspace = true

@@ -1,4 +1,5 @@
-//! Findings are routed in the deciding decision (temper/docs/design/domain/areas.md, 3 to 7).
+//! Findings are routed in the deciding decision (temper/docs/design/domain/areas.md, 3 to 7;
+//! temper/docs/design/domain/finding-acceptance.md, 2).
 #[cfg(test)]
 mod tests;
 use super::{Decision, Domain, Env, Limits, Work, forge, forge_route, tasks};
@@ -19,6 +20,7 @@ mod class;
 pub(super) mod escalating;
 pub(crate) mod holdings;
 mod outlook;
+pub(super) mod person;
 mod repairing;
 pub(super) use repairing::{RepairDraft, seeded as repair_seeded};
 
@@ -153,6 +155,20 @@ pub fn hand_finding(
         Err(why) => forge::HandFindingAnswer::Refused(why),
     }
 }
+pub(super) fn return_finding(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    call: forge::ReturnFinding,
+    roster: &Roster,
+) -> Result<forge::FindingDone, FindingRefusal> {
+    let write = domain.forge.prepare_return_finding(task, call)?;
+    let owner = holder(domain, write.row.project, write.row.area.as_deref(), Some(roster));
+    let _number = commit(domain, env, decision, write, Notice::Hand)?;
+    Ok(forge::FindingDone::Returned(owner))
+}
+
 #[expect(clippy::too_many_arguments, reason = "the caller context joins the named task facts of this request")]
 pub fn triage_finding(
     domain: &mut Domain,
@@ -189,10 +205,14 @@ pub fn triage_finding(
                 Err(why) => forge::TriageFindingAnswer::Refused(why),
             };
         }
-        forge::Triage::Route(_) | forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) => {}
+        forge::Triage::Route(_)
+        | forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Blame(_)
+        | forge::Triage::Proof(_) => {}
     }
-    let blame = match &call.act {
-        forge::Triage::Blame(_) => true,
+    let without_news = match &call.act {
+        forge::Triage::Blame(_) | forge::Triage::Proof(_) => true,
         forge::Triage::Route(_)
         | forge::Triage::Backlog
         | forge::Triage::Drop(_)
@@ -200,7 +220,7 @@ pub fn triage_finding(
         | forge::Triage::Escalate(_) => false,
     };
     let result = prepare_triage(domain, by, call, roster, named);
-    let result = if blame {
+    let result = if without_news {
         match result {
             Ok(write) => Ok(commit_without_news(domain, env, decision, write)),
             Err(why) => Err(why),
@@ -253,15 +273,19 @@ pub(super) fn commit(
             let roster = roster(domain, env, row.project);
             holdings::new_recipient(domain, row, roster.as_ref())
         }
-        forge::FindingState::Routed if row.cleared.is_none() => row.goal,
-        forge::FindingState::Routed | forge::FindingState::Backlog | forge::FindingState::Dropped => None,
+        forge::FindingState::Routed
+        | forge::FindingState::Backlog
+        | forge::FindingState::Dropped
+        | forge::FindingState::Claimed => None,
     };
     if let Some(current) = domain.forge.finding(row.project, row.number) {
         row.holding.clone_from(&current.holding);
     }
     holdings::assign(domain, env.wall, row, recipient);
+    // A route wakes the goal without assigning a holding there.
+    let wake = if row.state == forge::FindingState::Routed && row.cleared.is_none() { row.goal } else { recipient };
     if notice != Notice::RedAlreadyTold
-        && let Some(task) = recipient
+        && let Some(task) = wake
         && let Some(subscription) = subscribe(domain, env, decision, task, row.project)
     {
         let words = news_words(row, notice == Notice::Hand, env.limits.tasks.message_bytes);

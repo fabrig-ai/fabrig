@@ -126,6 +126,7 @@ pub fn pane(
         Some(line) => Some(document::section_holding(&draft.body, line)),
         None => None,
     };
+    let handoff = super::chat::handoff_project(root);
     let mut names =
         Map::<Box<[u8]>, u64>::with_capacity(u32::try_from(body.len()).expect("bounded body").saturating_add(1));
     for (index, section) in document::sections(body).enumerate() {
@@ -149,9 +150,9 @@ pub fn pane(
             b.key(Key { owner: look::owner(), kind: 12, a: chat.shown_count, b: 0 });
         }
         if index == 0 {
-            first_section(b, section.bytes, chat, words);
+            first_section(b, section.bytes, chat, handoff, words, bindings);
         } else {
-            crate::views::read(b, section.bytes, 1, Some(chat), words);
+            crate::views::read(b, section.bytes, 1, Some(chat), handoff, words, bindings);
         }
         if tinted == Some(index)
             && let Some(write) = write
@@ -226,12 +227,22 @@ fn heading_hash(heading: &[u8]) -> u64 {
     hash
 }
 
-fn first_section(b: &mut Builder, bytes: &[u8], chat: &Chat, words: &Words) {
+fn first_section(
+    b: &mut Builder,
+    bytes: &[u8],
+    chat: &Chat,
+    handoff: Option<u32>,
+    words: &Words,
+    bindings: &mut Bindings,
+) {
     for part in &crate::views::parts(bytes) {
         match part {
             temper_client_domain::views::Part::Text(text) => opening(b, text.as_bytes()),
             temper_client_domain::views::Part::View(address) => {
                 crate::views::block(b, address, chat.view(address), words);
+            }
+            temper_client_domain::views::Part::Chat(prompt) => {
+                crate::views::chat_block(b, prompt, handoff, words, bindings);
             }
         }
     }

@@ -9,7 +9,8 @@ use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
 use temper_client_domain::{
-    Domain,
+    Address, Domain,
+    address::Filter,
     forge::approvals::Yours,
     pages::needs::{self, Need},
 };
@@ -22,10 +23,27 @@ pub enum NeedMark {
     Other,
 }
 
+/// The identity of a prompt in a launchpad walk, not necessarily an inbox object.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NeedTarget {
+    Object(c::ObjectKey),
+    Stock { project: u32 },
+}
+
+impl NeedTarget {
+    /// A walk normally opens Needs you, but the stock notice has a settings page of its own.
+    #[must_use]
+    pub const fn web_page(self, project: Option<u32>) -> Address {
+        match self {
+            Self::Object(_) => Address::Inbox { filter: Filter { project, ..Filter::ALL } },
+            Self::Stock { project } => Address::Settings { project },
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct NeedPrompt {
-    /// The inbox card, change task or follow task that identifies the prompt.
-    pub object: c::ObjectKey,
+    pub target: NeedTarget,
     pub project: Option<u32>,
     pub mark: NeedMark,
     /// As `need_line` says it.
@@ -59,7 +77,7 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
     let forges = Forges::new();
     let budgets = super::budgets(root);
     for need in &needs {
-        let (object, project, mark, act) = match need {
+        let (target, mark, act) = match need {
             Need::Card(card) => {
                 let mark = match ask::read(card, w, budgets).kind {
                     ask::Kind::Question => NeedMark::Question,
@@ -74,7 +92,7 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
                 } else {
                     NeedAct::Web
                 };
-                (card.object, card.project, mark, act)
+                (NeedTarget::Object(card.object), mark, act)
             }
             Need::Approval(row) => {
                 let act = if row.yours == Yours::Counts {
@@ -85,9 +103,12 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
                 } else {
                     NeedAct::Web
                 };
-                (c::ObjectKey::Task(row.task), Some(row.project), NeedMark::SignOff, act)
+                (NeedTarget::Object(c::ObjectKey::Task(row.task)), NeedMark::SignOff, act)
             }
-            Need::Follow { .. } => (need.object(), need.project(), NeedMark::Other, NeedAct::Web),
+            Need::Follow { key_task, .. } => {
+                (NeedTarget::Object(c::ObjectKey::Task(*key_task)), NeedMark::Other, NeedAct::Web)
+            }
+            Need::Stock(row) => (NeedTarget::Stock { project: row.project }, NeedMark::Other, NeedAct::Web),
         };
         let (since, overdue) = match need {
             Need::Card(card) => {
@@ -106,16 +127,17 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
             }
             Need::Approval(row) => (Some(row.since), row.bound),
             Need::Follow { row, .. } => (Some(row.since), Some(row.bound)),
+            Need::Stock(row) => (Some(Wall::from_nanos(row.since)), None),
         };
         let path = super::path(root, w, *need);
         let why = super::why(root, w, *need);
         let ready = path.is_none() || needs::ready(root, *need);
         prompts
             .push(NeedPrompt {
-                object,
-                project,
+                target,
+                project: need.project(),
                 mark,
-                line: need_line(need, w, budgets),
+                line: need_line(root, need, w, budgets),
                 act,
                 since,
                 overdue,

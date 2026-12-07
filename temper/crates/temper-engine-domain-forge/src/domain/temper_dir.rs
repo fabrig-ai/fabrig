@@ -32,13 +32,13 @@ impl Pair {
 }
 
 #[derive(Hash, Debug)]
-pub(super) struct Pass {
-    judged: Judged,
-    owner_short: bool,
+pub(super) enum Pass {
+    Recheck,
+    Kept { judged: Judged, owner_short: bool },
 }
 
 #[derive(Clone, Copy, Hash, Debug)]
-struct Judged {
+pub(super) struct Judged {
     pair: Pair,
     tree: Commit,
     goal: bool,
@@ -132,7 +132,7 @@ enum Probe {
 pub(crate) struct Check {
     pub(super) touch: Touch,
     sign_off: bool,
-    started: bool,
+    force: Option<bool>,
     probe: Option<Box<Probe>>,
     probed: Option<Probed>,
     head_listing: Option<Box<Reading>>,
@@ -146,7 +146,7 @@ pub(crate) struct Check {
 
 impl Check {
     pub(super) fn in_flight(&self) -> bool {
-        self.started && self.fact == change::TemperDir::Pending
+        self.force.is_some() && self.fact == change::TemperDir::Pending
     }
 
     pub(super) fn wait_for_walk(&mut self) {
@@ -164,7 +164,7 @@ impl Check {
         Self {
             touch: Touch::Unknown,
             sign_off: false,
-            started: false,
+            force: None,
             probe: None,
             probed: None,
             head_listing: None,
@@ -210,18 +210,22 @@ pub(crate) fn covers_goal(d: &Domain, row: &ChangeRow, repository: &Repository) 
     guards(row, repository) && goal_owner(d, row).is_some()
 }
 
-/// Restored ready members still need a pass. Once joined, only the turn's
-/// candidate is judged, even if its base subsequently gains `.goal/`.
+/// Ready members with a moved sign-off or their own `.goal/` need a current
+/// check before joining. Once joined, only the turn's candidate is judged.
 pub(crate) fn member_checked(d: &Domain, row: &ChangeRow) -> bool {
     let Some(repository) = d.repository(row.repository) else { return true };
+    if recheck_member(d, row.task) && eligible(d, row, repository) {
+        return false;
+    }
+    let pass = d.temper_dir_passes.get(&row.task);
     if !covers_goal(d, row, repository) {
         return true;
     }
-    if let Some(pass) = d.temper_dir_passes.get(&row.task) {
-        pass.judged.goal
-            && !pass.owner_short
-            && row.change.last_head == Some(pass.judged.pair.head)
-            && d.branch_head(&crate::tiers::name(row.repository, &row.base)) == Some(pass.judged.pair.base)
+    if let Some(Pass::Kept { judged, owner_short }) = pass {
+        judged.goal
+            && !owner_short
+            && row.change.last_head == Some(judged.pair.head)
+            && d.branch_head(&crate::tiers::name(row.repository, &row.base)) == Some(judged.pair.base)
     } else {
         false
     }
@@ -240,7 +244,7 @@ fn can_check(d: &Domain, row: &ChangeRow, repository: &Repository, step: &Pendin
 }
 
 pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decision: &change::Decision) -> bool {
-    if step.temper_dir.started || step.woken {
+    if step.temper_dir.force.is_some() || step.woken {
         return false;
     }
     let landing = if let change::Decision::Effect(change::Effect::Merge { .. }) = decision {
@@ -273,6 +277,7 @@ pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decis
     if let Some(probed) = probed(d, row.task, pair.head, pair.base)
         && !probed.needs_walk(in_force(d, repository))
         && goal_owner(d, row).is_none()
+        && !recheck_member(d, row.task)
     {
         return false;
     }
@@ -284,7 +289,9 @@ pub(super) fn probe(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep,
     let Some(seq) = d.sequence.checked_add(1) else { return };
     d.sequence = seq;
     let owner = Token::new(seq | (1_u64 << 62));
-    pending.temper_dir.started = true;
+    let row = d.changes.get(&pending.task).expect("probing change");
+    let repository = d.repository(row.repository).expect("adopted repository");
+    pending.temper_dir.force = Some(in_force(d, repository));
     pending.temper_dir.fact = change::TemperDir::Pending;
     if let Some(probed) = d.temper_dir_probes.get(&pending.task).copied()
         && probed.pair == pair
@@ -509,8 +516,7 @@ fn probed_pair(
         }
     }
     pending.temper_dir.probed = Some(probed);
-    let Some(repository) = d.repository(row.repository) else { return };
-    if !probed.needs_walk(in_force(d, repository)) {
+    if !probed.needs_walk(pending.temper_dir.force.expect("probing sign-off")) {
         without_temper(d, env, owner, pending, probed, out);
     } else if pending.walked.is_some() {
         after_walk(d, env, owner, pending, out);
@@ -542,6 +548,27 @@ pub(crate) fn probed(d: &Domain, task: u64, head: Commit, base: Commit) -> Optio
 
 pub(crate) fn keep_temper_probe(d: &mut Domain, task: u64, probed: Probed) {
     d.temper_dir_probes.insert(task, probed).expect("one probe per live change");
+}
+
+/// A kept pass includes owner eligibility. Probes only describe the two tips.
+pub(crate) fn forget_pass(d: &mut Domain, task: u64) {
+    if let Some(row) = d.change(task)
+        && row.change.way == change::Way::Turn
+        && crate::landing::ready_state(&row.change.state)
+        && let Some(repository) = d.repository(row.repository)
+        && eligible(d, row, repository)
+    {
+        // A ready member can wait without proposing Ready again. Fence its
+        // admission until its own step checks it under the new sign-off.
+        d.temper_dir_passes.insert(task, Pass::Recheck).expect("one pass per live change");
+    } else {
+        d.temper_dir_passes.remove(&task);
+    }
+}
+
+#[expect(clippy::match_like_matches_macro, reason = "the foundation requires explicit matching")]
+fn recheck_member(d: &Domain, task: u64) -> bool {
+    if let Some(Pass::Recheck) = d.temper_dir_passes.get(&task) { true } else { false }
 }
 
 pub(crate) fn in_force(d: &Domain, repository: &Repository) -> bool {
@@ -591,7 +618,11 @@ pub(super) fn after_walk(
 ) {
     let Some(row) = d.changes.get(&pending.task) else { return };
     let Some(repository) = d.repository(row.repository) else { return };
-    if !pending.temper_dir.started || pending.woken || !can_check(d, row, repository, &pending) {
+    if pending.temper_dir.force.is_none()
+        || pending.woken
+        || !current(d, row, &pending)
+        || !can_check(d, row, repository, &pending)
+    {
         finish_step(d, env, pending, out);
         return;
     }
@@ -610,19 +641,19 @@ pub(super) fn after_walk(
     let head_method = probed.head.method
         || (touch == Touch::Temper
             && base_method
-            && crate::readiness::selected_way(d, row) == change::Way::Queue
+            && row.change.way == change::Way::Queue
             && pending.contains_base != change::Status::Passed);
     if !covered(touch, head_method, base_method) {
         without_temper(d, env, owner, pending, probed, out);
-    } else if !may_judge(d, row, &mut pending) {
+    } else if !may_judge(row, &mut pending) {
         finish_step(d, env, pending, out);
-    } else if let Some(pass) = d.temper_dir_passes.get(&pending.task)
-        && pass.judged.pair == pair
-        && pass.judged.temper
-        && pass.judged.ci.touched == (touch == Touch::Ci)
-        && pass.judged.goal == probed.goal.is_some()
+    } else if let Some(Pass::Kept { judged, .. }) = d.temper_dir_passes.get(&pending.task)
+        && judged.pair == pair
+        && judged.temper
+        && judged.ci.touched == (touch == Touch::Ci)
+        && judged.goal == probed.goal.is_some()
     {
-        passed(d, env, owner, pending, pass.judged, out);
+        passed(d, env, owner, pending, *judged, out);
     } else {
         pending.temper_dir.reading = match pending.temper_dir.head_listing.take() {
             Some(listing) => Some(listing),
@@ -638,8 +669,8 @@ pub(super) fn after_walk(
     }
 }
 
-fn may_judge(d: &Domain, row: &ChangeRow, pending: &mut PendingStep) -> bool {
-    if crate::readiness::selected_way(d, row) == change::Way::Turn || pending.contains_base == change::Status::Passed {
+fn may_judge(row: &ChangeRow, pending: &mut PendingStep) -> bool {
+    if row.change.way == change::Way::Turn || pending.contains_base == change::Status::Passed {
         true
     } else {
         if pending.contains_base == change::Status::Failed {
@@ -842,9 +873,12 @@ fn without_temper(
     out: &mut Queue<Request>,
 ) {
     let Some(row) = d.changes.get(&pending.task) else { return };
-    let Some(repository) = d.repository(row.repository) else { return };
+    if !current(d, row, &pending) {
+        finish_step(d, env, pending, out);
+        return;
+    }
     let goal = probed.goal.is_some();
-    if goal || (in_force(d, repository) && pending.temper_dir.sign_off) {
+    if goal || (pending.temper_dir.force == Some(true) && pending.temper_dir.sign_off) {
         let pair = probed.pair;
         keep_pass(
             d,
@@ -855,6 +889,9 @@ fn without_temper(
             out,
         );
     } else {
+        if recheck_member(d, pending.task) {
+            d.temper_dir_passes.remove(&pending.task);
+        }
         pending.temper_dir.fact = change::TemperDir::Uncovered;
         finish_step(d, env, pending, out);
     }
@@ -868,8 +905,13 @@ fn keep_pass(
     judged: Judged,
     out: &mut Queue<Request>,
 ) {
+    let Some(row) = d.changes.get(&pending.task) else { return };
+    if !current(d, row, &pending) {
+        finish_step(d, env, pending, out);
+        return;
+    }
     d.temper_dir_passes
-        .insert(pending.task, Pass { judged, owner_short: false })
+        .insert(pending.task, Pass::Kept { judged, owner_short: false })
         .expect("one pass per bounded live change");
     passed(d, env, owner, pending, judged, out);
 }
@@ -887,15 +929,15 @@ fn passed(
     let Some(row) = d.changes.get(&pending.task) else { return };
     let repository = d.repository(row.repository).expect("adopted repository");
     let sign_off = d.temper_dir_sign_off(repository, evidence(d, row, &pending)).is_some();
-    if (judged.goal || judged.ci.touched)
-        && let Some(pass) = d.temper_dir_passes.get_mut(&pending.task)
+    let ready = crate::landing::ready_state(&row.change.state);
+    if (judged.goal || judged.ci.touched || ready)
+        && let Some(Pass::Kept { owner_short, .. }) = d.temper_dir_passes.get_mut(&pending.task)
     {
-        pass.owner_short = sign_off;
+        *owner_short = sign_off;
     }
     if sign_off {
         // The owner check changes eligibility before the root returns the reviews.
-        if (super::in_queue(&row.change.state)
-            || ((judged.goal || judged.ci.touched) && crate::landing::ready_state(&row.change.state)))
+        if (super::in_queue(&row.change.state) || ready)
             && let Some(tasks) = crate::views::changes_mark(d, row.repository)
         {
             super::emit(out, Request::Marked { tasks: Box::new(tasks) });
@@ -907,6 +949,56 @@ fn passed(
         super::emit(out, Request::Reviewed { task, evidence, temper_dir: Some(owner) });
     } else {
         finish_step(d, env, pending, out);
+    }
+}
+
+pub(super) fn current(d: &Domain, row: &ChangeRow, step: &PendingStep) -> bool {
+    if let Some(force) = step.temper_dir.force
+        && let Some(repository) = d.repository(row.repository)
+    {
+        in_force(d, repository) == force
+    } else {
+        true
+    }
+}
+
+/// The walk, or just the pinned probes, can rule out the mandatory CI guard.
+pub(super) fn uncovered_ask(d: &Domain, row: &ChangeRow, step: &PendingStep) -> Option<Commit> {
+    let ask = row.owner_ask?;
+    let pair = Pair::at(step)?;
+    let repository = d.repository(row.repository)?;
+    if Some(ask.head) != row.change.last_head
+        || ask.head != pair.head
+        || !can_check(d, row, repository, step)
+        || in_force(d, repository)
+    {
+        return None;
+    }
+    let probe = probed(d, row.task, pair.head, pair.base)?;
+    let no_ci = if let Some(id) = step.walked
+        && let Some(walked) = d.tree_walks.result(id)
+    {
+        ci_touch(walked.touch, walked.temper_whole, probe.head, probe.base) != Touch::Ci
+    } else {
+        !probe.head.ci && !probe.base.ci
+    };
+    no_ci.then_some(ask.head)
+}
+
+pub(crate) fn covers_ci(evidence: TemperDirEvidence) -> bool {
+    match evidence.check {
+        TemperDirCheck::Passed { ci, .. } | TemperDirCheck::GoalPassed { ci, .. } => ci.touched,
+        TemperDirCheck::Pending | TemperDirCheck::Uncovered => false,
+    }
+}
+
+pub(crate) fn withdraw_uncovered(d: &mut Domain, task: u64, head: Commit, out: &mut Queue<Request>) {
+    if let Some(row) = d.changes.get(&task)
+        && let Some(ask) = row.owner_ask
+        && ask.head == head
+        && row.change.last_head == Some(head)
+    {
+        withdraw_saved(d, task, b"the sign-off in force no longer covers its change", out);
     }
 }
 
@@ -1042,10 +1134,10 @@ impl Domain {
         {
             return true;
         }
-        let Some(pass) = self.temper_dir_passes.get(&row.task) else { return false };
-        pass.owner_short
-            && row.change.last_head == Some(pass.judged.pair.head)
-            && self.branch_head(&crate::tiers::name(row.repository, &row.base)) == Some(pass.judged.pair.base)
+        let Some(Pass::Kept { judged, owner_short }) = self.temper_dir_passes.get(&row.task) else { return false };
+        *owner_short
+            && row.change.last_head == Some(judged.pair.head)
+            && self.branch_head(&crate::tiers::name(row.repository, &row.base)) == Some(judged.pair.base)
     }
 
     /// Take the root's mapped reviews for this very step before deciding readiness.
@@ -1059,6 +1151,10 @@ impl Domain {
         let before = out.len();
         let Some(mut pending) = self.steps.remove(&owner) else { return };
         let Some(row) = self.changes.get(&pending.task) else { return };
+        if !current(self, row, &pending) {
+            finish_step(self, env, pending, out);
+            return;
+        }
         let Some(repository) = self.repository(row.repository) else { return };
         let judged = pending.temper_dir.judged.expect("only a passed check asks for sign-off");
         let head = judged.tree;
@@ -1075,11 +1171,11 @@ impl Domain {
                     }
                 };
         }
-        if let Some(pass) = self.temper_dir_passes.get_mut(&pending.task)
-            && Some(pass.judged.pair) == Pair::at(&pending)
+        if let Some(Pass::Kept { judged, owner_short }) = self.temper_dir_passes.get_mut(&pending.task)
+            && Some(judged.pair) == Pair::at(&pending)
             && !pending.woken
         {
-            pass.owner_short = match pending.temper_dir.fact {
+            *owner_short = match pending.temper_dir.fact {
                 change::TemperDir::AwaitingOwner { .. } => true,
                 change::TemperDir::Uncovered
                 | change::TemperDir::Pending

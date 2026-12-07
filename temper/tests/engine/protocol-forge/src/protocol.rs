@@ -728,6 +728,7 @@ impl Protocol {
                 }
                 top::Request::MakingCopied { .. }
                 | top::Request::MakingAct { .. }
+                | top::Request::RecheckAcceptance { .. }
                 | top::Request::ApplicationDone { .. }
                 | top::Request::OfferAccepted { .. }
                 | top::Request::CiRepairHead { .. }
@@ -852,6 +853,7 @@ impl Protocol {
                 | top::Request::FileRedFinding { .. }
                 | top::Request::FileVerdict { .. }
                 | top::Request::ReturnFinding(_)
+                | top::Request::AskFinding { .. }
                 | top::Request::SettleFindingHolding { .. }
                 | top::Request::HoldingBackstop { .. }
                 | top::Request::FailRepair { .. }

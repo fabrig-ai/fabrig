@@ -1718,19 +1718,125 @@ fn a_ways_panel_round_trips_classes_and_defaults_an_earlier_layout() {
     assert_eq!(crate::decode_ways_panel(&decoded, &limits), Some(panel));
 }
 
+// The stock fields' bounds (temper/docs/design/client/forge/records-stock.md, 1).
+const STOCK_COMMIT_BYTES: usize = 64;
+const STOCK_WORDS_BYTES: usize = 1024;
+
+#[test]
+fn approvals_round_trip_stock_at_its_bound_and_default_earlier_stock() {
+    const PROJECTS: u32 = 8; // Approvals.stock's list bound.
+    let mut stock = List::with_capacity(PROJECTS);
+    for project in 1..=PROJECTS {
+        stock
+            .push(v1::StockNeed {
+                project,
+                commit: Box::new([b'a'; STOCK_COMMIT_BYTES]),
+                words: Box::new([b'w'; STOCK_WORDS_BYTES]),
+                since: u64::MAX,
+            })
+            .unwrap();
+    }
+    let mut document = v1::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0), stock };
+    let bytes = crate::approvals(&document);
+    assert_eq!(crate::decode_approvals(&bytes, &v1::CEILINGS), Some(document.clone()));
+
+    let converted = through_layout_before_stock(b"Approvals", &bytes);
+    document.stock = List::with_capacity(0);
+    assert_eq!(crate::decode_approvals(&converted, &v1::CEILINGS), Some(document));
+}
+
+#[test]
+fn ways_panel_round_trips_stock_and_defaults_earlier_stock() {
+    let limits = v1::CEILINGS;
+    let mut panel = crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).unwrap();
+    panel.stock = Some(stock_file_refusal(b'a', b'h'));
+    panel.files = List::from_boxed(Box::new([file_not_taken()]));
+    let bytes = crate::ways_panel(&panel);
+    assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
+
+    let converted = through_layout_before_stock(b"WaysPanel", &bytes);
+    panel.stock = None;
+    panel.files.get_mut(0).unwrap().not_taken = None;
+    assert_eq!(crate::decode_ways_panel(&converted, &limits), Some(panel));
+}
+
+#[test]
+fn setting_answer_round_trips_stock_and_defaults_earlier_stock() {
+    let limits = v1::CEILINGS;
+    let mut answer = v1::SettingAnswer {
+        value: Some(Box::new([6, 0, 0, 0])),
+        revision: Some(11),
+        files: List::from_boxed(Box::new([file_not_taken()])),
+        areas_from: None,
+        combine_from: None,
+        stock: Some(stock_file_refusal(b'a', b'h')),
+    };
+    let bytes = crate::setting_answer(&answer);
+    assert_eq!(crate::decode_setting_answer(&bytes, &limits), Some(answer.clone()));
+
+    let converted = through_layout_before_stock(b"SettingAnswer", &bytes);
+    answer.stock = None;
+    answer.files.get_mut(0).unwrap().not_taken = None;
+    assert_eq!(crate::decode_setting_answer(&converted, &limits), Some(answer));
+}
+
+#[test]
+fn repository_file_round_trips_not_taken_and_defaults_earlier_not_taken() {
+    let limits = v1::CEILINGS;
+    let mut file = file_not_taken();
+    let bytes = file.encode(&limits).unwrap();
+    assert_eq!(v1::RepositoryFile::decode(&limits, &mut Reader::new(&bytes)), Ok(file.clone()));
+
+    let converted = through_layout_before_stock(b"RepositoryFile", &bytes);
+    file.not_taken = None;
+    assert_eq!(v1::RepositoryFile::decode(&limits, &mut Reader::new(&converted)), Ok(file));
+}
+
+fn file_not_taken() -> v1::RepositoryFile {
+    v1::RepositoryFile {
+        forge: 1,
+        repository: 7,
+        name: b"acme/shop".as_slice().into(),
+        stored: v1::FileState::Held(v1::FileRevision { number: 2, commit: Box::new([b'b'; STOCK_COMMIT_BYTES]) }),
+        taken: None,
+        refused: Some(v1::FileRefusal {
+            commit: Some(Box::new([b'c'; STOCK_COMMIT_BYTES])),
+            words: b"read failed".as_slice().into(),
+        }),
+        not_taken: Some(stock_file_refusal(b'b', b'r')),
+    }
+}
+
+fn stock_file_refusal(hex: u8, words: u8) -> v1::FileRefusal {
+    v1::FileRefusal { commit: Some(Box::new([hex; STOCK_COMMIT_BYTES])), words: Box::new([words; STOCK_WORDS_BYTES]) }
+}
+
+fn through_layout_before_stock(declaration: &[u8], bytes: &[u8]) -> Box<[u8]> {
+    let source = crate::CLIENT_SCHEMA;
+    let previous = source
+        .replace("record StockNeed { project: u32 commit: text 64 words: text 1024 since: u64 }\n", "")
+        .replace(" stock: list 8 StockNeed = []", "")
+        .replace(" stock: option FileRefusal = none", "")
+        .replace(" not_taken: option FileRefusal = none", "");
+    through_layout(declaration, bytes, previous.as_bytes())
+}
+
 fn through_earlier_layout(declaration: &[u8], bytes: &[u8], removed: &str) -> Box<[u8]> {
+    let (prefix, field) = crate::CLIENT_SCHEMA.split_once(removed).unwrap();
+    let (_, suffix) = field.split_once(" }").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
+    through_layout(declaration, bytes, &previous)
+}
+
+fn through_layout(declaration: &[u8], bytes: &[u8], previous: &[u8]) -> Box<[u8]> {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
         schema,
     };
     use skein_lib::Buffer;
 
-    let source = crate::CLIENT_SCHEMA;
-    let (prefix, field) = source.split_once(removed).unwrap();
-    let (_, suffix) = field.split_once(" }").unwrap();
-    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
-    let old = schema::parse(&previous).unwrap();
-    let new = schema::parse(source.as_bytes()).unwrap();
+    let old = schema::parse(previous).unwrap();
+    let new = schema::parse(crate::CLIENT_SCHEMA.as_bytes()).unwrap();
     let old_root = old.root(declaration, None).unwrap();
     let new_root = new.root(declaration, None).unwrap();
     let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
@@ -2086,6 +2192,11 @@ fn program_environment_read_and_answer_round_trip() {
 }
 
 #[test]
+fn reading_refuses_the_retired_restart_tag() {
+    assert_eq!(crate::decode_reading(&[0, 47, 21], &v1::CEILINGS), None);
+}
+
+#[test]
 fn guided_playground_answers_bound_tours_steps_and_focus() {
     let limits = v1::CEILINGS;
     let step = v1::TourStep {
@@ -2322,6 +2433,7 @@ fn settings_reads_and_answers_require_one_complete_bounded_record() {
         files: List::with_capacity(0),
         revision: None,
         value: Some(Box::new([6, 0, 0, 0])),
+        stock: None,
     };
     let bytes = wire::setting_answer(&record);
     assert_eq!(wire::decode_setting_answer(&bytes, &w::CEILINGS), Some(record));
@@ -2831,7 +2943,7 @@ fn approvals_round_trip_each_review_of_yours_and_their_watch() {
     ] {
         rows.push(approval_row(yours, goal, size)).expect("four rows fit");
     }
-    let document = v1::Approvals { rows, more: 7, follows: List::with_capacity(0) };
+    let document = v1::Approvals { rows, more: 7, follows: List::with_capacity(0), stock: List::with_capacity(0) };
     let bytes = crate::approvals(&document);
     assert_eq!(crate::decode_approvals(&bytes, &limits), Some(document));
     assert_eq!(crate::decode_approvals(&fixtures::trailing(&bytes), &limits), None, "trailing byte refused");
@@ -2885,6 +2997,7 @@ fn bounded_approvals() -> v1::Approvals {
         rows: List::from_boxed(Box::new([with_bound, without_bound])),
         more: 0,
         follows: List::with_capacity(0),
+        stock: List::with_capacity(0),
     }
 }
 

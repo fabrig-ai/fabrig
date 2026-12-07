@@ -11,16 +11,14 @@ const ONE_RETRY: u32 = 1;
 const TWO_RETRIES: u32 = 2;
 
 fn gate(members: u16) -> (Domain, ReceiptKey, api::Run) {
-    let (mut d, key, run) = prepared_gate(members, Format::Lines, true, TWO_RETRIES);
+    let (mut d, key, run) = prepared_gate(members, Some(Format::Lines), true, TWO_RETRIES);
     begin_reporting_gate(&mut d, FIRST);
     (d, key, run)
 }
 
-fn prepared_gate(members: u16, format: Format, blocking: bool, retries: u32) -> (Domain, ReceiptKey, api::Run) {
-    let (mut d, key, run) = reporting_gate(format);
-    let project = d.landing.projects.get_mut(&5).unwrap();
-    project.3.gate_retries = retries;
-    project.1[0].gates[0].blocking = blocking;
+fn prepared_gate(members: u16, format: Option<Format>, blocking: bool, retries: u32) -> (Domain, ReceiptKey, api::Run) {
+    let report = if let Some(format) = format { Some(standard_gate_report(format)) } else { None };
+    let (mut d, key, run) = reporting_gate_with(report, blocking, retries);
     let mut row = d.landing(61).unwrap().clone();
     row.landing.round.branch = b"temper/1/l61".as_slice().into();
     row.landing.members[0].gates[0] = policy::GateProof {
@@ -203,7 +201,7 @@ fn rerun(d: &mut Domain, entry: u64, run: &api::Run) {
     panic!("rerun written");
 }
 
-fn report(run: &api::Run) -> Answer {
+pub(super) fn report(run: &api::Run) -> Answer {
     file(run.commit, b"test binary broken\n")
 }
 
@@ -389,7 +387,7 @@ fn before_and_after_retry(
 #[test]
 fn an_unreadable_report_retries_once_then_holds_without_a_receipt() {
     for answer in [Ok(file(fixtures::HEAD, b"not XML")), Err(api::Error::Forbidden)] {
-        let (mut d, key, run) = prepared_gate(1, Format::Junit, true, ONE_RETRY);
+        let (mut d, key, run) = prepared_gate(1, Some(Format::Junit), true, ONE_RETRY);
         let decision = before_and_after_retry(&mut d, &key, run, answer, false);
         assert_eq!(decision, policy::Decision::Hold(policy::Hold::Faults { member: 0, gate: 0 }));
         hold_names(&d, &["gate gate", "check broke", "report could not be read", "change wasn't judged", "retries: 1"]);
@@ -398,7 +396,7 @@ fn an_unreadable_report_retries_once_then_holds_without_a_receipt() {
 
 #[test]
 fn a_missing_report_with_no_runner_fact_holds_as_broke() {
-    let (mut d, key, run) = prepared_gate(1, Format::Lines, true, ONE_RETRY);
+    let (mut d, key, run) = prepared_gate(1, Some(Format::Lines), true, ONE_RETRY);
     let decision = before_and_after_retry(&mut d, &key, run, Err(api::Error::Missing), false);
     assert_eq!(decision, policy::Decision::Hold(policy::Hold::Faults { member: 0, gate: 0 }));
     hold_names(&d, &["gate gate", "check broke", "report was missing", "change wasn't judged", "retries: 1"]);
@@ -413,7 +411,7 @@ fn add_job(run: &mut api::Run, name: &[u8], conclusion: api::Conclusion, step: O
 
 #[test]
 fn a_cancelled_job_names_the_runner_instead_of_broke() {
-    let (mut d, key, mut run) = prepared_gate(1, Format::Lines, true, ONE_RETRY);
+    let (mut d, key, mut run) = prepared_gate(1, Some(Format::Lines), true, ONE_RETRY);
     add_job(&mut run, b"build matrix", api::Conclusion::Cancelled, None);
     let decision = before_and_after_retry(&mut d, &key, run, Err(api::Error::Missing), true);
     assert_eq!(decision, policy::Decision::Hold(policy::Hold::Faults { member: 0, gate: 0 }));
@@ -437,7 +435,7 @@ fn refused(d: &Domain, key: &ReceiptKey, decision: policy::Decision, report: &Re
 
 #[test]
 fn a_reported_red_stands_beside_another_jobs_setup_fault() {
-    let (mut d, key, mut run) = prepared_gate(1, Format::Lines, true, ONE_RETRY);
+    let (mut d, key, mut run) = prepared_gate(1, Some(Format::Lines), true, ONE_RETRY);
     add_job(
         &mut run,
         b"matrix",
@@ -460,8 +458,7 @@ fn a_reported_red_stands_beside_another_jobs_setup_fault() {
 
 #[test]
 fn a_reportless_gate_can_refuse_by_its_workflow_step() {
-    let (mut d, key, run) = prepared_gate(1, Format::Lines, true, ONE_RETRY);
-    d.landing.projects.get_mut(&5).unwrap().1[0].gates[0].report = None;
+    let (mut d, key, run) = prepared_gate(1, None, true, ONE_RETRY);
     begin_reporting_gate(&mut d, FIRST);
     let (decision, _) = gather(&mut d, &run, Err(api::Error::Missing));
     refused(&d, &key, decision, &ReceiptReport::Unset);
@@ -469,14 +466,14 @@ fn a_reportless_gate_can_refuse_by_its_workflow_step() {
 
 #[test]
 fn an_empty_advisory_gate_report_does_not_hold_proof() {
-    let (mut d, key, run) = prepared_gate(1, Format::Lines, false, ONE_RETRY);
+    let (mut d, key, run) = prepared_gate(1, Some(Format::Lines), false, ONE_RETRY);
     let answer = Ok(file(run.commit, b""));
     let decision = before_and_after_retry(&mut d, &key, run, answer, false);
     assert_eq!(decision, policy::Decision::Proved);
 }
 
 fn stored_gate(report: ReceiptReport) -> (Domain, ReceiptKey, api::Run) {
-    let (mut d, key, run) = prepared_gate(1, Format::Lines, true, ONE_RETRY);
+    let (mut d, key, run) = prepared_gate(1, Some(Format::Lines), true, ONE_RETRY);
     d.landing.flights.remove(&key);
     let row = d.landing.rows.get_mut(&61).unwrap();
     row.follows = None;

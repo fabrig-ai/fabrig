@@ -19,13 +19,13 @@ pub(crate) fn call(
     let roster = Some(&caller.roster);
     let by = forge::Filer::Task(key.task);
     let reply = match call {
-        FindingCall::File { kind, severity, area, title, body } => {
+        FindingCall::File { kind, severity, area, title, body, proof, proof_why } => {
             let result = findings::file_finding(
                 domain,
                 env,
                 decision,
                 by,
-                forge::FileFinding { project, kind, severity, area: area.clone(), title, body },
+                forge::FileFinding { project, kind, severity, area: area.clone(), title, body, proof, proof_why },
             );
             let (number, result) = match result {
                 forge::FileFindingAnswer::Filed { number } => {
@@ -52,6 +52,17 @@ pub(crate) fn call(
             };
             forge::FindingReply { project, number, area: Some(area), result, more: Box::default(), landing: None }
         }
+        FindingCall::Return { number, why } => {
+            let result = findings::return_finding(
+                domain,
+                env,
+                decision,
+                key.task,
+                forge::ReturnFinding { project, number, why },
+                &caller.roster,
+            );
+            forge::FindingReply { project, number, area: None, result, more: Box::default(), landing: None }
+        }
         FindingCall::Triage { number, act } => {
             let (done, more, landing) = match &act {
                 forge::Triage::Route(goal) => (Some(forge::FindingDone::Routed(*goal)), Box::default(), None),
@@ -59,6 +70,7 @@ pub(crate) fn call(
                 forge::Triage::Drop(_) => (Some(forge::FindingDone::Dropped), Box::default(), None),
                 forge::Triage::Repair(act) => (None, act.more.clone(), None),
                 forge::Triage::Escalate(act) => (None, act.more.clone(), None),
+                forge::Triage::Proof(_) => (Some(forge::FindingDone::ProofChanged), Box::default(), None),
                 forge::Triage::Blame(act) => (Some(forge::FindingDone::Blamed), Box::default(), act.landing),
             };
             let result = match findings::triage_finding(

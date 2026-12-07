@@ -51,6 +51,7 @@ pub(crate) fn delegate(value: &Value) -> Result<engine::Delegate, Problem> {
         None => None,
     };
     Ok(engine::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
@@ -112,6 +113,7 @@ pub(crate) fn amendment(value: &Value) -> Result<tasks::Amendment, Problem> {
         None => None,
     };
     Ok(tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: match value.field(b"tracked")? {

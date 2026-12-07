@@ -15,6 +15,7 @@ pub(super) fn window(result: Result<Done, kernel::Error>) -> crate::Window {
             | Done::Stat(_)
             | Done::Spawned { .. }
             | Done::Exit(_)
+            | Done::ChildUsage(_)
             | Done::Signalled(_)
             | Done::Usage(_),
         ) => unreachable!("Window answers its size"),
@@ -63,6 +64,7 @@ pub(crate) fn unsubmitted(result: Result<Done, kernel::Error>) -> bool {
             | Done::Stat(_)
             | Done::Spawned { .. }
             | Done::Exit(_)
+            | Done::ChildUsage(_)
             | Done::Usage(_)
             | Done::Signalled(_)
             | Done::Window(_),

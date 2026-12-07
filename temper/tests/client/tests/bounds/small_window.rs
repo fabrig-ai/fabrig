@@ -143,6 +143,7 @@ fn a_note_body_is_kept_whole_but_drawn_within_the_small_window() {
 
 fn goal(words: Box<[u8]>) -> t::New {
     t::New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -238,6 +239,7 @@ fn a_whole_activity_words_line_is_received_by_each_shell() {
 fn a_whole_word_heard_is_received_by_each_shell() {
     let text = text(MESSAGE);
     let encoded = activity(t::Line::Heard(t::Word {
+        forced: false,
         number: 19,
         from: t::Party::Task(11),
         kind: t::MessageKind::Result(t::ResultKind::Report),

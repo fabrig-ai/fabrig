@@ -1326,7 +1326,9 @@ fn a_change_created_with_a_dependency_does_not_join_a_formed_landing() {
     let answer = world.scripted_call(
         &chat,
         96,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call: change, advisor: None, agree: None }]),
+        },
     );
     let engine::CallAnswer::Delegated(made) = answer else { panic!("change created with dependency: {answer:?}") };
     let b = made[0].task;
@@ -1472,7 +1474,7 @@ fn a_prepare_job_waits_for_a_worker_with_enough_time() {
     let limits = StoryLimits { turn: true, slots: Some(SLOTS), ..StoryLimits::default() };
     let short = JobBound { deadline: OLD_PREPARE_DEADLINE, ..prepare_bound() };
     // The old worker could cover this job's own deadline but not the kind's declaration.
-    let world = turn_world(&limits, false).with_hook_ceiling(300);
+    let world = turn_world(&limits, false).with_hook_ceiling(300_000);
     let (mut world, _) = produced_with_worker(world, prepare_hello(Token::new(7), SLOTS, short));
     world.manual_prepare_jobs();
     world.oracle_settle();
@@ -1516,7 +1518,7 @@ fn a_prepare_job_waits_for_a_worker_with_enough_time() {
     let assigned = super::prepared_landing::next_job(&mut world);
     assert_eq!(assigned.run.raw(), job, "the same prepare job is placed");
     assert_eq!(assigned.kind.0, forge_top::PREPARE_KIND);
-    assert_eq!(assigned.deadline, Duration::from_secs(600), "the project's deadline with the ten-minute floor");
+    assert_eq!(assigned.deadline, Duration::from_secs(600), "the deployment ceiling with the ten-minute floor");
 }
 
 fn assert_prepare_hold(limits: &StoryLimits, reason: &str) {
@@ -1593,7 +1595,9 @@ fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
     let answer = world.scripted_call(
         &coordinator,
         98,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
+        },
     );
     let engine::CallAnswer::Delegated(made) = answer else { panic!("latch delegated: {answer:?}") };
     let latch = made[0].task;

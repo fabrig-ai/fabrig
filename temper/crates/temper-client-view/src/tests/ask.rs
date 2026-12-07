@@ -216,6 +216,7 @@ fn opening_does_not_draw_the_ways_in_any_watch_state() {
                         own_ways: false,
                         written_default: None,
                         classes: None,
+                        stock: None,
                     },
                 );
                 assert!(f.root.pages().project_ways().unwrap().path().is_some());

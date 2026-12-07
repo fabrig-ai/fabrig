@@ -286,6 +286,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
     let mut result = forge::ChangeResult::empty();
     result.head = Some(head);
     forge::ChangeRow {
+        landing_wait: None,
         work: Some(forge::WorkLanding { piece: forge::ChangeFrom { task, title: title.into() }, inside: None }),
         settling: false,
         behind_wait: None,
@@ -320,6 +321,8 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         branch: Box::from(branch),
         base: site.landing.clone(),
         title: title.into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: row.spec.words.clone(),
         priority: 0,
         change: checking_state(policy, task, head, row.last_activity),

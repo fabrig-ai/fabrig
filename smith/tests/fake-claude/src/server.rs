@@ -30,6 +30,9 @@ pub struct ServerScript {
     pub verdicts: Vec<Verdict>,
     #[serde(default = "connects")]
     pub connects: bool,
+    /// Enables 2026-07-28 requests and sets the advertised versions, which a fallback story can vary.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supported_versions: Option<Vec<String>>,
 }
 
 fn prompt() -> String {
@@ -48,6 +51,7 @@ impl Default for ServerScript {
             prompt: prompt(),
             verdicts: Vec::new(),
             connects: true,
+            supported_versions: None,
         }
     }
 }
@@ -95,6 +99,17 @@ pub enum Verdict {
     Deny(String),
 }
 
+/// A client's request or lifecycle notice as seen by the scripted peer, without tool arguments.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WireMessage {
+    /// A request with its numeric wire ID and protocol `_meta` version, when present.
+    Request { method: String, id: Option<u64>, protocol: Option<String> },
+    /// The client finished legacy initialization.
+    Initialized,
+    /// The client gave up a request with this wire ID.
+    Cancelled { request_id: u64 },
+}
+
 /// Scripted stdio server hosted by a world or the real kernel loop.
 #[derive(Debug)]
 pub struct Server {
@@ -108,6 +123,7 @@ pub struct Server {
     initialized: bool,
     ending: bool,
     calls: Vec<String>,
+    wire: Vec<WireMessage>,
     completions: Queue<Complete>,
     submissions: Queue<Submit>,
     events: Queue<Event>,
@@ -131,6 +147,7 @@ impl Server {
             initialized: false,
             ending: false,
             calls: Vec::new(),
+            wire: Vec::new(),
             completions: Queue::with_capacity(64),
             submissions: Queue::with_capacity(64),
             events: Queue::with_capacity(64),
@@ -143,6 +160,11 @@ impl Server {
     /// Tool names in wire order, for a test referee; arguments are not retained.
     pub fn calls(&self) -> &[String] {
         &self.calls
+    }
+
+    /// Requests and lifecycle notices in wire order, for a test referee.
+    pub fn wire(&self) -> &[WireMessage] {
+        &self.wire
     }
 
     fn read(&mut self) {
@@ -161,18 +183,68 @@ impl Server {
     }
 
     fn message(&mut self, value: Value) -> Option<Value> {
-        let id = value.get("id")?.clone();
         assert_eq!(value["jsonrpc"], "2.0");
-        let result = match value["method"].as_str() {
-            Some("initialize") => {
-                assert_eq!(value["params"]["protocolVersion"], "2025-06-18");
-                if !self.script.connects {
-                    return None;
+        let method = value["method"].as_str().unwrap_or_default();
+        let Some(id) = value.get("id") else {
+            match method {
+                "notifications/initialized" => {
+                    self.initialized = true;
+                    self.wire.push(WireMessage::Initialized);
                 }
-                json!({"protocolVersion":"2025-06-18", "capabilities":{"tools":{}}, "serverInfo":{"name":"scripted", "version":"1"}})
+                "notifications/cancelled" => {
+                    let request_id = value["params"]["requestId"].as_u64().expect("cancelled request ID");
+                    self.wire.push(WireMessage::Cancelled { request_id });
+                }
+                _ => {}
             }
-            Some("tools/list") => {
-                assert!(self.initialized, "initialized notification precedes listing");
+            return None;
+        };
+        let params = &value["params"];
+        let meta = &params["_meta"];
+        let protocol = meta["io.modelcontextprotocol/protocolVersion"].as_str();
+        self.wire.push(WireMessage::Request {
+            method: method.into(),
+            id: id.as_u64(),
+            protocol: protocol.map(str::to_owned),
+        });
+
+        let mut modern = false;
+        if matches!(method, "server/discover" | "tools/list" | "tools/call") {
+            if let Some(versions) = &self.script.supported_versions {
+                // After a legacy handshake, requests with no protocol fields remain legacy.
+                if method == "server/discover" || !self.initialized || params.get("_meta").is_some() {
+                    let Some(version) = protocol else {
+                        return Some(error(id, -32602, "missing protocolVersion"));
+                    };
+                    if !meta["io.modelcontextprotocol/clientCapabilities"].is_object() {
+                        return Some(error(id, -32602, "missing clientCapabilities"));
+                    }
+                    if version != "2026-07-28" {
+                        let mut answer = error(id, -32022, "unsupported protocol version");
+                        answer["error"]["data"] = json!({"supported":versions, "requested":version});
+                        return Some(answer);
+                    }
+                    modern = true;
+                }
+            } else if method == "server/discover" || params.get("_meta").is_some() {
+                return Some(error(id, -32601, "unknown method"));
+            }
+        }
+        if !self.script.connects && (method == "initialize" || modern) {
+            return None;
+        }
+
+        let server_info = || json!({"name":"scripted", "version":"1"});
+        let mut result = match method {
+            "initialize" => {
+                assert_eq!(params["protocolVersion"], "2025-06-18");
+                json!({"protocolVersion":"2025-06-18", "capabilities":{"tools":{}}, "serverInfo":server_info()})
+            }
+            "server/discover" => {
+                json!({"supportedVersions":self.script.supported_versions, "capabilities":{"tools":{}}})
+            }
+            "tools/list" => {
+                assert!(modern || self.initialized, "initialized notification precedes legacy listing");
                 let tools: Vec<_> = self
                     .script
                     .tools
@@ -183,7 +255,7 @@ impl Server {
                     .collect();
                 json!({"tools":tools})
             }
-            Some("tools/call") => {
+            "tools/call" => {
                 let tool = value["params"]["name"].as_str().expect("tool name");
                 self.calls.push(tool.into());
                 if tool == self.script.prompt {
@@ -210,8 +282,16 @@ impl Server {
                     }
                 }
             }
-            _ => return Some(json!({"jsonrpc":"2.0", "id":id, "error":{"code":-32601, "message":"unknown method"}})),
+            _ => return Some(error(id, -32601, "unknown method")),
         };
+        if modern {
+            result["resultType"] = json!("complete");
+            result["_meta"] = json!({"io.modelcontextprotocol/serverInfo":server_info()});
+            if matches!(method, "server/discover" | "tools/list") {
+                result["ttlMs"] = json!(1000);
+                result["cacheScope"] = json!("private");
+            }
+        }
         Some(json!({"jsonrpc":"2.0", "id":id, "result":result}))
     }
 
@@ -229,9 +309,6 @@ impl Server {
                     } else if self.bytes.last() == Some(&b'\n') {
                         let value: Value = serde_json::from_slice(&self.bytes).expect("MCP request JSON");
                         self.bytes.clear();
-                        if value["method"] == "notifications/initialized" {
-                            self.initialized = true;
-                        }
                         if let Some(answer) = self.message(value) {
                             let mut bytes = serde_json::to_vec(&answer).expect("MCP answer JSON");
                             bytes.push(b'\n');
@@ -249,6 +326,10 @@ impl Server {
             _ => {}
         }
     }
+}
+
+fn error(id: &Value, code: i32, message: &str) -> Value {
+    json!({"jsonrpc":"2.0", "id":id, "error":{"code":code, "message":message}})
 }
 
 pub(crate) fn text(answer: String, error: bool) -> Value {
@@ -328,5 +409,65 @@ pub fn server_main() -> std::process::ExitCode {
     match skein_shell::drive(&mut kernel, &skein_shell::Clock::new(), &mut server) {
         kernel::Exit::Code(code) => std::process::ExitCode::from(code),
         kernel::Exit::Signal(_) => std::process::ExitCode::FAILURE,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Server, ServerScript};
+    use serde_json::json;
+    use skein_io::kernel::Fd;
+
+    fn modern_server() -> Server {
+        let script = ServerScript { supported_versions: Some(vec!["2026-07-28".into()]), ..ServerScript::default() };
+        Server::new(script, Fd::new(0), Fd::new(1), Fd::new(2))
+    }
+
+    #[test]
+    fn modern_methods_refuse_missing_protocol_metadata() {
+        let mut server = modern_server();
+        for method in ["server/discover", "tools/list", "tools/call"] {
+            for params in [
+                json!({}),
+                json!({"_meta":{"io.modelcontextprotocol/clientCapabilities":{}}}),
+                json!({"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}),
+            ] {
+                let request = json!({"jsonrpc":"2.0", "id":1, "method":method, "params":params});
+                let response = server.message(request).expect("invalid params refusal");
+                assert_eq!(response["error"]["code"], -32602, "{method}: {response}");
+                assert_eq!(response["id"], 1);
+            }
+        }
+        assert!(server.calls().is_empty());
+    }
+
+    #[test]
+    fn modern_results_carry_the_modern_envelope_even_for_a_tool_error() {
+        let mut server = modern_server();
+        let meta = json!({
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities":{},
+        });
+        for (method, params) in [
+            ("server/discover", json!({"_meta":meta})),
+            ("tools/list", json!({"_meta":meta})),
+            ("tools/call", json!({"_meta":meta, "name":"unlisted", "arguments":{}})),
+        ] {
+            let response = server
+                .message(json!({"jsonrpc":"2.0", "id":1, "method":method, "params":params}))
+                .expect("modern response");
+            let result = &response["result"];
+            assert_eq!(result["resultType"], "complete", "{method}: {response}");
+            assert_eq!(
+                result["_meta"]["io.modelcontextprotocol/serverInfo"],
+                json!({"name":"scripted", "version":"1"})
+            );
+            if method == "tools/call" {
+                assert_eq!(result["isError"], true);
+            } else {
+                assert!(result["ttlMs"].is_u64());
+                assert_eq!(result["cacheScope"], "private");
+            }
+        }
     }
 }

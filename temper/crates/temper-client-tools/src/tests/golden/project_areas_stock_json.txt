@@ -1,0 +1,1 @@
+{"setting":{"kind":"project-areas","project":1},"revision":5,"value":{"areas":[{"name":"tests","words":"C tests","owner":{"task":42}}]},"application":{"follows":"change","revision":5,"size":4,"charters":[]},"stock":{"commit":"0123456789abcdef0123456789abcdef01234567","words":"ways.toml:2: expected a way name"}}

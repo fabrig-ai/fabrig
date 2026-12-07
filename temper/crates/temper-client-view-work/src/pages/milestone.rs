@@ -61,7 +61,7 @@ pub(crate) fn main(
                 needs::Need::Approval(row) => {
                     super::approval::band(b, row, super::approval::viewer(root), words, bindings, sign_in);
                 }
-                needs::Need::Follow { .. } => {}
+                needs::Need::Follow { .. } | needs::Need::Stock(_) => {}
             }
         }
         b.open(Role::Slot);

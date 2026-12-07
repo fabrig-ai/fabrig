@@ -906,6 +906,14 @@ pub(crate) fn spawned_here(pidfd: Fd) -> Result<bool, Error> {
 /// Observes an exited child's resources without reaping it. Linux includes
 /// the resources of descendants already reaped by this child.
 pub(crate) fn child_usage(pidfd: Fd) -> Result<Option<Resources>, Error> {
+    wait_usage(pidfd, false)
+}
+
+pub(crate) fn reap_with_usage(pidfd: Fd) -> Result<Resources, Error> {
+    wait_usage(pidfd, true)?.ok_or(Error::Other(libc::EAGAIN))
+}
+
+fn wait_usage(pidfd: Fd, reap: bool) -> Result<Option<Resources>, Error> {
     // SAFETY: these C records are zero-initialized output storage.
     let (mut info, mut usage): (libc::siginfo_t, libc::rusage) = unsafe { std::mem::zeroed() };
     // SAFETY: Linux's waitid syscall accepts a fifth argument for rusage.
@@ -916,7 +924,7 @@ pub(crate) fn child_usage(pidfd: Fd) -> Result<Option<Resources>, Error> {
             libc::P_PIDFD,
             pidfd.raw(),
             ptr::from_mut(&mut info),
-            libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
+            libc::WEXITED | libc::WNOHANG | if reap { 0 } else { libc::WNOWAIT },
             ptr::from_mut(&mut usage),
         )
     };
@@ -924,7 +932,13 @@ pub(crate) fn child_usage(pidfd: Fd) -> Result<Option<Resources>, Error> {
         return Err(Error::Other(super::last_errno()));
     }
     // SAFETY: successful waitid filled the child status, or cleared si_pid.
-    if unsafe { info.si_pid() } == 0 { Ok(None) } else { decode_resources(usage).map(Some) }
+    if unsafe { info.si_pid() } == 0 {
+        return Ok(None);
+    }
+    if reap {
+        spawned::reaped(pidfd);
+    }
+    decode_resources(usage).map(Some)
 }
 
 /// Tests exit readiness without requiring the process to be this observer's child.

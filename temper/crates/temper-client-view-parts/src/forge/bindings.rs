@@ -5,7 +5,6 @@ use skein_ui::{Act, Binding};
 use temper_client_domain::{Action, PlaygroundAct, forge};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Meaning {
-    Ways(forge::ways::Act),
     Sheet(forge::sheet::Act),
     EndPlayground,
     Playground(PlaygroundAct),
@@ -75,14 +74,6 @@ pub fn decode(bindings: &Bindings, token: Token, act: Act) -> Option<Action> {
             continue;
         }
         return match (entry.meaning.clone(), act) {
-            (Meaning::Ways(forge::ways::Act::Set { project, .. }), Act::Input { value }) => {
-                let route = match value.as_ref() {
-                    b"up" => forge::ways::Route::Up,
-                    b"none" => forge::ways::Route::None,
-                    _ => return None,
-                };
-                Some(Action::Forge(forge::Act::Ways(forge::ways::Act::Set { project, route })))
-            }
             (Meaning::Sheet(forge::sheet::Act::NearEnd), Act::Near { edge: skein_ui::LogEdge::Foot }) => {
                 Some(Action::Forge(forge::Act::Sheet(forge::sheet::Act::NearEnd)))
             }
@@ -110,7 +101,6 @@ pub fn decode(bindings: &Bindings, token: Token, act: Act) -> Option<Action> {
             }
             (meaning, Act::Press | Act::Toggle) => Some(match meaning {
                 Meaning::Sheet(act) => Action::Forge(forge::Act::Sheet(act)),
-                Meaning::Ways(act) => Action::Forge(forge::Act::Ways(act)),
                 Meaning::EndPlayground => Action::Forge(forge::Act::EndPlayground),
                 Meaning::Playground(act) => Action::Playground(act),
                 Meaning::Forges(act) => Action::Forge(forge::Act::Forges(act)),
@@ -234,7 +224,6 @@ pub fn event(bindings: &Bindings, token: Token, act: Act) -> Option<temper_clien
                 }));
             }
             Meaning::Sheet(_)
-            | Meaning::Ways(_)
             | Meaning::EndPlayground
             | Meaning::Playground(_)
             | Meaning::Forges(_)

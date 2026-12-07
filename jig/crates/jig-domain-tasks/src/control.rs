@@ -88,6 +88,7 @@ pub struct Settings {
     pub instructions: Option<Box<[u8]>>,
     pub spec: Spec,
     pub wake: WakePolicy,
+    pub wake_mark: bool,
     pub dependencies: Box<[u64]>,
     pub authority: Authority,
     /// The agent task's LLM choice before or after the amendment.
@@ -116,6 +117,7 @@ fn settings(task: &crate::TaskRecord) -> Settings {
         },
         spec: task.spec.clone(),
         wake: task.wake,
+        wake_mark: task.wake_mark,
         dependencies: task.dependencies.clone(),
         authority: task.authority.clone(),
         llm: task.llm().cloned(),
@@ -278,6 +280,16 @@ pub(crate) fn amend(
     out: &mut Queue<Request>,
 ) {
     let number = change.task;
+    if change.amendment.wake_mark.is_some() && record(domain, number).is_none() {
+        match check_ended_mark(domain, &Staged::new(0), env, by, &change, places) {
+            Ok(plan) => {
+                force_result(domain, env, plan, out);
+                out.push(Request::Done { reply_to: to });
+            }
+            Err(why) => refused(to, Some(number), why, out),
+        }
+        return;
+    }
     let to = match entrance(domain, to, number) {
         Ok(to) => to,
         Err((to, why)) => return refused(to, Some(number), why, out),
@@ -289,6 +301,99 @@ pub(crate) fn amend(
         }
         Err(problem) => out.push(Request::Refused { reply_to: to, problem: *problem }),
     }
+}
+
+fn row_closing(phase: &Phase) -> bool {
+    match phase {
+        Phase::Closing(_) | Phase::Held { was: Was::Closing(_), .. } => true,
+        Phase::Waiting
+        | Phase::Active(_)
+        | Phase::Held { was: Was::Waiting | Was::Active(_), .. }
+        | Phase::Ended(_) => false,
+    }
+}
+
+/// Only an originating requester task may change a mark.
+pub fn check_mark_requester(by: Party, requester: Party) -> Result<(), Refusal> {
+    match by {
+        Party::Task(_) if by == requester => Ok(()),
+        Party::Task(_) | Party::Person(_) | Party::Deployment { .. } => Err(Refusal::NotRequester { requester }),
+    }
+}
+
+pub(crate) struct ForceResult {
+    pub(crate) requester: u64,
+    message: u64,
+}
+
+fn result_message(inbox: &[Word], delegate: u64) -> Option<u64> {
+    for word in inbox {
+        if word.from == Party::Task(delegate) && word.kind.result().is_some() {
+            return Some(word.number);
+        }
+    }
+    None
+}
+
+impl Domain {
+    /// Whether this delegate's result is still in its requester's inbox.
+    #[must_use]
+    pub fn has_delegate_result(&self, requester: u64, delegate: u64) -> bool {
+        match record(self, requester) {
+            Some(row) => result_message(&row.inbox, delegate).is_some(),
+            None => false,
+        }
+    }
+}
+
+pub(crate) fn check_ended_mark(
+    domain: &Domain,
+    staged: &Staged,
+    env: &Env<Limits>,
+    by: Party,
+    operation: &Amend,
+    places: &[DependencyPlace],
+) -> Result<ForceResult, Refusal> {
+    if !domain.ready() {
+        return Err(Refusal::NotReady);
+    }
+    if let Some(ended) = place(places, operation.task) {
+        check_mark_requester(by, ended.requester)?;
+    }
+    if !operation.amendment.wake_mark_only() || operation.amendment.wake_mark != Some(true) {
+        return Err(Refusal::Unknown);
+    }
+    let requester = match by {
+        Party::Task(task) => task,
+        Party::Person(_) | Party::Deployment { .. } => return Err(Refusal::Unknown),
+    };
+    let row = staged.record(domain, requester).ok_or(Refusal::Unknown)?;
+    let message = result_message(row.inbox, operation.task).ok_or(Refusal::Unknown)?;
+    if operation.amendment.reason.len() > skein_lib::length::usize_of(env.limits.message_bytes) {
+        return Err(Refusal::Read);
+    }
+    Ok(ForceResult { requester, message })
+}
+
+pub(crate) fn force_result(domain: &mut Domain, env: &Env<Limits>, plan: ForceResult, out: &mut Queue<Request>) {
+    let row = &mut task_mut(domain, plan.requester).expect("result requester live").record;
+    for word in &mut row.inbox {
+        if word.number == plan.message {
+            if !word.forced {
+                word.forced = true;
+                let word = word.clone();
+                publish(domain, env, plan.requester, out);
+                match record(domain, plan.requester).expect("result requester live").executor() {
+                    crate::Executor::Agent { .. } => {
+                        crate::wake::after_message(domain, env, plan.requester, None, word, out);
+                    }
+                    crate::Executor::Procedure { .. } | crate::Executor::Person(_) | crate::Executor::Job { .. } => {}
+                }
+            }
+            return;
+        }
+    }
+    unreachable!("force result checked against the current inbox");
 }
 
 /// Check the whole dependency list at every mutable phase (domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md).
@@ -479,10 +584,13 @@ fn check_amend_fields(
     if record(domain, number).is_none() {
         return Err(Refusal::Unknown);
     }
+    let old = staged.record(domain, number).ok_or(Refusal::Unknown)?;
+    if amendment.wake_mark.is_some() {
+        check_mark_requester(by, old.requester)?;
+    }
     if !allowed(domain, number, by, env.limits.tasks) {
         return Err(Refusal::Reference);
     }
-    let old = staged.record(domain, number).ok_or(Refusal::Unknown)?;
     if let Some(name) = &amendment.name {
         if !matches_person_requester(by, old.requester) {
             return Err(Refusal::NotStanding);
@@ -504,7 +612,7 @@ fn check_amend_fields(
         }
         None => None,
     };
-    if crate::batch::matches_job(old.executor) {
+    if crate::batch::matches_job(old.executor) && !amendment.wake_mark_only() {
         return Err(Refusal::Executor);
     }
     if let Some(Tracking::Tracked { .. }) = amendment.tracked
@@ -543,7 +651,7 @@ fn check_amend_fields(
         }
         | Phase::Ended(_) => false,
     };
-    if !mutable {
+    if !(mutable || amendment.wake_mark_only() && row_closing(&old.phase)) {
         return Err(Refusal::State);
     }
     if old.revision == u64::MAX || message == 0 || message <= old.last_message {
@@ -662,6 +770,7 @@ fn check_amend_fields(
         && amendment.authority.is_none();
     let next_revision = old.revision.checked_add(1).expect("revision preflighted");
     let word = Word {
+        forced: false,
         number: message,
         from: by,
         kind: MessageKind::Amendment { revision: next_revision },
@@ -688,7 +797,7 @@ fn check_amend_fields(
     } else {
         None
     };
-    let prepared = if name_only || llm_only {
+    let prepared = if name_only || llm_only || amendment.wake_mark_only() {
         None
     } else {
         Some(
@@ -821,6 +930,28 @@ pub(crate) fn apply_amend(
         added,
         met,
     } = plan;
+    if amendment.wake_mark_only() {
+        let task = task_mut(domain, number).expect("mark amendment target live");
+        task.record.wake_mark = amendment.wake_mark.expect("mark-only amendment");
+        let after = settings(&task.record);
+        save_history(
+            domain,
+            History {
+                task: number,
+                revision: 0,
+                by,
+                change: Change::Amended,
+                reason: amendment.reason,
+                proposal: None,
+                at: env.wall,
+                amendment: Some(Box::new(AmendmentHistory { before, after })),
+            },
+            None,
+            out,
+        );
+        publish(domain, env, number, out);
+        return;
+    }
     if let Some((destination, budget)) = funding {
         crate::funders::refunding::apply(domain, env, number, destination, budget, out);
         if let Some(authority) = &mut amendment.authority {
@@ -872,6 +1003,9 @@ pub(crate) fn apply_amend(
     }
     if let Some(wake) = amendment.wake {
         task.record.wake = wake;
+    }
+    if let Some(mark) = amendment.wake_mark {
+        task.record.wake_mark = mark;
     }
     if let Some(dependencies) = amendment.dependencies {
         task.record.dependencies = dependencies;
@@ -1252,6 +1386,7 @@ fn check_release_with_authority(
             return Err(Refusal::Read);
         }
         let word = Word {
+            forced: false,
             number: message,
             from: by,
             kind: MessageKind::EffectNotMade { entry: entry.expect("uncertain choice preflighted") },

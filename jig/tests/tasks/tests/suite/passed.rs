@@ -49,6 +49,7 @@ pub(crate) fn say(world: &mut World, number: u64, held: bool) {
             operation: tasks::Message {
                 task: TASK,
                 word: Word {
+                    forced: false,
                     number,
                     from: PERSON_PARTY,
                     kind: MessageKind::Words,

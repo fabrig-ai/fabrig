@@ -327,6 +327,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
+            | Command::History(_)
             | Command::BringsList { .. }
             | Command::IsAncestor { .. }
             | Command::Project(_)

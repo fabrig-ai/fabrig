@@ -29,7 +29,11 @@ fn mark(world: &mut World, dependencies: &[u64]) {
         step(
             world,
             PROCEDURE,
-            ProcedureDecision { started_from: dependencies.into(), ..ProcedureDecision::new(StepEnd::Wait) }
+            ProcedureDecision {
+                card: None,
+                started_from: dependencies.into(),
+                ..ProcedureDecision::new(StepEnd::Wait)
+            }
         ),
         Reply::Done
     );
@@ -37,6 +41,7 @@ fn mark(world: &mut World, dependencies: &[u64]) {
 
 fn amendment(dependencies: &[u64]) -> tasks::Amendment {
     tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -104,11 +109,13 @@ fn a_mark_naming_no_dependency_refuses_the_step_whole() {
             &mut world,
             PROCEDURE,
             ProcedureDecision {
+                card: None,
                 started_from: Box::new([DEPENDENCY, OTHER]),
                 batch: Box::new([task(4, &[])]),
                 messages: Box::new([tasks::ProcedureMessage::ordinary(tasks::Message {
                     task: DEPENDENCY,
                     word: tasks::Word {
+                        forced: false,
                         number: 1,
                         from: Party::Task(PROCEDURE),
                         kind: tasks::MessageKind::Words,
@@ -174,6 +181,7 @@ fn a_procedure_amendment_cannot_drop_a_delegates_marked_dependency() {
             step: 1,
             read,
             decision: ProcedureDecision {
+                card: None,
                 amendments: Box::new([tasks::Amend {
                     funder: None,
                     task: PROCEDURE,

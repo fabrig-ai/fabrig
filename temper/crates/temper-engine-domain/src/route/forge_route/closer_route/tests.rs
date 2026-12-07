@@ -92,6 +92,60 @@ fn a_closers_landing_uses_the_goal_title_and_draft() {
 }
 
 #[test]
+fn a_recheck_at_a_stale_revision_leaves_the_new_acceptance_hold_untouched() {
+    const PROJECT: u32 = 1;
+    let executor = tasks::Executor::Procedure { connector: 0, code: super::super::GOAL_CLOSER_CODE };
+    let (mut domain, env, task) = crate::tests::live_task(None, executor);
+    let mut row = forge::CloserRow {
+        task,
+        goal: GOAL,
+        closer: c::Closer::new(),
+        making: None,
+        close_changes: Box::new([]),
+        catch_up_changes: Box::new([]),
+        superseded: Box::new([]),
+        landing_changes: Box::new([]),
+        relay: c::relay::Relay::new(),
+        done: false,
+    };
+    row.closer.acceptance.stands = c::AcceptanceStands::Held;
+    row.closer.acceptance.set = Box::new([1, 2]);
+    row.closer.acceptance.left = Box::new([1, 2]);
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let source = super::super::holds::source(&domain, None, view::acceptance_hold_words(PROJECT, &row.closer));
+    assert!(super::super::holds::apply_from(
+        &mut domain,
+        &env,
+        &mut decision,
+        task,
+        tasks::Hold::Procedure,
+        &source,
+        resources::HoldFence::Unheld,
+    ));
+    let revision = domain.forge.task_hold(task).expect("first hold").1;
+
+    row.closer.acceptance.left = Box::new([2]);
+    let source = super::super::holds::source(&domain, None, view::acceptance_hold_words(PROJECT, &row.closer));
+    assert!(super::super::holds::apply_from(
+        &mut domain,
+        &env,
+        &mut decision,
+        task,
+        tasks::Hold::Procedure,
+        &source,
+        resources::HoldFence::Revision(revision),
+    ));
+    let current = domain.forge.task_hold(task).expect("new hold").1;
+    assert!(current > revision);
+    crate::route::forge_event(&mut domain, &env, &mut decision, forge::Event::Closer { row: row.clone() });
+    assert!(domain.forge.goal_acceptance(PROJECT, GOAL, Some(&row.closer.acceptance.set)).left.is_empty());
+
+    recheck_acceptance(&mut domain, &env, &mut decision, task, PROJECT, revision);
+    assert_eq!(domain.forge.closer(task), Some(&row), "a stale release must not keep the new check passed");
+    assert_eq!(domain.forge.task_hold(task).expect("new hold remains").1, current);
+}
+
+#[test]
 fn prepared_words_name_the_listed_plan_and_count_omissions() {
     let files = [b"a.md".as_slice().into(), b"z.md".as_slice().into()];
     let title = || Box::from(b"Title".as_slice());

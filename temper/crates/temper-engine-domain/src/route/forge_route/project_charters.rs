@@ -1,6 +1,5 @@
 //! Give jig the project's charter set (temper/docs/design/domain/agent/project-charters.md, 3–4).
 use alloc::boxed::Box;
-use jig_domain_contract::{Up, lifecycle};
 use jig_domain_core::ProjectCharters;
 use jig_domain_core::engine::application;
 use skein_lib::Env;
@@ -10,6 +9,12 @@ use super::{Decision, Domain, Limits, forge};
 use crate::{Delivery, Fact, ProjectChartersDiagnostic};
 
 pub(super) fn moved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, row: &forge::DotTemperRevision) {
+    if let forge::InForce::Revision(_) = domain.forge.temper_in_force(row.project) {
+        take_revision(domain, env, decision, row);
+    }
+}
+
+fn take_revision(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, row: &forge::DotTemperRevision) {
     let offered = has_ways(row);
     if offered || domain.work_settings.newest(row.project) != 0 {
         let set = read(&domain.forge, row, offered);
@@ -33,33 +38,38 @@ pub(in crate::route) fn ensure(
     give(domain, env, decision, set);
 }
 
-pub(super) fn begin_restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
+pub(crate) fn begin_restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     if let Some(project) = next(domain, 0) {
         resume(env, decision, Some(project));
     } else {
-        restored(domain);
+        switch_store(env, decision);
     }
 }
 
-/// Each backfill gets its own decision; the core advances past the forge only
-/// once the last of these decisions is durable.
+/// Each backfill gets its own decision after the forge has judged its trees;
+/// the store switches only once these decisions are durable.
 pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, project: Option<u32>) {
     if domain.stopping || domain.settling.active() {
         return;
     }
     if let Some(project) = project {
-        let row = domain.forge.temper_revision(project).expect("the loaded revision waits for this backfill");
+        let forge::InForce::Revision(row) = domain.forge.temper_in_force(project) else {
+            unreachable!("the revision in force waits for this backfill");
+        };
         let set = read(&domain.forge, row, true);
         give(domain, env, decision, set);
         resume(env, decision, next(domain, project));
     } else {
-        restored(domain);
+        switch_store(env, decision);
     }
 }
 
 fn next(domain: &Domain, mut after: u32) -> Option<u32> {
     while let Some(row) = domain.forge.next_temper_revision(after) {
-        if has_ways(row) && row.number != domain.work_settings.newest(row.project) {
+        if let forge::InForce::Revision(current) = domain.forge.temper_in_force(row.project)
+            && has_ways(current)
+            && current.number != domain.work_settings.newest(row.project)
+        {
             return Some(row.project);
         }
         after = row.project;
@@ -71,8 +81,8 @@ fn resume(env: &Env<Limits>, decision: &mut Decision, project: Option<u32>) {
     super::emit(decision, &env.limits, Delivery::Resume(crate::StartResume::ProjectCharters(project)));
 }
 
-fn restored(domain: &mut Domain) {
-    crate::route::forge_up(domain, Up::Lifecycle(lifecycle::Up::Done { stage: forge::RestartStage::Restored }));
+fn switch_store(env: &Env<Limits>, decision: &mut Decision) {
+    super::emit(decision, &env.limits, Delivery::EngineStore(jig_domain_core::engine::store::Out::Switch));
 }
 
 fn give(

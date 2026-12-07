@@ -234,6 +234,7 @@ fn interests_and_notice() {
     );
     assert_eq!(test_access::core(&port).tasks.task(TASK).unwrap().subscriptions.as_ref(), [subscription]);
     let word = ops::Word {
+        forced: false,
         number: 47, // Already numbered; it must not take the engine's next message number.
         from: ops::Party::Task(TASK),
         kind: ops::MessageKind::News { subscription: SUBSCRIPTION, class: topics::NewsClass::Kept },
@@ -792,6 +793,7 @@ fn a_standing_write_holder_hears_its_work_moves_once_but_not_its_activity() {
     assert!(work_events(&mut engine, &env, [record]).is_empty(), "recording an activity is not a work move");
 
     let amendment = tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,

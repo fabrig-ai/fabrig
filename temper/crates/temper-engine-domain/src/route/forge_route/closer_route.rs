@@ -2,7 +2,8 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use super::{Box, Decision, Domain, Env, Limits, ProcedureStep, StepEnd, Work, forge, tasks};
 use jig_domain_contract::ops::Why;
-use jig_domain_contract::{Up, resources};
+use jig_domain_contract::{Connector, Up, procedures, resources};
+use jig_domain_core::engine::application::{Facts, Read};
 use temper_engine_domain_forge_closer as c;
 use temper_engine_domain_procedures::closer::Replacement;
 use temper_engine_domain_views::closer::{self as view};
@@ -16,6 +17,61 @@ pub(crate) fn resume_closer_step(domain: &mut Domain, env: &Env<Limits>, journal
     if let Some(context) = domain.forge.procedure_context(task).cloned() {
         start_closer_step(domain, env, journal, &context);
     }
+}
+
+/// Release only the acceptance hold observed at the write, not a later hold or a party's stop.
+pub(crate) fn recheck_acceptance(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    journal: &mut Decision,
+    task: u64,
+    project: u32,
+    revision: u64,
+) {
+    let Some(row) = domain.forge.closer(task) else { return };
+    if row.done || row.closer.acceptance.stands != c::AcceptanceStands::Held {
+        return;
+    }
+    let Facts::TaskContext(Some(context)) = super::super::application::facts(domain, env, Read::TaskContext { task })
+    else {
+        return;
+    };
+    let connector = domain.config.forge_connector;
+    let tasks::Phase::Held { why: tasks::Hold::Procedure, source: Some(source), .. } = &context.phase else { return };
+    let tasks::HoldSource::Account { connector: owner, entry: None, words } = source.as_ref() else { return };
+    if context.project != project
+        || context.placed.is_some()
+        || context.revisions.hold != revision
+        || *owner != connector
+    {
+        return;
+    }
+    let row = domain.forge.closer(task).expect("the task context read advances no work");
+    // The row says which check was held; the account distinguishes it from later procedure holds.
+    if *words != view::acceptance_hold_words(project, &row.closer) {
+        return;
+    }
+    let judged = domain.forge.goal_acceptance(project, row.goal, Some(&row.closer.acceptance.set));
+    if !judged.left.is_empty() {
+        return;
+    }
+    let mut row = row.clone();
+    row.closer.acceptance.stands = c::AcceptanceStands::Passed;
+    row.closer.acceptance.left = judged.left;
+    super::super::forge_event(domain, env, journal, forge::Event::Closer { row });
+    let control = procedures::Up::Control {
+        reply: super::super::internal(u64::MAX),
+        by: tasks::Party::Deployment { project },
+        control: procedures::Control::Release(procedures::Release {
+            task,
+            revision: Some(revision),
+            again: None,
+            message: None,
+        }),
+    };
+    let input = jig_domain_core::Event::Connector(Connector(connector), Up::Procedures(control));
+    let requests = super::step_engine(domain, env, input);
+    super::super::route_engine_requests(domain, env, journal, requests);
 }
 
 fn hold_relay_stall(domain: &mut Domain, task: u64) -> bool {
@@ -97,6 +153,13 @@ pub(crate) fn start_closer_step(
     if row.making.is_some() {
         submit(domain, env, row, ProcedureStep::new(StepEnd::Wait), None);
         return;
+    }
+    // A release takes effect even when the next check has to wait on a read or a branch writer.
+    if context.due_reason == jig_domain_contract::ops::DueReason::Released
+        && row.closer.acceptance.stands == c::AcceptanceStands::Held
+    {
+        row.closer.acceptance.stands = c::AcceptanceStands::Released;
+        crate::route::forge_event(domain, env, journal, forge::Event::Closer { row: row.clone() });
     }
     if let Some(words) = domain.forge.closer_stall_words(task) {
         let words = forge::text::fit(words, skein_lib::usize_of(tasks::HOLD_ACCOUNT_BYTES), b"...");

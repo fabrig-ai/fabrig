@@ -88,6 +88,12 @@ fn judged_by_the_engine(stored: &w::ProjectAreas, items: &List<c::SettingItem>) 
     ] {
         forge::step(&mut forge, &env, forge::Event::Restore { record }, &mut out);
     }
+    forge::step(
+        &mut forge,
+        &env,
+        forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
+        &mut out,
+    );
     assert!(forge.project_areas(PROJECT).source.is_some(), "the judgement sees the home file");
     assert_eq!(forge.project_area_owners(PROJECT).len(), usize::try_from(stored.areas.len()).unwrap());
     let c::SettingEdit::Set(c::SettingSet { value: c::SettingValue::Application(bytes) }) = &items.get(0).unwrap().edit

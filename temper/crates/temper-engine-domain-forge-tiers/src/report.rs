@@ -11,6 +11,74 @@ pub fn report(format: Format, file: &[u8], limits: &Limits) -> Result<Failures, 
     Ok(keys(read(format, file, *limits, KeyForm::Tier)?, limits.failing_tests))
 }
 
+/// What a whole report says about one requested test.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TestObservation {
+    NotListed,
+    Passed,
+    Failed,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub struct Enumeration {
+    /// In the same order as the requested ids. On a cut, absence is not evidence.
+    pub tests: Box<[TestObservation]>,
+    pub complete: bool,
+}
+
+/// Read only the requested tests from a `JUnit` enumeration. No answer from a
+/// lines report, a malformed report or a report with no non-skipped cases.
+#[must_use]
+pub fn enumerate(format: Format, file: &[u8], cut: bool, wanted: Box<[TestId]>) -> Option<Enumeration> {
+    if format == Format::Lines {
+        return None;
+    }
+    let mut limit = 0;
+    let mut tests = List::with_capacity(u32::try_from(wanted.len()).ok()?);
+    for id in &wanted {
+        limit = limit.max(u32::try_from(id.len()).ok()?);
+        tests.push(TestObservation::NotListed).expect("one observation per id");
+    }
+    let mut enumeration = Wanted { ids: wanted, tests, any: false };
+    junit_read(
+        file,
+        Limits { failing_tests: 0, test_id_bytes: limit },
+        KeyForm::Tier,
+        true,
+        cut,
+        None,
+        Some(&mut enumeration),
+    )
+    .ok()?;
+    if !enumeration.any {
+        return None;
+    }
+    Some(Enumeration { tests: enumeration.tests.into_boxed(), complete: !cut })
+}
+
+struct Wanted {
+    ids: Box<[TestId]>,
+    tests: List<TestObservation>,
+    any: bool,
+}
+
+fn enumerated(wanted: &mut Wanted, case: &Case) {
+    if case.skipped {
+        return;
+    }
+    wanted.any = true;
+    let Some(test) = &case.id else { return };
+    for (id, observed) in wanted.ids.iter().zip(wanted.tests.iter_mut()) {
+        if *id == test.key {
+            if case.failed {
+                *observed = TestObservation::Failed;
+            } else if *observed == TestObservation::NotListed {
+                *observed = TestObservation::Passed;
+            }
+        }
+    }
+}
+
 /// The names a whole tier report keeps without changing its many judgement.
 #[must_use]
 pub fn many_tests(format: Format, file: &[u8], limits: &Limits, cut: bool) -> Option<ManyTests> {
@@ -29,7 +97,7 @@ pub fn many_tests(format: Format, file: &[u8], limits: &Limits, cut: bool) -> Op
             }
         }
         Format::Junit => {
-            if junit_read(file, *limits, KeyForm::Tier, true, cut, Some(&mut names)).is_err() {
+            if junit_read(file, *limits, KeyForm::Tier, true, cut, Some(&mut names), None).is_err() {
                 if !cut {
                     return None;
                 }
@@ -250,10 +318,11 @@ struct Case {
     // None is an id past the byte bound, remembered only if the case fails.
     id: Option<NamedTest>,
     failed: bool,
+    skipped: bool,
 }
 
 fn junit_cases(file: &[u8], limits: Limits, form: KeyForm, errors: bool) -> Result<NamedFailures, Unreadable> {
-    junit_read(file, limits, form, errors, false, None)
+    junit_read(file, limits, form, errors, false, None, None)
 }
 
 #[expect(clippy::manual_map, reason = "step code matches optional case ids without closures")]
@@ -264,6 +333,7 @@ fn junit_read(
     errors: bool,
     cut: bool,
     mut names: Option<&mut ManyNames>,
+    mut wanted: Option<&mut Wanted>,
 ) -> Result<NamedFailures, Unreadable> {
     let mut failures = NamedFailures::Tests(Box::new([]));
     // The artifact bounds the nesting; the stack grows only as tags arrive.
@@ -324,7 +394,10 @@ fn junit_read(
         if name == b"testcase" {
             if closing {
                 let ended = case.take().ok_or(Unreadable)?;
-                if ended.failed {
+                if let Some(wanted) = &mut wanted {
+                    enumerated(wanted, &ended);
+                }
+                if ended.failed && wanted.is_none() {
                     if let Some(names) = &mut names {
                         let id = match &ended.id {
                             Some(test) => Some(test.key.clone()),
@@ -344,15 +417,18 @@ fn junit_read(
                 let name = attribute(attributes, Attribute::Name)?.ok_or(Unreadable)?;
                 let class = attribute(attributes, Attribute::Class)?.unwrap_or(b"");
                 let id = case_id(name, class, limits.test_id_bytes, form)?;
-                if !self_closing {
-                    case = Some(Case { id, failed: false });
+                let opened = Case { id, failed: false, skipped: false };
+                if self_closing {
+                    if let Some(wanted) = &mut wanted {
+                        enumerated(wanted, &opened);
+                    }
+                } else {
+                    case = Some(opened);
                 }
             }
-        } else if !closing
-            && (name == b"failure" || (errors && name == b"error"))
-            && let Some(case) = &mut case
-        {
-            case.failed = true;
+        } else if !closing && let Some(case) = &mut case {
+            case.failed |= name == b"failure" || (errors && name == b"error");
+            case.skipped |= name == b"skipped";
         }
     }
     if !cut && (!suite || !elements.is_empty() || case.is_some()) {

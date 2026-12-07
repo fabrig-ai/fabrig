@@ -110,6 +110,7 @@ pub(crate) fn reference_at(formats: Formats) -> Box<[u8]> {
     let mut out = format!(
         "# Configuration\n\nKind: reference\n\nThe configuration file's keys, their shapes, bounds and defaults.\n\n{RESTART}\n"
     );
+    out.push_str("Set the live deployment limits `forge.hook_timeout_max_ms` and `forge.live_copies_per_person` in `temper-limits`, not in this file or `project-landing`. See `help limits`.\n\n");
     out.push_str("S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys alone.\n\n## Keys\n\n| Key | Shapes | Set | Form and bound | Default | What it says |\n|---|---|---|---|---|---|\n");
     for row in rows::ROWS {
         let shapes = row

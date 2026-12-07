@@ -14,7 +14,11 @@ impl Backend {
     pub(super) fn permission(&mut self, prompt: mcp::Up, below: &mut Queue<Below>) {
         let (call, tool_name, input, tool_use_id) = match prompt {
             mcp::Up::Prompt { call, tool_name, input, tool_use_id } => (call, tool_name, input, tool_use_id),
-            mcp::Up::Call { .. } | mcp::Up::Connected | mcp::Up::Listening { .. } | mcp::Up::Ended(_) => {
+            mcp::Up::Call { .. }
+            | mcp::Up::Connected
+            | mcp::Up::Listening { .. }
+            | mcp::Up::Cancel { .. }
+            | mcp::Up::Ended(_) => {
                 unreachable!("permission prompt")
             }
         };

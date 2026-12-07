@@ -2,7 +2,7 @@
 //! framing and request IDs, never credentials or observations. The driver
 //! routes owned I/O events here; notices settle startup or calls matched by ID.
 
-use crate::output::Output;
+use crate::{Mcp, output::Output};
 use serde_json::{Value, json};
 use skein_io::{
     Event, Request,
@@ -25,6 +25,7 @@ pub(crate) fn schema_problem(schema: &Value) -> Option<&'static str> {
 }
 
 const OWNER: Token = Token::new(100);
+const MODERN_VERSION: &str = "2026-07-28";
 
 #[derive(Debug)]
 pub(crate) enum Notice {
@@ -34,13 +35,15 @@ pub(crate) enum Notice {
 
 #[derive(Debug)]
 enum Pending {
+    Discover,
     Initialize,
     List,
     Call(String),
 }
 
 #[derive(Debug)]
-pub(crate) struct Mcp {
+pub(crate) struct Client {
+    era: Mcp,
     child: Option<Token>,
     input: Option<Token>,
     output: Output,
@@ -55,9 +58,10 @@ pub(crate) struct Mcp {
     pub notices: VecDeque<Notice>,
 }
 
-impl Mcp {
+impl Client {
     pub fn new() -> Self {
         Self {
+            era: Mcp::Legacy,
             child: None,
             input: None,
             output: Output::new(None),
@@ -79,8 +83,10 @@ impl Mcp {
         root: Fd,
         directory: &[u8],
         environment: &[Box<[u8]>],
+        era: Mcp,
         requests: &mut Queue<Request>,
     ) {
+        self.era = era;
         let mut env: BTreeMap<Vec<u8>, Vec<u8>> = environment
             .iter()
             .filter_map(|entry| {
@@ -141,7 +147,11 @@ impl Mcp {
                 self.output = Output::new(Some(pipes[0]));
                 self.input = Some(pipes[1]);
                 if !self.ending {
-                    self.request("initialize", json!({"protocolVersion":"2025-06-18", "capabilities":{}, "clientInfo":{"name":"fake-claude", "version":"1"}}), Pending::Initialize);
+                    match self.era {
+                        Mcp::Legacy => self.initialize(),
+                        Mcp::Discover => self.request("server/discover", json!({}), Pending::Discover),
+                        Mcp::Modern => self.request("tools/list", json!({}), Pending::List),
+                    }
                 }
                 self.read(requests);
             }
@@ -219,7 +229,23 @@ impl Mcp {
         self.output.push(&bytes);
     }
 
-    fn request(&mut self, method: &str, params: Value, pending: Pending) {
+    fn initialize(&mut self) {
+        self.era = Mcp::Legacy;
+        self.request(
+            "initialize",
+            json!({"protocolVersion":"2025-06-18", "capabilities":{}, "clientInfo":client_info()}),
+            Pending::Initialize,
+        );
+    }
+
+    fn request(&mut self, method: &str, mut params: Value, pending: Pending) {
+        if self.era != Mcp::Legacy {
+            params["_meta"] = json!({
+                "io.modelcontextprotocol/protocolVersion":MODERN_VERSION,
+                "io.modelcontextprotocol/clientCapabilities":{},
+                "io.modelcontextprotocol/clientInfo":client_info(),
+            });
+        }
         self.sequence = self.sequence.checked_add(1).expect("MCP request ID fits");
         self.pending.insert(self.sequence, pending);
         self.send(json!({"jsonrpc":"2.0", "id":self.sequence, "method":method, "params":params}));
@@ -231,6 +257,20 @@ impl Mcp {
         }
         let Some(pending) = value["id"].as_u64().and_then(|id| self.pending.remove(&id)) else { return };
         match pending {
+            Pending::Discover => {
+                // A modern refusal is not an invitation to retry in the legacy era.
+                if matches!(value["error"]["code"].as_i64(), Some(-32022..=-32020)) {
+                    self.failed();
+                } else if value.get("error").is_none()
+                    && value["result"]["supportedVersions"]
+                        .as_array()
+                        .is_some_and(|versions| versions.iter().any(|version| version == MODERN_VERSION))
+                {
+                    self.request("tools/list", json!({}), Pending::List);
+                } else {
+                    self.initialize();
+                }
+            }
             Pending::Initialize => {
                 if value.get("error").is_some() || !value["result"].is_object() {
                     self.failed();
@@ -306,7 +346,18 @@ impl Mcp {
     }
 
     pub fn cancel(&mut self) {
-        self.pending.clear();
+        for (request_id, pending) in std::mem::take(&mut self.pending) {
+            match pending {
+                Pending::Call(_) => self.send(json!({
+                    "jsonrpc":"2.0",
+                    "method":"notifications/cancelled",
+                    "params":{"requestId":request_id, "reason":"interrupted"},
+                })),
+                Pending::Discover | Pending::Initialize | Pending::List => {
+                    self.pending.insert(request_id, pending);
+                }
+            }
+        }
     }
 
     pub fn stop(&mut self) {
@@ -324,10 +375,14 @@ impl Mcp {
     }
 }
 
+fn client_info() -> Value {
+    json!({"name":"fake-claude", "version":"1"})
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Mcp, Notice, Pending};
-    use serde_json::json;
+    use super::{Client, Mcp, Notice, Pending};
+    use serde_json::{Value, json};
     use skein_io::{Event, Request};
     use skein_lib::{
         Queue, Token,
@@ -335,11 +390,54 @@ mod tests {
     };
 
     #[test]
+    fn discover_sends_only_modern_client_metadata() {
+        let output = Token::new(1);
+        let mut client = Client::new();
+        client.era = Mcp::Discover;
+        client.output = crate::output::Output::new(Some(output));
+        client.request("server/discover", json!({}), Pending::Discover);
+        let mut requests = Queue::with_capacity(2);
+        client.progress(&mut requests);
+        assert!(matches!(requests.pop(), Some(Request::Stream { down: Down::Demand { .. }, .. })));
+        client.event(Event::Stream { owner: output, up: Up::Room }, &mut requests);
+        let Some(Request::Stream { down: Down::Send(bytes), .. }) = requests.pop() else {
+            panic!("discover request on the wire");
+        };
+        let value: Value = serde_json::from_slice(&bytes).expect("discover request JSON");
+        assert_eq!(
+            value,
+            json!({"jsonrpc":"2.0", "id":1, "method":"server/discover", "params":{"_meta":{
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities":{},
+                "io.modelcontextprotocol/clientInfo":{"name":"fake-claude", "version":"1"},
+            }}})
+        );
+    }
+
+    #[test]
+    fn discover_only_falls_back_on_non_modern_errors() {
+        for (code, falls_back) in [(-32603, true), (-32020, false), (-32021, false), (-32022, false)] {
+            let mut client = Client::new();
+            client.era = Mcp::Discover;
+            client.request("server/discover", json!({}), Pending::Discover);
+            client.message(json!({"jsonrpc":"2.0", "id":1, "error":{"code":code, "message":"refused"}}));
+            if falls_back {
+                assert_eq!(client.era, Mcp::Legacy);
+                assert!(matches!(client.pending.get(&2), Some(Pending::Initialize)));
+                assert!(client.notices.is_empty());
+            } else {
+                assert!(client.pending.is_empty(), "no legacy retry for {code}");
+                assert!(matches!(client.notices.pop_front(), Some(Notice::Settled { connected: false, .. })));
+            }
+        }
+    }
+
+    #[test]
     fn a_group_is_sent_before_any_answer_is_read() {
         for count in [1, 2, 6] {
             let input = Token::new(1);
             let output = Token::new(2);
-            let mut mcp = Mcp::new();
+            let mut mcp = Client::new();
             mcp.connected = true;
             mcp.input = Some(input);
             mcp.output = crate::output::Output::new(Some(output));
@@ -375,7 +473,7 @@ mod tests {
             (vec![2, 1], true, false, vec![]),
             (vec![], false, true, vec!["first", "second"]),
         ] {
-            let mut mcp = Mcp::new();
+            let mut mcp = Client::new();
             mcp.connected = true;
             mcp.call("first".into(), "lookup".into(), json!({}));
             mcp.call("second".into(), "lookup".into(), json!({}));
@@ -418,7 +516,7 @@ mod tests {
     #[test]
     fn a_relay_sized_tool_list_arrives_in_one_delivery() {
         let input = Token::new(1);
-        let mut mcp = Mcp::new();
+        let mut mcp = Client::new();
         mcp.input = Some(input);
         mcp.pending.insert(1, Pending::List);
         let mut value = json!({"jsonrpc":"2.0", "id":1, "result":{"tools":[{"name":"finish","inputSchema":{"type":"object"}}]}, "padding":""});

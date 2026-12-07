@@ -1,5 +1,6 @@
 //! Landing and receipt records (protocol/store.md, families 23 and 24).
-use super::{FITS, names, w};
+use super::{FITS, Undecodable, names, w};
+use crate::generated::store as maps;
 use alloc::boxed::Box;
 use skein_codec::Record;
 use skein_lib::{List, Reader, Wall, Writer};
@@ -183,19 +184,160 @@ fn encode_round(round: &d::Round) -> w::LandingRound {
 fn decode_round(round: w::LandingRound) -> d::Round {
     crate::generated::store::landing_round_to_domain(round)
 }
+fn encode_wall(wall: Option<Wall>) -> Option<u64> {
+    Some(wall?.as_nanos())
+}
+fn decode_wall(nanos: Option<u64>) -> Option<Wall> {
+    Some(Wall::from_nanos(nanos?))
+}
 pub(super) fn encode(row: &top::LandingRow) -> w::LandingRow {
-    crate::generated::store::landing_row_to_record(row).expect(FITS)
+    let mut asks = List::with_capacity(u32::try_from(row.previous_asks.len()).expect(FITS));
+    for ask in &row.previous_asks {
+        let ask = if let Some(ask) = ask { Some(maps::landing_ask_to_record(ask).expect(FITS)) } else { None };
+        asks.push(w::LandingAskSlot { ask }).expect(FITS);
+    }
+    let mut entries = List::with_capacity(u32::try_from(row.entries.len()).expect(FITS));
+    for entry in &row.entries {
+        entries.push(maps::landing_entry_to_record(entry)).expect(FITS);
+    }
+    let mut flake_reruns = List::with_capacity(u32::try_from(row.flake_reruns.len()).expect(FITS));
+    for rerun in &row.flake_reruns {
+        flake_reruns.push(maps::landing_flake_rerun_to_record(rerun).expect(FITS)).expect(FITS);
+    }
+    w::LandingRow {
+        read_hold: row.read_hold.clone(),
+        last_event: encode_wall(row.last_event),
+        turn_since: encode_wall(row.turn_since),
+        waiting: if let Some(waiting) = &row.waiting { Some(maps::landing_awaited_to_record(waiting)) } else { None },
+        room: row.room,
+        job: if let Some(job) = &row.job { Some(super::by_hand::history_job_record_to_record(job)) } else { None },
+        landing: encode_landing_state(row),
+        asks,
+        entries,
+        flake_reruns,
+        follows: if let Some(follows) = &row.follows {
+            Some(landing_follows_to_record(follows).expect(FITS))
+        } else {
+            None
+        },
+        gate_hold: row.gate_hold.clone(),
+        step_since: encode_wall(row.step_since),
+    }
 }
 pub(super) fn decode_receipt_key(key: w::ReceiptKey) -> top::ReceiptKey {
     crate::generated::store::receipt_key_to_domain(key)
 }
-pub(super) fn decode(row: w::LandingRow, bounds: &crate::Bounds) -> Result<top::LandingRow, super::Undecodable> {
-    crate::generated::store::landing_row_to_domain(row, &super::Context::bounded(bounds))
-        .or(Err(super::Undecodable::Malformed))
+pub(super) fn decode(row: w::LandingRow, bounds: &crate::Bounds) -> Result<top::LandingRow, Undecodable> {
+    let w::LandingRow {
+        read_hold,
+        last_event,
+        turn_since,
+        waiting,
+        room,
+        job,
+        mut landing,
+        asks,
+        entries,
+        flake_reruns,
+        follows,
+        gate_hold,
+        step_since,
+    } = row;
+    let formed = if let Some(formed) = landing.formed.take() {
+        let formed = formed_to_domain(formed, bounds.limits()).or(Err(Undecodable::Malformed))?;
+        for member in &landing.members {
+            if skein_lib::usize_of(member.gates.len()) != formed.gates.len() {
+                return Err(Undecodable::Malformed);
+            }
+        }
+        Some(formed)
+    } else {
+        None
+    };
+    let mut previous_asks = List::with_capacity(asks.len());
+    for slot in asks.into_boxed() {
+        let ask = if let Some(ask) = slot.ask { Some(maps::landing_ask_to_domain(ask)) } else { None };
+        previous_asks.push(ask).expect(FITS);
+    }
+    let mut placed = List::with_capacity(entries.len());
+    for entry in entries.into_boxed() {
+        placed.push(maps::landing_entry_to_domain(entry)).expect(FITS);
+    }
+    let mut reruns = List::with_capacity(flake_reruns.len());
+    for rerun in flake_reruns.into_boxed() {
+        reruns.push(maps::landing_flake_rerun_to_domain(rerun)).expect(FITS);
+    }
+    Ok(top::LandingRow {
+        formed,
+        read_hold,
+        last_event: decode_wall(last_event),
+        turn_since: decode_wall(turn_since),
+        waiting: if let Some(waiting) = waiting { Some(maps::landing_awaited_to_domain(waiting)) } else { None },
+        room,
+        job: if let Some(job) = job { Some(super::by_hand::history_job_record_to_domain(job)) } else { None },
+        landing: decode_landing_state(landing)?,
+        previous_asks: previous_asks.into_boxed(),
+        entries: placed.into_boxed(),
+        flake_reruns: reruns.into_boxed(),
+        follows: if let Some(follows) = follows {
+            Some(landing_follows_to_domain(follows, bounds).or(Err(Undecodable::Malformed))?)
+        } else {
+            None
+        },
+        gate_hold,
+        step_since: decode_wall(step_since),
+    })
+}
+
+const FORMED_GATES: u32 = 64;
+
+fn formed_to_record(value: &top::LandingFormed) -> Result<w::LandingFormed, w::Problem> {
+    let bound = w::paths::LANDING_FORMED_GATES.problem(skein_codec::Reason::Bound);
+    let count = u32::try_from(value.gates.len()).or(Err(bound))?;
+    if count > FORMED_GATES {
+        return Err(bound);
+    }
+    let mut pieces = List::with_capacity(count);
+    let mut bytes = 0_usize;
+    for gate in &value.gates {
+        let piece = maps::formed_gate_to_record(gate)?.encode(&w::CEILINGS)?;
+        bytes = bytes.checked_add(piece_length(piece.len()).ok_or(bound)?).ok_or(bound)?;
+        pieces.push(piece).expect("one piece per formed gate");
+    }
+    if bytes > skein_lib::usize_of(w::CEILINGS.landing_formed_gates) {
+        return Err(bound);
+    }
+    let mut writer = Writer::new(bytes);
+    for piece in pieces.into_boxed() {
+        skein_codec::piece::write(&mut writer, &piece).or(Err(bound))?;
+    }
+    let checks = if let Some(checks) = &value.checks { Some(maps::checks_revision_to_record(checks)) } else { None };
+    Ok(w::LandingFormed { checks, gates: writer.finish() })
+}
+
+fn formed_to_domain(value: w::LandingFormed, limits: &w::Limits) -> Result<top::LandingFormed, w::Problem> {
+    let path = w::paths::LANDING_FORMED_GATES;
+    let malformed = path.problem(skein_codec::Reason::Malformed);
+    let mut pieces = Reader::new(&value.gates);
+    let mut gates = List::with_capacity(FORMED_GATES);
+    for _ in 0..FORMED_GATES {
+        let Some(piece) = skein_codec::piece::split(&mut pieces).or(Err(malformed))? else { break };
+        let mut reader = Reader::new(&piece);
+        let gate = w::FormedGate::decode(limits, &mut reader)?;
+        if !reader.is_empty() {
+            return Err(malformed);
+        }
+        gates.push(maps::formed_gate_to_domain(gate)).expect("one gate per piece");
+    }
+    if !pieces.is_empty() {
+        return Err(path.problem(skein_codec::Reason::Bound));
+    }
+    let checks = if let Some(checks) = value.checks { Some(maps::checks_revision_to_domain(checks)) } else { None };
+    Ok(top::LandingFormed { checks, gates: gates.into_boxed() })
 }
 /// Byte-bounded pieces let this row reuse `DispatchWrite` without multiplying
 /// that record's independent input ceilings by the number of followed runs.
-pub fn landing_follows_to_record(value: &[top::LandingFollow]) -> Result<w::LandingFollows, w::Problem> {
+fn landing_follows_to_record(value: &[top::LandingFollow]) -> Result<w::LandingFollows, w::Problem> {
     let bound = w::paths::LANDING_FOLLOWS_ITEMS.problem(skein_codec::Reason::Bound);
     let slots = u32::try_from(value.len()).or(Err(bound))?;
     let mut pieces = List::with_capacity(slots);
@@ -218,11 +360,10 @@ pub fn landing_follows_to_record(value: &[top::LandingFollow]) -> Result<w::Land
 fn piece_length(bytes: usize) -> Option<usize> {
     bytes.checked_add(4)
 }
-pub fn landing_follows_to_domain(
+fn landing_follows_to_domain(
     value: w::LandingFollows,
-    context: &super::Context,
+    bounds: &crate::Bounds,
 ) -> Result<Box<[top::LandingFollow]>, w::Problem> {
-    let bounds = context.bounds();
     let slots = top::landing::follow_slots(bounds.forge()).expect("checked follow bound");
     let path = w::paths::LANDING_FOLLOWS_ITEMS;
     let mut followed = List::with_capacity(slots);
@@ -290,13 +431,13 @@ pub(super) fn encode_receipt_value(receipt: &top::Receipt) -> w::Receipt {
     }
 }
 
-pub(super) fn decode_receipt(row: w::ReceiptRow) -> Result<top::Stored, crate::Undecodable> {
+pub(super) fn decode_receipt(row: w::ReceiptRow) -> Result<top::Stored, Undecodable> {
     let w::ReceiptRow { report, key, receipt } = row;
     let mut receipt = decode_receipt_value(receipt)?;
     receipt.report = decode_report(report);
     Ok(top::Stored::Receipt { key: decode_receipt_key(key), receipt })
 }
-pub(super) fn decode_receipt_value(receipt: w::Receipt) -> Result<top::Receipt, crate::Undecodable> {
+pub(super) fn decode_receipt_value(receipt: w::Receipt) -> Result<top::Receipt, Undecodable> {
     let w::Receipt { base, jobs, failures, passed, run, candidate, ended, logs } = receipt;
     let w::ReceiptRun { id, number, url } = run;
     let mut kept = List::with_capacity(16);
@@ -437,12 +578,15 @@ fn decode_last_prepare(last: Option<w::LandingLastPrepare>) -> Option<d::LastPre
     Some(crate::generated::store::landing_last_prepare_to_domain(last))
 }
 
-pub(super) fn encode_landing_state(landing: &d::Landing) -> w::LandingState {
+fn encode_landing_state(row: &top::LandingRow) -> w::LandingState {
+    let landing = &row.landing;
+    let formed = if let Some(formed) = &row.formed { Some(formed_to_record(formed).expect(FITS)) } else { None };
     let mut members = List::with_capacity(u32::try_from(landing.members.len()).expect(FITS));
     for member in &landing.members {
         members.push(encode_member(member)).expect(FITS);
     }
     w::LandingState {
+        formed,
         searched: encode_searched(landing.searched.as_ref()),
         last_prepare: encode_last_prepare(landing.last_prepare.as_ref()),
         task: landing.task,
@@ -483,8 +627,9 @@ pub(super) fn encode_landing_state(landing: &d::Landing) -> w::LandingState {
     }
 }
 
-pub(super) fn decode_landing_state(landing: w::LandingState) -> Result<d::Landing, super::Undecodable> {
+fn decode_landing_state(landing: w::LandingState) -> Result<d::Landing, Undecodable> {
     let w::LandingState {
+        formed: _,
         task,
         project,
         phase,
@@ -499,7 +644,7 @@ pub(super) fn decode_landing_state(landing: w::LandingState) -> Result<d::Landin
         last_prepare,
     } = landing;
     if phase.held.is_some() && own_hold.is_some() {
-        return Err(super::Undecodable::Malformed);
+        return Err(Undecodable::Malformed);
     }
     let mut decoded_members = List::with_capacity(members.len());
     for member in members.into_boxed() {
@@ -565,13 +710,4 @@ pub fn landing_search_tests_to_record(value: &d::SearchTests) -> w::LandingSearc
 #[must_use]
 pub fn landing_search_tests_to_domain(value: w::LandingSearchTests) -> d::SearchTests {
     decode_search_tests(value)
-}
-
-#[must_use]
-pub fn landing_state_to_record(value: &d::Landing) -> w::LandingState {
-    encode_landing_state(value)
-}
-
-pub fn landing_state_to_domain(value: w::LandingState) -> Result<d::Landing, w::Problem> {
-    decode_landing_state(value).or(Err(w::paths::LANDING_STATE_OWN_HOLD.problem(skein_codec::Reason::Malformed)))
 }
