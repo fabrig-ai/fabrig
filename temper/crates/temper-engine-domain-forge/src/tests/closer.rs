@@ -234,6 +234,7 @@ fn an_unproved_repair_still_requests_the_normal_close() {
             report: ReportRead::Read(ReportFields::empty()),
             goal_branch: true,
             acceptance: None,
+            landing_acceptance: None,
             land_made: false,
             close_job: CloseJob::InspectRepair { head },
             catch_up: None,
