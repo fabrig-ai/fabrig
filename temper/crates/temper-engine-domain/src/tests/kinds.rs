@@ -12,36 +12,19 @@ use jig_domain_core::{effects::connector, settings::application};
 use skein_lib::Env;
 use temper_client_protocol_wire::v1::Record as CodecRecord;
 use temper_engine_domain_forge::{self as forge, settings};
+use temper_engine_step_kit::project_kinds::{
+    CI_COMMIT, CI_REPOSITORY, KIND_LANDING, LANDING_NUMBER, PROJECT, PROJECT_RULE, PROJECT_RULES, REFUSED_CI_COMMIT,
+    RULE, RULE_BYTES, changed_landing_kinds, home_revision, landing_file_revision, landing_item, landing_kind_row,
+    project_rule_value, rule, seed_landing_kinds, sized_landing, stored_queue,
+};
 
-const PROJECT: u32 = 1;
-const RULE: u32 = 1;
 const PROPOSAL: u64 = 7;
 const WITHDRAWN_PROPOSAL: u64 = 8;
 const CHARTERS: u32 = 8;
 const OWNER: Token = Token::new(19);
 const RESTORE_OWNER: Token = Token::new(20);
-// The typed fixture carries the encoding's entrance-measured size.
-const RULE_BYTES: u32 = 32;
 // A charter's encoded u32 occupies four bytes.
 const CHARTER_BYTES: u32 = 4;
-
-fn rule(ci: bool) -> settings::SizedValue {
-    settings::SizedValue {
-        size: RULE_BYTES,
-        value: settings::Value::Rule(settings::LandingRule {
-            sets: Box::new([]),
-            pattern: forge::GatePattern {
-                segments: Box::new([Box::from(b"forge".as_slice())]),
-                last: forge::GateLast::Open(Box::default()),
-            },
-            enforce: true,
-            ci,
-            up_to_date: true,
-            gates: Box::default(),
-            approvals: Box::default(),
-        }),
-    }
-}
 
 fn charter(number: u32) -> settings::SizedValue {
     settings::SizedValue { value: settings::Value::Charter(number), size: CHARTER_BYTES }
@@ -2233,16 +2216,6 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
     }
 }
 
-fn sized_landing(value: settings::Value) -> settings::SizedValue {
-    let size = if let settings::Value::Landing(v) = &value {
-        settings::landing_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
-    } else {
-        let settings::Value::Gates(v) = &value else { panic!("landing setting fixture") };
-        settings::gates_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
-    };
-    settings::SizedValue { value, size }
-}
-
 fn judge_landing_value(
     domain: &mut Domain,
     env: &Env<RootLimits>,
@@ -2389,13 +2362,7 @@ fn gates_settings_name_a_repository_of_another_project() {
 
 const GATES_KIND: u32 = 5;
 const GATES_NUMBER: u32 = 1;
-const CI_REPOSITORY: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 21 };
 const SETTINGS_REPOSITORY: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 22 };
-const CI_COMMIT: skein_forge::api::Commit = [
-    0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xde, 0xad, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0,
-];
-const REFUSED_CI_COMMIT: skein_forge::api::Commit = [0xcd; 32];
 const FILE_HOLDS_GATES: &[u8] =
     b"repository org/repo's gates and tiers are in .temper/ci.toml at 0123456789ab: change them by a landing";
 
@@ -2524,20 +2491,6 @@ fn setting_home_revision(
     restore_forge_setting_row(domain, env, forge::Stored::DotTemperRevision(home_revision(revision, path, file)));
 }
 
-fn home_revision(revision: forge::ChecksRevision, path: &[u8], file: &[u8]) -> forge::DotTemperRevision {
-    forge::DotTemperRevision {
-        project: PROJECT,
-        home: CI_REPOSITORY,
-        number: revision.number,
-        commit: Some(revision.commit),
-        method: true,
-        delivery_hook: false,
-        files: Box::new([forge::DotTemperFile { path: path.into(), bytes: file.into() }]),
-        observed: revision.number,
-        refused: None,
-    }
-}
-
 fn restore_forge_setting_row(domain: &mut Domain, env: &Env<RootLimits>, record: forge::Stored) {
     forge::step(
         &mut domain.forge,
@@ -2549,7 +2502,6 @@ fn restore_forge_setting_row(domain: &mut Domain, env: &Env<RootLimits>, record:
 
 const COMBINE_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 3, commit: [0xab; 32] };
 const WAYS_WITH_COMBINE: &[u8] = b"offer = ['fast']\n[defaults]\ncombine = { other = 'merge' }\n";
-const KIND_LANDING: u32 = 4;
 
 #[test]
 fn only_current_landing_settings_show_the_held_combine() {
@@ -2760,80 +2712,13 @@ fn applying_gates_can_change_entries_without_a_last_good_file() {
     }
 }
 
-const PROJECT_RULES: u32 = 2;
-const PROJECT_RULE: u32 = 2;
-const NEW_PROJECT_RULE: u32 = 3;
-const LANDING_NUMBER: u32 = 1;
-const LANDING_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 1, commit: CI_COMMIT };
 const FILE_HOLDS_LANDING: &[u8] =
     b"a project's landing is in .temper/landing.toml at 0123456789ab: change it by a landing";
 
-fn landing_file_revision(home: skein_forge::api::Repository) -> forge::DotTemperRevision {
-    forge::DotTemperRevision {
-        home,
-        observed: 2,
-        refused: Some(forge::DotTemperRefusal {
-            commit: Some(REFUSED_CI_COMMIT),
-            observed: 2,
-            words: b"read refused".as_slice().into(),
-        }),
-        ..home_revision(LANDING_REVISION, b".temper/landing.toml", b"[landing]\nbatch = 1\n")
-    }
-}
-
-fn stored_queue() -> settings::ProjectLanding {
-    // Kind 4's stored batch differs from the file's and the default.
-    settings::ProjectLanding { batch: 2, ..settings::ProjectLanding::default() }
-}
-
-fn landing_item(landing: settings::ProjectLanding) -> KindValue {
-    KindValue {
-        kind: KIND_LANDING,
-        scope: PROJECT,
-        number: LANDING_NUMBER,
-        value: sized_landing(settings::Value::Landing(landing)),
-    }
-}
-
-fn project_rule_value(number: u32, ci: bool) -> KindValue {
-    KindValue { kind: PROJECT_RULES, scope: PROJECT, number, value: rule(ci) }
-}
-
 fn landing_kinds_root(revision: Option<forge::DotTemperRevision>) -> (Domain, Env<RootLimits>) {
     let (mut domain, env) = gates_root(None, None);
-    domain.forge.give_settings_defaults(Box::new([settings::Stock {
-        kind: PROJECT_RULES,
-        scope: 0,
-        number: RULE,
-        value: rule(true),
-    }]));
-    if let Some(revision) = revision {
-        restore_forge_setting_row(&mut domain, &env, forge::Stored::DotTemperRevision(revision));
-    }
-    for value in [landing_item(stored_queue()), project_rule_value(PROJECT_RULE, false)] {
-        restore_landing_kind(&mut domain, &env, value, settings::SettingSlot::Change);
-    }
+    seed_landing_kinds(&mut domain.forge, &env.with(env.limits.forge), revision);
     (domain, env)
-}
-
-fn restore_landing_kind(domain: &mut Domain, env: &Env<RootLimits>, value: KindValue, slot: settings::SettingSlot) {
-    restore_forge_setting_row(
-        domain,
-        env,
-        forge::Stored::Setting(settings::SettingRow {
-            key: settings::SettingKey { kind: value.kind, scope: value.scope, number: value.number, slot },
-            edit: settings::Edit::Set(value.value),
-        }),
-    );
-}
-
-fn changed_landing_kinds() -> [KindValue; 4] {
-    [
-        project_rule_value(NEW_PROJECT_RULE, true),
-        project_rule_value(PROJECT_RULE, true),
-        project_rule_value(RULE, false),
-        landing_item(settings::ProjectLanding::default()),
-    ]
 }
 
 #[test]
@@ -2927,7 +2812,8 @@ fn restoring_landing_kinds_is_not_refused_by_the_file() {
     let expected =
         changed.each_ref().map(|value| connector::Judged::Accept { size: value.value.size, charters: Box::default() });
     for value in changed {
-        restore_landing_kind(&mut domain, &env, value, settings::SettingSlot::Replaced(REPLACING_REVISION));
+        let row = landing_kind_row(value, settings::SettingSlot::Replaced(REPLACING_REVISION));
+        restore_forge_setting_row(&mut domain, &env, row);
     }
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     restore_proposal(&mut domain, &env, &mut decision, RESTORE_OWNER, Box::new(items));

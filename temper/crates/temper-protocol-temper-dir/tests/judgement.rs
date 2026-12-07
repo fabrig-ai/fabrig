@@ -14,6 +14,8 @@ mod areas;
 mod ci_tree;
 #[path = "judgement/landing.rs"]
 mod landing;
+#[path = "judgement/landing_reader.rs"]
+mod landing_reader;
 mod support;
 
 use skein_forge::api::{EntryKind, Error};
@@ -849,6 +851,8 @@ fn retained_files_and_forge_read_give_the_same_judgement() {
 mod ways;
 
 mod fuzzy {
+    mod landing_reader;
+
     use super::*;
     use core::fmt::Write as _;
     use skein_lib::Rng;
