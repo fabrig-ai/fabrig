@@ -60,7 +60,7 @@ pub fn change_member(
         &mut recipe,
         ignored,
     )?;
-    let text = if change.producer.is_some() || change.questions.is_some() {
+    let text = if change.producer.is_some() {
         Some(dir::write_change(&recipe))
     } else {
         None // Keep the recipe parameter byte for byte.
@@ -140,7 +140,6 @@ fn change_only(start: &StartCall) -> Option<&'static [u8]> {
         (call.repairs.is_some(), b"repairs"),
         (call.producer.is_some(), b"producer"),
         (call.llm_present || call.llm != ChangeLlm::default(), b"llm"),
-        (call.questions.is_some(), b"questions"),
     ] {
         if named {
             return Some(field);
@@ -324,7 +323,6 @@ pub fn check_fields(
 ) -> Result<(), ChangeRefused> {
     for (given, key, value) in [
         (change.producer.is_some(), b"producer".as_slice(), b"a producer".as_slice()),
-        (change.questions.is_some(), b"questions", b"questions"),
         (change.llm_present || change.llm != ChangeLlm::default(), b"llm", b"LLM roles"),
         (change.landing.is_some(), b"landing", b"a landing branch"),
         (change.branch.is_some(), b"branch", b"a source branch"),

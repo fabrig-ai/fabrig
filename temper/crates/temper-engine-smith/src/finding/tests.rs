@@ -324,9 +324,10 @@ fn finding_defer_checks_its_condition_and_words_and_prints_each_until() {
 
 #[test]
 fn finding_at_reaches_admission_only_from_kept_deferral_contracts() {
+    use crate::tests::{FIRST_CONTRACT_WITHOUT_AT, decoded_for_contract};
     let input = br#"{"act":"defer","number":12,"why":"grouping","until":{"at":45}}"#;
-    for version in 19..crate::wire::VERSION {
-        let crate::Decoded::Call(call) = crate::tests::decoded_for_contract(version, b"finding", input).unwrap() else {
+    for version in 19..FIRST_CONTRACT_WITHOUT_AT {
+        let crate::Decoded::Call(call) = decoded_for_contract(version, b"finding", input).unwrap() else {
             panic!("a kept finding defer reaches admission")
         };
         assert_eq!(
@@ -338,10 +339,9 @@ fn finding_at_reaches_admission_only_from_kept_deferral_contracts() {
             })
         );
     }
-    assert_eq!(
-        crate::tests::decoded_for_contract(crate::wire::VERSION, b"finding", input).unwrap_err(),
-        Problem::Malformed
-    );
+    for version in FIRST_CONTRACT_WITHOUT_AT..=crate::wire::VERSION {
+        assert_eq!(decoded_for_contract(version, b"finding", input).unwrap_err(), Problem::Malformed, "v{version}");
+    }
 }
 
 fn write(result: Result<f::FindingDone, f::FindingRefusal>) -> engine::CallAnswer {

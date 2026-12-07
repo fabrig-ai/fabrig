@@ -1512,7 +1512,7 @@ pub const ROLE_START: Tool = Tool {
     keyed: Keyed::Required,
     reach: Reach::Act,
     area: 2,
-    notes: b"Template 7 supplies the standing flags, label, contract and models.\nWithin your bounds the role is created; beyond them it is proposed\nwhen your role allows a proposal. It has no deadline.\n\nGive the grant with flags or with Ways:, May set: and May tighten:\nlines in TEXT, not both. May set names ci, up_to_date, approvals,\nllm, producer, questions, priority or deadline. May tighten names\nonly ci, up_to_date or approvals. A value can be named only once.\n\nGive topics with --hears or Hears: lines in TEXT, not both.\nQuote each TOPIC as one argument: landings REPOSITORY BRANCH [PATH]...,\nci REPOSITORY HEAD, pull REPOSITORY NUMBER, or participation REPOSITORY\nNUMBER. REPOSITORY is an adopted owner/name.\n",
+    notes: b"Template 7 supplies the standing flags, label, contract and models.\nWithin your bounds the role is created; beyond them it is proposed\nwhen your role allows a proposal. It has no deadline.\n\nGive the grant with flags or with Ways:, May set: and May tighten:\nlines in TEXT, not both. May set names ci, up_to_date, approvals,\nllm, producer, priority or deadline. May tighten names\nonly ci, up_to_date or approvals. A value can be named only once.\n\nGive topics with --hears or Hears: lines in TEXT, not both.\nQuote each TOPIC as one argument: landings REPOSITORY BRANCH [PATH]...,\nci REPOSITORY HEAD, pull REPOSITORY NUMBER, or participation REPOSITORY\nNUMBER. REPOSITORY is an adopted owner/name.\n",
 };
 pub const ROLE_LIST: Tool = Tool {
     name: b"role list",

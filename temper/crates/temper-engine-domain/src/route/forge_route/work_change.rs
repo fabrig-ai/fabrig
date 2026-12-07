@@ -92,11 +92,7 @@ pub(in crate::route) fn standing(
         let work = member.recipes.as_ref().expect("a way start has recipes");
         let binding = Binding { project: context.project, way: &work.name, revision: work.revision };
         let llm = tool_values(domain, binding, &context, change, &mut recipe, &mut ignored)?;
-        let text = if change.producer.is_some() || change.questions.is_some() {
-            Some(dir::write_change(&recipe))
-        } else {
-            None
-        };
+        let text = if change.producer.is_some() { Some(dir::write_change(&recipe)) } else { None };
         let base = destination(domain, env, None, &repository, recipe.into)?;
         let setup = Setup { task, context: &context, change, repository: &repository, base, text, llm };
         prepare(domain, env, &mut member, setup)?;

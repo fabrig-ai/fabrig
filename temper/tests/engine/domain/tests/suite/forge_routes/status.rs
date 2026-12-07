@@ -211,8 +211,7 @@ fn land(world: &mut World, requester: &engine::Assignment) -> u64 {
     land_numbered(world, requester, 93, 1)
 }
 fn land_numbered(world: &mut World, requester: &engine::Assignment, number: u64, landed: u64) -> u64 {
-    let mut call = engine::ChangeCall::words(b"Small fix".as_slice().into(), None);
-    call.questions = Some(engine::ChangeQuestions::None);
+    let call = engine::ChangeCall::words(b"Small fix".as_slice().into(), None);
     let answer = world.scripted_call(requester, number, engine::Tool::Change { changes: Box::new([call]) });
     let engine::CallAnswer::Delegated(made) = answer else { panic!("change admitted: {answer:?}") };
     land_started(world, made[0].task, number, landed)

@@ -99,7 +99,10 @@ fn copies_each_built_way_and_its_charters_into_an_empty_checkout() {
         assert_eq!(frame.stdout(), printed);
         assert_eq!(case.asked.len(), 2 * stock.len());
         assert_eq!(charter_reads(case), stock.iter().map(|&(_, _, number)| number).collect::<Vec<_>>());
-        assert_eq!(judge(case), Verdict { method: true, ci: false, faults: Box::default(), more: 0 });
+        assert_eq!(
+            judge(case),
+            Verdict { method: true, ci: false, faults: Box::default(), more: 0, warnings: Box::new([]) }
+        );
     }
 }
 

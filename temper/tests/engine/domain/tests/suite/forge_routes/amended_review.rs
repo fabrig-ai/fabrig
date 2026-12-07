@@ -19,7 +19,7 @@ fn reviewing() -> (World, engine::Assignment, u64, engine::Assignment, [u8; 32])
         &StoryLimits { batch: Some(2), ..StoryLimits::default() },
         false,
     );
-    let change = make_change(&mut world, &requester, 93, engine::ChangeQuestions::None);
+    let change = make_change(&mut world, &requester, 93);
     let producer = next_producer(&mut world, change);
     let branch = row(&world, change).branch.clone();
     let head = produce(&mut world, &producer, &branch);

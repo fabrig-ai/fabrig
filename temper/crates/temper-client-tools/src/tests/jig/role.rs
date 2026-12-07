@@ -505,6 +505,35 @@ fn role_start_writes_the_same_grant_in_a_create_and_a_proposal() {
     }
 }
 
+#[test]
+fn role_start_warns_on_obsolete_grants_and_omits_the_flag() {
+    for (text, flags, expected_words, expected_warning) in [
+        (
+            "Owns the tests",
+            &["--way", "fast", "--may-set", "questions"][..],
+            "Owns the tests\n\nWays: fast\n",
+            "warning: line 4: `questions`: questions always go up; read and ignored\n",
+        ),
+        (
+            "Owns the tests\nWays: fast\nMay set: questions",
+            &[],
+            "Owns the tests\nWays: fast\nMay set: questions",
+            "warning: line 3: `questions`: questions always go up; read and ignored\n",
+        ),
+    ] {
+        let argv = start_with("0.50", text, flags);
+        let mut root = f::choice_root(me());
+        let call = root.submit(argv.as_slice());
+        let c::Ask::Create { tasks, .. } = f::act_ask(&root, call) else { panic!("role creation") };
+        assert_eq!(tasks.get(0).expect("one role").spec.words.bytes(), expected_words.as_bytes());
+        root.done(call, c::Outcome::Document(c::DocumentOutcome::Created { first: 41, last: 41, given: None }));
+        let answer = root.answer(call).expect("role start replied");
+        assert_eq!(answer.status, 0);
+        assert_eq!(answer.stdout.as_ref(), b"done: task 41, role\n");
+        assert_eq!(answer.stderr.as_ref(), expected_warning.as_bytes());
+    }
+}
+
 // The day override is distinct from template 7 on both batch paths.
 const CADENCE_OVERRIDE: &str = "2026-12-07T09:30Z/1d";
 const OVERRIDE_ANCHOR: Wall = Wall::from_nanos(1_796_635_800_000_000_000); // 2026-12-07 09:30 UTC

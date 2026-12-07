@@ -268,6 +268,15 @@ this judgement's, at its line. Missing, it is silent.
 - **What it gives:** whether the tree holds temper's method (2), whether
   it holds `ci.toml` (2), and its faults, in order, at most 16, the
   count of those past 16 beside them. No fault is a good tree.
+- **Its warnings,** beside its faults: each a member read and ignored
+  (10), written as a fault is, ``PATH:LINE: WHY``, in the same order, at
+  most 16, those past it dropped. A warning refuses nothing: a tree with warnings
+  and no fault is good, and its read gives its values as if the member
+  were left out. The forge logs a revision's warnings
+  (`../domain/forge/temper-dir.md`, 3); the check before landing and
+  every other caller drop them. A grant (`way-file.md`, 7.2) is read
+  the same, its warnings ``line N: WHY``, which `temper ctl role start`
+  prints (`../client/ctl/tools-acts.md`, 1).
 - **A charter's file, judged whole** (3.3, 8.1): its front matter and its
   part headings; then its settings charter, `settings` or its own name,
   one the deployment's charters hold:
@@ -437,6 +446,20 @@ Focused, with fuzzy where it says, in the judgement's crate.
   `.temper/` drops its table and orders `offer` instead, its default its
   first offered way under both builds, and writes `default` once
   dev.fabrig.ai runs a build that reads it.
+- **`questions` goes** (`../draft/project-as-code.md`, 3): a change
+  recipe's and `[defaults]`' (`way-file.md`, 4.1 and 6) and a grant's
+  (`way-file.md`, 7.2), since every change a task makes relays its
+  questions (`../domain/forge/change/questions.md`, 1). Until
+  dev.fabrig.ai runs this build, `questions = "up"`, and `questions` in
+  a grant's `May set:`, is read and ignored with a warning (8),
+  `` `questions`: questions always go up; read and ignored``; any other
+  value is a fault, `` `questions`: questions always go up``, so a
+  revision holding one stays the last good one. A later build reads
+  each as an unknown key. A change text (`way-file.md`, 7.1) keeps
+  `questions`, written `"up"`, and a build before's `"none"` reads as
+  it did, so running work keeps its route. The stock ways, the
+  gallery's and fabrig's `.temper/` hold none; the frozen format-1
+  fixture of 7 that holds `questions = "up"` reads with its warning.
 
 ## 11. Later
 

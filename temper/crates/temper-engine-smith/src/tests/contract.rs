@@ -364,6 +364,16 @@ fn read_models_starts_at_contract_twenty_one() {
 }
 
 #[test]
+fn start_still_reads_obsolete_up_under_every_kept_contract() {
+    let input = br#"{"words":"Fix", "questions":"up"}"#;
+    let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"start", input).unwrap() else { panic!("start") };
+    for version in wire::START_VERSION..wire::VERSION {
+        let Decoded::Call(kept) = decode(&CONTRACT, version, b"start", input).unwrap() else { panic!("kept start") };
+        assert_eq!(kept, current, "start under version {version}");
+    }
+}
+
+#[test]
 fn read_ways_starts_at_contract_twenty_six() {
     const TOOL: &[u8] = b"read_ways";
     let input = br#"{"what":"ways"}"#;

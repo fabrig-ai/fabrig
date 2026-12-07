@@ -23,7 +23,7 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
 | control | `decided`, `amend`, `cancel`, `release`, `measure` |
 | decide | `decide`, `decide_escalation`, `withdraw` |
 | propose | `propose` |
-| subscribe | `subscribe`, `unsubscribe`, `subscribe_forge`, offered to no run whatever its families (4, *Version 27*) |
+| subscribe | `subscribe`, `unsubscribe`, `subscribe_forge`, offered to no run whatever its families (4, *Version 29*) |
 | effect | `effect_forge` |
 | note | `note` |
 | recall | `recall` |
@@ -209,8 +209,8 @@ smith's `Grants.contract` (smith's `protocol/charter.md`, 2).
   21 declared `read_models`: no earlier version declares it, so no kept
   declaration needs an adapter, and a run under 25 or earlier is never
   declared it.
-- **Version 27: waits by construction** (jig's `domain/model.md`, 12;
-  `../../draft/waits-and-proofs.md`, 6), from 26, its floor staying 1:
+- **Version 29: waits by construction** (jig's `domain/model.md`, 12;
+  `../../draft/waits-and-proofs.md`, 6), from 28, its floor staying 1:
   - *`message`'s and `finding`'s `until` lose `at`:* each names an
     `answer` or a `task` (jig's `domain/tasks/deferrals.md`, 3).
   - *`start`, `delegate` and `amend` gain `wake`,* a boolean at the
@@ -230,14 +230,19 @@ smith's `Grants.contract` (smith's `protocol/charter.md`, 2).
     build declared them to is still answered until it ends, and a run
     started after the redeploy whose charter's words still name
     `subscribe` is refused the undeclared tool by smith.
-  - *Adapters:* each kept declaration that differs from 27's has an
+  - *Adapters:* each kept declaration that differs from 29's has an
     identity adapter at every version it differs in (`message` from 20,
     `finding` from 23, `start` from 22, `delegate` and `amend` from 6),
     but that an older call's `until` naming `at` decodes to jig's
     instant, which admission refuses with its words (jig's
     `domain/tasks/deferrals.md`, 3); older versions' adapters keep
-    reaching the current decoders. A run under 26 or earlier is never
+    reaching the current decoders. A run under 28 or earlier is never
     declared `wake`.
+- **Version 30 drops `start`'s `questions`** (`tools-start.md`, 7), from
+  29: its decoder still takes the member (`tools-change.md`, 1), so each
+  kept `start` line that differs from 30's takes an identity adapter.
+  `change`'s plan members, a projection the contract doesn't render,
+  drop it in the same build.
 - **A run keeps its contract across a redeploy:** a run started under 1 to
   5 is answered under it. A new attempt, resumed or fresh, is started
   under 6 (`temper/crates/temper-engine-smith/src/start.rs`), and its
