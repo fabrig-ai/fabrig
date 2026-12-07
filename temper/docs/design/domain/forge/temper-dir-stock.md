@@ -12,7 +12,8 @@ this document says what the project's readers take of that record.
   reads under this build; the stock where none does and a judgement says
   why; unread before any read has said either.
 - **The stock** (3): the project runs as if its home held no
-  `.temper/`. Every reader takes what it takes for such a home.
+  `.temper/`. Every reader takes what it takes for such a home, but
+  for the charters jig already holds, which stay.
 - **Told once** (4): one line naming the file, its commit and the fault,
   on How work runs, in `temper ctl settings show` and on a Needs you
   card for the project's owners, until a revision reads.
@@ -54,6 +55,13 @@ this document says what the project's readers take of that record.
   `number`, `files` and `refused` stay what reads made them. The read
   every start makes (`temper-dir.md`, 2) then judges the landing
   branch's tip, as any read does.
+- **A jig limit below a held set:** jig restores its sets before the
+  forge, and a limit lowered under one it holds (`tasks.charters`,
+  `tasks.charter_parts`, `core.run_bytes`) refuses the start, saying
+  which, as any data jig holds past a lowered limit does
+  (jig's `jig/docs/design/protocol/limits.md`, *Settings' limits*); the operator raises it back. The stock covers every other
+  fault: a bound or a format of temper's, a deployment's charter the
+  tree names, a jig limit under a set jig doesn't hold.
 - **Moved by a read,** in the decision that takes its last answer:
   - a good read puts its revision in force, whether or not its `number`
     moved, and ends the stock;
@@ -89,11 +97,13 @@ force; under the stock, what it takes for a home whose tree holds no
   (`attention.md`, 6).
 - **The areas:** kind 14's, as with no `.temper/areas.toml`
   (`../areas.md`, 2).
-- **The charters:** none of the project's. The root gives jig's core
-  the empty set for the project, where it holds one, at the start or in
-  the decision that begins the stock, and the revision's set again once
-  a revision is in force (`../agent/project-charters.md`, 4); so a set
-  the core would refuse under a lowered limit is never given.
+- **The charters:** the set jig's core holds stays, the last good
+  revision's, checked when given; the root gives the core no set while
+  the stock runs (`../agent/project-charters.md`, 4). jig takes a set
+  only at a revision above its newest, and a way's tasks bind the set
+  at the revision's `number`, so an empty set and the revision's again
+  at the same `number` can't both be given; the held words read, and
+  the draft names no charters among what the stock gives.
 - **Rules by path and path sets:** the stock ways', recorded at each
   change's start (`../ways/README.md`, 3 and 9).
 - **The delivery hook's hint:** none (`temper-dir.md`, 3).
@@ -181,7 +191,8 @@ force; under the stock, what it takes for a home whose tree holds no
   under this build runs as before. One with no good revision whose read
   faulted, which waited before, runs the stock from this build's first
   start. One whose revision a bound lowered since refuses runs the stock
-  where it ran its revision's ways before, and its owners are told.
+  where it ran its revision's ways before, and its owners are told; a
+  jig limit lowered under a set jig holds refuses the start (2).
 
 ## 8. Testing
 
@@ -198,8 +209,8 @@ domain world crossing the root.
   unread.
 - **The readers under the stock:** the stock ways offered and started,
   a start naming the project's own way refused as not offered; the
-  stock classes; kind 14's areas; no project charters given to the core,
-  and a start under a limit the home's charters exceed not refused.
+  stock classes; kind 14's areas; no set given to the core while the
+  stock runs, the one it holds kept.
 - **Told:** the `approvals` document holds one `stock` row for an
   owner and none for a maintainer; a second faulting read keeps one
   row; a good read removes it; `WaysPanel.stock` and
