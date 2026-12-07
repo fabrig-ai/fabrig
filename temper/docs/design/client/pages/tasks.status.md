@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [tasks.md](tasks.md).
 
-- **Not yet:** 2: in the browser the stuck sentence still has its own row even when it fits beside the headline. [in flight: change 38648]
 
 - **Design departs:** 1: the single phase rule takes a behavior-preserving extraction in Jig's core and shared domain vocabulary. Its former private location could not serve the client. Nothing changes in the census behavior, wire, store or worker.
 
