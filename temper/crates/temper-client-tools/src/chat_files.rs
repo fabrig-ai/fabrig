@@ -30,7 +30,7 @@ pub const FILE: Tool = Tool {
     forms: &[&[
         positional(b"task", b"TASK", Kind::NumberRange { min: 1, max: u64::MAX }, Required, b"The chat's task number"),
         positional(b"number", b"NUMBER", Kind::NumberRange { min: 1, max: u64::MAX }, Required, b"The handed file's number from task show"),
-        flag(b"out", b"PATH", Kind::Literal, Optional, b"Write to this path instead of stdout; it must not exist"),
+        flag(b"out", b"PATH", Kind::Path, Optional, b"Write to this path instead of stdout; it must not exist"),
     ]],
     keyed: Keyed::Never,
     reach: Reach::Shell { lock: false },

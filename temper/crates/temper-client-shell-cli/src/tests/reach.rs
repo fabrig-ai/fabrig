@@ -9,9 +9,9 @@ use crate::{
 use skein_io::kernel::Exit;
 use temper_client_tools::{
     jig::{
-        call::{Call, Parsed},
+        call::{Call, Parsed, Value, Values},
         json,
-        table::{Keyed, Kind, Reach, Tool},
+        table::Reach,
     },
     table::TOOLS,
 };
@@ -51,69 +51,17 @@ fn each_rows_reach_sets_its_calls_lock() {
     }
 }
 
-#[test]
-fn each_rows_reach_agrees_with_its_arguments_and_key() {
-    const SHELL: &[&[u8]] = &[
-        b"sign-in",
-        b"sign-out",
-        b"link",
-        b"charter copy",
-        b"way copy",
-        b"task file",
-        b"task message",
-        b"account export",
-        b"account connect",
-        b"forge connect",
-        b"forge install",
-        b"forge link-client",
-        b"forge link",
-        b"party make",
-        b"party reissue",
-        b"chat attend",
-        b"worker pause",
-        b"worker drain",
-        b"worker resume",
-    ];
-    for name in SHELL {
-        let mut found = false;
-        for row in TOOLS {
-            if row.name == *name {
-                assert_shell(row);
-                found = true;
-            }
-        }
-        assert!(found, "missing shell row {name:?}");
-    }
-    for row in TOOLS {
-        if row.name == b"help" || row.name == b"pending" {
-            assert_eq!(row.reach, Reach::Read);
-        }
-        for form in row.forms {
-            for argument in *form {
-                if argument.kind == Kind::File {
-                    assert_shell(row);
-                }
-            }
-        }
-        match row.keyed {
-            Keyed::Never => assert_ne!(row.reach, Reach::Act, "{row:?}"),
-            Keyed::Optional | Keyed::Required => {
-                assert!(row.reach == Reach::Act || row.reach == (Reach::Shell { lock: true }), "{row:?}");
-            }
-        }
-    }
-}
-
-fn assert_shell(row: &Tool) {
-    let Reach::Shell { .. } = row.reach else { panic!("expected a shell row: {row:?}") };
-}
-
 const WAIT: &[&str] = &["me", "--until", "changed", "--timeout", "1s"];
 const WAIT_SPAN: skein_lib::Duration = skein_lib::Duration::from_secs(1);
 
+const UPGRADE: &[u8] = br#"{"items":[]}"#;
+
 fn read_examples() -> impl Iterator<Item = (&'static [&'static str], Call)> {
     EVERY_TOOL.iter().copied().chain([WAIT]).filter_map(|words| {
-        let call = example(words);
+        let mut call = example(words);
+        if call.tool == temper_client_tools::jig::rows::UPGRADE_SETTINGS_AT {
+            call.values[0] = Some(Values::One(Value::Text(UPGRADE.into())));
+        }
         (TOOLS[usize::from(call.tool)].reach == Reach::Read).then_some((words, call))
     })
 }
@@ -137,7 +85,7 @@ fn read_examples_send_only_reads_and_watches_and_leave_files_alone() {
             f.advance_past(limits::DEADLINE);
         }
         assert!(f.exit().is_some(), "{words:?} did not end");
-        if matches!(row.name, b"help" | b"pending") {
+        if matches!(row.name, b"help" | b"pending" | b"settings upgrade") {
             assert_eq!(f.exit(), Some(Exit::Code(0)), "{words:?}: {:?}", f.stderr());
             assert_ne!(f.stdout(), b"", "{words:?}");
             assert_eq!(f.requests(), 0, "{words:?}");
@@ -183,7 +131,7 @@ fn mcp_read_examples_never_act_ask_write_or_lock() {
         // If there is a watch, let it meet its timeout before taking its result.
         client.advance(WAIT_SPAN);
         let answer = client.answer(1);
-        if matches!(row.name, b"help" | b"pending") {
+        if matches!(row.name, b"help" | b"pending" | b"settings upgrade") {
             assert!(!answer.is_error, "{words:?}: {}", answer.text);
             assert!(!answer.text.is_empty(), "{words:?}");
             if row.name == b"pending" {

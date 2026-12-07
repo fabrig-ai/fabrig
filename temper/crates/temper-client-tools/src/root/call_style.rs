@@ -105,6 +105,14 @@ fn mcp(call: &Call, shell: ShellCall<'_>) -> Box<[u8]> {
     if row.name == b"help" {
         return prefixed(b"help ", &help(call));
     }
+    if row.reach == Reach::Read || row.reach == Reach::Act {
+        let specs = row.forms.get(usize::from(call.form)).expect("printed form is in the table");
+        for (spec, value) in specs.iter().zip(&call.values) {
+            if spec.kind.is_path() && value.is_some() {
+                return concat(&[b"the shell's alone: temper ctl DIR ", row.name, b" ..."]);
+            }
+        }
+    }
     match row.reach {
         Reach::Read => prefixed(b"read ", &json::write_call(TOOLS, call).expect("printable read")),
         Reach::Act => prefixed(b"act ", &json::write_call_with_key(TOOLS, call, b"KEY").expect("printable act")),

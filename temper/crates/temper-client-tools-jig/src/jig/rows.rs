@@ -553,10 +553,10 @@ pub const MESSAGE: Tool = Tool {
     forms: &[&[
         positional(b"task", b"TASK", Kind::Number, Required, b"The task's number"),
         positional(b"text", b"WORDS", Kind::Text, Optional, b"The words; required when there is no --file"),
-        super::table::repeated(b"file", b"PATH", Kind::Literal, 16, b"A regular file to send to a chat in its own copy"),
+        super::table::repeated(b"file", b"PATH", Kind::Path, 16, b"A regular file to send to a chat in its own copy"),
     ]],
     keyed: Keyed::Required,
-    reach: Reach::Shell { lock: true },
+    reach: Reach::Act,
     area: 1,
     notes: b"All paths must be readable regular files, each at most 1048576 bytes locally.
 Files are sent in order, then the words, if any. If a file is refused, files
@@ -992,8 +992,8 @@ pub const AMEND: Tool = Tool {
         switch(b"untracked", b"Stop tracking it"),
         flag(b"deadline", b"TIME", Kind::Literal, Optional, b"Its new deadline, as 2026-10-24T17:00Z"),
         switch(b"no-deadline", b"Remove its deadline"),
-        flag(b"instructions", b"FILE", Kind::File, Optional, b"A file of its whole instructions, or -; an empty file removes them"),
-        flag(b"spec", b"FILE", Kind::File, Optional, b"A file of its spec's words, or -"),
+        flag(b"instructions", b"FILE", Kind::Content { most: None }, Optional, b"A file of its whole instructions, or -; an empty file removes them"),
+        flag(b"spec", b"FILE", Kind::Content { most: None }, Optional, b"A file of its spec's words, or -"),
         super::table::repeated(
             b"dependency",
             b"TASK",
@@ -1015,7 +1015,7 @@ pub const AMEND: Tool = Tool {
         flag(b"cadence", b"TIME/PERIOD", Kind::Literal, Optional, b"Set a standing task's cadence, counted from the amendment"),
     ]],
     keyed: Keyed::Optional,
-    reach: Reach::Shell { lock: true },
+    reach: Reach::Act,
     area: 2,
     notes: b"A task whose spec moved since your read fails with `read again:\ntask show TASK`. Each file is read before anything is sent, one\nfinal newline trimmed, at most 32768 bytes of UTF-8. An amendment\nthat names no change fails (exit 1); one that names a value the task\nalready has is sent, and the engine answers it.\nAn address re-addresses at this read's person revision; a non-person\ntask fails (exit 1).\n--speed needs --model. --sub-agent-speed changes a kept sub-agent's speed;\nthe other sub-agents keep theirs. A faster speed costs more.\nChoose a speed from model list, or standard. A new main with no speed\nuses the charter's speed or the model's default, not the old main's speed.\n",
 };
@@ -1235,7 +1235,7 @@ pub const CHANGE_SETTINGS: Tool = Tool {
     prints: b"`revision R`, the new revision",
     result: b"change_settings",
     forms: &[&[
-        positional(b"items", b"FILE", Kind::File, Repeated { most: super::settings_file::FILES }, b"The settings files in order, JSON, with - at most once"),
+        positional(b"items", b"FILE", Kind::Content { most: None }, Repeated { most: super::settings_file::FILES }, b"The settings files in order, JSON, with - at most once"),
         flag(b"against", b"REVISION", Kind::NumberRange { min: 0, max: 4_294_967_295 }, Required, b"The newest revision you read"),
         flag(
             b"running",
@@ -1246,7 +1246,7 @@ pub const CHANGE_SETTINGS: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Required,
-    reach: Reach::Shell { lock: true },
+    reach: Reach::Act,
     area: 1,
     notes: b"The file is `{\"items\": [ITEM, ...]}`, at most 1024 items; an item\nis `{\"setting\": {\"kind\": KIND, \"number\": NUMBER}, \"set\": VALUE}`, or\n`\"edit\": \"removed\"` or `\"reset\"` in place of `set`; rules takes no\nnumber. A file out of form names the item, member and rule (exit\n1). `settings apply: stale; newest revision R; read settings show\nagain` (exit 2): read the settings, then decide again.\n`{\"kind\": \"project-policy\", \"project\": P}` sets project P's own\npolicy, set alone, once a file; it needs an owner of P, and with\nthe deployment's items one owner of both.\n",
 };
@@ -1260,7 +1260,7 @@ pub const PROPOSE_SETTINGS: Tool = Tool {
     prints: b"`proposed: PROPOSAL, to RECIPIENT`",
     result: b"propose_settings",
     forms: &[&[
-        positional(b"items", b"FILE", Kind::File, Required, b"The settings file, JSON, or -"),
+        positional(b"items", b"FILE", Kind::Content { most: None }, Required, b"The settings file, JSON, or -"),
         positional(b"reason", b"REASON", Kind::Text, Optional, b"Why; empty when absent"),
         flag(
             b"against",
@@ -1271,7 +1271,7 @@ pub const PROPOSE_SETTINGS: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Required,
-    reach: Reach::Shell { lock: true },
+    reach: Reach::Act,
     area: 1,
     notes: b"The file is settings apply's. Read the proposal with proposal show\nPROPOSAL.\n",
 };
@@ -1281,9 +1281,9 @@ pub const UPGRADE_SETTINGS: Tool = Tool {
     line: b"Print a settings file at the newest format",
     prints: b"The settings file as JSON on stdout and any format notices on stderr",
     result: b"settings_file",
-    forms: &[&[positional(b"items", b"FILE", Kind::File, Required, b"The settings file, JSON, or -")]],
+    forms: &[&[positional(b"items", b"FILE", Kind::Content { most: None }, Required, b"The settings file, JSON, or -")]],
     keyed: Keyed::Never,
-    reach: Reach::Shell { lock: false },
+    reach: Reach::Read,
     area: 1,
     notes: b"Reads no charter directory named in the file, writes no file, and\nneeds no sign-in. A refused file names what it could not read (exit 1).\n",
 };
@@ -1802,12 +1802,18 @@ pub const FINDING_FILE: Tool = Tool {
         ),
         flag(b"area", b"AREA", Kind::Literal, Optional, b"The area's name; the triager's when absent"),
         positional(b"title", b"TEXT", Kind::Text, Required, b"Its title, 1 to 200 bytes"),
-        positional(b"body", b"FILE", Kind::File, Required, b"Its body, at most 4096 bytes; - reads stdin"),
+        positional(
+            b"body",
+            b"FILE",
+            Kind::Content { most: Some(4096) },
+            Required,
+            b"Its body, at most 4096 bytes; - reads stdin",
+        ),
         flag(b"proof", b"runs|test|person", FINDING_PROOFS, Optional, b"The kind's default when absent"),
         flag(b"why", b"WHY", Kind::Text, Optional, b"Why depart from the default, one line of 1 to 200 bytes"),
     ]],
     keyed: Keyed::Required,
-    reach: Reach::Shell { lock: true },
+    reach: Reach::Act,
     area: 2,
     notes: b"An unknown area exits 2 naming the project's areas.\n",
 };

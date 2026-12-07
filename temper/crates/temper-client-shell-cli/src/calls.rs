@@ -148,6 +148,15 @@ impl Calls {
         let refused = arguments::reject_call_files(&call).err().or_else(|| usage(&call));
         let stage = if let Some(value) = refused {
             Stage::Ended(End::Answer(value))
+        } else if arguments::class(&call) == Class::SettingsUpgrade {
+            let host = OneShot::capture(
+                Invocation { directory: None, parsed: Parsed::Call { call, json } },
+                CallStartup { parent: None, file_parent: None, user, seed: self.rng.next_u64() },
+                None,
+                None,
+                self.style,
+            );
+            Stage::Call(Box::new(host))
         } else {
             if let Some(most) = wait_most {
                 temper_client_tools::limits::cut_wait(&mut call, most);
@@ -403,13 +412,15 @@ impl Value {
 
 fn usage(call: &Call) -> Option<Value> {
     let row = table::TOOLS[usize::from(call.tool)];
-    let external = !matches!(arguments::class(call), Class::Read | Class::Wait | Class::Act | Class::Pending)
-        || call.values.iter().flatten().any(|values| {
-            let values = match values {
-                Values::One(value) => core::slice::from_ref(value),
-                Values::Many(values) => values,
-            };
-            values.iter().any(|value| matches!(value, Argument::File(_) | Argument::Stdin))
-        });
+    let external = !matches!(
+        arguments::class(call),
+        Class::Read | Class::Wait | Class::Act | Class::Pending | Class::SettingsUpgrade
+    ) || call.values.iter().flatten().any(|values| {
+        let values = match values {
+            Values::One(value) => core::slice::from_ref(value),
+            Values::Many(values) => values,
+        };
+        values.iter().any(|value| matches!(value, Argument::File(_) | Argument::Stdin))
+    });
     external.then(|| Value::refused(1, &[row.name, b" requires the shell; temper ctl help ", row.name].concat()))
 }

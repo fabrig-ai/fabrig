@@ -5,7 +5,7 @@ use crate::jig::{
     self,
     call::{Call, Value, Values},
     render::{Parts as _, ShellCall},
-    table::{Argument, Keyed, Occurs, Place},
+    table::{Argument, Keyed, Occurs, Place, Reach},
 };
 use crate::limits;
 use crate::root::MCP_PARTS;
@@ -91,11 +91,13 @@ fn write_selection(selected: Selection, out: &mut Writer) -> Result<(), Overflow
 fn write_row(at: usize, row: &jig::table::Tool, whole: bool, out: &mut Writer) -> Result<(), Overflow> {
     let tool = u8::try_from(at).expect("help row index fits");
     let limits = limits::tools();
+    let served = row.reach == Reach::Act || row.reach == Reach::Read;
     for (form, args) in row.forms.iter().enumerate() {
         let form = u8::try_from(form).expect("form index fits");
         let mut values = List::with_capacity(u32::try_from(args.len()).expect("number of arguments fits"));
         for spec in *args {
-            values.push(Some(placeholder(spec))).expect("one slot per argument");
+            let value = if served && spec.kind.is_path() { None } else { Some(placeholder(spec)) };
+            values.push(value).expect("one slot per argument");
         }
         let call = Call { tool, form, values: values.into_boxed(), key: None };
         let shell = match row.keyed {
@@ -106,6 +108,15 @@ fn write_row(at: usize, row: &jig::table::Tool, whole: bool, out: &mut Writer) -
         out.put(b"\n")?;
         if whole {
             jig::help::form_arguments(row, args, &limits, out)?;
+            if served {
+                for spec in *args {
+                    if spec.kind.is_path() {
+                        out.put(b"  Use the shell to pass --")?;
+                        out.put(spec.name)?;
+                        out.put(b".\n")?;
+                    }
+                }
+            }
         }
     }
     if whole {

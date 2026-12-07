@@ -213,6 +213,8 @@ fn decode_value(table: &[&Tool], doc: &Document, at: u32, spec: &Argument, limit
         | Kind::NamedNumber { .. }
         | Kind::Literal
         | Kind::File
+        | Kind::Path
+        | Kind::Content { .. }
         | Kind::Proposal
         | Kind::Finding
         | Kind::Digest
@@ -228,7 +230,7 @@ fn decode_value(table: &[&Tool], doc: &Document, at: u32, spec: &Argument, limit
         | Kind::Tool => require(doc, at, JsonKind::String)?,
     }
     let bytes = text(doc, at)?;
-    if file_takes_words(spec) {
+    if spec.kind.is_content() {
         return Ok(Value::Text(Box::from(bytes)));
     }
     // JSON durations are integer seconds, never argv's suffixed words.
@@ -243,12 +245,6 @@ fn decode_value(table: &[&Tool], doc: &Document, at: u32, spec: &Argument, limit
         return argv::value::decode(table, Kind::Number, Bound::None, bytes).ok_or(Usage::Json);
     }
     argv::value::decode(table, spec.kind, bound(spec, limits), bytes).ok_or(Usage::Json)
-}
-/// Amendment FILE arguments carry their loaded words in a JSON call.
-#[must_use]
-pub fn file_takes_words(spec: &Argument) -> bool {
-    spec.kind == Kind::File
-        && (spec.name == b"instructions" || spec.name == b"spec" || spec.name == b"items" || spec.name == b"body")
 }
 /// Measure then encode a checked call, with its row and form unchanged.
 pub fn write_call(table: &[&Tool], call: &Call) -> Result<Box<[u8]>, Refusal> {
@@ -310,6 +306,7 @@ fn encode_call(table: &[&Tool], call: &Call, key: Option<&[u8]>, out: &mut Encod
 }
 fn encode_value(table: &[&Tool], spec: &Argument, value: &Value, out: &mut Encoder) -> Result<(), Refusal> {
     match value {
+        Value::Placeholder(word) if spec.kind.is_content() && *word == spec.shown => out.string(b"CONTENTS"),
         Value::Placeholder(word) => out.string(word),
         Value::Switch => out.boolean(true),
         Value::Number(n) => out.unsigned(*n),
@@ -388,6 +385,8 @@ fn kind_word(kind: Kind) -> &'static [u8] {
         Kind::Text => b"text",
         Kind::Literal => b"literal",
         Kind::File => b"file",
+        Kind::Path => b"path",
+        Kind::Content { .. } => b"content",
         Kind::Duration => b"duration",
         Kind::Proposal => b"proposal",
         Kind::Finding => b"finding",
@@ -407,7 +406,8 @@ fn kind_word(kind: Kind) -> &'static [u8] {
 }
 
 /// JSON member names use snake case; argv keeps its flag spelling.
-fn argument_name(name: &[u8]) -> Box<[u8]> {
+#[must_use]
+pub fn argument_name(name: &[u8]) -> Box<[u8]> {
     let mut out = Writer::new(name.len());
     for byte in name {
         out.put(&[if *byte == b'-' { b'_' } else { *byte }]).expect("one byte per name byte");
@@ -506,6 +506,8 @@ fn encode_argument(spec: &Argument, limits: &Limits, out: &mut Encoder) {
         | Kind::Text
         | Kind::Literal
         | Kind::File
+        | Kind::Path
+        | Kind::Content { .. }
         | Kind::Duration
         | Kind::Proposal
         | Kind::Finding

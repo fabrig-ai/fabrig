@@ -419,7 +419,7 @@ fn check_form(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage
             {
                 return Err(Usage::Kind { tool: 0, form: 0, argument: u8::try_from(index).expect("argument") });
             }
-            if arg.kind == Kind::File && *slot == Some(Values::One(Value::Stdin)) {
+            if (arg.kind == Kind::File || arg.kind.is_content()) && *slot == Some(Values::One(Value::Stdin)) {
                 return Err(Usage::Stdin);
             }
         }

@@ -113,9 +113,10 @@ temper ctl DIRECTORY mcp [--wait-most DURATION]
 - **Only rows whose reach is read or act** (`tools.md`, 1). A shell row
   is never listed in a tool's schema, never served, and never offered in
   a result. It is offered only as the shell's line (section 6). The shell
-  keeps sign-in and sign-out, links, every file, every authorization
-  flow and every credential. So no sign-in, no address to open in a
-  browser, no code to show and no credential passes through MCP.
+  keeps sign-in and sign-out, links, every path, every authorization
+  flow and every credential. A content argument's words come inline as
+  `--call` takes them, without opening a file. No sign-in, address to
+  open in a browser, code to show or credential passes through MCP.
 - **`help` and `mcp` are no `read`'s.** The `help` tool serves the help.
   `mcp` is the shell's.
 - **A name several rows share** is listed under each tool whose reach
@@ -164,9 +165,17 @@ The server lists them in this order, the same always:
     DIR TOOL ...`, with no argument filled in;
   - a name no row has: ctl's own refusal of an unknown tool, which says
     where help lists them (`results.md`, 3).
-- **Arguments ctl refuses** answer `isError` with ctl's line, as
-  `--call`'s refusal (`results.md`, 3): a usage error, and a file's
-  argument in any form (`command-line.md`, 1.1). Nothing is sent.
+- **Paths and stdin are refused by the server before running the call.** A
+  path argument or `"-"` in an argument, including in an array, answers
+  `isError` on one line naming the argument and pointing to the shell:
+  `task message's file is a path: the shell's alone, temper ctl DIR task
+  message ...`. Nothing is opened or sent. Standard input is MCP's own
+  stream; even content and text arguments cannot name it. A content
+  argument takes the words themselves, not a path: `spec`, `instructions`,
+  and `body` are strings; `items` is a string for `settings propose` and
+  `settings upgrade`, and an array of strings for `settings apply`.
+- **Other arguments ctl refuses** answer `isError` with ctl's line, as
+  `--call` does (`results.md`, 3). Nothing is sent.
 - **`instructions`** give the three tools' shapes with one example each
   and point at `help`. They are short, since a program may read them
   into every turn.
@@ -185,8 +194,10 @@ The server lists them in this order, the same always:
     memory, so it never ends another call's watches (`command-line.md`,
     1.3).
 
-  Each call signs in, runs and ends its own stream. Its class, and so
-  its lock, follow its row's reach (`command-line.md`, 1.3).
+  Each call that reaches the engine signs in, runs and ends its own
+  stream. Its class, and so its lock, follow its row's reach
+  (`command-line.md`, 1.3). `settings upgrade` runs offline: it opens no
+  DIRECTORY or settings file, reads no overlay directory, and sends nothing.
 - **Its own resources.** Each call has its own connection, its own
   files beneath the DIRECTORY the server opened at its start, its own
   timers and its own tools' root. No call reads standard input or
@@ -251,6 +262,7 @@ The server lists them in this order, the same always:
   - The JSON's follow-ups (`read_on`, `next`) are the same calls as
     strings.
   - Help's rows print the same way, each row's usage as its call.
+    Served forms omit paths and use `CONTENTS` for inline file words.
   - The tools' root prints them by the parts its host gives it
     (`README.md`, section 11, "the rendering told how to print a call"):
     the shell's or the server's.
@@ -310,9 +322,9 @@ The server lists them in this order, the same always:
   pages and shell share them. A wait holds its stream for up to
   `--wait-most`. Acts take DIRECTORY's lock one at a time, so a second
   waits out the first within the lock's wait. Each call signs in, so the
-  calls in a second bound the sign-ins it asks of the engine. A `help`
-  call holds no stream. It counts among the calls in flight and in a
-  second, but never among waits or acts.
+  calls in a second bound the sign-ins it asks of the engine. `help`
+  and `settings upgrade` hold no stream. They count among the calls in
+  flight and in a second, but never among waits or acts.
 - **`skein-mcp`'s bounds** (`skein/docs/design/net/mcp.md`, section
   10), given at the start:
   - a line in: a call's bytes as `--call` takes them (`bounds.md`,
@@ -330,8 +342,10 @@ The server lists them in this order, the same always:
     escaped as the text block: 648,131,168 bytes with its line feed
     (`limits::MCP_ANSWER_BYTES`).
 
-  A step test proves each tool's worst answer within the answer bound,
-  so no answer is ever past it.
+  `settings upgrade` can print a whole settings file up to the JSON
+  result bound plus its line feed, with no kept lines. Even duplicated
+  as structured content and escaped text, it fits inside this bound.
+  A step test checks both cases.
 - **The figures are constants** of `temper-client-tools`' `limits`
   module, beside ctl's own (`bounds.md`, section 1).
 
@@ -342,8 +356,10 @@ The server lists them in this order, the same always:
   environment and not by MCP's OAuth. Here that environment is
   DIRECTORY, private to its user (`command-line.md`, 1.1).
 - **The person signs DIRECTORY in, never the model.** No sign-in, no
-  authorization flow, no credential and no file passes through MCP
-  (section 3). A key a call names is no credential: it names a request,
+  authorization flow, no credential and no path argument passes through
+  MCP (section 3). The words of a spec, settings file or finding's body
+  come inline, as the model holds them. A key a call names is no
+  credential: it names a request,
   and the engine scopes it to the party (`requests.md`, section 1).
 - **An agent's own DIRECTORY is advised.** The page `ctl` advises a
   DIRECTORY for each agent, signed in as a service made for it with a
@@ -389,6 +405,12 @@ The server lists them in this order, the same always:
   - `help`, each kind;
   - a read;
   - an act with its key, and an act with none, refused;
+  - a words-only `task message` sends once under its key; an attachment
+    path is refused without calling the engine;
+  - `task amend` with an inline spec gets the same answer when retried
+    under its key, with one decision;
+  - `settings propose` and `finding file` carry inline items and body;
+  - `settings upgrade` answers with no engine request or file written;
   - an act retried after a lost answer, and one after a cancel, each
     getting its first answer and sent once;
   - kept requests in an act's answer;

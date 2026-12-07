@@ -374,6 +374,15 @@ impl Frame {
             self.playground_read_reply(fd, read);
             return;
         }
+        if let Some(finding) = &self.finding {
+            assert_eq!(family.scope, w::Scope::Project(w::ScopeProject { value: PROJECT }));
+            assert_eq!(family.window, w::Window { rows: 0, after: None });
+            assert_eq!(reading.read, f::Read::Finding(f::FindingRead { project: PROJECT, number: finding.row.number }));
+            let answer = f::FindingAnswer { result: f::FindingResult::Finding(Box::new(finding.clone())) };
+            let record = wire::finding_answer(&answer);
+            self.reply(fd, &encode!(w::ReadAnswer::Value(w::Owned { record, ..read })));
+            return;
+        }
         assert_eq!(family.window, w::Window { rows: 1, after: None });
         if let f::Read::HandedFile(file) = reading.read {
             assert_eq!(family.scope, w::Scope::Deployment);

@@ -15,28 +15,37 @@
   row names it, so that a row without one does not compile; a row made
   from another's names its own too:
   - *read:* sends reads and watches alone and writes no file, a wait
-    among them; `help` and `pending`, which send nothing, are reads;
+    among them; `help`, `pending` and `settings upgrade`, which send
+    nothing, are reads;
   - *act:* sends one keyed act and nothing else of its own; it is keyed,
     optionally or always;
   - *shell:* the shell's alone, never served to a program over MCP and
     never offered in its results. A shell row says too whether ctl takes
     DIRECTORY's lock for it (`command-line.md`, 1.3).
 
-  A row is one reach whole: one form or argument that is the shell's
-  makes the row the shell's. A keyed row is an act, or the shell's with
-  the lock.
+  A keyed row is an act, or the shell's with the lock.
+- **A content argument** takes a file or `-` in argv, and the file's words
+  inline in `--call` and MCP (`command-line.md`, 1.1; `mcp.md`, 4).
+  `items`, `instructions` and `spec` take up to `tools.ask_bytes`;
+  `body` takes up to 4,096 bytes. Content does not make a row the shell's.
+- **A path argument** names a local file or directory, whether a `FILE`
+  such as `account import`'s or a literal path such as `task message`'s
+  `--file`, `task file`'s `--out`, and the copy commands' `--into`. A row
+  is the shell's if every form requires a path. An optional path does
+  not confer shell reach on the row; MCP refuses it when supplied,
+  and refuses `-` for stdin, before running the call (`mcp.md`, 4).
 - **The shell's rows** are:
   - `sign-in`, `sign-out` and `link`;
-  - every row with a file's argument in any form: an argument of the
-    type a file, a path or `-` (`command-line.md`, 1.1), or a path or
-    directory given as a name, `task message`'s `--file`, `task file`'s
-    `--out`, `charter copy`'s and `way copy`'s `--into`;
+  - every row that requires a path in every form;
   - every row that writes a local file: `charter copy`, `way copy`,
     `task file` and `account export`;
   - every authorization flow, whose input or output carries an address
     to open in a browser or a code it shows: `account connect`, `forge
     connect`, `forge install`, `forge link-client`, `forge link`, and any
     row like them;
+  - every row that reads a credential: `account import`, `account add-key`,
+    `account replace-key`, `forge connect`, `forge replace` and `push add`,
+    even if a future form takes the credential inline;
   - every row that answers a credential: `party make` and `party
     reissue`;
   - every row that sends a request changing things with no key, which
@@ -47,9 +56,8 @@
   The model a program runs would otherwise hold a file the person did
   not hand it, an address or a code that signs someone in, or a
   credential, in its context and in whatever its program logs.
-- **Checked:** a step test that every row has a reach, that each row
-  named above is the shell's and each row with an argument of the type
-  a file too, that a keyed row is an act or the shell's with the lock
+- **Checked:** a step test that every row has a reach, that the shell's
+  rows stay the shell's, and that a keyed row is an act or the shell's with the lock
   and an act is keyed, and that ctl's class of each row's call takes the
   lock where its reach says (`command-line.md`, 1.3); and the CLI's
   scripted machine world (`testing.md`, 4) running every read row's

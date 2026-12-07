@@ -9,6 +9,7 @@ use skein_lib::{Duration, Time};
 use temper_client_tools::{jig::table::Reach, table};
 
 mod admission;
+mod inline;
 mod stories;
 
 const WAIT_MOST_SECS: u64 = 2;
@@ -153,16 +154,13 @@ fn help_handles_each_selector_without_reaching_the_engine() {
         (
             5,
             json!({"tool": "task message"}),
-            "the shell's alone: temper ctl DIR task message TASK WORDS --file PATH --key KEY\n",
+            r#"act {"tool":"task message","arguments":{"task":"TASK","text":"WORDS","key":"KEY"}}"#,
         ),
     ] {
         client.call(Era::Modern, id, "help", &args);
         let answer = client.answer(id);
         assert!(!answer.is_error, "help {id}: {}", answer.text);
         assert!(answer.text.contains(phrase), "help {id} should contain {phrase:?}: {}", answer.text);
-        if args["tool"] == "task message" {
-            assert!(!answer.text.contains("act {") && !answer.text.contains("read {"), "{}", answer.text);
-        }
         assert_eq!(answer.structured, None);
         // Exercise the selectors independently of the starts-per-second limit.
         client.advance(Duration::from_secs(1));

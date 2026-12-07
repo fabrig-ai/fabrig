@@ -105,6 +105,9 @@ fn read_or_act(asked: Asking, doc: &Document, ask_bytes: u64) -> Route {
     for row in table::TOOLS {
         if row.name == name {
             if serves(row, asked) {
+                if let Some(answer) = external_argument(row, doc, args) {
+                    return Route::Refused(answer);
+                }
                 if asked == Asking::Act && !has_key(doc, args) {
                     return Route::Refused(Answer::refused(KEY_RULE.into()));
                 }
@@ -180,6 +183,66 @@ fn members(doc: &Document, names: &[&[u8]]) -> Option<[Option<u32>; 4]> {
         at = doc.value_end(value)?;
     }
     None
+}
+
+/// Check the JSON spelling before the ctl decoder can treat `-` as stdin.
+fn external_argument(row: &Tool, doc: &Document, args: u32) -> Option<Answer> {
+    for form in row.forms {
+        for spec in *form {
+            if spec.kind.is_path() {
+                let name = json::argument_name(spec.name);
+                if doc.member(args, &name).is_some() {
+                    return Some(external_refusal(row, &name, b"a path"));
+                }
+            }
+        }
+    }
+    let mut at = args.checked_add(1)?;
+    for _ in 1..doc.len() {
+        let key = doc.token(at)?;
+        if key.kind != Kind::Key {
+            break;
+        }
+        let name = doc.text(key)?;
+        let value = at.checked_add(1)?;
+        at = doc.value_end(value)?;
+        // Only argument names, never supplied values, belong in this line.
+        if name.len() <= 32 && ascii_argument_name(name) && has_dash(doc, value, at) {
+            return Some(external_refusal(row, name, b"standard input"));
+        }
+    }
+    None
+}
+
+fn ascii_argument_name(name: &[u8]) -> bool {
+    for byte in name {
+        if !byte.is_ascii_lowercase() && !byte.is_ascii_digit() && *byte != b'_' {
+            return false;
+        }
+    }
+    !name.is_empty()
+}
+
+fn has_dash(doc: &Document, start: u32, end: u32) -> bool {
+    for at in start..end {
+        if string(doc, at) == Some(b"-") {
+            return true;
+        }
+    }
+    false
+}
+
+fn external_refusal(row: &Tool, argument: &[u8], kind: &[u8]) -> Answer {
+    Answer::refused(concat(&[
+        row.name,
+        b"'s ",
+        argument,
+        b" is ",
+        kind,
+        b": the shell's alone, temper ctl DIR ",
+        row.name,
+        b" ...",
+    ]))
 }
 
 fn has_key(doc: &Document, args: u32) -> bool {

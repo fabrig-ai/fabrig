@@ -58,14 +58,15 @@ temper ctl skill [--for PROGRAM | --out DIR]
   never printed as a FILE's, nor a FILE's as DIRECTORY's.
 - **`--call FILE`** reads one call as JSON, `{"tool": ..., "arguments":
   {...}}`, from FILE, or from stdin for `-`.
-- **A call `--call` reads gives no argument of the type a file** (`tools.md`, 1),
-  a path or `-`: one that does is a usage error, exit 1, once the call
-  is decoded and before DIRECTORY opens. So `sign-in`, and each tool
-  of areas 3 to 6 that reads or writes a FILE, is called from its
-  arguments. A call opens a FILE only beneath a root its start opened
-  before the loop, the directory of the FILE its arguments name, and
-  `--call`'s call is decoded on the loop, from FILE or from stdin
-  alike.
+- **`--call` passes content, not a path** (`tools.md`, 1). A content
+  argument is a JSON string of the file's contents, or an array of such
+  strings for repeated `items`. A file or output path must be named in
+  argv; a path argument in `--call` is refused before DIRECTORY opens
+  (exit 1). A call opens a FILE only beneath the parent its start
+  opened before the loop. The call is decoded on the loop, whether
+  `--call` reads it from FILE or stdin. A text argument cannot ask for
+  stdin when the call itself used stdin, and MCP arguments never use
+  stdin (`mcp.md`, 4).
 - **`sign-in FILE|-`** signs in by the link `temper-box serve` printed,
   or an asked one, in either of its forms (`../sign-in.md`, section 1), read
   from FILE or stdin and never an argument (`README.md`, section 7), on loopback, and

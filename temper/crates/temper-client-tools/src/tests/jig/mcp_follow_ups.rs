@@ -77,7 +77,7 @@ fn task_offers_and_recovery_keep_the_hold_revision_and_proposal() {
                     r#"way out: resolve the reason, then act {"tool":"task release","arguments":{"task":41,"hold":9,"key":"KEY"}}; or cancel it: act {"tool":"task cancel","arguments":{"task":41,"reason":"REASON","key":"KEY"}}"#,
                     r#"  act {"tool":"task release","arguments":{"task":41,"hold":9,"key":"KEY"}}"#,
                     r#"  act {"tool":"hold lift","arguments":{"hold":12,"rev":3,"with_tasks":true,"key":"KEY"}}"#,
-                    "  the shell's alone: temper ctl DIR task amend 41 REASON --rev 7 --title TITLE --key KEY",
+                    r#"  act {"tool":"task amend","arguments":{"task":41,"rev":7,"reason":"REASON","title":"TITLE","key":"KEY"}}"#,
                     r#"  act {"tool":"proposal decide","arguments":{"proposal":"t19/12","outcome":"accept","key":"KEY"}}"#,
                     r#"  act {"tool":"task decide","arguments":{"task":41,"hold":9,"outcome":"leave","reason":"REASON","key":"KEY"}}"#,
                     r#"  act {"tool":"repository adopt","arguments":{"project":1,"owner":"OWNER","name":"REPOSITORY","landing":"BRANCH","key":"KEY"}}"#,

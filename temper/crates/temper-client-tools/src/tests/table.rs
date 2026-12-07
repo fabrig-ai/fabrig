@@ -415,9 +415,9 @@ const BOUNDED: Tool = Tool {
             b"",
         ),
         crate::jig::table::flag(b"literal", b"TEXT", Kind::Literal, Occurs::Optional, b""),
-        crate::jig::table::flag(b"items", b"FILE", Kind::File, Occurs::Optional, b""),
-        crate::jig::table::flag(b"instructions", b"FILE", Kind::File, Occurs::Optional, b""),
-        crate::jig::table::flag(b"spec", b"FILE", Kind::File, Occurs::Optional, b""),
+        crate::jig::table::flag(b"inline", b"FILE", Kind::Content { most: None }, Occurs::Optional, b""),
+        crate::jig::table::flag(b"instructions", b"FILE", Kind::Content { most: None }, Occurs::Optional, b""),
+        crate::jig::table::flag(b"spec", b"FILE", Kind::Content { most: None }, Occurs::Optional, b""),
     ]],
     keyed: Keyed::Never,
     reach: Reach::Shell { lock: false },
@@ -453,7 +453,7 @@ fn bound_is_what_the_parser_accepts() {
             Usage::Kind { tool: 0, form: 0, argument: 5 },
         ),
         (b"--literal", b"abc", b"abcd", Bound::Bytes { most: 3 }, Usage::Long { tool: 0, form: 0, argument: 6 }),
-        (b"--items", b"abc", b"abcd", Bound::Bytes { most: 3 }, Usage::Long { tool: 0, form: 0, argument: 7 }),
+        (b"--inline", b"abc", b"abcd", Bound::Bytes { most: 3 }, Usage::Long { tool: 0, form: 0, argument: 7 }),
         (b"--instructions", b"abc", b"abcd", Bound::Bytes { most: 3 }, Usage::Long { tool: 0, form: 0, argument: 8 }),
         (b"--spec", b"abc", b"abcd", Bound::Bytes { most: 3 }, Usage::Long { tool: 0, form: 0, argument: 9 }),
     ];
@@ -465,7 +465,7 @@ fn bound_is_what_the_parser_accepts() {
             panic!("a call")
         };
         assert_eq!(argv::check(&[&BOUNDED], &call, &limits), Ok(()));
-        if spec.kind == Kind::File {
+        if spec.kind.is_content() {
             // argv names a path; the host supplies its text before checking again.
             call.values[index] = Some(Values::One(Value::Text(Box::from(*at))));
             assert_eq!(argv::check(&[&BOUNDED], &call, &limits), Ok(()));
