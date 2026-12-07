@@ -371,10 +371,7 @@ fn start_offers_the_callers_members_and_only_with_control_its_plan() {
                 start.description.as_ref(),
                 b"Start a granted way or delegated recipe. Set wake to hear its result regardless of policy."
             );
-            assert_eq!(
-                tool(b"delegate").unwrap().description.as_ref(),
-                b"Batch delegates within authority; lower priority first. Top-level wake marks them for you; item's wake is its policy. For work, use start."
-            );
+            assert_eq!(tool(b"delegate").unwrap().description.as_ref(), crate::calls::START_DELEGATE);
             let schema = json::parse(&start.schema).unwrap();
             for (members, offered) in [
                 ([b"words".as_slice(), b"repository", b"batch", b"wake"].as_slice(), true),
