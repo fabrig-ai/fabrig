@@ -117,15 +117,21 @@ fn the_stock_chat_charter_says_where_offers_are_seen_and_how_to_name_them() {
     for command in ["inbox", "task accept", "temper ctl"] {
         assert!(!instructions.contains(command), "the charter names the command {command}");
     }
-    assert!(
-        instructions.contains(
-            "A question from your work waits for your judgement before it reaches your person: call `decided` with \
-             `answers` naming it first, and carry on as its reply says; never answer it by `message`. Your choice \
-             and why in that call are your suggestion, which your person reads beside the question: ask them \
-             nothing else about it here."
-        ),
-        "judge first and let the suggestion stand beside the question instead of asking again"
-    );
+}
+
+#[test]
+fn the_stock_chat_charter_answers_its_works_questions() {
+    let instructions = include_str!("../../charters/chat.md");
+    let paragraph = instructions
+        .split("\n\n")
+        .find(|paragraph| paragraph.starts_with("A question from your work "))
+        .expect("a paragraph on questions from the chat's work");
+    let words = paragraph.split_whitespace().collect::<Box<[_]>>().join(" ");
+    assert!(words.starts_with("A question from your work is yours to answer."));
+    assert!(words.ends_with("If your person overturns your answer, tell the asker in your own words."));
+    let words = instructions.split_whitespace().collect::<Box<[_]>>().join(" ");
+    assert!(!words.contains("never answer it by `message`"));
+    assert!(!words.contains("suggestion"));
 }
 
 #[test]

@@ -131,6 +131,8 @@ fn seed() -> Seed {
                 PieceState::Asking {
                     question: copy_of(b"Which conflict policy?"),
                     choices: Box::new([copy_of(b"Keep both")]),
+                    card_question: Box::new([]),
+                    why: Box::new([]),
                 },
             ),
         ]),

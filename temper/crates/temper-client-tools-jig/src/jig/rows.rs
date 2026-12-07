@@ -149,7 +149,7 @@ pub const ME: Tool = Tool {
 pub const INBOX: Tool = Tool {
     name: b"inbox",
     line: b"Read what waits on your party, then its updates",
-    prints: b"A line per item, its task and what waits; a question's words, cut and marked past the line's bound, then `read whole: task activity TASK` when cut and `answer: task answer TASK N TEXT`; a person task's `read: task show TASK`; a chat's suggestion under a question and unattended chats' standing offers with their accepts on the first page; then `read on with: inbox ... --after CURSOR` or `no more`, and, unfiltered, `digest: inbox`",
+    prints: b"A line per item, its task and what waits; a question's words, cut and marked past the line's bound, then `read whole: task activity TASK` when cut and `answer: task answer TASK N TEXT`; a person task's `read: task show TASK`; unattended chats' standing offers with their accepts on the first page; then `read on with: inbox ... --after CURSOR` or `no more`, and, unfiltered, `digest: inbox`",
     result: b"inbox",
     forms: &[&[
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Optional, b"Only this project"),
@@ -162,7 +162,7 @@ pub const INBOX: Tool = Tool {
     ]],
     keyed: Keyed::Never,
     area: 1,
-    notes: b"Questions, proposals, escalations and person tasks come first.\nUnattended chats' offers follow the needs on the first page only;\n--kind offers prints them alone. Updates (results and replies)\nfollow once needs are read whole. A page holds at most 32 inbox\nrows, apart from offers. A filtered or continued read has no digest:\nwait on the inbox unfiltered.\n",
+    notes: b"Questions, proposals, escalations and person tasks come first.\nA chat's card is a person task; under it, `asks about task T's question Q` names the question it asks about.\nUnattended chats' offers follow the needs on the first page only;\n--kind offers prints them alone. Updates (results and replies)\nfollow once needs are read whole. A page holds at most 32 inbox\nrows, apart from offers. A filtered or continued read has no digest:\nwait on the inbox unfiltered.\n",
 };
 pub const WAITS_AT: u8 = 116;
 pub(crate) const WAIT_KINDS: [WaitKind; 12] = [

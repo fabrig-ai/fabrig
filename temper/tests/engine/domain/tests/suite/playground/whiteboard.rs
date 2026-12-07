@@ -251,6 +251,54 @@ fn check_work(driver: &mut Driver, numbers: &Numbers) {
 }
 
 fn check_needs(driver: &mut Driver, numbers: &Numbers) {
+    use jig_domain_contract::ops::AskedAbove;
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+
+    let asker = task(numbers, b"conflict");
+    let chat = task(numbers, b"offline-chat");
+    let card = numbers.card(b"conflict").expect("numbered card");
+    let question = numbers.question(b"conflict").expect("numbered question");
+    let reach = temper_protocol_reaches::Reach {
+        kind: temper_protocol_reaches::Kind::Implementation,
+        class: temper_protocol_reaches::Class::MustAsk,
+        reason: temper_protocol_reaches::Reason::Always,
+        under: 0,
+        sets: 0,
+        matched: 0,
+        dial: temper_protocol_reaches::Dial::AsSet,
+        words: None,
+    };
+    let person_task = driver.task(card).expect("live card");
+    assert_eq!(person_task.requester, tasks::Party::Task(chat));
+    assert_eq!(person_task.executor(), tasks::Executor::Person(tasks::PersonAddress::Person(PERSON)));
+    assert_eq!(person_task.card, Some(tasks::CardLink { asker, question }));
+    assert_eq!(person_task.funder, tasks::Funder::Task(chat));
+    assert_eq!(person_task.numbers.budget, 0);
+    assert_eq!(person_task.contract, tasks::Contract::Report { words: 4096 });
+    assert_eq!(person_task.spec.words.as_ref(), b"Which policy should we use for conflicting offline moves?\n\nThe last move keeps one shape and is easy to understand.\n\nYour work asks: Two people moved the same shape while offline: keep the last move, or keep both and flag it?\n\nChoice: Keep the last move (recommended)\nChoice: Keep both and flag it");
+    let holder = driver.task(chat).expect("the chat holds the question");
+    assert!(holder.delegates.contains(&card));
+    let [credit] = driver.task(asker).expect("asking goal").questions.as_ref() else { panic!("one question") };
+    assert_eq!(
+        (credit.number, credit.asked, credit.answerer),
+        (question, tasks::Party::Task(chat), tasks::Party::Task(chat))
+    );
+    let core = jig_domain_core::test_access::core(driver.root.test_engine());
+    let holding = core.tasks.question_holding(asker, question).expect("the card's question holding");
+    assert_eq!(holding.escalated, Some(AskedAbove::Task(card)));
+    let deferral = holding.deferral.as_ref().expect("deferred for the card");
+    assert_eq!(deferral.until, tasks::DeferUntil::Task { task: card });
+    assert_eq!(deferral.words.as_ref(), format!("asked your person as task {card}").as_bytes());
+    assert_eq!(deferral.met, None);
+    let [topic, subscription] = holder.subscriptions.as_ref() else { panic!("copy news and the card's end") };
+    assert!(matches!(topic.kind, tasks::SubscriptionKind::Topic { .. }));
+    assert_eq!(Some(subscription.number), deferral.condition);
+    assert_eq!(subscription.kind, tasks::SubscriptionKind::Task { target: card, held: false, result: true });
+    assert_eq!(
+        driver.root.forge().chat_card(chat, card),
+        Some(&forge::ChatCard { chat, card, asker, question, reach })
+    );
+
     let answer = laid::read(
         driver,
         reads::Read::Inbox {
@@ -261,31 +309,45 @@ fn check_needs(driver: &mut Driver, numbers: &Numbers) {
     );
     let reads::Answer::Page(page) = answer else { panic!("Needs you: {answer:?}") };
     assert!(page.next.is_none() && !page.cut);
-    let [reads::PageRow::Inbox(need)] = page.rows.as_slice() else { panic!("one need: {page:?}") };
-    let message = numbers.question(b"conflict").expect("numbered question");
-    assert_eq!(need.object, documents::InboxObject::Question { message });
-    let holder = task(numbers, b"offline-chat");
-    let documents::TaskLink::Live(chat) = &need.task else { panic!("the question links to the live chat") };
-    assert_eq!(chat.number, holder);
-    let answer = laid::read(driver, reads::Read::Question { task: chat.number, message });
-    let reads::Answer::Document(document) = answer else { panic!("Needs you's question: {answer:?}") };
-    let documents::Document::Question(question) = document.as_ref() else { panic!("question card: {document:?}") };
-    assert_eq!(question.from, tasks::Party::Task(task(numbers, b"conflict")));
-    assert!(!question.words.cut);
-    assert_eq!(
-        question.words.bytes.as_ref(),
-        b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?\n\
-          Choice: Keep the last move\nChoice: Keep both and flag it"
-    );
+    let [need] = page.rows.as_slice() else { panic!("one need: {page:?}") };
+    let reads::PageRow::Inbox(need) = need else { panic!("inbox row") };
+    assert_eq!(need.object, documents::InboxObject::PersonTask);
+    assert!(matches!(&need.task, documents::TaskLink::Live(chip) if chip.number == card));
+
+    let watcher = Token::new(0x413);
+    driver.send(engine::Event::Party(engine::PartyInput::Watch {
+        watcher,
+        sign_in: driver.session(),
+        subject: documents::Watched::Inbox {
+            project: Some(PROJECT),
+            parts: List::from_boxed(Box::new([documents::PartAsk {
+                owner: wire::FORGE,
+                kind: wire::NEED_PART,
+                version: wire::CLIENT_VERSION,
+            }])),
+        },
+        window: documents::Window { rows: 16, after: None },
+    }));
+    driver.settle();
+    let inbox = driver.delivered.iter().rev().find_map(|value| match value {
+        engine::Delivery::Document { watcher: owner, document } if *owner == watcher => Some(document.as_ref()),
+        _ => None,
+    });
+    let Some(documents::Document::Inbox(inbox)) = inbox else { panic!("the person's needs document: {inbox:?}") };
+    let [need] = inbox.needs.as_slice() else { panic!("the card alone stands: {:?}", inbox.needs) };
+    assert_eq!(need.object, documents::InboxObject::PersonTask);
+    assert!(matches!(&need.task, documents::TaskLink::Live(chip) if chip.number == card));
+    let [documents::RowPart::Made(bytes)] = need.parts.as_slice() else { panic!("the card's part: {:?}", need.parts) };
+    let part = wire::decode_need_part(bytes, &w::CEILINGS).expect("the card's need part");
+    assert_eq!(part.card, Some(w::NeedCard { asker, question, reach: temper_protocol_reaches::reach_record(&reach) }));
+
     let forge::Document::Decisions(decisions) = watch(driver, forge::decided_subject(PROJECT)) else {
-        panic!("Decisions document with the forwarded question")
+        panic!("Decisions document with the chat's asked row")
     };
-    let [asked] = decisions.asked.as_ref() else { panic!("one forwarded question: {decisions:?}") };
-    assert_eq!(asked.task, holder);
-    assert_eq!(
-        asked.suggestion.as_ref().expect("question choices").options.as_ref(),
-        [Box::from(b"Keep the last move".as_slice()), Box::from(b"Keep both and flag it".as_slice()),]
-    );
+    let [decision] = decisions.asked.as_ref() else { panic!("one asked row: {decisions:?}") };
+    assert_eq!(decision.task, chat);
+    let answered = decision.answered.as_ref().expect("the link to the held question");
+    assert_eq!((answered.asker, answered.question), (asker, question));
 }
 
 fn check_chats(driver: &mut Driver) {

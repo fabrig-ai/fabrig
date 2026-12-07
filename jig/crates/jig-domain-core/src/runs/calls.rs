@@ -180,6 +180,8 @@ impl Calls {
                 | CallPart::Sent { .. }
                 | CallPart::Introduced
                 | CallPart::MessageRefused(_)
+                | CallPart::Carded { .. }
+                | CallPart::CardRefused { .. }
                 | CallPart::Subscribed { .. }
                 | CallPart::Unsubscribed
                 | CallPart::SubscriptionRefused(_)
@@ -307,6 +309,8 @@ impl Calls {
             | CallPart::Sent { .. }
             | CallPart::Introduced
             | CallPart::MessageRefused(_)
+            | CallPart::Carded { .. }
+            | CallPart::CardRefused { .. }
             | CallPart::Subscribed { .. }
             | CallPart::Unsubscribed
             | CallPart::SubscriptionRefused(_)
@@ -576,6 +580,7 @@ fn takes_step(tasks: &jig_domain_tasks::Domain, task: u64, part: &CallPart) -> b
         | CallPart::Sent { .. }
         | CallPart::Introduced
         | CallPart::Delegated(_)
+        | CallPart::Carded { .. }
         | CallPart::NoteWritten { .. }
         | CallPart::NoteDeleted { .. } => true,
         CallPart::WordsRecorded { recorded, .. } => !recorded.is_empty(),
@@ -623,6 +628,7 @@ fn takes_step(tasks: &jig_domain_tasks::Domain, task: u64, part: &CallPart) -> b
         | CallPart::ControlRefused(_)
         | CallPart::ControlDenied { .. }
         | CallPart::MessageRefused(_)
+        | CallPart::CardRefused { .. }
         | CallPart::SubscriptionRefused(_)
         | CallPart::DelegationDenied { .. }
         | CallPart::DelegationRefused(_)

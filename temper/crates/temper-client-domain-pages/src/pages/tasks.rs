@@ -14,6 +14,7 @@ use jig_domain_contract::{
 use skein_lib::{Duration, Env, List, Map, Queue, Time, Wall};
 
 mod references;
+pub(super) use references::question_page;
 pub use references::{Piece, dependency, question_number};
 
 const MINUTE: Duration = Duration::from_secs(60);

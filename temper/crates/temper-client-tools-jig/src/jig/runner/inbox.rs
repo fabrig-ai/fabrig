@@ -7,32 +7,18 @@ use crate::jig::{
     call::{InboxKind, Value, number, value},
     render::Text,
 };
-use alloc::boxed::Box;
 use jig_client::{Client, Event, Family, Handle, Latest, Readable, Readout, State, contract as c};
 use skein_json::writer::{Encoder, Limits};
-use skein_lib::{Map, Queue, Set};
+use skein_lib::{Queue, Set};
 
 // Supplemental reads are serial, each with its own handle so a closing
 // watch cannot end the next one.
 pub(super) const FIRST: u32 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Subject {
-    Offers,
-    Decided(u32),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Read {
-    Watch(Subject),
+    Offers,
     Chat(u64),
-}
-
-#[derive(Debug)]
-pub struct Suggestion {
-    pub chat: u64,
-    pub took: Box<[u8]>,
-    pub why: Box<[u8]>,
 }
 
 #[derive(Debug)]
@@ -42,20 +28,12 @@ pub struct Inbox {
     offers_only: bool,
     project: Option<u32>,
     root: Option<u64>,
-    projects: Set<u32>,
     chats: Set<u64>,
     included: Set<u64>,
     offers: Option<Family>,
-    questions: Map<(u32, u64, u64), Asked>,
     next: u32,
     pending: Option<(u32, Read)>,
     failed: Set<Read>,
-}
-
-#[derive(Debug)]
-enum Asked {
-    Unmatched,
-    Matched(Option<Suggestion>),
 }
 
 impl Inbox {
@@ -66,11 +44,9 @@ impl Inbox {
             offers_only: false,
             project: None,
             root: None,
-            projects: Set::with_capacity(0),
             chats: Set::with_capacity(0),
             included: Set::with_capacity(0),
             offers: None,
-            questions: Map::with_capacity(0),
             next: FIRST,
             pending: None,
             failed: Set::with_capacity(0),
@@ -119,24 +95,6 @@ impl Inbox {
         self.included.contains(&chat)
     }
 
-    pub fn record_suggestion(&mut self, project: u32, asker: u64, question: u64, suggestion: Option<Suggestion>) {
-        if let Some(asked) = self.questions.get_mut(&(project, asker, question)) {
-            match asked {
-                Asked::Unmatched => *asked = Asked::Matched(suggestion),
-                Asked::Matched(_) => {}
-            }
-        }
-    }
-
-    #[must_use]
-    pub fn suggestion(&self, row: &c::InboxEntry) -> Option<&Option<Suggestion>> {
-        let c::InboxObject::Question { message } = row.object else { return None };
-        match self.questions.get(&(row.project?, row.task.number(), message))? {
-            Asked::Unmatched => None,
-            Asked::Matched(suggestion) => Some(suggestion),
-        }
-    }
-
     fn handle(&mut self, runner: &Runner, prefix: u32, request: Read) -> Handle {
         let local = self.next;
         self.next = local.checked_add(1).expect("bounded inbox joins");
@@ -145,43 +103,22 @@ impl Inbox {
     }
 }
 
-pub(super) fn advance(runner: &Runner, reading: &mut Reading, rows: u32, out: &mut Queue<Out>) -> bool {
+pub(super) fn advance(runner: &Runner, reading: &mut Reading, out: &mut Queue<Out>) -> bool {
     let inbox = &mut reading.inbox;
     if inbox.pending.is_some() {
         return true;
     }
     if !inbox.ready {
         inbox.ready = true;
-        inbox.projects.raise(rows);
-        inbox.questions.raise(rows);
-        inbox.failed.raise(rows.checked_add(1).expect("bounded projects and offers"));
+        inbox.failed.raise(1);
         // A failed base read answers by itself. Supplements never replace it.
         for page in reading.pages.values() {
             let Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(_))) = page else { return false };
         }
-        if let Some(Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(page)))) = reading.pages.get(&1) {
-            for row in page.rows.as_slice().iter().take(usize::try_from(rows).expect("rows fit")) {
-                if let c::InboxObject::Question { message } = row.object
-                    && let Some(project) = row.project
-                {
-                    inbox.projects.insert(project).expect("one project per question at most");
-                    inbox
-                        .questions
-                        .insert((project, row.task.number(), message), Asked::Unmatched)
-                        .expect("one question per row at most");
-                }
-            }
-        }
     }
     if inbox.first_offers {
         inbox.first_offers = false;
-        if open(reading, Subject::Offers, runner, out) {
-            return true;
-        }
-    }
-    for _ in 0..reading.inbox.projects.len() {
-        let project = reading.inbox.projects.pop_first().expect("counted projects");
-        if open(reading, Subject::Decided(project), runner, out) {
+        if open(reading, runner, out) {
             return true;
         }
     }
@@ -193,9 +130,9 @@ pub(super) fn advance(runner: &Runner, reading: &mut Reading, rows: u32, out: &m
     false
 }
 
-fn open(reading: &mut Reading, subject: Subject, runner: &Runner, out: &mut Queue<Out>) -> bool {
-    let Some(watch) = reading.parts.inbox_watch(subject) else { return false };
-    let handle = reading.inbox.handle(runner, reading.called.call_number, Read::Watch(subject));
+fn open(reading: &mut Reading, runner: &Runner, out: &mut Queue<Out>) -> bool {
+    let Some(watch) = reading.parts.inbox_watch() else { return false };
+    let handle = reading.inbox.handle(runner, reading.called.call_number, Read::Offers);
     out.push(Out::Client { event: Event::Watch { handle, subject: watch } });
     true
 }
@@ -207,7 +144,7 @@ pub(super) fn page(inbox: &mut Inbox, local: u32, page: &Readout) {
     }
     let chat = match request {
         Read::Chat(chat) => chat,
-        Read::Watch(_) => return,
+        Read::Offers => return,
     };
     inbox.pending = None;
     match chat_project(page, chat) {
@@ -247,10 +184,9 @@ pub(super) fn changed(reading: &mut Reading, client: &Client, local: u32, handle
     if at != local {
         return;
     }
-    let subject = match request {
-        Read::Watch(subject) => subject,
-        Read::Chat(_) => return,
-    };
+    if request != Read::Offers {
+        return;
+    }
     let Some(document) = client.document(handle) else { return };
     if document.state != State::Live && document.state != State::Ended {
         return;
@@ -258,7 +194,7 @@ pub(super) fn changed(reading: &mut Reading, client: &Client, local: u32, handle
     let Some(latest) = document.latest else { return };
     inbox.pending = None;
     let decoded = match latest {
-        Latest::Family(record) => reading.parts.inbox_delivery(subject, record, inbox),
+        Latest::Family(record) => reading.parts.inbox_delivery(record, inbox),
         Latest::Jig(_) => false,
     };
     if !decoded {
@@ -273,7 +209,7 @@ pub(super) fn ended(inbox: &mut Inbox, local: u32) {
         return;
     }
     match request {
-        Read::Watch(_) => {
+        Read::Offers => {
             inbox.pending = None;
             inbox.failed.insert(request).expect("one failure per read at most");
         }
@@ -287,7 +223,7 @@ pub(super) fn warnings(reading: &Reading, printed: &mut Printed) {
     }
     let prefix = reading.parts.diagnostic_prefix();
     if reading.called.json {
-        // Only the known project/chat reads in the two bounded views can fail.
+        // Only the offers watch and the offered chats’ reads can fail.
         let limits = Limits { depth: 3, length: u32::MAX };
         let mut measured = Encoder::measure(&limits);
         warning_json(&reading.inbox, prefix, &mut measured);
@@ -329,11 +265,7 @@ fn warning(request: Read, prefix: &[u8], out: &mut Text) {
     out.put(prefix);
     out.put(b": inbox: could not read ");
     match request {
-        Read::Watch(Subject::Offers) => out.put(b"offers"),
-        Read::Watch(Subject::Decided(project)) => {
-            out.put(b"decided for project ");
-            out.number(u64::from(project));
-        }
+        Read::Offers => out.put(b"offers"),
         Read::Chat(chat) => {
             out.put(b"project of chat ");
             out.number(chat);

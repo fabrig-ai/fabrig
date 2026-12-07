@@ -93,7 +93,7 @@ pub enum Requester {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum PieceState {
-    Asking { question: Box<[u8]>, choices: Box<[Box<[u8]>]> },
+    Asking { question: Box<[u8]>, choices: Box<[Box<[u8]>]>, card_question: Box<[u8]>, why: Box<[u8]> },
     Waiting,
     Running,
     Checking { files: Box<[SeedFile]>, checks: Box<[SeedCheck]> },

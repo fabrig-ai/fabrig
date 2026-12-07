@@ -887,7 +887,7 @@ impl needs::Session {
         if let Some(detail) = inbox.detail {
             return match detail {
                 InboxDetail::Need(key) => addressed_index(inbox, rows, key),
-                InboxDetail::Decided { .. } => None,
+                InboxDetail::Decided { .. } | InboxDetail::About { .. } => None,
             };
         }
         let selected = self.selected()?;

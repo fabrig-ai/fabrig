@@ -30,7 +30,7 @@ pub fn copy(config: &engine::Config) -> engine::Config {
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
             person_answers: false,
-            question_holds: Box::new([]),
+            answering_charters: Box::new([]),
             deployment: c.deployment,
             seed: c.seed,
             build: c.build.clone(),

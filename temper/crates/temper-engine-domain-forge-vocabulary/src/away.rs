@@ -36,7 +36,6 @@ pub struct Decided {
     pub overturned: bool,
     pub reach: Reach,
     pub answered: Option<DecisionAnswer>,
-    pub suggestion: Option<Suggestion>,
     pub goal: Option<u64>,
 }
 
@@ -47,11 +46,27 @@ pub struct DecisionAnswer {
     pub question: u64,
     pub head: Option<Box<[u8]>>,
 }
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Suggestion {
-    pub options: Box<[Box<[u8]>]>,
-    pub took: u8,
-    pub why: Box<[u8]>,
+
+/// The forge's judgement attached to a chat's card (temper/docs/design/domain/copies/following.md, 5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ChatCard {
+    pub chat: u64,
+    pub card: u64,
+    pub asker: u64,
+    pub question: u64,
+    pub reach: Reach,
+}
+
+/// The stored projection of a card refusal, without the linked destination.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CardWhy {
+    NoPerson,
+    Closing,
+    Held,
+    NotOpen,
+    NotHeld,
+    Linked,
+    Room,
 }
 
 /// The retained addition to the ordinary decided reply for a named question.
@@ -65,6 +80,8 @@ pub enum DecidedFeedback {
     Meanwhile(u64),
     NotSent(u64),
     Suggested { question: u64, choice: Box<[u8]> },
+    Carded { question: u64, task: u64 },
+    Uncarded { question: u64, why: CardWhy },
 }
 
 impl DecidedFeedback {
@@ -78,7 +95,9 @@ impl DecidedFeedback {
             | Self::AlreadyJudged(_)
             | Self::Answered { .. }
             | Self::Meanwhile(_)
-            | Self::NotSent(_) => 0,
+            | Self::NotSent(_)
+            | Self::Carded { .. }
+            | Self::Uncarded { .. } => 0,
         }
     }
 }
@@ -95,19 +114,11 @@ pub fn decided_answer_bytes(took: Option<&[u8]>, feedback: Option<&DecidedFeedba
     })
 }
 
-/// A question judgement for the root to answer or release in jig.
+/// A question judgement for the root to act on in jig.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum QuestionDecision {
-    Answer {
-        asker: u64,
-        question: u64,
-        words: Box<[u8]>,
-    },
-    /// Release even when the suggestion could not be kept.
-    Suggest {
-        question: u64,
-        choice: Option<Box<[u8]>>,
-    },
+    Answer { asker: u64, question: u64, words: Box<[u8]> },
+    Ask { asker: u64, question: u64, words: Box<[u8]> },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -165,7 +176,6 @@ pub struct AskedView {
     pub at: Wall,
     pub reach: Reach,
     pub answered: Option<DecisionAnswer>,
-    pub suggestion: Option<Suggestion>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DialsView {

@@ -129,6 +129,8 @@ fn milestone() -> Seed {
         PieceState::Asking {
             question: b"Keep both edits?".as_slice().into(),
             choices: Box::new([b"Keep both".as_slice().into(), b"Keep the last".as_slice().into()]),
+            card_question: b"How should the board merge concurrent edits?".as_slice().into(),
+            why: b"Keeping both preserves the edits.".as_slice().into(),
         },
     );
     asking.times = past(24, 4);

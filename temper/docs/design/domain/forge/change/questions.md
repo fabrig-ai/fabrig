@@ -81,7 +81,11 @@ stored setting naming it is refused, not read, naming the setting
   one at a time in the order taken: the change asks its requester in
   the question form, its words the asker's question whole, as its
   record kept them when it was taken, cut from its end to the message
-  bound and marked. The change is
+  bound and marked. It asks by jig's `AskAbove`, naming the asker's
+  question, so the asker's question is linked to the change's own
+  (jig's `domain/tasks/deferrals.md`, 6.2): while the change's question
+  waits, the asker's isn't offered on past the change at its bound, and
+  a person meets one need, at the top. The change is
   kept by its own question while it waits (jig's `domain/tasks/lifecycle-endings.md`,
   1): it steps as ever, and merges nothing, its merge waiting as for
   a pending dependency (`README.md`, 2, step 7). A repair's or a resolution's

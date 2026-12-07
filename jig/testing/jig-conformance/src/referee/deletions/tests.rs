@@ -42,6 +42,7 @@ fn task(number: u64) -> Task {
         source: Source::Deployment,
         scope: Scope::default(),
         executor: (0, 1),
+        card_person: None,
         budget: 0,
         spent: 0,
         spent_below: 0,

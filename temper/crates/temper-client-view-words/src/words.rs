@@ -2793,7 +2793,6 @@ pub enum Word {
     NeedPathStep,
     NeedPathUnjudged,
     NeedPathAsks,
-    NeedPathSuggests,
     NeedPathSet,
     NeedPathAlways,
     CatalogueIn,
@@ -3068,7 +3067,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3669;
+const PHRASES: u32 = 3668;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3108,10 +3107,10 @@ const PHRASES: u32 = 3669;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6847;
+const SEGMENTS: u32 = 6844;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83235;
-const ALL: [Word; 2870] = [
+const ENGLISH_BYTES: u32 = 83224;
+const ALL: [Word; 2869] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5798,7 +5797,6 @@ const ALL: [Word; 2870] = [
     Word::NeedPathStep,
     Word::NeedPathUnjudged,
     Word::NeedPathAsks,
-    Word::NeedPathSuggests,
     Word::NeedPathSet,
     Word::NeedPathAlways,
     Word::CatalogueIn,
@@ -8717,7 +8715,6 @@ impl Word {
             Self::NeedPathStep => 4562,
             Self::NeedPathUnjudged => 4563,
             Self::NeedPathAsks => 4564,
-            Self::NeedPathSuggests => 4565,
             Self::NeedPathSet => 4566,
             Self::NeedPathAlways => 4567,
             Self::CatalogueIn => 4568,
@@ -8965,13 +8962,12 @@ const FOLLOW_WORDS: [Word; 12] = [
     Word::HowTiersWords,
     Word::HowTierChecks,
 ];
-/// A node's longest prefix and 20 digits, with a separator, plus the two suffixes.
+/// A node's longest prefix and 20 digits, with a separator, plus the judgement suffix.
 pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
     .need_part_path
     .saturating_mul(35)
     .saturating_add(24)
-    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.reach_set_name)
-    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
+    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
 
 // A way's name has the wire's 32 bytes. UTF-8 replacement keeps its length.
 const WAIT_TAG_NAME_BYTES: u32 = 32;
@@ -9005,9 +9001,6 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     }
     if word == Word::NeedPathAsks {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
-    }
-    if word == Word::NeedPathSuggests {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
     }
     // Output process labels keep the wire's 256-byte bound independently of receiving.text.
     if kind == HoleKind::Name && (word == Word::OutputOf || (word == Word::OutputRow && !last)) {
@@ -10693,7 +10686,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedPathStep => (&[b" \xe2\x86\x92 "], &[]),
         Word::NeedPathUnjudged => (&[b": didn't judge it"], &[]),
         Word::NeedPathAsks => (&[b": asks you (", b")"], &[Name]),
-        Word::NeedPathSuggests => (&[b"; suggests ", b""], &[Name]),
         Word::NeedPathSet => (&[b"a path set"], &[]),
         Word::WayRailJudgement => (&[b"judgement"], &[]),
         Word::WayRailAuthority => (&[b"authority"], &[]),

@@ -1,60 +1,20 @@
 //! Forge's parts of the inbox read (temper/docs/design/domain/copies/following.md, 7).
 use crate::{
     attention,
-    jig::{
-        render::Text,
-        runner::inbox::{Inbox, Subject, Suggestion},
-    },
+    jig::{render::Text, runner::inbox::Inbox},
 };
-use jig_client::{Family, Watchable, contract as c};
+use jig_client::Family;
 use skein_json::writer::Encoder;
-use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_client_protocol_wire::v1 as w;
 
 #[must_use]
-pub fn watch(subject: Subject) -> Watchable {
-    match subject {
-        Subject::Offers => attention::offers_watch(),
-        Subject::Decided(project) => {
-            crate::watch(c::Scope::Project(project), w::Watch::Decided(w::DecidedSubject { project }))
+pub fn delivery(record: &Family, inbox: &mut Inbox) -> bool {
+    let Some(offers) = attention::decode_offers(record, &w::CEILINGS) else { return false };
+    inbox.record_offers(record, offers.rows.len());
+    for row in &offers.rows {
+        if !row.attended {
+            inbox.offer_chat(row.chat);
         }
-    }
-}
-
-#[must_use]
-pub fn delivery(subject: Subject, record: &Family, inbox: &mut Inbox) -> bool {
-    match subject {
-        Subject::Offers => {
-            let Some(offers) = attention::decode_offers(record, &w::CEILINGS) else { return false };
-            inbox.record_offers(record, offers.rows.len());
-            for row in &offers.rows {
-                if !row.attended {
-                    inbox.offer_chat(row.chat);
-                }
-            }
-            true
-        }
-        Subject::Decided(project) => decided(project, record, inbox),
-    }
-}
-
-fn decided(project: u32, record: &Family, inbox: &mut Inbox) -> bool {
-    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
-        return false;
-    }
-    let Some(document) = wire::decode_decisions(&record.bytes, &w::CEILINGS) else { return false };
-    if document.project != project {
-        return false;
-    }
-    for asked in document.asked.into_boxed() {
-        let Some(answered) = asked.answered else { continue };
-        let suggestion = match asked.suggestion {
-            Some(suggestion) => {
-                let Some(took) = suggestion.options.get(u32::from(suggestion.took)) else { continue };
-                Some(Suggestion { chat: asked.task, took: took.clone(), why: suggestion.why })
-            }
-            None => None,
-        };
-        inbox.record_suggestion(project, answered.asker, answered.question, suggestion);
     }
     true
 }

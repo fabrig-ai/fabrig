@@ -141,6 +141,11 @@ record CallPartAgain
 record CallPartPassedUp
 record CallPartEffectRefused stands for value
 record SettingsRefusal by hand
+enum AskedAbove = o::AskedAbove { question tuple, task tuple }
+record CardRefusalLinked
+enum CardRefusal = d::CardRefusal
+record CallPartCarded
+record CallPartCardRefused
 enum CallPart = d::CallPart {
     escalation_refused tuple
     proposal_refused tuple

@@ -7,6 +7,7 @@ use skein_lib::{Decimal, bytes};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InboxDetail {
     Need(NeedKey),
+    About { asker: u64, question: u64 },
     Decided { number: u32, project: Option<u32> },
 }
 
@@ -72,6 +73,7 @@ pub(super) fn print(name: Option<&[u8]>, mut filter: Filter, detail: Option<Inbo
             }
             (bytes::concat(&[&head, b"/", &hex]), b"".as_slice(), None)
         }
+        InboxDetail::About { asker, question } => (pair(base, b"/question/", asker, question), b"".as_slice(), None),
         InboxDetail::Decided { number, project } => (
             bytes::concat(&[base, b"/decided/", Decimal::of(u64::from(number)).as_bytes()]),
             b"in=".as_slice(),
@@ -138,6 +140,7 @@ fn parse_detail(head: &[u8], tail: &[u8], query: &[u8]) -> Option<InboxDetail> {
                 after: parse_after(after)?,
             }
         }
+        b"question" => return Some(InboxDetail::About { asker: decimal(first)?, question: decimal(rest)? }),
         b"decided" => {
             let project = if let Some(value) = field(query, b"in") { Some(project_decimal(value)?) } else { None };
             return Some(InboxDetail::Decided { number: project_decimal(tail)?, project });

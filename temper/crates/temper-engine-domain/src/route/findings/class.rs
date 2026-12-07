@@ -31,7 +31,6 @@ impl Judgement {
             overturned: false,
             goal: None,
             answered: None,
-            suggestion: None,
         }
     }
 }

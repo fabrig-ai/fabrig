@@ -179,7 +179,7 @@ fn op(key: &Key, limits: &Limits, value: &Op) -> Result<(), RestoreCause> {
             }
         }
         Op::Amend { change: Amending::People { amendment: value, .. }, .. } => amendment(key, limits, value),
-        Op::Talk { words, .. } | Op::Message { words, .. } => {
+        Op::Talk { words, .. } | Op::Message { words, .. } | Op::AskAbove { words, .. } => {
             within(key, RestoreBound::Words, words.len(), limits.words)
         }
         Op::Move { reason, .. } | Op::Cancel { reason, .. } | Op::Stop { reason, .. } => {
@@ -265,6 +265,7 @@ pub(super) fn act(key: &Key, limits: &Limits, value: &DeploymentIntent) -> Resul
         Op::Create { .. }
         | Op::Delegate { .. }
         | Op::Conclude { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }

@@ -2,7 +2,7 @@
 
 use crate::ops::{
     Amend, Amendment, Authority, Cancel, Contract, Deadline, Executor, Flags, Grant, Hold, HoldSource, LlmChoice,
-    Message, New, Op, Proposal, Refused, Spec, TaskResult, WakePolicy,
+    Message, MessageKind, New, Op, Proposal, Refused, Spec, TaskResult, WakePolicy,
 };
 use alloc::boxed::Box;
 
@@ -127,14 +127,84 @@ impl ProcedureDecision {
 pub struct ProcedureMessage {
     pub message: Message,
     pub notice: Option<u64>,
-    /// A hold proposed by the core for an ordinary question, subject to the recipient's phase.
-    pub held_until: Option<skein_lib::Wall>,
+    /// The core's direct-answer choice for an ordinary question.
+    pub answering_person: Option<u64>,
+    /// A question this word relays, linked only if still held at commit.
+    pub relays: Option<RelayedQuestion>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct RelayedQuestion {
+    pub asker: u64,
+    pub question: u64,
 }
 
 impl ProcedureMessage {
     #[must_use]
     pub fn ordinary(message: Message) -> Self {
-        Self { message, notice: None, held_until: None }
+        Self { message, notice: None, answering_person: None, relays: None }
+    }
+}
+
+/// The ordinary message forms in a procedure step, including an optional question to link.
+#[must_use]
+pub fn message_parts(op: &Op) -> Option<(u64, &MessageKind, &[u8], Option<RelayedQuestion>)> {
+    match op {
+        Op::Message { task, kind, words } => Some((*task, kind, words, None)),
+        Op::AskAbove { task, words, asker, question } => {
+            Some((*task, &MessageKind::Question, words, Some(RelayedQuestion { asker: *asker, question: *question })))
+        }
+        Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::DeferHolding { .. }
+        | Op::Defer { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Introduce { .. }
+        | Op::Amend { .. }
+        | Op::Cancel { .. }
+        | Op::Release { .. }
+        | Op::Measure { .. }
+        | Op::Stop { .. }
+        | Op::Move { .. }
+        | Op::SetBudgets { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Lift { .. }
+        | Op::MarkRead { .. }
+        | Op::Seen { .. }
+        | Op::PauseWorker { .. }
+        | Op::Propose { .. }
+        | Op::Withdraw { .. }
+        | Op::DecideProposal { .. }
+        | Op::DecideEscalation { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::EditNote { .. }
+        | Op::ChangeSettings { .. }
+        | Op::Restore { .. }
+        | Op::MakeProject { .. }
+        | Op::Rename { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::Adopt { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. }
+        | Op::Application { .. } => None,
     }
 }
 

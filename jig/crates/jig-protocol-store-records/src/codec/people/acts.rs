@@ -34,6 +34,7 @@ pub(super) fn encode(act: &domain::DeploymentIntent, limits: &wire::Limits) -> R
         Op::Create { .. }
         | Op::Delegate { .. }
         | Op::Conclude { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }

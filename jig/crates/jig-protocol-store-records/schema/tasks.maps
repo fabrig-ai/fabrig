@@ -353,7 +353,7 @@ record AnswerLine = d::AnswerLine
 enum QuestionAnswerer = d::QuestionAnswerer { task tuple, person tuple }
 record QuestionAnswerNotice = d::QuestionAnswerNotice { at via s::wall }
 record QuestionResolution = d::QuestionResolution
-record QuestionLine = d::QuestionLine { held_until via s::wall }
+record QuestionLine = d::QuestionLine {}
 record ProposalRow = d::ProposalRow
 record Endings = d::Endings
 record ReplyObject { message via h::newest, activity via h::newest }
@@ -401,6 +401,7 @@ record CadenceState = d::CadenceState { last_turn via s::wall }
 record SummaryEndings = d::SummaryEndings
 record BeforeTalk by hand # flat TaskRecord without talk or conclusion
 record Concluded = d::Concluded { at via s::wall }
+record CardLink = d::CardLink
 record TaskRecord by hand # joins BeforeTalk, talk and conclusion
 record HotHistory by hand # hot subset of flat TaskRecord
 record HotDefinition by hand # hot subset of flat TaskRecord
