@@ -150,17 +150,22 @@ fn running_dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
     check_dev_rows(DevBuild::Running);
 }
 
+fn seed_family(application: &OwnerSet) -> store::KeptFamily {
+    let family = application.families[0];
+    let text = schema::parse(family.current.as_bytes()).unwrap();
+    for ty in family.types {
+        assert!(text.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).is_some(), "{} {:?}", ty.root, ty.variant);
+    }
+    family
+}
+
 fn check_dev_rows(build: DevBuild) {
     let (sets, earlier) = match build {
         DevBuild::Earlier => (dev_sets(), true),
         DevBuild::Running => (running_sets(), false),
     };
     let application = sets.sets.iter().find(|set| set.owner == store::Owner::Application).unwrap();
-    let family = application.families[0];
-    let text = schema::parse(family.current.as_bytes()).unwrap();
-    for ty in family.types {
-        assert!(text.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).is_some(), "{} {:?}", ty.root, ty.variant);
-    }
+    let family = seed_family(application);
     // Leave room for the first commit's done row for each application job.
     let mut disk = Disk::with_extra_commit_ops(u32::try_from(application.jobs.len()).unwrap());
     let mut dev = Dev::with_layout(family.current);
@@ -203,6 +208,12 @@ fn check_dev_rows(build: DevBuild) {
         expected.push(dial);
     }
     expected.extend(dev_history(&mut dev, &mut rows));
+    if !earlier {
+        for (row, stored) in dev::running_dev_settings(&mut dev) {
+            rows.push(row);
+            expected.push(stored);
+        }
+    }
     seed_dev(&mut disk, sets, rows);
     assert_eq!(disk.bytes(b"active"), b"1\n");
     let source = disk.snapshot(b"generations/1");

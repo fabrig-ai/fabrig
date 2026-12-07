@@ -55,12 +55,6 @@ pub(super) fn decode(value: w::SettingRow, bounds: &Bounds) -> Result<d::Setting
     if kind == 3 && number == 3 {
         return Err(Undecodable::Setting(key));
     }
-    if let w::SettingEdit::Set(value) = &edit
-        && let w::SettingValue::Questions(value) = &value.value
-        && let w::Route::Retired = value.route
-    {
-        return Err(Undecodable::Setting(key));
-    }
     let edit = crate::generated::store::setting_edit_to_domain(edit, &context).or(Err(Undecodable::Malformed))?;
     Ok(d::SettingRow { key, edit })
 }
@@ -110,10 +104,8 @@ pub fn rule_approval_to_domain(value: w::RuleApproval) -> d::RuleApproval {
 
 fn encode_value(value: &d::Value) -> w::SettingValue {
     match value {
-        d::Value::Gates(value) => w::SettingValue::ProjectGates(project_gates_to_record(value).expect(FITS)),
-        d::Value::Landing(value) => {
-            w::SettingValue::ProjectLanding(crate::generated::store::project_landing_to_record(value))
-        }
+        d::Value::Gates => w::SettingValue::ProjectGates(w::ProjectGates {}),
+        d::Value::Landing => w::SettingValue::ProjectLanding(w::ProjectLanding {}),
         d::Value::Classes(value) => w::SettingValue::Classes(project_classes_to_record(value).expect(FITS)),
         d::Value::Dependency(value) => {
             w::SettingValue::Dependency(crate::generated::store::dependency_to_record(value))
@@ -136,9 +128,7 @@ fn encode_value(value: &d::Value) -> w::SettingValue {
         d::Value::ProjectTriager(value) => {
             w::SettingValue::Triager(crate::generated::store::project_triager_to_record(value))
         }
-        d::Value::Questions(route) => {
-            w::SettingValue::Questions(w::ProjectQuestions { route: super::by_hand::route_to_record(route) })
-        }
+        d::Value::Questions => w::SettingValue::Questions(w::ProjectQuestions {}),
         d::Value::Charter(number) => w::SettingValue::Charter(w::CharterValue { number: *number }),
         d::Value::Limits(values) => w::SettingValue::Limits(encode_limits(values)),
         d::Value::CharterWords(line) => w::SettingValue::Line(w::CharterWords { line: line.clone() }),
@@ -147,12 +137,8 @@ fn encode_value(value: &d::Value) -> w::SettingValue {
 }
 fn decode_value(value: w::SettingValue, bounds: &Bounds) -> Result<d::Value, Undecodable> {
     Ok(match value {
-        w::SettingValue::ProjectGates(value) => {
-            d::Value::Gates(project_gates_to_domain(value).or(Err(Undecodable::Malformed))?)
-        }
-        w::SettingValue::ProjectLanding(value) => {
-            d::Value::Landing(crate::generated::store::project_landing_to_domain(value))
-        }
+        w::SettingValue::ProjectGates(_) => d::Value::Gates,
+        w::SettingValue::ProjectLanding(_) => d::Value::Landing,
         w::SettingValue::Classes(value) => {
             d::Value::Classes(project_classes_to_domain(value).or(Err(Undecodable::Malformed))?)
         }
@@ -176,9 +162,7 @@ fn decode_value(value: w::SettingValue, bounds: &Bounds) -> Result<d::Value, Und
         w::SettingValue::Triager(value) => {
             d::Value::ProjectTriager(crate::generated::store::project_triager_to_domain(value))
         }
-        w::SettingValue::Questions(value) => {
-            d::Value::Questions(super::by_hand::route_to_domain(value.route).or(Err(Undecodable::Malformed))?)
-        }
+        w::SettingValue::Questions(_) => d::Value::Questions,
         w::SettingValue::Charter(value) => d::Value::Charter(value.number),
         w::SettingValue::Limits(value) => d::Value::Limits(decode_limits(value)?),
         w::SettingValue::Line(value) => {
@@ -241,134 +225,4 @@ pub fn project_classes_to_domain(value: w::ProjectClasses) -> Result<temper_prot
     let classes = temper_protocol_reaches::Classes { items: items.into_boxed(), sets: sets.into_boxed() };
     classes.check().or(Err(w::paths::PROJECT_CLASSES_ITEMS.problem(skein_codec::Reason::Malformed)))?;
     Ok(classes)
-}
-
-/// Gates are framed as pieces under the client carrier budget.
-pub fn project_gates_to_record(value: &d::ProjectGates) -> Result<w::ProjectGates, w::Problem> {
-    let mut pieces = List::uncapped();
-    let mut size = 0_usize;
-    for repository in &value.repositories {
-        let record = repository_gates_to_record(repository)?;
-        let bytes = record.encode(&w::CEILINGS)?;
-        size = size.checked_add(bytes.len()).expect(FITS).checked_add(4).expect(FITS);
-        pieces.push(bytes).expect(FITS);
-    }
-    let mut writer = Writer::new(size);
-    for bytes in pieces.into_boxed() {
-        skein_codec::piece::write(&mut writer, &bytes).expect(FITS);
-    }
-    Ok(w::ProjectGates { repositories: writer.finish() })
-}
-pub fn project_gates_to_domain(value: w::ProjectGates) -> Result<d::ProjectGates, w::Problem> {
-    let mut reader = Reader::new(&value.repositories);
-    let mut charged = 4;
-    let mut repositories = List::uncapped();
-    while let Some(bytes) = skein_codec::piece::split_within(&mut reader, &mut charged, u64::from(d::CARRIER))
-        .or(Err(w::paths::PROJECT_GATES_REPOSITORIES.problem(skein_codec::Reason::Malformed)))?
-    {
-        let mut reader = Reader::new(&bytes);
-        let record = w::RepositoryGates::decode(&w::CEILINGS, &mut reader)?;
-        if !reader.is_empty() {
-            return Err(w::paths::PROJECT_GATES_REPOSITORIES.problem(skein_codec::Reason::Malformed));
-        }
-        repositories.push(repository_gates_to_domain(record)?).expect(FITS);
-    }
-    Ok(d::ProjectGates { repositories: repositories.into_boxed() })
-}
-fn repository_gates_to_record(
-    value: &temper_engine_domain_forge_vocabulary::RepositoryGates,
-) -> Result<w::RepositoryGates, w::Problem> {
-    let mut pieces = List::uncapped();
-    let mut size = 0_usize;
-    for gate in &value.gates {
-        let bytes = crate::generated::store::settings_gate_to_record(gate)?.encode(&w::CEILINGS)?;
-        size = size.checked_add(bytes.len()).expect(FITS).checked_add(4).expect(FITS);
-        pieces.push(bytes).expect(FITS);
-    }
-    let mut gates = Writer::new(size);
-    for bytes in pieces.into_boxed() {
-        skein_codec::piece::write(&mut gates, &bytes).expect(FITS);
-    }
-    let mut pieces = List::uncapped();
-    let mut size = 0_usize;
-    for tier in &value.tiers {
-        let bytes = settings_tier_to_record(tier).encode(&w::CEILINGS)?;
-        size = size.checked_add(bytes.len()).expect(FITS).checked_add(4).expect(FITS);
-        pieces.push(bytes).expect(FITS);
-    }
-    let mut tiers = Writer::new(size);
-    for bytes in pieces.into_boxed() {
-        skein_codec::piece::write(&mut tiers, &bytes).expect(FITS);
-    }
-    Ok(w::RepositoryGates {
-        forge: value.repository.forge,
-        repository: value.repository.repository,
-        gates: gates.finish(),
-        tiers: tiers.finish(),
-    })
-}
-fn repository_gates_to_domain(
-    value: w::RepositoryGates,
-) -> Result<temper_engine_domain_forge_vocabulary::RepositoryGates, w::Problem> {
-    let mut reader = Reader::new(&value.gates);
-    let mut charged = 0;
-    let mut gates = List::uncapped();
-    while let Some(bytes) = skein_codec::piece::split_within(&mut reader, &mut charged, u64::from(d::CARRIER))
-        .or(Err(w::paths::REPOSITORY_GATES_GATES.problem(skein_codec::Reason::Malformed)))?
-    {
-        let mut reader = Reader::new(&bytes);
-        let record = w::SettingsGate::decode(&w::CEILINGS, &mut reader)?;
-        if !reader.is_empty() {
-            return Err(w::paths::REPOSITORY_GATES_GATES.problem(skein_codec::Reason::Malformed));
-        }
-        gates.push(crate::generated::store::settings_gate_to_domain(record)).expect(FITS);
-    }
-    let mut reader = Reader::new(&value.tiers);
-    let mut charged = 0;
-    let mut tiers = List::uncapped();
-    while let Some(bytes) = skein_codec::piece::split_within(&mut reader, &mut charged, u64::from(d::CARRIER))
-        .or(Err(w::paths::REPOSITORY_GATES_TIERS.problem(skein_codec::Reason::Malformed)))?
-    {
-        let mut reader = Reader::new(&bytes);
-        let record = w::SettingsTier::decode(&w::CEILINGS, &mut reader)?;
-        if !reader.is_empty() {
-            return Err(w::paths::REPOSITORY_GATES_TIERS.problem(skein_codec::Reason::Malformed));
-        }
-        tiers.push(settings_tier_to_domain(record)).expect(FITS);
-    }
-    Ok(temper_engine_domain_forge_vocabulary::RepositoryGates {
-        repository: skein_forge::api::Repository { forge: value.forge, repository: value.repository },
-        gates: gates.into_boxed(),
-        tiers: tiers.into_boxed(),
-    })
-}
-fn settings_tier_to_record(value: &temper_engine_domain_forge_vocabulary::Tier) -> w::SettingsTier {
-    w::SettingsTier {
-        name: value.name.clone(),
-        workflow: value.workflow.clone(),
-        ignored: List::from_boxed(value.ignored.clone()),
-        artifact: value.artifact.clone(),
-        format: crate::generated::store::settings_report_format_to_record(&value.format),
-        follows: crate::generated::store::settings_follows_to_record(&value.follows),
-        span_ms: match value.span {
-            Some(span) => span.as_millis(),
-            None => 0,
-        },
-        description: value.description.clone(),
-    }
-}
-fn settings_tier_to_domain(value: w::SettingsTier) -> temper_engine_domain_forge_vocabulary::Tier {
-    temper_engine_domain_forge_vocabulary::Tier {
-        name: value.name,
-        workflow: value.workflow,
-        ignored: value.ignored.into_boxed(),
-        artifact: value.artifact,
-        format: crate::generated::store::settings_report_format_to_domain(value.format),
-        follows: crate::generated::store::settings_follows_to_domain(value.follows),
-        span: match value.span_ms {
-            0 => None,
-            ms => Some(skein_lib::Duration::from_millis(ms)),
-        },
-        description: value.description,
-    }
 }

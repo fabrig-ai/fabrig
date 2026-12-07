@@ -214,32 +214,8 @@ fn retired_landing_rows_leave_stock_in_force_until_the_home_lands_a_file() {
                 ..s::stock_project_rule()
             }),
         ),
-        (
-            4,
-            Value::Landing(s::ProjectLanding {
-                by: Way::Turn,
-                batch: 4,
-                temper_dir_sign_off: false,
-                ..s::ProjectLanding::default()
-            }),
-        ),
-        (
-            5,
-            Value::Gates(s::ProjectGates {
-                repositories: Box::new([forge_top::RepositoryGates {
-                    repository: forge_world::REPO,
-                    gates: Box::new([temper_engine_domain_forge_landing::Gate {
-                        name: b"legacy".as_slice().into(),
-                        workflow: b"legacy.yml".as_slice().into(),
-                        blocking: true,
-                        base: false,
-                        ignored: Box::default(),
-                        report: None,
-                    }]),
-                    tiers: Box::default(),
-                }]),
-            }),
-        ),
+        (4, Value::Landing),
+        (5, Value::Gates),
     ];
     settle(&mut world);
     let rows = values.map(|(kind, value)| Record::Forge {

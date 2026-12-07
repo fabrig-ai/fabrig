@@ -1262,15 +1262,7 @@ fn retired_setting(key: temper_engine_domain_forge::settings::SettingKey) -> (Bo
         SettingSlot::Replaced(number) => w::SettingSlot::Replaced(w::Number { number }),
         SettingSlot::Proposal(number) => w::SettingSlot::Proposal(w::Number { number }),
     };
-    // The removed route's tag is 1; the live up route keeps tag 2.
-    let tag = w::Route::Retired.encode(&w::CEILINGS).unwrap();
-    assert_eq!(tag.as_ref(), &[1]);
-    let value = if key.kind == 6 {
-        w::SettingValue::Questions(w::ProjectQuestions { route: w::Route::Retired })
-    } else {
-        w::SettingValue::Charter(w::CharterValue { number: 6 })
-    };
-    let value = Box::new(w::SizedValue { value, size: 1 });
+    let value = Box::new(w::SizedValue { value: w::SettingValue::Charter(w::CharterValue { number: 6 }), size: 4 });
     let row =
         w::SettingRow { kind: key.kind, scope: key.scope, number: key.number, slot, edit: w::SettingEdit::Set(value) };
     let row = w::Row { value: w::Value::Setting(row) };
@@ -1279,13 +1271,11 @@ fn retired_setting(key: temper_engine_domain_forge::settings::SettingKey) -> (Bo
 }
 
 #[test]
-fn a_retired_stored_setting_refuses_start_before_switch() {
+fn a_retired_stored_charter_refuses_start_before_switch() {
     use jig_protocol_store as store;
     use temper_engine_domain_forge::settings::{SettingKey, SettingSlot};
     for key in [
-        SettingKey { kind: 6, scope: 2, number: 1, slot: SettingSlot::Change },
         SettingKey { kind: 3, scope: 0, number: 3, slot: SettingSlot::Change },
-        SettingKey { kind: 6, scope: 2, number: 1, slot: SettingSlot::Replaced(2) },
         SettingKey { kind: 3, scope: 0, number: 3, slot: SettingSlot::Replaced(2) },
     ] {
         let mut previous = fixtures::ready().engine.unwrap();

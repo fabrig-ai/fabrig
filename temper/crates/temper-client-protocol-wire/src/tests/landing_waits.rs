@@ -114,48 +114,78 @@ fn the_previous_landing_layouts_read_without_wait_timing_or_a_line_wait() {
 }
 
 #[test]
-fn the_previous_project_landing_wire_reads_default_copy_bounds() {
-    let mut before = Buffer::with_capacity(u32::try_from(CLIENT_SCHEMA.len()).expect("counted schema"));
-    for line in CLIENT_SCHEMA.lines() {
-        if line.starts_with("record ProjectLanding {") {
-            let (fields, _) = line.split_once(" copy_idle_ask_seconds:").expect("copy bounds are a defaulted tail");
-            before.put(fields.as_bytes()).expect("old landing fields");
-            before.put(b" }\n").expect("old record end");
-        } else {
-            before.put(line.as_bytes()).expect("same record");
-            before.put(b"\n").expect("same record end");
-        }
-    }
-    let old = schema::parse(before.as_slice()).expect("old landing wire");
-    let current = schema::parse(CLIENT_SCHEMA.as_bytes()).unwrap();
-    let mut value = project_landing();
-    let bytes = value.encode(&w::CEILINGS).unwrap();
-    let read = from_previous(b"ProjectLanding", &old, &current, &bytes);
-    value.copy_idle_ask_seconds = 259_200;
-    value.live_copies_per_person = 16;
-    let decoded = w::ProjectLanding::decode(&w::CEILINGS, &mut skein_lib::Reader::new(read.as_slice())).unwrap();
-    assert_eq!(decoded, value);
+fn the_previous_project_settings_wire_reads_empty_records() {
+    use skein_lib::{Reader, bytes::concat};
+
+    let (_, after_landing) = CLIENT_SCHEMA.split_once("record ProjectLanding {").unwrap();
+    let (fields, _) = after_landing.split_once('}').unwrap();
+    let previous = CLIENT_SCHEMA
+        .replacen(fields, &fields.replace("    dropped ", "    "), 1)
+        .replacen("dropped route: QuestionsRoute = none", "route: QuestionsRoute", 1)
+        .replacen(
+            "dropped repositories: bytes 1114240 pieces RepositoryGates = 0x",
+            "repositories: bytes 1114240 pieces RepositoryGates",
+            1,
+        );
+    let old = schema::parse(previous.as_bytes()).expect("former wire");
+    let current = schema::parse(CLIENT_SCHEMA.as_bytes()).expect("current wire");
+    let landing = concat(&[
+        &[1], // turn
+        &4_u16.to_be_bytes(),
+        &[0, 1, 3, 2], // merge main, squash other, 3 landing attempts, 2 gate retries
+        &3_600_000_u64.to_be_bytes(),
+        &[2], // tier retries
+        &7_200_000_u64.to_be_bytes(),
+        &[1, 0, 1, 0], // wait landed, no repairs, flakes never
+        &3_600_u32.to_be_bytes(),
+        &[0], // sign-off off
+        &259_200_u32.to_be_bytes(),
+        &16_u16.to_be_bytes(),
+    ]);
+    let repository = w::RepositoryGates { forge: 1, repository: 2, gates: Box::new([]), tiers: Box::new([]) };
+    let repository = repository.encode(&w::CEILINGS).unwrap();
+    let repository_len = u32::try_from(repository.len()).unwrap();
+    let piece_len = repository_len.checked_add(4).unwrap();
+    let gates = concat(&[&piece_len.to_be_bytes(), &repository_len.to_be_bytes(), &repository]);
+
+    let bytes = convert_previous(b"ProjectLanding", &old, &current, &landing);
+    assert_eq!(w::ProjectLanding::decode(&w::CEILINGS, &mut Reader::new(bytes.as_slice())), Ok(w::ProjectLanding {}));
+    let bytes = convert_previous(b"ProjectGates", &old, &current, &gates);
+    assert_eq!(w::ProjectGates::decode(&w::CEILINGS, &mut Reader::new(bytes.as_slice())), Ok(w::ProjectGates {}));
+    let bytes = convert_previous(b"ProjectQuestions", &old, &current, &[1]); // up
+    assert_eq!(
+        w::ProjectQuestions::decode(&w::CEILINGS, &mut Reader::new(bytes.as_slice())),
+        Ok(w::ProjectQuestions {})
+    );
 }
 
-fn project_landing() -> w::ProjectLanding {
-    w::ProjectLanding {
-        by: w::SettingsLandingWay::Turn,
-        batch: 1,
-        combine_main: w::SettingsCombine::Merge,
-        combine_other: w::SettingsCombine::Squash,
-        landing_attempts: 3,
-        gate_retries: 2,
-        gate_timeout_ms: 3_600_000,
-        tier_retries: 2,
-        verification_bound_ms: 7_200_000,
-        wait: w::SettingsLandingWait::Cleared,
-        repairs: None,
-        flakes: None,
-        hook_timeout_max_seconds: 3_600,
-        temper_dir_sign_off: false,
-        copy_idle_ask_seconds: 3_600,
-        live_copies_per_person: 1_024,
+#[test]
+fn retired_project_settings_round_trip_without_payload_bytes() {
+    use skein_lib::Reader;
+
+    let landing = w::ProjectLanding {};
+    let gates = w::ProjectGates {};
+    let questions = w::ProjectQuestions {};
+    let landing_bytes = landing.encode(&w::CEILINGS).unwrap();
+    let gates_bytes = gates.encode(&w::CEILINGS).unwrap();
+    let questions_bytes = questions.encode(&w::CEILINGS).unwrap();
+    for bytes in [&landing_bytes, &gates_bytes, &questions_bytes] {
+        assert!(bytes.is_empty());
     }
+    assert_eq!(w::ProjectLanding::decode(&w::CEILINGS, &mut Reader::new(&landing_bytes)), Ok(landing));
+    assert_eq!(w::ProjectGates::decode(&w::CEILINGS, &mut Reader::new(&gates_bytes)), Ok(gates));
+    assert_eq!(w::ProjectQuestions::decode(&w::CEILINGS, &mut Reader::new(&questions_bytes)), Ok(questions));
+}
+
+fn convert_previous(root: &[u8], old: &Schema, current: &Schema, bytes: &[u8]) -> Buffer {
+    let old_root = old.root(root, None).unwrap();
+    let current_root = current.root(root, None).unwrap();
+    let reading = Plan::derive(old, old_root, &[], current, current_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&reading));
+    let mut answer = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
+    reading.convert(bytes, &mut answer, &mut work).unwrap();
+    answer
 }
 
 fn from_previous(root: &[u8], old: &Schema, current: &Schema, bytes: &[u8]) -> Buffer {

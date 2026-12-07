@@ -119,13 +119,8 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
             number: 4,
             scope: KindScope::Project,
             connector,
-            value_bytes: u32::try_from(
-                temper_client_protocol_wire::v1::ProjectLanding::encoded_bound(
-                    &temper_client_protocol_wire::v1::CEILINGS,
-                )
-                .expect("landing bound"),
-            )
-            .expect("bounded encoding"),
+            // Retired; keep the bound of its former encoding.
+            value_bytes: 53,
             per_scope: 1,
             charters: 0,
         },
@@ -141,7 +136,8 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
             number: 6,
             scope: KindScope::Project,
             connector,
-            value_bytes: size(&settings::Value::Questions(temper_engine_domain_forge_change::Route::None)),
+            // Retired; keep the bound of its former encoding.
+            value_bytes: 1,
             per_scope: 1,
             charters: 0,
         },

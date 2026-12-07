@@ -82,7 +82,7 @@ impl ProjectFiles {
     pub fn set_landing(&mut self, landing: temper_landing_fixtures::ProjectLanding) {
         let (landing, gates) = landing.values();
         self.landing = landing;
-        self.checks = gates.repositories;
+        self.checks = gates;
     }
 
     #[must_use]

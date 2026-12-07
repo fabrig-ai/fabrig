@@ -516,7 +516,7 @@ fn drop_approvals(world: &mut World) {
                             Some(kinds::item(key.kind, key.scope, key.number, &settings::Value::Rule(rule)))
                         }
                         settings::Value::Charter(_)
-                        | settings::Value::Questions(_)
+                        | settings::Value::Questions
                         | settings::Value::Ways
                         | settings::Value::Limits(_)
                         | settings::Value::CharterWords(_)
@@ -525,8 +525,8 @@ fn drop_approvals(world: &mut World) {
                         | settings::Value::Welcome(_)
                         | settings::Value::ProjectAreas(_)
                         | settings::Value::AgentFigures(_)
-                        | settings::Value::Landing(_)
-                        | settings::Value::Gates(_)
+                        | settings::Value::Landing
+                        | settings::Value::Gates
                         | settings::Value::ProjectTriager(_)
                         | settings::Value::ProjectWords
                         | settings::Value::Dependency(_)

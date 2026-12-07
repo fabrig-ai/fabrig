@@ -493,9 +493,9 @@ PrefixJudgement: ceilings encoded=677 decoded=1024; at_most(3) encoded=67 decode
 ProgramEnvironmentAnswer: ceilings encoded=49222 decoded=49216; at_most(3) encoded=9 decoded=3
 ProjectAreas: ceilings encoded=8916 decoded=9600; at_most(3) encoded=73 decoded=195
 ProjectClasses: ceilings encoded=6626 decoded=8032; at_most(3) encoded=164 decoded=510
-ProjectGates: ceilings encoded=1114244 decoded=1114240; at_most(3) encoded=7 decoded=3
-ProjectLanding: ceilings encoded=53 decoded=0; at_most(3) encoded=53 decoded=0
-ProjectQuestions: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+ProjectGates: ceilings encoded=0 decoded=0; at_most(3) encoded=0 decoded=0
+ProjectLanding: ceilings encoded=0 decoded=0; at_most(3) encoded=0 decoded=0
+ProjectQuestions: ceilings encoded=0 decoded=0; at_most(3) encoded=0 decoded=0
 ProjectStatus: ceilings encoded=6948 decoded=7012; at_most(3) encoded=300 decoded=312
 ProjectTriager: ceilings encoded=37 decoded=32; at_most(3) encoded=9 decoded=3
 ProjectWays: ceilings encoded=0 decoded=0; at_most(3) encoded=0 decoded=0

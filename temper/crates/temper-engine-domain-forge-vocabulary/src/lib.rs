@@ -628,9 +628,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 }
                 Some(held)
             }
-            settings::Edit::Set(settings::SizedValue { value: settings::Value::Gates(value), .. }) => {
-                settings::gates_heap(value)
-            }
             settings::Edit::Set(settings::SizedValue { value: settings::Value::Rule(rule), .. }) => {
                 let mut held = skein_lib::len_u64(rule.pattern.segments.len())
                     .checked_mul(u64::try_from(size_of::<Box<[u8]>>()).ok()?)?;
@@ -725,11 +722,12 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 value:
                     settings::Value::Dependency(_)
                     | settings::Value::Charter(_)
-                    | settings::Value::Questions(_)
+                    | settings::Value::Questions
                     | settings::Value::Ways
                     | settings::Value::ProjectWords
                     | settings::Value::Welcome(_)
-                    | settings::Value::Landing(_)
+                    | settings::Value::Landing
+                    | settings::Value::Gates
                     | settings::Value::Goal(_),
                 ..
             })

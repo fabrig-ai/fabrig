@@ -22,14 +22,14 @@ pub fn approval_rule(asked: &settings::Asked) -> Option<&settings::LandingRule> 
         settings::Value::Dependency(_)
         | settings::Value::Follow(_)
         | settings::Value::Charter(_)
-        | settings::Value::Questions(_)
+        | settings::Value::Questions
         | settings::Value::Classes(_)
         | settings::Value::Goal(_)
         | settings::Value::CharterWords(_)
         | settings::Value::ProjectAreas(_)
         | settings::Value::AgentFigures(_)
-        | settings::Value::Landing(_)
-        | settings::Value::Gates(_)
+        | settings::Value::Landing
+        | settings::Value::Gates
         | settings::Value::Limits(_)
         | settings::Value::Welcome(_)
         | settings::Value::ProjectTriager(_)

@@ -815,7 +815,7 @@ fn the_retired_forge_charter_number_is_refused_for_changes_and_proposals() {
 
 #[test]
 fn a_project_owner_cannot_set_project_questions() {
-    let value = settings::Value::Questions(temper_engine_domain_forge_change::Route::Up);
+    let value = settings::Value::Questions;
     refused_setting_edit(
         s::Setting::Application { kind: 6, scope: 1, number: 1 },
         temper_engine_smith::kinds::encode(&value),
@@ -842,14 +842,10 @@ fn a_project_owner_cannot_set_retired_landing_or_gates_but_can_remove_one() {
         ),
         (
             4,
-            settings::Value::Landing(settings::ProjectLanding::default()),
+            settings::Value::Landing,
             b"a project's landing is in .temper/landing.toml: change it by a landing".as_slice(),
         ),
-        (
-            5,
-            settings::Value::Gates(settings::ProjectGates { repositories: Box::default() }),
-            b"gates and tiers are in each repository's .temper/ci.toml".as_slice(),
-        ),
+        (5, settings::Value::Gates, b"gates and tiers are in each repository's .temper/ci.toml".as_slice()),
     ] {
         refused_setting_edit(
             s::Setting::Application { kind, scope: 1, number: 1 },
@@ -924,9 +920,9 @@ fn refused_setting_edit(setting: s::Setting, bytes: Box<[u8]>, why: &[u8]) {
 fn a_project_restarts_with_retired_settings_but_never_serves_them() {
     for (kind, value) in [
         (2, settings::Value::Rule(rule())),
-        (4, settings::Value::Landing(settings::ProjectLanding::default())),
-        (5, settings::Value::Gates(settings::ProjectGates { repositories: Box::default() })),
-        (6, settings::Value::Questions(temper_engine_domain_forge_change::Route::Up)),
+        (4, settings::Value::Landing),
+        (5, settings::Value::Gates),
+        (6, settings::Value::Questions),
         (7, settings::Value::Ways),
         (8, settings::Value::Classes(temper_protocol_reaches::Classes::stock())),
     ] {

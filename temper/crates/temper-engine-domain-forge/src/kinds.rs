@@ -484,7 +484,7 @@ impl Domain {
                     | Value::AgentFigures(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::CharterWords(_)
@@ -494,8 +494,8 @@ impl Domain {
                     | Value::Dependency(_)
                     | Value::ProjectAreas(_)
                     | Value::ProjectTriager(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_),
+                    | Value::Landing
+                    | Value::Gates,
                 ..
             }) => unreachable!("welcome setting type"),
         }
@@ -543,13 +543,13 @@ impl Domain {
                     | Value::Follow(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -572,14 +572,14 @@ impl Domain {
                     | Value::Follow(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::CharterWords(_)
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -818,14 +818,14 @@ impl Domain {
                     | Value::Follow(_)
                     | Value::Rule(_)
                     | Value::Goal(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::CharterWords(_)
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
                     | Value::Limits(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -862,15 +862,15 @@ fn value_state(value: Option<&settings::SizedValue>) -> (u32, Option<u32>) {
                 Value::Dependency(_)
                 | Value::Rule(_)
                 | Value::Goal(_)
-                | Value::Questions(_)
+                | Value::Questions
                 | Value::Follow(_)
                 | Value::Ways
                 | Value::CharterWords(_)
                 | Value::Classes(_)
                 | Value::ProjectAreas(_)
                 | Value::AgentFigures(_)
-                | Value::Landing(_)
-                | Value::Gates(_)
+                | Value::Landing
+                | Value::Gates
                 | Value::Limits(_)
                 | Value::Welcome(_)
                 | Value::ProjectTriager(_)

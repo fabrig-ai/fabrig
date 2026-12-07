@@ -807,12 +807,9 @@ fn retired_values() -> [(u32, SizedValue); 7] {
         .expect("within ceilings");
     [
         (2, rule(true)),
-        (4, SizedValue { value: Value::Landing(crate::settings::ProjectLanding::default()), size: 32 }),
-        (
-            5,
-            SizedValue { value: Value::Gates(crate::settings::ProjectGates { repositories: Box::default() }), size: 4 },
-        ),
-        (6, SizedValue { value: Value::Questions(temper_engine_domain_forge_change::Route::Up), size: 1 }),
+        (4, SizedValue { value: Value::Landing, size: 32 }),
+        (5, SizedValue { value: Value::Gates, size: 4 }),
+        (6, SizedValue { value: Value::Questions, size: 1 }),
         (7, SizedValue { value: Value::Ways, size: 7 }),
         (8, SizedValue { value: Value::Classes(classes), size }),
         (10, SizedValue { value: Value::ProjectWords, size: 20 }),
@@ -1094,25 +1091,16 @@ fn dependencies_ride_with_or_without_follows_and_erase_only_with_their_own_proje
 
 #[test]
 fn landing_removals_and_resets_need_no_value_judgement() {
-    let repository = RepositoryGates {
-        repository: skein_forge::api::Repository { forge: 1, repository: 1 },
-        gates: Box::new([]),
-        tiers: Box::new([]),
-    };
-    let bad_gates =
-        Value::Gates(crate::settings::ProjectGates { repositories: Box::new([repository.clone(), repository]) });
-    let bad_landing =
-        Value::Landing(crate::settings::ProjectLanding { batch: 0, ..crate::settings::ProjectLanding::default() });
-    for (kind, bad) in [(4, bad_landing), (5, bad_gates)] {
+    for (kind, value) in [(4, Value::Landing), (5, Value::Gates)] {
         let mut d = domain();
         d.give_settings_defaults(Box::new([Stock {
             kind,
             scope: 1,
             number: 1,
-            value: SizedValue { value: bad.clone(), size: 32 },
+            value: SizedValue { value: value.clone(), size: 32 },
         }]));
-        let set = item(kind, 1, 1, Edit::Set(SizedValue { value: bad, size: 32 }));
-        let Judged::Refuse(_) = d.judge_settings(&BOUNDS, from_ref(&set))[0] else { panic!("invalid set is refused") };
+        let set = item(kind, 1, 1, Edit::Set(SizedValue { value, size: 32 }));
+        let Judged::Refuse(_) = d.judge_settings(&BOUNDS, from_ref(&set))[0] else { panic!("retired set is refused") };
         for (edit, restored) in [(Edit::Remove, RestoredEdit::Remove), (Edit::Reset, RestoredEdit::Reset)] {
             let asked = item(kind, 1, 1, edit);
             let answers = [

@@ -511,7 +511,7 @@ record RuleApproval { role: u32 people: u32 freshness: Freshness }
 record LandingRule { pattern: RulePattern enforce: bool ci: bool up_to_date: bool gates: list 64 RuleGate approvals: list 64 RuleApproval sets: list 6 u8 }
 record CharterValue { number: u32 }
 record TemplateGoal { design: bool close_out: bool }
-record ProjectQuestions { route: Route }
+record ProjectQuestions { dropped route: Route = none }
 # Landing settings, taken at the next start (domain/landing-settings.md, 1.1).
 enum SettingsLandingWay { queue, turn }
 enum SettingsLandingWait { cleared, landed }
@@ -519,12 +519,29 @@ record SettingsFlakeRerun { processes: u32 }
 enum SettingsFlakes { never, rerun: SettingsFlakeRerun }
 enum SettingsCombine { merge, squash }
 record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 }
-record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine landing_attempts: u8 gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait = cleared repairs: option RepairSettings = none flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = true copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
+record ProjectLanding {
+    dropped by: SettingsLandingWay = queue
+    dropped batch: u16 = 1
+    dropped combine_main: SettingsCombine = merge
+    dropped combine_other: SettingsCombine = squash
+    dropped landing_attempts: u8 = 3
+    dropped gate_retries: u8 = 2
+    dropped gate_timeout_ms: u64 = 3600000
+    dropped tier_retries: u8 = 2
+    dropped verification_bound_ms: u64 = 7200000
+    dropped wait: SettingsLandingWait = cleared
+    dropped repairs: option RepairSettings = none
+    dropped flakes: option SettingsFlakes = none
+    dropped hook_timeout_max_seconds: u32 = 3600
+    dropped temper_dir_sign_off: bool = true
+    dropped copy_idle_ask_seconds: u32 = 259200
+    dropped live_copies_per_person: u16 = 16
+}
 record SettingsBranch { name: bytes 1048576 }
 enum SettingsFollows { landing, goals, branch: SettingsBranch }
 record SettingsTier { name: bytes 32 workflow: bytes 255 ignored: list 1114240 bytes 1024 artifact: bytes 32 format: SettingsReportFormat follows: SettingsFollows span_ms: u64 description: bytes 120 }
 record RepositoryGates { forge: u16 repository: u32 gates: bytes 1114240 pieces SettingsGate tiers: bytes 1114240 pieces SettingsTier }
-record ProjectGates { repositories: bytes 1114240 pieces RepositoryGates }
+record ProjectGates { dropped repositories: bytes 1114240 pieces RepositoryGates = 0x }
 
 record ProjectWays { dropped drafts: bool = false dropped goals: bool = false dropped changes: bool = false dropped way: u32 = 0 }
 # What reaches a person (temper/docs/design/domain/forge/attention.md, 6).

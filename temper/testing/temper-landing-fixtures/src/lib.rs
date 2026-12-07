@@ -45,7 +45,7 @@ pub struct TierCheck {
 /// Settings values for a test world's typed landing builder (domain/landing-settings.md, 1.1).
 impl ProjectLanding {
     #[must_use]
-    pub fn values(self) -> (forge::settings::ProjectLanding, forge::settings::ProjectGates) {
+    pub fn values(self) -> (forge::settings::ProjectLanding, Box<[forge::RepositoryGates]>) {
         let landing = &self;
         let mut repositories =
             skein_lib::List::with_capacity(u32::try_from(landing.repositories.len()).expect("repositories"));
@@ -93,8 +93,6 @@ impl ProjectLanding {
             forge::settings::ProjectLanding {
                 by: landing.by,
                 batch: landing.batch,
-                combine_main: landing.combine_main,
-                combine_other: landing.combine_other,
                 landing_attempts: landing.landing_attempts,
                 flakes: None,
                 gate_retries: landing.gate_retries,
@@ -105,7 +103,7 @@ impl ProjectLanding {
                 repairs: None,
                 ..forge::settings::ProjectLanding::default()
             },
-            forge::settings::ProjectGates { repositories: repositories.into_boxed() },
+            repositories.into_boxed(),
         )
     }
 }

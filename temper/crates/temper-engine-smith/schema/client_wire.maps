@@ -16,8 +16,6 @@ record RuleApproval = s::RuleApproval both ways
 record LandingRule = s::LandingRule both ways { gates slice, approvals slice, sets slice }
 record ForgeCharter by hand
 record TemplateGoal = s::TemplateGoal both ways
-enum QuestionsRoute = temper_engine_domain_forge_change::Route both ways
-record ProjectQuestions by hand
 record Dependency = s::Dependency both ways
 record AreaTask stands for number
 record AreaParty stands for number

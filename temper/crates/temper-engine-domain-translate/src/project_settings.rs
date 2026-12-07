@@ -84,11 +84,11 @@ fn owner_refusal(
                 Some(settings::Refusal::Owner { name: b"triager".as_slice().into(), owner: value.owner.clone() })
             }
         }
-        settings::Value::Landing(_)
-        | settings::Value::Gates(_)
+        settings::Value::Landing
+        | settings::Value::Gates
         | settings::Value::Rule(_)
         | settings::Value::Charter(_)
-        | settings::Value::Questions(_)
+        | settings::Value::Questions
         | settings::Value::Ways
         | settings::Value::Classes(_)
         | settings::Value::Goal(_)

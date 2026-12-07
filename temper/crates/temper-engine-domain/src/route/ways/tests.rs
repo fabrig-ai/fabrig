@@ -414,7 +414,7 @@ fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
         }
     }
     // Each row varies a role source or the words the forge holds for it.
-    for (review, duplicate, missing, questions_up, words, names) in [
+    for (review, duplicate, missing, stored_questions, words, names) in [
         (false, false, false, false, RoleWords::Stock, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
         (
             true,
@@ -430,7 +430,7 @@ fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
         (false, false, false, false, RoleWords::Changed, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
         (false, false, false, false, RoleWords::Removed, &["Chat", "Ask temper", "Coding agent", "Status agent"][..]),
     ] {
-        let (mut domain, env) = roles_fixture(review, duplicate, missing, questions_up, words);
+        let (mut domain, env) = roles_fixture(review, duplicate, missing, stored_questions, words);
         let mut expected = None;
         for address in [b"roles".as_slice(), b"ROLES", b"roles @revision 3", b"roles extra"] {
             let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -461,13 +461,13 @@ fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
             assert_eq!(
                 roles.len(),
                 names.len(),
-                "review {review}, duplicate {duplicate}, missing {missing}, questions_up {questions_up}"
+                "review {review}, duplicate {duplicate}, missing {missing}, stored_questions {stored_questions}"
             );
             for ((number, card), name) in roles.iter().zip(names) {
                 assert_eq!(
                     card.name.as_ref(),
                     name.as_bytes(),
-                    "review {review}, duplicate {duplicate}, missing {missing}, questions_up {questions_up}"
+                    "review {review}, duplicate {duplicate}, missing {missing}, stored_questions {stored_questions}"
                 );
                 let who = match card.name.as_ref() {
                     b"Chat" => "For each chat",
@@ -604,7 +604,7 @@ fn roles_fixture(
     review: bool,
     duplicate: bool,
     missing: bool,
-    questions_up: bool,
+    stored_questions: bool,
     words: RoleWords,
 ) -> (Domain, Env<Limits>) {
     let mut config = resume_fixture::config(7);
@@ -660,25 +660,20 @@ fn roles_fixture(
     ];
     let (mut domain, env) = resume_fixture::root_with_records(config, &limits, &records);
     let mut defaults = List::uncapped();
-    for (kind, number, value) in [
-        (3, 1, settings::Value::Charter(3)),
-        (3, 2, settings::Value::Charter(if duplicate { 3 } else { 4 })),
-        (
-            6,
-            1,
-            settings::Value::Questions(if questions_up {
-                temper_engine_domain_forge_change::Route::Up
-            } else {
-                temper_engine_domain_forge_change::Route::None
-            }),
-        ),
-    ] {
+    for (kind, number, value) in
+        [(3, 1, settings::Value::Charter(3)), (3, 2, settings::Value::Charter(if duplicate { 3 } else { 4 }))]
+    {
+        defaults
+            .push(settings::Stock { kind, scope: 0, number, value: settings::SizedValue { size: 32, value } })
+            .unwrap();
+    }
+    if stored_questions {
         defaults
             .push(settings::Stock {
-                kind,
-                scope: if kind == 3 { 0 } else { PROJECT },
-                number,
-                value: settings::SizedValue { size: 32, value },
+                kind: 6,
+                scope: PROJECT,
+                number: 1,
+                value: settings::SizedValue { size: 1, value: settings::Value::Questions },
             })
             .unwrap();
     }

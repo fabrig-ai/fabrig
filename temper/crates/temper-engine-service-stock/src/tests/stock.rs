@@ -1889,7 +1889,7 @@ fn kinds_are_declared_with_their_bounds() {
                 number: 5,
                 scope: KindScope::Project,
                 connector: CONNECTOR,
-                value_bytes: settings::CARRIER,
+                value_bytes: 1_114_240,
                 per_scope: 1,
                 charters: 0
             },

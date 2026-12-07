@@ -4304,7 +4304,7 @@ fn a_changes_start_keeps_parameter_elevens_charter_and_role_choices() {
 
 #[test]
 fn a_requesters_branch_and_role_choices_reach_start_together() {
-    use super::{Work, forge, forge_change};
+    use super::{Work, forge};
     use forge::settings::{Edit, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
     let (mut domain, mut env, delegation) = change_choice_world();
     restore_forge(
@@ -4312,7 +4312,7 @@ fn a_requesters_branch_and_role_choices_reach_start_together() {
         &env,
         forge::Stored::Setting(SettingRow {
             key: SettingKey { kind: 6, scope: delegation.project, number: 1, slot: SettingSlot::Change },
-            edit: Edit::Set(SizedValue { size: 1, value: Value::Questions(forge_change::Route::None) }),
+            edit: Edit::Set(SizedValue { size: 1, value: Value::Questions }),
         }),
     );
     env.limits.tasks.parameters = 7; // Branch, title, role choices and question route beside repository/base.
