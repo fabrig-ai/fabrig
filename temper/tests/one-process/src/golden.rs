@@ -371,7 +371,22 @@ impl skein_world::Referee<Proc> for Judge {
 fn assert_history(store: &Store) -> Result<(), String> {
     const FLOOR_COMMIT: [u8; 32] =
         [29, 11, 20, 228, 219, 1, 143, 237, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    assert_history_for(store, 1, FLOOR_COMMIT)
+    assert_history_for(store, 1, FLOOR_COMMIT)?;
+    let rule = store
+        .rows
+        .values()
+        .find_map(|row| {
+            let Row::Forge { row } = row else { return None };
+            let temper_engine_domain_forge::Stored::Setting(setting) = row.as_ref() else { return None };
+            let temper_engine_domain_forge::settings::Edit::Set(value) = &setting.edit else { return None };
+            let temper_engine_domain_forge::settings::Value::Rule(rule) = &value.value else { return None };
+            Some(rule)
+        })
+        .ok_or_else(|| String::from("kept landing rule"))?;
+    if !(rule.sets.is_empty()) {
+        return Err(String::from("kept landing rule names no set"));
+    }
+    Ok(())
 }
 
 fn assert_history_for(store: &Store, chat_charter: u32, commit: [u8; 32]) -> Result<(), String> {
@@ -455,19 +470,6 @@ fn assert_history_for(store: &Store, chat_charter: u32, commit: [u8; 32]) -> Res
             return Err(format!("{finding}\n left: {left:?}\nright: {right:?}"));
         }
         _ => {}
-    }
-    let rule = rows
-        .values()
-        .find_map(|row| {
-            let Row::Forge { row } = row else { return None };
-            let temper_engine_domain_forge::Stored::Setting(setting) = row.as_ref() else { return None };
-            let temper_engine_domain_forge::settings::Edit::Set(value) = &setting.edit else { return None };
-            let temper_engine_domain_forge::settings::Value::Rule(rule) = &value.value else { return None };
-            Some(rule)
-        })
-        .ok_or_else(|| String::from("kept landing rule"))?;
-    if !(rule.sets.is_empty()) {
-        return Err(String::from("kept landing rule names no set"));
     }
     if !(rows.values().any(|row| matches!(row, Row::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::Landed { task: 2, commit: kept } if *kept == commit)))) { return Err(String::from("landing marker")); }
     if !(rows.values().any(|row| matches!(row, Row::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::LandingLog(log) if log.landings.iter().any(|landing| landing.commit == commit && landing.branch.as_ref() == b"main" && landing.changes.iter().any(|change| change.task == 2 && change.pull == Some(1))))))) { return Err(String::from("landing recorded")); }
@@ -577,6 +579,14 @@ pub fn make(directory: &Path) {
     let main = start.fakes.forge.forge.borrow().domain.branch(b"playground/widget", b"main").expect("landed CSV");
     let commit = skein_fake_forge_domain::commit_bytes(main);
     assert_history_for(&store.borrow(), 17, commit).expect("golden history");
+    // Widget has no home landing file. Stock rule 1 applies without writing a kind 2 setting.
+    assert!(
+        !store.borrow().rows.values().any(|row| matches!(
+            row,
+            Row::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::Setting(setting) if setting.key.kind == 2)
+        )),
+        "a new deployment does not store a retired project landing rule"
+    );
     files::export(&mut outcome.machine.0.borrow_mut(), directory, &start.deployment);
     world::lower_store(None);
 }
