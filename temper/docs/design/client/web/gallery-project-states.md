@@ -106,7 +106,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `how-menu` | `how` with the drop-down open: the three ways, Agents review ticked with "current" at its right |
 | `how-card` | `how` with the review's stop pressed: its ring and words, its card under the drawing with its caret, its model, what it can do and what it is asked to, "Open the reviewer ›" |
 | `night-how` | `how` with the night switch pressed: the path's marks by night |
-| `how-reaches` | hand-made deliveries, Draft first current, its classes the whole story's `how.html`'s: wording, retries, implementation choices and test-only changes decided, then a path set, "vsr’s protocol core", asking whatever the dial, and a new dependency and a departure a hands-off dial decides: What reaches you's three columns, "On hands-off, all but changes to vsr’s protocol core are decided with the recommended choice and listed.", and its rows, the question route and "Your dial" at "As set" |
+| `how-reaches` | hand-made deliveries, Draft first current, its classes the whole story's `how.html`'s: wording, retries, implementation choices and test-only changes decided, then a path set, "vsr’s protocol core", asking whatever the dial, and a new dependency and a departure a hands-off dial decides: What reaches you's three columns, "On hands-off, all but changes to vsr’s protocol core are decided with the recommended choice and listed.", and its row, "Your dial" at "As set", with no question route |
 | `night-how-reaches` | `how-reaches` with the night switch pressed: the columns' chips and marks by night |
 | `how-rules` | `how-reaches` with its path set named "protocol core" and a rule by path naming it, as the whole story's `how.html` draws vsr's: no stock way current, "Yours" shown, the project's words' heading "Draft first, with the protocol core asking you"; on its path, on main's segment after its check and repair, the stop "you" with "if protocol core" over it; Rules by path with "+ A rule", no "Review" column, a row of the set's patterns signed off by "you", "once you sign off", and the note |
 | `how-rules-card` | `how-rules` with the sign-off's stop pressed: its card, "Only for" the set's patterns, "Role" "owner", "Asks" "1 of them" and "Counts" |
@@ -208,6 +208,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `members-refused` | Members with one project's read refused: its title and "Read by the project’s members." |
 | `limits` | Deployment's Limits: the capacities, two waiting attempts, and two projects' tasks |
 | `limits-not-owner` | Limits for a person with no role in the deployment: its one line |
+| `limits-restart` | `limits` with one repository's `.temper/` waiting for a restart: under the lede, "Restart temper to take NAME's .temper/ at C12: its landing and gates wait for the next start." (`../pages/settings.md`, 1, *What waits for a restart*); `limits` itself, whose world has none waiting, draws no such line |
 | `night-work` | `work` with the night look on |
 | `night-limits` | `limits` with the night look on |
 | `remembered-none` | "What temper remembers about you" with none kept: its quiet band (`../pages/remembered.md`) |

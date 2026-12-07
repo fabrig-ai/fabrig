@@ -163,7 +163,7 @@ fn ended_tasks_keep_their_flag_in_the_continuation() {
     fixtures::check_golden("tasks_ended_next", &printed.stdout);
 }
 
-const TRACKED_ENDED: &[&str] = &["task", "list", "--project", "shop", "--tracked", "--ended"];
+pub(super) const TRACKED_ENDED: &[&str] = &["task", "list", "--project", "shop", "--tracked", "--ended"];
 
 #[test]
 fn an_empty_ended_task_page_says_to_read_on() {
@@ -297,10 +297,18 @@ fn help_tasks_describes_parent() {
 }
 
 fn tree_answer(delegates: bool, folded: bool, json: bool) -> crate::jig::Printed {
+    tree_answer_with_style(delegates, folded, json, crate::root::CallStyle::Shell)
+}
+fn tree_answer_with_style(
+    delegates: bool,
+    folded: bool,
+    json: bool,
+    style: crate::root::CallStyle,
+) -> crate::jig::Printed {
     use jig_client::{Latest, Watchable};
     use skein_lib::List;
     let argv = ["task", "show", "41", "--tree", "--json"];
-    let (mut root, call) = fixtures::read_call(if json { &argv } else { &argv[..4] });
+    let (mut root, call) = fixtures::read_call_with_style(if json { &argv } else { &argv[..4] }, style);
     let mut task = fixtures::goal(41, c::WaitsOn::Nothing);
     task.chip.title = fixtures::document_text(b"Root");
     let Latest::Jig(c::Delivery::Tree(mut tree)) = fixtures::owner_tree_at(task.chip.clone()) else {
@@ -359,6 +367,19 @@ fn a_tree_says_what_is_folded_and_how_to_read_on() {
 }
 
 #[test]
+fn each_folded_parent_gives_one_mcp_task_list_call() {
+    const FOLDED_PARENTS: usize = 2;
+    let answer = tree_answer_with_style(true, true, false, crate::root::CallStyle::Mcp);
+    for call in [
+        br#"read {"tool":"task list","arguments":{"project":1,"parent":41}}"#.as_slice(),
+        br#"read {"tool":"task list","arguments":{"project":1,"parent":42}}"#.as_slice(),
+    ] {
+        assert!(fixtures::has(&answer, call), "{answer:?}");
+    }
+    super::mcp_calls::assert_printed_reads(&answer.stdout, FOLDED_PARENTS);
+}
+
+#[test]
 fn a_tree_with_only_folded_delegates_says_to_read_on() {
     let answer = tree_answer(false, true, false);
     assert!(fixtures::has(&answer, b"\nnone on this page; read on with: task list --project 1 --parent 41\n"));
@@ -379,18 +400,10 @@ fn task_tree_json_names_a_complete_unfolded_page() {
 
 #[test]
 fn an_activity_page_cut_before_its_first_row_reads_on() {
-    let c::ReadResult::Value(c::ReadValue::Activity(mut page)) = fixtures::activity_words() else { panic!("activity") };
-    page.rows = skein_lib::List::with_capacity(0);
-    page.cut = true;
-    page.before = Some(fixtures::cursor());
-    let printed =
-        fixtures::read_answer(&["task", "activity", "41"], c::ReadResult::Value(c::ReadValue::Activity(page.clone())));
+    let printed = fixtures::read_answer(&["task", "activity", "41"], empty_cut_activity());
     assert!(printed.stdout.ends_with(b"none on this page; read on with: task activity 41 --before 1122\n"));
     fixtures::check_golden("activity_empty_cut", &printed.stdout);
-    let printed = fixtures::read_answer(
-        &["task", "activity", "41", "--json"],
-        c::ReadResult::Value(c::ReadValue::Activity(page)),
-    );
+    let printed = fixtures::read_answer(&["task", "activity", "41", "--json"], empty_cut_activity());
     for field in
         [br#""cut":true"#.as_slice(), br#""before":{"value":"1122"}"#, br#""read_on":"task activity 41 --before 1122""#]
     {
@@ -689,4 +702,33 @@ fn inbox_prints_the_question_a_chat_card_asks_about() {
     let answer = root.answer(call).expect("inbox with parts");
     assert_eq!(answer.status, 0);
     assert!(answer.stdout.ends_with(b"  asks about task 811's question 7\nno more\n"), "{answer:?}");
+}
+
+#[test]
+fn a_cut_activity_page_prints_the_same_mcp_read_in_both_forms() {
+    const CALL_COUNT: usize = 1;
+    const CALL: &str = r#"read {"tool":"task activity","arguments":{"task":41,"before":"1122"}}"#;
+    for json in [false, true] {
+        let argv = fixtures::extended(fixtures::ACTIVITY_CALL, if json { &["--json"] } else { &[] });
+        let (mut root, call) = fixtures::read_call_with_style(argv.as_slice(), crate::root::CallStyle::Mcp);
+        root.serve(call, empty_cut_activity());
+        let answer = root.answer(call).expect("activity answered");
+        if json {
+            let record: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("activity record");
+            assert_eq!(record["read_on"], CALL);
+        } else {
+            let expected = fixtures::appended(b"none on this page; read on with: ", CALL.as_bytes());
+            assert!(fixtures::has(&answer, &expected));
+        }
+        let sources = if json { 0 } else { 2 }; // The activity's text also links its brief and instructions.
+        super::mcp_calls::assert_printed_calls(&answer.stdout, CALL_COUNT.checked_add(sources).expect("fixture calls"));
+    }
+}
+
+fn empty_cut_activity() -> c::ReadResult {
+    let c::ReadResult::Value(c::ReadValue::Activity(mut page)) = fixtures::activity_words() else { panic!("activity") };
+    page.rows = skein_lib::List::with_capacity(0);
+    page.cut = true;
+    page.before = Some(fixtures::cursor());
+    c::ReadResult::Value(c::ReadValue::Activity(page))
 }

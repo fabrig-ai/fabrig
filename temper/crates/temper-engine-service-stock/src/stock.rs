@@ -452,10 +452,9 @@ pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 /// Read (the forge's reads), Settings (Ask temper proposes)
 /// and Ask (Ask temper reads by address), jig's families (jig's `domain/authority.md`);
 /// protocol/configuration/stock.md.
-const CHAT_TOOLS: authority::Tools =
-    authority::Tools(1 | 2 | 4 | ToolFamilies::JIG.subscribe.0 | 128 | 256 | 512 | 1024 | ToolFamilies::JIG.ask.0);
+const CHAT_TOOLS: authority::Tools = authority::Tools(1 | 2 | 4 | 128 | 256 | 512 | 1024 | ToolFamilies::JIG.ask.0);
 
-const AGENT_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(1023);
+const AGENT_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(991);
 const STANDING_TOOLS: jig_domain_core::tasks::Tools =
     jig_domain_core::tasks::Tools(AGENT_TOOLS.0 | ToolFamilies::JIG.settings);
 const CODING_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(514);
@@ -973,7 +972,7 @@ fn grants() -> Box<[authority::Grant]> {
     }
     grants.into_boxed()
 }
-/// Delegation for copies and written changes, supplied to existing projects.
+/// Delegation for copies, written changes and flake proofs, supplied to existing projects.
 const BROUGHT: &[authority::Executor] = &[
     authority::Executor::Charter(17),
     authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
@@ -981,6 +980,8 @@ const BROUGHT: &[authority::Executor] = &[
     authority::Executor::Job(temper_engine_domain_forge::WRITE_KIND),
     authority::Executor::Procedure(temper_engine_domain_forge::PUBLISH_WAYS_CODE),
     authority::Executor::Job(temper_engine_domain_forge::PUBLISH_WAYS_KIND),
+    authority::Executor::Procedure(temper_engine_domain_forge::FLAKE_TRIALS_CODE),
+    authority::Executor::Job(temper_engine_domain_forge::TRIAL_KIND),
 ];
 
 /// The stock delegation ceiling's executors, in their settings order.
@@ -1007,6 +1008,8 @@ pub const DELEGATED_EXECUTORS: &[authority::Executor] = &[
     authority::Executor::Job(temper_engine_domain_forge::WRITE_KIND),
     authority::Executor::Procedure(temper_engine_domain_forge::PUBLISH_WAYS_CODE),
     authority::Executor::Job(temper_engine_domain_forge::PUBLISH_WAYS_KIND),
+    authority::Executor::Procedure(temper_engine_domain_forge::FLAKE_TRIALS_CODE),
+    authority::Executor::Job(temper_engine_domain_forge::TRIAL_KIND),
     authority::Executor::Role(0),
     authority::Executor::Role(1),
     authority::Executor::Role(2),
@@ -1181,19 +1184,7 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
 
 /// Kind 2's stock rule 1, also the Agents review way (protocol/configuration/stock.md and protocol/configuration/settings.md, 8).
 fn review_rule() -> temper_engine_domain_forge::settings::LandingRule {
-    use temper_engine_domain_forge::{self as forge, settings};
-    settings::LandingRule {
-        sets: Box::new([]),
-        pattern: forge::GatePattern {
-            segments: Box::new([b"branch".as_slice().into()]),
-            last: forge::GateLast::Open(Box::default()),
-        },
-        enforce: true,
-        ci: true,
-        up_to_date: true,
-        gates: Box::new([settings::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Clean }]),
-        approvals: Box::default(),
-    }
+    temper_engine_domain_forge::settings::stock_project_rule()
 }
 
 /// Supply the welcome's configured default at each start

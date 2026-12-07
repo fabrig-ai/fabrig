@@ -400,6 +400,8 @@ is at its size's mark:
   cap.
 - **The root hears every task's end** (jig's `Ask::Release`, with its
   ending), and asks the forge to judge where a finding is routed to it.
+  A finding of any other kind still routed to the task is judged then
+  by `finding-acceptance.md`, 7.
 
 ### 5.2 By which run
 

@@ -111,6 +111,13 @@ fn write(text: &mut Text, reply: &f::FindingReply) -> Result<bool, Problem> {
             holder(text, *held)?;
             text.add(b"'s.")?;
         }
+        f::FindingDone::Returned(held) => {
+            text.add(b"Returned finding ")?;
+            identity(text, reply.project, reply.number)?;
+            text.add(b"; it is ")?;
+            holder(text, *held)?;
+            text.add(b"'s.")?;
+        }
         f::FindingDone::Routed(goal) => {
             text.add(b"Routed finding ")?;
             identity(text, reply.project, reply.number)?;
@@ -172,31 +179,32 @@ fn write(text: &mut Text, reply: &f::FindingReply) -> Result<bool, Problem> {
             text.literal(words)?;
             text.add(b".")?;
         }
-        f::FindingDone::Blamed => {
-            text.add(b"Moved finding ")?;
+        f::FindingDone::ProofChanged => {
+            text.add(b"Changed finding ")?;
             identity(text, reply.project, reply.number)?;
-            text.add(b"'s blame to ")?;
-            match reply.landing {
-                Some(commit) => {
-                    text.add(b"landing ")?;
-                    text.add(f::commit_text(&commit).get(..12).expect("commit digits"))?;
-                }
-                None => text.add(b"no landing")?,
-            }
-            text.add(b".")?;
+            text.add(b"'s proof.")?;
         }
+        f::FindingDone::Blamed => blamed(text, reply)?,
     }
     Ok(false)
+}
+fn blamed(text: &mut Text, reply: &f::FindingReply) -> Result<(), Problem> {
+    text.add(b"Moved finding ")?;
+    identity(text, reply.project, reply.number)?;
+    text.add(b"'s blame to ")?;
+    match reply.landing {
+        Some(commit) => {
+            text.add(b"landing ")?;
+            text.add(f::commit_text(&commit).get(..12).expect("commit digits"))?;
+        }
+        None => text.add(b"no landing")?,
+    }
+    text.add(b".")
 }
 fn row(text: &mut Text, project: u32, row: &f::FindingRow, list: bool) -> Result<(), Problem> {
     identity(text, project, row.number)?;
     text.add(b" ")?;
-    text.add(match row.state {
-        f::FindingState::New => b"new",
-        f::FindingState::Routed => b"routed",
-        f::FindingState::Backlog => b"backlog",
-        f::FindingState::Dropped => b"dropped",
-    })?;
+    text.add(row.state.word())?;
     text.add(b" ")?;
     text.add(match row.kind {
         f::FindingKind::Qa => b"qa",
@@ -319,8 +327,55 @@ fn current_blame(text: &mut Text, blame: &f::FindingBlame) -> Result<(), Problem
     Ok(())
 }
 
+fn show_claim(text: &mut Text, claim: &f::findings::FindingClaimRow) -> Result<(), Problem> {
+    text.add(b"\nclaim: #")?;
+    text.number(u64::from(claim.number))?;
+    text.add(b" by change ")?;
+    text.number(claim.change)?;
+    match claim.pull {
+        Some(pull) => {
+            text.add(b", pull request #")?;
+            text.number(pull)?;
+        }
+        None => text.add(b", no pull request")?,
+    }
+    if let Some(at) = claim.integrated {
+        text.add(b", integrated at ")?;
+        text.number(at.as_nanos())?;
+    }
+    if let Some(test) = &claim.test {
+        text.add(b"\ntest: ")?;
+        text.literal(test)?;
+    }
+    Ok(())
+}
+
 fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(), Problem> {
     row(text, project, &finding.row, false)?;
+    text.add(b"\nproof: ")?;
+    text.add(finding.row.proof.word())?;
+    if let Some(why) = &finding.row.proof_why {
+        text.add(b", because ")?;
+        text.literal(why)?;
+    }
+    if let Some(claim) = &finding.row.claim {
+        show_claim(text, claim)?;
+    }
+    if let Some(proved) = &finding.row.proved {
+        match &proved.evidence {
+            f::ProofEvidence::Run(run) => {
+                text.add(b"\nproved: by ")?;
+                text.literal(&run.source)?;
+                text.add(b" run ")?;
+                text.number(run.run)?;
+                text.add(b", test ")?;
+                text.literal(&run.test)?;
+                text.add(b", at ")?;
+                crate::red::date(text, proved.at.as_nanos())?;
+            }
+            f::ProofEvidence::Trials(_) | f::ProofEvidence::Person(_) => {}
+        }
+    }
     text.add(b"\nfiler: ")?;
     holder(
         text,

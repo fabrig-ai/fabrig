@@ -32,6 +32,25 @@ pub fn one_base(remote: &impl Remote, first: u64, second: u64) -> Option<u64> {
     }
 }
 
+/// The one common ancestor selected for the fake's message history read.
+#[must_use]
+pub fn history_base(remote: &impl Remote, pin: u64, head: u64) -> Option<u64> {
+    bases(remote, pin, head).first().copied()
+}
+
+/// The commits selected by the fake's bounded rev-list, newest first.
+#[must_use]
+pub fn message_range(remote: &impl Remote, base: u64, head: u64) -> Vec<u64> {
+    let ours = ancestors(remote, vec![head]);
+    let shared = ancestors(remote, vec![base]);
+    ours.iter()
+        .rev()
+        .filter(|id| !shared.contains(id))
+        .take(skein_lib::usize_of(temper_worker_domain_checkout::git::MESSAGE_RANGE_COMMITS) + 1)
+        .copied()
+        .collect()
+}
+
 /// Paths the second parent's tree changed that the proposed tree holds as the base does.
 #[must_use]
 pub fn drops(base: &Tree, theirs: &Tree, proposed: &Tree) -> Vec<Vec<u8>> {

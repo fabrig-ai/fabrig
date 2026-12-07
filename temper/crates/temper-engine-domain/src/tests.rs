@@ -439,7 +439,7 @@ fn keep_run_workspace(
     part: Token,
     names: Box<[temper_engine_domain_forge::Name]>,
 ) -> parts::PartRef {
-    let workspace = crate::route::forge_route::RunWorkspace {
+    let workspace = temper_engine_domain_procedures::workspace::RunWorkspace {
         size: 0,
         workstream: task,
         workspace: crate::ForgeWorkspace::default(),

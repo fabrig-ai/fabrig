@@ -106,12 +106,21 @@ pub(crate) fn job_spec_to_domain(spec: v1::JobSpec) -> worker::JobSpec {
     worker::JobSpec {
         finish: None,
         write: None,
+        trial: None,
         command: spec.command,
         request: spec.request,
         refusal: spec.refusal,
         result: spec.result,
         outdated: spec.outdated,
     }
+}
+
+pub(crate) fn trial_request_to_domain(request: v1::TrialRequest) -> worker::TrialRequest {
+    worker_wire::trial_request_to_domain(request)
+}
+
+pub(crate) fn trial_result_to_record(result: &worker::TrialResult) -> v1::TrialResult {
+    worker_wire::trial_result_to_record(result)
 }
 
 /// Copy the workspace from its channel record, or give an empty workspace.
@@ -378,6 +387,7 @@ mod tests {
         body.push('é');
         let ask = worker::Ask::Admit {
             documents_parent: None,
+            claims: None,
             documents: None,
             tag: 17,
             branch: b"offer".as_slice().into(),

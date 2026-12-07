@@ -8,7 +8,7 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional, switch,
+            Reach, Tool, flag, positional, switch,
         },
     },
     root::Limits,
@@ -38,6 +38,7 @@ pub const ROW: Tool = Tool {
         switch(b"as-allowed", b"Take what your role allows instead of a named budget"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 6,
     notes: b"Give either --budget or --as-allowed. A replay under the same key answers the first.\n",
 };
@@ -308,7 +309,7 @@ fn print(p: &Pending, client: &Client, outcome: &Outcome, json: bool, limits: &L
                 json,
                 None,
                 &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
+                &crate::root::SHELL_PARTS,
             );
         }
         return render::failure(b"unexpected task accept answer", json, 1);
@@ -316,7 +317,7 @@ fn print(p: &Pending, client: &Client, outcome: &Outcome, json: bool, limits: &L
     if let Outcome::Answered(jig_client::Answered::Jig(c::Answer::Refused { refusal, .. })) = outcome {
         return core_refused(tool, refusal, json, limits);
     }
-    render::outcome::print(&operation, outcome, json, None, &limits.tools, crate::root::DIAGNOSTIC_PREFIX)
+    render::outcome::print(&operation, outcome, json, None, &limits.tools, &crate::root::SHELL_PARTS)
 }
 
 fn named_number(out: &mut Text, name: &[u8], number: u64) {

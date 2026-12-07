@@ -3,18 +3,20 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use crate::landing_log::{RECENT_LANDINGS, recent_at};
 use crate::parts::{self, ChangeFact};
-use crate::{ChangeRow, Domain, LandingRed, Limits, SignOff};
+use crate::{ChangeRow, Domain, LandingRed, Limits, SignOff, status::HomeQueue};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{List, Map, Set, Wall};
+use temper_client_protocol_wire::v1::GoalClosing;
 use temper_engine_domain_forge_change::{Ready, Way};
 pub use temper_engine_domain_forge_vocabulary::views::changes::*;
 
 const QUEUES: u32 = 32;
 const BATCH_ROWS: u32 = 32;
 
-type Branches = Map<(Box<[u8]>, Box<[u8]>, Repository), u64>;
+type Branch = (Box<[u8]>, Box<[u8]>, Repository);
+type Branches = Map<Branch, u64>;
 type HistoryKey = ((Reverse<Wall>, Repository, Commit), u64);
 
 // Keep only the best rows while counting all eligible rows, regardless of repository order.
@@ -89,6 +91,18 @@ impl Members {
         self.ready.len().checked_add(self.owners.len())?.checked_add(u32::from(self.repair.is_some()))
     }
 
+    fn include_in(&self, home: &mut HomeQueue) {
+        if let Some(task) = self.repair {
+            home.insert(task, GoalClosing::Landing).expect("queue members fit");
+        }
+        for &(_, task) in &self.owners {
+            home.insert(task, GoalClosing::Landing).expect("queue members fit");
+        }
+        for candidate in &self.ready {
+            home.insert(candidate.task, GoalClosing::Landing).expect("queue members fit");
+        }
+    }
+
     fn ordered(self, now: Wall, limits: &Limits) -> Option<List<u64>> {
         let mut ordered = List::with_capacity(self.count()?);
         if let Some(repair) = self.repair {
@@ -108,42 +122,47 @@ impl Members {
     }
 }
 
+// Start with the visible groups, reserving their last slot for home when cut.
+fn queue_order<'a>(branches: &'a Branches, home_branch: Option<(Repository, &[u8])>) -> List<(&'a Branch, u64)> {
+    const RESERVED: u32 = QUEUES - 1;
+    let mut home = None;
+    if branches.len() > QUEUES && home_branch.is_some() {
+        for (key @ (_, branch, repository), &task) in branches {
+            if home_branch == Some((*repository, branch.as_ref())) {
+                home = Some((key, task));
+                break;
+            }
+        }
+    }
+    let mut ordered = List::with_capacity(branches.len());
+    for (key, &task) in branches {
+        if let Some(home @ (_, reserved)) = home {
+            if task == reserved {
+                continue;
+            }
+            if ordered.len() == RESERVED {
+                ordered.push(home).expect("one slot per branch");
+            }
+        }
+        ordered.push((key, task)).expect("one slot per branch");
+    }
+    ordered
+}
+
 impl Domain {
     pub(crate) fn changes_view(&self, project: u32, now: Wall, limits: &Limits) -> Option<ChangesView> {
         let branches = self.queue_branches(project, limits)?;
         let home_branch = self.changes_home(project);
-        // When the groups are cut, reserve the last slot for the home queue.
-        let mut home = None;
-        if branches.len() > QUEUES {
-            for (key @ (_, branch, repository), task) in &branches {
-                if home_branch == Some((*repository, branch.as_ref())) {
-                    home = Some((key, task));
-                    break;
-                }
-            }
-        }
-        let other_limit = QUEUES.checked_sub(u32::from(home.is_some()))?;
-        let mut selected = List::with_capacity(QUEUES);
+        let ordered = queue_order(&branches, home_branch);
+        let mut queues = List::with_capacity(branches.len().min(QUEUES));
+        let mut left = limits.changes_rows;
         let mut more = 0_u32;
-        for (key, task) in &branches {
-            if let Some((_, home_task)) = home
-                && task == home_task
-            {
+        for ((repository, branch, provider), task) in &ordered {
+            let row = self.changes.get(task)?;
+            if queues.len() == QUEUES {
+                more = more.checked_add(self.branch_members(row, limits)?.count()?)?;
                 continue;
             }
-            if selected.len() < other_limit {
-                selected.push((key, task)).ok()?;
-            } else {
-                more = more.checked_add(self.branch_members(self.changes.get(task)?, limits)?.count()?)?;
-            }
-        }
-        if let Some(home) = home {
-            selected.push(home).ok()?;
-        }
-        let mut queues = List::with_capacity(selected.len());
-        let mut left = limits.changes_rows;
-        for ((repository, branch, provider), task) in selected.into_boxed() {
-            let row = self.changes.get(task)?;
             let ordered = self.changes_order(row, now, limits)?;
             let waiting = ordered.len();
             let mut changes = List::with_capacity(left);
@@ -259,13 +278,45 @@ impl Domain {
         Some(branches)
     }
 
-    /// The queues before the document's row and group cuts; an in-flight member is not a row.
-    pub(crate) fn queued_count(&self, project: u32, limits: &Limits) -> Option<u32> {
+    /// Count all waiting rows; also retain the exact, uncut membership of the queue Home counts.
+    pub(crate) fn queue_facts(&self, project: u32, limits: &Limits) -> Option<(u32, HomeQueue)> {
+        let branches = self.queue_branches(project, limits)?;
+        let home_branch = self.changes_home(project);
         let mut count = 0_u32;
-        for (_, task) in &self.queue_branches(project, limits)? {
-            count = count.checked_add(self.branch_members(self.changes.get(task)?, limits)?.count()?)?;
+        let mut home = HomeQueue::uncapped();
+        let mut home_seen = false;
+        for ((_, branch, repository), task) in &queue_order(&branches, home_branch) {
+            let row = self.changes.get(task)?;
+            let members = self.branch_members(row, limits)?;
+            count = count.checked_add(members.count()?)?;
+            if home_seen || home_branch != Some((*repository, branch.as_ref())) {
+                continue;
+            }
+            home_seen = true;
+            members.include_in(&mut home);
+            if let Some((landing, _)) = self.train_member(row) {
+                for member in &landing.landing.members {
+                    if member.left.is_none() {
+                        home.insert(member.change, GoalClosing::Landing).ok()?;
+                    }
+                }
+            }
         }
-        Some(count)
+        if let Some((repository, base)) = home_branch {
+            // An update can also conflict before the change has ever become ready.
+            for (task, row) in &self.changes {
+                if row.repository == repository
+                    && row.base.as_ref() == base
+                    && row.change.ready_since.is_some()
+                    && !row.frozen()
+                    && let temper_engine_domain_forge_change::State::Resolving { .. } = row.change.state
+                    && !home.contains_key(task)
+                {
+                    home.insert(*task, GoalClosing::Resolving).ok()?;
+                }
+            }
+        }
+        Some((count, home))
     }
 
     fn project_catching_up(&self, project: u32) -> Option<crate::CatchingUp> {

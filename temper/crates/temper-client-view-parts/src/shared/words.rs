@@ -111,8 +111,8 @@ pub struct NeedLine {
 }
 /// Home's need sentence (temper/docs/design/client/pages/README.md, Home, Needs you).
 #[must_use]
-pub fn need_line(need: &Need<'_>, w: &Words, budgets: c::Budgets) -> NeedLine {
-    let (title, short, kind) = crate::common::home::need_words(need, w, budgets);
+pub fn need_line(root: &Domain, need: &Need<'_>, w: &Words, budgets: c::Budgets) -> NeedLine {
+    let (title, short, kind) = crate::common::home::need_words(root, need, w, budgets);
     NeedLine { kind, words: crate::common::home::need_sentence(&title, &short, w) }
 }
 /// A run's line (temper/docs/design/client/pages/README.md, its calls).

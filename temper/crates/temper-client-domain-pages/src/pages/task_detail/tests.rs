@@ -1,5 +1,5 @@
 //! Drive the detail through a Jig client with a scripted transport.
-use super::{State, TaskDetail};
+use super::{RowClock, State, TaskDetail};
 use crate::{
     pages::{Request, task::ReadEnd},
     tests::fixtures::{self, PROJECT, SEED, chat as f},
@@ -101,8 +101,14 @@ impl World {
     }
 
     fn tell(&mut self, told: Told) -> bool {
-        let handled =
-            self.detail.as_mut().expect("selected detail").told(self.now, &self.client, told, &mut self.effects);
+        let handled = self.detail.as_mut().expect("selected detail").told(
+            RowClock::new(Wall::EPOCH, self.now),
+            self.now,
+            &self.client,
+            told,
+            &mut self.next,
+            &mut self.effects,
+        );
         self.drive();
         handled
     }
@@ -112,9 +118,11 @@ impl World {
             let Request::Client(event) = effect else { panic!("detail owns client effects only") };
             if let Some(told) = self.step(event) {
                 assert!(self.detail.as_mut().expect("selected detail").told(
+                    RowClock::new(Wall::EPOCH, self.now),
                     self.now,
                     &self.client,
                     told,
+                    &mut self.next,
                     &mut self.effects
                 ));
             }
@@ -182,6 +190,27 @@ fn job() -> c::Task {
     task.chip.details.details.executor = c::Executor::Job { kind: JOB_KIND };
     task.result_contract = c::TaskContractDocument::Job { bytes: 0 };
     task
+}
+
+fn person(address: c::PersonAddress) -> c::Task {
+    let mut task = agent(TAIL);
+    task.chip.executor = match address {
+        c::PersonAddress::Party(party) => c::ChipExecutor::Party { party },
+        c::PersonAddress::Role(role) => c::ChipExecutor::Role { project: PROJECT, role },
+    };
+    task.chip.details.details.executor = c::Executor::Person(address);
+    task.result_contract = c::TaskContractDocument::Report { words: SHORT_TEXT_BYTES };
+    task.spec.specification.words = f::document_text(b"Tell me why");
+    task.result = None;
+    task
+}
+
+fn text_read(field: c::TaskTextField, from: u64) -> c::Read {
+    c::Read::TaskText { task: TASK, field, from }
+}
+
+fn text_page(field: c::TaskTextField, from: u64, total: u64, next: Option<u64>, bytes: &[u8]) -> Readout {
+    value(c::ReadValue::TaskText(Box::new(c::TaskText { task: TASK, field, from, total, next, text: text(bytes) })))
 }
 
 fn value(value: c::ReadValue) -> Readout {
@@ -400,15 +429,14 @@ fn watch_refusal_clears_previously_authorized_facts_and_calls() {
 
 #[test]
 fn watched_document_must_match_selection_and_census() {
-    let mut wrong_project = agent(TAIL);
+    let mut wrong_project = person(c::PersonAddress::Party(fixtures::PARTY));
     wrong_project.project = OTHER_PROJECT;
     wrong_project.chip.details.details.project = OTHER_PROJECT;
     let mut wrong_task = agent(TAIL);
     wrong_task.chip.task = OTHER_TASK;
-    let mut person = agent(TAIL);
-    person.chip.executor = c::ChipExecutor::Party { party: fixtures::PARTY };
-    person.chip.details.details.executor = c::Executor::Person(c::PersonAddress::Party(fixtures::PARTY));
-    for rejected in [wrong_project, wrong_task, person] {
+    let mut procedure = agent(TAIL);
+    procedure.chip.executor = c::ChipExecutor::Procedure { connector: 1, kind: JOB_KIND };
+    for rejected in [wrong_project, wrong_task, procedure] {
         let (mut world, watch) = World::open();
         world.deliver(watch, rejected);
         assert_eq!(world.detail().state(), State::Unavailable(ReadEnd::NotAllowed));
@@ -417,6 +445,65 @@ fn watched_document_must_match_selection_and_census() {
         assert_eq!(world.transport.pop(), Some(Down::Close { watch }));
         world.quiet();
     }
+}
+
+#[test]
+fn person_tasks_only_read_the_document_and_ending() {
+    let party = c::PersonAddress::Party(fixtures::PARTY);
+    let role = c::PersonAddress::Role(7);
+    for (address, ending, answered) in [
+        (party, c::ChipEnding::Done(c::ResultValue::Report(f::document_text(b"Then yes"))), true),
+        (role, c::ChipEnding::Failed(f::document_text(b"closed")), false),
+    ] {
+        let (mut world, watch) = World::open();
+        let mut task = person(address);
+        world.deliver(watch, task.clone());
+        assert_eq!(world.detail().state(), State::Live);
+        assert!(world.detail().thread().is_none());
+        assert!(world.detail().output().is_none());
+        world.earlier();
+        world.quiet();
+        let minute = Time::ZERO.saturating_add(Duration::from_secs(60));
+        assert_eq!(world.detail().next_deadline(), Some(minute));
+        world.fire(minute);
+        assert_eq!(world.detail().next_deadline(), Some(minute.saturating_add(Duration::from_secs(60))));
+        world.quiet();
+        world.end(watch, c::WatchEnd::SubjectEnded);
+        let retained = world.read(c::Read::Task { task: TASK });
+        assert_eq!(world.detail().state(), State::ReadingEnd);
+        f::phase(&mut task, c::ChipPhase::Ended);
+        task.chip.details.details.ending = Some(ending);
+        world.answer(retained, value(c::ReadValue::Task(Box::new(task))));
+        let result = world.read(c::Read::Result { task: TASK });
+        world.answer(result, no_value(c::ReadNone::Gone));
+        assert_eq!(world.detail().state(), State::Ended);
+        assert_eq!(world.detail().person_answer().is_some(), answered);
+        assert_eq!(world.detail().next_deadline(), None);
+        world.quiet();
+    }
+}
+
+#[test]
+fn person_task_reads_cut_specification_to_its_end_and_joins_only_current_revision() {
+    let (mut world, watch) = World::open();
+    let mut task = person(c::PersonAddress::Party(fixtures::PARTY));
+    task.spec.specification.words.cut = true;
+    let field = c::TaskTextField::Specification;
+    world.deliver(watch, task.clone());
+    let old = world.read(text_read(field, 0));
+    assert_eq!(world.detail().person_words(), None);
+    let old =
+        world.step(Event::Up { up: Up::ReadDone { read: old, result: text_page(field, 0, 3, None, b"old") } }).unwrap();
+    task.spec_revision.value += 1;
+    world.deliver(watch, task);
+    let first = world.read(text_read(field, 0));
+    assert!(!world.tell(old));
+    world.answer(first, text_page(field, 0, 15, Some(11), b"Tell me why"));
+    let rest = world.read(text_read(field, 11));
+    assert_eq!(world.detail().person_words(), None);
+    world.answer(rest, text_page(field, 11, 15, None, b" now"));
+    assert_eq!(world.detail().person_words(), Some(b"Tell me why now".as_slice()));
+    world.quiet();
 }
 
 #[test]

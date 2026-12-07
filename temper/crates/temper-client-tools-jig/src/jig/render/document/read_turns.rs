@@ -1,4 +1,5 @@
 //! Integer JSON for supplied read facts.
+use crate::jig::render::Parts;
 use jig_client::contract::Block;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 
@@ -74,7 +75,7 @@ fn string_cost(bytes: &[u8], end: usize, bounds: JsonLimits) -> Option<u32> {
     Some(measure.measured().ok()?.checked_sub(2).expect("string quotes"))
 }
 
-fn encode_block(value: &Block, comma: &mut bool, out: &mut Encoder, budget: &mut super::Cut) {
+fn encode_block(value: &Block, comma: &mut bool, parts: &dyn Parts, out: &mut Encoder, budget: &mut super::Cut) {
     match value {
         Block::Thinking(text) => {
             if let Some(window) = &mut budget.turn
@@ -87,7 +88,7 @@ fn encode_block(value: &Block, comma: &mut bool, out: &mut Encoder, budget: &mut
         Block::Text(field_0) => {
             out.object_start();
             out.key(b"text");
-            budget.part((field_0).bytes(), out);
+            budget.part((field_0).bytes(), Some(parts), out);
             out.object_end();
         }
         Block::Opaque { dialect, size } => {
@@ -104,7 +105,7 @@ fn encode_block(value: &Block, comma: &mut bool, out: &mut Encoder, budget: &mut
         Block::Call(field_0) => {
             out.object_start();
             out.key(b"call");
-            encode_call(field_0, out, budget);
+            encode_call(field_0, Some(parts), out, budget);
             out.object_end();
         }
         Block::Result { call, summary, failed } => {
@@ -114,7 +115,7 @@ fn encode_block(value: &Block, comma: &mut bool, out: &mut Encoder, budget: &mut
             out.key(b"call");
             out.unsigned(*(call));
             out.key(b"summary");
-            budget.payload((summary).bytes(), out);
+            budget.payload((summary).bytes(), Some(parts), out);
             out.key(b"failed");
             out.boolean(*(failed));
             out.object_end();
@@ -152,18 +153,23 @@ fn thinking_uses_only_spare_text_and_escaped_json_bytes() {
     }
 }
 
-pub(super) fn encode_call(value: &jig_client::contract::Call, out: &mut Encoder, budget: &mut super::Cut) {
+pub(super) fn encode_call(
+    value: &jig_client::contract::Call,
+    parts: Option<&dyn Parts>,
+    out: &mut Encoder,
+    budget: &mut super::Cut,
+) {
     out.object_start();
     out.key(b"number");
     out.unsigned(value.number);
     out.key(b"tool");
     out.string(value.tool.bytes());
     out.key(b"input");
-    budget.payload(value.input.bytes(), out);
+    budget.payload(value.input.bytes(), parts, out);
     out.key(b"outcome");
     match &value.outcome {
         Some(item_1) => {
-            budget.payload((item_1).bytes(), out);
+            budget.payload((item_1).bytes(), parts, out);
         }
         None => out.null(),
     }
@@ -218,7 +224,7 @@ pub(super) fn encode_live_call(value: &jig_client::contract::LiveCall, out: &mut
         jig_client::contract::LiveCall::Decoded(field_0) => {
             out.object_start();
             out.key(b"decoded");
-            encode_call(field_0, out, budget);
+            encode_call(field_0, None, out, budget);
             out.object_end();
         }
         jig_client::contract::LiveCall::Raw(field_0) => {
@@ -230,7 +236,12 @@ pub(super) fn encode_live_call(value: &jig_client::contract::LiveCall, out: &mut
     }
 }
 
-pub(super) fn encode_message(value: &jig_client::contract::Message, out: &mut Encoder, budget: &mut super::Cut) {
+pub(super) fn encode_message(
+    value: &jig_client::contract::Message,
+    parts: &dyn Parts,
+    out: &mut Encoder,
+    budget: &mut super::Cut,
+) {
     out.object_start();
     out.key(b"speaker");
     encode_speaker(value.speaker, out, budget);
@@ -254,7 +265,7 @@ pub(super) fn encode_message(value: &jig_client::contract::Message, out: &mut En
         }
     }
     for item_1 in &value.blocks {
-        encode_block(item_1, &mut comma, out, budget);
+        encode_block(item_1, &mut comma, parts, out, budget);
     }
     out.array_end();
     out.object_end();
@@ -285,12 +296,17 @@ pub(super) fn encode_speaker(value: jig_client::contract::Speaker, out: &mut Enc
     }
 }
 
-pub(super) fn encode_turn(value: &jig_client::contract::Turn, out: &mut Encoder, budget: &mut super::Cut) {
+pub(super) fn encode_turn(
+    value: &jig_client::contract::Turn,
+    parts: &dyn Parts,
+    out: &mut Encoder,
+    budget: &mut super::Cut,
+) {
     out.object_start();
     out.key(b"messages");
     out.array_start();
     for item_1 in &value.messages {
-        encode_message(item_1, out, budget);
+        encode_message(item_1, parts, out, budget);
     }
     out.array_end();
     out.key(b"used");
@@ -346,12 +362,17 @@ pub(super) fn encode_turn_problem(
     }
 }
 
-pub(super) fn encode_turn_read(value: &jig_client::contract::TurnRead, out: &mut Encoder, budget: &mut super::Cut) {
+pub(super) fn encode_turn_read(
+    value: &jig_client::contract::TurnRead,
+    parts: &dyn Parts,
+    out: &mut Encoder,
+    budget: &mut super::Cut,
+) {
     match value {
         jig_client::contract::TurnRead::Decoded(field_0) => {
             out.object_start();
             out.key(b"decoded");
-            encode_turn(field_0, out, budget);
+            encode_turn(field_0, parts, out, budget);
             out.object_end();
         }
         jig_client::contract::TurnRead::Undecodable { why } => {

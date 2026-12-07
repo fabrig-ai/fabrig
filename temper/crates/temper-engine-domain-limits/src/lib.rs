@@ -22,9 +22,9 @@ pub const FACTS: u32 = 32;
 /// protocol-rendered turn shares this bound.
 pub const TRANSCRIPT_TAIL_BYTES: u32 = 2048;
 
-/// Root startup bounds, supplied by configuration and immutable at every step
-/// (domain/root.md, 9). `valid` checks child limits, edges and payload
-/// capacities.
+/// Root bounds, taken at startup or as settings take effect
+/// (temper/docs/design/protocol/configuration/limit-settings.md, 5).
+/// `valid` checks child limits, edges and payload capacities.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Limits {
     /// The most hand-offs one jig core decision routes, sibling continuations included:
@@ -82,6 +82,16 @@ pub struct Limits {
     pub rerun_processes: u32,
     /// Forge connector subtree and its bounded outbox.
     pub forge: forge::Limits,
+}
+
+impl Limits {
+    /// Replace just the root's live figures (limit-settings.md, 5.2).
+    #[must_use]
+    pub const fn with_live_from(mut self, next: &Self) -> Self {
+        self.forge = self.forge.with_live_from(&next.forge);
+        self.rerun_processes = next.rerun_processes;
+        self
+    }
 }
 
 /// Root brief configuration, including temper's source and forge budgets.

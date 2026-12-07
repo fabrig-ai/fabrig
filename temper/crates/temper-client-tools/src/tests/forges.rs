@@ -35,6 +35,15 @@ pub(super) fn row(connection: C) -> Row {
         ended_stop: None,
     }
 }
+pub(super) fn print_rows(
+    rows: Option<&[Row]>,
+    json: bool,
+    met: Option<bool>,
+    limits: &crate::root::Limits,
+) -> jig::Printed {
+    let parts = &crate::root::SHELL_PARTS;
+    forges::print_document(rows, &[], skein_lib::Wall::EPOCH, json, met, limits, parts, &parts.forge_context())
+}
 fn record(connection: w::Connection) -> client::Family {
     record_first(connection, None)
 }
@@ -161,8 +170,8 @@ fn every_state_renders_as_text_and_structured_json() {
     ];
     for (state, words, fields) in cases {
         let rows = [row(state.clone())];
-        let plain = forges::print_rows(Some(&rows), false, None, &f::limits_root());
-        let json = forges::print_rows(Some(&rows), true, None, &f::limits_root());
+        let plain = print_rows(Some(&rows), false, None, &f::limits_root());
+        let json = print_rows(Some(&rows), true, None, &f::limits_root());
         assert_eq!(plain.status, 0);
         assert_eq!(json.status, 0);
         let document = concat(&[
@@ -189,9 +198,9 @@ fn every_state_renders_as_text_and_structured_json() {
     }
     let mut without = row(C::NotSetUp);
     without.offer = Offer::NotUnderTheBox;
-    let plain = forges::print_rows(Some(&[without.clone()]), false, None, &f::limits_root());
+    let plain = print_rows(Some(&[without.clone()]), false, None, &f::limits_root());
     assert!(skein_lib::bytes::find(&plain.stdout, b"Not set up: start temper with temper box").is_some());
-    let json = forges::print_rows(Some(&[without]), true, None, &f::limits_root());
+    let json = print_rows(Some(&[without]), true, None, &f::limits_root());
     assert!(skein_lib::bytes::find(&json.stdout, b"not_under_the_box").is_some());
 }
 #[test]
@@ -412,13 +421,37 @@ fn setup_names_are_stable_and_unconfirmed_calls_wait_for_me() {
 #[test]
 fn a_set_up_rejects_an_adoption_answer_and_preserves_entrance_refusals() {
     let outcome = client::Outcome::Answered(f::family_answer(f::adopted_with_unknown_protection()));
-    assert_eq!(forges::setup_print(3, &outcome, false, false, &f::limits_root()).status, 1);
+    assert_eq!(
+        forges::setup_print(
+            3,
+            &outcome,
+            false,
+            false,
+            &f::limits_root(),
+            &crate::root::SHELL_PARTS,
+            &crate::root::SHELL_PARTS.forge_context()
+        )
+        .status,
+        1
+    );
     let outcome = client::Outcome::Answered(client::Answered::Jig(c::Answer::Refused {
         refusal: c::Refusal::Role { held: None },
         at: None,
     }));
     for json in [false, true] {
-        assert_eq!(forges::setup_print(3, &outcome, json, false, &f::limits_root()).status, 2);
+        assert_eq!(
+            forges::setup_print(
+                3,
+                &outcome,
+                json,
+                false,
+                &f::limits_root(),
+                &crate::root::SHELL_PARTS,
+                &crate::root::SHELL_PARTS.forge_context()
+            )
+            .status,
+            2
+        );
     }
 }
 
@@ -694,9 +727,9 @@ fn first_repository_text_and_json_name_every_state_and_creation_step() {
             state,
             label: b"docker".as_slice().into(),
         });
-        let plain = forges::print_rows(Some(&[row.clone()]), false, None, &f::limits_root());
+        let plain = print_rows(Some(&[row.clone()]), false, None, &f::limits_root());
         assert!(skein_lib::bytes::find(&plain.stdout, words).is_some());
-        let json = forges::print_rows(Some(&[row]), true, None, &f::limits_root());
+        let json = print_rows(Some(&[row]), true, None, &f::limits_root());
         assert!(f::json_has(&json, br#""first":{"org":"work","repository":"hello""#));
         assert!(f::json_has(&json, field));
         assert!(skein_lib::bytes::find(&json.stdout, br#""project""#).is_none());
@@ -794,7 +827,7 @@ fn forges_json_names_installations_and_the_last_connect_end() {
         Installation { id: 22, account: None, suspended: false, stray: true },
     ]);
     row.ended = Some(Box::from(b"the pasted value changed".as_slice()));
-    let json = forges::print_rows(Some(&[row]), true, None, &f::limits_root());
+    let json = print_rows(Some(&[row]), true, None, &f::limits_root());
     assert!(f::json_has(&json, br#""installations":[{"id":11,"account":{"id":111,"login":"acme"},"suspended":true,"stray":false},{"id":22,"account":null,"suspended":false,"stray":true}]"#));
     assert!(f::json_has(&json, br#""ended":"the pasted value changed""#));
 }
@@ -897,7 +930,7 @@ fn human_forges_names_the_app_accounts_unknown_installations_and_their_states() 
         },
         Installation { id: 22, account: None, suspended: true, stray: true },
     ]);
-    let plain = forges::print_rows(Some(&[row]), false, None, &f::limits_root());
+    let plain = print_rows(Some(&[row]), false, None, &f::limits_root());
     assert_eq!(plain.status, 0);
     assert!(
         skein_lib::bytes::find(
@@ -913,7 +946,7 @@ fn human_forges_names_the_last_connect_reason_only_when_present() {
     let mut row = row(C::NotConnected);
     for ended in [None, Some(Box::from(b"the pasted value changed".as_slice()))] {
         row.ended = ended;
-        let plain = forges::print_rows(Some(&[row.clone()]), false, None, &f::limits_root());
+        let plain = print_rows(Some(&[row.clone()]), false, None, &f::limits_root());
         assert_eq!(plain.status, 0);
         assert_eq!(skein_lib::bytes::find(&plain.stdout, b"The last connect stopped: ").is_some(), row.ended.is_some(),);
         if row.ended.is_some() {
@@ -932,7 +965,7 @@ fn human_forges_names_the_last_connect_reason_only_when_present() {
 fn human_forges_prints_an_app_installed_nowhere_yet() {
     let mut row = row(C::Connected { id: 42, login: Box::from(b"my-app[bot]".as_slice()) });
     row.kind = Kind::GitHub;
-    let plain = forges::print_rows(Some(&[row]), false, None, &f::limits_root());
+    let plain = print_rows(Some(&[row]), false, None, &f::limits_root());
     assert_eq!(plain.status, 0);
     assert!(skein_lib::bytes::find(&plain.stdout, " · my-app · installed nowhere yet\n".as_bytes()).is_some());
 }
@@ -1000,7 +1033,7 @@ fn human_forges_bounds_the_wire_maximum_installations_with_longest_logins() {
         let mut domain_limits = limits.domain.forge;
         domain_limits.field_bytes = bounds.account_login;
         let rows = forge::forges::rows(&record, &domain_limits).unwrap();
-        let plain = forges::print_rows(Some(&rows), false, None, &limits);
+        let plain = print_rows(Some(&rows), false, None, &limits);
         assert_eq!(plain.status, status);
         if status == 0 {
             for words in [login.as_ref(), b"suspended", b"kept"] {
@@ -1131,7 +1164,7 @@ fn a_refusal_names_the_tool_called() {
                 false,
                 None,
                 &root.limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
+                &crate::root::SHELL_PARTS,
             );
             assert_eq!(kept.as_ref(), b"kept: change-settings, revision 2\n");
         }
@@ -1369,6 +1402,7 @@ fn lifecycle_answers(words: &[&str], answers: &[(w::Outcome, &[u8], &[u8], u8)])
                 | w::Request::Looked(_)
                 | w::Request::FileFinding(_)
                 | w::Request::HandFinding(_)
+                | w::Request::AnswerFinding(_)
                 | w::Request::TriageFinding(_)
                 | w::Request::Reserved24
                 | w::Request::WriteWays(_)
@@ -1454,7 +1488,7 @@ fn human_forges_shows_a_refused_job_log_origin_as_a_diagnostic() {
     let mut row = row(C::Connected { id: 42, login: b"my-app[bot]".as_slice().into() });
     row.kind = Kind::GitHub;
     row.ended = Some(b"Job-log origin refused: https://unrelated.test:443".as_slice().into());
-    let plain = forges::print_rows(Some(&[row]), false, None, &f::limits_root());
+    let plain = print_rows(Some(&[row]), false, None, &f::limits_root());
     assert_eq!(plain.status, 0);
     assert!(skein_lib::bytes::find(&plain.stdout, b"Job-log origin refused: https://unrelated.test:443").is_some());
     assert!(skein_lib::bytes::find(&plain.stdout, b"The last connect stopped").is_none());
@@ -1478,10 +1512,10 @@ fn deferred_choices_print_their_intent_without_a_made_repository() {
         let mut row = row(C::Connected { id: 1, login: b"temper".as_slice().into() });
         row.starts_with = starts_with;
         let rows = [row];
-        let printed = forges::print_rows(Some(&rows), true, None, &f::limits_root());
+        let printed = print_rows(Some(&rows), true, None, &f::limits_root());
         assert!(skein_lib::bytes::find(&printed.stdout, fields).is_some());
         assert!(skein_lib::bytes::find(&printed.stdout, br#""first":null"#).is_some());
-        let printed = forges::print_rows(Some(&rows), false, None, &f::limits_root());
+        let printed = print_rows(Some(&rows), false, None, &f::limits_root());
         assert!(skein_lib::bytes::find(&printed.stdout, b"no repository").is_some());
         assert!(!forges::holds(&rows, b"made:3"));
     }
@@ -1624,5 +1658,22 @@ fn forge_list_prints_full_tables_before_rows_and_keeps_their_json_fields() {
         } else {
             assert!(printed.stdout.starts_with(b"the forge's outbox full for 2 min: 2 of 2, held by entry 7 (task 1), entry 9 (task 2)\nthe forge's read admission full for 2 min: 2 of 2, held by pull 12 of work/hello, branch main of work/hello\nforge 3"));
         }
+    }
+}
+
+#[test]
+fn mcp_setup_remedy_is_the_same_in_plain_and_json_answers() {
+    const REMEDY: &str = r#"One owned forge is offered; read {"tool":"forge list","arguments":{}}, then act {"tool":"project make","arguments":{"name":"NAME","key":"KEY"}}; act {"tool":"repository make","arguments":{"project":"PROJECT","forge":"FORGE","repository":"ORG/NAME","until":"adopted","key":"KEY"}}"#;
+    for argv in [&["forge", "setup", "3"][..], &["forge", "setup", "3", "--json"]] {
+        let (mut root, call) = f::read_call_with_style(argv, crate::root::CallStyle::Mcp);
+        root.adoption_answer(call, w::Outcome::SetUpRefused(w::SetUpRefused { why: w::SetUpRefusal::NotOffered }));
+        let answer = root.answer(call).expect("refusal answered");
+        if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&answer.stderr) {
+            assert_eq!(value.get("next").expect("next step"), REMEDY);
+        } else {
+            let text = answer.stderr.strip_suffix(b"\n").expect("line ends");
+            assert!(text.ends_with(REMEDY.as_bytes()), "{answer:?}");
+        }
+        super::jig::assert_printed_calls(&answer.stderr, 3);
     }
 }

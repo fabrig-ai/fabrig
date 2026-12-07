@@ -23,8 +23,12 @@ fn goal_closing_follows_the_live_closer_and_marks_only_figure_changes() {
     use temper_client_protocol_wire::v1::GoalClosing::{self, Closing, Landing};
     use temper_engine_domain_forge_closer::{Running, Step};
 
-    let mut d = domain();
+    let mut d = fixtures::adopted_domain();
     let goal = 7;
+    let mut land = fixtures::opening_row();
+    land.change.state =
+        temper_engine_domain_forge_change::State::Queued { head: fixtures::HEAD, ready_since: env().wall };
+    outputs(&mut d, Event::Change { row: land });
     assert_eq!(d.goal_closing(goal), GoalClosing::None);
     outputs(&mut d, Event::Closer { row: closer(1, 8, false) });
     outputs(&mut d, Event::Closer { row: closer(2, goal, true) });
@@ -41,13 +45,13 @@ fn goal_closing_follows_the_live_closer_and_marks_only_figure_changes() {
     row.closer.retry = Some(Step::Land);
     save(row.clone(), Closing, false);
     row.making = Some(Step::Land);
-    save(row.clone(), Landing, true);
+    save(row.clone(), Closing, false);
     row.making = None;
     row.closer.retry = None;
-    row.closer.running = Some(Running { step: Step::Land, change: 9 });
-    save(row.clone(), Landing, false);
+    row.closer.running = Some(Running { step: Step::Land, change: fixtures::CHANGE });
+    save(row.clone(), Landing, true);
     row.closer.running = None;
-    row.closer.landing = Some(9);
+    row.closer.landing = Some(fixtures::CHANGE);
     save(row.clone(), Landing, false);
     for step in [Step::Close, Step::CatchUp] {
         let mut again = row.clone();
@@ -65,6 +69,74 @@ fn goal_closing_follows_the_live_closer_and_marks_only_figure_changes() {
     save(row, GoalClosing::None, true);
     let out = outputs(&mut d, Event::ForgetProjection { goal });
     assert!(!out.contains(&Request::PartMarked { task: goal }));
+}
+
+#[test]
+fn a_goals_land_change_must_be_counted_in_the_home_queue() {
+    use temper_client_protocol_wire::v1::GoalClosing::{Closing, Landing, Resolving};
+    use temper_engine_domain_forge_change::State::{Checking, Opening, Queued, Resolving as ResolvingChange, Updating};
+    use temper_engine_domain_forge_closer::AcceptanceStands;
+    const GOAL_NUMBER: u64 = 7;
+    const TASK: u64 = fixtures::CHANGE;
+    const MAIN: &[u8] = b"release"; // The adoption, not a branch-name convention, says where main is.
+    const OTHER: &[u8] = b"main";
+    let clock = env();
+    let mut d = fixtures::adopted_domain();
+    d.repositories.get_mut(&REPO).unwrap().landing = MAIN.into();
+    let mut closer = closer(3, GOAL_NUMBER, false);
+    closer.closer.landing = Some(TASK);
+    closer.closer.acceptance.stands = AcceptanceStands::Passed;
+    closer.closer.acceptance.head = Some(fixtures::HEAD);
+    outputs(&mut d, Event::Closer { row: closer });
+    assert_eq!(d.goal_closing(GOAL_NUMBER), Closing);
+    let mut land = fixtures::opening_row();
+    land.pending = None;
+    land.goal = Some(GOAL_NUMBER);
+    let waiting = Queued { head: fixtures::HEAD, ready_since: clock.wall };
+    let conflict = ResolvingChange { requested: true, base: fixtures::BASE };
+    let turn = Updating { from: fixtures::HEAD, base: fixtures::BASE, ready_since: clock.wall };
+    for (base, state, owns_turn, expected, waiting, marked) in [
+        (MAIN, Opening { requested: true }, false, Closing, 0, false),
+        (MAIN, conflict.clone(), false, Closing, 0, false),
+        (OTHER, waiting.clone(), false, Closing, 0, false),
+        (MAIN, waiting.clone(), false, Landing, 1, true),
+        (MAIN, turn, true, Landing, 1, false),
+        (MAIN, conflict.clone(), false, Resolving, 0, true),
+        (MAIN, Checking { head: fixtures::HEAD }, false, Closing, 0, true),
+        (MAIN, conflict, false, Resolving, 0, true),
+        (MAIN, waiting, false, Landing, 1, true),
+    ] {
+        land.base = base.into();
+        land.change.state = state;
+        land.change.owns_turn = owns_turn;
+        if base == MAIN
+            && let Queued { ready_since, .. } = land.change.state
+        {
+            land.change.ready_since = Some(ready_since);
+        }
+        let mut out = Queue::uncapped();
+        if let ResolvingChange { .. } = land.change.state
+            && land.change.ready_since.is_none()
+        {
+            // A different change can refresh the queue during this preflight conflict.
+            out.push(Request::Marked { tasks: Box::new([changes_subject(adopted().project)]) });
+        }
+        d.changes.insert(TASK, land.clone()).unwrap();
+        domain::save_change(&mut d, &mut out, land.clone());
+        status::recount_marked(&mut d, &clock.limits, 0, &mut out);
+        assert_eq!(d.goal_closing(GOAL_NUMBER), expected, "{:?}", land.change.state);
+        assert_eq!(collected(out).contains(&Request::PartMarked { task: GOAL_NUMBER }), marked);
+        let view = d.changes_view(adopted().project, clock.wall, &Limits { changes_rows: 0, ..clock.limits }).unwrap();
+        let mut counted = 0;
+        for queue in &view.queues {
+            if queue.home {
+                assert!(queue.changes.is_empty(), "the counted row is beyond the cut");
+                counted = queue.waiting;
+                break;
+            }
+        }
+        assert_eq!(counted, waiting);
+    }
 }
 
 #[test]
@@ -135,8 +207,8 @@ fn closer_checks_the_reverse_ancestry_first_page() {
         assert_eq!(op, Op::Read(Read::Commits { before: fixtures::BASE, after: fixtures::HEAD, page: 1 }));
         fixtures::answer_once(&mut d, call, result);
         let contained = match status {
-            Status::Passed => Some(&LandingCheck::Contained),
-            Status::Failed => Some(&LandingCheck::HeldBranch),
+            Status::Passed => Some(&LandingCheck::Contained { head: fixtures::HEAD }),
+            Status::Failed => Some(&LandingCheck::HeldBranch { head: fixtures::HEAD }),
             Status::Unknown | Status::Pending => None,
         };
         assert_eq!(d.closer_checked(3, 1).expect("checked").as_ref().ok(), contained);
@@ -164,6 +236,9 @@ fn an_unproved_repair_still_requests_the_normal_close() {
         let facts = Facts {
             report: ReportRead::Read(ReportFields::empty()),
             goal_branch: true,
+            acceptance: None,
+            landing_acceptance: None,
+            land_made: false,
             close_job: CloseJob::InspectRepair { head },
             catch_up: None,
             pending: false,
@@ -208,7 +283,11 @@ fn unknown_closer_checks_double_their_wait_to_poll_max_and_known_resets() {
             fixtures::answer_next(&mut d, Ok(Answer::Commits { commits, more: false }));
             assert_eq!(
                 d.closer_checked(3, 8),
-                Some(&Ok(if contained { LandingCheck::Contained } else { LandingCheck::HeldBranch }))
+                Some(&Ok(if contained {
+                    LandingCheck::Contained { head: fixtures::HEAD }
+                } else {
+                    LandingCheck::HeldBranch { head: fixtures::HEAD }
+                }))
             );
             assert_eq!(d.next_wall_deadline(), None);
             checking(&mut d, 9);
@@ -609,10 +688,10 @@ fn only_a_whole_plan_diff_skips_the_landing() {
     const PLAN: &[u8] = b".goal/plan.md";
     for (files, changed, check) in [
         ([PLAN].as_slice(), 1, LandingCheck::OnlyPlan { head: fixtures::HEAD }),
-        ([PLAN].as_slice(), 2, LandingCheck::HeldBranch),
-        ([PLAN, b".goal"].as_slice(), 2, LandingCheck::HeldBranch),
-        ([PLAN, b"code.rs"].as_slice(), 2, LandingCheck::HeldBranch),
-        ([].as_slice(), 0, LandingCheck::HeldBranch),
+        ([PLAN].as_slice(), 2, LandingCheck::HeldBranch { head: fixtures::HEAD }),
+        ([PLAN, b".goal"].as_slice(), 2, LandingCheck::HeldBranch { head: fixtures::HEAD }),
+        ([PLAN, b"code.rs"].as_slice(), 2, LandingCheck::HeldBranch { head: fixtures::HEAD }),
+        ([].as_slice(), 0, LandingCheck::HeldBranch { head: fixtures::HEAD }),
     ] {
         let mut d = with_plan_hold(DotGoal::Goal);
         not_contained(&mut d, STEP);
@@ -691,7 +770,7 @@ fn only_the_base_holding_a_plan_still_prepares() {
             truncated: false,
         }),
     );
-    let expected = LandingCheck::Prepared { files: Box::new([]), others: 0 };
+    let expected = LandingCheck::Prepared { head: fixtures::HEAD, files: Box::new([]), others: 0 };
     assert_eq!(d.closer_checked(CLOSER, STEP), Some(&Ok(expected)));
 }
 

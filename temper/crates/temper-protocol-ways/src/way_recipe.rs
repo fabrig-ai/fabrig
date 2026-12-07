@@ -1,5 +1,5 @@
 //! The recipe schema (temper/docs/design/protocol/way-file.md, 3–4).
-use crate::way_landing::{catch_up, freshness, into, landing, lens, questions};
+use crate::way_landing::{catch_up, freshness, into, landing, lens};
 use crate::way_llm::{self, Later, Outer};
 use crate::way_names::Place;
 use crate::way_share::{self, Source};
@@ -126,7 +126,6 @@ fn recipe_row(name: Box<[u8]>, executor: Executor, contract: Option<ContractKind
         producer: None,
         gates: None,
         landing: Landing::EMPTY,
-        questions: None,
         share: None,
         catch_up: None,
     }
@@ -209,7 +208,10 @@ pub(crate) fn executor_name(executor: &Executor) -> &'static [u8] {
 }
 
 fn recipe_key(key: &[u8]) -> bool {
-    Place::Recipe.recognizes(key) || Place::Change.recognizes(key) || Place::Branch.recognizes(key)
+    key == b"questions"
+        || Place::Recipe.recognizes(key)
+        || Place::Change.recognizes(key)
+        || Place::Branch.recognizes(key)
 }
 
 fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
@@ -281,7 +283,7 @@ fn member_value(file: &mut File, table: Table, row: &mut Recipe, key: &[u8], raw
         }
         b"gates" => row.gates = gate_names(file, raw, key),
         b"landing" => row.landing = landing(file, raw, key).unwrap_or(Landing::EMPTY),
-        b"questions" => row.questions = questions(file, raw),
+        b"questions" => file.retired_questions(raw, file.at(table, key)),
         b"share" => row.share = way_share::read_share(file, raw, Source::Recipe),
         b"catch_up" => row.catch_up = catch_up(file, raw),
         _ => unreachable!("only the recipe's permitted members are read"),

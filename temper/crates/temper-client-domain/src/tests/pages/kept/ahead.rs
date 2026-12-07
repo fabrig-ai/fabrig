@@ -84,7 +84,12 @@ impl Launchpad {
         family(
             &mut world,
             approvals,
-            wire::approvals(&w::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) }),
+            wire::approvals(&w::Approvals {
+                rows: List::with_capacity(0),
+                more: 0,
+                follows: List::with_capacity(0),
+                stock: List::with_capacity(0),
+            }),
         );
         family(
             &mut world,

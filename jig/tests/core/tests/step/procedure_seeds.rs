@@ -194,6 +194,7 @@ fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
     given.budget.spend = EFFECT_PRICE;
     given.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     let member = core::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
@@ -240,6 +241,7 @@ fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
         &env,
         task,
         core::ProcedureStep {
+            card: None,
             ops: Box::new([jig_domain_contract::ops::Op::Create {
                 batch: jig_domain_contract::ops::Batch::Tasks(Box::new([member])),
             }]),

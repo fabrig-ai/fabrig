@@ -320,6 +320,7 @@ fn a_delegation_refusal_names_the_role_and_its_ceiling() {
 
 fn delegate(executor: tasks::Executor, contract: tasks::Contract, authority: tasks::Authority) -> crate::Delegate {
     crate::Delegate {
+        wake_mark: false,
         charter: None,
         recipe: None,
         recipes: None,

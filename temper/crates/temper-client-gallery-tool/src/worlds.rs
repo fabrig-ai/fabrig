@@ -1030,30 +1030,19 @@ fn world_in_layout(
                             family_page(&mut root, read, wire::limit_holds_answer(&answer), &mut out);
                         }
                         v1::Read::Setting(setting) => {
-                            assert_ne!(setting.kind, 8, "the client must not read classes as a setting");
-                            let bytes = settings.map(|name| settings_bytes(name, setting.kind));
+                            assert!(
+                                !matches!(setting.kind, 6 | 8),
+                                "the tab reads neither question routing nor classes as a setting"
+                            );
                             let value = v1::SettingAnswer {
                                 areas_from: None,
                                 combine_from: None,
                                 files: List::with_capacity(0),
                                 revision: None,
-                                value: bytes,
+                                value: None,
+                                stock: None,
                             };
-                            step(
-                                &mut root,
-                                Event::Client {
-                                    event: jig_client::Event::Up {
-                                        up: jig_client::Up::ReadDone {
-                                            read,
-                                            result: jig_client::Readout::Family {
-                                                family: FORGE,
-                                                record: Some(wire::setting_answer(&value)),
-                                            },
-                                        },
-                                    },
-                                },
-                                &mut out,
-                            );
+                            family_page(&mut root, read, wire::setting_answer(&value), &mut out);
                         }
                         v1::Read::ProposalItems(_) if settings_chat.is_some() => {
                             settings_proposal_values(&mut root, read, &mut out);
@@ -1077,6 +1066,24 @@ fn world_in_layout(
                                     &mut out,
                                 );
                             }
+                        }
+                        v1::Read::Restart => {
+                            let answer = v1::RestartAnswer { rows: List::with_capacity(0), more: 0 };
+                            step(
+                                &mut root,
+                                Event::Client {
+                                    event: jig_client::Event::Up {
+                                        up: jig_client::Up::ReadDone {
+                                            read,
+                                            result: jig_client::Readout::Family {
+                                                family: FORGE,
+                                                record: Some(wire::restart_answer(&answer)),
+                                            },
+                                        },
+                                    },
+                                },
+                                &mut out,
+                            );
                         }
                         v1::Read::View(view) => {
                             if settings.is_some_and(|name| ways::is_draft(name) || name == "how-team")
@@ -1146,7 +1153,7 @@ fn world_in_layout(
                             } else if copies {
                                 copies_watched(&mut root, watch, &mut out);
                             } else {
-                                forges_watched(&mut root, w, watch, &mut out);
+                                forges_watched(&mut root, w, watch, settings, &mut out);
                             }
                             continue;
                         }
@@ -1334,9 +1341,10 @@ fn first_run_ready(root: &mut Domain, w: World, forge_watch: Option<Token>, out:
         assert!(root.forge().playground_running());
     }
 }
-fn forges_watched(root: &mut Domain, world: World, watch: Token, out: &mut Queue<Request>) {
+fn forges_watched(root: &mut Domain, world: World, watch: Token, settings: Option<&str>, out: &mut Queue<Request>) {
     use temper_client_protocol_wire as wire;
-    let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: forges(world) };
+    let record =
+        jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: forges(world, settings) };
     step(
         root,
         Event::Client {
@@ -1359,7 +1367,7 @@ pub(super) fn repositories_making_world() -> Domain {
 }
 fn to_begin_forges_watched(root: &mut Domain, world: World, watch: Token, out: &mut Queue<Request>) {
     use temper_client_protocol_wire::{self as wire, v1 as w};
-    let mut parts = wire::decode_forges(&forges(world), &w::CEILINGS).expect("Ask forges");
+    let mut parts = wire::decode_forges(&forges(world, None), &w::CEILINGS).expect("Ask forges");
     let row = parts.forges.get_mut(0).expect("Ask forge");
     let mut forge = row.clone();
     let repository = forge.repositories.get_mut(0).expect("Ask repository");
@@ -1378,7 +1386,7 @@ fn to_begin_forges_watched(root: &mut Domain, world: World, watch: Token, out: &
 }
 fn repositories_making_watched(root: &mut Domain, watch: Token, out: &mut Queue<Request>) {
     use temper_client_protocol_wire::{self as wire, v1 as w};
-    let mut rows = wire::decode_forges(&forges(FirstRun { step: 7 }), &w::CEILINGS).expect("making forge").forges;
+    let mut rows = wire::decode_forges(&forges(FirstRun { step: 7 }, None), &w::CEILINGS).expect("making forge").forges;
     let row = rows.get_mut(0).expect("owned forge");
     let mut parts = home_copies(row.clone(), "home-copying");
     let mut makings = List::with_capacity(3);
@@ -1421,7 +1429,7 @@ fn repositories_making_watched(root: &mut Domain, watch: Token, out: &mut Queue<
 }
 fn copies_watched(root: &mut Domain, watch: Token, out: &mut Queue<Request>) {
     use temper_client_protocol_wire::{self as wire, v1 as w};
-    let mut rows = wire::decode_forges(&forges(FirstRun { step: 7 }), &w::CEILINGS).expect("Ready forges").forges;
+    let mut rows = wire::decode_forges(&forges(FirstRun { step: 7 }, None), &w::CEILINGS).expect("Ready forges").forges;
     let row = rows.get_mut(0).expect("Ready forge");
     let mut parts = row.clone();
     parts.first = None;
@@ -1451,7 +1459,7 @@ fn copies_watched(root: &mut Domain, watch: Token, out: &mut Queue<Request>) {
     );
 }
 #[expect(clippy::too_many_lines, reason = "complete illustrative forge rows keep their additive fields together")]
-fn forges(world: World) -> Box<[u8]> {
+fn forges(world: World, settings: Option<&str>) -> Box<[u8]> {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     if let FirstRun { step: 20..=22 } = world {
         return github::forges(world);
@@ -1512,6 +1520,13 @@ fn forges(world: World) -> Box<[u8]> {
                     })
                     .expect("one repository");
                 repositories
+            } else if let Some((owner, name)) = ways::rules_home(settings) {
+                List::from_boxed(Box::new([w::Adoption {
+                    owner: owner.into(),
+                    name: name.into(),
+                    project: PROJECT,
+                    landing: Some(b"main".as_slice().into()),
+                }]))
             } else {
                 List::with_capacity(0)
             },
@@ -5092,7 +5107,7 @@ fn adopt_owned_sample(root: &mut Domain, watch: Token, out: &mut Queue<Request>)
     let attempt = sample_attempt(root, out);
     sample_forge_answer(root, attempt, w::Outcome::SettingUp, out);
     // The engine creates the project and adopts the repository before publishing Made.
-    forges_watched(root, FirstRun { step: 7 }, watch, out);
+    forges_watched(root, FirstRun { step: 7 }, watch, None, out);
 }
 
 /// Sample clocks keep the mock’s dates and relative ages (client/web/gallery.md, 2).
@@ -5103,7 +5118,9 @@ pub(super) fn sample_now(world: World, name: &str) -> Wall {
         }
         "rail-new-change" | "rail-all-projects" | "rail-across" | "work" | "work-pair" | "work-goals"
         | "work-changes" | "work-empty" | "members" | "members-refused" | "limits" | "limits-not-owner"
-        | "night-work" | "night-limits" | "team-role" | "night-team-role" | "team-hand" => rail_work::NOW,
+        | "limits-restart" | "night-work" | "night-limits" | "team-role" | "night-team-role" | "team-hand" => {
+            rail_work::NOW
+        }
         name if name.starts_with("approve-") => Wall::from_nanos(120_000_000_000),
         name if name.starts_with("chat-work-") || name == "agent-work" || name == "role-talk" => {
             Wall::from_nanos(chat_work::AT + 60_000_000_000)
@@ -5146,7 +5163,7 @@ pub(super) fn changes_world(name: &str) -> Domain {
                         wire::ways_panel(&documents::offered_ways(ways.project, &[b"goal", b"change"]))
                     }
                     v::Watch::Forges => {
-                        forges_watched(&mut root, Reference, watch, &mut out);
+                        forges_watched(&mut root, Reference, watch, None, &mut out);
                         continue;
                     }
                     _ => continue,
@@ -5364,13 +5381,6 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
     })
 }
 
-/// Settings' live question route (temper/docs/design/client/web/gallery.md, 2).
-fn settings_bytes(name: &str, kind: u32) -> Box<[u8]> {
-    use temper_client_protocol_wire::v1 as v;
-    assert_eq!(kind, 6);
-    let route = if name == "settings-all-hidden" { v::QuestionsRoute::None } else { v::QuestionsRoute::Up };
-    v::ProjectQuestions { route }.encode(&v::CEILINGS).expect("questions fit")
-}
 pub(super) fn settings_world(name: &str) -> Domain {
     let (root, _) = world_in_layout(
         Solo,
@@ -5442,7 +5452,11 @@ fn settings_proposal(key: c::ProposalKey, name: &str) -> c::ReadValue {
 }
 fn settings_proposal_values(root: &mut Domain, read: Token, out: &mut Queue<Request>) {
     use temper_client_protocol_wire::{self as wire, v1 as v};
-    let value = v::SettingValue { value: settings_bytes("settings", 6) };
+    let value = v::SettingValue {
+        value: v::ProjectQuestions { route: v::QuestionsRoute::Up }
+            .encode(&v::CEILINGS)
+            .expect("proposal questions fit"),
+    };
     let item = v::ProposalItem { kind: 6, scope: PROJECT, number: 1, edit: v::SettingEdit::Set(value) };
     let items = List::from_boxed(Box::new([item]));
     let record = v::ProposalItemsAnswer { items, owned_approval: false };

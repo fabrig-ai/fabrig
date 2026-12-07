@@ -2,12 +2,12 @@ mod rows;
 mod timeline;
 
 use super::welcome::{deliver, event, up};
-use crate::address::{Filter, InboxDetail, NeedKey, TaskNeed};
+use crate::address::{Filter, InboxDetail, NeedKey, TaskNeed, TasksView};
 use crate::pages::{
     Act, goals,
     work::{
         self,
-        piece::{Control, End, Ending, Piece, Progress, State},
+        piece::{Control, End, Ending, Piece, Progress, State, timeline::Kind},
     },
 };
 use crate::tests::fixtures as f;
@@ -445,6 +445,10 @@ fn change_row(number: u64, step: Option<w::ChangeStep>, live_delegates: u32) -> 
     row
 }
 
+fn leaf_address(task: u64) -> Address {
+    Address::Tasks { project: f::PROJECT, task: Some(task), view: TasksView::all(), raw: false }
+}
+
 fn piece_with_parts(living: &[c::TaskLine], finished: &[c::TaskLine]) -> World {
     let mut world = World::open(ROOT);
     let opened = world.document(root_task(b"goal"));
@@ -452,6 +456,79 @@ fn piece_with_parts(living: &[c::TaskLine], finished: &[c::TaskLine]) -> World {
     deliver(&mut world.root, watched, live(living, false));
     world.value(parts_read(&opened, ROOT, Some(c::PhaseClass::Ended), None), ended(finished, None));
     world
+}
+
+#[test]
+fn parts_and_timeline_route_by_kind_tracking_and_ordinary_delegates() {
+    const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: 3, scope: None };
+    const JOB: u64 = 20;
+    const PERSON: u64 = 21;
+    const ROLE: u64 = 22;
+    const PROCEDURE: u64 = 23;
+    const OTHER_CONNECTOR: u16 = 7;
+    const CHANGE: u64 = 24;
+    let cases = [
+        (PART_A, AGENT, None, NO_PARTS, false, leaf_address(PART_A)),
+        (JOB, c::ChipExecutor::Job { kind: 1 }, None, NO_PARTS, false, leaf_address(JOB)),
+        (PERSON, c::ChipExecutor::Party { party: f::PARTY }, None, NO_PARTS, false, leaf_address(PERSON)),
+        (ROLE, c::ChipExecutor::Role { project: f::PROJECT, role: 1 }, None, NO_PARTS, false, leaf_address(ROLE)),
+        (
+            PROCEDURE,
+            c::ChipExecutor::Procedure { connector: OTHER_CONNECTOR, kind: 1 },
+            None,
+            NO_PARTS,
+            false,
+            Address::Work { task: PROCEDURE },
+        ),
+        // Isolate the typed change fact from the procedure executor test.
+        (CHANGE, AGENT, None, NO_PARTS, true, Address::Work { task: CHANGE }),
+        (PART_B, AGENT, Some(1), NO_PARTS, false, Address::Work { task: PART_B }),
+        (PART_C, AGENT, None, LIVE_COUNTS, false, Address::Work { task: PART_C }),
+    ];
+    let ended = cases.clone().map(|(number, executor, tracked, delegates, change, _)| {
+        let mut row = if change {
+            change_row(number, None, rows::NO_DELEGATES)
+        } else {
+            let mut row = line(number, ROOT, b"Finished part", tracked, false, delegates);
+            row.parts = list(&[c::RowPart::Nothing]);
+            row
+        };
+        row.chip.executor = executor;
+        row.tracked = tracked;
+        row.chip.title = title(skein_lib::Decimal::of(number).as_bytes());
+        row.chip.phase = c::Phase::Done;
+        row.chip.details.phase = c::ChipPhase::Ended;
+        row.ended_at = Some(LANDED_AT);
+        row
+    });
+    let mut world = World::open(ROOT);
+    timeline::read_part_endings(&mut world, &ended, CHANGE);
+    let piece = world.piece();
+    for (task, _, _, _, _, expected) in cases {
+        assert_eq!(joined_part_address(piece, task), expected);
+        assert_eq!(timeline_part_address(piece, task), Some(&expected));
+    }
+}
+
+fn joined_part_address(piece: &Piece, task: u64) -> Address {
+    for part in piece.parts() {
+        if part.line.chip.task == task {
+            return part.address();
+        }
+    }
+    panic!("missing part {task}");
+}
+
+fn timeline_part_address(piece: &Piece, task: u64) -> Option<&Address> {
+    let number = skein_lib::Decimal::of(task);
+    for line in piece.timeline().lines() {
+        if let Kind::Ended { part: Some(title), .. } = &line.kind
+            && title.title.as_ref() == number.as_bytes()
+        {
+            return title.address.as_ref();
+        }
+    }
+    None
 }
 
 #[test]
@@ -519,7 +596,7 @@ fn a_persons_close_is_an_ordinary_part_but_the_requesters_cancellation_is_not() 
 }
 
 #[test]
-fn a_nested_piece_uses_its_own_project_and_keeps_a_leaf_task_link() {
+fn a_nested_piece_uses_its_own_project_and_links_leaves_to_tasks() {
     let mut world = World::open(PART_C);
     let mut nested = task(PART_C, c::Requester::Task(PART_A), b"Nested tracked part");
     nested.priority = Some(3);
@@ -557,7 +634,7 @@ fn a_nested_piece_uses_its_own_project_and_keeps_a_leaf_task_link() {
     assert!(leaf.delegates_total > 0, "the fixture's old count includes work that is not ordinary");
     let watched = parts_watch(&opened, PART_C);
     deliver(&mut world.root, watched, live(&[leaf], false));
-    assert_eq!(world.piece().parts()[0].address(), Address::Task { task: LEAF });
+    assert_eq!(world.piece().parts()[0].address(), leaf_address(LEAF));
 
     let pending = note_read(&opened, PART_C);
     let out = go(&mut world.root, Address::Inbox { filter: Filter::ALL });
@@ -628,6 +705,7 @@ fn way_panel() -> Box<[u8]> {
         own_ways: true,
         written_default: None,
         classes: None,
+        stock: None,
     })
 }
 

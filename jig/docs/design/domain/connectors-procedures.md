@@ -128,6 +128,10 @@ step's. One decision, committed with its new state:
   not take, sent to another task than that answer's sender, past 256
   bytes, or a second for one question, refuses the step whole, as any
   failed check does (below);
+- where its task's requester is a person, at most one **card** asking
+  them about a question its task holds, `ProcedureStep.card`, a
+  `StepCard { asker, question, words }`, apart from the operations and
+  their create (people/cards.md, 3, *A procedure's card*);
 - marks on pending dependencies of its task, started from (1.1);
 - a hold, when it needs a decision it cannot make. Its connector, finding
   the hold's cause gone while the task is held, may ask the root to release
@@ -175,7 +179,8 @@ over a change it was not told of.
 numbers a step's batch as it admits it, so the step cannot know its
 delegates' numbers; the core tells the procedure's connector, through
 the root, the number of the first task the step made, or that it made
-none, with the revisions of the specs it made or amended, and each of
+none, and the numbers of all it made, its batch's in order, then its
+card's, with the revisions of the specs it made or amended, and each of
 its messages that passed up to a reader, with that reader
 (tasks/messages.md, 5); or that the
 step was refused, and why, in an act's refusal's shape at no place

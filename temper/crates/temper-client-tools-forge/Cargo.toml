@@ -1,0 +1,20 @@
+[package]
+name = "temper-client-tools-forge"
+description = "The client tools for forges, repositories and deployment lifecycle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+jig-client.workspace = true
+skein-json.workspace = true
+skein-lib.workspace = true
+skein-ui.workspace = true
+temper-client-domain-forge.workspace = true
+temper-client-protocol-wire.workspace = true
+temper-client-tools-jig.workspace = true
+
+[lints]
+workspace = true

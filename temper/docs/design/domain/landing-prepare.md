@@ -275,8 +275,9 @@ job would, and a member whose conflict they settle stays in its round
   dependents. A hook never fails the prepare job, and a job's own
   failure keeps its meaning (1.2).
 - **One clock:** the job's deadline is the longer of 10 minutes and
-  the project's `hook_timeout_max_seconds` (`landing-settings.md`,
-  1.1), as a merge job's is that ceiling (`worker/jobs.md`, 2). The
+  the hooks' ceiling, the deployment's `forge.hook_timeout_max_ms` in
+  whole seconds (`../protocol/configuration/limit-settings.md`, 2.3),
+  as a merge job's is that ceiling (`worker/jobs.md`, 2). The
   job runs a hook only where what is left of its deadline covers that
   hook's time and a margin for the stacking and the pushes still to
   come (`worker/jobs.md`, 2, kind 1). Otherwise the member leaves,

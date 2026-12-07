@@ -207,3 +207,39 @@ fn checkout_leaves_a_message_without_the_squash_shape_unchanged() {
         );
     }
 }
+
+#[test]
+fn finding_claim_lines_read_exactly() {
+    use crate::{ClaimLineRead, claim_line};
+
+    assert_eq!(claim_line(b"Fixes-finding: 41\r"), Some(ClaimLineRead::Fixes(41)));
+    assert_eq!(
+        claim_line(b"Finding-test: 41 suite.findings::claimed"),
+        Some(ClaimLineRead::Test { finding: 41, test: b"suite.findings::claimed".as_slice().into() })
+    );
+    let mut sha1 = [0; 32];
+    sha1[..20].fill(0xab);
+    assert_eq!(
+        claim_line(b"This reverts commit abababababababababababababababababababab.\r"),
+        Some(ClaimLineRead::Reverts(sha1))
+    );
+    let sha256 = format!("This reverts commit {}.", "ab".repeat(32));
+    assert_eq!(claim_line(sha256.as_bytes()), Some(ClaimLineRead::Reverts([0xab; 32])));
+    for line in [
+        b" Fixes-finding: 4".as_slice(),
+        b"Fixes-finding: +2",
+        b"Fixes-finding: 3 extra",
+        b"Finding-test: 4",
+        b"Finding-test: 4 ",
+        b"Finding-test: 4 suite.\x7ftest",
+        b"Finding-test: 4 \xff",
+        b"This reverts commit ABababababababababababababababababababab.",
+        b"Fixes #2",
+    ] {
+        assert_eq!(claim_line(line), None, "{line:?}");
+    }
+    let id = "x".repeat(512);
+    let line = format!("Finding-test: 4 {id}");
+    assert_eq!(claim_line(line.as_bytes()), Some(ClaimLineRead::Test { finding: 4, test: id.into_bytes().into() }));
+    assert_eq!(claim_line(format!("{line}x").as_bytes()), None);
+}

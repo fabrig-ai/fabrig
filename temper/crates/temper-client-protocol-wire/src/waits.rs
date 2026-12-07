@@ -79,6 +79,31 @@ pub const THING_MESSAGE_ROOM: u32 = 14;
 pub const THING_FRESH_READS: u32 = 16;
 pub const THING_PERSON: u32 = 17;
 pub const THING_OWNER_SIGN_OFF: u32 = 18;
+pub const THING_GOAL_ACCEPTANCE: u32 = 19;
+
+/// The first six bytes of a commit carried in a procedure thing's number.
+#[must_use]
+pub fn head_prefix(head: &[u8; 32]) -> u64 {
+    let mut prefix = 0;
+    for &byte in head.first_chunk::<6>().expect("commit has six prefix bytes") {
+        prefix = (prefix << 8_u32) | u64::from(byte);
+    }
+    prefix
+}
+
+/// Commit words in a procedure wait (temper/docs/design/domain/finding-acceptance.md, 6).
+#[must_use]
+pub fn thing_head(code: u32, mut number: u64) -> Option<[u8; 12]> {
+    if code != THING_GOAL_ACCEPTANCE {
+        return None;
+    }
+    let mut digits = [0; 12];
+    for digit in digits.iter_mut().rev() {
+        *digit = skein_lib::bytes::hex_digit(u8::try_from(number & 15).expect("one hex digit"));
+        number >>= 4_u32;
+    }
+    Some(digits)
+}
 
 #[must_use]
 pub const fn step_name(code: u32) -> Option<&'static [u8]> {
@@ -158,6 +183,7 @@ pub const fn thing_name(code: u32) -> Option<&'static [u8]> {
         THING_MESSAGE_ROOM => Some(b"message room of task"),
         THING_PERSON => Some(b"person"),
         THING_OWNER_SIGN_OFF => Some(b"the owners' sign-off of project"),
+        THING_GOAL_ACCEPTANCE => Some(b"its goal's acceptance at"),
         _ => None,
     }
 }

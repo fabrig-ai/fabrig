@@ -51,6 +51,7 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
             step: step_number,
             read,
             decision: tasks::ProcedureDecision {
+                card: None,
                 batch: Box::new([child]),
                 ..tasks::ProcedureDecision::new(StepEnd::Wait)
             },

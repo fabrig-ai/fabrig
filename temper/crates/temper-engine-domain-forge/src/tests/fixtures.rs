@@ -190,6 +190,8 @@ pub fn opening_row() -> ChangeRow {
         branch: Box::from(b"temper/51".as_slice()),
         base: Box::from(b"main".as_slice()),
         title: Box::from(b"Small fix".as_slice()),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         priority: 1,
         ci: None,
@@ -432,8 +434,15 @@ pub fn settle_home_reads(d: &mut Domain, clock: &Env<Limits>, tip: skein_forge::
         let mut answered = answer_at(d, clock, call, result);
         if matches!(op, Op::Read(Read::File { .. })) {
             if home_read {
-                assert!(matches!(answered.pop(), Some(Request::SaveTemperRevision { row, .. })
-                    if row.home == repository && !row.method && row.refused.is_none()));
+                let Some(Request::SaveTemperRevision { row, ways_moved, .. }) = answered.pop() else {
+                    panic!("expected a home revision save: {answered:?}");
+                };
+                assert_eq!(row.home, repository);
+                assert!(!row.method && row.refused.is_none());
+                if ways_moved {
+                    assert!(matches!(answered.pop(), Some(Request::Marked { tasks })
+                        if tasks.as_ref() == [APPROVALS_SUBJECT]));
+                }
             } else {
                 assert!(matches!(answered.pop(), Some(Request::Save { record: Stored::RepositoryRevision(row), .. })
                     if row.repository == repository && row.number > 0 && row.ci().is_none() && row.refused.is_none()));

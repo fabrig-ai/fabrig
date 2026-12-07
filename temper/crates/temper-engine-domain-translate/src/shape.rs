@@ -362,6 +362,7 @@ fn call_mode(tool: &Tool) -> (bool, bool) {
             crate::FindingCall::List { .. } | crate::FindingCall::Show { .. } => (false, true),
             crate::FindingCall::File { .. }
             | crate::FindingCall::Hand { .. }
+            | crate::FindingCall::Return { .. }
             | crate::FindingCall::Triage { .. }
             | crate::FindingCall::Defer { .. } => (false, false),
         },
@@ -444,6 +445,7 @@ mod proposal_tests {
             task: 1,
             revision: 0,
             amendment: tasks::Amendment {
+                wake_mark: None,
                 cadence: None,
                 name: None,
                 tracked: None,

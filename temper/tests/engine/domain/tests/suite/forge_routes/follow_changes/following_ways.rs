@@ -8,7 +8,6 @@ start = 'port'
 [tasks.port]
 executor = 'change'
 producer = 'write'
-questions = 'none'
 [tasks.write]
 executor = { agent = 'port', model = 'scripted' }
 contract = 'change'
@@ -115,7 +114,7 @@ fn a_follow_roots_each_stock_change_in_the_named_or_default_way() {
             tasks::Parameter::Bytes { name: 18, value: commits },
         ] if *resource == forge_top::tag(1, 4) && branch.as_ref() == b"main" && commits.as_ref() == [b"1:".as_slice(), &forge_top::commit_text(&after)].concat()));
         let tasks::Parameter::Bytes { value: text, .. } = &parameters[2] else { unreachable!() };
-        assert_eq!(method::read_change(text).unwrap().questions, method::Questions::None);
+        assert_eq!(method::read_change(text).unwrap().questions, method::Questions::Up);
         assert_eq!(questions::row(&world, change).questions.route, Route::Up);
         let after = forge_top::commit_text(&after);
         let title = [b"Follow org/vsr ".as_slice(), &after[..12], b": Port the handoff\n"].concat();

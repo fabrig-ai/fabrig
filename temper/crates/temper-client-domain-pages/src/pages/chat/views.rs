@@ -223,7 +223,7 @@ fn gather(text: &[u8], wanted: &mut Map<Box<[u8]>, ()>) {
             Part::View(address) if wanted.len() < wanted.capacity() => {
                 wanted.insert(Box::from(*address), ()).expect("room for view");
             }
-            Part::View(_) | Part::Text(_) => {}
+            Part::View(_) | Part::Text(_) | Part::Chat(_) => {}
         }
     }
 }

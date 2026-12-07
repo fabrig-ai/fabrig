@@ -2,10 +2,10 @@
 //! The collector retains complete values; subtree spelling preserves numbers
 //! and decoded strings without guessing spans in escaped source text.
 
-use super::{Call, CallId, PROMPT_TOOL, PROTOCOL_VERSIONS, Refused, Tool, Up};
+use super::{CallId, PROMPT_TOOL, Refused, Tool, Up};
 use alloc::boxed::Box;
 use skein_json::{Document, Kind, collector, tokenizer, writer::Encoder};
-use skein_lib::{List, Queue};
+use skein_lib::List;
 
 fn limits(bound: u32) -> collector::Limits {
     collector::Limits {
@@ -116,34 +116,6 @@ pub(crate) fn quote(bytes: &[u8], bound: u32) -> Option<Box<[u8]>> {
     Some(write.finish())
 }
 
-pub(crate) fn reply(id: &[u8], result: &[u8]) -> Box<[u8]> {
-    skein_lib::bytes::concat(&[b"{\"jsonrpc\":\"2.0\",\"id\":", id, b",\"result\":", result, b"}\n"])
-}
-
-pub(crate) fn error(id: &[u8], code: &[u8], message: &[u8]) -> Box<[u8]> {
-    skein_lib::bytes::concat(&[
-        b"{\"jsonrpc\":\"2.0\",\"id\":",
-        id,
-        b",\"error\":{\"code\":",
-        code,
-        b",\"message\":\"",
-        message,
-        b"\"}}\n",
-    ])
-}
-
-pub(crate) fn result(text: &[u8], error: bool, bound: u32) -> Option<Box<[u8]>> {
-    let quoted = quote(text, bound)?;
-    let flag: &[u8] = if error { b"true" } else { b"false" };
-    Some(skein_lib::bytes::concat(&[
-        b"{\"content\":[{\"type\":\"text\",\"text\":",
-        &quoted,
-        b"}],\"isError\":",
-        flag,
-        b"}",
-    ]))
-}
-
 pub(crate) fn field_in(document: &Document, object: Option<u32>, name: &[u8]) -> Option<u32> {
     field(document, object?, name)
 }
@@ -229,179 +201,97 @@ pub(crate) fn sub_agent_schema(schema: &[u8]) -> Box<[u8]> {
     ])
 }
 
-pub(crate) fn tool_list(tools: &[Tool], bound: u32, schema_bytes: u32) -> Result<Box<[u8]>, Refused> {
-    let mut bytes = List::with_capacity(bound);
-    for byte in b"{\"tools\":[" {
-        match bytes.push(*byte) {
-            Ok(()) => {}
-            Err(_) => return Err(Refused::TooLarge),
+pub(super) fn tools(tools: Box<[Tool]>, bound: u32) -> Result<Box<[skein_mcp::Tool]>, Refused> {
+    let count = u32::try_from(tools.len()).ok().ok_or(Refused::TooLarge)?;
+    let capacity = count.checked_add(1).ok_or(Refused::TooLarge)?;
+    let mut listed = List::with_capacity(capacity);
+    for mut tool in tools {
+        if tool.input_schema.len() > skein_lib::usize_of(bound)
+            || !skein_lib::bytes::is_utf8(&tool.name)
+            || !skein_lib::bytes::is_utf8(&tool.description)
+        {
+            return Err(Refused::TooLarge);
         }
+        let Some(schema) = collect(&tool.input_schema) else {
+            return Err(Refused::Schema { tool: tool.name });
+        };
+        match object_type(&schema) {
+            Some(typed) if tool.name.as_ref() != PROMPT_TOOL => {
+                if !typed {
+                    tool.input_schema = object_schema(&schema, bound).ok_or(Refused::TooLarge)?;
+                }
+            }
+            Some(_) | None => return Err(Refused::Schema { tool: tool.name }),
+        }
+        listed.push(listed_tool(tool)).expect("one slot per tool");
     }
+    listed.push(listed_tool(Tool {
+        name: Box::from(PROMPT_TOOL),
+        description: Box::from(b"Ask smith before a built-in tool".as_slice()),
+        input_schema: Box::from(br#"{"type":"object","properties":{"tool_name":{"type":"string"},"input":{"type":"object"},"tool_use_id":{"type":"string"}},"required":["tool_name","input"]}"#.as_slice()),
+    })).expect("one slot for the prompt tool");
+    Ok(listed.into_boxed())
+}
+
+fn listed_tool(tool: Tool) -> skein_mcp::Tool {
+    skein_mcp::Tool {
+        name: tool.name,
+        description: tool.description,
+        input_schema: tool.input_schema,
+        read_only: None,
+        destructive: None,
+        idempotent: None,
+        open_world: None,
+    }
+}
+
+// Given::Tools records this spelling, including the bytes of a schema that
+// came with an object type. Wire lists are rendered separately by skein-mcp.
+pub(super) fn tool_list(tools: &[skein_mcp::Tool], bound: u32) -> Result<Box<[u8]>, Refused> {
+    let mut bytes = List::with_capacity(bound);
+    put(&mut bytes, b"{\"tools\":[")?;
+    let mut separator: &[u8] = b"";
     for tool in tools {
         let name = quote(&tool.name, bound).ok_or(Refused::TooLarge)?;
         let description = quote(&tool.description, bound).ok_or(Refused::TooLarge)?;
-        if tool.input_schema.len() > usize::try_from(schema_bytes.min(bound)).expect("u32 schema bound") {
-            return Err(Refused::TooLarge);
-        }
-        let schema = collect(&tool.input_schema).ok_or(Refused::Schema { tool: tool.name.clone() })?;
-        let typed = object_type(&schema).ok_or(Refused::Schema { tool: tool.name.clone() })?;
-        if tool.name.as_ref() == PROMPT_TOOL {
-            return Err(Refused::Schema { tool: tool.name.clone() });
-        }
-        let normalized;
-        let input_schema = if typed {
-            tool.input_schema.as_ref()
-        } else {
-            normalized = object_schema(&schema, schema_bytes.min(bound)).ok_or(Refused::TooLarge)?;
-            &normalized
-        };
-        let record = skein_lib::bytes::concat(&[
+        for part in [
+            separator,
             b"{\"name\":",
             &name,
             b",\"description\":",
             &description,
             b",\"inputSchema\":",
-            input_schema,
-            b"},",
-        ]);
-        for byte in &record {
-            match bytes.push(*byte) {
-                Ok(()) => {}
-                Err(_) => return Err(Refused::TooLarge),
-            }
+            &tool.input_schema,
+            b"}",
+        ] {
+            put(&mut bytes, part)?;
         }
+        separator = b",";
     }
-    let prompt = b"{\"name\":\"permission_prompt\",\"description\":\"Ask smith before a built-in tool\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"tool_name\":{\"type\":\"string\"},\"input\":{\"type\":\"object\"},\"tool_use_id\":{\"type\":\"string\"}},\"required\":[\"tool_name\",\"input\"]}}]}";
-    for byte in prompt {
+    put(&mut bytes, b"]}")?;
+    Ok(bytes.into_boxed())
+}
+
+fn put(bytes: &mut List<u8>, part: &[u8]) -> Result<(), Refused> {
+    for byte in part {
         match bytes.push(*byte) {
             Ok(()) => {}
             Err(_) => return Err(Refused::TooLarge),
         }
     }
-    let result = bytes.into_boxed();
-    // Every legal ID (including a 64-byte one) must fit at startup.
-    if reply(&[b'0'; 64], &result).len() > usize::try_from(bound).expect("u32 answer bound") {
-        return Err(Refused::TooLarge);
-    }
-    Ok(result)
+    Ok(())
 }
 
-impl super::Server {
-    pub(crate) fn message(&mut self, line: &[u8], above: &mut Queue<Up>) {
-        let Some(document) = collect(line) else {
-            self.output.push(error(b"null", b"-32700", b"parse error"));
-            return;
-        };
-        if document.token(0).expect("collected value").kind != Kind::ObjectStart {
-            self.output.push(error(b"null", b"-32600", b"invalid request"));
-            return;
-        }
-        let Some(method_index) = field(&document, 0, b"method") else {
-            return;
-        };
-        let Some(id_index) = field(&document, 0, b"id") else {
-            return;
-        };
-        let Some(id) = raw(&document, id_index, 64) else {
-            self.output.push(error(b"null", b"-32600", b"invalid request"));
-            return;
-        };
-        if text_in(&document, field(&document, 0, b"jsonrpc")) != Some(b"2.0".as_slice()) {
-            self.output.push(error(&id, b"-32600", b"invalid request"));
-            return;
-        }
-        let method = text(&document, method_index);
-        let params = field(&document, 0, b"params");
-        match method {
-            Some(b"initialize") => {
-                let offered = text_in(&document, field_in(&document, params, b"protocolVersion"));
-                let mut version = PROTOCOL_VERSIONS.first().expect("MCP versions").as_bytes();
-                for known in PROTOCOL_VERSIONS {
-                    if offered == Some(known.as_bytes()) {
-                        version = known.as_bytes();
-                    }
-                }
-                #[expect(clippy::disallowed_macros, reason = "MCP serverInfo reports the package version required by the protocol")]
-                let result = skein_lib::bytes::concat(&[b"{\"protocolVersion\":\"", version,
-                    b"\",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"smith\",\"version\":\"",
-                    env!("CARGO_PKG_VERSION").as_bytes(), b"\"}}"]);
-                self.output.push(reply(&id, &result));
-            }
-            Some(b"ping") => self.output.push(reply(&id, b"{}")),
-            Some(b"tools/list") => self.output.push(reply(&id, &self.tool_list)),
-            Some(b"tools/call") => self.call(&document, params, id, above),
-            Some(_) => self.output.push(error(&id, b"-32601", b"unknown method")),
-            None => self.output.push(error(&id, b"-32600", b"invalid request")),
-        }
+pub(super) fn prompt(call: CallId, arguments: &[u8], bound: u32) -> Option<Up> {
+    let document = collect(arguments)?;
+    let tool_name = text_in(&document, field(&document, 0, b"tool_name"))?;
+    let input = field(&document, 0, b"input")?;
+    if document.token(input)?.kind != Kind::ObjectStart {
+        return None;
     }
-
-    fn call(&mut self, document: &Document, params: Option<u32>, id: Box<[u8]>, above: &mut Queue<Up>) {
-        let name = text_in(document, field_in(document, params, b"name"));
-        let arguments = field_in(document, params, b"arguments");
-        let input = match arguments {
-            Some(index) => raw(document, index, self.limits.message_bytes),
-            None => Some(Box::from(b"{}".as_slice())),
-        };
-        let event = match name {
-            Some(PROMPT_TOOL) => {
-                let tool_name = text_in(document, field_in(document, arguments, b"tool_name"));
-                let input_index = field_in(document, arguments, b"input");
-                let tool_use_id = text_in(document, field_in(document, arguments, b"tool_use_id"));
-                match tool_name {
-                    Some(tool_name) => match input_index {
-                        Some(index) if document.token(index).expect("field token").kind == Kind::ObjectStart => {
-                            let input = raw(document, index, self.limits.message_bytes).expect("bounded subtree");
-                            Some(Up::Prompt {
-                                call: CallId(0),
-                                tool_name: Box::from(tool_name),
-                                input,
-                                tool_use_id: match tool_use_id {
-                                    Some(id) => Some(Box::from(id)),
-                                    None => None,
-                                },
-                            })
-                        }
-                        Some(_) | None => None,
-                    },
-                    None => None,
-                }
-            }
-            Some(name) => {
-                let mut known = false;
-                for tool in &self.tools {
-                    if tool.name.as_ref() == name {
-                        known = true;
-                    }
-                }
-                match input {
-                    Some(input) if known => Some(Up::Call { call: CallId(0), tool: Box::from(name), input }),
-                    Some(_) | None => None,
-                }
-            }
-            None => None,
-        };
-        match event {
-            Some(mut event) => {
-                let Some(next) = self.sequence.checked_add(1) else {
-                    self.output.push(error(&id, b"-32603", b"call identifiers exhausted"));
-                    return;
-                };
-                self.sequence = next;
-                let call = CallId(next);
-                match &mut event {
-                    Up::Call { call: target, .. } | Up::Prompt { call: target, .. } => *target = call,
-                    Up::Listening { .. } | Up::Connected | Up::Ended(_) => unreachable!("call event"),
-                }
-                for index in 0..self.calls.len() {
-                    if self.calls.get(index).expect("call slot").is_none() {
-                        *self.calls.get_mut(index).expect("free call slot") = Some(Call { call, id });
-                        above.push(event);
-                        return;
-                    }
-                }
-                unreachable!("reading pauses at the call bound");
-            }
-            None => self.output.push(error(&id, b"-32602", b"invalid tool parameters")),
-        }
-    }
+    let tool_use_id = match text_in(&document, field(&document, 0, b"tool_use_id")) {
+        Some(id) => Some(Box::from(id)),
+        None => None,
+    };
+    Some(Up::Prompt { call, tool_name: Box::from(tool_name), input: raw(&document, input, bound)?, tool_use_id })
 }

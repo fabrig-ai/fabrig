@@ -65,7 +65,7 @@ what they write, and how they end. temper runs them as jobs on a worker
   no token, no variable of the worker's.
 - **Its time** is the project's `prepare_timeout`, or for `pre-merge`, `merge` and
   `close` the hook's time, its `config.toml`'s or ten minutes, cut at
-  the project's `hook_timeout_max_seconds`, which is the job's deadline
+  the hooks' ceiling, the deployment's `forge.hook_timeout_max_ms`, which is the job's deadline
   (`hooks.md`, 2.3), after which it and its children are killed and the
   job fails as the command's failure, but for `pre-merge`, which then
   gives nothing (4.3).

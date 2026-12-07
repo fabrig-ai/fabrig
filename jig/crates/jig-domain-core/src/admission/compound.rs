@@ -256,6 +256,7 @@ fn check(
             Ok(tasks::Operation::Message(tasks::Message {
                 task,
                 word: tasks::Word {
+                    forced: false,
                     number: 0,
                     from: tasks::Party::Person(route.person),
                     kind: MessageKind::Words,

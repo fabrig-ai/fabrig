@@ -89,6 +89,8 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `forge.repositories` | count | 6 | next start | Bounds repositories retained by the forge connector, shared by every retained forge. |
 | `forge.tasks` | count | 128 | at once | Bounds tasks participating in the forge connector. |
 | `forge.holds` | count | 160 | at once | Bounds held task resources in the forge connector. |
+| `forge.hook_timeout_max_ms` | milliseconds | 3,600,000 | live | Bounds hook time and hook job deadlines across projects, from 1000 to 86400000 milliseconds. |
+| `forge.live_copies_per_person` | count | 16 | live | Bounds live copies one person may hold in a project, from 1 to 1024. |
 | `forge.subscriptions` | count | 128 | next start | Bounds subscriptions to forge topics. |
 | `forge.entries` | count | 8 | at once | Bounds durable outbox entries in the forge connector. |
 | `forge.named_calls` | count | 128 | next start | Bounds retained named calls and their connector payloads, independently of outbox entries. |

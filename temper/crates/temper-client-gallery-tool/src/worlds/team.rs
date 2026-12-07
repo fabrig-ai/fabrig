@@ -392,7 +392,7 @@ fn approvals(alone: bool) -> w::Approvals {
         })
         .expect("one review");
     }
-    w::Approvals { rows, more: 0, follows: List::with_capacity(0) }
+    w::Approvals { rows, more: 0, follows: List::with_capacity(0), stock: List::with_capacity(0) }
 }
 
 const NOW: &[u8] = b"- Finding 91, from the fuzz tier at 01:50: a commit is lost when a witness rejoins during a view change. Reproduced with seed 4417 in a deterministic test, tests/sim/rejoin.c.\n- The fix is the protocol core's: count a rejoining witness only once it holds the log suffix. Asked you; I start the change at your answer.\n- Triaged three findings this week: two to you, one kept, a flaky replica timeout, repaired and landed.\n- Next: the fuzz tier's next run, then my weekly report on Monday.";

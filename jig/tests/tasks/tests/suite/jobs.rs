@@ -51,7 +51,11 @@ fn procedure() -> World {
 fn with_job() -> World {
     let mut world = procedure();
     assert_eq!(
-        step(&mut world, 1, ProcedureDecision { batch: Box::new([job(&[])]), ..ProcedureDecision::new(StepEnd::Wait) }),
+        step(
+            &mut world,
+            1,
+            ProcedureDecision { card: None, batch: Box::new([job(&[])]), ..ProcedureDecision::new(StepEnd::Wait) }
+        ),
         Reply::Made(vec![JOB])
     );
     world
@@ -77,6 +81,7 @@ fn a_procedures_job_is_due_once_its_dependency_is_done_and_ends_with_its_result(
             &mut world,
             1,
             ProcedureDecision {
+                card: None,
                 batch: Box::new([dependency, job(&[DEPENDENCY])]),
                 ..ProcedureDecision::new(StepEnd::Wait)
             }
@@ -194,6 +199,7 @@ fn a_failing_job_is_retried_within_its_tries_then_held_and_its_procedure_hears_i
 
 fn amendment() -> tasks::Amendment {
     tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -221,9 +227,11 @@ fn a_jobs_unread_messages_and_unsupported_amendments_are_refused() {
         (MessageKind::Answer { question: 1 }, Refusal::Executor),
     ] {
         let decision = ProcedureDecision {
+            card: None,
             messages: Box::new([tasks::ProcedureMessage::ordinary(tasks::Message {
                 task: JOB,
                 word: Word {
+                    forced: false,
                     number: 10,
                     from: Party::Task(PROCEDURE),
                     kind,
@@ -249,6 +257,7 @@ fn a_jobs_unread_messages_and_unsupported_amendments_are_refused() {
                 &mut world,
                 2,
                 ProcedureDecision {
+                    card: None,
                     amendments: Box::new([tasks::Amend {
                         funder: None,
                         task: JOB,
@@ -271,6 +280,7 @@ fn a_jobs_unread_messages_and_unsupported_amendments_are_refused() {
         operation: tasks::Message {
             task: JOB,
             word: Word {
+                forced: false,
                 number: 10,
                 from: Party::Person(99),
                 kind: MessageKind::Words,
@@ -298,6 +308,7 @@ fn a_cancel_ends_a_running_job_at_once_even_with_a_grace() {
             &mut world,
             2,
             ProcedureDecision {
+                card: None,
                 cancels: Box::new([tasks::Cancel {
                     task: JOB,
                     reason: b"stop".as_slice().into(),
@@ -326,6 +337,7 @@ fn a_cancel_ends_a_running_job_at_once_even_with_a_grace() {
             &mut world,
             1,
             ProcedureDecision {
+                card: None,
                 batch: Box::new([dependency, job(&[DEPENDENCY])]),
                 ..ProcedureDecision::new(StepEnd::Wait)
             }

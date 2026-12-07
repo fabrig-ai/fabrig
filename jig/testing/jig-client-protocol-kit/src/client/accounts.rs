@@ -144,6 +144,7 @@ impl Story {
                 reply: Some(skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3))),
                 creator: tasks::Party::Deployment { project: row.project },
                 batch: Box::new([tasks::New {
+                    wake_mark: false,
                     recipe: None,
                     recipes: None,
                     symbols: Box::new([]),

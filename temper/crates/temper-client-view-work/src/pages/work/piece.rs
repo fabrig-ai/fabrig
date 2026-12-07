@@ -15,7 +15,7 @@ use skein_lib::{
 };
 use skein_ui::{Builder, Key, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
-    Address, Domain,
+    Address, Domain, address,
     pages::{
         Act, composer,
         goal::first_line,
@@ -37,7 +37,7 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
         if let Some(task) = piece.document() {
             let me = root.pages().me(root.client());
             let offers = piece.offers(me);
-            let mut view = View { words, bindings, times };
+            let mut view = View { words, bindings, times, me };
             view.head(b, piece, task, me, offers);
             for need in piece.needs() {
                 view.need(b, root, need);
@@ -73,6 +73,20 @@ struct View<'a> {
     words: &'a Words,
     bindings: &'a mut Bindings,
     times: &'a mut Times,
+    me: Option<&'a c::Me>,
+}
+
+fn link_address(target: Address, me: Option<&c::Me>) -> Address {
+    if let Address::Tasks { project, task: Some(task), .. } = target
+        && !named_project(me, project)
+    {
+        return Address::Work { task };
+    }
+    target
+}
+
+fn named_project(me: Option<&c::Me>, project: u32) -> bool {
+    if let Some(me) = me { address::project_name(me, project).is_some() } else { false }
 }
 
 impl View<'_> {
@@ -298,7 +312,8 @@ impl View<'_> {
         b.open(Role::Slot);
         b.style(look::FLIGHT_NAME);
         let title = part.line.chip.title.bytes();
-        flight::name_link(b, self.words, self.bindings, first_line(title), part.address(), Some(title));
+        let address = link_address(part.address(), self.me);
+        flight::name_link(b, self.words, self.bindings, first_line(title), address, Some(title));
         if let Some(owed) = flight::reds(self.words, part.reds_owed.unwrap_or_default()) {
             flight::reds_cell(b, &owed, None);
         }

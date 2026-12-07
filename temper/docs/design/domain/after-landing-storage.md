@@ -94,7 +94,12 @@ This document holds after-landing effects, reads and durable records, split from
   pull request, and the index of the next write, erased by the task's
   last post or its close; the judged run's many names (`after-landing-runs.md`, section 3), set
   at its whole part's read and taken by the next run's start, so that
-  its posting, done before that start, reads them there;
+  its posting, done before that start, reads them there; the judged
+  run's whole part's run, its number alone, never its enumeration, set
+  as that part concludes and taken by the next run's start, so that the
+  verdict, after reruns, probes or a restart, reads that part's
+  enumeration for the claimed findings waiting on the tier
+  (`after-landing-runs.md`, section 3, *Its enumeration*; 2026-12-06);
   for a tier following goal branches, each goal branch it follows,
   with its goal, its last run's tip, failures and start, and the branch
   its run in flight is for, within the forge's `holds`;

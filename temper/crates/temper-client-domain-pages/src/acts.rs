@@ -178,6 +178,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::ShowProcess { .. }
         | Act::AskLine { .. }
         | Act::AskWith { .. }
+        | Act::ChatWith { .. }
         | Act::ChatWords { .. }
         | Act::AskQuestion(_)
         | Act::StartChat

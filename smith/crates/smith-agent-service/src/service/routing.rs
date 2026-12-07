@@ -66,6 +66,7 @@ pub(super) fn route_io_event(service: &mut Stages, frame: Option<&mut Frame>, ev
         | io::Event::Output { .. }
         | io::Event::Spawned { .. }
         | io::Event::Exited { .. }
+        | io::Event::ChildUsage { .. }
         | io::Event::Usage { .. }
         | io::Event::Resized
         | io::Event::Window { .. }
@@ -98,6 +99,7 @@ pub(super) fn route_io_event(service: &mut Stages, frame: Option<&mut Frame>, ev
         | io::Event::Output { .. }
         | io::Event::Spawned { .. }
         | io::Event::Exited { .. }
+        | io::Event::ChildUsage { .. }
         | io::Event::Usage { .. }
         | io::Event::Failed { .. }
         | io::Event::Closed { .. }) => route_owned_io(service, event),
@@ -211,6 +213,7 @@ pub(super) fn abort_channel(service: &mut Stages) {
             | io::Request::Connect { .. }
             | io::Request::Spawn { .. }
             | io::Request::SpawnAlone { .. }
+            | io::Request::SpawnMeasured { .. }
             | io::Request::Signal { .. }
             | io::Request::Window { .. }
             | io::Request::Usage { .. } => false,
@@ -267,6 +270,7 @@ fn framed_event(service: &mut Stages, frame: &mut Frame, event: io::Event) -> Op
         | io::Event::Output { .. }
         | io::Event::Spawned { .. }
         | io::Event::Exited { .. }
+        | io::Event::ChildUsage { .. }
         | io::Event::Usage { .. }
         | io::Event::Resized
         | io::Event::Window { .. }

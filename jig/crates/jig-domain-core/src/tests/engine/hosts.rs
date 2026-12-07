@@ -1492,6 +1492,7 @@ fn a_relay_names_the_live_revision_and_marks_a_superseded_attempt_unowned() {
 
 fn word(number: u64) -> tasks::Word {
     tasks::Word {
+        forced: false,
         number,
         from: tasks::Party::Person(1),
         kind: tasks::MessageKind::Words,

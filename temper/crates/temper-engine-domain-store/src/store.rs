@@ -256,6 +256,7 @@ pub enum PartsAnswer {
     Restarted,
     NotOffered,
     Approvals { why: Box<[u8]> },
+    Retired { why: Box<[u8]> },
 }
 
 /// A document call's answer joined at its host flight (temper/docs/design/domain/agent/ask-temper.md, 3).
@@ -1109,7 +1110,9 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
         CallAnswer::Parts(parts) => {
             let bytes = u64::try_from(size_of_val(parts.as_ref())).ok()?;
             match parts.as_ref() {
-                PartsAnswer::Approvals { why } => bytes.checked_add(skein_lib::len_u64(why.len())),
+                PartsAnswer::Approvals { why } | PartsAnswer::Retired { why } => {
+                    bytes.checked_add(skein_lib::len_u64(why.len()))
+                }
                 PartsAnswer::Holding { .. }
                 | PartsAnswer::Held { .. }
                 | PartsAnswer::PastBound { .. }

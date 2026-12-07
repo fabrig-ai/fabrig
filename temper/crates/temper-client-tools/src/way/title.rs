@@ -1,5 +1,5 @@
 //! A long work title warns beside a successful answer (temper/docs/design/client/ctl/ways.md, 1).
-use crate::jig::render::Text;
+use crate::{jig::render::Text, root::call_style::help_for};
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits};
 
@@ -17,15 +17,16 @@ fn first_line_characters(text: &[u8]) -> u64 {
     count
 }
 
-pub(super) fn warn(text: &[u8], json: bool, stderr: &mut Box<[u8]>) {
+pub(super) fn warn(text: &[u8], json: bool, stderr: &mut Box<[u8]>, parts: &dyn crate::jig::render::Parts) {
     let count = first_line_characters(text);
     if count <= 60 {
         return;
     }
     let mut measure = Text::measure();
-    words(count, &mut measure);
+    let help = help_for(parts, super::args::START.name);
+    words(count, &help, &mut measure);
     let mut out = Text::writing_exact(measure);
-    words(count, &mut out);
+    words(count, &help, &mut out);
     let words = out.finish();
     let notice = if json {
         // One fixed sentence with a u64 count in one string in one object.
@@ -46,10 +47,11 @@ pub(super) fn warn(text: &[u8], json: bool, stderr: &mut Box<[u8]>) {
     *stderr = out.finish();
 }
 
-fn words(count: u64, out: &mut Text) {
+fn words(count: u64, help: &[u8], out: &mut Text) {
     out.put(b"TEXT's first line, the title the pages show, is ");
     out.number(count);
-    out.put(b" characters, past 60; temper ctl help work start");
+    out.put(b" characters, past 60; ");
+    out.put(help);
 }
 
 fn warning(words: &[u8], out: &mut Encoder) {

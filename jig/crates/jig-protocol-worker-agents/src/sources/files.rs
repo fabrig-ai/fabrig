@@ -183,6 +183,7 @@ fn cancel_target(kind: &mut kernel::Op, prefix: u64, tagging: bool) {
         | kernel::Op::List { .. }
         | kernel::Op::Spawn { .. }
         | kernel::Op::Wait { .. }
+        | kernel::Op::ReapWithUsage { .. }
         | kernel::Op::Signal { .. }
         | kernel::Op::Usage
         | kernel::Op::Window { .. }

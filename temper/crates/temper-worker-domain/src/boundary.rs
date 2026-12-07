@@ -81,6 +81,11 @@ pub enum ReportedFact {
     expect(clippy::large_enum_variant, reason = "checkout terminals move their fixed-capacity diagnostics inline")
 )]
 pub enum Event {
+    /// An answer from the trial hook reader, process runner or result encoder.
+    Trial {
+        owner: Token,
+        event: crate::trial::Event,
+    },
     /// Terminal for `EncodeFinish`.
     FinishEncoded {
         owner: Token,
@@ -352,6 +357,11 @@ pub enum Request {
         answer: host::RunAnswer,
         work: wire::Work,
         preparation: Option<wire::Preparation>,
+    },
+    /// An operation for the trial job’s hook or result.
+    Trial {
+        owner: Token,
+        op: crate::trial::Request,
     },
     /// Encode the typed finish answer before giving jig its retained result.
     EncodeFinish {

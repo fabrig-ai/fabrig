@@ -426,7 +426,8 @@ terminal draw the same path.
   address. The client splits the text at such blocks before reading the
   rest as Markdown (skein's `ui/markdown.md`), so that a `view` block
   is never shown as code; one indented, inside another block or with more
-  than one line stays code.
+  than one line stays code. A `chat` block, split the same way, is Ask
+  temper's hand-off (`../ask-temper.md`, 1, *The hand-off*).
 - **The addresses** of this milestone: `way NAME`, a way the chat's
   project offers, as it runs now, and `way NAME tN`, the way NAME as
   chat N's copy holds it, judged as the check before landing would

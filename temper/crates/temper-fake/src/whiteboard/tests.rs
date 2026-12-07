@@ -124,27 +124,22 @@ fn whiteboard_arrives_with_work_chats_and_a_brief() {
             "Reconnect with backoff",
         ]
     );
-    assert_eq!(seed.chats.len(), 4);
-    for (chat, (request, work)) in seed.chats.iter().zip([
-        ("Why does a big board load slowly?", None),
-        ("Bump dependencies", Some("dependencies")),
-        ("Plan offline mode", Some("offline")),
-        ("Add Japanese translations", Some("japanese")),
-    ]) {
+    let expected = [
+        ("Bump dependencies", "dependencies"),
+        ("Plan offline mode", "offline"),
+        ("Add Japanese translations", "japanese"),
+    ];
+    assert_eq!(seed.chats.len(), expected.len());
+    for (chat, (request, work)) in seed.chats.iter().zip(expected) {
         assert_eq!(utf8(&chat.words), request);
         assert!(chat.conversation.is_empty());
-        if let Some(name) = work {
-            let row = piece(seed, name);
-            let offer = chat.offer.as_ref().expect("copy chat offers its work");
-            assert_eq!(chat.kind, ChatKind::Copy);
-            assert!(offer.accepted);
-            assert_eq!(offer.title, row.title);
-            assert_eq!(offer.way, row.way);
-            assert_eq!(row.requester, Requester::Chat(chat.name.clone()));
-        } else {
-            assert_eq!(chat.kind, ChatKind::AskTemper);
-            assert!(chat.offer.is_none());
-        }
+        assert_eq!(chat.kind, ChatKind::Copy);
+        let row = piece(seed, work);
+        let offer = chat.offer.as_ref().expect("copy chat offers its work");
+        assert!(offer.accepted);
+        assert_eq!(offer.title, row.title);
+        assert_eq!(offer.way, row.way);
+        assert_eq!(row.requester, Requester::Chat(chat.name.clone()));
     }
     let role = seed.triager.as_ref().expect("standing Triager");
     assert_eq!(utf8(&role.name), "triager");
@@ -248,9 +243,9 @@ fn mutations(cases: &[(&str, Value, &str)]) {
 #[test]
 fn whiteboard_rejects_unbound_names_and_dependencies() {
     mutations(&[
-        ("/chats/1/offer", json!("missing"), "chats[1].offer:"),
+        ("/chats/0/offer", json!("missing"), "chats[0].offer:"),
         ("/work/0/name", json!("svg/change"), "work[0].name:"),
-        ("/chats/1/name", json!("svg"), "chats[1].name:"),
+        ("/chats/0/name", json!("svg"), "chats[0].name:"),
         ("/work/2/after/0", json!("missing"), "work[2].after:"),
         ("/work/15/after/0", json!("resolve"), "work[15].after:"),
     ]);
@@ -687,8 +682,6 @@ fn whiteboard_stock_openings_select_their_own_way() {
         assert_eq!(one(&step(&doc, &brief, &[read], false), b"write")["path"], edited);
         assert_eq!(one(&step(&doc, &brief, &["file created"], false), b"deliver")["fields"]["way"], "land");
     }
-    let ask = chat_brief("Why does a big board load slowly?");
-    assert!(text(&reply(&doc, &ask, vec![], false)).contains("compacted snapshot"));
     let status = "Since the last brief: 0 hours; 7 pieces of work landed into main.\nLandings, newest first:\n";
     for (facts, expected) in [
         ("Open findings: none\n", source.arrival.brief.as_ref().expect("brief").points.as_ref()),
@@ -714,15 +707,38 @@ fn whiteboard_stock_openings_select_their_own_way() {
 }
 
 #[test]
-fn whiteboard_chats_use_the_plain_task_cue_on_follow_up() {
+fn whiteboard_ask_temper_answers_its_suggested_questions() {
     let doc = document(&load().expect("Whiteboard"));
-    let opening = "Why does a big board load slowly?";
-    let brief = chat_brief(opening);
-    let first = reply(&doc, &brief, vec![user(opening)], false);
-    let said = m::Message { role: m::Role::Assistant, parts: first.parts.clone() };
-    let second = reply(&doc, &brief, vec![user(opening), said, user("Would a snapshot help?")], false);
-    assert!(text(&second).contains("compacted snapshot"));
+    let source = super::source::read(WHITEBOARD).expect("source");
+    let system = "You are temper; you explain how work runs.";
+    let otherwise = utf8(&source.otherwise);
+    for (question, starts_with) in [
+        ("Briefly, how does temper work, from my ask to main?", "You ask in a chat."),
+        (
+            "What can I configure through you, and what is set in whiteboard's .temper/ files instead?",
+            "How whiteboard's work runs lives in its .temper/ files",
+        ),
+    ] {
+        // Requester-ended runs send the Task section as user text, not system text.
+        let opening = task_brief("", question);
+        let answer = reply(&doc, system, vec![user(&opening)], false);
+        let [m::Part::Text { text: words }] = answer.parts.as_ref() else { panic!("one text block: {answer:?}") };
+        let words = utf8(words);
+        assert!(words.starts_with(starts_with), "{question}: {words}");
+        assert_eq!(words.split("\n\n").count(), 3);
+        assert_eq!(answer.finish, m::Finish::Stop);
 
+        let said = m::Message { role: m::Role::Assistant, parts: answer.parts };
+        let follow_up = reply(&doc, system, vec![user(&opening), said, user("What is on the agenda?")], true);
+        assert_eq!(text(&follow_up), otherwise);
+    }
+    let unknown = task_brief("", "What is on the agenda?");
+    assert_eq!(text(&reply(&doc, system, vec![user(&unknown)], true)), otherwise);
+}
+
+#[test]
+fn whiteboard_copy_chat_uses_the_plain_task_cue_on_follow_up() {
+    let doc = document(&load().expect("Whiteboard"));
     let brief = chat_brief("Add Japanese translations");
     let reply = reply(
         &doc,

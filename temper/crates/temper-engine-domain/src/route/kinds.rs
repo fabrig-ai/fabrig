@@ -8,7 +8,7 @@ use skein_lib::{Env, List, Map, Queue};
 use temper_engine_domain_forge::{self as forge, settings};
 
 use crate::{Decision, Domain, Limits, Work};
-use temper_engine_domain_translate::project_settings;
+use temper_engine_domain_translate::{project_settings, project_ways};
 
 pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ask: application::Ask) {
     let mut out = Queue::uncapped();
@@ -244,13 +244,13 @@ pub(super) fn read(
         | crate::ForgeRead::Finding { .. }
         | crate::ForgeRead::View { .. }
         | crate::ForgeRead::ProgramEnvironment
+        | crate::ForgeRead::Restart
         | crate::ForgeRead::RevisionSetting { .. }
         | crate::ForgeRead::Setting { .. }
         | crate::ForgeRead::ProposalItems { .. }) => read_visible(domain, env, decision, reply, sign_in, scope, other),
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "the forge dispatch keeps each read beside its scope check")]
 fn read_visible(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -333,31 +333,11 @@ fn read_visible(
         }
         crate::ForgeRead::LimitHolds { after } => limit_holds(domain, env, decision, &frame, scope, after),
         crate::ForgeRead::ProgramEnvironment => crate::ForgeReadAnswer::ProgramEnvironment,
+        crate::ForgeRead::Restart => crate::ForgeReadAnswer::Restart(project_ways::restart(&domain.forge)),
         crate::ForgeRead::Setting { kind, scope: setting_scope, number } => {
             let setting = jig_domain_core::settings::Setting::Application { kind, scope: setting_scope, number };
             let revision = setting_revision(domain, env, decision, &frame, scope, setting);
-            crate::ForgeReadAnswer::Setting {
-                value: match domain.forge.setting(kind, setting_scope, number) {
-                    Some(value) => Some(Box::new(value.clone())),
-                    None => None,
-                },
-                revision,
-                areas_from: if kind == 14 && number == 1 {
-                    temper_engine_domain_settings::kinds::held_areas(&domain.forge, setting_scope)
-                } else {
-                    None
-                },
-                combine_from: if kind == 4 && number == 1 {
-                    temper_engine_domain_translate::project_ways::held_combine(&domain.forge, setting_scope)
-                } else {
-                    None
-                },
-                files: if (kind == 4 || kind == 5) && number == 1 {
-                    temper_engine_domain_translate::project_ways::repository_files(&domain.forge, setting_scope)
-                } else {
-                    Box::new([])
-                },
-            }
+            settings_routes::current_value(&domain.forge, kind, setting_scope, number, revision)
         }
         query @ crate::ForgeRead::RevisionSetting { .. } => {
             return revision_begin(domain, env, decision, reply, frame.party, scope, query);
@@ -447,7 +427,7 @@ fn read_allowed(
             | crate::ForgeRead::Finding { project, .. }
             | crate::ForgeRead::Ways { project }
             | crate::ForgeRead::Milestone { project, .. } => member(domain, env, decision, frame, *project),
-            crate::ForgeRead::ProgramEnvironment => {
+            crate::ForgeRead::ProgramEnvironment | crate::ForgeRead::Restart => {
                 frame.deployment_role == Some(jig_domain_core_vocabulary::people::Role::Owner)
             }
             crate::ForgeRead::LimitHolds { .. }
@@ -481,7 +461,8 @@ fn read_allowed(
                 crate::ForgeRead::LimitHolds { .. } => true,
                 crate::ForgeRead::Limits { .. }
                 | crate::ForgeRead::ProposalItems { .. }
-                | crate::ForgeRead::ProgramEnvironment => false,
+                | crate::ForgeRead::ProgramEnvironment
+                | crate::ForgeRead::Restart => false,
             };
             project != DEPLOYMENT && own_kind && member(domain, env, decision, frame, project)
         }
@@ -690,6 +671,7 @@ pub(super) fn revision_answered(
                 revision: None,
                 areas_from: None,
                 combine_from: None,
+                stock: None,
                 files: Box::new([]),
             },
         },

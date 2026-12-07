@@ -109,6 +109,7 @@ fn stock_panel() -> temper_client_protocol_wire::v1::WaysPanel {
         own_ways: false,
         written_default: None,
         classes: None,
+        stock: None,
     };
     let bytes = temper_engine_service_vocabulary::family::ways_panel(panel, &wire::CEILINGS).expect("stock on wire");
     temper_client_protocol_wire::decode_ways_panel(&bytes, &wire::CEILINGS).expect("stock on wire")

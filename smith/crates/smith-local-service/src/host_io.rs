@@ -487,6 +487,7 @@ impl HostIo {
                 | io::Event::Output { .. }
                 | io::Event::Spawned { .. }
                 | io::Event::Exited { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Failed { .. }
                 | io::Event::Closed { .. }) => match &mut self.child {
@@ -525,6 +526,7 @@ impl HostIo {
             | io::Event::Output { .. }
             | io::Event::Spawned { .. }
             | io::Event::Exited { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Resized
             | io::Event::Window { .. }
@@ -843,6 +845,7 @@ fn io_owner(event: &io::Event) -> Option<Token> {
         | io::Event::Spawned { owner, .. }
         | io::Event::Exited { owner, .. }
         | io::Event::Window { owner, .. }
+        | io::Event::ChildUsage { owner, .. }
         | io::Event::Usage { owner, .. }
         | io::Event::Failed { owner, .. }
         | io::Event::Closed { owner } => Some(*owner),

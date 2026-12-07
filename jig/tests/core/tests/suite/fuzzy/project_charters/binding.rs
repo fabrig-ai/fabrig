@@ -62,6 +62,7 @@ fn new(template: &tasks::TaskRecord, number: u64, executor: tasks::Executor) -> 
         authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     }
     tasks::New {
+        wake_mark: false,
         number,
         project: PROJECT,
         label: 0,
@@ -143,6 +144,7 @@ fn create(world: &mut World, making: Making) -> u64 {
                     step,
                     code: u32::from(code),
                     decision: contract::procedures::ProcedureStep {
+                        card: None,
                         ops: Box::new([jig_domain_contract::ops::Op::Create {
                             batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])),
                         }]),

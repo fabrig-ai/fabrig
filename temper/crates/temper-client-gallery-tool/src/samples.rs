@@ -133,7 +133,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 424;
+pub const N: usize = 425;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -202,6 +202,7 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "members-refused", world: Reference, address: Address::Members, then: Shown },
         Sample { name: "limits", world: Reference, address: Address::Limits, then: Shown },
         Sample { name: "limits-not-owner", world: Reference, address: Address::Limits, then: Shown },
+        Sample { name: "limits-restart", world: Reference, address: Address::Limits, then: Shown },
         Sample { name: "night-work", world: Reference, address: Address::Home { project: 1 }, then: Shown },
         Sample { name: "night-limits", world: Reference, address: Address::Limits, then: Shown },
         Sample { name: "how", world: FirstRun { step: 7 }, address: Address::Settings { project: 1 }, then: Shown },
@@ -1595,6 +1596,7 @@ pub fn domain(sample: &Sample) -> Domain {
             | "accounts-shared"
             | "limits"
             | "limits-not-owner"
+            | "limits-restart"
     ) {
         return crate::worlds::rail_work_world(sample.name, sample.address.clone());
     }
@@ -2783,6 +2785,7 @@ fn home_domain(name: &str) -> Domain {
                             || matches!(name, "home-ready" | "home-begin-ask-left" | "home-begin-settings-left"),
                         written_default: None,
                         classes: None,
+                        stock: None,
                     }),
                     w::Watch::Devices
                     | w::Watch::Dial

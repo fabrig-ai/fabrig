@@ -21,6 +21,35 @@ pub enum ReportCheck {
     Released,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum AcceptanceStands {
+    Unchecked,
+    Passed,
+    Held,
+    Released,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Acceptance {
+    pub stands: AcceptanceStands,
+    pub head: Option<Commit>,
+    pub set: Box<[u32]>,
+    pub left: Box<[u32]>,
+}
+
+impl Acceptance {
+    #[must_use]
+    pub fn allows(&self, head: Option<Commit>) -> bool {
+        self.stands == AcceptanceStands::Released
+            || (self.stands == AcceptanceStands::Passed && head.is_some() && self.head == head)
+    }
+
+    #[must_use]
+    pub fn unchecked() -> Self {
+        Self { stands: AcceptanceStands::Unchecked, head: None, set: Box::new([]), left: Box::new([]) }
+    }
+}
+
 #[derive(Debug)]
 pub enum ReportRead {
     Unread,
@@ -57,6 +86,7 @@ pub struct Closer {
     pub retry: Option<Step>,
     pub selections: Box<[crate::PullSelection]>,
     pub report_check: ReportCheck,
+    pub acceptance: Acceptance,
     pub goal_left: Option<Box<[u8]>>,
     pub goal_asked: Option<Box<[u8]>>,
 }
@@ -74,6 +104,7 @@ impl Closer {
             retry: None,
             selections: Box::new([]),
             report_check: ReportCheck::Unread,
+            acceptance: Acceptance::unchecked(),
             goal_left: None,
             goal_asked: None,
         }
@@ -99,9 +130,14 @@ pub enum CloseJob {
 /// The fresh landing check, including the plan names from the source listing only.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum LandingCheck {
-    Contained,
-    HeldBranch,
+    Contained {
+        head: Commit,
+    },
+    HeldBranch {
+        head: Commit,
+    },
     Prepared {
+        head: Commit,
         files: Box<[Box<[u8]>]>,
         others: u32,
     },
@@ -114,10 +150,32 @@ pub enum LandingCheck {
     },
 }
 
+impl LandingCheck {
+    /// The observed source tip, not the merge that may stand for it in containment.
+    #[must_use]
+    pub fn head(&self) -> Option<Commit> {
+        match self {
+            Self::Contained { head }
+            | Self::HeldBranch { head }
+            | Self::Prepared { head, .. }
+            | Self::OnlyPlan { head } => Some(*head),
+            Self::Repair { unchanged } => *unchanged,
+        }
+    }
+}
+
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "branch, pending work, prior landing and release are independent observations"
+)]
 pub struct Facts {
     pub report: ReportRead,
     pub goal_branch: bool,
+    /// A forge judgement on the observed tip, or on no branch. Not read by a milestone.
+    pub acceptance: Option<Acceptance>,
+    pub landing_acceptance: Option<Acceptance>,
+    pub land_made: bool,
     /// Whether the engine declares the close kind.
     pub close_job: CloseJob,
     /// The outdated close's request, when the closer can make its catch-up.
@@ -137,6 +195,7 @@ pub struct Facts {
 pub enum Decision {
     ReadReport,
     HoldReport,
+    HoldAcceptance,
     Check,
     CheckRepair { head: Commit },
     Wait,
@@ -174,8 +233,22 @@ pub fn step(closer: &Closer, facts: &Facts) -> Stepped {
     }
     let mut stepped = closing_step(closer.clone(), facts);
     match stepped.decision {
-        Decision::ReadReport | Decision::HoldReport => unreachable!("only the report gate requests a note read"),
-        Decision::Wait | Decision::Hold(_) => stepped,
+        Decision::ReadReport | Decision::HoldReport | Decision::HoldAcceptance => {
+            unreachable!("the closing steps leave the report and acceptance gates to their caller")
+        }
+        Decision::Hold(_) => {
+            displaced_acceptance(&mut stepped.closer);
+            stepped
+        }
+        Decision::Wait => {
+            if let Some(acceptance) = &facts.landing_acceptance {
+                stepped.closer.acceptance.clone_from(acceptance);
+                if acceptance.stands == AcceptanceStands::Held {
+                    stepped.decision = Decision::HoldAcceptance;
+                }
+            }
+            stepped
+        }
         // An ended landing may still need containment to judge its ending.
         Decision::Check if facts.pending => stepped,
         Decision::Check
@@ -194,15 +267,36 @@ pub fn step(closer: &Closer, facts: &Facts) -> Stepped {
                 ReportRead::Read(fields) => {
                     if fields.left.is_some() && closer.report_check != ReportCheck::Released {
                         closer.report_check = ReportCheck::Held;
+                        displaced_acceptance(&mut closer);
                         stepped = Stepped { closer, decision: Decision::HoldReport };
                     }
                     stepped.closer.goal_left.clone_from(&fields.left);
                     stepped.closer.goal_asked.clone_from(&fields.asked);
-                    stepped
+                    check_acceptance(stepped, facts)
                 }
             }
         }
     }
+}
+
+// A release of a replacement hold must not override acceptance.
+fn displaced_acceptance(closer: &mut Closer) {
+    if closer.acceptance.stands == AcceptanceStands::Held {
+        closer.acceptance.stands = AcceptanceStands::Unchecked;
+    }
+}
+
+fn check_acceptance(mut stepped: Stepped, facts: &Facts) -> Stepped {
+    if (stepped.decision == Decision::Make(Step::Land) || stepped.decision == Decision::Report && !facts.land_made)
+        && stepped.closer.acceptance.stands != AcceptanceStands::Released
+        && let Some(acceptance) = &facts.acceptance
+    {
+        stepped.closer.acceptance.clone_from(acceptance);
+        if acceptance.stands == AcceptanceStands::Held {
+            stepped.decision = Decision::HoldAcceptance;
+        }
+    }
+    stepped
 }
 
 fn closing_step(mut closer: Closer, facts: &Facts) -> Stepped {
@@ -316,9 +410,9 @@ fn close(facts: &Facts) -> Decision {
             Some(LandingCheck::Repair { unchanged: Some(found) }) if found == head => Decision::Report,
             Some(
                 LandingCheck::Repair { .. }
-                | LandingCheck::Contained
+                | LandingCheck::Contained { .. }
                 | LandingCheck::OnlyPlan { .. }
-                | LandingCheck::HeldBranch
+                | LandingCheck::HeldBranch { .. }
                 | LandingCheck::Prepared { .. },
             ) => Decision::Make(Step::Close),
         },
@@ -331,8 +425,8 @@ fn land(facts: &Facts) -> Decision {
     }
     match &facts.landing {
         None | Some(LandingCheck::Repair { .. }) => Decision::Check,
-        Some(LandingCheck::Contained | LandingCheck::OnlyPlan { .. }) => Decision::Report,
-        Some(LandingCheck::HeldBranch | LandingCheck::Prepared { .. }) => Decision::Make(Step::Land),
+        Some(LandingCheck::Contained { .. } | LandingCheck::OnlyPlan { .. }) => Decision::Report,
+        Some(LandingCheck::HeldBranch { .. } | LandingCheck::Prepared { .. }) => Decision::Make(Step::Land),
     }
 }
 
@@ -364,7 +458,11 @@ fn retry_step(closer: &mut Closer, facts: &Facts, kind: Step) -> Decision {
         }
     };
     match decision {
-        Decision::ReadReport | Decision::HoldReport | Decision::Check | Decision::CheckRepair { .. } => {}
+        Decision::ReadReport
+        | Decision::HoldReport
+        | Decision::HoldAcceptance
+        | Decision::Check
+        | Decision::CheckRepair { .. } => {}
         Decision::Make(Step::Close | Step::Land | Step::CatchUp)
         | Decision::Supersede { .. }
         | Decision::SkipClose { .. }
@@ -405,6 +503,7 @@ fn ended_landing(closer: &mut Closer, facts: &Facts, change: u64, branch: bool) 
         }
         Decision::ReadReport
         | Decision::HoldReport
+        | Decision::HoldAcceptance
         | Decision::CheckRepair { .. }
         | Decision::Make(Step::Close | Step::CatchUp)
         | Decision::Supersede { .. }

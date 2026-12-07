@@ -1410,3 +1410,16 @@ fn rejection_deciders_keep_their_stored_kind() {
         assert_eq!(saved_tasks(&row), Ok(row));
     }
 }
+
+#[test]
+fn live_task_rows_round_trip_marks_and_forced_results() {
+    let mut record = current_record();
+    record.wake_mark = true;
+    record.inbox = Box::new([domain::Word {
+        forced: true,
+        kind: domain::MessageKind::Result(domain::ResultKind::Report),
+        ..fixtures::task_word(5)
+    }]);
+    let row = live_record(record);
+    assert_eq!(saved_tasks(&row), Ok(row));
+}

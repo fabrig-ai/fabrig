@@ -4,21 +4,25 @@
 
 ### Its questions
 
-A change made with questions `up` (`README.md`, 1) relays its agents'
-questions: its producing, its repairs and its resolutions ask it, it
-passes each to its requester, and it answers the asker. A goal's
-closer, the requester of each change it makes and a procedure, passes
-each on to its goal and relays the answer back down
+Every change a task makes relays its agents' questions, its route
+`up` (`README.md`, 1): its producing, its repairs and its resolutions
+ask it, it passes each to its requester, and it answers the asker. A
+goal's closer, the requester of each change it makes and a procedure,
+passes each on to its goal and relays the answer back down
 (`../branches-closer.md`, 1). It decides
 nothing itself (jig's `domain/tasks/proposals.md`
 ): the requester decides, and the change relays
-(`../../../draft/reference-code-production.notes.md`, N1). A change made with questions `none`
-relays none. The routes are `none` and `up` alone: `foreman`, which had
-a delegate of the forge's charter 3 settle each question first, is
-retired (`../../../draft/stock-charters.md`, 3), since the implementer
-now checks its spec itself before it asks. A `change` naming it, alone
-or in a batch, is refused by name (`../../agent/tools-change.md`, 1), and a
-stored setting naming it is refused, not read, naming the setting
+(`../../../draft/reference-code-production.notes.md`, N1). No call, way
+or setting chooses another route (`../../../draft/project-as-code.md`,
+3): what an agent may decide for a person is `[reaches]`'s and the
+dial's, judged at each question (`../attention.md`, 6). A change routed
+`none` relays none: one a build before made so, which keeps its route
+until it ends (`../../ways/README.md`, 9), and one a person or the
+deployment requested, which has no task to relay to. The routes are
+`none` and `up` alone: `foreman`, which had a delegate of the forge's
+charter 3 settle each question first, is retired
+(`../../../draft/stock-charters.md`, 3), and a stored setting naming it
+is refused, not read, naming the setting
 (`../../../protocol/configuration/settings-kinds.md`, 1).
 
 - **Its agents may ask.** It delegates its producing, its repairs and
@@ -119,6 +123,15 @@ stored setting naming it is refused, not read, naming the setting
   it makes now or one it already has, a sibling change of the same
   goal among them, which orders the change's merge after it and holds
   the answer until it lands (below); its answer then says so.
+- **A change no task requested** (the user, 2026-12-07). A person's
+  change, made so or moved to them (`../../copies/README.md`, 5), relays
+  as under `up`, whatever its making named. It passes each question by
+  its card (jig's `domain/people/cards.md`, 3, *A procedure's card*), its
+  words `Change N asks (question Q): WORDS`; the card's report answers Q,
+  and its end otherwise `The change's person gave no answer.` The
+  deployment's change, a base repair among them, keeps `none`: its
+  agents decide, as their context says (below), and their reports reach
+  the owners as its result does.
 - **Held for a dependency it did not start from.** An answer the
   change takes is held on its record (where it stands: its answer
   held) while some pending dependency of the change is not among those
@@ -390,6 +403,9 @@ What follows holds under either question route.
     these. To preserve the requested change is to preserve it as its
     current spec and rulings state it.`, C the change's number and R
     its task's spec revision;
+  - for the deployment's change, `Nobody is asked about this change:
+    decide what your spec leaves open, and say in your report what you
+    decided and why.`;
   - where its record keeps answers or amendments, `Rulings, newest
     first:`, then each: an answer as `Task A asked, at spec revision V:
     LINE` and `Answer: ANSWER`, an amendment as `Amended to spec
@@ -404,8 +420,9 @@ What follows holds under either question route.
     the change's, `Its current spec is your spec's words above.`
 
   It is required: cut with a marker, never dropped silently. Its fixed
-  lines (the opening, the rulings' label where there are rulings, the
-  spec's line, and room for a cut's markers) are carried whole; where
+  lines (the opening, the deployment's line, the rulings' label where
+  there are rulings, the spec's line, and room for a cut's markers) are
+  carried whole; where
   the room the delegate's own required words leave cannot hold them, no
   delegate is made, and the change holds as for any delegate it cannot
   describe (`change delegate cannot be described within its

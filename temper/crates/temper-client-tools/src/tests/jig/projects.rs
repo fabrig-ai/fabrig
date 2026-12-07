@@ -480,6 +480,36 @@ fn project_fund_rechecks_the_rules_authority_ceiling() {
         assert_eq!(printed.stderr.as_ref(), expected.as_bytes());
     }
 }
+#[test]
+fn a_ceiling_refusal_prints_the_mcp_remedy_for_its_bound() {
+    const CALL_COUNT: usize = 1;
+    for (holder, dimension, expected) in [
+        (
+            c::CeilingHolder::Policy,
+            c::CeilingDimension::PeriodSpend,
+            br#"fund the project first: act {"tool":"project fund","arguments":{"project":1,"amount":"AMOUNT","key":"KEY"}}"#.as_slice(),
+        ),
+        (
+            c::CeilingHolder::Role(0),
+            c::CeilingDimension::PeriodSpend,
+            br#"lower the role first: act {"tool":"project fund","arguments":{"project":1,"amount":"AMOUNT","role":0,"key":"KEY"}}"#,
+        ),
+        (
+            c::CeilingHolder::Policy,
+            c::CeilingDimension::Spend,
+            br#"read the policy with read {"tool":"settings show","arguments":{}}, and narrow the role"#,
+        ),
+    ] {
+        let mut root = f::choice_root_with_style(f::me(f::PARTY), crate::root::CallStyle::Mcp);
+        let call = root.submit(&["project", "fund", "1", "10.00", "--key", "fund"]);
+        root.answered(call, ceiling_refusal(holder, dimension, None, None));
+        let printed = root.answer(call).expect("ceiling refusal answered");
+        assert_eq!(printed.status, 2);
+        assert!(skein_lib::bytes::find(&printed.stderr, expected).is_some(), "{printed:?}");
+        super::mcp_calls::assert_printed_calls(&printed.stderr, CALL_COUNT);
+    }
+}
+
 fn ceiling_refusal(
     holder: c::CeilingHolder,
     dimension: c::CeilingDimension,

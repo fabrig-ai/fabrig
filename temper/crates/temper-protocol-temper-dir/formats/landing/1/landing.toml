@@ -1,0 +1,13 @@
+# .temper/landing.toml, the stock's written out
+format = 1
+
+[[rules]]                       # kind 2's rule 1, the stock's for every project
+pattern = { segments = ["branch"], last = "open", value = "" }   # every branch of each repository
+enforce = true
+ci = true
+up_to_date = true
+gates = [{ number = 1, blocking = true, freshness = "clean" }]   # the stock's review
+
+[landing]                       # kind 4's members, by their names, each left out its default
+by = "queue"
+sign_off = true                 # kind 4's temper_dir_sign_off (section 5)

@@ -17,6 +17,8 @@ mod cluster_reach;
 #[cfg(target_os = "linux")]
 #[path = "cluster_turn/mod.rs"]
 mod cluster_turn;
+#[path = "suite/ctl_mcp.rs"]
+mod ctl_mcp;
 #[path = "fake_backends/mod.rs"]
 mod fake_backends;
 #[path = "suite/startover.rs"]

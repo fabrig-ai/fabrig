@@ -23,6 +23,8 @@ pub enum Values {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Value {
+    /// A word for the reader to fill in, never a parsed argument.
+    Placeholder(&'static [u8]),
     SettingsFile(Box<SettingsFile>),
     Number(u64),
     Word(u8),

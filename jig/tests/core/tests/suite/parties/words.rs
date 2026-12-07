@@ -11,6 +11,7 @@ const PASSED: tasks::Passed = tasks::Passed { task: G, requester: true };
 
 pub(crate) fn word(number: u64, passed: Option<tasks::Passed>) -> tasks::Word {
     tasks::Word {
+        forced: false,
         number,
         from: tasks::Party::Task(A),
         kind: tasks::MessageKind::Words,

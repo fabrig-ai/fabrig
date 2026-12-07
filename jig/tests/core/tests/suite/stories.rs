@@ -160,6 +160,7 @@ fn a_recurring_task_creates_one_batch_per_period_after_the_reset() {
             key: 1,
             overlap: tasks::RecurringOverlap::Skip,
             batch: Box::new([tasks::New {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),
@@ -1044,6 +1045,7 @@ fn a_batch_waits_without_creating_a_task_or_reserving_funding_until_its_resource
             reply: Some(ReplyTo::new(Token::new(u64::MAX - 3))),
             creator: tasks::Party::Task(parent.0),
             batch: Box::new([tasks::New {
+                wake_mark: false,
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),
@@ -2157,6 +2159,7 @@ fn an_approval_reaches_its_asking_procedure_connector_as_the_whole_durable_input
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
                 }]),
@@ -2357,6 +2360,7 @@ fn a_procedure_delegate_identity_is_committed_with_its_child_by_the_actual_conne
 
             code: u32::from(code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
                 }]),
@@ -2402,6 +2406,7 @@ fn a_refused_procedure_delegation_retains_the_exact_none_outcome() {
 
             code: u32::from(code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
                 }]),
@@ -2456,7 +2461,7 @@ fn procedure_delegate_outcomes_without_a_live_procedure_owner_are_not_routed() {
                 step: u64::MAX,
 
                 code: 1,
-                decision: core::ProcedureStep { ..core::ProcedureStep::new(core::StepEnd::Wait) },
+                decision: core::ProcedureStep { card: None, ..core::ProcedureStep::new(core::StepEnd::Wait) },
             }),
         ));
     }

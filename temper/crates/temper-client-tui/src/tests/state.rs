@@ -1,6 +1,7 @@
 use super::fixtures as f;
 use crate::{Browser, Local, Refusal, Signing, Told, Tui};
 use jig_client::Link;
+use temper_client_view_parts::shared::NeedTarget;
 
 #[test]
 fn closed_chats_are_bounded_oldest_first_and_navigation_clears_only_the_pending_close() {
@@ -692,16 +693,16 @@ fn starting_groups_yield_to_box_states_in_order() {
 }
 
 // Walk (by key, taken, shown object, shown other), Status tab, opener, revision.
-type WalkFacts<'a> = (Option<(jig_client::contract::ObjectKey, bool, bool)>, bool, Option<&'a [u8]>, u64);
+type WalkFacts<'a> = (Option<(NeedTarget, bool, bool)>, bool, Option<&'a [u8]>, u64);
 
 fn walk_rows() {
     use jig_client::contract::ObjectKey;
     // The contract holds 64 objects; the next remains not shown, without evicting one.
     const HELD: u32 = 64;
-    let object = ObjectKey::Question { task: 9, message: 1 };
-    let other = ObjectKey::Question { task: 9, message: 2 };
+    let object = NeedTarget::Object(ObjectKey::Question { task: 9, message: 1 });
+    let other = NeedTarget::Object(ObjectKey::Question { task: 9, message: 2 });
     let walk = Told::Walk { first: other };
-    let walked = Told::Walked { object };
+    let walked = Told::Walked { target: object };
     let note = Told::NotOpened { address: Some(Box::from(*b"http://example.test/tasks/9")) };
     let rows: &[(&str, &[Told], WalkFacts<'_>)] = &[
         ("initial walk", &[], (None, false, None, 0)),
@@ -771,13 +772,13 @@ fn walk_rows() {
         let mut tui = Tui::new(f::ADDRESS);
         tui.step(Told::Walk { first: object });
         for task in 0..count {
-            tui.step(Told::Walked { object: ObjectKey::Task(u64::from(task)) });
+            tui.step(Told::Walked { target: NeedTarget::Object(ObjectKey::Task(u64::from(task))) });
         }
         let walk = tui.walk().unwrap();
         for task in 0..HELD {
-            assert!(walk.shown(&ObjectKey::Task(u64::from(task))), "{count}: {task}");
+            assert!(walk.shown(&NeedTarget::Object(ObjectKey::Task(u64::from(task)))), "{count}: {task}");
         }
-        assert!(!walk.shown(&ObjectKey::Task(u64::from(HELD))));
+        assert!(!walk.shown(&NeedTarget::Object(ObjectKey::Task(u64::from(HELD)))));
     }
 }
 

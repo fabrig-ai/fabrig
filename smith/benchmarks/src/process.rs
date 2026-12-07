@@ -344,6 +344,7 @@ impl Host for Output {
                 | Op::List { .. }
                 | Op::Spawn { .. }
                 | Op::Wait { .. }
+                | Op::ReapWithUsage { .. }
                 | Op::Signal { .. }
                 | Op::Window { .. }
                 | Op::Usage

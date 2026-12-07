@@ -128,6 +128,7 @@ pub(crate) fn amend_preflight_in(
 ) -> Result<(), people::Refusal> {
     let row = admission.task(task).ok_or(people::Refusal::Unknown)?;
     let empty = tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         tracked: None,
         addressed: None,

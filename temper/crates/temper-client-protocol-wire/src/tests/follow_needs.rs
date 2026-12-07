@@ -17,6 +17,7 @@ fn document() -> v1::Approvals {
             since: 31,
             bound: 66,
         }])),
+        stock: List::with_capacity(0),
     }
 }
 

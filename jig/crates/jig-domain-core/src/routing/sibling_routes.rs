@@ -98,6 +98,7 @@ impl Core {
             None => tasks::MessageKind::Words,
         };
         let word = tasks::Word {
+            forced: false,
             number: message,
             from: tasks::Party::Person(person),
             kind,
@@ -459,6 +460,7 @@ impl Core {
         tasks::Event::Notice {
             task,
             word: tasks::Word {
+                forced: false,
                 number,
                 from: tasks::Party::Task(target),
                 kind: tasks::MessageKind::Notice { subscription, target, state },
@@ -479,6 +481,7 @@ impl Core {
         tasks::Event::Notice {
             task,
             word: tasks::Word {
+                forced: false,
                 number,
                 from: tasks::Party::Task(task),
                 kind: tasks::MessageKind::Timer { subscription },

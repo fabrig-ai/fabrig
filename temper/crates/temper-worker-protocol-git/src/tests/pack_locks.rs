@@ -88,6 +88,7 @@ fn spawn(s: &mut Started, directory: &[u8], word: &[u8]) -> Running {
         | io::Request::Stream { .. }
         | io::Request::Output { .. }
         | io::Request::SpawnAlone { .. }
+        | io::Request::SpawnMeasured { .. }
         | io::Request::Signal { .. }
         | io::Request::Usage { .. }
         | io::Request::Window { .. }

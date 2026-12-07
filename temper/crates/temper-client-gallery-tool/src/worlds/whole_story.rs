@@ -256,7 +256,7 @@ fn approvals(name: &str) -> Box<[u8]> {
             .expect("two approvals");
         }
     }
-    wire::approvals(&w::Approvals { rows, more: 0, follows: List::with_capacity(0) })
+    wire::approvals(&w::Approvals { rows, more: 0, follows: List::with_capacity(0), stock: List::with_capacity(0) })
 }
 
 /// The mockup's decisions name tasks, not standing-role records the client cannot read.
@@ -396,7 +396,7 @@ fn task(name: &str, number: u64) -> c::Task {
     task
 }
 fn forges(name: &str) -> Box<[u8]> {
-    let source = wire::decode_forges(&super::forges(World::Solo), &w::CEILINGS).expect("Solo forges");
+    let source = wire::decode_forges(&super::forges(World::Solo, None), &w::CEILINGS).expect("Solo forges");
     let mut forge = source.forges.iter().find(|row| row.kind == w::Kind::Github).expect("GitHub").clone();
     if across(name) {
         forge.repositories = List::with_capacity(4);

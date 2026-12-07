@@ -117,6 +117,7 @@ impl Process {
             | Event::Connected { .. }
             | Event::Stream { .. }
             | Event::Output { .. }
+            | Event::ChildUsage { .. }
             | Event::Resized
             | Event::Window { .. }
             | Event::Shutdown { .. }

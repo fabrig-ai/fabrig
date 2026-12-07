@@ -86,7 +86,7 @@ Next: settings rules · settings landing · settings charter-words N · help set
 
 Newest revision; settings and their last revisions, held revisions, waiting proposals; project repositories, people, forge accounts and offer.
 
-Next: settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-questions · settings limits · settings temper-limits · revisions · help settings
+Next: settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings limits · settings temper-limits · revisions · help settings
 
 ## settings charter N
 
@@ -180,21 +180,15 @@ Next: settings landing · settings · help landing-rule
 
 ## settings landing
 
-Project landing: queue or turn, merge job, after-landing retries and bound, repository gate and tier counts; set in configuration, never by proposal.
+Project landing: queue or turn, retries and verification bound, gate and tier counts; `from .temper/landing.toml at COMMIT12` if taken from that file.
 
 Next: settings gates OWNER/NAME · settings landing-rule N · settings landing-rule N project · help landing
 
 ## settings gates OWNER/NAME
 
-Repository gates and tiers: workflows, ignored paths, blocking, artifacts, followed branches and descriptions; set in configuration, never by proposal.
+Gates/tiers: workflows, ignored paths, blocking, artifacts, branch follows, descriptions; `.temper/ci.toml` commit in force or settings as that file to propose.
 
 Next: settings landing · file OWNER/NAME PATH
-
-## settings project-questions
-
-This project's questions; stock where none is stored, marked so.
-
-Next: settings · revisions · help settings-fields
 
 ## settings charter-words N
 

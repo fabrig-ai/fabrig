@@ -15,6 +15,7 @@ mod goals;
 pub(crate) mod hold;
 pub(crate) mod parts;
 mod post;
+mod proofs;
 mod report;
 pub use report::tier_report_words;
 pub(crate) mod red;
@@ -35,6 +36,7 @@ pub(crate) struct State {
     pub(crate) reads: Map<Token, Read>,
     pub(crate) follows: Map<(Repository, Box<[u8]>), crate::runs::Follow>,
     reds: Map<(Repository, Box<[u8]>), red::Fetch>,
+    proofs: Map<(Repository, Box<[u8]>), proofs::Search>,
     wait: wait::State,
 }
 impl State {
@@ -49,6 +51,7 @@ impl State {
             reads: Map::with_capacity(count.checked_mul(2).expect("tier reads")),
             follows: Map::with_capacity(count),
             reds: Map::with_capacity(count),
+            proofs: Map::with_capacity(count),
             wait: wait::State::new(),
         }
     }
@@ -172,6 +175,7 @@ pub(crate) fn add_watches(
 }
 pub(crate) fn watch(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     d.tier_ops.dirty = false;
+    proofs::gone(d, env, out);
     let mut watches = Map::with_capacity(env.limits.client.resources);
     for (_, names) in &d.names {
         for name in names {
@@ -249,6 +253,7 @@ fn word(out: &mut skein_lib::Writer, value: usize) {
 
 fn empty(repository: Repository, tier: Box<[u8]>) -> TierRow {
     TierRow {
+        whole_run: None,
         many: None,
         hold: None,
         waiting: Box::new([]),
@@ -380,6 +385,7 @@ pub(crate) fn start_due(d: &mut Domain, env: &Env<Limits>, repository: Repositor
             let next = p::start(&row.record, target.commit, tip_key, range, None, &settings(d, &row));
             let p::Next::Dispatch(run) = next else { unreachable!("a run without a receipt dispatches") };
             row.many = None;
+            row.whole_run = None;
             row.result = d.landing.receipts.get(&receipt_key(d, &row, tip_key)).cloned();
             row.received = row.result.is_some();
             row.record.run = Some(p::Run { checks: d.checks_revision(repository), ..run });
@@ -835,11 +841,13 @@ fn advance(
     words::observe(row, follow);
     let run = row.record.run.as_ref().expect("followed run");
     let observation = observation(env, row, follow, &outcome);
-    if row.goal.is_none()
-        && run.part == p::Part::Whole
+    if run.part == p::Part::Whole
         && let Some(receipt) = &observation
     {
-        crate::landing::put_receipt(d, env, receipt_key(d, row, run.key), receipt.clone(), out);
+        row.whole_run = Some(receipt.run.id);
+        if row.goal.is_none() {
+            crate::landing::put_receipt(d, env, receipt_key(d, row, run.key), receipt.clone(), out);
+        }
     }
     match p::step(&row.record, run, outcome, &settings(d, row)) {
         p::Next::Dispatch(next) => {
@@ -1073,6 +1081,10 @@ fn finish(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, message_bytes: u
         )
     };
     let p::Next::Judged(verdict) = next else { unreachable!("saved final observation judges the committed part") };
+    if !proofs::ready(d, env, row, &verdict, out) {
+        wait(row.task.expect("tier task"), out);
+        return;
+    }
     let goal = row.goal.is_some();
     let words = if goal { verdict_words(d, row, &verdict, &run.landings) } else { Box::new([]) };
     if goal {
@@ -1080,6 +1092,7 @@ fn finish(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, message_bytes: u
             wait(row.task.expect("tier task"), out);
             return;
         }
+        proofs::judged(d, env, row, &verdict, out);
     } else {
         let project = d.repositories.get(&row.repository).expect("adopted tier").project;
         let ends_landed = match d.after_landing(project) {
@@ -1216,14 +1229,11 @@ fn cached_part(d: &Domain, row: &mut TierRow) {
     }
     let run = row.record.run.as_ref().expect("cached run");
     let checks = run.checks;
-    let next = p::start(
-        &row.record,
-        run.tip,
-        run.key,
-        run.landings.clone(),
-        Some(cached(row.result.as_ref().expect("cached receipt"))),
-        &settings(d, row),
-    );
+    let receipt = row.result.as_ref().expect("cached receipt");
+    if receipt.candidate == run.tip {
+        row.whole_run = Some(receipt.run.id);
+    }
+    let next = p::start(&row.record, run.tip, run.key, run.landings.clone(), Some(cached(receipt)), &settings(d, row));
     match next {
         p::Next::Dispatch(run) => {
             row.record.run = Some(p::Run { checks, ..run });
@@ -1451,6 +1461,7 @@ fn retire_run_read(d: &mut Domain, key: &(Repository, Box<[u8]>)) {
         crate::domain::outage::forget_read(d, owner);
     }
     d.tier_ops.reds.remove(key);
+    d.tier_ops.proofs.remove(key);
 }
 
 pub(crate) fn room_eligible(d: &Domain, task: u64) -> bool {
@@ -1493,6 +1504,7 @@ pub(crate) fn answered(
     }
     let Some((_, tier)) = setting(d, key.0, &key.1) else {
         d.tier_ops.reds.remove(&key);
+        d.tier_ops.proofs.remove(&key);
         if !d.stopping
             && let Some(row) = d.tiers.get(&key)
             && let Some(task) = row.task
@@ -1531,6 +1543,10 @@ pub(crate) fn answered(
             }
             walk(d, env, &key, out);
         }
+        return;
+    }
+    if proofs::pending(d, &key) {
+        proofs::answered(d, env, key, answer, out);
         return;
     }
     if d.tier_ops.reds.contains_key(&key) {
@@ -2458,6 +2474,7 @@ fn drop_run(d: &mut Domain, row: &mut TierRow, limits: &Limits) {
     let key = (row.repository, row.tier.clone());
     d.tier_ops.follows.remove(&key);
     d.tier_ops.walks.remove(&key);
+    d.tier_ops.proofs.remove(&key);
     let judged = match &row.posting {
         Some(posting) => posting.part == 0,
         None => false,

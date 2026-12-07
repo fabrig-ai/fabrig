@@ -205,7 +205,7 @@ fn outcome_print(upload: &Upload, answer: &Outcome, limits: &Limits) -> Printed 
     let mut operation = outcome::Operation::for_call(&request, &rows::MESSAGE);
     operation.word = rows::MESSAGE.name;
     operation.task = Some(upload.task);
-    outcome::print(&operation, answer, upload.called.json, None, limits, crate::root::DIAGNOSTIC_PREFIX)
+    outcome::print(&operation, answer, upload.called.json, None, limits, &crate::root::SHELL_PARTS)
 }
 
 impl Receipts {

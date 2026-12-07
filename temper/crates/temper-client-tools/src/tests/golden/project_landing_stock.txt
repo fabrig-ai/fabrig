@@ -1,0 +1,4 @@
+acme's .temper/ at 0123456789ab isn't read: ways.toml:2: expected a way name; acme runs by temper's stock until a landing fixes it.
+project-landing 1, revision 5
+{"by":"turn","batch":4,"temper_dir_sign_off":false,"copy_idle_ask_seconds":259200}
+changed at revision 5, 4 bytes

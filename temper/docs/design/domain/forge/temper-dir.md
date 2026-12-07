@@ -20,7 +20,8 @@ file. What is read of the files, and the judgement made of them, is
 - **The repository revision** (3): what a read gave, judged, saved as a
   record of the project's own that only a landing moves; a read that
   fails or doesn't judge good keeps the last good revision, and the
-  record says which commit it couldn't take.
+  record says which commit it couldn't take; where none reads, the stock
+  runs (`temper-dir-stock.md`).
 - **The check before landing** (4): a change into a landing branch that
   touches temper's method waits for temper's own judgement of the tree
   that will land: under the queue its head once up to date, under the
@@ -36,7 +37,8 @@ file. What is read of the files, and the judgement made of them, is
   waits for one owner's approval, on the forge or in Needs you, where
   temper asks the project's owners (5.1) and admits an answer only from
   a person who owns the project (5.2). Owners turn it off in the
-  project's settings, but a change of `ci.toml` still waits for an owner
+  project's settings, or its `landing.toml` where the home holds one,
+  but a change of `ci.toml` still waits for an owner
   on every forge. Whether it touches `.temper/` is read from the walk of
   its trees (`tree-walk.md`).
 - **A project without temper's method** in its home runs as it does
@@ -129,7 +131,15 @@ file. What is read of the files, and the judgement made of them, is
 - **The last good revision holds:** a read that failed, or a tree with a
   fault, leaves the good revision as it was
   and sets `refused`. Work started meanwhile takes the last good
-  revision; before the first good one there is none.
+  revision; before the first good one there is none. Where no revision
+  reads under this build, the project runs the stock
+  (`temper-dir-stock.md`, 2).
+- **Its warnings, logged once** (`../../protocol/temper-dir.md`, 8): a
+  good read whose judgement warns writes each warning in the engine's
+  log, ``OWNER/NAME at C12: PATH:LINE: WHY``, C12 the commit's first
+  12 hexadecimal digits, where it moves `number` and at the project's
+  first good read after each start; a read whose revision stands
+  writes none, and nothing stores them.
 - **Observations, in order:** each read is stamped, as it starts, with
   the project's next observation, one past any it stamped before, the
   record's `observed` seeding it as the forge restores. An answer is
@@ -141,8 +151,9 @@ file. What is read of the files, and the judgement made of them, is
   row, written whole.
 - **Erased with the project,** when it is released, as its other forge
   rows are; never at a change of home.
-- **What its readers take:** a project whose record has `method` false
-  at its home runs the stock ways (`../../draft/ways-temper-dir.md`,
+- **What its readers take:** the `.temper/` in force
+  (`temper-dir-stock.md`, 2 and 3); a project whose record has `method`
+  false at its home runs the stock ways (`../../draft/ways-temper-dir.md`,
   5). The root gives jig's core the project's charters from `files` in
   the decision that saves a moved `number`, and at a start
   (`../agent/project-charters.md`, 4); what else reads `files` is the
@@ -393,10 +404,14 @@ so that what a page accepts is what lands:
 
 ## 5. The owners' sign-off
 
-- **A project setting:** kind 4's `temper_dir_sign_off`, a boolean, on
-  by default, taken at once (`../landing-settings.md`, 1.1). Owners turn it off there, by any
-  entrance a kind 4 member takes; no file of `.temper/` names it, so no
-  landing turns it off, whether a guard holds at all being the owners'
+- **A project setting:** kind 4's `temper_dir_sign_off`, or, where the
+  home's last good revision holds `.temper/landing.toml`, its `[landing]
+  sign_off` (`../../protocol/landing-file.md`, 4), a boolean, on by
+  default. Kind 4's is taken at once, and the file's as the home's
+  landing is taken (`../landing-settings.md`, 1.1 and 1.5). Owners turn
+  it off there: by any entrance a kind 4 member takes, or by a landing
+  of the file, which, while the sign-off is on, waits for an owner's
+  sign-off itself, whether a guard holds at all being the owners'
   (`../../draft/archive/temper-dir-settings.md`, section 2).
 - **In force wherever it is on:** on, it holds on each of the project's
   writable forges, the playground's included and one where no owner has

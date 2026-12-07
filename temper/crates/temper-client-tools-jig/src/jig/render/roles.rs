@@ -1,5 +1,5 @@
 //! Standing roles and their whole Now (client/ctl/tools-reads.md, 1).
-use super::{Limits, Printed, Text};
+use super::{Limits, Parts, Printed, Text};
 use crate::jig::runner::reads::Reading;
 use alloc::boxed::Box;
 use jig_client::{Readout, contract as c};
@@ -23,24 +23,32 @@ pub(crate) fn reply_page(
     from: u64,
     through: u64,
     limits: &Limits,
+    parts: &dyn Parts,
 ) -> Result<Box<[u8]>, Printed> {
     let bound = u32::try_from(limits.result_bytes).expect("result bound");
     let mut measure = Text::bounded(bound, 0);
-    reply_text(thread, from, through, limits, &mut measure);
+    reply_text(thread, from, through, limits, parts, &mut measure);
     if skein_lib::len_u64(measure.structural()) > limits.result_bytes {
         return Err(super::failure(b"result limit", false, 1));
     }
     let mut out = measure.writing(bound, 0);
-    reply_text(thread, from, through, limits, &mut out);
+    reply_text(thread, from, through, limits, parts, &mut out);
     Ok(out.finish())
 }
-fn reply_text(thread: &jig_client::thread::Thread, from: u64, through: u64, limits: &Limits, out: &mut Text) {
+fn reply_text(
+    thread: &jig_client::thread::Thread,
+    from: u64,
+    through: u64,
+    limits: &Limits,
+    parts: &dyn Parts,
+    out: &mut Text,
+) {
     for row in thread.lines.rows.as_slice().iter().rev() {
         if row.source.position >= from
             && row.source.position <= through
             && let Some(turn) = &row.decoded
         {
-            super::turn::reply(thread.task, turn.name, &turn.turn, limits, out);
+            super::turn::reply(thread.task, turn.name, &turn.turn, limits, parts, out);
         }
     }
 }
@@ -148,7 +156,7 @@ fn list_text(tasks: &c::TaskPage, reading: &Reading, out: &mut Text) {
         }
         out.put(b"\n");
     }
-    super::lists::next(&reading.called.call, 1, tasks.live_after.as_ref(), tasks.live.is_empty(), out);
+    super::lists::next(reading.parts, &reading.called.call, 1, tasks.live_after.as_ref(), tasks.live.is_empty(), out);
 }
 fn charter(executor: &c::ChipExecutor, out: &mut Text) {
     match executor {

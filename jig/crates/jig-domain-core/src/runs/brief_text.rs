@@ -956,6 +956,7 @@ mod tests {
                 row.agent_mut().expect("agent task").unrecorded = Box::new(
                     [
                         tasks::Word {
+                            forced: false,
                             number: 77,
                             from: tasks::Party::Person(42),
                             kind: tasks::MessageKind::Words,
@@ -967,6 +968,7 @@ mod tests {
                             passed: None,
                         },
                         tasks::Word {
+                            forced: false,
                             number: 78,
                             from: tasks::Party::Task(9),
                             kind: tasks::MessageKind::Words,

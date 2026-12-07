@@ -11,6 +11,7 @@ pub mod contents;
 pub mod copies;
 pub mod documents;
 mod files;
+pub mod history;
 pub mod invocation;
 pub mod limits;
 mod operation;

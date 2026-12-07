@@ -80,7 +80,7 @@ pub struct Fake {
     file_submissions: Queue<Submit>,
     file_request: Option<file::Request>,
     environment: Vec<Box<[u8]>>,
-    mcp: crate::mcp::Mcp,
+    mcp: crate::mcp::Client,
     now: Time,
     delayed_init: Option<(Time, Vec<u8>)>,
     pub(crate) real_commands: bool,
@@ -256,7 +256,7 @@ impl Fake {
             file_submissions: Queue::with_capacity(QUEUE),
             file_request,
             environment: environment.to_vec(),
-            mcp: crate::mcp::Mcp::new(),
+            mcp: crate::mcp::Client::new(),
             now: Time::ZERO,
             delayed_init: None,
             real_commands: false,
@@ -301,12 +301,12 @@ impl Fake {
                     self.delayed_init = Some((self.now.saturating_add(Duration::from_millis(after_ms)), bytes));
                 }
                 Effect::ReadCode => self.input_requested = true,
-                Effect::McpStart { configuration, directory } => {
+                Effect::McpStart { configuration, directory, era } => {
                     let (root, path) = match self.config.relay {
                         Some((_, root)) => (root, b"".as_slice()),
                         None => (self.config.mcp_directory.expect("MCP root"), directory.as_bytes()),
                     };
-                    self.mcp.start(configuration, root, path, &self.environment, &mut self.io_requests);
+                    self.mcp.start(configuration, root, path, &self.environment, era, &mut self.io_requests);
                 }
                 Effect::McpCall { id, tool, input } => self.mcp.call(id, tool, input),
                 Effect::McpCancel => self.mcp.cancel(),

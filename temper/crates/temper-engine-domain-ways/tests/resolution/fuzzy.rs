@@ -31,7 +31,6 @@ fn judged_way_records_resolve_twice_and_round_trip() {
                 &temper_engine_domain_ways::ChangeResolving {
                     ways: input.ways,
                     stock: input.stock,
-                    questions: input.questions,
                     values: &WorkValues::EMPTY,
                     charters: temper_engine_domain_ways::CharterNames {
                         project: input.charters,
@@ -107,8 +106,7 @@ fn generated_way(seed: u64, gathering: bool) -> Case {
     let freshness_word = if freshness == Freshness::Clean { "clean" } else { "exact" };
     let approval = Approval { role, people: 1, freshness };
     let pattern = if rng.chance(500) { "src/**" } else { "README.md" };
-    let questions = if rng.chance(500) { Questions::Up } else { Questions::None };
-    let question_word = if questions == Questions::Up { "up" } else { "none" };
+    let legacy_questions = if rng.chance(500) { "questions = \"up\"\n" } else { "" };
     let class = if rng.chance(500) { "ask" } else { "decide" };
     let gates = if path_only { "[]" } else { "[\"review\"]" };
     let unless_only = rng.chance(500);
@@ -118,7 +116,7 @@ fn generated_way(seed: u64, gathering: bool) -> Case {
         .then(|| format!("advisory = true\nfreshness = \"{freshness_word}\"\nlens = \"Default review {seed}\"\n"));
     let default_gate = default_gate.as_deref().unwrap_or_default();
     let way_members = rng.chance(500);
-    let mut way_text = PROJECT.replace("[tasks.change]", &format!("[tasks.change]\nquestions = \"{question_word}\""));
+    let mut way_text = PROJECT.replace("[tasks.change]\n", &format!("[tasks.change]\n{legacy_questions}"));
     if way_members {
         if !gathering {
             way_text = way_text.replace("[tasks.goal]", "[tasks.goal]\ngates = [\"way-review\"]");
@@ -222,14 +220,13 @@ conversation = true
         } else {
             vec![default]
         };
-        let questions = if producer.is_some() { questions } else { Questions::Up };
         WayChange {
             into,
             producer,
             handed: false,
             producer_recipe,
             producer_llm: None,
-            questions,
+            questions: Questions::Up,
             landing: ResolvedLanding {
                 ci: into == Into::Base && explicit_ci.unwrap_or(true),
                 up_to_date: into == Into::Base && explicit_up_to_date.unwrap_or(true),

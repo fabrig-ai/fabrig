@@ -18,7 +18,7 @@ pub(crate) struct State {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Setup {
     Idle,
-    Starting { party: u64 },
+    Starting { party: u64, replace: bool },
     Restarting { party: u64 },
 }
 
@@ -69,6 +69,14 @@ impl State {
 }
 
 impl Domain {
+    /// The welcome holds its cards until the start fails or the playground can open.
+    #[must_use]
+    pub fn playground_start_busy(&self) -> bool {
+        !self.forge.leaving()
+            && self.forge.playground_failure().is_none()
+            && (self.forge.playground_starting() || starting_here(self))
+    }
+
     /// The running playground's project, while it belongs to this person.
     #[must_use]
     pub fn playground_project(&self) -> Option<u32> {
@@ -189,8 +197,18 @@ pub(crate) fn page(root: &mut Domain, private: bool) {
     root.playground.private_page = private;
 }
 
+fn starting_here(root: &Domain) -> bool {
+    match root.playground.setup {
+        Setup::Starting { party, .. } => {
+            let Some(me) = person(root) else { return false };
+            me.party.number == party
+        }
+        Setup::Idle | Setup::Restarting { .. } => false,
+    }
+}
+
 pub(crate) fn start(root: &mut Domain, env: &Env<Limits>, retry: bool, out: &mut Queue<Request>) {
-    if !root.playground.private_page {
+    if !root.playground.private_page || root.playground_start_busy() {
         return;
     }
     let Some(me) = person(root) else { return };
@@ -202,18 +220,24 @@ pub(crate) fn start(root: &mut Domain, env: &Env<Limits>, retry: bool, out: &mut
     } else if pages::welcome::playground_offered(root) != Some(true) {
         return;
     }
-    setup(root, env, party, !retry, out);
+    setup(root, env, party, out);
 }
 
-fn setup(root: &mut Domain, env: &Env<Limits>, party: u64, show_wait: bool, out: &mut Queue<Request>) {
+fn setup(root: &mut Domain, env: &Env<Limits>, party: u64, out: &mut Queue<Request>) {
     if root.forge.playground_request().is_some() {
         return;
     }
     route::forge(root, env, forge::Event::Act { act: forge::Act::StartPlayground }, out);
     if root.forge.playground_request().is_some() {
-        root.playground.setup = Setup::Starting { party };
-        if show_wait && root.pages.address() != &Address::NewChat {
-            out.push(Request::Show { address: Address::NewChat, replace: false });
+        let wait = if let Address::Welcome { step: Step::Welcome | Step::WelcomeAsked } = root.pages.address() {
+            None
+        } else {
+            Some(Address::Welcome { step: Step::WelcomeAsked })
+        };
+        // Home replaces only the welcome entry made for this start.
+        root.playground.setup = Setup::Starting { party, replace: wait.is_some() };
+        if let Some(address) = wait {
+            out.push(Request::Show { address, replace: false });
         }
     }
 }
@@ -225,7 +249,7 @@ pub(crate) fn reset(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reques
         if let Some(me) = person(root)
             && me.party.number == party
         {
-            setup(root, env, party, true, out);
+            setup(root, env, party, out);
         }
     } else {
         out.push(Request::Show { address: Address::Welcome { step: Step::Forge { forge: None } }, replace: false });
@@ -354,16 +378,24 @@ pub(crate) fn progress(root: &mut Domain, limits: &Limits, out: &mut Queue<Reque
         return;
     }
     match root.playground.setup {
-        Setup::Starting { party } => {
-            if let Some(me) = person(root) {
-                if me.party.number != party {
-                    root.playground.setup = Setup::Idle;
-                } else if let Some(project) = running_project(root)
-                    && pages::select_playground(&mut root.pages, &root.client, project)
-                {
-                    root.playground.setup = Setup::Idle;
-                    out.push(Request::Show { address: Address::Home { project }, replace: true });
-                }
+        Setup::Starting { party, replace } => {
+            let superseded = if let Some(me) = person(root) { me.party.number != party } else { false };
+            if superseded
+                || root.forge.leaving()
+                || root.forge.playground_failure().is_some()
+                || (!root.forge.playground_starting()
+                    && !root.forge.playground_running()
+                    && !root.forge.playground_read_pending())
+            {
+                root.playground.setup = Setup::Idle;
+                root.playground.changed();
+            } else if starting_here(root)
+                && let Some(project) = running_project(root)
+                && pages::select_playground(&mut root.pages, &root.client, project)
+            {
+                root.playground.setup = Setup::Idle;
+                root.playground.changed();
+                out.push(Request::Show { address: Address::Home { project }, replace });
             }
         }
         Setup::Restarting { .. } if !root.forge.leaving() => root.playground.setup = Setup::Idle,

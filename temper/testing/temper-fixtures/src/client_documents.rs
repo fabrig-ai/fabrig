@@ -57,6 +57,7 @@ pub fn offered_ways(project: u32, names: &[&[u8]]) -> temper_client_protocol_wir
         own_ways: false,
         written_default: None,
         classes: None,
+        stock: None,
     }
 }
 

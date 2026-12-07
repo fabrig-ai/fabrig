@@ -673,6 +673,7 @@ fn answer_text(answer: &CallAnswer, tool: &[u8], task: Option<u64>, forge: Forge
             | Problem::Range(_)
             | Problem::Beside(_)
             | Problem::BesideStart(_)
+            | Problem::QuestionRoute
             | Problem::ActMember { .. }
             | Problem::UnknownTool,
         ) => HostAnswer::new(bytes::copy_of(b"The recorded answer cannot be rendered as text."), true)
@@ -1563,6 +1564,16 @@ fn deferral_problem(text: &mut Text, problem: &tasks::Problem, why: tasks::Defer
             text.add(b": ")?;
             ordinary_task_problem(text, problem)
         }
+        DeferralRefusal::TaskNotWork { task } => {
+            text.add(b"until task ")?;
+            text.number(task)?;
+            text.add(b": ")?;
+            text.number(task)?;
+            text.add(b" is not part of this task's work")
+        }
+        DeferralRefusal::AtNotAllowed => {
+            text.add(b"until at: a deferral waits for an answer or a task's end, never a time")
+        }
         DeferralRefusal::AtPast => text.add(b"until at: the time is not after now"),
         DeferralRefusal::AtBound { question, bound } => {
             text.add(b"until at: the time is not before question ")?;
@@ -1644,6 +1655,7 @@ fn ordinary_task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<()
         Refusal::HoldOwner { .. } => text.add(b"only the placed hold's owner may release it"),
         Refusal::HoldRevision { .. } => text.add(b"placed hold revision changed"),
         Refusal::NotStanding => text.add(b"the task does not stand"),
+        Refusal::NotRequester { .. } => text.add(&problem.why.words()),
         Refusal::NoTalk => text.add(b"no talk of yours to leave"),
         Refusal::TalkOpen { party } => {
             text.add(b"talk open with party ")?;

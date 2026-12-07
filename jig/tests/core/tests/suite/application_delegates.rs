@@ -65,6 +65,7 @@ pub(crate) fn make_work(world: &mut World, agent: core::Delegate, recipes: tasks
         creator: tasks::Party::Deployment { project: PROJECT },
         reply: Some(ReplyTo::new(Token::new(number))),
         batch: Box::new([tasks::New {
+            wake_mark: false,
             recipe: Some(start.into()),
             recipes: Some(Box::new(recipes)),
             symbols: Box::new([]),
@@ -166,6 +167,7 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     child.authority.budget.spend = 1;
     let (step, connector, code, _) = *world.procedure_inputs.last().expect("the application's procedure is due");
     let decision = core::ProcedureStep {
+        card: None,
         ops: Box::new([jig::ops::Op::Create { batch: jig::ops::Batch::Tasks(Box::new([child])) }]),
         ..core::ProcedureStep::new(core::StepEnd::Wait)
     };

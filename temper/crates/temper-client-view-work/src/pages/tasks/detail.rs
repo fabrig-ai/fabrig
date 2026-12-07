@@ -1,5 +1,5 @@
 //! The selected task's facts and transcript (temper/docs/design/client/pages/tasks.md, 3).
-use super::{Census, button, facts, key, text, transcript};
+use super::{Census, button, facts, key, question, text, transcript};
 use crate::{
     accounts::words::join,
     bindings::{self, Bindings},
@@ -13,24 +13,35 @@ use jig_client::{
 };
 use skein_lib::{Decimal, Duration, Wall};
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
-use temper_client_domain::pages::{
-    Act,
-    task_detail::{State as Read, TaskDetail},
-    tasks::{self, Phase},
+use temper_client_domain::{
+    Domain,
+    pages::{
+        Act,
+        task_detail::State as Read,
+        tasks::{self, Phase},
+    },
 };
 
 pub(super) fn draw(
     b: &mut Builder,
+    root: &Domain,
     view: &Census<'_>,
-    detail: Option<&TaskDetail>,
     number: u64,
     raw: bool,
     bindings: &mut Bindings,
     times: &Times,
 ) {
+    let detail = root.pages().task_detail();
     let (state, task, thread) = match detail {
         Some(detail) => (detail.state(), detail.task(), detail.thread()),
         None => (Read::Pending, None, None),
+    };
+    let question = if let (Some(detail), Some(task)) = (detail, task)
+        && let c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } = task.chip.executor
+    {
+        Some(question::Detail::new(root, view, detail, task, state))
+    } else {
+        None
     };
     let w = view.words;
     let task_name = w.say(Word::Task, &[Hole::Number(number)]);
@@ -38,6 +49,9 @@ pub(super) fn draw(
     b.style(look::MAIN);
     b.style(look::WORK_PAGE);
     b.style(look::TASKS_DETAIL);
+    if question.is_some() {
+        b.style(look::TASKS_QUESTION);
+    }
     b.open(Role::Slot);
     b.key(key(124, u64::from(view.project), number));
     b.style(look::TASKS_DETAIL_BODY);
@@ -46,6 +60,12 @@ pub(super) fn draw(
     b.style(look::WORK_KICKER);
     b.text(Run::Plain, &kicker);
     b.close();
+    if let Some(question) = question {
+        question.draw(b, &task_name, bindings, times);
+        b.close();
+        b.close();
+        return;
+    }
     head(b, view, task, &task_name);
     if let Some(task) = task {
         let title = facts::title(view, &task.chip);

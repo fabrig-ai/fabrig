@@ -543,6 +543,7 @@ fn message_and_escalation_referee_rejects_lost_delivery_and_missing_holder() {
     world.make(PERSON_PARTY, vec![task(1, &[])]);
     let before = world.records.clone();
     let message = Word {
+        forced: false,
         number: 1,
         from: PERSON_PARTY,
         kind: MessageKind::Words,

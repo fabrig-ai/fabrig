@@ -5,6 +5,7 @@
 extern crate alloc;
 
 pub mod reference;
+pub mod skill;
 
 use skein_lib::List;
 
@@ -91,7 +92,7 @@ pub const HOW_TEMPER_BUILDS_TEMPER: Page = Page {
 
 /// `index`, then the concepts, walks, recipes, ways and reference pages, each by name.
 #[expect(clippy::disallowed_macros, reason = "pages compile their single Markdown source as static data")]
-pub static PAGES: [Page; 85] = [
+pub static PAGES: [Page; 87] = [
     Page {
         name: "index",
         kind: Kind::Index,
@@ -381,11 +382,25 @@ pub static PAGES: [Page; 85] = [
         text: include_str!("../help/reference/ctl-help.md"),
     },
     Page {
+        name: "ctl-mcp",
+        kind: Kind::Reference,
+        title: "temper ctl mcp",
+        summary: "Serve ctl tools over MCP on standard input and output.",
+        text: include_str!("../help/reference/ctl-mcp.md"),
+    },
+    Page {
         name: "ctl-me",
         kind: Kind::Reference,
         title: "temper ctl me",
         summary: "Read your party: its projects, what it may start, and what waits on it.",
         text: include_str!("../help/reference/ctl-me.md"),
+    },
+    Page {
+        name: "ctl-status",
+        kind: Kind::Reference,
+        title: "temper ctl status",
+        summary: "Read what the deployment's owner must act on.",
+        text: include_str!("../help/reference/ctl-status.md"),
     },
     Page {
         name: "ctl-inbox",

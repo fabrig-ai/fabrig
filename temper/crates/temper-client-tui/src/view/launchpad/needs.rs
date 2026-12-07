@@ -14,13 +14,13 @@ use temper_client_domain::{
 };
 use temper_client_view_parts::{
     common::home::needs_sentence,
-    shared::{self, NeedMark},
+    shared::{self, NeedMark, NeedTarget},
 };
 use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 #[derive(Debug)]
 pub(crate) struct NeedRow {
-    pub object: c::ObjectKey,
+    pub target: NeedTarget,
     pub mark: NeedMark,
     pub words: Box<[u8]>,
     pub asked: Box<[u8]>,
@@ -52,7 +52,7 @@ pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32
             }
             None => Box::default(),
         };
-        let row = NeedRow { object: prompt.object, mark: prompt.mark, words: prompt.line.words, asked, overdue };
+        let row = NeedRow { target: prompt.target, mark: prompt.mark, words: prompt.line.words, asked, overdue };
         part.entries.push(Entry::Need(row)).expect("launchpad needs");
     }
     if part.tab != Some(Tab::Needs) {
@@ -78,7 +78,7 @@ pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32
 }
 
 pub(super) fn draw(b: &mut Builder, row: &NeedRow, part: &Launchpad, words: &Words) {
-    let picked = part.picks(Row::Need { object: row.object });
+    let picked = part.picks(Row::Need { target: row.target });
     item(b, picked);
     let (mark, style) = match row.mark {
         NeedMark::Question => (Word::Question, look::NEED_QUESTION),

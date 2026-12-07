@@ -8,7 +8,7 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional,
+            Reach, Tool, flag, positional,
         },
     },
     root::Limits,
@@ -30,6 +30,7 @@ pub const LIST: Tool = Tool {
     result: b"devices",
     forms: &[&[]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 6,
     notes: b"Only your own devices are shown.\n",
 };
@@ -43,6 +44,7 @@ pub const ADD: Tool = Tool {
         flag(b"label", b"LABEL", Kind::Literal, Optional, b"1 to 60 UTF-8 bytes; temper ctl when absent"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Shell { lock: true },
     area: 6,
     notes: b"FILE must be a private regular file owned by you. The subscription's keys are base64url without padding. Other JSON members are ignored.\n",
 };
@@ -59,6 +61,7 @@ pub const REMOVE: Tool = Tool {
         b"Your device's number",
     )]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 6,
     notes: b"Removing a device stops pushes to that subscription.\n",
 };
@@ -248,6 +251,7 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
                 | w::Request::FileFinding(_)
+                | w::Request::AnswerFinding(_)
                 | w::Request::HandFinding(_)
                 | w::Request::TriageFinding(_)
                 | w::Request::Checkpoint
@@ -341,14 +345,7 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | Outcome::Lost => {
             let mut operation = render::outcome::Operation::of(request);
             operation.word = if number == 0 { b"push-add" } else { b"push-remove" };
-            return render::outcome::print(
-                &operation,
-                outcome,
-                json,
-                None,
-                &limits.tools,
-                crate::root::DIAGNOSTIC_PREFIX,
-            );
+            return render::outcome::print(&operation, outcome, json, None, &limits.tools, &crate::root::SHELL_PARTS);
         }
     };
     let Some(answer) = answer else {

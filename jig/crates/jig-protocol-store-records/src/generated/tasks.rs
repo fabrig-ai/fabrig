@@ -2595,7 +2595,7 @@ pub fn change_to_domain(record: crate::tasks_v13::Change) -> jig_domain_core_voc
 }
 
 pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Settings, crate::tasks_v13::Problem> {
-    let jig_domain_core_vocabulary::tasks::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009, effort_names: field_000010 } = value;
+    let jig_domain_core_vocabulary::tasks::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009, effort_names: field_000010, wake_mark: field_000011 } = value;
     Ok(crate::tasks_v13::Settings {
         tracked: match field_000000 {
             Some(item) => {
@@ -2667,12 +2667,13 @@ pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, c
                 Some(converted)
             }
             None => None,
-        }
+        },
+        wake_mark: *field_000011
     })
 }
 
 pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Settings, crate::tasks_v13::Problem> {
-    let crate::tasks_v13::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009, effort_names: field_000010 } = record;
+    let crate::tasks_v13::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009, effort_names: field_000010, wake_mark: field_000011 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Settings {
         tracked: match field_000000 {
             Some(item) => {
@@ -2747,7 +2748,8 @@ pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &mut crat
                 Some(converted)
             }
             None => None,
-        }
+        },
+        wake_mark: field_000011
     })
 }
 
@@ -6320,6 +6322,9 @@ pub fn refusal_to_record(value: &jig_domain_core_vocabulary::tasks::Refusal) -> 
             question: *field_000000
         }),
         jig_domain_core_vocabulary::tasks::Refusal::Cadence => crate::tasks_v13::Refusal::Cadence,
+        jig_domain_core_vocabulary::tasks::Refusal::NotRequester { requester: field_000000 } => crate::tasks_v13::Refusal::NotRequester(crate::tasks_v13::RefusalNotRequester {
+            requester: party_to_record(field_000000)
+        }),
     }
 }
 
@@ -6452,6 +6457,12 @@ pub fn refusal_to_domain(record: crate::tasks_v13::Refusal) -> jig_domain_core_v
             }
         },
         crate::tasks_v13::Refusal::Cadence => jig_domain_core_vocabulary::tasks::Refusal::Cadence,
+        crate::tasks_v13::Refusal::NotRequester(held) => {
+            let crate::tasks_v13::RefusalNotRequester { requester: field_000000 } = held;
+            jig_domain_core_vocabulary::tasks::Refusal::NotRequester {
+                requester: party_to_domain(field_000000)
+            }
+        },
     }
 }
 

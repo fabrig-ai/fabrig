@@ -100,6 +100,7 @@ pub fn serve() -> ! {
                     | Event::Spawned { .. }
                     | Event::Exited { .. }
                     | Event::Usage { .. }
+                    | Event::ChildUsage { .. }
                     | Event::Resized
                     | Event::Window { .. } => panic!("unexpected fake event: {event:?}"),
                 }

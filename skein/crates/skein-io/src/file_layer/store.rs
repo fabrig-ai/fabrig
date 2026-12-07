@@ -282,6 +282,7 @@ pub(super) fn done_fd(done: Done) -> Fd {
         | Done::Stat(_)
         | Done::Spawned { .. }
         | Done::Exit(_)
+        | Done::ChildUsage(_)
         | Done::Usage(_)
         | Done::Signalled(_)
         | Done::Window(_) => unreachable!("an open returns a descriptor"),
@@ -298,6 +299,7 @@ pub(super) fn done_stat(done: Done) -> crate::kernel::Stat {
         | Done::Bound(_)
         | Done::Spawned { .. }
         | Done::Exit(_)
+        | Done::ChildUsage(_)
         | Done::Usage(_)
         | Done::Signalled(_)
         | Done::Window(_) => unreachable!("a stat returns metadata"),
@@ -314,6 +316,7 @@ pub(super) fn done_count(done: Done) -> u32 {
         | Done::Stat(_)
         | Done::Spawned { .. }
         | Done::Exit(_)
+        | Done::ChildUsage(_)
         | Done::Usage(_)
         | Done::Signalled(_)
         | Done::Window(_) => unreachable!("a transfer returns a count"),
@@ -330,6 +333,7 @@ pub(super) fn done_nothing(done: Done) {
         | Done::Stat(_)
         | Done::Spawned { .. }
         | Done::Exit(_)
+        | Done::ChildUsage(_)
         | Done::Usage(_)
         | Done::Signalled(_)
         | Done::Window(_) => unreachable!("this operation returns nothing"),
@@ -362,6 +366,7 @@ pub(super) fn write_parts(kind: Op) -> (Fd, Box<[u8]>, u32, u64) {
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -398,6 +403,7 @@ pub(super) fn read_buffer(kind: Op) -> Box<[u8]> {
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -703,6 +709,7 @@ pub(super) fn stopped(
             | Done::Bound(_)
             | Done::Spawned { .. }
             | Done::Exit(_)
+            | Done::ChildUsage(_)
             | Done::Usage(_)
             | Done::Signalled(_)
             | Done::Window(_),

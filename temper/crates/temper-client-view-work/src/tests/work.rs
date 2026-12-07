@@ -80,6 +80,7 @@ fn limits() -> temper_client_domain::Limits {
 struct Fixture {
     root: Domain,
     out: Queue<Request>,
+    me: Token,
     roots: Token,
     ways: Token,
     goals: Token,
@@ -121,6 +122,7 @@ impl Fixture {
         let mut fixture = Self {
             root,
             out: Queue::uncapped(),
+            me,
             roots: Token::new(0),
             ways: Token::new(0),
             goals: Token::new(0),

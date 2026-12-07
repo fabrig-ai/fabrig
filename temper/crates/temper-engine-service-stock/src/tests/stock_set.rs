@@ -10,6 +10,31 @@ use temper_charter_set::File;
 const CHAT_FILE: &str = "chat.md";
 
 #[test]
+fn stock_charters_do_not_instruct_agents_to_subscribe_or_wait_for_a_time() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for directory in ["charters", "src/stock"] {
+        for entry in std::fs::read_dir(root.join(directory)).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(std::ffi::OsStr::to_str) != Some("md") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            // Restored timers can still wake a part, but its instructions must not set one.
+            let words = text
+                .lines()
+                .filter(|line| !line.starts_with("## part, on:"))
+                .flat_map(str::split_whitespace)
+                .collect::<Box<[_]>>()
+                .join(" ")
+                .to_ascii_lowercase();
+            for retired in ["subscrib", "timer", "time at most", "until a time", "until `at`"] {
+                assert!(!words.contains(retired), "{} still names {retired}", path.display());
+            }
+        }
+    }
+}
+
+#[test]
 fn the_stock_directory_holds_seven_files_and_supplies_three_charters() {
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("charters");
     let mut names = alloc::collections::BTreeSet::new();
@@ -246,6 +271,21 @@ fn the_stock_uses_the_projects_convention_or_the_goals_plan() {
         "- **Where what is built differs** from a design the project keeps, record it as its convention says; otherwise in your report note.",
     );
     assert!(charter.policy.instructions.ends_with(design.as_bytes()), "charter 5's design instructions");
+}
+
+#[test]
+fn the_goal_claims_or_returns_its_routed_findings() {
+    let assembled = assembled_goal();
+    let findings = core::str::from_utf8(&assembled.instructions)
+        .unwrap()
+        .split("\n\n")
+        .find(|paragraph| paragraph.starts_with("**Findings you fix:**"))
+        .expect("routed findings guidance shared by designer and coordinator");
+    assert!(findings.contains("findings routed to your goal"));
+    assert!(findings.contains("Fix each with a change that claims it (`Fixes-finding: N`"));
+    assert!(findings.contains("`Finding-test: N TEST` where its proof is `test`"));
+    assert!(findings.contains("or return it with the `finding` tool's `return` act and why in a line"));
+    assert!(findings.contains("Your closer lands only once each is claimed or returned"));
 }
 
 #[test]

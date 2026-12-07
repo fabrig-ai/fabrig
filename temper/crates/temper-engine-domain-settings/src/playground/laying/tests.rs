@@ -295,7 +295,6 @@ fn a_laid_copy_keeps_its_live_landing_and_topic() {
         name: b"chat".as_slice().into(),
         source: b"stock playground".as_slice().into(),
         revision: 0,
-        questions: method::Questions::Up,
         values: &WorkValues::EMPTY,
         requester: t::PersonAddress::Person(site.person),
         forge: site.connector,

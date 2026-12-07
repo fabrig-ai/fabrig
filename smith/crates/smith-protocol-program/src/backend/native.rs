@@ -1,7 +1,8 @@
 //! Native whole-file observations (domain/tools.md, 10; protocol/programs-claude-code.md, 1.4).
 //! Keeps one bounded load, separately owned from private startup files. Whole
 //! reads hold Allow; allowed writes and edits hold their result. Failed loads
-//! teach nothing. Closing waits for the load's terminal before private cleanup.
+//! teach nothing. Closing or dropping a prompt still waits for a submitted
+//! load's terminal; neither reports its observation.
 
 use super::Complete;
 use super::Owner;
@@ -16,6 +17,8 @@ use smith_protocol_llm::{self as protocol, ToDomain};
 pub(super) enum After {
     Allow { call: mcp::CallId, input: Box<[u8]> },
     Result(ToDomain),
+    Discard,
+    Stopped,
 }
 
 pub(super) struct Snapshot {
@@ -23,7 +26,6 @@ pub(super) struct Snapshot {
     place: Place,
     after: After,
     submitted: bool,
-    cancelled: bool,
     deadline: Time,
 }
 
@@ -41,7 +43,9 @@ impl Backend {
         if let Some(place) = place {
             match policy::Builtin::named(name) {
                 Some(policy::Builtin::Read) if whole(input) => {
-                    let owner = self.ledger.get(index).expect("permitted call").owner.expect("completed call");
+                    let entry = self.ledger.get_mut(index).expect("permitted call");
+                    let owner = entry.owner.expect("completed call");
+                    entry.rpc = Some(call);
                     self.begin_snapshot(owner, place, After::Allow { call, input: updated_input });
                     return;
                 }
@@ -68,12 +72,29 @@ impl Backend {
                 unreachable!("snapshot belongs to an allowed completion")
             }
         };
-        self.native = Some(Snapshot { owner, place, after, submitted: false, cancelled: false, deadline });
+        self.native = Some(Snapshot { owner, place, after, submitted: false, deadline });
     }
 
     pub(super) fn cancel_native(&mut self) {
         if let Some(snapshot) = &mut self.native {
-            snapshot.cancelled = true;
+            snapshot.after = After::Stopped;
+        }
+    }
+
+    pub(super) fn drop_native_prompt(&mut self, call: mcp::CallId, up: &mut Queue<ToDomain>, below: &mut Queue<Below>) {
+        let Some(snapshot) = &mut self.native else {
+            return;
+        };
+        match &snapshot.after {
+            After::Allow { call: pending, .. } if *pending == call => {
+                if snapshot.submitted {
+                    snapshot.after = After::Discard;
+                } else {
+                    self.native = None;
+                    self.resume_after_native(up, below);
+                }
+            }
+            After::Allow { .. } | After::Result(_) | After::Discard | After::Stopped => {}
         }
     }
 
@@ -112,8 +133,16 @@ impl Backend {
                 return;
             }
         };
-        if snapshot.cancelled || self.startup.phase() == State::Ending || self.stopping.waiting() {
+        if self.startup.phase() == State::Ending || self.stopping.waiting() {
             return;
+        }
+        match &snapshot.after {
+            After::Stopped => return,
+            After::Discard => {
+                self.resume_after_native(up, below);
+                return;
+            }
+            After::Allow { .. } | After::Result(_) => {}
         }
         match event {
             file::Event::Loaded { bytes, .. } => up.push(ToDomain::ReadVersion {
@@ -144,13 +173,26 @@ impl Backend {
             | file::Event::Cancelled { .. } => {}
         }
         match snapshot.after {
-            After::Allow { call, input } => self.startup.server_mut().expect("snapshot permission server").verdict(
-                call,
-                mcp::Verdict::Allow { updated_input: input },
-                below,
-            ),
+            After::Allow { call, input } => {
+                for entry in self.ledger.iter_mut() {
+                    if entry.rpc == Some(call) {
+                        entry.rpc = None;
+                        break;
+                    }
+                }
+                self.startup.server_mut().expect("snapshot permission server").verdict(
+                    call,
+                    mcp::Verdict::Allow { updated_input: input },
+                    below,
+                );
+            }
             After::Result(result) => up.push(result),
+            After::Discard | After::Stopped => unreachable!("checked snapshot terminal"),
         }
+        self.resume_after_native(up, below);
+    }
+
+    fn resume_after_native(&mut self, up: &mut Queue<ToDomain>, below: &mut Queue<Below>) {
         self.flush_builtins(up);
         self.match_calls(below);
     }

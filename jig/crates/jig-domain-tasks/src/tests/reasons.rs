@@ -54,6 +54,7 @@ fn reasons_classify_every_kind_and_its_offering() {
     ] {
         assert_eq!(R::of(&kind), bit, "{kind:?}: reason");
         let word = Word {
+            forced: false,
             number: MESSAGE,
             from,
             kind,

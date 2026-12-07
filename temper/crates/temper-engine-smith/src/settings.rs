@@ -768,7 +768,7 @@ pub(crate) fn parts(text: &mut crate::answers::Text, parts: &engine::PartsAnswer
         }
         P::Restarted => text.add(b"temper restarted during this run, so parts it gave may be lost; nothing was proposed. Give the whole set again, in parts if it is large.")?,
         P::NotOffered => text.add(b"more is not offered to this charter; give the whole set in one call, or from a note.")?,
-        P::Approvals { why } => {
+        P::Approvals { why } | P::Retired { why } => {
             text.add(b"not proposed, as acceptance would refuse it: ")?;
             text.add(why)?;
         }

@@ -8,7 +8,7 @@ use jig_domain_contract::procedures::Delegate;
 use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Env, List};
-use temper_engine_domain_boundary::{ChangeCall, ChangeQuestions};
+use temper_engine_domain_boundary::ChangeCall;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_closer as c;
 use temper_engine_domain_limits::Limits;
@@ -79,6 +79,7 @@ pub fn short_refusal(why: tasks::Refusal, left: u64, minimum: u64, room: u32) ->
         Refusal::Tree => Short::Tasks { left: room },
         Refusal::Depth => Short::Depth,
         Refusal::NotStanding
+        | Refusal::NotRequester { .. }
         | Refusal::TalkOpen { .. }
         | Refusal::NoTalk
         | Refusal::Placed { .. }
@@ -208,7 +209,7 @@ pub fn delegate(
             append(&mut words, b" ");
             append(&mut words, &decimal(row.goal));
             append(&mut words, b"'s status.");
-            let change = questions_up(words.into_boxed());
+            let change = ChangeCall::words(words.into_boxed(), None);
             (
                 c::Step::Close,
                 change::chat_change(
@@ -233,18 +234,20 @@ pub fn delegate(
                 c::Subject::Goal(_) => landing_words(goal_words),
             };
             let (words, head) = match &facts.landing {
-                Some(c::LandingCheck::Prepared { files, others }) => {
+                Some(c::LandingCheck::Prepared { files, others, .. }) => {
                     (prepared_words(row.goal, words, files, *others), ChangeHead::Prepared(branch.into()))
                 }
-                Some(c::LandingCheck::HeldBranch) => (words, ChangeHead::Held(branch.into())),
+                Some(c::LandingCheck::HeldBranch { .. }) => (words, ChangeHead::Held(branch.into())),
                 Some(
-                    c::LandingCheck::Contained | c::LandingCheck::OnlyPlan { .. } | c::LandingCheck::Repair { .. },
+                    c::LandingCheck::Contained { .. }
+                    | c::LandingCheck::OnlyPlan { .. }
+                    | c::LandingCheck::Repair { .. },
                 )
                 | None => {
                     unreachable!("the land step has a fresh decision to land")
                 }
             };
-            let change = questions_up(words);
+            let change = ChangeCall::words(words, None);
             let draft = change::build_change(
                 forge,
                 connector,
@@ -333,12 +336,6 @@ fn goal_recipe(context: &tasks::RunContext, goal: u64) -> Option<&[u8]> {
     ancestor.work.as_ref()?.recipe.as_deref()
 }
 
-fn questions_up(words: Box<[u8]>) -> ChangeCall {
-    let mut change = ChangeCall::words(words, None);
-    change.questions = Some(ChangeQuestions::Up);
-    change
-}
-
 pub fn prepare_selections(forge: &forge::Domain, row: &mut forge::CloserRow, report: &c::Report) {
     let mut pulls = Map::uncapped();
     for selection in &report.selections {
@@ -397,11 +394,10 @@ pub fn catch_up_delegate(
     budgets: Budgets,
 ) -> Result<Delegate, ChangeBuildRefused> {
     let at = close.close_at.expect("an outdated close read its landing tip");
-    let mut change = questions_up(forge::closer_words::catch_up(
-        subject,
-        &view::catch_up::source(forge, &env.limits.forge, close),
-        &at.landing,
-    ));
+    let mut change = ChangeCall::words(
+        forge::closer_words::catch_up(subject, &view::catch_up::source(forge, &env.limits.forge, close), &at.landing),
+        None,
+    );
     change.merge = Some(at.landing);
     change::chat_change(forge, connector, env, origin, &change, repository, close.base.clone(), None, spend, budgets)
 }
@@ -639,8 +635,8 @@ pub fn decide(
             // If new work invalidated the note observation, recheck its tip too.
             forge.discard_closer_answer(task);
             // The goal's part sees a live closer even during its first report read.
-            if forge.closer(task).is_none() || row.closer != stepped.closer {
-                row.closer = stepped.closer;
+            row.closer = stepped.closer;
+            if forge.closer(task) != Some(&row) {
                 work.push(Work::Forge(forge::Event::Closer { row }));
             }
             return Next::Report;
@@ -648,6 +644,11 @@ pub fn decide(
         c::Decision::HoldReport => {
             row.closer = stepped.closer;
             let decision = hold(forge, connector, env, task, report_hold_words(&row.closer));
+            (decision, Some(forge::CloserPark::DelegateOrHeld))
+        }
+        c::Decision::HoldAcceptance => {
+            row.closer = stepped.closer;
+            let decision = hold(forge, connector, env, task, view::acceptance_hold_words(context.project, &row.closer));
             (decision, Some(forge::CloserPark::DelegateOrHeld))
         }
         check @ (c::Decision::Check | c::Decision::CheckRepair { .. }) => {
@@ -694,6 +695,7 @@ pub fn decide(
                 c::Decision::Supersede { change } => (c::Step::Close, Some(change)),
                 c::Decision::ReadReport
                 | c::Decision::HoldReport
+                | c::Decision::HoldAcceptance
                 | c::Decision::Check
                 | c::Decision::CheckRepair { .. }
                 | c::Decision::SkipClose { .. }
@@ -791,8 +793,8 @@ pub fn decide(
                 Some(c::LandingCheck::OnlyPlan { head }) if branch.is_some() => Some(head),
                 Some(
                     c::LandingCheck::OnlyPlan { .. }
-                    | c::LandingCheck::Contained
-                    | c::LandingCheck::HeldBranch
+                    | c::LandingCheck::Contained { .. }
+                    | c::LandingCheck::HeldBranch { .. }
                     | c::LandingCheck::Prepared { .. }
                     | c::LandingCheck::Repair { .. },
                 )

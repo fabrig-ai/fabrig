@@ -26,7 +26,7 @@ questions, is `../engine/waits.md`, 2 and 4.
 - **Deferring** (3): `message`'s `defer` form names a question the task
   holds, or any other holding by its subject, and a connector's `defer`
   one of its holdings on the holder's behalf, with what it waits for (the answer to a question the task
-  asked, a task's end, or a time at most six hours ahead) and why. The
+  asked, or the end of a task of its own work, never a time) and why. The
   act installs its condition in its own commit, or is refused by name.
 - **Deferred, it wakes and reminds nothing** (4). When the condition is
   met, the task is made due with an entry saying so; when it can no
@@ -95,11 +95,14 @@ questions, is `../engine/waits.md`, 2 and 4.
   UTF-8 on one line, plain words for a person; `until` an object naming
   exactly one of:
   - `{"answer": Q}`: the answer to Q, an open question this task asked;
-  - `{"task": T}`: task T's end;
-  - `{"at": TIME}`: an instant, Unix-epoch wall nanoseconds as
-    `subscribe`'s timer names one.
+  - `{"task": T}`: task T's end, T part of this task's work: the task
+    itself, one of its live delegates, or, deferring a question, a task
+    that question's asker names among its dependencies, its `after`.
 
-  It sends the asker nothing.
+  It sends the asker nothing. No `until` names an instant
+  (`../model.md`, 12): an `at` is refused (below). A deferral until an
+  instant that an earlier build admitted is kept as it was stored, its
+  timer armed across restores, and meets or ends by the rules below.
 - **Any other holding, by its subject:** the same form with `holding`
   in place of `target` and `question`,
   `{"form": "defer", "holding": SUBJECT, "words": WHY, "until": UNTIL}`,
@@ -134,27 +137,31 @@ questions, is `../engine/waits.md`, 2 and 4.
   checks, at the generation the task keeps, the calling attempt its
   attempt; one of jig's own, a proposal or an escalation waiting for
   the task or a message it keeps (`holdings.md`, 2), by the same checks
-  too, an `at` before a proposal's or an escalation's stall.
+  too. A holding other than a question has no asker, so its `task` is
+  the holder itself or one of its live delegates.
 - **Each `until`'s condition,** checked and installed in the act's own
   commit:
   - *answer:* Q must be a live credit of this task's own. Its credit is
     the condition; nothing more is installed. Met when Q's credit is
     settled, by whoever answers it, also after Q passes up; dead when Q
     ends unanswered (`lifecycle-endings.md`, 1).
-  - *task:* a watch of T's end, a task subscription asking for its
-    result alone, numbered by the core as `subscribe`'s is and admitted
-    by the watch's own rule: a live target, read access by reference or
-    by the tree requester's role, room for the subscription and room
-    for its notice (`messages.md`, 4 and 5). A delegate's result, a
+  - *task:* first, T is part of the holder's work (above), checked
+    once, at admission: an amendment that later drops T from the
+    asker's `after`, or T's leaving the holder's delegates, leaves the
+    deferral to its ordinary end. Then a watch of T's end, a task
+    subscription asking for its result alone, numbered by the core as
+    `subscribe`'s is and admitted by the watch's own rule: a live
+    target, read access by reference or by the tree requester's role,
+    room for the subscription and room for its notice (`messages.md`, 4
+    and 5). A delegate's result, a
     person task's answer and a change landing are each a task's end.
     Met by its notice of T's end; dead by its notice `unreadable`. T may
     be the holder itself: the holding then stays deferred until the
     holder's end, which ends the holding too, and the watch holds off
     no closer (`lifecycle-endings.md`, 3).
-  - *at:* TIME after the act's instant, at most six hours after it,
-    and, for a question, before N's bound, for a proposal or an
-    escalation, before its stall (`proposals.md`, 7); a timer subscription, once,
-    numbered by the core, in the same room. Met when it fires.
+  - *at:* refused, whatever its instant, before any other check of the
+    `until`. One an earlier build admitted is a timer subscription,
+    once, in the same room, met when it fires.
 
   A deferral's watch or timer is an ordinary subscription of the
   holder's, counted in its room; the deferral names it as its
@@ -162,8 +169,7 @@ questions, is `../engine/waits.md`, 2 and 4.
   waking the task by its own kind. A run's `unsubscribe` of it removes
   it and ends the deferral dead. While the deferral is unmet, it is
   never awaited for its holder's closer, whatever it waits for (4).
-- **Six hours at most** (the user, 2026-12-01): an `at` more than six
-  hours after the act's instant is refused, and a deferral until an
+- **Six hours at most** (the user, 2026-12-01): a deferral until an
   answer or a task's end still unmet six hours after its *since* ends
   dead then (4).
 - **No circle of deferrals.** A deferral is refused where it closes a
@@ -186,9 +192,9 @@ questions, is `../engine/waits.md`, 2 and 4.
   identity (the subscription's number, none for an answer), and, once
   met, its entry's number (5).
 - **Its answer** is `Question N deferred`. **Its refusals,** each naming
-  the check that failed, the `at` checks in the order past, bound,
-  six hours; a connector's `defer` is refused by the same checks, but
-  the bound's, and the connector words them:
+  the check that failed, a `task` until's work check before the watch's
+  own; a connector's `defer` is refused by the same checks, but the
+  bound's, and the connector words them:
 
   | Why | Words |
   |---|---|
@@ -199,12 +205,9 @@ questions, is `../engine/waits.md`, 2 and 4.
   | no bound | `Refused: question N has no bound to fall back on; answer it, or ask your requester` |
   | words | `Refused: a deferral's words are 1 to 200 bytes on one line` |
   | answer | `Refused: until answer Q: Q is no open question of this task's` |
+  | task, not its work | `Refused: until task T: T is not part of this task's work` |
   | task | `Refused: until task T: ` then the watch's own refusal, as `subscribe` answers it |
-  | at, past | `Refused: until at: the time is not after now` |
-  | at, bound | `Refused: until at: the time is not before question N's bound, B` (B in Unix-epoch nanoseconds) |
-  | at, stall | `Refused: until at: the time is not before SUBJECT's stall, B` (B as above) |
-  | at, six hours | `Refused: until at: the time is more than six hours ahead, past H` (H in Unix-epoch nanoseconds) |
-  | at, room | as `subscribe` answers a full subscription room |
+  | at | `Refused: until at: a deferral waits for an answer or a task's end, never a time` |
   | circle | `Refused: deferring question N so would close a circle of deferrals` |
 
 ## 4. What a deferral does
@@ -226,7 +229,7 @@ questions, is `../engine/waits.md`, 2 and 4.
 - **At equality the bound wins.** A condition met at or after question
   N's bound, before its pass-up is taken, takes the pass-up first in
   that decision (6), so the deferral is context by then and its entry is
-  never made. An `at` is admitted only before the bound.
+  never made.
 - **Dead, it ends.** A deferral whose condition can no longer be met (3:
   its question ends unanswered, its watch ends unreadable, or its
   condition is unsubscribed), or that is unmet six hours after its
@@ -403,7 +406,10 @@ on beside it, so a person is never asked both.
   previous build reads (`State` for each, `Circle` for a circle, the
   watch's own for a `task` until). The six hours' refusal is a further
   `droppable` member beside the deferral's check, so the previous build
-  drops it and renders the bare refusal too. An older build drops them
+  drops it and renders the bare refusal too, and so are the `at` and
+  the work refusals (3), the stored `at` variant of an `until` staying
+  as it was: an enum's variant no plan removes
+  (`skein/docs/design/data/codec/README.md`, 3). An older build drops them
   and renders `Message N sent` and the bare refusal. A `holding` defer's
   answer and refusals take the same layout, its subject a further
   `droppable` member.

@@ -71,8 +71,8 @@ fn judgement_accepts_model_names_not_in_a_catalogue() {
     tree.file(OFFERS, defaults.as_bytes());
     let (reading, _) = tree.read(FILE_BYTES);
     assert_eq!(
-        reading.judge(Home::Here, &deployment(), Some(&reading)),
-        Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
+        reading.judge(Home::Here, &deployment(), &LANDING_BOUNDS, Some(&reading)),
+        Verdict { method: true, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) }
     );
     let ways = read_ways_toml(defaults.as_bytes()).unwrap();
     let Executor::Agent { llm: Some(llm), .. } = &ways.tasks[0].executor else { panic!("models on the default gate") };

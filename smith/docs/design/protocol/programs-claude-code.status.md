@@ -1,6 +1,6 @@
 # programs-claude-code: status
 
-2026-12-05. Where the tree's code lags or departs from [programs-claude-code.md](programs-claude-code.md).
+2026-12-07. Where the tree's code lags or departs from [programs-claude-code.md](programs-claude-code.md).
 
 
 Section 1.1 has no known gap in each program's file answers or in an
@@ -25,6 +25,10 @@ the repository, and no deployment run since landing is on record.
   `system/init`'s `capabilities`: `checked_init`
   (`smith-protocol-program/src/backend/stream.rs`) checks its tools and
   MCP servers only.
+- **Not yet:** 1.3: no run of Claude Code's own runtime is on record
+  against the agent's server in either era: the fake program's stories
+  check both, and the live probe of a discovering server is written and
+  compiled, to run after landing (programs.status.md, 8).
 - **Departs:** 1.1: an owner may ask a backend for what the program was given
   (`Backend::keep_given`, `Backend::pop_given`): its argv, instructions, MCP
   tools, each input line and its `system/init`, because the program makes its
