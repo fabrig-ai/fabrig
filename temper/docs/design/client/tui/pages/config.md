@@ -8,7 +8,10 @@ agent's thinking shows in a conversation (`thinking.md`), and the theme
 `/theme` chooses; and, from the user's request of the same day, "I'd
 like to add to Config the autonomy dial (hands-on, as-set, hands-off)",
 the person's dial on the project, which unlike the other two is theirs
-on the engine (3). Every frame below is illustrative.
+on the engine (3); and, from the user's request of 2026-12-07, "the
+switch to turn it on should be in the Config tab of the TUI (and none
+in the web UI)", the project's status agent, a setting of the project
+its owners change (4). Every frame below is illustrative.
 
 ## 1. The tab
 
@@ -18,9 +21,10 @@ row:
 ```
  Chats 4   Needs you 1   Team 1   Status   Config                                     Tab switches
                                            ──────
-   Thinking    hidden                            what the agent thinks, before its words
-   Theme       auto                              light or dark, or as your terminal says
-   Your dial   as set                            how much agents ask you on fabrig
+   Thinking     hidden                           what the agent thinks, before its words
+   Theme        auto                             light or dark, or as your terminal says
+   Your dial    as set                           how much agents ask you on fabrig
+   Status agent off                              a brief for each person on fabrig
 ```
 
 - **Its name,** "Config", the TUI's own word, the tab row's last, with
@@ -47,12 +51,21 @@ row:
     delivered: not while it is unread, refused or ended, as the
     browser's select is not (`../../pages/settings-workflow.md`, 1,
     *Its rows*), so the tab draws two rows then.
+  - *Status agent:* "off" or "on", the project's status agent on the
+    launchpad's project (4); its hint "a brief for each person on
+    PROJECT", PROJECT named as Your dial's hint names it. While its
+    change is out (4) the value is dim (`tui-hint`). The row is drawn
+    only once its read has answered, and only while `me`'s role on the
+    project is owner, the role Rename and Delete project read
+    (`../../view-navigation.md`, 1), so a person who isn't an owner sees
+    the three rows above it.
 - **Its words** are the TUI's own (`README.md`, *Its words*): no view
   says them.
 - **Nothing to read:** Thinking and Theme draw the TUI's own state, so
   the tab stands at once, with no "Reading" line, and the notes follow
   it as on every tab (`launchpad.md`, 7); Your dial joins them as its
-  document arrives, with no line of its own meanwhile.
+  document arrives, and Status agent as its read answers, each with no
+  line of its own meanwhile.
 
 ## 2. Changing a preference
 
@@ -60,7 +73,7 @@ row:
   that row's preference to its next value, and the row says it in the
   same frame: Thinking "hidden" and "shown in the conversation" in
   turn; Theme "auto", "light", "dark", then "auto" again; Your dial as
-  3 says, through the engine. Right does
+  3 says and Status agent as 4 says, through the engine. Right does
   what Enter does, as on every row (`keys.md`, 2). Up, Down and the
   list's other keys move as on every tab; no other key acts on a
   Config row.
@@ -116,8 +129,54 @@ browser's "Your dial" select sets (`../../pages/settings-workflow.md`, 1,
   TUI's own, from the root's answer of the act, as the browser's toast
   is (`../../pages/settings-workflow.md`, 1, *Its rows*).
 
-## 4. Open questions
+## 4. The status agent
+
+The project's status agent (`../../../protocol/configuration/settings-kinds.md`,
+1, kind 23): whether the status agent writes a brief for each person on
+the project. It is the project's, decided by its owners, and this row
+is the one control drawn for it; the web draws none
+(`../../../draft/optional-features.md`, 5):
+
+- **Whose:** the launchpad's project's (`launchpad.md`, 2, *Its
+  project*), as Your dial's; `/project` shows the next project's.
+- **Read** by jig's read of the setting, `Read::Setting` of kind 23,
+  the project's scope, number 1: the first time Config shows on the
+  project's launchpad (`boundary::Event::Config`, which opens Your
+  dial's document too), again each later time Config is shown, and
+  after each answer of its act. A value absent, or `on` false, reads
+  off. It opens no `status` watch and sends no `Looked`: the status
+  document is the Status tab's, and opening it from Config would fix
+  that tab's sitting before the person looks (`launchpad.md`, 2, *the
+  Status tab's reads*).
+- **Changed** by Enter, Space or Right on the row: the root's act
+  `Act::SetStatusAgent { project, on }`, `on` the row's other value,
+  sends jig's `ChangeSettings { against, items, running: Stays }` with
+  one item: kind 23, scope the project, number 1, its edit a set to
+  `StatusAgent { on }` encoded in temper's codec. `against` is the
+  newest revision the person has, from the session's watch of jig's
+  settings, or 0 where that watch gives none, as it gives none to a
+  party with no role in the deployment. A `stale` refusal is sent once
+  more, against the revision it names. While the change is out the
+  row's value is the asked one, dim, and Enter on it sends nothing more.
+- **Answered:** `SettingsChanged` takes the asked value at once, reads
+  the setting again and shows the notice (`README.md`, 1, *The notice*)
+  "The status agent is on for PROJECT." or "The status agent is off for
+  PROJECT."; a refusal other than a first `stale`, an unknown answer or
+  a lost one shows "The status agent didn't change. Try again." and
+  reads the setting again. An answer names the project its act was sent
+  for, so `/project` moving the launchpad while a change is out changes
+  neither its notice's PROJECT nor the new project's row.
+- **The root's act, the TUI's words,** as Your dial's (3): the act and
+  its answer are the root's, and the words are the TUI's own (1, *Its
+  words*).
+- **Not To begin's evidence:** the launchpad takes a setting of the
+  project's scope that has changed as a sign the project is
+  configured, which ends its To begin (`../../pages/home-to-begin.md`);
+  kind 23 is left out of that test, so turning the status agent on
+  doesn't end To begin.
+
+## 5. Open questions
 
 - **More preferences** come as rows, in the order the person meets
   them; the request names the tab as their place, and names none yet
-  beyond these three.
+  beyond these four.
