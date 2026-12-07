@@ -103,7 +103,9 @@ impl Throwaway {
 
     #[must_use]
     pub fn start_with_job_sleep(scratch: &Scratch, sleep_seconds: u64) -> Self {
-        Self::start_bare(scratch).with_repository(scratch, sleep_seconds, &workflow("'temper/**'"))
+        let forge = Self::start_bare(scratch).with_repository(scratch, sleep_seconds, &workflow("'temper/**'"));
+        forge.add_file(".temper/landing.toml", owned::no_review_landing(None).as_bytes());
+        forge
     }
 
     /// A public local fixture with a workflow on every push (documents/README.md, 9).

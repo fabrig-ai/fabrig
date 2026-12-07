@@ -404,30 +404,25 @@ fn project_inbox(project: u32) -> Address {
         },
     }
 }
-pub(super) fn project_landing_rule() -> s::Item {
-    use temper_engine_domain_forge::{GateLast, GatePattern, settings};
-    let rule = settings::Value::Rule(settings::LandingRule {
-        sets: Box::new([]),
-        pattern: GatePattern {
-            segments: Box::new([b"branch".as_slice().into()]),
-            last: GateLast::Exact(b"main".as_slice().into()),
-        },
-        enforce: true,
-        ci: true,
-        up_to_date: false,
-        gates: Box::new([]),
-        approvals: Box::new([]),
+pub(super) fn project_areas() -> s::Item {
+    use temper_engine_domain_forge::settings;
+    let areas = settings::Value::ProjectAreas(settings::ProjectAreas {
+        areas: Box::new([settings::Area {
+            name: b"tests".as_slice().into(),
+            words: b"Tests and fixtures".as_slice().into(),
+            owner: settings::AreaOwner::Role(0),
+        }]),
     });
-    temper_engine_domain_world::kinds::item(2, PROJECT, 1, &rule)
+    temper_engine_domain_world::kinds::item(14, PROJECT, 1, &areas)
 }
 
 #[test]
-fn an_asking_proposal_of_a_project_landing_rule_reaches_its_needs_and_its_rail() {
+fn an_asking_proposal_of_project_areas_reaches_its_needs_and_its_rail() {
     use jig_client_kit::harness::Until;
     use skein_fake_person::{Find, Step, Target};
     use skein_ui::Role;
     use skein_world::domain::Verdict;
-    let item = project_landing_rule();
+    let item = project_areas();
     let (mut world, agent, task, proposal) = propose(false, Some(Box::new([item])));
     let inbox = text(&mut world, agent, &[b"inbox", b"--project", b"1", b"--json"]);
     assert!(inbox.contains("\"projects\":[1]"), "{inbox}");
@@ -437,7 +432,7 @@ fn an_asking_proposal_of_a_project_landing_rule_reaches_its_needs_and_its_rail()
     see(&mut world, person, Find::exactly_named(Role::Link, b"Needs you 1"));
     assert_eq!(rail(&world, person, PROJECT), 1);
     world.go(person, Address::Chat { task });
-    see(&mut world, person, Find::text(b"landing rule 1"));
+    see(&mut world, person, Find::text(b"project-areas 1"));
     world.go(person, project_inbox(PROJECT));
     open_proposal_under_needs(&mut world, person, WAYS_REASON);
     assert_eq!(world.root(person).person().pages().inbox().expect("project inbox").cards.len(), 1);

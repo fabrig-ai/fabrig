@@ -1,6 +1,6 @@
 # The reference's settings
 
-`settings.json`, `room.json`, `landing.json` and `project.json` are the
+`settings.json`, `room.json` and `landing.json` are the
 reference's profile (`../../../docs/design/protocol/configuration/reference.md`), applied
 over the stock as `temper help configure` says. They stay out of the binary:
 what a deployment runs until an owner applies them is the stock, and the
@@ -125,20 +125,27 @@ jq -s '{items: [.[].items[]]}' FILE reference-project-settings.json > reference-
 mv reference-settings.json FILE
 ```
 
-Once the case's project exists, `project.json` sets its rule 1, main's,
-in place of the stock's rule 1 over every branch, whose CI and
-review would hold merges into its goal branches. Set its project number as for
-the `project-policy` above, then combine it with `FILE`:
-
-```sh
-jq --argjson project PROJECT '.items[].setting.project = $project' project.json > reference-project-rule.json
-jq -s '{items: [.[].items[]]}' FILE reference-project-rule.json > reference-settings.json
-mv reference-settings.json FILE
-```
-
 Apply through `temper help configure`, step 3, as owner of both scopes. Tools need their bits at task,
 project and deployment; notes also need scope bits. Existing tasks do not gain
 widened authority automatically; moving revisions only changes charters.
 Instead, amend or allot their authority explicitly, or start anew.
 
 Afterwards, remove `FILE`, `reference-*.json` and `reference-authority.jq`.
+
+## The case project's landing rule
+
+Put rule 1 in the case project's home repository, in `.temper/landing.toml`,
+and land it like any change to the home. It applies to `main` alone, in place
+of the stock's rule 1 over every branch, whose CI and review would hold merges
+into goal branches. As in this repository's `.temper/landing.toml`, put this
+first among the `[[rules]]` (use `format = 1` for a new file):
+
+```toml
+[[rules]]
+pattern = { segments = ["branch"], last = "exact", value = "main" }
+enforce = true
+ci = true
+up_to_date = true
+```
+
+See [A rule](../../../docs/design/protocol/landing-file.md#3-a-rule).
