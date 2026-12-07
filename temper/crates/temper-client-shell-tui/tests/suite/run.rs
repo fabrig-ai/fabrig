@@ -1208,7 +1208,7 @@ impl CommittedChat {
             recent_main: skein_lib::List::with_capacity(0),
             writing_since: None,
             brief_deferred: false,
-            status_agent: false,
+            status_agent: true,
             brief: None,
             previous: None,
             seen: 0,
