@@ -193,11 +193,16 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
 
   The hooks' ceiling stays where a change can't reach it, as
   `../protocol/hooks.md`, 2.3 keeps it; a worker's items carry it in
-  whole seconds as today (`../protocol/wires.md`). The upgrade (4.3)
-  writes a project's stored value as an override only where it departs
-  from the stock, and where projects differ, the largest, with a reason
-  naming the projects. `[landing]` naming either is a fault naming the
-  limit.
+  whole seconds as today (`../protocol/wires.md`). No code carries a
+  stored value over: where a project's kind 4 value departs from the
+  stock, the deployment's owners set the override by hand at the
+  redeploy (4.3). Until kind 4 retires, it refuses a value of either
+  other than the stock, and `[landing]` naming either is a fault, both
+  in the same words: ``moved to the deployment's limit forge.NAME
+  (temper-limits)``.
+- **A table set at its defaults:** `repairs = {}` turns repairs on at
+  their defaults when set, 2 goals, 2 attempts and 24 hours, as kind 4's
+  `"repairs": {}` does; `repairs` left out is none.
 - **`ci.toml` over `[landing]`:** a gate's `gate_retries` and
   `gate_timeout_ms` and a tier's `tier_retries` in `ci.toml` win for
   that gate or tier, as they win over kind 4's today
@@ -212,8 +217,9 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
 - **Kind 5 retires:** a repository's gates and tiers are its `ci.toml`'s
   (`../protocol/ci-file.md`), and one with none has no test gates or
   tiers, as kind 5's stock gives none today.
-- **Written out** stays (`../protocol/ci-file.md`, 6): a stored kind 5
-  entry writes out as a file, for the upgrade (4.3) alone.
+- **Written out** (`../protocol/ci-file.md`, 6) goes with kind 5:
+  fabrig's `ci.toml` already holds its gates and tiers, and the hand-off
+  (4.3) needs no other.
 
 ### 4.3 Retiring kinds 2, 4, 5 and 6
 
@@ -222,25 +228,84 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
   gives none a value; nothing reads one; the forge refuses a new value,
   ``a project's landing is in .temper/landing.toml: change it by a
   landing``, ``gates and tiers are in OWNER/NAME's .temper/ci.toml``,
-  or ``questions always go up``; a removal or a reset is good; and each
-  record's fields go by their tombstones in the store's text and the
-  client wire's, so that a stored value decodes empty, read by no one.
-  The `Route` enum keeps its variants, a variant having no tombstone.
-- **dev.fabrig.ai's path,** as `ci.toml` took kind 5's
-  (`../domain/landing-settings.md`, 1.4):
-  1. A build reads `landing.toml` where the home's revision in force
-     holds it, and kinds 2 and 4 where it doesn't, and refuses a kind 2
-     or 4 value that differs from the stored one while the file holds,
-     naming the file. `temper ctl settings show project-landing
-     --as-file` and Ask temper's `see settings landing` write the
-     stored kinds 2 and 4 out as the file. The same build reads the
-     two caps from kind 22, a project's stored kind 4 value written as
-     an override where it departs (4.1).
-  2. fabrig lands its `landing.toml` from dev.fabrig.ai's stored values,
-     `by = "turn"` and `batch = 4` among them ([config.execution.md](config.execution.md),
-     1, N5). Its `ci.toml` already holds its gates and tiers.
-  3. A build retires the four kinds. No job rewrites a file or clears a
-     setting by itself.
+  or ``questions always go up``; a removal or a reset is good.
+- **Until they retire,** a build reads `landing.toml` where the home's
+  revision in force holds it, and kinds 2 and 4 where it doesn't, the
+  stock in force (section 6) counting as a home with no file, and
+  refuses a kind 2 or 4 value that differs from the stored one while the
+  file holds, naming the file. Ask temper's `see settings landing` and
+  `temper ctl settings show project-landing` read the landing in force,
+  the file or the kinds as stored; nothing writes the stored kinds out
+  as a file.
+- **dev.fabrig.ai's store opens on every build of this draft,** the one
+  step of the move no person can take by hand (the user, 2026-12-07):
+  - each of kinds 2, 4, 5 and 6 stays declared to jig at its number,
+    scope and bound, since jig keeps a stored item of a declared kind
+    and has no job to erase one of a kind dropped
+    (`../protocol/configuration/settings-kinds.md`, 1);
+  - `ProjectLanding`, `ProjectGates` and `ProjectQuestions` keep their
+    places as `SettingValue`'s variants, a variant having no tombstone,
+    and every field of each goes by its tombstone, in the store's text
+    and the client wire's, so that a stored value decodes empty, read by
+    no one; `LandingRule` stays whole, since kind 1 holds the same
+    record;
+  - `Route` keeps `none`, `retired` and `up`, since a change's
+    `Questions` holds its route to its end (section 3);
+  - kind 4 keeps `hook_timeout_max_seconds` and `live_copies_per_person`
+    until it retires (4.1);
+  - a field a goal adds to a stored record takes its default (`AGENTS.md`,
+    2), and no goal of this draft writes a store job.
+  - *Check:* the store test opens a store at the layout of the build
+    dev.fabrig.ai runs, as `temper/tests/codecs/deployed/` keeps it,
+    holding a value of each retired kind, and each decodes empty. That
+    directory names the build dev.fabrig.ai runs before the retirement
+    lands.
+- **The rest is by hand, at the redeploy** (the user, 2026-12-07):
+  dev.fabrig.ai is the one deployment to move, and its owners carry
+  settings and files themselves. No code writes a stored value out as a
+  file, sets a limit's override from a stored value, or rewrites a file
+  or a setting by itself.
+  1. fabrig lands `.temper/landing.toml`, written by hand from
+     dev.fabrig.ai's stored kinds 2 and 4 as its owners read them on
+     2026-12-07, with or before the landing that retires the kinds:
+
+     ```toml
+     format = 1
+
+     [[rules]]                       # kind 2's rule 1
+     pattern = { segments = ["branch"], last = "exact", value = "main" }
+     enforce = true
+     ci = true
+     up_to_date = true
+     gates = []
+     approvals = []
+
+     [[rules]]                       # kind 2's rule 2
+     pattern = { segments = ["branch"], last = "open", value = "temper" }
+     enforce = true
+     ci = false
+     up_to_date = false
+     gates = []
+     approvals = []
+
+     [landing]                       # kind 4 at revision 158
+     by = "turn"
+     batch = 4
+     sign_off = false                # the stock's is on: written, or the sign-off turns on
+     flakes = "none"
+     wait = "landed"
+     repairs = {}                    # on, at 2, 2 and 24 hours (4.1)
+     ```
+
+     A member at its default is left out, `copy_idle_ask_seconds`' 259,200
+     among them. The file names its rules, so the stock's rule 1 and its
+     review hold on none of fabrig's branches, as kind 2's rule 1 keeps
+     them off today. fabrig's `ci.toml` already holds its gates and
+     tiers.
+  2. The owners set no limit for fabrig: its two caps stand at the
+     stock, 3,600 seconds and 16 (4.1).
+  3. dev.fabrig.ai redeploys to the build that retires the kinds, and
+     its store opens.
 
 ## 5. Guarded from the base
 
@@ -378,20 +443,20 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
    the old member, `"none"`); a forge world where a change of a
    repository with no `ways.toml` relays a question to its goal; a
    settings test refusing kind 6.
-2. **`landing.toml` read beside kinds 2 and 4,** and written out from
-   them (4.3, step 1). *Check:* the reader's focused tests on the stock
-   written out, every member at its bound and one past a deployment
-   figure; a forge world where the file's rule holds a merge kind 2
-   would let through; a settings test refusing a differing kind 2 or 4
-   value while the file holds; the write-out reads back to the stored
-   values.
+2. **`landing.toml` read beside kinds 2 and 4** (4.1; 4.3). *Check:*
+   the reader's focused tests on the stock written out, on 4.3's file,
+   on `repairs = {}`, every member at its bound and one past a
+   deployment figure, and `[landing]` naming either cap; a forge world
+   where the file's rule holds a merge kind 2 would let through; a
+   settings test refusing a differing kind 2 or 4 value while the file
+   holds.
 3. **The two caps as limits** (4.1). The names table gains
    `forge.hook_timeout_max_ms` and `forge.live_copies_per_person`; the
-   jobs and a copy's start read them in place of kind 4's members; the
-   upgrade writes a stored departure as an override. *Check:* the names
-   table's focused tests; a forge world where a copy past the limit is
-   refused naming it, and a raise is taken with no restart; the upgrade
-   test with two projects' differing ceilings.
+   jobs and a copy's start read them in place of kind 4's members.
+   *Check:* the names table's focused tests; a forge world where a copy
+   past the limit is refused naming it, and a raise is taken with no
+   restart; a settings test refusing a kind 4 cap other than the stock,
+   naming the limit.
 4. **Guards from the base, and the sign-off in the file** (section 5).
    *Check:* a forge world where a change lowering a rule, and one turning
    `sign_off` off, each wait under the rules and the sign-off of the
@@ -408,10 +473,9 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
    table reading from a file; `propose_settings` refusing each retired
    kind; the How work runs walk without the select and with "+ A rule"
    opening a chat.
-8. **Kinds 2, 4, 5 and 6 retire,** after fabrig lands its
-   `landing.toml` and dev.fabrig.ai runs part 2's build (4.3, step 3).
-   *Check:* a store upgrade test where each stored value decodes empty;
-   the forge refuses each, naming the file.
+8. **Kinds 2, 4, 5 and 6 retire,** with fabrig's `landing.toml`, written
+   by hand, landed with or before them (4.3). *Check:* 4.3's store test
+   at dev.fabrig.ai's layout; the forge refuses each, naming the file.
 9. **Taken at the next train** (section 7). *Check:* a forge world
    where `ci.toml` lands while a train is in flight: the train ends on
    its own revision's gates, the next forms with the new ones, and no
@@ -447,4 +511,4 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
 
 None. The user settled the last five on 2026-12-07: sections 3 and 6,
 4.1's two kinds of rule, section 7's part 9 in this draft, and jig's
-project settings in section 11.
+project settings in section 11; and that day, the move by hand (4.3).
