@@ -734,11 +734,9 @@
   `ChatExit`, the copy's record, the chat's exits the batch leaves, in
   `offer` order, none at all being legal.
 ## 14. The other records and bounds
-- **The forge's documents' records:** its other reads, subjects and
-  documents, and its other requests, beside `Adopt` and `SetUp`
-  (`served.md`).
-- **The stock's fields** on `Approvals`, `WaysPanel`, `SettingAnswer`
-  and `RepositoryFile`: `records-stock.md`.
+- **The forge's other reads, subjects, documents and requests,**
+  beside `Adopt` and `SetUp`: `served.md`.
+- **The stock's fields:** `records-stock.md`.
 - **Bounds:** the schema's ceilings bound every record at both ends,
   and the generated worst cases price each. Within them, the client
   bounds its fields by its own limits (`family.md`, 4), and the engine's forge
