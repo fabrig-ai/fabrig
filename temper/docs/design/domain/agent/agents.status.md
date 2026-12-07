@@ -45,5 +45,3 @@
 
 - **Design departs:** 3, from the request `ui-chat-draft` of 2026-11-05, decided by the answer that day to its task `note-scope`: a goal keeps its own note scope, where the request has a goal keep no notes, because a goal's report is a note.
 
-- **Not yet:** 1: the coordinator is offered `subscribe_forge`, and the standing role `subscribe` and `subscribe_forge` [in flight: change 37647]
-- **Not yet:** 1: a coordinator under `last_or_failure` hears neither its person tasks' results nor a change's it marks `wake` while other changes live [in flight: change 37638]

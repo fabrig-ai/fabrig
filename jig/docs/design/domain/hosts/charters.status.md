@@ -23,4 +23,3 @@
   `jig_protocol_charter::message`, because they render other words
   (`temper/docs/design/domain/agent/README.md`, 4) and the request keeps
   behaviour unchanged; `inbox_sender` starts from `Party::sender`.
-- **Not yet:** 2: jig's own host tools declare `subscribe` and `unsubscribe` [in flight: change 37640]

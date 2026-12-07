@@ -96,4 +96,3 @@ use of `remember` and the walk follow landing (`README.md`, section 8).
   `temper-engine-smith/src/tests.rs` pins the shell staying. The stock
   charters grant no shell; the reference's charter 2 does
   (`../../protocol/configuration/reference.md`). No reason is recorded.
-- **Not yet:** 5 and 7: `finding`'s `defer` declares `at`, and `subscribe` and `subscribe_forge` are offered by their family [in flight: change 37647]

@@ -13,6 +13,3 @@
   5: a conversation's questions.
    the missing stories remain `README.status.md`, 7.
 
-- **Not yet:** 3, *A forced result always wakes its requester* and *The `wake` mark*, and 6, *A live run hears its results*: no mark and no forced result [in flight: change 37638]
-- **Not yet:** 4, *Made by mechanics, never by an agent*: jig's own host tools declare `subscribe` and `unsubscribe` [in flight: change 37640]
-- **Not yet:** 4, *Made by mechanics, never by an agent*: temper offers the subscribe family to runs whose families hold it [in flight: change 37647]

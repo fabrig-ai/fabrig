@@ -33,6 +33,3 @@
   output; a write's answer goes by the call's own `CallPart::NoteWritten`, which
   carries `lines`, `added`, `removed` and `first`.
 
-- **Not yet:** 1: `delegate`'s and `amend`'s `wake` mark [in flight: change 37638]
-- **Not yet:** 1: `message`'s `defer` admits a time, and jig's own host tools declare `subscribe` and `unsubscribe` [in flight: change 37640]
-- **Not yet:** 1: temper offers `subscribe` and `unsubscribe` to runs whose families hold them, and its `delegate` and `amend` take no `wake` [in flight: change 37647]
