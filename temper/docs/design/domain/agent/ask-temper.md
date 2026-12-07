@@ -134,9 +134,8 @@ chat's person, of the chat's project alone, through jig's run read as its person
 | `settings charter N`, `template N`, `policy N`, `model N`, `forge-charter N`, `settings rules` | that setting whole, at the newest revision, as `settings` gives it | the family's setting read | `settings · revisions · help settings-fields` |
 | `settings template-goal N` | template N's work: whether its coordinator designs first and makes a close-out, or, with none stored, that it plans and makes none, marked so (`agents.md`, 1) | the family's setting read, kind 11 | `settings template N · ways · help settings-fields` |
 | `settings landing-rule N` | the deployment's landing rule N whole, at the newest revision, as `settings` gives it | the family's setting read, kind 1 | `settings landing · settings · help landing-rule` |
-| `settings landing-rule N project` | the chat's project's landing rule N whole, at the newest revision, as `settings` gives it; `project` is that word, never the project's number | the family's setting read, kind 2 | `settings landing · settings · help landing-rule` |
+| `settings landing-rule N project` | the chat's project's landing rule N whole, as `settings` gives it: where the forge holds the home file's rules (`../landing-settings.md`, 1.5), the file's Nth, its heading's `, revision R` read `, from .temper/landing.toml at COMMIT12`; else kind 2's at the newest revision; `project` is that word, never the project's number | the forge's rules, else the family's setting read, kind 2 | `settings landing · settings · help landing-rule` |
 | `settings charter-words N` | a charter's words, at the stock's where none is stored, marked so, or that it has none | the family's setting read, kind 9 | `settings · revisions · help settings-fields` |
-| `settings landing-rule N` | the deployment's landing rule N whole, at the newest revision, as `settings` gives it | the family's setting read, kind 1 | `settings landing · settings · help landing-rule` |
 | `settings landing` | the project's landing: by queue or by turn, its after-landing retries and a verification's bound, and each of its repositories with how many gates and tiers it has, as the forge lands by them; then, where this start took its `[landing]` from the home's `.temper/landing.toml`, `from .temper/landing.toml at COMMIT12` (`../landing-settings.md`, 1.5) | the forge's landing state | `settings gates OWNER/NAME · settings landing-rule N · settings landing-rule N project · help landing` |
 | `settings gates OWNER/NAME` | a repository's test gates, each with its workflow, its ignored paths and whether it blocks, and its tiers, each with its workflow, artifact and the branch it follows, and its description where it has one (`../../protocol/configuration/engine.md`); where they come from its file, `from .temper/ci.toml at COMMIT12`, else, from kind 5, the same written out as a `.temper/ci.toml` with kind 4's tries where not the stock's, for a change to propose (`../../protocol/ci-file.md`, 6; `../landing-settings.md`, 1.4) | the same state | `settings landing · file OWNER/NAME PATH` |
 | `ways` | how work runs now, printed as `tools-ways.md`, 2 says, the text `read_ways` gives too: the project's landing path, each offered way with its own path, the chat's exits and the gallery; rules by path and whether the reader may change the settings | the forge's `ways` document (`../forge/change/branch-path.md`, 2.1), as the client reads it | `settings rules · settings landing · settings charter-words N · help settings` |
@@ -222,8 +221,8 @@ chat's person, of the chat's project alone, through jig's run read as its person
   project's is settings landing-rule N project`, an error, N the address's
   number, with no full stop, so that the address it names reads as it
   stands. The project has rule N where `settings landing-rule N project`
-  read then would answer it whole: the forge's setting of kind 2, the chat's
-  project and N, at the newest revision, the value the root's settings
+  read then would answer it whole: the file's rule N, else the forge's
+  setting of kind 2, the chat's project and N, the value the root's settings
   delivery takes for kind 2 where the core answers unknown
   (`route/host_route.rs`, `settings`). The root decides it when the
   settings read answers, and carries N to the renderer in `SeeSettings`'

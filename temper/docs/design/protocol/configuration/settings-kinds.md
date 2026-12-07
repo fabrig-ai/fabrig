@@ -59,7 +59,9 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   requester (`../../domain/forge/change/questions.md`, 1). The stock
   gives it none and nothing reads one; the forge refuses an item
   setting it, whatever its value (below), and a removal or a reset of
-  one is good. A value stored before stays in the store, read by no
+  one is good. Its words, ``questions always go up``, are on the one
+  list of retired kinds above, so an asking call refuses it too
+  (`../../draft/project-as-code.md`, 8). A value stored before stays in the store, read by no
   one, and its `ProjectQuestions` record, its route alone, keeps its
   fields; a client's read of it is answered as before.
 - **A table's record** is a `ProjectClasses` in temper's codec, the
