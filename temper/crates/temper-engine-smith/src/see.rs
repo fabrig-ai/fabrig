@@ -338,8 +338,6 @@ pub(crate) fn exit_line(name: &[u8], kind: CopyExitKind) -> Box<[u8]> {
     join(&[b"- `", name, b"`, ", kind, b"\n"])
 }
 
-const NOT_SETTING: &[u8] = b"not a setting yet: whoever runs temper here sets it in temper's configuration (its landing member); no proposal changes it.\n";
-
 #[expect(clippy::unnecessary_wraps, reason = "each address text shares the renderer's refusal result")]
 fn landing_text(landing: &engine::SeeLanding) -> Result<Box<[u8]>, &'static [u8]> {
     let mut parts = List::uncapped();
@@ -376,7 +374,12 @@ fn landing_text(landing: &engine::SeeLanding) -> Result<Box<[u8]>, &'static [u8]
             .push(join(&[b"  ", &repository.name, b": ", &check_counts(&repository.checks), b"\n"]))
             .expect("admitted repository text");
     }
-    parts.push(NOT_SETTING.into()).expect("admitted landing text");
+    if let Some(commit) = &landing.file_commit {
+        let hex = engine::commit_text(commit);
+        parts
+            .push(join(&[b"from .temper/landing.toml at ", hex.get(..12).expect("commit has twelve digits"), b"\n"]))
+            .expect("landing file source");
+    }
     Ok(join_parts(&parts))
 }
 
@@ -479,7 +482,6 @@ fn gates_text(gates: &engine::SeeGates) -> Result<Box<[u8]>, &'static [u8]> {
         }
         engine::SeeChecks::None => {}
     }
-    parts.push(NOT_SETTING.into()).expect("admitted gates text");
     Ok(join_parts(&parts))
 }
 

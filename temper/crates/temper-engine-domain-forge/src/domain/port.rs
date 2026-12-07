@@ -220,7 +220,7 @@ fn setting(d: &mut Domain, env: &Env<Limits>, ask: settings::Ask, out: &mut Queu
     match ask {
         settings::Ask::Judge { owner, items, .. } => {
             let mut judged = List::uncapped();
-            let bounds = setting_bounds(&env.limits);
+            let bounds = kinds::Bounds::from_forge(&env.limits);
             for item in &items {
                 let answer = match item.edit {
                     settings::Edit::Remove => {
@@ -253,27 +253,6 @@ fn setting(d: &mut Domain, env: &Env<Limits>, ask: settings::Ask, out: &mut Queu
         settings::Ask::Keep { .. } | settings::Ask::KeepProposal { .. } | settings::Ask::Restore { .. } => {
             unreachable!("the root owns prepared settings and their core checks and deliveries")
         }
-    }
-}
-
-fn setting_bounds(limits: &Limits) -> kinds::Bounds {
-    // A removal has no setting value: it uses the kind's scope and number bounds only.
-    kinds::Bounds {
-        landing_members: limits.landing_members,
-        rerun_processes: 0,
-        repositories: limits.repositories,
-        landing_gates: limits.gates,
-        tiers: limits.tiers.tiers,
-        ignored_paths: limits.ignored_paths,
-        landing_rules: limits.landing_rules,
-        gates: limits.change_policy.gates,
-        roles: limits.roles,
-        segments: limits.authority_segments,
-        segment_bytes: limits.name_bytes,
-        follows: limits.follows,
-        dependencies: limits.dependencies,
-        follow_paths: limits.follow_paths,
-        name_bytes: limits.name_bytes,
     }
 }
 

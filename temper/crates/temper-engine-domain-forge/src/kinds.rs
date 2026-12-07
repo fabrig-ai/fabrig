@@ -76,14 +76,8 @@ impl Domain {
                     .expect("accepted follows");
             }
         }
-        let before = core::mem::replace(
-            &mut self.held_rules,
-            settings::HeldRules {
-                deployment: Box::new([]),
-                every_project: Box::new([]),
-                projects: Map::with_capacity(env.limits.judge_projects),
-            },
-        );
+        let mut before = core::mem::replace(&mut self.held_rules, crate::domain::empty_rules(&env.limits));
+        core::mem::swap(&mut self.held_rules.file_projects, &mut before.file_projects);
         for item in items {
             self.keep_setting(revision, proposal, item, out);
         }
@@ -108,16 +102,59 @@ impl Domain {
                 );
             }
         }
+        let mut changed = Set::with_capacity(self.repositories.capacity());
+        for (_, repository) in &self.repositories {
+            let project = repository.project;
+            if !changed.contains(&project)
+                && (before.deployment != self.held_rules.deployment
+                    || (self.file_rules(project).is_none()
+                        && held_for_project(&before, project) != held_for_project(&self.held_rules, project)))
+            {
+                changed.insert(project).expect("one project per repository");
+            }
+        }
+        self.step_rule_changes(env, &changed, out);
+    }
+
+    pub(crate) fn keep_file_rules(
+        &mut self,
+        env: &Env<Limits>,
+        project: u32,
+        rules: Option<Box<[settings::Held]>>,
+        out: &mut Queue<Request>,
+    ) {
+        if self.held_rules.file_projects.get(&project) == rules.as_ref() {
+            return;
+        }
+        let previous = match self.held_rules.file_projects.get(&project) {
+            Some(rules) => Some(rules.as_ref()),
+            None => None,
+        };
+        let before = with_file_rules(&self.held_rules, project, previous);
+        match rules {
+            Some(rules) => self.held_rules.file_projects.insert(project, rules).expect("one rule list per project"),
+            None => self.held_rules.file_projects.remove(&project),
+        };
+        if before != self.landing_rules(project) {
+            let mut changed = Set::with_capacity(1);
+            changed.insert(project).expect("one changed project");
+            self.step_rule_changes(env, &changed, out);
+        }
+    }
+
+    fn step_rule_changes(&mut self, env: &Env<Limits>, changed: &Set<u32>, out: &mut Queue<Request>) {
+        if changed.is_empty() {
+            return;
+        }
         let cursor = out.len();
-        let mut projects = Set::with_capacity(self.repositories.capacity());
+        let mut projects = Set::with_capacity(changed.len());
         let mut wake = List::with_capacity(self.changes.capacity());
         for (task, row) in &self.changes {
             if row.terminal() {
                 continue;
             }
             let Some(repository) = self.repositories.get(&row.repository) else { continue };
-            let rules = self.landing_rules(repository.project);
-            if held_for_project(&before, repository.project) != rules {
+            if changed.contains(&repository.project) {
                 wake.push(*task).expect("one wake per live change");
                 if crate::domain::in_queue(&row.change.state) || crate::landing::ready_state(&row.change.state) {
                     projects.insert(repository.project).expect("one project per repository");
@@ -638,11 +675,16 @@ impl Domain {
     }
 
     /// Every rule a merge into a repository of `project` meets: the deployment's,
-    /// then the project's by number, its rule N the every-project rule N while
-    /// the project has no value of its own set (temper/docs/design/protocol/configuration/stock.md).
+    /// then the home's file rules or the project's kind 2 rules by number.
     #[must_use]
     pub fn landing_rules(&self, project: u32) -> Box<[settings::Held]> {
-        held_for_project(&self.held_rules, project)
+        with_file_rules(&self.held_rules, project, self.file_rules(project))
+    }
+
+    fn file_rules(&self, project: u32) -> Option<&[settings::Held]> {
+        let rules = self.held_rules.file_projects.get(&project)?;
+        self.home_landing_revision(project)?;
+        Some(rules.as_ref())
     }
 
     #[must_use]
@@ -836,6 +878,18 @@ impl Domain {
             | None => 0,
         }
     }
+}
+
+fn with_file_rules(held: &settings::HeldRules, project: u32, file: Option<&[settings::Held]>) -> Box<[settings::Held]> {
+    let Some(file) = file else { return held_for_project(held, project) };
+    let mut result = List::uncapped();
+    for rule in &held.deployment {
+        result.push(rule.clone()).expect("bounded deployment rules");
+    }
+    for rule in file {
+        result.push(rule.clone()).expect("bounded file rules");
+    }
+    result.into_boxed()
 }
 
 fn held_for_project(held: &settings::HeldRules, project: u32) -> Box<[settings::Held]> {

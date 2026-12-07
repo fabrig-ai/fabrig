@@ -64,6 +64,7 @@ fn a_mixed_revision_takes_only_the_roots_live_figures() {
     expected.forge.hook_timeout_max_ms = LOWER_HOOK_MS;
     expected.forge.live_copies_per_person = LOWER_COPIES;
     expected.rerun_processes = LOWER_RERUNS;
+    expected.forge.rerun_processes = LOWER_RERUNS;
     let live = [
         item(RERUNS, u64::from(LOWER_RERUNS)),
         item(HOOK_CEILING, u64::from(LOWER_HOOK_MS)),
@@ -91,6 +92,7 @@ fn a_rerun_process_change_alone_reaches_the_root() {
     let mut expected = service.engine.as_ref().unwrap().env.limits;
     for value in [HIGHER_RERUNS, LOWER_RERUNS] {
         expected.rerun_processes = value;
+        expected.forge.rerun_processes = value;
         let engine = commit(&mut service, Box::new([item(RERUNS, u64::from(value))]));
         assert_root_limits(engine, &expected);
     }

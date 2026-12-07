@@ -30,6 +30,7 @@ pub mod status;
 pub mod tier;
 pub mod work_members;
 pub mod work_opening;
+pub mod work_roots;
 pub mod work_tools;
 pub mod worker_link;
 pub mod workspace;

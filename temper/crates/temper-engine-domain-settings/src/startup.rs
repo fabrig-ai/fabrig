@@ -207,9 +207,18 @@ pub fn prepare(mut config: Config, limits: &Limits) -> Result<Prepared, StartPro
     if let Some(bound) = close_kind {
         forge.close_kind(bound.spec, bound.result);
     }
+    let prepare_capacity = (limits.tasks.spec_bytes, limits.tasks.result_bytes);
+    let turn_capacity = turn_capacity(limits);
+    let turn = forge::settings::ProjectLanding { by: forge::settings::LandingWay::Turn, ..Default::default() };
+    forge.give_file_turn_refusal(translate::project_settings::turn_refusal(
+        &turn,
+        prepare_kind.is_some(),
+        prepare_capacity,
+        turn_capacity,
+    ));
     let root_config = RootConfig {
-        prepare_capacity: (limits.tasks.spec_bytes, limits.tasks.result_bytes),
-        turn_capacity: turn_capacity(limits),
+        prepare_capacity,
+        turn_capacity,
         prepare_kind,
         merge_kind,
         close_kind,
@@ -325,7 +334,13 @@ fn ordered_catalogue(given: &[CatalogueModel]) -> Box<[CatalogueModel]> {
 
 #[must_use]
 pub const fn forge_limits(limits: &Limits) -> forge::Limits {
-    forge::Limits { waits: limits.waits, ..limits.forge }
+    forge::Limits {
+        waits: limits.waits,
+        authority_segments: limits.authority.segments,
+        authority_segment_bytes: limits.authority.segment_bytes,
+        rerun_processes: limits.rerun_processes,
+        ..limits.forge
+    }
 }
 
 /// Configuration `Domain::new` asserts against (or, for `Workers`, returns),

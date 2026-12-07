@@ -130,6 +130,7 @@ fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
 pub(super) mod approval_identity;
 mod fabrig_ways;
 mod gallery;
+mod landing_file;
 mod owner_ask;
 mod person_links;
 mod restored_starts;
