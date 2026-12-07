@@ -631,6 +631,21 @@ fn landing_names_the_file_in_force_after_the_listing() {
 }
 
 #[test]
+fn project_landing_rule_names_the_file_in_its_heading() {
+    use temper_engine_domain_forge::settings::{Held, stock_project_rule};
+
+    let answer = SeeAnswer::LandingRule {
+        rule: Box::new(Held { scope: 7, number: 2, rule: stock_project_rule() }),
+        commit: file_commit(),
+    };
+    let (text, error) = rendered("settings landing-rule 2 project", 0, answer, SEE_PART);
+    assert!(!error, "{text}");
+    let (heading, _) = text.split_once('\n').expect("rule heading");
+    assert_eq!(heading, "landing-rule 2 --project 7, from .temper/landing.toml at 0123456789ab");
+    assert_eq!(text.lines().last(), Some("see: settings landing · settings · help landing-rule"));
+}
+
+#[test]
 fn see_project_areas_shows_the_source_or_proposes_the_written_file() {
     use temper_engine_domain::{SeeAreaSource, SeeAreas};
     use temper_engine_domain_forge::{

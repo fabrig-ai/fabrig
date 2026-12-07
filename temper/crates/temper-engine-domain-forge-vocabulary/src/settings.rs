@@ -558,6 +558,7 @@ impl Refusal {
 #[must_use]
 pub const fn retired_refusal(number: u32) -> Option<Refusal> {
     match number {
+        6 => Some(Refusal::QuestionsAlwaysUp),
         7 => Some(Refusal::RetiredWays),
         8 => Some(Refusal::RetiredClasses),
         10 => Some(Refusal::RetiredProjectWords),
@@ -771,8 +772,9 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 ) => Err(Refusal::Value),
             };
         }
-        Kind::ProjectQuestions => return if item.value.is_some() { Err(Refusal::QuestionsAlwaysUp) } else { Ok(()) },
-        Kind::ProjectClasses | Kind::ProjectWays | Kind::ProjectWords => unreachable!("retired kinds judged above"),
+        Kind::ProjectQuestions | Kind::ProjectClasses | Kind::ProjectWays | Kind::ProjectWords => {
+            unreachable!("retired kinds judged above")
+        }
         Kind::CharterWords => {
             return match &item.value {
                 Some(Value::CharterWords(line)) => {

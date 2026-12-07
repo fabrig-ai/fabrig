@@ -959,6 +959,7 @@ fn retired_kinds_and_their_refusals() {
 
     for number in 1..=22 {
         let expected = match number {
+            6 => Some(b"questions always go up".as_slice()),
             7 => Some(b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files".as_slice()),
             8 => Some(
                 b"kind 8, a project's classes, is retired: what reaches a person is written in .temper/ways.toml"
