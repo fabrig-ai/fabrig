@@ -13,9 +13,6 @@
 - **Not yet:** 3: the stock's `status.txt` keeps its earlier words, a
   goal's line says "delegates done", and no goal's or role's line counts
   the questions it has open to a person [in flight: change 8561].
-- **Not yet:** 2, `PersonBrief`'s `tones`, and 3, *Heard*'s tones and
-  *Upgrading to tones*: a brief's points carry no tone, stored or sent,
-  and the status agent's words ask for none [in flight: change 37657].
 
 
 

@@ -3,7 +3,6 @@
 2026-12-06. Where the tree's code lags or departs from [look.md](look.md).
 
 
-- **Not yet:** *Day and night*, *The night's colours* and *The night's ground*: the night is still navy, `#01061b` paper with see-through pale-blue lines, cyan good, a violet glow and a grain, the chat bubble blue [in flight: change 37625].
 - **Not yet:** *Day and night*: the look request `brief-graphite`'s rendered comparison follows landing on main, owned by temper/ui (`look-requests.md`, 4): its rules select every night page, rendered under its overlay against the landed graphite night at 1440, 1000 and 420 px; its own pages are hand-made and not compared. The stylesheet tests check the rules; compilation and print checks establish no rendered equality.
 - **Not yet:** *Day and night*, *The switch*: the `night-switch-top`
   request's rendered comparison follows landing on main, owned by temper/ui
