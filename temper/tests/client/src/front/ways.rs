@@ -1,12 +1,19 @@
 //! Stock ways at the client/engine boundary (temper/docs/design/client/pages/settings.md, 2).
-use super::{Joint, client, core_rows, engine, engine_limits, fixtures};
+use super::{EngineSetup, Joint, client, core_rows, engine, engine_limits, fixtures};
 use crate::app::{Root, Temper, View};
 use jig_client_kit::harness::{ClientId, World};
 use jig_domain_authority as authority;
 use jig_domain_core::settings as s;
 use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
-use temper_engine_domain_world::{direct::Driver, kinds, oracle, store::Store};
+use temper_engine_domain_forge as forge;
+use temper_engine_domain_world::{
+    direct::Driver,
+    forge_stand::ForgeStand,
+    kinds,
+    oracle::config::{self, ProjectFiles},
+    store::Store,
+};
 
 pub(super) fn show_path_rules(event: &mut super::Event, rules: &temper_client_protocol_wire::v1::PathRules) {
     use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -174,15 +181,15 @@ fn configured(
     if projects {
         super::first_run_projects(&mut config, &mut engine_limits);
     }
-    let bootstrap = oracle::config::copy(&config);
+    let bootstrap = config::copy(&config);
     let accounts = temper_engine_domain_world::fixtures::account_rows(&config.core.settings.llm_providers);
     let mut cold = Driver::cold(Store::with_limits(&engine_limits), bootstrap, &engine_limits);
     cold.settle();
     let mut store = cold.take_store();
     store.seed(accounts, Box::new([]));
     let component = crate::component::Composition::with_provider(&config, limits.client.domain, identity.key.provider);
-    let restart = oracle::config::copy(&config);
-    let repository_config = oracle::config::copy(&config);
+    let restart = config::copy(&config);
+    let repository_config = config::copy(&config);
     let mut joint = Joint::with_engine(seed, limits, store, [config, restart], &engine_limits, 1);
     joint.component = component;
     joint.sign_in_identity = Some(identity.clone());
@@ -215,6 +222,7 @@ fn configured(
     if let Some(repository) = repository {
         let mut store = joint.engine.take_store();
         if matches!(repository, Repository::Neither) {
+            // Adoption requires checks; this story reopens the home without any.
             let saved = store
                 .rows
                 .values()
@@ -234,51 +242,21 @@ fn configured(
                 .expect("adopted repository");
             store.seed(Box::new([saved]), Box::new([]));
         }
-        let mut config = repository_config;
-        if matches!(repository, Repository::CiAndTiers | Repository::Yours) {
-            let tiers = [
-                (b"slow".as_slice(), temper_engine_domain_forge::Follows::Landing),
-                (b"goal".as_slice(), temper_engine_domain_forge::Follows::Goals),
-            ]
-            .map(|(name, follows)| temper_landing_fixtures::TierCheck {
-                name: name.into(),
-                workflow: name.into(),
-                ignored: Box::new([]),
-                artifact: b"tests".as_slice().into(),
-                format: temper_engine_domain_forge_tiers::Format::Lines,
-                follows,
-                span_ms: 0,
-                description: Box::default(),
-            });
-            assert!({
-                temper_engine_domain_world::oracle::config::set_landing(
-                    &mut config,
-                    1,
-                    temper_landing_fixtures::ProjectLanding {
-                        gate_retries: 2,
-                        batch: 1,
-                        combine_main: engine::Combine::Merge,
-                        combine_other: engine::Combine::Squash,
-                        gate_timeout: skein_lib::Duration::from_millis(3_600_000),
-                        landing_attempts: engine::LANDING_ATTEMPTS,
-                        by: temper_landing_fixtures::Way::Queue,
-                        repositories: Box::new([temper_landing_fixtures::RepositoryChecks {
-                            repository: skein_forge::api::Repository { forge: fixtures::FORGE, repository: 7 },
-                            gates: Box::new([]),
-                            tiers: Box::new(tiers),
-                        }]),
-                        tier_retries: 0,
-                        verification_bound_ms: 7_200_000,
-                        wait: temper_engine_domain_forge_change::Wait::Cleared,
-                    },
-                );
-                true
-            });
-        }
-        let restart = oracle::config::copy(&config);
-        let component =
-            crate::component::Composition::with_provider(&config, limits.client.domain, identity.key.provider);
-        joint = Joint::with_engine(seed, limits, store, [config, restart], &engine_limits, 1);
+        let restart = config::copy(&repository_config);
+        let component = crate::component::Composition::with_provider(
+            &repository_config,
+            limits.client.domain,
+            identity.key.provider,
+        );
+        joint = Joint::with_engine_setup(
+            seed,
+            limits,
+            store,
+            [repository_config, restart],
+            &engine_limits,
+            1,
+            EngineSetup { forge: Some(repository_forge(repository)), ..EngineSetup::default() },
+        );
         joint.component = component;
         joint.sign_in_identity = Some(identity.clone());
         if matches!(reader, Reader::Member) {
@@ -292,40 +270,73 @@ fn configured(
             }));
             joint.engine.settle();
         }
-        if matches!(repository, Repository::Yours) {
-            use temper_engine_domain_forge::{self as forge, settings};
-            let own = settings::LandingRule {
-                sets: Box::new([]),
-                pattern: forge::GatePattern {
-                    segments: Box::new([b"branch".as_slice().into()]),
-                    last: forge::GateLast::Open(Box::new([])),
-                },
-                enforce: true,
-                ci: false,
-                up_to_date: true,
-                gates: Box::new([settings::RuleGate {
-                    number: 1,
-                    blocking: true,
-                    freshness: forge::JudgeFreshness::Clean,
-                }]),
-                approvals: Box::new([]),
-            };
-            joint.engine.send(kinds::change(
-                joint.engine.session(),
-                kinds::revision(&joint.engine.store.rows),
-                72,
-                Box::new([kinds::item(2, 1, 1, &settings::Value::Rule(own))]),
-            ));
-            joint.engine.settle();
-        }
         joint.engine.send(engine::Event::Credential {
             number: 1,
             generation: 1,
             valid: skein_lib::Duration::from_secs(3600),
         });
+        // The restored home's queued base reads wait for a connected forge.
+        joint.engine.connect_forges();
         joint.engine.settle();
     }
     joint.last_commit = joint.engine.store.header().commits;
     joint.truth = jig_client_kit::joint::truth::Truth::after(core_rows(&joint.engine));
     joint
+}
+
+/// The reopened engine reads the adopted home's files from the fake base.
+fn repository_forge(repository: Repository) -> ForgeStand {
+    const HOME: skein_forge::api::Repository = skein_forge::api::Repository { forge: fixtures::FORGE, repository: 7 };
+    if matches!(repository, Repository::Neither) {
+        return ForgeStand::with(fixtures::REPOSITORIES);
+    }
+    let mut files = ProjectFiles::default();
+    let tiers = [(b"slow".as_slice(), forge::Follows::Landing), (b"goal".as_slice(), forge::Follows::Goals)].map(
+        |(name, follows)| temper_landing_fixtures::TierCheck {
+            name: name.into(),
+            workflow: name.into(),
+            ignored: Box::new([]),
+            artifact: b"tests".as_slice().into(),
+            format: temper_engine_domain_forge_tiers::Format::Lines,
+            follows,
+            span_ms: 0,
+            description: Box::default(),
+        },
+    );
+    files.set_landing(temper_landing_fixtures::ProjectLanding {
+        gate_retries: 2,
+        batch: 1,
+        combine_main: engine::Combine::Merge,
+        combine_other: engine::Combine::Squash,
+        gate_timeout: skein_lib::Duration::from_millis(3_600_000),
+        landing_attempts: engine::LANDING_ATTEMPTS,
+        by: temper_landing_fixtures::Way::Queue,
+        repositories: Box::new([temper_landing_fixtures::RepositoryChecks {
+            repository: HOME,
+            gates: Box::new([]),
+            tiers: Box::new(tiers),
+        }]),
+        tier_retries: 0,
+        verification_bound_ms: 7_200_000,
+        wait: temper_engine_domain_forge_change::Wait::Cleared,
+    });
+    if matches!(repository, Repository::Yours) {
+        files.rules = Box::new([engine::LandingRule {
+            connector: fixtures::FORGE,
+            kind: 4,
+            sets: Box::new([]),
+            pattern: authority::Pattern {
+                segments: Box::new([b"branch".as_slice().into()]),
+                last: authority::Last::Open(Box::new([])),
+            },
+            enforce: true,
+            ci: false,
+            up_to_date: true,
+            gates: Box::new([engine::Gate { number: 1, blocking: true, freshness: engine::Freshness::Clean }]),
+            approvals: Box::new([]),
+        }]);
+    }
+    let tree = files.home_tree(HOME);
+    let seeded: Vec<_> = tree.iter().map(|file| (HOME.repository, file.path.as_ref(), file.content.as_ref())).collect();
+    ForgeStand::with_checks_and_files(fixtures::REPOSITORIES, &[], &seeded)
 }

@@ -1,6 +1,8 @@
 //! Fixture-owned restart configuration (temper/docs/design/domain/root.md, 11).
 use jig_domain_core as core;
+use skein_fake_forge_domain::api as raw;
 use temper_engine_domain as engine;
+use temper_engine_domain_forge as forge;
 
 /// Own the fixture's settings tables without rebuilding stock or sharing mutable state.
 #[must_use]
@@ -83,6 +85,17 @@ impl ProjectFiles {
         let (landing, gates) = landing.values();
         self.landing = landing;
         self.checks = gates;
+    }
+
+    /// Files to lay on a fake home's initial base, with only that repository's checks.
+    #[must_use]
+    pub fn home_tree(&self, repository: skein_forge::api::Repository) -> Vec<raw::File> {
+        let mut tree =
+            vec![raw::File { path: temper_protocol_temper_dir::LANDING_TOML.into(), content: self.landing_file() }];
+        if let Some(checks) = self.checks.iter().find(|checks| checks.repository == repository) {
+            fixture_checks(&mut tree, checks);
+        }
+        tree
     }
 
     #[must_use]
@@ -177,9 +190,24 @@ pub fn landing_file(landing: &temper_engine_domain_forge::settings::ProjectLandi
     body.into_bytes().into_boxed_slice()
 }
 
+/// Lay the repository's check definitions beside the workflows they name.
+pub(crate) fn fixture_checks(tree: &mut Vec<raw::File>, checks: &forge::RepositoryGates) {
+    if checks.gates.is_empty() && checks.tiers.is_empty() {
+        return;
+    }
+    tree.push(raw::File { path: temper_protocol_temper_dir::CI_TOML.into(), content: ci_file(checks) });
+    for workflow in checks.gates.iter().map(|gate| &gate.workflow).chain(checks.tiers.iter().map(|tier| &tier.workflow))
+    {
+        let path = skein_lib::bytes::concat(&[b".forgejo/workflows/", workflow]);
+        if !tree.iter().any(|file| file.path == path) {
+            tree.push(raw::File { path, content: b"on: workflow_dispatch\n".as_slice().into() });
+        }
+    }
+}
+
 /// The fixture's repository checks as the repository file the forge reads.
 #[must_use]
-pub fn ci_file(checks: &temper_engine_domain_forge::RepositoryGates) -> Box<[u8]> {
+pub fn ci_file(checks: &forge::RepositoryGates) -> Box<[u8]> {
     use temper_engine_domain_forge::Follows;
     use temper_engine_domain_forge_tiers::Format;
     use temper_protocol_temper_dir::{CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier};

@@ -2,6 +2,7 @@
 use crate as temper_engine_domain_world;
 use crate::forge_routes as paths;
 use crate::journal_limits as journal;
+use crate::oracle::config::fixture_checks;
 use crate::starting;
 use jig_domain_authority as authority;
 use jig_domain_core::documents;
@@ -4958,23 +4959,6 @@ fn settings_owner(config: &mut engine::Config, limits: &engine::Limits, identity
         owner.identity = identity.clone();
     }
     declare_forge_settings(config, limits);
-}
-
-fn fixture_checks(tree: &mut Vec<raw::File>, checks: &forge_top::RepositoryGates) {
-    if checks.gates.is_empty() && checks.tiers.is_empty() {
-        return;
-    }
-    tree.push(raw::File {
-        path: temper_protocol_temper_dir::CI_TOML.into(),
-        content: crate::oracle::config::ci_file(checks),
-    });
-    for workflow in checks.gates.iter().map(|gate| &gate.workflow).chain(checks.tiers.iter().map(|tier| &tier.workflow))
-    {
-        let path = skein_lib::bytes::concat(&[b".forgejo/workflows/", workflow]);
-        if !tree.iter().any(|file| file.path == path) {
-            tree.push(raw::File { path, content: b"on: workflow_dispatch\n".as_slice().into() });
-        }
-    }
 }
 
 fn forge_bootstrap(config: &engine::Config) -> engine::Config {
