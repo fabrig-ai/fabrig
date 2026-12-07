@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 libc.workspace = true
 temper-client-tools.workspace = true
+temper-docs.workspace = true
 temper-shell.workspace = true
 settings-form.workspace = true
 temper-client-domain-forge.workspace = true

@@ -41,6 +41,5 @@ mod tier;
 mod way;
 
 pub mod help;
-pub mod skill;
 
 pub mod push;

@@ -40,11 +40,9 @@ pub(crate) fn prepare(
     let folder = match skill {
         Skill::Stdout => return Ok(None),
         Skill::Out(folder) => Box::from(folder),
-        Skill::For(program) => temper_client_tools::skill::folder(
-            program,
-            CLAUDE_CONFIG_DIR.value(environment),
-            skein_shell::HOME.value(environment),
-        )?,
+        Skill::For(program) => {
+            folder(program, CLAUDE_CONFIG_DIR.value(environment), skein_shell::HOME.value(environment))?
+        }
     };
     let slash = if folder.ends_with(b"/") { b"".as_slice() } else { b"/".as_slice() };
     let destination = [folder.as_ref(), slash, b"temper/", SKILL_LEAF].concat().into_boxed_slice();
@@ -80,6 +78,42 @@ pub(crate) fn prepare(
         .collect();
     let target = Target::skill(destination, components);
     Ok(Some(Install { parent: parent.expect("startup anchor was opened"), target }))
+}
+
+/// The named program's folder of skills. An empty variable is unset.
+/// The error is ctl's diagnostic without the `temper ctl: ` prefix or line end.
+pub(crate) fn folder(
+    program: &[u8],
+    claude_config_dir: Option<&[u8]>,
+    home: Option<&[u8]>,
+) -> Result<Box<[u8]>, Box<[u8]>> {
+    let (base, suffix) = match program {
+        b"claude" => match claude_config_dir {
+            Some(path) if !path.is_empty() => {
+                if !path.starts_with(b"/") {
+                    return Err(Box::from(b"skill: CLAUDE_CONFIG_DIR is not an absolute path".as_slice()));
+                }
+                (path, b"skills".as_slice())
+            }
+            Some(_) | None => (required_home(home)?, b".claude/skills".as_slice()),
+        },
+        b"codex" => (required_home(home)?, b".agents/skills".as_slice()),
+        name => {
+            return Err([b"skill: no program ".as_slice(), name, b"; --for takes claude or codex"]
+                .concat()
+                .into_boxed_slice());
+        }
+    };
+    let slash = if base.ends_with(b"/") { b"".as_slice() } else { b"/".as_slice() };
+    Ok([base, slash, suffix].concat().into_boxed_slice())
+}
+
+fn required_home(home: Option<&[u8]>) -> Result<&[u8], Box<[u8]>> {
+    match home {
+        Some(path) if path.starts_with(b"/") => Ok(path),
+        Some(path) if !path.is_empty() => Err(Box::from(b"skill: HOME is not an absolute path".as_slice())),
+        Some(_) | None => Err(Box::from(b"skill: HOME is not set; name the folder with --out DIR".as_slice())),
+    }
 }
 
 pub(super) fn open_root(path: &Path) -> Result<Fd, Error> {

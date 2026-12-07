@@ -1,4 +1,5 @@
 use super::fixtures::{Frame, charter::Case, skill};
+use crate::start::skill::folder;
 use skein_io::kernel::Exit;
 use temper_shell::directories::EnvironmentEntry;
 
@@ -170,4 +171,40 @@ fn skill_reports_a_failed_rename_without_publishing() {
     assert_eq!(frame.stdout(), b"");
     assert_eq!(tree(&frame).published, [] as [Vec<u8>; 0]);
     assert!(tree(&frame).tree.is_empty());
+}
+
+#[test]
+fn program_folders_follow_the_values_each_program_uses() {
+    let home = Some(b"/h".as_slice());
+    let config = Some(b"/c".as_slice());
+    let empty = Some(b"".as_slice());
+    for (program, config, home, expected) in [
+        (b"claude".as_slice(), config, home, b"/c/skills".as_slice()),
+        (b"claude", config, None, b"/c/skills"),
+        (b"claude", None, home, b"/h/.claude/skills"),
+        (b"claude", empty, home, b"/h/.claude/skills"),
+        (b"codex", config, home, b"/h/.agents/skills"),
+        (b"codex", Some(b"relative"), home, b"/h/.agents/skills"),
+        (b"codex", None, home, b"/h/.agents/skills"),
+        (b"codex", empty, home, b"/h/.agents/skills"),
+    ] {
+        assert_eq!(folder(program, config, home).expect("program folder").as_ref(), expected);
+    }
+}
+
+#[test]
+fn program_folders_refuse_unknown_programs_and_unusable_bases() {
+    const MISSING_HOME: &[u8] = b"skill: HOME is not set; name the folder with --out DIR";
+    for (program, config, home, expected) in [
+        (b"claude".as_slice(), None, None, MISSING_HOME),
+        (b"claude", Some(b"".as_slice()), Some(b"".as_slice()), MISSING_HOME),
+        (b"codex", Some(b"/c"), None, MISSING_HOME),
+        (b"codex", None, Some(b""), MISSING_HOME),
+        (b"codex", None, Some(b"h"), b"skill: HOME is not an absolute path"),
+        (b"claude", None, Some(b"h"), b"skill: HOME is not an absolute path"),
+        (b"claude", Some(b"c"), Some(b"/h"), b"skill: CLAUDE_CONFIG_DIR is not an absolute path"),
+        (b"cursor", None, None, b"skill: no program cursor; --for takes claude or codex"),
+    ] {
+        assert_eq!(folder(program, config, home).expect_err("unusable program folder").as_ref(), expected);
+    }
 }

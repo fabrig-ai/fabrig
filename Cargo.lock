@@ -6555,6 +6555,7 @@ dependencies = [
  "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-client-tools",
+ "temper-docs",
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
  "temper-settings-form",

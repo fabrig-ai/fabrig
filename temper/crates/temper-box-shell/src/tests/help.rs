@@ -732,7 +732,7 @@ fn every_command_line_in_the_pages_parses() {
 
 #[test]
 fn the_skill_checks_fenced_commands_including_its_head() {
-    let rendered = temper_client_tools::skill::text("9.9.9", "abc123");
+    let rendered = temper_docs::skill::text("9.9.9", "abc123");
     let text = std::str::from_utf8(&rendered).expect("skill is UTF-8");
     let page = temper_docs::find(b"ctl").expect("compiled ctl page");
     let head_lines = text.strip_suffix(page.text).expect("the skill ends with ctl").lines().count();

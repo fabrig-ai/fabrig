@@ -5,6 +5,7 @@
 extern crate alloc;
 
 pub mod reference;
+pub mod skill;
 
 use skein_lib::List;
 

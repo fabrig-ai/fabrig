@@ -91,7 +91,7 @@ fn start_skill(
     let mut owned: Vec<_> = parent.into_iter().collect();
     let result = (|| {
         let startup = startup(None, parent, &mut owned)?;
-        let text = temper_client_tools::skill::text(version, commit);
+        let text = temper_docs::skill::text(version, commit);
         let host = OneShot::skill(startup, target, text).map_err(|_| "client limits refused")?;
         drive(host, clock, &mut owned)
     })();

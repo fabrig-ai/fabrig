@@ -7,7 +7,7 @@ const VERSION: &str = "9.9.9";
 const COMMIT: &str = "abc123";
 
 pub fn text() -> Box<[u8]> {
-    temper_client_tools::skill::text(VERSION, COMMIT)
+    temper_docs::skill::text(VERSION, COMMIT)
 }
 
 pub fn frame(words: &[&[u8]], environment: &[EnvironmentEntry], mut disk: Case) -> Result<Frame, (u8, String)> {
