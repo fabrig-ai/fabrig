@@ -25,6 +25,7 @@ pub struct Tool {
     pub line: &'static [u8],
     /// What it prints, one line.
     pub prints: &'static [u8],
+    /// The JSON record's name, or empty for a command without a JSON result.
     pub result: &'static [u8],
     pub forms: &'static [&'static [Argument]],
     pub keyed: Keyed,

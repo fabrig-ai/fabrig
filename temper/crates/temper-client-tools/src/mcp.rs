@@ -34,7 +34,7 @@ impl Answer {
 /// value to pass here. In JSON, only stdout is the record; stderr is text alongside it.
 #[must_use]
 pub fn answer(status: u8, stdout: Box<[u8]>, stderr: Box<[u8]>, json: bool, structured: bool) -> Answer {
-    let (text, record) = if json && structured && (status == 0 || status == 3) {
+    let (text, record) = if json && structured && (status == 0 || status == 3) && !stdout.is_empty() {
         (concat(&[&stderr, &stdout]), Some(stdout))
     } else if stderr.is_empty() {
         (stdout, None)

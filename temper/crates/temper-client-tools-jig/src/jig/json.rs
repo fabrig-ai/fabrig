@@ -70,8 +70,11 @@ pub fn call(table: &[&Tool], bytes: &[u8], from: Source, limits: &Limits) -> Res
     }
     Err(error)
 }
+/// The call object, its arguments object, and an argument's array.
+pub const CALL_DEPTH: u32 = 3;
+
 fn document(bytes: &[u8]) -> Result<Document, Usage> {
-    document_depth(bytes, 3)
+    document_depth(bytes, CALL_DEPTH)
 }
 pub fn document_depth(bytes: &[u8], depth: u32) -> Result<Document, Usage> {
     let length = u32::try_from(bytes.len()).or(Err(Usage::Json))?;

@@ -132,7 +132,7 @@ impl OneShot {
         startup: Startup,
         files: Vec<(u8, Fd)>,
     ) -> Result<Self, jig_client::Unusable> {
-        let mut host = Self::build(Some(call), startup.call_startup(), Some(startup), files)?;
+        let mut host = Self::build(Some(call), startup.call_startup(), Some(startup), files, root::CallStyle::Shell)?;
         host.prepare_start();
         Ok(host)
     }
@@ -142,7 +142,7 @@ impl OneShot {
         target: Option<Target>,
         text: Box<[u8]>,
     ) -> Result<Self, jig_client::Unusable> {
-        let mut host = Self::build(None, startup.call_startup(), Some(startup), Vec::new())?;
+        let mut host = Self::build(None, startup.call_startup(), Some(startup), Vec::new(), root::CallStyle::Shell)?;
         if let Some(target) = target {
             host.directory.write_skill(target, text);
         } else {
@@ -154,14 +154,12 @@ impl OneShot {
 
     pub(crate) fn capture(
         call: Invocation,
-        parent: Fd,
-        user: u32,
-        seed: u64,
+        startup: CallStartup,
         pin: Option<Pin>,
         wait_most: Option<Duration>,
+        style: root::CallStyle,
     ) -> Self {
-        let startup = CallStartup { parent: Some(parent), file_parent: None, user, seed };
-        let mut host = Self::build(Some(call), startup, None, Vec::new()).expect("shipped client limits");
+        let mut host = Self::build(Some(call), startup, None, Vec::new(), style).expect("shipped client limits");
         host.prepare_start();
         if let Some(pin) = pin {
             host.directory.require_identity(Identity::Pinned(pin));
@@ -176,6 +174,7 @@ impl OneShot {
         startup: CallStartup,
         process: Option<Startup>,
         files: Vec<(u8, Fd)>,
+        style: root::CallStyle,
     ) -> Result<Self, jig_client::Unusable> {
         let limits = limits::native();
         let (directory, parsed) = invocation.map_or((None, None), |call| (call.directory, Some(call.parsed)));
@@ -183,7 +182,7 @@ impl OneShot {
             Some(Parsed::Call { call, .. }) => arguments::class(call),
             Some(Parsed::File { .. }) | None => Class::Help,
         };
-        let mut root = root::Root::new(&limits.root, startup.seed)?;
+        let mut root = root::Root::with_call_style(&limits.root, startup.seed, style)?;
         // Only direct argv selects this projection; a hosted call is a decoded --call.
         if process.is_some() && parsed.as_ref().is_some_and(arguments::activity_thinking) {
             root.show_activity_thinking();

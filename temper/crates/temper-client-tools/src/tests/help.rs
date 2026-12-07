@@ -595,6 +595,11 @@ fn decided_help_matches_its_reference() {
     reference_matches(b"decided", b"ctl-decided");
 }
 #[test]
+fn mcp_help_matches_its_reference() {
+    reference_matches(b"mcp", b"ctl-mcp");
+}
+
+#[test]
 fn dial_help_matches_its_reference() {
     reference_matches(b"dial", b"ctl-dial");
 }

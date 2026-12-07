@@ -11,6 +11,7 @@ use skein_lib::{Duration, Queue, Rng, Time, Token, Wall};
 use skein_shell::Host;
 use temper_client_tools::{
     jig::call::{Call, Parsed, Value as Argument, Values},
+    root::CallStyle,
     table,
 };
 
@@ -20,7 +21,7 @@ const TAG: u64 = 1 << 63;
 const OP_BITS: u32 = 24;
 const OP_MASK: u64 = (1 << OP_BITS) - 1;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Number(u64);
 impl Number {
     fn tagged(self, op: Token) -> Token {
@@ -79,6 +80,7 @@ pub struct Full;
 pub struct Calls {
     room: u32,
     operations_per_call: u32,
+    style: CallStyle,
     rng: Rng,
     next: u64,
     running: Vec<Running>,
@@ -118,10 +120,16 @@ impl Work {
 impl Calls {
     #[must_use]
     pub fn new(room: u32, seed: u64) -> Self {
+        Self::with_call_style(room, seed, CallStyle::Shell)
+    }
+
+    #[must_use]
+    pub fn with_call_style(room: u32, seed: u64, style: CallStyle) -> Self {
         let operations_per_call = host::operations(&limits::native().io);
         Self {
             room,
             operations_per_call,
+            style,
             rng: Rng::new(seed),
             next: 1,
             running: Vec::new(),
@@ -203,7 +211,7 @@ impl Calls {
             assert_eq!(Self::owner(*target), Some(number), "cancel stays in its own call");
             *target = Token::new(target.raw() & OP_MASK);
         }
-        call.complete(complete);
+        call.complete(complete, self.style);
     }
 
     pub fn iterate(&mut self, now: Time, wall: Wall) {
@@ -273,7 +281,7 @@ impl Running {
             Stage::Opening { sent: true, .. } | Stage::Ended(_) => {}
         }
     }
-    fn complete(&mut self, complete: Complete) {
+    fn complete(&mut self, complete: Complete, style: CallStyle) {
         if complete.op.raw() == 0 {
             let Stage::Opening { location, work, seed, sent: true } =
                 core::mem::replace(&mut self.stage, Stage::Ended(End::Cancelled))
@@ -281,7 +289,7 @@ impl Running {
                 unreachable!("only a parent open uses operation zero");
             };
             self.stage = match complete.result {
-                Ok(Done::Fd(parent)) => work.start(location, parent, seed),
+                Ok(Done::Fd(parent)) => work.start(location, parent, seed, style),
                 Err(error) => Stage::Ended(work.refuse(format!("DIRECTORY parent: {error:?}").as_bytes())),
                 Ok(_) => unreachable!("a parent open returns a descriptor"),
             };
@@ -357,7 +365,7 @@ impl Running {
 }
 
 impl Work {
-    fn start(self, location: Check, parent: Fd, seed: u64) -> Stage {
+    fn start(self, location: Check, parent: Fd, seed: u64, style: CallStyle) -> Stage {
         let Check { directory, user, .. } = location;
         match self {
             Self::Check => {
@@ -376,11 +384,10 @@ impl Work {
                 let parsed = Parsed::Call { call, json };
                 let host = OneShot::capture(
                     Invocation { directory: Some(directory), parsed },
-                    parent,
-                    user,
-                    seed,
+                    CallStartup { parent: Some(parent), file_parent: None, user, seed },
                     pin,
                     wait_most,
+                    style,
                 );
                 Stage::Call(Box::new(host))
             }

@@ -26,6 +26,7 @@ pub mod charter;
 pub mod chat;
 pub mod chat_files;
 pub mod local;
+pub mod mcp;
 pub mod moves;
 pub mod playground;
 pub mod recovery;
@@ -180,7 +181,7 @@ pub struct Frame {
     pub address_error: Option<Error>,
     pub token_error: Option<Error>,
     pub locks: u32,
-    locked: Option<()>,
+    locked: Option<Fd>,
     pub released_after: Option<u32>,
     pub token_reads: u32,
     pub private_opens: u32,
@@ -621,10 +622,10 @@ impl Frame {
     fn lock_directory(&mut self, fd: Fd) -> Result<Done, Error> {
         assert_eq!(fd, self.fd(DIRECTORY));
         self.locks += 1;
-        if self.busy {
+        if self.busy || self.locked.is_some() {
             Err(Error::Busy)
         } else {
-            self.locked = Some(());
+            self.locked = Some(fd);
             Ok(Done::Nothing)
         }
     }
@@ -690,7 +691,7 @@ impl Frame {
                 self.first_connect = self.first_connect.or(Some(*addr));
                 self.connect()
             }
-            Op::Close { fd } if *fd == self.fd(DIRECTORY) && self.locked.is_some() => {
+            Op::Close { fd } if self.locked == Some(*fd) => {
                 self.locked = None;
                 self.released_after = Some(self.store_count());
                 Ok(Done::Nothing)

@@ -5,6 +5,7 @@ pub mod calls;
 mod directory;
 pub mod host;
 pub mod limits;
+mod mcp;
 mod output;
 mod pending;
 mod recovery;

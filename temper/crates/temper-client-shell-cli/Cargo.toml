@@ -20,6 +20,7 @@ jig-client-protocol-http.workspace = true
 jig-client-protocol-link.workspace = true
 jig-client-protocol-wire.workspace = true
 skein-io.workspace = true
+skein-mcp.workspace = true
 skein-lib.workspace = true
 skein-json.workspace = true
 skein-shell.workspace = true

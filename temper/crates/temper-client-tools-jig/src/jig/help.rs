@@ -94,9 +94,11 @@ pub fn tool_summary(tool: &Tool, out: &mut Writer) -> Result<(), Overflow> {
         out.put(tool.prints)?;
         out.put(b"\n")?;
     }
-    out.put(b"--json: the record ")?;
-    out.put(tool.result)?;
-    out.put(b".\n")?;
+    if !tool.result.is_empty() {
+        out.put(b"--json: the record ")?;
+        out.put(tool.result)?;
+        out.put(b".\n")?;
+    }
     out.put(match tool.keyed {
         Keyed::Never => b"Key: none.\n",
         Keyed::Optional => b"Key: --key KEY, optional.\n",

@@ -70,7 +70,7 @@ pub(crate) struct Pipes {
     room: u32,
 }
 impl Pipes {
-    fn new(io: &mut io::Io, stdout: Fd, stderr: Fd, room: u32) -> Self {
+    pub(crate) fn new(io: &mut io::Io, stdout: Fd, stderr: Fd, room: u32) -> Self {
         Self {
             streams: [
                 io.adopt_write_pipe(stdout, None).expect("stdout slot"),
@@ -140,7 +140,12 @@ impl Pipes {
             )
             .collect()
     }
-    fn is_empty(&self) -> bool {
+    pub(crate) fn pending_stdout(&self, io: &io::Io) -> usize {
+        // A final chunk already moved to io still counts as a line. An
+        // earlier chunk belongs to the line still at the head of pending.
+        self.pending[0].len() + usize::from(self.sent[0] == 0 && io.pending_pipe_output(self.streams[0]) > 0)
+    }
+    pub(crate) fn is_empty(&self) -> bool {
         self.pending.iter().all(VecDeque::is_empty) && self.waiting == [false; 2]
     }
 }

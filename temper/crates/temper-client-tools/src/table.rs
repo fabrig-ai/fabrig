@@ -20,6 +20,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"link", line: b"Write a fresh one-time sign-in link to a private file" },
     Group { name: b"pending", line: b"List the requests DIR keeps, without reaching the engine" },
     Group { name: b"help", line: b"Read the page ctl and the groups, a group's tools, or one tool's record" },
+    Group { name: MCP.name, line: MCP.line },
     Group { name: b"me", line: b"Read your party: its projects, what it may start, and what waits on it" },
     Group { name: crate::status::ROW.name, line: crate::status::ROW.line },
     Group { name: b"inbox", line: b"Read what waits on your party, then its updates" },
@@ -219,7 +220,27 @@ pub const TOOLS: &[&Tool] = &[
     &rows::FINDING_ACCEPT,
     &rows::FINDING_REJECT,
     &crate::status::ROW,
+    &MCP,
 ];
+
+/// Start the stdio server from the command line (temper/docs/design/client/ctl/mcp.md, 2).
+pub const MCP: Tool = Tool {
+    name: b"mcp",
+    line: b"Serve ctl tools over MCP on standard input and output",
+    prints: b"Only MCP messages on standard output",
+    result: b"",
+    forms: &[&[flag(
+        b"wait-most",
+        b"DURATION",
+        Kind::Duration,
+        Occurs::Optional,
+        b"Limit a wait to 1 through 1500 whole seconds; 240 when absent",
+    )]],
+    keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
+    area: 0,
+    notes: b"Requires a private, signed-in DIRECTORY with a loopback address.\nTakes no --json and runs only from command-line arguments.\n",
+};
 
 /// The handed-file download row.
 pub const TASK_FILE_AT: u8 = 141;
@@ -252,7 +273,17 @@ Never writes over a way or a charter already there. Takes its destination from c
 };
 pub fn parse(words: &[&[u8]]) -> Result<Parsed, Usage> {
     let parsed = argv::parse(TOOLS, words, &crate::limits::tools())?;
-    if let Parsed::Call { call, .. } = &parsed {
+    if let Parsed::Call { call, json } = &parsed {
+        if *json
+            && let Some(row) = TOOLS.get(usize::from(call.tool))
+            && row.name == MCP.name
+        {
+            for (at, word) in words.iter().enumerate() {
+                if *word == b"--json" {
+                    return Err(Usage::Unknown { at: u16::try_from(at).or(Err(Usage::Tool))? });
+                }
+            }
+        }
         check_application(call)?;
     }
     Ok(parsed)
@@ -565,6 +596,12 @@ pub fn check_application(call: &Call) -> Result<(), Usage> {
     crate::documents::check(call)?;
     if tool.name == crate::landing::history::HISTORY.name {
         crate::landing::history::check(call)?;
+    }
+    if tool.name == MCP.name
+        && let Some(crate::jig::call::Value::Duration(most)) = crate::jig::call::value(call, 0)
+        && (*most < skein_lib::Duration::from_secs(1) || *most > crate::limits::MCP_WAIT_MOST)
+    {
+        return Err(Usage::Rows { tool: call.tool, form: call.form, argument: 0 });
     }
     Ok(())
 }

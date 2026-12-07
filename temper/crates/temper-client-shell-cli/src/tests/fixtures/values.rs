@@ -5,7 +5,7 @@ use skein_lib::{Time, Wall};
 use temper_client_tools::jig::call::Source;
 
 pub const PARENT: Fd = Fd::new(50);
-const FDS_PER_CALL: i32 = 1_000;
+pub(super) const FDS_PER_CALL: i32 = 1_000;
 
 pub fn start(bytes: &[u8], json: bool) -> Start {
     let (call, _) = crate::arguments::decode_call(bytes, Source::Stdin).expect("decoded fixture call");
@@ -58,7 +58,7 @@ impl Frame {
         panic!("hosted calls did not settle");
     }
 
-    fn check_value_operation(&self, number: Number, submit: &Submit) {
+    pub(super) fn check_value_operation(&self, number: Number, submit: &Submit) {
         let owned = |fd: Fd| {
             assert!(
                 (self.descriptor_base..self.descriptor_base + FDS_PER_CALL).contains(&fd.raw()),

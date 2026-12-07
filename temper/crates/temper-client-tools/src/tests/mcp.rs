@@ -296,6 +296,11 @@ fn answers_keep_stream_order_and_add_only_modern_json_results_as_records() {
             }
         }
     }
+    // An act that runs out of its wait can have a notice and no stdout record.
+    let late = mcp::answer(3, Box::new([]), b"no answer yet\n".as_slice().into(), true, true);
+    assert!(!late.is_error);
+    assert_eq!(late.text.as_ref(), b"no answer yet\n");
+    assert_eq!(late.structured, None);
 }
 
 #[test]

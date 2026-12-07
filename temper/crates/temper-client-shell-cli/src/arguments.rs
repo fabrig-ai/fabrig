@@ -20,6 +20,7 @@ pub enum Class {
     Pending,
     Help,
     SettingsUpgrade,
+    Mcp,
 }
 impl Class {
     #[must_use]
@@ -51,6 +52,9 @@ pub fn decode_call(bytes: &[u8], from: Source) -> Result<(Call, Class), crate::c
     })?;
     reject_call_files(&call)?;
     let class = class(&call);
+    if class == Class::Mcp {
+        return Err(crate::calls::Value::refused(1, b"mcp runs only as temper ctl DIRECTORY mcp"));
+    }
     Ok((call, class))
 }
 
@@ -158,6 +162,8 @@ pub fn class(call: &Call) -> Class {
         return Class::SettingsUpgrade;
     } else if tool.name == rows::HELP.name {
         return Class::Help;
+    } else if tool.name == table::MCP.name {
+        return Class::Mcp;
     }
     match tool.reach {
         Reach::Act | Reach::Shell { lock: true } => Class::Act,
