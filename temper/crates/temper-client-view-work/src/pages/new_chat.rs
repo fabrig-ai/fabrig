@@ -20,7 +20,7 @@ pub(crate) fn ready_to_start(root: &Domain) -> bool {
         && crate::choice::can_send(root)
         && temper_client_domain::pages::composer::over(&chats.words, chats.beyond, me.words_bytes) == 0
         && chats.start.is_none()
-        && !root.forge().playground_starting()
+        && !root.playground_start_busy()
         && root.forge().playground_failure().is_none()
 }
 
@@ -86,28 +86,13 @@ pub fn main(
     b.style(look::CONVO);
     b.open(Role::Slot);
     b.style(look::THREAD);
-    let playground = playground_start(root);
-    let show_start = !root.forge().leaving()
-        && (playground.is_some() || root.forge().playground().is_none())
-        && (root.forge().playground_starting()
-            || (playground.is_some() && root.forge().playground_failure().is_some()));
-    if show_start {
-        b.open(Role::Slot);
-        b.style(look::STARTER);
-        playground_status(b, root, w);
-    }
-    if let Some(playground) = playground {
+    let playground = playground_suggestions(root);
+    if playground.is_some() {
         context(b, root, w);
-        if show_start {
-            failure(b, root, playground, w, bindings);
-        }
     }
     text(b, &repository_line(root, project, w), look::META_LINE);
     if let Some(playground) = playground {
         suggestions(b, root, playground, w, bindings);
-    }
-    if show_start {
-        b.close();
     }
     if terminal {
         super::terminal::notes(b, root, w);
@@ -203,17 +188,6 @@ fn text(b: &mut Builder, words: &[u8], style: skein_ui::Style) {
     b.close();
 }
 
-fn playground_status(b: &mut Builder, root: &Domain, words: &Words) {
-    let status =
-        if root.forge().playground_failure().is_some() { Word::PlaygroundNotStarted } else { Word::PlaygroundStarting };
-    let status = words.say(status, &[]);
-    b.open(Role::Status);
-    b.style(look::STATUS_QUIET);
-    b.name(&status);
-    b.text(Run::Plain, &status);
-    b.close();
-}
-
 fn context(b: &mut Builder, root: &Domain, words: &Words) {
     let Some(playground) = root.forge().playground() else { return };
     if playground.project.is_none()
@@ -241,8 +215,8 @@ fn context(b: &mut Builder, root: &Domain, words: &Words) {
     b.close();
 }
 
-/// The playground whose start `NewChat` shows (temper/docs/design/client/forge/family.md, 7).
-pub(crate) fn playground_start(root: &Domain) -> Option<&temper_client_domain::forge::Playground> {
+/// The playground whose requests `NewChat` suggests (temper/docs/design/client/forge/family.md, 7).
+fn playground_suggestions(root: &Domain) -> Option<&temper_client_domain::forge::Playground> {
     let Address::NewChat = root.pages().address() else { return None };
     let playground = root.forge().playground()?;
     let selected = match playground.project {
@@ -256,37 +230,6 @@ pub(crate) fn playground_start(root: &Domain) -> Option<&temper_client_domain::f
         Some(playground)
     } else {
         None
-    }
-}
-
-fn failure(
-    b: &mut Builder,
-    root: &Domain,
-    playground: &temper_client_domain::forge::Playground,
-    words: &Words,
-    bindings: &mut Bindings,
-) {
-    if let Some(failure) = root.forge().playground_failure() {
-        use temper_client_domain::forge::playground::StartFailure;
-        let message = match failure {
-            StartFailure::Group(why) => {
-                words.say(Word::PlaygroundGroupFailed, &[Hole::Name(temper_client_domain::forge::words::lossy(why))])
-            }
-            StartFailure::Account => words.say(Word::PlaygroundAccountFailed, &[]),
-            StartFailure::Adoption => words.say(
-                Word::PlaygroundAdoptionFailed,
-                &[Hole::Name(playground.owner.clone()), Hole::Name(playground.name.clone())],
-            ),
-            StartFailure::NotConnected => words.say(Word::PlaygroundNotConnected, &[]),
-        };
-        b.open(Role::Alert);
-        b.name(&message);
-        b.text(Run::Plain, &message);
-        b.close();
-        b.open(Role::Button);
-        b.name(&words.say(Word::PlaygroundTryAgain, &[]));
-        b.bind(bindings.insert(Act::RetryPlayground));
-        b.close();
     }
 }
 
@@ -306,7 +249,7 @@ fn suggestions(
         b.open(Role::Item);
         b.open(Role::Button);
         b.name(value);
-        if chats.start.is_some() || root.forge().playground_starting() || root.forge().playground_failure().is_some() {
+        if chats.start.is_some() || root.playground_start_busy() || root.forge().playground_failure().is_some() {
             b.state(State::Disabled);
         }
         b.bind(bindings.insert(Act::Suggest { cue: u8::try_from(cue).expect("eight cue indices fit") }));

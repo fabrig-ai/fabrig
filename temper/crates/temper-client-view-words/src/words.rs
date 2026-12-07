@@ -2215,8 +2215,7 @@ pub enum Word {
     Ready,
     Playground,
     ConnectModel,
-    PlaygroundStarting,
-    PlaygroundNotStarted,
+    WelcomeStartingPlayground,
     PlaygroundGroupFailed,
     PlaygroundAccountFailed,
     PlaygroundAdoptionFailed,
@@ -3064,7 +3063,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3665;
+const PHRASES: u32 = 3664;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3104,10 +3103,10 @@ const PHRASES: u32 = 3665;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6829;
+const SEGMENTS: u32 = 6828;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83223;
-const ALL: [Word; 2866] = [
+const ENGLISH_BYTES: u32 = 83230;
+const ALL: [Word; 2865] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5230,8 +5229,7 @@ const ALL: [Word; 2866] = [
     Word::Ready,
     Word::Playground,
     Word::ConnectModel,
-    Word::PlaygroundStarting,
-    Word::PlaygroundNotStarted,
+    Word::WelcomeStartingPlayground,
     Word::PlaygroundGroupFailed,
     Word::PlaygroundAccountFailed,
     Word::PlaygroundAdoptionFailed,
@@ -8229,8 +8227,7 @@ impl Word {
             Self::Ready => 287,
             Self::Playground => 187,
             Self::ConnectModel => 189,
-            Self::PlaygroundStarting => 1900,
-            Self::PlaygroundNotStarted => 1901,
+            Self::WelcomeStartingPlayground => 12385,
             Self::PlaygroundGroupFailed => 1902,
             Self::PlaygroundAccountFailed => 1903,
             Self::PlaygroundAdoptionFailed => 1904,
@@ -12474,8 +12471,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::Ready => (&[b"Ready"], &[]),
         Word::Playground => (&[b"Playground"], &[]),
         Word::ConnectModel => (&[b"Connect a model"], &[]),
-        Word::PlaygroundStarting => (&[b"Starting"], &[]),
-        Word::PlaygroundNotStarted => (&[b"Not started"], &[]),
+        Word::WelcomeStartingPlayground => (&[b"Starting the playground\xe2\x80\xa6"], &[]),
         Word::PlaygroundGroupFailed => (&[b"The playground did not start: its fakes did not start (", b")."], &[Name]),
         Word::PlaygroundAccountFailed => (&[b"The playground did not start: the scripted model's account was refused."], &[]),
         Word::PlaygroundAdoptionFailed => (&[b"The playground did not start: ", b"/", b" was not adopted."], &[Name, Name]),

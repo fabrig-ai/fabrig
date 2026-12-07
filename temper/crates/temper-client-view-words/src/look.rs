@@ -602,6 +602,8 @@ pub const WELCOME_STEP: Style = Style { owner: owner(), token: 103 };
 pub const WELCOME_CHOICES: Style = Style { owner: owner(), token: 104 };
 /// One first-run choice.
 pub const WELCOME_CARD: Style = Style { owner: owner(), token: 105 };
+pub const WELCOME_STARTING: Style = Style { owner: owner(), token: 1189 };
+pub const WELCOME_HELD: Style = Style { owner: owner(), token: 1200 };
 /// The step’s introduction.
 pub const WELCOME_LEAD: Style = Style { owner: owner(), token: 106 };
 /// A choice’s cost and time.
@@ -1996,7 +1998,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-now",
         b"temper-piece-progress",
         b"temper-piece-facts",
-        b"temper-reserved-1189",
+        b"temper-welcome-starting",
         b"temper-piece-need",
         b"temper-piece-need-kicker",
         b"temper-piece-need-dot",
@@ -2007,7 +2009,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-tell",
         b"temper-piece-foot",
         b"temper-piece-fact",
-        b"temper-reserved-1200",
+        b"temper-welcome-held",
         b"temper-piece-events",
         b"temper-piece-day",
         b"temper-piece-event",
