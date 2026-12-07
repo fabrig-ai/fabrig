@@ -14,10 +14,11 @@ delegates = { change = {} }
 
 [tasks.goal.executor]
 agent = "goal"
-model = "claude-opus-5-5"
-effort = "xhigh"
+model = "gpt-6.2-astra"
+effort = "high"
+speed = "ultrafast"
 sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }]
-later = { model = "claude-opus-5-5", effort = "high", sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }] }
+later = { model = "gpt-6.2-astra", effort = "high", speed = "ultrafast", sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }] }
 
 [tasks.change]
 executor = "change"
