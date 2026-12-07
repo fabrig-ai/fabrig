@@ -37,19 +37,10 @@ pub fn step_4_1_rules() -> Box<[Box<[Rule]>]> {
 #[must_use]
 pub fn step_4_1_4_3_rules() -> Box<[Box<[Rule]>]> {
     let mut rules = step_4_1_rules().into_vec();
-    // A due timer can arrive beside subscribe's result, and B's report beside
-    // cancel's result. Read those messages before choosing another wait.
-    let check = [
-        (super::B_REPORT, 6),
-        (CROSSED, 6),
-        (&format!("{}: ", super::CHECK), 4),
-        (super::BENCHMARK_RUNNING, 2),
-        ("Subscription ", 3),
-        ("Done", 5),
-        (BEGIN, 0),
-        ("", 1),
-    ]
-    .map(|(cue, turn)| Rule { cue: cue.as_bytes().into(), turn });
+    // The benchmark's message can arrive beside start's result, and B's
+    // report beside cancel's result. Read them before choosing another wait.
+    let check = [(super::B_REPORT, 4), (CROSSED, 4), (super::BENCHMARK_RUNNING, 2), ("Done", 3), (BEGIN, 0), ("", 1)]
+        .map(|(cue, turn)| Rule { cue: cue.as_bytes().into(), turn });
     let b = [(super::CHECK_REASON, 3), (CROSSED, 3), (DELEGATED, 1), (BEGIN, 0), ("", 2)]
         .map(|(cue, turn)| Rule { cue: cue.as_bytes().into(), turn });
     rules.push(Box::new(check));
@@ -735,7 +726,7 @@ mod tests {
             caching: api::Caching::Unscoped,
             model: b"fake".as_slice().into(),
             system: agent.cue().into(),
-            tools: ["finish", "wait"]
+            tools: ["cancel", "finish", "wait"]
                 .map(|name| api::ToolSpec {
                     name: name.as_bytes().into(),
                     description: Box::new([]),
@@ -760,8 +751,15 @@ mod tests {
         );
         loop {
             if let Some(request) = out.pop() {
-                let fake::Request::Reply { result, .. } = request else { panic!("unheld script reply") };
-                return result.expect("script accepted the query");
+                match request {
+                    fake::Request::Reply { result, .. } => return result.expect("script accepted the query"),
+                    fake::Request::Hold { .. } => {
+                        let name = crate::cluster::PLACED;
+                        assert!(recipe.domain.is_held(name), "only cluster placement holds a scripted reply");
+                        fake::step(&mut recipe.domain, &env, fake::Event::Release { name: name.into() }, &mut out);
+                    }
+                    fake::Request::Piece { .. } => {}
+                }
             }
             env.now = recipe.domain.next_deadline().expect("a reply is scheduled");
             fake::fire(&mut recipe.domain, &env, &mut out);
@@ -796,16 +794,18 @@ mod tests {
 
     #[test]
     fn case_4_3_reads_messages_beside_working_results_before_waiting() {
-        use super::super::{B_REPORT, BENCHMARK, CHECK, CHECK_REASON, CHECK_REPORT};
+        use super::super::{B, B_REPORT, BENCHMARK, BENCHMARK_RUNNING, CHECK_REASON, CHECK_REPORT};
+        let delegated = format!("{DELEGATED}{B}");
+        let running = format!("{BENCHMARK}{DELIVERY}{BENCHMARK_RUNNING}");
         let cases = [
-            (Agent::Check, "Subscription 12 added".to_owned(), "wait", json!({})),
+            (Agent::Check, delegated.clone(), "wait", json!({})),
             (
                 Agent::Check,
-                format!("Subscription 12 added\n{CHECK}: \n"),
+                format!("{delegated}\n{running}"),
                 "cancel",
                 json!({"target":BENCHMARK,"reason":CHECK_REASON}),
             ),
-            (Agent::Check, format!("{CHECK}: \n"), "cancel", json!({"target":BENCHMARK,"reason":CHECK_REASON})),
+            (Agent::Check, running, "cancel", json!({"target":BENCHMARK,"reason":CHECK_REASON})),
             (
                 Agent::Check,
                 format!("Done\n{B_REPORT}"),

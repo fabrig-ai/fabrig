@@ -130,11 +130,7 @@ fn released() -> Released {
         panic!("owner's question: {:?}, {:?}", root.answered(901), root.delivered.last())
     };
     let question = *message;
-    let history = (!next.transcript.is_empty()).then(|| world::transcript(&first));
-    let mut director =
-        world::scripted_waiting_agent_with_guide(&next, history, script(Box::new([call(b"wait", b"{}")])), GUIDE);
-    deliver_messages(&root, &next, &mut director);
-    world::run_assignment(&mut root, &next, &mut director);
+    let director = read_then_park(&mut root, &next, owner_run.task, &first);
     ask(
         &mut root,
         43,
@@ -156,6 +152,20 @@ fn released() -> Released {
     deliver_messages(&root, &owner_run, &mut owner);
     world::run_assignment(&mut root, &owner_run, &mut owner);
     Released { root, first, director, owner }
+}
+
+fn read_then_park(root: &mut Driver, director: &engine::Assignment, owner: u64, first: &Agent) -> Agent {
+    let history = (!director.transcript.is_empty()).then(|| world::transcript(first));
+    let owner_spec = serde_json::json!({"task": owner, "field": "specification"}).to_string();
+    let mut agent = world::scripted_waiting_agent_with_guide(
+        director,
+        history,
+        script(Box::new([call(b"read_task", owner_spec.as_bytes()), call(b"wait", b"{}")])),
+        GUIDE,
+    );
+    deliver_messages(root, director, &mut agent);
+    world::run_assignment(root, director, &mut agent);
+    agent
 }
 
 fn deliver_messages(root: &Driver, assignment: &engine::Assignment, agent: &mut Agent) {
@@ -208,7 +218,7 @@ fn a_released_fresh_run_has_no_earlier_assistant_turns() {
 #[test]
 fn a_numbered_question_is_delivered_once_in_one_growing_history() {
     let released = released();
-    let [first, second] = released.director.prompts() else { panic!("answer and wait queries") };
+    let [first, second] = released.director.prompts() else { panic!("read and wait queries") };
     // Task 2 asks question 2: the release notice took message 1.
     assert_eq!(occurrences(first, b"2 asks (question 2"), 1);
     assert_eq!(occurrences(first, QUESTION), 1);
