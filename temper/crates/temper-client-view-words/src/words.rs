@@ -646,6 +646,8 @@ pub enum Word {
     LimitsTab,
     LimitsHeading,
     LimitsLede,
+    DeploymentRestart,
+    DeploymentRestartMore,
     MembersDeployment,
     MembersOwner,
     MembersNoRole,
@@ -3075,7 +3077,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3676;
+const PHRASES: u32 = 3678;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3115,10 +3117,10 @@ const PHRASES: u32 = 3676;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6862;
+const SEGMENTS: u32 = 6870;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83843;
-const ALL: [Word; 2877] = [
+const ENGLISH_BYTES: u32 = 83963;
+const ALL: [Word; 2879] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3706,6 +3708,8 @@ const ALL: [Word; 2877] = [
     Word::LimitsTab,
     Word::LimitsHeading,
     Word::LimitsLede,
+    Word::DeploymentRestart,
+    Word::DeploymentRestartMore,
     Word::MembersDeployment,
     Word::MembersOwner,
     Word::MembersNoRole,
@@ -6555,6 +6559,8 @@ impl Word {
             Self::LimitsStoreFill => 4786,
             Self::LimitsProject => 4787,
             Self::LimitsCut => 4788,
+            Self::DeploymentRestart => 4789,
+            Self::DeploymentRestartMore => 4790,
             Self::LimitsSettings => 9859,
             Self::LimitsStock => 9860,
             Self::LimitsSetting => 9861,
@@ -9098,6 +9104,10 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         } else {
             12
         });
+    }
+    // The restart line holds a wire-bounded repository name and a short commit.
+    if word == Word::DeploymentRestart {
+        return Ok(if last { 12 } else { temper_client_protocol_wire::v1::CEILINGS.restart_row_name });
     }
     // Limit names and reasons have wire bounds independent of the client's ordinary text projection.
     if word == Word::LimitsSetting && kind == HoleKind::Name {
@@ -12151,6 +12161,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::LimitsTab => (&[b"Limits"], &[]),
         Word::LimitsHeading => (&[b"What this deployment holds."], &[]),
         Word::LimitsLede => (&[b"Every limit, its stock and setting, and the figure in force. An owner can change settings; each row says when a change applies."], &[]),
+        Word::DeploymentRestart => (&[b"Restart temper to take ", b"'s .temper/ at ", b": its landing and gates wait for the next start."], &[Reference, Name]),
+        Word::DeploymentRestartMore => (&[b"And ", b" more wait for the next start."], &[Number]),
         Word::MembersDeployment => (&[b"The deployment"], &[]),
         Word::MembersOwner => (&[b"You are its owner."], &[]),
         Word::MembersNoRole => (&[b"You hold no role in it."], &[]),

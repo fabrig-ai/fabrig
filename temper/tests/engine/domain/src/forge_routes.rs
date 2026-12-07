@@ -182,6 +182,7 @@ pub struct World {
     pub view_reads: Vec<(ReplyTo, Box<engine::ways::View>)>,
     pub documents_reads: Vec<(ReplyTo, engine::ForgeReadAnswer)>,
     pub handed_file_reads: Vec<(ReplyTo, engine::HandedFileResult)>,
+    restart_reads: Vec<(ReplyTo, engine::RestartAnswer)>,
     pub held_file_reads: Option<Vec<engine::Event>>,
     oracle_watcher: u64,
     broken: bool,
@@ -2132,6 +2133,7 @@ impl World {
             view_reads: Vec::new(),
             documents_reads: Vec::new(),
             handed_file_reads: Vec::new(),
+            restart_reads: Vec::new(),
             held_file_reads: None,
             oracle_watcher: 0x4e33,
             broken: false,
@@ -3626,6 +3628,9 @@ impl World {
                     Delivery::Document { watcher, document } => self.documents.push((watcher, *document)),
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::HandedFile(result) } => {
                         self.handed_file_reads.push((reply, result));
+                    }
+                    Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Restart(answer) } => {
+                        self.restart_reads.push((reply, answer));
                     }
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::View(view) } => {
                         self.view_reads.push((reply, view));
@@ -5650,6 +5655,42 @@ impl World {
             self.tick();
         }
         panic!("task details read did not finish");
+    }
+
+    /// Read what waits for a restart through the forge family and the signed-in root.
+    pub fn party_restart(&mut self) -> temper_client_protocol_wire::v1::RestartAnswer {
+        use temper_client_protocol_wire::{self as wire, v1 as w};
+        use temper_engine_service_vocabulary::{family, forges::Forges};
+        const REPLY: ReplyTo = ReplyTo::new(Token::new(0x4e34));
+        let event = family::to_root(
+            &jig_protocol_config::Directories::working(),
+            jig_protocol_engine_clients::ToApplication::Read {
+                reply: REPLY,
+                sign_in: self.signed_in.expect("reader session"),
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                record: wire::reading(&w::Reading { read: w::Read::Restart }),
+                scope: people::ApplicationScope::Deployment,
+                window: documents::Window { rows: 1, after: None },
+            },
+            &Forges::with_capacity(0),
+            None,
+            &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+            None,
+            &w::CEILINGS,
+        )
+        .expect("forge read reaches the root");
+        self.send(event);
+        for _ in 0..STEPS {
+            if let Some(index) = self.restart_reads.iter().position(|(found, _)| *found == REPLY) {
+                let (_, answer) = self.restart_reads.remove(index);
+                let record = family::forge_read(engine::ForgeReadAnswer::Restart(answer), b"", &w::CEILINGS)
+                    .expect("bounded restart record");
+                return wire::decode_restart_answer(&record, &w::CEILINGS).expect("restart answer");
+            }
+            self.tick();
+        }
+        panic!("restart read did not finish");
     }
 
     /// Inspect the transport evidence under the same party read caps, also for live tasks.
