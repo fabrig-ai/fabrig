@@ -1,7 +1,9 @@
 use crate::support::LANDING_BOUNDS;
 use temper_engine_domain_forge_vocabulary::{
     GateLast, GatePattern, JudgeFreshness,
-    settings::{Bounds, Flakes, LandingRule, LandingWait, ProjectLanding, RepairSettings, RuleApproval, RuleGate},
+    settings::{
+        Bounds, Flakes, LandingRule, LandingWait, LandingWay, ProjectLanding, RepairSettings, RuleApproval, RuleGate,
+    },
 };
 use temper_protocol_temper_dir::{Fault, FileRule, LANDING_TOML, landing_file_checks, read_landing_file};
 
@@ -49,6 +51,82 @@ fn frozen_format_one_and_omissions_give_the_stock() {
         assert!(file.rules.is_empty(), "the reader signals that the caller lays the stock rule");
         assert!(landing_file_checks(&file, &LANDING_BOUNDS).is_empty());
     }
+}
+
+#[test]
+fn fabrig_landing_reads_with_repairs_on() {
+    let source = br#"format = 1
+
+[[rules]]
+pattern = { segments = ["branch"], last = "exact", value = "main" }
+enforce = true
+ci = true
+up_to_date = true
+gates = []
+approvals = []
+
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "temper" }
+enforce = true
+ci = false
+up_to_date = false
+gates = []
+approvals = []
+
+[landing]
+by = "turn"
+batch = 4
+sign_off = false
+flakes = "none"
+wait = "landed"
+repairs = {}
+"#;
+    let file = read_landing_file(source).expect("fabrig's landing file reads");
+    let [main, temper] = file.rules.as_ref() else { panic!("expected two fabrig landing rules: {:?}", file.rules) };
+    assert_eq!(
+        main.rule,
+        LandingRule {
+            pattern: GatePattern {
+                segments: Box::new([b"branch".as_slice().into()]),
+                last: GateLast::Exact(b"main".as_slice().into()),
+            },
+            enforce: true,
+            ci: true,
+            up_to_date: true,
+            gates: Box::default(),
+            approvals: Box::default(),
+            sets: Box::default(),
+        },
+    );
+    assert_eq!(
+        temper.rule,
+        LandingRule {
+            pattern: GatePattern {
+                segments: Box::new([b"branch".as_slice().into()]),
+                last: GateLast::Open(b"temper".as_slice().into()),
+            },
+            enforce: true,
+            ci: false,
+            up_to_date: false,
+            gates: Box::default(),
+            approvals: Box::default(),
+            sets: Box::default(),
+        },
+    );
+    assert_eq!(
+        file.landing,
+        ProjectLanding {
+            by: LandingWay::Turn,
+            batch: 4,
+            temper_dir_sign_off: false,
+            flakes: Some(Flakes::Never),
+            wait: LandingWait::Landed,
+            repairs: Some(RepairSettings { goals: 2, attempts: 2, deadline_ms: 86_400_000 }),
+            ..ProjectLanding::default()
+        },
+    );
+    let faults = landing_file_checks(&file, &LANDING_BOUNDS);
+    assert!(faults.is_empty(), "{faults:?}");
 }
 
 #[test]
