@@ -29,6 +29,7 @@ the repository, and no deployment run since landing is on record.
   JSON of its own (`smith-protocol-program/src/mcp/json.rs`), not
   skein's MCP layer: it refuses `server/discover` `-32601`, answers a
   request whatever came before `initialize`, and decodes no batch.
+  [in flight: change 38420]
 - **Not yet:** 1.3: a call the program gives up keeps its slot and is
   answered; the server stops reading while its calls are at their
   bound. [in flight: change 37861]

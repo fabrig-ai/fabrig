@@ -192,7 +192,20 @@
   capability. An `initialize` settles a legacy revision for the
   connection, the one offered where it is served, else 2025-11-25;
   before it, a request without that `_meta` is refused but `ping`, and
-  so is a second `initialize`.
+  so is a second `initialize`. What each message is answered, the
+  refusals' codes and words, batches at 2025-03-26 and cancels are the
+  layer's (`skein/docs/design/net/mcp.md`, 4 to 10); smith answers only
+  its tools' calls, and a call to one of its tools whose arguments it
+  cannot read, the prompt tool's included, is that tool's error, never
+  a refusal, as the layer's 8 has it. The layer's bounds are smith's
+  limits: a line within the agent's message bound, an answer within its
+  answer bound, calls in flight and a batch's members within its calls
+  bound, an id within 64 bytes, a name or version within 128, JSON
+  nested at most 64 deep. The server names itself `smith`, at the
+  agent's version, gives no instructions, and lets a client keep its
+  discovery and its list for five minutes (`ttlMs` 300000, private):
+  the list never changes while a server lives, and a short time bounds
+  what a client keeps across runs.
   Claude Code's v2 runtime, which a session takes from 2.1.232 where it
   fetches feature flags and by default from 2.1.274, asks a stdio
   server `server/discover` first and speaks 2026-07-28 where it is
@@ -203,7 +216,10 @@
   as a program speaks it.
 - **A call the program gives up** (`notifications/cancelled`), a host
   tool's or the prompt tool's, frees its slot, and the server tells the
-  agent a cancel naming it. The agent drops the call: it never answers
+  agent a cancel naming it: it settles the call with the layer at once,
+  since the layer holds a cancelled call's slot until its server
+  answers (`skein/docs/design/net/mcp.md`, 9), then tells the agent. The
+  stream's end tells no cancel: the server's end settles its calls. The agent drops the call: it never answers
   it nor matches it to a later call, and a host tool already running
   ends as it would, its answer unsent. Nothing is sent for a cancelled
   call; a cancel naming no call in flight, a second one, or one after
