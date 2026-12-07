@@ -7569,7 +7569,6 @@ dependencies = [
 name = "temper-engine-domain-translate"
 version = "0.1.0"
 dependencies = [
- "jig-domain-authority",
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-core-vocabulary",

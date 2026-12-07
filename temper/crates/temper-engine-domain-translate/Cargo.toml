@@ -13,7 +13,6 @@ skein-lib.workspace = true
 skein-forge.workspace = true
 skein-json.workspace = true
 skein-push.workspace = true
-jig-domain-authority.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-core.workspace = true
 jig-domain-core-vocabulary.workspace = true

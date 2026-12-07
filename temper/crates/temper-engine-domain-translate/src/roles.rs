@@ -164,7 +164,7 @@ pub fn live_phase(phase: &tasks::Phase) -> bool {
 #[expect(clippy::manual_map, reason = "the translation uses no closures in step code")]
 #[must_use]
 pub fn member(
-    authority: &jig_domain_authority::Authority,
+    authority: &jig_domain_core_vocabulary::authority::Authority,
     charter: u32,
     template: &Template,
     file: &RoleFile,
