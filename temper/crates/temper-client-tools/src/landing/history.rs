@@ -9,7 +9,7 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag,
+            Reach, Tool, flag,
         },
     },
     root::Limits,
@@ -31,7 +31,9 @@ pub const HISTORY: Tool = Tool {
         flag(b"since", b"TIME", Kind::Literal, Optional, b"At or after this UTC minute, YYYY-MM-DDTHH:MMZ"),
         flag(b"until", b"TIME", Kind::Literal, Optional, b"Before this UTC minute, YYYY-MM-DDTHH:MMZ"),
         flag(b"after", b"CURSOR", Kind::Cursor, Optional, b"Continue with the 17-byte cursor, in lowercase hexadecimal"),
-    ]], keyed: Keyed::Never, area: 6,
+    ]], keyed: Keyed::Never,
+    reach: Reach::Read,
+    area: 6,
     notes: b"Reads at most 32 events, including events whose change record has gone.\n--since and --until filter time, not a wait; the range is half-open.\nA cursor fixes the first page's upper bound. A swept cursor is refused\n(exit 2), naming the first event that remains and the read again.\n--json prints every event field, full commits and the next cursor.\n",
 };
 #[derive(Debug)]
