@@ -523,6 +523,16 @@ by = "Landing repair 36786"
 # a_missing_fallback_exits_as_a_failed_spawn tested deleted fallback code. Neither emitted
 # a counted check, so there is no check_reasons entry to match (budgets.md, 13).
 
+# Retired question-judgement hold checks (section 13):
+# jig-core-world::suite replaces the release, deadline, restart, retry, grace,
+# and task-hold stories and their standalone store rehearsals with cards stories
+# checking ownership and answer admission. This focused world is outside the gate's default filter.
+# temper-engine-domain-world::suite drops the ten-minute release story and the
+# same-commit release assertion: questions are visible on arrival, and the copy
+# watch and judgement stories still check answers, suggestions and moving work.
+# temper-system-world::suite green_light and repair no longer check invisibility
+# or advance a clock for the deleted hold; each still checks the waiting need and its answer.
+
 [gate.fuzzy]
 references = { step = 10, domain = 10, system = 10, machine = 10, protocol = 10, io = 10, simulated = 10, real-loop = 10, end-to-end = 10 }
 

@@ -424,39 +424,20 @@ fn comments_plan(screenplay: &temper_fake::whiteboard::Screenplay) -> worker::De
 }
 
 fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
-    let question = arrival::held_question(&mut walk.driver, resolve, milestone, walk.chat, COMMENT_QUESTION);
+    let question = arrival::ask_at_chat(&mut walk.driver, resolve, milestone, walk.chat, COMMENT_QUESTION);
     let run = arrival::assignment(&walk.driver, |run| run.task == resolve);
     walk.driver.answer(history::CHANNEL, resolve, run.attempt, 0, tasks::End::Parked, engine::Parts::none());
     walk.driver.settle();
-    let run = arrival::assignment(&walk.driver, |run| run.task == walk.chat);
-    let input = serde_json::json!({
-        "question": COMMENT_QUESTION, "why": "One shared view of what's open",
-        "options": [ANSWER, "Hide them only for whoever resolved them"],
-        "took": 0, "kind": "implementation", "answers": question,
-    });
-    let (body, error) = temper_engine_domain_world::host_tool::host_tool(
-        &mut walk.driver,
-        &run,
-        2,
-        b"decided",
-        input.to_string().as_bytes(),
-    );
-    assert!(!error, "pass the comments question: {}", String::from_utf8_lossy(&body));
+    let card = arrival::ask_by_card(&mut walk.driver, walk.chat, resolve, question);
+    let row = walk.driver.task(card).expect("the person can answer the chat's card");
+    assert_eq!(row.card, Some(tasks::CardLink { asker: resolve, question }));
+    assert!(row.spec.words.windows(COMMENT_QUESTION.len()).any(|words| words == COMMENT_QUESTION.as_bytes()));
+    let chat_run = arrival::assignment(&walk.driver, |run| run.task == walk.chat);
+    walk.driver.answer(history::CHANNEL, walk.chat, chat_run.attempt, 0, tasks::End::Parked, engine::Parts::none());
     walk.driver.settle();
-    let read = laid::read(&mut walk.driver, core::reads::Read::Question { task: walk.chat, message: question });
-    let core::reads::Answer::Document(document) = read else { panic!("the person can read the question: {read:?}") };
-    let core::documents::Document::Question(visible) = document.as_ref() else { panic!("question document") };
-    assert_eq!(visible.words.bytes.as_ref(), COMMENT_QUESTION.as_bytes());
     walk.reached(7, Some(client::TourFocus::Need { task: walk.chat, message: question }));
-    laid::person_act(
-        &mut walk.driver,
-        116,
-        Op::Message {
-            task: walk.chat,
-            kind: jig_domain_contract::ops::MessageKind::Answer { question },
-            words: ANSWER.as_bytes().into(),
-        },
-    );
+    laid::answer_person_card(&mut walk.driver, 116, card, ANSWER.as_bytes());
+    arrival::relay_answer(&mut walk.driver, walk.chat, resolve, question, ANSWER);
     let run = arrival::assignment(&walk.driver, |run| run.task == resolve);
     run.messages
         .iter()

@@ -1662,6 +1662,8 @@ fn settled(
             | CallPart::Sent { .. }
             | CallPart::Introduced
             | CallPart::MessageRefused(_)
+            | CallPart::Carded { .. }
+            | CallPart::CardRefused { .. }
             | CallPart::Subscribed { .. }
             | CallPart::Unsubscribed
             | CallPart::SubscriptionRefused(_)

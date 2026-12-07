@@ -1637,10 +1637,8 @@ impl Host {
             self.event(event, duties);
             return;
         }
-        if self.root.pages().chat().is_some()
-            && let Some(question) = shared::question(&self.root, self.view.words().view())
-        {
-            self.send_chat_reply(question.object, value);
+        if let Some(object) = self.chat_reply() {
+            self.send_chat_reply(object, value);
             return;
         }
         if in_chat {
@@ -1658,6 +1656,22 @@ impl Host {
             self.send_composer(value, Act::StartChat);
         }
         self.tell(Told::Cleared);
+    }
+
+    fn chat_reply(&self) -> Option<jig_client::contract::ObjectKey> {
+        use jig_client::contract::ObjectKey;
+        self.root.pages().chat()?;
+        if let Some(object @ ObjectKey::PersonTask(_)) = self.state().aside() {
+            let inbox = self.root.pages().inbox()?;
+            for card in &self.root.pages().needs().open(inbox) {
+                if card.object == object && needs::inline_card(&self.root, card) {
+                    return Some(object);
+                }
+            }
+            return None;
+        }
+        let question = shared::question(&self.root, self.view.words().view())?;
+        if let ObjectKey::Question { .. } = question.object { Some(question.object) } else { None }
     }
 
     fn beyond(&self) -> u64 {

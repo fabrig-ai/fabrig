@@ -355,11 +355,6 @@ impl CopyStartedView {
         for red in &self.reds {
             size = size.saturating_add(red.key.len());
         }
-        for question in &self.questions {
-            if let Some(suggestion) = &question.suggestion {
-                size = size.saturating_add(suggestion.took.len()).saturating_add(suggestion.why.len());
-            }
-        }
         size
     }
 }
@@ -383,13 +378,7 @@ pub struct CopyWorkRed {
 pub struct CopyWorkQuestion {
     pub task: u64,
     pub number: u64,
-    pub suggestion: Option<CopyWorkSuggestion>,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct CopyWorkSuggestion {
-    pub took: Box<[u8]>,
-    pub why: Box<[u8]>,
+    pub card: Option<u64>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

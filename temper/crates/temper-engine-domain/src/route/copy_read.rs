@@ -163,7 +163,7 @@ pub(super) fn answered(
             if let Some(facts) = facts
                 && let ApplicationFacts::ProjectNeeds(needs) = *facts
             {
-                copy.gathering.attention(&domain.forge, needs.into_boxed());
+                copy.gathering.attention(&domain.forge, copy.holder, needs.into_boxed());
             }
             copy.gathering.forget_members();
             next_work(domain, env, decision, party, copy);

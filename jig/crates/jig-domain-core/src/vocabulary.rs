@@ -283,7 +283,6 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Defer { .. }
         | tasks::Event::Message { .. }
         | tasks::Event::PersonQuestion { .. }
-        | tasks::Event::ReleaseQuestion { .. }
         | tasks::Event::PersonQuestionAnswer { .. }
         | tasks::Event::ApplicationQuestionAnswer { .. }
         | tasks::Event::AnswerOfferedQuestion { .. }
@@ -297,6 +296,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::ResizePeriod { .. }
         | tasks::Event::Make { .. }
         | tasks::Event::MakeApplicationDelegate { .. }
+        | tasks::Event::MakeCard(_)
         | tasks::Event::Hold { .. }
         | tasks::Event::HoldTask { .. }
         | tasks::Event::HoldFrom { .. } => true,
@@ -350,6 +350,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::CancelQuestion { .. }
         | tasks::Event::TakeWords { .. }
         | tasks::Event::PassQuestion { .. }
+        | tasks::Event::RecheckQuestionLinks { .. }
         | tasks::Event::Restore { .. }
         | tasks::Event::Check
         | tasks::Event::ReleaseBudgetHolds

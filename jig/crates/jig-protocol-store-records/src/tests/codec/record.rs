@@ -394,13 +394,13 @@ fn question_positions_and_offers_round_trip_their_holdings_and_context() {
             reminded: true,
             deferral: Some(deferral.clone()),
             mark: Some(SINCE),
+            ..domain::HoldingState::EMPTY
         };
         record.question_lines = Box::new([domain::QuestionLine {
             message: QUESTION,
             line: 7,
             answer: None,
             resolution: None,
-            held_until: None,
             holding: Some(holding.clone()),
         }]);
         record.questions = Box::new([domain::QuestionCredit {
@@ -975,14 +975,8 @@ fn a_task_record_without_optional_values_reads_back() {
     record.hold_wait_since = None;
     record.run_mut().expect("hosted fixture").last_answer = None;
     record.run_mut().expect("hosted fixture").invalid_result = None;
-    record.question_lines = Box::new([domain::QuestionLine {
-        message: 5,
-        line: 7,
-        answer: None,
-        resolution: None,
-        held_until: None,
-        holding: None,
-    }]);
+    record.question_lines =
+        Box::new([domain::QuestionLine { message: 5, line: 7, answer: None, resolution: None, holding: None }]);
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }

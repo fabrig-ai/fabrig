@@ -1,5 +1,6 @@
 //! Version, bounds and total outcome round trips (client/forge/records.md).
 use crate::v1::Record;
+mod card_shapes;
 mod checkpoints;
 mod drift;
 mod files;

@@ -79,7 +79,6 @@ impl World {
                             words: None,
                         },
                         answered: None,
-                        suggestion: None,
                     })),
                 })
                 .unwrap();

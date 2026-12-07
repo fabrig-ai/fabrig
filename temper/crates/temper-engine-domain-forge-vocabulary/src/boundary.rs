@@ -2781,6 +2781,7 @@ pub enum Stored {
     Looked(crate::Looked),
     Dial(crate::Dial),
     Decided(crate::Decided),
+    ChatCard(crate::ChatCard),
     Device(crate::Device),
     Finding(crate::Finding),
     Escalation(crate::Escalation),
@@ -2904,6 +2905,8 @@ pub enum Key {
     WaitingFile { task: u64, number: u64 },
     WaitingPiece { task: u64, number: u64, index: u32 },
     HandedFile { task: u64, number: u64 },
+    // Store family 65 follows HandedFile in the startup walk.
+    ChatCard { chat: u64, card: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
@@ -3070,7 +3073,7 @@ pub enum Event {
         task: u64,
         always: bool,
         work_classes: Option<temper_protocol_reaches::Classes>,
-        answered: Option<crate::DecisionAnswer>,
+        answering: Option<(crate::DecisionAnswer, Box<[u8]>)>,
         call: crate::DecidedCall,
     },
     MakingStarted {

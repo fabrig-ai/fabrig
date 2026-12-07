@@ -277,7 +277,7 @@ fn party_make_with_dependency(
     *first
 }
 
-fn decide(world: &mut World, task: u64, ops: Box<[ops::Op]>) {
+pub(crate) fn decide(world: &mut World, task: u64, ops: Box<[ops::Op]>) {
     let &(step, connector, code, _) =
         world.procedure_inputs.iter().rev().find(|(_, _, _, context)| context.task == task).expect("procedure input");
     world.send(root::Event::connector_up(

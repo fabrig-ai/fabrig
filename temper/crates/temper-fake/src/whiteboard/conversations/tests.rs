@@ -237,7 +237,7 @@ fn tool_results_and_news_name_the_laid_tasks_notes_offers_and_commits() {
     assert!(!user_words(chat_turns(&seed, "japanese-chat")).contains("Your work landed:"));
     // temper-engine-domain-translate/src/inbox.rs: inbox_words for a passed Question.
     let offline = chat_turns(&seed, "offline-chat");
-    let PieceState::Asking { question: words, choices } = &agent(&seed, "conflict").state else {
+    let PieceState::Asking { question: words, choices, .. } = &agent(&seed, "conflict").state else {
         panic!("conflict has a question and choices")
     };
     assert!(user_words(offline).contains(&format!(
@@ -249,12 +249,14 @@ fn tool_results_and_news_name_the_laid_tasks_notes_offers_and_commits() {
         text(&choices[1]),
     )));
     // temper-engine-smith/src/answers.rs: task_read_questions and decided_feedback.
-    assert!(
-        said(offline, "read_task")
-            .contains(&format!("Answer target {}, question {question} answerer person 1", fixture.task("conflict")))
-    );
+    assert!(said(offline, "read_task").contains(&format!(
+        "Answer target {}, question {question} answerer task {}",
+        fixture.task("conflict"),
+        fixture.task("offline-chat"),
+    )));
     assert_eq!(json(&call(offline, "decided"))["answers"], question);
-    assert!(said(offline, "decided").contains(&format!("beside question {question} for your person.")));
+    let card = fixture.numbers.card(b"conflict").expect("laid card");
+    assert!(said(offline, "decided").contains(&format!("waits for your person as task {card}")));
 
     assert_files_at_their_commits(&fixture, &seed);
 }

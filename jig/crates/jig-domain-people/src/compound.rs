@@ -13,6 +13,7 @@ pub(crate) fn allowed(op: &Op) -> bool {
         | Op::Message { kind: MessageKind::Words, .. }
         | Op::Stop { .. } => true,
         Op::Amend { change: Amending::Tasks { .. }, .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Create { .. }
         | Op::Delegate { .. }

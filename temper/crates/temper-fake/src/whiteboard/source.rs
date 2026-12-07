@@ -126,6 +126,7 @@ pub(super) enum Route {
 #[derive(Debug)]
 pub(super) struct Question {
     pub words: Text,
+    pub card_title: Text,
     pub why: Text,
     pub choices: [Choice; 2],
     pub change: Build,
@@ -570,6 +571,7 @@ fn build(d: &Document, mut row: Record) -> Result<Build, Refusal> {
 
 fn question(d: &Document, mut row: Record) -> Result<Question, Refusal> {
     let words = row.text(d, b"words", 256)?;
+    let card_title = row.text(d, b"card_question", 400)?;
     let why = row.text(d, b"why", 400)?;
     let at = row.required(d, b"change")?;
     let change = build(d, row.nested(d, at, b"change")?)?;
@@ -581,7 +583,7 @@ fn question(d: &Document, mut row: Record) -> Result<Question, Refusal> {
         return Err(row.why(b"choices", b"choice cues must not overlap"));
     }
     row.finish(d)?;
-    Ok(Question { words, why, choices: [first, second], change })
+    Ok(Question { words, card_title, why, choices: [first, second], change })
 }
 
 fn choice(d: &Document, mut row: Record) -> Result<Choice, Refusal> {

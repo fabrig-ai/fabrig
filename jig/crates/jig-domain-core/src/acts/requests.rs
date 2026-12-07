@@ -146,6 +146,7 @@ pub(crate) fn request(
         Op::Propose {
             proposed: Proposed::Batch(Batch::Tasks(_)) | Proposed::Goal { .. } | Proposed::Task(_), ..
         }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
@@ -188,6 +189,7 @@ pub(crate) fn request(
         | Op::Application { .. }
         | Op::Talk { .. }
         | Op::Leave { .. }
+        | Op::AskAbove { .. }
         | Op::Message { .. }
         | Op::TakePerson { .. }
         | Op::HandBackPerson { .. }

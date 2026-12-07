@@ -2987,11 +2987,6 @@ fn walk_path_root(choices: bool, path: WalkPath) -> Domain {
                         question: WALK_MESSAGE,
                         head: None,
                     }),
-                    suggestion: if path == WalkPath::Judged {
-                        Some(temper_fixtures::client_documents::dependency_suggestion())
-                    } else {
-                        None
-                    },
                 };
                 let document = w::Decisions {
                     project: 1,
@@ -3340,11 +3335,7 @@ fn the_walk_draws_the_path_between_question_and_reason() {
     tui.step(Told::Walk { first: WALK_QUESTION });
     let view = draw(foot::read(&root, &tui, &f::words(), f::NOW));
     let nodes = view.tree().nodes();
-    let path = f::find(
-        view.tree(),
-        Role::Text,
-        "build → change 8 → your chat 9: asks you (dependency); suggests crc32fast".as_bytes(),
-    );
+    let path = f::find(view.tree(), Role::Text, "build → change 8 → your chat 9: asks you (dependency)".as_bytes());
     assert_eq!(path.styles.as_slice(), &[look::NEED_PATH]);
     let head = nodes.iter().position(|node| node.styles.as_slice() == [look::LIST_HEAD]).unwrap();
     let path = nodes.iter().position(|node| node.id == path.id).unwrap();

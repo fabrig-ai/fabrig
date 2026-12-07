@@ -1298,6 +1298,9 @@ pub(crate) fn conversation_lines(
         }
         if words.shell == Shell::Browser {
             let chat = root.pages().chat().expect("chat page");
+            if !super::terminal::shown(root, words) {
+                super::needs::chat_cards(b, root, words, bindings);
+            }
             super::offers::draw(b, root, chat, words, bindings);
         }
         b.close();

@@ -18,8 +18,8 @@ use skein_lib::Token;
 use temper_engine_domain_forge_vocabulary as d;
 
 // Dev holds both change parts, but no person briefs, limit holds, branch writes, repository revisions,
-// copies, documents, pending documents rows, escalations, person links or the four chat-file types.
-const NEW_TYPES: usize = 15;
+// copies, documents, pending documents rows, escalations, person links, the four chat-file types or chat cards.
+const NEW_TYPES: usize = 16;
 const fn after_dev(from: &[u8]) -> bool {
     from.len() == 1
         && (from[0] == crate::keys::PERSON_BRIEF
@@ -37,7 +37,8 @@ const fn after_dev(from: &[u8]) -> bool {
             || from[0] == crate::keys::WAITING_FILE
             || from[0] == crate::keys::WAITING_PIECE
             || from[0] == crate::keys::HANDED_FILE
-            || from[0] == crate::keys::HANDED_PIECE)
+            || from[0] == crate::keys::HANDED_PIECE
+            || from[0] == crate::keys::CHAT_CARD)
 }
 const fn dev_types() -> [store::ValueType; crate::OWNER_SET.families[0].types.len() - NEW_TYPES] {
     let types = crate::OWNER_SET.families[0].types;

@@ -217,7 +217,8 @@ pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {
         | forge::Key::HistoryChange { .. }
         | forge::Key::HistoryLanding { .. }
         | forge::Key::HistoryLast { .. }
-        | forge::Key::Decided { .. } => {}
+        | forge::Key::Decided { .. }
+        | forge::Key::ChatCard { .. } => {}
     }
 }
 

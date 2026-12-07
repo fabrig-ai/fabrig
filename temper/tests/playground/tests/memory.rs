@@ -19,9 +19,8 @@ const STARTUP_STEPS: u64 = 10_000;
 // temper/docs/development/playground-memory.md, plus a quarter. Its other
 // bounds use the 2026-11-29 startup store commits
 // table in temper/docs/development/playground-memory.md, each plus a quarter,
-// rounded up to two significant digits. The fake disk's start bound uses the 2026-11-25
-// "Stored stock charters at start" table. The bounded-waits measurement is
-// recorded separately. The schema cache bound uses the 2026-11-23
+// rounded up to two significant digits. The fake disk's start bound uses the 2026-12-06
+// "Chat cards at start" table. The schema cache bound uses the 2026-11-23
 // "Prepared schemas before start" table. The other nonservice
 // bounds keep the 2026-11-12 figures. Each uses a quarter's margin.
 // Bounds follow process names, not admission order.
@@ -44,7 +43,7 @@ const VISITOR_START_PEAK: i64 = 1_068 + 1_068 / 4;
 const GIT_START_HELD: i64 = 3_450 + 3_450 / 4;
 const GIT_START_PEAK: i64 = 5_989 + 5_989 / 4;
 const DISK_FIRST_STEP_RETAINED: i64 = 9_393 + 9_393 / 4;
-const DISK_START_RETAINED: i64 = 270_963 + 270_963 / 4;
+const DISK_START_RETAINED: i64 = 338_756 + 338_756 / 4;
 const SHARED_FORGE_BEFORE_START_RETAINED: i64 = 7_061 + 7_061 / 4;
 const PREPARED_SCHEMAS_BEFORE_START_RETAINED: i64 = 665_749 + 665_749 / 4;
 
