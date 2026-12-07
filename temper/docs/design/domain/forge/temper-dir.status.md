@@ -5,7 +5,6 @@
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
-- **Not yet:** 3: the readers take the record as stored, and a revision no longer read at a start still holds [in flight: change 38019].
 
 - **Design departs:** 2: a home without method is not watched for moves; a
   first `.temper/ways.toml` added from outside temper is read at the next

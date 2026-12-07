@@ -4,7 +4,6 @@
 
 
 
-- **Not yet:** 1: `settings show project-landing`, `project-gates` and `project-areas` print no stock's line and no row's `not_taken` [in flight: change 38029].
 
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
   charter's text with its number and name, but does not say whether the text
