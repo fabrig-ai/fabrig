@@ -106,7 +106,6 @@ fn site(core: &jig::Config, limits: &jig::Limits, source: u32) -> Site {
         name: Box::from(b"chat".as_slice()),
         source: Box::from(b"stock".as_slice()),
         revision: 0,
-        questions: method::Questions::Up,
         values: &WorkValues::EMPTY,
         charters: &[],
         composed: &[],

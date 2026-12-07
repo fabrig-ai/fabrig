@@ -601,16 +601,18 @@ fn passed_reports_keep_the_latest_red_number_and_failed_reports_erase_the_pass()
         );
     }
     let mut refused = report();
+    refused.check = 3;
     refused.verdict = crate::wire::Verdict::Refused;
     refused.failed = Box::new([b"a".as_slice().into()]);
     assert!(decide_report(&mut domain, &env, 20, 1, refused).is_empty());
     let mut results = report();
+    results.check = 4;
     results.passed = Box::new([]);
     results.failed = Box::new([b"a".as_slice().into()]);
     let writes = decide_report(&mut domain, &env, 20, 1, results);
     assert!(writes.iter().any(|write| *write
         == crate::Write::Erase(crate::Key::Forge(forge::Key::RedPass { change: 20, key: b"a".as_slice().into() }))));
-    let writes = decide_report(&mut domain, &env, 20, 1, report());
+    let writes = decide_report(&mut domain, &env, 20, 1, crate::wire::CheckResults { check: 5, ..report() });
     assert_eq!(writes.iter().filter_map(saved_pass).count(), 1);
 }
 #[test]
@@ -746,6 +748,7 @@ fn check_flakes_file_with_the_triager_and_count_silently_even_when_refused() {
     let writes = decide_report(&mut domain, &env, 20, 1, results);
     let mut counted = before;
     counted.seen = Some(2);
+    counted.rate = Some(forge::FlakeRate { failed: 2, opportunities: 2, frozen: false });
     assert_eq!(domain.forge.finding(project, 1), Some(&counted));
     assert_eq!(domain.forge.findings(project).count(), 1);
     assert!(
@@ -765,10 +768,106 @@ fn check_flakes_file_with_the_triager_and_count_silently_even_when_refused() {
     );
     let mut results = report();
     results.verdict = crate::wire::Verdict::Refused;
+    results.check = 4;
     results.flakes = Box::new([crate::wire::Flake { key: b"another".as_slice().into(), log: Box::new([]) }]);
     decide_report(&mut domain, &env, 20, 1, results);
     assert_eq!(domain.forge.finding(project, 2).unwrap().seen, Some(1));
 }
+#[test]
+fn a_reds_answer_watches_the_lowest_open_check_findings_up_to_64() {
+    use crate::wire::{Answer, Ask, answer};
+    let (mut domain, mut env) = fixture(b"temper/8/g7");
+    env.limits.forge.findings_per_project = 80;
+    let mut run = context_of(&domain, 20);
+    run.phase = tasks::Phase::Active(tasks::Active::Running { attempt: 1 });
+    let mut expected = skein_lib::List::with_capacity(64);
+    for ordinal in (1..=68).rev() {
+        let key = skein_lib::bytes::concat(&[b"test a::t case", skein_lib::Decimal::of(ordinal).as_bytes()]);
+        let mut write = check_finding(&domain, &env, run.project, key.clone());
+        match ordinal {
+            68 => write.row.state = forge::FindingState::Dropped,
+            67 => write.row.rate.as_mut().unwrap().frozen = true,
+            66 => write.row.signature.as_mut().unwrap().source = b"focused".as_slice().into(),
+            1 => {} // Eligible, but beyond the bound.
+            _ => expected.push(key).unwrap(),
+        }
+        domain.forge.commit_finding(&env.limits.forge, write, &mut Queue::uncapped());
+    }
+    let Answer::Reds { reds, watch } = answer(&domain, &run, 1, Ask::Reds) else { panic!("expected a reds answer") };
+    assert_eq!(reds, self::expected());
+    assert_eq!(watch, expected.into_boxed());
+    assert_eq!(answer(&domain, &run, 2, Ask::Reds), Answer::Reds { reds: Box::new([]), watch: Box::new([]) });
+}
+
+fn check_finding(domain: &Domain, env: &Env<Limits>, project: u32, key: Box<[u8]>) -> forge::FindingWrite {
+    let write = domain
+        .forge
+        .prepare_check_flake(
+            &env.limits.forge,
+            env.wall,
+            forge::Filer::Task(20),
+            project,
+            forge::FindingSignature {
+                repository: adopted(1).provider,
+                source: b"check".as_slice().into(),
+                ids: Box::new([key]),
+                first: Box::new([]),
+                many: false,
+            },
+            b"Check flake".as_slice().into(),
+            b"Check reported a rerun".as_slice().into(),
+        )
+        .unwrap();
+    let forge::CheckFlake::Filed(write) = write else { panic!("new fixture finding") };
+    write
+}
+
+#[test]
+fn checks_count_each_matching_flake_opportunity_once_even_when_refused() {
+    use crate::wire::{CheckResults, Verdict};
+    let (mut domain, env) = fixture(b"temper/8/g7");
+    let project = context_of(&domain, 20).project;
+    let key = flake().key;
+    let mut other = adopted(1);
+    other.provider.repository = 2;
+    other.project = project;
+    restore_forge(&mut domain, &env, forge::Stored::Repository(other));
+    let mut filed = report();
+    filed.check = 1;
+    filed.flakes = Box::new([flake()]);
+    decide_report(&mut domain, &env, 20, 1, filed);
+    let rate = |domain: &Domain| domain.forge.finding(project, 1).unwrap().rate.unwrap();
+    assert_eq!(rate(&domain), forge::FlakeRate { failed: 1, opportunities: 1, frozen: false });
+
+    for (check, tag, verdict, passed, failed, reran, expected) in [
+        (2, forge::tag(1, 1), Verdict::Passed, true, false, false, (1, 2)),
+        (3, forge::tag(1, 1), Verdict::Refused, true, false, false, (1, 3)),
+        (3, forge::tag(1, 1), Verdict::Refused, true, false, false, (1, 3)), // repeated identity
+        (4, forge::tag(1, 2), Verdict::Passed, true, false, false, (1, 3)),  // another repository
+        (4, forge::tag(1, 1), Verdict::Refused, false, true, false, (2, 4)),
+        (5, forge::tag(1, 1), Verdict::Passed, false, true, true, (3, 5)), // failure and rerun count once
+        (6, forge::tag(1, 1), Verdict::Passed, false, false, false, (3, 5)),
+    ] {
+        let results = CheckResults {
+            check,
+            tag,
+            verdict,
+            passed: if passed { Box::new([key.clone()]) } else { Box::new([]) },
+            failed: if failed { Box::new([key.clone()]) } else { Box::new([]) },
+            flakes: if reran { Box::new([flake()]) } else { Box::new([]) },
+            ..report()
+        };
+        decide_report(&mut domain, &env, 20, 1, results);
+        assert_eq!((rate(&domain).failed, rate(&domain).opportunities), expected, "check {check}, tag {tag}");
+    }
+    let mut row = domain.forge.finding(project, 1).unwrap().clone();
+    row.rate.as_mut().unwrap().frozen = true;
+    let frozen = row.rate.unwrap();
+    domain.forge.commit_finding(&env.limits.forge, forge::FindingWrite { row, erase: None }, &mut Queue::uncapped());
+    decide_report(&mut domain, &env, 20, 1, CheckResults { check: 7, passed: Box::new([key]), ..report() });
+    assert_eq!(rate(&domain), frozen);
+}
+
 fn report_with_two_flakes() -> crate::wire::CheckResults {
     let mut results = report();
     results.flakes = Box::new([flake(), crate::wire::Flake { key: b"new".as_slice().into(), log: Box::new([]) }]);
@@ -819,7 +918,7 @@ fn a_project_without_flakes_keeps_red_bookkeeping_but_skips_findings() {
     let writes = decide_report(&mut domain, &env, 20, 1, report_with_two_flakes());
     assert_eq!(writes.iter().filter_map(saved_pass).count(), 1);
     let mut results = report_with_two_flakes();
-    results.check = 2;
+    results.check = 3;
     results.failed = results.passed;
     results.passed = Box::new([]);
     let writes = decide_report(&mut domain, &env, 20, 1, results);
@@ -837,6 +936,7 @@ fn a_full_findings_project_drops_only_the_refused_flake() {
     results.flakes = Box::new([flake()]);
     decide_report(&mut domain, &env, 20, 1, results);
     let mut results = report();
+    results.check = 3;
     results.flakes = Box::new([crate::wire::Flake { key: b"new".as_slice().into(), log: Box::new([]) }, flake()]);
     let writes = decide_report(&mut domain, &env, 20, 1, results);
     assert_eq!(domain.forge.findings(project).count(), 1);

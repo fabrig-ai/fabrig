@@ -508,6 +508,7 @@ impl Task {
             | Act::ConnectModel(_)
             | Act::AskLine { .. }
             | Act::AskWith { .. }
+            | Act::ChatWith { .. }
             | Act::ChatWords { .. }
             | Act::AskQuestion(_)
             | Act::StartChat
@@ -668,6 +669,7 @@ impl Task {
             | Act::ConnectModel(_)
             | Act::AskLine { .. }
             | Act::AskWith { .. }
+            | Act::ChatWith { .. }
             | Act::ChatWords { .. }
             | Act::AskQuestion(_)
             | Act::StartChat

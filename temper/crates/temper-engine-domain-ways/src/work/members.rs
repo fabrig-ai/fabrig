@@ -331,6 +331,7 @@ pub fn fill(recipe: &Recipe, values: MemberValues<'_>) -> Member {
     let template = &recipe.template;
     Member {
         delegate: core::Delegate {
+            wake_mark: false,
             charter,
             recipe: Some(recipe.name.clone()),
             recipes: None,

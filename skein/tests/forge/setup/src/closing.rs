@@ -100,6 +100,7 @@ impl Closing {
                     | Op::List { .. }
                     | Op::Spawn { .. }
                     | Op::Wait { .. }
+                    | Op::ReapWithUsage { .. }
                     | Op::Signal { .. }
                     | Op::Usage
                     | Op::Window { .. }
@@ -123,6 +124,7 @@ impl Closing {
                     | skein_io::Event::Output { .. }
                     | skein_io::Event::Spawned { .. }
                     | skein_io::Event::Exited { .. }
+                    | skein_io::Event::ChildUsage { .. }
                     | skein_io::Event::Usage { .. }
                     | skein_io::Event::Resized
                     | skein_io::Event::Window { .. }

@@ -8,11 +8,9 @@
 )]
 
 extern crate std;
-use super::{
-    ACK, Answer, CallId, Ended, Limits, PROMPT_TOOL, PROTOCOL_VERSIONS, Server, Tool, Up, Verdict, json, secret_text,
-};
+use super::{ACK, Answer, CallId, Ended, Limits, PROMPT_TOOL, Refused, Server, Tool, Up, Verdict, json, secret_text};
 use crate::backend::Below;
-use alloc::{boxed::Box, format, vec, vec::Vec};
+use alloc::{boxed::Box, format, string::ToString, vec, vec::Vec};
 use serde_json::{Value, json as value};
 use skein_io::{self as io, Addr};
 use skein_lib::{
@@ -67,8 +65,11 @@ impl Harness {
         Self::with_limits(limits())
     }
     fn with_limits(limits: Limits) -> Self {
+        Self::with_tools(limits, Box::new([tool()]))
+    }
+    fn with_tools(limits: Limits, tools: Box<[Tool]>) -> Self {
         let mut below = Queue::with_capacity(64);
-        let server = Server::new(FIRST, 0, &[7; 32], Box::new([tool()]), limits, &mut below).expect("tool list fits");
+        let server = Server::new(FIRST, 0, &[7; 32], tools, limits, &mut below).expect("tool list fits");
         Self { server, above: Queue::with_capacity(2), below }
     }
     fn event(&mut self, event: io::Event) {
@@ -82,6 +83,21 @@ impl Harness {
         self.event(io::Event::Accepted { owner: FIRST, socket, peer: address(50000) });
     }
     fn connect(&mut self) {
+        self.connect_legacy("2025-11-25");
+    }
+    fn connect_legacy(&mut self, version: &str) {
+        self.authenticate();
+        assert_eq!(self.initialize(version)["result"]["protocolVersion"], version);
+    }
+    fn initialize(&mut self, version: &str) -> Value {
+        self.message(
+            value!({"jsonrpc":"2.0","id":0_u32,"method":"initialize","params":{"protocolVersion":version}})
+                .to_string()
+                .as_bytes(),
+        );
+        self.response()
+    }
+    fn authenticate(&mut self) {
         self.listen();
         self.accept(SOCKET);
         let line = skein_lib::bytes::concat(&[self.server.secret(), b"\n"]);
@@ -124,25 +140,69 @@ impl Harness {
         });
     }
     fn response(&mut self) -> Value {
-        for _ in 0_u8..20 {
-            let records = drain(&mut self.below);
-            for request in records {
-                match request {
-                    io::Request::Output { down: OutputDown::Room { right, .. }, .. } => self.event(io::Event::Output {
+        serde_json::from_slice(&self.response_bytes()).expect("reply JSON")
+    }
+    fn response_bytes(&mut self) -> Vec<u8> {
+        let mut line = Vec::new();
+        for _ in 0_u8..64 {
+            match pop_io(&mut self.below) {
+                Some(io::Request::Output { down: OutputDown::Room { right, bytes }, .. }) => {
+                    assert!(
+                        bytes <= self.server.limits.answer_bytes,
+                        "a grant never exceeds the socket's output ceiling"
+                    );
+                    self.event(io::Event::Output {
                         owner: OWNER,
                         up: OutputUp::Settled { right, outcome: OutputOutcome::Granted },
-                    }),
-                    io::Request::Output { down: OutputDown::Send { bytes, .. }, .. } => {
-                        return serde_json::from_slice(&bytes).expect("reply JSON");
-                    }
-                    _ => {}
+                    });
                 }
+                Some(io::Request::Output { down: OutputDown::Send { bytes, .. }, .. }) => {
+                    line.extend_from_slice(&bytes);
+                    if line.last() == Some(&b'\n') {
+                        return line;
+                    }
+                }
+                Some(_) => {}
+                None => break,
             }
         }
         panic!("server has a response")
     }
+    fn reading(&self) -> bool {
+        self.below.iter().any(|effect| match effect {
+            Below::Io(io::Request::Stream { down: Down::Demand { read: Read::Line { .. }, .. }, .. }) => true,
+            _ => false,
+        })
+    }
+    fn output_count(&self) -> usize {
+        self.below
+            .iter()
+            .filter(|effect| match effect {
+                Below::Io(io::Request::Output { .. }) => true,
+                _ => false,
+            })
+            .count()
+    }
+    fn silent(&self) {
+        assert!(self.above.is_empty(), "no notice for this line");
+        assert_eq!(self.output_count(), 0, "no wire output");
+    }
+    fn cancel(&mut self, request_id: &[u8]) {
+        self.message(&skein_lib::bytes::concat(&[
+            br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"#,
+            request_id,
+            br#", "reason":"x"}}"#,
+        ]));
+    }
     fn call(&mut self) -> CallId {
-        self.message(br#"{"jsonrpc":"2.0","id":"opaque","method":"tools/call","params":{"name":"finish","arguments":{"answer":42}}}"#);
+        self.call_with_id(br#""opaque""#)
+    }
+    fn call_with_id(&mut self, id: &[u8]) -> CallId {
+        self.message(&skein_lib::bytes::concat(&[
+            br#"{"jsonrpc":"2.0","id":"#,
+            id,
+            br#", "method":"tools/call","params":{"name":"finish","arguments":{"answer":42}}}"#,
+        ]));
         let Some(Up::Call { call, tool, input }) = self.above.pop() else { panic!("call upward") };
         assert_eq!(tool.as_ref(), b"finish");
         assert_eq!(serde_json::from_slice::<Value>(&input).expect("input JSON"), value!({"answer":42_u32}));
@@ -237,17 +297,10 @@ fn the_first_authenticated_connection_closes_the_listener() {
 
 #[test]
 fn initialize_echoes_a_supported_version() {
-    for version in PROTOCOL_VERSIONS {
+    for version in ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] {
         let mut h = Harness::new();
-        h.connect();
-        h.message(
-            format!(
-                "{}",
-                value!({"jsonrpc":"2.0","id":1_u32,"method":"initialize","params":{"protocolVersion":version}})
-            )
-            .as_bytes(),
-        );
-        let response = h.response();
+        h.authenticate();
+        let response = h.initialize(version);
         assert_eq!(response["result"]["protocolVersion"], version);
         assert_eq!(response["result"]["capabilities"]["tools"]["listChanged"], false);
         assert_eq!(response["result"]["serverInfo"]["name"], "smith");
@@ -257,9 +310,126 @@ fn initialize_echoes_a_supported_version() {
 #[test]
 fn initialize_answers_its_newest_version_to_an_unknown_one() {
     let mut h = Harness::new();
+    h.authenticate();
+    assert_eq!(h.initialize("future")["result"]["protocolVersion"], "2025-11-25");
+}
+
+#[test]
+fn legacy_tools_require_initialize() {
+    let mut h = Harness::new();
+    h.authenticate();
+    for (method, params) in [("tools/list", value!({})), ("tools/call", value!({"name":"finish"}))] {
+        h.message(value!({"jsonrpc":"2.0","id":1_u32,"method":method,"params":params}).to_string().as_bytes());
+        assert_eq!(
+            h.response()["error"],
+            value!({
+                "code":-32_602_i32,
+                "message":r#"Invalid params: no params._meta["io.modelcontextprotocol/protocolVersion"]; this server serves 2026-07-28 with it, and 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 after initialize"#,
+            })
+        );
+        h.silent();
+    }
+}
+
+#[test]
+fn a_second_initialize_is_refused() {
+    let mut h = Harness::new();
     h.connect();
-    h.message(br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"future"}}"#);
-    assert_eq!(h.response()["result"]["protocolVersion"], PROTOCOL_VERSIONS[0]);
+    assert_eq!(
+        h.initialize("2025-03-26")["error"],
+        value!({
+            "code":-32_600_i32, "message":"Invalid Request: initialize was answered already",
+        })
+    );
+}
+
+#[test]
+fn modern_discovery_and_tools_are_independent_of_legacy_initialize() {
+    let mut h = Harness::new();
+    h.authenticate();
+    let server_info = "io.modelcontextprotocol/serverInfo";
+    let version = env!("CARGO_PKG_VERSION");
+    let modern = |method, params: Value| {
+        let mut params = params;
+        params["_meta"] = value!({
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities":{},
+            "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+        });
+        value!({"jsonrpc":"2.0","id":1_u32,"method":method,"params":params}).to_string()
+    };
+    h.message(modern("server/discover", value!({})).as_bytes());
+    assert_eq!(
+        h.response()["result"],
+        value!({
+            "resultType":"complete", "supportedVersions":["2026-07-28"], "capabilities":{"tools":{}},
+            "ttlMs":300_000_u32, "cacheScope":"private", "_meta":{(server_info):{"name":"smith","version":version}},
+        })
+    );
+    h.message(modern("tools/list", value!({})).as_bytes());
+    let modern_list = h.response()["result"].clone();
+    assert_eq!(modern_list["resultType"], "complete");
+    assert_eq!(modern_list["ttlMs"], 300_000_u32);
+    assert_eq!(modern_list["cacheScope"], "private");
+    assert_eq!(modern_list["_meta"][server_info], value!({"name":"smith","version":version}));
+    assert_eq!(h.initialize("2024-11-05")["result"]["protocolVersion"], "2024-11-05");
+    h.message(br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
+    assert_eq!(h.response()["result"], value!({"tools":modern_list["tools"]}));
+    h.message(modern("tools/call", value!({"name":"finish", "arguments":{"answer":42_u32}})).as_bytes());
+    let Some(Up::Call { call, tool, input }) = h.above.pop() else { panic!("modern call") };
+    assert_eq!(tool.as_ref(), b"finish");
+    assert_eq!(input.as_ref(), br#"{"answer":42}"#);
+    h.server.answer(call, Answer::Text(Box::from(b"accepted".as_slice())), &mut h.below);
+    assert_eq!(
+        h.response()["result"],
+        value!({
+            "resultType":"complete", "content":[{"type":"text","text":"accepted"}], "isError":false,
+            "_meta":{(server_info):{"name":"smith","version":version}},
+        })
+    );
+}
+
+#[test]
+fn the_recorded_list_preserves_typed_schema_bytes() {
+    let schema = br#"{ "description" : "\u0078", "type" : "object" }"#;
+    let mut tool = tool();
+    tool.input_schema = Box::from(schema.as_slice());
+    let mut h = Harness::with_tools(limits(), Box::new([tool]));
+    let recorded = h.server.tool_list();
+    assert!(skein_lib::bytes::find(recorded, schema).is_some());
+    h.connect();
+    h.message(br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
+    let wire = h.response_bytes();
+    let compact = br#""inputSchema":{"description":"x","type":"object"}"#;
+    assert!(skein_lib::bytes::find(&wire, compact).is_some());
+}
+
+#[test]
+fn a_legacy_batch_waits_for_the_call_and_writes_one_ordered_line() {
+    const BOUND: u32 = 1024;
+    // A member fits its own envelope but not beside the tools/list reply in one grant.
+    const TEXT_BYTES: usize = 800;
+    let mut h = Harness::with_limits(Limits { answer_bytes: BOUND, ..limits() });
+    h.connect_legacy("2025-03-26");
+    h.message(br#"[{"jsonrpc":"2.0","id":1,"method":"tools/list"},{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"finish"}}]"#);
+    let Some(Up::Call { call, tool, input }) = h.above.pop() else { panic!("call in the batch") };
+    assert_eq!(tool.as_ref(), b"finish");
+    assert_eq!(input.as_ref(), b"{}");
+    h.silent();
+    let text = "x".repeat(TEXT_BYTES);
+    h.server.answer(call, Answer::Text(Box::from(text.as_bytes())), &mut h.below);
+    h.message(br#"{"jsonrpc":"2.0","id":3,"method":"ping"}"#);
+    let line = h.response_bytes();
+    assert!(line.len() > usize::try_from(BOUND).expect("bound"), "batch spans more than one output grant");
+    let batch: Value = serde_json::from_slice(&line).expect("one array on the wire");
+    assert_eq!(batch.as_array().expect("batch answers").len(), 2);
+    assert_eq!(batch[0]["id"], 1_u32);
+    assert_eq!(batch[0]["result"]["tools"][0]["name"], "finish");
+    assert_eq!(
+        batch[1],
+        value!({"jsonrpc":"2.0","id":2_u32,"result":{"content":[{"type":"text","text":text}],"isError":false}})
+    );
+    assert_eq!(h.response(), value!({"jsonrpc":"2.0","id":3_u32,"result":{}}));
 }
 
 #[test]
@@ -285,8 +455,9 @@ fn untyped_tool_schemas_gain_only_the_object_type() {
     ] {
         let mut tool = tool();
         tool.input_schema = serde_json::to_vec(&schema).expect("schema JSON").into();
-        let bytes = json::tool_list(&[tool], limits().answer_bytes, limits().schema_bytes).expect("object schema");
-        let list: Value = serde_json::from_slice(&bytes).expect("tool list");
+        let mut below = Queue::with_capacity(1);
+        let server = Server::new(FIRST, 0, &[7; 32], Box::new([tool]), limits(), &mut below).expect("object schema");
+        let list: Value = serde_json::from_slice(server.tool_list()).expect("tool list");
         let mut expected = schema;
         expected["type"] = value!("object");
         assert_eq!(list["tools"][0]["inputSchema"], expected);
@@ -313,8 +484,8 @@ fn incompatible_tool_schemas_are_named_before_listening() {
         let mut below = Queue::with_capacity(8);
         let refusal = Server::new(FIRST, 0, &[7; 32], Box::new([tool]), limits(), &mut below).expect_err("bad schema");
         match refusal {
-            super::Refused::Schema { tool } => assert_eq!(tool.as_ref(), b"host_action"),
-            super::Refused::TooLarge => panic!("schema refusal names the tool"),
+            Refused::Schema { tool } => assert_eq!(tool.as_ref(), b"host_action"),
+            Refused::TooLarge | Refused::Name { .. } => panic!("expected a schema refusal"),
         }
         assert!(below.is_empty());
     }
@@ -342,8 +513,8 @@ fn normalized_schemas_stay_within_the_schema_bound() {
     )
     .expect_err("normalized schema one byte past its bound");
     match refusal {
-        super::Refused::TooLarge => {}
-        super::Refused::Schema { .. } => panic!("valid schema exceeds its size bound"),
+        Refused::TooLarge => {}
+        Refused::Schema { .. } | Refused::Name { .. } => panic!("valid schema exceeds its size bound"),
     }
     assert!(below.is_empty());
 }
@@ -397,6 +568,28 @@ fn a_denied_prompt_answers_deny_with_its_message() {
     assert_eq!(response["result"]["isError"], false);
 }
 
+#[test]
+fn bad_prompt_arguments_are_a_tool_error_without_a_prompt() {
+    let mut h = Harness::new();
+    h.connect();
+    h.message(br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"permission_prompt","arguments":{"tool_name":"Read","input":[]}}}"#);
+    assert_eq!(h.above.pop(), None);
+    assert_eq!(
+        h.response()["result"],
+        value!({
+            "content":[{"type":"text","text":"smith: invalid permission prompt parameters"}],"isError":true,
+        })
+    );
+}
+
+#[test]
+fn a_cancelled_bad_prompt_in_a_batch_tells_nothing() {
+    let mut h = Harness::new();
+    h.connect_legacy("2025-03-26");
+    h.message(br#"[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"permission_prompt"}},{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}]"#);
+    h.silent();
+}
+
 fn error_response(message: &[u8]) -> Value {
     let mut h = Harness::new();
     h.connect();
@@ -423,7 +616,7 @@ fn an_unreadable_line_answers_32700() {
     for line in [b"not json".as_slice(), br#"{"jsonrpc":"2.0"} true"#] {
         let response = error_response(line);
         assert_eq!(response["error"]["code"], -32_700_i32);
-        assert_eq!(response["id"], Value::Null);
+        assert!(response.get("id").is_none());
     }
 }
 
@@ -435,7 +628,7 @@ fn a_batch_answers_32600() {
 #[test]
 fn a_line_past_its_bound_fails_the_connection() {
     let mut h = Harness::with_limits(Limits { message_bytes: 16, ..limits() });
-    h.connect();
+    h.authenticate();
     h.event(io::Event::Stream { owner: OWNER, up: stream::Up::Bytes(Box::new([b'x'; 16])) });
     assert!(drain(&mut h.below).contains(&io::Request::Abort { entity: SOCKET }));
     h.end();
@@ -443,19 +636,41 @@ fn a_line_past_its_bound_fails_the_connection() {
 }
 
 #[test]
-fn calls_past_their_bound_wait_for_room() {
-    let mut h = Harness::with_limits(Limits { calls: 1, ..limits() });
+fn calls_past_their_bound_are_refused_without_stopping_reads() {
+    let mut h = Harness::new();
     h.connect();
     let call = h.call();
-    assert!(!drain(&mut h.below).iter().any(|request| match request {
-        io::Request::Stream { down: Down::Demand { read: Read::Line { .. }, .. }, .. } => true,
-        _ => false,
-    }));
-    h.server.answer(call, Answer::Text(b"done".as_slice().into()), &mut h.below);
-    assert!(drain(&mut h.below).iter().any(|request| match request {
-        io::Request::Stream { down: Down::Demand { read: Read::Line { .. }, .. }, .. } => true,
-        _ => false,
-    }));
+    drain(&mut h.below);
+    h.prompt();
+    assert!(h.reading(), "the full table must not block reading");
+    drain(&mut h.below);
+    h.message(br#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"finish"}}"#);
+    assert_eq!(h.above.pop(), None, "no slot for a third call");
+    assert!(h.reading(), "room remains for the next line's answer");
+    let response = h.response();
+    assert_eq!(response["id"], 3_u32);
+    assert_eq!(response["result"]["isError"], true);
+    assert_eq!(
+        response["result"]["content"][0]["text"],
+        "smith: calls in flight are at their bound; call again once one is answered"
+    );
+    h.cancel(br#""opaque""#);
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call }));
+    h.silent();
+}
+
+#[test]
+fn a_cancel_frees_a_call_slot() {
+    let mut h = Harness::new();
+    h.connect();
+    let cancelled = h.call_with_id(b"7");
+    let other = h.call_with_id(b"8");
+    h.cancel(b"7");
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call: cancelled }));
+    let successor = h.call_with_id(b"9");
+    assert_ne!(successor, cancelled, "call handles are never reused");
+    h.server.answer(other, Answer::Text(b"still waiting".as_slice().into()), &mut h.below);
+    assert_eq!(h.response()["id"], 8_u32, "the other slot was not touched");
 }
 
 #[test]
@@ -470,11 +685,48 @@ fn an_answer_past_its_bound_is_an_error() {
 }
 
 #[test]
+fn a_non_utf8_answer_keeps_the_legacy_error_fallback() {
+    let mut h = Harness::new();
+    h.connect();
+    let call = h.call();
+    h.server.answer(call, Answer::Text(Box::new([0xff])), &mut h.below);
+    let response = h.response();
+    assert_eq!(response["result"]["isError"], true);
+    assert_eq!(response["result"]["content"][0]["text"], "smith: the answer passed its bound");
+}
+
+#[test]
 fn a_tool_list_past_its_bound_is_refused() {
     let mut below = Queue::with_capacity(8);
     let result =
         Server::new(FIRST, 0, &[7; 32], Box::new([tool()]), Limits { answer_bytes: 64, ..limits() }, &mut below);
-    let _refusal = result.expect_err("tool-list answer exceeds its bound");
+    let Err(Refused::TooLarge) = result else { panic!("tool-list answer exceeds its bound") };
+    assert!(below.is_empty());
+}
+
+// MCP tool names are at most 128 bytes (smith's bound for skein-mcp).
+const NAME_BYTES: usize = 128;
+
+#[test]
+fn a_tool_name_at_its_bound_is_listed() {
+    let name = "x".repeat(NAME_BYTES);
+    let mut host = tool();
+    host.name = Box::from(name.as_bytes());
+    let mut h = Harness::with_tools(limits(), Box::new([host]));
+    h.connect();
+    h.message(br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
+    assert_eq!(h.response()["result"]["tools"][0]["name"], name);
+}
+
+#[test]
+fn a_tool_name_past_its_bound_is_named_before_listening() {
+    let mut host = tool();
+    let name = [b'x'; NAME_BYTES + 1];
+    host.name = Box::from(name.as_slice());
+    let mut below = Queue::with_capacity(1);
+    let refusal = Server::new(FIRST, 0, &[7; 32], Box::new([host]), limits(), &mut below).expect_err("overlong name");
+    let Refused::Name { tool } = refusal else { panic!("name refusal") };
+    assert_eq!(tool.as_ref(), name);
     assert!(below.is_empty());
 }
 
@@ -498,7 +750,10 @@ fn a_tool_schema_is_bounded_before_listening() {
 
 #[test]
 fn a_ping_answers_empty() {
-    assert_eq!(error_response(br#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#)["result"], value!({}));
+    let mut h = Harness::new();
+    h.authenticate();
+    h.message(br#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#);
+    assert_eq!(h.response()["result"], value!({}));
 }
 
 #[test]
@@ -508,7 +763,6 @@ fn notifications_are_not_answered() {
     for message in [
         br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#.as_slice(),
         br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}"#,
-        br#"{"jsonrpc":"2.0","id":3,"result":{}}"#,
     ] {
         h.message(message);
         assert!(!drain(&mut h.below).iter().any(|r| match r {
@@ -517,6 +771,13 @@ fn notifications_are_not_answered() {
         }));
         assert_eq!(h.above.pop(), None);
     }
+}
+
+#[test]
+fn a_request_with_an_id_but_no_method_is_refused() {
+    let response = error_response(br#"{"jsonrpc":"2.0","id":3,"result":{}}"#);
+    assert_eq!(response["id"], 3_u32);
+    assert_eq!(response["error"], value!({"code":-32_600_i32,"message":"Invalid Request: no method"}));
 }
 
 #[test]
@@ -544,6 +805,7 @@ fn the_secret_is_absent_from_its_debug_view() {
 fn the_peer_s_end_closes_the_server() {
     let mut h = Harness::new();
     h.connect();
+    h.call(); // End settles the whole server, without a cancel for this call.
     h.event(io::Event::Stream { owner: OWNER, up: stream::Up::End });
     assert!(drain(&mut h.below).contains(&io::Request::Close { entity: SOCKET }));
     assert_eq!(h.above.pop(), None);
@@ -578,28 +840,111 @@ fn nested_arguments_keep_their_values() {
 }
 
 #[test]
-fn an_id_past_its_bound_answers_null() {
+fn an_id_past_its_bound_is_omitted_from_the_refusal() {
     let message = serde_json::to_vec(&value!({"jsonrpc":"2.0","id":"x".repeat(63),"method":"ping"})).expect("request");
     let response = error_response(&message);
-    assert_eq!(response["id"], Value::Null);
+    assert!(response.get("id").is_none());
     assert_eq!(response["error"]["code"], -32_600_i32);
 }
 
 #[test]
 fn the_server_acknowledges_an_authenticated_connection() {
     let mut h = Harness::new();
-    h.connect();
+    h.authenticate();
 }
 
 #[test]
-fn a_cancelled_call_still_receives_its_answer() {
+fn a_cancelled_call_receives_nothing() {
+    let mut h = Harness::new();
+    h.connect();
+    let call = h.call_with_id(b"7");
+    h.cancel(b"7");
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call }));
+    h.silent();
+    h.cancel(b"7");
+    h.silent();
+    h.server.answer(call, Answer::Text(b"completed".as_slice().into()), &mut h.below);
+    h.silent();
+}
+
+#[test]
+fn a_cancelled_prompt_receives_no_verdict() {
+    let mut h = Harness::new();
+    h.connect();
+    let call = h.prompt();
+    h.cancel(b"7");
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call }));
+    h.silent();
+    h.server.verdict(
+        call,
+        Verdict::Allow { updated_input: br#"{"file_path":"file"}"#.as_slice().into() },
+        &mut h.below,
+    );
+    h.silent();
+}
+
+#[test]
+fn cancellation_distinguishes_integer_ids_and_decoded_string_ids() {
+    let mut h = Harness::new();
+    h.connect();
+    let numeric = h.call_with_id(b"7");
+    let string = h.call_with_id(br#""7""#);
+    h.cancel(br#""\u0037""#);
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call: string }));
+    h.cancel(br#""7""#);
+    h.silent();
+    h.cancel(b"7");
+    assert_eq!(h.above.pop(), Some(Up::Cancel { call: numeric }));
+    h.silent();
+}
+
+#[test]
+fn unknown_or_malformed_cancels_are_silent() {
+    let mut h = Harness::new();
+    h.connect();
+    let call = h.call_with_id(b"7");
+    for id in [b"8".as_slice(), b"null", b"true", b"[7]", b"{}", b"7.5"] {
+        h.cancel(id);
+        h.silent();
+    }
+    for line in [
+        br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{}}"#.as_slice(),
+        br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7,"requestId":8}}"#,
+        br#"{"jsonrpc":"1.0","method":"notifications/cancelled","params":{"requestId":7}}"#,
+    ] {
+        h.message(line);
+        h.silent();
+    }
+    h.server.answer(call, Answer::Text(b"done".as_slice().into()), &mut h.below);
+    assert_eq!(h.response()["id"], 7_u32);
+}
+
+#[test]
+fn a_cancel_with_a_request_id_of_its_own_is_refused_without_cancelling() {
+    let mut h = Harness::new();
+    h.connect();
+    let call = h.call_with_id(b"7");
+    h.message(br#"{"jsonrpc":"2.0","id":9,"method":"notifications/cancelled","params":{"requestId":7}}"#);
+    assert_eq!(h.above.pop(), None);
+    let response = h.response();
+    assert_eq!(response["id"], 9_u32);
+    assert_eq!(response["error"], value!({"code":-32_601_i32,"message":"Method not found"}));
+    h.server.answer(call, Answer::Text(b"done".as_slice().into()), &mut h.below);
+    assert_eq!(h.response()["id"], 7_u32);
+}
+
+#[test]
+fn a_cancel_after_the_answer_is_ignored_even_while_output_waits() {
     let mut h = Harness::new();
     h.connect();
     let call = h.call();
-    h.message(br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"opaque"}}"#);
+    h.server.answer(call, Answer::Text(b"done".as_slice().into()), &mut h.below);
+    let outputs = h.output_count();
+    h.cancel(br#""opaque""#);
     assert_eq!(h.above.pop(), None);
-    h.server.answer(call, Answer::Text(b"completed".as_slice().into()), &mut h.below);
-    assert_eq!(h.response()["result"]["content"][0]["text"], "completed");
+    assert_eq!(h.output_count(), outputs, "no output for the late cancel");
+    assert!(h.server.output.is_empty(), "the cancel queues no second answer");
+    assert_eq!(h.response()["result"]["content"][0]["text"], "done");
 }
 
 #[test]

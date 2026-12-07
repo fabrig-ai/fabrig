@@ -1,0 +1,4 @@
+acme's .temper/ at 0123456789ab isn't read: ways.toml:2: expected a way name; acme runs by temper's stock until a landing fixes it.
+project-gates 1, revision 5
+{"repositories":[{"forge":1,"repository":7,"gates":[{"name":"gate","workflow":"gate.yml","blocking":true,"report":{"artifact":"report","format":"lines","fuzzy":"slow::","matched":"slow","rest":"quick"}}],"tiers":[{"name":"slow","workflow":"slow.yml","artifact":"report","format":"junit","branch":"goal"}]}]}
+changed at revision 5, 4 bytes

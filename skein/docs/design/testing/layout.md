@@ -81,6 +81,7 @@ tests/fail-stop                 a panic on any thread aborts the process after i
 tests/fake-peers                the LLM, OAuth and forge peers on loopback io against their clients, including GitHub's job-log redirect to its blob listener, skein-fake-peers-tests
 tests/fake-checkout             the fake checkout's leaf tests and its replay sweep against a small private remote, skein-fake-checkout-tests
 tests/channel                   the framed channel's machine and protocol worlds, skein-channel-world
+tests/mcp                       the MCP layer's decoder swept with any bytes and mutated messages in each state, skein-mcp-tests (../net/mcp.md, 12)
 tests/codec                     a generated sample codec and its worlds, skein-codec-tests
 tests/kv                        the store over file io, the simulated kernel and a crashing fake disk, skein-kv-tests
 tests/browser                   the browser kit's machine world against a fake browser, its tests against real Chromium, and its peaks under scenario ceilings with the counting allocator, skein-browser-world

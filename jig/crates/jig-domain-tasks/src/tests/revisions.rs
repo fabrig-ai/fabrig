@@ -105,6 +105,7 @@ pub(super) fn person_report(number: u64, dependencies: &[u64], address: PersonAd
 #[must_use]
 pub(super) fn task(number: u64, dependencies: &[u64]) -> New {
     New {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -294,6 +295,7 @@ fn spec(words: &[u8]) -> Spec {
 
 pub(super) fn amendment() -> Amendment {
     Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -524,6 +526,7 @@ fn write(test: &mut Harness, number: u64, message: u64) {
         operation: crate::Message {
             task: number,
             word: crate::Word {
+                forced: false,
                 number: message,
                 from: Party::Person(9),
                 kind: MessageKind::Words,
@@ -652,6 +655,7 @@ fn activity_keeps_each_news_admission_before_the_unread_hints_merge() {
         test.send(Event::Notice {
             task: 1,
             word: crate::Word {
+                forced: false,
                 number,
                 from: Party::Deployment { project: 1 },
                 kind: MessageKind::News { subscription: 10, class: crate::NewsClass::Kept },
@@ -753,6 +757,7 @@ fn words_release_a_stop_before_its_cancelled_run_answers() {
     test.send(Event::Started { task: 1, attempt: 1 });
     test.send(place(1, 9, 91));
     let word = crate::Word {
+        forced: false,
         number: CONTINUE_MESSAGE,
         from: Party::Person(REQUESTER),
         kind: MessageKind::Words,
@@ -1010,6 +1015,7 @@ fn pending_task_proposal_room_keeps_original_action_and_excludes_wrong_project()
         operation: crate::Message {
             task: 1,
             word: crate::Word {
+                forced: false,
                 number: 9,
                 from: Party::Person(9),
                 kind: MessageKind::Words,
@@ -1258,6 +1264,7 @@ fn a_task_records_the_newest_revision_whatever_its_parents() {
     let mut step_task = task(4, &[]);
     step_task.funder = Funder::Task(2);
     let decision = crate::ProcedureDecision {
+        card: None,
         batch: Box::new([step_task]),
         ..crate::ProcedureDecision::new(crate::StepEnd::Wait)
     };

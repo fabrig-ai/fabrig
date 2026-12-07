@@ -467,27 +467,24 @@ fn call_how(caller: &requests::Caller) -> AskHow {
 
 fn change_choice(domain: &Domain, project: u32, changes: &[&crate::ChangeCall]) -> FlightRender {
     let mut producers = List::with_capacity(u32::try_from(changes.len()).expect("admitted change batch"));
+    let mut questions_ignored = false;
     for change in changes {
+        questions_ignored |= change.questions_ignored;
         let charter = change.producer.unwrap_or(domain.forge.charters().change);
         producers.push(charter).expect("one producer per change");
     }
-    FlightRender::Change(Box::new(ChangeChoice {
-        named: match changes.first() {
-            Some(change) => change.repository.clone(),
-            None => None,
-        },
-        project,
-        producers: producers.into_boxed(),
-        ignored: Box::new([]),
-    }))
+    let named = match changes.first() {
+        Some(change) => change.repository.clone(),
+        None => None,
+    };
+    FlightRender::Change(Box::new(ChangeChoice::new(named, project, producers.into_boxed(), questions_ignored)))
 }
 
 pub(super) fn change_ignored(domain: &mut Domain, right: Token, ignored: Box<[Box<[u8]>]>) {
-    if !ignored.is_empty()
-        && let Some(flight) = domain.host_calls.render_mut(&right)
+    if let Some(flight) = domain.host_calls.render_mut(&right)
         && let FlightRender::Change(change) = &mut flight.render
     {
-        change.ignored = ignored;
+        change.append_ignored(ignored);
     }
 }
 

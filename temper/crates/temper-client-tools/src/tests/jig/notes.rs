@@ -150,3 +150,16 @@ fn task_notes_refusals_are_task_text_refusals() {
         assert!(printed.stdout.is_empty());
     }
 }
+
+#[test]
+fn a_cut_notes_page_prints_an_mcp_read_with_its_scope() {
+    const CALL_COUNT: usize = 1;
+    let (mut root, call) = f::read_call_with_style(CALL, crate::root::CallStyle::Mcp);
+    root.serve(call, page(&[note(1, b"THE BODY")], Some(f::cursor())));
+    let answer = root.answer(call).expect("notes answered");
+    assert!(f::has(
+        &answer,
+        br#"read on with: read {"tool":"task notes","arguments":{"task":41,"project":"shop","after":"1122"}}"#
+    ));
+    super::mcp_calls::assert_printed_calls(&answer.stdout, CALL_COUNT);
+}

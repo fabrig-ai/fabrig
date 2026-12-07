@@ -90,6 +90,22 @@ impl FollowNeed {
     }
 }
 
+/// One project running the stock, shown to its owners (temper/docs/design/client/forge/records-stock.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct StockNeed {
+    pub project: u32,
+    pub commit: skein_forge::api::Commit,
+    pub words: Box<[u8]>,
+    pub since: Wall,
+}
+
+impl StockNeed {
+    #[must_use]
+    pub fn owned_bytes(&self) -> usize {
+        size_of::<Self>().saturating_add(self.words.len())
+    }
+}
+
 /// One watcher's approvals document (client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Approvals {
@@ -97,6 +113,7 @@ pub struct Approvals {
     /// The rows past the bound.
     pub more: u32,
     pub follows: Box<[FollowNeed]>,
+    pub stock: Box<[StockNeed]>,
 }
 
 impl Approvals {
@@ -122,6 +139,9 @@ impl Approvals {
             }
         }
         for row in &self.follows {
+            bytes = bytes.saturating_add(row.owned_bytes());
+        }
+        for row in &self.stock {
             bytes = bytes.saturating_add(row.owned_bytes());
         }
         bytes

@@ -1,7 +1,7 @@
 //! Keyed follow acts (temper/docs/design/client/ctl/tools-acts.md, 1).
 use super::{
-    BTreeMap, Box, Called, Client, Env, Event, Keyed, Kind, Limits, Out, Owner, Queue, Required, Told, Tool, Value,
-    flag, forge, jig, number, render, value, w, wire,
+    BTreeMap, Box, Called, Client, Env, Event, Keyed, Kind, Limits, Out, Owner, Queue, Reach, Required, Told, Tool,
+    Value, flag, forge, jig, number, render, value, w, wire,
 };
 use crate::jig::{
     call::{Call, Values},
@@ -30,6 +30,7 @@ pub const START: Tool = Tool {
     result: b"follow-act",
     forms: &[&[PROJECT, FOLLOW, AFTER]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 6,
     notes: b"Gives the owner's word, lifts an owner's hold, or retries an ended entry.\n",
 };
@@ -40,6 +41,7 @@ pub const HOLD: Tool = Tool {
     result: START.result,
     forms: &[&[PROJECT, FOLLOW, AFTER, REASON]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 6,
     notes: b"The change must not have started producing; follow start lifts the hold.\n",
 };
@@ -50,6 +52,7 @@ pub const SKIP: Tool = Tool {
     result: START.result,
     forms: &[&[PROJECT, FOLLOW, AFTER, REASON]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 6,
     notes: b"Cancels its change, keeps the reason among skips, and keeps the chain whole.\n",
 };
@@ -71,6 +74,7 @@ pub const MERGE: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 6,
     notes: b"Names two or more consecutive entries whose changes have not started producing.\n",
 };
@@ -224,6 +228,7 @@ fn restored(request: &Ask) -> bool {
         | w::Request::AddDevice(_)
         | w::Request::RemoveDevice(_)
         | w::Request::FileFinding(_)
+        | w::Request::AnswerFinding(_)
         | w::Request::HandFinding(_)
         | w::Request::Reserved24
         | w::Request::WriteWays(_)
@@ -294,7 +299,7 @@ fn print(request: &Ask, outcome: &Outcome, json: bool, limits: &Limits) -> jig::
         json,
         None,
         &limits.tools,
-        crate::root::DIAGNOSTIC_PREFIX,
+        &crate::root::SHELL_PARTS,
     )
 }
 

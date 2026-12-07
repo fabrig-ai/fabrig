@@ -41,6 +41,7 @@ fn prepare(h: &mut Harness, number: u64) -> Box<crate::RunContext> {
             operation: crate::Message {
                 task: number,
                 word: crate::Word {
+                    forced: false,
                     number: message,
                     from: row.requester,
                     kind: crate::MessageKind::Words,
@@ -363,6 +364,7 @@ fn a_pool_funded_closer_keeps_its_funds_through_a_run() {
         task: TASK,
         wake: true,
         word: crate::Word {
+            forced: false,
             number: message,
             from: Party::Task(CLOSER),
             kind: crate::MessageKind::Result(crate::ResultKind::Report),
@@ -402,7 +404,7 @@ fn delegate_after_renewal(h: &mut Harness, creator: u64) {
     step(
         h,
         creator,
-        ProcedureDecision { batch: Box::new([child]), ..ProcedureDecision::new(StepEnd::Wait) },
+        ProcedureDecision { card: None, batch: Box::new([child]), ..ProcedureDecision::new(StepEnd::Wait) },
         &Request::Made { reply_to: to(), tasks: Box::new([CHILD]) },
     );
     let child = h.domain.task(CHILD).expect("procedure child");

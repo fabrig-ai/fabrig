@@ -4,6 +4,7 @@
 
 
 
+
 - **Not yet:** 1.1: kind 4 has no `wait` [in flight: change 8587].
 - **Not yet:** 1.1 and 1.4: a project's landing and each repository's gates and tiers are built at a start alone: a kind 4 or 5 value stored, or a revision of `.temper/` taken, waits for the next start.
 - **Not yet:** 1.2: adoption's checks under `turn` of each gate's workflow and its triggers, of a reporting gate's workflow declaring `temper_tests` (left with the others by the user's word, goal 4045), and of the forge's autodetect and allowance of a manual merge.

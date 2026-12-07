@@ -185,7 +185,7 @@ fn state(w: &Words) -> Row {
 fn need(w: &Words) -> [Row; 2] {
     let root = f::groups::at(&["Which path?\nChoice: A"], &[], &[], false, Address::AllHome);
     let card = root.pages().inbox().unwrap().cards.iter().find(|card| card.page.is_some()).unwrap();
-    let line = shared::need_line(&d::pages::needs::Need::Card(card), w, jig_client::contract::Budgets::On);
+    let line = shared::need_line(&root, &d::pages::needs::Need::Card(card), w, jig_client::contract::Budgets::On);
     let view = f::browser_page_view(&root);
     let nodes = view.tree().nodes();
     let from = nodes.iter().position(|node| node.styles.as_slice().contains(&look::NEED_FROM)).unwrap();

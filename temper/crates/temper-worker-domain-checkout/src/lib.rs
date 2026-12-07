@@ -48,10 +48,10 @@ mod tests;
 pub mod write;
 
 pub use boundary::{
-    Admission, Admitted, Candidate, CandidateHooks, CandidateMember, CandidateSpec, Combination, Conflicts,
-    DEFAULT_HOOK_SECONDS, DocumentsSavePhase, Event, Failure, FinishHook, HeadSpec, HookBudget, HookKind, Landing,
-    Left, MemberConflict, Message, Offer, OfferTarget, Outcome, PreMerge, PreMergeAnswer, PreMergeNote, Prepared,
-    Refusal, Repository, Request, SAVED, Spec, Start,
+    Admission, AdmitClaims, Admitted, Candidate, CandidateHooks, CandidateMember, CandidateSpec, ClaimLine,
+    Combination, Conflicts, DEFAULT_HOOK_SECONDS, DocumentsSavePhase, Event, Failure, FinishHook, HeadSpec, HookBudget,
+    HookKind, Landing, Left, MemberConflict, Message, Offer, OfferTarget, Outcome, PreMerge, PreMergeAnswer,
+    PreMergeNote, Prepared, Refusal, Repository, Request, SAVED, Spec, Start,
 };
 pub use cache::{Store, Workspace};
 pub use domain::{Domain, step};

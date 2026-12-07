@@ -67,6 +67,7 @@ fn a_bound_hold_clears_an_earlier_retry_notice_and_keeps_committed_work() {
         operation: jig_domain_tasks::Message {
             task: TASK,
             word: Word {
+                forced: false,
                 number: MESSAGE,
                 from: REQUESTER,
                 kind: MessageKind::Words,

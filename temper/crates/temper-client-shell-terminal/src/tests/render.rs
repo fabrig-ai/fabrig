@@ -25,9 +25,18 @@ fn each_adoption_outcome_prints_as_its_golden_file() {
 }
 
 #[test]
+fn settings_with_a_stock_notice_prints_as_its_golden_file() {
+    let print = fixtures::print(&fixtures::chat::settings());
+    if temper_test_env::rewrite() {
+        std::fs::write(fixtures::golden("settings"), print.text.as_slice()).expect("write the settings golden");
+    }
+    let golden = std::fs::read(fixtures::golden("settings")).expect("the settings golden");
+    assert_eq!(String::from_utf8_lossy(print.text.as_slice()), String::from_utf8_lossy(&golden));
+}
+
+#[test]
 fn each_fixture_page_prints_as_its_golden_file() {
     for (name, tree) in [
-        ("settings", fixtures::chat::settings()),
         ("sheet_delete_project", fixtures::chat::deleting_project()),
         ("models", fixtures::page(&temper_client_domain::Address::Models { project: 1 }, false)),
         ("sheet_adopt", fixtures::page(&temper_client_domain::Address::Adopt { project: 1 }, false)),

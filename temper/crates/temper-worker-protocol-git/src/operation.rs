@@ -4,6 +4,7 @@ use crate::{
     Identity, Limits, Outputs, Settings, Version,
     capped::Capped,
     contents::{self, Step as Contents},
+    history::{self, Step as History},
     invocation::{self, Command},
     output,
     ring::ByteRing,
@@ -63,12 +64,18 @@ struct Child {
     stdout: Capped,
     tree_paths: Option<Box<crate::tree_paths::Stream>>,
     conflict_listing: Option<Box<output::ConflictListing>>,
-    missing: Option<Box<contents::Listing>>,
+    listing: Option<Box<Listing>>,
     stderr: ByteRing,
     dropped: u64,
     message: Box<[u8]>,
     sent: usize,
 }
+#[derive(Debug)]
+enum Listing {
+    Missing(contents::Listing),
+    Messages(history::Stream),
+}
+
 fn emit(out: &mut Outputs, request: io::Request) {
     out.io.push(request);
 }
@@ -134,6 +141,12 @@ impl Operation {
         self.word = Some(if self.view_done.is_some() { b"view" } else { invocation::word(&command) });
         let stdout = if let Command::Documents(step) = &command {
             step.stdout_cap(limits.stdout_bytes)
+        } else if let Command::History(step) = &command {
+            match step {
+                History::Base { .. } => 65,
+                History::Range { .. } => history::RANGE_STDOUT,
+                History::Batch { .. } => 0,
+            }
         } else {
             limits.stdout_bytes
         };
@@ -154,6 +167,7 @@ impl Operation {
         }
         if let Command::UpdateRef { .. }
         | Command::UpdateCounts { .. }
+        | Command::History(_)
         | Command::DeleteCounts
         | Command::Contents(Contents::Bases { .. } | Contents::Missing { .. })
         | Command::TreeMerge(
@@ -263,6 +277,7 @@ impl Operation {
             | git::Done::Looked { .. }
             | git::Done::IsAncestor { .. }
             | git::Done::Message { .. }
+            | git::Done::CommitMessages { .. }
             | git::Done::Brings { .. }
             | git::Done::Replayed { .. }
             | git::Done::FinishHook { .. }
@@ -357,6 +372,7 @@ impl Operation {
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
+            | Command::History(_)
             | Command::BringsList { .. }
             | Command::IsAncestor { .. }
             | Command::Push { .. } => kind,
@@ -369,6 +385,7 @@ impl Operation {
             Command::Overlay(step) => step.has_input(),
             Command::CommitTree { .. }
             | Command::UpdateIndex { .. }
+            | Command::History(History::Batch { .. })
             | Command::Project(crate::projection::Step::Make { .. })
             | Command::Contents(Contents::Fetch { .. })
             | Command::TreeMerge(Tree::Types { .. } | Tree::Import { .. } | Tree::Restore { .. }) => true,
@@ -413,6 +430,7 @@ impl Operation {
             | Command::WriteTree
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
+            | Command::History(History::Base { .. } | History::Range { .. })
             | Command::BringsList { .. }
             | Command::TreeMerge(
                 Tree::Head | Tree::Connected { .. } | Tree::Commit { .. } | Tree::Checkout { .. } | Tree::Merge { .. },
@@ -428,6 +446,7 @@ impl Operation {
             Command::Documents(step) => step.input(self.op.as_ref().expect("documents invocation")),
             Command::Overlay(step) => step.input(self.op.as_ref().expect("overlay invocation")),
             Command::UpdateIndex { paths } => paths.clone(),
+            Command::History(History::Batch { ids, .. }) => ids.clone(),
             Command::Project(crate::projection::Step::Make { entries }) => entries.clone(),
             Command::Contents(Contents::Fetch { input, .. }) => input.clone(),
             Command::TreeMerge(Tree::Types { trees, real } | Tree::Import { trees, real }) => invocation::joined(&[
@@ -479,6 +498,7 @@ impl Operation {
             | Command::Project(_)
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
+            | Command::History(_)
             | Command::BringsList { .. }
             | Command::TreeMerge(
                 Tree::Head | Tree::Connected { .. } | Tree::Commit { .. } | Tree::Checkout { .. } | Tree::Merge { .. },
@@ -515,6 +535,7 @@ impl Operation {
                 | git::Op::DiffPaths { .. }
                 | git::Op::Tracked { .. }
                 | git::Op::Message { .. }
+                | git::Op::CommitMessages { .. }
                 | git::Op::Brings { .. }
                 | git::Op::IsAncestor { .. }
                 | git::Op::Contents { .. }
@@ -597,8 +618,13 @@ impl Operation {
         if let Command::Contents(Contents::Missing { roots, .. }) = &self.command
             && child.exited == Some(kernel::Exit::Code(0))
         {
-            let listing = child.missing.as_ref().expect("missing objects consume stdout as a stream");
+            let Some(Listing::Missing(listing)) = child.listing.as_deref() else {
+                unreachable!("missing objects consume stdout as a stream");
+            };
             return listing.finish(roots, &tail, child.stderr.dropped());
+        }
+        if let Some(Listing::Messages(messages)) = child.listing.as_deref() {
+            return messages.finish(child.exited == Some(kernel::Exit::Code(0)), &tail, child.stderr.dropped());
         }
         let stdout = child.stdout.as_bytes();
         if let Some(paths) = &child.tree_paths
@@ -647,6 +673,7 @@ impl Operation {
                         | git::Op::DiffPaths { .. }
                         | git::Op::Tracked { .. }
                         | git::Op::Message { .. }
+                        | git::Op::CommitMessages { .. }
                         | git::Op::Brings { .. }
                         | git::Op::IsAncestor { .. }
                         | git::Op::Push { .. }
@@ -658,7 +685,7 @@ impl Operation {
                 }
         };
         let invalid = match &self.command {
-            Command::Documents(_) | Command::Overlay(_) => child.dropped != 0,
+            Command::Documents(_) | Command::Overlay(_) | Command::History(_) => child.dropped != 0,
             Command::Copy(crate::copies::Command::HookLink { hook, .. }) => {
                 if child.dropped > 0 && child.exited == Some(kernel::Exit::Code(0)) {
                     return Next::End(git::Done::FinishHook {
@@ -780,6 +807,17 @@ impl Operation {
             Some(kernel::Exit::Signal(_)) | None => sequence::failed(git::Fault::Broken, &tail, child.stderr.dropped()),
         }
     }
+    fn stdout_read(&self) -> stream::Read {
+        if let Command::History(_) = self.command {
+            stream::Read::Arrived { max: 16_384 }
+        } else {
+            // max=1 delivers a final fragment even without a delimiter.
+            stream::Read::Scan {
+                until: stream::Delimiter::new(&[self.delimiter()]).expect("one-byte delimiter"),
+                max: 1,
+            }
+        }
+    }
     fn delimiter(&self) -> u8 {
         match &self.command {
             Command::Project(step) => step.delimiter(),
@@ -836,6 +874,7 @@ impl Operation {
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
+            | Command::History(_)
             | Command::BringsList { .. }
             | Command::TreeMerge(_)
             | Command::Contents(_)
@@ -870,7 +909,7 @@ impl Operation {
         capture: Capture,
         out: &mut Outputs,
     ) -> Option<Next> {
-        let delimiter = self.delimiter();
+        let read = self.stdout_read();
         let commit = self.has_input();
         self.phase = match event {
             io::Event::Spawned { owner, child, pipes } if owner == self.io_owner => {
@@ -899,8 +938,10 @@ impl Operation {
                     } else {
                         None
                     },
-                    missing: if let Command::Contents(Contents::Missing { previous, .. }) = self.command {
-                        Some(Box::new(contents::Listing::new(previous)))
+                    listing: if let Command::Contents(Contents::Missing { previous, .. }) = self.command {
+                        Some(Box::new(Listing::Missing(contents::Listing::new(previous))))
+                    } else if let Command::History(History::Batch { count, .. }) = &self.command {
+                        Some(Box::new(Listing::Messages(history::Stream::new(*count))))
                     } else {
                         None
                     },
@@ -913,8 +954,8 @@ impl Operation {
                 if self.stop.is_some() || self.aborted {
                     child.close(self.aborted, stop_reason(self.stop), out);
                 } else {
-                    child.read(1, delimiter, out);
-                    child.read(2, delimiter, out);
+                    child.read(1, read, out);
+                    child.read(2, read, out);
                     if let Some(input) = child.pipes.first().copied().flatten() {
                         if child.message.is_empty() {
                             child.finish_input(input, out);
@@ -952,6 +993,7 @@ impl Operation {
             | io::Event::Output { .. }
             | io::Event::Spawned { .. }
             | io::Event::Exited { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Resized
             | io::Event::Window { .. }
@@ -969,7 +1011,7 @@ impl Operation {
         checkout: &checkout::Limits,
         out: &mut Outputs,
     ) -> Option<Next> {
-        let delimiter = self.delimiter();
+        let read = self.stdout_read();
         match event {
             io::Event::Exited { owner, exit } if owner == self.io_owner => child.exited = Some(exit),
             io::Event::Stream { owner, up } => {
@@ -982,8 +1024,13 @@ impl Operation {
                                 }
                                 if let Some(paths) = &mut child.tree_paths {
                                     paths.feed(&bytes);
-                                } else if let Some(listing) = &mut child.missing {
+                                } else if let Some(Listing::Missing(listing)) = child.listing.as_deref_mut() {
                                     listing.feed(&bytes);
+                                } else if let Some(Listing::Messages(messages)) = child.listing.as_deref_mut() {
+                                    messages.feed(&bytes);
+                                    if messages.stopped() && !child.closing {
+                                        child.close(false, kernel::Reason::Closed, out);
+                                    }
                                 } else {
                                     let kept = if child.dropped == 0 {
                                         bytes.len().min(skein_lib::usize_of(child.stdout.room()))
@@ -998,7 +1045,7 @@ impl Operation {
                                 child.stderr.write(&bytes);
                             }
                             if !child.closing {
-                                child.read(i, delimiter, out);
+                                child.read(i, read, out);
                             }
                         }
                         stream::Up::Room if i == 0 && !child.closing => child.send(settings.largest_room, out),
@@ -1042,6 +1089,7 @@ impl Operation {
             | io::Event::Output { .. }
             | io::Event::Spawned { .. }
             | io::Event::Exited { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Resized
             | io::Event::Window { .. }
@@ -1078,15 +1126,9 @@ impl Child {
         }
         None
     }
-    fn read(&self, i: usize, delimiter: u8, out: &mut Outputs) {
+    fn read(&self, i: usize, stdout: stream::Read, out: &mut Outputs) {
         if let Some(token) = self.pipes.get(i).copied().flatten() {
-            // max=1 delivers an unterminated final fragment before End, which
-            // a larger scan can hide under skein's runtime/lib-streams.md section 1's contract.
-            let read = if i == 1 {
-                stream::Read::Scan { until: stream::Delimiter::new(&[delimiter]).expect("one-byte delimiter"), max: 1 }
-            } else {
-                stream::Read::Line { max: 1 }
-            };
+            let read = if i == 1 { stdout } else { stream::Read::Line { max: 1 } };
             demand(token, read, 0, out);
         }
     }

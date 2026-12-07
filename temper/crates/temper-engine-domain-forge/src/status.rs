@@ -199,11 +199,15 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
 
 /// Derived at decision boundaries, beside the durable project landing facts
 /// (temper/docs/design/client/forge/records.md, 11).
-#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+#[derive(Debug, Hash)]
 pub(crate) struct QueueStatus {
     queued: u32,
     red: bool,
+    pub(crate) home: HomeQueue,
 }
+
+/// The uncut home queue's changes, and changes currently resolving outside it.
+pub(crate) type HomeQueue = skein_lib::Map<u64, temper_client_protocol_wire::v1::GoalClosing>;
 
 pub(crate) fn recount_marked(d: &mut Domain, limits: &Limits, before: u32, out: &mut Queue<Request>) {
     let mut projects = Set::with_capacity(u32::MAX);
@@ -232,25 +236,39 @@ pub(crate) fn rebuild_queues(d: &mut Domain, limits: &Limits, out: &mut Queue<Re
 }
 
 fn recount(d: &mut Domain, project: u32, limits: &Limits, out: &mut Queue<Request>) {
-    if refresh_queue(d, project, limits) {
+    if refresh_queue(d, project, limits, out) {
         out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
     }
 }
 
-pub(crate) fn refresh_queue(d: &mut Domain, project: u32, limits: &Limits) -> bool {
-    let Some(queued) = d.queued_count(project, limits) else { return false };
+pub(crate) fn refresh_queue(d: &mut Domain, project: u32, limits: &Limits, out: &mut Queue<Request>) -> bool {
+    let Some((queued, home)) = d.queue_facts(project, limits) else { return false };
     let red = if let Some(home) = status_home(d, project) { d.branch_red(home.provider, &home.landing) } else { false };
-    let next = QueueStatus { queued, red };
-    let empty = QueueStatus { queued: 0, red: false };
-    if d.queue_status.get(&project).copied().unwrap_or(empty) == next {
-        return false;
+    let before = d.queue_status.get(&project);
+    let (old_count, old_red) = match before {
+        Some(before) => (before.queued, before.red),
+        None => (0, false),
+    };
+    let status_changed = (old_count, old_red) != (queued, red);
+    let old_home = match before {
+        Some(before) => Some(&before.home),
+        None => None,
+    };
+    let home_changed = match old_home {
+        Some(old) => !old.iter().eq(home.iter()),
+        None => !home.is_empty(),
+    };
+    if home_changed {
+        crate::closer::home_queue_changed(d, old_home, &home, out);
     }
-    if next == empty {
+    if queued == 0 && !red && home.is_empty() {
         d.queue_status.remove(&project);
-    } else {
-        d.queue_status.insert(project, next).expect("derived from the adopted repositories");
+    } else if status_changed || home_changed {
+        d.queue_status
+            .insert(project, QueueStatus { queued, red, home })
+            .expect("derived from the adopted repositories");
     }
-    true
+    status_changed
 }
 
 impl Domain {

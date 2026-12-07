@@ -138,7 +138,9 @@ pub fn main(
                         }
                         row_entry(b, root, row, card, words, bindings, times);
                     }
-                    findings::Need::Existing(needs::Need::Approval(_) | needs::Need::Follow { .. })
+                    findings::Need::Existing(
+                        needs::Need::Approval(_) | needs::Need::Follow { .. } | needs::Need::Stock(_),
+                    )
                     | findings::Need::Finding(_) => {}
                 }
             }

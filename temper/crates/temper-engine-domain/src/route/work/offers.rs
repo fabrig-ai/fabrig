@@ -1,4 +1,4 @@
-//! Read the last good home revision and pass it to the way catalog.
+//! Pass the home `.temper/` in force to the way catalog.
 use super::{Domain, Refusal};
 use crate::WorkWays;
 use skein_lib::Decimal;
@@ -6,7 +6,7 @@ use temper_engine_domain_ways::work::offers::{self, Catalog};
 use temper_protocol_temper_dir::{Recipe, Way};
 
 pub(in crate::route) fn catalog(domain: &Domain, project: u32) -> Result<Catalog<'_>, Refusal> {
-    offers::catalog(domain.forge.home(project), domain.forge.temper_revision(project))
+    offers::catalog(domain.forge.home(project), domain.forge.temper_in_force(project))
 }
 
 pub(super) fn select(

@@ -137,6 +137,7 @@ fn admit_patch(
         worker::Admit {
             documents: None,
             documents_parent: None,
+            claims: None,
             offer: None,
             rewind: false,
             tag: repo.tag,

@@ -151,6 +151,7 @@ impl<'a> Line<'a> {
                     inbox::overdue_at(Some(row.bound), times),
                 )
             }
+            MergedNeed::Existing(needs::Need::Stock(row)) => return Self::stock(root, need, row, w),
             MergedNeed::Finding(card) => {
                 let from = Origin {
                     project: Some(card.id.project),
@@ -158,14 +159,15 @@ impl<'a> Line<'a> {
                     ..Origin::empty()
                 };
                 let title = &card.row.title;
+                let question = super::super::findings::question(card, w);
                 (
                     Word::NeedKindFinding,
                     None,
-                    title.clone(),
-                    title.clone(),
+                    question.clone(),
+                    question,
                     title.clone(),
                     from,
-                    Some(Wall::from_nanos(card.row.at)),
+                    Some(card.since()),
                     false,
                 )
             }
@@ -187,6 +189,27 @@ impl<'a> Line<'a> {
         Self { need, kind, task, short, question, pending_title, from, since, overdue }
     }
 
+    fn stock(
+        root: &Domain,
+        need: MergedNeed<'a>,
+        row: &temper_client_domain::forge::approvals::StockNeed,
+        w: &Words,
+    ) -> Self {
+        let name = crate::common::stock_need::name(root, w, row.project);
+        let question = crate::common::stock_need::question(w, &name);
+        Self {
+            need,
+            kind: Word::StockNeedKind,
+            task: None,
+            short: question.clone(),
+            question,
+            pending_title: name,
+            from: Origin { project: Some(row.project), ..Origin::empty() },
+            since: Some(Wall::from_nanos(row.since)),
+            overdue: false,
+        }
+    }
+
     const fn unread(&self) -> bool {
         match self.need {
             MergedNeed::Row(_) => true,
@@ -196,7 +219,7 @@ impl<'a> Line<'a> {
 
     fn object(&self) -> Option<c::ObjectKey> {
         match self.need {
-            MergedNeed::Existing(need) => Some(need.object()),
+            MergedNeed::Existing(need) => need.object(),
             MergedNeed::Row(entry) => Some(entry.card_key()),
             MergedNeed::Finding(_) => None,
         }
@@ -226,6 +249,10 @@ impl<'a> Line<'a> {
         times: &mut Times,
         filter: Filter,
     ) {
+        if let MergedNeed::Existing(needs::Need::Stock(row)) = self.need {
+            super::super::stock_need::from(b, root, row, w, times);
+            return;
+        }
         b.open(Role::Group);
         b.style(look::TASKS_DETAIL_FACTS);
         self.from.fact(b, root, w, bindings, filter, self.kind == Word::NeedKindPersonTask);
@@ -263,9 +290,14 @@ impl<'a> Line<'a> {
             b.close();
             b.close();
         }
-        if let Some(why) = findings::why(root, self.need)
-            && let Some(words) = crate::shared::why_fact(root, w, &why)
-        {
+        let why = if let MergedNeed::Finding(card) = self.need {
+            crate::shared::why_finding(root, w, card, true)
+        } else if let Some(why) = findings::why(root, self.need) {
+            crate::shared::why_fact(root, w, &why)
+        } else {
+            None
+        };
+        if let Some(words) = why {
             fact(b, w, Word::NeedsWhyYou, false);
             b.text(Run::Plain, &words);
             b.close();
@@ -336,7 +368,7 @@ fn task_number(need: MergedNeed<'_>) -> Option<u64> {
     use temper_client_domain::address::NeedKey;
     match need.key()? {
         NeedKey::Task { task, .. } | NeedKey::Approval(task) => Some(task),
-        NeedKey::PartyProposal { .. } | NeedKey::Finding(_) | NeedKey::Follow { .. } => None,
+        NeedKey::PartyProposal { .. } | NeedKey::Finding(_) | NeedKey::Follow { .. } | NeedKey::Stock(_) => None,
     }
 }
 
@@ -578,7 +610,7 @@ fn through(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, n
         {
             title(w, task, question.task.title.bytes())
         }
-        needs::Need::Card(_) | needs::Need::Approval(_) | needs::Need::Follow { .. } => {
+        needs::Need::Card(_) | needs::Need::Approval(_) | needs::Need::Follow { .. } | needs::Need::Stock(_) => {
             named(root, w, task, None).title
         }
     };

@@ -128,6 +128,7 @@ fn context_carries_creation_facts_and_the_requester_words_position() {
     member.flags = flags;
     fixtures::make_batch_at(&mut core, &limits, PERSON, Box::new([member]), CREATED);
     let word = tasks::Word {
+        forced: false,
         each: false,
         number: MESSAGE,
         from: PERSON,
@@ -199,6 +200,7 @@ pub(super) fn message(
             operation: tasks::Message {
                 task,
                 word: tasks::Word {
+                    forced: false,
                     each: false,
                     number: 1,
                     from,

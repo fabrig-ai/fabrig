@@ -672,12 +672,14 @@ impl Project {
             f::Read::ProgramEnvironment => {
                 wire::program_environment_answer(&f::ProgramEnvironmentAnswer { environment: Box::new([]) })
             }
+            f::Read::Restart => wire::restart_answer(&f::RestartAnswer { rows: List::with_capacity(0), more: 0 }),
             f::Read::Setting(_) => wire::setting_answer(&f::SettingAnswer {
                 areas_from: None,
                 combine_from: None,
                 files: List::with_capacity(0),
                 value: None,
                 revision: None,
+                stock: None,
             }),
             other => panic!("unexpected family read: {other:?}"),
         }
@@ -740,6 +742,7 @@ impl Project {
                 rows: List::with_capacity(0),
                 more: 0,
                 follows: List::with_capacity(0),
+                stock: List::with_capacity(0),
             }),
             f::Watch::Devices => wire::devices(&f::Devices { rows: List::with_capacity(0) }),
             other => panic!("unexpected family watch: {other:?}"),

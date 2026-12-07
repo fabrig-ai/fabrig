@@ -19,7 +19,7 @@ record MilestoneGoal by hand
 record MilestonePart by hand
 record ChangePart by hand
 
-enum QuestionsRoute = c::Route
+enum QuestionsRoute by hand
 record ProjectQuestions by hand
 
 enum SettingsLandingWay = c::Way both ways

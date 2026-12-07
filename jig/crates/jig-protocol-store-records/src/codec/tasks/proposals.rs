@@ -31,6 +31,7 @@ fn amendment_to_record(
         release,
         spec,
         wake,
+        wake_mark,
         dependencies,
         authority,
         llm,
@@ -42,6 +43,7 @@ fn amendment_to_record(
         return Err(wire::paths::AMENDMENT_TAIL.problem(skein_codec::Reason::Bound));
     }
     Ok(wire::Amendment {
+        wake_mark: *wake_mark,
         cadence: match cadence {
             Some(value) => Some(mapped::cadence_to_record(value)),
             None => None,
@@ -92,6 +94,7 @@ fn amendment_to_domain(source: wire::Amendment, context: &mut Context<'_>) -> Re
         release,
         spec,
         wake,
+        wake_mark,
         dependencies,
         authority,
         llm,
@@ -99,6 +102,7 @@ fn amendment_to_domain(source: wire::Amendment, context: &mut Context<'_>) -> Re
         cadence,
     } = source;
     Ok(domain::Amendment {
+        wake_mark,
         cadence: match cadence {
             Some(value) => Some(mapped::cadence_to_domain(value)),
             None => None,

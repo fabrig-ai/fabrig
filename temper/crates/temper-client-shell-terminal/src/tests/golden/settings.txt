@@ -19,6 +19,7 @@ How work runs:
   [14] How work runs (current)
   [15] Repositories
 ## In demo
+demo's .temper/ at 0123456789ab isn't read: .temper/charters/: 5 charters; this deployment's tasks hold at most 4; demo runs by temper's stock until a landing fixes it.
 The ways can't be read now.
 ## What reaches you
 on demo
@@ -41,10 +42,6 @@ Always waits for you
 - anything an agent can’t place
 Whatever your dial.
 Written in .temper/ways.toml; a change there changes it.
-Questions a goal can answer from its plan
-Questions a goal can answer from its plan:
-  [16] ( ) Asked of me too
-  [17] (*) Not asked: each agent decides alone
 ## Gates and tiers from files
 a landing changes them, an owner signs
 `playground/widget`
@@ -58,5 +55,5 @@ Its file was removed at 0123456789ab; its settings take over at the next start.
 `playground/manual`
 Its gates and tiers come from .temper/ci.toml at 111122223333.
 A read at feedbeeffeed was refused: unknown tier. The last good one holds.
-[18] Limits
-[19] Delete project
+[16] Limits
+[17] Delete project

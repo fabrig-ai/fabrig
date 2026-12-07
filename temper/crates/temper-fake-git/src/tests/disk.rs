@@ -106,6 +106,7 @@ impl Disk {
                 | Op::List { .. }
                 | Op::Spawn { .. }
                 | Op::Wait { .. }
+                | Op::ReapWithUsage { .. }
                 | Op::Signal { .. }
                 | Op::Window { .. }
                 | Op::ReadSignal { .. }
@@ -195,6 +196,7 @@ impl Disk {
             | Op::Rename { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }

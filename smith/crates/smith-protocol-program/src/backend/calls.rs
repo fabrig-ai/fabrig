@@ -27,6 +27,14 @@ pub(super) struct Call {
     pub owner: Option<skein_lib::Token>,
 }
 
+impl Call {
+    pub(super) fn drop_reply(&mut self) {
+        self.rpc = None;
+        self.answer = None;
+        self.answered = true;
+    }
+}
+
 pub(super) fn find(calls: &List<Call>, name: &[u8], input: &[u8], depth: u32, tokens: u32) -> Option<u32> {
     let mut fallback = None;
     for (index, call) in calls.iter().enumerate() {

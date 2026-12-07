@@ -108,6 +108,8 @@ temper-fake.workspace = true
 temper-forge-setup.workspace = true
 temper-worker-checkout-world.workspace = true
 temper-worker-domain-checkout.workspace = true
+temper-worker-domain.workspace = true
+temper-worker-service.workspace = true
 
 [lints.rust] # harness: tools/lints/design.md, 2.2
 unsafe_code = "forbid"

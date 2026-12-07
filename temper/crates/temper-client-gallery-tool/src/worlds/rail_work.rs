@@ -127,6 +127,8 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
                 let decoded = wire::decode_reading(&record.bytes, &w::CEILINGS).expect("gallery read");
                 if let w::Read::Deployment = decoded.read {
                     super::deployment_read(root, read, true, false, out);
+                } else if let w::Read::Restart = decoded.read {
+                    super::family_page(root, read, wire::restart_answer(&restart(name)), out);
                 }
             }
             Down::Continue { .. } | Down::Close { .. } | Down::Save { .. } | Down::Erase { .. } | Down::Send { .. } => {
@@ -135,6 +137,21 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
     }
     assert!(out.is_empty(), "rail, Dashboard and Deployment sample settled");
 }
+fn restart(name: &str) -> w::RestartAnswer {
+    let mut rows = List::with_capacity(1);
+    if name == "limits-restart" {
+        rows.push(w::RestartRow {
+            name: b"cowsql/vsr".as_slice().into(),
+            revision: w::FileRevision {
+                number: 2,
+                commit: b"bbbbbbbbbbbbcccccccccccccccccccccccccccc".as_slice().into(),
+            },
+        })
+        .expect("one waiting repository");
+    }
+    w::RestartAnswer { rows, more: 0 }
+}
+
 fn watch_family(root: &mut Domain, watch: Token, record: &jig_client::Family, work: Work, out: &mut Queue<Request>) {
     let decoded = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("gallery watch");
     if let w::Watch::Changes(_) = &decoded.watch {
@@ -145,7 +162,7 @@ fn watch_family(root: &mut Domain, watch: Token, record: &jig_client::Family, wo
         let panel = temper_fixtures::client_documents::offered_ways(ways.project, &[b"goal", b"change"]);
         family(root, watch, wire::ways_panel(&panel), out);
     } else if let w::Watch::Forges = &decoded.watch {
-        super::forges_watched(root, Reference, watch, out);
+        super::forges_watched(root, Reference, watch, None, out);
     } else if let w::Watch::Decided(key) = &decoded.watch {
         family(root, watch, decisions(key.project), out);
     }
@@ -224,7 +241,13 @@ fn frame(work: Work, name: &str) -> c::Me {
     project.templates.push(super::asking_template(&chat)).expect("Ask temper");
     if matches!(
         name,
-        "rail-all-projects" | "rail-across" | "members" | "members-refused" | "limits" | "limits-not-owner"
+        "rail-all-projects"
+            | "rail-across"
+            | "members"
+            | "members-refused"
+            | "limits"
+            | "limits-not-owner"
+            | "limits-restart"
     ) {
         let mut second = project.clone();
         second.project = 2;

@@ -13,7 +13,7 @@ use jig_client_kit::{
 };
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_link::{EndpointBound, Phase};
-use skein_lib::{Duration, RequestEnvelope, Time, Token, Wall};
+use skein_lib::{Duration, List, RequestEnvelope, Time, Token, Wall};
 use smith_domain_session::llm::Block;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_client_domain::{self as client, Event as RootEvent, Request};
@@ -68,6 +68,8 @@ pub struct Joint {
     /// The service-only Limits read, scripted at this domain world's boundary.
     pub limit_pages: VecDeque<temper_client_protocol_wire::v1::LimitsAnswer>,
     pub settings_changes: Vec<jig_client::contract::ChangeSettings>,
+    /// A ways delivery with scripted path rules at the client world boundary.
+    pub ways_rules: Option<temper_client_protocol_wire::v1::PathRules>,
     pub hold_playground_end: bool,
     held_playground_end: Vec<(ClientId, Event)>,
     pub playground_ends: Vec<skein_lib::RequestKey>,
@@ -2071,6 +2073,7 @@ impl Joint {
             deployment: (true, true),
             program_environment: Box::new([]),
             limit_pages: VecDeque::new(),
+            ways_rules: None,
             settings_changes: Vec::new(),
             hold_playground_end: false,
             held_playground_end: Vec::new(),
@@ -2218,7 +2221,12 @@ impl Joint {
     }
 
     fn take_callbacks(&mut self) -> Vec<(ClientId, Event)> {
-        let callbacks = std::mem::take(&mut self.callbacks);
+        let mut callbacks = std::mem::take(&mut self.callbacks);
+        if let Some(rules) = &self.ways_rules {
+            for (_, event) in &mut callbacks {
+                ways::show_path_rules(event, rules);
+            }
+        }
         let Some(person) = self.batch_link_callbacks else { return callbacks };
         let mut drained = Vec::new();
         for (who, event) in callbacks {
@@ -2545,6 +2553,28 @@ impl Joint {
                                 result: jig_client::Readout::Family {
                                     family: wire::FORGE,
                                     record: Some(wire::program_environment_answer(&answer)),
+                                },
+                            },
+                        },
+                    }
+                    .into(),
+                ));
+                return true;
+            }
+            if temper_client_protocol_wire::decode_reading(&record.bytes, &temper_client_protocol_wire::v1::CEILINGS)
+                .is_some_and(|reading| reading.read == temper_client_protocol_wire::v1::Read::Restart)
+            {
+                use temper_client_protocol_wire::{self as wire, v1 as w};
+                let answer = w::RestartAnswer { rows: List::with_capacity(0), more: 0 };
+                self.callbacks.push((
+                    who,
+                    RootEvent::Client {
+                        event: jig_client::Event::Up {
+                            up: jig_client::Up::ReadDone {
+                                read: *read,
+                                result: jig_client::Readout::Family {
+                                    family: wire::FORGE,
+                                    record: Some(wire::restart_answer(&answer)),
                                 },
                             },
                         },

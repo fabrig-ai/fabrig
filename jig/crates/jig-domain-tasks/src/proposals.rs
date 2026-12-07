@@ -25,6 +25,7 @@ fn kind(action: &ProposalAction) -> ProposalKind {
 
 pub(crate) fn word(proposal: &Proposal, at: Wall) -> crate::Word {
     crate::Word {
+        forced: false,
         number: proposal.number,
         from: Party::Task(proposal.proposer),
         kind: crate::MessageKind::Proposal {
@@ -808,6 +809,7 @@ pub(crate) fn decide(
                 env,
                 proposer,
                 crate::Word {
+                    forced: false,
                     number: message,
                     from: by,
                     kind: crate::MessageKind::ProposalDecision {
@@ -1004,6 +1006,7 @@ pub(crate) fn decide_settings(
         env,
         proposer,
         crate::Word {
+            forced: false,
             number: message,
             from: by,
             kind: crate::MessageKind::SettingsDecision { proposal: number, outcome },

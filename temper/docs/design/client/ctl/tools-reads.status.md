@@ -4,6 +4,8 @@
 
 
 
+
+
 - **Not yet:** 1: `settings show project-landing` and `project-gates` print a file waiting for the next start, or removed with its settings taking over then, and not one this start's limits refused.
 
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the

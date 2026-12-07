@@ -338,6 +338,7 @@ fn a_reply_lines_update_goes_with_it() {
             tasks::Line::Notified {
                 recipient: tasks::Party::Person(2),
                 word: tasks::Word {
+                    forced: false,
                     number: 42,
                     from: tasks::Party::Task(9),
                     kind: tasks::MessageKind::Words,

@@ -36,6 +36,7 @@ pub enum Command {
     Contents(contents::Step),
     TreeMerge(tree_merge::Step),
     Reds(crate::reds::CheckCommand),
+    History(crate::history::Step),
     /// A place in Pack (protocol/git-operations.md, 1.14); None is the repository.
     CountObjects {
         store: Option<Token>,
@@ -193,6 +194,7 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
         | git::Op::DiffPaths { at, .. }
         | git::Op::Tracked { at, .. }
         | git::Op::Message { at, .. }
+        | git::Op::CommitMessages { at, .. }
         | git::Op::Brings { at, .. }
         | git::Op::IsAncestor { at, .. }
         | git::Op::Contents { at, .. }
@@ -238,6 +240,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
             | git::Op::FinishHook { .. }
             | git::Op::Merge { .. }
             | git::Op::Message { .. }
+            | git::Op::CommitMessages { .. }
             | git::Op::ProjectHead { .. }
             | git::Op::WriteFiles { .. }
             | git::Op::Commit { .. }
@@ -279,6 +282,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::WriteTree
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::BringsList { .. }
         | Command::Project(_)
         | Command::Overlay(_)
@@ -403,9 +407,11 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::CommitTree { .. } => b"commit-tree",
         Command::Project(step) => step.word(),
         Command::Overlay(step) => step.word(),
-        Command::MergeBases { .. } | Command::IsAncestor { .. } => b"merge-base",
-        Command::BringsList { .. } => b"rev-list",
-        Command::ReadMessage { .. } => b"cat-file",
+        Command::MergeBases { .. }
+        | Command::IsAncestor { .. }
+        | Command::History(crate::history::Step::Base { .. }) => b"merge-base",
+        Command::BringsList { .. } | Command::History(crate::history::Step::Range { .. }) => b"rev-list",
+        Command::ReadMessage { .. } | Command::History(crate::history::Step::Batch { .. }) => b"cat-file",
     }
 }
 
@@ -457,6 +463,7 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
         | git::Op::DiffPaths { at, .. }
         | git::Op::Tracked { at, .. }
         | git::Op::Message { at, .. }
+        | git::Op::CommitMessages { at, .. }
         | git::Op::Brings { at, .. }
         | git::Op::IsAncestor { at, .. }
         | git::Op::Contents { at, .. }
@@ -540,6 +547,7 @@ fn arguments_with_blobs(
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::IsAncestor { .. }
         | Command::Push { .. }
         | Command::TreeMerge(_)
@@ -780,6 +788,23 @@ fn arguments_with_blobs(
             words(&mut out, &[b"merge-base", b"--is-ancestor", &hex(*expected), &hex(*commit)]);
         }
         Command::ReadMessage { commit } => words(&mut out, &[b"cat-file", b"commit", &hex(*commit)]),
+        Command::History(crate::history::Step::Base { pin, commit }) => {
+            words(&mut out, &[b"merge-base", &hex(*pin), &hex(*commit)]);
+        }
+        Command::History(crate::history::Step::Range { base, commit }) => {
+            let count = Decimal::of(u64::from(git::MESSAGE_RANGE_COMMITS).saturating_add(1));
+            words(
+                &mut out,
+                &[
+                    b"rev-list",
+                    &joined(&[b"--max-count=", count.as_bytes()]),
+                    &hex(*commit),
+                    &joined(&[b"^", &hex(*base)]),
+                    b"--",
+                ],
+            );
+        }
+        Command::History(crate::history::Step::Batch { .. }) => words(&mut out, &[b"cat-file", crate::history::BATCH]),
         Command::Push { remote, commit, branch, expected } => {
             words(&mut out, &[b"push", b"--porcelain"]);
             if let Some(expected) = expected {

@@ -39,6 +39,7 @@ pub(super) fn preparation_detail(
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::CommitMessages { .. }
         | Done::Replayed { .. }
         | Done::FinishHook { .. }
         | Done::Brings { .. }

@@ -81,14 +81,15 @@ fn a_change_waits_on_another_goal() {
 
     let mut change = engine::ChangeCall::words(b"Wait for the prerequisite goal".as_slice().into(), None);
     change.after = Box::new([engine::ChangeAfter::Task(upstream.task)]);
-    change.questions = Some(engine::ChangeQuestions::None);
     change.recipe = Some(b"change".as_slice().into());
     let answers = world.answers.len();
     questions::call(
         &mut world,
         &parent,
         94,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call: change, advisor: None, agree: None }]),
+        },
     );
     let Some(engine::CallAnswer::Delegated(made)) = world.answers.get(answers) else {
         panic!(

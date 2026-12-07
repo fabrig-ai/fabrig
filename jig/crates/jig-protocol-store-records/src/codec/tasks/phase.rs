@@ -101,6 +101,7 @@ pub(super) fn member(source: &domain::New, context: &mut Context<'_>) -> Result<
         dependencies,
         holdings,
         wake: policy,
+        wake_mark,
         recurring: _,
         tracked,
     } = source;
@@ -118,6 +119,7 @@ pub(super) fn member(source: &domain::New, context: &mut Context<'_>) -> Result<
         }
     }
     Ok(wire::Member {
+        wake_mark: *wake_mark,
         charter: match &charter {
             Some(reference) => Some(mapped::charter_ref_to_record(reference)),
             None => None,
@@ -172,6 +174,7 @@ pub(super) fn read_member(source: wire::Member, context: &mut Context<'_>) -> Re
         dependencies,
         holdings,
         wake: policy,
+        wake_mark,
         tracked,
     } = source;
     let mut resources = List::with_capacity(holdings.len());
@@ -183,6 +186,7 @@ pub(super) fn read_member(source: wire::Member, context: &mut Context<'_>) -> Re
         decoded_symbols.push(mapped::recipe_symbol_to_domain(symbol)).expect("one symbol per stored symbol");
     }
     Ok(domain::New {
+        wake_mark,
         charter: match charter {
             Some(reference) => Some(mapped::charter_ref_to_domain(reference)),
             None => None,

@@ -111,7 +111,10 @@ pub(crate) fn speed_offer(name: &[u8]) -> c::SettingSpeed {
 }
 
 pub(crate) fn choice_root(me: c::Me) -> Harness {
-    let mut root = started(List::with_capacity(EMPTY));
+    choice_root_with_style(me, root::CallStyle::Shell)
+}
+pub(crate) fn choice_root_with_style(me: c::Me, style: root::CallStyle) -> Harness {
+    let mut root = started_with_call_style(List::with_capacity(EMPTY), SEED, false, limits_root(), style);
     root.deliver(c::Delivery::Me(Box::new(me)));
     root
 }

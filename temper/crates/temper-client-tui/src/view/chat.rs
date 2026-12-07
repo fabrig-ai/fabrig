@@ -260,6 +260,7 @@ pub(crate) enum Entry {
 pub(crate) enum Piece {
     Text(Box<[u8]>),
     View(Printed),
+    Chat(Box<[u8]>),
 }
 pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat {
     let mut part = Chat {
@@ -547,6 +548,7 @@ fn entry(
                 match piece {
                     Piece::Text(bytes) => skein_ui::markdown::read(bytes, 2, b),
                     Piece::View(view) => printed::draw(b, view, words),
+                    Piece::Chat(prompt) => temper_client_view_parts::views::quote(b, prompt),
                 }
             }
             b.close();

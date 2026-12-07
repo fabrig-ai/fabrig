@@ -1,6 +1,6 @@
 //! Findings (temper/docs/design/protocol/store.md, 2).
 use super::{FITS, w};
-use crate::Undecodable;
+use crate::{Undecodable, generated::store as maps};
 use alloc::boxed::Box;
 use skein_lib::Wall;
 use temper_engine_domain_forge_vocabulary as d;
@@ -87,6 +87,31 @@ pub(super) fn encode(row: &d::Finding) -> w::Finding {
         },
         seen: row.seen,
         filed_tests: row.filed_tests,
+        proof: match &row.proof {
+            Some(proof) => Some(maps::finding_proof_choice_to_record(proof)),
+            None => None,
+        },
+        claims: if row.claims == 0 { None } else { Some(row.claims) },
+        claim: match &row.claim {
+            Some(claim) => Some(maps::finding_claim_to_record(claim).expect(FITS)),
+            None => None,
+        },
+        rate: match &row.rate {
+            Some(rate) => Some(maps::flake_rate_to_record(rate)),
+            None => None,
+        },
+        trials: match &row.trials {
+            Some(trials) => Some(maps::flake_trials_to_record(trials)),
+            None => None,
+        },
+        ask: match &row.ask {
+            Some(ask) => Some(maps::finding_ask_to_record(ask)),
+            None => None,
+        },
+        proved: match &row.proved {
+            Some(proved) => Some(maps::finding_proved_to_record(proved)),
+            None => None,
+        },
         blame: match &row.blame {
             Some(blame) => Some(encode_blame(blame)),
             None => None,
@@ -107,6 +132,7 @@ pub(super) fn encode(row: &d::Finding) -> w::Finding {
     }
 }
 pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
+    validate(&row)?;
     let w::Finding {
         project,
         number,
@@ -125,48 +151,19 @@ pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
         signature,
         seen,
         filed_tests,
+        proof,
+        claims,
+        claim,
+        rate,
+        trials,
+        ask,
+        proved,
         blame,
         cleared,
         repair,
         escalation,
         holding,
     } = row;
-    if number == 0 || !d::settings::words_fit(&title, 200) || !d::findings::body_fits(&body) {
-        return Err(Undecodable::Malformed);
-    }
-    if let Some(task) = escalation
-        && (task == 0 || state != w::FindingState::New || cleared.is_some())
-    {
-        return Err(Undecodable::Malformed);
-    }
-    if let Some(words) = &why
-        && !d::settings::words_fit(words, 200)
-    {
-        return Err(Undecodable::Malformed);
-    }
-    if let Some(words) = &reason
-        && !d::findings::reason_fits(words)
-    {
-        return Err(Undecodable::Malformed);
-    }
-    if why.is_some() != hander.is_some() {
-        // Goal judging returns a landed red with a why but no hander. A
-        // retry keeps that why while routing the finding to the new goal.
-        let returned = match kind {
-            w::FindingKind::Red => why.is_some() && blame.is_some() && repair.is_some(),
-            w::FindingKind::Qa | w::FindingKind::Flake | w::FindingKind::Review | w::FindingKind::Feedback => false,
-        };
-        if !returned {
-            return Err(Undecodable::Malformed);
-        }
-    }
-    let signature = match signature {
-        Some(signature) => Some(decode_signature(signature)?),
-        None => None,
-    };
-    if seen == Some(0) {
-        return Err(Undecodable::Malformed);
-    }
     Ok(d::Finding {
         project,
         number,
@@ -185,9 +182,37 @@ pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
         },
         goal,
         reason,
-        signature,
+        signature: match signature {
+            Some(signature) => Some(decode_signature(signature)?),
+            None => None,
+        },
         seen,
         filed_tests,
+        proof: match proof {
+            Some(proof) => Some(maps::finding_proof_choice_to_domain(proof)),
+            None => None,
+        },
+        claims: claims.unwrap_or(0),
+        claim: match claim {
+            Some(claim) => Some(maps::finding_claim_to_domain(claim)),
+            None => None,
+        },
+        rate: match rate {
+            Some(rate) => Some(maps::flake_rate_to_domain(rate)),
+            None => None,
+        },
+        trials: match trials {
+            Some(trials) => Some(maps::flake_trials_to_domain(trials)),
+            None => None,
+        },
+        ask: match ask {
+            Some(ask) => Some(maps::finding_ask_to_domain(ask)),
+            None => None,
+        },
+        proved: match proved {
+            Some(proved) => Some(maps::finding_proved_to_domain(proved)),
+            None => None,
+        },
         blame: match blame {
             Some(blame) => Some(decode_blame(blame)),
             None => None,
@@ -206,6 +231,49 @@ pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
             None => None,
         },
     })
+}
+
+fn validate(row: &w::Finding) -> Result<(), Undecodable> {
+    if row.number == 0
+        || row.seen == Some(0)
+        || !d::settings::words_fit(&row.title, 200)
+        || !d::findings::body_fits(&row.body)
+    {
+        return Err(Undecodable::Malformed);
+    }
+    if let Some(task) = row.escalation
+        && (task == 0 || row.state != w::FindingState::New || row.cleared.is_some())
+    {
+        return Err(Undecodable::Malformed);
+    }
+    if let Some(words) = &row.why
+        && !d::settings::words_fit(words, 200)
+    {
+        return Err(Undecodable::Malformed);
+    }
+    if let Some(words) = &row.reason
+        && !d::findings::reason_fits(words)
+    {
+        return Err(Undecodable::Malformed);
+    }
+    if row.why.is_some() == row.hander.is_some() {
+        return Ok(());
+    }
+    if row.why.is_none() {
+        return Err(Undecodable::Malformed);
+    }
+    // A failed proof, rejection or revert returns a claim with a why but no hander.
+    // The claim count remains even after the claim leaves (temper/docs/design/domain/finding-proofs.md, 7).
+    if row.claims.unwrap_or(0) != 0 {
+        return Ok(());
+    }
+    // A goal's end returns a finding with a why and no hander
+    // (temper/docs/design/domain/finding-acceptance.md, 7). Red judging keeps a repair.
+    let returned = match row.kind {
+        w::FindingKind::Red => row.blame.is_some() && row.repair.is_some(),
+        w::FindingKind::Qa | w::FindingKind::Flake | w::FindingKind::Review | w::FindingKind::Feedback => true,
+    };
+    if returned { Ok(()) } else { Err(Undecodable::Malformed) }
 }
 
 fn decode_holding(record: w::FindingHolding) -> Result<d::FindingHolding, Undecodable> {
@@ -324,11 +392,15 @@ pub fn finding_result_to_record(
         Ok(d::FindingDone::Handed(holder)) => {
             w::FindingResult::Handed(w::FindingHeld { holder: encode_holder(*holder) })
         }
+        Ok(d::FindingDone::Returned(holder)) => {
+            w::FindingResult::Returned(w::FindingHeld { holder: encode_holder(*holder) })
+        }
         Ok(d::FindingDone::Routed(number)) => w::FindingResult::Routed(w::Number { number: *number }),
         Ok(d::FindingDone::Backlog) => w::FindingResult::Backlog,
         Ok(d::FindingDone::Dropped) => w::FindingResult::Dropped,
         Ok(d::FindingDone::Repaired(number)) => w::FindingResult::Repaired(w::Number { number: *number }),
         Ok(d::FindingDone::Blamed) => w::FindingResult::Blamed,
+        Ok(d::FindingDone::ProofChanged) => w::FindingResult::ProofChanged,
         Ok(d::FindingDone::Escalated(number)) => w::FindingResult::Escalated(w::Number { number: *number }),
         Ok(d::FindingDone::Deferred { until, words }) => w::FindingResult::Deferred(w::FindingDeferred {
             until: crate::generated::store::finding_defer_until_to_record(until),
@@ -345,11 +417,13 @@ pub fn finding_result_to_domain(
     Ok::<_, w::Problem>(match value {
         w::FindingResult::Filed(value) => Ok(d::FindingDone::Filed(decode_holder(value.holder))),
         w::FindingResult::Handed(value) => Ok(d::FindingDone::Handed(decode_holder(value.holder))),
+        w::FindingResult::Returned(value) => Ok(d::FindingDone::Returned(decode_holder(value.holder))),
         w::FindingResult::Routed(value) => Ok(d::FindingDone::Routed(value.number)),
         w::FindingResult::Backlog => Ok(d::FindingDone::Backlog),
         w::FindingResult::Dropped => Ok(d::FindingDone::Dropped),
         w::FindingResult::Repaired(value) => Ok(d::FindingDone::Repaired(value.number)),
         w::FindingResult::Blamed => Ok(d::FindingDone::Blamed),
+        w::FindingResult::ProofChanged => Ok(d::FindingDone::ProofChanged),
         w::FindingResult::Escalated(value) => Ok(d::FindingDone::Escalated(value.number)),
         w::FindingResult::Deferred(value) => Ok(d::FindingDone::Deferred {
             until: crate::generated::store::finding_defer_until_to_domain(value.until),

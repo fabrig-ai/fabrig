@@ -275,7 +275,7 @@ pub struct Backend {
     turns: turns::Turns,
     stderr: Tail,
     stderr_wrapped: bool,
-    /// What the MCP server has said and `server_events` has not read: at most `SERVER_UPS`, one event's worth.
+    /// What the MCP server has said and `server_events` has not read: at most one event's worth, including every member of an MCP batch.
     server_up: Queue<mcp::Up>,
 }
 
@@ -333,7 +333,8 @@ impl Backend {
     pub fn new(first: Token, settings: Settings, entropy: &Secret) -> Self {
         let failure_bytes = settings.receiving.max_failure_bytes;
         let line = List::with_capacity(settings.line_bytes);
-        let calls = List::with_capacity(u32::from(settings.mcp.calls));
+        let call_slots = u32::from(settings.mcp.calls);
+        let calls = List::with_capacity(call_slots);
         let turns = turns::Turns::new(&settings.receiving, settings.translation.client.answer);
         let ledger = List::with_capacity(settings.ledger_slots().expect("call ledger"));
         let delta_carry = redaction::carries(&settings);
@@ -374,7 +375,7 @@ impl Backend {
             turns,
             stderr: Tail::with_capacity(failure_bytes),
             stderr_wrapped: false,
-            server_up: Queue::with_capacity(SERVER_UPS),
+            server_up: Queue::with_capacity(SERVER_UPS.max(call_slots)),
         }
     }
 

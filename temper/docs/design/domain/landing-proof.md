@@ -154,6 +154,14 @@ This document holds landing keys, receipts and proof, split from [`landing.md`](
 - **One proof or probe at a time per train,** since a train has one landing;
   trains prove side by side, and a key in flight is dispatched once for
   all of them.
+- **A claimed finding's evidence:** a test gate's run at a candidate
+  whose base holds a claimed finding's integration, that gate among the
+  claim's sources, has its report read passed or failed, as the gate's
+  report is read (`landing-search-by-test.md`, 2) and with its errored
+  cases, and its enumeration judged for those findings
+  (`finding-proofs.md`, 8). Reading it holds no proof up: the round's
+  proof is its receipts', as above. A receipt judged with no run lists
+  nothing.
 
 ### 2.3 A real failure
 

@@ -83,9 +83,15 @@ fn sections_split_at_each_heading() {
 }
 #[test]
 fn a_fence_hides_a_heading() {
-    let sections = collected(b"# Title\n```md\n## Hidden\n```\n## Visible\n");
-    assert_eq!(sections.len(), 2);
-    assert_eq!((sections.get(1).unwrap().line, sections.get(1).unwrap().heading), (5, b"Visible".as_slice()));
+    for (body, visible) in [
+        (b"# Title\n```md\n## Hidden\n```\n## Visible\n".as_slice(), 5),
+        (b"# Title\n~~~chat\n## Hidden\n~~~\n## Visible\n", 5),
+        (b"# Title\n````chat\n```toml\n```\n## Hidden\n````\n## Visible\n", 7),
+    ] {
+        let sections = collected(body);
+        assert_eq!(sections.len(), 2);
+        assert_eq!((sections.get(1).unwrap().line, sections.get(1).unwrap().heading), (visible, b"Visible".as_slice()));
+    }
 }
 #[test]
 fn section_holding_finds_a_line() {

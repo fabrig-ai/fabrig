@@ -241,7 +241,8 @@ fn every_open_row_joins_the_read_cards_in_asked_order() {
                 assert!(!need.ready(&root));
                 row.card_key()
             }
-            Need::Existing(needs::Need::Approval(_) | needs::Need::Follow { .. }) | Need::Finding(_) => {
+            Need::Existing(needs::Need::Approval(_) | needs::Need::Follow { .. } | needs::Need::Stock(_))
+            | Need::Finding(_) => {
                 panic!("inbox needs only")
             }
         };

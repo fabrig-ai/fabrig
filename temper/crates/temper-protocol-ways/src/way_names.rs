@@ -423,12 +423,6 @@ const CHANGE: &[Row] = &[
     GATES,
     LANDING_KEY,
     row(
-        b"questions",
-        b"`up` or `none`",
-        b"The project default",
-        b"Pass the producer's questions up or keep them from travelling. The change tool can set this too.",
-    ),
-    row(
         b"priority",
         b"Integer from 0 to 4,294,967,295",
         b"The goal's priority",
@@ -666,12 +660,6 @@ const DEFAULTS: &[Row] = &[
     ),
     Row { absent: b"The project's classes settings, or the stock classes table", ..REACHES_KEY },
     row(
-        b"questions",
-        b"`up` or `none`",
-        b"The project's change settings, with `up` in the stock",
-        b"Set how producers' questions travel by default.",
-    ),
-    row(
         b"sets",
         b"Up to 6 named path sets",
         b"No default path sets",
@@ -794,7 +782,6 @@ const GRANT_VALUE: &[Row] = &[
     grant(GrantValue::Approvals, b"Grant control of the required approvals."),
     grant(GrantValue::Llm, b"Grant the choice of model, effort and speed."),
     grant(GrantValue::Producer, b"Grant the choice of change producer."),
-    grant(GrantValue::Questions, b"Grant the choice of how a producer's questions travel."),
     grant(GrantValue::Priority, b"Grant the choice of a task's priority."),
     grant(GrantValue::Deadline, b"Grant the choice of a task's deadline."),
 ];
@@ -813,6 +800,7 @@ pub fn way_file_reference(out: &mut Writer) -> Result<(), Overflow> {
     out.put(b"A start can set its own CI, up-to-date and approval requirements for landings into `base`. Covering rules still add their requirements and gates.\n")?;
     out.put(b"A goal's Always ask can replace `reaches`. Fixed waits and path-set classes still apply.\n")?;
     out.put(b"Floor reviews use the project's reviewer.\n")?;
+    out.put(b"A change made by a task relays its producer's questions to that task. Way files and project defaults do not set the route.\n")?;
     out.put(b"A start or the change tool can set models. The catalogue, settings charter and authority limit the choice at creation.\n")?;
     out.put(b"The file reader accepts model choices by their form. When work starts, choices the deployment cannot use fall back to the charter's.\n")?;
     for place in Place::ALL {

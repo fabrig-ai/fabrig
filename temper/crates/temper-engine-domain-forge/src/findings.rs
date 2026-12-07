@@ -7,11 +7,34 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Queue, Wall};
 pub use temper_engine_domain_forge_vocabulary::findings::*;
+pub(crate) mod acceptance;
+pub use acceptance::GoalAcceptance;
 pub(crate) mod backstop;
+pub(crate) mod claims;
 mod escalating;
 pub(crate) mod judging;
+mod person;
+pub use person::ask_owners;
+mod proof;
 mod repairing;
+pub(crate) mod run_proofs;
+mod trials;
+pub use proof::{check_triage_proof, check_unclaimed, proof_why_fits};
+pub use trials::live_trials;
 static NO_FINDINGS: Map<(u32, u32), Finding> = Map::with_capacity(0);
+
+fn return_refusal(row: &Finding, clause: &[u8], argument: &[u8], end: &[u8]) -> FindingRefusal {
+    FindingRefusal::Words(crate::tiers::joined(&[
+        b"finding ",
+        skein_lib::Decimal::of(u64::from(row.project)).as_bytes(),
+        b"/",
+        skein_lib::Decimal::of(u64::from(row.number)).as_bytes(),
+        clause,
+        argument,
+        end,
+    ]))
+}
+
 impl Domain {
     pub(crate) fn finding_rows(&self) -> &Map<(u32, u32), Finding> {
         match &self.findings {
@@ -45,7 +68,11 @@ impl Domain {
     /// The areas used by every finding decision and read (domain/areas.md, 2).
     #[must_use]
     pub fn project_areas(&self, project: u32) -> AreasInForce {
-        self.areas_at(project, self.temper_revision(project))
+        let revision = match self.temper_in_force(project) {
+            crate::InForce::Revision(row) => Some(row),
+            crate::InForce::Unread | crate::InForce::Stock(_) => None,
+        };
+        self.areas_at(project, revision)
     }
 
     pub(crate) fn areas_at(&self, project: u32, revision: Option<&crate::DotTemperRevision>) -> AreasInForce {
@@ -227,6 +254,7 @@ impl Domain {
         if let Some(area) = &call.area {
             self.finding_area(call.project, area)?;
         }
+        let proof = proof::filing(call.kind, call.proof, call.proof_why)?;
         let mut highest = 0_u32;
         let mut count = 0_u32;
         let mut new = 0_u32;
@@ -276,6 +304,17 @@ impl Domain {
                 reason: None,
                 signature: None,
                 filed_tests: None,
+                proof: Some(proof),
+                claims: 0,
+                claim: None,
+                rate: if call.kind == FindingKind::Flake {
+                    Some(FlakeRate { failed: 1, opportunities: 1, frozen: false })
+                } else {
+                    None
+                },
+                trials: None,
+                ask: None,
+                proved: None,
                 seen: None,
                 blame: None,
                 repair: None,
@@ -321,6 +360,8 @@ impl Domain {
                 area: None,
                 title: filing.title.clone(),
                 body: filing.body.clone(),
+                proof: None,
+                proof_why: None,
             },
         )?;
         if filing.kind == FindingKind::Red && !filing.signature.many {
@@ -355,6 +396,11 @@ impl Domain {
             {
                 let mut row = row.clone();
                 row.seen = Some(row.seen.unwrap_or(0).saturating_add(1));
+                if crate::domain::reds::check_flake_key(&row).is_some()
+                    && let Some(rate) = &mut row.rate
+                {
+                    let _counted = rate.count_opportunity(true);
+                }
                 return Ok(CheckFlake::Counted(FindingWrite { row, erase: None }));
             }
         }
@@ -362,7 +408,16 @@ impl Domain {
             limits,
             at,
             filer,
-            FileFinding { project, kind: FindingKind::Flake, severity: Severity::Low, area: None, title, body },
+            FileFinding {
+                project,
+                kind: FindingKind::Flake,
+                severity: Severity::Low,
+                area: None,
+                title,
+                body,
+                proof: None,
+                proof_why: None,
+            },
         )?;
         write.row.signature = Some(signature);
         write.row.seen = Some(1);
@@ -370,6 +425,7 @@ impl Domain {
     }
     pub fn prepare_hand_finding(&self, filer: Filer, call: HandFinding) -> Result<FindingWrite, FindingRefusal> {
         let row = self.finding(call.project, call.number).ok_or(FindingRefusal::NoFinding)?;
+        check_unclaimed(row)?;
         if row.state.ended() {
             return Err(FindingRefusal::Ended);
         }
@@ -385,16 +441,52 @@ impl Domain {
         row.state = FindingState::New;
         Ok(FindingWrite { row, erase: None })
     }
+    /// Only the routed task can return a finding (temper/docs/design/domain/finding-acceptance.md, 4).
+    pub fn prepare_return_finding(&self, task: u64, call: ReturnFinding) -> Result<FindingWrite, FindingRefusal> {
+        let row = self.finding(call.project, call.number).ok_or(FindingRefusal::NoFinding)?;
+        if row.state != FindingState::Routed {
+            return Err(return_refusal(row, b" is not routed to you: it is ", row.state.word(), b""));
+        }
+        let goal = row.goal.ok_or(FindingRefusal::NoGoal)?;
+        if goal != task {
+            return Err(return_refusal(
+                row,
+                b" is routed to task ",
+                skein_lib::Decimal::of(goal).as_bytes(),
+                b", not to you",
+            ));
+        }
+        if !crate::settings::words_fit(&call.why, 200) {
+            return Err(FindingRefusal::Words(b"why".as_slice().into()));
+        }
+        let mut row = row.clone();
+        row.state = FindingState::New;
+        row.goal = None;
+        row.why = Some(call.why);
+        row.hander = Some(Filer::Task(task));
+        row.escalation = None;
+        if let Some(repair) = &mut row.repair
+            && repair.goal == task
+        {
+            // Release this repair's cap without replacing its last judgement.
+            repair.until = None;
+            repair.judging = None;
+        }
+        Ok(FindingWrite { row, erase: None })
+    }
+
     /// Single-finding acts; a repair's batch is admitted by `prepare_repair_findings` and made by the root.
     pub fn prepare_triage_finding(&self, by: Filer, call: TriageFinding) -> Result<FindingWrite, FindingRefusal> {
         let mut row = self.finding(call.project, call.number).ok_or(FindingRefusal::NoFinding)?.clone();
+        check_triage_proof(&row, &call.act)?;
         match &call.act {
             Triage::Route(_) | Triage::Backlog | Triage::Drop(_) => {
-                if row.state.ended() {
+                // A route settles the holding, but its owner may still change the triage.
+                if row.state == FindingState::Dropped {
                     return Err(FindingRefusal::Ended);
                 }
             }
-            Triage::Repair(_) | Triage::Blame(_) | Triage::Escalate(_) => {}
+            Triage::Repair(_) | Triage::Blame(_) | Triage::Escalate(_) | Triage::Proof(_) => {}
         }
         let mut escalation = None;
         match call.act {
@@ -408,9 +500,14 @@ impl Domain {
                     return Err(FindingRefusal::Words(b"reason".as_slice().into()));
                 }
                 row.state = FindingState::Dropped;
+                row.ask = None;
                 row.reason = Some(reason);
             }
             Triage::Repair(_) | Triage::Escalate(_) => return Err(FindingRefusal::NoGoal),
+            Triage::Proof(act) => {
+                proof::change(&mut row, act)?;
+                return Ok(FindingWrite { row, erase: None });
+            }
             Triage::Blame(act) => {
                 let moved = self.moved_blame(&row, by, act)?;
                 escalation = self.reconfirmed_escalation(&row, by, &moved);
@@ -533,7 +630,11 @@ impl Domain {
 
     pub fn commit_finding(&mut self, limits: &Limits, write: FindingWrite, out: &mut Queue<Request>) {
         let FindingWrite { mut row, erase } = write;
-        if row.cleared.is_some() {
+        acceptance::finding_write(self, row.project, row.number, Some(&row), out);
+        if let Some(number) = erase {
+            acceptance::finding_write(self, row.project, number, None, out);
+        }
+        if row.state == FindingState::Claimed || row.cleared.is_some() {
             retire_holding(&mut row, out);
         }
         if row.state != FindingState::New || row.cleared.is_some() {

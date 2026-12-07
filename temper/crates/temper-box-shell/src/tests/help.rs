@@ -613,7 +613,10 @@ fn box_help_creates_the_first_project_before_using_its_number() {
         }
         let words = command_words(command).expect("setup command words");
         let arguments = words[2..].iter().map(String::as_bytes).collect::<Vec<_>>();
-        assert!(matches!(crate::ctl::parse(&arguments), Ok((_, Parsed::Call { .. }))), "{command}");
+        assert!(
+            matches!(crate::ctl::parse(&arguments), Ok(crate::ctl::Command::Tool { parsed: Parsed::Call { .. }, .. })),
+            "{command}"
+        );
     }
     let setup = setup.split_whitespace().collect::<Vec<_>>().join(" ");
     for guidance in [
@@ -661,21 +664,29 @@ fn deployment_page_command(table: &skein_shell::Table, arguments: &[Box<[u8]>]) 
 }
 
 fn page_command(line: &str) -> Result<Option<&'static str>, String> {
+    let command = line
+        .strip_prefix("claude mcp add --transport stdio --scope user temper -- ")
+        .or_else(|| line.strip_prefix("codex mcp add temper -- "))
+        .unwrap_or(line);
     if !matches!(
-        line.split_ascii_whitespace().next(),
+        command.split_ascii_whitespace().next(),
         Some("temper" | "temper-box" | "temper-engine" | "temper-worker")
     ) {
         return Ok(None);
     }
     let parse = || {
-        let words = command_words(line).map_err(String::from)?;
+        let words = command_words(command).map_err(String::from)?;
         let words = words.iter().map(String::as_str).collect::<Vec<_>>();
         let environment = [(Box::from(b"HOME".as_slice()), Box::from(b"/home/test".as_slice()))];
         match words.as_slice() {
             ["temper", "ctl", arguments @ ..] => {
                 let arguments = arguments.iter().map(|word| word.as_bytes()).collect::<Vec<_>>();
                 match crate::ctl::parse(&arguments) {
-                    Ok((_, Parsed::Call { .. } | Parsed::File { .. })) => Ok(Some("ctl")),
+                    Ok(
+                        crate::ctl::Command::Tool { .. }
+                        | crate::ctl::Command::Skill(_)
+                        | crate::ctl::Command::Mcp { .. },
+                    ) => Ok(Some("ctl")),
                     Err(why) => Err(why),
                 }
             }
@@ -728,9 +739,25 @@ fn every_command_line_in_the_pages_parses() {
 }
 
 #[test]
+fn the_skill_checks_fenced_commands_including_its_head() {
+    let rendered = temper_docs::skill::text("9.9.9", "abc123");
+    let text = std::str::from_utf8(&rendered).expect("skill is UTF-8");
+    let page = temper_docs::find(b"ctl").expect("compiled ctl page");
+    let head_lines = text.strip_suffix(page.text).expect("the skill ends with ctl").lines().count();
+    let mut checked_head = false;
+    for (at, line) in fenced_lines(text) {
+        let kind = page_command(line).unwrap_or_else(|why| panic!("skill:{at}: {why}"));
+        checked_head |= at <= head_lines && kind == Some("ctl");
+    }
+    assert!(checked_head, "no fenced ctl command in the skill's head was checked");
+}
+
+#[test]
 fn page_commands_use_each_binarys_table_and_take_its_arguments() {
     for (line, expected) in [
         ("temper ctl DIR me", Some("ctl")),
+        ("claude mcp add --transport stdio --scope user temper -- temper ctl DIRECTORY mcp", Some("ctl")),
+        ("codex mcp add temper -- temper ctl DIRECTORY mcp --wait-most 240", Some("ctl")),
         ("temper-box serve --config CONFIG", Some("box")),
         ("temper box --config CONFIG", Some("front")),
         ("temper-engine forge fetch --config CONFIG --data DATA --cache CACHE 1", Some("engine")),
@@ -742,6 +769,7 @@ fn page_commands_use_each_binarys_table_and_take_its_arguments() {
         assert_eq!(page_command(line), Ok(expected), "{line}");
     }
     for line in [
+        "codex mcp add temper -- temper ctl DIRECTORY mcp --wait-most 0",
         "temper-worker forge fetch --config CONFIG --data DATA --cache CACHE 1",
         "temper-engine program-login --config CONFIG claude",
         "temper-engine forge fetch --config CONFIG",
@@ -1110,7 +1138,9 @@ fn tier_help_explains_report_formats_and_preserving_configuration() {
         "restart",
         "`tier_retries` and `verification_bound_ms` beside the project's `by`",
         "set `timeout_seconds` in the repository's `.temper/hooks/config.toml` under `[deliver]` and `[finish]`",
-        "The project's `hook_timeout_max_seconds` caps hooks",
+        "The deployment's `forge.hook_timeout_max_ms` caps hooks",
+        "`forge.live_copies_per_person`, the deployment's cap",
+        "Neither goes in `project-landing`",
         "`\"wait\": \"landed\"`",
         "a change ends at its landing and its tiers judge it later",
         "`change show TASK --until landed` for such a change",

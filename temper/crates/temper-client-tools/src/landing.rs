@@ -1,6 +1,5 @@
 //! Landing views (domain/landing.md, 14; client/ctl/tools.md, 1).
 pub mod history;
-mod refused;
 pub(crate) mod waits;
 use crate::{
     jig::{
@@ -11,7 +10,7 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, positional, switch,
+            Reach, Tool, flag, positional, switch,
         },
     },
     root::Limits,
@@ -23,7 +22,7 @@ use skein_lib::{Env, Queue};
 use temper_client_domain_forge::{forge, owner::Owner, readout::hex};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_client_tools_history::details::{self, optional_hex};
+use temper_client_tools_history::details::{self, optional_hex, refused};
 
 pub const READ: Tool = Tool {
     name: b"landing show",
@@ -35,6 +34,7 @@ pub const READ: Tool = Tool {
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Optional, b"Its project; the task's when absent"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 6,
     notes: b"A landing lands its changes by turn: each gate is proved by a receipt\nof its key, then main is fast-forwarded to each candidate. A task with\nno landing fails, `no landing for task TASK` (exit 2).\nA live landing names what its step waits for; ended landings show no wait.\nQueue changes have no landing task; read them with `change show TASK`.\n",
 };
@@ -49,6 +49,7 @@ pub const LIST: Tool = Tool {
         switch(b"ended", b"Also the landings that ended"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 6,
     notes: b"Without --ended, the live landings alone. `landing show TASK` reads one.\nAges use the engine's document time; an older row says last event unknown.\nThese are turn landings. Queue merges create no landing task and do not\nappear here, including with --ended. Read a queue change with `change show TASK`.\n",
 };
@@ -216,8 +217,15 @@ fn gone(watch: &Watching, limits: &Limits) -> jig::Printed {
         ),
     }
 }
-pub(crate) fn told(state: &mut Landings, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
-    history::told(&mut state.history, client, env, told, out);
+pub(crate) fn told(
+    state: &mut Landings,
+    client: &Client,
+    env: &Env<Limits>,
+    told: &Told,
+    out: &mut Queue<Out>,
+    parts: &dyn render::Parts,
+) {
+    history::told(&mut state.history, client, env, told, out, parts);
     let handle = match told {
         Told::Changed { handle } | Told::Ended { handle, .. } | Told::Page { handle, .. } => *handle,
         Told::Link { .. }
@@ -232,7 +240,7 @@ pub(crate) fn told(state: &mut Landings, client: &Client, env: &Env<Limits>, tol
     let printed = match told {
         Told::Page { page, .. } if watch.read == Some(handle) => {
             watch.read = None;
-            let Some(printed) = read_project(watch, client, env, page, out) else { return };
+            let Some(printed) = read_project(watch, client, env, page, out, parts) else { return };
             printed
         }
         Told::Changed { .. } if watch.panel == Some(handle) => {
@@ -268,6 +276,7 @@ fn read_project(
     env: &Env<Limits>,
     page: &Readout,
     out: &mut Queue<Out>,
+    parts: &dyn render::Parts,
 ) -> Option<jig::Printed> {
     let task = match page {
         Readout::Jig(c::ReadResult::Value(value)) => render::read_task(value),
@@ -292,7 +301,7 @@ fn read_project(
             Handle { asker: crate::root::RUNNER.asker(), number: 0 },
             watch.called.json,
             &env.limits.tools,
-            &crate::root::Parts,
+            parts,
         ),
     })
 }

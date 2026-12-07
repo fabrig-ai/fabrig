@@ -41,14 +41,10 @@ Always waits for you
 - anything an agent can’t place
 Whatever your dial.
 Written in .temper/ways.toml; a change there changes it.
-Questions a goal can answer from its plan
-Questions a goal can answer from its plan:
-  [16] ( ) Asked of me too
-  [17] (*) Not asked: each agent decides alone
-[18] Limits
-[19] Delete project
+[16] Limits
+[17] Delete project
 Delete demo?
   ## Delete demo?
   demo leaves every list, and its chats, goals and notes are deleted. Its repositories stay on their forges. This can’t be undone.
-  [20] Keep it
-  [21] Delete project
+  [18] Keep it
+  [19] Delete project

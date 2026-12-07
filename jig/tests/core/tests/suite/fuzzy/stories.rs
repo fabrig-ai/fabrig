@@ -65,6 +65,7 @@ fn random_pool_sizes_shrink_and_grow_while_finishes_wait_for_their_commits() {
                 ReplyTo::new(Token::new(9000 + u64::from(completion))),
                 ops::Op::Create {
                     batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                        wake_mark: false,
                         recipe: None,
                         recipes: None,
                         charter: None,
@@ -142,6 +143,7 @@ fn random_period_budgets_reset_before_a_standing_template_creates_its_next_batch
                     key: 1,
                     overlap: tasks::RecurringOverlap::Skip,
                     batch: Box::new([tasks::New {
+                        wake_mark: false,
                         recipe: None,
                         recipes: None,
                         symbols: Box::new([]),

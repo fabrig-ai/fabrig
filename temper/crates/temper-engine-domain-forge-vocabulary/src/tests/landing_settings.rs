@@ -41,19 +41,16 @@ fn landing_flakes_refuses_one_past_the_deployment_bound() {
 }
 
 #[test]
-fn landing_copy_bounds_accept_endpoints_and_name_outside_values() {
+fn landing_copy_idle_seconds_accept_endpoints_and_name_outside_values() {
     let defaults = ProjectLanding::default();
-    assert_eq!((defaults.copy_idle_ask_seconds, defaults.live_copies_per_person), (259_200, 16));
-    for (seconds, copies, expected) in [
-        (3_600, 1, &b""[..]),
-        (31_536_000, 1_024, &b""[..]),
-        (3_599, 1, &b"copy_idle_ask_seconds: must be 3600 to 31536000"[..]),
-        (31_536_001, 1, &b"copy_idle_ask_seconds: must be 3600 to 31536000"[..]),
-        (3_600, 0, &b"live_copies_per_person: must be 1 to 1024"[..]),
-        (3_600, 1_025, &b"live_copies_per_person: must be 1 to 1024"[..]),
+    assert_eq!(defaults.copy_idle_ask_seconds, 259_200);
+    for (seconds, expected) in [
+        (3_600, &b""[..]),
+        (31_536_000, &b""[..]),
+        (3_599, &b"copy_idle_ask_seconds: must be 3600 to 31536000"[..]),
+        (31_536_001, &b"copy_idle_ask_seconds: must be 3600 to 31536000"[..]),
     ] {
-        let value =
-            ProjectLanding { copy_idle_ask_seconds: seconds, live_copies_per_person: copies, ..defaults.clone() };
+        let value = ProjectLanding { copy_idle_ask_seconds: seconds, ..defaults.clone() };
         let answer = judge(&Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(value)) }, &BOUNDS);
         if expected.is_empty() {
             assert_eq!(answer, Ok(()));

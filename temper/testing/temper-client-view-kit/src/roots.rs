@@ -573,6 +573,7 @@ fn root_at_with_documents(
                         files: skein_lib::List::with_capacity(0),
                         revision: None,
                         value: None,
+                        stock: None,
                     };
                     temper_client_domain::step(
                         &mut root,
@@ -598,6 +599,10 @@ fn root_at_with_documents(
                 w::Read::LimitHolds(_) => {
                     let answer = w::LimitHoldsAnswer { rows: List::with_capacity(0), next: None };
                     playground_record(&mut root, token, Some(wire::limit_holds_answer(&answer)));
+                }
+                w::Read::Restart => {
+                    let answer = w::RestartAnswer { rows: List::with_capacity(0), more: 0 };
+                    playground_record(&mut root, token, Some(wire::restart_answer(&answer)));
                 }
                 w::Read::RevisionSetting(_)
                 | w::Read::Finding(_)
@@ -1814,6 +1819,7 @@ fn deliver_classes(
         own_ways: false,
         written_default: None,
         classes: Some(temper_protocol_reaches::classes_record(classes).unwrap()),
+        stock: None,
     };
     for up in [
         jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },

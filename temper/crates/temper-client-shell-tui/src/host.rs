@@ -1033,9 +1033,9 @@ impl Host {
 
     fn aside_stands(&self, object: jig_client::contract::ObjectKey) -> bool {
         if self.state().walk().is_some() {
-            shared::need_prompts(&self.root, self.view.words().view())
-                .iter()
-                .any(|prompt| prompt.object == object && matches!(prompt.act, shared::NeedAct::Answer(_)))
+            shared::need_prompts(&self.root, self.view.words().view()).iter().any(|prompt| {
+                prompt.target == shared::NeedTarget::Object(object) && matches!(prompt.act, shared::NeedAct::Answer(_))
+            })
         } else {
             shared::question(&self.root, self.view.words().view()).is_some_and(|question| question.object == object)
         }
@@ -1070,19 +1070,23 @@ impl Host {
         match event {
             tui::Event::Own { command } => self.own(command, duties),
             tui::Event::Open { address } => self.open(address, duties),
-            tui::Event::WalkFrom { object } => {
+            tui::Event::WalkFrom { target } => {
                 self.clear_pick();
                 self.tell(Told::Cleared);
-                self.tell(Told::Walk { first: object });
+                self.tell(Told::Walk { first: target });
                 self.focus.active = None;
             }
-            tui::Event::Walk { object, step } => {
+            tui::Event::Walk { target, step } => {
                 match step {
-                    tui::WalkStep::Choose { words } => self.act(Act::Needs(needs::Act::Choose { object, words })),
+                    tui::WalkStep::Choose { words } => {
+                        if let shared::NeedTarget::Object(object) = target {
+                            self.act(Act::Needs(needs::Act::Choose { object, words }));
+                        }
+                    }
                     tui::WalkStep::Open { address } => self.open(address, duties),
                     tui::WalkStep::Next => {}
                 }
-                self.tell(Told::Walked { object });
+                self.tell(Told::Walked { target });
             }
             tui::Event::EndWalk => self.tell(Told::EndWalk),
             tui::Event::Calls => self.tell(Told::Calls),
@@ -1459,7 +1463,7 @@ impl Host {
         self.box_key().map(|key| (key, self.words().into()))
     }
 
-    fn enter_box(&mut self, left: Option<(BoxKey, Box<[u8]>)>) {
+    fn enter_box(&mut self, left: Option<(BoxKey, Box<[u8]>)>, prefilled: bool) {
         let entering = self.box_key();
         let tour = self.tour_on_entry(entering);
         let left = left.map(|(key, words)| {
@@ -1475,6 +1479,11 @@ impl Host {
         if let Some((key, _)) = &left
             && entering == Some(*key)
         {
+            if prefilled {
+                *state.pastes_mut() = tui::paste::Pastes::empty();
+                self.tour_draft = None;
+                return;
+            }
             // The launchpad can change its root address without changing boxes.
             let (_, words) = left.expect("same box is leaving");
             state.pastes_mut().retain(&words);
@@ -1491,7 +1500,8 @@ impl Host {
                 pastes.retain(&words);
                 state.keep_words(key, tui::Draft { words, pastes });
             }
-            if let Some(draft) = returning
+            if !prefilled
+                && let Some(draft) = returning
                 && (entering != Some(BoxKey::Launchpad) || self.tour_draft.is_none() || tour.is_some())
             {
                 *state.pastes_mut() = draft.pastes;
@@ -1500,6 +1510,10 @@ impl Host {
                 Box::default()
             }
         };
+        if prefilled {
+            self.tour_draft = None;
+            return;
+        }
         let restored_tour = (!words.is_empty()).then_some(tour).flatten();
         if self.words() != words.as_ref() {
             self.composer_words(words);
@@ -1527,7 +1541,7 @@ impl Host {
             self.show_launchpad_pick();
             self.step(Event::Visibility { shown: true });
         }
-        self.enter_box(left);
+        self.enter_box(left, false);
     }
 
     fn send(&mut self, duties: &mut Duties) {
@@ -1626,7 +1640,7 @@ impl Host {
             self.act(Act::CardWords { object, words: value });
             self.act(Act::Needs(needs::Act::SendReply { object }));
             self.act(Act::ChatWords { words: Box::default() });
-            self.tell(Told::Walked { object });
+            self.tell(Told::Walked { target: shared::NeedTarget::Object(object) });
             return;
         }
         if let Some(event) = tui::reply_number(&self.view, &value) {
@@ -1985,10 +1999,10 @@ impl Host {
         self.went(Address::Home { project });
     }
     fn went(&mut self, address: Address) {
-        self.went_from(address, self.leaving_box());
+        self.went_from(address, self.leaving_box(), false);
     }
 
-    fn went_from(&mut self, address: Address, left: Option<(BoxKey, Box<[u8]>)>) {
+    fn went_from(&mut self, address: Address, left: Option<(BoxKey, Box<[u8]>)>, prefilled: bool) {
         let from_place = self.state().place().is_some();
         self.start_at(address);
         if from_place {
@@ -1996,7 +2010,7 @@ impl Host {
             self.show_launchpad_pick();
             self.step(Event::Visibility { shown: true });
         }
-        self.enter_box(left);
+        self.enter_box(left, prefilled);
     }
 
     /// A start may pass through `NewChat` or `Home` without ending the TUI place.
@@ -2079,11 +2093,25 @@ impl Host {
             } else {
                 self.leaving_box()
             };
-            self.went_from(Address::Home { project }, left);
+            self.went_from(Address::Home { project }, left, false);
         }
     }
 
     fn show(&mut self, address: Address) {
+        if address == Address::NewChat
+            && let Some(home) = self.root.launchpad_chat_prefill()
+        {
+            let mut left = self.leaving_box();
+            // A typed choice number is not a draft to restore on return.
+            if let Some((_, words)) = &mut left
+                && words.as_ref() == b"1"
+            {
+                *words = Box::default();
+            }
+            self.went_from(home, left, true);
+            self.clear_pick();
+            return;
+        }
         let project = match &address {
             Address::AllHome | Address::Home { .. } | Address::Chat { .. } | Address::Talk { .. } => {
                 self.went(address);

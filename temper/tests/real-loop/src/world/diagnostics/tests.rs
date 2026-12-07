@@ -125,6 +125,7 @@ fn review_tree() -> (tasks_domain::Domain, Env<tasks_domain::Limits>) {
         (case::REVIEW, Party::Task(case::DESIGN), Executor::Agent { charter: super::REVIEW_CHARTER }),
     ] {
         let task = New {
+            wake_mark: false,
             recipe: None,
             recipes: None,
             symbols: Box::new([]),

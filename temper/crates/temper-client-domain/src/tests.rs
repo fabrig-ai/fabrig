@@ -2,7 +2,6 @@ pub use temper_fixtures::client_documents as documents;
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
-mod acts;
 mod admin;
 mod approvals;
 mod approve;

@@ -426,7 +426,7 @@ fn later_moves_last_keeps_its_count_and_advances_shown() {
     assert_eq!(open(&pages).as_ref(), [SECOND, FIRST]);
     assert_eq!(
         pages.needs().shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default()).unwrap().object(),
-        SECOND
+        Some(SECOND)
     );
     assert!(pages.needs().later(FIRST));
     assert!(!pages.needs().replying(FIRST));
@@ -434,7 +434,7 @@ fn later_moves_last_keeps_its_count_and_advances_shown() {
     choose(&mut pages, 0, SECOND);
     assert_eq!(
         pages.needs().shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default()).unwrap().object(),
-        FIRST
+        Some(FIRST)
     );
     choose(&mut pages, 0, FIRST);
     assert!(!pages.needs().later(FIRST));
@@ -527,24 +527,24 @@ fn at_clears_on_answer_later_or_leaving_and_missing_falls_back() {
     act(&mut pages, 0, Act::Later { object: SECOND });
     assert_eq!(
         pages.needs().shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default()).unwrap().object(),
-        FIRST
+        Some(FIRST)
     );
     act(&mut pages, 0, Act::Open { object: SECOND });
     choose(&mut pages, 0, SECOND);
     assert_eq!(
         pages.needs().shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default()).unwrap().object(),
-        FIRST
+        Some(FIRST)
     );
     act(&mut pages, 0, Act::Undo { subject: needs::Subject::Object(SECOND) });
     assert_eq!(
         pages.needs().shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default()).unwrap().object(),
-        FIRST
+        Some(FIRST)
     );
     act(&mut pages, 0, Act::Open { object: SECOND });
     pages.inbox.as_mut().unwrap().cards.truncate(1);
     assert_eq!(
         pages.needs().shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default()).unwrap().object(),
-        FIRST
+        Some(FIRST)
     );
     went(&mut pages, chats());
     went(&mut pages, Address::Inbox { filter: crate::address::Filter::ALL });
@@ -552,7 +552,7 @@ fn at_clears_on_answer_later_or_leaving_and_missing_falls_back() {
     add(&mut pages, SECOND, fixtures::PROJECT);
     assert_eq!(
         pages.needs().shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default()).unwrap().object(),
-        FIRST
+        Some(FIRST)
     );
 }
 #[test]
@@ -609,7 +609,7 @@ fn signout_and_outofdate_drop_every_session_field_unsent() {
                 .shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default())
                 .unwrap()
                 .object(),
-            FIRST
+            Some(FIRST)
         );
         assert!(fire(&mut pages, SECOND_HOLD + HOLD_DUE).is_empty());
     }
@@ -758,7 +758,7 @@ fn later_clears_the_refusal_and_the_chosen_at() {
     assert_eq!(pages.needs().refused(FIRST), None);
     assert_eq!(
         pages.needs().shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default()).unwrap().object(),
-        SECOND
+        Some(SECOND)
     );
 }
 #[test]
@@ -1020,7 +1020,7 @@ fn a_milestone_filter_takes_approvals_of_its_merged_goals() {
     );
     let needs = root.pages().needs().needs(root.pages().inbox().unwrap(), root.forge().approvals());
     assert_eq!(needs.len(), 1);
-    assert_eq!(needs[0].object(), ObjectKey::Task(a::CHANGE));
+    assert_eq!(needs[0].object(), Some(ObjectKey::Task(a::CHANGE)));
 }
 
 #[test]
@@ -1068,7 +1068,7 @@ fn needs_take_the_approvals_after_the_inbox_by_its_filter() {
         let needs = session.needs(inbox, root.forge().approvals());
         let mut objects = List::with_capacity(u32::try_from(needs.len()).unwrap());
         for need in &needs {
-            objects.push(need.object()).unwrap();
+            objects.push(need.object().expect("fixture has an object")).unwrap();
         }
         assert_eq!(objects.as_slice(), *expected, "{name}");
         let all = session.all(inbox, root.forge().approvals());
@@ -1076,11 +1076,11 @@ fn needs_take_the_approvals_after_the_inbox_by_its_filter() {
         for need in &all {
             assert_eq!(need.severity(session.findings()), None, "{name}");
             let pages::findings::Need::Existing(need) = need else { panic!("no findings") };
-            shared.push(need.object()).unwrap();
+            shared.push(need.object().expect("fixture has an object")).unwrap();
         }
         assert_eq!(shared.as_slice(), *expected, "shared order without findings: {name}");
         let selected = match session.shown(inbox, root.forge().approvals()) {
-            Some(need) => Some(need.object()),
+            Some(need) => need.object(),
             None => None,
         };
         assert_eq!(selected, *shown, "{name}");
@@ -2027,13 +2027,13 @@ fn needs_interleave_approvals_with_inbox_cards_oldest_first_and_later_last() {
     let expected = [ObjectKey::Task(a::CHANGE), FIRST, ObjectKey::Task(a::OTHER_CHANGE), THIRD, SECOND];
     let mut cards = List::with_capacity(5);
     for need in &session.needs(inbox, approvals) {
-        cards.push(need.object()).unwrap();
+        cards.push(need.object().expect("fixture has an object")).unwrap();
     }
     assert_eq!(cards.as_slice(), expected);
     cards.clear();
     for need in &session.all(inbox, approvals) {
         let pages::findings::Need::Existing(need) = need else { panic!("no findings") };
-        cards.push(need.object()).unwrap();
+        cards.push(need.object().expect("fixture has an object")).unwrap();
     }
     assert_eq!(cards.as_slice(), expected);
 }

@@ -203,7 +203,8 @@ pub(crate) fn encode_named_value(setting: c::Setting, value: &c::SettingValue, o
     }
     encode_value(value, out);
 }
-fn named_value_text(
+/// Render a setting's value without its document heading or revision.
+pub fn named_value_text(
     setting: c::Setting,
     value: &c::SettingValue,
     overlay: Option<&c::Overlay>,

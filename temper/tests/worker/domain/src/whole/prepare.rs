@@ -270,6 +270,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
         spec: Ok(wire::JobSpec {
             finish: None,
             write: None,
+            trial: None,
             command: Box::new([]),
             request: request.clone().into_bytes().into(),
             refusal: false,
@@ -614,6 +615,7 @@ fn run_stack(seed: u64, case: Case, hooks: Option<HookCase>) -> Result<Report, S
         spec: Ok(wire::JobSpec {
             finish: None,
             write: None,
+            trial: None,
             command: Box::new([]),
             request: request.clone().into_bytes().into(),
             refusal: false,

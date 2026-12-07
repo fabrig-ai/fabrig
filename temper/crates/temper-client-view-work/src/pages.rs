@@ -25,6 +25,7 @@ pub mod new_chat;
 mod offers;
 pub mod only_you;
 pub mod session;
+mod stock_need;
 pub mod task;
 mod task_output;
 pub mod tasks;

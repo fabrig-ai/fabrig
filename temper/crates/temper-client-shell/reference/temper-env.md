@@ -156,6 +156,15 @@ Generated from temper's table (`skein/docs/design/runtime/shell-table.md`, 1.3):
 - **Twin of:** `--cache`
 - Binaries that can be fetched again.
 
+### `CLAUDE_CONFIG_DIR`
+
+- **Set:** public
+- **Reads**
+- **Form:** DIR
+- **Absent:** Use $HOME/.claude.
+- Base directory for Claude Code's personal skills.
+- **Notes:** Only an absolute path is used.
+
 ## Internal
 
 ### `TEMPER_INTERNAL_SITE`

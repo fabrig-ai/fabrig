@@ -1,5 +1,6 @@
 //! Places before their first words and empty sends (client/tui/pages/README.md, 2).
 use super::*;
+use temper_client_view::shared::NeedTarget;
 
 const WEB_LINK: &[u8] = b"http://127.0.0.1:8367/sign-in?secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
@@ -142,8 +143,8 @@ fn an_own_name_opens_its_empty_place() {
         let command = Own::Ask;
         key_words(&mut host, "/ask");
         host.frame();
-        host.tell(Told::Picked { row: Some(Row::Need { object }), in_list: true });
-        host.tell(Told::Walk { first: object });
+        host.tell(Told::Picked { row: Some(Row::Need { target: NeedTarget::Object(object) }), in_list: true });
+        host.tell(Told::Walk { first: NeedTarget::Object(object) });
         let address = host.root.pages().address().clone();
         if sent {
             give(&mut host, Event::Send);
@@ -460,16 +461,16 @@ fn new_sent_whole_returns_the_launchpad_to_its_empty_box() {
         }
         if from == "Needs you with row picked" || from == "walk with reply aside" {
             give(&mut host, Event::Tab { tab: Tab::Needs });
-            give(&mut host, Event::Picked { row: Some(Row::Need { object }) });
+            give(&mut host, Event::Picked { row: Some(Row::Need { target: NeedTarget::Object(object) }) });
         }
         if from == "walk with reply aside" {
-            give(&mut host, Event::WalkFrom { object });
+            give(&mut host, Event::WalkFrom { target: NeedTarget::Object(object) });
             give(&mut host, Event::Aside { object });
         }
         typed(&mut host, words.as_bytes());
         host.frame();
         if from == "Needs you with row picked" {
-            assert_eq!(host.state().picked(), Some((Row::Need { object }, false)));
+            assert_eq!(host.state().picked(), Some((Row::Need { target: NeedTarget::Object(object) }, false)));
         }
         if from == "walk with reply aside" {
             assert!(host.state().walk().is_some());

@@ -13,6 +13,7 @@ use skein_lib::{Time, Wall};
 
 fn change(revision: u64, address: PersonAddress) -> Amendment {
     Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,

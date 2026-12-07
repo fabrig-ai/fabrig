@@ -27,6 +27,10 @@ budget = 2
 ";
     let mut d = domain();
     let files = Box::new([
+        DotTemperFile {
+            path: b".temper/charters/goal.md".as_slice().into(),
+            bytes: b"Build the goal.\n".as_slice().into(),
+        },
         DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: OFFER.into() },
         DotTemperFile { path: b".temper/ways/batch.toml".as_slice().into(), bytes: WAY.into() },
     ]);
@@ -48,6 +52,19 @@ budget = 2
     ] {
         drop(outputs(&mut d, Event::Restore { record }));
     }
+    d.give_deployment_charters(crate::DeploymentCharters {
+        reviewer: None,
+        offered: Box::new([crate::CharterRoom {
+            name: b"goal".as_slice().into(),
+            bytes: Some(100),
+            parts: 0,
+            wakes: crate::WakeRoom::UNBOUNDED,
+        }]),
+        limit: 1,
+    });
+    crate::temper_revision::restore(&mut d, skein_lib::Wall::EPOCH, &mut skein_lib::Queue::uncapped());
+    let in_force = d.temper_in_force(PROJECT);
+    assert!(matches!(in_force, crate::InForce::Revision(_)), "fixture method must read: {in_force:?}");
     d
 }
 

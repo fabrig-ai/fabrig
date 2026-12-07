@@ -231,6 +231,11 @@ impl Backend {
                     let detail = skein_lib::bytes::concat(&[b"smith: MCP tool input schema is not an object: ", &tool]);
                     self.fail(env, llm::Failure::Program { exit: None }, &detail, up, below);
                 }
+                Err(crate::mcp::Refused::Name { tool }) => {
+                    let detail =
+                        skein_lib::bytes::concat(&[b"smith: MCP tool name is empty, too long or duplicated: ", &tool]);
+                    self.fail(env, llm::Failure::Program { exit: None }, &detail, up, below);
+                }
             }
         }
     }

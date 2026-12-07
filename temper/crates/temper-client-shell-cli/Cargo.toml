@@ -7,7 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+libc.workspace = true
 temper-client-tools.workspace = true
+temper-docs.workspace = true
+temper-shell.workspace = true
 settings-form.workspace = true
 temper-client-domain-forge.workspace = true
 jig-client.workspace = true
@@ -17,6 +20,7 @@ jig-client-protocol-http.workspace = true
 jig-client-protocol-link.workspace = true
 jig-client-protocol-wire.workspace = true
 skein-io.workspace = true
+skein-mcp.workspace = true
 skein-lib.workspace = true
 skein-json.workspace = true
 skein-shell.workspace = true
@@ -25,6 +29,8 @@ skein-toml.workspace = true
 temper-protocol-ways.workspace = true
 
 [dev-dependencies]
+temper-engine-domain-forge-vocabulary.workspace = true
+temper-fixtures.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 skein-forge.workspace = true
 temper-charter-set.workspace = true

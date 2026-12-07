@@ -10,8 +10,8 @@ use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_ways::{
     AgentCharter, Approval, CatchUp, Combine, ContractKind, Edge, Executor, Fault, Freshness, Grant, GrantValue,
     GrantValue::{Approvals, Ci, Deadline, Llm, Priority, Producer, UpToDate},
-    GrantedValue, Holding, Into, Landing, Producer as ChangeProducer, Questions, Recipe, Share, Wake, read_grant,
-    read_way, read_ways_toml, stock_defaults, stock_ways, stock_ways_toml, write_grant,
+    GrantedValue, Holding, Into, Landing, Producer as ChangeProducer, Recipe, Share, Wake, read_grant, read_way,
+    read_ways_toml, stock_defaults, stock_ways, stock_ways_toml, write_grant,
 };
 
 #[path = "gallery/mod.rs"]
@@ -104,7 +104,6 @@ fn bare(name: &[u8], executor: Executor) -> Recipe {
         producer: None,
         gates: None,
         landing: Landing { ci: None, up_to_date: None, approvals: None },
-        questions: None,
         share: None,
         catch_up: None,
     }
@@ -178,7 +177,6 @@ landing = { up_to_date = false }
 executor = 'change'
 into = 'parent'
 producer = 'build'
-questions = 'none'
 landing = { ci = true, approvals = [{ role = 'owner', people = 1 }, { role = 3, people = 16, freshness = 'exact' }] }
 [tasks.build]
 executor = { agent = 'implementer' }
@@ -234,7 +232,6 @@ fn recipes_preserve_written_members_and_omissions() {
     let mut change = bare(b"change", Executor::Change);
     change.into = Some(Into::Parent);
     change.producer = Some(ChangeProducer::Recipe(b"build".as_slice().into()));
-    change.questions = Some(Questions::None);
     change.landing = Landing {
         ci: Some(true),
         up_to_date: None,
@@ -472,7 +469,6 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     );
     assert_eq!(defaults.gates_base.unwrap().as_ref(), [Box::from(b"review".as_slice())]);
     assert_eq!(defaults.gates_held.as_deref(), Some([].as_slice()));
-    assert_eq!(defaults.questions, Some(Questions::Up));
     assert!(defaults.sets.is_empty() && defaults.rules.is_empty());
     assert_eq!(change_way.reaches, defaults.reaches);
     assert_eq!(goal_way.reaches, defaults.reaches);
@@ -542,6 +538,8 @@ fn malformed_grants_report_their_line_and_reason() {
             6,
             "`May tighten:` names `llm`, which only `May set:` gives",
         ),
+        ("Ways: a\nMay tighten: questions\n", 2, "`May tighten:` names `questions`, which only `May set:` gives"),
+        ("Ways: a\nMay set: questions, questions\n", 2, "`May set:` names `questions` twice"),
         ("Ways: a\nMay set: ci, ci\n", 2, "`May set:` names `ci` twice"),
         ("Ways: a\nMay set: ci\nMay tighten: ci\n", 3, "`May tighten:` names `ci`, which `May set:` already names"),
         ("May tighten: ci\n\nMay set: ci\nWays: a\n", 3, "`May set:` names `ci`, which `May tighten:` already names"),
@@ -574,13 +572,31 @@ fn grant_lines_in_prose_read_in_their_contract_order() {
             largest.as_bytes(),
             grant(
                 &["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p"],
-                &[Ci, UpToDate, Approvals, Llm, Producer, GrantValue::Questions, Priority, Deadline],
+                &[Ci, UpToDate, Approvals, Llm, Producer, Priority, Deadline],
                 &[],
             ),
         ),
         (longest.as_bytes(), grant(&[LONG_NAME], &[], &[])),
     ] {
         assert_eq!(read_grant(words), Ok(Some(expected)), "{words:?}");
+    }
+}
+
+#[test]
+fn obsolete_question_grants_warn_without_giving_a_value() {
+    use temper_protocol_ways::{ReadGrant, read_grant_with_warnings};
+
+    let questions = Fault {
+        path: Box::default(),
+        line: 3,
+        why: b"`questions`: questions always go up; read and ignored".as_slice().into(),
+    };
+    for (words, warnings) in [
+        (b"Own the work\nWays: change\nMay set: llm, questions\n".as_slice(), Box::<[Fault]>::from([questions])),
+        (b"Own the work\nWays: change\nMay set: llm\n", Box::default()),
+    ] {
+        let expected = ReadGrant { grant: Some(grant(&["change"], &[Llm], &[])), warnings };
+        assert_eq!(read_grant_with_warnings(words), Ok(expected));
     }
 }
 
@@ -648,7 +664,7 @@ mod fuzzy {
                 ways.push(way);
             }
         }
-        let mut values = [Ci, UpToDate, Approvals, Llm, Producer, GrantValue::Questions, Priority, Deadline];
+        let mut values = [Ci, UpToDate, Approvals, Llm, Producer, Priority, Deadline];
         let last = values.len().saturating_sub(1);
         for at in 0..last {
             let next = index(rng, at, last);
@@ -659,7 +675,7 @@ mod fuzzy {
         for value in values {
             let modes = match value {
                 Ci | UpToDate | Approvals => 3,
-                Llm | Producer | GrantValue::Questions | Priority | Deadline => 2,
+                Llm | Producer | Priority | Deadline => 2,
             };
             match rng.below(modes) {
                 0 => (),
@@ -702,5 +718,44 @@ mod fuzzy {
         }
         words.extend_from_slice(b"\n\n");
         words
+    }
+}
+
+const ROUTE_DEFAULTS: &str = "offer = ['land']\n[defaults]\ngates = { base = [] }\n";
+
+fn landing_route(member: &str) -> Box<str> {
+    let land = stock_ways().iter().find(|way| way.name == b"land").expect("stock landing way");
+    let text = str::from_utf8(land.text).unwrap();
+    text.replace("[tasks.land]\n", &format!("[tasks.land]\n{member}")).into_boxed_str()
+}
+
+#[test]
+fn legacy_up_leaves_both_way_file_values_unchanged() {
+    const LEGACY: &str = "questions = 'up'\n";
+    assert_eq!(
+        read_ways_toml(format!("{ROUTE_DEFAULTS}{LEGACY}").as_bytes()).expect("legacy defaults read"),
+        read_ways_toml(ROUTE_DEFAULTS.as_bytes()).expect("defaults read without questions")
+    );
+    assert_eq!(
+        read_way(b"land", landing_route(LEGACY).as_bytes()).expect("legacy way reads"),
+        read_way(b"land", landing_route("").as_bytes()).expect("way reads without questions")
+    );
+}
+
+#[test]
+fn other_routes_are_refused_in_both_way_files() {
+    const WHY: &[u8] = b"`questions`: questions always go up";
+    for value in ["'none'", "'down'", "true"] {
+        let member = format!("questions = {value}\n");
+        assert_eq!(
+            read_ways_toml(format!("{ROUTE_DEFAULTS}{member}").as_bytes()).unwrap_err().as_ref(),
+            [Fault { path: b".temper/ways.toml".as_slice().into(), line: 4, why: WHY.into() }],
+            "{value}"
+        );
+        assert_eq!(
+            read_way(b"land", landing_route(&member).as_bytes()).unwrap_err().as_ref(),
+            [Fault { path: b".temper/ways/land.toml".as_slice().into(), line: 9, why: WHY.into() }],
+            "{value}"
+        );
     }
 }

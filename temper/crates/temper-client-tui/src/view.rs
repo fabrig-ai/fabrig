@@ -8,7 +8,7 @@ use jig_client::{ApprovalCode, Link, NotAsked, NotSignedIn, Taking};
 use skein_lib::{List, Queue, Token, Wall, bytes::copy_of};
 use skein_ui::phrases::Hole;
 use skein_ui::{Act, Binding, Builder, EntryKind, NodeId, Patch, Role, Run, State, Style, Tree};
-use temper_client_domain::{Address, Domain, address::Filter, asked, pages::chat::document::Mode};
+use temper_client_domain::{Address, Domain, asked, pages::chat::document::Mode};
 use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 pub(crate) mod chat;
@@ -1202,7 +1202,7 @@ fn row_page(row: Row, project: Option<u32>) -> Option<Address> {
     Some(match row {
         Row::Chat { task } => Address::Chat { task },
         Row::Goal { task } => Address::Task { task },
-        Row::Need { .. } => Address::Inbox { filter: Filter { project, ..Filter::ALL } },
+        Row::Need { target } => target.web_page(project),
         Row::Role { project, task } => Address::Team { project, role: Some(task) },
         Row::Preference { .. } | Row::EndedSummary { .. } | Row::ShowMoreEnded { .. } => return None,
     })
@@ -1215,7 +1215,7 @@ fn row_event(row: Row, web: Option<&[u8]>) -> Option<Event> {
         Row::Goal { .. } => Event::Open { address: copy_of(web.expect("the piece has a page")) },
         Row::EndedSummary { .. } => return None,
         Row::ShowMoreEnded { project } => Event::Act { act: Act::MoreEndedWork { project } },
-        Row::Need { object } => Event::WalkFrom { object },
+        Row::Need { target } => Event::WalkFrom { target },
         Row::Role { project, task } => Event::Act { act: Act::Go { address: Address::Talk { project, task } } },
         Row::Preference { preference } => Event::ChangePreference { preference },
     })

@@ -126,8 +126,12 @@ pub(super) fn start_due(
     out: &mut Queue<Request>,
 ) {
     let key = (repository, tier.name.clone());
-    let existing = d.tiers.contains_key(&key);
-    let mut row = d.tiers.remove(&key).unwrap_or(empty(repository, tier.name.clone()));
+    let kept = d.tiers.remove(&key);
+    let new = kept.is_none();
+    let mut row = match kept {
+        Some(row) => row,
+        None => empty(repository, tier.name.clone()),
+    };
     // A hold's making can have recorded its head before the first watched move.
     for (name, _) in &d.holds {
         if let Some(goal) = holder(d, repository, name) {
@@ -140,7 +144,8 @@ pub(super) fn start_due(
             }
         }
     }
-    if !existing && row.goals.is_empty() && row.record.run.is_none() {
+    // Keep a JUnit proof source even before it follows a goal so its removal can be seen.
+    if new && row.goals.is_empty() && tier.format != p::Format::Junit {
         return;
     }
     if row.hold.is_none() && row.record.run.is_none() {
@@ -180,6 +185,7 @@ pub(super) fn start_due(
                 row.held = None;
                 row.result = None;
                 row.many = None;
+                row.whole_run = None;
                 row.received = false;
                 entry.started = Some(env.now);
             }

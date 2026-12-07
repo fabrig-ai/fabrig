@@ -228,6 +228,7 @@ fn priced_terminals_charge_but_live_delegates_park_without_a_try() {
         operation: jig_domain_tasks::Message {
             task: 1,
             word: jig_domain_tasks::Word {
+                forced: false,
                 number: 1,
                 from: PERSON_PARTY,
                 kind: jig_domain_tasks::MessageKind::Words,
@@ -413,6 +414,7 @@ fn accepted_amendment(world: &mut World, funder: Funder, budget: u64) -> Reply {
             message,
             stop_run: false,
             amendment: Box::new(tasks::Amendment {
+                wake_mark: None,
                 cadence: None,
                 name: None,
                 tracked: None,

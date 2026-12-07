@@ -128,11 +128,20 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
         Record::Core(CoreRecord::Settings(jig_domain_core::settings::Record::Revision { history: false, .. })) => {
             mark_all(domain);
         }
-        Record::People(
-            jig_domain_core_vocabulary::people::Stored::Roles { project, .. }
-            | jig_domain_core_vocabulary::people::Stored::Policy { project, .. },
-        ) => mark(domain, *project),
+        Record::People(jig_domain_core_vocabulary::people::Stored::Roles { project, .. }) => {
+            roles_changed(domain, *project);
+        }
+        Record::People(jig_domain_core_vocabulary::people::Stored::Policy { project, .. }) => mark(domain, *project),
         Record::Core(_) | Record::People(_) | Record::Tasks(_) | Record::Notes(_) | Record::Accounts(_) => {}
+    }
+}
+
+pub(super) fn roles_changed(domain: &mut Domain, project: u32) {
+    match domain.forge.temper_in_force(project) {
+        forge::InForce::Stock(_) => {
+            super::forge_route::marked(domain, &[ways::subject(project), crate::APPROVALS_SUBJECT]);
+        }
+        forge::InForce::Revision(_) | forge::InForce::Unread => mark(domain, project),
     }
 }
 

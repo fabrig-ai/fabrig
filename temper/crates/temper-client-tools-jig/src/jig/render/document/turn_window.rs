@@ -2,7 +2,7 @@
 use super::read_turns::ThinkingRoom;
 use crate::jig::{
     call::{Call, number},
-    render::{text_end, turn},
+    render::{Parts, text_end, turn},
 };
 use jig_client::contract as c;
 use skein_json::writer::Encoder;
@@ -49,7 +49,7 @@ impl Window {
 }
 impl super::Cut {
     /// Keep archived part positions while leaving conversation payloads for task turn.
-    pub(super) fn payload(&mut self, bytes: &[u8], out: &mut Encoder) {
+    pub(super) fn payload(&mut self, bytes: &[u8], parts: Option<&dyn Parts>, out: &mut Encoder) {
         if let Some(window) = &mut self.turn
             && window.conversation
         {
@@ -57,9 +57,9 @@ impl super::Cut {
             out.null();
             return;
         }
-        self.part(bytes, out);
+        self.part(bytes, parts, out);
     }
-    pub(super) fn part(&mut self, bytes: &[u8], out: &mut Encoder) {
+    pub(super) fn part(&mut self, bytes: &[u8], parts: Option<&dyn Parts>, out: &mut Encoder) {
         let Some(window) = &mut self.turn else {
             self.words(bytes, out);
             return;
@@ -92,8 +92,11 @@ impl super::Cut {
             out.string(&turn::read_on(
                 window.task,
                 window.name,
-                window.part,
-                u64::try_from(from.checked_add(end).expect("bounded offset")).expect("bounded offset"),
+                Some((
+                    window.part,
+                    u64::try_from(from.checked_add(end).expect("bounded offset")).expect("bounded offset"),
+                )),
+                parts.expect("archived turn has host parts"),
             ));
         }
         out.object_end();

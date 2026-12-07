@@ -312,6 +312,7 @@ impl Component {
             | git::Op::FinishHook { .. }
             | git::Op::Tracked { .. }
             | git::Op::Message { .. }
+            | git::Op::CommitMessages { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. } => false,
         };
@@ -635,8 +636,8 @@ impl Component {
                 };
                 self.file_start(id, Task::alternates(at, *store, remote.clone(), format), out);
             }
-            Next::Reds { directory, content, marker, rerun } => {
-                self.file_start(id, Task::reds(directory, content, marker, rerun), out);
+            Next::Reds { directory, content, watch, marker, rerun } => {
+                self.file_start(id, Task::reds(directory, content, watch, marker, rerun), out);
             }
             Next::Results { directory } => self.file_start(id, Task::results(directory), out),
             Next::WriteMergeHead { merging, format, conflict } => {
@@ -666,6 +667,7 @@ impl Component {
                     | git::Op::DiffPaths { .. }
                     | git::Op::Tracked { .. }
                     | git::Op::Message { .. }
+                    | git::Op::CommitMessages { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Merge { .. }
@@ -1040,6 +1042,7 @@ fn io_owner(event: &io::Event) -> Option<Token> {
         | io::Event::Output { owner, .. }
         | io::Event::Spawned { owner, .. }
         | io::Event::Exited { owner, .. }
+        | io::Event::ChildUsage { owner, .. }
         | io::Event::Usage { owner, .. }
         | io::Event::Window { owner, .. }
         | io::Event::Failed { owner, .. }

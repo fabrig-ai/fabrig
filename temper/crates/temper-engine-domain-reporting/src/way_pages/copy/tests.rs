@@ -2,6 +2,7 @@ use super::*;
 use crate::way_pages::batch;
 use jig_domain_core_vocabulary::people::{Kind, Role};
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error};
+use skein_forge_client::RecoveryClock;
 use skein_lib::{Decimal, Env, Queue, Time, Wall, Writer, bytes};
 use temper_engine_domain_boundary::WaysBatchRead;
 use temper_engine_step_kit::project_charters::{HOME, IMPLEMENTER, PROJECT, revision};
@@ -57,6 +58,7 @@ fn fixture(home: bool, files: Option<&[(&[u8], &[u8])]>) -> (forge::Domain, forg
         limit: 32,
         reviewer: None,
     });
+    forge::step(&mut domain, &env, forge::Event::Restored { clock: RecoveryClock::Monotonic }, &mut out);
     (domain, env.limits)
 }
 
@@ -98,6 +100,14 @@ fn offer(name: &[u8]) -> Box<[Box<[u8]>]> {
 
 fn ship_files<'a>(ship: &'a [u8], charter: &'a [u8]) -> [(&'a [u8], &'a [u8]); 4] {
     [(WAYS_TOML, SHIP_OFFER), (SHIP_PATH, ship), (IMPLEMENTER, charter), (REVIEWER, REVIEW_WORDS)]
+}
+
+fn with_reviewer_producing(good: &[u8]) -> Box<[u8]> {
+    let implementer = b"agent = \"implementer\"";
+    let executor = bytes::find(good, implementer).expect("stock change names the implementer");
+    let (before, after) = good.split_at_checked(executor).expect("the executor is in the stock way");
+    let after = after.strip_prefix(implementer).expect("the named executor starts at its match");
+    bytes::concat(&[before, b"agent = \"reviewer\"", after])
 }
 
 fn long_way(good: &[u8]) -> Box<[u8]> {
@@ -153,7 +163,10 @@ fn a_copy_batch_and_landing_judge_the_same_tree() {
     let long = long_way(good);
     let good_copy = ship_files(good, BUILD_WORDS);
     let bad_way = ship_files(&bad, BUILD_WORDS);
-    let bad_charter = ship_files(good, BAD_CHARTER);
+    let reviewer_only = with_reviewer_producing(good);
+    let bad_charter = ship_files(&reviewer_only, BAD_CHARTER);
+    let [catalogue, way, _, reviewer] = bad_charter;
+    let without_bad_charter = [catalogue, way, reviewer];
     let both_faults = ship_files(&bad, BAD_CHARTER);
     let long_line = ship_files(&long, BUILD_WORDS);
     let stock = [(WAYS_TOML, CHANGE_OFFER)];
@@ -161,9 +174,20 @@ fn a_copy_batch_and_landing_judge_the_same_tree() {
         [(WAYS_TOML, CHANGE_OFFER), (CHANGE_PATH, good), (IMPLEMENTER, BUILD_WORDS), (REVIEWER, REVIEW_WORDS)];
 
     let rows = [
-        (SHIP, SHIP_PATH, &[][..], &good_copy[..], &good_copy[..], &[][..], true, &[][..]),
-        (SHIP, SHIP_PATH, &[][..], &bad_way[..], &bad_way[..], &[BAD_WAY_FAULT][..], false, &[][..]),
-        (SHIP, SHIP_PATH, &[][..], &bad_charter[..], &bad_charter[..], &[BAD_CHARTER_FAULT][..], true, &[][..]),
+        (SHIP, SHIP_PATH, &[][..], &good_copy[..], &good_copy[..], &[][..], true, &[][..], None),
+        (SHIP, SHIP_PATH, &[][..], &bad_way[..], &bad_way[..], &[BAD_WAY_FAULT][..], false, &[][..], None),
+        // A charter fault puts the retained tree on stock at start, so compare without the unused charter.
+        (
+            SHIP,
+            SHIP_PATH,
+            &[][..],
+            &bad_charter[..],
+            &bad_charter[..],
+            &[BAD_CHARTER_FAULT][..],
+            true,
+            &[][..],
+            Some(&without_bad_charter[..]),
+        ),
         (
             SHIP,
             SHIP_PATH,
@@ -173,9 +197,10 @@ fn a_copy_batch_and_landing_judge_the_same_tree() {
             &[BAD_CHARTER_FAULT, BAD_WAY_FAULT][..],
             false,
             &[][..],
+            None,
         ),
-        (SHIP, SHIP_PATH, &[][..], &long_line[..], &long_line[..], &[LONG_LINE_FAULT][..], false, &[][..]),
-        (SHIP, SHIP_PATH, &long_line[..], &long_line[..], &long_line[..], &[][..], true, &[][..]),
+        (SHIP, SHIP_PATH, &[][..], &long_line[..], &long_line[..], &[LONG_LINE_FAULT][..], false, &[][..], None),
+        (SHIP, SHIP_PATH, &long_line[..], &long_line[..], &long_line[..], &[][..], true, &[][..], None),
         (
             CHANGE,
             CHANGE_PATH,
@@ -185,10 +210,11 @@ fn a_copy_batch_and_landing_judge_the_same_tree() {
             &[][..],
             true,
             &[IMPLEMENTER, REVIEWER, CHANGE_PATH][..],
+            None,
         ),
     ];
     let facts = facts();
-    for (name, own_path, base, read, whole, expected, path, additions) in rows {
+    for (name, own_path, base, read, whole, expected, path, additions, path_tree) in rows {
         let (forge, limits) = fixture(true, Some(base));
         let inputs = project_ways::inputs(&facts, &forge, PROJECT, Kind::Person, &[], None, None);
         let prepared = prepare(&forge, PROJECT, Reading::from_files(read)).unwrap();
@@ -210,7 +236,17 @@ fn a_copy_batch_and_landing_judge_the_same_tree() {
             assert_eq!(fault.as_ref(), *want);
         }
         assert_eq!(fault_words(&check).as_ref(), reported.as_slice());
-        assert_eq!(row.path, offered_from_checked_tree(whole, own_path, &check, &facts));
+        let publishable = if let Some(path_tree) = path_tree {
+            let (restored, _) = fixture(true, Some(whole));
+            let forge::InForce::Stock(stock) = restored.temper_in_force(PROJECT) else {
+                panic!("a retained tree with a charter fault runs on stock");
+            };
+            assert_eq!(&[stock.words.as_ref()], expected);
+            path_tree
+        } else {
+            whole
+        };
+        assert_eq!(row.path, offered_from_checked_tree(publishable, own_path, &check, &facts));
         assert_eq!(
             (&copy.ways, &copy.faults, copy.past, &copy.exits),
             (&batch.ways, &batch.faults, batch.past, &batch.exits)

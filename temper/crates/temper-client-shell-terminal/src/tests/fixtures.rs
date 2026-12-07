@@ -294,6 +294,7 @@ fn populate_page(
                         files: skein_lib::List::with_capacity(0),
                         revision: None,
                         value: None,
+                        stock: None,
                     };
                     client::step(
                         root,
