@@ -31,6 +31,11 @@ pub(super) const TURNS: u32 = 16;
 pub(super) fn expand(source: &Source) -> Result<Text, Refusal> {
     let mut cued = List::with_capacity(crate::llm::SCRIPT_COUNT);
     let mut asked = List::with_capacity(crate::llm::SCRIPT_COUNT);
+    for reply in &source.ask_temper {
+        let mut script = Script::new(&reply.request, false);
+        script.counted(Turn::say(&reply.say));
+        keep(&mut asked, script)?;
+    }
     for chat in &source.chats {
         keep(&mut cued, expand_chat(source, chat)?)?;
         if chat.toured {
