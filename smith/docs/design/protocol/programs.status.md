@@ -53,8 +53,8 @@ fake status supplies it; this does not establish a real-login render check.
   survive such notices, but does not identify the record refused in the
   live coding-producer sightings or establish their resolution.
 - **Not yet:** 8: the fake program speaks legacy MCP alone and sends no
-  cancel for a call it gives up.
+  cancel for a call it gives up. [in flight: change 37862]
 - **Not yet:** 8: no story runs the modern era, or a call given up,
   against the agent's server.
 - **Not yet:** 8: the live suite has no MCP server answering
-  `server/discover`.
+  `server/discover`. [in flight: change 37863]

@@ -31,7 +31,7 @@ the repository, and no deployment run since landing is on record.
   request whatever came before `initialize`, and decodes no batch.
 - **Not yet:** 1.3: a call the program gives up keeps its slot and is
   answered; the server stops reading while its calls are at their
-  bound.
+  bound. [in flight: change 37861]
 - **Departs:** 1.1: an owner may ask a backend for what the program was given
   (`Backend::keep_given`, `Backend::pop_given`): its argv, instructions, MCP
   tools, each input line and its `system/init`, because the program makes its
