@@ -136,7 +136,8 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
   4), so it runs kind 3's reviewer whatever the project's
   `.temper/charters/` holds (`../../draft/ways.md`, 5.4).
 - **Why:** the floor is the owners' guard. A project's charters land
-  under the project's rules alone, the owners' sign-off off by default
+  under the guards in force, the base's (`../forge/guards.md`, 1), and
+  under the project's rules alone where its owners turn the sign-off off
   (`../forge/temper-dir.md`, 5), so a charter a change can edit must
   never shape the review that judges that change.
 - **A way's own gate** runs its recipe's charter, from the work's set

@@ -127,6 +127,7 @@ impl Domain {
         env: Option<&Env<Limits>>,
         out: &mut Queue<Request>,
     ) {
+        let previous_sign_off = self.temper_dir_sign_off_in_force(project);
         let mut has_file_checks = false;
         match update {
             LandingUpdate::RestoreChecks => {
@@ -210,7 +211,10 @@ impl Domain {
                     self.held_rules.file_projects.insert(project, rules).expect("one rule list per project");
                 }
             }
-            LandingUpdate::Home => self.keep_file_rules(env.expect("live home revision"), project, rules, out),
+            LandingUpdate::Home => {
+                let sign_off_moved = previous_sign_off != self.temper_dir_sign_off_in_force(project);
+                self.keep_file_rules(env.expect("live home revision"), project, rules, sign_off_moved, out);
+            }
             LandingUpdate::RestoreChecks | LandingUpdate::Settings | LandingUpdate::Repository(_) => {}
         }
     }

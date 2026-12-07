@@ -121,6 +121,8 @@ default-filter = """
       | test(=forge_routes::owner_ask::an_owner_without_a_forge_account_lands_a_ci_edit_and_its_gates)
       | test(=forge_routes::landing::go_live::live_landing_settings_keep_the_registered_way)
       | test(=forge_routes::landing_file::a_landed_rule_holds_live_and_new_changes_until_approved)
+      | test(=forge_routes::landing_file::turning_sign_off_off_requires_an_owner_but_the_next_ways_edit_does_not)
+      | test(=forge_routes::landing_file::turning_sign_off_on_holds_a_change_already_waiting_for_its_producer)
       | test(/^forge_routes::work::copies::way_views::/)
       | test(=forge_routes::work::copies::preparation::a_copy_waits_for_worker_room_and_both_confirmed_refs)
       | test(=forge_routes::work::copies::preparation::a_confirmed_copy_without_modification_permission_is_held)

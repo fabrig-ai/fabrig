@@ -101,7 +101,7 @@ comparison's paths, which the forge lists only up to a bound.
   comparison that isn't whole is: every rule it could touch stays in
   force (`Touched::UNKNOWN`'s sets), `.temper/`'s category is unknown,
   covered where either tip holds what `temper-dir.md`, 4 and 5 name,
-  and `ci.toml`'s owner check stands, `temper_dir_sign_off` off or on.
+  and `ci.toml`'s owner check stands, the owners' sign-off off or on.
 - **A read that fails,** or answers another call, ends the walk failed,
   not unknown: the step that needed it waits, the check still to pass,
   and the next step walks again, as a failed probe waits today
