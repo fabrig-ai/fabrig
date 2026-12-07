@@ -48,7 +48,12 @@ proposal of stored settings an owner accepts (`agents.md`, 1).
   its own copy (`../copies/README.md`, 4), never proposed, so it writes
   the words that chat would take in a `chat` block, the hand-off
   (`../../client/pages/ask-temper.md`, 1), naming for a way How work
-  runs' "Describe a way" or a way's "Change". M3b's
+  runs' "Describe a way" or a way's "Change". A standing role is such a
+  change too: its file in `.temper/roles/` and its charter's in
+  `.temper/charters/` (`../../protocol/role-file.md`), so a person who
+  asks it to start, change or end a role is handed off the same way,
+  and it starts none and proposes no role's settings
+  (`../../draft/roles-as-code.md`, 5). M3b's
   views and the actors' marks join with M3b, since a view or a mark not
   built yet shows as code. They name every address of `see`'s (1), and
   a line on lists not read to their end (`see-pages.md`, 4), and are at most 10,240

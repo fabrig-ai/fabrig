@@ -1,6 +1,8 @@
 # task: status
 
-2026-12-05. Where the tree's code lags or departs from [task.md](task.md).
+2026-12-07. Where the tree's code lags or departs from [task.md](task.md).
+
+- **Not yet:** 4: a role from a file drawn with no Amend and no Close.
 
 
 

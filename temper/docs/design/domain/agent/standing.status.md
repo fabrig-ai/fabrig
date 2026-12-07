@@ -2,8 +2,8 @@
 
 2026-12-07. Where temper's code lags or departs from [standing.md](standing.md).
 
-- **Not yet:** 1, 3 and 6: roles started, amended and ended from the home's files, for the project's lowest-numbered owner.
-- **Not yet:** 6: a person's amendment, cancel or success of a role from a file refused naming its file.
+- **Not yet:** 1, 3 and 6: roles started, amended and ended from the home's files, for the project's lowest-numbered owner. [in flight: change 38994]
+- **Not yet:** 6: a person's amendment, cancel or success of a role from a file refused naming its file. [in flight: change 38995]
 - **Not yet:** 6: `role start` retired; `role list` and `role show` naming the role's file.
 - **Not yet:** 2, 5, 7 and 8: template 7 naming no charter; a role proposing its rules as a change of its files, never of settings.
 - **Not yet:** 2 and 8: charter 13 with no words.

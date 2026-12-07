@@ -390,6 +390,13 @@ Its rules on an agent's task's page:
   (below).
   The taskbar's acts wrap as a chat's do. While the page's confirmation is
   open, the taskbar draws no act: the dialog is the one place to answer.
+- **A role from a file** (`../../domain/forge/role-files.md`, 2), a task
+  labelled 3 that its project's `findings` document's `roles_from` holds
+  (`../forge/records.md`, 7), read while the page shows one: no "Amend"
+  and no "Close", whatever its document offers, since the root refuses
+  both (`../../domain/forge/role-files.md`, 8); in their place, small
+  and muted, "Change .temper/roles/NAME.toml to change it.". "Pause" and
+  "Resume" stay, as on any agent's task (the user, 2026-12-07).
 - **Its own held card.** While the page's task is held for any cause but
   the person's own pause, its held task's card (`../root.md`, 1.6), with Release and its
   confirmation, follows the agent's run heading. The task is no row of its

@@ -10,7 +10,11 @@
   areas and their owners (`../../domain/areas.md`), who routes what comes
   in, its people and what waits on each, its standing roles and one role's
   card, from what the engine holds (`../../draft/whole-story.execution.md`,
-  section 2), and hands an area to a role or gives it back.
+  section 2). It reads and changes nothing of a role: a role is its
+  file's, started, changed and ended by a landing
+  (`../../domain/forge/role-files.md`), and an area's owner is kind
+  14's, changed by Ask temper's proposal (`../../draft/roles-as-code.md`,
+  5).
   - *Its intro:* the kicker "PROJECT · Team"; the headline "Who owns what
     on PROJECT"; the lede, how many people the project has: "Just you.",
     "Two of you.", "Three of you.", "Four of you.", then "N of you." in
@@ -25,9 +29,7 @@
     says it, its verb by it: "You hand", "Prover hands", "Sam hands",
     "The project's owners hand".
   - *Areas,* a section headed "Areas", after the intro, while the
-    project's `findings` document has answered (*Its reads*): at its
-    head's right, "+ Hand an area to a role" (*Hand an area to a role*,
-    below), while the person reading holds a role in the project. While
+    project's `findings` document has answered (*Its reads*). While
     the project has an area or a triager set, a table, as `team.html`'s:
     the columns "Area", "What it covers", "Owner", "Their status" and "This
     week"; a row for each of the document's `areas`, in their order; then
@@ -103,7 +105,13 @@
       (`task.md`); under it, small and muted, "A standing role · since 2
       November · started by you": its task's `made` as a day, and its
       requester, "you" for the person reading, else as People names the
-      member, else as the agent task page names a requester. While it
+      member, else as the agent task page names a requester; then, for a
+      role from a file (the `findings` document's `roles_from` holds its
+      task), " · from .temper/roles/NAME.toml at C12", NAME its file's
+      name and C12 the revision's commit's first twelve hex digits, and
+      for any other, " · not from a file", since a landing doesn't move
+      it and only its person's `task cancel` ends it
+      (`../../domain/forge/role-files.md`, 10). While it
       holds rows of the areas' table, "since" follows what it owns: "A
       standing role · owns tests, and Anything else, since 2 November ·
       started by you", the names of the areas it holds in the table's
@@ -114,16 +122,9 @@
       hold (`task.md`, 2). At the head's right, in this order: "Talk to
       it", the dark button, a link to its task's page, `Task { task }`,
       where its composer talks (`task.md`, 4, *A standing role's talk*),
-      while its task's document offers `Talk`; "Pause" while it isn't
-      held, and "Resume" while it is paused alone, sent as a goal's page
-      sends them (`task.md`, 4): Pause jig's `Stop` of the role at once,
-      its toast "Paused: running tasks stop, nothing new starts."; Resume
-      `Release` naming the hold's revision, its toast "Resumed.". A role
-      held for any other cause has no Resume: Needs you has its need.
-      Then "Give the area back", or "Give the areas back" while it holds
-      two areas or more, while it holds an area of the table but its last
-      row and the person reading holds a role in the project (*Give the
-      area back*, below).
+      while its task's document offers `Talk`. Nothing else: a role is
+      paused and resumed on its task's page (`task.md`, 4), as any
+      agent's task (the user, 2026-12-07).
     - *its Now:* the kicker "Status · updated at 06:58", the note's
       `changed` as the view says a time, then its body as written: a
       line opening "- " a list item, the other lines paragraphs, nothing
@@ -131,10 +132,16 @@
       Now part.
     - *its follows:* the kicker "Follows", then each follow the role
       owns, as *Follows* below draws it on a card.
-    - *its rules:* the kicker "Its rules · change by proposal", "change by
-      proposal" a link to its charter's page, `Role { project, charter }`
-      (`settings.md`, 1, *A role's or a rule's page*); then its charter's
-      "Asked to", as the `charter N` view gives it.
+    - *its rules:* for a role from a file, the kicker "Its rules ·
+      .temper/charters/NAME.md", NAME the `charter` its file names, the
+      path an external link (`../line.md`, 5) to that file at the
+      revision's commit on the home's forge, where the forge gives the
+      home an address (`../forge/served.md`, 2), and plain where it gives
+      none; for a role not from a file, the kicker "Its rules · change by
+      proposal", "change by proposal" a link to its charter's page, `Role
+      { project, charter }` (`settings.md`, 1, *A role's or a rule's
+      page*), then its charter's "Asked to", as the `charter N` view
+      gives it.
     - *what wakes it:* the kicker "Wakes on", then a row for each of its
       subscriptions, *What wakes it* below, its words at the left and its
       class at the right in code's chip; under them, small and muted,
@@ -290,74 +297,6 @@
   - *The project's triager* (`../../domain/areas.md`, section 6), the
     owner of what has no area, is the areas' last row and Who routes'
     chip; People has no line of it.
-  - *Hand an area to a role,* the sheet "+ Hand an area to a role" opens
-    (`../root.md`, 1.6, *The sheet*), headed "Hand an area to a role",
-    its acts at its foot:
-    - *Which area:* a choice of the project's areas, a line each, its
-      name in the strong weight, its words, and muted its owner's name,
-      the first chosen; then, while the project has fewer than 16 and the
-      document has no `areas_from`, "A new area", which shows two fields,
-      "Name" and "What it covers", judged
-      as kind 14 judges them (`../../protocol/configuration/settings-kinds.md`,
-      1): "A name is 1 to 32 lowercase letters, digits and -, starting
-      with a letter.", "PROJECT has an area named NAME already." and "What
-      it covers is 1 to 480 bytes, on one line.", each under its field
-      once the act is pressed: skein's ui has no act for leaving a field.
-    - *To which role:* a choice, a line each: each role the roles' watch
-      lists, by its title, the first chosen; then "Prover, from the
-      stock", "Owns its area's tests: triages their reds and flakes and
-      makes the repairs.", and "Porter, from the stock", "Keeps its
-      area's port in step with its source.", the stock's charters 15 and
-      16 and their words (`../../protocol/configuration/stock.md`), each
-      starting a new standing role, which shows the field "Its budget a
-      week", whole units of the deployment's, above zero; then "Write
-      one with Ask temper".
-    - *Its acts:* "Not now", which closes it; and, for a role listed or
-      from the stock, "Hand it over" for an owner of the project, else
-      "Propose"; for "Write one with Ask temper", "Ask temper", which
-      closes the sheet and opens Ask temper's page of the project with its
-      words unsent in the composer, `Act::AskWith { words }` as Home's
-      sends it (`home.md`, 1): "Write a
-      standing role to own NAME on PROJECT: WORDS", or "… to own a new
-      area on PROJECT." where the area is new and unnamed.
-    - *What it sends:* a change of kind 14, the project's areas
-      (`../../domain/areas.md`, section 2), whole: the record read at its
-      newest revision, with the chosen area's owner changed, or the new
-      area added last; where the document has `areas_from`, the chosen
-      area's entry is written with the row's name and words, the file's,
-      replacing the stored entry of its name or added last where kind 14
-      has none, every other entry as stored, so that kind 14's judgement
-      takes it (`../../domain/areas.md`, section 2); the owner `task N` for a listed role and `charter
-      15` or `charter 16` for one from the stock, standing once that role
-      runs (`../../domain/areas.md`, section 3). An owner of the project
-      sends it as `Ask::ChangeSettings` against that revision, running
-      work staying, its toast "Handed to TITLE, as revision N."; anyone
-      else as a proposal of settings, its reason "Hand NAME to TITLE",
-      its toast "Proposed: it applies once an owner accepts it.". A `stale`
-      refusal is sent once more against the revision it names, as How
-      work runs' controls are (`settings.md`, 2, *Its acts*). For a role
-      from the stock, once the change is saved or proposed, the role is
-      started from the stock's template 7, its charter 15 or 16, its words
-      the role's name on a line, then "Owns the area NAME on PROJECT.",
-      its budget the one given, created or proposed as the person's role
-      judges it, as a way's act starts the roles it brings
-      (`../../protocol/configuration/settings.md`, 8): "Prover\n\nOwns the
-      area tests on vsr.". A refusal of either says why in the sheet, in
-      jig's words, and keeps it open.
-  - *Give the area back* opens the confirmation (`../root.md`, 1.6,
-    *The sheet*): "Give tests back?", or "Give 2 areas back?", then
-    "Its owner becomes you.", or "Their owner becomes Sam.", the role's
-    person, its requester, as *An owner's name* says them, then "Keep it"
-    or "Keep them", and "Give it back" or "Give them back" for an owner of
-    the project, else "Propose". It sends a change of kind 14, whole, as
-    *Hand an area to a role* does, each area the role holds as an owner
-    of the record, `task N` or a `charter` standing as it, given the
-    owner `party P`, P its requester, each changed entry written with
-    the file's name and words where the document has `areas_from`, as
-    *What it sends* says: an owner's toast "Given back, as
-    revision N.", anyone else's "Proposed: it applies once an owner
-    accepts it.". The triager, the last row, is changed by proposal
-    through Ask temper (*Who routes*), never given back here.
   - *Its parts* (`../../draft/surfaces.md`, section 12): one pure function,
     `pages::team::parts(&team::Facts) -> team::Parts`, which both shells
     draw from, over plain facts that `team::gather` makes from the reads:
@@ -367,17 +306,16 @@
     them is read; what a person signed while the changes' watch has
     answered and their count is above zero; Areas while the `findings`
     document is read, its table and Who routes while the project has an
-    area or a triager set, else the line in its place, and "+ Hand an
-    area to a role" while the person reading holds a role in the project;
+    area or a triager set, else the line in its place;
     a box's areas while they hold a row as a party; the lede's areas
     sentences with the table; Standing
     roles while a listed role holds no row of the table, or the watch's
     `more`, and "Only the first 16 are shown." by the watch's `more`; a
     row's Now while it is read; the card while a
     role is listed, for the role *A role's card* names; its head with it,
-    "owns" by the rows it holds, "Talk to it" by its document's `Talk`
-    offer, Pause or Resume by its hold, and "Give the area back" by the
-    areas it holds; each other part of the card while
+    "owns" by the rows it holds, its file or "not from a file" by the
+    `findings` document's `roles_from`, and "Talk to it" by its document's
+    `Talk` offer; each other part of the card while
     what it draws is read and holds something, and "Not all are shown."
     by the document's cut; a follow's line on its owner's row or box
     while the `follows` watch has answered and its owner is listed, and
@@ -428,15 +366,11 @@
       (`../forge/records.md`), `FindingsSubject { project, state:
       Some(New), mine: false }`, while the page is open, for its `areas`,
       each with its owner and holder, its `triager` and its `holder`, the
-      holder of what has no area; its rows are not drawn. The root marks
+      holder of what has no area, and its `roles_from`, the roles from the
+      home's files with the revision's commit; its rows are not drawn. The root marks
       it at each save of kind 14 or 15, so a hand-off shows when it is
       saved. Refused or failed, Areas isn't drawn and every listed role
       is a row of Standing roles.
-    - *For the acts:* kind 14's setting, read at its newest revision when
-      *Hand an area to a role* or *Give the area back* sends, its value
-      decoded as `temper_client_protocol_wire::v1::ProjectAreas`; the
-      roles' watch for the sheet's roles; and `me` for whether the person
-      reading owns the project.
   - *In the rail* (`../view-navigation.md`, 1): "Team", in the order there, while the project has two
     people or more or a standing role, current on `Team` whatever its
     `role`. Its count of people is the project's document's, and its
@@ -444,9 +378,10 @@
     the rail. On a phone, whose tab bar has no Team, the switcher's menu
     holds "Team for PROJECT" before "How work runs for PROJECT", while
     the rail shows Team (`../../draft/surfaces.md`, section 10).
-  - *Its acts:* "+ Hand an area to a role" and its sheet; a role's card's
-    "Talk to it", a link, Pause and Resume, and "Give the area back"
-    (above). Inviting a person and a role's other acts are not Team's.
+  - *Its acts:* a role's card's "Talk to it", a link (above). Inviting
+    a person, handing an area to a role and a role's other acts are not
+    Team's: an area's owner changes by Ask temper's proposal of kind 14,
+    and a role by its file.
     The terminal prints its parts, as any page.
 
 ## 2. Open questions
@@ -458,12 +393,12 @@
   and by night, with the switcher's menu open on a phone; and walks Team on
   a box with two people, each reading what waits on the other. The same
   for a role's card against `web/whole-story/team.html`'s, through
-  `team-role` and `night-team-role`, and on a box a role started with
-  `temper ctl role start`, its Now read on Team after its first session,
-  then paused and resumed there. The same for the areas, Who routes and a
-  card's "owns" against `team.html`, through `team-role`; and on a box an
-  area handed to that role from Team's sheet, a red reaching it, and
-  "Talk to it" opening its page, a talk there that adds a rule, recorded
+  `team-role` and `night-team-role`, and on a box a role started by
+  landing its file, its Now read on Team after its first session. The
+  same for the areas, Who routes and a card's "owns" against `team.html`,
+  through `team-role`; and on a box an area given to that role by Ask
+  temper's proposal, a red reaching it, and "Talk to it" opening its
+  page, a talk there that adds a rule as a change of its charter's file, recorded
   as the journey "Team to a role, then Talk" (`../web/journeys.md`).
   Owner: temper/ui. Default: each difference a finding filed back as a
   repair.
@@ -504,14 +439,3 @@
   area to a role" with suggested areas, which `../../draft/surfaces.md`,
   section 6 doesn't name. Default: neither drawn; the count would come
   from the `findings` rows Team already watches, `new` alone today.
-- **A role written with Ask temper, started from the web** (1, *Hand an
-  area to a role*): Ask temper proposes a charter, and a person starts a
-  role under it with `temper ctl role start --charter N`, since the sheet
-  starts the stock's prover and porter alone. Default: so; or the sheet
-  lists the deployment's charters that a standing role runs.
-- **A stock role started twice** (1, *Hand an area to a role*): the
-  sheet's "Prover, from the stock" starts a new role even where one
-  under charter 15 runs, since the roles' watch doesn't say a role's
-  charter; `charter 15` then stands as the lowest-numbered one. Default:
-  so, the sheet listing the running role by its title first; or the
-  roles' rows carry their charter, a wire field of jig's.

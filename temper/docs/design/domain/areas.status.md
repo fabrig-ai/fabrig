@@ -2,7 +2,7 @@
 
 2026-12-07. Where temper's code lags or departs from [areas.md](areas.md).
 
-- **Not yet:** 6: a project's triager from its own charter's and role's files.
+- **Not yet:** 6: a project's triager from its own charter's and role's files. [in flight: change 38994]
 
 
 

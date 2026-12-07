@@ -1,6 +1,8 @@
 # keys: status
 
-2026-12-06. Where the tree's code lags or departs from [keys.md](keys.md).
+2026-12-07. Where the tree's code lags or departs from [keys.md](keys.md).
+
+- **Not yet:** 2: `1` to `4` opening Chats, Needs you, Status and Config while Team isn't drawn.
 
 
 

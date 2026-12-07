@@ -240,9 +240,14 @@
   does not stand or it has none; `areas_from`, option, a `FileRevision`,
   the home's revision whose `.temper/areas.toml` gives the areas, none
   where they are kind 14's; `triager`, its owner, option, and its
-  holder; and `cut`, whether rows were left out. Marked at each committed decision that writes one of
+  holder; `roles_from`, option, none where absent, a `HeldRoles {
+  revision, roles }`, `revision` the `FileRevision` of the home's revision
+  in force and `roles`, at most 64, each `RoleFrom { name, task }`, a role
+  from a file of its `.temper/roles/` by its name, at most 32 bytes, and
+  its task (`../../domain/forge/role-files.md`, 2), none where the record
+  holds no role; and `cut`, whether rows were left out. Marked at each committed decision that writes one of
   the project's findings, saves its kind 12, 13, 14 or 15, or saves a
-  home's revision that moves its areas, and a goal's or a
+  home's revision that moves its areas or writes its `roles`, and a goal's or a
   milestone's filter where the written finding's blame names it, before
   the write or after (`../../domain/red-findings.md`, section 10); a
   holder that stops standing shows at the next mark. *Needs you watches

@@ -2,6 +2,8 @@
 
 2026-12-07. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
+- **Not yet:** 1: `role list` naming each role's name, and `role show` its file and commit.
+
 
 
 

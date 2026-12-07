@@ -2,7 +2,7 @@
 
 2026-12-07. Where the tree's code lags or departs from [limit-settings.md](limit-settings.md).
 
-- **Not yet:** 2.3 and 5.2: `forge.role_budget`.
+- **Not yet:** 2.3 and 5.2: `forge.role_budget`. [in flight: change 38986]
 
 
 
