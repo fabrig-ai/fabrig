@@ -1,6 +1,8 @@
 # topics: status
 
-2026-12-06. Where the tree's code lags or departs from [topics.md](topics.md).
+2026-12-07. Where the tree's code lags or departs from [topics.md](topics.md).
+
+- **Not yet:** 1.1: a goal's brief lists no finding routed to it under "Findings you fix" [in flight: change 38275].
 
 
 - **Not yet:** 1.1: follows reading the landings on a branch

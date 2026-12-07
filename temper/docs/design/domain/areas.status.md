@@ -1,6 +1,9 @@
 # areas: status
 
-2026-12-03. Where temper's code lags or departs from [areas.md](areas.md).
+2026-12-07. Where temper's code lags or departs from [areas.md](areas.md).
+
+- **Not yet:** 7: `defer` by the goal a finding is routed to, which holds its holding [in flight: change 38270].
+- **Not yet:** 7: the `return` act [in flight: change 38272].
 
 
 
