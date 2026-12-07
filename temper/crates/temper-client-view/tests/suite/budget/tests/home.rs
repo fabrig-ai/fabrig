@@ -292,11 +292,27 @@ fn assert_pressed_mode(tree: &Tree, mode: &str) {
     assert!(switch.states.as_slice().contains(&skein_ui::State::Pressed), "{mode} is pressed");
 }
 
-fn assert_dashboard(page: &mut Page, flight: &[u8]) {
+fn assert_mode(page: &Page, mode: domain::pages::home::Mode, delivered: bool) {
+    use domain::pages::home::Mode;
+    assert_eq!(domain::pages::home::facts(&page.root, PROJECT, NOW).mode, mode);
+    if delivered {
+        let name = match mode {
+            Mode::Brief => "Brief",
+            Mode::Dashboard => "Dashboard",
+        };
+        assert_pressed_mode(page.view.tree(), name);
+    } else {
+        for name in [b"Brief".as_slice(), b"Dashboard"] {
+            assert!(kit::find(page.view.tree(), Role::Button, name).is_none());
+        }
+    }
+}
+
+fn assert_dashboard(page: &mut Page, flight: &[u8], delivered: bool) {
     assert_eq!(page.root.pages().address(), &address());
     page.draw();
+    assert_mode(page, domain::pages::home::Mode::Dashboard, delivered);
     let tree = page.view.tree();
-    assert_pressed_mode(tree, "Dashboard");
     let (index, _) = tree
         .nodes()
         .iter()
@@ -322,16 +338,16 @@ fn opening_dashboard_in_place_keeps_the_address_and_all_watches() {
             page.receive(core::mem::take(&mut status));
         }
         page.draw();
-        assert_pressed_mode(page.view.tree(), "Brief");
+        assert_mode(&page, domain::pages::home::Mode::Brief, !first_status_held);
         assert_progress_piece(page.view.tree(), b"Live goal 0");
 
         open_dashboard(&mut page);
         assert!(page.take().is_empty(), "no address duty, keyed request, or watch reopen in place");
-        assert_dashboard(&mut page, FLIGHT);
+        assert_dashboard(&mut page, FLIGHT, !first_status_held);
         if first_status_held {
             page.receive(status);
             assert!(page.take().is_empty(), "the unread brief does not cause new traffic");
-            assert_dashboard(&mut page, FLIGHT);
+            assert_dashboard(&mut page, FLIGHT, true);
         }
     }
 }
@@ -352,7 +368,7 @@ fn opening_dashboard_from_goals_moves_to_home_once() {
     assert_eq!(kept, Vec::<[u8; 16]>::new());
     page.receive(look);
     assert!(page.take().is_empty(), "no second address duty or request when status and the look settle");
-    assert_dashboard(&mut page, FLIGHT);
+    assert_dashboard(&mut page, FLIGHT, true);
     assert!(!page.view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::GOALS_ROW)));
 }
 

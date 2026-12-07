@@ -115,7 +115,9 @@ impl Facts {
         parts::HomeFacts {
             across: true,
             projects: u32::try_from(self.projects.len()).expect("project rows fit"),
+            // The join already checks the switch on each project.
             brief: brief(self).is_some(),
+            status_agent: false,
             open: match self.needs {
                 Needs::Count { count, .. } => count,
                 Needs::Unknown => 0,

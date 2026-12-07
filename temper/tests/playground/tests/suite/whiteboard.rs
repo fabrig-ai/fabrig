@@ -222,7 +222,11 @@ fn press(page: &mut Page<()>, role: Role, name: &[u8]) {
 pub(super) fn read_home(page: &mut Page<()>) {
     page.wait(&Find::exactly_named(Role::Dialog, b"This is the playground"), None, BOUND)
         .expect("the welcome action opens the guide");
-    see(page, BRIEF);
+    see(page, b"Landed, last 24 h");
+    assert_eq!(TreeFace::new(page.tree()).find(&Find::text(BRIEF)), Found::Absent);
+    for name in [b"Brief".as_slice(), b"Dashboard"] {
+        assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::Button, name)), Found::Absent);
+    }
     // The native page draws the host's route without following browser history.
     assert!(
         page.tree().nodes().iter().any(|row| row.role == Role::Link
@@ -239,7 +243,6 @@ pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
 }
 
 fn read_details(page: &mut Page<()>, arrival: &Arrived, triager_text: &[u8]) {
-    press(page, Role::Button, b"Dashboard");
     see(page, "In flight · 3".as_bytes());
     for title in [OFFLINE, CURSOR] {
         see(page, title);

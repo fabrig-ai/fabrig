@@ -923,13 +923,14 @@ fn named_status_watch(host: &Host, project: u32) -> Token {
 
 fn deliver_named_status(host: &mut Host, watch: Token, project: u32) {
     use temper_client_protocol_wire as wire;
+    let status = wire::v1::ProjectStatus { status_agent: true, ..hidden::status(project) };
     host.client(jig_client::Event::Up {
         up: jig_client::Up::FamilyDelivered {
             watch,
             record: jig_client::Family {
                 family: wire::FORGE,
                 version: wire::CLIENT_VERSION,
-                bytes: wire::project_status(&hidden::status(project)),
+                bytes: wire::project_status(&status),
             },
             digest: [0; 32],
         },

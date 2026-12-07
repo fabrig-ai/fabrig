@@ -171,6 +171,26 @@ fn joined_briefs_keep_the_four_newest_new_to_you() {
     }
 }
 #[test]
+fn joined_briefs_leave_out_off_projects_without_losing_their_landings() {
+    for on in [true, false] {
+        let mut first = with_brief(FIRST, 2, 1, Some(20), 30);
+        let Status::Shown(document) = &mut first.status else { panic!("first status shown") };
+        document.status_agent = on;
+        let mut second = with_brief(SECOND, 3, 1, Some(40), 50);
+        let Status::Shown(document) = &mut second.status else { panic!("second status shown") };
+        document.status_agent = false;
+        let facts = facts(Box::new([first, second]));
+        let intro = all_home::intro(&facts);
+        assert_eq!(intro.brief, if on { Some(joined(&[FIRST], 30)) } else { None });
+        assert_eq!(intro.landed, Landed::Across { count: 3, projects: 2 });
+        assert_eq!(intro.last_looked, Some(Wall::from_nanos(40)));
+        let parts = parts::home(&facts.parts_facts());
+        assert_eq!(parts.brief, on);
+        assert!(parts.projects);
+    }
+}
+
+#[test]
 fn across_parts_use_counts_and_fresh_briefs() {
     for (case, facts, expected) in [
         (
@@ -180,6 +200,7 @@ fn across_parts_use_counts_and_fresh_briefs() {
                 across: true,
                 projects: 0,
                 brief: false,
+                status_agent: false,
                 open: 0,
                 showing: 3,
                 to_begin: false,
@@ -193,6 +214,7 @@ fn across_parts_use_counts_and_fresh_briefs() {
                 across: true,
                 projects: 2,
                 brief: true,
+                status_agent: false,
                 open: 2,
                 showing: 3,
                 to_begin: false,

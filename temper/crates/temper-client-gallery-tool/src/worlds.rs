@@ -5140,9 +5140,12 @@ pub(super) fn sample_now(world: World, name: &str) -> Wall {
         name if name.starts_with("chat-work-") || name == "agent-work" || name == "role-talk" => {
             Wall::from_nanos(chat_work::AT + 60_000_000_000)
         }
-        "home-morning" | "home-decided" | "needs-decided" | "needs-decided-project" => {
-            Wall::from_nanos(1_792_483_440_000_000_000)
-        }
+        "home-morning"
+        | "home-agent-off"
+        | "night-home-agent-off"
+        | "home-decided"
+        | "needs-decided"
+        | "needs-decided-project" => Wall::from_nanos(1_792_483_440_000_000_000),
         name if name.starts_with("goal-") => goal_wall(world, 0),
         "changes" | "changes-one" | "changes-empty" => offset(Reference, -173),
         "changes-landed-only" => offset(Reference, 2),
@@ -5390,7 +5393,7 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
-        status_agent: false,
+        status_agent: true,
         brief: None,
         branch: b"main".as_slice().into(),
         unpaid: false,
@@ -5780,7 +5783,7 @@ pub(super) fn decided_status() -> temper_client_protocol_wire::v1::ProjectStatus
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
-        status_agent: false,
+        status_agent: true,
         branch: b"main".as_slice().into(),
         unpaid: false,
         brief: Some(w::StatusBrief {

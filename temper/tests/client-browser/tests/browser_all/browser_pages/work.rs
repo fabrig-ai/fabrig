@@ -34,8 +34,6 @@ fn home_opens_work_and_its_part() {
     steps.extend(seed_work(&tier));
     steps.extend([Step::Back, address(HOME)]);
     steps.extend(temper_client_browser_world::dismiss_to_begin());
-    let dashboard = Find::exactly_named(Role::Button, b"Dashboard");
-    steps.extend([see(dashboard.clone()), Step::Person(PersonStep::Press { find: dashboard })]);
 
     let flight = Target::Role { role: Role::Region, name: b"In flight".as_slice().into() };
     steps.extend(follow(link_in(ROOT_TITLE, flight), ROOT_WORK));

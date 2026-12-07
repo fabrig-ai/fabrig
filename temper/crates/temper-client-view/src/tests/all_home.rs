@@ -58,7 +58,7 @@ fn status(
         recent_main: skein_lib::List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
-        status_agent: false,
+        status_agent: true,
         queued: 0,
         red,
         branch: b"main".as_slice().into(),
@@ -191,6 +191,39 @@ fn done_home_and_the_rail_use_all_projects() {
                 .iter()
                 .any(|n| n.name.as_deref() == Some(b"Home") && n.states.as_slice().contains(&skein_ui::State::Current))
         );
+    }
+}
+
+#[test]
+fn all_home_lede_and_byline_use_only_briefs_from_projects_with_the_agent_on() {
+    for on in [true, false] {
+        let mut projects = Vec::new();
+        for (number, name, agent, point, minutes) in
+            [(1, "vsr", on, "An enabled brief.", 12), (2, "fabrig", false, "A retained brief.", 4)]
+        {
+            let mut project = project(number, name, 2, 1);
+            let Status::Shown(document) = &mut project.status else { panic!("status shown") };
+            document.status_agent = agent;
+            document.brief = Some(w::StatusBrief {
+                points: skein_lib::List::from_boxed(Box::new([point.as_bytes().into()])),
+                purposes: skein_lib::List::with_capacity(0),
+                tones: skein_lib::List::with_capacity(0),
+                at: NOW - minutes * MINUTE,
+                landed: 2,
+                main: 2,
+            });
+            projects.push(project);
+        }
+        let facts = facts(projects);
+        for words in [f::words(), f::browser_words()] {
+            let (tree, _) = drawn(&facts, &words);
+            assert!(!has(&tree, "A retained brief."));
+            assert_eq!(has(&tree, "An enabled brief."), on);
+            assert_eq!(has(&tree, "the newest, vsr's, by the status agent at 07:52"), on);
+            assert_eq!(tree.nodes().iter().any(|node| node.styles.as_slice().contains(&look::HOME_BYLINE)), on);
+            assert!(has(&tree, "2 pieces of work landed across two projects."));
+            assert!(named(&tree, Role::Region, "Projects"));
+        }
     }
 }
 

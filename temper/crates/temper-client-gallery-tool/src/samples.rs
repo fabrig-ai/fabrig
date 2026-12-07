@@ -133,7 +133,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 419;
+pub const N: usize = 421;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -245,6 +245,12 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "how-reaches", world: Reference, address: Address::Settings { project: 1 }, then: Shown },
         Sample { name: "night-how-reaches", world: Reference, address: Address::Settings { project: 1 }, then: Shown },
         Sample { name: "night-home", world: FirstRun { step: 7 }, address: Address::Home { project: 1 }, then: Shown },
+        Sample {
+            name: "night-home-agent-off",
+            world: FirstRun { step: 7 },
+            address: Address::Home { project: 1 },
+            then: Shown,
+        },
         Sample { name: "night-ask", world: FirstRun { step: 7 }, address: Address::Ask { project: 1 }, then: Shown },
         Sample {
             name: "night-chat-split",
@@ -419,6 +425,12 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "home-step-team", world: Solo, address: Address::Home { project: 1 }, then: Shown },
         Sample { name: "home-step-stock", world: Solo, address: Address::Home { project: 1 }, then: Shown },
         Sample { name: "home-step-scale", world: Solo, address: Address::Home { project: 1 }, then: Shown },
+        Sample {
+            name: "home-agent-off",
+            world: FirstRun { step: 7 },
+            address: Address::Home { project: 1 },
+            then: Shown,
+        },
         Sample {
             name: "home-morning",
             world: FirstRun { step: 7 },
@@ -1543,6 +1555,7 @@ pub fn domain(sample: &Sample) -> Domain {
         "night-needs" => Some("needs-list"),
         "night-needs-only-you" => Some("needs-only-you"),
         "night-home" => Some("home-begin-ask-left"),
+        "night-home-agent-off" => Some("home-agent-off"),
         "night-all-home" => Some("all-home"),
         "night-ask" => Some("ask-first-run"),
         "night-how" => Some("how"),
@@ -2505,8 +2518,9 @@ fn home_domain(name: &str) -> Domain {
     let with_decisions = matches!(name, "home-decided" | "needs-decided" | "needs-decided-project");
     let needs_decided = matches!(name, "needs-decided" | "needs-decided-project");
     let needs_project = name == "needs-decided-project";
-    let status_name = name;
-    let name = match name {
+    let agent_off = name == "home-agent-off";
+    let status_name = if agent_off { "home-morning" } else { name };
+    let name = match status_name {
         "home-decided" | "needs-decided" | "needs-decided-project" => "home-one-need",
         "home-last-landed"
         | "home-computed"
@@ -2709,7 +2723,7 @@ fn home_domain(name: &str) -> Domain {
                     w::Watch::Status(_) => match if with_decisions {
                         Some(crate::worlds::decided_status())
                     } else if status_name == "home-morning" {
-                        Some(morning_status())
+                        Some(w::ProjectStatus { status_agent: !agent_off, ..morning_status() })
                     } else {
                         crate::worlds::home_status(status_name)
                     } {
@@ -3327,7 +3341,7 @@ fn morning_status() -> temper_client_protocol_wire::v1::ProjectStatus {
         recent_main: skein_lib::List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
-        status_agent: false,
+        status_agent: true,
         brief: Some(w::StatusBrief {
             points: skein_lib::List::from_boxed(Box::new([b"41 changes landed overnight.".as_slice().into(), b"first-run-projects is six of nine tasks in. Its store task hit the wasm size limit twice and was split in two.".as_slice().into()])),
 

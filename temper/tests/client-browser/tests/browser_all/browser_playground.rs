@@ -244,14 +244,12 @@ fn arrival() -> Part {
     ];
     steps.extend(dismiss_to_begin());
     steps.extend([
-        see(Find::text(BRIEF)),
-        see(button(b"Dashboard")),
-        press(button(b"Dashboard")),
         // The region's accessible name does not depend on the heading's CSS capitalization.
         see(Find::named(Role::Region, b"Landed, last 24 h")),
         see(Find::named(Role::Link, b"Offline mode")),
-        press(button(b"Brief")),
-        see(Find::text(BRIEF)),
+        gone(Find::text(BRIEF)),
+        gone(button(b"Brief")),
+        gone(button(b"Dashboard")),
     ]);
     // The laid forge connects before its home catalogue is available to Send.
     steps.extend(await_stock_ways());
@@ -325,7 +323,7 @@ fn start_over() -> Part {
     ];
     steps.extend(dismiss_to_begin());
     steps.extend([
-        see(Find::text(BRIEF)),
+        see(Find::named(Role::Region, b"Landed, last 24 h")),
         press(button("10×".as_bytes())),
         see(new_change()),
         press(new_change()),

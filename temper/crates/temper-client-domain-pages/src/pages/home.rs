@@ -1,5 +1,6 @@
 //! Home's facts, watches and looks (temper/docs/design/client/pages/home.md, 1.1;
-//! temper/docs/design/client/pages/home-decisions.md, 1, On Home).
+//! temper/docs/design/client/pages/home-decisions.md, 1, On Home;
+//! temper/docs/design/client/pages/home-status-agent.md, 1).
 pub mod dashboard;
 mod progress;
 pub use progress::{
@@ -46,7 +47,7 @@ pub struct Home {
     sitting: Option<Sitting>,
     selection: ModeSelection,
     read: Option<ReadMark>,
-    refreshing_from: Option<u64>,
+    refresh: Option<Refresh>,
     attention: List<Key>,
     pub(super) look: Look,
     look_at: Option<Time>,
@@ -62,18 +63,26 @@ enum StatusWatch {
     Watching(Handle),
     Ended,
 }
-/// The first status delivery's sitting, held for the Home entry.
+/// The sitting's counters at entry or Refresh.
 #[derive(Debug)]
 struct Sitting {
     previous: Option<u64>,
     seen: u64,
     seen_main: u64,
 }
+/// A Refresh takes a different sitting until an off delivery restores the first one.
+#[derive(Debug)]
+struct Refresh {
+    sitting: Sitting,
+    pending_from: Option<u64>,
+}
 /// A Dashboard link selects a mode for this entry even without a status document.
 #[derive(Debug)]
 enum ModeSelection {
     FromStatus(Mode),
     Explicit(Mode),
+    /// A delivery switched this entry to Dashboard until one says the agent is on again.
+    AgentOff,
 }
 #[derive(Clone, Copy, Debug)]
 struct ReadMark {
@@ -103,7 +112,7 @@ impl Home {
             sitting: None,
             selection: ModeSelection::FromStatus(Mode::Brief),
             read: None,
-            refreshing_from: None,
+            refresh: None,
             attention: List::uncapped(),
             look: Look::NotSent,
             look_at: None,
@@ -156,7 +165,7 @@ impl Home {
         self.document = None;
         self.sitting = None;
         self.read = None;
-        self.refreshing_from = None;
+        self.refresh = None;
     }
 
     pub(super) fn watch_status(&mut self, next: &mut u64, limits: forge::Limits, out: &mut Queue<Request>) {
@@ -204,7 +213,12 @@ impl Home {
         out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
     }
     pub(super) fn open_dashboard(&mut self) {
-        self.selection = ModeSelection::Explicit(Mode::Dashboard);
+        match self.selection {
+            ModeSelection::FromStatus(_) | ModeSelection::Explicit(_) => {
+                self.selection = ModeSelection::Explicit(Mode::Dashboard);
+            }
+            ModeSelection::AgentOff => {}
+        }
     }
 
     fn choose_mode(&mut self, mode: Mode) {
@@ -215,11 +229,15 @@ impl Home {
             {
                 self.selection = ModeSelection::FromStatus(mode);
             }
-            ModeSelection::FromStatus(_) => {}
+            ModeSelection::FromStatus(_) | ModeSelection::AgentOff => {}
         }
     }
 
     pub(super) fn act(&mut self, act: Act, env: &Env<crate::Limits>, serial: &mut u64, out: &mut Queue<Request>) {
+        match self.selection {
+            ModeSelection::AgentOff => return,
+            ModeSelection::FromStatus(_) | ModeSelection::Explicit(_) => {}
+        }
         let wire_act = match act {
             Act::Choose(Mode::Brief) => {
                 self.choose_mode(Mode::Brief);
@@ -240,7 +258,7 @@ impl Home {
             }
             Act::Choose(Mode::Brief) => return,
             Act::Refresh => {
-                if self.refreshing_from.is_some() {
+                if self.refreshing_from().is_some() {
                     return;
                 }
                 let Status::Shown(document) = self.shown_status() else { return };
@@ -249,11 +267,11 @@ impl Home {
                 if self.mode() != Mode::Brief || document.read <= document.previous || document.main <= brief.main {
                     return;
                 }
-                let sitting = self.sitting.as_mut().expect("shown status has a sitting");
-                sitting.previous = Some(read);
-                sitting.seen_main = document.read_main;
                 self.choose_mode(Mode::Brief);
-                self.refreshing_from = Some(brief.at);
+                self.refresh = Some(Refresh {
+                    sitting: Sitting { previous: Some(read), seen: document.seen, seen_main: document.read_main },
+                    pending_from: Some(brief.at),
+                });
             }
         }
         *serial = serial.checked_add(1).expect("page keys fit");
@@ -391,42 +409,45 @@ impl Home {
     }
     fn status_delivered(&mut self) {
         let Some(document) = &self.document else { return };
-        if self.sitting.is_none() {
+        let first = self.sitting.is_none();
+        if first {
             self.sitting =
                 Some(Sitting { previous: document.previous, seen: document.seen, seen_main: document.seen_main });
+        }
+        if document.status_agent {
             match self.selection {
-                ModeSelection::FromStatus(_) => {
-                    let mode = if document.read > document.previous
-                        || (document.main == document.seen_main
-                            && fresh_brief(document).is_none()
-                            && !document.writing
-                            && !document.brief_deferred)
-                    {
-                        Mode::Dashboard
-                    } else {
-                        Mode::Brief
-                    };
-                    self.selection = ModeSelection::FromStatus(mode);
+                ModeSelection::AgentOff => self.selection = ModeSelection::FromStatus(Mode::Dashboard),
+                ModeSelection::FromStatus(_) if first => {
+                    self.selection = ModeSelection::FromStatus(entry_mode(document));
                 }
-                ModeSelection::Explicit(_) => {}
+                ModeSelection::FromStatus(_) | ModeSelection::Explicit(_) => {}
             }
+        } else {
+            self.selection = ModeSelection::AgentOff;
+            self.refresh = None;
         }
         if let Some(read) = self.read
             && document.read >= Some(read.at)
         {
             self.read = None;
         }
-        if let Some(at) = self.refreshing_from
+        if let Some(refresh) = &mut self.refresh
+            && let Some(at) = refresh.pending_from
             && let Some(brief) = &document.brief
             && brief.at > at
         {
-            self.refreshing_from = None;
+            refresh.pending_from = None;
         }
+    }
+
+    fn refreshing_from(&self) -> Option<u64> {
+        self.refresh.as_ref()?.pending_from
     }
 
     #[must_use]
     pub fn mode(&self) -> Mode {
         match self.selection {
+            ModeSelection::AgentOff => Mode::Dashboard,
             ModeSelection::Explicit(mode) => mode,
             ModeSelection::FromStatus(mode) if self.document.is_some() && self.sitting.is_some() => mode,
             ModeSelection::FromStatus(_) => Mode::Brief,
@@ -435,6 +456,7 @@ impl Home {
 
     fn shown_status(&self) -> Status {
         let (Some(document), Some(sitting)) = (&self.document, &self.sitting) else { return Status::Unknown };
+        let sitting = if let Some(refresh) = &self.refresh { &refresh.sitting } else { sitting };
         let mut shown = document.clone();
         shown.previous = sitting.previous;
         shown.seen = sitting.seen;
@@ -699,7 +721,23 @@ pub(super) fn landed_since(document: &w::ProjectStatus) -> u64 {
     document.main.saturating_sub(document.seen_main)
 }
 
+fn entry_mode(document: &w::ProjectStatus) -> Mode {
+    if document.read > document.previous
+        || (document.main == document.seen_main
+            && fresh_brief(document).is_none()
+            && !document.writing
+            && !document.brief_deferred)
+    {
+        Mode::Dashboard
+    } else {
+        Mode::Brief
+    }
+}
+
 pub(super) fn fresh_brief(document: &w::ProjectStatus) -> Option<&w::StatusBrief> {
+    if !document.status_agent {
+        return None;
+    }
     let brief = document.brief.as_ref()?;
     let written_since = match document.previous {
         Some(previous) => brief.at > previous,
@@ -714,8 +752,17 @@ impl Facts {
         super::parts::HomeFacts {
             across: false,
             brief: self.brief().is_some(),
+            status_agent: self.status_agent(),
             to_begin: self.to_begin(),
             ..super::parts::HomeFacts::default()
+        }
+    }
+
+    #[must_use]
+    pub const fn status_agent(&self) -> bool {
+        match &self.status {
+            Status::Shown(document) => document.status_agent,
+            Status::Unknown | Status::TooLarge(_) => false,
         }
     }
 
@@ -739,18 +786,17 @@ impl Facts {
     /// A Refresh takes effect before the status delivery says its run.
     #[must_use]
     pub fn writing(&self) -> bool {
-        self.refreshing_from.is_some()
-            || match &self.status {
-                Status::Shown(document) => document.writing,
-                Status::Unknown | Status::TooLarge(_) => false,
-            }
+        match &self.status {
+            Status::Shown(document) => document.status_agent && (self.refreshing_from.is_some() || document.writing),
+            Status::Unknown | Status::TooLarge(_) => false,
+        }
     }
 
     /// Whether the sitting has a brief deferred by cooldown.
     #[must_use]
     pub fn brief_deferred(&self) -> bool {
         match &self.status {
-            Status::Shown(document) => document.brief_deferred,
+            Status::Shown(document) => document.status_agent && document.brief_deferred,
             Status::Unknown | Status::TooLarge(_) => false,
         }
     }
@@ -759,7 +805,7 @@ impl Facts {
     #[must_use]
     pub fn unpaid(&self) -> bool {
         match &self.status {
-            Status::Shown(document) => document.unpaid,
+            Status::Shown(document) => document.status_agent && document.unpaid,
             Status::Unknown | Status::TooLarge(_) => false,
         }
     }
@@ -831,7 +877,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         facts.landing_queue = dashboard::read_landing_queue(root, project);
         facts.mode = home.mode();
         if home.document.is_some() {
-            facts.refreshing_from = home.refreshing_from;
+            facts.refreshing_from = home.refreshing_from();
         }
         facts.decided = root.pages().decided(Some(project), wall);
     }

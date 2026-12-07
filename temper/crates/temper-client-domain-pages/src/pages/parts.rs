@@ -3,10 +3,12 @@ use crate::pages::Root;
 use skein_lib::Wall;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "each fact is an independent read")]
 pub struct HomeFacts {
     pub across: bool,
     pub projects: u32,
     pub brief: bool,
+    pub status_agent: bool,
     pub open: u32,
     pub showing: u32,
     pub to_begin: bool,
@@ -46,7 +48,16 @@ pub struct NeedsParts {
 #[expect(clippy::derivable_impls, reason = "the programming model uses explicit Default implementations")]
 impl Default for HomeFacts {
     fn default() -> Self {
-        Self { across: false, projects: 0, brief: false, open: 0, showing: 0, to_begin: false, follows: 0 }
+        Self {
+            across: false,
+            projects: 0,
+            brief: false,
+            status_agent: false,
+            open: 0,
+            showing: 0,
+            to_begin: false,
+            follows: 0,
+        }
     }
 }
 #[expect(clippy::derivable_impls, reason = "the programming model uses explicit Default implementations")]
@@ -70,7 +81,7 @@ impl Default for NeedsParts {
 #[must_use]
 pub const fn home(facts: &HomeFacts) -> HomeParts {
     HomeParts {
-        brief: facts.brief && !facts.to_begin,
+        brief: facts.brief && (facts.across || facts.status_agent) && !facts.to_begin,
         needs: facts.across && facts.open > 0 && !facts.to_begin,
         decided: facts.across && facts.showing > 0 && !facts.to_begin,
         frame: !facts.across && !facts.to_begin,

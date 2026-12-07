@@ -325,10 +325,11 @@ fn dashboard_does_not_read_waits_before_visiting_them() {
     page.stream();
     page.event(Event::Act { action: domain::Action::Pages(domain::pages::Act::OpenDashboard { project: PROJECT }) });
     let tree = page.view.tree();
-    assert!(kit::find(tree, Role::Button, b"Dashboard").is_some());
+    assert!(kit::find(tree, Role::Button, b"Dashboard").is_none(), "this batch has not delivered status yet");
     assert!(kit::find(tree, Role::Navigation, b"Work's filters").is_none());
     let sent = page.answer(&waits(&[], false));
     assert!(wait_reads(&sent).is_empty(), "Dashboard's batch reads no waits");
+    assert!(kit::find(page.view.tree(), Role::Button, b"Dashboard").is_some());
     assert!(kit::find(page.view.tree(), Role::Navigation, b"Work's filters").is_none());
 
     page.event(Event::Went { place: Place::Address(address(WaitsFilter::ALL)) });

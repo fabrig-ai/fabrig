@@ -194,6 +194,7 @@ home-add-repository-copies
 home-add-repository-sheet
 home-adopting
 home-after-skip
+home-agent-off
 home-answered
 home-at-work
 home-begin-ask-left
@@ -284,6 +285,7 @@ night-all-home
 night-ask
 night-chat-split
 night-home
+night-home-agent-off
 night-how
 night-how-follows
 night-how-reaches
