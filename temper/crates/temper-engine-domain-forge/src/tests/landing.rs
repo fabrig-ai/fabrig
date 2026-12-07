@@ -44,6 +44,17 @@ fn a_stuck_landing_names_the_member_train_or_missing_wake() {
     }
 }
 
+fn stock_after_landing() -> AfterLanding {
+    AfterLanding {
+        wait: temper_engine_domain_forge_change::Wait::Cleared,
+        verdict: temper_engine_domain_forge_tiers::Settings {
+            retries: 2,
+            suspects: temper_engine_domain_forge_tiers::Suspects::Bisect,
+        },
+        bound: Duration::from_secs(7200),
+    }
+}
+
 #[test]
 fn project_landing_keeps_repository_tiers_and_settings_separate_by_project() {
     use temper_engine_domain_forge_change::Way;
@@ -83,7 +94,7 @@ fn project_landing_keeps_repository_tiers_and_settings_separate_by_project() {
         verdict: Settings { retries: 7, suspects: Suspects::Bisect },
         bound: Duration::from_millis(123_456),
     };
-    assert_eq!(d.after_landing(5), None);
+    assert_eq!(d.after_landing(5), Some(stock_after_landing()));
     let settings = policy::Project { gate_retries: 7, gate_timeout: Duration::from_secs(90) };
     assert!(d.project_landing(5, Way::Turn, repositories.clone(), settings, after));
     assert_eq!(d.landing.projects.get(&5).expect("configured project").3, settings);
@@ -105,7 +116,7 @@ fn project_landing_keeps_repository_tiers_and_settings_separate_by_project() {
     assert_eq!(d.landing.gates(5, REPO), repositories[0].gates.as_ref());
     assert_eq!(d.after_landing(5), Some(after));
     assert_eq!(d.after_landing(6), Some(other));
-    assert_eq!(d.after_landing(7), None);
+    assert_eq!(d.after_landing(7), Some(stock_after_landing()));
     assert!(d.project_landing(
         5,
         Way::Queue,
@@ -164,7 +175,7 @@ fn project_landing_refuses_tiers_past_the_bound_and_duplicate_check_names() {
             ),
             expected
         );
-        assert_eq!(d.after_landing(5), if expected { Some(after) } else { None });
+        assert_eq!(d.after_landing(5), Some(if expected { after } else { stock_after_landing() }));
     }
 }
 
@@ -891,26 +902,28 @@ fn joining_an_in_flight_train_recounts_the_waiters() {
 }
 
 fn turn_rule(d: &mut Domain, branch: &[u8], sets: &[u8], enforce: bool) {
-    use crate::settings::{Asked, Edit, LandingRule, RuleApproval, SizedValue, Value};
+    use crate::settings::{LandingRule, RuleApproval};
     let rule = LandingRule {
         pattern: GatePattern {
             segments: Box::new([b"branch".as_slice().into()]),
             last: GateLast::Exact(branch.into()),
         },
-        sets: sets.into(),
+        sets: Box::new([]),
         enforce,
         ci: false,
         up_to_date: false,
         gates: Box::new([]),
         approvals: Box::new([RuleApproval { role: 1, people: 1, freshness: JudgeFreshness::Exact }]),
     };
-    d.keep_settings(
-        &env(),
-        2,
-        None,
-        &[Asked { kind: 2, scope: 5, number: 1, edit: Edit::Set(SizedValue { value: Value::Rule(rule), size: 128 }) }],
-        &mut Queue::uncapped(),
-    );
+    let body = temper_landing_fixtures::rule_text(&[rule]);
+    if !sets.is_empty() {
+        let with_sets = skein_lib::bytes::concat(&[&body, b"sets = [1]\n"]);
+        let faults = temper_protocol_temper_dir::read_landing_file(&with_sets).expect_err("sets are not a file rule");
+        assert_eq!(faults.len(), 1);
+    }
+    let body = skein_lib::bytes::concat(&[&body, b"[landing]\nby = 'turn'\n"]);
+    d.repositories.get_mut(&REPO).expect("fixture home").home = true;
+    standing::keep_home(d, 5, &body);
 }
 
 // Pin the turn's planned reads: a path rule adds only its comparison, after reviews.
@@ -1207,7 +1220,7 @@ fn merge_evidence(requests: &[Request]) -> &[LandingEvidence] {
 }
 
 #[test]
-fn a_turn_does_not_read_paths_for_a_stored_rule_naming_sets() {
+fn a_turn_does_not_read_paths_for_a_file_rule_and_the_file_refuses_sets() {
     for (branch, sets) in [
         (None, [].as_slice()),
         (Some(b"main".as_slice()), [].as_slice()),
@@ -1231,7 +1244,8 @@ fn a_step_and_turn_join_the_same_walk() {
     use skein_forge::api::{Answer, Op, Read};
     let landing = turn_fixture().landing(61).expect("landing fixture").clone();
     let mut d = standing::queued_fixture();
-    d.repositories.get_mut(&REPO).expect("fixture repository").home = false;
+    standing::home_beside(&mut d);
+    standing::turn_without_standing_gate(&mut d, fixtures::BASE);
     d.changes.get_mut(&fixtures::CHANGE).expect("member").change.way = temper_engine_domain_forge_change::Way::Turn;
     let (review, op) = standing::gather_rule_paths(&mut d, None, false);
     assert!(matches!(op, Op::Read(Read::Reviews { .. })));
@@ -1265,9 +1279,15 @@ fn a_step_and_turn_join_the_same_walk() {
     fixtures::answer(&mut d, base, Ok(tree.clone()));
     let (head, op) = fixtures::next_call(&mut d);
     assert_eq!(op, Op::Read(Read::Tree { object: fixtures::HEAD, page: 1 }));
-    fixtures::answer(&mut d, head, Ok(tree));
+    let mut requests = fixtures::answer(&mut d, head, Ok(tree));
     assert!(d.change_touched(fixtures::CHANGE).whole);
     for _ in 0_u32..10 {
+        for request in &requests {
+            if let Request::LandingDecision { evidence: Some(evidence), .. } = request {
+                assert!(evidence[0].facts.touched.whole);
+                return;
+            }
+        }
         let (call, op) = fixtures::next_call(&mut d);
         let answer = match op {
             Op::Read(Read::Pull { number: 2, ci: false }) => Ok(Answer::Pull(open_round_pull(fixtures::BASE))),
@@ -1277,19 +1297,13 @@ fn a_step_and_turn_join_the_same_walk() {
             Op::Read(Read::Branch { .. }) => Ok(Answer::Commit(fixtures::BASE)),
             Op::Read(_) | Op::Write(_) => panic!("expected probes and the turn pull, got {op:?}"),
         };
-        let requests = fixtures::answer(&mut d, call, answer);
-        for request in &requests {
-            if let Request::LandingDecision { evidence: Some(evidence), .. } = request {
-                assert!(evidence[0].facts.touched.whole);
-                return;
-            }
-        }
+        requests = fixtures::answer(&mut d, call, answer);
     }
     panic!("both readers used the walk, but the turn did not decide");
 }
 
 #[test]
-fn the_turn_requires_legacy_path_approvals_at_the_candidate_head() {
+fn the_turn_requires_rule_approvals_at_the_candidate_head() {
     use skein_forge::api::Verdict;
     for sets in [[].as_slice(), [1].as_slice()] {
         let mut d = turn_fixture();
@@ -1336,7 +1350,7 @@ fn the_turn_requires_legacy_path_approvals_at_the_candidate_head() {
                     (&reviewers, None)
                 ),
                 Some(expected),
-                "legacy sets {sets:?}"
+                "rule with or without a refused sets edit: {sets:?}"
             );
         }
     }

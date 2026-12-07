@@ -193,13 +193,17 @@ pub(super) fn forge(world: &mut World) {
     world.forge.grant(REMOTE, 8, f::Permission::Read);
 }
 
+pub(super) fn ci_file(workload: &temper_workload::draw::Workload) -> Box<[u8]> {
+    temper_engine_domain_world::oracle::config::ci_file(&checks(workload))
+}
+
 pub(super) fn landing_files(world: &mut World, silent: bool) {
     let mut body = b"[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'fixture-uncovered' }\nenforce = false\nci = false\nup_to_date = false\n[landing]\nby = 'turn'\nbatch = 3\nwait = 'landed'\n".to_vec();
     if silent {
         body.extend_from_slice(b"gate_timeout_ms = 60000\n");
     }
     let checks = checks(world.workload());
-    let file = temper_engine_domain_world::oracle::config::ci_file(&checks);
+    let file = ci_file(world.workload());
     for workflow in checks.gates.iter().map(|gate| &gate.workflow).chain(checks.tiers.iter().map(|tier| &tier.workflow))
     {
         let path = skein_lib::bytes::concat(&[b".forgejo/workflows/", workflow]);

@@ -222,6 +222,7 @@ fn departed_with_ask(mut landing: LandingRow, ask: change::Ask, why: policy::Lea
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
     fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
+    standing::turn_without_standing_gate(&mut d, fixtures::BASE);
     let row = d.changes.get_mut(&fixtures::CHANGE).unwrap();
     row.change.way = change::Way::Turn;
     row.change.state = change::State::Ready { head: fixtures::HEAD, ready_since: env().wall };

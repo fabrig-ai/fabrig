@@ -489,10 +489,11 @@ impl World {
             },
             _ => None,
         };
-        if !kept
-            .is_some_and(|row| row.number > 0 && row.commit.is_some() && row.files.is_empty() && row.refused.is_none())
-        {
-            return Err(format!("the workload did not keep a verified absence of ci.toml: {kept:?}"));
+        let ci = setup::ci_file(self.workload());
+        if !kept.is_some_and(|row| {
+            row.number > 0 && row.commit.is_some() && row.ci() == Some(ci.as_ref()) && row.refused.is_none()
+        }) {
+            return Err(format!("the workload did not keep its verified ci.toml: {kept:?}"));
         }
         let main = self.forge.branch(REMOTE, b"main").ok_or("no main branch")?;
         let tree = self.forge.tree(main);

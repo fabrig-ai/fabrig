@@ -12,6 +12,7 @@ fn why() -> change::Repair {
 }
 fn repairing_no_test() -> (Domain, ReceiptKey, api::Run) {
     let (mut d, key, mut run) = landing_routes::clocked_gate();
+    flake::use_turn_rules(&mut d);
     run.id = 41;
     run.number = 42;
     run.url = b"https://forge/run/41".as_slice().into();

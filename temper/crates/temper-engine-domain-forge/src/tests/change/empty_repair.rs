@@ -25,6 +25,7 @@ fn connected(kind: Kind) -> Domain {
     let mut repository = adopted();
     repository.protection = ci_protection(false);
     outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
+    standing::without_standing_gate(&mut d, 5);
     d
 }
 

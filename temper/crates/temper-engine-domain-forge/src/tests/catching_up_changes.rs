@@ -719,6 +719,7 @@ fn a_changes_goal_base_waits_for_all_fresh_reads_even_after_its_making_read() {
 fn held_landing_judgements_wait_and_are_woken_by_fresh_reads() {
     let mut d = domain();
     restore(&mut d, Stored::Repository(adopted()));
+    standing::without_standing_gate(&mut d, 5);
     let mut row = fixtures::opening_row();
     row.change.state = c::State::Landing { head: HEAD };
     let evidence = ChangeEvidence {

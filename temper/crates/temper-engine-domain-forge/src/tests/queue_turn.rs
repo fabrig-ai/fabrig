@@ -1,6 +1,6 @@
 //! A queue's exclusive turn and same-step handoff (temper/docs/design/domain/forge/queues.md).
 use super::*;
-use crate::tests::{adopted, domain, env, fixtures, outputs};
+use crate::tests::{adopted, domain, env, fixtures, outputs, standing};
 use skein_lib::Wall;
 
 const OWNER: u64 = fixtures::CHANGE;
@@ -33,6 +33,7 @@ fn gating() -> change::State {
 fn changes_setup(state: change::State, second_since: Wall) -> Domain {
     let mut d = domain();
     d.repositories.insert(fixtures::opening_row().repository, Box::new(adopted())).unwrap();
+    standing::without_standing_gate(&mut d, 5);
     for (task, priority, since) in [(OWNER, 9_i32, SINCE), (SECOND, 1_i32, second_since)] {
         let mut row = fixtures::opening_row();
         row.task = task;
@@ -466,10 +467,11 @@ fn leave(d: &mut Domain, how: Leave) -> Queue<Request> {
             return out;
         }
         Leave::Veto | Leave::ReviewVeto => {
+            let clear = temper_dir::Tip::uncovered();
+            d.temper_dir_probes.insert(OWNER, temper_dir::Probed::new(HEAD, BASE, clear, clear)).unwrap();
             let prior = d.changes.get(&OWNER).unwrap().change.clone();
             let entry = p.entry;
             decide_step(d, &env(), p, Budgets::On, &mut out);
-            out = fixtures::ordinary_method_probes(d, &env(), out);
             assert!(d.entries.contains_key(&entry), "there must be a merge to veto");
             veto_change(d, &env(), OWNER, entry, prior, matches!(how, Leave::Veto), &mut out);
             fixtures::assert_write_withdrawn(d, OWNER, entry);

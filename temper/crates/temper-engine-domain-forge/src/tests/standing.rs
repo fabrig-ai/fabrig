@@ -67,7 +67,30 @@ pub(crate) fn keep(d: &mut Domain, scope: u32, number: u32, rule: LandingRule) {
 
 pub(crate) const UNMATCHED_RULE: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'uncovered' }\nenforce = false\nci = false\nup_to_date = false\n";
 
-fn keep_home(d: &mut Domain, project: u32, body: &[u8]) {
+/// Keep the method in a sibling repository when a script changes a non-home tree.
+pub(super) fn home_beside(d: &mut Domain) {
+    d.repositories.get_mut(&REPO).expect("adopted").home = false;
+    let mut home = adopted();
+    home.provider.repository = 9;
+    home.name = b"method".as_slice().into();
+    d.repositories.insert(home.provider, Box::new(home)).expect("home beside changed repository");
+}
+
+/// Use the procedure's default CI and update waits without a standing gate.
+pub(crate) fn without_standing_gate(d: &mut Domain, project: u32) {
+    keep_home_at(d, project, fixtures::BASE, UNMATCHED_RULE);
+}
+
+pub(crate) fn keep_home(d: &mut Domain, project: u32, body: &[u8]) {
+    keep_home_at(d, project, [23; 32], body);
+}
+
+pub(super) fn turn_without_standing_gate(d: &mut Domain, commit: skein_forge::api::Commit) {
+    let body = skein_lib::bytes::concat(&[UNMATCHED_RULE, b"[landing]\nby = 'turn'\n"]);
+    keep_home_at(d, 5, commit, &body);
+}
+
+pub(super) fn keep_home_at(d: &mut Domain, project: u32, commit: skein_forge::api::Commit, body: &[u8]) {
     d.restore_begin(env().wall);
     let home = match d.home(project) {
         Some(home) => home.provider,
@@ -94,7 +117,7 @@ fn keep_home(d: &mut Domain, project: u32, body: &[u8]) {
                 project,
                 number: version,
                 home,
-                commit: Some([23; 32]),
+                commit: Some(commit),
                 method: false,
                 delivery_hook: false,
                 files: Box::new([DotTemperFile {
@@ -108,6 +131,7 @@ fn keep_home(d: &mut Domain, project: u32, body: &[u8]) {
     );
     crate::temper_revision::restore(d, env().wall, &mut Queue::uncapped());
     d.restore_home_landing_files(&mut Queue::uncapped());
+    assert!(d.file_landing_rules(project).is_some(), "fixture home has rules: {:?}", d.restore_fit_failure());
 }
 
 pub(crate) fn fixture() -> (Domain, ChangeEvidence) {

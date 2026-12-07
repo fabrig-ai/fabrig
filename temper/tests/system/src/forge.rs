@@ -226,9 +226,7 @@ impl World {
                         gates: Box::new([]),
                         approvals: Box::new([engine::Approval { role: 2, people: 1, freshness }]),
                     }]);
-                    let mut projects = skein_lib::Map::with_capacity(1);
-                    projects.insert(1, landing.clone()).expect("one project landing rule");
-                    config.kinds_stock = engine::landing_stock(&landing, &projects, 1, 4);
+                    config.kinds_stock = engine::landing_stock(&landing, &skein_lib::Map::with_capacity(0), 1, 4);
                 }
                 if with_change {
                     rules.ceiling.delegation.kinds = change_executors();
@@ -277,7 +275,10 @@ impl World {
                 id: 2,
                 name: Box::from(&b"org/repo"[..]),
                 default: Box::from(&b"main"[..]),
-                tree: Box::new([]),
+                tree: Box::new([raw::File {
+                    path: b".temper/landing.toml".as_slice().into(),
+                    content: super::composed::FIXTURE_LANDING.into(),
+                }]),
                 labels: Box::new([]),
                 checks: raw::Checks {
                     sequence: None,
