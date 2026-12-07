@@ -49,18 +49,20 @@ the machine, read the forge's setup file. Each:
 ## 2. Landing settings and their former member
 
 **`landing`** is no member now: a start refuses it (`moved.md`,
-section 3). Each project's way of landing is temper's kind 4, and its
-repositories' gates and tiers kind 5, settings taken while the engine
-runs, a train's shape at its next train (`../../domain/landing-settings.md`, 1.1; `settings-kinds.md`, 1). What follows gives
-their fields' forms, bounds and defaults, as the member had them: a
-project's entry is kind 4's value with its `gates` as kind 5's
-`repositories`. Where a bullet says a value refuses the start at its
-member, the forge refuses the change of settings instead, naming its
-field. The landing rules were settings already, temper's kinds 1 and 2
-(`settings.md`). A repository whose own revision holds `.temper/ci.toml`
-takes its gates and tiers, and the tries it sets, from the file in
-these names and forms instead (`../ci-file.md`;
-`../../domain/landing-settings.md`, 1.4).
+section 3). Each project's way of landing is its home's
+`.temper/landing.toml`'s `[landing]`, and its repositories' gates and
+tiers each one's `.temper/ci.toml`'s, taken while the engine runs, a
+train's shape at its next train (`../../domain/landing-settings.md`,
+1.1; `settings-kinds.md`, 1). What follows gives their fields' forms,
+bounds and defaults, as the member had them: a project's entry is
+`[landing]`'s members with its `gates` as each repository's `ci.toml`.
+Where a bullet says a value refuses the start at its member, the
+judgement of `.temper/` refuses the file instead, naming its key and
+line (`../landing-file.md`, 5; `../ci-file.md`, 5). The landing rules
+are kind 1's and each home's file's (`settings.md`). A repository takes
+its gates and tiers, and the tries it sets, from its own
+`.temper/ci.toml` in these names and forms, and has none without one
+(`../ci-file.md`; `../../domain/landing-settings.md`, 1.4).
 
 ```
 "landing": {
@@ -68,8 +70,7 @@ these names and forms instead (`../ci-file.md`;
 }
 ```
 
-- **`by` and `gates`,** until kinds 4 and 5
-  (`settings.md`) are: how the project lands, `queue` when absent; under
+- **`by` and `gates`:** how the project lands, `queue` when absent; under
   `turn`, each repository's test gates; and, by either way, its tiers;
   a `gates` entry being
   `{"forge": u16, "repository": u64, "gates": [{"name": string,
@@ -104,8 +105,8 @@ these names and forms instead (`../ci-file.md`;
   control character, none when absent. One empty, past 120 bytes, not
   UTF-8 or holding a control character refuses the start at its member.
   It is the words saved with a tier (`../../draft/whole-story.execution.md`,
-  P3e), kept in the document as the tier is until kind 5 holds tiers
-  (`settings-kinds.md`, 1), so that whoever writes the tier writes them; Ask temper, which
+  P3e), kept in the repository's `ci.toml` as the tier is
+  (`../ci-file.md`, 4), so that whoever writes the tier writes them; Ask temper, which
   proposes no tier, writes none. The engine decides nothing by them.
 - **No delivery checks' bound:** the member's `check_timeout_ms`, and
   kind 4's `check_timeout`, are gone (`../hooks.md`, section 5): a
@@ -119,8 +120,8 @@ these names and forms instead (`../ci-file.md`;
   deadline of each merge and close job (`../hooks.md`, 2.3). The engine
   sends it in every run's and job's items in whole seconds
   (`../wires.md`, 8). `temper ctl` takes and shows it as every limit,
-  and refuses kind 4's former member, naming the limit
-  (`../../domain/landing-settings.md`, 1.1).
+  and `.temper/landing.toml` refuses kind 4's former member, naming the
+  limit (`../landing-file.md`, 4; `../../domain/landing-settings.md`, 1.1).
 - **The tiers' project settings,** beside `by`, by either way:
   `wait`, `"cleared"` or `"landed"`, `"cleared"` when absent, another
   word refused at its member, `wait`: whether a change into a branch a
@@ -359,7 +360,7 @@ any member it doesn't know.
 |---|---|
 | `core` | `engine`, by `jig-protocol-config`, with the deployment's id and seed; an omitted `agent_kind_marks` takes temper's stock map (below) |
 | `landings` | `application.landing`'s `projects` |
-| `kinds_stock` | not configured: the stock defaults of temper's kinds 1 to 3 (`stock.md`), which the root gives the forge at each start (`settings-kinds.md`, 1); kinds 6 and 7 have none |
+| `kinds_stock` | not configured: the stock defaults of temper's kinds (`stock-settings.md`, 1), which the root gives the forge at each start (`settings-kinds.md`, 1); the retired kinds have none, and the stock's rule 1 is held in code, never stored |
 | `forge.writers` | not configured: each forge's writer comes from its connect, its user as the routing tells the root (../credentials.md, section 5) |
 | `forge.namespace` | not configured: the root derives it from the deployment's id |
 | `identities` | not configured: each kept forge's `GitIdentity { forge, credential }`, its credential the forge's number, comes with its record (../forge/engine.md, 1) |

@@ -3,7 +3,7 @@
 2026-11-19. Where temper's code lags or departs from [after-landing.md](after-landing.md).
 
 - **Not yet:** 5.2, 11: the suspects' rule and a
-  red's pause, kind 4's alone (`landing-settings.md`, 1.1, and its status):
+  red's pause, no member of `[landing]` yet (`landing-settings.md`, 1.1, and its status):
   every red range is probed (`temper-engine-domain/src/translate.rs`),
   and no red pauses its repository. 6: a cleared verdict is news to no
   goal, only a red one (`after-landing.md`, section 7); and a cleared verdict after the bound, or

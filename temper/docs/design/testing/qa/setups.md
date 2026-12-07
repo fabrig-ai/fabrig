@@ -327,20 +327,21 @@ machinery alone. A root recipe, at a deployment's place
   clients' listener serves the place's bundle, the kept build's, to the
   session's browser and the TUI's approval (`deployment.md`, 2), at
   every walk and session, ctl's among them.
-- **Its lines,** ctl's and the deployment's alone: the fake model's key
+- **Its lines,** ctl's, the forge's and the deployment's: the fake model's key
   added as the deployment's account (`ctl account add-key ... {model.key}
   --deployment`) and the charters' models set to the fake model's, as
   the cluster's story does; the project Hello and the fake Forgejo
   connected as its admin with its first repository `work/hello`, by the
   same ctl line as `project-landing`'s (section 2), waited until it is
-  adopted; then `ctl settings apply landing.json --against 1`, whose file
-  sets Hello's `project-landing` (`turn`, `batch` 2) and `project-gates`
-  (gate `gate`, workflow `gate.yml`, blocking), on the forge and repository
-  numbers those lines made (`../../client/drive.md`, 3.4). A fresh place
-  holds revision 1 there: adding the account, making the project and
-  adopting the repository make no settings decision. Then `deployment
-  restart`, since kinds 4 and 5 are taken at the next start
-  (`../../client/drive.md`, 3.8; `../../domain/landing-settings.md`, 1.1);
+  adopted; then `forge commit forgejo work/hello` of its `files/`
+  `.temper/landing.toml`, whose `[landing]` lands by `turn` at a `batch`
+  of 2 (`../../protocol/landing-file.md`, 4), and `.temper/ci.toml`,
+  whose gate is `gate`, workflow `gate.yml`, blocking
+  (`../../protocol/ci-file.md`, 3), one commit to its main
+  (`../../client/drive.md`, 3.5). Then `deployment restart`, so the
+  start reads the home's `.temper/` as the forge holds it
+  (`../../client/drive.md`, 3.8; `../../domain/landing-settings.md`, 1.4
+  and 1.5);
   its check, after `check`, ctl's reads of the project, its forge and its
   repository. The forge's read waits until it is connected, `ctl forge
   list --until connected:1`, as the place's own reads do: the engine the
@@ -423,8 +424,8 @@ scripts and the same state, each at a place of its kind.
 
 - **Its `config/`:** `turn-landing`'s five documents, file for file
   (section 5): the fake Forgejo's gate workflow and manual merges are
-  declared there but never dispatched, since no `deployment patch`
-  gives Hello a landing by turn, and the engine's
+  declared there but never dispatched, since no `forge commit` line
+  gives `work/hello` a `.temper/landing.toml` or `.temper/ci.toml`, and the engine's
   `application.clients.bundle` is the place's bundle.
 - **Its `recipe`:** `ctl-hello`'s, byte for byte: `ctl account add-key
   1 {model.key} --key qa-model` names provider 1, which is the fake

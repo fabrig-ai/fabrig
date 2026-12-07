@@ -26,20 +26,15 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 
   A charter a deployment adds has none, so Roles says it by its
   instructions' first sentence.
-- **A project's kinds 6 and 8 have no row in the stock:** a project
-  made later has its own number. Readers take the stock question route
-  and classes where the project has no value (`stock-settings.md`, 1).
-- **A project's rule 1 is given to the forge,** for the same reason, as
-  every project's (`../../draft/archive/stock-ways.md`, 3.1): the stock module
-  gives it at each start beside the forge's other defaults, an entry of
-  kind 2 for no one scope, of which the forge tells jig nothing, so that
-  a test world that gives its own defaults gives its own or none. The
-  forge holds it as each project's rule 1 while the project has no value
-  of its own set, a removal or a reset of its rule 1 included, among the
-  rules a merge into one of the project's repositories meets (`settings.md`, 3), and
-  answers it as that setting's value, to the client's read and to a
-  run's `settings` read alike; the root takes it where jig knows no
-  setting of that number, as it takes kinds 6 and 8's.
+- **A project's kinds 2, 4, 5, 6 and 8 have no row in the stock:**
+  each is retired, and nothing reads one (`settings-kinds.md`, 1).
+- **A project's rule 1 is the stock's where its home names none**
+  (`../../draft/archive/stock-ways.md`, 3.1): held in code, never stored
+  and no default of any kind (`stock-settings.md`, 1). The forge holds
+  it as each project's rule 1 where its home's `.temper/landing.toml`
+  names no rule or the home holds none (`../../domain/landing-settings.md`,
+  1.5), among the rules a merge into one of the project's repositories
+  meets (`settings.md`, 3).
 - **What the stock brings to every project:** charter 17, the chat's;
   jobs 5 (finish), 6 (head) and 7 (write); procedure 8, the standalone
   Save of ways; job 8, which publishes that Save; procedure 9, a
@@ -203,8 +198,8 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   (`../../draft/any-project.md`, 4.2); `Service` passes
   jig's kinds' defaults, with the three kinds' declarations (number,
   scope, the forge's connector, the bounds above), to jig's builder in
-  place of the document's members, and temper's kinds' defaults (kind 3
-  and every project's rule 1 of kind 2) to the forge (jig's
+  place of the document's members, and temper's kinds' defaults (kind
+  3's) to the forge (jig's
   `domain/engine/settings-application.md`, 1), and
   makes the engine as today. A test world builds the service with
   defaults of its own in that field's place, the settings its stories

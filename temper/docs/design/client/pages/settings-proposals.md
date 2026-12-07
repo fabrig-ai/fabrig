@@ -10,9 +10,9 @@ This document holds proposals of settings, split from [`settings.md`](settings.m
   PROJECT", PROJECT its `projects`' names joined by ", " and " and ", or, with
   none, the deployment's, "How temper will run your projects"; the proposal's reason, in the person's words, its Markdown drawn as the Accept sheet draws it (`../root.md`, 1.6);
   then each item, small and faint in the card's type, in the words of `temper ctl` but
-  for temper's kinds of a project: kind 6 as
-  "Questions: answered by the goal", "Questions: asked of me too" or "Questions:
-  not asked", kind 8 as "What reaches you:" and a line a class the proposed
+  for temper's kinds of a project: an item of a retired kind, 2, 4, 5,
+  6 or 7, is not drawn (`../../protocol/configuration/settings-kinds.md`,
+  1), and kind 8 shows as "What reaches you:" and a line a class the proposed
   table gives any subject, in the classes' order, each its subjects as
   Settings' checks name them, lowercased and joined by ", ": "Agents decide,
   then tell you: wording choices, retries and splits, test-only changes",
@@ -28,10 +28,10 @@ This document holds proposals of settings, split from [`settings.md`](settings.m
   16 proposals' items reads; a new one past that room drops the oldest,
   even if its read is pending, and ignores its late answer. It reads the
   items afresh if that proposal still has a review and comes up for a read
-  among the page's last 16 cards. Until those values arrive, kinds 6 and 8
-  are named as `temper ctl` names them. With no review, no application or
+  among the page's last 16 cards. Until those values arrive, kind 8
+  is named as `temper ctl` names it. With no review, no application or
   project-policy rows can be recovered from the heads. A decided card has
-  no review: it uses any kind 6 and 8 values still held, and otherwise
+  no review: it uses any kind 8 values still held, and otherwise
   draws its heads alone. Then
   "Accept", primary, jig's `Decide` with running work staying, and "Change
   something", quiet: it focuses the composer, brings it into view and sets its
@@ -206,10 +206,10 @@ the document gives them; the client hides nothing of its own.
 ## 2. Open questions
 
 - **Application rows after a decision** (`settings.md`, 2): retaining every application
-  item and project-policy row, and restoring kind 6 and 7 values after a
+  item and project-policy row, and restoring kind 8 values after a
   reload, needs more than the session's cached values. A person without a
   review has no such rows to read. Default: a live card uses its review; an
-  ended card uses its heads and the kind 6 and 7 values already read in this
+  ended card uses its heads and the kind 8 values already read in this
   session, with no new proposal-value request.
 - **Which tasks hold a revision, and which could move** (`settings.md`, 2). jig's
   `settings` document counts the live tasks holding each revision, but
