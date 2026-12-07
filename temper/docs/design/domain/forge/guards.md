@@ -51,10 +51,13 @@ who may answer it, `temper-dir.md`, 5.
   path and a way's work classes** as the work's start recorded them
   (`../ways/README.md`, 9).
 - **Nothing kept outlives its revision:** what a step judged under one
-  revision's rules or sign-off, a kept pass or probe among it
-  (`temper-dir.md`, 4), is judged again at a step under another's, so a
-  change found uncovered while the sign-off was off waits for an owner
-  at its first step after a landing turns it on.
+  revision's rules or sign-off, a kept pass among it (`temper-dir.md`,
+  4), is judged again at a step under another's, and a merge's check in
+  flight under the one admits nothing under the other. So a change
+  found uncovered while the sign-off was off waits for an owner at its
+  first step after a landing turns it on. A kept probe stands: pinned to
+  its commits, it says what their trees hold, which no revision moves;
+  only what was judged from it is judged again.
 - **An ask the sign-off no longer needs** is withdrawn at the step that
   finds it so, the sign-off off in force and the change not covered by
   `ci.toml` (`temper-dir.md`, 5.1).
