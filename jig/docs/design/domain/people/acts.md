@@ -507,7 +507,12 @@ but for the two that act for a project's person, `MakeStanding` and
   given again whatever the configuration grants since, as a party's is
   whatever their role is now, and a restart restores it whatever the
   configuration names, until the retention ends it. Busy and not ready
-  are not saved, and the connector sends the act again.
+  are not saved, and the connector sends the act again. A refusal of
+  `MakeStanding`, `AmendStanding` or `Close` is not saved either: sent
+  again under its key, the act is judged afresh, so that an application
+  asks again under one key an act refused for room, funding or
+  authority once the cause has passed, and only a made one is answered
+  from its saved answer.
 - **Stored:** a saved answer keeps its act as sent, as people's stored
   `Act` holds each kind: `make_standing`, its project, its owner and its
   member as a stored batch member, and `amend_standing`, its project, its

@@ -67,13 +67,22 @@ role from a file.
   its decision, each its own act, so that one refused leaves the others
   made.
 - **Each act keyed,** in the forge connector's key space, by the first
-  16 bytes of the SHA-256 of `temper role`, the act's kind, the project
-  and the role's name, then, for a start and an amendment, the file's
-  SHA-256, and, for a take-over and a close, the task: the same act
-  after a restart has the same key, so jig answers it from its saved
-  answer, made once (jig's `jig/docs/design/domain/people/acts.md`, 3,
-  *Across a restart*). Which acts await their answer is kept in memory
-  alone; a start compares again and asks again what no entry shows done.
+  16 bytes of the SHA-256 of `temper role`, the act's kind, the project,
+  the role's name and the revision's `number`, then, for a start and an
+  amendment, the file's SHA-256, and, for a take-over and a close, the
+  task: the same act after a restart, against the same revision, has
+  the same key, so jig answers it from its saved answer, made once
+  (jig's `jig/docs/design/domain/people/acts.md`, 3, *Across a
+  restart*). The revision's `number` makes an act at a later landing a
+  new one, so that a file removed and landed again whole starts a role
+  again, and a file edited back to words it held before is amended
+  again, never answered by an earlier act's saved answer. Which acts
+  await their answer is kept in memory alone: while one of a role's acts
+  awaits, its role is asked nothing more, and once it is answered the
+  revision in force is compared again; a start compares again and asks
+  again what no entry shows done. A start made whose answer a restart
+  lost, while the record holds no entry, is taken over (10) rather than
+  answered: either way one task, its entry written.
 - **The root's,** in `temper-engine-domain`, beside the project's
   charters (`../agent/project-charters.md`, 4): the forge keeps the row,
   the root asks jig and gives the forge each answer.
@@ -151,9 +160,12 @@ role from a file.
 
 - **Where jig refuses** a start, an amendment or a close, for room, for
   funding, for authority or as not offered, the root leaves that role and
-  its entry as they were, keeps the refusal in memory, and asks again,
-  under the same key where the file hasn't changed, at the project's
-  next period, at its next revision taken, and at the next start.
+  its entry as they were, keeps the refusal in memory, and asks again
+  at the project's next period, at its next revision taken, and at the
+  next start: under the same key while the revision in force is the
+  same, since jig saves no refusal of these acts and judges one sent
+  again afresh (jig's `jig/docs/design/domain/people/acts.md`, 3,
+  *Keyed as a party's request*); under a new one at a new revision (3).
 - **The owners are told,** as a stock fallback is
   (`temper-dir-stock.md`, 4): while a refusal stands, each owner of the
   project has one Needs you line for it, ``.temper/roles/triager.toml at
