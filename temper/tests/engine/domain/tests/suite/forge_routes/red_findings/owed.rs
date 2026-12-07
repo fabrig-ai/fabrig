@@ -190,6 +190,8 @@ fn blamed_filing_routing_and_clearing_mark_filtered_watches_and_milestone_parts(
             area: None,
             title: b"No blame".as_slice().into(),
             body: b"Not a verdict".as_slice().into(),
+            proof: None,
+            proof_why: None,
         }),
     );
     assert!(

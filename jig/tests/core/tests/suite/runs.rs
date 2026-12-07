@@ -1362,6 +1362,7 @@ fn live_funding_work() -> World {
         step: *step,
         code: u32::from(*code),
         decision: core::ProcedureStep {
+            card: None,
             ops: Box::new([jig_domain_contract::ops::Op::Create {
                 batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
             }]),

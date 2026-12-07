@@ -7,8 +7,8 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, List, Map, Queue, ReplyTo, Writer};
 
+pub(crate) mod closing;
 pub(crate) mod holdings;
-pub(crate) mod holds;
 pub use holdings::WaitingQuestion;
 
 /// Maximum bytes of the answer carried by its requester's notice, including a cut marker.
@@ -77,7 +77,9 @@ impl QuestionTicket {
         }
     }
 
-    pub(crate) fn task_may_answer(self, task: u64) -> bool {
+    /// A task may answer as either the first reader or the current offer holder.
+    #[must_use]
+    pub fn task_may_answer(self, task: u64) -> bool {
         self.first == QuestionAnswerer::Task(task) || self.holder == Some(EscalationHolder::Task(task))
     }
 }
@@ -153,6 +155,13 @@ impl Domain {
             questions.push(*question).expect("received question subset");
         }
         questions
+    }
+
+    /// Look up the live credit regardless of its original addressee or current holder.
+    #[must_use]
+    pub fn open_question(&self, question: u64) -> Option<QuestionTicket> {
+        let asker = *self.question_owners.get(&question)?;
+        credit(record(self, asker)?, question)
     }
 
     /// The bounded durable question state, using the link carried by an inbox entry.
@@ -329,6 +338,7 @@ pub(crate) fn pass(
         Some(offer);
     publish(domain, env, asker, out);
     if let EscalationHolder::Task(task) = holder
+        && !closing::arrival(domain, task)
         && let Some(word) = word
     {
         crate::wake::received(domain, env, task, None, word, out);
@@ -341,7 +351,7 @@ pub(crate) fn person_question(
     reply_to: ReplyTo,
     (project, person): (u32, u64),
     task: u64,
-    (word, held_until): (Word, Option<skein_lib::Wall>),
+    word: Word,
     out: &mut Queue<Request>,
 ) {
     let Some(recipient) = record(domain, task) else {
@@ -361,17 +371,8 @@ pub(crate) fn person_question(
         Ok(plan) => plan,
         Err(problem) => return crate::capacity::refused(domain, env, reply_to, *problem, out),
     };
-    plan.held_until = held_until;
-    let source = plan.asked_by;
+    plan.answering_person = Some(person);
     let (task, word) = crate::inbox::apply_message(domain, env, plan, out);
-    if let Some(source) = source {
-        for credit in &mut task_mut(domain, source).expect("admitted question owner").record.questions {
-            if credit.number == word.number {
-                credit.answerer = Party::Person(person);
-            }
-        }
-        changed(domain, source);
-    }
     out.push(Request::Sent { reply_to, task, word });
 }
 
@@ -521,14 +522,13 @@ fn party_answer(
     }
     let ticket = credit(row, question).ok_or(Refusal::Reference)?;
     let mut word = word;
-    if let Some(passed) = ticket.passed {
+    word.eligible = if let Some(passed) = ticket.passed {
         word.from = Party::Task(passed.task);
-    }
-    word.eligible = if ticket.asked == asker {
+        word.from == row.requester
+    } else if ticket.asked == asker {
         ticket.first.party() == row.requester
     } else {
-        let addressed = if let Some(passed) = ticket.passed { passed.task } else { ticket.asked };
-        Party::Task(addressed) == row.requester
+        Party::Task(ticket.asked) == row.requester
     };
     let prepared = crate::inbox::prepare(domain, &env.limits, asker, word, crate::inbox::Admission::RoomKept)
         .ok_or(Refusal::Read)?;
@@ -542,7 +542,8 @@ fn party_answer(
             answer: Some(answer),
             asked_by: None,
             notice: None,
-            held_until: None,
+            answering_person: None,
+            relays: None,
         },
         out,
     ))
@@ -594,7 +595,8 @@ pub(crate) fn settle(
         out,
     );
     crate::deferrals::leave(domain, &env.limits, heard.task, credit);
-    holdings::conditions::answer_met(domain, heard.task, answer.question, out);
+    holdings::conditions::answer_met(domain, heard.task, answer.question, env.wall, out);
+    crate::cards::cancel_for(domain, env, heard.task, Some(answer.question), out);
     let ticket = credit.ticket(heard.task);
     let Some(row) = record(domain, ticket.asked) else { return };
     let hears_answer_notice = hears_answer_notice(domain, ticket, row);
@@ -615,7 +617,6 @@ pub(crate) fn settle(
     };
     let resolution = QuestionResolution { by: answer.by, first: ticket.first, holder: ticket.holder, notice };
     if crate::positions::settle(&mut row.record, answer.question, heard, resolution) {
-        domain.question_hold_alarms.cancel((ticket.asked, answer.question));
         changed(domain, ticket.asked);
         if let Some(word) = arrival {
             crate::wake::received(domain, env, ticket.asked, None, word, out);
@@ -646,6 +647,7 @@ pub(crate) fn cancel(
     crate::deferrals::leave(domain, &env.limits, task, &credit);
     forget_credit(domain, env, task, question);
     holdings::conditions::answer_ended(domain, env, task, question, out);
+    crate::cards::cancel_for(domain, env, task, Some(question), out);
     match credit.asked {
         Party::Task(asked) => {
             forget_received(domain, env, asked, question);
@@ -680,7 +682,6 @@ pub(crate) fn forget_received(domain: &mut Domain, env: &Env<Limits>, task: u64,
         }
     }
     row.record.question_lines = lines.into_boxed();
-    domain.question_hold_alarms.cancel((task, question));
     changed(domain, task);
     crate::notice_room::forget(domain, &env.limits, task, question);
 }
@@ -761,7 +762,7 @@ fn append_notice(
 }
 
 /// Move's question decisions stay with the child that owns their credits.
-pub(crate) fn moved(domain: &mut Domain, env: &Env<Limits>, number: u64, person: u64) {
+pub(crate) fn moved(domain: &mut Domain, env: &Env<Limits>, number: u64, person: u64, out: &mut Queue<Request>) {
     // A received question follows the current person's inbox. Task answerers
     // keep their relay form until the application enables direct answers.
     let mut sources = List::uncapped();
@@ -783,6 +784,7 @@ pub(crate) fn moved(domain: &mut Domain, env: &Env<Limits>, number: u64, person:
         }
     }
     let credits = record(domain, number).expect("moving asker live").questions.clone();
+    crate::cards::cancel_for(domain, env, number, None, out);
     for credit in &credits {
         crate::deferrals::leave(domain, &env.limits, number, credit);
     }

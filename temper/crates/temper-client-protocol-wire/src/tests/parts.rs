@@ -68,7 +68,9 @@ fn goal_part_keeps_a_report_at_its_headline_bound() {
 #[test]
 fn goal_part_round_trips_its_branch_and_closing_facts() {
     for own_branch in [false, true] {
-        for closing in [v1::GoalClosing::None, v1::GoalClosing::Closing, v1::GoalClosing::Landing] {
+        for closing in
+            [v1::GoalClosing::None, v1::GoalClosing::Closing, v1::GoalClosing::Landing, v1::GoalClosing::Resolving]
+        {
             let part = v1::GoalPart {
                 report: None,
                 milestone: None,
@@ -111,7 +113,7 @@ fn goal_part_defaults_each_earlier_layout() {
     let before_branch = without_last_byte(before_attention, 1);
     assert_eq!(crate::decode_goal_part(before_branch, limits), Some(v1::GoalPart { own_branch: false, ..part }));
     assert!(crate::decode_goal_part(&before_branch[..before_branch.len() - 1], limits).is_none());
-    for (prefix, tail) in [(before_branch, 2), (before_closing, 3), (before_reds, 0), (bytes.as_ref(), 0)] {
+    for (prefix, tail) in [(before_branch, 2), (before_closing, 4), (before_reds, 0), (bytes.as_ref(), 0)] {
         let mut writer = Writer::new(prefix.len() + 1);
         writer.put(prefix).expect("part prefix");
         writer.put(&[tail]).expect("part tail");
@@ -129,11 +131,17 @@ fn previous_goal_parts_default_the_count_but_keep_red_attention() {
 
     const OWED: u32 = 2; // The fixture owes two distinct findings.
     let current = schema::parse(crate::CLIENT_SCHEMA.as_bytes()).expect("current GoalPart layout");
-    let prior_text = crate::CLIENT_SCHEMA.replacen(
-        "closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }",
-        "closing: GoalClosing = none }",
-        1,
-    );
+    let prior_text = crate::CLIENT_SCHEMA
+        .replacen(
+            "enum GoalClosing { none, closing, landing, resolving }",
+            "enum GoalClosing { none, closing, landing }",
+            1,
+        )
+        .replacen(
+            "closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }",
+            "closing: GoalClosing = none }",
+            1,
+        );
     let prior = schema::parse(prior_text.as_bytes()).expect("GoalPart without the count");
     let current_root = current.root(b"GoalPart", None).unwrap();
     let prior_root = prior.root(b"GoalPart", None).unwrap();
@@ -163,6 +171,10 @@ fn previous_goal_parts_default_the_count_but_keep_red_attention() {
         let decoded = crate::decode_goal_part(old.as_slice(), limits).expect("opaque part default");
         assert_eq!(decoded, expected);
         assert_eq!(decoded.reds_owed(), legacy_owed);
+        let resolving = v1::GoalPart { closing: v1::GoalClosing::Resolving, ..expected };
+        let encoded = resolving.encode(limits).unwrap();
+        assert!(work.fit(&down));
+        assert!(down.convert(&encoded, &mut old, &mut work).is_err(), "the prior enum cannot say resolving");
     }
 }
 
@@ -315,7 +327,7 @@ fn trial_row_keeps_run_wait_at_its_bound() {
 }
 
 #[test]
-fn need_part_keeps_four_nodes_and_three_titles_at_their_bounds() {
+fn need_part_keeps_four_nodes_three_titles_and_a_card_at_their_bounds() {
     use v1::NeedNodeKind::{Build, Change, Chat, Goal};
     const CHAT: u64 = 40;
     const MILESTONE: u64 = 41;
@@ -329,7 +341,24 @@ fn need_part_keeps_four_nodes_and_three_titles_at_their_bounds() {
         v1::NeedNode { task: GOAL, kind: Goal },
         v1::NeedNode { task: CHAT, kind: Chat },
     ]));
-    let mut part = v1::NeedPart { requester: from(CHANGE), milestone: from(MILESTONE), goal: from(GOAL), path };
+    let max = u64::MAX;
+    let reach = v1::Reach {
+        kind: v1::ReachKind::Dependency,
+        class: v1::ReachClass::MustAsk,
+        reason: v1::ReachReason::Set(v1::ReachSet { number: u8::MAX, name: bytes(32) }),
+        under: u8::MAX,
+        sets: u8::MAX,
+        matched: u8::MAX,
+        dial: v1::ReachDial::HandsOff,
+        words: bytes(120),
+    };
+    let mut part = v1::NeedPart {
+        requester: from(CHANGE),
+        milestone: from(MILESTONE),
+        goal: from(GOAL),
+        path,
+        card: Some(v1::NeedCard { asker: max, question: max, reach }),
+    };
     let limits = &v1::CEILINGS;
     let encoded = part.encode(limits).expect("four nodes and three titles at the schema bound");
     assert!(encoded.len() <= usize::try_from(crate::NEED_PART_BYTES).expect("need kind bound"));
@@ -352,11 +381,13 @@ fn a_need_part_without_the_path_field_defaults_to_empty() {
         milestone: None,
         goal: None,
         path: List::with_capacity(0),
+        card: None,
     };
     let encoded = part.encode(limits).expect("need part");
-    let legacy = encoded.strip_suffix(&0_u32.to_be_bytes()).expect("empty path count");
+    let before_card = without_last_byte(&encoded, 0);
+    let legacy = before_card.strip_suffix(&0_u32.to_be_bytes()).expect("empty path count");
+    assert!(crate::decode_need_part(without_last_byte(before_card, 0), limits).is_none());
     assert_eq!(crate::decode_need_part(legacy, limits), Some(part));
-    assert!(crate::decode_need_part(without_last_byte(&encoded, 0), limits).is_none());
 }
 
 #[test]

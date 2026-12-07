@@ -134,6 +134,7 @@ pub(super) fn history(
 
 /// Check the ended indexes against the source's retained summaries. Only
 /// missing rows count as history differences (jig/docs/design/protocol/store/jobs.md, 3).
+/// The live source keeps already-written indexes byte for byte.
 fn ended_indexes(
     before: &Maps,
     after: &Maps,
@@ -157,6 +158,19 @@ fn ended_indexes(
         .collect();
     let mut indexed = BTreeMap::new();
     let mut kept_csv = false;
+    let mut check = |key: Key, row: wire::Value, reason| {
+        let encoded = keys::encode(&key, 64).expect("ended index key");
+        let new = after.store.get(encoded.as_ref()).unwrap_or_else(|| panic!("the target keeps {key:?}"));
+        index_value(target, limits, &encoded, &key, &row);
+        if let Some(old) = before.store.get(encoded.as_ref()) {
+            assert!(source_killed, "the settled source does not keep {key:?}");
+            assert_eq!(new, old, "the live source's index is kept byte for byte: {key:?}");
+            true
+        } else {
+            assert!(indexed.insert(encoded.into_vec(), reason).is_none());
+            false
+        }
+    };
     for key in before.store.keys() {
         let Some(Key::Tasks(tasks::Key::Summary(task))) = keys::decode(key) else { continue };
         if forgotten.contains(&task) {
@@ -182,43 +196,24 @@ fn ended_indexes(
         if summary.work != 0 && summary.work == task {
             let key = Key::Tasks(tasks::Key::EndedWorkByProject { project, ended_at: newest, task });
             let row = wire::Value::EndedWorkByProject(wire::EndedWorkByProject { project, ended_at, task });
-            if source_killed && project == 1 && task == 2 {
-                // The live source runs the CSV change to its end before starting
-                // the probe whose forge write is in flight at the kill.
-                let encoded = keys::encode(&key, 64).expect("ended index key");
-                let old = before.store.get(encoded.as_ref()).expect("source indexed the ended CSV work root");
-                assert_eq!(after.store.get(encoded.as_ref()), Some(old), "kept {key:?} byte for byte");
-                index_value(target, limits, &encoded, &key, &row);
-                kept_csv = true;
-            } else {
-                let key = backfilled(before, target, limits, &key, &row);
-                let reason = "ended-work-by-project indexed a retained work root at its original end time";
-                assert!(indexed.insert(key, reason).is_none());
+            let kept = check(key, row, "ended-work-by-project indexed a retained work root at its original end time");
+            if project == 1 && task == 2 {
+                // The live source ends the CSV change before the kill probe.
+                kept_csv = kept;
             }
         }
         if summary.tracked.is_some() {
             let key = tasks::Key::EndedTrackedByProject { project, ended_at: newest, task };
             let row = wire::Value::EndedTrackedByProject(wire::EndedTrackedByProject { project, ended_at, task });
-            let key = backfilled(before, target, limits, &Key::Tasks(key), &row);
-            let reason = "ended-tracked-by-project indexed a retained tracked task at its original end time";
-            assert!(indexed.insert(key, reason).is_none());
+            check(
+                Key::Tasks(key),
+                row,
+                "ended-tracked-by-project indexed a retained tracked task at its original end time",
+            );
         }
     }
     assert_eq!(kept_csv, source_killed, "the killed source keeps the ended CSV work root");
     indexed
-}
-
-fn backfilled(
-    before: &Maps,
-    target: &mut MapReader<'_>,
-    limits: &wire::Limits,
-    key: &Key,
-    row: &wire::Value,
-) -> Vec<u8> {
-    let encoded = keys::encode(key, 64).expect("ended index key");
-    assert!(!before.store.contains_key(encoded.as_ref()), "the source does not keep {key:?}");
-    index_value(target, limits, &encoded, key, row);
-    encoded.into_vec()
 }
 
 fn index_value(target: &mut MapReader<'_>, limits: &wire::Limits, encoded: &[u8], key: &Key, row: &wire::Value) {
@@ -324,7 +319,9 @@ fn stock_release(
             Executor::Job(6),
             Executor::Job(7),
             Executor::Procedure(8),
-            Executor::Job(8)
+            Executor::Job(8),
+            Executor::Procedure(9),
+            Executor::Job(9),
         ],
         "release's ordered brought list"
     );
@@ -624,13 +621,15 @@ fn append_release_executors(kinds: &mut Box<[u8]>) {
         job(7),
         wire::Executor::Procedure(wire::ExecutorProcedure { value: 8 }),
         job(8),
+        wire::Executor::Procedure(wire::ExecutorProcedure { value: 9 }),
+        job(9),
     ]
     .into_iter()
     .enumerate()
     {
         let piece = executor.encode(&wire::CEILINGS).expect("executor piece");
         let present = held.contains(&piece.as_ref());
-        assert_eq!(present, index < 4, "the kept project holds the earlier brought executors but not Save");
+        assert_eq!(present, index < 4, "the kept project holds the earlier executors but not Save or trials");
         if !present {
             let len = u32::try_from(piece.len()).expect("executor length");
             next.extend_from_slice(&len.to_be_bytes());
@@ -643,21 +642,22 @@ fn append_release_executors(kinds: &mut Box<[u8]>) {
 fn release_authority(value: &mut jig_protocol_store::settings_v3::Value) {
     use jig_protocol_store::settings_v3 as wire;
     fn insert(kinds: &mut skein_lib::List<wire::Executor>) {
-        let added = [
-            wire::Executor::Job(wire::ExecutorJob { kind: 7 }),
-            wire::Executor::Procedure(wire::ExecutorProcedure { number: 8 }),
-            wire::Executor::Job(wire::ExecutorJob { kind: 8 }),
-        ];
         let old = kinds.as_slice();
         let at =
             kinds.iter().position(|kind| matches!(kind, wire::Executor::Role(_))).expect("stock roles follow jobs");
-        assert_eq!(
-            old[..at].iter().find(|kind| **kind == added[0]),
-            Some(&added[0]),
+        assert!(
+            old[..at].contains(&wire::Executor::Job(wire::ExecutorJob { kind: 7 })),
             "the kept default already holds the write job before the roles"
         );
-        let missing: Vec<_> = added.into_iter().filter(|kind| !old.contains(kind)).collect();
-        assert!(missing.is_empty() || missing.len() == 2, "Save and publication join together");
+        let mut missing = Vec::new();
+        for number in [8, 9] {
+            let procedure = wire::Executor::Procedure(wire::ExecutorProcedure { number });
+            let job = wire::Executor::Job(wire::ExecutorJob { kind: number });
+            assert_eq!(old.contains(&procedure), old.contains(&job), "procedure {number} and its job join together");
+            if !old.contains(&procedure) {
+                missing.extend([procedure, job]);
+            }
+        }
         let next = old[..at].iter().cloned().chain(missing).chain(old[at..].iter().cloned()).collect();
         *kinds = skein_lib::List::from_boxed(next);
     }
@@ -686,7 +686,7 @@ fn released_tools(charter: u32, tools: u64) -> u64 {
     match charter {
         // The status agent reads its project's live work itself (temper/docs/design/domain/forge/attention.md, 3).
         STATUS => {
-            assert_eq!(tools, 0);
+            assert!(tools == 0 || tools == families.ask.0, "source status tools");
             families.ask.0
         }
         COORDINATOR | 13..=16 => {

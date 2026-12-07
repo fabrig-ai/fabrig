@@ -42,8 +42,16 @@ impl FlatTask {
     }
 
     fn live(&self, limits: &wire::Limits) -> (Box<[u8]>, Box<[u8]>) {
-        let wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings, wake_mark } =
-            self.ended.clone();
+        let wire::TaskRecord {
+            record,
+            talk,
+            concluded,
+            work,
+            application_delegate,
+            connector_holdings,
+            card,
+            wake_mark,
+        } = self.ended.clone();
         let wire::BeforeTalk {
             activation_open,
             session,
@@ -130,6 +138,7 @@ impl FlatTask {
             work,
             application_delegate,
             connector_holdings,
+            card,
         };
         let cold = wire::LiveCold { spec, contract, authority, instructions };
         (row(wire::Value::LiveHot(hot), limits), row(wire::Value::LiveCold(cold), limits))
@@ -458,6 +467,8 @@ fn agent() -> [Field; 15] {
                     deferral: None,
                     heard: None,
                     mark: None,
+                    escalated: None,
+                    recount: None,
                 },
             }]);
         }),

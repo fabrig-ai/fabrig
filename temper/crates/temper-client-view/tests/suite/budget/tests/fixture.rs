@@ -50,6 +50,7 @@ fn need(number: u64, project: u32, goal: Option<u64>, left_off: bool) -> Box<[u8
             requester: None,
             milestone: Some(from(1000, "Needs milestone")),
             path: List::with_capacity(0),
+            card: None,
         };
         List::from_boxed(Box::new([w::RowPart::Value(owned(
             part.encode(&f::CEILINGS).expect("need part"),
@@ -671,6 +672,7 @@ impl Project {
             f::Read::ProgramEnvironment => {
                 wire::program_environment_answer(&f::ProgramEnvironmentAnswer { environment: Box::new([]) })
             }
+            f::Read::Restart => wire::restart_answer(&f::RestartAnswer { rows: List::with_capacity(0), more: 0 }),
             f::Read::Setting(_) => wire::setting_answer(&f::SettingAnswer {
                 areas_from: None,
                 combine_from: None,
@@ -769,6 +771,7 @@ fn status(queued: u32) -> f::ProjectStatus {
             at: RECENT,
             landed: 9,
             main: 9,
+            tones: List::with_capacity(0),
         }),
         previous: Some(RECENT - 1),
         seen: 2,

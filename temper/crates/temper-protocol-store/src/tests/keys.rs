@@ -10,6 +10,8 @@ fn encoded_keys_sort_as_the_derived_order() {
         (Key::Follow { project: 1, follow: 1 }, Key::Device { party: 1, number: 1 }, [42, 43]),
         (Key::PersonBrief { party: 1, project: 1 }, Key::LimitHold(1), [50, 51]),
         (Key::Copy(1), Key::RepositoryRevision { forge: 1, repository: 1 }, [54, 60]),
+        (Key::HandedFile { task: 1, number: 2 }, Key::ChatCard { chat: 1, card: 3 }, [64, 65]),
+        (Key::ChatCard { chat: 1, card: 3 }, Key::HistoryProject { project: 1 }, [65, 127]),
     ] {
         let left_bytes = keys::encode(&left, u32::MAX).expect("left key encodes");
         let right_bytes = keys::encode(&right, u32::MAX).expect("right key encodes");

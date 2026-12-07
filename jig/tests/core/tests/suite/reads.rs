@@ -592,10 +592,10 @@ pub(super) fn question_conversation(
     mut configuration: root::Config,
     mut limits: root::Limits,
     enabled: bool,
-    question_holds: Box<[core::QuestionHold]>,
+    answering_charters: Box<[u32]>,
 ) -> (World, u64) {
     configuration.core.person_answers = enabled;
-    configuration.core.question_holds = question_holds;
+    configuration.core.answering_charters = answering_charters;
     jig_core_world::peers::journal(&mut limits);
     let mut world = jig_core_world::world::World::new(Setup {
         seed,
@@ -615,7 +615,7 @@ pub(super) fn question_world_with_obligation(
     enabled: bool,
     asks: bool,
     party_wait: Option<Duration>,
-    question_holds: Box<[core::QuestionHold]>,
+    answering_charters: Box<[u32]>,
 ) -> (World, u64) {
     let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
     if let Some(party_wait) = party_wait {
@@ -629,7 +629,7 @@ pub(super) fn question_world_with_obligation(
         limits.engine.tasks.inbox_messages = bound;
         limits.engine.tasks.run_inbox = bound;
     }
-    let (mut world, parent) = question_conversation(seed, configuration, limits, enabled, question_holds);
+    let (mut world, parent) = question_conversation(seed, configuration, limits, enabled, answering_charters);
     let mut authority = world.assigned.as_ref().expect("parent").run.authority.clone();
     authority.budget.spend = 20;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
@@ -1492,7 +1492,7 @@ fn the_applications_answer_refuses_both_later_answerers() {
 }
 
 #[test]
-fn the_application_only_answers_the_conversations_person_inbox_questions() {
+fn the_application_cannot_answer_as_a_non_conversation_when_person_answers_is_on() {
     let (mut world, director, delegate, to_director) = application_question_world(821);
     let to_delegate = task_only_question(&mut world, director, delegate);
     let refused = core::CallPart::MessageRefused(tasks::Problem::new(Some(director), tasks::Refusal::Reference));

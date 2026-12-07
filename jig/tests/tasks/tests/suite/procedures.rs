@@ -49,7 +49,7 @@ fn a_procedure_steps_through_delegates_to_its_result() {
             &mut world,
             2,
             1,
-            ProcedureDecision { batch: Box::new([child]), ..ProcedureDecision::new(tasks::StepEnd::Wait) }
+            ProcedureDecision { card: None, batch: Box::new([child]), ..ProcedureDecision::new(tasks::StepEnd::Wait) }
         ),
         Reply::Made(vec![3])
     );
@@ -89,7 +89,7 @@ fn procedure_with_child() -> World {
         &mut world,
         PROCEDURE,
         1,
-        ProcedureDecision { batch: Box::new([child]), ..ProcedureDecision::new(tasks::StepEnd::Wait) },
+        ProcedureDecision { card: None, batch: Box::new([child]), ..ProcedureDecision::new(tasks::StepEnd::Wait) },
     );
     world.send(Event::WakeProcedure { task: PROCEDURE });
     world
@@ -147,6 +147,7 @@ fn message(words: &[u8]) -> tasks::Message {
 fn a_step_amending_and_messaging_commits_as_one_decision() {
     let mut world = procedure_with_child();
     let decision = ProcedureDecision {
+        card: None,
         amendments: Box::new([amendment()]),
         messages: Box::new([tasks::ProcedureMessage::ordinary(message(b"hello"))]),
         ..ProcedureDecision::new(tasks::StepEnd::Wait)
@@ -168,6 +169,7 @@ fn a_step_with_one_refused_part_changes_nothing() {
     let mut world = procedure_with_child();
     let before = world.records.clone();
     let decision = ProcedureDecision {
+        card: None,
         amendments: Box::new([amendment()]),
         messages: Box::new([tasks::ProcedureMessage::ordinary(message(b""))]),
         ..ProcedureDecision::new(tasks::StepEnd::Wait)
@@ -199,6 +201,7 @@ fn a_step_counts_its_batch_before_admitting_a_tracking_amendment() {
     part.amendment.tracked = Some(tasks::Tracking::Tracked { priority: 2 });
     let before = world.records.clone();
     let decision = ProcedureDecision {
+        card: None,
         batch: Box::new([child]),
         amendments: Box::new([part]),
         ..ProcedureDecision::new(tasks::StepEnd::Wait)
@@ -252,6 +255,7 @@ fn a_step_with_no_room_for_its_proposal_keeps_its_message_uncommitted() {
         };
         let before = world.records.clone();
         let decision = ProcedureDecision {
+            card: None,
             messages: Box::new([tasks::ProcedureMessage::ordinary(message(b"hello"))]),
             proposals: Box::new([proposal(&world, NEXT_PROPOSAL)]),
             ..ProcedureDecision::new(tasks::StepEnd::Wait)
@@ -303,6 +307,7 @@ fn a_step_refuses_a_second_amendment_that_precedes_the_first_without_making_its_
     refused_without_writes(
         &mut world,
         ProcedureDecision {
+            card: None,
             batch: Box::new([new_child()]),
             amendments: Box::new([first, amendment()]),
             ..ProcedureDecision::new(tasks::StepEnd::Wait)
@@ -319,6 +324,7 @@ fn a_step_refuses_words_made_stale_by_its_amendment_without_making_its_batch() {
     refused_without_writes(
         &mut world,
         ProcedureDecision {
+            card: None,
             batch: Box::new([new_child()]),
             amendments: Box::new([part]),
             messages: Box::new([tasks::ProcedureMessage::ordinary(message(b"hello"))]),
@@ -343,6 +349,7 @@ fn a_step_applies_its_batch_amendments_words_proposal_and_cancel_once() {
         PROCEDURE,
         2,
         ProcedureDecision {
+            card: None,
             batch: Box::new([new_child()]),
             amendments: Box::new([amendment(), second]),
             messages: Box::new([tasks::ProcedureMessage::ordinary(sent)]),
@@ -387,6 +394,7 @@ fn a_step_checks_duplicate_cancels_against_the_first_and_keeps_its_batch_unmade(
     refused_without_writes(
         &mut world,
         ProcedureDecision {
+            card: None,
             batch: Box::new([new_child()]),
             cancels: Box::new([cancel.clone(), cancel]),
             ..ProcedureDecision::new(tasks::StepEnd::Wait)
@@ -425,6 +433,7 @@ fn a_step_counts_each_questions_reply_credit_before_its_next_message_or_proposal
         refused_without_writes(
             &mut world,
             ProcedureDecision {
+                card: None,
                 messages: messages.into_boxed_slice(),
                 proposals: proposals.into_boxed_slice(),
                 ..ProcedureDecision::new(tasks::StepEnd::Wait)
@@ -450,6 +459,7 @@ fn procedure_words_share_the_specification_bound_with_parameters() {
             PROCEDURE,
             1,
             ProcedureDecision {
+                card: None,
                 words: Some(vec![b'x'; bound].into_boxed_slice()),
                 ..ProcedureDecision::new(tasks::StepEnd::Wait)
             }
@@ -463,7 +473,11 @@ fn procedure_words_share_the_specification_bound_with_parameters() {
             &mut world,
             PROCEDURE,
             2,
-            ProcedureDecision { words: Some(words.into_boxed_slice()), ..ProcedureDecision::new(tasks::StepEnd::Wait) },
+            ProcedureDecision {
+                card: None,
+                words: Some(words.into_boxed_slice()),
+                ..ProcedureDecision::new(tasks::StepEnd::Wait)
+            },
         );
         assert!(matches!(reply, Reply::Refused(problem) if problem.why == tasks::Refusal::Spec));
         assert_eq!(world.record(PROCEDURE), &before);

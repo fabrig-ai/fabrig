@@ -185,9 +185,10 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
 - **A milestone made by the deployment** has no person: its goals'
   questions wait in its inbox and `decided` writes no row, as for any
   task requester with no person.
-- **A milestone a chat made:** its goals' questions pass it to the chat
-  and wait with the chat for its person, who answers them (jig's
-  `domain/tasks/gatherings.md`, 4); `decided` judges for the chat's
+- **A milestone a chat made:** its goals' questions pass it to the chat,
+  which answers them as its work's, or asks its person by its card
+  (jig's `domain/tasks/gatherings.md`, 4; `copies/following.md`, 4 and
+  5); `decided` judges for the chat's
   person, as for a goal a chat calls (`forge/attention.md`, section 5,
   *The caller's person*). Its escalations and proposals pass it and the
   chat to that person. Once the chat is closed, the milestone is the

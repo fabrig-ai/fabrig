@@ -5,8 +5,8 @@ The playground binary's test holds the service's first-step held bytes from
 the status charter measurement below, plus a quarter. Its first-step peak and
 start held and peak use the 2026-11-29 startup store commits table, each with a
 quarter's margin rounded up to two significant digits.
-The fake disk's start bound uses the 2026-11-25 "Stored stock charters at
-start" table below; the separate bounded-waits run is also recorded there.
+The fake disk's start bound uses the 2026-12-06 "Chat cards at start"
+table below.
 The prepared schemas' bound uses the 2026-11-23 "Prepared schemas before
 start" table. The other nonservice regression bounds retain their
 2026-11-12 figures. Each uses a quarter's margin
@@ -561,6 +561,22 @@ visitor in either snapshot. The prepared schemas grew to 740,878 bytes from
 
 Only first-step service held moves to 470,816 plus a quarter, or 588,520
 bytes. No other ceiling or runtime limit moves.
+
+### Chat cards at start
+
+Measured 2026-12-06 UTC with `story_as_world_at_its_first_step_and_start`,
+with the same seed and snapshots. Only the fake disk's start comparison
+failed before re-pinning.
+
+| Snapshot | Fake disk retained (bytes) |
+|---|---:|
+| First step | 4,509 |
+| Start idle | 338,756 |
+
+Start retention grew from 332,541 bytes in the status charter measurement
+with the stored layout descriptions for `ChatCard` and `NeedPart`'s card,
+and the goal charter's added words. Only the fake disk's start ceiling
+moves: 338,756 plus a quarter, or 423,445 bytes.
 
 ## Halving the knobs
 

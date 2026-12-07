@@ -144,6 +144,7 @@ impl Process {
             | Event::Spawned { .. }
             | Event::Exited { .. }
             | Event::Usage { .. }
+            | Event::ChildUsage { .. }
             | Event::Resized
             | Event::Window { .. }
             | Event::Failed { .. }

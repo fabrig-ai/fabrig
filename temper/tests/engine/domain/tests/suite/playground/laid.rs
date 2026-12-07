@@ -20,7 +20,7 @@ const PRESENCE: &[u8] = b"presence";
 pub(super) const CURSOR: &[u8] = b"cursor";
 const CURSOR_PATH: &[u8] = b"board";
 const CURSOR_BYTES: &[u8] = b"stable cursor\n";
-const SLOW: &[u8] = b"slow";
+const ASK: &[u8] = b"ask";
 pub(super) const MAIN: &[u8] = b"main";
 pub(super) const PROJECT: u32 = 1; // The world's ordinary seeded project.
 pub(super) const PERSON: u64 = 1; // The first sign-in, by the configured owner.
@@ -32,15 +32,16 @@ const ARRIVAL_BRANCHES: u32 = 8;
 const CHECK_LEFT: Duration = Duration::from_secs(120);
 pub(super) const START: Wall = Wall::from_nanos(Duration::from_secs(300).as_nanos());
 const QUESTION: &[u8] = b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?";
+const CARD_QUESTION: &[u8] = b"Which policy should we use for conflicting offline moves?";
 const CHOICES: [&[u8]; 2] = [b"Keep the last move", b"Keep both and flag it"];
-const SLOW_FIRST: &[u8] = b"A big board loads every shape before it can draw the first one.";
-const SLOW_NEXT: &[u8] = b"Load the visible shapes first, then fill in the rest.";
+const ASK_FIRST: &[u8] = b"Questions that only you can answer wait on Needs you.";
+const ASK_NEXT: &[u8] = b"Home also shows how many are waiting.";
 pub(super) const TRANSCRIPT_ENDPOINT: &[u8] = b"openai";
 
 pub(super) fn small_seed() -> Seed {
     let milestone = b"Offline mode".as_slice();
     let plan = b"Plan offline mode".as_slice();
-    let slow = b"Why does a big board load slowly?".as_slice();
+    let ask = b"Where can I see questions for me?".as_slice();
     let chats = Box::new([
         SeedChat {
             name: PLAN.into(),
@@ -56,11 +57,11 @@ pub(super) fn small_seed() -> Seed {
             times: past(120, 45),
         },
         SeedChat {
-            name: SLOW.into(),
+            name: ASK.into(),
             kind: ChatKind::AskTemper,
-            words: slow.into(),
+            words: ask.into(),
             offer: None,
-            conversation: conversation(&slow_script(), slow),
+            conversation: conversation(&ask_script(), ask),
             times: past(50, 40),
         },
     ]);
@@ -69,7 +70,12 @@ pub(super) fn small_seed() -> Seed {
         b"goal",
         b"Merge edits made offline on reconnect",
         Requester::Piece(OFFLINE.into()),
-        PieceState::Asking { question: QUESTION.into(), choices: CHOICES.map(Box::from).into() },
+        PieceState::Asking {
+            question: QUESTION.into(),
+            choices: CHOICES.map(Box::from).into(),
+            card_question: CARD_QUESTION.into(),
+            why: b"The last move keeps one shape.".as_slice().into(),
+        },
     );
     asking.spend = Some(GOAL_SPEND);
     let mut waiting =
@@ -121,9 +127,9 @@ pub(super) fn piece(name: &[u8], way: &[u8], title: &[u8], requester: Requester,
     }
 }
 
-pub(super) fn slow_script() -> llm::Script {
+pub(super) fn ask_script() -> llm::Script {
     // Match the opening of the stock Ask temper charter's system text.
-    script(b"You are temper;", &[SLOW_FIRST, SLOW_NEXT])
+    script(b"You are temper;", &[ASK_FIRST, ASK_NEXT])
 }
 
 pub(super) fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
@@ -793,7 +799,7 @@ fn a_laid_seed_opens_as_laid() {
     assert!(driver.root.ready());
     let (before, laid) = numbers.deployments();
     let header = driver.store.header();
-    for name in [PLAN, SLOW, OFFLINE, MERGE, PRESENCE, CURSOR] {
+    for name in [PLAN, ASK, OFFLINE, MERGE, PRESENCE, CURSOR] {
         let task = task(&numbers, name);
         assert!(task > before.tasks && task <= laid.tasks && task <= header.tasks);
         let row = driver.task(task).expect("a numbered seed task is live");
@@ -844,17 +850,17 @@ fn a_laid_chat_answers_new_words_by_its_script() {
     const NEXT_PLACE: u32 = 2; // The conversation has one laid turn.
     let seed = small_seed();
     let (mut driver, numbers) = lay_and_open(&seed);
-    let slow = task(&numbers, SLOW);
-    let laid_attempt = driver.task(slow).expect("laid chat").attempt;
+    let asking = task(&numbers, ASK);
+    let laid_attempt = driver.task(asking).expect("laid chat").attempt;
     driver.use_service_window_text();
     connect_worker(&mut driver, 1);
     driver.sign_in();
     driver.settle();
 
-    let message = driver.say(slow, NEW_WORDS);
+    let message = driver.say(asking, NEW_WORDS);
     let run = driver.last_assignment();
-    let chat = seed.chats.iter().find(|chat| chat.name.as_ref() == SLOW).expect("slow seed");
-    assert_eq!(run.task, slow);
+    let chat = seed.chats.iter().find(|chat| chat.name.as_ref() == ASK).expect("Ask temper seed");
+    assert_eq!(run.task, asking);
     assert!(run.attempt > laid_attempt);
     assert!(run.run.policy.resume);
     assert_eq!(run.transcript, chat.conversation);
@@ -866,13 +872,13 @@ fn a_laid_chat_answers_new_words_by_its_script() {
     let replies: Vec<_> = model_turn.messages.iter().filter(|words| words.role == Role::Assistant).collect();
     let [reply] = replies.as_slice() else { panic!("one assistant reply: {replies:?}") };
     let [Block::Text { text, .. }] = reply.content.as_ref() else { panic!("one text block: {reply:?}") };
-    assert_eq!(text.as_ref(), SLOW_NEXT);
+    assert_eq!(text.as_ref(), ASK_NEXT);
 
-    let read_turn = reads::Read::Turn { task: slow, attempt: run.attempt, turn: turn.turn };
+    let read_turn = reads::Read::Turn { task: asking, attempt: run.attempt, turn: turn.turn };
     let body = turn.body.clone();
     driver.send(protocol::up(
         CHANNEL,
-        LinkUp::Turn { run: Token::new(slow), attempt: Token::new(run.attempt), turn },
+        LinkUp::Turn { run: Token::new(asking), attempt: Token::new(run.attempt), turn },
         engine::Parts::none(),
     ));
     let answer = read(&mut driver, read_turn);
@@ -948,7 +954,7 @@ pub(super) fn scripted_start(
 fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain::Turn) {
     use smith_agent_world::messages_referee::Seen;
 
-    let (mut agent, settings, endpoints) = scripted_agent(run, slow_script());
+    let (mut agent, settings, endpoints) = scripted_agent(run, ask_script());
     agent.acknowledge_each_turn();
     agent.run(SCRIPT_STEPS);
     let turns: Vec<_> =
@@ -1082,12 +1088,14 @@ fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
         panic!("the laid goal owes one answer");
     };
     let question = credit.number;
-    let answer = jig_domain_contract::ops::Op::Message {
-        task: task(&numbers, PLAN),
-        kind: jig_domain_contract::ops::MessageKind::Answer { question },
-        words: CHOICES[1].into(),
-    };
-    person_act(&mut driver, 96, answer);
+    let card = numbers.card(MERGE).expect("laid card");
+    answer_person_card(&mut driver, 96, card, CHOICES[1]);
+    let chat = task(&numbers, PLAN);
+    let holder = arrival::assignment(&driver, |a| a.task == chat);
+    assert!(holder.messages.iter().any(|message| message.kind == t::MessageKind::DeferralMet { question }));
+    arrival::relay_answer(&mut driver, chat, merge, question, std::str::from_utf8(CHOICES[1]).expect("choice"));
+    driver.answer(history::CHANNEL, chat, holder.attempt, 0, t::End::Parked, engine::Parts::none());
+    driver.settle();
     let run = arrival::assignment(&driver, |a| a.task == merge);
     let answer = run
         .messages
@@ -1240,6 +1248,16 @@ pub(super) fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::
     driver.settle();
 }
 
+pub(super) fn answer_person_card(driver: &mut Driver, key: u8, card: u64, words: &[u8]) {
+    use jig_domain_contract::ops::{Op, party::PersonResult};
+    let revision = driver.task(card).expect("live card").revisions.person;
+    person_act(
+        driver,
+        key,
+        Op::AnswerPerson { task: card, revision, result: PersonResult::Report { words: words.into() } },
+    );
+}
+
 pub(super) fn assert_waiting(driver: &Driver, presence: u64) {
     assert_eq!(driver.task(presence).expect("live dependent").phase, t::Phase::Waiting);
     assert!(
@@ -1288,7 +1306,7 @@ pub(super) fn task(numbers: &Numbers, name: &[u8]) -> u64 {
 
 fn check_question(driver: &mut Driver, numbers: &Numbers, seed: &Seed) {
     let asking = seed.pieces.iter().find(|piece| piece.name.as_ref() == MERGE).expect("asking piece in the seed");
-    let PieceState::Asking { question: seed_question, choices } = &asking.state else {
+    let PieceState::Asking { question: seed_question, choices, .. } = &asking.state else {
         panic!("the seed piece is asking")
     };
     let mut words = seed_question.to_vec();
@@ -1301,7 +1319,7 @@ fn check_question(driver: &mut Driver, numbers: &Numbers, seed: &Seed) {
     assert_eq!(merge.phase, t::Phase::Active(t::Active::Idle));
     let [question] = merge.questions.as_ref() else { panic!("one unanswered question") };
     assert_eq!(question.asked, t::Party::Task(plan));
-    assert_eq!(question.answerer, t::Party::Person(PERSON));
+    assert_eq!(question.answerer, t::Party::Task(plan));
     let holder = driver.task(plan).expect("question's holder");
     let [word] = holder.inbox.as_ref() else { panic!("one held question") };
     assert_eq!(word.number, question.number);
@@ -1317,11 +1335,12 @@ fn check_question(driver: &mut Driver, numbers: &Numbers, seed: &Seed) {
     );
     let reads::Answer::Page(page) = answer else { panic!("the person can read Needs you: {answer:?}") };
     let [reads::PageRow::Inbox(need)] = page.rows.as_slice() else { panic!("one need: {page:?}") };
-    assert_eq!(need.object, core::documents::InboxObject::Question { message });
-    let answer = read(driver, reads::Read::Question { task: plan, message });
-    let reads::Answer::Document(document) = answer else { panic!("the passed question is readable: {answer:?}") };
-    let core::documents::Document::Question(question) = document.as_ref() else { panic!("question: {document:?}") };
-    assert_eq!(question.words.bytes.as_ref(), words.as_slice());
+    let card = numbers.card(MERGE).expect("numbered card");
+    assert_eq!(need.object, core::documents::InboxObject::PersonTask);
+    assert!(matches!(&need.task, core::documents::TaskLink::Live(chip) if chip.number == card));
+    let row = driver.task(card).expect("live person task");
+    assert!(row.spec.words.starts_with(CARD_QUESTION));
+    assert_eq!(row.contract, t::Contract::Report { words: 4096 });
     let decision = driver
         .store
         .rows
@@ -1335,8 +1354,9 @@ fn check_question(driver: &mut Driver, numbers: &Numbers, seed: &Seed) {
         })
         .expect("Needs you's passed decision");
     assert_eq!((decision.party, decision.task, decision.took), (PERSON, plan, None));
-    assert_eq!(&decision.question, seed_question);
-    assert_eq!(&decision.suggestion.as_ref().expect("options passed to the person").options, choices);
+    assert_eq!(decision.question.as_ref(), CARD_QUESTION);
+    assert!(decision.options.is_empty());
+    assert_eq!(decision.answered.as_ref().expect("passed question").question, message);
 }
 
 fn check_cursor(driver: &mut Driver, numbers: &Numbers) {

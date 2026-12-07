@@ -797,7 +797,6 @@ fn writer_referee_catches_phase_observations_and_positions_that_restore_does_not
                     line: 0,
                     answer: None,
                     resolution: None,
-                    held_until: None,
                     holding: None,
                 }]);
             },

@@ -852,6 +852,7 @@ impl Protocol {
                 | top::Request::FileRedFinding { .. }
                 | top::Request::FileVerdict { .. }
                 | top::Request::ReturnFinding(_)
+                | top::Request::AskFinding { .. }
                 | top::Request::SettleFindingHolding { .. }
                 | top::Request::HoldingBackstop { .. }
                 | top::Request::FailRepair { .. }
@@ -1073,6 +1074,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::LandedDraft(row) => top::Key::LandedDraft { repository: row.repository, path: row.path.clone() },
         top::Stored::Dial(row) => top::Key::Dial { party: row.party, project: row.project },
         top::Stored::Decided(row) => top::Key::Decided { project: row.project, number: row.number },
+        top::Stored::ChatCard(row) => top::Key::ChatCard { chat: row.chat, card: row.card },
         top::Stored::Finding(row) => top::Key::Finding { project: row.project, number: row.number },
         top::Stored::Looked(row) => top::Key::Looked { party: row.party, project: row.project },
         top::Stored::LandingLog(row) => top::Key::LandingLog { repository: row.repository },

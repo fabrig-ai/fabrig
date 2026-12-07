@@ -172,11 +172,76 @@ fn a_chats_line_counts_the_delegates_it_waits_on() {
     let mut line = line();
     line.waits_on = WaitsOn::Delegates;
     let (tree, _) = tree(&line);
-    assert!(fixtures::find(&tree, Role::Status, b"waiting on 3 delegates").is_some());
+    assert!(fixtures::find(&tree, Role::Status, b"waiting on 3").is_some());
     assert_eq!(
         fixtures::styles(&tree, Role::Status).as_ref(),
         [Box::from([crate::look::STATUS_WAITING, crate::look::STATE_NEEDS])]
     );
+}
+
+#[test]
+fn a_chats_line_names_a_lone_goal_after_its_watch_answers() {
+    use jig_client::{Down, UnlinkedRequest, Watchable};
+    use skein_lib::{Env, List, Time};
+    use temper_client_domain::Request;
+    let mut page = fixtures::ReadPage::new(temper_client_domain::Address::Chats { filter: ChatsFilter::All });
+    let live_watch = page.chats.unwrap();
+    let env = Env { now: Time::ZERO, wall: fixtures::NOW, limits: fixtures::domain_limits() };
+    let mut chat = line();
+    chat.waits_on = WaitsOn::Delegates;
+    chat.chip.details.details.live_delegates = 1;
+    let mut delegate = line();
+    delegate.chip.task = fixtures::delegation::CHANGE;
+    delegate.requester = Requester::Task(chat.chip.task);
+    delegate.recipes = Some(WorkRecipes {
+        name: b"goal".as_slice().into(),
+        source: Box::default(),
+        revision: 1,
+        shown: b"goal".as_slice().into(),
+    });
+    fixtures::chats::deliver_live(
+        &mut page.root,
+        &env,
+        &mut page.out,
+        live_watch,
+        List::from_boxed(Box::new([chat.clone()])),
+    );
+    let mut delegate_watch = None;
+    for request in &page.out {
+        if let Request::Unlinked {
+            request:
+                UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Jig(Subject::Tasks { query, .. }), .. },
+                },
+        } = request
+            && query.requester == Some(delegate.requester)
+        {
+            delegate_watch = Some(*watch);
+            break;
+        }
+    }
+    let watch = delegate_watch.expect("lone delegate watch");
+    for (answered, expected) in [(false, b"waiting on a delegate".as_slice()), (true, b"waiting on a goal")] {
+        if answered {
+            fixtures::chats::deliver_live(
+                &mut page.root,
+                &env,
+                &mut page.out,
+                watch,
+                List::from_boxed(Box::new([delegate.clone()])),
+            );
+        }
+        let mut b = Builder::new(&fixtures::tree_limits());
+        crate::pages::chats::row(
+            &mut b,
+            &page.root,
+            &chat,
+            &fixtures::browser_words(),
+            &mut crate::bindings::Bindings::new(1),
+            &mut crate::words::Times::new(fixtures::NOW),
+        );
+        assert!(fixtures::find(&b.finish(), Role::Status, expected).is_some());
+    }
 }
 
 #[test]

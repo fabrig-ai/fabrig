@@ -446,7 +446,7 @@ impl CallAnswer {
             Part::Effect { entry, deadline, .. } => {
                 Self::ForgeEffect { entry: *entry, deadline: *deadline, outcome: None }
             }
-            Part::Connector { .. } => return None,
+            Part::Connector { .. } | Part::Carded { .. } | Part::CardRefused { .. } => return None,
             Part::EffectDenied { answer, findings } => {
                 Self::ForgeEffectDenied { answer: *answer, findings: findings.clone() }
             }
@@ -922,6 +922,7 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                     Op::Create { .. }
                     | Op::Delegate { .. }
                     | Op::Conclude { .. }
+                    | Op::AskAbove { .. }
                     | Op::Message { .. }
                     | Op::Defer { .. }
                     | Op::DeferHolding { .. }

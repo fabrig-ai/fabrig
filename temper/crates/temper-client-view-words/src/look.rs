@@ -744,9 +744,6 @@ pub const ELEMENTS: &[(skein_ui::Owner, skein_ui::Role, Style, &str)] = &[
     (owner(), skein_ui::Role::Group, USAGE_WINDOW, "span"),
     (owner(), skein_ui::Role::Group, USAGE_PACE, "span"),
     (owner(), skein_ui::Role::Meter, USAGE_BAR, "span"),
-    (owner(), skein_ui::Role::Progress, HOME_PROGRESS_BAR, "span"),
-    (owner(), skein_ui::Role::Slot, HOME_PROGRESS_BAR, "span"),
-    (owner(), skein_ui::Role::Progress, HOME_PROGRESS_UNDERWAY, "span"),
     (owner(), skein_ui::Role::Text, SETTINGS_DETAIL, "small"),
     (owner(), skein_ui::Role::Region, SETTINGS_PROPOSAL, "article"),
     (owner(), skein_ui::Role::ChoiceGroup, SHEET_FIELDSET, "fieldset"),
@@ -1665,23 +1662,23 @@ pub const NAMES: Names<'static> = Names {
         b"temper-usage-fills",
         b"temper-usage-warned",
         b"temper-usage-limited",
-        b"temper-reserved-855",
-        b"temper-reserved-856",
-        b"temper-reserved-857",
-        b"temper-reserved-858",
-        b"temper-reserved-859",
+        b"temper-home-progress-rows",
+        b"temper-home-purpose",
+        b"temper-home-purpose-line",
+        b"temper-home-purpose-caret",
+        b"temper-home-purpose-name",
         b"temper-goal-wait",
         b"temper-need-overdue",
         b"temper-trial-limit-passed",
         b"temper-how-file",
-        b"temper-home-progress-row",
-        b"temper-home-progress-name",
-        b"temper-home-progress-bar",
-        b"temper-home-progress-underway",
-        b"temper-home-progress-figure",
-        b"temper-home-progress-pieces",
+        b"temper-reserved-864",
+        b"temper-reserved-865",
+        b"temper-reserved-866",
+        b"temper-reserved-867",
+        b"temper-reserved-868",
+        b"temper-reserved-869",
         b"temper-home-progress-note",
-        b"temper-reserved-871",
+        b"temper-home-purpose-pieces",
         b"temper-reserved-872",
         b"temper-home-top-line",
         b"temper-home-top-states",
@@ -1861,19 +1858,19 @@ pub const NAMES: Names<'static> = Names {
         b"temper-ask-icon",
         b"temper-ask-q",
         b"temper-ask-d",
-        b"temper-reserved-1051",
-        b"temper-reserved-1052",
-        b"temper-reserved-1053",
-        b"temper-reserved-1054",
-        b"temper-reserved-1055",
-        b"temper-reserved-1056",
-        b"temper-reserved-1057",
-        b"temper-reserved-1058",
-        b"temper-reserved-1059",
-        b"temper-reserved-1060",
-        b"temper-reserved-1061",
-        b"temper-reserved-1062",
-        b"temper-reserved-1063",
+        b"temper-tasks-question",
+        b"temper-tasks-kind-open",
+        b"temper-tasks-waiting",
+        b"temper-tasks-answer",
+        b"temper-tasks-answer-head",
+        b"temper-tasks-answer-label",
+        b"temper-tasks-answer-when",
+        b"temper-tasks-answer-words",
+        b"temper-tasks-asked",
+        b"temper-tasks-offered",
+        b"temper-tasks-offered-tag",
+        b"temper-tasks-offered-rec",
+        b"temper-tasks-offered-chosen",
         b"temper-reserved-1064",
         b"temper-reserved-1065",
         b"temper-reserved-1066",
@@ -1963,7 +1960,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-flight-mark",
         b"temper-work-history",
         b"temper-work-ended-rows",
-        b"temper-reserved-1152",
+        b"temper-flight-check",
         b"temper-reserved-1153",
         b"temper-reserved-1154",
         b"temper-work-day-row",
@@ -2025,6 +2022,11 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-dot-aside",
         b"temper-flight-empty",
         b"temper-flight-sweep",
+        b"temper-status-title",
+        b"temper-home-point-landed",
+        b"temper-home-point-moving",
+        b"temper-home-point-trouble",
+        b"temper-home-point-needs",
     ],
     regions: &[b"temper-link"],
 };
@@ -2538,6 +2540,7 @@ pub const TEAM_TALK: Style = Style { owner: owner(), token: 765 };
 /// A chat's stable status and empty pane (client/web/look.md, A chat's status line and A chat's document).
 pub const STATUS_LINE: Style = Style { owner: owner(), token: 767 };
 pub const STATUS_STAR: Style = Style { owner: owner(), token: 768 };
+pub const STATUS_TITLE: Style = Style { owner: owner(), token: 1214 };
 pub const STATUS_WORKING: Style = Style { owner: owner(), token: 769 };
 pub const DOC_ACTS: Style = Style { owner: owner(), token: 770 };
 pub const DOC_WRITE_UP: Style = Style { owner: owner(), token: 771 };
@@ -2567,6 +2570,10 @@ pub const HOME_REFRESH: Style = Style { owner: owner(), token: 877 };
 pub const HOME_AREA: Style = Style { owner: owner(), token: 878 };
 pub const HOME_BRIEF: Style = Style { owner: owner(), token: 879 };
 pub const HOME_POINTS: Style = Style { owner: owner(), token: 880 };
+pub const HOME_POINT_LANDED: Style = Style { owner: owner(), token: 1215 };
+pub const HOME_POINT_MOVING: Style = Style { owner: owner(), token: 1216 };
+pub const HOME_POINT_TROUBLE: Style = Style { owner: owner(), token: 1217 };
+pub const HOME_POINT_NEEDS: Style = Style { owner: owner(), token: 1218 };
 pub const HOME_TILES: Style = Style { owner: owner(), token: 881 };
 pub const HOME_TILE_LABEL: Style = Style { owner: owner(), token: 890 };
 pub const HOME_TILE_NUMBER: Style = Style { owner: owner(), token: 891 };
@@ -2611,12 +2618,12 @@ pub const HOME_TILE_TASK_STUCK: Style = Style { owner: owner(), token: 935 };
 pub const HOME_TILE_TASK_PAUSED: Style = Style { owner: owner(), token: 936 };
 pub const HOME_LIST: Style = Style { owner: owner(), token: 882 };
 pub const HOME_PROGRESS: Style = Style { owner: owner(), token: 883 };
-pub const HOME_PROGRESS_ROW: Style = Style { owner: owner(), token: 864 };
-pub const HOME_PROGRESS_NAME: Style = Style { owner: owner(), token: 865 };
-pub const HOME_PROGRESS_BAR: Style = Style { owner: owner(), token: 866 };
-pub const HOME_PROGRESS_UNDERWAY: Style = Style { owner: owner(), token: 867 };
-pub const HOME_PROGRESS_FIGURE: Style = Style { owner: owner(), token: 868 };
-pub const HOME_PROGRESS_PIECES: Style = Style { owner: owner(), token: 869 };
+pub const HOME_PROGRESS_ROWS: Style = Style { owner: owner(), token: 855 };
+pub const HOME_PURPOSE: Style = Style { owner: owner(), token: 856 };
+pub const HOME_PURPOSE_LINE: Style = Style { owner: owner(), token: 857 };
+pub const HOME_PURPOSE_CARET: Style = Style { owner: owner(), token: 858 };
+pub const HOME_PURPOSE_NAME: Style = Style { owner: owner(), token: 859 };
+pub const HOME_PURPOSE_PIECES: Style = Style { owner: owner(), token: 871 };
 pub const HOME_PROGRESS_NOTE: Style = Style { owner: owner(), token: 870 };
 pub const HOME_TILE: Style = Style { owner: owner(), token: 884 };
 pub const HOME_EMPTY_ROW: Style = Style { owner: owner(), token: 885 };
@@ -2785,6 +2792,7 @@ pub const FLIGHT_SIGNAL: Style = Style { owner: owner(), token: 1145 };
 pub const FLIGHT_GOOD: Style = Style { owner: owner(), token: 1146 };
 pub const FLIGHT_MUTED: Style = Style { owner: owner(), token: 1147 };
 pub const FLIGHT_DETAIL: Style = Style { owner: owner(), token: 1148 };
+pub const FLIGHT_CHECK: Style = Style { owner: owner(), token: 1152 };
 pub const FLIGHT_MARK: Style = Style { owner: owner(), token: 1149 };
 pub const WORK_HISTORY: Style = Style { owner: owner(), token: 1150 };
 pub const WORK_ENDED_ROWS: Style = Style { owner: owner(), token: 1151 };
@@ -2850,6 +2858,20 @@ pub const NEED_AGE: Style = Style { owner: owner(), token: 1018 };
 pub const NEED_FACT_WIDE: Style = Style { owner: owner(), token: 1019 };
 pub const NEED_BODY: Style = Style { owner: owner(), token: 1041 };
 pub const NEED_ANSWERED_STATUS: Style = Style { owner: owner(), token: 1042 };
+
+pub const TASKS_QUESTION: Style = Style { owner: owner(), token: 1051 };
+pub const TASKS_KIND_OPEN: Style = Style { owner: owner(), token: 1052 };
+pub const TASKS_WAITING: Style = Style { owner: owner(), token: 1053 };
+pub const TASKS_ANSWER: Style = Style { owner: owner(), token: 1054 };
+pub const TASKS_ANSWER_HEAD: Style = Style { owner: owner(), token: 1055 };
+pub const TASKS_ANSWER_LABEL: Style = Style { owner: owner(), token: 1056 };
+pub const TASKS_ANSWER_WHEN: Style = Style { owner: owner(), token: 1057 };
+pub const TASKS_ANSWER_WORDS: Style = Style { owner: owner(), token: 1058 };
+pub const TASKS_ASKED: Style = Style { owner: owner(), token: 1059 };
+pub const TASKS_OFFERED: Style = Style { owner: owner(), token: 1060 };
+pub const TASKS_OFFERED_TAG: Style = Style { owner: owner(), token: 1061 };
+pub const TASKS_OFFERED_REC: Style = Style { owner: owner(), token: 1062 };
+pub const TASKS_OFFERED_CHOSEN: Style = Style { owner: owner(), token: 1063 };
 
 #[cfg(test)]
 mod tests {

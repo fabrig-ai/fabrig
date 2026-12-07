@@ -408,6 +408,7 @@ fn push_checked(driver: &mut Driver, worker: &engine::Assignment, branch: &[u8],
         Admit {
             documents: None,
             documents_parent: None,
+            claims: None,
             offer: None,
             rewind: false,
             tag: item.tag,

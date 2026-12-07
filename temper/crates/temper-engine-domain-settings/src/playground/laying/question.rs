@@ -1,20 +1,21 @@
-//! The asker's credit, the holder's words and the decision passed to the person.
-use super::{Laying, Numbers, piece as named_piece, tasks::activity};
+//! The asker's credit, the chat's holding and its card (temper/docs/design/domain/copies/following.md, 5).
+use super::{Laying, Numbers, piece as named_piece, tasks};
 use alloc::boxed::Box;
+use jig_domain_contract::ops::AskedAbove;
 use jig_domain_core_vocabulary::tasks as t;
-use skein_lib::List;
+use skein_lib::{Decimal, List, bytes::concat};
 use temper_engine_domain_forge::{
     self as forge,
     playground_story::{PieceState, Requester, Seed, SeedPiece},
 };
 use temper_protocol_reaches as reach;
 
-struct Relay {
+pub(super) struct Relay {
     chat: u64,
     passed: Option<t::Passed>,
 }
 
-fn through(seed: &Seed, numbers: &Numbers, piece: &SeedPiece) -> Option<Relay> {
+pub(super) fn through(seed: &Seed, numbers: &Numbers, piece: &SeedPiece) -> Option<Relay> {
     match &piece.requester {
         Requester::Person | Requester::Triager => None,
         Requester::Chat(chat) => Some(Relay { chat: numbers.get(chat).task, passed: None }),
@@ -32,22 +33,25 @@ fn through(seed: &Seed, numbers: &Numbers, piece: &SeedPiece) -> Option<Relay> {
     }
 }
 
-pub(super) fn ask(
-    lay: &mut Laying,
-    row: &mut t::TaskRecord,
-    seed: &Seed,
-    numbers: &Numbers,
-    piece: &SeedPiece,
-    words: &[u8],
-    choices: &[Box<[u8]>],
-) {
+const REACH: reach::Reach = reach::Reach {
+    kind: reach::Kind::Implementation,
+    class: reach::Class::MustAsk,
+    reason: reach::Reason::Always,
+    under: 0,
+    sets: 0,
+    matched: 0,
+    dial: reach::Dial::AsSet,
+    words: None,
+};
+
+pub(super) fn ask(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers, piece: &SeedPiece) {
+    let PieceState::Asking { question, choices, .. } = &piece.state else { unreachable!("asking piece") };
     let entry = numbers.get(&piece.name);
-    let number = numbers.question(&piece.name).expect("an asking piece has a numbered question");
+    let number = entry.question.expect("an asking piece has a numbered question");
     let at = row.last_activity;
     let person = numbers.site().person;
-    let answerer = t::Party::Person(person);
     let from = t::Party::Task(row.number);
-    let line = activity(
+    let line = tasks::activity(
         lay,
         row,
         at,
@@ -55,49 +59,46 @@ pub(super) fn ask(
             message: number,
             by: from,
             kind: t::MessageKind::Question,
-            words: choice_words(words, choices),
+            words: choice_words(question, choices),
         },
     );
     let (asked, passed) = match through(seed, numbers, piece) {
         Some(relay) => (t::Party::Task(relay.chat), relay.passed),
-        None => (answerer, None),
+        None => (t::Party::Person(person), None),
     };
-    row.questions = Box::new([t::QuestionCredit { number, answerer, asked, line, offer: None, passed }]);
+    row.questions = Box::new([t::QuestionCredit { number, answerer: asked, asked, line, offer: None, passed }]);
     row.asked_requester = true;
-    let task = match asked {
-        t::Party::Task(chat) => chat,
-        t::Party::Person(_) | t::Party::Deployment { .. } => row.number,
-    };
+    if entry.card.is_none() {
+        decided(lay, numbers, piece, row.number, question.clone());
+    }
+}
+
+fn decided(lay: &mut Laying, numbers: &Numbers, piece: &SeedPiece, task: u64, words: Box<[u8]>) {
+    let entry = numbers.get(&piece.name);
     let ordinal = entry.decision.expect("an asking piece has a numbered decision");
     let decision = numbers.site().last_decision.checked_add(ordinal).expect("project decision numbers fit");
     lay.forge(forge::Stored::Decided(forge::Decided {
-        project: row.project,
+        project: numbers.site().project,
         number: decision,
-        party: person,
+        party: numbers.site().person,
         task,
-        at,
-        question: Box::from(words),
+        at: lay.before(piece.times.activity),
+        question: words,
         options: Box::new([]),
         took: None,
         why: Box::new([]),
         overturned: false,
-        reach: reach::Reach {
-            kind: reach::Kind::Implementation,
-            class: reach::Class::MustAsk,
-            reason: reach::Reason::Always,
-            under: 0,
-            sets: 0,
-            matched: 0,
-            dial: reach::Dial::AsSet,
-            words: None,
-        },
-        answered: Some(forge::DecisionAnswer { asker: row.number, question: number, head: None }),
-        suggestion: Some(forge::Suggestion { options: Box::from(choices), took: 0, why: Box::new([]) }),
+        reach: REACH,
+        answered: Some(forge::DecisionAnswer {
+            asker: entry.task,
+            question: entry.question.expect("a numbered question"),
+            head: None,
+        }),
         goal: None,
     }));
 }
 
-// Needs you and the task read the question's ordinary `Choice:` lines.
+// The asker's activity and the holder's inbox carry the ordinary `Choice:` lines.
 fn choice_words(words: &[u8], choices: &[Box<[u8]>]) -> Box<[u8]> {
     const PREFIX: &[u8] = b"\nChoice: ";
     let mut length = words.len();
@@ -114,20 +115,21 @@ fn choice_words(words: &[u8], choices: &[Box<[u8]>]) -> Box<[u8]> {
     out.finish()
 }
 
-pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers, chat: &[u8]) {
+pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers) {
     let mut inbox = List::uncapped();
     let mut lines = List::uncapped();
+    let mut subscriptions = List::uncapped();
+    for &subscription in &row.subscriptions {
+        subscriptions.push(subscription).expect("the chat's existing subscriptions");
+    }
+    let mut delegates = List::uncapped();
+    for &task in &row.delegates {
+        delegates.push(task).expect("the chat's existing delegates");
+    }
     for piece in &seed.pieces {
-        let (question, choices) = match &piece.state {
-            PieceState::Asking { question, choices } => (question, choices),
-            PieceState::Waiting
-            | PieceState::Running
-            | PieceState::Checking { .. }
-            | PieceState::Landed { .. }
-            | PieceState::Ended { .. } => continue,
-        };
+        let PieceState::Asking { question, choices, card_question, why } = &piece.state else { continue };
         let Some(relay) = through(seed, numbers, piece) else { continue };
-        if relay.chat != numbers.get(chat).task {
+        if relay.chat != row.number {
             continue;
         }
         let entry = numbers.get(&piece.name);
@@ -145,31 +147,63 @@ pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numb
             each: false,
             passed: relay.passed,
         };
-        // A spoken question is read at the chat's own activity position.
-        let line = activity(
+        let line = tasks::activity(
             lay,
             row,
             at,
-            t::Line::Words {
-                message: word.number,
-                by: word.from,
-                kind: t::MessageKind::Question,
-                words: word.words.clone(),
-            },
+            t::Line::Words { message: number, by: word.from, kind: word.kind.clone(), words: word.words.clone() },
         );
-        lines
-            .push(t::QuestionLine {
-                message: number,
-                line,
-                answer: None,
-                resolution: None,
-                holding: None,
-                held_until: None,
+        let card = entry.card.expect("a question held by the chat has a numbered card and watch");
+        let call = forge::DecidedCall {
+            question: card_question.clone(),
+            options: choices.clone(),
+            took: 0,
+            why: why.clone(),
+            kind: REACH.kind,
+            paths: Box::new([]),
+            under: 0,
+            answers: Some(number),
+        };
+        let names = t::CardLink { asker: entry.task, question: number };
+        let words = forge::decided_card_words(&call, &word.words, call.options.first().expect("recommended choice"));
+        tasks::card(lay, row, numbers.site(), card.task, names, words, piece.times.activity);
+        lay.forge(forge::Stored::ChatCard(forge::ChatCard {
+            chat: row.number,
+            card: card.task,
+            asker: names.asker,
+            question: names.question,
+            reach: REACH,
+        }));
+        decided(lay, numbers, piece, row.number, call.question);
+        delegates.push(card.task).expect("one card beneath the chat per seeded question");
+        subscriptions
+            .push(t::Subscription {
+                number: card.watch,
+                kind: t::SubscriptionKind::Task { target: card.task, held: false, result: true },
             })
-            .expect("one line per question the chat passed to the person");
+            .expect("one watch per card's deferral");
+        let attempt = u32::try_from(row.attempt).expect("the chat's attempt fits the holding");
+        let holding = t::HoldingState {
+            escalated: Some(AskedAbove::Task(card.task)),
+            deferral: Some(t::Deferral {
+                until: t::DeferUntil::Task { task: card.task },
+                words: concat(&[b"asked your person as task ", Decimal::of(card.task).as_bytes()]),
+                since: at,
+                attempt,
+                condition: Some(card.watch),
+                met: None,
+            }),
+            ..t::HoldingState::EMPTY
+        };
+        lines
+            .push(t::QuestionLine { message: number, line, answer: None, resolution: None, holding: Some(holding) })
+            .expect("one line per question the chat holds");
         inbox.push(word).expect("one word per question the chat holds");
         row.last_message = number;
+        row.made = row.made.checked_add(1).expect("the seed's subtree size fits");
     }
     row.question_lines = lines.into_boxed();
     row.inbox = inbox.into_boxed();
+    row.subscriptions = subscriptions.into_boxed();
+    row.delegates = delegates.into_boxed();
 }

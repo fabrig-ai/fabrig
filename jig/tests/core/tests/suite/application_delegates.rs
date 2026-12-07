@@ -167,6 +167,7 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     child.authority.budget.spend = 1;
     let (step, connector, code, _) = *world.procedure_inputs.last().expect("the application's procedure is due");
     let decision = core::ProcedureStep {
+        card: None,
         ops: Box::new([jig::ops::Op::Create { batch: jig::ops::Batch::Tasks(Box::new([child])) }]),
         ..core::ProcedureStep::new(core::StepEnd::Wait)
     };

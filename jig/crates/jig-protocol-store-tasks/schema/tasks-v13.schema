@@ -178,7 +178,8 @@ record DeferAt { at: u64 }
 enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
 record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
 record Heard { attempt: u32 at: u64 }
-record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
+enum AskedAbove { question: Number, task: Number }
+record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none droppable escalated: option AskedAbove = none droppable recount: option u64 = none }
 record PendingProposal { holder: ProposalHolder since: u64 droppable holding: option HoldingState = none }
 record AcceptedProposal { by: Party }
 record RejectedProposal { by: Party reason: bytes 524288 }
@@ -323,7 +324,7 @@ record AnswerLine { task: u64 position: u64 }
 enum QuestionAnswerer { task: Number, person: Number }
 record QuestionAnswerNotice { number: u64 at: u64 words: bytes 256 }
 record QuestionResolution { by: QuestionAnswerer first: QuestionAnswerer holder: option EscalationHolder notice: option QuestionAnswerNotice }
-record QuestionLine { message: u64 line: u64 answer: option AnswerLine resolution: option QuestionResolution = none droppable holding: option HoldingState = none droppable held_until: option u64 = none }
+record QuestionLine { message: u64 line: u64 answer: option AnswerLine resolution: option QuestionResolution = none droppable holding: option HoldingState = none dropped held_until: option u64 = none }
 record ProposalRow { proposal: u64 revision: u64 }
 record Endings { done: u32 failed: u32 cancelled: u32 }
 record ReplyObject { message: u64 activity: u64 }
@@ -468,7 +469,8 @@ record CadenceState { cadence: Cadence last_turn: u64 }
 record SummaryEndings { done: u32 failed: u32 }
 record BeforeTalk { activation_open: bool session: option Session closer: option u64 history: TaskHistory run: TaskRun definition: TaskDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 words_woken: u64 = 0 held_since: option u64 = none generated_closer: bool = false ordinary_endings: option SummaryEndings = none cadence: option CadenceState = none }
 record Concluded { by: u64 at: u64 }
-record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] wake_mark: bool = false }
+record CardLink { asker: u64 question: u64 }
+record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] droppable card: option CardLink = none wake_mark: bool = false }
 record HotHistory {
     last_activity: u64
     ended_below: Endings
@@ -513,7 +515,7 @@ record HotDefinition {
     name: option text 256 = none
     effort_names: option list 130 SavedEffort = none
 }
-record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] generated_closer: bool = false ordinary_endings: option SummaryEndings = none cadence: option CadenceState = none wake_mark: bool = false }
+record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] generated_closer: bool = false ordinary_endings: option SummaryEndings = none cadence: option CadenceState = none droppable card: option CardLink = none wake_mark: bool = false }
 record LiveCold { spec: Spec contract: Contract authority: Authority instructions: option bytes 524288 }
 record EndedByParty { party: u64 label: u32 ended_at: u64 task: u64 }
 record EndedByProject { project: u32 label: u32 ended_at: u64 task: u64 }

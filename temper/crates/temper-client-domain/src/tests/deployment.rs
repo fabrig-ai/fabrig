@@ -273,6 +273,80 @@ fn partyless_watches_and_reads_leave_in_the_live_step() {
     }
 }
 
+fn restart_reader(role: Option<c::HeldRole>) -> crate::Domain {
+    let mut root = crate::unlinked(&f::limits(), f::SEED);
+    let watch = f::start_at(&mut root, List::uncapped(), crate::Address::Settings { project: f::PROJECT });
+    let c::WatchEvent::Delivered(c::Delivery::Me(mut me)) = f::project_frame(f::PARTY) else { unreachable!() };
+    me.deployment_role = role;
+    up(&mut root, jig_client::Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Me(me)) });
+    root
+}
+
+fn open_tab(root: &mut crate::Domain, address: crate::Address) -> List<Token> {
+    let mut out = Queue::uncapped();
+    crate::step(root, &f::env(&f::limits()), crate::Event::Went { place: crate::Place::Address(address) }, &mut out);
+    reads(&out, &w::Read::Restart)
+}
+
+fn restart_answer(root: &mut crate::Domain, read: Token, answer: &w::RestartAnswer) {
+    up(
+        root,
+        jig_client::Up::ReadDone {
+            read,
+            result: Readout::Family { family: wire::FORGE, record: Some(wire::restart_answer(answer)) },
+        },
+    );
+}
+
+#[test]
+fn each_deployment_tab_opens_with_one_restart_read() {
+    use crate::Address;
+    const ONE_READ: u32 = 1;
+    let mut root = restart_reader(Some(c::HeldRole::Owner));
+    for address in [
+        Address::Accounts,
+        Address::Forges,
+        Address::Models { project: f::PROJECT },
+        Address::Builders { project: f::PROJECT },
+        Address::Members,
+        Address::Limits,
+    ] {
+        assert_eq!(open_tab(&mut root, address.clone()).len(), ONE_READ, "{address:?}");
+    }
+}
+
+#[test]
+fn non_owners_do_not_read_what_waits_for_restart() {
+    for role in [Some(c::HeldRole::Maintainer), Some(c::HeldRole::Member), None] {
+        let mut root = restart_reader(role);
+        assert!(open_tab(&mut root, crate::Address::Limits).is_empty(), "{role:?} opening Limits");
+        link(&mut root, Link::Offline);
+        assert!(reads(&link(&mut root, Link::Live), &w::Read::Restart).is_empty(), "{role:?} reconnecting");
+    }
+}
+
+#[test]
+fn an_empty_restart_reread_replaces_the_waiting_rows() {
+    let mut root = restart_reader(Some(c::HeldRole::Owner));
+    let first = open_tab(&mut root, crate::Address::Limits);
+    let waiting = w::RestartAnswer {
+        rows: List::from_boxed(Box::new([w::RestartRow {
+            name: b"owner/app".as_slice().into(),
+            revision: w::FileRevision {
+                number: 2,
+                commit: b"bbbbbbbbbbbbcccccccccccccccccccccccccccc".as_slice().into(),
+            },
+        }])),
+        more: 0,
+    };
+    restart_answer(&mut root, *first.get(0).expect("opening read"), &waiting);
+    link(&mut root, Link::Offline);
+    let again = reads(&link(&mut root, Link::Live), &w::Read::Restart);
+    let empty = w::RestartAnswer { rows: List::uncapped(), more: 0 };
+    restart_answer(&mut root, *again.get(0).expect("reconnect read"), &empty);
+    assert_eq!(root.pages().restart(root.client()), Some(&empty));
+}
+
 #[test]
 fn the_deployment_command_survives_a_gap_and_changes_with_the_answer() {
     let mut side = forge::Side::new(&f::limits().forge, f::SEED);

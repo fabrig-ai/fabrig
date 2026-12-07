@@ -122,7 +122,7 @@ pub const MILESTONE_PART_BYTES: u32 = 32768;
 /// A change part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const CHANGE_PART_BYTES: u32 = 1024;
 /// A need part's byte limit (temper/docs/design/client/forge/parts.md, 2).
-pub const NEED_PART_BYTES: u32 = 1024;
+pub const NEED_PART_BYTES: u32 = 2048;
 /// Maximum bytes in a live way root row part.
 pub const WORK_PART_BYTES: u32 = 2048;
 /// The application's stable owners on jig's client wire (client/forge/records.md).
@@ -410,6 +410,19 @@ pub fn decode_program_environment_answer(bytes: &[u8], limits: &v1::Limits) -> O
     if reader.is_empty() { Some(record) } else { None }
 }
 
+/// Encode what waits for a restart (temper/docs/design/client/forge/records-deployment.md, 1).
+#[must_use]
+pub fn restart_answer(record: &v1::RestartAnswer) -> Box<[u8]> {
+    record.encode(&v1::CEILINGS).expect("application value within ceilings")
+}
+/// Decode one complete restart answer (temper/docs/design/client/forge/records-deployment.md, 1).
+#[must_use]
+pub fn decode_restart_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::RestartAnswer> {
+    let mut reader = Reader::new(bytes);
+    let record = v1::RestartAnswer::decode(limits, &mut reader).ok()?;
+    if reader.is_empty() { Some(record) } else { None }
+}
+
 /// Encode which of the family's subjects is watched (client/forge/records.md).
 #[must_use]
 pub fn watching(record: &v1::Watching) -> Box<[u8]> {
@@ -504,10 +517,16 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
                     return None;
                 }
             }
-            v1::Triage::Drop(_) | v1::Triage::Route(_) | v1::Triage::Backlog | v1::Triage::Repair(_) => {}
+            v1::Triage::Proof(act) if act.why.is_empty() => return None,
+            v1::Triage::Drop(_)
+            | v1::Triage::Route(_)
+            | v1::Triage::Backlog
+            | v1::Triage::Repair(_)
+            | v1::Triage::Proof(_) => {}
         },
         v1::Request::FileFinding(_)
         | v1::Request::HandFinding(_)
+        | v1::Request::AnswerFinding(_)
         | v1::Request::Reachable(_)
         | v1::Request::Accept(_)
         | v1::Request::Install(_)
@@ -966,16 +985,22 @@ pub fn decode_change_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Chang
 #[must_use]
 pub fn decode_need_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::NeedPart> {
     let mut reader = Reader::new(bytes);
-    match v1::NeedPart::decode(limits, &mut reader) {
-        Ok(part) if reader.is_empty() => Some(part),
+    let defaults: &[u8] = match v1::NeedPart::decode(limits, &mut reader) {
+        Ok(part) if reader.is_empty() => return Some(part),
         Err(problem)
             if reader.is_empty() && problem == v1::paths::NEED_PART_PATH.problem(skein_codec::Reason::Short) =>
         {
-            let bytes = with_part_defaults(bytes, &0_u32.to_be_bytes())?;
-            v1::NeedPart::decode(limits, &mut Reader::new(&bytes)).ok()
+            &[0; 5]
         }
-        Ok(_) | Err(_) => None,
-    }
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::NEED_PART_CARD.problem(skein_codec::Reason::Short) =>
+        {
+            &[0]
+        }
+        Ok(_) | Err(_) => return None,
+    };
+    let bytes = with_part_defaults(bytes, defaults)?;
+    v1::NeedPart::decode(limits, &mut Reader::new(&bytes)).ok()
 }
 
 // Opaque parts carry the owner's version only. Default only a tail ending

@@ -272,7 +272,7 @@ pub fn accounts_check(directory: &Path) {
 }
 
 fn golden_check_with(directory: &Path, configuration: temper_playground::documents::Configuration, copy: Copy) {
-    // The kept source's decoded map rows and log frames, including task history.
+    // The kept source includes registered map rows, task history and committed turn frames.
     // The version-1 opening is read by its head alone and does not count.
     const FLOOR_RECORDS: u64 = 315;
     let mut disk = golden::files::load_kept(directory);
@@ -326,8 +326,11 @@ fn golden_check_with(directory: &Path, configuration: temper_playground::documen
             assert_eq!(code, 0, "{lines}");
             assert!(report.restored, "{lines}");
             assert!(
-                report.events.iter().any(|event| matches!(event, Event::Decoded { records: FLOOR_RECORDS, .. })),
-                "literal record count: {lines}"
+                matches!(
+                    report.events.iter().find(|event| matches!(event, Event::Decoded { .. })),
+                    Some(Event::Decoded { records: FLOOR_RECORDS, .. })
+                ),
+                "literal source record count: {lines}"
             );
             assert!(lines.contains("registry commit, jobs and restores pass; opened in "), "{lines}");
         }

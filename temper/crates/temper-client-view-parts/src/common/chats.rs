@@ -1,8 +1,8 @@
 //! Shared chats items (temper/docs/design/client/view-crates.md, 3.3).
 use crate::cards::CardWords as _;
-use crate::words::{Word, Words};
+use crate::words::{Times, Word, Words};
 use alloc::boxed::Box;
-use jig_client::contract::TaskLine;
+use jig_client::contract::{self as c, TaskLine};
 use skein_ui::{Builder, phrases::Hole};
 use temper_client_domain::{Domain, pages::chats::ended};
 
@@ -46,7 +46,12 @@ pub fn failure_notice(words: &Words, outcome: &jig_client::Outcome) -> Box<[u8]>
     }
 }
 
-pub(crate) fn row_state(line: &TaskLine, me: &jig_client::contract::Me, words: &Words) -> (skein_ui::Style, Box<[u8]>) {
+pub(crate) fn row_state(
+    root: Option<&Domain>,
+    line: &TaskLine,
+    me: &jig_client::contract::Me,
+    words: &Words,
+) -> (skein_ui::Style, Box<[u8]>) {
     if line.ended_at.is_some() || ended(&line.chip) {
         return (crate::look::STATUS_QUIET, words.say(Word::HomeClosed, &[]));
     }
@@ -55,7 +60,71 @@ pub(crate) fn row_state(line: &TaskLine, me: &jig_client::contract::Me, words: &
     {
         return (crate::look::STATUS_YOURS, words.say(Word::HomeWaiting, &[]));
     }
+    line_status(root, line, me, words)
+}
+
+/// The row on Chats keeps the chat bar's words except for delegate waits.
+#[must_use]
+pub fn chats_row_state(root: &Domain, line: &TaskLine, me: &c::Me, words: &Words) -> (skein_ui::Style, Box<[u8]>) {
+    if line.ended_at.is_some() || ended(&line.chip) {
+        return (crate::look::STATUS_QUIET, words.say(Word::ChatClosed, &[]));
+    }
+    line_status(Some(root), line, me, words)
+}
+
+fn line_status(root: Option<&Domain>, line: &TaskLine, me: &c::Me, words: &Words) -> (skein_ui::Style, Box<[u8]>) {
+    use temper_client_domain::pages::{chat, delegation};
+    let count = line.chip.details.details.live_delegates;
+    if let Some(root) = root
+        && count > 0
+        && waits_on_delegates(&line.waits_on)
+        && !chat::paused(&line.chip, me)
+    {
+        let wait = if count == 1 {
+            if let Some(delegate) = root.pages().lone_delegate(root.client(), line.chip.task) {
+                let tag = crate::shared::tag_words(
+                    delegation::line_tag(delegate),
+                    Some(me.party.number),
+                    crate::shared::TagForm::Row,
+                    words,
+                );
+                words.say(Word::ChatWaitTag, &[Hole::Name(tag)])
+            } else {
+                words.say(Word::ChatWaitDelegate, &[])
+            }
+        } else {
+            words.say(Word::ChatWaitCount, &[Hole::Number(u64::from(count))])
+        };
+        return (crate::look::STATUS_WAITING, wait);
+    }
     status_words(&line.chip, (&line.waits_on, None, None), (line.project, line.requester), None, me, words)
+}
+
+fn waits_on_delegates(waits_on: &c::WaitsOn) -> bool {
+    *waits_on == c::WaitsOn::Delegates || *waits_on == c::WaitsOn::News
+}
+
+/// The chat's delegate wait when it takes the status line, not when another wait takes it.
+#[must_use]
+pub fn status_waiting_line(
+    root: &Domain,
+    task: &c::Task,
+    me: &c::Me,
+    words: &Words,
+    times: &mut Times,
+) -> Option<crate::shared::WaitingLine> {
+    if task.result.is_some()
+        || ended(&task.chip)
+        || temper_client_domain::pages::chat::paused(&task.chip, me)
+        || !waits_on_delegates(&task.waits_on)
+    {
+        return None;
+    }
+    let line = crate::shared::waiting_line(root, words, times.now)?;
+    if let Some(next) = line.next {
+        times.next = [times.next, Some(next)].into_iter().flatten().min();
+    }
+    Some(line)
 }
 
 #[must_use]
@@ -107,7 +176,7 @@ pub(super) fn status_words_for(
     if let WaitsOn::Question { number } = waits_on {
         return (crate::look::STATUS_WAITING, words.say(Word::WaitingForQuestion, &[Hole::Number(*number)]));
     }
-    let narrowed = if (*waits_on == WaitsOn::Delegates || *waits_on == WaitsOn::News) && live > 0 {
+    let narrowed = if waits_on_delegates(waits_on) && live > 0 {
         Some(words.say(Word::WaitingForDelegates, &[Hole::Number(u64::from(live))]))
     } else if *waits_on == WaitsOn::News
         && requester == Requester::Person(me.party.number)

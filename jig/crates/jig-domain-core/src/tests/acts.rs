@@ -464,7 +464,6 @@ fn procedure_with_question(direct_answers: bool) -> (Core, Limits) {
         line,
         answer: None,
         resolution: None,
-        held_until: None,
         holding: None,
     }]);
     let ledger = *core.tasks.funding(funder).expect("fixture funds");

@@ -1,4 +1,4 @@
-//! Agent task reads use task relationships, never a person's visibility
+//! Agent task reads use task relationships or the root requester's current project role
 //! (jig/docs/design/domain/engine/executors-tools.md, 1).
 
 use super::{Answer, Destination, Pending, Range, RunReadKind, Scope, TaskTextField};
@@ -92,6 +92,11 @@ fn descendant(
     false
 }
 
+fn by_reading(core: &Core, caller: u64, row: &tasks::TaskRecord) -> bool {
+    let Some(owner) = core.tasks.task(caller) else { return false };
+    owner.project == row.project && core.task_reads_project(caller)
+}
+
 fn value(
     core: &Core,
     limits: &Limits,
@@ -103,6 +108,7 @@ fn value(
     let Read { field, from, room, .. } = read;
     if !(related(core, caller, row)
         || dependency(core, caller, row)
+        || by_reading(core, caller, row)
         || descendant(core, caller, row, linked, limits.tasks.depth))
     {
         return Err(tasks::Refusal::Reference);
@@ -313,7 +319,23 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: en
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jig_domain_people as people;
     use skein_lib::length::len_u64;
+
+    fn root_role(core: &mut Core, limits: &Limits, role: Option<people::Role>) {
+        let holdings: Box<[people::Holding]> = match role {
+            Some(role) => Box::new([people::Holding { person: 1, role }]),
+            None => Box::new([]),
+        };
+        let mut out = Queue::uncapped();
+        people::step(
+            &mut core.people,
+            &Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: limits.people },
+            people::Event::Roles { project: 1, holdings },
+            &mut out,
+        );
+        assert_eq!(core.people.role(1, 1), role);
+    }
 
     fn in_document_room(
         core: &Core,
@@ -511,7 +533,8 @@ mod tests {
 
     #[test]
     fn result_reads_keep_verdict_codes_outside_reason_offsets() {
-        let (core, mut limits) = crate::tests::make_tree();
+        let (mut core, mut limits) = crate::tests::make_tree();
+        root_role(&mut core, &limits, None);
         limits.documents.text_bytes = 5; // The UTF-8 reason is two five-byte windows.
         let mut row = core.tasks.task(2).expect("delegate").clone();
         row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Verdict {
@@ -574,7 +597,8 @@ mod tests {
 
     #[test]
     fn task_reads_keep_question_credits_after_delivery_is_consumed() {
-        let (core, mut limits) = crate::tests::make_tree();
+        let (mut core, mut limits) = crate::tests::make_tree();
+        root_role(&mut core, &limits, None);
         let mut row = core.tasks.task(2).expect("delegate").clone();
         row.inbox = Box::new([]);
         limits.tasks.inbox_messages = 2;
@@ -605,8 +629,9 @@ mod tests {
     }
 
     #[test]
-    fn task_reads_preserve_connector_words_and_require_a_relationship() {
-        let (core, mut limits) = crate::tests::make_tree();
+    fn task_reads_preserve_connector_words_and_require_a_relationship_without_a_role() {
+        let (mut core, mut limits) = crate::tests::make_tree();
+        root_role(&mut core, &limits, None);
         limits.documents.text_bytes = 4;
         let mut row = core.tasks.task(2).expect("delegate").clone();
         row.spec.words = b"a\xc3\xa9bcdef".as_slice().into();
@@ -662,6 +687,7 @@ mod tests {
 
     fn retained_fixture() -> (Core, Limits, super::super::Row) {
         let (mut core, limits) = crate::tests::make_tree();
+        root_role(&mut core, &limits, None);
         core.runs.seed_proof(
             1,
             crate::RunProof {
@@ -797,6 +823,114 @@ mod tests {
         let Answer::RelatedTaskText(answer) = *answer else { panic!("related task text") };
         assert!(out.pop().is_none());
         *answer
+    }
+
+    #[test]
+    fn a_root_persons_role_admits_live_and_retained_project_task_reads() {
+        const TARGET: u64 = 20;
+        let (mut core, limits, _) = retained_fixture();
+        root_role(&mut core, &limits, Some(people::Role::Observer));
+        let new = crate::tests::new_row(&core, TARGET, tasks::Funder::Period { project: 1, period: 1 }, None);
+        let words = new.spec.words.clone();
+        crate::tests::send_task(
+            &mut core,
+            &limits,
+            tasks::Event::Make {
+                reads_project: false,
+                maker: None,
+                places: Box::new([]),
+                reply_to: ReplyTo::new(Token::new(TARGET)),
+                creator: tasks::Party::Person(1),
+                batch: Box::new([new]),
+            },
+        );
+        let env = Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits };
+        for field in [TaskTextField::Specification, TaskTextField::Result] {
+            let read = read_answer(run(
+                &mut core,
+                &env,
+                ReplyTo::new(Token::new(90)),
+                CallKey { task: GOAL, attempt: 9, completion: 1, position: 0 },
+                Read { joined: false, task: TARGET, field, from: 0, room: limits.documents.text_bytes },
+                super::super::Admission::New,
+            ))
+            .expect("a project role admits unrelated live task reads");
+            assert_eq!(read.words.bytes, words);
+            assert_eq!(read.result_pending, field == TaskTextField::Result);
+        }
+        let target = core.tasks.task(TARGET).expect("unrelated live task");
+        assert!(
+            in_document_room(&core, &limits, 2, target, TaskTextField::Specification, 0, &[]).is_ok(),
+            "delegates inherit reading from the person who requested their root"
+        );
+        let report = b"unrelated report";
+        let ended =
+            finish_report(&mut core, &limits, TARGET, tasks::TaskResult::Report { words: report.as_slice().into() });
+        let record = crate::Record::Tasks(tasks::Stored::Ended(ended));
+        let stored = || crate::tests::stored_row(record.clone(), None);
+        assert_eq!(
+            retained_reply(&mut core, &limits, stored(), 0)
+                .expect("ended result needs no requester proof")
+                .words
+                .bytes
+                .as_ref(),
+            report
+        );
+        let load = specification_load(&mut core, &env, TARGET);
+        let read = read_answer(loaded(
+            &mut core,
+            &env,
+            load,
+            engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([stored()]), next: None }),
+        ))
+        .expect("the text load answers without a joined retry");
+        assert_eq!(read.words.bytes, words);
+        core.reclaim();
+
+        let load = retained_load(&mut core, &env, TARGET, 0);
+        root_role(&mut core, &limits, None);
+        assert_eq!(
+            read_answer(loaded(
+                &mut core,
+                &env,
+                load,
+                engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([stored()]), next: None }),
+            )),
+            Err(tasks::Refusal::Reference),
+            "the store reply uses the current role, not the one at load admission"
+        );
+    }
+
+    #[test]
+    fn project_task_reads_require_a_persons_current_role_and_the_same_open_project() {
+        for (requester, role, project, closed) in [
+            (tasks::Party::Deployment { project: 1 }, Some(people::Role::Owner), 1, false),
+            (tasks::Party::Person(1), None, 1, false),
+            (tasks::Party::Person(1), Some(people::Role::Owner), 2, false),
+            (tasks::Party::Person(1), Some(people::Role::Owner), 1, true),
+        ] {
+            let (mut core, limits) = crate::tests::make_tree();
+            root_role(&mut core, &limits, role);
+            let mut root = core.tasks.task(GOAL).expect("live root").clone();
+            root.requester = requester;
+            let caller = core.tasks.task(2).expect("live delegate").clone();
+            let mut target = core.tasks.task(3).expect("target template").clone();
+            target.project = project;
+            target.requester = tasks::Party::Person(1);
+            target.root = target.number;
+            target.depth = 0;
+            crate::tests::fixtures::restore(&mut core, &limits, Box::new([root, caller]));
+            if closed {
+                core.projects.clear_fixture_numbers();
+            }
+            for field in [TaskTextField::Specification, TaskTextField::Result] {
+                assert_eq!(
+                    in_document_room(&core, &limits, 2, &target, field, 0, &[]),
+                    Err(tasks::Refusal::Reference),
+                    "requester {requester:?}, role {role:?}, target project {project}, closed {closed}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -702,7 +702,7 @@ fn message_defer_rejects_malformed_conditions_and_unfit_words() {
 #[test]
 fn message_at_reaches_admission_only_from_kept_deferral_contracts() {
     let input = defer_body(r#"{"at":42}"#, "waiting");
-    for version in 16..=26 {
+    for version in 16..crate::wire::VERSION {
         let crate::Decoded::Call(call) = decoded_for_contract(version, b"message", &input).unwrap() else {
             panic!("a kept defer reaches admission")
         };
@@ -718,7 +718,7 @@ fn message_at_reaches_admission_only_from_kept_deferral_contracts() {
             }
         );
     }
-    assert_eq!(decoded_for_contract(27, b"message", &input).unwrap_err(), Problem::Malformed);
+    assert_eq!(decoded_for_contract(crate::wire::VERSION, b"message", &input).unwrap_err(), Problem::Malformed);
 }
 
 fn decoded_for_contract(version: u16, tool: &[u8], json: &[u8]) -> Result<crate::Decoded, Problem> {
@@ -3270,6 +3270,33 @@ fn directory_answers_render_entries_and_the_root_header() {
             assert_eq!(rendered.text(), expected.finish().as_ref());
         }
     }
+}
+
+#[test]
+fn a_retained_suggested_decision_renders_its_original_words() {
+    use temper_engine_domain_forge::DecidedFeedback;
+    use temper_protocol_reaches::{Class, Dial, Kind, Reach, Reason};
+    let reply = crate::answer_for_decided(
+        &engine::CallAnswer::Decided {
+            took: None,
+            reach: Some(Reach {
+                kind: Kind::Dependency,
+                class: Class::Ask,
+                reason: Reason::Kind,
+                under: 0,
+                sets: 0,
+                matched: 0,
+                dial: Dial::AsSet,
+                words: None,
+            }),
+            feedback: Some(DecidedFeedback::Suggested { question: 7, choice: b"Replace".as_slice().into() }),
+        },
+        engine::AskHow::None,
+    );
+    assert_eq!(
+        reply.text(),
+        b"Ask: dependency asks your person unless their dial is hands-off. Your suggestion Replace waits beside question 7 for your person."
+    );
 }
 
 #[test]

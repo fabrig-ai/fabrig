@@ -4706,7 +4706,7 @@ pub fn question_resolution_to_domain(record: crate::tasks_v13::QuestionResolutio
 
 #[must_use]
 pub fn question_line_to_record(value: &jig_domain_core_vocabulary::tasks::QuestionLine) -> crate::tasks_v13::QuestionLine {
-    let jig_domain_core_vocabulary::tasks::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003, holding: field_000004, held_until: field_000005 } = value;
+    let jig_domain_core_vocabulary::tasks::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003, holding: field_000004 } = value;
     crate::tasks_v13::QuestionLine {
         message: *field_000000,
         line: *field_000001,
@@ -4730,20 +4730,13 @@ pub fn question_line_to_record(value: &jig_domain_core_vocabulary::tasks::Questi
                 Some(converted)
             }
             None => None,
-        },
-        held_until: match field_000005 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_record(item);
-                Some(converted)
-            }
-            None => None,
         }
     }
 }
 
 #[must_use]
 pub fn question_line_to_domain(record: crate::tasks_v13::QuestionLine) -> jig_domain_core_vocabulary::tasks::QuestionLine {
-    let crate::tasks_v13::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003, holding: field_000004, held_until: field_000005 } = record;
+    let crate::tasks_v13::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003, holding: field_000004 } = record;
     jig_domain_core_vocabulary::tasks::QuestionLine {
         message: field_000000,
         line: field_000001,
@@ -4764,13 +4757,6 @@ pub fn question_line_to_domain(record: crate::tasks_v13::QuestionLine) -> jig_do
         holding: match field_000004 {
             Some(item) => {
                 let converted = crate::codec::tasks::holding_state_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        held_until: match field_000005 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_domain(item);
                 Some(converted)
             }
             None => None,
@@ -5529,6 +5515,24 @@ pub fn concluded_to_domain(record: crate::tasks_v13::Concluded) -> jig_domain_co
     jig_domain_core_vocabulary::tasks::Concluded {
         by: field_000000,
         at: skein_codec::convert::wall_to_domain(field_000001)
+    }
+}
+
+#[must_use]
+pub fn card_link_to_record(value: &jig_domain_core_vocabulary::tasks::CardLink) -> crate::tasks_v13::CardLink {
+    let jig_domain_core_vocabulary::tasks::CardLink { asker: field_000000, question: field_000001 } = value;
+    crate::tasks_v13::CardLink {
+        asker: *field_000000,
+        question: *field_000001
+    }
+}
+
+#[must_use]
+pub fn card_link_to_domain(record: crate::tasks_v13::CardLink) -> jig_domain_core_vocabulary::tasks::CardLink {
+    let crate::tasks_v13::CardLink { asker: field_000000, question: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::CardLink {
+        asker: field_000000,
+        question: field_000001
     }
 }
 

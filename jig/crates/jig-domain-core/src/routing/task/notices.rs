@@ -50,7 +50,9 @@ pub(crate) fn holding_entries_due(
     for entry in entries {
         match &entry.holding {
             tasks::HoldingRef::Question { question } => {
-                if let Some(pass) = crate::runs::waits::alarm::pass_before_meeting(core, env.wall, task, *question) {
+                if let Some(pass) =
+                    crate::runs::waits::alarm::pass_before_meeting(core, env, task, *question, &mut follow)
+                {
                     crate::routing::step::step_tasks(core, env, pass, &mut follow);
                     continue;
                 }

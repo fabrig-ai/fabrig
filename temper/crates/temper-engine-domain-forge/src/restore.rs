@@ -784,6 +784,7 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)
         | Stored::Client(_)
+        | Stored::ChatCard(_)
         | Stored::LandedDraft(_) => Ok(()),
     }
 }

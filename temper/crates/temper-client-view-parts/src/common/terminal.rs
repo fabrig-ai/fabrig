@@ -3,7 +3,7 @@ pub mod commands;
 use crate::{
     look,
     shared::{TerminalWord as T, say},
-    words::{Shell, Word, Words},
+    words::{Shell, Times, Word, Words},
 };
 use alloc::boxed::Box;
 use jig_client::contract as c;
@@ -16,10 +16,14 @@ pub fn shown(root: &Domain, w: &Words) -> bool {
 }
 
 /// The running line (temper/docs/design/client/pages/README.md, A chat's terminal).
-pub(crate) fn running_words(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
+#[must_use]
+pub fn running_words(root: &Domain, w: &Words, times: &mut Times) -> Option<Box<[u8]>> {
     let chat = root.pages().chat()?;
     let task = chat.task(root.client())?;
     let me = root.pages().me(root.client())?;
+    if let Some(line) = super::chats::status_waiting_line(root, task, me, w, times) {
+        return Some(line.whole(w));
+    }
     let delegates = chat.waiting_delegates(root.client());
     let account = match task.run_wait {
         Some(c::TaskRunWait::Account { .. }) => true,
@@ -34,12 +38,7 @@ pub(crate) fn running_words(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
     if task.result.is_none()
         && !temper_client_domain::pages::chats::ended(&task.chip)
         && !temper_client_domain::pages::chat::paused(&task.chip, me)
-        && (super::chats::active(root, w)
-            || (delegates > 0
-                && (task.waits_on == c::WaitsOn::Delegates
-                    || task.waits_on == c::WaitsOn::News
-                    || is_question(&task.waits_on)))
-            || account)
+        && (super::chats::active(root, w) || (delegates > 0 && is_question(&task.waits_on)) || account)
     {
         let (token, words) = super::chats::status_words_for(
             &task.chip,

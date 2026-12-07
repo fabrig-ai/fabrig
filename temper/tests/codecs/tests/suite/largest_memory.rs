@@ -18,6 +18,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             Approvals,
             Dismissals,
             Dials,
+            Suggestion,
             Decisions,
             Devices,
             FindingAnswer,
@@ -38,6 +39,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             Reading,
             WaysBatchAnswer,
             Offers,
+            CopyWorkSuggestion,
             Chats,
             HandedFileAnswer,
             TaskDetailsAnswer,
@@ -47,6 +49,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             PlaygroundAnswer,
             DeploymentAnswer,
             ProgramEnvironmentAnswer,
+            RestartAnswer,
             LandingPanel,
             LandingsPanel,
             ProjectStatus,
@@ -115,6 +118,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             SettingsGate,
             SettingsTier,
             RepositoryGates,
+            Suggestion,
             DocumentFile,
             Row,
         ]
@@ -137,6 +141,8 @@ fn largest_roots_stay_within_decoded_bounds() {
             WriteRequest,
             PublishWaysResult,
             FinishAnswer,
+            TrialRequest,
+            TrialResult,
         ]
     );
 }

@@ -37,7 +37,7 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
             kept_starts: core.kept_starts.clone(),
             procedure_takes: core.procedure_takes.clone(),
             person_answers: core.person_answers,
-            question_holds: core.question_holds.clone(),
+            answering_charters: core.answering_charters.clone(),
 
             deployment: core.deployment,
             seed: core.seed,
@@ -406,6 +406,7 @@ fn forgotten_remains(key: &[u8], forgotten: &BTreeSet<u64>, records: &BTreeMap<r
                 tasks::Key::Summary(task)
                 | tasks::Key::Retention { stage: tasks::RetentionStage::Forgotten, number: task, .. }
                 | tasks::Key::History { task, .. }
+                | tasks::Key::Timeline { task, .. }
                 | tasks::Key::Activity { task, .. }
                 | tasks::Key::Attempt { task, .. }
                 | tasks::Key::Hold { task, .. }

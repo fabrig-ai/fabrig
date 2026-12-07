@@ -7,7 +7,10 @@ use skein_lib::bytes;
 use skein_ui::phrases::Hole;
 use temper_client_domain::{
     Domain,
-    pages::needs::{self, Judgement, Need, Path},
+    pages::{
+        findings::{self, Card},
+        needs::{self, Judgement, Need, Path},
+    },
 };
 use temper_client_protocol_wire::v1::{NeedNode, NeedNodeKind};
 use temper_protocol_reaches::{Class, Classes, Kind, Reach, Reason, Subject};
@@ -106,7 +109,7 @@ pub fn path(root: &Domain, w: &Words, need: Need<'_>) -> Option<Box<[u8]>> {
     Some(path_words(w, &needs::path(root, need)?))
 }
 
-fn path_words(w: &Words, path: &Path<'_>) -> Box<[u8]> {
+fn path_words(w: &Words, path: &Path) -> Box<[u8]> {
     let mut line = Box::<[u8]>::default();
     let step = w.say(Word::NeedPathStep, &[]);
     for node in &path.nodes {
@@ -116,7 +119,7 @@ fn path_words(w: &Words, path: &Path<'_>) -> Box<[u8]> {
     match &path.judgement {
         Judgement::Unknown => line,
         Judgement::Unjudged => bytes::concat(&[&line, &w.say(Word::NeedPathUnjudged, &[])]),
-        Judgement::Asked { reach, suggestion } => {
+        Judgement::Asked { reach } => {
             let subject = match &reach.reason {
                 Reason::Kind => bytes::copy_of(reach.kind.name()),
                 Reason::Set { name: Some(name), .. } => bytes::copy_of(name.as_bytes()),
@@ -124,11 +127,7 @@ fn path_words(w: &Words, path: &Path<'_>) -> Box<[u8]> {
                 Reason::Always => w.say(Word::NeedPathAlways, &[]),
             };
             let asks = w.say(Word::NeedPathAsks, &[Hole::Name(subject)]);
-            let suggests = match suggestion {
-                Some(took) => w.say(Word::NeedPathSuggests, &[Hole::Name(bytes::copy_of(took))]),
-                None => Box::default(),
-            };
-            bytes::concat(&[&line, &asks, &suggests])
+            bytes::concat(&[&line, &asks])
         }
     }
 }
@@ -162,6 +161,27 @@ pub fn why_words(root: &Domain, w: &Words, why: &needs::Why, plural: bool) -> Op
 #[must_use]
 pub fn why_fact(root: &Domain, w: &Words, why: &needs::Why) -> Option<Box<[u8]>> {
     why_as(root, w, why, ReasonForm::Fact)
+}
+
+/// A finding's singular reason needs the card's pull or party; its grouping key does not.
+#[must_use]
+pub fn why_finding(root: &Domain, w: &Words, card: &Card, fact: bool) -> Option<Box<[u8]>> {
+    if let Some(ask) = card.acceptance() {
+        if ask.raised
+            && let Some(party) = ask.asked
+        {
+            let word = if fact { Word::WhyFactFindingAcceptRaised } else { Word::WhyFindingAcceptRaised };
+            return Some(w.say(word, &[Hole::Number(party)]));
+        }
+        if let Some(pull) = card.acceptance_pull() {
+            let word = if fact { Word::WhyFactFindingAccept } else { Word::WhyFindingAccept };
+            return Some(w.say(word, &[Hole::Number(pull)]));
+        }
+        let word = if fact { Word::WhyFactFindingAcceptLanded } else { Word::WhyFindingAcceptLanded };
+        return Some(w.say(word, &[]));
+    }
+    let why = findings::why(root, findings::Need::Finding(card))?;
+    why_as(root, w, &why, if fact { ReasonForm::Fact } else { ReasonForm::Line })
 }
 
 #[derive(Clone, Copy)]
@@ -224,6 +244,15 @@ fn why_as(root: &Domain, w: &Words, why: &needs::Why, form: ReasonForm) -> Optio
                     ),
                     Hole::Number(*task),
                 ),
+                Holds::Accept { raised } => {
+                    return match form {
+                        ReasonForm::Plural => Some(w.say(
+                            if *raised { Word::WhyPluralFindingAcceptRaised } else { Word::WhyPluralFindingAccept },
+                            &[],
+                        )),
+                        ReasonForm::Line | ReasonForm::Fact => None,
+                    };
+                }
             };
             return Some(w.say(word, &[hole]));
         }
@@ -311,26 +340,19 @@ mod tests {
         for (judgement, expected) in [
             (Judgement::Unknown, "build → change 2 → your chat 1"),
             (Judgement::Unjudged, "build → change 2 → your chat 1: didn't judge it"),
-            (
-                Judgement::Asked { reach, suggestion: Some(b"crc32fast") },
-                "build → change 2 → your chat 1: asks you (dependency); suggests crc32fast",
-            ),
+            (Judgement::Asked { reach }, "build → change 2 → your chat 1: asks you (dependency)"),
             (
                 Judgement::Asked {
                     reach: Reach { reason: Reason::Set { number: 1, name: Name::from_checked(b"schemas") }, ..reach },
-                    suggestion: None,
                 },
                 "build → change 2 → your chat 1: asks you (schemas)",
             ),
             (
-                Judgement::Asked {
-                    reach: Reach { reason: Reason::Set { number: 1, name: None }, ..reach },
-                    suggestion: None,
-                },
+                Judgement::Asked { reach: Reach { reason: Reason::Set { number: 1, name: None }, ..reach } },
                 "build → change 2 → your chat 1: asks you (a path set)",
             ),
             (
-                Judgement::Asked { reach: Reach { reason: Reason::Always, ..reach }, suggestion: None },
+                Judgement::Asked { reach: Reach { reason: Reason::Always, ..reach } },
                 "build → change 2 → your chat 1: asks you (always)",
             ),
         ] {

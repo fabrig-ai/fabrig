@@ -139,7 +139,7 @@ pub(super) fn home_status(d: &mut Driver, sign_in: u64, project: u32) -> &forge:
         .expect("ordinary Home status read")
 }
 
-pub(super) fn held_question(d: &mut Driver, goal: u64, requester: u64, chat: u64, words: &str) -> u64 {
+pub(super) fn ask_at_chat(d: &mut Driver, goal: u64, requester: u64, chat: u64, words: &str) -> u64 {
     let run = assignment(d, |a| a.task == goal);
     let input = serde_json::json!({"target": requester, "form": "question", "words": words});
     let (answer, error) = host_tool(d, &run, 1, b"message", input.to_string().as_bytes());
@@ -150,18 +150,33 @@ pub(super) fn held_question(d: &mut Driver, goal: u64, requester: u64, chat: u64
         .question_lines
         .iter()
         .find(|line| line.answer.is_none())
-        .expect("chat holds one question")
+        .expect("one question at the chat")
         .message
 }
 
-pub(super) fn pass_question(d: &mut Driver, chat: u64, question: u64, words: &str) {
+pub(super) fn ask_by_card(d: &mut Driver, chat: u64, asker: u64, question: u64) -> u64 {
     let run = assignment(d, |a| a.task == chat);
+    let turn = d.task(chat).expect("chat").turn() + 1;
     let input = serde_json::json!({
-        "question": words, "why": "Concurrent offline edits", "options": ["Keep both", "Latest wins"],
-        "took": 0, "kind": "implementation", "answers": question,
+        "answers": question, "kind": "implementation", "question": "How should the work proceed?",
+        "why": "The choice changes the result.", "options": ["Use the first policy", "Use the alternative"], "took": 0
     });
-    let (answer, error) = host_tool(d, &run, 2, b"decided", input.to_string().as_bytes());
-    assert!(!error, "route question to owner: {}", String::from_utf8_lossy(&answer));
+    let (answer, error) = host_tool(d, &run, turn, b"decided", input.to_string().as_bytes());
+    let text = std::str::from_utf8(&answer).expect("decided reply");
+    assert!(!error && text.contains("waits for your person as task"), "{text}");
+    d.settle();
+    let cards = d.root.forge().chat_cards(chat);
+    let [card] = cards.as_slice() else { panic!("one card: {cards:?}") };
+    assert_eq!((card.asker, card.question), (asker, question));
+    card.card
+}
+
+pub(super) fn relay_answer(d: &mut Driver, chat: u64, asker: u64, question: u64, words: &str) {
+    let run = assignment(d, |a| a.task == chat);
+    let turn = d.task(chat).expect("chat").turn() + 1;
+    let input = serde_json::json!({"target": asker, "form": "answer", "question": question, "words": words});
+    let (answer, error) = host_tool(d, &run, turn, b"message", input.to_string().as_bytes());
+    assert!(!error, "relay the person's choice: {}", String::from_utf8_lossy(&answer));
     d.settle();
 }
 

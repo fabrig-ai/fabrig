@@ -495,6 +495,8 @@ pub struct TaskRecord {
     /// The application's own delegate (including machinery beneath a gathering, not a party's join).
     pub application_delegate: bool,
     pub wake_mark: bool,
+    /// The question this application-made person task serves, if it is a card.
+    pub card: Option<crate::CardLink>,
     /// The live closer's task number (jig/docs/design/domain/tasks/README.md, 3, and jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
     pub closer: Option<u64>,
     /// Whether Jig generated this task as a closer, independent of the requester's live link.
@@ -1162,7 +1164,7 @@ pub enum Accepted {
 /// notifications have no reply destination and may be ignored if stale. (domain/tasks/README.md, section 4 and domain/tasks/lifecycle.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(
-    any(target_pointer_width = "64", target_arch = "wasm32"),
+    target_pointer_width = "64",
     expect(clippy::large_enum_variant, reason = "proposed operations stay inline and are priced by size_of")
 )]
 pub enum Event {
@@ -1481,18 +1483,16 @@ pub enum Event {
         task: u64,
         person: u64,
         word: Word,
-        held_until: Option<Wall>,
-    },
-    /// Release a conversation's question to its requester, if held.
-    ReleaseQuestion {
-        conversation: u64,
-        question: u64,
     },
     /// Deliver an authenticated inbox answer and its notice in one decision.
     PassQuestion {
         asker: u64,
         question: u64,
         offer: QuestionOffer,
+    },
+    /// A wait alarm found a link whose target is no longer live.
+    RecheckQuestionLinks {
+        asker: u64,
     },
     /// Core-admitted answer at a party placement, including a role's holder.
     AnswerOfferedQuestion {
@@ -1706,6 +1706,7 @@ pub enum Event {
     },
     /// Make the application's own delegate beneath a task, without a party or a run asking for it
     /// (jig/docs/design/domain/tasks/recipes.md, 4).
+    MakeCard(crate::MakingCard),
     MakeApplicationDelegate {
         reads_project: bool,
         task: u64,
@@ -1978,6 +1979,7 @@ pub enum Event {
 /// saves/erases with effects and delays outward replies until durability. (domain/tasks/lifecycle.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
+    Card(Result<u64, crate::CardRefusal>),
     /// Numbers recorded, and numbers naming none of this task's unrecorded words or answers
     /// (jig/docs/design/domain/tasks/messages.md, 2).
     WordsRecorded {

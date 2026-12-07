@@ -10,6 +10,5 @@
 
 - **Not yet:**  the drain, placed-hold scope, release proposal and parked hold remain `lifecycle-holds.status.md`, 2.
    widening, moves, successors and surviving questions remain `changes.status.md` (Not yet, the whole document). 3: markers.
-  5: a conversation's questions.
    the missing stories remain `README.status.md`, 7.
 

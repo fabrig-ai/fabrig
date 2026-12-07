@@ -6,7 +6,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{
     self as contract,
     ops::{Amending, Op, Proposed, QuestionContext, Refused, Why},
-    procedures::Ask,
+    procedures::{Ask, message_parts},
 };
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue};
@@ -60,14 +60,14 @@ pub(crate) fn parts(
         return Err(problem(task, tasks::Refusal::Unknown));
     }
     for op in &step.ops {
-        let Op::Message { task: target, kind, words } = op else { continue };
+        let Some((target, kind, words, relays)) = message_parts(op) else { continue };
         let answers = if let tasks::MessageKind::Answer { question } = kind {
-            core.tasks.question_answer_reference(*target, task, *question)
+            core.tasks.question_answer_reference(target, task, *question)
         } else {
             false
         };
-        if !answers && !core.tasks.message_reference(task, *target) {
-            return Err(problem(*target, tasks::Refusal::Reference));
+        if !answers && !core.tasks.message_reference(task, target) {
+            return Err(problem(target, tasks::Refusal::Reference));
         }
         ordinary = ordinary.saturating_add(1);
         if ordinary > env.limits.tasks.batch {
@@ -76,10 +76,10 @@ pub(crate) fn parts(
         let Some(number) = crate::fresh(&mut core.counters, crate::Family::Message) else {
             return Err(problem(task, tasks::Refusal::Busy));
         };
-        let word = procedure_word(task, number, env.wall, kind.clone(), words.clone());
-        messages
-            .push(tasks::ProcedureMessage::ordinary(tasks::Message { task: *target, word }))
-            .expect("ordinary messages are bounded by the batch limit");
+        let word = procedure_word(task, number, env.wall, kind.clone(), skein_lib::bytes::copy_of(words));
+        let mut part = tasks::ProcedureMessage::ordinary(tasks::Message { task: target, word });
+        part.relays = relays;
+        messages.push(part).expect("ordinary messages are bounded by the batch limit");
     }
     for notice in &step.notices {
         let Some(number) = crate::fresh(&mut core.counters, crate::Family::Message) else {
@@ -90,7 +90,8 @@ pub(crate) fn parts(
             .push(tasks::ProcedureMessage {
                 notice: Some(notice.question),
                 message: tasks::Message { task: notice.target, word },
-                held_until: None,
+                answering_person: None,
+                relays: None,
             })
             .is_err()
         {
@@ -100,6 +101,7 @@ pub(crate) fn parts(
     Ok(tasks::ProcedureDecision {
         words: step.words.clone(),
         batch: Box::new([]),
+        card: step.card.clone(),
         amendments,
         cancels: cancels(core, env, &step.ops)?,
         messages: messages.into_boxed(),
@@ -158,41 +160,46 @@ pub(crate) fn apply(
             return refused(core, task, step, Why::Problem(problem));
         }
     };
-    let mut revised = List::with_capacity(env.limits.tasks.batch.checked_mul(2).expect("step revision room"));
-    let mut made = List::with_capacity(env.limits.tasks.batch);
-    for member in &decision.batch {
-        made.push(member.number).expect("batch bounded");
-        revised.push(member.number).expect("batch bounded");
-    }
-    let owner = core.tasks.executor(task);
+    let mut amended = List::with_capacity(env.limits.tasks.batch);
     for part in &decision.amendments {
-        if !revised.as_slice().contains(&part.task) {
-            revised.push(part.task).expect("amendments bounded");
+        if !amended.as_slice().contains(&part.task) {
+            amended.push(part.task).expect("amendments bounded");
         }
     }
+    let owner = core.tasks.executor(task);
+    let card_number = if decision.card.is_some() { core.counters.deployment().tasks.checked_add(1) } else { None };
     let mut child = Queue::uncapped();
-    crate::routing::step::step_tasks_with_charters(
-        core,
-        env,
-        tasks::Event::Procedure {
-            reads_project: false,
-            reply_to: skein_lib::ReplyTo::new(token),
-            task,
-            step,
-            read,
-            decision,
-        },
+    let event = tasks::Event::Procedure {
+        reads_project: core.task_reads_project(task),
+        reply_to: skein_lib::ReplyTo::new(token),
+        task,
+        step,
+        read,
+        decision,
+    };
+    tasks::step_with_procedure_card(
+        &mut core.tasks,
+        &env.with(env.limits.tasks),
+        event,
         &bindings,
+        card_number,
         &mut child,
     );
     let (refusal, questions) = take_outcome(&mut child);
-    let mut revisions = List::with_capacity(revised.len());
+    let mut made: Box<[u64]> = Box::new([]);
+    let mut revisions: Box<[(u64, u64)]> = Box::new([]);
     if refusal.is_none() {
-        for number in revised.into_boxed() {
-            revisions
-                .push((number, core.tasks.task(number).expect("made or amended task").revisions.spec))
-                .expect("revision room");
+        for request in &child {
+            if let tasks::Request::Made { tasks, .. } = request {
+                made.clone_from(tasks);
+                break;
+            }
         }
+        if let Some(number) = card_number {
+            assert!(made.last() == Some(&number), "the card follows the batch");
+            assert!(crate::fresh(&mut core.counters, crate::Family::Task) == Some(number), "card number preflighted");
+        }
+        revisions = step_revisions(core, &made, amended.as_slice());
     }
     let mut out = crate::routing::task::tag_task_outputs(core, env, child);
     let mut later = defer_step_followups(&mut out);
@@ -203,7 +210,7 @@ pub(crate) fn apply(
             out.push(refused.pop().expect("procedure refusal output"));
         }
     } else if let Some(tasks::Executor::Procedure { connector, .. }) = owner {
-        let tasks = made.into_boxed();
+        let tasks = made;
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Procedures(Ask::StepMade {
@@ -213,7 +220,7 @@ pub(crate) fn apply(
                 no_account: no_account(core, &tasks),
                 tasks,
                 questions,
-                revisions: revisions.into_boxed(),
+                revisions,
                 context: core.tasks.run_context(task),
                 passed,
             }),
@@ -223,6 +230,22 @@ pub(crate) fn apply(
         out.push(later.pop().expect("deferred step output count"));
     }
     out
+}
+
+fn step_revisions(core: &Core, made: &[u64], amended: &[u64]) -> Box<[(u64, u64)]> {
+    let size = u32::try_from(made.len().saturating_add(amended.len())).expect("bounded step revision room");
+    let mut revisions = List::with_capacity(size);
+    for &number in made {
+        let spec = core.tasks.task(number).expect("made task").revisions.spec;
+        revisions.push((number, spec)).expect("made revisions bounded");
+    }
+    for &number in amended {
+        if !made.contains(&number) {
+            let spec = core.tasks.task(number).expect("amended task").revisions.spec;
+            revisions.push((number, spec)).expect("amended revisions bounded");
+        }
+    }
+    revisions.into_boxed()
 }
 
 fn no_account(core: &Core, made: &[u64]) -> Box<[u64]> {
@@ -252,9 +275,7 @@ fn route_messages(
         if let Err(why) = crate::admission::messages::route(core, env.limits.tasks.depth, project, &mut part.message) {
             return Err(tasks::Problem::new(Some(part.message.task), why));
         }
-        if let Some((_, held_until)) = crate::routing::task::conversation_question(core, &part.message, env.wall) {
-            part.held_until = held_until;
-        }
+        part.answering_person = crate::routing::task::conversation_question(core, &part.message);
         if let Some(mark) = part.message.word.passed {
             let at = u32::try_from(at).expect("bounded step messages");
             let reader = crate::admission::messages::reader(core, part.message.task, mark);

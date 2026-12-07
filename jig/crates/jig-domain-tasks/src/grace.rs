@@ -110,7 +110,6 @@ pub(crate) fn apply_finish(domain: &mut Domain, env: &Env<Limits>, plan: FinishP
         FinishPlan::Word { finish, reason, prepared } => (finish, reason, prepared),
     };
     let Finish { number, by, until, message } = finish;
-    crate::questions::holds::clear(domain, number);
     let task = task_mut(domain, number).expect("live grace task");
     task.record.grace = Some(Grace { by, until, reason: reason.clone(), message });
     task.record.last_activity = env.wall;
@@ -120,6 +119,7 @@ pub(crate) fn apply_finish(domain: &mut Domain, env: &Env<Limits>, plan: FinishP
     crate::control::history(domain, number, env.wall, by, Change::Amended, &reason, out);
     publish(domain, env, number, out);
     crate::wake::received(domain, env, number, prepared.previous, prepared.word, out);
+    crate::questions::closing::begin(domain, number);
 }
 
 pub(crate) fn cancel_selected(

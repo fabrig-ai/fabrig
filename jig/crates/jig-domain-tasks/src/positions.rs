@@ -14,7 +14,6 @@ pub struct QuestionLine {
     pub answer: Option<AnswerLine>,
     pub resolution: Option<QuestionResolution>,
     pub holding: Option<HoldingState>,
-    pub held_until: Option<Wall>,
 }
 
 /// Kept with the first holder's position for late answers from either holder.
@@ -69,15 +68,8 @@ pub(crate) fn message(task: &mut TaskRecord, word: &Word, bound: u32) {
 /// Retain a question's existing history position, including when Move carries it.
 pub(crate) fn question(task: &mut TaskRecord, message: u64, position: u64, bound: u32) {
     let mut kept = List::with_capacity(bound);
-    kept.push(QuestionLine {
-        message,
-        line: position,
-        answer: None,
-        resolution: None,
-        held_until: None,
-        holding: None,
-    })
-    .expect("one question fits");
+    kept.push(QuestionLine { message, line: position, answer: None, resolution: None, holding: None })
+        .expect("one question fits");
     for answered in [false, true] {
         for line in &task.question_lines {
             if line.answer.is_some() != answered {
@@ -183,7 +175,6 @@ pub(crate) fn settle(task: &mut TaskRecord, question: u64, heard: AnswerLine, re
         {
             line.answer = Some(heard);
             line.resolution = Some(resolution);
-            line.held_until = None;
             order_questions(task);
             return true;
         }

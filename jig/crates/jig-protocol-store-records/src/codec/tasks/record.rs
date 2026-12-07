@@ -751,6 +751,7 @@ fn read_before_talk_at(
         recipe_counts: Box::new([]),
         application_delegate: false,
         wake_mark: false,
+        card: None,
         closer,
         purpose: domain::TaskPurpose::from_closer_marker(generated_closer),
         ordinary_endings: super::summary::decode_endings(ordinary_endings),
@@ -875,6 +876,13 @@ fn read_room_wait(source: Option<wire::RoomWait>) -> Option<domain::RoomWait> {
     }
 }
 
+fn card_link(source: Option<&domain::CardLink>) -> Option<wire::CardLink> {
+    match source {
+        Some(link) => Some(mapped::card_link_to_record(link)),
+        None => None,
+    }
+}
+
 pub fn task_record(
     source: &domain::TaskRecord,
     limits: &wire::Limits,
@@ -899,6 +907,7 @@ pub(super) fn task_record_with(
         work: work_stamp(source, limits)?,
         application_delegate: source.application_delegate,
         wake_mark: source.wake_mark,
+        card: card_link(source.card.as_ref()),
         connector_holdings: write_connector_holdings(
             source.connector_holdings(),
             limits.task_record_connector_holdings,
@@ -927,6 +936,10 @@ fn read_task_record_at(
     }
     record.application_delegate = source.application_delegate;
     record.wake_mark = source.wake_mark;
+    record.card = match source.card {
+        Some(link) => Some(mapped::card_link_to_domain(link)),
+        None => None,
+    };
     if let Some(agent) = record.agent_mut() {
         agent.connector_holdings = read_connector_holdings(source.connector_holdings);
         agent.talk = match source.talk {
@@ -967,6 +980,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         kept_recipes: _,
         recipe_counts: _,
         application_delegate,
+        card,
         closer,
         purpose,
         ordinary_endings,
@@ -1121,6 +1135,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         concluded: concluded(source.concluded()),
         application_delegate: *application_delegate,
         wake_mark: *wake_mark,
+        card: card_link(card.as_ref()),
         connector_holdings: write_connector_holdings(
             source.connector_holdings(),
             limits.live_hot_connector_holdings,
@@ -1211,6 +1226,7 @@ pub(super) fn read_live(
         work,
         concluded,
         application_delegate,
+        card,
         connector_holdings,
         activation_open,
         session,
@@ -1344,7 +1360,7 @@ pub(super) fn read_live(
     };
     parts::check_parked_result(&record.definition.executor, parked_result.is_some())?;
     let mut row = read_task_record_at(
-        wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings, wake_mark },
+        wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings, card, wake_mark },
         context,
         Layout::Hot,
     )?;

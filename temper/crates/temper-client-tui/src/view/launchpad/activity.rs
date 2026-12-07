@@ -1,8 +1,8 @@
 //! Chats' and work's rows (temper/docs/design/client/tui/pages/launchpad.md, 3–4).
-use super::{Entry, Launchpad, add_tick, columns, cut, ink, item, padded, push, refused_lines, span};
+use super::{Entry, Launchpad, add_tick, columns, cut, ink, item, padded, push, span};
 use crate::{
     Row, Tab, Tui, look,
-    view::{waiting, working},
+    view::working,
     words::{Word, Words},
 };
 use alloc::boxed::Box;
@@ -15,7 +15,7 @@ use skein_lib::{
 use skein_ui::{Builder, Role, Style, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::{chat as chat_page, chats, delegation, work},
+    pages::{chats, work},
 };
 use temper_client_view_parts::shared::{self, ChatState};
 use temper_client_view_words::words::{TimeForm, Word as Shared};
@@ -77,10 +77,7 @@ pub(super) fn chats(part: &mut Launchpad, root: &Domain, tui: &Tui, me: &c::Me, 
                 continue;
             }
             let task = row.chip.task;
-            let mut entry = chat(row, task, false, me, words, part.wall);
-            if let Some(wait) = delegate_wait(row, root, me, words) {
-                entry.state = wait;
-            }
+            let mut entry = chat(root, row, task, false, me, words, part.wall);
             entry.closable = pages.closable_chat(client, task).is_some();
             part.entries.push(Entry::Activity(entry)).expect("launchpad open chats");
         }
@@ -91,14 +88,14 @@ pub(super) fn chats(part: &mut Launchpad, root: &Domain, tui: &Tui, me: &c::Me, 
         return;
     }
     if let Some(refused) = refused {
-        refused_lines(&mut part.before, words, &words.say(Word::ChatsTab, &[]), refused);
+        part.refuse_tab(words, &words.say(Word::ChatsTab, &[]), refused);
     }
     if part.closed_shown {
         for row in chats.closed_rows() {
             if row.project != project {
                 continue;
             }
-            let entry = chat(row, row.chip.task, true, me, words, part.wall);
+            let entry = chat(root, row, row.chip.task, true, me, words, part.wall);
             part.entries.push(Entry::Activity(entry)).expect("launchpad closed chats");
         }
     }
@@ -120,31 +117,21 @@ fn open(row: &c::TaskLine, project: u32, tui: &Tui) -> bool {
     row.project == project && row.ended_at.is_none() && !chats::ended(&row.chip) && !tui.closed_chat(row.chip.task)
 }
 
-fn chat(line: &c::TaskLine, task: u64, closed: bool, me: &c::Me, words: &Words, wall: Wall) -> Activity {
-    let state = if closed { (Box::default(), look::CHAT_CLOSED, None) } else { chat_state(line, me, words, wall) };
+fn chat(root: &Domain, line: &c::TaskLine, task: u64, closed: bool, me: &c::Me, words: &Words, wall: Wall) -> Activity {
+    let state = if closed {
+        (Box::default(), look::CHAT_CLOSED, None)
+    } else {
+        state_style(shared::chat_state_with_class(root, line, me, words.view()), wall)
+    };
     read(line, Row::Chat { task }, shared::row_title(line.chip.title.bytes()), state, words, wall)
 }
 
-fn delegate_wait(line: &c::TaskLine, root: &Domain, me: &c::Me, words: &Words) -> Option<Box<[u8]>> {
-    let count = line.chip.details.details.live_delegates;
-    // As on browser Home, a wait for news with live delegates means waiting on them.
-    if count == 0
-        || (line.waits_on != c::WaitsOn::Delegates && line.waits_on != c::WaitsOn::News)
-        || chat_page::paused(&line.chip, me)
-    {
-        return None;
-    }
-    if count == 1
-        && let Some(delegate) = root.pages().lone_delegate(root.client(), line.chip.task)
-    {
-        let tag = waiting::tag_words(delegation::line_tag(delegate), Some(me.party.number), waiting::Form::Row);
-        return Some(words.say(Word::ChatWaitTag, &[Hole::Name(tag)]));
-    }
-    Some(words.say(Word::ChatWaitCount, &[Hole::Number(u64::from(count))]))
-}
-
 pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &Words, wall: Wall) -> Activity {
-    let state = if piece.is_change { change_state(piece.state, words) } else { chat_state(line, me, words, wall) };
+    let state = if piece.is_change {
+        change_state(piece.state, words)
+    } else {
+        state_style(shared::work_state_with_class(line, me, words.view()), wall)
+    };
     let mut entry = read(line, Row::Goal { task: piece.task }, piece.title, state, words, wall);
     entry.tag = Some(tag(piece.way, piece.place));
     if let Some(progress) = piece.progress {
@@ -232,8 +219,7 @@ fn read(
     Activity { row, title, tag: None, state, paint, delegates: Box::default(), at, tick, closable: false }
 }
 
-fn chat_state(line: &c::TaskLine, me: &c::Me, words: &Words, wall: Wall) -> (Box<[u8]>, Style, Option<Wall>) {
-    let (words, class) = shared::chat_state_with_class(line, me, words.view());
+fn state_style((words, class): (Box<[u8]>, ChatState), wall: Wall) -> (Box<[u8]>, Style, Option<Wall>) {
     match class {
         ChatState::Waiting => (words, look::CHAT_WAITING, None),
         ChatState::Working => {

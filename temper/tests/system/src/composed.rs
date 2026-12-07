@@ -1865,7 +1865,7 @@ impl World {
         if self.notes.answered(to, &reply) {
             return;
         }
-        if delegates::ranked(to, &reply) {
+        if delegates::ranked(to, &reply) || delegates::answered(to, &reply) {
             return;
         }
         if next_turn::picked(to, &reply) {
@@ -1873,9 +1873,6 @@ impl World {
         }
         if self.account_generation.is_some() && to == Token::new(903) {
             assert!(matches!(reply, people::Reply::Outcome(people::Outcome::AccountKeyKept { source: 1 })));
-            return;
-        }
-        if agreement::answered(to, &reply) {
             return;
         }
         let signed_in = matches!(reply, people::Reply::SignedIn { .. });
@@ -2163,6 +2160,7 @@ impl World {
             worker::Request::Answer { run, attempt, answer, work, preparation } => {
                 self.worker_answer(at, run, attempt, answer, &work, preparation);
             }
+            worker::Request::Trial { .. } => panic!("the composed story scripts no trial job"),
             worker::Request::EncodeFinish { owner, answer } => {
                 let own = temper_service_core::limits::stock();
                 let limits = temper_worker_service::worker_settings::payload_limits(
@@ -2674,6 +2672,7 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }
+        | Op::CommitMessages { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. }
         | Op::Contents { .. }

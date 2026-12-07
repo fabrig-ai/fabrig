@@ -162,6 +162,11 @@ fn red(number: u32, cleared: bool) -> w::FindingRow {
         no_longer_run: None,
         delivery: None,
         tests: None,
+        proof: w::FindingProof::Runs,
+        proof_why: None,
+        claim: None,
+        ask: None,
+        proved: None,
     }
 }
 #[test]

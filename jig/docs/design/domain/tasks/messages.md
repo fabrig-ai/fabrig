@@ -126,7 +126,9 @@ kept room (2) instead.
   (`proposals.md`, *Where they wait*): the nearest task above that may
   decide, then the tree's requesting person, then the project's
   escalation role. The core's bound alarm does it
-  (`lifecycle-holds.md`, 1). It stays one question:
+  (`lifecycle-holds.md`, 1), never while the question's escalation link
+  stands, its holder having asked above about it (`deferrals.md`, 6.2).
+  It stays one question:
   - *Who may answer:* its first holder, the task or person it was asked
     of, and its current holder, each as its first holder may: a task in
     the answer form, naming its number; a party with `Answer` in their
@@ -521,8 +523,9 @@ application's topic as any other, its route saying so.
   task-made batch, amendment and watch, it tells the tasks child whether
   the creator's tree's root has a person requester holding a role in the
   creator's project, and the tasks child admits by that, at the edge's
-  admission; a tree a deployment requested reads nothing by it. A
-  dependency so made passes the circle check as any other (`holds.md`,
+  admission; a tree a deployment requested reads nothing by it.
+  The same reading admits `read_task` (../engine/executors-tools.md, 1).
+  A dependency so made passes the circle check as any other (`holds.md`,
   7). Reading gives no reference: such a task is not messaged, amended or
   introduced by it. A batch's dependency by reading names a live task
   (`README.md`, section 4); an amendment's may name an ended one, on its
@@ -541,14 +544,16 @@ application's topic as any other, its route saying so.
   too. A task that may message it by reference
   still may, as any task's.
 - **No broadcast.** Who may talk to whom stays visible and bounded.
-- **A conversation's questions:** a question a delegate asks its
-  requester that is a conversation is the conversation's alone: it
-  wakes it, and is no entry of its person's. The conversation answers
-  it itself, in the answer form, or asks its own person in its own
-  words: by a person task addressed to its requester, asking in words
-  (../people/README.md, section 7), which its charter's authority allows, an
-  entry of that party's inbox, whose answer reaches the conversation
-  as that delegate's result.
+- **A conversation's questions:** a question asked of a conversation
+  under a charter the application lists in `answering_charters`, or
+  passed or offered to it, is the conversation's alone: it wakes it,
+  and is no entry of its person's. The conversation answers it itself,
+  in the answer form, or through its application, or asks its own
+  person in its own words: by a card, a person task addressed to its
+  requester that its application's act makes and links to the
+  question, whose answer reaches the conversation as that delegate's
+  result (`../people/cards.md`). An unlisted conversation's question
+  waits in its person's inbox (`../people/README.md`, 5).
 - **Who reads, by its executor.** Whether a task can ever read words or
   a question sent to it is its executor's to say, never its way's, its
   template's or its name's. The other kinds it hears (1) answer its own

@@ -241,6 +241,7 @@ fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
         &env,
         task,
         core::ProcedureStep {
+            card: None,
             ops: Box::new([jig_domain_contract::ops::Op::Create {
                 batch: jig_domain_contract::ops::Batch::Tasks(Box::new([member])),
             }]),

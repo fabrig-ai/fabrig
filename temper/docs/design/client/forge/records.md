@@ -152,12 +152,10 @@
   it or its milestone has its words amended. The client reads no task for
   a row (`../pages/home-decisions.md`, 1). The fields change the client
   wire's layout, its version frozen (`../../protocol/wires.md`, 9).
-  *A chat's answers and suggestions*
-  (`../../domain/copies/following.md`, 4, 5 and 7): `Decision` and
-  `Asked` each end with `answered`, an option `= none` of `Answered {
-  asker: u64, question: u64, head: option bytes 64 }`, and `Asked` then
-  with `suggestion`, an option `= none` of `Suggestion { options: list 6
-  bytes 120, took: u8, why: bytes 400 }`.
+  *A chat's answers* (`../../domain/copies/following.md`, 4 and 8):
+  `Decision` and `Asked` each end with `answered`, an option `= none` of
+  `Answered { asker: u64, question: u64, head: option bytes 64 }`;
+  `Asked`'s `suggestion` after it is dropped by its tombstone.
   *The goal it started* (`../pages/home-decisions.md`, 1, *On Home*):
   `Decision` then ends with `goal_title`, an option `= none` of bytes 256,
   the chip title of the goal the row's `goal` names
@@ -232,7 +230,8 @@
   bool (`../../domain/finding-holdings.md`, 4 and 9). With `mine`, a
   party holding role 0 of the project also gets each finding whose
   delivery is `held` and `raised`, as its card (`../pages/needs-you.md`,
-  1, *Why it reached you*); `areas`, at most 16, the
+  1, *Why it reached you*), and the acceptances asked of it
+  (`../../domain/finding-proofs.md`, 9); `areas`, at most 16, the
   project's areas in their order (`../../domain/areas.md`, section 2),
   each `AreaRow { name, words, owner, holder }`, `owner` an option of
   `AreaOwner` (`../../protocol/configuration/settings-kinds.md`, 1),
@@ -446,7 +445,7 @@
   - `landed`, u64, the changes landed into every landing branch of the
     project; `last_landed`, the time of the latest, option;
   - `brief`, option, `StatusBrief`, the watcher's own brief: `points`,
-    one to four, each at most 200 bytes; `purposes`, at most four
+    one to four, each at most 200 bytes, and their `tones`; `purposes`, at most four
     `StatusPurpose { name, pieces }`, a name of at most 80 bytes and at
     most 16 task numbers; `at`; `landed` and `main`, the counts it
     covers (`../../domain/forge/attention.md`, 3, *Heard*);

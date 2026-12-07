@@ -275,7 +275,13 @@ pub fn chat_part(document: Option<&[u8]>) -> c::RowPart {
 /// A need part for a question passed up to a chat, or empty for a direct question.
 pub fn need_path(path: &[temper_client_protocol_wire::v1::NeedNode]) -> c::RowPart {
     use temper_client_protocol_wire::v1 as w;
-    need_part(&w::NeedPart { requester: None, milestone: None, goal: None, path: List::from_boxed(path.into()) })
+    need_part(&w::NeedPart {
+        requester: None,
+        milestone: None,
+        goal: None,
+        path: List::from_boxed(path.into()),
+        card: None,
+    })
 }
 
 pub fn need_part(part: &temper_client_protocol_wire::v1::NeedPart) -> c::RowPart {
@@ -294,14 +300,6 @@ pub fn dependency_path(build: u64, change: u64, chat: u64) -> [temper_client_pro
         NeedNode { task: change, kind: NeedNodeKind::Change },
         NeedNode { task: chat, kind: NeedNodeKind::Chat },
     ]
-}
-
-pub fn dependency_suggestion() -> temper_client_protocol_wire::v1::Suggestion {
-    temper_client_protocol_wire::v1::Suggestion {
-        options: List::from_boxed(Box::new([b"crc32fast".as_slice().into(), b"adler32".as_slice().into()])),
-        took: 0,
-        why: b"Use the faster checksum".as_slice().into(),
-    }
 }
 
 /// The same close-check fact for the Home and Work fixtures.

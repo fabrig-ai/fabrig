@@ -344,7 +344,7 @@ pub fn config(seed: u64) -> engine::Config {
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
             person_answers: false,
-            question_holds: Box::new([]),
+            answering_charters: Box::new([]),
 
             hub_turns: HUB_TURNS,
             owners: Box::new([people::InitialOwner {
@@ -593,7 +593,8 @@ pub struct World {
     checks: crate::checks::Checks,
     bound_steps: u32,
     /// Deterministic outside observations, excluding optional diagnostic facts.
-    pub trace: Vec<String>,
+    /// Keep each line at its final length for the counted walking world.
+    pub trace: Vec<Box<str>>,
     /// Exact number of injected process restarts.
     pub restarts: u32,
     /// Real paged store loads made by the root, including restart restoration.
@@ -782,7 +783,7 @@ impl World {
         if self.events.front().is_some_and(|(due, _)| *due <= self.iteration) {
             let (_, event) = self.events.pop_front().expect("due input");
             if !crate::waits_for_start(&self.domain, &event) {
-                self.trace.push(format!("input {event:?}"));
+                self.trace.push(format!("input {event:?}").into_boxed_str());
             }
             if crate::waits_for_start(&self.domain, &event) {
                 self.queue(event, 0);
@@ -822,7 +823,7 @@ impl World {
                     )
                 });
                 let number = self.store.apply();
-                self.trace.push(format!("applied {number}"));
+                self.trace.push(format!("applied {number}").into_boxed_str());
                 self.commit_wait = self.settings.commit_delay;
                 if self.settings.restart && self.restarts == 0 && first_turn {
                     self.restart(false);
@@ -959,7 +960,7 @@ impl World {
     #[expect(clippy::too_many_lines, reason = "one collection pass routes the world’s finite peers")]
     fn observe(&mut self) {
         while let Some(request) = self.out.pop() {
-            self.trace.push(format!("output {request:?}"));
+            self.trace.push(format!("output {request:?}").into_boxed_str());
             let request = match self.protocol.play(request) {
                 Ok(events) => {
                     for event in events {

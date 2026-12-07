@@ -989,7 +989,6 @@ mod tests {
                     line: 0,
                     answer: None,
                     resolution: None,
-                    held_until: None,
                     holding: None,
                 }]);
             }
@@ -1105,9 +1104,8 @@ mod tests {
             holding: Some(tasks::HoldingState {
                 heard: Some(tasks::Heard { attempt: 1, at: Wall::EPOCH }),
                 mark: Some(Wall::EPOCH),
-                reminder: None,
-                reminded: false,
                 deferral: Some(deferred),
+                ..tasks::HoldingState::EMPTY
             }),
             context: Some(context),
         };

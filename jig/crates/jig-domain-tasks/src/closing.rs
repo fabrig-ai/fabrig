@@ -169,27 +169,54 @@ pub(crate) fn end_tree(
             if old.depth != depth {
                 continue;
             }
-            let attempt = crate::run::run_attempt(&old.phase);
             let mut closing = cancelled(&old.phase, by, env.wall, reason);
             if *number == ancestor
                 && let Some(ending) = &ending
             {
                 closing.ending = ending.clone();
             }
-            let stage = closing.stage;
-            let ending = closing.ending.clone();
-            task_mut(domain, *number).expect("selected task live").record.phase = Phase::Closing(closing);
-            publish(domain, env, *number, out);
-            if let Some(attempt) = attempt {
-                out.push(Request::Stop { task: *number, attempt });
+            match &closing.ending {
+                Ending::Cancelled { .. } => crate::questions::closing::begin(domain, *number),
+                Ending::Done(_) | Ending::Failed { .. } => {}
             }
-            if stage == Stage::Effects {
-                out.push(Request::Close { task: *number, ending: ending.clone() });
-            }
-            if stage == Stage::Releases {
-                out.push(Request::Release { task: *number, ending });
-            }
+            commit_closing(domain, env, *number, closing, out);
         }
+    }
+    // Questions of a cancelled or failed asker are no longer waiting for a card,
+    // even when a run must still acknowledge its stop before the asker ends.
+    for number in selected.into_boxed() {
+        crate::cards::cancel_for(domain, env, number, None, out);
+    }
+}
+
+pub(crate) fn cancel_card(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
+    let row = record(domain, number).expect("indexed live card");
+    match &row.phase {
+        Phase::Closing(Closing { ending: Ending::Cancelled { .. }, .. })
+        | Phase::Held { was: Was::Closing(Closing { ending: Ending::Cancelled { .. }, .. }), .. } => return,
+        Phase::Ended(_) => unreachable!("only live cards are indexed"),
+        Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } => {}
+    }
+    let reason = crate::failed::bounded(&[b"The question no longer waits for this card"], &env.limits);
+    let closing = cancelled(&row.phase, row.requester, env.wall, &reason);
+    commit_closing(domain, env, number, closing, out);
+}
+
+fn commit_closing(domain: &mut Domain, env: &Env<Limits>, number: u64, closing: Closing, out: &mut Queue<Request>) {
+    let row = &mut task_mut(domain, number).expect("selected task live").record;
+    let attempt = crate::run::run_attempt(&row.phase);
+    let stage = closing.stage;
+    let ending = closing.ending.clone();
+    row.phase = Phase::Closing(closing);
+    publish(domain, env, number, out);
+    if let Some(attempt) = attempt {
+        out.push(Request::Stop { task: number, attempt });
+    }
+    if stage == Stage::Effects {
+        out.push(Request::Close { task: number, ending: ending.clone() });
+    }
+    if stage == Stage::Releases {
+        out.push(Request::Release { task: number, ending });
     }
 }
 
@@ -370,6 +397,9 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     ended.notice_credits = Box::new([]);
     crate::context::ended(domain, &ended, work, out);
     crate::questions::unindex(domain, number);
+    if let Some(card) = ended.card {
+        crate::cards::unindex(domain, number, card);
+    }
     crate::stuck::ended(domain, number);
     crate::decision_holdings::holder_ended(domain, env, number);
     crate::decision_holdings::owner_ended(domain, env, &ended);

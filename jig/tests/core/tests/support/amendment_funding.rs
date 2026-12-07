@@ -9,7 +9,7 @@ use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use skein_lib::{Duration, List, Rng, Token, Wall};
 
-fn client_limits() -> jig_client_protocol_link::Limits {
+pub(crate) fn client_limits() -> jig_client_protocol_link::Limits {
     jig_client_protocol_link::Limits::new(
         jig_client_domain::Limits {
             owners: &[],

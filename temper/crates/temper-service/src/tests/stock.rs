@@ -3,14 +3,14 @@
     clippy::disallowed_macros,
     reason = "ordinary step tests generate documents and compare embedded instruction bytes"
 )]
-use super::fixtures;
+use super::fixtures::{self, STOCK_POLICY_BYTES};
 use jig_protocol_config as config;
 
 // Both policies charge the main Model inline, plus model carriers. A model
 // includes eight aligned cache-lifetime bytes, a 16-byte speeds slice and a
 // 16-byte optional default speed name; stock owns no speed payload.
 const CODING_CHARTER_BYTES: u64 = 14_333;
-const GOAL_CHARTER_BYTES: u64 = 30_258;
+const GOAL_CHARTER_BYTES: u64 = 30_420;
 
 /// Replace one engine override, keeping every other generated entry.
 pub(super) fn limited(document: &(impl fixtures::Input + ?Sized), name: &[u8], value: u64) -> fixtures::Start {
@@ -73,9 +73,9 @@ fn each_floor_refuses_one_below_the_stocks_need() {
     let current = settings::Current::new(defaults, &engine.limits.core, &[]);
     let executor_words = format!("the stock's rules need {executors} executors");
     let charter_words = format!("the stock offers {charters} charters");
+    let policy_words = format!("the stock's policy 1 needs {STOCK_POLICY_BYTES} bytes");
     let rows: &[(&[u8], u64, Setting, &str)] = &[
-        // Each policy authority includes the standing roles' charter executors.
-        (b"core.policy_bytes", 6583, Setting::Policy(1), "the stock's policy 1 needs 6583 bytes"),
+        (b"core.policy_bytes", STOCK_POLICY_BYTES, Setting::Policy(1), &policy_words),
         (b"core.run_bytes", run.0, run.1, ""),
         (b"authority.grants", 15, Setting::Rules, "the stock's rules need 15 grants"),
         // The standing charters, procedures, jobs and roles are delegation targets.
@@ -164,10 +164,9 @@ fn a_stock_policy_past_its_limit_is_refused_while_naming_files() {
     // named only parses the document and lists its files. No file read or
     // listener opening can occur before this refusal.
     let found = named(&document, &config::Directories::working()).unwrap_err();
-    // The ceiling and standing roles include the prepare job.
     assert_eq!(
         crate::startup::lines(&found).as_ref(),
-        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6583 bytes; raise it in engine.limits.overrides\n"
+        format!("engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs {STOCK_POLICY_BYTES} bytes; raise it in engine.limits.overrides\n").as_bytes()
     );
 }
 
@@ -368,7 +367,7 @@ fn a_standard_document_admits_stock_policy_one_without_seeding_a_project() {
     let policy = defaults.policies.get(&1).unwrap();
     let snapshot = jig_domain_core::policy_snapshot(&policy.policy, &policy.permissions, &policy.templates).unwrap();
     let bytes = jig_domain_people::policy_bytes(&snapshot).unwrap();
-    assert_eq!(bytes, 6583);
+    assert_eq!(bytes, STOCK_POLICY_BYTES);
     assert_eq!(policy.policy.ceiling.delegation.kinds, defaults.rules.ceiling.delegation.kinds);
     assert!(bytes <= engine.limits.core.policy_bytes, "snapshot {bytes}, limit {}", engine.limits.core.policy_bytes);
     assert_eq!(

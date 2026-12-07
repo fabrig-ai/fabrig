@@ -71,6 +71,7 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
         kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
+        card: None,
         closer: None,
         purpose: task::TaskPurpose::Ordinary,
         ordinary_endings: None,
@@ -206,7 +207,6 @@ fn task_question_lines() -> Box<[jig_domain_tasks::QuestionLine]> {
         line: 7,
         answer: Some(jig_domain_tasks::AnswerLine { task: 19, position: 11 }),
         resolution: None,
-        held_until: None,
         holding: None,
     }])
 }

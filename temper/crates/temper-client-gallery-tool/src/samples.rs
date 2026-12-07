@@ -133,7 +133,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 421;
+pub const N: usize = 425;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -202,6 +202,7 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "members-refused", world: Reference, address: Address::Members, then: Shown },
         Sample { name: "limits", world: Reference, address: Address::Limits, then: Shown },
         Sample { name: "limits-not-owner", world: Reference, address: Address::Limits, then: Shown },
+        Sample { name: "limits-restart", world: Reference, address: Address::Limits, then: Shown },
         Sample { name: "night-work", world: Reference, address: Address::Home { project: 1 }, then: Shown },
         Sample { name: "night-limits", world: Reference, address: Address::Limits, then: Shown },
         Sample { name: "how", world: FirstRun { step: 7 }, address: Address::Settings { project: 1 }, then: Shown },
@@ -278,6 +279,12 @@ pub fn samples() -> [Sample; N] {
         },
         Sample { name: "approve-busy", world: Bare, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
         Sample { name: "ask", world: Solo, address: Address::Ask { project: 1 }, then: Shown },
+        Sample {
+            name: "chat-terminal-card",
+            world: Solo,
+            address: Address::Chat { task: crate::worlds::chat_cards::CHAT },
+            then: Shown,
+        },
         Sample { name: "chat-terminal-question", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-terminal-proposal", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-terminal-draft", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
@@ -684,6 +691,18 @@ pub fn samples() -> [Sample; N] {
             address: Address::Chat { task: 10 },
             then: Then::Mode(temper_client_domain::pages::chat::document::Mode::Split),
         },
+        Sample {
+            name: "chat-view-card",
+            world: Solo,
+            address: Address::Chat { task: crate::worlds::chat_cards::CHAT },
+            then: Shown,
+        },
+        Sample {
+            name: "chat-view-card-answered",
+            world: Solo,
+            address: Address::Chat { task: crate::worlds::chat_cards::CHAT },
+            then: Shown,
+        },
         Sample { name: "chat-view-proposal", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-view-charter", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-view-way", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
@@ -774,7 +793,7 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "needs-finding-refused", world: Solo, address: FINDING_PAGE, then: Shown },
         Sample { name: "needs-proposal", world: Solo, address: PROPOSAL_PAGE, then: Shown },
         Sample { name: "needs-why", world: Solo, address: question(NEEDS_PROJECT, 1), then: Shown },
-        Sample { name: "needs-path", world: Solo, address: question(NEEDS_PROJECT, 1), then: Shown },
+        Sample { name: "needs-path", world: Solo, address: crate::needs::CARD_PAGE, then: Shown },
         Sample { name: "needs-held", world: Solo, address: HELD_PAGE, then: Shown },
         Sample { name: "needs-funds", world: Solo, address: HELD_PAGE, then: Shown },
         Sample { name: "needs-plain-words", world: Solo, address: question(NEEDS_PROJECT, 1), then: Shown },
@@ -1505,6 +1524,22 @@ pub(super) fn signoffs(
 #[expect(clippy::too_many_lines, reason = "one dispatch keeps each gallery state with its domain setup")]
 pub fn domain(sample: &Sample) -> Domain {
     use temper_client_domain::pages::terminal::{Act as T, Command};
+    if crate::worlds::chat_cards::sample(Some(sample.name)) {
+        let mut root = crate::worlds::goals_world(sample.world, sample.address.clone(), sample.name);
+        if sample.name == "chat-view-card-answered" {
+            step(
+                &mut root,
+                Event::Act {
+                    action: Action::Pages(Act::Needs(temper_client_domain::pages::needs::Act::Choose {
+                        object: c::ObjectKey::PersonTask(crate::worlds::chat_cards::CARD),
+                        words: crate::worlds::chat_cards::PICK.as_bytes().into(),
+                    })),
+                },
+                &mut Queue::uncapped(),
+            );
+        }
+        return root;
+    }
     if sample.name.starts_with("chat-view-") {
         return crate::worlds::view_world(sample.name);
     }
@@ -1561,6 +1596,7 @@ pub fn domain(sample: &Sample) -> Domain {
             | "accounts-shared"
             | "limits"
             | "limits-not-owner"
+            | "limits-restart"
     ) {
         return crate::worlds::rail_work_world(sample.name, sample.address.clone());
     }
@@ -3304,6 +3340,7 @@ fn morning_status() -> temper_client_protocol_wire::v1::ProjectStatus {
             at: now - 22 * minute,
             landed: 41,
             main: 41,
+            tones: skein_lib::List::with_capacity(0),
         }),
         previous: Some(now - 9 * 60 * minute),
         seen: 0,

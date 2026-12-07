@@ -96,10 +96,10 @@ pub use writes::{Actor, Full, Seen, Sender, WRITES, WriteState, Writes, Written}
 pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
 pub use approvals::{ApprovalWait, ShortApproval};
 pub use away::{
-    AskedView, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS, DECIDED_QUESTION_BYTES,
-    DECIDED_WHY_BYTES, DECISIONS_SHOWN, DIAL_SUBJECT, Decided, DecidedCall, DecidedEnd, DecidedFeedback, DecidedTask,
-    DecisionAnswer, DecisionView, DecisionsView, Dial, DialPosition, DialsView, OverturnAnswer, QuestionDecision,
-    SetDialAnswer, Suggestion, decided_answer_bytes, decided_subject,
+    AskedView, CardWhy, ChatCard, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS,
+    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, DIAL_SUBJECT, Decided, DecidedCall, DecidedEnd,
+    DecidedFeedback, DecidedTask, DecisionAnswer, DecisionView, DecisionsView, Dial, DialPosition, DialsView,
+    OverturnAnswer, QuestionDecision, SetDialAnswer, decided_answer_bytes, decided_subject,
 };
 pub use brief_words::{BriefFate, BriefUnread};
 pub use closer::CloserRow;
@@ -108,12 +108,14 @@ pub use devices::{
 };
 pub use dismissed::{DISMISSED_SUBJECT, DismissAnswer, PersonFact};
 pub use findings::{
-    AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, BlameMove, BlameStrength,
-    BlamedGoal, BlamedLanding, BlamedMember, CheckFlake, Delivery, EscalateAct, Escalation, FileFinding,
-    FileFindingAnswer, Filer, Finding, FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone,
-    FindingHolding, FindingKind, FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature,
-    FindingState, FindingWrite, Findings, FindingsFilter, HandFinding, HandFindingAnswer, Holder, HoldingState,
-    HoldingView, RepairAct, RepairJudging, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling,
+    AnswerFinding, AnswerFindingAnswer, AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because,
+    BlameAct, BlameMove, BlameStrength, BlamedGoal, BlamedLanding, BlamedMember, CheckFlake, ClaimIntegration,
+    ClaimTest, Delivery, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer,
+    FindingAsk, FindingBlame, FindingClaim, FindingCleared, FindingClearing, FindingDone, FindingHolding, FindingKind,
+    FindingProof, FindingProved, FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature,
+    FindingState, FindingWrite, Findings, FindingsFilter, FlakeRate, FlakeTrials, HandFinding, HandFindingAnswer,
+    Holder, HoldingState, HoldingView, MissedSource, ProofAct, ProofChoice, ProofEvidence, ProvedPerson, ProvedRun,
+    ProvedTrials, RepairAct, RepairJudging, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling,
     findings_subject, owner,
 };
 pub use follows::{
@@ -130,8 +132,8 @@ pub use making::{
 pub use public::{PublicAsk, PublicMade, PublicTask};
 pub use status::{
     BRIEF_POINT_BOUND, BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, LookAct, Looked, LookedAnswer, PURPOSE_NAME_BYTES,
-    PURPOSE_PIECES, PURPOSES, PersonBrief, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING, StatusRunning,
-    StatusView, status_subject,
+    PURPOSE_PIECES, PURPOSES, PersonBrief, PointTone, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING,
+    StatusRunning, StatusView, status_subject,
 };
 pub use workflows::{WORKFLOW_BYTES, WORKFLOWS};
 
@@ -189,6 +191,10 @@ pub const WRITE_KIND: u32 = 7;
 pub const PUBLISH_WAYS_KIND: u32 = 8;
 /// The forge-owned procedure that allocates and settles a standalone Save.
 pub const PUBLISH_WAYS_CODE: u32 = 8;
+/// One proving procedure for a flake's current claim (domain/finding-proofs.md, 11).
+pub const FLAKE_TRIALS_CODE: u32 = 9;
+/// The read-only trial worker job (domain/worker/jobs.md, 2).
+pub const TRIAL_KIND: u32 = 9;
 /// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -423,6 +429,7 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::LandedDraft(row) => Key::LandedDraft { repository: row.repository, path: row.path.clone() },
         Stored::Dial(row) => Key::Dial { party: row.party, project: row.project },
         Stored::Decided(row) => Key::Decided { project: row.project, number: row.number },
+        Stored::ChatCard(row) => Key::ChatCard { chat: row.chat, card: row.card },
         Stored::Finding(row) => Key::Finding { project: row.project, number: row.number },
         Stored::Escalation(row) => Key::Escalation { task: row.task },
         Stored::Looked(row) => Key::Looked { party: row.party, project: row.project },
@@ -778,7 +785,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             for field in [&row.area, &row.why, &row.reason].into_iter().flatten() {
                 bytes = bytes.checked_add(skein_lib::len_u64(field.len()))?;
             }
-            Some(bytes)
+            bytes.checked_add(row.proof_bytes()?)
         }
         Stored::Decided(row) => {
             let mut bytes = skein_lib::len_u64(row.question.len()).checked_add(skein_lib::len_u64(row.why.len()))?;
@@ -789,12 +796,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 && let Some(head) = &answered.head
             {
                 bytes = bytes.checked_add(skein_lib::len_u64(head.len()))?;
-            }
-            if let Some(suggestion) = &row.suggestion {
-                bytes = bytes.checked_add(skein_lib::len_u64(suggestion.why.len()))?;
-                for option in &suggestion.options {
-                    bytes = bytes.checked_add(skein_lib::len_u64(option.len()))?;
-                }
             }
             Some(bytes)
         }
@@ -1018,7 +1019,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         Stored::HandedFile(row) => Some(bytes(&row.name)),
         Stored::HandedPiece { piece, .. } => Some(bytes(&piece.bytes)),
         Stored::LandedDraft(row) => bytes(&row.path).checked_add(bytes(&row.branch))?.checked_add(bytes(&row.title)),
-        Stored::Copy(_)
+        Stored::ChatCard(_)
+        | Stored::Copy(_)
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
@@ -1129,6 +1131,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 None => 0,
             })?
             .checked_add(bytes(&row.body))?
+            .checked_add(change_claim_bytes(&row.claims)?)?
+            .checked_add(u64::try_from(size_of_val(row.reverts.as_ref())).ok()?)?
             .checked_add(bytes(&row.report))?
             .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(match &row.follows {
@@ -1265,6 +1269,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 None => 0,
             })?
             .checked_add(bytes(&row.body))?
+            .checked_add(change_claim_bytes(&row.claims)?)?
+            .checked_add(u64::try_from(size_of_val(row.reverts.as_ref())).ok()?)?
             .checked_add(bytes(&row.report))?
             .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(llm_bytes(row.producing_llm.as_ref())?)?
@@ -1319,6 +1325,16 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             comment.checked_add(pending)
         }
     }
+}
+
+fn change_claim_bytes(claims: &[ChangeClaim]) -> Option<u64> {
+    let mut held = u64::try_from(size_of_val(claims)).ok()?;
+    for claim in claims {
+        if let Some(test) = &claim.test {
+            held = held.checked_add(skein_lib::len_u64(test.id.len()))?;
+        }
+    }
+    Some(held)
 }
 
 /// Connector-owned description of one goal projection write.

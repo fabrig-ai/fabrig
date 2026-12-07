@@ -49,6 +49,12 @@ Chats and their documents' look is split from [the browser's look](look.md).
   star ink-2 and pulsing with the conversation's dots' animation
   (`chat-typing`, 1.4 s, ease-in-out, repeated). Reduced motion stills it, as
   it stills the terminal look's running star. The bar keeps no status of its own.
+  What a chat waits on stays on the line's one row: its title,
+  `.temper-status-title`, shrinks first and is cut with an ellipsis
+  (`min-width: 0`, `overflow: hidden`, `text-overflow: ellipsis`,
+  `white-space: nowrap`) where the row runs out, the lead before it and
+  the state and time after it whole, at their own widths; the line's name
+  keeps the whole words for a screen reader.
 - **A chat's terminal** (`../pages/README.md`) is the requests `chat-terminal`,
   `chat-terminal-font` and `chat-terminal-draft`'s `terminal.css`, in `temper.css`
   under `/* ==== ui: chats ==== */`, its selectors on temper's tokens:

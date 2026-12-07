@@ -350,7 +350,7 @@ pub fn cancel_change_gates(forge: &forge::Domain, task: u64, head: [u8; 32]) -> 
         }
         None => Box::new([]),
     };
-    ProcedureStep { ops: cancels, ..ProcedureStep::new(StepEnd::Wait) }
+    ProcedureStep { card: None, ops: cancels, ..ProcedureStep::new(StepEnd::Wait) }
 }
 
 #[must_use]
@@ -382,7 +382,7 @@ pub fn cancel_change_repair(forge: &forge::Domain, task: u64, head: [u8; 32]) ->
         }
         None => Box::new([]),
     };
-    ProcedureStep { ops: cancels, ..ProcedureStep::new(StepEnd::Wait) }
+    ProcedureStep { card: None, ops: cancels, ..ProcedureStep::new(StepEnd::Wait) }
 }
 
 #[must_use]
@@ -418,7 +418,7 @@ pub fn cancel_moved_change_delegate(forge: &forge::Domain, task: u64, head: [u8;
         }
         None => Box::new([]),
     };
-    ProcedureStep { ops: cancels, ..ProcedureStep::new(StepEnd::Wait) }
+    ProcedureStep { card: None, ops: cancels, ..ProcedureStep::new(StepEnd::Wait) }
 }
 
 #[must_use]
@@ -478,7 +478,7 @@ pub fn cancel_completed_change(forge: &forge::Domain, env: &Env<Limits>, task: u
             }
         }
     }
-    ProcedureStep { ops: cancels.into_boxed(), ..ProcedureStep::new(StepEnd::Wait) }
+    ProcedureStep { card: None, ops: cancels.into_boxed(), ..ProcedureStep::new(StepEnd::Wait) }
 }
 
 #[must_use]
@@ -514,6 +514,7 @@ pub fn cancel_change_producer(forge: &forge::Domain, task: u64) -> ProcedureStep
         append(&mut reason, &forge::hex(*byte));
     }
     ProcedureStep {
+        card: None,
         ops: Box::new([Op::Cancel { task: child, reason: reason.into_boxed(), grace: None }]),
         ..ProcedureStep::new(StepEnd::Wait)
     }
@@ -896,7 +897,7 @@ pub fn change_delegate(
     let words = delegate_words(
         row,
         &kind,
-        (change.revisions.spec, &change.spec.words),
+        (change.revisions.spec, &change.spec.words, change.requester),
         questions.unwrap_or(&row.questions),
         failure.as_ref(),
         (parameters.as_slice(), env.limits.tasks.spec_bytes),

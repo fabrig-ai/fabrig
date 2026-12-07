@@ -206,7 +206,7 @@ fn capacity_refuses_writes_atomically_and_allows_them_below_the_bound() {
             committing(head),
             Op::Reset { at: place(), commit: commit(head) },
             Op::Reds { at: place(), action: Reds::Prepare { wait_ms: 1, rerun_processes: 1 } },
-            Op::Reds { at: place(), action: Reds::Write { reds: Box::from([]) } },
+            Op::Reds { at: place(), action: Reds::Write { reds: Box::from([]), watch: Box::from([]) } },
         ];
         for op in operations {
             let (mut forge, mut disk, _) = fixture();

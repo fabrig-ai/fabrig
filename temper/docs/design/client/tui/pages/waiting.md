@@ -7,8 +7,13 @@ says what a chat or a talk waits on, a list says all of it, opened by
 Ctrl-g or `/waiting`, and the conversation keeps only where each
 delegate started and where it ended (`chat.md`, 1, *a delegate's start
 and end*); nothing of a delegate is drawn after the conversation's last
-line. This is the terminal's own: the browser's cards stay as
-`../../view.md`, section 5 places them.
+line. The row's place, the list and their keys are the terminal's own.
+What a chat waits on and the words that say it (3) are the client
+root's fact and the view's shared words, which the browser says too: on
+a chat's status line, its terminal look's running line, its Chats
+page's lines and Home's rows (`../../pages/chat/README.md`, 1, *A
+chat's status*; written from `../../../draft/shared-layer.md`, 3). The
+browser's cards stay as `../../view.md`, section 5 places them.
 
 Illustrative, at 100 columns, one delegate, then three, then the list:
 
@@ -52,10 +57,17 @@ Ended
   higher while it stands. On a chat and a talk, opened or not; never on
   the launchpad or a place not yet started. While the list stands (2)
   the list is drawn in its place.
-- **When:** while the chat waits on a delegate (3, *Live*). With none,
-  no row and no blank row: the conversation meets the rule as before. A
-  chat that waits on nothing but the person's words draws none either:
-  the box's own words say so.
+- **When:** while the chat's count of live delegates is above zero (3,
+  *Live*), from the chat's document on. With none, no row and no blank
+  row: the conversation meets the rule as before. A chat that waits on
+  nothing but the person's words draws none either: the box's own words
+  say so.
+- **Its words** are the line's (3, *The line*), after the TUI's "◷ ",
+  laid out, painted and fitted as below.
+- **None named yet:** while no live delegate's document has arrived,
+  "◷ " and the line's lead alone, "Waiting on 1" or "Waiting on N"
+  (`tui-hint`); its hint only while the list has a row to show (2,
+  *Opening*), the one for its count, so none while none has ended.
 - **One delegate:** "◷ " (`tui-hint`), "Waiting on " and its tag in the
   row's form (3, *Its tag*), ": " (`tui-hint`), then its title, the
   chip's (`delegation::facts`'s `title`), in the terminal's own text;
@@ -67,7 +79,7 @@ Ended
   on your answer: Which run should the fix start from? · waiting on
   you · 2 min".
 - **Several:** "◷ Waiting on N: ", the first's tag in the row's form,
-  ", ", its title, ", and M more" (M is N less one), with no state and no
+  ", ", its title, ", and M more" (M is N less one, named or not), with no state and no
   time, and at the row's end "Ctrl-g or ↑ lists them". The first is the one
   that most needs the person (3, *Their order*).
 - **A narrow window:** the row never wraps. Whole where it fits; else
@@ -98,10 +110,12 @@ Ended
   whatever they are, as Ctrl-g opens the launchpad's list (`keys.md`,
   1): no editing key of Emacs or of a shell's line takes it; `/waiting`,
   pressed or sent alone, the box then empty as after any command. Both
-  open it on a chat or a talk with any delegate, live or ended (3,
-  *Ended*); with none, Ctrl-g does nothing and `/waiting` is not
-  offered. Up, or Ctrl-p, on an empty box opens it as Ctrl-g does, its
-  first row in focus, while the waiting row stands (1, *When*), for
+  open it on a chat or a talk with a row to show: a live delegate named
+  (3, *Live*) or one ended (3, *Ended*); with none, Ctrl-g does nothing
+  and `/waiting` is not offered, though the waiting row may stand on a
+  count whose delegates' documents have not arrived (1, *None named
+  yet*). Up, or Ctrl-p, on an empty box opens it as Ctrl-g does, its
+  first row in focus, while the waiting row stands with a row to show, for
   terminals that keep Ctrl-g (`keys.md`, 1, *Up on a chat's empty
   box*); so Up again, at the first row, closes it. Its words, the TUI's own: "What this chat waits on"
   (`README.md`, 2, *The TUI's own commands*).
@@ -160,13 +174,48 @@ Ended
 
 ## 3. Its facts
 
-- **Live:** the chat's live delegates are its task document's
-  `delegates`, which jig keeps live and direct alone, each one whose
-  document the chat page holds (`Chat::delegation`) and that has not
-  ended by it (`delegation::facts`'s `state` neither ended state). One
-  the chat's document lists but whose own document says it ended, as the
-  two watches answer apart, is no longer waited on, and one whose
-  document has not arrived is not shown until it does.
+- **Live:** the chat's live delegates are the chat page's fact,
+  `Chat::waited`, given the person signed in, which both views read: the
+  chat's task document's `delegates`, which jig keeps live and direct
+  alone, whose own documents the page holds (`Chat::delegation`) and say
+  they are live (`delegation::facts`'s `state` `Running` or `Held`); and
+  a delegation whose document the page holds, says this chat requested
+  it (`Chat::requested`) and is live, though the chat's document doesn't
+  list it yet. One the chat's document lists but whose own document says
+  it ended, as the two watches answer apart, is no longer waited on. A
+  delegation not yet listed counts only while the page holds its
+  document, within its watches' bound (`delegation::bound`).
+  - *Its count:* the chat's chip's `live_delegates`, less a listed one
+    whose document says it ended, more an unlisted one whose document
+    says it is live, so that a listed one whose document hasn't arrived
+    counts. `Chat::waiting_delegates` is this count, reconciled once,
+    for every reader of it (`../../pages/chat/README.md`, 1, *A chat's
+    status*).
+  - *Named* are those whose documents have arrived, in their order
+    (*Their order*), each with its document, its tag (*Its tag*) and
+    whether it is a question the person is to answer (*Its state*). The
+    count can pass the named ones while documents arrive.
+- **The line,** the words both views say of a chat whose count is above
+  zero, as parts a view lays out, from the shared surface
+  (`temper_client_view_parts::shared`) in the view's phrases
+  (`temper-client-view-words`), each hole bound as the view's limits
+  bind it; each view puts its own mark before it, the TUI's "◷ ", the
+  browser's "✦", and " · " between its title, state and time:
+  - *for one:* the lead, "Waiting on " and its tag in the row's form
+    ("Waiting on a milestone", "Waiting on your answer"); ": " and its
+    title (`delegation::facts`'s `title`, on one line); its state (*Its
+    state*); and its time (*Its time*), with when those words next
+    change: "Waiting on a milestone: Agents judge; mechanics wait and
+    prove · Running · 2 min".
+  - *for several:* the lead, "Waiting on N", N the count; ": ", the
+    first named one's tag in the row's form, ", " and its title; then
+    ", and M more", M the count less one, named or not; no state and no
+    time: "Waiting on 3: your answer, Which run should the fix start
+    from?, and 2 more".
+  - *with none named:* the lead alone, "Waiting on 1" or "Waiting on N".
+
+  The shared surface gives it whole too, as one sentence, for a name
+  or a line drawn whole.
 - **Its tag,** what a delegate is, as a person reads it: the domain's
   `delegation::tag` of its document and `delegation::line_tag` of its
   task line, in that order of choice:
@@ -185,7 +234,8 @@ Ended
   line's, after "Started " (`chat.md`, 1), the same but "a question";
   and the column's, bare, "goal", "question", "report", "task", which
   "The goal ended" says too. A way's name is its bytes, a non-UTF-8 one
-  with its invalid bytes replaced, as the Status tab draws one.
+  with its invalid bytes replaced, as the Status tab draws one. The
+  shared surface says each form, its words the view's phrases.
 - **Its state:** "waiting on you" where it is a question the person
   signed in is to answer (its executor that party, its phase a person's,
   `ChipPhase::Person`), which the foot's count of what needs the person
@@ -193,7 +243,7 @@ Ended
   words; else the card's state (`shared::delegation_line`'s `state`),
   "Running", "Held", in `tui-hint`.
 - **Its time,** since it started, its document's `made`, in the
-  working row's words under a minute, whole seconds ("23 s"), then the
+  view's words under a minute, whole seconds ("23 s"), then the
   view's *short span* ("2 min", "1 h", "3 d", `../../view.md`, 6), each
   ticking as that section says.
 - **Their order,** the one that most needs the person first: waiting on
@@ -214,21 +264,41 @@ Ended
   a tag takes its way's colour by its place in the offer.
 - **Where it is decided:** the domain gives each delegate's facts as
   pure functions of its document or line (`delegation::facts`,
-  `delegation::tag`, `delegation::line_tag`) and holds the reads; the TUI
-  orders, words and lays them out.
-- **On the launchpad,** a Chats row's state for a chat whose wait is
-  its delegates (`launchpad.md`, 4, *Each row*) says the row's in brief:
+  `delegation::tag`, `delegation::line_tag`), the chat's live delegates,
+  their order and their count as the chat page's fact (`Chat::waited`,
+  *Live*), and holds the reads; the shared surface words them (*The
+  line*, *Its tag*, *A row's state*); the TUI lays them out, fits them
+  to its width, paints them and gives its hints and keys, and the
+  browser draws them on its own lines.
+- **A row's state,** for a chat whose wait is its delegates (it waits on
+  its delegates, or on news with live ones, and isn't paused), on the
+  TUI's launchpad (`launchpad.md`, 4, *Each row*), on Home's rows and on
+  the Chats page's lines (`../../pages/home.md`, 1.1; `../../pages/chats.md`, 1),
+  says the line in brief, in place of jig's "waiting on N delegates":
   "waiting on 3" for several, by its chip's `live_delegates`; for one,
   "waiting on" and that delegate's tag in the row's form, "waiting on a
-  goal", "waiting on your answer", read from one watch of a task query
-  of the chat's live direct delegates, the first row's `line_tag`, for
-  each chat the launchpad's Chats read holds (`Chats::live`) whose chip
-  counts exactly one live delegate, while the launchpad's reads are open
-  in the TUI (`Pages::enable_launchpad`), up to the domain's `reads`,
-  the newest activity first; closed as the chat leaves that read, its
-  count changes or the launchpad is left; "waiting on 1" until it
-  answers, and past the bound. A line has no result contract, so a delegate
-  with no way and no person reads "waiting on a task" there.
+  goal", "waiting on your answer", from its lone delegate's read;
+  "waiting on a delegate" until that read answers, and past the reads'
+  bound, never a bare "waiting on 1". The count is the chat's live
+  delegates as its line counts them now (`../../pages/chats.md`, 1,
+  *Following its chat*), so a wait that has ended leaves the row. A
+  line has no result contract, so a delegate with no way and no person
+  reads "waiting on a task" there. The shared surface's chat state says
+  it, given the root; a chat's other waits keep their words.
+- **The lone delegates' reads:** one watch of a task query of the
+  chat's live direct delegates, its first row's `line_tag`, for each row
+  the standing page draws whose chip counts exactly one live delegate,
+  up to the domain's `reads` in the rows' order. The pages hold them for
+  whichever of these stands, and they follow the rows it draws: the
+  TUI's launchpad, its Chats read's live rows (`Chats::live`), the
+  newest activity first, while its reads are open
+  (`Pages::enable_launchpad`); Home, its Chats' at most five rows, none
+  on To begin or where its project has goals; the Chats page, its live
+  rows under its filter, none under "Closed". They are reconciled as
+  the rows, the filter, the project or the page change; a watch closes
+  when its chat leaves the rows or its count changes, and all close when
+  the page is left. A read the client has no room to open leaves its
+  row "waiting on a delegate".
 
 ## 4. Why
 
@@ -248,6 +318,12 @@ Ended
   window's last line only while the chat's document lists it, so it
   never drew one so, and it is unmoved. The TUI now draws nothing of a
   delegate after the last line.
+- **Said once, for both views** (the user, 2026-12-06): the TUI worked
+  out what a chat waits on in its own crate, and the browser said jig's
+  "waiting on 1 delegate" of the same chat. The root holds the fact and
+  the shared surface its words, so the TUI's row now counts a delegate
+  the chat's document doesn't list yet, as the browser's count did, and
+  stands before a delegate's document arrives.
 - **Above the box, in one row:** what a chat waits on is its state, as
   the working row's running is, so it stands by the box where the
   person reads it before answering, and never scrolls; one row, as the

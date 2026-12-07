@@ -215,6 +215,7 @@ fn decided_rows_cut_task_and_milestone_titles_not_the_question() {
         why: Box::default(),
         overturned: false,
         state: d::pages::decided::DecisionTask::Unknown,
+        chat_answer: false,
         reach: None,
     };
     for w in [f::browser_words(), f::words()] {
@@ -259,6 +260,7 @@ fn a_decided_set_names_the_set_as_judged() {
             why: Box::default(),
             overturned: false,
             state: d::pages::decided::DecisionTask::Unknown,
+            chat_answer: false,
             reach: Some(Reach {
                 kind: Kind::Tests,
                 class: Class::Decide,
@@ -749,6 +751,11 @@ fn finding_root_with(count: u32, kind: temper_client_protocol_wire::v1::FindingK
                     no_longer_run: None,
                     delivery: None,
                     tests: None,
+                    proof: w::FindingProof::Test,
+                    proof_why: None,
+                    claim: None,
+                    ask: None,
+                    proved: None,
                 })
                 .collect::<Vec<_>>();
             let document = w::Findings {

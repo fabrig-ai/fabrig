@@ -585,6 +585,7 @@ fn a_run_and_a_procedure_step_cannot_start_their_own_work() {
                 read: None,
                 reads_project: false,
                 decision: t::ProcedureDecision {
+                    card: None,
                     batch: Box::new([nested]),
                     ..t::ProcedureDecision::new(t::StepEnd::Wait)
                 },

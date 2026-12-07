@@ -244,7 +244,9 @@ and only with something new to say to them
   step, at most `bindings` times `judge_projects`, as `Looked`:
   `{ party, project, brief, running, unpaid }`:
   - `brief`, none or what the status agent last wrote for that party:
-    its `points`, one to four lines, each at most 200 bytes; its
+    its `points`, one to four lines, each at most 200 bytes, and their
+    `tones`, one a point, `PointTone`: `none`, `landed`, `moving`,
+    `trouble` or `needs_you` (3, *Heard*); its
     `purposes`, none to four (*Progress by purpose*); `at`; `landed` and
     `main`, the counts it covers (`main` 0 in one written before it);
     and `findings`, the mark of the open findings it read;
@@ -308,7 +310,7 @@ and only with something new to say to them
   is: jig forgets a result only for a person's request.
 - **Its instructions,** the stock's `status.txt`, whole, these words:
 
-  > You write the few lines at the top of a project's home page, for a person, from the facts in your task and the project's live goals, milestones and standing roles, which you read first. The page already says how many pieces of work landed, and its rail how many things need the person: say no count they say. Write at most four points, each one line that starts with "- " and holds at most 90 characters: what moved for the person since their last brief, what finished, what is stuck and why, what the open findings are about. Name a piece of work by what it does for the project, never by its title, a goal by its milestone where it has one, and say when a milestone completed and its last goal landed. Name findings by what they are about, grouped, as: "- Open findings: four tests fail only beside other tests, three CI runs failed for no fault." Then a blank line, the line "Progress:", and at most four lines, one for each purpose that the work in flight or landed since the last brief serves, the busiest first, as "Settings page: 812, 845": a name of at most 40 characters saying what the work is for, a colon, then the numbers of the milestones, goals and changes it groups, as your facts and reads give them. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where what you read counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no advice.
+  > You write the few lines at the top of a project's home page, for a person, from the facts in your task and the project's live goals, milestones and standing roles, which you read first. The page already says how many pieces of work landed, and its rail how many things need the person: say no count they say. Write at most four points, each one line that starts with "- ", then its tone and a colon, then at most 90 characters: what moved for the person since their last brief, what finished, what is stuck and why, what the open findings are about. Its tone is one of: landed, where the point says something landed; moving, something under way; trouble, a problem being handled or still open, as failures being repaired or open findings; needs you, something only the person can do. Name a piece of work by what it does for the project, never by its title, a goal by its milestone where it has one, and say when a milestone completed and its last goal landed. Name findings by what they are about, grouped, as: "- trouble: Open findings: four tests fail only beside other tests, three CI runs failed for no fault." Then a blank line, the line "Progress:", and at most four lines, one for each purpose that the work in flight or landed since the last brief serves, the busiest first, as "Settings page: 812, 845": a name of at most 40 characters saying what the work is for, a colon, then the numbers of the milestones, goals and changes it groups, as your facts and reads give them. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where what you read counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no advice.
 
   The file is those bytes alone, with no newline at its end. Its bounds
   keep a point inside *Heard*'s 120-byte fit and a purpose's name inside
@@ -403,6 +405,11 @@ and only with something new to say to them
     `text::fit` to 120 bytes; with none, the report's first paragraph,
     to its first `Progress:` line, is its one point, cut the same, so a
     report in prose still says something;
+  - *its tones:* a point whose text starts with a tone's word and a
+    colon, "landed", "moving", "trouble" or "needs you" in any case,
+    takes that tone, its text then what follows, trimmed, before the
+    fit, and with nothing following it is no point; any other point,
+    the prose's among them, `none`;
   - *its purposes:* the lines after `Progress:` that hold a name, a ":"
     and a number, the first four, a leading "- " allowed: the name,
     before the line's last ":", cut to 80 bytes; the pieces, each run of
@@ -444,6 +451,11 @@ and only with something new to say to them
   a tombstone for `lede` (`skein/docs/design/data/codec/README.md`, 3), so each
   row converts as it is read by a plan derived from the two layouts
   (`skein/docs/design/data/codec/layouts.md`, 2), no version moving.
+- **Upgrading to tones** (the look request `brief-graphite`): the stored
+  `StatusBrief` and the client wire's each end with `tones: list 4
+  PointTone = []`, so a brief stored before tones reads with none, every
+  point `none`, as does a point past the list's end, and Home draws it
+  the faint marker (`../../client/pages/home.md`, 1.1, *The brief*).
 ## 4. The dial
 
 A person's position on one project, one of three: `hands-on`, `as-set`
@@ -567,7 +579,8 @@ no brief or wake (`../../draft/what-reaches-you.md`, sections 4 and 6).
   refused, overturned; otherwise `overturned` set, the row saved, the
   subject `decided` marked, answered. It sends no word to the task: the
   client does, once answered, by its existing message, so that a refused
-  message leaves the row as it stands.
+  message leaves the row as it stands; a chat's row's words go to the
+  chat while it lives (`../copies/following.md`, 4).
 - **Erased with its project,** as 1's, marking its subject.
 - **A chat's `answers`:** `../copies/following.md`, 4 and 5.
 - **Nothing answers for anyone.** A question that skips the tool waits as

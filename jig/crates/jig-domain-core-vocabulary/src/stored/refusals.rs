@@ -48,7 +48,9 @@ impl CallPart {
             Self::DelegationRefused(problem) => (Why::Problem(problem), At::Delegation),
             Self::NoteRefused(why) => (Why::Note(Box::new(why)), At::Direct),
             Self::Unavailable => (Why::Unavailable, At::Direct),
-            Self::PassedUp { .. }
+            Self::Carded { .. }
+            | Self::CardRefused { .. }
+            | Self::PassedUp { .. }
             | Self::Revised { .. }
             | Self::Effect { .. }
             | Self::Connector { .. }

@@ -68,6 +68,7 @@ pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspac
         (WAITING_FILE, "temper.waiting-files"),
         (WAITING_PIECE, "temper.waiting-pieces"),
         (HANDED_FILE, "temper.handed-files"),
+        (CHAT_CARD, "temper.chat-cards"),
         (127, "temper.history-project"),
         (128, "temper.landing-history"),
         (129, "temper.history-change"),
@@ -149,6 +150,8 @@ pub const PERSON_LINK: u8 = 61;
 pub const WAITING_FILE: u8 = 62;
 pub const WAITING_PIECE: u8 = 63;
 pub const HANDED_FILE: u8 = 64;
+/// The forge's judgement attached to a chat's card (temper/docs/design/domain/copies/following.md, 5).
+pub const CHAT_CARD: u8 = 65;
 /// Kept handed pieces are loaded on demand, outside the startup walk.
 pub const HANDED_PIECE: u8 = 132;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
@@ -469,6 +472,9 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
         forge::Key::Decided { project, number } => {
             writer.tag(DECIDED).u64(u64::from(*project)).u64(u64::from(*number));
         }
+        forge::Key::ChatCard { chat, card } => {
+            writer.tag(CHAT_CARD).u64(*chat).u64(*card);
+        }
         forge::Key::Looked { party, project } => {
             writer.tag(LOOKED).u64(*party).u64(u64::from(*project));
         }
@@ -689,6 +695,7 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
             project: u32::try_from(reader.u64()?).ok()?,
             number: u32::try_from(reader.u64()?).ok()?,
         },
+        CHAT_CARD => forge::Key::ChatCard { chat: reader.u64()?, card: reader.u64()? },
         DECIDED => forge::Key::Decided {
             project: u32::try_from(reader.u64()?).ok()?,
             number: u32::try_from(reader.u64()?).ok()?,

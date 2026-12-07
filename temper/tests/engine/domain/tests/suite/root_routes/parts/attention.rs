@@ -303,6 +303,13 @@ fn a_repairing_change_outranks_a_red_blame_in_its_piece() {
     let (mut world, piece, _, _) = repairing();
     let red = f::Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         escalation: None,
         holding: None,
         project: PROJECT,

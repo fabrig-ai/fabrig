@@ -182,6 +182,7 @@ pub struct World {
     pub view_reads: Vec<(ReplyTo, Box<engine::ways::View>)>,
     pub documents_reads: Vec<(ReplyTo, engine::ForgeReadAnswer)>,
     pub handed_file_reads: Vec<(ReplyTo, engine::HandedFileResult)>,
+    restart_reads: Vec<(ReplyTo, engine::RestartAnswer)>,
     pub held_file_reads: Option<Vec<engine::Event>>,
     oracle_watcher: u64,
     broken: bool,
@@ -366,6 +367,7 @@ pub struct StoryLimits {
     pub head_job: bool,
     pub write_job: bool,
     pub publish_job: bool,
+    pub trial_job: bool,
     /// Expose the stock ways through the world's small scripted charters and templates.
     pub scripted_ways: bool,
     /// A scripted goal's method is present at the fake home's first revision.
@@ -436,6 +438,7 @@ pub struct StoryLimits {
     pub brief: Option<engine::BriefLimits>,
     pub stall: Option<Duration>,
     pub news: Option<Duration>,
+    pub question_wait: Option<Duration>,
     pub spec_bytes: Option<u32>,
     pub result_bytes: Option<u32>,
     pub forge_charter: Option<u32>,
@@ -523,6 +526,8 @@ fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits
     let growth = result - limits.tasks.result_bytes;
     limits.tasks.result_bytes = result;
     limits.tasks.inbox_bytes += growth * limits.tasks.inbox_messages;
+    limits.forge.client.op_bytes = limits.forge.client.op_bytes.max(result);
+    limits.journal.result_bytes = limits.journal.result_bytes.max(result);
     let mut jobs = config.core.jobs.to_vec();
     jobs.push(bound);
     config.core.jobs = jobs.into_boxed_slice();
@@ -530,6 +535,9 @@ fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits
     let mut extended = kinds.to_vec();
     if !extended.contains(&authority::Executor::Job(bound.kind.0)) {
         extended.push(authority::Executor::Job(bound.kind.0));
+    }
+    if bound.kind.0 == forge_top::TRIAL_KIND {
+        extended.push(authority::Executor::Procedure(forge_top::FLAKE_TRIALS_CODE));
     }
     let count = u32::try_from(extended.len()).expect("fixture executors");
     limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(count);
@@ -540,6 +548,10 @@ fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits
         project.policy.policy.roles[0].authority.delegation.kinds.clone_from(kinds);
     }
     limits.documents = paths::document_limits(limits.documents, limits);
+}
+
+fn configures_trial_jobs(config: &engine::Config) -> bool {
+    config.core.jobs.iter().any(|bound| bound.kind.0 == forge_top::TRIAL_KIND)
 }
 
 fn fit_close_carriers(limits: &mut engine::Limits) {
@@ -896,6 +908,7 @@ impl World {
             brief,
             stall,
             news,
+            question_wait,
             spec_bytes,
             result_bytes,
             authority_batch,
@@ -1491,6 +1504,9 @@ impl World {
             if let Some(news) = news {
                 limits.waits.news = news;
             }
+            if let Some(question_wait) = question_wait {
+                limits.waits.question = question_wait;
+            }
             limits.notes.scopes = 3 + limits.authority.grants;
             if stock.is_some() {
                 // The larger resource route needs its full declared journal-write burst.
@@ -1842,7 +1858,7 @@ impl World {
         if timing.goal_question_room.is_some() {
             store_limits = question_codec(limits);
         }
-        if timing.head_job || timing.write_job || timing.publish_job {
+        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job {
             store_limits = *limits;
         }
         store_limits
@@ -2048,6 +2064,9 @@ impl World {
         } else {
             CHANGE_WRITES
         };
+        if timing.trial_job {
+            configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::trial_bound());
+        }
         if timing.head_job {
             configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::head_bound());
         }
@@ -2061,7 +2080,7 @@ impl World {
                 temper_engine_service_vocabulary::limits::publish_ways_bound(),
             );
         }
-        if timing.head_job || timing.write_job || timing.publish_job {
+        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job {
             fit_close_carriers(&mut limits);
             // The job fixture opens from the same configuration as its cold root.
             bootstrap = if timing.write_job || timing.publish_job {
@@ -2114,6 +2133,7 @@ impl World {
             view_reads: Vec::new(),
             documents_reads: Vec::new(),
             handed_file_reads: Vec::new(),
+            restart_reads: Vec::new(),
             held_file_reads: None,
             oracle_watcher: 0x4e33,
             broken: false,
@@ -2586,6 +2606,7 @@ impl World {
             attempt,
             worker_wire::Admit {
                 documents_parent: None,
+                claims: None,
                 documents: None,
                 offer: None,
                 rewind: false,
@@ -2606,7 +2627,11 @@ impl World {
     }
 
     pub fn ask_worker(&mut self, attempt: (Token, u64, u64), ask: &worker_wire::Ask) -> Option<worker_wire::Answer> {
-        let (number, event) = self.protocol.ask_worker(attempt, ask);
+        self.ask_worker_bytes(attempt, temper_protocol_worker_wire::ask(ask))
+    }
+
+    pub fn ask_worker_bytes(&mut self, attempt: (Token, u64, u64), bytes: Box<[u8]>) -> Option<worker_wire::Answer> {
+        let (number, event) = self.protocol.ask_worker_bytes(attempt, bytes);
         self.send(event);
         for _ in 0..STEPS {
             if let Some(answer) = self.push_answers.remove(&number) {
@@ -3094,7 +3119,13 @@ impl World {
             } else {
                 let mut bounds = protocol::bounds();
                 bounds.message_bytes = self.env.limits.tasks.message_bytes.max(self.env.limits.tasks.result_bytes);
-                protocol::hello_with(Token::new(7), 0, if with_change { 2 } else { 1 }, bounds, hosting)
+                let mut jobs = vec![protocol::prepare_bound(), protocol::merge_bound()];
+                let mut slots = if with_change { 2 } else { 1 };
+                if configures_trial_jobs(&self.restart_config) {
+                    jobs.push(temper_engine_service_vocabulary::limits::trial_bound());
+                    slots = self.env.limits.fleet.slots;
+                }
+                protocol::hello_with_jobs(Token::new(7), 0, slots, bounds, hosting, jobs.into_boxed_slice())
             };
             self.events.push_back(hello);
             self.replay_worker_answers();
@@ -3598,6 +3629,9 @@ impl World {
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::HandedFile(result) } => {
                         self.handed_file_reads.push((reply, result));
                     }
+                    Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Restart(answer) } => {
+                        self.restart_reads.push((reply, answer));
+                    }
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::View(view) } => {
                         self.view_reads.push((reply, view));
                     }
@@ -3993,15 +4027,20 @@ impl World {
 
     /// Restore a delegate question with its reserved answer room at a committed cut.
     pub fn restore_delegate_question(&mut self, delegate: u64, words: &[u8]) -> u64 {
-        self.restore_delegate_message(delegate, words, tasks::MessageKind::Question)
+        let question = self.seed_delegate_message(delegate, words, tasks::MessageKind::Question);
+        self.restart(true, true);
+        question
     }
 
     /// Restore a delegate's plain words in its change's inbox at a committed cut.
     pub fn restore_delegate_words(&mut self, delegate: u64, words: &[u8]) -> u64 {
-        self.restore_delegate_message(delegate, words, tasks::MessageKind::Words)
+        let message = self.seed_delegate_message(delegate, words, tasks::MessageKind::Words);
+        self.restart(true, true);
+        message
     }
 
-    fn restore_delegate_message(&mut self, delegate: u64, words: &[u8], kind: tasks::MessageKind) -> u64 {
+    /// Add a delegate's message to the committed store for the next restart.
+    pub fn seed_delegate_message(&mut self, delegate: u64, words: &[u8], kind: tasks::MessageKind) -> u64 {
         self.drain_cut();
         assert!(self.store.pending.is_empty());
         let mut header = self.store.header();
@@ -4073,7 +4112,6 @@ impl World {
         ]);
         self.store.pending.push_back((header.commits, writes));
         self.store.apply();
-        self.restart(true, true);
         question
     }
 
@@ -5618,6 +5656,42 @@ impl World {
             self.tick();
         }
         panic!("task details read did not finish");
+    }
+
+    /// Read what waits for a restart through the forge family and the signed-in root.
+    pub fn party_restart(&mut self) -> temper_client_protocol_wire::v1::RestartAnswer {
+        use temper_client_protocol_wire::{self as wire, v1 as w};
+        use temper_engine_service_vocabulary::{family, forges::Forges};
+        const REPLY: ReplyTo = ReplyTo::new(Token::new(0x4e34));
+        let event = family::to_root(
+            &jig_protocol_config::Directories::working(),
+            jig_protocol_engine_clients::ToApplication::Read {
+                reply: REPLY,
+                sign_in: self.signed_in.expect("reader session"),
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                record: wire::reading(&w::Reading { read: w::Read::Restart }),
+                scope: people::ApplicationScope::Deployment,
+                window: documents::Window { rows: 1, after: None },
+            },
+            &Forges::with_capacity(0),
+            None,
+            &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+            None,
+            &w::CEILINGS,
+        )
+        .expect("forge read reaches the root");
+        self.send(event);
+        for _ in 0..STEPS {
+            if let Some(index) = self.restart_reads.iter().position(|(found, _)| *found == REPLY) {
+                let (_, answer) = self.restart_reads.remove(index);
+                let record = family::forge_read(engine::ForgeReadAnswer::Restart(answer), b"", &w::CEILINGS)
+                    .expect("bounded restart record");
+                return wire::decode_restart_answer(&record, &w::CEILINGS).expect("restart answer");
+            }
+            self.tick();
+        }
+        panic!("restart read did not finish");
     }
 
     /// Inspect the transport evidence under the same party read caps, also for live tasks.

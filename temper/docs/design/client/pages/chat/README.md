@@ -53,7 +53,14 @@
   the star faint and still. While the chat works, the status the browser
   draws working dots for (`conversation.md`, 1, *While it works*), "✦ Working",
   the star pulsing with the dots' animation and the line marked working.
-  "waiting on N delegates", "Waiting for you", "Waiting for an account",
+  While it waits on its delegates, the line says what it waits on whole,
+  as the TUI's waiting row says it (`../../tui/pages/waiting.md`, 3, *The
+  line*; the user, 2026-12-06), the star still: "✦ Waiting on a
+  milestone: Agents judge; mechanics wait and prove · Running · 2 min",
+  its time ticking as the view's times do (`../../view.md`, 6); where
+  its width runs out its title alone is cut, the lead, state and time
+  kept, and its name keeps the whole words. It names no key.
+  "Waiting for you", "Waiting for an account",
   "Paused", "Held", "Held: …" and "Cannot start yet" take the line in jig's
   words, as the bar had them, the star still. It has no colour of its own:
   `.state-needs` is gone with the bar's status. A chat that has ended draws
@@ -86,6 +93,12 @@
     drawn again where the engine made it again). The work an accept starts
     is the chat's delegate, drawn as a delegate's card is (`../../view.md`,
     5).
+  - *Its cards:* each card of the chat's waiting for its person
+    (`../../../domain/copies/following.md`, 5), in a region named "Asks
+    you" above "Offers", drawn as Needs you draws a person task in words
+    (`../needs-you.md`, 1), its recommended choice first, with its acts,
+    which answer the card, never words in the conversation; nothing while
+    none waits. It stays on Needs you too, one need.
   - *Not drawn on the web:* the terminal's first line, its list's keys and
     "Tell it something else", setting the list aside, and attending.
   - *Its files,* sent from the composer and handed by the chat: their
@@ -194,12 +207,19 @@
     resumes nothing (`../../README.md`, section 5).
 - **A chat's status,** on its status line and on its line of the Chats
   page, is jig's, narrowed as the mockups' "Where each value comes
-  from" says: "waiting on 1 delegate", "waiting on N delegates" while
-  it waits on its delegates, N its chip's live delegates, as a goal's
-  header says it (`../goal.md`, 2). On the chat page, the delegated tasks' documents
-  reconcile that count while deliveries catch up: a card still running
-  counts until its final document arrives, and an ended card no longer
-  counts even if the chat's document still lists it. It says "waiting on
+  from" says. While it waits on its delegates (on them, or on news with
+  live ones), it says what it waits on, in place of jig's "waiting on N
+  delegates", which a goal's header and a task's page keep
+  (`../goal.md`, 2; `../task.md`): on its status line the line
+  (`../../tui/pages/waiting.md`, 3, *The line*), on its line of the
+  Chats page and its row on Home a row's state ("waiting on a goal",
+  "waiting on 3", `../../tui/pages/waiting.md`, 3, *A row's state*). On
+  the chat page, the delegated tasks' documents reconcile the count
+  while deliveries catch up (`Chat::waited`, `../../tui/pages/waiting.md`,
+  3, *Live*): a delegate still running counts until its
+  final document arrives, one the chat requested counts once its
+  document says it is live, and an ended one no longer counts even if
+  the chat's document still lists it. It says "waiting on
   your words" while it waits on news and its wake policy wakes it on
   words (its document's `wake`), from
   the person signed in, who requested it; jig's word otherwise. While

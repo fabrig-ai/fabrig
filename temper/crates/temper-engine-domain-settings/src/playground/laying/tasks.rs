@@ -45,11 +45,11 @@ pub(super) fn chat(lay: &mut Laying, seed: &Seed, numbers: &Numbers, chat: &Seed
     );
     topology(&mut row, seed, numbers, &chat.name);
     turns(lay, &mut row, entry, &chat.conversation, site);
-    question::inbox(lay, &mut row, seed, numbers, &chat.name);
     match chat.kind {
         ChatKind::Copy => connector::copy(lay, &mut row, seed, numbers, chat, forged),
         ChatKind::AskTemper => {}
     }
+    question::inbox(lay, &mut row, seed, numbers);
     live(lay, row);
 }
 
@@ -220,9 +220,9 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
     }
     turns(lay, &mut row, entry, &piece.conversation, site);
     match &piece.state {
-        PieceState::Asking { question: words, choices } => {
+        PieceState::Asking { .. } => {
             connector::goal(lay, site, &mut row, main_after_landings(seed, numbers, forged));
-            question::ask(lay, &mut row, seed, numbers, piece, words, choices);
+            question::ask(lay, &mut row, seed, numbers, piece);
         }
         PieceState::Waiting => {
             row.phase = t::Phase::Waiting;
@@ -442,6 +442,65 @@ fn parent<'a>(seed: &'a Seed, piece: &'a SeedPiece) -> Option<&'a [u8]> {
     }
 }
 
+pub(super) fn card(
+    lay: &mut Laying,
+    chat: &t::TaskRecord,
+    site: &Site,
+    number: u64,
+    link: t::CardLink,
+    words: Box<[u8]>,
+    offset: skein_lib::Duration,
+) {
+    let mut row = task(
+        site,
+        number,
+        Shape {
+            executor: t::Executor::Person(t::PersonAddress::Person(site.person)),
+            recipe: None,
+            label: 0,
+            flags: t::Flags::PLAIN,
+            tracked: None,
+            wake: t::WakePolicy::DEFAULT,
+            contract: t::Contract::Report { words: 4096 },
+            llm: None,
+        },
+        Member {
+            words,
+            times: SeedTimes { created: offset, activity: offset },
+            parameters: Box::new([]),
+            spend: Some(0),
+            requester: t::Party::Task(chat.number),
+            tree: Tree { root: chat.root, depth: chat.depth.checked_add(1).expect("bounded card depth") },
+        },
+        lay,
+    );
+    row.work = chat.work;
+    row.application_delegate = true;
+    row.card = Some(link);
+    row.funder = t::Funder::Task(chat.number);
+    row.authority = t::Authority {
+        tools: t::Tools(0),
+        models: t::Models::NONE,
+        grants: Box::new([]),
+        delegation: t::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
+        budget: t::Budget { spend: 0, deadline: chat.authority.budget.deadline },
+        notes: t::Scopes(0),
+        note_resources: Box::new([]),
+    };
+    row.phase = t::Phase::Active(t::Active::Due);
+    let since = row.created_at;
+    let stall = site.limits.person_stall;
+    row.person_mut().expect("card executes by person").person_wait = Some(t::PersonWait {
+        since,
+        stall,
+        deadline: Wall::from_nanos(since.as_nanos().saturating_add(stall.as_nanos())),
+        notice: None,
+        offer: None,
+    });
+    lay.task(t::Stored::Delegate(t::Edge { requester: chat.number, task: number }));
+    live_rows(lay, row);
+}
+
 fn live(lay: &mut Laying, row: t::TaskRecord) {
     match row.funder {
         t::Funder::Task(_) => {}
@@ -576,6 +635,7 @@ fn task(site: &Site, number: u64, shape: Shape, member: Member, lay: &Laying) ->
         kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
+        card: None,
         closer: None,
         purpose: t::TaskPurpose::Ordinary,
         placed: None,

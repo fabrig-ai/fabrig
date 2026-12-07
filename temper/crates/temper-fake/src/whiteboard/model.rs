@@ -14,7 +14,8 @@ const TASK: Take = Take::system(b"task", b"[This task: ", b",");
 const PROJECT: Take = Take::system(b"project", b", in project ", b"]");
 const REQUESTER: Take = Take::system(b"requester", b"[Requested by task ", b"]");
 const HEAD: Take = Take::system(b"head", b"\nHead: ", b"\n");
-const CREDIT: Take = Take::conversation(b"question", b", question ", b" answerer person ");
+const CREDIT: Take = Take::conversation(b"question", b", question ", b" answerer task ");
+const ASKER: Take = Take::conversation(b"asker", b"Question from task ", b" (passed from task ");
 const OFFER: Take = Take::conversation(b"offer", b"offer ", b", way `");
 const NOW: Take = Take::conversation(b"now", b"Note ", b" revision ");
 const REVISION: Take = Take::conversation(b"revision", b" revision ", b": now\n");
@@ -30,6 +31,11 @@ pub(super) const TURNS: u32 = 16;
 pub(super) fn expand(source: &Source) -> Result<Text, Refusal> {
     let mut cued = List::with_capacity(crate::llm::SCRIPT_COUNT);
     let mut asked = List::with_capacity(crate::llm::SCRIPT_COUNT);
+    for reply in &source.ask_temper {
+        let mut script = Script::new(&reply.request, false);
+        script.counted(Turn::say(&reply.say));
+        keep(&mut asked, script)?;
+    }
     for chat in &source.chats {
         keep(&mut cued, expand_chat(source, chat)?)?;
         if chat.toured {
@@ -138,7 +144,6 @@ pub(super) fn task_cue(title: &[u8]) -> Text {
 }
 
 fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
-    const ASKER: Take = Take::conversation(b"asker", b"Question from task ", b" (passed from task ");
     let cue = task_cue(&chat.request);
     let mut script = Script::new(&cue, chat.toured);
     let Some(offer) = &chat.offer else {
@@ -146,32 +151,18 @@ fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
         return Ok(script);
     };
     let piece = source.piece(&offer.work);
-    let landmark =
-        if offer.way.as_ref() == b"milestone" { b"Result from task ".as_slice() } else { b"Your work landed: task " };
-    // News for other descendants is not the milestone's ending.
-    script.add(landmark, Turn::say(&offer.landed));
+    if let Shape::Milestone(goals) = &piece.shape {
+        card_replies(source, goals, &mut script);
+        script.add(b"Result from task ", Turn::say(&offer.landed));
+    } else {
+        script.add(b"Your work landed: task ", Turn::say(&offer.landed));
+    }
     if offer.way.as_ref() == b"land" {
         // A person's handed land speaks through the copy's own topic.
         script.add(b" landed at ", Turn::say(&offer.landed));
     }
     let offered = read::joined(&[b", way `", &offer.way, b"`"]);
     script.add(&offered, Turn::spoken(b"Offer {{offer}} is ready to accept here.", wait()).taking(&[OFFER]));
-    if let Shape::Milestone(goals) = &piece.shape {
-        for name in goals {
-            if let Shape::Goal(goal) = &source.piece(name).shape
-                && let Route::Ask(question) = &goal.route
-            {
-                // The person is the first answerer even while the chat judges.
-                // Read the asker's credit, not the chat's task-held waits.
-                script.add(
-                    &question.words,
-                    Turn::call(b"read_task", obj(Box::new([(b"task", s(b"{{#asker}}"))]))).taking(&[ASKER]),
-                );
-                script.add(b" answerer person ", decide(question, true));
-                script.add(b"for your person.", Turn::spoken(b"Your choice is waiting on Needs you.", wait()));
-            }
-        }
-    }
     let delivery = call(
         b"deliver",
         obj(Box::new([(
@@ -200,6 +191,43 @@ fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
     }
     script.add(b"", after);
     Ok(script)
+}
+
+fn card_replies(source: &Source, goals: &[Text], script: &mut Script) {
+    for name in goals {
+        if let Shape::Goal(goal) = &source.piece(name).shape
+            && let Route::Ask(question) = &goal.route
+        {
+            // Match the choice at the start of the result's body, not in the original
+            // question's Choice lines. These rules precede the milestone's own result.
+            for choice in &question.choices {
+                script.add(&read::joined(&[b":\n", &choice.words]), answer_question(&choice.words));
+            }
+            script.add(
+                &question.words,
+                Turn::call(b"read_task", obj(Box::new([(b"task", s(b"{{#asker}}"))]))).taking(&[ASKER]),
+            );
+            script.add(b" answerer task ", decide(question, true));
+            script.add(
+                b"Your question waits for your person as task ",
+                Turn::spoken(b"Your choice is waiting on Needs you.", wait()),
+            );
+            script.add(b"Message ", Turn::tools(Box::new([wait()])));
+        }
+    }
+}
+
+fn answer_question(choice: &[u8]) -> Turn {
+    Turn::call(
+        b"message",
+        obj(Box::new([
+            (b"target", s(b"{{#asker}}")),
+            (b"form", s(b"answer")),
+            (b"question", s(b"{{#question}}")),
+            (b"words", s(&read::joined(&[choice, b"\n\nUse that policy in the change for this goal."]))),
+        ])),
+    )
+    .taking(&[ASKER, CREDIT])
 }
 
 fn delivery_turn(piece: &Piece, way: &[u8]) -> Turn {
@@ -303,7 +331,7 @@ fn decide(question: &Question, holding: bool) -> Turn {
     let [first, second] = &question.choices;
     let mut fields = List::with_capacity(6);
     for field in [
-        (b"question".as_slice(), s(&question.words)),
+        (b"question".as_slice(), s(if holding { &question.card_title } else { &question.words })),
         (b"why", s(&question.why)),
         (b"options", array(Box::new([s(&first.words), s(&second.words)]))),
         (b"took", Json::Number(0)),

@@ -15,7 +15,7 @@ pub struct History {
     pub reading: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EndedPiece {
     pub task: u64,
     pub way: Option<Box<[u8]>>,
@@ -213,7 +213,7 @@ fn ended_piece(project: u32, row: &c::TaskLine) -> Option<EndedPiece> {
     })
 }
 
-fn outcome(chip: &c::Chip) -> Outcome {
+pub(in crate::pages) fn outcome(chip: &c::Chip) -> Outcome {
     // A cancellation can keep an earlier result, even one that reports landing.
     if chip.phase == c::Phase::Cancelled {
         return Outcome::Closed;

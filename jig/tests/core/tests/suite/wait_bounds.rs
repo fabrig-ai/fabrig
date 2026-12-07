@@ -12,6 +12,8 @@ use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, Env, ReplyTo, Time, Token, Wall};
 use skein_world::inspect::Moment;
 
+mod escalation_link;
+
 const T: Wall = Wall::from_nanos(1_795_500_420_000_000_000); // 2026-11-24T06:07Z
 const HOUR: u64 = 3600;
 const NEWS: u64 = 24 * HOUR;
@@ -712,6 +714,15 @@ fn question_tree_with(seed: u64, cap: Option<Wall>, inbox: Option<(u32, u32)>, r
         limits.engine.tasks.inbox_messages = messages;
         limits.engine.tasks.inbox_bytes = bytes;
     }
+    question_tree_configured(seed, cap, (configuration, limits), None)
+}
+
+fn question_tree_configured(
+    seed: u64,
+    cap: Option<Wall>,
+    (configuration, limits): (root::Config, root::Limits),
+    holder_delegation: Option<tasks::Delegation>,
+) -> QuestionTree {
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
     let intent = jig_test_profile::fixtures::create_chat(
         &creating,
@@ -739,6 +750,9 @@ fn question_tree_with(seed: u64, cap: Option<Wall>, inbox: Option<(u32, u32)>, r
     let covering = world.assignments[0];
     let mut goal = member(&world, tasks::Executor::Agent { charter: 1 }, b"Decide for the change");
     goal.authority.budget.spend = 40;
+    if let Some(delegation) = holder_delegation {
+        goal.authority.delegation = delegation;
+    }
     let first = delegate(&mut world, covering, 1, goal);
     let first = run_for(&world, first);
     let mut change = member(&world, tasks::Executor::Agent { charter: 1 }, b"Ask for a decision");
@@ -974,7 +988,7 @@ fn a_refused_instant_leaves_the_deadline_capped_wait_unchanged() {
 }
 
 #[test]
-fn a_deferral_changes_only_the_current_questions_wait_member() {
+fn a_linked_deferral_is_projected_in_all_question_wait_reads() {
     use core::reads;
     use jig_core_world::reads::{Parties, ask, latest};
     let mut tree = question_tree(17246, None);
@@ -999,6 +1013,7 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
         core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     expected.deferral = Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at });
+    expected.bound = core::Bound::None(core::Unbounded::Behind(first.0));
 
     tree.world.send(jig_core_world::fixtures::sign_in(
         Token::new(19_901),

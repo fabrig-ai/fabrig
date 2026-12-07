@@ -61,10 +61,6 @@ pub enum Word {
     AttentionWaitsOneNeed,
     AttentionWaitsNeeds,
     MsGoals,
-    MsCardOpen,
-    MsCardFailedGoal,
-    MsCardFailedCount,
-    MsCardRunning,
     MsWhole,
     MsSoFar,
     MsSpent,
@@ -207,6 +203,9 @@ pub enum Word {
     WhyFindingOwner,
     WhyFindingRaisedDelivered,
     WhyFindingRaisedBlocked,
+    WhyFindingAccept,
+    WhyFindingAcceptLanded,
+    WhyFindingAcceptRaised,
     WhyPluralReach,
     WhyPluralWording,
     WhyPluralRetry,
@@ -230,6 +229,8 @@ pub enum Word {
     WhyPluralFindingOwner,
     WhyPluralFindingRaisedDelivered,
     WhyPluralFindingRaisedBlocked,
+    WhyPluralFindingAccept,
+    WhyPluralFindingAcceptRaised,
     HomeCardsNumberMore,
     FindingInArea,
     WhyReach,
@@ -517,6 +518,7 @@ pub enum Word {
     GoalRedRepairing,
     GoalRedBacklog,
     GoalRedDropped,
+    GoalRedClaimed,
     GoalHowTitle,
     GoalDecidedTitle,
     GoalAlwaysAsks,
@@ -644,6 +646,8 @@ pub enum Word {
     LimitsTab,
     LimitsHeading,
     LimitsLede,
+    DeploymentRestart,
+    DeploymentRestartMore,
     MembersDeployment,
     MembersOwner,
     MembersNoRole,
@@ -1297,6 +1301,16 @@ pub enum Word {
     TasksKindHead,
     TasksKindWrite,
     TasksPerson,
+    TasksQuestionAsked,
+    TasksWaitingOnYou,
+    TasksWaitingOn,
+    TasksAnsweredBy,
+    TasksAnswered,
+    TasksClosedAt,
+    TasksClosed,
+    TasksYourAnswer,
+    TasksTheAnswer,
+    TasksItOffered,
     HomeLandingQueue,
     HomeLandedLast24Hours,
     HomeTileNamedCount,
@@ -1337,18 +1351,17 @@ pub enum Word {
     HomeTileSinceRead,
     HomeTileHour,
     HomeProgress,
-    HomeProgressCount,
-    HomeProgressGoals,
-    HomeProgressChanges,
     HomeProgressNothing,
     HomeProgressMore,
-    HomeProgressClosing,
     HomeProgressRepairing,
     HomeProgressRedsOwed,
-    HomeProgressDone,
     HomeGrouped,
     HomeBeingGrouped,
     HomeUnpaid,
+    HomePointLanded,
+    HomePointMoving,
+    HomePointTrouble,
+    HomePointNeedsYou,
     HomeTryStopped,
     HomeLanding,
     HomeOnTheWay,
@@ -2324,6 +2337,9 @@ pub enum Word {
     FindingRoute,
     FindingBacklog,
     FindingDrop,
+    FindingReject,
+    FindingAcceptQuestion,
+    FindingAcceptLandedQuestion,
     FindingArea,
     FindingWhy,
     FindingReason,
@@ -2714,6 +2730,9 @@ pub enum Word {
     WhyFactOwner,
     WhyFactRaisedDelivered,
     WhyFactRaisedBlocked,
+    WhyFactFindingAccept,
+    WhyFactFindingAcceptLanded,
+    WhyFactFindingAcceptRaised,
     WhyFactAlways,
     WhyFactReach,
     NeedsOldest,
@@ -2783,7 +2802,6 @@ pub enum Word {
     NeedPathStep,
     NeedPathUnjudged,
     NeedPathAsks,
-    NeedPathSuggests,
     NeedPathSet,
     NeedPathAlways,
     CatalogueIn,
@@ -2949,6 +2967,25 @@ pub enum Word {
     WorkResolving,
     WorkInReview,
     PieceAfter,
+    WaitOne,
+    WaitMany,
+    WaitMore,
+    WaitingOnYou,
+    ChatWaitTag,
+    ChatWaitCount,
+    ChatWaitDelegate,
+    WaitTagA,
+    WaitTagAn,
+    WaitTagYourAnswer,
+    WaitTagAnAnswer,
+    WaitTagQuestion,
+    WaitTagChange,
+    WaitTagReport,
+    WaitTagVerdict,
+    WaitTagApproval,
+    WaitTagJob,
+    WaitTagTask,
+    WaitSeparator,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -3040,7 +3077,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3641;
+const PHRASES: u32 = 3678;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3080,10 +3117,10 @@ const PHRASES: u32 = 3641;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6799;
+const SEGMENTS: u32 = 6870;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82990;
-const ALL: [Word; 2842] = [
+const ENGLISH_BYTES: u32 = 83963;
+const ALL: [Word; 2879] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3098,10 +3135,6 @@ const ALL: [Word; 2842] = [
     Word::AttentionWaitsOneNeed,
     Word::AttentionWaitsNeeds,
     Word::MsGoals,
-    Word::MsCardOpen,
-    Word::MsCardFailedGoal,
-    Word::MsCardFailedCount,
-    Word::MsCardRunning,
     Word::MsWhole,
     Word::MsSoFar,
     Word::MsSpent,
@@ -3241,6 +3274,9 @@ const ALL: [Word; 2842] = [
     Word::WhyFindingOwner,
     Word::WhyFindingRaisedDelivered,
     Word::WhyFindingRaisedBlocked,
+    Word::WhyFindingAccept,
+    Word::WhyFindingAcceptLanded,
+    Word::WhyFindingAcceptRaised,
     Word::WhyPluralReach,
     Word::WhyPluralWording,
     Word::WhyPluralRetry,
@@ -3264,6 +3300,8 @@ const ALL: [Word; 2842] = [
     Word::WhyPluralFindingOwner,
     Word::WhyPluralFindingRaisedDelivered,
     Word::WhyPluralFindingRaisedBlocked,
+    Word::WhyPluralFindingAccept,
+    Word::WhyPluralFindingAcceptRaised,
     Word::HomeCardsNumberMore,
     Word::FindingInArea,
     Word::WhyReach,
@@ -3544,6 +3582,7 @@ const ALL: [Word; 2842] = [
     Word::GoalRedRepairing,
     Word::GoalRedBacklog,
     Word::GoalRedDropped,
+    Word::GoalRedClaimed,
     Word::GoalHowTitle,
     Word::GoalDecidedTitle,
     Word::GoalAlwaysAsks,
@@ -3669,6 +3708,8 @@ const ALL: [Word; 2842] = [
     Word::LimitsTab,
     Word::LimitsHeading,
     Word::LimitsLede,
+    Word::DeploymentRestart,
+    Word::DeploymentRestartMore,
     Word::MembersDeployment,
     Word::MembersOwner,
     Word::MembersNoRole,
@@ -4310,6 +4351,16 @@ const ALL: [Word; 2842] = [
     Word::TasksKindHead,
     Word::TasksKindWrite,
     Word::TasksPerson,
+    Word::TasksQuestionAsked,
+    Word::TasksWaitingOnYou,
+    Word::TasksWaitingOn,
+    Word::TasksAnsweredBy,
+    Word::TasksAnswered,
+    Word::TasksClosedAt,
+    Word::TasksClosed,
+    Word::TasksYourAnswer,
+    Word::TasksTheAnswer,
+    Word::TasksItOffered,
     Word::HomeLandingQueue,
     Word::HomeLandedLast24Hours,
     Word::HomeTileNamedCount,
@@ -4350,18 +4401,17 @@ const ALL: [Word; 2842] = [
     Word::HomeTileSinceRead,
     Word::HomeTileHour,
     Word::HomeProgress,
-    Word::HomeProgressCount,
-    Word::HomeProgressGoals,
-    Word::HomeProgressChanges,
     Word::HomeProgressNothing,
     Word::HomeProgressMore,
-    Word::HomeProgressClosing,
     Word::HomeProgressRepairing,
     Word::HomeProgressRedsOwed,
-    Word::HomeProgressDone,
     Word::HomeGrouped,
     Word::HomeBeingGrouped,
     Word::HomeUnpaid,
+    Word::HomePointLanded,
+    Word::HomePointMoving,
+    Word::HomePointTrouble,
+    Word::HomePointNeedsYou,
     Word::HomeTryStopped,
     Word::HomeLanding,
     Word::HomeOnTheWay,
@@ -5310,6 +5360,9 @@ const ALL: [Word; 2842] = [
     Word::FindingRoute,
     Word::FindingBacklog,
     Word::FindingDrop,
+    Word::FindingReject,
+    Word::FindingAcceptQuestion,
+    Word::FindingAcceptLandedQuestion,
     Word::FindingArea,
     Word::FindingWhy,
     Word::FindingReason,
@@ -5692,6 +5745,9 @@ const ALL: [Word; 2842] = [
     Word::WhyFactOwner,
     Word::WhyFactRaisedDelivered,
     Word::WhyFactRaisedBlocked,
+    Word::WhyFactFindingAccept,
+    Word::WhyFactFindingAcceptLanded,
+    Word::WhyFactFindingAcceptRaised,
     Word::WhyFactAlways,
     Word::WhyFactReach,
     Word::NeedsOldest,
@@ -5760,7 +5816,6 @@ const ALL: [Word; 2842] = [
     Word::NeedPathStep,
     Word::NeedPathUnjudged,
     Word::NeedPathAsks,
-    Word::NeedPathSuggests,
     Word::NeedPathSet,
     Word::NeedPathAlways,
     Word::CatalogueIn,
@@ -5926,6 +5981,25 @@ const ALL: [Word; 2842] = [
     Word::WorkResolving,
     Word::WorkInReview,
     Word::PieceAfter,
+    Word::WaitOne,
+    Word::WaitMany,
+    Word::WaitMore,
+    Word::WaitingOnYou,
+    Word::ChatWaitTag,
+    Word::ChatWaitCount,
+    Word::ChatWaitDelegate,
+    Word::WaitTagA,
+    Word::WaitTagAn,
+    Word::WaitTagYourAnswer,
+    Word::WaitTagAnAnswer,
+    Word::WaitTagQuestion,
+    Word::WaitTagChange,
+    Word::WaitTagReport,
+    Word::WaitTagVerdict,
+    Word::WaitTagApproval,
+    Word::WaitTagJob,
+    Word::WaitTagTask,
+    Word::WaitSeparator,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -6183,6 +6257,9 @@ impl Word {
             Self::WhyFindingOwner => 9252,
             Self::WhyFindingRaisedDelivered => 9282,
             Self::WhyFindingRaisedBlocked => 9283,
+            Self::WhyFindingAccept => 8045,
+            Self::WhyFindingAcceptLanded => 8046,
+            Self::WhyFindingAcceptRaised => 8047,
             Self::WhyPluralReach => 9253,
             Self::WhyPluralWording => 9254,
             Self::WhyPluralRetry => 9255,
@@ -6206,6 +6283,8 @@ impl Word {
             Self::WhyPluralFindingOwner => 9272,
             Self::WhyPluralFindingRaisedDelivered => 9284,
             Self::WhyPluralFindingRaisedBlocked => 9285,
+            Self::WhyPluralFindingAccept => 8048,
+            Self::WhyPluralFindingAcceptRaised => 8049,
             Self::HomeCardsNumberMore => 9273,
             Self::FindingInArea => 9274,
             Self::WhyReach => 4334,
@@ -6247,6 +6326,7 @@ impl Word {
             Self::GoalRedRepairing => 9906,
             Self::GoalRedBacklog => 9907,
             Self::GoalRedDropped => 9908,
+            Self::GoalRedClaimed => 9911,
             Self::GoalHowTitle => 3502,
             Self::GoalDecidedTitle => 3503,
             Self::GoalAlwaysAsks => 3504,
@@ -6479,6 +6559,8 @@ impl Word {
             Self::LimitsStoreFill => 4786,
             Self::LimitsProject => 4787,
             Self::LimitsCut => 4788,
+            Self::DeploymentRestart => 4789,
+            Self::DeploymentRestartMore => 4790,
             Self::LimitsSettings => 9859,
             Self::LimitsStock => 9860,
             Self::LimitsSetting => 9861,
@@ -6767,10 +6849,6 @@ impl Word {
             Self::AttentionWaitsOneNeed => 9778,
             Self::AttentionWaitsNeeds => 9779,
             Self::MsGoals => 9755,
-            Self::MsCardOpen => 9772,
-            Self::MsCardFailedGoal => 9773,
-            Self::MsCardFailedCount => 9774,
-            Self::MsCardRunning => 9775,
             Self::MsWhole => 9756,
             Self::MsSoFar => 9757,
             Self::MsSpent => 9758,
@@ -7102,6 +7180,16 @@ impl Word {
             Self::HomeWorkPausedTitle => 10368,
             Self::HomeTasks => 10338,
             Self::TasksPerson => 11100,
+            Self::TasksQuestionAsked => 11119,
+            Self::TasksWaitingOnYou => 11120,
+            Self::TasksWaitingOn => 11121,
+            Self::TasksAnsweredBy => 11122,
+            Self::TasksAnswered => 11123,
+            Self::TasksClosedAt => 11124,
+            Self::TasksClosed => 11125,
+            Self::TasksYourAnswer => 11126,
+            Self::TasksTheAnswer => 11127,
+            Self::TasksItOffered => 11128,
             Self::TasksKicker => 11000,
             Self::TasksHeadline => 11001,
             Self::TasksOneStuck => 11002,
@@ -7248,18 +7336,17 @@ impl Word {
             Self::HomeTileSinceRead => 10249,
             Self::HomeTileHour => 10250,
             Self::HomeProgress => 10216,
-            Self::HomeProgressCount => 10240,
-            Self::HomeProgressGoals => 10241,
-            Self::HomeProgressChanges => 10257,
             Self::HomeProgressNothing => 10258,
             Self::HomeProgressMore => 10259,
-            Self::HomeProgressClosing => 10256,
             Self::HomeProgressRepairing => 10254,
             Self::HomeProgressRedsOwed => 10255,
-            Self::HomeProgressDone => 10242,
             Self::HomeGrouped => 10217,
             Self::HomeBeingGrouped => 10260,
             Self::HomeUnpaid => 4540,
+            Self::HomePointLanded => 12380,
+            Self::HomePointMoving => 12381,
+            Self::HomePointTrouble => 12382,
+            Self::HomePointNeedsYou => 12383,
             Self::HomeTryStopped => 3876,
             Self::HomeLanding => 3625,
             Self::HomeOnTheWay => 10283,
@@ -8259,6 +8346,9 @@ impl Word {
             Self::FindingRoute => 8002,
             Self::FindingBacklog => 8003,
             Self::FindingDrop => 8004,
+            Self::FindingReject => 8042,
+            Self::FindingAcceptQuestion => 8043,
+            Self::FindingAcceptLandedQuestion => 8044,
             Self::FindingArea => 8005,
             Self::FindingWhy => 8006,
             Self::FindingReason => 8007,
@@ -8554,6 +8644,9 @@ impl Word {
             Self::WhyFactOwner => 11341,
             Self::WhyFactRaisedDelivered => 11342,
             Self::WhyFactRaisedBlocked => 11343,
+            Self::WhyFactFindingAccept => 8053,
+            Self::WhyFactFindingAcceptLanded => 8054,
+            Self::WhyFactFindingAcceptRaised => 8055,
             Self::WhyFactAlways => 11344,
             Self::WhyFactReach => 11345,
             Self::NeedsOldest => 4452,
@@ -8651,7 +8744,6 @@ impl Word {
             Self::NeedPathStep => 4562,
             Self::NeedPathUnjudged => 4563,
             Self::NeedPathAsks => 4564,
-            Self::NeedPathSuggests => 4565,
             Self::NeedPathSet => 4566,
             Self::NeedPathAlways => 4567,
             Self::CatalogueIn => 4568,
@@ -8817,6 +8909,25 @@ impl Word {
             Self::WorkResolving => 11593,
             Self::WorkInReview => 11594,
             Self::PieceAfter => 11595,
+            Self::WaitOne => 11596,
+            Self::WaitMany => 11597,
+            Self::WaitMore => 11598,
+            Self::WaitingOnYou => 11599,
+            Self::ChatWaitTag => 11600,
+            Self::ChatWaitCount => 11601,
+            Self::ChatWaitDelegate => 11614,
+            Self::WaitTagA => 11602,
+            Self::WaitTagAn => 11603,
+            Self::WaitTagYourAnswer => 11604,
+            Self::WaitTagAnAnswer => 11605,
+            Self::WaitTagQuestion => 11606,
+            Self::WaitTagChange => 11607,
+            Self::WaitTagReport => 11608,
+            Self::WaitTagVerdict => 11609,
+            Self::WaitTagApproval => 11610,
+            Self::WaitTagJob => 11611,
+            Self::WaitTagTask => 11612,
+            Self::WaitSeparator => 11613,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -8881,16 +8992,31 @@ const FOLLOW_WORDS: [Word; 12] = [
     Word::HowTiersWords,
     Word::HowTierChecks,
 ];
-/// A node's longest prefix and 20 digits, with a separator, plus the two suffixes.
+/// A node's longest prefix and 20 digits, with a separator, plus the judgement suffix.
 pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
     .need_part_path
     .saturating_mul(35)
     .saturating_add(24)
-    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.reach_set_name)
-    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
+    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
+
+// A way's name has the wire's 32 bytes. UTF-8 replacement keeps its length.
+const WAIT_TAG_NAME_BYTES: u32 = 32;
+const WAIT_TAG_BYTES: u32 = 3 + WAIT_TAG_NAME_BYTES;
 
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    if kind == HoleKind::Name {
+        if word == Word::WaitOne {
+            // As for the terminal's Title slot: the receiving text bound.
+            return Ok(joined.div_euclid(2));
+        }
+        if word == Word::ChatWaitTag {
+            return Ok(WAIT_TAG_BYTES);
+        }
+        if word == Word::WaitTagA || word == Word::WaitTagAn {
+            return Ok(WAIT_TAG_NAME_BYTES);
+        }
+    }
     if [Word::PieceLandedOn, Word::PieceConflictBranch, Word::PieceResolvedBranch].contains(&word) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.history_destination_branch);
     }
@@ -8905,9 +9031,6 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     }
     if word == Word::NeedPathAsks {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
-    }
-    if word == Word::NeedPathSuggests {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
     }
     // Output process labels keep the wire's 256-byte bound independently of receiving.text.
     if kind == HoleKind::Name && (word == Word::OutputOf || (word == Word::OutputRow && !last)) {
@@ -8981,6 +9104,10 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         } else {
             12
         });
+    }
+    // The restart line holds a wire-bounded repository name and a short commit.
+    if word == Word::DeploymentRestart {
+        return Ok(if last { 12 } else { temper_client_protocol_wire::v1::CEILINGS.restart_row_name });
     }
     // Limit names and reasons have wire bounds independent of the client's ordinary text projection.
     if word == Word::LimitsSetting && kind == HoleKind::Name {
@@ -9536,6 +9663,14 @@ impl Words {
     pub const fn book(&self) -> &Phrasebook {
         &self.book
     }
+    /// The waiting line's lead with a single delegate's tag, bounded as a title.
+    #[must_use]
+    pub fn wait_one(&self, tag: &[u8]) -> Box<[u8]> {
+        let title_bytes = skein_lib::usize_of(self.name_bytes.div_euclid(2));
+        let tag = skein_lib::bytes::utf8_prefix(tag, title_bytes);
+        self.say(Word::WaitOne, &[Hole::Name(copy_of(tag))])
+    }
+
     /// The status after a way view's name, shared by the browser and the TUI.
     #[must_use]
     pub fn way_suffix(&self, current: bool) -> Box<[u8]> {
@@ -9918,6 +10053,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::GoalRedRepairing => (&[b"being repaired"], &[]),
         Word::GoalRedBacklog => (&[b"in the backlog"], &[]),
         Word::GoalRedDropped => (&[b"dropped: ", b""], &[Name]),
+        Word::GoalRedClaimed => (&[b"claimed"], &[]),
         Word::GoalHowTitle => (&[b"How it runs"], &[]),
         Word::GoalDecidedTitle => (&[b"Decided by the goal"], &[]),
         Word::GoalAlwaysAsks => (&[b"", b" \xc2\xb7 always asks you"], &[Name]),
@@ -10102,10 +10238,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::AttentionWaitsOneNeed => (&[b"Waits on you: one need."], &[]),
         Word::AttentionWaitsNeeds => (&[b"Waits on you: ", b" needs."], &[Name]),
         Word::MsGoals => (&[b"", b" of ", b" ", b""], &[Number, Number, Name]),
-        Word::MsCardOpen => (&[b"More may join."], &[]),
-        Word::MsCardFailedGoal => (&[b"", b" failed."], &[Name]),
-        Word::MsCardFailedCount => (&[b"", b" failed."], &[Number]),
-        Word::MsCardRunning => (&[b"", b": ", b""], &[Name, Name]),
         Word::MsWhole => (&[b"whole"], &[]),
         Word::MsSoFar => (&[b"so far"], &[]),
         Word::MsSpent => (&[b"", b" spent of ", b""], &[Number, Number]),
@@ -10323,6 +10455,25 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkResolving => (&[b"resolving"], &[]),
         Word::WorkInReview => (&[b"in review"], &[]),
         Word::PieceAfter => (&[b"after "], &[]),
+        Word::WaitOne => (&[b"Waiting on ", b""], &[Name]),
+        Word::WaitMany => (&[b"Waiting on ", b""], &[Number]),
+        Word::WaitMore => (&[b", and ", b" more"], &[Number]),
+        Word::WaitingOnYou => (&[b"waiting on you"], &[]),
+        Word::ChatWaitTag => (&[b"waiting on ", b""], &[Name]),
+        Word::ChatWaitCount => (&[b"waiting on ", b""], &[Number]),
+        Word::ChatWaitDelegate => (&[b"waiting on a delegate"], &[]),
+        Word::WaitTagA => (&[b"a ", b""], &[Name]),
+        Word::WaitTagAn => (&[b"an ", b""], &[Name]),
+        Word::WaitTagYourAnswer => (&[b"your answer"], &[]),
+        Word::WaitTagAnAnswer => (&[b"an answer"], &[]),
+        Word::WaitTagQuestion => (&[b"question"], &[]),
+        Word::WaitTagChange => (&[b"change"], &[]),
+        Word::WaitTagReport => (&[b"report"], &[]),
+        Word::WaitTagVerdict => (&[b"verdict"], &[]),
+        Word::WaitTagApproval => (&[b"approval"], &[]),
+        Word::WaitTagJob => (&[b"job"], &[]),
+        Word::WaitTagTask => (&[b"task"], &[]),
+        Word::WaitSeparator => (&[b" \xc2\xb7 "], &[]),
         Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),
@@ -10470,6 +10621,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedKindFollow => (&[b"follow"], &[]),
         Word::NeedKindFinding => (&[b"finding"], &[]),
         Word::NeedKindMessage => (&[b"message"], &[]),
+        Word::WhyFactFindingAccept => (&[b"its fix landed in #", b" and only a person can say whether it fixes it"], &[Number]),
+        Word::WhyFactFindingAcceptLanded => (&[b"its fix landed and only a person can say whether it fixes it"], &[]),
+        Word::WhyFactFindingAcceptRaised => (&[b"party ", b" hasn\xe2\x80\x99t answered in six hours"], &[Number]),
         Word::WhyFactDirect => (&[b"asked of you directly"], &[]),
         Word::WhyFactProposal => (&[b"a proposal always waits for whoever may accept it"], &[]),
         Word::WhyFactHeld => (&[b"It can't go on until you decide."], &[]),
@@ -10567,7 +10721,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedPathStep => (&[b" \xe2\x86\x92 "], &[]),
         Word::NeedPathUnjudged => (&[b": didn't judge it"], &[]),
         Word::NeedPathAsks => (&[b": asks you (", b")"], &[Name]),
-        Word::NeedPathSuggests => (&[b"; suggests ", b""], &[Name]),
         Word::NeedPathSet => (&[b"a path set"], &[]),
         Word::WayRailJudgement => (&[b"judgement"], &[]),
         Word::WayRailAuthority => (&[b"authority"], &[]),
@@ -10857,6 +11010,16 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksResultUnavailable => (&[b"Ended \xc2\xb7 result unavailable."], &[]),
         Word::TasksEnded => (&[b"Ended"], &[]),
         Word::TasksPerson => (&[b"person ", b""], &[Number]),
+        Word::TasksQuestionAsked => (&[b"Asked"], &[]),
+        Word::TasksWaitingOnYou => (&[b"Waiting on you"], &[]),
+        Word::TasksWaitingOn => (&[b"Waiting on ", b""], &[Name]),
+        Word::TasksAnsweredBy => (&[b"Answered by ", b""], &[Name]),
+        Word::TasksAnswered => (&[b"Answered"], &[]),
+        Word::TasksClosedAt => (&[b"\xe2\x80\x93 closed at ", b""], &[Name]),
+        Word::TasksClosed => (&[b"\xe2\x80\x93 closed"], &[]),
+        Word::TasksYourAnswer => (&[b"Your answer"], &[]),
+        Word::TasksTheAnswer => (&[b"The answer"], &[]),
+        Word::TasksItOffered => (&[b"It offered"], &[]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
         Word::HomeLandedLast24Hours => (&[b"Landed, last 24 h"], &[]),
         Word::HomeTileNamedCount => (&[b"", b" ", b""], &[Name, Number]),
@@ -10897,18 +11060,17 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeTileSinceRead => (&[b"", b" since you read it"], &[Number]),
         Word::HomeTileHour => (&[b"Hour ", b""], &[Number]),
         Word::HomeProgress => (&[b"Progress"], &[]),
-        Word::HomeProgressCount => (&[b"", b" of ", b""], &[Number, Number]),
-        Word::HomeProgressGoals => (&[b"", b" of ", b" goals"], &[Number, Number]),
-        Word::HomeProgressChanges => (&[b"", b" of ", b" changes"], &[Number, Number]),
         Word::HomeProgressNothing => (&[b"Nothing in flight."], &[]),
         Word::HomeProgressMore => (&[b"", b" more in flight \xc2\xb7 "], &[Number]),
-        Word::HomeProgressClosing => (&[b"closing"], &[]),
         Word::HomeProgressRepairing => (&[b"repairing"], &[]),
         Word::HomeProgressRedsOwed => (&[b"reds owed"], &[]),
-        Word::HomeProgressDone => (&[b"done"], &[]),
         Word::HomeGrouped => (&[b"Grouped by the status agent at ", b""], &[Name]),
         Word::HomeBeingGrouped => (&[b"Being grouped"], &[]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
+        Word::HomePointLanded => (&[b"landed: ", b""], &[Name]),
+        Word::HomePointMoving => (&[b"moving: ", b""], &[Name]),
+        Word::HomePointTrouble => (&[b"trouble: ", b""], &[Name]),
+        Word::HomePointNeedsYou => (&[b"needs you: ", b""], &[Name]),
         Word::HomeLanding => (&[b"Landing: "], &[]),
         Word::HomeOnTheWay => (&[b"", b" on the way"], &[Number]),
         Word::HomeNothingOnTheWay => (&[b"nothing on the way"], &[]),
@@ -11741,6 +11903,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WhyPluralFindings => (&[b"they start work on findings"], &[]),
         Word::WhyPluralSet => (&[b"they change ", b""], &[Name]),
         Word::WhyPluralAlways => (&[b"These reached you because their goals always ask you."], &[]),
+        Word::WhyFindingAccept => (&[b"Reached you because its fix landed in #", b" and only a person can say whether it fixes it."], &[Number]),
+        Word::WhyFindingAcceptLanded => (&[b"Reached you because its fix landed and only a person can say whether it fixes it."], &[]),
+        Word::WhyFindingAcceptRaised => (&[b"Reached you because party ", b" hasn\xe2\x80\x99t answered in six hours."], &[Number]),
+        Word::WhyPluralFindingAccept => (&[b"These reached you because their fixes landed and only a person can say whether they fix them."], &[]),
+        Word::WhyPluralFindingAcceptRaised => (&[b"These reached you because the persons asked haven\xe2\x80\x99t answered in six hours."], &[]),
         Word::WhyPluralDirect => (&[b"These reached you because they were asked of you directly."], &[]),
         Word::WhyPluralProposal => (&[b"These reached you because proposals always wait for whoever may accept them."], &[]),
         Word::WhyPluralHeld => (&[b"They can't go on until you decide."], &[]),
@@ -11994,6 +12161,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::LimitsTab => (&[b"Limits"], &[]),
         Word::LimitsHeading => (&[b"What this deployment holds."], &[]),
         Word::LimitsLede => (&[b"Every limit, its stock and setting, and the figure in force. An owner can change settings; each row says when a change applies."], &[]),
+        Word::DeploymentRestart => (&[b"Restart temper to take ", b"'s .temper/ at ", b": its landing and gates wait for the next start."], &[Reference, Name]),
+        Word::DeploymentRestartMore => (&[b"And ", b" more wait for the next start."], &[Number]),
         Word::MembersDeployment => (&[b"The deployment"], &[]),
         Word::MembersOwner => (&[b"You are its owner."], &[]),
         Word::MembersNoRole => (&[b"You hold no role in it."], &[]),
@@ -12427,6 +12596,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::FindingRoute => (&[b"Route to a goal"], &[]),
         Word::FindingBacklog => (&[b"Backlog"], &[]),
         Word::FindingDrop => (&[b"Drop with reason"], &[]),
+        Word::FindingReject => (&[b"Reject"], &[]),
+        Word::FindingAcceptQuestion => (&[b"Does #", b" fix finding ", b"/", b": ", b"?"], &[Number, Number, Number, Name]),
+        Word::FindingAcceptLandedQuestion => (&[b"Does the landed change fix finding ", b"/", b": ", b"?"], &[Number, Number, Name]),
         Word::FindingArea => (&[b"Area"], &[]),
         Word::FindingWhy => (&[b"Why hand it on"], &[]),
         Word::FindingReason => (&[b"Reason to drop"], &[]),

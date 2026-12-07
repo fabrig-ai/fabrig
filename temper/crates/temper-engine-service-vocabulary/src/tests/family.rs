@@ -1760,6 +1760,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::Overturn { .. }
                         | root::Application::FileFinding(_)
                         | root::Application::HandFinding(_)
+                        | root::Application::AnswerFinding(_)
                         | root::Application::TriageFinding(_) => {
                             panic!("manifest or install")
                         }
@@ -3880,7 +3881,13 @@ fn looked_and_status_translate_both_ways() {
         (
             Some(skein_lib::Wall::from_nanos(123)),
             Some(forge::Brief {
-                points: Box::new([b"A landing".as_slice().into(), b"The work landed.".as_slice().into()]),
+                points: Box::new([
+                    b"Sign-in landed.".as_slice().into(),
+                    b"Settings are under way.".as_slice().into(),
+                    b"Tests failing.".as_slice().into(),
+                    b"More follows.".as_slice().into(),
+                ]),
+                tones: Box::new([forge::PointTone::Landed, forge::PointTone::Moving, forge::PointTone::Trouble]),
                 purposes: Box::new([forge::Purpose {
                     name: b"Settings".as_slice().into(),
                     pieces: Box::new([12, 57]),
@@ -3967,6 +3974,12 @@ fn looked_and_status_translate_both_ways() {
                     at: brief.at.as_nanos(),
                     landed: brief.landed,
                     main: brief.main,
+                    tones: List::from_boxed(Box::new([
+                        w::PointTone::Landed,
+                        w::PointTone::Moving,
+                        w::PointTone::Trouble,
+                        w::PointTone::None,
+                    ])),
                 }),
                 None => None,
             }
@@ -4541,11 +4554,6 @@ fn their_documents_encode() {
     for (overturned, goal) in [(false, None), (true, Some(REPAIR_GOAL))] {
         let linked =
             overturned.then_some(forge::DecisionAnswer { asker: 61, question: 78, head: Some(Box::from([b'3'; 64])) });
-        let suggestion = overturned.then_some(forge::Suggestion {
-            options: Box::new([b"First".as_slice().into(), b"Second".as_slice().into()]),
-            took: 1,
-            why: b"Fits".as_slice().into(),
-        });
         let goal_title: Option<Box<[u8]>> =
             if goal.is_some() { Some(b"Repair the parser test".as_slice().into()) } else { None };
         let words = b"wording inside a spec";
@@ -4595,7 +4603,6 @@ fn their_documents_encode() {
                         words: None,
                     },
                     answered: linked.clone(),
-                    suggestion: suggestion.clone(),
                 }]),
                 cut: overturned,
             }),
@@ -4610,17 +4617,8 @@ fn their_documents_encode() {
             Some(linked) => Some(w::Answered { asker: linked.asker, question: linked.question, head: linked.head }),
             None => None,
         };
-        let suggestion = match suggestion {
-            Some(suggestion) => Some(w::Suggestion {
-                options: List::from_boxed(suggestion.options),
-                took: suggestion.took,
-                why: suggestion.why,
-            }),
-            None => None,
-        };
         assert_eq!(got.asked.len(), 1);
         assert_eq!(got.asked.as_slice()[0].answered, answered);
-        assert_eq!(got.asked.as_slice()[0].suggestion, suggestion);
         assert_eq!(
             (got.asked.as_slice()[0].number, got.asked.as_slice()[0].task, got.asked.as_slice()[0].at),
             (13, 52, 45)
@@ -5002,7 +5000,9 @@ fn findings_requests_keep_their_fields_and_admission_envelopes() {
                         severity: severity.clone(),
                         area: area.clone(),
                         title: b"Flaky boot".as_slice().into(),
-                        body: b"boot timed out".as_slice().into()
+                        body: b"boot timed out".as_slice().into(),
+                        proof: Some(w::FindingProof::Person),
+                        proof_why: Some(b"inspect it".as_slice().into()),
                     })),
                     root::Application::FileFinding(forge::FileFinding {
                         project: 3,
@@ -5010,7 +5010,9 @@ fn findings_requests_keep_their_fields_and_admission_envelopes() {
                         severity: expected_severity,
                         area,
                         title: b"Flaky boot".as_slice().into(),
-                        body: b"boot timed out".as_slice().into()
+                        body: b"boot timed out".as_slice().into(),
+                        proof: Some(forge::FindingProof::Person),
+                        proof_why: Some(b"inspect it".as_slice().into()),
                     })
                 );
             }
@@ -5033,6 +5035,16 @@ fn findings_requests_keep_their_fields_and_admission_envelopes() {
     for (act, expected) in [
         (w::Triage::Route(w::FindingRoute { task: u64::MAX }), forge::Triage::Route(u64::MAX)),
         (w::Triage::Backlog, forge::Triage::Backlog),
+        (
+            w::Triage::Proof(w::FindingProofAct {
+                proof: w::FindingProof::Test,
+                why: b"exercise it".as_slice().into(),
+            }),
+            forge::Triage::Proof(forge::ProofAct {
+                proof: forge::FindingProof::Test,
+                why: b"exercise it".as_slice().into(),
+            }),
+        ),
         (
             w::Triage::Drop(w::FindingDrop { reason: b"not reproducible".as_slice().into() }),
             forge::Triage::Drop(b"not reproducible".as_slice().into()),
@@ -5238,7 +5250,7 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             kind: forge::FindingKind::Red,
             severity: forge::Severity::Medium,
             area: Some(b"tests".as_slice().into()),
-            state: forge::FindingState::New,
+            state: forge::FindingState::Claimed,
             title: b"Flaky boot".as_slice().into(),
             holder,
             at: skein_lib::Wall::from_nanos(91),
@@ -5254,6 +5266,11 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             no_longer_run: None,
             delivery: None,
             tests: None,
+            proof: forge::FindingProof::Runs,
+            proof_why: None,
+            claim: None,
+            ask: None,
+            proved: None,
         },
         w::FindingRow {
             goal: Some(820),
@@ -5266,12 +5283,17 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             kind: w::FindingKind::Red,
             severity: w::Severity::Medium,
             area: Some(b"tests".as_slice().into()),
-            state: w::FindingState::New,
+            state: w::FindingState::Claimed,
             title: b"Flaky boot".as_slice().into(),
             holder: wire_holder,
             at: 91,
             why: Some(b"owns boot".as_slice().into()),
             hander: Some(w::Filer::Task(w::HolderTask { number: 42 })),
+            proof: w::FindingProof::Runs,
+            proof_why: None,
+            claim: None,
+            ask: None,
+            proved: None,
         },
     )
 }
@@ -5293,6 +5315,7 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
         (Some(w::FindingState::Routed), Some(forge::FindingState::Routed)),
         (Some(w::FindingState::Backlog), Some(forge::FindingState::Backlog)),
         (Some(w::FindingState::Dropped), Some(forge::FindingState::Dropped)),
+        (Some(w::FindingState::Claimed), Some(forge::FindingState::Claimed)),
     ] {
         for mine in [false, true] {
             let watching = w::Watching {
@@ -5434,6 +5457,51 @@ fn finding_blame_pair(
 }
 
 #[test]
+fn finding_detail_projects_rate_and_trials_without_the_job() {
+    const COMMIT: [u8; 32] = [3; 32];
+    let (mut row, _) = finding_row_pair();
+    row.kind = forge::FindingKind::Flake;
+    let bytes = family::forge_read(
+        root::ForgeReadAnswer::Finding(Some(Box::new(forge::FindingAnswer {
+            row,
+            body: Box::new([]),
+            filer: forge::Filer::Party(19),
+            blame: None,
+            outlook: Box::new([]),
+            rate: Some(forge::FlakeRate { failed: 1, opportunities: 2, frozen: true }),
+            trials: Some(forge::FlakeTrials {
+                claim: 1,
+                pinned: Some(COMMIT),
+                count: 31,
+                passed: 2,
+                cpu_ms: 125,
+                job: Some(51),
+                waited: true,
+                log: Some(b"failed\xff".as_slice().into()),
+            }),
+        }))),
+        b"",
+        &w::CEILINGS,
+    )
+    .expect("finding detail encodes");
+    let answer = wire::decode_finding_answer(&bytes, &w::CEILINGS).expect("finding detail decodes");
+    let w::FindingResult::Finding(detail) = answer.result else { panic!("a finding detail") };
+    assert_eq!(detail.rate, Some(w::FlakeRateRow { failed: 1, opportunities: 2, frozen: true }));
+    assert_eq!(
+        detail.trials,
+        Some(w::FlakeTrialsRow {
+            claim: 1,
+            pinned: Some(COMMIT),
+            count: 31,
+            passed: 2,
+            cpu_ms: 125,
+            waited: true,
+            log: Some(b"failed?".as_slice().into()),
+        })
+    );
+}
+
+#[test]
 fn finding_reads_keep_their_scope_detail_and_absence() {
     let reading = w::Reading { read: w::Read::Finding(w::FindingRead { project: 7, number: 27 }) };
     let root::Event::Party(root::PartyInput::ForgeRead { reply, sign_in, scope, query }) =
@@ -5474,6 +5542,8 @@ fn finding_reads_keep_their_scope_detail_and_absence() {
                     filer,
                     blame,
                     outlook: outlook.into(),
+                    rate: None,
+                    trials: None,
                 }))),
                 b"",
                 &w::CEILINGS,
@@ -5490,6 +5560,8 @@ fn finding_reads_keep_their_scope_detail_and_absence() {
                     filer: expected.clone(),
                     blame: expected_blame,
                     outlook: outlook.into(),
+                    rate: None,
+                    trials: None,
                 }))
             );
         }

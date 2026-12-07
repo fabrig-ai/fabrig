@@ -1,7 +1,7 @@
 //! Ordinary continuations after Whiteboard opens (temper/docs/design/protocol/setup/playground-laying.md, 4 and 6).
 use super::{Driver, core, engine, history, laid, laid_triager, whiteboard::lay_whiteboard};
 use core::{reads, tasks as t};
-use jig_domain_contract::ops::{MessageKind, Op};
+use jig_domain_contract::ops::{Batch, MessageKind, Op, party};
 use jig_domain_host::LinkUp;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_forge::api;
@@ -32,19 +32,14 @@ fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
     let model = model(&screenplay);
     let mut worker = connect(&mut driver);
     laid::assert_waiting(&driver, presence);
-    laid::person_act(
-        &mut driver,
-        96,
-        Op::Message {
-            task: chat,
-            kind: MessageKind::Answer { question },
-            words: b"Keep the last move".as_slice().into(),
-        },
-    );
+    let card = numbers.card(b"conflict").expect("laid card");
+    laid::answer_person_card(&mut driver, 96, card, b"Keep the last move");
+    let holder = super::arrival::assignment(&driver, |run| run.task == chat);
+    play(&mut driver, &model, &holder, None);
     let run = super::arrival::assignment(&driver, |run| run.task == conflict);
     assert!(run.messages.iter().any(|message| matches!(message.kind, t::MessageKind::Answer { question: asked }
         if asked == question)
-        && message.words.as_ref() == b"Keep the last move"));
+        && message.words.as_ref() == b"Keep the last move\n\nUse that policy in the change for this goal."));
     let answered_attempt = run.attempt;
     play(&mut driver, &model, &run, None);
     let inner = delegated_change(&driver, conflict, b"Merge concurrent moves");
@@ -156,32 +151,32 @@ fn whiteboard_translations_land_and_the_chat_hears() {
     assert!(run.messages.iter().any(|word| word.number == kept));
     let question = run.messages.iter().find(|word| word.words.as_ref() == words).expect("the person's follow-up");
     let turns = play(&mut driver, &model, &run, None);
-    assert_reply(&mut driver, &run, &turns, question.number, b"Japanese board labels landed on main.");
+    assert_eq!(saved_reply(&mut driver, &run, &turns, Some(question.number)), b"Japanese board labels landed on main.");
     no_holds(&driver, "translations and their chat");
     close_unrelated_pulls(&mut driver, &numbers, &[CURSOR]);
 }
 
 #[test]
-fn whiteboard_ask_temper_answers_new_words() {
-    let (mut driver, numbers, screenplay) = lay_whiteboard();
-    let chat = laid::task(&numbers, b"slow-board-chat");
-    let attempt = driver.task(chat).expect("laid Ask temper chat").attempt;
-    let before = kept_turns(&driver, chat);
-    assert!(!before.is_empty(), "the laid conversation already has an answer");
+fn whiteboard_ask_temper_answers_a_fresh_opening() {
+    const ASK_CHARTER: u32 = 11;
+    let (mut driver, _, screenplay) = lay_whiteboard();
     connect(&mut driver);
-    let words = b"Would a snapshot make the next load faster?";
-    say(&mut driver, chat, words);
-    let run = super::arrival::assignment(&driver, |run| run.task == chat);
-    let [message] = run.messages.as_ref() else { panic!("one new message: {:?}", run.messages) };
-    assert_eq!(message.words.as_ref(), words);
-    assert!(run.attempt > attempt && run.run.policy.resume);
-    assert_eq!(run.transcript.as_ref(), before.as_slice());
+    let words = b"What can I configure through you, and what is set in whiteboard's .temper/ files instead?";
+    let ask = driver.chat_ask(laid::PROJECT, words);
+    let Some(Op::Create { batch: Batch::People(mut batch) }) = ask.ops.into_boxed().into_iter().next() else {
+        panic!("one person starts a chat")
+    };
+    batch[0].executor = party::TaskExecutor::Agent { charter: ASK_CHARTER };
+    batch[0].flags.ended_by = party::EndedBy::Requester;
+    laid::person_act(&mut driver, 96, Op::Create { batch: Batch::People(batch) });
+    let run = super::arrival::assignment(&driver, |run| run.charter == ASK_CHARTER);
+    assert!(run.transcript.is_empty());
+    assert!(run.messages.is_empty(), "the question is the Task opening, not an inbox message");
     let turns = play(&mut driver, &model(&screenplay), &run, None);
-    assert_reply(&mut driver, &run, &turns, message.number,
-        b"The client replays the board's operation log before its first draw. A compacted snapshot would let drawing start much sooner.");
-    let [turn] = turns.as_slice() else { unreachable!("asserted one new turn") };
-    assert_eq!(turn.turn.sequence as usize, before.len() + 1);
-    assert_eq!(kept_turns(&driver, chat), [before, vec![turn.body.clone()]].concat());
+    assert!(
+        saved_reply(&mut driver, &run, &turns, None)
+            .starts_with(b"How whiteboard's work runs lives in its .temper/ files")
+    );
     no_holds(&driver, "Ask temper chat");
 }
 
@@ -228,31 +223,22 @@ fn say(driver: &mut Driver, task: u64, words: &[u8]) {
     laid::person_act(driver, 96, Op::Message { task, kind: MessageKind::Words, words: words.into() });
 }
 
-fn assert_reply(driver: &mut Driver, run: &engine::Assignment, turns: &[SavedTurn], message: u64, expected: &[u8]) {
+fn saved_reply<'a>(
+    driver: &mut Driver,
+    run: &engine::Assignment,
+    turns: &'a [SavedTurn],
+    read: Option<u64>,
+) -> &'a [u8] {
     let [turn] = turns else { panic!("one new turn, got {} for T{}", turns.len(), run.task) };
-    assert_eq!(turn.read, Some(Token::new(message)));
+    assert_eq!(turn.read, read.map(Token::new));
     let replies: Vec<_> = turn.turn.messages.iter().filter(|words| words.role == Role::Assistant).collect();
     let [reply] = replies.as_slice() else { panic!("one assistant reply: {replies:?}") };
     let [Block::Text { text, .. }] = reply.content.as_ref() else { panic!("one text block: {reply:?}") };
-    assert_eq!(text.as_ref(), expected);
     let answer = laid::read(driver, reads::Read::Turn { task: run.task, attempt: run.attempt, turn: turn.number });
     let reads::Answer::Ended(ended) = answer else { panic!("the engine keeps the new turn: {answer:?}") };
     let reads::EndedValue::Turn(saved) = ended.value else { panic!("the engine returns the new turn: {ended:?}") };
     assert_eq!(saved.transcript, turn.body);
-}
-
-fn kept_turns(driver: &Driver, chat: u64) -> Vec<Box<[u8]>> {
-    let mut turns = driver
-        .store
-        .rows
-        .values()
-        .filter_map(|record| match record {
-            engine::Record::Core(core::Record::Core(core::CoreRecord::Turn(turn))) if turn.task == chat => Some(turn),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    turns.sort_by_key(|turn| (turn.attempt, turn.turn));
-    turns.into_iter().map(|turn| turn.transcript.clone()).collect()
+    text
 }
 
 struct Checking<'a> {

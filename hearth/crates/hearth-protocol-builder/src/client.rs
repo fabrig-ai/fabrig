@@ -105,6 +105,7 @@ impl Client {
             | io::Event::Connecting { .. }
             | io::Event::Connected { .. }
             | io::Event::Output { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Window { .. }
             | io::Event::Resized
@@ -132,6 +133,7 @@ impl Client {
             | io::Event::Connecting { .. }
             | io::Event::Connected { .. }
             | io::Event::Output { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Window { .. }
             | io::Event::Resized

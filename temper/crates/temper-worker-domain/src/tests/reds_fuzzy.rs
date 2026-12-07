@@ -205,7 +205,12 @@ fn random_checks_use_only_their_answers_contained_heads_and_leave_no_file_at_end
                             number: ask.number,
                             answer: reply,
                         }));
-                        pump(&mut h, &mut world, rows, Some(wire::Answer::Reds { reds: reds.into_boxed() }));
+                        pump(
+                            &mut h,
+                            &mut world,
+                            rows,
+                            Some(wire::Answer::Reds { reds: reds.into_boxed(), watch: Box::new([]) }),
+                        );
                     }
                 }
                 3 => {

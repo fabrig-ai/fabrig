@@ -629,6 +629,7 @@ pub fn landing_decision(
         landing::Decision::Prepare { .. } => {
             let decision = match prepare_delegate(forge, prepare_kind, env, task, head_trailers) {
                 Ok(delegate) => ProcedureStep {
+                    card: None,
                     ops: Box::new([jig_domain_contract::ops::Op::Create {
                         batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])),
                     }]),

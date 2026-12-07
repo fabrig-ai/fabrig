@@ -104,6 +104,7 @@ pub(super) fn handle(runner: &Runner, prefix: u32, local: u32) -> Handle {
     Handle { asker: runner.asker, number: (u64::from(prefix) << 32u32) | u64::from(local) }
 }
 const TASK_DETAILS: u32 = 5;
+pub(crate) const INBOX_NEED_PARTS: u32 = 6;
 const CHAT_REQUEST: u32 = 5;
 
 fn read(runner: &Runner, reading: &mut Reading, local: u32, what: c::Read, out: &mut Queue<Out>) {
@@ -122,6 +123,19 @@ fn watch(runner: &Runner, reading: &mut Reading, local: u32, subject: c::Subject
         },
     });
 }
+fn read_open(runner: &Runner, reading: &mut Reading, local: u32, what: Readable, out: &mut Queue<Out>) {
+    reading.pending |= 1u8.checked_shl(local).expect("host read slot");
+    out.push(Out::Client {
+        event: Event::Read { handle: handle(runner, reading.called.call_number, local), read: what },
+    });
+}
+
+pub(super) fn open(runner: &mut Runner, called: Called, what: Readable, out: &mut Queue<Out>) {
+    let mut reading = Reading::new(called, runner.parts.expect("host vocabulary"));
+    read_open(runner, &mut reading, 1, what, out);
+    runner.active.insert(reading.called.call_number, reading);
+}
+
 pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
     start_reading(runner, client, env, called, None, out);
 }
@@ -589,6 +603,28 @@ fn accept_page(
             read(runner, &mut reading, local, next, out);
         }
     }
+    if reading.called.call.tool == rows::INBOX_AT
+        && local == 1
+        && !reading.called.json
+        && let Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(page))) = &page
+        && by_person_task(page)
+        && let Some(parts) = reading.parts.inbox_need_parts()
+    {
+        let project = match client.document(runner.me()) {
+            Some(document) => match document.latest {
+                Some(Latest::Jig(c::Delivery::Me(me))) => project(&reading.called.call, me),
+                _ => None,
+            },
+            None => None,
+        };
+        watch(
+            runner,
+            &mut reading,
+            INBOX_NEED_PARTS,
+            c::Subject::Inbox { window: env.limits.rows, project, parts },
+            out,
+        );
+    }
     let more_inbox = match &page {
         Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(page))) => page.after.is_some(),
         Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => true,
@@ -609,6 +645,15 @@ fn accept_page(
     }
     complete(runner, client, env, reading, out);
 }
+fn by_person_task(page: &c::InboxPage) -> bool {
+    for row in &page.rows {
+        if row.object == c::InboxObject::PersonTask {
+            return true;
+        }
+    }
+    false
+}
+
 fn start_task_details(runner: &Runner, reading: &mut Reading, project: u32, task: u64, out: &mut Queue<Out>) {
     if reading.called.call.tool == rows::TASK_AT
         && let Some(what) = reading.parts.task_details_read(project, task)
@@ -751,6 +796,12 @@ pub(super) fn ended(
         runner.active.insert(prefix, reading);
         return;
     }
+    if reading.called.call.tool == rows::INBOX_AT && local == INBOX_NEED_PARTS {
+        // Parts enrich a read but their absence cannot refuse the inbox itself.
+        reading.pending &= !1u8.checked_shl(local).expect("fixed watch slot");
+        complete(runner, client, env, reading, out);
+        return;
+    }
     // A chat or task read can outlive its live run. Its kept documents
     // still answer the call; the ended run contributes no provisional text.
     if local == 4 && (reading.called.call.tool == 3 || reading.called.call.tool == 4) && why == Why::SubjectEnded {
@@ -779,6 +830,12 @@ fn close(runner: &Runner, reading: &Reading, out: &mut Queue<Out>) {
     {
         out.push(Out::Client { event: Event::Unwatch { handle: handle(runner, reading.called.call_number, local) } });
     }
+    if reading.called.call.tool == rows::INBOX_AT
+        && reading.pending & 1u8.checked_shl(INBOX_NEED_PARTS).expect("fixed watch slot") != 0
+    {
+        let handle = handle(runner, reading.called.call_number, INBOX_NEED_PARTS);
+        out.push(Out::Client { event: Event::Unwatch { handle } });
+    }
     for local in [3, 4] {
         if reading.pending & 1u8.checked_shl(local).expect("fixed watch slot") != 0 {
             out.push(Out::Client {
@@ -804,7 +861,7 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
         runner.active.insert(reading.called.call_number, reading);
         return;
     }
-    if reading.called.call.tool == 1 && inbox::advance(runner, &mut reading, env.limits.rows, out) {
+    if reading.called.call.tool == 1 && inbox::advance(runner, &mut reading, out) {
         runner.active.insert(reading.called.call_number, reading);
         return;
     }
@@ -819,10 +876,7 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
         return;
     }
     if let Some((local, what)) = reading.parts.extra_read(&reading) {
-        reading.pending |= 1u8.checked_shl(local).expect("host read slot");
-        out.push(Out::Client {
-            event: Event::Read { handle: handle(runner, reading.called.call_number, local), read: what },
-        });
+        read_open(runner, &mut reading, local, what, out);
         runner.active.insert(reading.called.call_number, reading);
         return;
     }

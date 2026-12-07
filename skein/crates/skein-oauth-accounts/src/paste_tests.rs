@@ -212,6 +212,7 @@ fn signs_in_with_code(owner: &mut Owner, code: &[u8]) {
                 | Lower::Output { .. }
                 | Lower::Spawn { .. }
                 | Lower::SpawnAlone { .. }
+                | Lower::SpawnMeasured { .. }
                 | Lower::Signal { .. }
                 | Lower::Usage { .. }
                 | Lower::Window { .. }

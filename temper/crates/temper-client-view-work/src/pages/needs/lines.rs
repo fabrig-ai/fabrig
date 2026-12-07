@@ -158,14 +158,15 @@ impl<'a> Line<'a> {
                     ..Origin::empty()
                 };
                 let title = &card.row.title;
+                let question = super::super::findings::question(card, w);
                 (
                     Word::NeedKindFinding,
                     None,
-                    title.clone(),
-                    title.clone(),
+                    question.clone(),
+                    question,
                     title.clone(),
                     from,
-                    Some(Wall::from_nanos(card.row.at)),
+                    Some(card.since()),
                     false,
                 )
             }
@@ -230,7 +231,24 @@ impl<'a> Line<'a> {
         b.style(look::TASKS_DETAIL_FACTS);
         self.from.fact(b, root, w, bindings, filter, self.kind == Word::NeedKindPersonTask);
         if let MergedNeed::Existing(need) = self.need {
-            through(b, root, w, bindings, need);
+            if let Some(card) = needs::chat_card(root, need) {
+                super::path_line(b, root, w, need);
+                let label = super::about_label(card.asker, card.question);
+                ask::link(
+                    b,
+                    bindings,
+                    &label,
+                    Address::InboxDetail {
+                        filter,
+                        detail: temper_client_domain::address::InboxDetail::About {
+                            asker: card.asker,
+                            question: card.question,
+                        },
+                    },
+                );
+            } else {
+                through(b, root, w, bindings, need);
+            }
         }
         if let Some(at) = self.since {
             fact(b, w, Word::NeedsAsked, false);
@@ -246,9 +264,14 @@ impl<'a> Line<'a> {
             b.close();
             b.close();
         }
-        if let Some(why) = findings::why(root, self.need)
-            && let Some(words) = crate::shared::why_fact(root, w, &why)
-        {
+        let why = if let MergedNeed::Finding(card) = self.need {
+            crate::shared::why_finding(root, w, card, true)
+        } else if let Some(why) = findings::why(root, self.need) {
+            crate::shared::why_fact(root, w, &why)
+        } else {
+            None
+        };
+        if let Some(words) = why {
             fact(b, w, Word::NeedsWhyYou, false);
             b.text(Run::Plain, &words);
             b.close();

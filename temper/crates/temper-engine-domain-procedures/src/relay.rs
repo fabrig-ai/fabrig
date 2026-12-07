@@ -8,7 +8,7 @@ use forge::relay_route::{asking_delegate, find_question, left_words, question_wo
 use forge::routing::{answer_refusal, append, takes_no_messages};
 use forge::text::fit;
 use jig_domain_contract::ops::{Amending, Op};
-use jig_domain_contract::procedures::{ProcedureStep, StepEnd, StepNotice};
+use jig_domain_contract::procedures::{ProcedureStep, StepCard, StepEnd, StepNotice};
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Env, List, Map};
 use temper_engine_domain_forge as forge;
@@ -24,7 +24,6 @@ pub fn apply(
     env: &Env<Limits>,
     task: u64,
     mut decision: ProcedureStep,
-    creating_delegate: bool,
 ) -> ProcedureStep {
     let Some(row) = forge.procedure_context(task) else { return decision };
     let offered = row.procedure_offered.unwrap_or(0);
@@ -95,7 +94,7 @@ pub fn apply(
     }
     let can_ask = match row.requester {
         tasks::Party::Task(_) => true,
-        tasks::Party::Person(_) => (!creating_delegate || env.limits.tasks.batch > 1) && decision.end == StepEnd::Wait,
+        tasks::Party::Person(_) => decision.end == StepEnd::Wait,
         tasks::Party::Deployment { .. } => false,
     };
     let heard = change::RelayHeard {
@@ -120,7 +119,6 @@ pub fn apply(
         amend_delegate(forge, env, task, reason, &relayed.questions, &mut decision);
     }
     let mut notice = None;
-    let mut person_question = false;
     for act in &relayed.acts {
         match act {
             change::RelayAct::Answer { asker, number, words } => {
@@ -160,18 +158,14 @@ pub fn apply(
                     find_question(&relayed.questions.open, *asker, *number).expect("an asked question stays open");
                 match row.requester {
                     tasks::Party::Task(target) => messages
-                        .push(Op::Message {
+                        .push(Op::AskAbove {
                             task: target,
-                            kind: tasks::MessageKind::Question,
                             words: question_words(&question.words, reasons, env.limits.tasks.message_bytes),
+                            asker: *asker,
+                            question: *number,
                         })
                         .expect("relay respects message room"),
-                    tasks::Party::Person(person) => {
-                        messages
-                            .push(person_question_op(env, row, person, question))
-                            .expect("one operation for a person question");
-                        person_question = true;
-                    }
+                    tasks::Party::Person(_) => decision.card = Some(question_card(env, task, question)),
                     tasks::Party::Deployment { .. } => {}
                 }
             }
@@ -228,7 +222,7 @@ pub fn apply(
     }
     append_ops(&mut decision, messages.into_boxed());
     if relayed.questions != *questions || relayed.more || !passed.acts.is_empty() {
-        let passing = Passing { words: passed, replies, person_question };
+        let passing = Passing { words: passed, replies, person_question: decision.card.is_some() };
         if let Some(pending) = changes.get_mut(&(task, step)) {
             pending.relayed = Some(relayed);
             pending.passing = Some(passing);
@@ -250,8 +244,8 @@ pub fn apply(
     decision
 }
 
-fn person_question_op(env: &Env<Limits>, row: &tasks::RunContext, person: u64, question: &change::Open) -> Op {
-    let change = skein_lib::Decimal::of(row.task);
+fn question_card(env: &Env<Limits>, task: u64, question: &change::Open) -> StepCard {
+    let change = skein_lib::Decimal::of(task);
     let number = skein_lib::Decimal::of(question.number);
     let words = skein_lib::bytes::concat(&[
         b"Change ",
@@ -261,51 +255,10 @@ fn person_question_op(env: &Env<Limits>, row: &tasks::RunContext, person: u64, q
         b"): ",
         &question.words,
     ]);
-    Op::Create {
-        batch: jig_domain_contract::ops::Batch::Tasks(Box::new([question_task(
-            env,
-            row.authority.clone(),
-            person,
-            &words,
-        )])),
-    }
-}
-
-fn question_task(
-    env: &Env<Limits>,
-    mut authority: tasks::Authority,
-    person: u64,
-    words: &[u8],
-) -> jig_domain_contract::procedures::Delegate {
-    authority.tools = tasks::Tools(0);
-    authority.grants = Box::new([]);
-    authority.budget.spend = 0;
-    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    jig_domain_contract::procedures::Delegate {
-        wake_mark: false,
-        recipe: None,
-        recipes: None,
-        charter: None,
-        charter_scope: tasks::CharterScope::Project,
-        executor: tasks::Executor::Person(tasks::PersonAddress::Person(person)),
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words: fit(words, skein_lib::usize_of(env.limits.tasks.spec_bytes), "…".as_bytes()),
-            parameters: Box::new([]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Report { words: env.limits.tasks.message_bytes.min(env.limits.tasks.result_bytes) },
-        authority,
-        deadline: tasks::Deadline::Named,
-        llm: None,
-        symbolic_grants: Box::new([]),
-        dependencies: Box::new([]),
-        wake: Some(tasks::WakePolicy::DEFAULT),
-        tracked: None,
-        label: 0,
-        flags: tasks::Flags::PLAIN,
-        budget: jig_domain_contract::procedures::Budget::Named,
+    StepCard {
+        asker: question.asker,
+        question: question.number,
+        words: fit(&words, skein_lib::usize_of(env.limits.tasks.spec_bytes), "…".as_bytes()),
     }
 }
 
@@ -678,8 +631,9 @@ pub(super) fn append_ops(step: &mut ProcedureStep, added: Box<[Op]>) {
 pub(super) fn message_room(step: &ProcedureStep, batch: u32) -> u32 {
     let mut used = 0_u32;
     for op in &step.ops {
-        let Op::Message { .. } = op else { continue };
-        used = used.saturating_add(1);
+        if jig_domain_contract::procedures::message_parts(op).is_some() {
+            used = used.saturating_add(1);
+        }
     }
     batch.checked_sub(used).expect("ordinary messages fit the step batch")
 }

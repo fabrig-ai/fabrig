@@ -2,11 +2,7 @@
 use super::{Entry, Piece, TranscriptEntry, Words, printed, run_end, shared};
 use crate::{
     Tui,
-    view::{
-        pane::changes::summary,
-        thinking,
-        waiting::{Form, tag_words},
-    },
+    view::{pane::changes::summary, thinking},
     words::Word as TuiWord,
 };
 use alloc::boxed::Box;
@@ -125,7 +121,7 @@ impl Reading<'_> {
             self.push(
                 key(STARTED, position, *number),
                 Entry::DelegateStarted {
-                    tag: tag_words(delegation::tag(task), None, Form::Line),
+                    tag: shared::tag_words(delegation::tag(task), None, shared::TagForm::Line, self.words.view()),
                     title: delegation::facts(task).title.into(),
                 },
             );
@@ -146,7 +142,7 @@ impl Reading<'_> {
             self.push(
                 key(ENDED, position, facts.task),
                 Entry::DelegateEnded {
-                    tag: tag_words(delegation::tag(task), None, Form::Bare),
+                    tag: shared::tag_words(delegation::tag(task), None, shared::TagForm::Bare, self.words.view()),
                     title: facts.title.into(),
                     state: shared::delegation_line(task, self.words.view()).state,
                 },

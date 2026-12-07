@@ -98,8 +98,8 @@ impl Config {
         self
     }
 
-    /// The joint client story's finite recovery profile. Its actual owner
-    /// deadline remains committed before every attempt (domain/connectors-effects.md, 1.3).
+    /// The joint client story's finite recovery profile. Its owner deadline
+    /// remains committed before every attempt (domain/connectors-effects.md, 1.3).
     #[must_use]
     pub fn client_recovery(mut self) -> Self {
         self.limits.infrastructure.retry_after_seconds = 1;
@@ -178,7 +178,7 @@ pub(crate) fn client_document(peers: &mut Outside, store: &Store, document: &roo
 }
 
 /// Play the night's recurring template without any agent assignment.
-/// Returns the actual harness so the test can inspect outside evidence.
+/// Returns the story's harness so the test can inspect outside evidence.
 #[must_use]
 pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<ports::Ops> {
     let configuration = Config::new(seed, Story::Night);

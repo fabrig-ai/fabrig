@@ -1364,7 +1364,6 @@ fn a_decided_row_written_with_away_reads_as_set() {
         },
         goal: Some(5),
         answered: None,
-        suggestion: None,
     });
     let mut previous = Dev::with_layout(&before);
     let mut stored = previous.row(&row, "decided");
@@ -1407,6 +1406,7 @@ fn rows_written_before_main_counts_default_them_to_zero() {
     };
     let brief = d::Brief {
         points: Box::new([b"Earlier brief".as_slice().into()]),
+        tones: Box::new([d::PointTone::None]),
         purposes: Box::default(),
         at,
         landed: 5,
@@ -1865,6 +1865,7 @@ fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_o
     let prior = current
         .replace(documents, &documents.replace(" source: option u64 = none", ""))
         .replace(" handed_documents: option HandedDocuments = none", "")
+        .replace(" claims: list 8 ChangeClaim = [] reverts: list 16 fixed 32 = []", "")
         .replace("record HandedDocuments { task: u64 commit: fixed 32 }\n", "");
     let old = skein_codec::schema::parse(prior.as_bytes()).unwrap();
     let new = skein_codec::schema::parse(current.as_bytes()).unwrap();
@@ -1892,6 +1893,11 @@ fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_o
             d::Stored::ChangeCold(Box::new(d::ChangeCold {
                 work: None,
                 handed_documents: Some(d::HandedDocuments { task: 10, commit: [4; 32] }),
+                claims: Box::new([d::ChangeClaim {
+                    finding: 5,
+                    test: Some(d::ClaimTest { repository: cold.repository, id: b"suite.repro".as_slice().into() }),
+                }]),
+                reverts: Box::new([[5; 32]]),
                 ..cold
             })),
         ),

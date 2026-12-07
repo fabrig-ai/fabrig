@@ -166,7 +166,7 @@ welcome for the seconds it takes to sign in and read `me`.
   welcome at its step. It never stands again in that run: a link lost
   or an engine restarting later shows the launchpad's or the welcome's
   "Connecting", as before. On a first run it is never drawn.
-- **Its header** is the TUI's, in front (`pages/README.md`, 3).
+- **Its header** is the TUI's, in front (`pages/header.md`).
 - **Its section** (`tui-sections`): "Starting temper" (`tui-head`) and,
   two columns in, four steps, each marked as the welcome's steps are,
   "✓" done (`tui-step-done`), "▸" under way (`tui-step-now`), "·" ahead
@@ -256,7 +256,7 @@ first rows at 150 by 39, dark; and 02, after):
   its link (*The starting screen*, below). Once `me` names a project the
   host goes to its launchpad (`host.md`, 1, *Its pages*), and once it
   names none again, the welcome stands again.
-- **Its header** is the TUI's (`pages/README.md`, 3), in front: "temper
+- **Its header** is the TUI's (`pages/header.md`), in front: "temper
   box · a whole deployment on this machine" under the mark's first line.
   Out of date, the view's line is the welcome's first section, before
   its others, as on the launchpad.

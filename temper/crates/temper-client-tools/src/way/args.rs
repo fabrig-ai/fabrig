@@ -3,7 +3,7 @@ use crate::jig::{
     argv::{self, Usage},
     call::{Call, Value, Values},
     rows,
-    table::{Keyed, Kind, Occurs, Tool, flag, positional, repeated},
+    table::{Keyed, Kind, Occurs, Reach, Tool, flag, positional, repeated},
 };
 use alloc::boxed::Box;
 use skein_lib::{List, Set, bytes};
@@ -70,6 +70,7 @@ pub(crate) const START: Tool = Tool {
         rows::APPROVAL,
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 6,
     notes: b"Give --budget AMOUNT or --as-allowed. With neither --way nor --into, the project chooses its default: the first offered way taking diff with --from, the default way otherwise.
 Use way list to see the project's ways and the inputs each takes.
@@ -82,6 +83,7 @@ pub(crate) const LIST: Tool = Tool {
     result: b"ways",
     forms: &[&[PROJECT]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"--json prints the way catalog as the engine supplies it.\n",
 };
@@ -92,6 +94,7 @@ pub(crate) const UPDATE: Tool = Tool {
     result: b"way_update",
     forms: &[&[positional(b"task", b"TASK", Kind::Number, Occurs::Required, b"The work's root task")]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 1,
     notes: b"Only the work's requester can move it.\n",
 };

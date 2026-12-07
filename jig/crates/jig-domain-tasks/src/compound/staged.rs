@@ -241,7 +241,8 @@ impl Staged {
             row.questions = credits.into_boxed();
         }
         if let Some(source) = plan.asked_by {
-            let credit = crate::inbox::question_credit(domain, source, plan.number, &plan.prepared.word);
+            let credit =
+                crate::inbox::question_credit(domain, source, plan.number, &plan.prepared.word, plan.answering_person);
             let requester = self.record(domain, source).expect("admitted sender").requester;
             let row = self.row_mut(domain, source);
             let addressed = if let Some(passed) = credit.passed { passed.task } else { plan.number };

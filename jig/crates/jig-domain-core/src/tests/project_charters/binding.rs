@@ -250,6 +250,7 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Output> {
                     step: step_number,
                     code: 1,
                     decision: ProcedureStep {
+                        card: None,
                         ops: Box::new([ops::Op::Create { batch: ops::Batch::Tasks(batch) }]),
                         ..ProcedureStep::new(StepEnd::Wait)
                     },

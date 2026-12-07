@@ -347,9 +347,9 @@ What waits for a party, across every project they hold a role in, each
 entry naming the task or proposal it is and its project:
 
 - **questions** from tasks they asked for, conversations included,
-  but a question a delegate asks a conversation, which stays with the
-  conversation, which answers it or asks its person itself in its own
-  words (../tasks/messages.md, 5); and a question passed up to them
+  but a question asked of a conversation that answers its own, which
+  answers it or asks its person by a card (`cards.md`, 2); and a
+  question passed up to them
   from a task that reads none, as a gathering's is
   (../tasks/messages.md, 5);
 - **words** for them: what a person task addressed to them, or to a
@@ -380,23 +380,20 @@ entry naming the task or proposal it is and its project:
   the same commit barrier. Restart restores committed positions or their
   committed absence; new completed marks leave no retained answers.
   A question waits for the person until it is answered, not until its
-  task has read it, and a held one from its release
-  (`held-questions.md`). The asked task keeps each question it heard and its
+  task has read it. The asked task keeps each question it heard and its
   first answer (`../../protocol/store/README.md`, 10.7). The person's inbox, a question's
   live document and an answer's admission read those lines, so a task's run
   reading a question leaves it open for its person. No task answers it
   for them: the asked task's own answer to a question that waits in its
   person's inbox is refused, naming that its person answers it there,
   so a conversation never answers for its person by its run's own
-  answer. The application may answer as it: an answer it makes for the
-  conversation's run, the outcome of a host-tool call of that run it
-  judged, is admitted as the conversation's, settling the question here,
-  the conversation hearing no notice of its own answer; the person's answer
+  answer. The application may answer as it, for a host-tool call of its
+  run it judged (`cards.md`, 2), settling the question here; the person's answer
   reaches the asking task as its requester's answer, and the asked task
   hears a notice naming the question answered, with the answer words cut
   at 256 bytes on a UTF-8 boundary and marked when cut (../tasks/lifecycle-endings.md, 1). A
-  delegate's question to a conversation waits with the conversation, not
-  here (../tasks/messages.md, 5).
+  question asked of a conversation that answers its own waits with the
+  conversation, not here (`cards.md`, 2).
 - **A conversation** is a task its creator flagged so (../tasks/README.md,
   section 3), whatever its charter, tracked or not (../tasks/changes.md
   ): its turns are entries for its requester, while that
@@ -515,10 +512,9 @@ entry naming the task or proposal it is and its project:
 - **What a chat does:** answers; delegates; hands work to a procedure; or
   proposes a goal, which its requester accepts in the conversation, as a
   proposal in their inbox, and which is theirs once accepted, not the
-  chat's (../tasks/proposals.md). It answers its
-  delegates' questions, which stay with it, and asks its person a
-  question of its own by a person task addressed to them, in their
-  inbox (../tasks/messages.md, 5).
+  chat's (../tasks/proposals.md). Under a listed charter it answers
+  the questions asked of it, and asks its person about one by a card,
+  a person task addressed to them (`cards.md`).
 - **What it waits on** is the engine's, computed with the tree and the
   inbox (../tasks/README.md, section 3); **its status** (its phase, its run and
   what it waits on, read together) is a fact jig's helpers derive from
@@ -533,7 +529,9 @@ entry naming the task or proposal it is and its project:
   they say, then the chat cancelled with the template's grace, which
   asks it to finish, as an amendment it is woken by, and cancels it if
   it has not ended when the grace ends (../tasks/changes.md). Any client
-  may compose the same request itself; the engine knows no close.
+  may compose the same request itself; the engine knows no close. Its
+  cancel ends a listed chat's cards and makes its questions its
+  person's (`cards.md`, 5).
 - **Closed by the deployment,** where no client is there: a connector
   granted it makes the deployment's `Close` (`acts.md`, 3), the same close
   with each delegate its person funds moved to them, since that is work

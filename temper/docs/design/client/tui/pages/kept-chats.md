@@ -3,7 +3,7 @@
 The TUI keeps the conversation of the chats that are not open, and reads
 the newest open chats ahead from the launchpad. A chat opened from the
 launchpad then draws its conversation in the first frame, whenever the
-TUI holds enough of it. On a slow link, each page of a chat read from
+TUI holds some of it. On a slow link, each page of a chat read from
 nothing is a round trip before anything is drawn (`chat.md`, 1, *It
 opens at its end*), and it was read again each time the chat was
 opened. Written from `../../../draft/kept-chats.md`, the user's request
@@ -65,10 +65,11 @@ of 2026-12-06.
   (`launchpad.md`, 4), each with no kept window comes first. After them
   comes each whose row's state has changed since its window was read,
   for example a run that ended or a wait that began. A chat that has
-  just stopped working is the one the person opens next. Nothing else
-  says that a kept window is behind: a task's `last_activity` does not
-  move on a committed turn (`../../../draft/kept-chats.md`, 2). The user
-  chose this on 2026-12-06. The options turned down were refreshing
+  just stopped working is the one the person opens next. The row's
+  time, its task's `last_activity`, moves on each committed turn too
+  (jig sets it as it admits a turn), so keying on it would read a
+  working chat again at each turn, where its state moves once, as the
+  run ends. The user chose this on 2026-12-06. The options turned down were refreshing
   nothing after the start, which leaves those chats to catch up on
   opening, and watching each of the five chats' documents, which takes 5
   of the 48 watches.
@@ -115,13 +116,24 @@ of 2026-12-06.
   `client/domain/client/conversations.md`, 1, *A window kept and
   resumed*). The page watches the task's document and its run, as it
   does when opened from nothing.
-- **Drawn at once:** where the window fills the body or holds the chat's
-  start, the conversation is drawn in the first frame, following its
-  end, before the TUI knows whether turns were committed since. Where it
-  does neither, the opening reads earlier pages from the window's
-  oldest line and draws as `chat.md`, 1, *It opens at its end* has it.
-  The user's choice of 2026-12-06, "yes, maybe with a loading
-  indicator", over waiting a round trip for the task's document.
+- **Drawn at once:** the conversation is drawn in the first frame,
+  following its end, before the TUI knows whether turns were committed
+  since, whether or not the window fills the body. The user's choice of
+  2026-12-06, "yes, maybe with a loading indicator", over waiting a
+  round trip for the task's document.
+  - *A short window* (the user's finding of 2026-12-06, after a chat
+    whose calls fold away, opened from its first three pages kept, read
+    ten more over 12 s before anything was drawn): where the window
+    lacks the chat's start and draws fewer rows than the body holds, its
+    lines sit at the body's bottom with "Loading earlier turns…" above
+    them, and the lead reads earlier pages from the window's oldest
+    line, each landing above, as `chat.md`, 1, *At the body's bottom*
+    has it. So a chat read ahead shows its end at once, however few
+    rows its window draws; where it holds the chat's start, it is laid
+    from the body's top, its request heading it once the document
+    comes (below).
+  - *Its pages, as before:* the read ahead keeps four pages or 32 KiB
+    (section 2); reading lighter pages is separate work.
 - **What waits for the document:** the window keeps the conversation's
   lines alone. What the task's document says comes with its first
   delivery, as for a chat opened from nothing: the request at the

@@ -76,7 +76,7 @@ fn propose(action: tasks::ProposalAction, as_holder: bool) -> Op {
 }
 
 fn step(ops: Box<[Op]>) -> core::ProcedureStep {
-    core::ProcedureStep { ops, ..core::ProcedureStep::new(core::StepEnd::Wait) }
+    core::ProcedureStep { card: None, ops, ..core::ProcedureStep::new(core::StepEnd::Wait) }
 }
 
 #[test]
@@ -191,6 +191,7 @@ fn an_unoffered_operation_refuses_the_step_before_its_checks() {
                 task,
                 offset,
                 core::ProcedureStep {
+                    card: None,
                     words: Some(vec![b'x'; world_spec_bound + 1].into_boxed_slice()),
                     ..step(Box::new([create.clone(), message(parent, b"do not deliver"), op.clone()]))
                 },

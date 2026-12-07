@@ -5,7 +5,7 @@ use skein_lib::bytes::is_utf8;
 
 pub(crate) fn valid(op: &Op) -> bool {
     match op {
-        Op::Talk { words, .. } | Op::Message { words, .. } => is_utf8(words),
+        Op::Talk { words, .. } | Op::Message { words, .. } | Op::AskAbove { words, .. } => is_utf8(words),
         Op::Propose { proposed: Proposed::Batch(Batch::People(batch)), reason, .. } => {
             is_utf8(reason) && batch_words(batch)
         }

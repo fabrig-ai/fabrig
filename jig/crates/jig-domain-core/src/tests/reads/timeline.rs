@@ -132,14 +132,14 @@ fn word(number: u64, from: tasks::Party, kind: tasks::MessageKind, words: &[u8],
     }
 }
 
-fn ask(core: &mut Core, limits: &Limits, message: u64, held_until: Option<Wall>, at: u64) -> Box<[TimelineRow]> {
+fn ask(core: &mut Core, limits: &Limits, message: u64, at: u64) -> Box<[TimelineRow]> {
     let mut word = word(message, tasks::Party::Task(ASKER), tasks::MessageKind::Question, b"Keep both?", at);
     word.passed = Some(tasks::Passed { task: PARENT, requester: true });
     history_step(
         core,
         limits,
         at,
-        tasks::Event::PersonQuestion { reply_to: REPLY, project: PROJECT, task: ROOT, person: FIRST, held_until, word },
+        tasks::Event::PersonQuestion { reply_to: REPLY, project: PROJECT, task: ROOT, person: FIRST, word },
     )
 }
 
@@ -179,9 +179,21 @@ fn assert_copies(rows: &[TimelineRow], source: &TimelineRow, expected: &[u64]) {
 }
 
 #[test]
-fn a_held_closer_question_records_the_first_visible_offer_and_the_real_answerer() {
+fn a_task_held_closer_question_records_the_first_visible_offer_and_the_real_answerer() {
     let (mut core, limits) = tree();
-    assert_eq!(ask(&mut core, &limits, QUESTION, Some(Wall::from_nanos(10)), 4).as_ref(), &[]);
+    let mut question = word(QUESTION, tasks::Party::Task(ASKER), tasks::MessageKind::Question, b"Keep both?", 4);
+    question.passed = Some(tasks::Passed { task: PARENT, requester: false });
+    let asked = history_step(
+        &mut core,
+        &limits,
+        4,
+        tasks::Event::Message {
+            reply_to: REPLY,
+            project: PROJECT,
+            operation: tasks::Message { task: ROOT, word: question },
+        },
+    );
+    assert!(asked.is_empty(), "the question waits at a task first");
     assert!(core.tasks.question_ticket(ROOT, QUESTION).is_some(), "question admitted");
     assert_eq!(inbox(&core, FIRST, QUESTION), None);
     let offer = |holder| tasks::Event::PassQuestion {
@@ -190,7 +202,7 @@ fn a_held_closer_question_records_the_first_visible_offer_and_the_real_answerer(
         offer: tasks::QuestionOffer { holder, since: Wall::from_nanos(6), relay: None, holding: None, context: None },
     };
     let asked = history_step(&mut core, &limits, 6, offer(tasks::EscalationHolder::Person(FIRST)));
-    assert_eq!(inbox(&core, FIRST, QUESTION).unwrap().task, ASKER, "the held question uses its offered link");
+    assert_eq!(inbox(&core, FIRST, QUESTION).unwrap().task, ASKER, "the question uses its offered link");
     let asked_rows = asked;
     let asked = one_need(&asked_rows);
     assert_copies(&asked_rows, asked, &[PARENT, ROOT, ASKER]);
@@ -233,7 +245,7 @@ fn a_held_closer_question_records_the_first_visible_offer_and_the_real_answerer(
     assert_eq!(inbox(&core, FIRST, QUESTION), None);
     assert_eq!(history_step(&mut core, &limits, 9, answer(23)).as_ref(), &[]);
 
-    let asked = ask(&mut core, &limits, 24, None, 10);
+    let asked = ask(&mut core, &limits, 24, 10);
     assert_eq!(inbox(&core, FIRST, 24).unwrap().task, ROOT);
     let TimelineKind::NeedAsked { need, .. } = one_need(&asked).event.kind else { panic!("direct ask: {asked:?}") };
     assert_eq!(need, NeedIdentity { task: ROOT, object: NeedObject::Question { message: 24 } });
@@ -312,7 +324,7 @@ fn cold_reads(events: &[TimelineEvent], expected: &[(u64, &[u64])]) {
 #[test]
 fn a_new_requester_can_see_their_resolution_but_does_not_inherit_the_ask() {
     let (mut core, limits) = tree();
-    let asked = ask(&mut core, &limits, QUESTION, None, 4);
+    let asked = ask(&mut core, &limits, QUESTION, 4);
     let asked = one_need(&asked);
     history_step(
         &mut core,

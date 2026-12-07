@@ -61,6 +61,38 @@ fn tag_outputs(
     out
 }
 
+/// Only the application card route owns this synchronous child result.
+pub(super) fn make_card(
+    core: &mut Core,
+    env: &Env<Limits>,
+    act: tasks::MakingCard,
+) -> (Queue<Output>, Result<u64, tasks::CardRefusal>) {
+    let subscription = if act.bound.is_some() { act.subscription } else { None };
+    let mut child = Queue::uncapped();
+    super::step::step_tasks(core, env, tasks::Event::MakeCard(act), &mut child);
+    let mut pending = Queue::uncapped();
+    let mut result = None;
+    for _ in 0..child.len() {
+        let next = child.pop().expect("task output count");
+        if let tasks::Request::Card(answer) = next {
+            result = Some(answer);
+        } else {
+            pending.push(next);
+        }
+    }
+    let result = result.expect("card admission answers synchronously");
+    if let Ok(task) = result {
+        assert!(crate::fresh(&mut core.counters, crate::Family::Task) == Some(task), "card number preflighted");
+        if let Some(subscription) = subscription {
+            assert!(
+                crate::fresh(&mut core.counters, crate::Family::Message) == Some(subscription),
+                "card watch number preflighted"
+            );
+        }
+    }
+    (tag_outputs(core, env, pending, &mut None), result)
+}
+
 /// Only this decision holds the transcript; the tasks child sees its accounting, not its body.
 pub(crate) fn admit_turn(
     core: &mut Core,
@@ -467,39 +499,28 @@ fn question_event(core: &Core, env: &Env<Limits>, event: tasks::Event) -> Result
     if let Err(why) = crate::admission::messages::route(core, env.limits.tasks.depth, project, &mut operation) {
         return Err(tasks::Request::Refused { reply_to, problem: tasks::Problem::new(Some(operation.task), why) });
     }
-    if let Some((person, held_until)) = conversation_question(core, &operation, env.wall) {
+    if let Some(person) = conversation_question(core, &operation) {
         return Ok(tasks::Event::PersonQuestion {
             reply_to,
             project,
             task: operation.task,
             person,
             word: operation.word,
-            held_until,
         });
     }
     Ok(tasks::Event::Message { reply_to, project, operation })
 }
 
-/// Find the answering person and any proposed hold after the question is routed.
-pub(crate) fn conversation_question(
-    core: &Core,
-    message: &tasks::Message,
-    wall: skein_lib::Wall,
-) -> Option<(u64, Option<skein_lib::Wall>)> {
+/// The conversation's person answers unless its charter answers for itself.
+pub(crate) fn conversation_question(core: &Core, message: &tasks::Message) -> Option<u64> {
     if !core.config.person_answers() || message.word.kind != tasks::MessageKind::Question {
         return None;
     }
     let row = core.tasks.task(message.task)?;
-    let person = core.conversation_requester(row)?;
-    let bound = match row.executor() {
-        tasks::Executor::Agent { charter, .. } => core.config.question_hold(charter),
-        tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => None,
-    };
-    let held_until = match bound {
-        Some(bound) => Some(skein_lib::Wall::from_nanos(wall.as_nanos().saturating_add(bound.as_nanos()))),
-        None => None,
-    };
-    Some((person, held_until))
+    if core.answers_own(row) {
+        return None;
+    }
+    core.conversation_requester(row)
 }
 
 pub(crate) fn result_words(result: tasks::TaskResult) -> Box<[u8]> {
@@ -590,6 +611,7 @@ fn tag_tasks(
             jig_domain_contract::Connector(connector),
             jig_domain_contract::Ask::Procedures(ask),
         ))),
+        tasks::Request::Card(_) => unreachable!("the card route takes its own result"),
         tasks::Request::ProcedureQuestions { .. } => unreachable!("the procedure step route takes its credits"),
         tasks::Request::ProcedureRefused { task, step, problem } => {
             refused::procedure_refused(core, task, step, problem, out);

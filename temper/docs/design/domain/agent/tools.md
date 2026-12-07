@@ -233,8 +233,8 @@
   item with words of its kind the choice falls under, in the work's
   classes, or the project's for work of no way (`../ways/README.md`, 8);
   `answers`, optional, a chat's alone, the number of a question its
-  work asked it, judged for its person and answered or suggested as
-  `../copies/following.md`, 4 and 5 say;
+  work asked it, judged for its person and answered, or asked of its
+  person by the chat's card, as `../copies/following.md`, 4 and 5 say;
   `question` at most 400 bytes, each option 120, `why` 400, a call past
   those refused at decoding, saying so. Within them, the charters' words
   have the question one sentence and each option one line, for the

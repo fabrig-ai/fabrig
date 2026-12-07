@@ -8,7 +8,7 @@ use jig::{
     call::number,
     render::{self, Text},
     runner::{Called, Out},
-    table::{Keyed, Kind, Occurs::Required, Tool, flag, positional},
+    table::{Keyed, Kind, Occurs::Required, Reach, Tool, flag, positional},
 };
 use jig_client::{
     Answered, Ask, Client, Event, Handle, Key, Latest, Outcome, Readable, Readout, State, Told, Why, contract as c,
@@ -22,10 +22,11 @@ const PROJECT: jig::table::Argument =
 pub const LIST: Tool = Tool {
     name: b"decided list",
     line: b"Read what was decided for you and what asked you",
-    prints: b"Decided rows, then asked rows, with any chat answers or suggestions; says when more rows exist",
+    prints: b"Decided rows, then asked rows, with any chat answers; says when more rows exist",
     result: b"decisions",
     forms: &[&[PROJECT]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Reads only your rows. Use a decided row's number with decided overturn.\n",
 };
@@ -40,8 +41,9 @@ pub const OVERTURN: Tool = Tool {
         positional(b"number", b"NUMBER", Kind::NumberRange { min: 1, max: 4_294_967_295 }, Required, b"The decided row's number"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Shell { lock: true },
     area: 1,
-    notes: b"A chat's answer is overturned to the work that asked, even if the chat ended. If the message is refused, the row stays overturned.\n",
+    notes: b"A chat's answer is overturned to the chat while it lives, otherwise to the work that asked. If the message is refused, the row stays overturned.\n",
 };
 
 #[derive(Debug)]
@@ -244,7 +246,7 @@ fn prepare(
         return;
     }
     let target = decided::overturn_target(row);
-    let Ok(words) = c::Text::new(decided::overturn_words(&row.question, &row.took, row.goal), message_bytes) else {
+    let Ok(words) = c::Text::new(decided::overturn_words(row), message_bytes) else {
         fail(called, b"overturn message does not fit", 2, out);
         return;
     };

@@ -84,8 +84,8 @@ pub use crate::{
         brief_text::{BriefPart, BriefTextLimits, note_index_text, read_brief_part},
         conversation::{DeliveryOutcome, Settled, SettledAnswer, SettledCall},
         delegation::{
-            Delegate, Delegating, Dependency, ProcedureStep, StepEnd, StepNotice, resolved_delegate_authority,
-            symbolic_grants,
+            Delegate, Delegating, Dependency, ProcedureStep, StepCard, StepEnd, StepNotice,
+            resolved_delegate_authority, symbolic_grants,
         },
         host_rule::HostRule,
         live::LiveAsk,
@@ -126,10 +126,11 @@ use vocabulary::{CoreEvent, Output};
 
 pub use jig_domain_core_vocabulary::{
     AtBound, Bound, Config, ConfiguredPolicy, EndpointFacts, Figures, GATHERING, Guide, MadePart, Nearest, PartAsk,
-    PartFailure, PartInputs, PartsAsk, QuestionHold, RECURRING, ReportRefusal, Reported, ReportedBound, RowPart,
-    RunSources, SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject, Waits,
-    accounts, authority, brief, fleet, notes, people, tasks, views,
+    PartFailure, PartInputs, PartsAsk, RECURRING, ReportRefusal, Reported, ReportedBound, RowPart, RunSources,
+    SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject, Waits, accounts,
+    authority, brief, fleet, notes, people, tasks, views,
 };
+pub use jig_domain_core_vocabulary::{CardLink, CardRefusal};
 
 /// The engine's children, routing and durable live state (domain/engine/README.md,
 /// section 3). Configuration limits stay immutable (programming-model.md,
@@ -335,6 +336,7 @@ impl Core {
                 )
                 .with_project_charter_capacity(limits.authority.projects);
                 tasks.set_kept_starts(config.kept_starts);
+                tasks.set_answering_charters(Box::from(configured.answering_charters()));
                 tasks.set_procedure_takes(admission::messages::with_builtin_procedures(config.procedure_takes));
                 tasks
             },

@@ -93,6 +93,7 @@ fn pull(repository: Repository, number: u64) -> forge::Name {
 
 fn tier(repository: Repository) -> forge::Stored {
     forge::Stored::Tier(forge::TierRow {
+        whole_run: None,
         many: None,
         repository,
         tier: b"focused".as_slice().into(),
@@ -150,6 +151,8 @@ fn ended_change(repository: Repository) -> forge::Stored {
         branch: b"temper/old".as_slice().into(),
         base: b"main".as_slice().into(),
         title: b"Kept change".as_slice().into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         asks: Box::new([]),
         handed: 0,
@@ -439,6 +442,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::Looked { .. }
         | forge::Key::Dial { .. }
         | forge::Key::Decided { .. }
+        | forge::Key::ChatCard { .. }
         | forge::Key::Closer(_)
         | forge::Key::Device { .. }
         | forge::Key::Follow { .. }
@@ -598,6 +602,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::Looked(_)
         | forge::Stored::Dial(_)
         | forge::Stored::Decided(_)
+        | forge::Stored::ChatCard(_)
         | forge::Stored::Device(_)
         | forge::Stored::Red(_)
         | forge::Stored::RedPass(_)

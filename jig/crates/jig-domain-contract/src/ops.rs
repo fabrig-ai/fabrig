@@ -1591,6 +1591,13 @@ pub enum ProposalKind {
     Release,
 }
 
+/// What the holder asked above (jig/docs/design/domain/tasks/deferrals.md, 6.2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum AskedAbove {
+    Question(u64),
+    Task(u64),
+}
+
 /// A holder's progress on a holding (jig/docs/design/domain/tasks/holdings.md, 4–6).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HoldingState {
@@ -1599,10 +1606,20 @@ pub struct HoldingState {
     pub reminded: bool,
     pub deferral: Option<Deferral>,
     pub mark: Option<Wall>,
+    pub escalated: Option<AskedAbove>,
+    pub recount: Option<Wall>,
 }
 
 impl HoldingState {
-    pub const EMPTY: Self = Self { heard: None, reminder: None, reminded: false, deferral: None, mark: None };
+    pub const EMPTY: Self = Self {
+        heard: None,
+        reminder: None,
+        reminded: false,
+        deferral: None,
+        mark: None,
+        escalated: None,
+        recount: None,
+    };
 }
 
 /// The attempt and instant crediting a holding as heard (jig/docs/design/domain/tasks/holdings.md, 4).

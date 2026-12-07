@@ -25,6 +25,7 @@ mod dashboard;
 mod delete_project;
 mod dial;
 mod dismissed;
+mod finding_acceptance;
 mod follows;
 mod forges;
 mod goal_start;

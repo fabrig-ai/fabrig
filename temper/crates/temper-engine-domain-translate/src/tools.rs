@@ -311,6 +311,8 @@ pub enum FindingCall {
         area: Option<Box<[u8]>>,
         title: Box<[u8]>,
         body: Box<[u8]>,
+        proof: Option<forge::FindingProof>,
+        proof_why: Option<Box<[u8]>>,
     },
     Hand {
         number: u32,

@@ -55,6 +55,7 @@ mod prepared_head;
 pub(crate) mod read_line;
 pub(crate) mod read_session;
 mod rebase;
+use crate::findings::claims as finding_claims;
 #[path = "reds.rs"]
 pub(crate) mod reds;
 pub(crate) mod release;
@@ -324,6 +325,7 @@ pub struct Domain {
     pub(crate) devices: Option<Box<crate::devices::State>>,
     pub(crate) dials: Map<(u64, u32), crate::Dial>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
+    pub(crate) cards: crate::cards::Cards,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
     pub(crate) holding_due: Set<(skein_lib::Wall, crate::HoldingOwner)>,
     pub(crate) escalations: Map<u64, crate::Escalation>,
@@ -1227,6 +1229,7 @@ impl Domain {
             },
             dials: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
+            cards: crate::cards::Cards::new(),
             findings: None,
             holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(18))),
             escalations: Map::uncapped(),
@@ -2620,8 +2623,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::Overturn { request, token, party, project, number } => {
             crate::away::overturn(d, request, token, party, project, number, out);
         }
-        Event::Decided { to, key, party, project, task, always, work_classes, answered, call } => {
-            crate::away::decided(d, env, to, key, party, project, task, always, work_classes, answered, call, out);
+        Event::Decided { to, key, party, project, task, always, work_classes, answering, call } => {
+            crate::away::decided(d, env, to, key, party, project, task, always, work_classes, answering, call, out);
         }
         Event::Looked { request, token, party, project, act } => {
             crate::status::looked(d, env, request, token, party, project, act, out);
@@ -3312,6 +3315,11 @@ pub(crate) fn child(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client
 
 // An outage retry retains its exact read and its backoff in the outage table.
 fn client_step(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client::Event, out: &mut Queue<Request>) {
+    submit_client(d, env, event, out);
+    drain(d, env, out);
+}
+
+fn submit_client(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client::Event, out: &mut Queue<Request>) {
     use skein_forge_client::{Event as ClientEvent, Request as ClientRequest};
     if let ClientEvent::Read { owner, .. } = &event {
         let waiter = d.read_line.take_ask(*owner);
@@ -3338,7 +3346,6 @@ fn client_step(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client::Eve
     } else {
         skein_forge_client::step(&mut d.client, &child_env(env), event, &mut d.client_out);
     }
-    drain(d, env, out);
 }
 
 #[cfg(test)]
@@ -3362,7 +3369,12 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     full::update(d, env, out);
     loop {
         writes::kept::sync_heads(d, env, out);
-        let Some(request) = d.client_out.pop() else { break };
+        let Some(request) = d.client_out.pop() else {
+            let Some(event) = crate::landing::claim_proofs::next(d, env, out) else { break };
+            outage::track(d, env, &event, out);
+            submit_client(d, env, event, out);
+            continue;
+        };
         match request {
             skein_forge_client::Request::Settled { left } => {
                 let mut unfinished = List::with_capacity(env.limits.entries);
@@ -3576,6 +3588,8 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     crate::tiers::answered(d, env, owner, result, out);
                 } else if d.tree_walks.reading(owner) {
                     tree_reads::answered(d, env, owner, result, out);
+                } else if d.landing.claim_proofs.reading(owner) {
+                    crate::landing::claim_proofs::answered(d, owner, &result);
                 } else if d.landing.pending.contains_key(&owner) {
                     crate::landing::answered(d, env, owner, result, out);
                 } else if d.capabilities.contains_key(&owner) {
@@ -3702,6 +3716,20 @@ fn outcome_facts(
                 && landed_commit(&row.change.state).is_none()
             {
                 reds::landed(d, &env.limits, &row, out);
+                // The turn records its member prefixes together, in landing order.
+                if !turn {
+                    let mut destination = row.base.clone();
+                    let mut head = claim_head(&row.change);
+                    if let Some(kept) = d.entries.get(&entry) {
+                        if let skein_forge_client::Condition::Merge { base } = &kept.entry.effect.condition {
+                            destination.clone_from(base);
+                        }
+                        if let skein_forge::api::Write::Merge { head: merged, .. } = kept.entry.effect.write {
+                            head = Some(merged);
+                        }
+                    }
+                    finding_claims::landed(d, env, &row, &destination, head, commit, out);
+                }
             }
             let signed = match d.changes.get(&task) {
                 Some(row) => row.signed.clone(),
@@ -5922,6 +5950,29 @@ pub(crate) fn landed_commit(state: &change::State) -> Option<skein_forge::api::C
     }
 }
 
+fn claim_head(change: &change::Change) -> Option<skein_forge::api::Commit> {
+    change.state.pinned_head().or(change.last_head)
+}
+
+fn claim_readback(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    row: &ChangeRow,
+    destination: &[u8],
+    head: Option<skein_forge::api::Commit>,
+    commit: skein_forge::api::Commit,
+    out: &mut Queue<Request>,
+) {
+    // A turn's first member record or a direct merge receipt can precede the change's step.
+    let already = match d.landing_of(row.task) {
+        Some(_) => crate::landing::recorded_member(d, row.task, commit),
+        None => d.landed.get(&commit) == Some(&row.task),
+    };
+    if !already {
+        finding_claims::landed(d, env, row, destination, head, commit, out);
+    }
+}
+
 fn offer_verified(
     d: &mut Domain,
     task: u64,
@@ -6000,8 +6051,11 @@ fn judge_verified(
         crate::landing::members::take(&mut row, took, out);
     }
     crate::landing::change_advanced(d, &row, &prior, out);
-    if landed_commit(&prior.state).is_none() && landed_commit(&row.change.state).is_some() {
+    if landed_commit(&prior.state).is_none()
+        && let Some(commit) = landed_commit(&row.change.state)
+    {
         reds::landed(d, &env.limits, &row, out);
+        claim_readback(d, env, &row, &row.base, claim_head(&prior), commit, out);
     }
     crate::change_history::advanced(d, env.wall, &mut row, &prior, None, out);
     d.changes.insert(task, row.clone()).expect("replaces change");
@@ -8046,9 +8100,6 @@ fn decide_step(
                 crate::landing::change_advanced(d, &row, &prior, out);
                 let withdrawn = take_landed_merge(d, &mut row);
                 d.changes.insert(row.task, row.clone()).expect("replaces change");
-                if let Some(entry) = withdrawn {
-                    withdraw(d, env, entry, out);
-                }
                 if landed_commit(&prior.state).is_none()
                     && let Some(commit) = landed_commit(&row.change.state)
                 {
@@ -8057,10 +8108,11 @@ fn decide_step(
                     match facts.ask {
                         Some(change::Handed { ask: change::Ask::Landed { .. }, .. }) => {}
                         Some(_) | None => {
-                            let destination = match &pending.pull {
-                                Some(pull) if pull.merged == Some(commit) => pull.base.as_ref(),
-                                Some(_) | None => row.base.as_ref(),
+                            let (destination, accepted) = match &pending.pull {
+                                Some(pull) if pull.merged == Some(commit) => (pull.base.as_ref(), Some(pull.commit)),
+                                Some(_) | None => (row.base.as_ref(), claim_head(&prior)),
                             };
+                            claim_readback(d, env, &row, destination, accepted, commit, out);
                             crate::landing_log::observe_goal_branch(d, row.task, destination, env.wall, out);
                             row.goal_branch_landing =
                                 d.changes.get(&row.task).expect("landed change").goal_branch_landing;
@@ -8068,6 +8120,9 @@ fn decide_step(
                         }
                     }
                     crate::landing_log::landed(d, env.wall, commit, row.task, Box::new([]), out);
+                }
+                if let Some(entry) = withdrawn {
+                    withdraw(d, env, entry, out);
                 }
                 if !prior.owns_turn && in_queue(&prior.state) && !in_queue(&row.change.state) {
                     wake_queue(d, &row);
@@ -10311,8 +10366,11 @@ fn end_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Requ
     row.drift = None;
     let mut saved = row.clone();
     copy_branch::finish_change(d, copy_holder, task, landed_commit(&saved.change.state), out);
-    if landed_commit(&prior.state).is_none() && landed_commit(&saved.change.state).is_some() {
+    if landed_commit(&prior.state).is_none()
+        && let Some(commit) = landed_commit(&saved.change.state)
+    {
         reds::landed(d, &env.limits, &saved, out);
+        claim_readback(d, env, &saved, &saved.base, claim_head(&prior), commit, out);
     } else {
         reds::erase_passes(d, task, out);
     }
@@ -12377,6 +12435,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
             d.escalations.insert(row.task, row).expect("restored escalations");
         }
         Stored::Finding(row) => d.keep_finding_row(&env.limits, row),
+        Stored::ChatCard(row) => d.keep_chat_card(row),
         Stored::Decided(row) => {
             d.decisions.insert((row.project, row.number), row).expect("restored decision room checked");
         }
@@ -13179,7 +13238,7 @@ fn save_queue_panel(
         && let Some(repository) = d.repositories.get(&row.repository)
     {
         let project = repository.project;
-        if crate::status::refresh_queue(d, project, &env.limits) {
+        if crate::status::refresh_queue(d, project, &env.limits, out) {
             tasks.truncate(crate::MARKED.checked_sub(1).expect("one status subject fits"));
             tasks.push(crate::status_subject(project)).expect("status replaces the farthest follower");
         }

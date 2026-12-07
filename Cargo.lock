@@ -1446,6 +1446,7 @@ dependencies = [
 name = "jig-core-world"
 version = "0.0.0"
 dependencies = [
+ "jig-client",
  "jig-client-domain",
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
@@ -2455,6 +2456,7 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
+ "jig-protocol-store-kit",
  "jig-test-store",
  "skein-codec",
  "skein-codec-memory",
@@ -6294,6 +6296,7 @@ dependencies = [
  "temper-box-kit",
  "temper-client-domain",
  "temper-client-journeys-tool",
+ "temper-client-shell-web",
  "temper-client-tools",
  "temper-client-walk-lines",
  "temper-config-shell",
@@ -6551,6 +6554,7 @@ dependencies = [
  "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-client-tools",
+ "temper-fixtures",
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
  "temper-settings-form",
@@ -6923,6 +6927,7 @@ dependencies = [
  "skein-ui-screen",
  "skein-ui-screen-terminal",
  "skein-ui-web",
+ "smith-agent-service",
  "temper-client-domain",
  "temper-client-shell-tui",
  "temper-client-shell-web",
@@ -7479,6 +7484,7 @@ dependencies = [
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-core-vocabulary",
+ "jig-domain-link",
  "jig-tasks-kit",
  "skein-forge",
  "skein-lib",
@@ -7495,6 +7501,7 @@ dependencies = [
  "temper-protocol-reaches",
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
+ "temper-protocol-worker-wire",
 ]
 
 [[package]]
@@ -7697,7 +7704,9 @@ dependencies = [
  "temper-reference-settings",
  "temper-service-core",
  "temper-worker-checkout-world",
+ "temper-worker-domain",
  "temper-worker-domain-checkout",
+ "temper-worker-service",
  "temper-workload",
 ]
 

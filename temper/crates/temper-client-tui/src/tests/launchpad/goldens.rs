@@ -142,7 +142,7 @@ fn laid(root: &Domain, tui: &mut Tui, scheme: Scheme, size: Size, empty: bool) -
     let theme = crate::theme(scheme, Some(crate::theme::palette(scheme)[0].1));
     let mut frame = Frame::new(size);
     for measured in [false, true] {
-        let mut part = launchpad::read(root, tui, &words, NOW);
+        let mut part = launchpad::read(root, tui, &words, NOW, &mut launchpad::FirstShown::new());
         let mut foot = foot::read(root, tui, &words, NOW);
         if !empty {
             review_needs(&mut part);
@@ -561,9 +561,9 @@ fn a_note_that_wraps_takes_two_rows_from_the_window() {
     let theme = crate::theme(Scheme::Dark, None);
     let mut view = f::view();
     let mut frame = Frame::new(FULL);
-    assert_eq!(launchpad::read(&root, &tui, &words, NOW).rows().len(), 12);
+    assert_eq!(launchpad::read(&root, &tui, &words, NOW, &mut launchpad::FirstShown::new()).rows().len(), 12);
     for measured in [false, true] {
-        let mut part = launchpad::read(&root, &tui, &words, NOW);
+        let mut part = launchpad::read(&root, &tui, &words, NOW, &mut launchpad::FirstShown::new());
         part.notes.lines = Box::new([
             b"A note follows the chat list and is long enough to wrap to another row in the body at eighty columns."
                 .as_slice()

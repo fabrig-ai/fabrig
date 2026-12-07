@@ -86,9 +86,12 @@ pub struct Domain {
     pub(crate) names: Map<u64, Id<Task>>,
     pub(crate) question_changes: List<u64>,
     pub(crate) question_owners: Map<u64, u64>,
+    pub(crate) cards: Map<(u64, u64, u64), ()>, // (asker, question, card task)
     pub(crate) passed_questions: Map<(u64, u64), u64>, // (holder, question) -> asker
     pub(crate) stuck: crate::stuck::Index,
     pub(crate) question_ends: Map<u64, List<u64>>,
+    pub(crate) closing_conversations: skein_lib::Set<u64>,
+    pub(crate) answering_charters: Box<[u32]>,
     pub(crate) live_agents: u32,
     pub(crate) newest: u32,
     pub(crate) kept: crate::Kept,
@@ -99,7 +102,6 @@ pub struct Domain {
     pub(crate) stubs: Map<u64, crate::Stub>,
     pub(crate) alarms: Deadlines<u64>,
     pub(crate) grace_alarms: Deadlines<u64>,
-    pub(crate) question_hold_alarms: Deadlines<(u64, u64)>,
     pub(crate) holding_alarms: Deadlines<u64>,
     pub(crate) holding_changes: skein_lib::Set<u64>,
     pub(crate) timers: Deadlines<u64>,
@@ -182,7 +184,6 @@ impl Domain {
         for at in [
             self.alarms.next(),
             self.grace_alarms.next(),
-            self.question_hold_alarms.next(),
             self.holding_alarms.next(),
             self.timers.next(),
             self.cadences.next(),
@@ -325,9 +326,12 @@ impl Domain {
             names: Map::with_capacity(limits.tasks),
             question_changes: List::uncapped(),
             question_owners: Map::uncapped(),
+            cards: Map::with_capacity(limits.tasks),
             passed_questions: Map::uncapped(),
             stuck: crate::stuck::Index::new(limits),
             question_ends: Map::uncapped(),
+            closing_conversations: skein_lib::Set::with_capacity(limits.tasks),
+            answering_charters: Box::new([]),
             live_agents: 0,
             newest,
             kept,
@@ -338,9 +342,6 @@ impl Domain {
             stubs: Map::with_capacity(crate::limits::stub_capacity(limits).expect("valid stub bound")),
             alarms: Deadlines::with_capacity(limits.tasks),
             grace_alarms: Deadlines::with_capacity(limits.tasks),
-            question_hold_alarms: Deadlines::with_capacity(
-                crate::limits::question_hold_capacity(limits).expect("question room"),
-            ),
             holding_alarms: Deadlines::with_capacity(limits.tasks),
             holding_changes: skein_lib::Set::with_capacity(limits.tasks),
             timers: Deadlines::with_capacity(timer_capacity),
@@ -384,6 +385,11 @@ impl Domain {
     /// Configure procedures that start kept (jig/docs/design/domain/connectors-procedures.md, 1.1).
     pub fn set_procedure_takes(&mut self, takes: Box<[crate::ProcedureTakes]>) {
         self.procedure_takes = takes;
+    }
+
+    /// Configure the conversation charters that hold their own questions.
+    pub fn set_answering_charters(&mut self, charters: Box<[u32]>) {
+        self.answering_charters = charters;
     }
 
     /// An undeclared procedure reads both kinds.
@@ -869,7 +875,19 @@ pub fn step_with_charters(
     quiet_news_due: bool,
     out: &mut Queue<Request>,
 ) {
-    step_with_facts(domain, env, event, bindings, quiet_news_due, HoldingAdmission::NONE, out);
+    step_with_facts(domain, env, event, bindings, quiet_news_due, (HoldingAdmission::NONE, None), out);
+}
+
+/// Apply a procedure decision with its candidate card number and resolved batch charters.
+pub fn step_with_procedure_card(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    event: Event,
+    bindings: &[Option<crate::CharterBinding>],
+    card_number: Option<u64>,
+    out: &mut Queue<Request>,
+) {
+    step_with_facts(domain, env, event, bindings, false, (HoldingAdmission::NONE, card_number), out);
 }
 
 /// Facts the core supplies for a connector's deferral at the tasks entrance.
@@ -891,7 +909,7 @@ pub fn step_with_holding_admission(
     admission: HoldingAdmission,
     out: &mut Queue<Request>,
 ) {
-    step_with_facts(domain, env, event, &[], false, admission, out);
+    step_with_facts(domain, env, event, &[], false, (admission, None), out);
 }
 
 #[expect(clippy::too_many_lines, reason = "the closed task event vocabulary dispatches to focused handlers")]
@@ -901,7 +919,7 @@ fn step_with_facts(
     event: Event,
     bindings: &[Option<crate::CharterBinding>],
     quiet_news_due: bool,
-    holding_admission: HoldingAdmission,
+    (holding_admission, card_number): (HoldingAdmission, Option<u64>),
     out: &mut Queue<Request>,
 ) {
     let output_start = out.len();
@@ -977,7 +995,7 @@ fn step_with_facts(
                 (step, read),
                 decision,
                 reads_project,
-                bindings,
+                (bindings, card_number),
                 out,
             );
         }
@@ -1130,6 +1148,10 @@ fn step_with_facts(
             );
             domain.unpin_reports(owner);
         }
+        Event::MakeCard(act) => {
+            let result = crate::cards::make(domain, env, act, out);
+            out.push(Request::Card(result));
+        }
         Event::MakeApplicationDelegate { reply_to, task, batch, reads_project } => {
             let owner = reply_to.into_token();
             make(
@@ -1193,11 +1215,11 @@ fn step_with_facts(
         Event::Message { reply_to, project, operation } => {
             crate::inbox::message(domain, env, reply_to, project, operation, false, out);
         }
-        Event::PersonQuestion { reply_to, project, task, person, word, held_until } => {
-            crate::questions::person_question(domain, env, reply_to, (project, person), task, (word, held_until), out);
+        Event::PersonQuestion { reply_to, project, task, person, word } => {
+            crate::questions::person_question(domain, env, reply_to, (project, person), task, word, out);
         }
-        Event::ReleaseQuestion { conversation, question } => {
-            crate::questions::holds::release(domain, conversation, question);
+        Event::RecheckQuestionLinks { asker } => {
+            crate::questions::holdings::escalation::recheck(domain, asker, env.wall);
         }
         Event::PassQuestion { asker, question, offer } => {
             crate::questions::pass(domain, env, asker, question, offer, out);
@@ -1474,6 +1496,7 @@ fn step_with_facts(
     }
     if domain.ready() {
         crate::holds::expire(domain, env, out);
+        crate::questions::closing::apply(domain, env, out);
         crate::closing::progress(domain, env, out);
     }
     crate::questions::flush(domain, env, output_start, out);
@@ -1514,7 +1537,6 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::escalation::fire(domain, env, out);
     crate::questions::holdings::pace::fire(domain, env, out);
     crate::grace::fire(domain, env, out);
-    crate::questions::holds::fire(domain, env);
     crate::subscriptions::timer_due(domain, env, out);
     crate::cadence::fire(domain, env, out);
     crate::wake::fire(domain, env, out);
@@ -1550,6 +1572,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             | Phase::Ended(_) => {}
         }
     }
+    crate::questions::closing::apply(domain, env, out);
     crate::closing::progress(domain, env, out);
     crate::questions::flush(domain, env, output_start, out);
     crate::questions::holdings::pace::refresh(domain, env);
@@ -1806,9 +1829,6 @@ pub(crate) fn publish_claim(
     out: &mut Queue<Request>,
 ) {
     crate::questions::published(domain, number);
-    if let Phase::Closing(_) = record(domain, number).expect("published task live").phase {
-        crate::questions::holds::clear(domain, number);
-    }
     crate::placed::enforce(&mut task_mut(domain, number).expect("published task live").record);
     crate::room::refresh(domain, number);
     crate::settings::publish(domain, number);
@@ -1858,9 +1878,6 @@ pub(crate) fn publish_claim(
     }
     task.observed_hold = held;
     let escalation = crate::escalation::begin(&mut task.record);
-    if became_held {
-        crate::questions::holds::clear(domain, number);
-    }
     schedule_alarm(domain, env, number);
     save_live(domain, env, number, out);
     if released {
@@ -2072,10 +2089,14 @@ pub(crate) fn make_admitted(
         Party::Task(number) => Some(number),
         Party::Person(_) | Party::Deployment { .. } => None,
     };
+    let card = match origin {
+        MakeOrigin::Card(link) => Some(link),
+        MakeOrigin::ApplicationDelegate | MakeOrigin::Ordinary(_) | MakeOrigin::ProcedureCard { .. } => None,
+    };
     let application_delegate = match origin {
-        MakeOrigin::ApplicationDelegate => true,
+        MakeOrigin::ApplicationDelegate | MakeOrigin::Card(_) => true,
         MakeOrigin::Ordinary(Some(_)) => false,
-        MakeOrigin::Ordinary(None) => match parent {
+        MakeOrigin::Ordinary(None) | MakeOrigin::ProcedureCard { .. } => match parent {
             Some(number) => domain.is_gathering(number),
             None => false,
         },
@@ -2085,7 +2106,18 @@ pub(crate) fn make_admitted(
         None => None,
     };
     if let Some(number) = parent {
-        crate::timeline::delegated(domain, env.wall, number, &batch, closer, out);
+        match origin {
+            MakeOrigin::ProcedureCard { number: card } => {
+                // The card is not a member of the create, including in its bounded timeline entry.
+                let (last, members) = batch.split_last().expect("the step appends its card");
+                assert!(last.number == card, "card follows the create");
+                crate::timeline::delegated(domain, env.wall, number, members, closer, out);
+                crate::timeline::delegated(domain, env.wall, number, core::slice::from_ref(last), closer, out);
+            }
+            MakeOrigin::Ordinary(_) | MakeOrigin::ApplicationDelegate | MakeOrigin::Card(_) => {
+                crate::timeline::delegated(domain, env.wall, number, &batch, closer, out);
+            }
+        }
     }
     let inherited_work = match parent {
         Some(number) => record(domain, number).expect("creator admitted").work,
@@ -2098,12 +2130,13 @@ pub(crate) fn make_admitted(
         }
         None => (None, 0),
     };
-    let mut numbers = List::with_capacity(env.limits.batch);
+    let size = u32::try_from(batch.len()).expect("admitted creation size");
+    let mut numbers = List::with_capacity(size);
     for new in &batch {
         numbers.push(new.number).expect("batch admitted");
     }
     let count = numbers.len();
-    let mut handed = List::with_capacity(env.limits.batch);
+    let mut handed = List::with_capacity(size);
     if let Some(number) = parent {
         let creator = record(domain, number).expect("creator admitted");
         let creator_holds = creator.holds_taken;
@@ -2198,6 +2231,10 @@ pub(crate) fn make_admitted(
     }
     for (at, new) in batch.into_iter().enumerate() {
         let number = new.number;
+        let application_delegate = match origin {
+            MakeOrigin::ProcedureCard { number: card } => application_delegate || number == card,
+            MakeOrigin::Ordinary(_) | MakeOrigin::ApplicationDelegate | MakeOrigin::Card(_) => application_delegate,
+        };
         let mut waiting = List::with_capacity(env.limits.dependencies);
         for dependency in &new.dependencies {
             if domain.names.contains_key(dependency) || numbers.as_slice().contains(dependency) {
@@ -2253,6 +2290,7 @@ pub(crate) fn make_admitted(
             kept_recipes: None,
             recipe_counts: Box::new([]),
             application_delegate,
+            card,
             closer: None,
             purpose: crate::TaskPurpose::from_closer_marker(closer == Some(number)),
             asked_requester: false,
@@ -2325,6 +2363,9 @@ pub(crate) fn make_admitted(
         let id = domain.tasks.insert(task).expect("batch slab room admitted");
         let indexed = domain.names.insert(number, id);
         assert!(indexed == Ok(None), "batch names admitted");
+        if let Some(card) = card {
+            crate::cards::index(domain, number, card);
+        }
         crate::cadence::arm(domain, env, number);
         let mut inherited = false;
         for child in &handed {

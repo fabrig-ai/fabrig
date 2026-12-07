@@ -13,7 +13,7 @@ use jig_client_kit::{
 };
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_link::{EndpointBound, Phase};
-use skein_lib::{Duration, RequestEnvelope, Time, Token, Wall};
+use skein_lib::{Duration, List, RequestEnvelope, Time, Token, Wall};
 use smith_domain_session::llm::Block;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_client_domain::{self as client, Event as RootEvent, Request};
@@ -1236,6 +1236,11 @@ impl Joint {
         let mut engine_limits = engine_limits();
         let configs = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
+            // Copy watches use the client's forge family (temper/docs/design/domain/copies/README.md, 6).
+            config.core.connectors = Box::new([fixtures::FORGE]);
+            for permission in &mut config.core.seed_projects[0].policy.permissions {
+                permission.connector = fixtures::FORGE;
+            }
             fixtures::configure_copy_chat_run(&mut config, &mut engine_limits);
             config
         });
@@ -2540,6 +2545,28 @@ impl Joint {
                                 result: jig_client::Readout::Family {
                                     family: wire::FORGE,
                                     record: Some(wire::program_environment_answer(&answer)),
+                                },
+                            },
+                        },
+                    }
+                    .into(),
+                ));
+                return true;
+            }
+            if temper_client_protocol_wire::decode_reading(&record.bytes, &temper_client_protocol_wire::v1::CEILINGS)
+                .is_some_and(|reading| reading.read == temper_client_protocol_wire::v1::Read::Restart)
+            {
+                use temper_client_protocol_wire::{self as wire, v1 as w};
+                let answer = w::RestartAnswer { rows: List::with_capacity(0), more: 0 };
+                self.callbacks.push((
+                    who,
+                    RootEvent::Client {
+                        event: jig_client::Event::Up {
+                            up: jig_client::Up::ReadDone {
+                                read: *read,
+                                result: jig_client::Readout::Family {
+                                    family: wire::FORGE,
+                                    record: Some(wire::restart_answer(&answer)),
                                 },
                             },
                         },

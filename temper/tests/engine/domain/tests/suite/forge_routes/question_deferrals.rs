@@ -1,7 +1,7 @@
 //! A host `message` defers the question its caller holds (jig/docs/design/domain/tasks/deferrals.md, 3).
 use super::{goal_questions, *};
 use jig_domain_core::{
-    Wait, WaitDeferral, WaitKind, WaitObject,
+    Bound, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject,
     documents::{Document, Task, TaskQuery},
     reads::{self, WaitQuery},
 };
@@ -163,7 +163,11 @@ fn a_goal_defers_a_relayed_question_until_its_requester_answers() {
     assert_eq!(rendered.text(), format!("Question {relay} deferred").as_bytes());
     let since = holding(&world, goal.task, relay).deferral.as_ref().expect("committed deferral").since;
     assert!((before_act..=world.env.wall).contains(&since));
-    let expected = Wait { deferral: Some(WaitDeferral { until, words: REASON.as_bytes().into(), since }), ..before };
+    let expected = Wait {
+        bound: Bound::None(Unbounded::Behind(goal.task)),
+        deferral: Some(WaitDeferral { until, words: REASON.as_bytes().into(), since }),
+        ..before
+    };
 
     park(&mut world, &goal);
     world.until(Until::Ready);

@@ -268,7 +268,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         if rename.is_some() || place.is_some() || signing_in || list.is_some() || !(pane || talking.is_some()) {
             None
         } else {
-            lists::reply(root, tui, words)
+            lists::reply(root, tui, words, wall)
         };
     let mut reply = List::uncapped();
     if let Some(standing) = standing {
@@ -293,7 +293,17 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         },
         Some(_) | None => None,
     };
-    let picker = talking.is_none() && project.is_some() && root.pages().choice().context.is_some();
+    let picker = talking.is_none()
+        && project.is_some()
+        && root.pages().choice().context.is_some()
+        && (chat.is_none() || (task.is_some() && task_refusal.is_none()));
+    let fixed_model = in_chat
+        && talking.is_none()
+        && task_refusal.is_none()
+        && match task {
+            Some(task) => task.llm.is_some(),
+            None => false,
+        };
     let title = if let Some((title, _placeholder)) = place_words {
         Some((RuleKind::Start { project: project_name.clone().unwrap_or_default() }, words.say(title, &[])))
     } else if let Some(name) = &talk_name {
@@ -394,7 +404,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 } else {
                     match shared::refusal(root, words.view()) {
                         Some(refusal) => Some(refusal),
-                        None => proposal_refusal(root, words),
+                        None => file_refusal(chat, words).or(proposal_refusal(root, words)),
                     }
                 },
             })
@@ -431,7 +441,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             Some(project) => rail::count(root, project),
             None => Count::default(),
         },
-        closed: if picker { Some(shared::closed_line(root, task, words.view())) } else { None },
+        closed: if picker || fixed_model { Some(shared::closed_line(root, task, words.view())) } else { None },
         columns: tui.columns(),
         pane,
         copy_pane,
@@ -497,6 +507,22 @@ fn own_change(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
         &words.say(Word::Separator, &[]),
         &change.state,
     ]))
+}
+
+fn file_refusal(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
+    for notice in chat?.attachment_notices() {
+        match notice {
+            chat::files::AttachmentNotice::NotSent { name, why } => {
+                return Some(words.say(Word::FileSendRefused, &[Hole::Name(name.clone()), Hole::Name(why.clone())]));
+            }
+            chat::files::AttachmentNotice::Name { .. }
+            | chat::files::AttachmentNotice::Past { .. }
+            | chat::files::AttachmentNotice::Unread { .. }
+            | chat::files::AttachmentNotice::Full { .. }
+            | chat::files::AttachmentNotice::More { .. } => {}
+        }
+    }
+    None
 }
 
 fn proposal_refusal(root: &Domain, words: &Words) -> Option<Box<[u8]>> {

@@ -281,6 +281,7 @@ fn procedure(world: &mut World, person: u64) -> Option<Refusal> {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(Box::new([member])),
                 }]),
@@ -420,6 +421,7 @@ fn procedure_amend(world: &mut World, person: u64) -> Option<Refusal> {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Amend {
                     task: PROCEDURE_DELEGATE,
                     revision: live_row(world, PROCEDURE_DELEGATE).revisions.spec,

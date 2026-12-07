@@ -37,7 +37,12 @@
     one state in both places, and "Closed" for every ended chat, as the
     filter says it; the user's pick, 10-23), in lower case by the look
     alone (the terminal keeps its words), `.state-needs` while it waits on
-    the person: the tokens `STATUS_YOURS` and `STATUS_WAITING`. Its age is
+    the person: the tokens `STATUS_YOURS` and `STATUS_WAITING`. A chat
+    waiting on its delegates says a row's state, "waiting on a goal",
+    "waiting on 3", "waiting on a delegate" until its lone delegate's read answers,
+    the page holding that read for each live line under its filter, none
+    under "Closed" (`../tui/pages/waiting.md`, 3, *A row's state* and
+    *The lone delegates' reads*). Its age is
     Home's short form (`../view.md`, 6, *span*): when it ended or was last active.
     Under it `.line`, its title, `.goal-row.ended .line` on an ended chat.
     A row names no project: the page is one project's. Its own spend, "N
@@ -45,6 +50,23 @@
     ended line whose retention is Kept "Closed. Its transcript is kept."
     stay in the view and are hidden in the browser; no other line claims
     that its transcript stays.
+  - *Following its chat* (the user's finding of 2026-12-06: on the TUI's
+    launchpad a chat's row said "waiting on your words" through its runs,
+    and another's "waiting on 1" for half an hour after its last delegate
+    ended): a chat's line, here, on Home's rows (`home.md`, 1.1) and on
+    the TUI's launchpad (`../tui/pages/launchpad.md`, 4), says what the
+    chat's own page says, as the live list's watch delivers it: "working",
+    or the run's other words, while a run works, then what it waits on;
+    its delegate wait by the live delegates its line counts now, none
+    once the last has ended. Its time is the chat's last activity, which
+    moves on the person's words, on news, on each committed turn and on a
+    delegate's end, so a run or the person's words date it then. A whole
+    window is taken as it is delivered, a cut one once the walk it starts
+    ends (`tasks.md`, 1.1). Why: the row is what the person picks a chat
+    by, and one that says the chat waits while it works, or names a wait
+    that has ended, sends them to the wrong chat or away from the right
+    one. A row never says a bare count: "waiting on a delegate" for one
+    it can't name (`../tui/pages/waiting.md`, 3, *A row's state*).
   - *With no line to show,* once its reads have answered, `.empty`, "None.",
     under every filter.
   - *"More closed chats",* under "All" or "Closed" while an older page of

@@ -158,8 +158,9 @@ pub(in crate::parts) fn read_row_part(forge: &forge::Domain, row: TaskLine, fact
         rows: List::from_boxed(Box::new([row])),
         facts: List::from_boxed(Box::new([facts])),
     };
+    let card_paths = Map::with_capacity(0);
     let super::super::Next::Lines { parts, .. } =
-        super::super::ask(&mut memory, forge, CONNECTOR, CONNECTOR, ask, super::super::Full::NONE)
+        super::super::ask(&mut memory, forge, CONNECTOR, CONNECTOR, ask, card_paths, super::super::Full::NONE)
     else {
         unreachable!("line and record parts do not load")
     };
@@ -401,6 +402,13 @@ pub(in crate::parts) fn blamed_red(row: &TaskLine) -> forge::findings::Finding {
     use forge::findings as f;
     f::Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         project: row.project,
         number: 1,
         kind: f::FindingKind::Red,
@@ -464,7 +472,7 @@ fn a_goals_change_part_does_not_carry_its_failure_or_reds() {
 
 fn kept_goal_part(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> w::GoalPart {
     use super::super::{Making, make};
-    let Making::Made(MadePart::Made(bytes)) = make(memory, forge, row, facts, wire::GOAL_PART) else {
+    let Making::Made(MadePart::Made(bytes)) = make(memory, forge, row, facts, None, wire::GOAL_PART) else {
         unreachable!("kept notes let the goal part answer from memory")
     };
     wire::decode_goal_part(&bytes, &w::CEILINGS).expect("goal part")

@@ -404,6 +404,7 @@ fn tier_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         })
     };
     let mut tier = forge::TierRow {
+        whole_run: None,
         many: None,
         posting: None,
         hold: None,
@@ -645,6 +646,8 @@ fn verification_row(
         catch_up: None,
         close: None,
         title: b"change".as_slice().into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         follows: None,
         report: Box::new([]),
@@ -711,9 +714,9 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
         None
     } else {
         let full = rng.below(2) == 0;
-        let points = (0..status_length(rng, 1, forge::BRIEF_POINTS, full))
-            .map(|_| status_bytes(rng, forge::BRIEF_POINT_BOUND, full))
-            .collect();
+        let count = status_length(rng, 1, forge::BRIEF_POINTS, full);
+        let points = (0..count).map(|_| status_bytes(rng, forge::BRIEF_POINT_BOUND, full)).collect();
+        let tones = (0..count).map(|_| forge::PointTone::None).collect();
         let purposes = (0..status_length(rng, 0, forge::PURPOSES, full))
             .map(|_| forge::Purpose {
                 name: status_bytes(rng, forge::PURPOSE_NAME_BYTES, full),
@@ -722,6 +725,7 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
             .collect();
         Some(forge::Brief {
             points,
+            tones,
             purposes,
             at: Wall::from_nanos(rng.next_u64()),
             landed: rng.next_u64(),
@@ -826,7 +830,6 @@ fn dial_and_decided_rows(mutations: &mut temper_codecs_world::MutationBatch, rng
             words: None,
         },
         answered: None,
-        suggestion: None,
     });
     row_and_key(mutations, &row, rng, bounds);
     if let forge::Stored::Decided(mut row) = row {
@@ -890,6 +893,13 @@ fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rn
     };
     let mut finding = forge::Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         project: u32::try_from(rng.below(4_294_967_296)).expect("drawn field fits"),
         number: u32::try_from(rng.below(4_294_967_295) + 1).expect("drawn field fits"),
         kind: match rng.below(5) {

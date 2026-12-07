@@ -108,7 +108,9 @@ mod words;
 pub use words::directing_words;
 mod decision_holdings;
 pub use decision_holdings::DecisionRef;
-pub use jig_domain_contract::ops::{Deferral, Heard, HoldingState, SavedEffort};
+pub use jig_domain_contract::ops::{AskedAbove, Deferral, Heard, HoldingState, SavedEffort};
+mod cards;
+pub use cards::{CardLink, CardRefusal, MakingCard};
 mod deferrals;
 pub use deferrals::DEFERRAL_WORDS;
 mod index;
@@ -213,7 +215,7 @@ mod work_moves;
 pub use deferrals::DEFERRAL_HORIZON;
 pub use domain::{
     Domain, HoldingAdmission, ViewTask, deadline, fire, step, step_with_charters, step_with_holding_admission,
-    view_phase,
+    step_with_procedure_card, view_phase,
 };
 pub use escalation::{
     Escalation, EscalationContext, EscalationDecider, EscalationDecision, EscalationHolder, EscalationOutcome,

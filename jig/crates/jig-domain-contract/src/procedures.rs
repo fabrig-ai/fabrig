@@ -2,7 +2,7 @@
 
 use crate::ops::{
     Amend, Amendment, Authority, Cancel, Contract, Deadline, Executor, Flags, Grant, Hold, HoldSource, LlmChoice,
-    Message, New, Op, Proposal, Refused, Spec, TaskResult, WakePolicy,
+    Message, MessageKind, New, Op, Proposal, Refused, Spec, TaskResult, WakePolicy,
 };
 use alloc::boxed::Box;
 
@@ -66,13 +66,14 @@ pub struct ProcedureStep {
     pub started_from: Box<[u64]>,
     pub ops: Box<[Op]>,
     pub notices: Box<[StepNotice]>,
+    pub card: Option<StepCard>,
     pub end: StepEnd,
 }
 
 impl ProcedureStep {
     #[must_use]
     pub fn new(end: StepEnd) -> Self {
-        Self { words: None, started_from: Box::new([]), ops: Box::new([]), notices: Box::new([]), end }
+        Self { words: None, started_from: Box::new([]), ops: Box::new([]), notices: Box::new([]), card: None, end }
     }
 }
 
@@ -81,6 +82,14 @@ impl ProcedureStep {
 pub struct StepNotice {
     pub question: u64,
     pub target: u64,
+    pub words: Box<[u8]>,
+}
+
+/// A person task asking the procedure's requester about a question (domain/people/cards.md, 3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct StepCard {
+    pub asker: u64,
+    pub question: u64,
     pub words: Box<[u8]>,
 }
 
@@ -99,6 +108,7 @@ pub struct ProcedureDecision {
     /// Replace this procedure task's specification words, within the specification byte bound.
     pub words: Option<Box<[u8]>>,
     pub batch: Box<[New]>,
+    pub card: Option<StepCard>,
     pub amendments: Box<[Amend]>,
     pub cancels: Box<[Cancel]>,
     pub messages: Box<[ProcedureMessage]>,
@@ -114,6 +124,7 @@ impl ProcedureDecision {
         Self {
             words: None,
             batch: Box::new([]),
+            card: None,
             amendments: Box::new([]),
             cancels: Box::new([]),
             messages: Box::new([]),
@@ -129,14 +140,84 @@ impl ProcedureDecision {
 pub struct ProcedureMessage {
     pub message: Message,
     pub notice: Option<u64>,
-    /// A hold proposed by the core for an ordinary question, subject to the recipient's phase.
-    pub held_until: Option<skein_lib::Wall>,
+    /// The core's direct-answer choice for an ordinary question.
+    pub answering_person: Option<u64>,
+    /// A question this word relays, linked only if still held at commit.
+    pub relays: Option<RelayedQuestion>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct RelayedQuestion {
+    pub asker: u64,
+    pub question: u64,
 }
 
 impl ProcedureMessage {
     #[must_use]
     pub fn ordinary(message: Message) -> Self {
-        Self { message, notice: None, held_until: None }
+        Self { message, notice: None, answering_person: None, relays: None }
+    }
+}
+
+/// The ordinary message forms in a procedure step, including an optional question to link.
+#[must_use]
+pub fn message_parts(op: &Op) -> Option<(u64, &MessageKind, &[u8], Option<RelayedQuestion>)> {
+    match op {
+        Op::Message { task, kind, words } => Some((*task, kind, words, None)),
+        Op::AskAbove { task, words, asker, question } => {
+            Some((*task, &MessageKind::Question, words, Some(RelayedQuestion { asker: *asker, question: *question })))
+        }
+        Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::DeferHolding { .. }
+        | Op::Defer { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Introduce { .. }
+        | Op::Amend { .. }
+        | Op::Cancel { .. }
+        | Op::Release { .. }
+        | Op::Measure { .. }
+        | Op::Stop { .. }
+        | Op::Move { .. }
+        | Op::SetBudgets { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Lift { .. }
+        | Op::MarkRead { .. }
+        | Op::Seen { .. }
+        | Op::PauseWorker { .. }
+        | Op::Propose { .. }
+        | Op::Withdraw { .. }
+        | Op::DecideProposal { .. }
+        | Op::DecideEscalation { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::EditNote { .. }
+        | Op::ChangeSettings { .. }
+        | Op::Restore { .. }
+        | Op::MakeProject { .. }
+        | Op::Rename { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::Adopt { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. }
+        | Op::Application { .. } => None,
     }
 }
 

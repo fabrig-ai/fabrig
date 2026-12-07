@@ -17,6 +17,8 @@ use skein_lib::bytes::is_utf8;
 pub enum MakeOrigin {
     Ordinary(Option<u64>),
     ApplicationDelegate,
+    Card(crate::CardLink),
+    ProcedureCard { number: u64 },
 }
 
 impl MakeOrigin {
@@ -24,7 +26,7 @@ impl MakeOrigin {
     pub const fn party(self) -> Option<u64> {
         match self {
             Self::Ordinary(party) => party,
-            Self::ApplicationDelegate => None,
+            Self::ApplicationDelegate | Self::Card(_) | Self::ProcedureCard { .. } => None,
         }
     }
 
@@ -33,7 +35,8 @@ impl MakeOrigin {
         match self {
             Self::Ordinary(Some(_)) => RecipeOrigin::Party,
             Self::Ordinary(None) => RecipeOrigin::Delegate,
-            Self::ApplicationDelegate => RecipeOrigin::Procedure,
+            Self::ApplicationDelegate | Self::Card(_) => RecipeOrigin::Procedure,
+            Self::ProcedureCard { .. } => RecipeOrigin::ProcedureStep,
         }
     }
 }
@@ -79,7 +82,7 @@ impl Domain {
             places,
             reads_project,
             bindings,
-            (origin.recipe_origin(), None),
+            (origin.recipe_origin(), None, None),
         )
     }
     /// Check a person's making with the pool that will open before it.
@@ -112,7 +115,7 @@ impl Domain {
             &[],
             false,
             &[],
-            (RecipeOrigin::Party, Some((funder, numbers))),
+            (RecipeOrigin::Party, Some((funder, numbers)), None),
         ) {
             Ok(()) => Ok(()),
             Err(problem) => Err(problem.why),
@@ -144,7 +147,32 @@ pub(crate) fn check(
         &[],
         reads_project,
         bindings,
-        (origin, None),
+        (origin, None, None),
+    )
+}
+
+/// A step's card shares capacity with the create, but is outside its batch bound.
+pub(crate) fn check_step(
+    domain: &Domain,
+    limits: &Limits,
+    creator: Party,
+    batch: &[New],
+    reads_project: bool,
+    bindings: &[Option<CharterBinding>],
+    card: Option<u64>,
+) -> Result<(), Problem> {
+    check_with_result_proposal(
+        domain,
+        limits,
+        creator,
+        batch,
+        None,
+        None,
+        None,
+        &[],
+        reads_project,
+        bindings,
+        (RecipeOrigin::ProcedureStep, None, card),
     )
 }
 
@@ -169,7 +197,7 @@ pub(crate) fn check_direct_followups(
         &[],
         reads_project,
         bindings,
-        (RecipeOrigin::Delegate, None),
+        (RecipeOrigin::Delegate, None, None),
     )
 }
 
@@ -194,7 +222,7 @@ pub(crate) fn check_result_followups(
         &[],
         reads_project,
         bindings,
-        (RecipeOrigin::Delegate, None),
+        (RecipeOrigin::Delegate, None, None),
     )
 }
 
@@ -214,13 +242,25 @@ fn check_with_result_proposal(
     places: &[crate::DependencyPlace],
     reads_project: bool,
     bindings: &[Option<CharterBinding>],
-    (origin, pool): (RecipeOrigin, Option<(crate::Funder, crate::Numbers)>),
+    (origin, pool, card): (RecipeOrigin, Option<(crate::Funder, crate::Numbers)>, Option<u64>),
 ) -> Result<(), Problem> {
     let size = u32::try_from(batch.len()).unwrap_or(u32::MAX);
     if size == 0 {
         return Err(problem(None, Refusal::Empty));
     }
-    if !within(limits, batch) {
+    let ordinary = if let Some(number) = card {
+        let (last, ordinary) = batch.split_last().expect("the step appends its card");
+        assert!(last.number == number, "card follows the create");
+        for member in ordinary {
+            if member.dependencies.contains(&number) {
+                return Err(problem(Some(member.number), Refusal::Dependencies));
+            }
+        }
+        ordinary
+    } else {
+        batch
+    };
+    if !within(limits, ordinary) {
         return Err(problem(None, Refusal::Batch));
     }
     if !live_room(domain, limits, size) {
@@ -241,7 +281,7 @@ fn check_with_result_proposal(
             {
                 return Err(problem(Some(number), Refusal::Concluded { at: concluded.at }));
             }
-            if matches_job(parent.executor()) {
+            if matches_job(parent.executor()) || parent.card.is_some() {
                 return Err(problem(Some(number), Refusal::Executor));
             }
             if let Some(proposal) = result_proposal

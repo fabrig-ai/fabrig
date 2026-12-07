@@ -527,6 +527,12 @@ impl Domain {
         self.first.step_passed()
     }
 
+    /// The first connector's last made step.
+    #[must_use]
+    pub fn step_made(&self) -> Option<(u64, Option<u64>, &[u64])> {
+        self.first.step_made()
+    }
+
     /// The first connector's last refused step.
     #[must_use]
     pub const fn step_refused(&self) -> Option<(u64, Option<u64>, jig::ops::Refusal)> {
@@ -761,7 +767,6 @@ impl Domain {
                 | application::In::StartRecurring { .. }
                 | application::In::PersonTask { .. }
                 | application::In::Period { .. }
-                | application::In::ReleaseQuestion { .. }
                 | application::In::Index { .. }
                 | application::In::Recall { .. }
                 | application::In::EraseCharterNotes { .. }

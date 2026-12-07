@@ -38,7 +38,7 @@ fn an_owned_forges_repository_opens_through_tempers_sign_in() {
 fn quiet_page() -> Page {
     use skein_lib::Wall;
     use temper_playground::stories::A;
-    let mut page = Page::start(A.start(facts::SEED, Wall::EPOCH), A.name.as_bytes()).expect("page");
+    let mut page = Page::start(facts::story_a(facts::SEED, Wall::EPOCH), A.name.as_bytes()).expect("page");
     let end = page.now().saturating_add(WITHIN);
     page.wait(&Find::exactly_named(Role::Button, b"Try the playground"), Some(&Act::Press), WITHIN)
         .expect("signed-in welcome");

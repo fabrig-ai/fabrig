@@ -205,6 +205,32 @@ impl Core {
         Some(Hosting::ApplicationAnswer { to: reply, key: call, project, asker, question, words })
     }
 
+    /// Build the act that asks this conversation's person about one question, for a judged host call.
+    #[must_use]
+    pub fn run_card(
+        &self,
+        call: CallKey,
+        reply: ReplyTo,
+        asker: u64,
+        question: u64,
+        words: Box<[u8]>,
+    ) -> Option<Hosting> {
+        let project = self.tasks.task(call.task)?.project;
+        Some(Hosting::ApplicationCard { to: reply, key: call, project, asker, question, words })
+    }
+
+    /// The question a live task serves as a card.
+    #[must_use]
+    pub fn card_link(&self, task: u64) -> Option<tasks::CardLink> {
+        self.tasks.task(task)?.card
+    }
+
+    /// The conversation's live delegates that are cards.
+    #[must_use]
+    pub fn live_cards(&self, conversation: u64) -> List<u64> {
+        self.tasks.live_cards(conversation)
+    }
+
     /// Check a named run call against its live task and policy before routing it.
     #[must_use]
     pub fn authorize_tool(&self, key: CallKey, kind: ToolKind) -> Option<CallPart> {
@@ -791,6 +817,9 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
             Actor::Procedure { task, step } => refuse_procedure_act(core, task, step, carrying),
         },
+        CoreEvent::Hosting(Hosting::ApplicationCard { to, key, project, asker, question, words }) => {
+            run::calls::card(core, env, run::Call { to, key }, project, tasks::CardLink { asker, question }, words)
+        }
         CoreEvent::Hosting(Hosting::ApplicationAnswer { to, key, project, asker, question, words }) => {
             let op = Op::Message { task: asker, kind: tasks::MessageKind::Answer { question }, words };
             let act = crate::vocabulary::run_act(key, to, project, op);
@@ -951,9 +980,7 @@ fn route_application(
             core.lifecycle.begin_settling();
             stopping::empty()
         }
-        In::StartRecurring { .. } | In::Period { .. } | In::ReleaseQuestion { .. } if core.settling() => {
-            stopping::empty()
-        }
+        In::StartRecurring { .. } | In::Period { .. } if core.settling() => stopping::empty(),
         In::Stopping => stopping::start(core, env, work),
         In::Act { act, carrying, models } => match act.by {
             Actor::Deployment { reply: Some(_), .. } => {
@@ -971,10 +998,6 @@ fn route_application(
             route_person_task(core, work, seed, executor, llm, spec, contract)
         }
         In::Period { project, period, budget, next } => route_period(core, work, project, period, budget, next),
-        In::ReleaseQuestion { conversation, question } => {
-            work.push(Work::Tasks(tasks::Event::ReleaseQuestion { conversation, question }));
-            stopping::empty()
-        }
         In::Index { owner, scopes, most } => route_notes(core, env, work, notes::Event::Index { owner, scopes, most }),
         In::Recall { owner, by, page } => route_notes(core, env, work, notes::Event::Recall { owner, by, page }),
         In::EraseCharterNotes { owner, charter } => effect::note::charter::start(core, env, work, owner, charter),

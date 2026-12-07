@@ -1,7 +1,7 @@
 //! Play the admitted screenplay against the laid arrival (temper/docs/design/protocol/setup/playground-laying.md, 2).
 use super::{Screenplay, model};
 use crate::{
-    Refusal, forge, llm, read,
+    Refusal, forge, read,
     transcript::{self, Input, Model, Picker, Player},
 };
 use alloc::boxed::Box;
@@ -44,7 +44,7 @@ impl Screenplay {
         model: &Model,
     ) -> Result<Seed, Refusal> {
         let path = Path::root().member(b"conversations");
-        let scripts = llm::embedded_scripts(self.scripts(), &path)?;
+        let scripts = self.decode_scripts(&path)?;
         let mut picker = Picker::new(scripts);
         let site = match numbers.conversation_site() {
             Some(site) => site,
@@ -258,9 +258,9 @@ fn chat_scene(
             for goal in &seed.pieces {
                 if let Requester::Piece(parent) = &goal.requester
                     && parent == &work.name
-                    && let PieceState::Asking { question, choices } = &goal.state
+                    && let PieceState::Asking { question, choices, .. } = &goal.state
                 {
-                    passed_question(&mut scene, numbers, goal, work, question, choices, person)?;
+                    passed_question(&mut scene, numbers, goal, work, question, choices, chat_task)?;
                 }
             }
         }
@@ -316,13 +316,14 @@ fn passed_question(
     milestone: &SeedPiece,
     words: &[u8],
     choices: &[Box<[u8]>],
-    person: u64,
+    chat: u64,
 ) -> Option<()> {
-    let [suggestion, alternative] = choices else { return None };
+    let [recommended, alternative] = choices else { return None };
     let asker = Decimal::of(numbers.task(&goal.name)?);
     let passed = Decimal::of(numbers.task(&milestone.name)?);
     let question = Decimal::of(numbers.question(&goal.name)?);
-    let person = Decimal::of(person);
+    let card = Decimal::of(numbers.card(&goal.name)?);
+    let chat = Decimal::of(chat);
     // inbox_sender and inbox_words in temper-engine-domain-translate's inbox.rs.
     scene.wake = Some(concat(&[
         asker.as_bytes(),
@@ -339,7 +340,7 @@ fn passed_question(
         b"):\n",
         words,
         b"\nChoice: ",
-        suggestion,
+        recommended,
         b"\nChoice: ",
         alternative,
     ]));
@@ -353,8 +354,8 @@ fn passed_question(
             asker.as_bytes(),
             b", question ",
             question.as_bytes(),
-            b" answerer person ",
-            person.as_bytes(),
+            b" answerer task ",
+            chat.as_bytes(),
             b"\nWords from 0:\n",
             &goal.words,
         ]),
@@ -362,11 +363,11 @@ fn passed_question(
     scene.receipt(
         b"decided",
         concat(&[
-            b"Ask: implementation always waits for your person. Your suggestion ",
-            suggestion,
-            b" waits beside question ",
+            b"Ask: your words say Asks: always. Your question waits for your person as task ",
+            card.as_bytes(),
+            b"; once they answer, answer question ",
             question.as_bytes(),
-            b" for your person.",
+            b" with `message`, in the answer form.",
         ]),
     );
     Some(())

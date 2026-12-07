@@ -444,6 +444,7 @@ fn procedure_batch(resources: &[u16]) -> (Core, Env<Limits>, u64, List<(u16, Tok
             step: step_number,
             code: 1,
             decision: ProcedureStep {
+                card: None,
                 ops: Box::new([jig_domain_contract::ops::Op::Create {
                     batch: jig_domain_contract::ops::Batch::Tasks(batch),
                 }]),

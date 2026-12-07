@@ -41,6 +41,9 @@ pub enum Word {
     TabSwitches,
     MoreAbove,
     MoreBelow,
+    LoadingConversation,
+    LoadingConversationTime,
+    ConversationFailed,
     LoadingEarlierTurns,
     EarlierTurnsFailed,
     CheckingNewerTurns,
@@ -50,8 +53,6 @@ pub enum Word {
     ShowClosed,
     HideClosed,
     NoOpenChats,
-    ChatWaitTag,
-    ChatWaitCount,
     OpenHead,
     ClosedHead,
     NoRoleWorks,
@@ -272,14 +273,10 @@ pub enum Word {
     CopyNoLinesOne,
     CopyNoLinesMany,
     CopyMovedUnchanged,
-    WaitOne,
-    WaitMany,
-    WaitMore,
     WaitShowsIt,
     WaitListsThem,
     WaitUpShowsIt,
     WaitUpListsThem,
-    WaitingOnYou,
     WaitingHead,
     WaitingEnded,
     WaitingNothing,
@@ -376,6 +373,16 @@ pub enum Word {
     DownloadMinutes,
     DownloadWaiting,
     ReadingProject,
+    ReadingChats,
+    ReadingChatsTime,
+    ReadingChatsFailed,
+    ReadingNeeds,
+    ReadingNeedsTime,
+    ReadingNeedsFailed,
+    ReadingTeam,
+    ReadingTeamTime,
+    ReadingTeamFailed,
+    ReadingBriefTime,
     WorkedFor,
     EscStops,
     OfferOne,
@@ -419,8 +426,17 @@ pub enum Word {
     CopyCloseIt,
     CopyKeepOpen,
     CopyCloseMilestone,
+    SendAfterRead,
+    SendAfterMessage,
+    SendAfterFiles,
+    UnreadChat,
+    NoMessage,
+    NoFiles,
+    InvalidMessage,
+    NoReply,
+    FileSendRefused,
 }
-pub(crate) const ALL: [Word; 401] = [
+pub(crate) const ALL: [Word; 417] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -444,6 +460,9 @@ pub(crate) const ALL: [Word; 401] = [
     Word::TabSwitches,
     Word::MoreAbove,
     Word::MoreBelow,
+    Word::LoadingConversation,
+    Word::LoadingConversationTime,
+    Word::ConversationFailed,
     Word::LoadingEarlierTurns,
     Word::EarlierTurnsFailed,
     Word::CheckingNewerTurns,
@@ -453,8 +472,6 @@ pub(crate) const ALL: [Word; 401] = [
     Word::ShowClosed,
     Word::HideClosed,
     Word::NoOpenChats,
-    Word::ChatWaitTag,
-    Word::ChatWaitCount,
     Word::OpenHead,
     Word::ClosedHead,
     Word::NoRoleWorks,
@@ -677,14 +694,10 @@ pub(crate) const ALL: [Word; 401] = [
     Word::CopyNoLinesOne,
     Word::CopyNoLinesMany,
     Word::CopyMovedUnchanged,
-    Word::WaitOne,
-    Word::WaitMany,
-    Word::WaitMore,
     Word::WaitShowsIt,
     Word::WaitListsThem,
     Word::WaitUpShowsIt,
     Word::WaitUpListsThem,
-    Word::WaitingOnYou,
     Word::WaitingHead,
     Word::WaitingEnded,
     Word::WaitingNothing,
@@ -779,6 +792,16 @@ pub(crate) const ALL: [Word; 401] = [
     Word::DownloadMinutes,
     Word::DownloadWaiting,
     Word::ReadingProject,
+    Word::ReadingChats,
+    Word::ReadingChatsTime,
+    Word::ReadingChatsFailed,
+    Word::ReadingNeeds,
+    Word::ReadingNeedsTime,
+    Word::ReadingNeedsFailed,
+    Word::ReadingTeam,
+    Word::ReadingTeamTime,
+    Word::ReadingTeamFailed,
+    Word::ReadingBriefTime,
     Word::WorkedFor,
     Word::EscStops,
     Word::OfferOne,
@@ -822,6 +845,15 @@ pub(crate) const ALL: [Word; 401] = [
     Word::CopyCloseIt,
     Word::CopyKeepOpen,
     Word::CopyCloseMilestone,
+    Word::SendAfterRead,
+    Word::SendAfterMessage,
+    Word::SendAfterFiles,
+    Word::UnreadChat,
+    Word::NoMessage,
+    Word::NoFiles,
+    Word::InvalidMessage,
+    Word::NoReply,
+    Word::FileSendRefused,
 ];
 
 const SEPARATOR: &[u8] = b" \xc2\xb7 ";
@@ -844,11 +876,12 @@ enum Slot {
     Clock,
     Step,
     Label,
-    DelegateTag,
     Title,
     CommandDescription,
     CopyName,
     CopyPath,
+    FileName,
+    FileWhy,
     PlaygroundName,
     TourCommands,
     LogLine,
@@ -871,11 +904,12 @@ impl Slot {
             | Self::Clock
             | Self::Step
             | Self::Label
-            | Self::DelegateTag
             | Self::Title
             | Self::CommandDescription
             | Self::CopyName
             | Self::CopyPath
+            | Self::FileName
+            | Self::FileWhy
             | Self::PlaygroundName
             | Self::TourCommands
             | Self::LogLine
@@ -891,8 +925,6 @@ impl Slot {
             Self::Title => domain.client.domain.text,
             // Background.description and ActivityRunEnded.cut items have the same wire ceiling.
             Self::CommandDescription => temper_client_view_words::words::run_end::DESCRIPTION_BYTES,
-            // The article and the 32-byte WorkRecipes name (jig client wire).
-            Self::DelegateTag => 3 + 32,
             Self::CopyName => {
                 let forge = &temper_client_protocol_wire::v1::CEILINGS;
                 domain.client.domain.text.max(forge.adoption_name).max(forge.adoption_landing_some).saturating_mul(3)
@@ -906,6 +938,8 @@ impl Slot {
                     .max(forge.copy_changes_diff_cut_some)
                     .saturating_mul(3)
             }
+            Self::FileName => temper_client_protocol_wire::v1::CEILINGS.send_file_name.saturating_mul(3),
+            Self::FileWhy => temper_client_protocol_wire::v1::CEILINGS.file_refused_words.saturating_mul(3),
             Self::PlaygroundName => temper_client_protocol_wire::v1::CEILINGS.playground_answer_name.saturating_mul(3),
             Self::TourCommands => {
                 let forge = &temper_client_protocol_wire::v1::CEILINGS;
@@ -956,6 +990,9 @@ impl Word {
             Self::TabSwitches => 416,
             Self::MoreAbove => 417,
             Self::MoreBelow => 418,
+            Self::LoadingConversation => 565,
+            Self::LoadingConversationTime => 543,
+            Self::ConversationFailed => 544,
             Self::LoadingEarlierTurns => 533,
             Self::EarlierTurnsFailed => 534,
             Self::CheckingNewerTurns => 539,
@@ -965,17 +1002,11 @@ impl Word {
             Self::ShowClosed => 420,
             Self::HideClosed => 421,
             Self::NoOpenChats => 422,
-            Self::ChatWaitTag => 470,
-            Self::ChatWaitCount => 471,
             Self::OpenHead => 451,
-            Self::WaitOne => 452,
-            Self::WaitMany => 453,
-            Self::WaitMore => 454,
             Self::WaitShowsIt => 455,
             Self::WaitListsThem => 456,
             Self::WaitUpShowsIt => 527,
             Self::WaitUpListsThem => 528,
-            Self::WaitingOnYou => 457,
             Self::WaitingHead => 460,
             Self::WaitingEnded => 461,
             Self::WaitingNothing => 462,
@@ -1276,6 +1307,16 @@ impl Word {
             Self::DownloadMinutes => 286,
             Self::DownloadWaiting => 287,
             Self::ReadingProject => 288,
+            Self::ReadingChats => 545,
+            Self::ReadingChatsTime => 566,
+            Self::ReadingChatsFailed => 567,
+            Self::ReadingNeeds => 568,
+            Self::ReadingNeedsTime => 559,
+            Self::ReadingNeedsFailed => 560,
+            Self::ReadingTeam => 561,
+            Self::ReadingTeamTime => 562,
+            Self::ReadingTeamFailed => 563,
+            Self::ReadingBriefTime => 564,
             Self::WorkedFor => 289,
             Self::EscStops => 290,
             Self::OfferOne => 320,
@@ -1334,6 +1375,15 @@ impl Word {
             Self::CopyCloseIt => 547,
             Self::CopyKeepOpen => 548,
             Self::CopyCloseMilestone => 549,
+            Self::SendAfterRead => 550,
+            Self::SendAfterMessage => 551,
+            Self::SendAfterFiles => 552,
+            Self::UnreadChat => 553,
+            Self::NoMessage => 554,
+            Self::NoFiles => 555,
+            Self::InvalidMessage => 556,
+            Self::NoReply => 557,
+            Self::FileSendRefused => 558,
         }
     }
     const fn id(self) -> PhraseId {
@@ -1373,6 +1423,15 @@ impl Word {
             Self::ClosedChat => (&[b"Closed T", b""], &[Slot::Number]),
             Self::NoRole => (&[b"No role on ", b" is named ", b" \xc2\xb7 /talk lists them"], &[Slot::Title, Slot::Title]),
             Self::ReadingProject => (&[b"Reading ", b"\xe2\x80\xa6"], &[Slot::Title]),
+            Self::ReadingChats => (&[b"Reading chats\xe2\x80\xa6"], &[]),
+            Self::ReadingChatsTime => (&[b"Reading chats \xc2\xb7 ", b""], &[Slot::Label]),
+            Self::ReadingChatsFailed => (&[b"Couldn't read chats."], &[]),
+            Self::ReadingNeeds => (&[b"Reading what needs you\xe2\x80\xa6"], &[]),
+            Self::ReadingNeedsTime => (&[b"Reading what needs you \xc2\xb7 ", b""], &[Slot::Label]),
+            Self::ReadingNeedsFailed => (&[b"Couldn't read what needs you."], &[]),
+            Self::ReadingTeam => (&[b"Reading the team\xe2\x80\xa6"], &[]),
+            Self::ReadingTeamTime => (&[b"Reading the team \xc2\xb7 ", b""], &[Slot::Label]),
+            Self::ReadingTeamFailed => (&[b"Couldn't read the team."], &[]),
             Self::You => (&[b"You"], &[]),
             Self::Triage => (&[b"triage"], &[]),
             Self::PaneWriting => (&[b" \xc2\xb7 writing"], &[]),
@@ -1409,6 +1468,9 @@ impl Word {
             Self::TabSwitches => (&[b"Tab switches"], &[]),
             Self::MoreAbove => (&[b"\xe2\x86\x91 ", b" more"], &[Slot::Number]),
             Self::MoreBelow => (&[b"\xe2\x86\x93 ", b" more"], &[Slot::Number]),
+            Self::LoadingConversation => (&[b"Loading the conversation\xe2\x80\xa6"], &[]),
+            Self::LoadingConversationTime => (&[b"Loading the conversation \xc2\xb7 ", b""], &[Slot::Span]),
+            Self::ConversationFailed => (&[b"Couldn't load the conversation."], &[]),
             Self::LoadingEarlierTurns => (&[b"Loading earlier turns\xe2\x80\xa6"], &[]),
             Self::EarlierTurnsFailed => (&[b"Couldn't load earlier turns."], &[]),
             Self::CheckingNewerTurns => (&[b"Checking for newer turns\xe2\x80\xa6"], &[]),
@@ -1422,10 +1484,9 @@ impl Word {
             Self::ClosedHead => (&[b"Closed"], &[]),
             Self::NoRoleWorks => (&[b"No role works in ", b" yet."], &[Slot::Title]),
             Self::ReadingBrief => (&[b"Reading ", b"'s brief\xe2\x80\xa6"], &[Slot::Title]),
+            Self::ReadingBriefTime => (&[b"Reading ", b"'s brief \xc2\xb7 ", b""], &[Slot::Title, Slot::Label]),
             Self::YourWorkInFlight => (&[b"Your work in flight"], &[]),
             Self::DirectTasks => (&[b"", b" of ", b""], &[Slot::Number, Slot::Number]),
-            Self::ChatWaitTag => (&[b"waiting on ", b""], &[Slot::DelegateTag]),
-            Self::ChatWaitCount => (&[b"waiting on ", b""], &[Slot::Number]),
             Self::CopyHead => (&[b"Its copy of ", b""], &[Slot::CopyName]),
             Self::CopyHeadUnknown => (&[b"Its copy"], &[]),
             Self::CopyFrom => (&[b"from ", b" at ", b""], &[Slot::CopyName, Slot::Label]),
@@ -1463,14 +1524,10 @@ impl Word {
             Self::CopyNoLinesOne => (&[b" has no lines to show here."], &[]),
             Self::CopyNoLinesMany => (&[b" have no lines to show here."], &[]),
             Self::CopyMovedUnchanged => (&[b" moved unchanged."], &[]),
-            Self::WaitOne => (&[b"\xe2\x97\xb7 Waiting on ", b""], &[Slot::Title]),
-            Self::WaitMany => (&[b"\xe2\x97\xb7 Waiting on ", b""], &[Slot::Number]),
-            Self::WaitMore => (&[b", and ", b" more"], &[Slot::Number]),
             Self::WaitShowsIt => (&[b"Ctrl-g shows it"], &[]),
             Self::WaitListsThem => (&[b"Ctrl-g lists them"], &[]),
             Self::WaitUpShowsIt => (&[b"Ctrl-g or \xe2\x86\x91 shows it"], &[]),
             Self::WaitUpListsThem => (&[b"Ctrl-g or \xe2\x86\x91 lists them"], &[]),
-            Self::WaitingOnYou => (&[b"waiting on you"], &[]),
             Self::WaitingHead => (&[b"Waiting on"], &[]),
             Self::WaitingEnded => (&[b"Ended"], &[]),
             Self::WaitingNothing => (&[b"Nothing now"], &[]),
@@ -1744,6 +1801,15 @@ impl Word {
             Self::PasteTooLong => (&[b"Not pasted: that's more than one message holds."], &[]),
             Self::PasteOverOne => (&[b"Not pasted: that's 1 character over what one message holds."], &[]),
             Self::PasteOver => (&[b"Not pasted: that's ", b" characters over what one message holds."], &[Slot::Span]),
+            Self::SendAfterRead => (&[b"Sending once this chat is read."], &[]),
+            Self::SendAfterMessage => (&[b"Sending once the last message is sent."], &[]),
+            Self::SendAfterFiles => (&[b"Sending once the files are sent."], &[]),
+            Self::UnreadChat => (&[b"Not sent: this chat couldn't be read."], &[]),
+            Self::NoMessage => (&[b"Not sent: this chat doesn't take messages now."], &[]),
+            Self::NoFiles => (&[b"Not sent: this chat doesn't take files."], &[]),
+            Self::InvalidMessage => (&[b"Not sent: the message is not valid text."], &[]),
+            Self::NoReply => (&[b"Not sent: this question doesn't take that reply."], &[]),
+            Self::FileSendRefused => (&[b"Not sent: ", b" \xe2\x80\x94 ", b""], &[Slot::FileName, Slot::FileWhy]),
             Self::SendOverOne => (&[b"Not sent: that's 1 character over what one message holds."], &[]),
             Self::SendOver => (&[b"Not sent: that's ", b" characters over what one message holds."], &[Slot::Span]),
             Self::NewChatNotice => (&[b"Type here to start a new chat."], &[]),
@@ -1873,6 +1939,7 @@ impl Words {
         };
         Ok((shapes, language, limits))
     }
+    #[expect(clippy::too_many_lines, reason = "the notice's exhaustive dispatch keeps its wording in one place")]
     pub(crate) fn notice(&self, notice: &crate::Notice) -> Box<[u8]> {
         match notice {
             crate::Notice::Started { name } => {
@@ -1940,6 +2007,14 @@ impl Words {
             crate::Notice::NotSent { over } => {
                 self.say(Word::SendOver, &[Hole::Name(temper_client_view_words::words::grouped(*over))])
             }
+            crate::Notice::SendAfterRead => self.say(Word::SendAfterRead, &[]),
+            crate::Notice::SendAfterMessage => self.say(Word::SendAfterMessage, &[]),
+            crate::Notice::SendAfterFiles => self.say(Word::SendAfterFiles, &[]),
+            crate::Notice::UnreadChat => self.say(Word::UnreadChat, &[]),
+            crate::Notice::NoMessage => self.say(Word::NoMessage, &[]),
+            crate::Notice::NoFiles => self.say(Word::NoFiles, &[]),
+            crate::Notice::InvalidMessage => self.say(Word::InvalidMessage, &[]),
+            crate::Notice::NoReply => self.say(Word::NoReply, &[]),
             crate::Notice::LoginSignedIn => self.say(Word::LoginSignedIn, &[]),
             crate::Notice::LoginCancelled => self.say(Word::LoginCancelled, &[]),
             crate::Notice::LoginNotFinished => self.say(Word::LoginNotFinished, &[]),

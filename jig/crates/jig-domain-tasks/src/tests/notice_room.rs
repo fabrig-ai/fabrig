@@ -97,7 +97,7 @@ fn step(h: &mut Harness, messages: Box<[ProcedureMessage]>) -> Vec<Request> {
         step: attempt.checked_add(1).expect("next fixture step"),
         read,
         reads_project: false,
-        decision: ProcedureDecision { messages, ..ProcedureDecision::new(StepEnd::Wait) },
+        decision: ProcedureDecision { card: None, messages, ..ProcedureDecision::new(StepEnd::Wait) },
     })
 }
 
@@ -240,7 +240,12 @@ fn a_taken_answer_can_spend_its_notice_in_a_full_inbox_after_restart() {
     stepped(
         &step(
             &mut h,
-            Box::new([ProcedureMessage { message: notice.clone(), notice: Some(QUESTION), held_until: None }]),
+            Box::new([ProcedureMessage {
+                message: notice.clone(),
+                notice: Some(QUESTION),
+                answering_person: None,
+                relays: None,
+            }]),
         ),
         None,
     );
@@ -306,7 +311,8 @@ fn a_notice_for_a_question_saved_without_reserved_room_can_be_refused() {
         sent(&fill(&mut h, ASKED, number), true);
     }
     let ordinary = message(ASKED, 15, Party::Task(ASKER), MessageKind::Words, b"unreserved notice");
-    let notice = ProcedureMessage { message: ordinary.clone(), notice: Some(QUESTION), held_until: None };
+    let notice =
+        ProcedureMessage { message: ordinary.clone(), notice: Some(QUESTION), answering_person: None, relays: None };
     // Adding a word before the unreserved notice fills its slot in the
     // same projection. No part of this attempt may commit.
     let last = ProcedureMessage::ordinary(message(ASKED, 14, Party::Task(ASKER), MessageKind::Words, b"full"));

@@ -12,6 +12,7 @@ use temper_client_browser_world::{
 };
 
 mod serve;
+mod status_line;
 mod tasks;
 mod work;
 use serve::ReadingSteps;
@@ -22,10 +23,7 @@ fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
     let tier = Tier::demo("composer");
     let mut owner = tier.playground_face();
     let mut stories = Stories::of_person(1);
-    let mut steps = temper_client_browser_world::page_opens();
-    // The playground's forge and model don't count as first-run setup.
-    // The card appears once the reader's signed-in Welcome has its facts.
-    steps.push(see(Find::exactly_named(Role::Link, b"Set up temper")));
+    let mut steps = welcome_steps();
     stories.begin("composer", &steps);
     steps.extend(composer_steps());
     steps.extend(model_picker_steps());
@@ -46,8 +44,9 @@ fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
             within: skein_lib::Duration::from_secs(6),
         }),
     ]);
-    let mut script = Script::new(steps.into_boxed_slice());
     let mut setup = tier.held_widget_setup();
+    status_line::a_narrow_status_line_ellipsizes_only_the_title(&mut steps, &mut setup, &mut stories);
+    let mut script = Script::new(steps.into_boxed_slice());
     setup.expected.push(b"Uncaught".as_slice().into());
     stories.assert_done(temper_client_browser_world::harness(setup).run(&mut [&mut owner, &mut script]));
 }
@@ -329,6 +328,14 @@ fn rename_steps() -> impl Iterator<Item = Step> {
     ])
 }
 
+fn welcome_steps() -> Vec<Step> {
+    let mut steps = temper_client_browser_world::page_opens();
+    // The playground's forge and model don't count as first-run setup.
+    // The card appears once the reader's signed-in Welcome has its facts.
+    steps.push(see(Find::exactly_named(Role::Link, b"Set up temper")));
+    steps
+}
+
 fn signed_in_steps() -> Vec<Step> {
     let mut steps = temper_client_browser_world::page_opens();
     // Wait for the reader's cookie before leaving the sign-in page.
@@ -438,12 +445,18 @@ fn latest_steps(tier: &Tier) -> Vec<Step> {
     let latest = || Find::exactly_named(Role::Button, b"Latest");
     let words = reading::latest_words;
     let mut steps: Vec<_> = go_in_playground(b"/chats")
-        .chain([see(Find::named(Role::Heading { level: 1 }, b"Talk to an agent"))])
+        .chain([
+            see(Find::named(Role::Heading { level: 1 }, b"Talk to an agent")),
+            temper_client_browser_world::park_page(),
+        ])
         .collect();
     let history: Vec<_> = (1..=reading::LATEST_MESSAGES).map(words).collect();
     let then: Vec<_> = history.iter().map(|words| std::str::from_utf8(words).expect("latest words")).collect();
     steps.extend(tier.ctl_messages(1, 0, &then));
-    steps.extend(go_in_playground(FIRST_CHAT_ADDRESS));
+    // A guide can fold while the reloaded chat's watches are arriving.
+    // Dismiss by keyboard so no stale modal button must still be hittable.
+    steps.push(go(FIRST_CHAT_ADDRESS));
+    steps.extend(temper_client_browser_world::escape_playground_guide());
     steps.extend([see(paragraph(&words(reading::LATEST_MESSAGES))), see(paragraph(&words(1)))]);
     steps.extend([
         gone(latest()),
@@ -478,12 +491,13 @@ fn latest_steps(tier: &Tier) -> Vec<Step> {
     steps
 }
 
-fn reading_chat(address: &[u8], last: &[u8], second_last: &[u8]) -> Vec<Step> {
+fn reading_chat(address: &[u8], last: &[u8], messages: u32) -> Vec<Step> {
     go_in_playground(address)
         .chain([
             see(paragraph(last)),
-            // Opening holds only a weight; the second-last message comes by the log's near read.
-            see(paragraph(second_last)),
+            // The head read brings the reply before it necessarily brings that
+            // reply's request. The anchor must be in the reply itself.
+            see(reply_opening(messages - 1)),
             gone(loading_earlier()),
             gone(Find::exactly_named(Role::Button, b"Latest")),
         ])
@@ -494,7 +508,7 @@ fn unanchored_steps(steps: &mut ReadingSteps<'_>) {
     steps.browser.extend(reading_chat(
         b"/chats/2",
         &reading::position_words(reading::POSITION_MESSAGES),
-        &reading::position_words(reading::POSITION_MESSAGES - 1),
+        reading::POSITION_MESSAGES,
     ));
     steps.browser.extend([
         gone(Find::exactly_named(Role::Button, b"Older")),
@@ -512,7 +526,7 @@ fn long_steps(steps: &mut ReadingSteps<'_>) {
     const UP_TO_OVERLAP: u32 = 3;
     let messages = reading::LONG_MESSAGES;
     let composer = || Find::exactly_named(Role::TextArea, b"Message");
-    steps.browser.extend(reading_chat(b"/chats/3", &reading::long_words(messages), &reading::long_words(messages - 1)));
+    steps.browser.extend(reading_chat(b"/chats/3", &reading::long_words(messages), messages));
     reading_back_steps(steps, "long", messages, reading::long_words, paragraph(&reading::long_words(messages - 2)));
     // Stop short of the opening. A shorter log lets the next PgUp read leave us
     // inside the retained reply but outside the foot's read margin. One PgDown
@@ -559,7 +573,7 @@ fn reading_back_steps(
     earlier: Find,
 ) {
     let composer = || Find::exactly_named(Role::TextArea, b"Message");
-    let anchor = || paragraph(&words(messages - 1));
+    let anchor = || reply_opening(messages - 1);
     let loading = loading_earlier;
     let keep = |find, name: &str| keep_box(find, &format!("{story}/{name}"));
     steps.browser.extend([
@@ -578,7 +592,13 @@ fn reading_back_steps(
     }
     steps.browser.extend([Step::Focused(composer()), see(loading()), keep(anchor(), "before-earlier")]);
     steps.resume();
-    steps.browser.extend([see(earlier), gone(loading()), keep(anchor(), "after-earlier"), Step::Focused(composer())]);
+    steps.browser.extend([
+        see(earlier),
+        gone(loading()),
+        see(paragraph(&words(messages - 1))),
+        keep(anchor(), "after-earlier"),
+        Step::Focused(composer()),
+    ]);
 }
 
 fn reading_measures(harness: &Harness, story: &str) {
@@ -624,6 +644,10 @@ fn in_log(harness: &Harness, story: &str, name: &str) {
     let (top, height) = box_of(harness, story, "log");
     let (y, h) = box_of(harness, story, name);
     assert!(y >= top && y + h <= top + height, "{story}: {name}: {y} + {h} outside {top} + {height}");
+}
+
+fn reply_opening(number: u32) -> Find {
+    Find::paragraph_text(reading::reply_opening(number).as_bytes())
 }
 
 fn reply_end(number: u32) -> Find {

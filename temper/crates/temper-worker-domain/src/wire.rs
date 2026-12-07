@@ -62,6 +62,7 @@ pub enum Ask {
         rewind: bool,
         documents: Option<DocumentsChange>,
         documents_parent: Option<[u8; 32]>,
+        claims: Option<AdmitClaims>,
     },
     /// A started dependency's landing (temper/docs/design/domain/worker/checkouts.md, Its ask).
     Landed {
@@ -83,6 +84,8 @@ pub enum Ask {
         bytes: Box<[u8]>,
     },
 }
+
+pub use temper_worker_domain_checkout::{AdmitClaims, ClaimLine};
 
 #[derive(PartialEq, Eq, Debug)]
 pub struct DocumentsEnd {
@@ -118,7 +121,7 @@ pub enum Answer {
     PublicationAdmitted,
     Unadmitted { words: Box<[u8]> },
     Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
-    Reds { reds: Box<[Red]> },
+    Reds { reds: Box<[Red]>, watch: Box<[Box<[u8]>]> },
     Piece { bytes: Box<[u8]> },
     Handed { number: u64 },
     NotWaiting,
@@ -151,6 +154,8 @@ pub struct JobSpec {
     pub finish: Option<FinishRequest>,
     /// Decoded only for kind 7; replaces the opaque request bytes there.
     pub write: Option<Box<crate::checkout::write::Request>>,
+    /// Decoded only for kind 9; replaces the opaque request bytes there.
+    pub trial: Option<Box<TrialRequest>>,
 }
 
 /// The finish job asks for a check, a push, or both (temper/docs/design/domain/worker/jobs.md, 1).
@@ -158,6 +163,33 @@ pub struct JobSpec {
 pub struct FinishRequest {
     pub hook: bool,
     pub push: bool,
+}
+
+/// The trial job's finding and claim, exact hook arguments, and remaining count.
+#[derive(PartialEq, Eq, Debug)]
+pub struct TrialRequest {
+    pub project: u32,
+    pub number: u32,
+    pub claim: u32,
+    pub source: Box<[u8]>,
+    pub ids: Box<[Box<[u8]>]>,
+    pub trials: u32,
+}
+
+/// The trials completed in this assignment, including CPU spent on the last trial.
+#[derive(PartialEq, Eq, Debug)]
+pub struct TrialResult {
+    pub passed: u32,
+    pub cpu_ms: u64,
+    pub end: TrialEnd,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum TrialEnd {
+    Done,
+    Failed { trial: u32, log: Box<[u8]> },
+    Unrun { words: Box<[u8]> },
+    Time,
 }
 
 /// The publish ways job's typed receipt, encoded by the worker service.

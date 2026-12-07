@@ -144,6 +144,11 @@ pub fn change(
     w::ChangePart { attention, goal_branch_landing, recipe, step }.encode(&w::CEILINGS).ok()
 }
 
+/// Facts carried by a card's need (temper/docs/design/client/forge/parts.md, 3).
+pub fn need_card(row: &crate::ChatCard) -> w::NeedCard {
+    w::NeedCard { asker: row.asker, question: row.question, reach: temper_protocol_reaches::reach_record(&row.reach) }
+}
+
 /// An inbox need row's part (temper/docs/design/client/forge/parts.md, 3).
 pub fn need(record: &w::NeedPart) -> Option<Box<[u8]>> {
     record.encode(&w::CEILINGS).ok()
