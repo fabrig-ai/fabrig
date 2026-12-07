@@ -45,7 +45,7 @@ pub struct Part {
 impl Part {
     #[must_use]
     pub fn address(&self) -> Address {
-        address(&self.line, self.change.is_some())
+        address(&self.line, self.change.as_ref())
     }
     #[must_use]
     pub fn end(&self) -> Option<End> {
@@ -100,8 +100,10 @@ impl Part {
     }
 }
 
-fn address(line: &c::TaskLine, change: bool) -> Address {
-    match tasks_address(&line.chip, line.project, line.tracked, line.ordinary_delegates.total != 0, change) {
+fn address(line: &c::TaskLine, part: Option<&w::ChangePart>) -> Address {
+    // Any row can carry a ChangePart; a change's step is a fact about the task itself.
+    let change_step = if let Some(part) = part { part.step.is_some() } else { false };
+    match tasks_address(&line.chip, line.project, line.tracked, line.ordinary_delegates.total != 0, change_step) {
         Some(address) => address,
         None => Address::Work { task: line.chip.task },
     }
@@ -112,9 +114,9 @@ pub(super) fn tasks_address(
     project: u32,
     tracked: Option<u32>,
     has_delegates: bool,
-    change: bool,
+    change_step: bool,
 ) -> Option<Address> {
-    if change || tracked.is_some() || has_delegates {
+    if change_step || tracked.is_some() || has_delegates {
         return None;
     }
     match chip.executor {
@@ -600,7 +602,7 @@ impl Parts {
             let end = base_end(line, change.as_ref());
             let title = timeline::Title {
                 title: copy_of(line.chip.title.bytes()),
-                address: Some(address(line, change.is_some())),
+                address: Some(address(line, change.as_ref())),
             };
             let forge = forge_part(line, change.as_ref());
             history
