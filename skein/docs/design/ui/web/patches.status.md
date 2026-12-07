@@ -1,6 +1,7 @@
 # patches: status
 
-2026-12-03. Where the tree's code lags or departs from [patches.md](patches.md).
+2026-12-07. Where the tree's code lags or departs from [patches.md](patches.md).
+
 
 - **Departs:** 1: a press outside an open menu returns the focus to its button
   unless that press took it to another control, where the code asks only whether

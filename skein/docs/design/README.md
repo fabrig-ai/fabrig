@@ -63,6 +63,7 @@ code is from this design and how to roll up the status files.
 | DEFLATE | `skein-deflate` | raw DEFLATE: a whole input compressed within a bound, at the fast or the best level, and one stream inflated within its caller's room | [data/deflate.md](data/deflate.md) |
 | gzip | `skein-deflate` | one gzip member around a DEFLATE stream: written at either level within a bound, and read back whole, its CRC-32 and length checked | [data/gzip.md](data/gzip.md) |
 | framed channels | `skein-channel` | a framed channel between two peers over a stream: an opening that agrees a version, bounds, flow control | [net/channel.md](net/channel.md) |
+| MCP | `skein-mcp` | the Model Context Protocol's messages for a server: 2026-07-28's requests and the legacy handshake's, routed and answered at each revision, a tool call handed to its server and a cancel to the call; the stdio binding's line splitter | [net/mcp.md](net/mcp.md) |
 | codecs | `skein-codec`, `skein-codegen` | records described by schemas, and their codecs and bounds generated from them, their bytes pinned once by the `every` fixture | [data/codec/README.md](data/codec/README.md), [data/codec/golden.md](data/codec/golden.md), [data/codec/run-time.md](data/codec/run-time.md), [data/codec/fingerprints.md](data/codec/fingerprints.md) |
 | layouts and derived plans | `skein-codec` | a value type's layout, and the plan, in Read or Keep mode, that converts a value from one layout to another, either way, for the store and every wire | [data/codec/layouts.md](data/codec/layouts.md) |
 | the command | `skein-codegen` | an owner's schema files, and the command that generates a family's records or translation | [data/codec/command.md](data/codec/command.md) |
@@ -95,7 +96,7 @@ Directory reading guides:
 
 - [Runtime](runtime/README.md): lib, the kernel boundary and backends, the shell and io.
 - [Data](data/README.md): JSON, codecs and the key-value store.
-- [Network protocols](net/README.md): TLS, links, HTTP and framed channels.
+- [Network protocols](net/README.md): TLS, links, HTTP, framed channels and MCP.
 - [Fakes](testing/fakes/README.md): LLM peers, forges and checkout mechanics.
 
 ## 3. The crate graph
@@ -109,6 +110,7 @@ skein-http     lib
 skein-json     lib
 skein-toml     lib
 skein-channel  lib
+skein-mcp      lib, json
 skein-codec    lib
 skein-codegen  codec, fail-stop (a generator, in consumers' tests)
 skein-tls      lib, rustls (and ring beneath it)

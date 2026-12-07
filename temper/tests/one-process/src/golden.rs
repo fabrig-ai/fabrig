@@ -257,11 +257,12 @@ impl Judge {
         if self.ticks >= 100_000 {
             return Err(String::from("golden story's bounded turns"));
         }
-        if self.opening == Opening::Make
-            && let Some(link) = service.service.links().pop()
-        {
+        if self.opening == Opening::Make {
             for proc in others.iter_mut() {
-                if let Proc::Other(HarnessProcess::Client(person)) = proc {
+                if let Proc::Other(HarnessProcess::Client(person)) = proc
+                    && person.signed_in == 0
+                    && let Some(link) = service.service.links().pop()
+                {
                     person.sign_in(&link);
                 }
             }
@@ -557,7 +558,9 @@ pub fn make(directory: &Path) {
         for (program, roots) in programs::programs::<Golden>() {
             world.host_roots(program, roots);
         }
-        world.spawn_restartable(programs::service_roots(), programs::service::<Golden>);
+        let service = world.spawn_restartable(programs::service_roots(), programs::service::<Golden>);
+        // Laying the playground shuts down this service and starts it again on the laid store.
+        world.restart_on_exit(service, skein_io::kernel::Exit::Code(75));
         world.spawn_root(skein_sim::Handle::new(client.raw()), |root| {
             Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(
                 Person::playground_welcome(root, person_steps()).with_account_after(6),

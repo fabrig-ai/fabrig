@@ -87,8 +87,8 @@ pub use closer::{CloserPark, CloserRow};
 mod status;
 pub use status::{
     BRIEF_POINT_BOUND, BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, LookAct, Looked, LookedAnswer, PURPOSE_NAME_BYTES,
-    PURPOSE_PIECES, PURPOSES, PersonBrief, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING, StatusRunning,
-    StatusView, brief_from_report, record_project_landing, status_subject,
+    PURPOSE_PIECES, PURPOSES, PersonBrief, PointTone, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING,
+    StatusRunning, StatusView, brief_from_report, record_project_landing, status_subject,
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod away;
@@ -106,10 +106,11 @@ pub use away::{
     SetDialAnswer, decided_answer_bytes, decided_card_words, decided_subject,
 };
 pub use findings::{
-    AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, Delivery, EscalateAct,
-    Escalation, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer, FindingDone, FindingKind,
-    FindingRefusal, FindingReply, FindingRow, FindingState, FindingWrite, Findings, HandFinding, HandFindingAnswer,
-    Holder, RepairAct, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
+    AnswerFinding, AnswerFindingAnswer, AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because,
+    BlameAct, Delivery, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer,
+    FindingDone, FindingKind, FindingRefusal, FindingReply, FindingRow, FindingState, FindingWrite, Findings,
+    HandFinding, HandFindingAnswer, Holder, RepairAct, Severity, Triage, TriageFinding, TriageFindingAnswer,
+    VerdictFiling, findings_subject, owner,
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod dismissed;
@@ -150,6 +151,7 @@ mod train_refusal;
 pub use forming::{Selection, WaitingUnit, select_units};
 mod close;
 pub use close::{CloseRepair, change_attention};
+pub mod change_claims;
 mod job_history;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod landing;

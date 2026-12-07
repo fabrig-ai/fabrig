@@ -61,7 +61,7 @@ fn control(b: &mut Builder, w: &Words, bindings: &mut Bindings, word: Word, act:
     }
     if word == Word::WelcomeSetup || word == Word::WelcomeGoOn {
         b.style(look::FLOW_PRIMARY);
-    } else if word == Word::WelcomePlayground {
+    } else if word == Word::WelcomePlayground || word == Word::PlaygroundTryAgain {
         b.style(look::FLOW_SECONDARY);
     } else if word != Word::WelcomePlaygroundInstead {
         b.style(look::FLOW_QUIET);
@@ -111,6 +111,38 @@ fn card(b: &mut Builder, w: &Words, title: Word) {
     b.name(&w.say(title, &[]));
     text(b, w, Role::Heading { level: 2 }, title);
 }
+fn playground_control(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, busy: bool) {
+    if busy {
+        b.open(Role::Button);
+        b.name(&w.say(Word::WelcomeStartingPlayground, &[]));
+        b.style(look::FLOW_SECONDARY);
+        b.style(look::WELCOME_STARTING);
+        b.state(State::Disabled);
+        b.state(State::Busy);
+        b.close();
+    } else if let Some(failure) = root.forge().playground_failure()
+        && let Some(playground) = root.forge().playground()
+    {
+        use temper_client_domain::forge::{playground::StartFailure, words::lossy};
+        let message = match failure {
+            StartFailure::Group(why) => w.say(Word::PlaygroundGroupFailed, &[Hole::Name(lossy(why))]),
+            StartFailure::Account => w.say(Word::PlaygroundAccountFailed, &[]),
+            StartFailure::Adoption => w.say(
+                Word::PlaygroundAdoptionFailed,
+                &[Hole::Name(playground.owner.clone()), Hole::Name(playground.name.clone())],
+            ),
+            StartFailure::NotConnected => w.say(Word::PlaygroundNotConnected, &[]),
+        };
+        b.open(Role::Alert);
+        b.name(&message);
+        b.text(Run::Plain, &message);
+        b.close();
+        control(b, w, bindings, Word::PlaygroundTryAgain, Act::RetryPlayground);
+    } else {
+        control(b, w, bindings, Word::WelcomePlayground, Act::Playground);
+    }
+}
+
 fn setup_description(b: &mut Builder, w: &Words) {
     b.open(Role::Slot);
     b.style(look::WELCOME_SETUP_DESCRIPTION);
@@ -143,12 +175,14 @@ pub fn main(
     let playground = temper_client_domain::pages::welcome::playground_offered(root) == Some(true);
     match step {
         Step::Welcome | Step::WelcomeAsked => {
+            let busy = root.playground_start_busy();
+            let playground = playground || busy;
             text(b, w, Role::Heading { level: 1 }, Word::WelcomeTitle);
             if let Some(refused) = refused {
                 model_refused(b, w, Word::WelcomeModelStep, refused);
             }
             if let Some(page) = root.pages().welcome()
-                && page.decided
+                && (page.decided || busy)
             {
                 lead(b, w);
                 b.open(Role::Slot);
@@ -156,7 +190,15 @@ pub fn main(
                 card(b, w, Word::WelcomeSetup);
                 setup_description(b, w);
                 paragraph(b, w, Word::WelcomeSetupTime, look::WELCOME_MUTED);
-                if temper_client_domain::pages::welcome::forge_kept(root) {
+                if busy {
+                    b.open(Role::Link);
+                    b.name(&w.say(Word::WelcomeSetup, &[]));
+                    b.style(look::FLOW_PRIMARY);
+                    b.style(look::WELCOME_HELD);
+                    b.state(State::Disabled);
+                    w.text(b, Word::WelcomeSetup, &[]);
+                    b.close();
+                } else if temper_client_domain::pages::welcome::forge_kept(root) {
                     go(b, w, bindings, Word::WelcomeGoOn, temper_client_domain::pages::welcome::go_on(root));
                 } else {
                     go(b, w, bindings, Word::WelcomeSetup, Step::Forge { forge: None });
@@ -166,7 +208,7 @@ pub fn main(
                     card(b, w, Word::WelcomePlayground);
                     text(b, w, Role::Paragraph, Word::WelcomePlaygroundDescription);
                     paragraph(b, w, Word::WelcomePlaygroundCost, look::WELCOME_MUTED);
-                    control(b, w, bindings, Word::WelcomePlayground, Act::Playground);
+                    playground_control(b, root, w, bindings, busy);
                     b.close();
                 }
                 b.close();

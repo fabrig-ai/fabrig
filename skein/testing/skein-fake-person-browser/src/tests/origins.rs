@@ -69,6 +69,7 @@ fn served(mut pages: serve::Pages, path: &str, peers: &[(Box<[u8]>, String)]) ->
             | Request::Output { .. }
             | Request::Spawn { .. }
             | Request::SpawnAlone { .. }
+            | Request::SpawnMeasured { .. }
             | Request::Signal { .. }
             | Request::Usage { .. }
             | Request::Window { .. }

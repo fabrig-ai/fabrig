@@ -9,6 +9,9 @@ use crate::stock::ASK_INSTRUCTIONS;
 use jig_domain_core::test_access;
 use jig_protocol_config as config;
 
+// Stock policy 1 has three funded roles and an observer.
+const FUNDED_ROLES: usize = 3;
+
 /// The complete startup document emitted by init for fixed machine facts.
 pub(super) fn generated() -> Box<[u8]> {
     temper_config_shell::init_document(false)
@@ -62,9 +65,9 @@ fn stock_items_stay_within_the_stock_numbers() {
 }
 
 #[test]
-fn stock_brings_only_the_copy_chat_and_written_change_executors() {
+fn stock_brings_copy_chat_written_change_and_flake_trial_executors() {
     use jig_domain_authority::Executor;
-    use temper_engine_domain_forge::{FINISH_KIND, HEAD_KIND, WRITE_KIND};
+    use temper_engine_domain_forge::{FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, TRIAL_KIND, WRITE_KIND};
 
     let mut engine = engine(&generated());
     let defaults = crate::stock::Given::Stock.defaults(&engine.llm, engine.limits.core.tasks.result_bytes).unwrap();
@@ -75,6 +78,8 @@ fn stock_brings_only_the_copy_chat_and_written_change_executors() {
         Executor::Job(WRITE_KIND),
         Executor::Procedure(8), // Standalone Save.
         Executor::Job(8),       // Publish its files.
+        Executor::Procedure(FLAKE_TRIALS_CODE),
+        Executor::Job(TRIAL_KIND),
     ];
     assert_eq!(defaults.brought.as_ref(), &expected);
     for executor in &expected {
@@ -132,7 +137,7 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
 #[test]
 fn stock_project_authority_keeps_its_tools_and_delegation() {
     use jig_domain_authority::Executor;
-    use temper_engine_domain_forge::{FINISH_KIND, HEAD_KIND, PREPARE_KIND, WRITE_KIND};
+    use temper_engine_domain_forge::{FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, PREPARE_KIND, TRIAL_KIND, WRITE_KIND};
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let template = defaults.templates.iter().find(|template| template.number == 1).expect("stock chat template");
@@ -163,6 +168,8 @@ fn stock_project_authority_keeps_its_tools_and_delegation() {
         Executor::Job(WRITE_KIND),
         Executor::Procedure(8),
         Executor::Job(8),
+        Executor::Procedure(FLAKE_TRIALS_CODE),
+        Executor::Job(TRIAL_KIND),
         Executor::Role(0),
         Executor::Role(1),
         Executor::Role(2),
@@ -172,7 +179,7 @@ fn stock_project_authority_keeps_its_tools_and_delegation() {
     let families = jig_domain_core::ToolFamilies::JIG;
     for authority in [&defaults.rules.ceiling, &policy.ceiling]
         .into_iter()
-        .chain(policy.roles[..3].iter().map(|role| &role.authority))
+        .chain(policy.roles[..FUNDED_ROLES].iter().map(|role| &role.authority))
     {
         assert_eq!(
             authority.tools,
@@ -194,15 +201,15 @@ fn stock_project_authority_keeps_its_tools_and_delegation() {
     }
     assert_eq!(defaults.rules.ceiling.delegation.kinds.as_ref(), executors);
     assert_eq!(policy.ceiling.delegation.kinds.as_ref(), executors);
-    for (role, number) in policy.roles[..3].iter().zip(0..3) {
+    let shared_executors = &executors[..executors.len() - FUNDED_ROLES];
+    for (role, number) in policy.roles[..FUNDED_ROLES].iter().zip(0..) {
         assert_eq!(role.number, number);
-        let kinds = role.authority.delegation.kinds.as_ref();
-        assert_eq!(kinds.len(), 23);
-        assert_eq!(kinds[..22], executors[..22]);
-        assert_eq!(kinds[22], Executor::Role(number));
+        let (own_role, shared) = role.authority.delegation.kinds.split_last().expect("funded role can delegate");
+        assert_eq!(shared, shared_executors);
+        assert_eq!(*own_role, Executor::Role(number));
     }
     assert_eq!(policy.roles.len(), 4);
-    let observer = &policy.roles[3];
+    let observer = &policy.roles[FUNDED_ROLES];
     assert_eq!(observer.number, 3);
     assert!(observer.authority.delegation.kinds.is_empty());
     assert_eq!(observer.authority.delegation.tasks, 0);
@@ -232,9 +239,9 @@ fn the_stock_holds_a_goals_note_scope_and_an_observer_none() {
 #[test]
 fn configure_reference_authority_allows_coordinator_tools() {
     use jig_domain_authority::{Answer, Call, NoteScope, Scopes};
-    // The reference removes charter 13; the role also omits the other two roles.
-    const REFERENCE_CEILING_EXECUTORS: usize = 24;
-    const REFERENCE_ROLE_EXECUTORS: usize = 22;
+    // The reference removes charter 13; the role also omits the other funded roles.
+    let reference_ceiling_executors = crate::stock::DELEGATED_EXECUTORS.len() - 1;
+    let reference_role_executors = reference_ceiling_executors - (FUNDED_ROLES - 1);
     let engine = engine(&generated());
     let stock = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let policy = stock.policies.get(&1).unwrap().policy.clone();
@@ -261,9 +268,9 @@ fn configure_reference_authority_allows_coordinator_tools() {
             .collect();
     }
     widen_reference(&mut configured.roles[0].authority, &required);
-    assert_eq!(rules.ceiling.delegation.kinds.len(), REFERENCE_CEILING_EXECUTORS);
-    assert_eq!(configured.ceiling.delegation.kinds.len(), REFERENCE_CEILING_EXECUTORS);
-    assert_eq!(configured.roles[0].authority.delegation.kinds.len(), REFERENCE_ROLE_EXECUTORS);
+    assert_eq!(rules.ceiling.delegation.kinds.len(), reference_ceiling_executors);
+    assert_eq!(configured.ceiling.delegation.kinds.len(), reference_ceiling_executors);
+    assert_eq!(configured.roles[0].authority.delegation.kinds.len(), reference_role_executors);
     for (old, new) in [
         (&stock.rules.ceiling, &rules.ceiling),
         (&policy.ceiling, &configured.ceiling),
@@ -1635,6 +1642,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
                 step: number,
                 code: 3,
                 decision: ProcedureStep {
+                    card: None,
                     ops: Box::new([jig_domain_contract::ops::Op::Create {
                         batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])),
                     }]),
@@ -2364,22 +2372,22 @@ fn the_shipped_client_and_settings_forms_hold_stock_plus_one_charter() {
 #[test]
 fn the_stock_ceiling_needs_both_executor_limits() {
     use jig_domain_core::settings::Setting;
-    // Ten charters, five procedures, seven jobs and three roles.
-    const STOCK_EXECUTORS: u64 = 25;
-    const TOO_FEW_EXECUTORS: u64 = STOCK_EXECUTORS - 1;
+    // Ten charters, six procedures, eight jobs and three roles.
+    let (_, stock_executors) = crate::stock::counts();
+    let too_few_executors = stock_executors - 1;
     let engine = engine(&generated());
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     for name in [b"authority.executors".as_slice(), b"tasks.executor_kinds".as_slice()] {
         let mut limits = engine.limits;
-        config::overrides::apply(&mut limits, name, STOCK_EXECUTORS).unwrap();
+        config::overrides::apply(&mut limits, name, stock_executors).unwrap();
         assert_eq!(crate::stock::floors(&defaults, &limits), Ok(()));
-        config::overrides::apply(&mut limits, name, TOO_FEW_EXECUTORS).unwrap();
+        config::overrides::apply(&mut limits, name, too_few_executors).unwrap();
         assert_eq!(
             crate::stock::floors(&defaults, &limits),
             Err(crate::stock::Floor {
                 limit: name,
-                configured: TOO_FEW_EXECUTORS,
-                needed: STOCK_EXECUTORS,
+                configured: too_few_executors,
+                needed: stock_executors,
                 setting: Setting::Rules
             })
         );

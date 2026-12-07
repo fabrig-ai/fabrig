@@ -2,7 +2,7 @@
 use super::super::findings;
 use super::{Domain, forge, tasks};
 use alloc::boxed::Box;
-use skein_lib::{Env, Queue};
+use skein_lib::{Env, Map, Queue, Set};
 use temper_engine_domain_reporting::reds;
 
 pub use temper_engine_domain_boundary::wire::RunRed;
@@ -37,16 +37,14 @@ pub(crate) fn check_results(
     results: crate::wire::CheckResults,
 ) {
     let task = run.task;
-    match run.phase {
-        tasks::Phase::Waiting
-        | tasks::Phase::Active(_)
-        | tasks::Phase::Held { was: tasks::Was::Waiting | tasks::Was::Active(_), .. } => {}
-        tasks::Phase::Closing(_) | tasks::Phase::Ended(_) | tasks::Phase::Held { was: tasks::Was::Closing(_), .. } => {
-            return;
-        }
+    if !checking(run) {
+        return;
     }
     let project = run.project;
     let Some(repository) = domain.forge.repository_tag(project, results.tag) else { return };
+    if !first_report(domain, task, attempt, results.tag, results.check) {
+        return;
+    }
     let mut out = Queue::uncapped();
     match results.verdict {
         crate::wire::Verdict::Passed => {
@@ -60,10 +58,20 @@ pub(crate) fn check_results(
         crate::wire::Verdict::Refused => {}
     }
     super::outputs(domain, env, decision, &mut out);
-    if !domain.forge.project_checks_can_flake(project) {
-        return;
+    let can_flake = domain.forge.project_checks_can_flake(project);
+    let mut flakes = Set::with_capacity(u32::try_from(results.flakes.len()).expect("bounded check flakes"));
+    if can_flake {
+        for flake in &results.flakes {
+            flakes.insert(flake.key.clone()).expect("bounded check flakes");
+        }
     }
+    let observations = observations(&results, &flakes);
+    domain.forge.observe_check_rates(&env.limits.forge, project, repository.provider, &observations, &mut out);
+    super::outputs(domain, env, decision, &mut out);
     for flake in &results.flakes {
+        if !flakes.remove(&flake.key) {
+            continue;
+        }
         let signature = forge::FindingSignature {
             repository: repository.provider,
             source: b"check".as_slice().into(),
@@ -91,6 +99,54 @@ pub(crate) fn check_results(
                 super::outputs(domain, env, decision, &mut out);
             }
             Err(_) => {}
+        }
+    }
+}
+
+/// The fleet fences the attempt. Its worker sends reports in check order for
+/// each repository, so one watermark per tag suffices until the proof ends.
+fn first_report(domain: &mut Domain, task: u64, attempt: u64, tag: u64, check: u64) -> bool {
+    if check == 0 {
+        return false;
+    }
+    let key = (task, attempt);
+    if !domain.reported_checks.contains_key(&key) {
+        domain.reported_checks.insert(key, Map::uncapped()).expect("one report table per live proof");
+    }
+    let reports = domain.reported_checks.get_mut(&key).expect("report table for live attempt");
+    if let Some(last) = reports.get_mut(&tag) {
+        if check <= *last {
+            return false;
+        }
+        *last = check;
+    } else {
+        reports.insert(tag, check).expect("repository admitted for this project");
+    }
+    true
+}
+
+fn observations(results: &crate::wire::CheckResults, flakes: &Set<Box<[u8]>>) -> Map<Box<[u8]>, bool> {
+    let mut keys = Map::uncapped();
+    for key in &results.passed {
+        if !flakes.contains(key) {
+            keys.insert(key.clone(), false).expect("admitted report keys");
+        }
+    }
+    for key in &results.failed {
+        if !flakes.contains(key) {
+            keys.insert(key.clone(), true).expect("admitted report keys");
+        }
+    }
+    keys
+}
+
+pub(crate) fn checking(run: &tasks::RunContext) -> bool {
+    match run.phase {
+        tasks::Phase::Waiting
+        | tasks::Phase::Active(_)
+        | tasks::Phase::Held { was: tasks::Was::Waiting | tasks::Was::Active(_), .. } => true,
+        tasks::Phase::Closing(_) | tasks::Phase::Ended(_) | tasks::Phase::Held { was: tasks::Was::Closing(_), .. } => {
+            false
         }
     }
 }

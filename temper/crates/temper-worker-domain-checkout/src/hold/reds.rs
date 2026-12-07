@@ -1,7 +1,6 @@
 //! Serialized, replaceable check files (domain/forge/reds.md, 5.3).
 use super::{Asked, Hold, Holding, Message, State, To, after, begin, count, end_push, nth, place, released};
 use crate::{Limits, Request, git};
-use alloc::boxed::Box;
 use skein_lib::{Env, Id, Queue};
 
 #[derive(Debug)]
@@ -9,7 +8,7 @@ pub(super) struct Running {
     pub repository: u32,
     pub action: git::Reds,
     pub next: Option<git::Reds>,
-    pub write: Option<Box<[git::Red]>>,
+    pub write: Option<git::Reds>,
     pub push: Option<(To, Message)>,
     pub asked: Asked,
 }
@@ -36,7 +35,7 @@ pub(super) fn update(
                     running.write = None;
                     out.push(Request::Cancel { owner: id.token() });
                 }
-                git::Reds::Write { reds } => running.write = Some(reds),
+                action @ git::Reds::Write { .. } => running.write = Some(action),
                 git::Reds::Prepare { .. } => unreachable!("prepare is not a check update"),
             }
             State::Reds(running)
@@ -78,6 +77,7 @@ pub(super) fn done(
                     | git::Done::Looked { .. }
                     | git::Done::IsAncestor { .. }
                     | git::Done::Message { .. }
+                    | git::Done::CommitMessages { .. }
                     | git::Done::Brings { .. }
                     | git::Done::Replayed { .. }
                     | git::Done::FinishHook { .. }
@@ -118,9 +118,9 @@ fn run(holding: &Holding, id: Id<Hold>, mut running: Running, env: &Env<Limits>,
         git::Reds::Read { check } => out.push(Request::ResultsEnd { client: holding.client, check }),
         git::Reds::Clear | git::Reds::Prepare { .. } | git::Reds::Write { .. } => {}
     }
-    if let Some(reds) = running.write.take() {
+    if let Some(action) = running.write.take() {
         running.repository = 0;
-        running.action = git::Reds::Write { reds };
+        running.action = action;
         return run(holding, id, running, env, out);
     }
     if let Some((to, message)) = running.push {

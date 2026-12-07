@@ -65,10 +65,11 @@ of 2026-12-06.
   (`launchpad.md`, 4), each with no kept window comes first. After them
   comes each whose row's state has changed since its window was read,
   for example a run that ended or a wait that began. A chat that has
-  just stopped working is the one the person opens next. Nothing else
-  says that a kept window is behind: a task's `last_activity` does not
-  move on a committed turn (`../../../draft/kept-chats.md`, 2). The user
-  chose this on 2026-12-06. The options turned down were refreshing
+  just stopped working is the one the person opens next. The row's
+  time, its task's `last_activity`, moves on each committed turn too
+  (jig sets it as it admits a turn), so keying on it would read a
+  working chat again at each turn, where its state moves once, as the
+  run ends. The user chose this on 2026-12-06. The options turned down were refreshing
   nothing after the start, which leaves those chats to catch up on
   opening, and watching each of the five chats' documents, which takes 5
   of the 48 watches.

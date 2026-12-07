@@ -89,6 +89,7 @@ fn spawn_and_exit(kernel: &mut Kernel, state: &mut io::Io, root: Fd, held: &Held
                 | Event::Stream { .. }
                 | Event::Output { .. }
                 | Event::Usage { .. }
+                | Event::ChildUsage { .. }
                 | Event::Resized
                 | Event::Window { .. }
                 | Event::Shutdown { .. }

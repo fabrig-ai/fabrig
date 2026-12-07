@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use temper_worker_domain_checkout::git;
 use temper_worker_protocol_git::{
     documents::Step as Documents,
+    history::{self, Step as History},
     invocation::{self, Command, CopyCommand, Source},
     overlay::{Dir, Plan, Step as Overlay},
     reds::CheckCommand,
@@ -58,6 +59,8 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
     if invocation::arguments_at(&command, git_dir.as_deref(), work_tree.as_deref()) != spawn.args {
         return Err(Refusal::Usage);
     }
+    // Git's relative options start at its working directory, not the file root.
+    let git_dir = git_dir.map(|directory| explicit_path(&spawn.dir, &directory).into_boxed_slice());
     if let Some(remote) = remote(&command)
         .or_else(|| if let Command::Remote { remote, .. } = &command { Some(remote.as_ref()) } else { None })
     {
@@ -101,12 +104,8 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             return Err(Refusal::Broken("unexpected private index"));
         }
         let root = home.strip_suffix(b"/home").ok_or(Refusal::Broken("worker home"))?;
-        let directory = git_dir.as_ref().ok_or(Refusal::Broken("private index's git directory"))?;
-        let directory = explicit_path(&spawn.dir, directory);
-        if index != [root, b"/", &directory, b"/temper-scan"].concat() {
-            return Err(Refusal::Broken("the private index must belong to the worker git directory"));
-        }
-        Some([directory.as_slice(), b"/temper-scan"].concat().into_boxed_slice())
+        let directory = git_dir.as_deref().ok_or(Refusal::Broken("private index's git directory"))?;
+        Some(scan_index(index, directory, root, &spawn.dir)?)
     } else {
         if matches!(
             command,
@@ -171,6 +170,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Tracked { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
+            | Command::History(_)
             | Command::BringsList { .. }
             | Command::IsAncestor { .. }
             | Command::Project(_)
@@ -227,8 +227,6 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
         .env
         .iter()
         .find_map(|e| e.strip_prefix(b"GIT_CONFIG_VALUE_0=Authorization: ").map(|value| Secret::new(value.into())));
-    // Git's relative options start at its working directory, not the file root.
-    let git_dir = git_dir.map(|directory| explicit_path(&spawn.dir, &directory).into_boxed_slice());
     let at = work_tree
         .map(|directory| explicit_path(&spawn.dir, &directory).into_boxed_slice())
         .or_else(|| git_dir.clone())
@@ -246,6 +244,26 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
         authorization,
         message: Vec::new(),
     })
+}
+fn scan_index(index: &[u8], directory: &[u8], worker_root: &[u8], cwd: &[u8]) -> Result<Box<[u8]>, Refusal> {
+    const WRONG: Refusal = Refusal::Broken("the private index must belong to the worker git directory");
+    let mut prefix = worker_root;
+    if let Some(native_root) = worker_root.strip_prefix(b"/")
+        && cwd == native_root
+    {
+        // The native fake's file root is /, so the resolved git directory already includes the worker root.
+        let within_worker =
+            directory.strip_prefix(native_root).and_then(|path| path.strip_prefix(b"/")).ok_or(WRONG)?;
+        if within_worker.split(|byte| *byte == b'/').any(|part| matches!(part, b"" | b"." | b"..")) {
+            return Err(WRONG);
+        }
+        prefix = b"";
+    }
+    let resolved = [directory, b"/temper-scan"].concat().into_boxed_slice();
+    if index.strip_prefix(prefix).and_then(|path| path.strip_prefix(b"/")) != Some(resolved.as_ref()) {
+        return Err(WRONG);
+    }
+    Ok(resolved)
 }
 fn read_credential(env: &mut BTreeMap<&[u8], &[u8]>, spawn: &Spawn) -> Result<Credential, Refusal> {
     if env.remove(b"GIT_CONFIG_COUNT".as_slice()) != Some(b"1".as_slice())
@@ -348,6 +366,7 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::Tracked { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::BringsList { .. }
         | Command::Project(_)
         | Command::Overlay(_)
@@ -625,6 +644,14 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
             }
             Command::BringsList { bases: ids.into(), base }
         }
+        [b"merge-base", pin, commit] => {
+            Command::History(History::Base { pin: invocation::object(pin)?, commit: invocation::object(commit)? })
+        }
+        [b"rev-list", b"--max-count=257", commit, base, b"--"] => Command::History(History::Range {
+            base: invocation::object(base.strip_prefix(b"^")?)?,
+            commit: invocation::object(commit)?,
+        }),
+        [b"cat-file", history::BATCH] => Command::History(History::Batch { ids: Box::new([]), count: 0 }),
         [b"cat-file", b"commit", commit] => Command::ReadMessage { commit: invocation::object(commit)? },
         [b"merge-base", b"--is-ancestor", old, commit] => {
             Command::IsAncestor { expected: invocation::object(old)?, commit: invocation::object(commit)? }

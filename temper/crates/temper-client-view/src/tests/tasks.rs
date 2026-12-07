@@ -1,4 +1,6 @@
 //! The live list and selected detail consume independent peer deliveries.
+mod question;
+
 use super::fixtures as f;
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, Time, Token, Wall};

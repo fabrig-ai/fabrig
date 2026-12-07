@@ -85,6 +85,7 @@ impl Metered {
             | skein_io::Event::Output { .. }
             | skein_io::Event::Spawned { .. }
             | skein_io::Event::Exited { .. }
+            | skein_io::Event::ChildUsage { .. }
             | skein_io::Event::Usage { .. }
             | skein_io::Event::Resized
             | skein_io::Event::Window { .. }
@@ -126,6 +127,7 @@ fn copy_io(request: &skein_io::Request) -> skein_io::Request {
         | skein_io::Request::Output { .. }
         | skein_io::Request::Spawn { .. }
         | skein_io::Request::SpawnAlone { .. }
+        | skein_io::Request::SpawnMeasured { .. }
         | skein_io::Request::Signal { .. }
         | skein_io::Request::Usage { .. }
         | skein_io::Request::Window { .. } => panic!("host socket request"),

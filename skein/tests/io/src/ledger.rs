@@ -115,6 +115,7 @@ impl Ledger {
             Request::Output { .. }
             | Request::Spawn { .. }
             | Request::SpawnAlone { .. }
+            | Request::SpawnMeasured { .. }
             | Request::Window { .. }
             | Request::Usage { .. }
             | Request::Signal { .. } => unreachable!("the socket world spawns no child"),
@@ -197,6 +198,7 @@ impl Ledger {
             | Event::Spawned { .. }
             | Event::Exited { .. }
             | Event::Usage { .. }
+            | Event::ChildUsage { .. }
             | Event::Resized
             | Event::Window { .. }
             | Event::Shutdown { .. } => {
@@ -260,6 +262,7 @@ impl Ledger {
             | Event::Spawned { .. }
             | Event::Exited { .. }
             | Event::Usage { .. }
+            | Event::ChildUsage { .. }
             | Event::Resized
             | Event::Window { .. }
             | Event::Shutdown { .. } => {

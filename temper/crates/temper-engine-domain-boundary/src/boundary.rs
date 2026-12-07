@@ -107,6 +107,8 @@ pub use temper_engine_domain_translate::{
     RoleWork, SeeGroup, SeePage, StartCall, Tool, WaysRead, asking, no_workspace,
 };
 
+pub use temper_engine_domain_translate::project_ways::{RestartAnswer, RestartRow};
+
 /// A setup result contains no credential (protocol/credentials.md, 1).
 #[derive(Hash, Debug)]
 pub enum SetupOutcome {
@@ -504,6 +506,7 @@ pub enum Application {
     RemoveDevice { number: u32 },
     FileFinding(forge::FileFinding),
     HandFinding(forge::HandFinding),
+    AnswerFinding(forge::AnswerFinding),
     TriageFinding(forge::TriageFinding),
 }
 pub use temper_engine_domain_ways::work::{
@@ -540,6 +543,7 @@ pub enum ApplicationAnswer {
     Device(forge::DeviceAnswer),
     FileFinding(forge::FileFindingAnswer),
     HandFinding(forge::HandFindingAnswer),
+    AnswerFinding(forge::AnswerFindingAnswer),
     TriageFinding(forge::TriageFindingAnswer),
 }
 /// The trial's terminal answer (temper/docs/design/domain/trial.md, 6).
@@ -603,6 +607,8 @@ pub enum ForgeRead {
     },
     /// The owner's program-login environment (temper/docs/design/client/forge/records.md).
     ProgramEnvironment,
+    /// The owner's read of what waits for the next start.
+    Restart,
     /// The explicit value set in a retained revision.
     RevisionSetting {
         kind: u32,
@@ -701,6 +707,7 @@ pub enum ForgeReadAnswer {
     Finding(Option<Box<forge::FindingAnswer>>),
     View(Box<temper_engine_domain_ways::View>),
     ProgramEnvironment,
+    Restart(RestartAnswer),
     /// Keep the setting's payload out of every journal delivery slot's inline size.
     Setting {
         value: Option<Box<forge::settings::SizedValue>>,

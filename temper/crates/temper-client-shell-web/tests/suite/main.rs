@@ -60,6 +60,30 @@ fn stylesheet_assets_follow_the_same_origin_policy() {
 }
 
 #[test]
+fn home_switch_masks_match_the_pixel_grid_drawings() {
+    for (name, asset, drawing) in [
+        (
+            "Brief",
+            include_str!("../../files/home-brief.svg"),
+            concat!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#18181b" d="M2 3h2v2H2zm0 4h2v2H2zm0 4h2v2H2zM6 4h8v1H6zm0 4h8v1H6zm0 4h6v1H6z"/></svg>"##,
+                "\n"
+            ),
+        ),
+        (
+            "Dashboard",
+            include_str!("../../files/home-dashboard.svg"),
+            concat!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#18181b" fill-rule="evenodd" d="M2 2h5v5H2zm1 1v3h3V3zm6-1h5v5H9zm1 1v3h3V3zM2 9h5v5H2zm1 1v3h3v-3zm6-1h5v5H9zm1 1v3h3v-3z"/></svg>"##,
+                "\n"
+            ),
+        ),
+    ] {
+        assert_eq!(asset.as_bytes(), drawing.as_bytes(), "{name} mask");
+    }
+}
+
+#[test]
 fn draft_section_headings_keep_the_document_line_height() {
     let css = include_str!("../../temper.css");
     let (_, rule) = css.split_once("#app > .temper-session .temper-doc-inner h3 {").expect("draft section heading");

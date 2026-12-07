@@ -130,6 +130,7 @@ impl World {
                 | Request::Output { .. }
                 | Request::Spawn { .. }
                 | Request::SpawnAlone { .. }
+                | Request::SpawnMeasured { .. }
                 | Request::Signal { .. }
                 | Request::Usage { .. }
                 | Request::Window { .. } => panic!("a link only streams or closes"),

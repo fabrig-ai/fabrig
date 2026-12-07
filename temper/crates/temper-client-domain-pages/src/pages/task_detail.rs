@@ -1,16 +1,20 @@
 //! The selected task's document, committed calls and job output, independent of the census
 //! (temper/docs/design/client/pages/tasks.md, 3).
+mod person;
+
 use super::{
     Act, Request,
     activity::{self, Asking},
     chat, handle,
     task::ReadEnd,
     task_output::{Navigate, Output},
+    tasks::RowClock,
 };
 use crate::Limits;
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest, Link, Readout, Told, Watchable, Why, contract as c, thread::Thread};
-use skein_lib::{Queue, Time};
+use person::Person;
+use skein_lib::{Queue, Time, Wall};
 
 /// Read and ending state, separate from the task's last supplied phase.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +56,8 @@ pub struct TaskDetail {
     task: Option<Box<c::Task>>,
     calls: Option<Box<Calls>>,
     output: Option<Box<Output>>,
+    person: Option<Box<Person>>,
+    long_text: u32,
     end_read: Asking,
     limits: jig_client::thread::Limits,
 }
@@ -75,6 +81,8 @@ impl TaskDetail {
             task: None,
             calls: None,
             output: None,
+            person: None,
+            long_text: limits.client.domain.long_text,
             end_read: Asking::new(),
             limits: chat::thread_limits(limits),
         }
@@ -96,15 +104,39 @@ impl TaskDetail {
     }
 
     #[must_use]
+    pub fn person_words(&self) -> Option<&[u8]> {
+        self.person.as_ref()?.words(self.task()?)
+    }
+
+    #[must_use]
+    pub fn person_wall(&self, now: Time) -> Option<Wall> {
+        Some(self.person.as_ref()?.wall_at(now))
+    }
+
+    #[must_use]
+    pub fn person_result(&self) -> Option<&c::Result> {
+        self.person.as_ref()?.result(self.task()?)
+    }
+
+    #[must_use]
+    pub fn person_answer(&self) -> Option<&c::ResultValue> {
+        self.person.as_ref()?.answer(self.task()?)
+    }
+
+    #[must_use]
+    pub fn whole_report(&self) -> Option<&[u8]> {
+        self.person.as_ref()?.whole_report()
+    }
+
+    #[must_use]
     pub fn state(&self) -> State {
-        if let Some(task) = self.task()
-            && has_outcome(task)
-        {
+        if self.has_confirmed_outcome() {
             return State::Ended;
         }
         let ended = self.known_end();
         match self.source {
             Source::Read { .. } if ended => State::ReadingEnd,
+            Source::Retained { .. } | Source::Watch { .. } if ended && self.person.is_some() => State::Ended,
             Source::Watch { .. } | Source::Retained { .. } | Source::Unavailable { .. } if ended => {
                 State::EndUnavailable
             }
@@ -113,6 +145,10 @@ impl TaskDetail {
             Source::Watch { too_large: true } => State::Unavailable(ReadEnd::TooLarge),
             Source::Read { .. } | Source::Watch { too_large: false } | Source::Retained { .. } => State::Pending,
         }
+    }
+
+    fn has_confirmed_outcome(&self) -> bool {
+        self.person_result().is_some() || if let Some(task) = self.task() { has_outcome(task) } else { false }
     }
 
     /// Cancel this selection's watch and in-flight reads. A later selection uses new handles.
@@ -161,10 +197,14 @@ impl TaskDetail {
             Some(output) => output.next_deadline(),
             None => None,
         };
-        activity::earliest(activity::earliest(self.end_read.next_deadline(), activity), output)
+        let age = match &self.person {
+            Some(person) => person.next_age(),
+            None => None,
+        };
+        activity::earliest(activity::earliest(self.end_read.next_deadline(), activity), activity::earliest(output, age))
     }
 
-    pub fn fire(&mut self, now: Time, out: &mut Queue<Request>) {
+    pub fn fire(&mut self, now: Time, out: &mut Queue<Request>) -> bool {
         if let Some(document) = self.document {
             self.end_read.fire(now, document, out);
         }
@@ -174,10 +214,14 @@ impl TaskDetail {
         if let Some(output) = &mut self.output {
             output.fire(now, out);
         }
+        if let Some(person) = &mut self.person { person.advance_age(now) } else { false }
     }
 
     pub(super) fn owns(&self, handle: Handle) -> bool {
-        self.is_document(handle) || (self.calls.is_some() && self.activity == handle) || self.owns_output(handle)
+        self.is_document(handle)
+            || (self.calls.is_some() && self.activity == handle)
+            || self.owns_output(handle)
+            || self.person_owns(handle)
     }
 
     fn owns_output(&self, handle: Handle) -> bool {
@@ -188,7 +232,19 @@ impl TaskDetail {
         Some(handle) == self.document
     }
 
-    pub fn told(&mut self, now: Time, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
+    fn person_owns(&self, handle: Handle) -> bool {
+        if let Some(person) = &self.person { person.owns(handle) } else { false }
+    }
+
+    pub fn told(
+        &mut self,
+        clock: RowClock,
+        now: Time,
+        client: &Client,
+        told: Told,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) -> bool {
         match told {
             Told::Changed { handle } if Some(handle) == self.document && self.watching() => {
                 if let Some(document) = client.document(handle) {
@@ -196,7 +252,7 @@ impl TaskDetail {
                         self.source = Source::Watch { too_large: true };
                     } else if let Some(Latest::Jig(c::Delivery::Task(task))) = document.latest {
                         self.source = Source::Watch { too_large: false };
-                        self.accept(task.clone(), out);
+                        self.accept(task.clone(), clock, now, next, out);
                     }
                 }
             }
@@ -204,11 +260,16 @@ impl TaskDetail {
                 self.watch_ended(handle, why, out);
             }
             Told::Page { handle, page } if Some(handle) == self.document => match self.source {
-                Source::Read { ended } => self.end_page(now, client, page, ended, out),
+                Source::Read { ended } => self.end_page(clock, now, client, page, ended, next, out),
                 Source::Watch { .. } | Source::Retained { .. } | Source::Unavailable { .. } => return false,
             },
             Told::Page { handle, page } if handle == self.activity && self.calls.is_some() => {
                 self.activity_page(now, client, page, out);
+            }
+            Told::Page { handle, page } if self.person_owns(handle) => {
+                if let (Some(person), Some(task)) = (&mut self.person, &self.task) {
+                    person.page(task, handle, page, self.long_text, next, out);
+                }
             }
             Told::Page { handle, page } if self.owns_output(handle) => {
                 self.output.as_mut().expect("output owns this handle").page(now, client, handle, page, out);
@@ -253,6 +314,7 @@ impl TaskDetail {
                 self.task = None;
                 self.close_calls(out);
                 self.close_output(out);
+                self.close_person(out);
                 false
             }
             Why::NotAllowed => return self.refuse(ReadEnd::NotAllowed, out),
@@ -260,23 +322,36 @@ impl TaskDetail {
             Why::NotServed => return self.refuse(ReadEnd::NotServed, out),
             Why::Limit => return self.refuse(ReadEnd::Limit, out),
         };
-        if ended && self.state() == State::Ended {
+        if ended && self.has_confirmed_outcome() {
             self.source = Source::Retained { ended };
         } else {
             self.source = Source::Read { ended };
             self.end_read.ask(handle, c::Read::Task { task: self.number }, out);
+        }
+        if ended && let Some(person) = &mut self.person {
+            person.stop_age();
         }
         if ended && let Some(output) = &mut self.output {
             output.finish(out);
         }
     }
 
-    fn end_page(&mut self, now: Time, client: &Client, page: Readout, ended: bool, out: &mut Queue<Request>) {
+    #[expect(clippy::too_many_arguments, reason = "the retained read has its own receipt clock and ending knowledge")]
+    fn end_page(
+        &mut self,
+        clock: RowClock,
+        now: Time,
+        client: &Client,
+        page: Readout,
+        ended: bool,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) {
         let why = activity::read_end(client, &page);
         if let Some(task) = chat::page_task(page, self.number) {
             self.end_read.answered();
             self.source = Source::Retained { ended };
-            self.accept(task, out);
+            self.accept(task, clock, now, next, out);
         } else if why == ReadEnd::NotAllowed || why == ReadEnd::SignedOut || why == ReadEnd::SignIn {
             self.refuse(why, out);
         } else if why.transient() {
@@ -287,13 +362,14 @@ impl TaskDetail {
         }
     }
 
-    fn accept(&mut self, task: Box<c::Task>, out: &mut Queue<Request>) {
+    fn accept(&mut self, task: Box<c::Task>, clock: RowClock, now: Time, next: &mut u64, out: &mut Queue<Request>) {
         if task.chip.task != self.number || task.project != self.project {
             self.refuse(ReadEnd::NotAllowed, out);
             return;
         }
         match task.chip.executor {
             c::ChipExecutor::Agent { .. } => {
+                self.close_person(out);
                 self.close_output(out);
                 if let Some(calls) = &mut self.calls {
                     if let Some(read) = calls.thread.document(&task) {
@@ -312,6 +388,7 @@ impl TaskDetail {
                 }
             }
             c::ChipExecutor::Job { .. } => {
+                self.close_person(out);
                 self.close_calls(out);
                 if let Some(output) = &mut self.output {
                     output.changed(&task, out);
@@ -319,7 +396,16 @@ impl TaskDetail {
                     self.output = Some(Box::new(Output::new(&task, self.processes, self.log, self.limits.bytes, out)));
                 }
             }
-            c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {
+            c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {
+                self.close_calls(out);
+                self.close_output(out);
+                let ended = has_outcome(&task) || task.chip.phase.class() == c::PhaseClass::Ended || self.known_end();
+                if self.person.is_none() {
+                    self.person = Some(Box::new(Person::new(&task, now, clock)));
+                }
+                self.person.as_mut().expect("person task has its reader").changed(&task, ended, next, out);
+            }
+            c::ChipExecutor::Procedure { .. } => {
                 self.refuse(ReadEnd::NotAllowed, out);
                 return;
             }
@@ -369,12 +455,19 @@ impl TaskDetail {
         }
     }
 
+    fn close_person(&mut self, out: &mut Queue<Request>) {
+        if let Some(person) = self.person.take() {
+            person.leave(out);
+        }
+    }
+
     fn release(&mut self, out: &mut Queue<Request>) {
         if let Some(document) = self.document.take() {
             unwatch(document, out);
         }
         self.close_calls(out);
         self.close_output(out);
+        self.close_person(out);
     }
 }
 

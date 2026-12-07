@@ -93,6 +93,7 @@ impl Harness {
             | w::Request::Looked(_)
             | w::Request::FileFinding(_)
             | w::Request::HandFinding(_)
+            | w::Request::AnswerFinding(_)
             | w::Request::TriageFinding(_)
             | w::Request::Reserved24
             | w::Request::WriteWays(_)

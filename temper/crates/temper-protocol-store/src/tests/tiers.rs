@@ -52,7 +52,9 @@ fn tier_rows_at_fixture_and_stock_failure_bounds_round_trip() {
     limits.tiers.test_id_bytes = 512;
     let bounds = crate::bounds(&limits, limits.client.op_bytes).unwrap();
     let fixture_bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
-    let row = d::Stored::Tier(fixtures::tier_row());
+    let mut row = fixtures::tier_row();
+    row.whole_run = Some(24);
+    let row = d::Stored::Tier(row);
     let key = keys::encode(&d::stored_key(&row), u32::MAX).unwrap();
     let encoded = records::encode(&row);
     assert_eq!(records::row(&key, &encoded, &fixture_bounds), Ok(row.clone()));
@@ -446,9 +448,11 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     assert_eq!(l.shown_test_test_id, fixtures::LIMITS.tiers.test_id_bytes);
     assert_eq!(l.failing_test_test_id, fixtures::LIMITS.tiers.test_id_bytes);
     let empty_goals = records::encode(&d::Stored::Tier(fixtures::tier_row()));
-    assert_eq!(empty_goals.len(), 120_240);
+    // This row keeps only the option tag for whole_run, not its eight-byte id.
+    assert_eq!(empty_goals.len(), 120_241);
     assert!(skein_lib::len_u64(empty_goals.len()) < crate::v25::TierRow::encoded_bound(l).unwrap());
     let mut full = fixtures::tier_row();
+    full.whole_run = Some(24);
     full.record.last_run = Some(u64::MAX);
     full.record.run.as_mut().unwrap().checks = Some(fixtures::CHECKS);
     full.flight.as_mut().unwrap().clock = Some(waiting_clock());
@@ -491,7 +495,7 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     let row = records::encode(&d::Stored::Tier(full));
     // A stalled row cannot also carry the old runner fault's payload byte.
     assert_eq!(skein_lib::len_u64(row.len()), crate::v25::TierRow::encoded_bound(l).unwrap() + 2);
-    assert_eq!(row.len(), 6_232_523);
+    assert_eq!(row.len(), 6_232_532);
 }
 
 #[test]
@@ -568,14 +572,16 @@ fn a_tier_row_written_before_stalls_keeps_its_runner_hold() {
     let new = schema::parse(text.as_bytes()).unwrap();
     let old_root = old.root(b"Row", Some(b"tier")).unwrap();
     let new_root = new.root(b"Row", Some(b"tier")).unwrap();
-    let plan = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("stalled defaults to none");
+    let plan =
+        Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("stall reason and whole run default to none");
 
     let mut row = fixtures::tier_row();
     row.held = Some(d::TierHeld::RunnerWait);
+    row.whole_run = None;
     let row = d::Stored::Tier(row);
     let bytes = records::encode(&row);
-    // The earlier layout has no trailing stalled option tag.
-    let old_bytes = bytes.strip_suffix(&[0]).expect("no stalled reason");
+    // The earlier layout has neither trailing option tag.
+    let old_bytes = bytes.strip_suffix(&[0, 0]).expect("no stalled reason or whole run");
     let mut work = Workspace::new();
     assert!(work.fit(&plan));
     let mut current = Buffer::with_capacity(u32::try_from(bytes.len() + 4 + 512).unwrap());

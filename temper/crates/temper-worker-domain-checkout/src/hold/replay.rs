@@ -113,6 +113,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Done::Paths { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::CommitMessages { .. }
             | Done::Brings { .. }
             | Done::ParentUnreachable { .. }
             | Done::Merged

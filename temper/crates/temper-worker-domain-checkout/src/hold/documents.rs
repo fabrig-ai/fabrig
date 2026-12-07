@@ -113,6 +113,7 @@ pub(super) fn prepared(holding: &mut Holding, done: Done) -> Next {
         | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
+        | Done::CommitMessages { .. }
         | Done::Brings { .. }
         | Done::Merged
         | Done::Conflicted { .. }

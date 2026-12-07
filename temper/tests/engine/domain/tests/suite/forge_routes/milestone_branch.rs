@@ -60,6 +60,10 @@ landing = { ci = false, up_to_date = false }
 ];
 
 fn world(settle_status: bool) -> World {
+    world_with_tier(settle_status, None)
+}
+
+fn world_with_tier(settle_status: bool, tier: Option<temper_engine_domain_world::tier_runs::Tier>) -> World {
     let defaults = goal_branch::stock_defaults();
     let limits = temper_engine_domain_world::forge_routes::box_limits();
     let mut world = World::configured_stock_limits_with(
@@ -67,6 +71,7 @@ fn world(settle_status: bool) -> World {
         &stock::box_model(),
         &limits,
         StoryLimits {
+            tier,
             close_kind: settle_status.then_some(true),
             goal_closer: true,
             forge_files: Some(16),
@@ -440,4 +445,76 @@ fn a_failed_milestone_closer_holds_it_until_the_maker_releases_it_to_land() {
     assert_eq!(stored(&world, milestone).last_landing.as_ref().expect("new closer landed").change, landing);
     assert!(!world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(first)))));
     world.close();
+}
+
+#[test]
+fn a_claim_follows_its_goal_and_milestone_into_main() {
+    use super::finding_claim_landings::{NUMBER, finding, merged};
+    use forge_top::{ClaimTest, FindingClaim, FindingKind, FindingState};
+    use temper_engine_domain_forge_change::Wait;
+    use temper_engine_domain_world::tier_runs::Tier;
+    const CLAIM: u32 = 1;
+    const CLAIM_HEAD: [u8; 32] = [41; 32];
+    const CLAIM_LANDING: [u8; 32] = [42; 32];
+    const CHANGE: u64 = 74;
+    const PULL: u64 = 9;
+    let tier = Tier { wait: Wait::Landed, ..Tier::default() };
+    let mut world = world_with_tier(false, Some(tier));
+    let (milestone, branch) = start_milestone(&mut world);
+    let goal = start_goal(&mut world, milestone);
+    let goal_branch = format!("temper/{milestone}/g{}", goal.task);
+    let kept = forge_top::Finding {
+        state: FindingState::Routed,
+        goal: Some(goal.task),
+        claims: CLAIM,
+        claim: Some(FindingClaim {
+            number: CLAIM,
+            change: CHANGE,
+            pull: Some(PULL),
+            repository: super::forge_world::REPO,
+            branch: goal_branch.as_bytes().into(),
+            commits: Box::new([CLAIM_HEAD, CLAIM_LANDING]),
+            test: Some(ClaimTest { repository: super::forge_world::REPO, id: super::change_claims::TEST.into() }),
+            integrated: None,
+            sources: Box::default(),
+            missed: Box::default(),
+        }),
+        ..super::change_claims::finding_row(NUMBER, FindingKind::Qa)
+    };
+    // Begin with the record left by an ordinary change on the goal's branch.
+    let head = world.run_push_edit(&goal, goal_branch.as_bytes(), b"example", b"Polished example", 2);
+    status(&mut world, head, raw::Check::Passed);
+    world.until(Until::ForgeReplies);
+    world.store.seed(Box::new([super::change_claims::finding_record(kept)]), Box::new([]));
+    world.restart_same();
+    world.until(Until::Ready);
+    finish_run(&mut world, &goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    let goal_closer = closer(&mut world, goal.task);
+    let landing = wait_landing(&mut world, goal_closer);
+    ways::landed(&mut world, landing);
+    let goal_merge = merged(&world, landing);
+    wait_ended(&mut world, goal.task);
+    let carried = finding(&world, NUMBER).claim.as_ref().expect("claim carried by the goal");
+    assert_eq!((carried.branch.as_ref(), carried.integrated), (branch.as_bytes(), None));
+    assert_eq!(carried.commits.as_ref(), [CLAIM_HEAD, CLAIM_LANDING, goal_merge]);
+
+    let milestone_closer = conclude(&mut world, milestone);
+    let at = world.assigned.len();
+    let landing = wait_landing(&mut world, milestone_closer);
+    let tip = branch_tip(&mut world, branch.as_bytes());
+    status(&mut world, tip, raw::Check::Passed);
+    let floor = ways::floor_words(&world);
+    let review = ways::reviewer(&mut world, landing, at, &floor);
+    ways::approve(&mut world, &review);
+    await_owner(&mut world, landing);
+    approval_identity::post_approval_read(&mut world, landing, OWNER);
+    ways::landed(&mut world, landing);
+    wait_ended(&mut world, milestone);
+    let integrated = merged(&world, landing);
+    let row = finding(&world, NUMBER);
+    let claim = row.claim.as_ref().expect("claim carried by the milestone");
+    assert_eq!((row.state, claim.branch.as_ref()), (FindingState::Claimed, MAIN));
+    assert_eq!(claim.commits.as_ref(), [CLAIM_HEAD, CLAIM_LANDING, goal_merge, integrated]);
+    assert_eq!(claim.integrated.expect("the milestone landed into main").commit, integrated);
+    world.oracle_settle();
 }

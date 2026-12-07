@@ -363,12 +363,7 @@ fn check_chats(driver: &mut Driver) {
     );
     titles(
         page.live.iter().map(|row| row.chip.title.bytes.as_ref()),
-        [
-            b"Add Japanese translations",
-            b"Bump dependencies",
-            b"Plan offline mode",
-            b"Why does a big board load slowly?",
-        ],
+        [b"Add Japanese translations", b"Bump dependencies", b"Plan offline mode"],
     );
 }
 
