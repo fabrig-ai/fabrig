@@ -620,7 +620,11 @@ impl Need<'_> {
     }
     #[must_use]
     pub fn same(self, other: Self) -> bool {
-        self.subject() == other.subject()
+        if let Self::Existing(needs::Need::Stock(row)) = self {
+            other.key() == Some(NeedKey::Stock(row.project))
+        } else {
+            self.subject() == other.subject()
+        }
     }
     /// The same address identity for a row and its loaded card.
     #[must_use]
@@ -631,22 +635,27 @@ impl Need<'_> {
             Self::Existing(needs::Need::Follow { row, .. }) => {
                 Some(NeedKey::Follow { project: row.project, follow: row.follow, after: row.after })
             }
+            Self::Existing(needs::Need::Stock(row)) => Some(NeedKey::Stock(row.project)),
             Self::Existing(needs::Need::Card(card)) => object_key(card.object),
             Self::Row(row) => object_key(row.card_key()),
         }
     }
-    pub(super) fn subject(self) -> needs::Subject {
+    pub(super) fn subject(self) -> Option<needs::Subject> {
         match self {
-            Self::Existing(need) => needs::Subject::Object(need.object()),
-            Self::Row(row) => needs::Subject::Object(row.card_key()),
-            Self::Finding(card) => needs::Subject::Finding(card.id),
+            Self::Existing(need) => Some(needs::Subject::Object(need.object()?)),
+            Self::Row(row) => Some(needs::Subject::Object(row.card_key())),
+            Self::Finding(card) => Some(needs::Subject::Finding(card.id)),
         }
     }
     #[must_use]
     pub fn open(self) -> super::Act {
         match self.subject() {
-            needs::Subject::Object(object) => super::Act::Needs(needs::Act::Open { object }),
-            needs::Subject::Finding(id) => super::Act::Finding(Act::Open { id }),
+            Some(needs::Subject::Object(object)) => super::Act::Needs(needs::Act::Open { object }),
+            Some(needs::Subject::Finding(id)) => super::Act::Finding(Act::Open { id }),
+            None => {
+                let Self::Existing(needs::Need::Stock(row)) = self else { unreachable!("only stock has no subject") };
+                super::Act::Go { address: crate::Address::Settings { project: row.project } }
+            }
         }
     }
     #[must_use]
@@ -803,7 +812,7 @@ impl needs::Session {
                 Some(w::Severity::Low) => 2,
             };
             let later = match need {
-                Need::Existing(need) => self.later(need.object()),
+                Need::Existing(need) => self.need_later(*need),
                 Need::Finding(_) => false,
                 Need::Row(row) => self.later(row.card_key()),
             };
@@ -815,7 +824,7 @@ impl needs::Session {
         }
         rows.into_boxed()
     }
-    /// Every open needs row, plus the approvals, follow asks and findings merged by `all`.
+    /// Every open needs row, plus the approvals, owner notices and findings merged by `all`.
     /// Unread rows concern no known findings (client/pages/home.md, 1, Counted).
     #[must_use]
     pub fn counted(&self, inbox: &Inbox, approvals: &forge::approvals::Approvals) -> super::home::Needs {
@@ -892,7 +901,7 @@ impl needs::Session {
         }
         let selected = self.selected()?;
         for (index, need) in rows.iter().enumerate() {
-            if need.subject() == selected {
+            if need.subject() == Some(selected) {
                 return Some(index);
             }
         }
@@ -920,7 +929,7 @@ impl needs::Session {
     pub(super) fn next_open(&self, inbox: &Inbox, approvals: &forge::approvals::Approvals) -> Option<needs::Subject> {
         let rows = self.all(inbox, approvals);
         let next = self.open_index(inbox, &rows)?.checked_add(1).expect("index within needs");
-        Some(rows.get(next)?.subject())
+        rows.get(next)?.subject()
     }
     /// Whether this answer advances the addressed card, and its successor before the press.
     pub(super) fn after_answer(
@@ -931,7 +940,7 @@ impl needs::Session {
     ) -> Option<crate::Address> {
         let rows = self.all(inbox, approvals);
         let index = self.open_index(inbox, &rows)?;
-        if rows.get(index)?.subject() != subject {
+        if rows.get(index)?.subject() != Some(subject) {
             return None;
         }
         let next = index.checked_add(1).expect("index within needs");

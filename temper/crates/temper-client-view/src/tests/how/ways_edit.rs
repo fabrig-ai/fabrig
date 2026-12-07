@@ -26,6 +26,33 @@ struct World {
     limits: d::Limits,
 }
 
+#[test]
+fn the_catalogue_names_why_stock_runs_under_its_head() {
+    use crate::look;
+    use f::needs::{STOCK_COMMIT, STOCK_FAULT, STOCK_LINE};
+    let mut world = World::open(None);
+    world.panel.own_ways = false;
+    let refusal = w::FileRefusal { commit: Some(STOCK_COMMIT.into()), words: STOCK_FAULT.into() };
+    for (stock, expected) in [(Some(refusal), Some(STOCK_LINE)), (None, None)] {
+        world.panel.stock = stock;
+        world.publish_panel();
+        for browser in [true, false] {
+            let view = view(&world.root, browser);
+            let tree = view.tree();
+            let head = super::styled(tree, look::SETTINGS_SECTION_HEAD);
+            super::named(head, Role::Heading { level: 2 }, b"In acme");
+            let after = tree.nodes().iter().position(|node| node.id == head[0].id).unwrap() + head.len();
+            let line = &tree.nodes()[after];
+            let note = if line.role == Role::Paragraph && line.styles.as_slice().contains(&look::CATALOGUE_MUTED) {
+                line.name.as_deref()
+            } else {
+                None
+            };
+            assert_eq!(note, expected);
+        }
+    }
+}
+
 fn family(bytes: Box<[u8]>) -> Family {
     Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes }
 }

@@ -1033,9 +1033,9 @@ impl Host {
 
     fn aside_stands(&self, object: jig_client::contract::ObjectKey) -> bool {
         if self.state().walk().is_some() {
-            shared::need_prompts(&self.root, self.view.words().view())
-                .iter()
-                .any(|prompt| prompt.object == object && matches!(prompt.act, shared::NeedAct::Answer(_)))
+            shared::need_prompts(&self.root, self.view.words().view()).iter().any(|prompt| {
+                prompt.target == shared::NeedTarget::Object(object) && matches!(prompt.act, shared::NeedAct::Answer(_))
+            })
         } else {
             shared::question(&self.root, self.view.words().view()).is_some_and(|question| question.object == object)
         }
@@ -1070,19 +1070,23 @@ impl Host {
         match event {
             tui::Event::Own { command } => self.own(command, duties),
             tui::Event::Open { address } => self.open(address, duties),
-            tui::Event::WalkFrom { object } => {
+            tui::Event::WalkFrom { target } => {
                 self.clear_pick();
                 self.tell(Told::Cleared);
-                self.tell(Told::Walk { first: object });
+                self.tell(Told::Walk { first: target });
                 self.focus.active = None;
             }
-            tui::Event::Walk { object, step } => {
+            tui::Event::Walk { target, step } => {
                 match step {
-                    tui::WalkStep::Choose { words } => self.act(Act::Needs(needs::Act::Choose { object, words })),
+                    tui::WalkStep::Choose { words } => {
+                        if let shared::NeedTarget::Object(object) = target {
+                            self.act(Act::Needs(needs::Act::Choose { object, words }));
+                        }
+                    }
                     tui::WalkStep::Open { address } => self.open(address, duties),
                     tui::WalkStep::Next => {}
                 }
-                self.tell(Told::Walked { object });
+                self.tell(Told::Walked { target });
             }
             tui::Event::EndWalk => self.tell(Told::EndWalk),
             tui::Event::Calls => self.tell(Told::Calls),
@@ -1626,7 +1630,7 @@ impl Host {
             self.act(Act::CardWords { object, words: value });
             self.act(Act::Needs(needs::Act::SendReply { object }));
             self.act(Act::ChatWords { words: Box::default() });
-            self.tell(Told::Walked { object });
+            self.tell(Told::Walked { target: shared::NeedTarget::Object(object) });
             return;
         }
         if let Some(event) = tui::reply_number(&self.view, &value) {

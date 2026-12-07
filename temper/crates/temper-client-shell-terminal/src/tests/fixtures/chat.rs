@@ -438,7 +438,14 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
         written_default: None,
         classes: Some(classes_record(&classes).expect("project classes fit")),
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
-        stock: None,
+        stock: if with_files {
+            Some(w::FileRefusal {
+                commit: Some(b"0123456789abcdef0123456789abcdef01234567".as_slice().into()),
+                words: b".temper/charters/: 5 charters; this deployment's tasks hold at most 4".as_slice().into(),
+            })
+        } else {
+            None
+        },
     })
 }
 

@@ -869,6 +869,7 @@ fn needs_details_round_trip_with_their_list_filter() {
             b"/needs/42?at=person-task",
         ),
         (all, InboxDetail::Need(NeedKey::Approval(42)), b"/needs/approval/42"),
+        (all, InboxDetail::Need(NeedKey::Stock(3)), b"/needs/stock/3"),
         (all, InboxDetail::Need(NeedKey::Finding(Id { project: 3, number: 8 })), b"/needs/finding/3/8"),
         (all, InboxDetail::Need(NeedKey::PartyProposal { party: 42, number: 8 }), b"/needs/proposal/42/8"),
         (
@@ -895,7 +896,7 @@ fn needs_details_round_trip_with_their_list_filter() {
             b"/needs/42?at=question-8&goal=9&kind=unknown&project=03&kind=question&project=3&project=4".as_slice(),
             cases[1].2,
         ),
-        (b"/needs/decided/8?in=3&goal=9&project=3&kind=question", cases[12].2),
+        (b"/needs/decided/8?in=3&goal=9&project=3&kind=question", cases[13].2),
     ] {
         let Place::Address(address) = parse(read) else { panic!("expected a detail: {read:?}") };
         assert_eq!(&*encode(&address, None).unwrap(), printed);
@@ -924,6 +925,11 @@ fn named_need_keys_round_trip_with_filters_and_keep_legacy_identity() {
             InboxDetail::Need(NeedKey::Approval(42)),
             b"/needs/approval/42?project=3&kind=question&goal=9",
             b"/shop/needs/approval/42?kind=question&goal=9",
+        ),
+        (
+            InboxDetail::Need(NeedKey::Stock(3)),
+            b"/needs/stock/3?project=3&kind=question&goal=9",
+            b"/shop/needs/stock/3?kind=question&goal=9",
         ),
         (
             InboxDetail::Need(NeedKey::Finding(Id { project: 3, number: 8 })),

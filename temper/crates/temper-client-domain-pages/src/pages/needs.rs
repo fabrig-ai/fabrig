@@ -28,22 +28,24 @@ pub const ANSWERED_ON_HOME: Duration = Duration::from_secs(120);
 const CAPACITY: u32 = 64;
 const LAUNCHPAD_ROWS: usize = 5;
 
-/// One open card of Needs you: an inbox card, an approval or a follow's owner ask
+/// One open card of Needs you, including the asks from approvals
 /// (temper/docs/design/client/pages/needs-you.md, 1.2).
 #[derive(Clone, Copy, Debug)]
 pub enum Need<'a> {
     Card(&'a Card),
     Approval(&'a forge::approvals::Row),
     Follow { row: &'a forge::approvals::FollowNeed, key_task: u64 },
+    Stock(&'a forge::approvals::StockNeed),
 }
 impl Need<'_> {
-    /// The card's object, or `ObjectKey::Task` of the change or follow.
+    /// The card's object, if it has one. Stock notices can't be marked Later.
     #[must_use]
-    pub fn object(self) -> ObjectKey {
+    pub const fn object(self) -> Option<ObjectKey> {
         match self {
-            Self::Card(card) => card.object,
-            Self::Approval(row) => ObjectKey::Task(row.task),
-            Self::Follow { key_task, .. } => ObjectKey::Task(key_task),
+            Self::Card(card) => Some(card.object),
+            Self::Approval(row) => Some(ObjectKey::Task(row.task)),
+            Self::Follow { key_task, .. } => Some(ObjectKey::Task(key_task)),
+            Self::Stock(_) => None,
         }
     }
     #[must_use]
@@ -52,12 +54,14 @@ impl Need<'_> {
             Self::Card(card) => card.project,
             Self::Approval(row) => Some(row.project),
             Self::Follow { row, .. } => Some(row.project),
+            Self::Stock(row) => Some(row.project),
         }
     }
     pub(super) fn at(self, inbox: &Inbox) -> Wall {
         let card = match self {
             Self::Approval(row) => return row.since,
             Self::Follow { row, .. } => return row.since,
+            Self::Stock(row) => return Wall::from_nanos(row.since),
             Self::Card(card) => card,
         };
         let since = match &card.page {
@@ -118,6 +122,11 @@ fn forge_count(approvals: &Approvals, project: Option<u32>) -> u32 {
     for row in approvals.follows() {
         if (project.is_none() || project == Some(row.project)) && follow_key(row).is_some() {
             count = count.checked_add(1).expect("follow asks fit");
+        }
+    }
+    for row in approvals.stock() {
+        if project.is_none() || project == Some(row.project) {
+            count = count.checked_add(1).expect("stock notices fit");
         }
     }
     count
@@ -545,7 +554,7 @@ impl Session {
             out.push(Request::Client(jig_client::Event::Unwatch { handle: handle() }));
         }
     }
-    /// The rail's count with the project's approvals and follow asks; cut where either document is.
+    /// The rail's count with the project's approvals and owner notices; cut where either document is.
     #[must_use]
     pub fn count(&self, client: &Client, approvals: &Approvals, project: u32) -> Count {
         let Some(document) = client.document(handle()) else { return Count::default() };
@@ -597,7 +606,7 @@ impl Session {
             cut: approvals.more() > 0 || self.findings.cut(Some(project)),
         })
     }
-    /// The rail's count across projects, including approvals and follow asks.
+    /// The rail's count across projects, including approvals and owner notices.
     #[must_use]
     pub fn count_across(&self, client: &Client, approvals: &Approvals) -> Count {
         let Some(document) = client.document(handle()) else { return Count::default() };
@@ -644,7 +653,11 @@ impl Session {
         open.into_boxed()
     }
     fn order(&self, inbox: &Inbox, need: Need<'_>) -> (bool, Wall) {
-        (self.later(need.object()), need.at(inbox))
+        (self.need_later(need), need.at(inbox))
+    }
+    #[must_use]
+    pub fn need_later(&self, need: Need<'_>) -> bool {
+        if let Some(object) = need.object() { self.later(object) } else { false }
     }
     pub(super) fn launchpad_answered(&self, inbox: &Inbox, approvals: &Approvals) -> bool {
         for card in inbox.needs() {
@@ -702,7 +715,9 @@ impl Session {
             .checked_add(u32::try_from(approvals.rows().len()).expect("approval rows fit"))
             .expect("inbox and approvals fit")
             .checked_add(u32::try_from(approvals.follows().len()).expect("follow asks fit"))
-            .expect("inbox, approvals and follow asks fit");
+            .expect("inbox, approvals and follow asks fit")
+            .checked_add(u32::try_from(approvals.stock().len()).expect("stock notices fit"))
+            .expect("open needs fit");
         let mut selected = Selection::All(List::with_capacity(capacity));
         self.select(inbox, approvals, &mut selected);
         let Selection::All(needs) = selected else { unreachable!("select preserves its mode") };
@@ -730,6 +745,11 @@ impl Session {
                     selected.add(self, inbox, Need::Follow { row, key_task });
                 }
             }
+            for row in approvals.stock() {
+                if inbox.filter.project.is_none() || inbox.filter.project == Some(row.project) {
+                    selected.add(self, inbox, Need::Stock(row));
+                }
+            }
         }
     }
     /// The shown one among the merged open cards of Needs you.
@@ -737,7 +757,7 @@ impl Session {
     pub fn shown<'a>(&self, inbox: &'a Inbox, approvals: &'a Approvals) -> Option<Need<'a>> {
         let open = self.needs(inbox, approvals);
         for need in &open {
-            if Some(need.object()) == self.at {
+            if self.at.is_some() && need.object() == self.at {
                 return Some(*need);
             }
         }
@@ -1338,6 +1358,7 @@ pub fn reconcile_address(pages: &mut Pages, client: &Client, approvals: &Approva
             approvals.known() && approvals.more() == 0 && approval_selection_known(inbox, client, approvals, task)
         }
         NeedKey::Follow { .. } => approvals.known() && approvals.more() == 0,
+        NeedKey::Stock(_) => approvals.known(),
         NeedKey::Finding(id) => pages.needs.findings.complete(id.project),
     };
     if complete {
@@ -1382,7 +1403,7 @@ pub(crate) fn act(
             let Some(inbox) = &pages.inbox else { return };
             let mut open = false;
             for need in &pages.needs.needs(inbox, approvals) {
-                if need.object() == object {
+                if need.object() == Some(object) {
                     open = true;
                 }
             }

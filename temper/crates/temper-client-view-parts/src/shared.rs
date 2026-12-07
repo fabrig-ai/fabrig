@@ -18,7 +18,7 @@ mod waiting;
 mod words;
 pub use cards::{DelegationLine, delegation_line, delegation_state, proposal_line, proposal_title};
 pub use lists::{Choice, Confirmation, chats, confirmation, efforts, list_head, models, speeds};
-pub use needs::{NeedAct, NeedMark, NeedPrompt, need_prompts};
+pub use needs::{NeedAct, NeedMark, NeedPrompt, NeedTarget, need_prompts};
 pub use question::{Question, QuestionChoice, question};
 pub use refusal::{Feedback, answer_feedback, composer_refusals, live_tasks_words, outcome_feedback};
 pub use refusal::{core_refusal_words, outcome_refusal, refusal};

@@ -122,7 +122,7 @@ fn home_cards_and_shared_need_lines_cut_titles_before_their_prefixes() {
         let reason = "It stopped making progress.";
         assert_eq!(text(styled_nodes(&tree, look::ASK_QUESTION)), reason);
         assert_eq!(
-            crate::shared::need_line(&need, &w, c::Budgets::On).words.as_ref(),
+            crate::shared::need_line(&root, &need, &w, c::Budgets::On).words.as_ref(),
             format!("{cut}: {reason}").as_bytes()
         );
         let open = [d::pages::findings::Need::Existing(need); 4];
@@ -189,7 +189,7 @@ fn home_held_cards_say_why_and_person_cards_name_the_title_only_in_from() {
         {
             let (more, _) = draw_all(&root, &[d::pages::findings::Need::Existing(*need); 4], &w);
             assert!(text(styled_nodes(&more, look::HOME_MORE)).contains(short));
-            let line = crate::shared::need_line(need, &w, c::Budgets::On);
+            let line = crate::shared::need_line(&root, need, &w, c::Budgets::On);
             let line = core::str::from_utf8(&line.words).unwrap();
             assert!(line.contains(title));
             assert!(line.contains(short));

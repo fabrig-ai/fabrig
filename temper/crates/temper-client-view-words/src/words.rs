@@ -295,6 +295,8 @@ pub enum Word {
     HowFileRemoved,
     HowFileRefused,
     HowFileRefusedUnknown,
+    HowFileNotTaken,
+    HowFileNotTakenUnknown,
     HowFollowTitle,
     HowFollowMain,
     HowFollowBranch,
@@ -2593,6 +2595,11 @@ pub enum Word {
     FollowNeedOneMore,
     FollowNeedMore,
     FollowNeedCommands,
+    StockNeedKind,
+    StockNeedQuestion,
+    StockProject,
+    StockAt,
+    StockLine,
     ApprovalKind,
     ApprovalQuestion,
     ApprovalForgejo,
@@ -3007,7 +3014,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The welcome's "Continue" to Ready adds one literal phrase (client/pages/README.md).
 // The welcome's Model cards add two phrases of one hole and three segments each (3.5).
 // The welcome's temper box line, its Model cards' notes and its forge line's detail
-// add six phrases and ten segments; its ticked forge line's old phrase, one phrase
+// add seven phrases and ten segments; its ticked forge line's old phrase, one phrase
 // and five segments, is gone (client/pages/README.md).
 // The welcome's Forgejo sheet adds twelve literal phrases and segments (3.5).
 // Ready's first project adds three literal phrases and two of a hole; its
@@ -3053,7 +3060,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3654;
+// The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
+const PHRASES: u32 = 3661;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3093,10 +3101,10 @@ const PHRASES: u32 = 3654;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6812;
+const SEGMENTS: u32 = 6839;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83107;
-const ALL: [Word; 2855] = [
+const ENGLISH_BYTES: u32 = 83292;
+const ALL: [Word; 2862] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3341,6 +3349,8 @@ const ALL: [Word; 2855] = [
     Word::HowFileRemoved,
     Word::HowFileRefused,
     Word::HowFileRefusedUnknown,
+    Word::HowFileNotTaken,
+    Word::HowFileNotTakenUnknown,
     Word::HowFollowTitle,
     Word::HowFollowMain,
     Word::HowFollowBranch,
@@ -5585,6 +5595,11 @@ const ALL: [Word; 2855] = [
     Word::FollowNeedOneMore,
     Word::FollowNeedMore,
     Word::FollowNeedCommands,
+    Word::StockNeedKind,
+    Word::StockNeedQuestion,
+    Word::StockProject,
+    Word::StockAt,
+    Word::StockLine,
     Word::ApprovalKind,
     Word::ApprovalQuestion,
     Word::ApprovalForgejo,
@@ -5972,6 +5987,11 @@ impl Word {
             Self::FollowNeedOneMore => 10169,
             Self::FollowNeedMore => 10170,
             Self::FollowNeedCommands => 10171,
+            Self::StockNeedKind => 10172,
+            Self::StockNeedQuestion => 10173,
+            Self::StockProject => 10176,
+            Self::StockAt => 10174,
+            Self::StockLine => 10175,
             Self::ApprovalKind => 4121,
             Self::ApprovalQuestion => 4122,
             Self::ApprovalForgejo => 4123,
@@ -6120,6 +6140,8 @@ impl Word {
             Self::HowFileRemoved => 5751,
             Self::HowFileRefused => 5752,
             Self::HowFileRefusedUnknown => 5753,
+            Self::HowFileNotTaken => 5754,
+            Self::HowFileNotTakenUnknown => 5755,
             Self::HowFollowTitle => 5682,
             Self::HowFollowMain => 5683,
             Self::HowFollowBranch => 5684,
@@ -9025,13 +9047,32 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
             return Ok(bounds.finding_clearing_tier);
         }
     }
+    if word == Word::StockAt {
+        return Ok(12);
+    }
+    if word == Word::StockLine && !last {
+        // The fault keeps the wire's whole words. The other holes are the project name and the short commit clause.
+        let wire = temper_client_protocol_wire::v1::CEILINGS;
+        return Ok(joined.max(wire.stock_need_words).max(wire.file_refusal_words));
+    }
     // Repository files retain the wire-bound refusal words; commits are shown short.
-    if [Word::HowFileTaken, Word::HowFileWaiting, Word::HowFileRemoved, Word::HowFileRefused].contains(&word) {
-        return Ok(if word == Word::HowFileRefused && last {
-            temper_client_protocol_wire::v1::CEILINGS.file_refusal_words
-        } else {
-            12
-        });
+    if [
+        Word::HowFileTaken,
+        Word::HowFileWaiting,
+        Word::HowFileRemoved,
+        Word::HowFileRefused,
+        Word::HowFileNotTaken,
+        Word::HowFileNotTakenUnknown,
+    ]
+    .contains(&word)
+    {
+        return Ok(
+            if last && [Word::HowFileRefused, Word::HowFileNotTaken, Word::HowFileNotTakenUnknown].contains(&word) {
+                temper_client_protocol_wire::v1::CEILINGS.file_refusal_words
+            } else {
+                12
+            },
+        );
     }
     // Limit names and reasons have wire bounds independent of the client's ordinary text projection.
     if word == Word::LimitsSetting && kind == HoleKind::Name {
@@ -9750,6 +9791,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::FollowNeedOneMore => (&[b"One more of its landings ended so too."], &[]),
         Word::FollowNeedMore => (&[b"", b" more of its landings ended so too."], &[Number]),
         Word::FollowNeedCommands => (&[b"Start it again with ", b", or skip it with ", b"."], &[Name, Name]),
+        Word::StockNeedKind => (&[b"the stock"], &[]),
+        Word::StockNeedQuestion => (&[b"Fix ", b"'s .temper/?"], &[Name]),
+        Word::StockProject => (&[b"project ", b""], &[Number]),
+        Word::StockAt => (&[b" at ", b""], &[Name]),
+        Word::StockLine => (&[b"", b"'s .temper/", b" isn't read: ", b"; ", b" runs by temper's stock until a landing fixes it."], &[Name, Name, Name, Name]),
         Word::ApprovalKind => (&[b"an approval"], &[]),
         Word::ApprovalQuestion => (&[b"Approve ", b" on ", b""], &[Name, Name]),
         Word::ApprovalForgejo => (&[b"Forgejo"], &[]),
@@ -9897,6 +9943,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowFileRemoved => (&[b"Its file was removed at ", b"; its settings take over at the next start."], &[Name]),
         Word::HowFileRefused => (&[b"A read at ", b" was refused: ", b". The last good one holds."], &[Name, Name]),
         Word::HowFileRefusedUnknown => (&[b"A read was refused"], &[]),
+        Word::HowFileNotTaken => (&[b"", b" isn't taken at this start: ", b"."], &[Name, Name]),
+        Word::HowFileNotTakenUnknown => (&[b".temper/ci.toml isn't taken at this start: ", b"."], &[Name]),
         Word::HowFollowTitle => (&[b"", b" follows ", b""], &[Name, Name]),
         Word::HowFollowMain => (&[b"Each landing on ", b"", b" makes a change in ", b"", b"."], &[Name, Name, Name, Name]),
         Word::HowFollowBranch => (&[b"", b"'s ", b""], &[Name, Name]),

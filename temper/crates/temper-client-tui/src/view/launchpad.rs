@@ -144,7 +144,7 @@ impl Entry {
             Self::Activity(row) => Some(row.row),
             Self::Ended(row) => Some(row.row()),
             Self::MoreEnded { project } => Some(Row::ShowMoreEnded { project: *project }),
-            Self::Need(row) => Some(Row::Need { object: row.object }),
+            Self::Need(row) => Some(Row::Need { target: row.target }),
             Self::Preference(row) => Some(row.selection()),
             Self::Team(row) => match row.role {
                 Some((project, task)) => Some(Row::Role { project, task }),
