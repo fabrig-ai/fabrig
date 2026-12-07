@@ -2,7 +2,7 @@
 
 2026-12-07. Where temper's code lags or departs from [documentation.md](documentation.md).
 
-- **Not yet:** 4.1 and 6: the skill, generated from the page `ctl`, and its step tests are not built. [in flight: change 37844]
+- **Not yet:** 3 and 6: the skill's text (4.1) and its step tests sit in `temper-client-tools`, not yet in `temper-docs` beside the pages. [in flight: change 38041]
 
 - **Design departs:** 4, 5 and 7, from the request for a budgets switch of
   2026-12-04, decided by its goal's designer: the request asked that,

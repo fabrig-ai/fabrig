@@ -192,8 +192,8 @@ with the part that makes it true of `main`.
 
 A crate of no side (`../README.md`, section 9), `#![no_std]` with `alloc`,
 that depends on nothing of temper's and that `temper-box-shell`,
-`temper-client-tools`, `temper-engine-smith` and `temper-client-view` depend
-on.
+`temper-client-tools`, `temper-client-shell-cli`, `temper-engine-smith` and
+`temper-client-view` depend on.
 
 - **The table:** `PAGES: [Page; N]`, each `Page { name, kind, title,
   summary, text }` as `&'static str` (kind an enum of section 2.2's six),
@@ -224,6 +224,11 @@ on.
   hits, with whether more matched. Words are split on whitespace, at
   most 8 of at most 32 bytes each; more, or longer, is refused naming
   the bound.
+- **`skill::text(version, commit)`:** the skill's whole file (4.1) for
+  the release given, its front matter, its head and the page `ctl`,
+  generated here beside the pages it reads, so that it is never written
+  apart from them. Where the skill's file goes is ctl's
+  (`../client/ctl/command-line.md`, 1.1), and not this crate's.
 - **The reference example** (`configuration/reference.md`, 1), in the
   crate's `reference/`: `temper_docs::reference` holds each of its files,
   its four documents and its README, as a `pub const` of its text by
@@ -348,8 +353,8 @@ generated from them, never written apart.
 |---|---|
 | `temper-docs`' step tests | the table equals its `help/`'s files, in name, kind and bytes; each page's head within 2.1's bounds; each page within its kind's bound, its headings its kind's (2.2), a walk's steps each with `Expect:`; `index` names every concept, walk and recipe once; every `temper help NAME` in a page names a page; placeholders (2.1) and the voice's words (2.3) in written pages; `page` over a page's lines (a cut at a line end, a long line cut at a character, `from` past the end, `next`); `search` over a small fixture table (all words, case, order, the limit and more) |
 | `temper-box-shell`'s step tests | every fenced line of every page that starts `temper ctl ` parses with ctl's argument parser to a tool, cut at its first shell operator (`|`, `>`, `<`, `;`, `&&`) and each placeholder replaced by a value of its kind (`PROPOSAL` by `t1/1`, a number's by `1`), and every one that starts `temper-box ` and names another command parses with the binary's; each reference page equals what its table renders (`settings-fields` first, from ctl's `FIELDS`, `../client/ctl/tools-acts.md` 1), printing the page as it should be; every setting field a written page names in a code span as a path from its kind (`charter.model.name`) resolves to a row of `FIELDS`; a page that says a ctl group or tool does not exist (`no ctl group `NAME``, `NAME (no tool)`) fails when the table has it, so a tool's landing finds the pages that deny it; `temper help`, `help NAME`, an unknown name and `--search` print and exit as `documentation.md`, section 4 says; the skill's whole text (4.1) goes through the same check of fenced lines, its head's `temper ctl` lines among those checked |
-| `temper-client-tools`' step tests | the skill (4.1): its front matter is `name: temper` and a `description` of one plain line within 512 bytes, and nothing else; the whole file within 12,288 bytes and under 500 lines; its body the head, naming the release it is given, then the page `ctl` byte for byte; `--for`'s folders as `../client/ctl/command-line.md`, 1.1's table gives them, for each program and each way its variables are set, unset or empty, and its refusals |
-| `temper-client-shell-cli`'s step tests | `temper ctl skill` on the host's fake disk, its environment's `HOME` a scratch folder: the skill's file's bytes on stdout with neither flag; `--out DIR` and `--for` each program making the missing folders, writing the skill's file and printing its path; a second write replacing the first by a rename; each refusal of `../client/ctl/command-line.md`, 1.1 with nothing written; no DIRECTORY opened and nothing sent |
+| `temper-docs`' step tests of the skill | the skill (4.1): its front matter is `name: temper` and a `description` of one plain line within 512 bytes, and nothing else; the whole file within 12,288 bytes and under 500 lines; its body the head, naming the release it is given, then the page `ctl` byte for byte |
+| `temper-client-shell-cli`'s step tests | `--for`'s folders as `../client/ctl/command-line.md`, 1.1's table gives them, for each program and each way its variables are set, unset or empty, and its refusals; `temper ctl skill` on the host's fake disk, its environment's `HOME` a scratch folder: the skill's file's bytes on stdout with neither flag; `--out DIR` and `--for` each program making the missing folders, writing the skill's file and printing its path; a second write replacing the first by a rename; each refusal of `../client/ctl/command-line.md`, 1.1 with nothing written; no DIRECTORY opened and nothing sent |
 | `temper-engine-smith`'s step tests | `read_docs`' schema; a page's first and next cut; a search; an unknown page; both members, or neither, answered as an error naming what is wrong |
 | the engine's domain world | a run's `read_docs` call answered with no commit, no record, and the run going on (one story) |
 
