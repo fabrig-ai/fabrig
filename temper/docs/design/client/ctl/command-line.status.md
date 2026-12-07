@@ -1,7 +1,8 @@
 # command-line: status
 
-2026-11-22. Where the tree's code lags or departs from [command-line.md](command-line.md).
+2026-12-07. Where the tree's code lags or departs from [command-line.md](command-line.md).
 
+- **Not yet:** 1.1: `temper ctl skill`, its folders, its two variables on the ctl command and its refusals are not built. [in flight: change 37844]
 - **Not yet:** 1.2: the resume-refusal walk proof remains `testing.status.md`, 2.
 
 

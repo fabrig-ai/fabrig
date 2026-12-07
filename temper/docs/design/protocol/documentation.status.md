@@ -1,6 +1,8 @@
 # documentation: status
 
-2026-12-04. Where temper's code lags or departs from [documentation.md](documentation.md).
+2026-12-07. Where temper's code lags or departs from [documentation.md](documentation.md).
+
+- **Not yet:** 4.1 and 6: the skill, generated from the page `ctl`, and its step tests are not built. [in flight: change 37844]
 
 - **Design departs:** 4, 5 and 7, from the request for a budgets switch of
   2026-12-04, decided by its goal's designer: the request asked that,
