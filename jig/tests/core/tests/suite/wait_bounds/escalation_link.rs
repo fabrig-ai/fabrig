@@ -264,7 +264,7 @@ fn a_timed_redeferral_meets_at_the_suppressed_offer_bound() {
     assert_eq!(deferred.until, tasks::DeferUntil::At { at: timer });
     assert_eq!(deferred.met, None);
 
-    // Deliver the due legacy timer at the old offer bound, before WaitBounds.
+    // At the suppressed offer bound, deliver the timer restored from the stored condition, before WaitBounds.
     let (now, wall) = clocks(&tree.world, bound);
     tree.world.set_clock(now, wall);
     tree.world.send(root::Event::Timer(core::Timer::Tasks));
