@@ -1078,6 +1078,24 @@ fn world_in_layout(
                                 );
                             }
                         }
+                        v1::Read::Restart => {
+                            let answer = v1::RestartAnswer { rows: List::with_capacity(0), more: 0 };
+                            step(
+                                &mut root,
+                                Event::Client {
+                                    event: jig_client::Event::Up {
+                                        up: jig_client::Up::ReadDone {
+                                            read,
+                                            result: jig_client::Readout::Family {
+                                                family: FORGE,
+                                                record: Some(wire::restart_answer(&answer)),
+                                            },
+                                        },
+                                    },
+                                },
+                                &mut out,
+                            );
+                        }
                         v1::Read::View(view) => {
                             if settings.is_some_and(|name| ways::is_draft(name) || name == "how-team")
                                 && view.address.as_ref() == b"roles"

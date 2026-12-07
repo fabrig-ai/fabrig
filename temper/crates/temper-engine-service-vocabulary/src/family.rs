@@ -708,7 +708,8 @@ pub fn to_root(
                     | w::Read::Setting(_)
                     | w::Read::RevisionSetting(_)
                     | w::Read::ProposalItems(_)
-                    | w::Read::ProgramEnvironment) => forge_settings_query(read),
+                    | w::Read::ProgramEnvironment
+                    | w::Read::Restart) => forge_settings_query(read),
                 };
                 if let Some(query) = query {
                     return Ok(root::Event::Party(root::PartyInput::ForgeRead { reply, sign_in, scope, query }));
@@ -1847,6 +1848,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             let record = w::ProgramEnvironmentAnswer { environment: program_environment.into() };
             record.encode(limits).ok()
         }
+        root::ForgeReadAnswer::Restart(value) => maps::restart_answer_to_record(&value).ok()?.encode(limits).ok(),
         root::ForgeReadAnswer::Setting { value, revision, files, areas_from, combine_from } => {
             let value = match value {
                 Some(value) => Some(temper_engine_smith::kinds::encode(&value.value)),
@@ -1948,6 +1950,7 @@ fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
         w::Read::Finding(value) => Some(root::ForgeRead::Finding { project: value.project, number: value.number }),
         w::Read::Milestone(value) => Some(root::ForgeRead::Milestone { project: value.project, task: value.task }),
         w::Read::ProgramEnvironment => Some(root::ForgeRead::ProgramEnvironment),
+        w::Read::Restart => Some(root::ForgeRead::Restart),
         w::Read::Setting(value) => {
             Some(root::ForgeRead::Setting { kind: value.kind, scope: value.scope, number: value.number })
         }

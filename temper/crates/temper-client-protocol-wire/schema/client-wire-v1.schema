@@ -449,7 +449,7 @@ enum CopySince { base, turn }
 record CopyChangesRead { task: u64 since: CopySince path: option bytes 4096 = none diff: bool = false }
 record ChatsRead { project: option u32 }
 record HandedFileRead { task: u64 number: u64 from: u32 }
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead, handed_file: HandedFileRead }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead, handed_file: HandedFileRead, restart }
 versioned record Reading { read: Read }
 
 # temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
@@ -523,6 +523,8 @@ versioned record PlaygroundAnswer { forge: u16 project: option u32 provider: u32
 # The deployment's read (temper/docs/design/client/forge/records.md).
 versioned record DeploymentAnswer { welcome: bool owned: bool program_login: option bytes 8192 push: option fixed 65 }
 versioned record ProgramEnvironmentAnswer { environment: bytes 49216 }
+record RestartRow { name: text 256 revision: FileRevision }
+versioned record RestartAnswer { rows: list 32 RestartRow more: u32 }
 
 # A change's watched panel (client/forge/records.md; client/forge/served.md, 2).
 record ChangeSubject { task: u64 }
