@@ -9,4 +9,4 @@
   - 6.2: `temper/docs/design/client/ctl/tools.md`, 1 gives a row no reach; ctl's class of a call takes an unkeyed tool for a read.
   - 6, 7: `temper/docs/design/client/ctl/command-line.md`, 1.1 has no `mcp`; `temper/docs/design/client/ctl/README.md`, section 11 names only the engine's endpoint, with sessions.
 - **Design departs:** none.
-- **Open:** 10: each program's skills folder and form, for `--for`; when the engine's `/mcp` comes; authorization flows for an agent with no shell.
+- **Open:** 11: when the engine's `/mcp` comes; authorization flows for an agent with no shell.

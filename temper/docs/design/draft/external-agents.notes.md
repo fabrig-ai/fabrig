@@ -40,9 +40,12 @@ The reasons behind `external-agents.md`, by its sections.
 
 - The specification gives a legacy client no way forward: a modern-only
   server answers its `initialize` with an error. smith's live probe
-  stands for the Claude Code smith runs and answers `initialize` alone,
-  so modern-only would end smith's runs if that program is legacy.
-  Whether it speaks 2026-07-28 too is not recorded in the repository.
+  stands for the Claude Code smith runs and answers `initialize` alone.
+  Both programs now speak 2026-07-28 where a server answers
+  `server/discover` (`external-agents.md`, section 10), but each falls
+  back to `initialize` for a server that does not, and an older release
+  or one set to legacy speaks legacy alone: modern-only would end those
+  runs.
 - The specification lets one stdio process serve both: a request with
   modern `_meta` is served statelessly, an `initialize` selects legacy
   for the process. Only the protocol field marks a modern request,
@@ -122,3 +125,33 @@ The reasons behind `external-agents.md`, by its sections.
   (`temper/docs/design/protocol/documentation.md`, 1), and its command
   lines are already held to the parser by test. A second text for
   programs would drift from it.
+
+## The programs' facts (3, 5, 6.1, 7, 10)
+
+- Where each program reads skills, how it registers an MCP server, its
+  limits on a tool call, which MCP it speaks and how it asks before a
+  tool were looked up for this draft on 2026-12-06, in the publishers'
+  documentation and released source, by a GPT-6.2 Sol run the owner
+  had Ops arrange. `external-agents.md`, section 10 keeps the addresses;
+  the goals check them again when they start, since both programs
+  change often.
+- **`--for` and `--out` both** (the user, 2026-12-06): the folders are
+  the same knowledge either way, and in code a test pins them, which a
+  page cannot; `--out` reaches a project's folder, another program's,
+  or one a program has moved.
+- **A folder of skills, never the skill's own directory:** the format
+  wants `name` to be its directory's name, so temper makes `temper/`
+  itself and no `--out` can name it otherwise.
+- **Codex's `$HOME/.agents/skills`, not `$CODEX_HOME/skills`:** the
+  first is the folder Codex documents; its source keeps the second for
+  older setups.
+- **`name` and `description` alone:** the two fields both programs and
+  the format take. Claude Code's `allowed-tools` would grant approval
+  for a tool, which is the person's to give.
+- **240 seconds for a wait:** Codex's released default limit on a tool
+  call is 300 seconds; a wait of ctl's 300 plus a sign-in would pass it.
+  Its reference says 60, so the page `ctl` tells a person on Codex to
+  set `tool_timeout_sec` above `--wait-most`.
+- **temper writes no program's configuration:** registering a server
+  and its approvals are the person's choices, one line each, which the
+  page `ctl` gives.

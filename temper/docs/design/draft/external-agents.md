@@ -80,29 +80,35 @@ sections 4, 6 and 7. The reasons are `external-agents.notes.md`.
 ## 3. The skill
 
 - **`temper ctl skill --for PROGRAM | --out DIR`** writes the skill
-  (the user, 2026-12-06), one of the two, never both:
-  - **`--for claude` or `--for codex`** writes it into that program's
-    own folder of the person's skills, from a table in the code of each
-    program's folder and form. The table is checked against the
-    publishers' documentation, and a step test pins it.
-  - **`--out DIR`** writes it into any folder: another program's, a
-    project's own skills, or a program's folder that has moved before
-    temper's table follows.
-  - **Neither:** the same bytes on stdout.
+  (the user, 2026-12-06), one of the two, never both, into a folder of
+  skills, as the directory `temper` holding the file `SKILL.md`:
 
-  Either way it makes the folder if it is missing and writes the file
-  `SKILL.md` in it, replacing one there by a rename, so that a reader
-  never sees half a file, and nothing else; it says the path it wrote.
-  Like `help`, it names no DIRECTORY, reads none and works before any
-  sign-in (`temper/docs/design/client/ctl/command-line.md`, 1.1).
-- **Its form** is the one each program reads: a directory named for the
-  skill holding a file `SKILL.md`, YAML front matter, then Markdown.
-  Where each program looks, its scopes and its front matter's rules are
-  10's first question, being looked up in the publishers' documentation.
-- **Its front matter:** `name: temper`; a `description` saying when it
-  applies, as programs read it to decide: working in a temper
-  deployment for the person, reading what it holds, asking, answering,
-  deciding and waiting there.
+  | Given | The folder of skills | Read by |
+  |---|---|---|
+  | `--for claude` | `$CLAUDE_CONFIG_DIR/skills` where that is set, else `$HOME/.claude/skills` | Claude Code, the person's own skills |
+  | `--for codex` | `$HOME/.agents/skills`, whatever `CODEX_HOME` is | Codex, the person's own skills |
+  | `--out DIR` | DIR: a project's (`.claude/skills` or `.agents/skills` at its root), another program's, or one a program has moved to before temper's table follows | the program that reads DIR |
+  | neither | none: `SKILL.md`'s bytes on stdout | |
+
+  Each program's folder is as its publisher documents it, read on
+  2026-12-06 (section 10), and a step test pins the table. It makes the
+  folders that are missing and writes `SKILL.md`, replacing one there
+  by a rename, so that a reader never sees half a file, and nothing
+  else; it prints the path it wrote. Like `help`, it names no
+  DIRECTORY, reads none and works before any sign-in
+  (`temper/docs/design/client/ctl/command-line.md`, 1.1).
+- **Its form is Agent Skills'** (section 10), which both programs read:
+  YAML front matter between `---` lines, then Markdown. The front matter
+  holds `name` and `description` alone, the two fields every reader
+  takes; nothing grants a tool or an approval, which stay the person's.
+  - `name: temper`: lower-case, and the directory's name, as the
+    format requires.
+  - `description`: what the skill is for and when it applies, as
+    programs read it to choose a skill: working in a temper deployment
+    for the person, reading what it holds, asking, answering, deciding
+    and waiting there. At most 512 bytes, within the format's 1,024
+    characters, since both programs list every skill's description in
+    each session and shorten long ones.
 - **Its body is generated from `temper-docs`,** never written apart:
   the page `ctl` whole (`temper/crates/temper-docs/help/ctl.md`), after
   a head that says which release wrote it; that DIRECTORY is the
@@ -115,7 +121,9 @@ sections 4, 6 and 7. The reasons are `external-agents.notes.md`.
   (`temper/docs/design/protocol/documentation.md`, 6).
 - **Bounded:** the skill is read into the program's context when it
   applies, so the whole file, front matter and head included, is at most
-  12,288 bytes of UTF-8, which a step test holds.
+  12,288 bytes of UTF-8 and under 500 lines, within the format's advice
+  of 500 lines and 5,000 tokens; a step test holds both. The page `ctl`
+  is 9,243 bytes and 186 lines.
 - **Kept current by writing it again** after an upgrade: the head names
   the release, and the same command replaces the file.
 
@@ -252,16 +260,24 @@ answer bound, which a step test proves at the bounds.
 - **A cancel reaches the agent.** `Up` gains a cancel naming the call,
   so that the agent drops a call the program gave up, and its slot
   frees.
-- **It serves both eras.** The Claude Code smith runs today works with a
-  server that speaks `initialize` alone (smith's live probe,
-  `smith/tests/agent-process/tests/live/program.rs`); whether it also
-  speaks 2026-07-28 is not recorded in the repository. Legacy stays
-  until every program smith runs speaks modern.
+- **It serves both eras, and Claude Code moves to the modern one.**
+  Claude Code's newer MCP runtime, its default since 2.1.274, first asks
+  a stdio server `server/discover`, speaks 2026-07-28 with one that
+  answers it, and falls back to `initialize` with one that does not
+  (section 10). smith's server answers `-32601` today, so the program
+  falls back; once smith serves `server/discover`, its runs speak
+  2026-07-28, with nothing changed in how smith starts the program.
+  Legacy stays for a program before that runtime, or one set to legacy
+  (`MCP_PROTOCOL_NEGOTIATION=legacy`).
 - **The fake program speaks both:** `smith/tests/fake-claude` gains a
   modern mode, which sends `server/discover` first, or a call with no
   discover at all, and `_meta` on every request, beside its legacy one,
-  so that each era has its stories. The live probe's fixture stays
-  legacy, since it stands for the program as shipped.
+  so that each era has its stories.
+- **The live probe checks both:** its fixture that answers `initialize`
+  alone (`smith/tests/agent-process/tests/live/program.rs`) checks the
+  program's fallback; a second, answering `server/discover`, checks
+  that the program as shipped speaks 2026-07-28 with it. Both run after
+  landing.
 - **smith's design says which versions it serves,** in
   `smith/docs/design/protocol/programs-claude-code.md`, 1.3.
 
@@ -287,11 +303,25 @@ temper ctl DIRECTORY mcp [--wait-most DURATION]
   section 7): calls then fail signed out until the person signs
   DIRECTORY in again with the service's new link, the same party, and
   the server goes on.
-- **`--wait-most`:** the longest a wait over MCP runs, 300 seconds by
-  default, at most 3600, ctl's own bound
+- **`--wait-most`:** the longest a wait over MCP runs, 240 seconds by
+  default, at most 1,500, within ctl's own 3,600
   (`temper/docs/design/client/ctl/tools-waiting.md`, 1). A wait asking
-  more is cut to it. A program that ends a tool call sooner is set up
-  with a shorter one; the programs' own timeouts are not recorded here.
+  more is cut to it. The programs end a tool call on limits of their own
+  (section 10): Codex after its `tool_timeout_sec`, by default 300
+  seconds in 0.174.0's source and 60 in its reference; Claude Code after
+  30 minutes with no answer and no progress. The default leaves a call
+  room under Codex's 300 for its sign-in and link, and the most stays
+  under Claude Code's 30 minutes; a person who raises `--wait-most` for
+  Codex raises `tool_timeout_sec` above it.
+- **Set up by one line each,** which the page `ctl` gives, with the
+  approvals of section 7 and the limit above:
+  - `claude mcp add --transport stdio --scope user temper -- temper ctl
+    DIRECTORY mcp`, kept in Claude Code's own configuration;
+  - `codex mcp add temper -- temper ctl DIRECTORY mcp`, kept as
+    `[mcp_servers.temper]` in Codex's `config.toml`.
+
+  temper writes neither program's configuration: the person runs the
+  line.
 
 ### 6.2 How far each tool reaches
 
@@ -325,12 +355,12 @@ things, count as reads.
   DIRECTORY's lock as today, so `forge link-client` and `forge link`
   become acts in the shell too, keyed as the table then says.
 - **Proved by tests:** a step test that every row declares a reach and
-  that each shell row is never listed; a ctl world's story that runs
-  every read row's example over MCP against the fake engine and checks
-  the engine received no act and no file was written; and a story that
-  puts a known secret in DIRECTORY's token and in the fake engine's
-  records and finds it in no byte the server writes, diagnostics
-  included.
+  that each shell row is never listed or offered; a ctl world's story
+  that runs every read row's example, by `--call` and over MCP, against
+  the fake engine and checks the engine received no act and no file was
+  written; and a story that puts a known secret in DIRECTORY's token and
+  in the fake engine's records and finds it in no byte the server
+  writes, diagnostics included.
 
 ### 6.3 The three tools
 
@@ -470,14 +500,21 @@ Listed in this order, the same always:
   DIRECTORY served over MCP is not signed in again from a shell while
   it serves; the pin catches it if it is (6.1).
 - **jig judges each call** as the party's, as it judges a person's.
-- **The program's own permissions** may be the person's second check:
-  the tools carry MCP's annotations, and with reads and acts apart, a
-  program that asks before a tool can be told to ask for acts alone.
-  An act's approval covers the kept requests it sends again too (6.4).
-  How Claude Code and Codex use annotations and rules when the person
-  runs them is not recorded in the repository; smith's own settings for
-  the Claude Code it runs are
-  (`smith/docs/design/protocol/programs-claude-code.md`, 1.3).
+- **The program's own approvals** are the person's second check: with
+  reads and acts apart, each program can run `help` and `read` unasked
+  and ask before every `act` (section 10). The page `ctl` gives the
+  setting for each:
+  - Claude Code: `permissions.allow` holds `mcp__temper__help` and
+    `mcp__temper__read`, and `permissions.ask` holds
+    `mcp__temper__act`, in its `settings.json`;
+  - Codex: `default_tools_approval_mode = "writes"` under
+    `[mcp_servers.temper]`, which asks before every tool not marked
+    read-only, `act` alone here.
+
+  An act's approval covers the kept requests it sends again too (6.4),
+  which its description says. smith's own settings for the Claude Code
+  it runs are its own (`smith/docs/design/protocol/programs-claude-code.md`,
+  1.3).
 - **A shell the person grants** reaches DIRECTORY anyway (section 2):
   the person who wants an agent kept from its credentials runs it with
   no shell, or as another user.
@@ -528,25 +565,57 @@ it again.
 
 ## 9. Parts and how each is checked
 
-Four goals, each landing on its own with its lasting design and
-closing its entries in the status file:
+Five goals, each landing on its own with its lasting design and
+closing its entries in the status file. Each checks section 10's facts
+again when it starts and mends the draft's reader, its design, where
+they moved:
 
 | Goal | After | What | Checked by |
 |---|---|---|---|
 | The skill | none | section 3 | step tests: the front matter's fields, the whole file within 12,288 bytes, the body equal to the page `ctl`; the pages' parse test reaching the head's calls; `--for`'s table pinned, each program's folder and front matter as section 3 settles them; a shell test of `--out` and of `--for` under a scratch home, making the folder, writing and replacing |
 | `skein-mcp` | none | section 4 | step tests per message of each era and revision, after 4.2's table, 4.4's shapes and 4.5's refusals; the specification's examples and a 2025-03-26 batch as fixtures; cancels: unknown, twice, after the answer; the bounds and an oversized line read past; the decoder in the fuzzy suite |
-| smith on it | `skein-mcp` | section 5 | smith's MCP tests unchanged for legacy; the fake program's modern stories, with and without discover; a cancel freeing a slot; the live probe, after landing |
-| `temper ctl DIRECTORY mcp` | `skein-mcp` | section 6 and 7: the table's reach, the three tools and their schemas, a call run as a value, both renderings, next steps as calls, waits, cancels, the pin and admission | 6.2's tests; step tests of a message to a call and a result to an answer, at each revision; a ctl world's stories with a fake MCP client: list, help, read, act with its key, an act retried after a lost answer and after a cancel getting its first answer, kept requests in the answer, a wait not met then resumed by its digest, a cancel during a store write, the stream's end, the pin refusing after a sign-in, calls past each bound, both eras; a process story written, run after landing |
+| smith on it | `skein-mcp` | section 5 | smith's MCP tests unchanged for legacy; the fake program's modern stories, with and without discover; a cancel freeing a slot; both live probes, after landing |
+| The table's reach | none | 6.2: the field on every row, and ctl's class of a call following it | a step test that every row declares a reach and that each row 6.2 names as the shell's has it; a ctl world's story that runs every read row's example by `--call` against the fake engine and checks the engine received no act and no file was written; `forge link-client` and `forge link` taking DIRECTORY's lock |
+| `temper ctl DIRECTORY mcp` | `skein-mcp`, the table's reach | sections 6 and 7: the three tools and their schemas, a call run as a value, both renderings, next steps as calls, waits, cancels, the pin, admission, and the page `ctl`'s setup lines | a step test that no shell row is listed or offered; 6.2's story of a known secret; step tests of a message to a call and a result to an answer, at each revision; a ctl world's stories with a fake MCP client: list, help, read, act with its key, an act retried after a lost answer and after a cancel getting its first answer, kept requests in the answer, a wait not met then resumed by its digest, a cancel during a store write, the stream's end, the pin refusing after a sign-in, calls past each bound, both eras; a process story written, run after landing |
 
-smith's goal and temper's may run side by side once `skein-mcp` lands.
+The skill, the table's reach and `skein-mcp` start at once; smith's
+goal and `temper ctl DIRECTORY mcp` may run side by side once
+`skein-mcp` lands.
 
-## 10. Open questions
+## 10. Sources
 
-- **Each program's folder and form,** for `--for`'s table (section 3):
-  where Claude Code and Codex read a person's skills, how their
-  configuration moves it, and what each requires of `SKILL.md`'s front
-  matter. Being looked up in the publishers' documentation; settled in
-  this draft from what they say, with their addresses.
+The programs' facts in sections 3, 5, 6.1 and 7, from their publishers'
+documentation and released source, read on 2026-12-06 at Claude Code
+2.1.337 and Codex 0.174.0; the goals check them again when they start.
+
+- **Agent Skills,** the format both read: `name` 1 to 64 lower-case
+  letters, digits and hyphens, the directory's name; `description` 1 to
+  1,024 characters; instructions under 500 lines and 5,000 tokens.
+  https://agentskills.io/specification
+- **Claude Code's skills:** in `~/.claude/skills`, a directory a skill,
+  under `CLAUDE_CONFIG_DIR` when it is set; a project's `.claude/skills/`;
+  descriptions listed and cut at 1,536 characters, the body read when
+  the skill is used. https://code.claude.com/docs/en/skills and
+  https://code.claude.com/docs/en/claude-directory
+- **Codex's skills:** in `$HOME/.agents/skills`, a directory a skill,
+  whatever `CODEX_HOME` is; a project's `.agents/skills/`; descriptions listed
+  within 2% of the window or 8,000 characters.
+  https://learn.chatgpt.com/docs/build-skills
+- **Claude Code's MCP:** `claude mcp add`; its newer runtime asks stdio
+  servers `server/discover` and speaks 2026-07-28 where they answer;
+  a tool call ends after 30 minutes with no answer and no progress;
+  `permissions.allow` and `ask` by tool name.
+  https://code.claude.com/docs/en/mcp,
+  https://code.claude.com/docs/en/env-vars and
+  https://code.claude.com/docs/en/permissions
+- **Codex's MCP:** `codex mcp add` and `[mcp_servers.NAME]`; a local
+  stdio server asked for 2026-07-28 by default from 0.173.0, legacy at
+  2025-06-18; `tool_timeout_sec`; `default_tools_approval_mode`.
+  https://learn.chatgpt.com/docs/extend/mcp?surface=cli and
+  https://github.com/openai/codex/tree/rust-v0.174.0/codex-rs
+
+## 11. Open questions
+
 - **When the engine's `/mcp` comes** (section 8). Recommendation: once
   the local server has been used by an agent outside temper.
 - **Authorization flows for an agent with no shell** (6.2): with them
