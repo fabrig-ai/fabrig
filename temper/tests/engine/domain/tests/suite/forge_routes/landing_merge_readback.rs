@@ -1,9 +1,53 @@
 //! A merge raced by a goal's design delivery settles its own round, not an effect hold
 //! (temper/docs/design/domain/landing.md, 4.2, and temper/docs/design/domain/landing-turn.md, 1–2, and temper/docs/design/domain/landing.md, 16).
-use super::super::{goal_branch::branch_tip, goal_delivery, goal_landing};
+use super::super::{
+    goal_branch::{self, branch_tip},
+    goal_delivery, goal_landing,
+};
 use super::*;
 
 const STEPS: u32 = 1600; // Two rounds plus the client's bounded uncertain-write recovery.
+
+fn running_turn_goal() -> (World, engine::Assignment, Box<[u8]>) {
+    const SLOTS: u32 = 3;
+    const HOLDS: u32 = 12;
+    let world = World::configured_limits(
+        true,
+        true,
+        true,
+        1000,
+        Gate::default(),
+        None,
+        goal_branch::with_goals(StoryLimits {
+            turn: true,
+            slots: Some(SLOTS),
+            landing_members: Some(1),
+            result_bytes: Some(224),
+            stall: Some(Duration::from_secs(3600)),
+            // Two goal trains, their producer branches and their round branches can coexist.
+            forge_branches: Some(8),
+            ..StoryLimits::default()
+        }),
+    )
+    .with_landing_deployment(Box::new([goal_delivery::delivery_landing_rule()]));
+    // Keep hold capacity within the client's resource capacity at both constructions.
+    let world = world.with_forge_holds(HOLDS);
+    let mut client = world.env.limits.forge.client;
+    client.resources = HOLDS;
+    client.write_attempts = 2;
+    let mut world = goal_branch::method(world.with_forge_client(client));
+    assert_eq!(
+        world.root.forge().landing_way(1),
+        temper_engine_domain_forge_change::Way::Turn,
+        "landings {}; holds {}; members {}; home {:?}",
+        world.env.limits.forge.landings,
+        world.env.limits.forge.holds,
+        world.env.limits.forge.landing_members,
+        world.root.project_temper_revision(1)
+    );
+    world.send(hello_prepare(SLOTS));
+    goal_branch::running_goal_in(world)
+}
 
 fn landing(world: &World, task: u64) -> &forge_top::LandingRow {
     landing_rows(world).into_iter().find(|row| row.landing.task == task).expect("landing row")
@@ -11,7 +55,7 @@ fn landing(world: &World, task: u64) -> &forge_top::LandingRow {
 
 #[test]
 fn a_design_delivery_racing_a_turns_merge_ends_the_round_and_frees_the_goal_train() {
-    let (mut world, goal, branch) = goal_delivery::running_goal_with(true);
+    let (mut world, goal, branch) = running_turn_goal();
     world.forgejo_merge_divergence = true;
     world.held_merge_calls = Some(Vec::new());
     let (first, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 101, b"first");
@@ -103,7 +147,7 @@ fn a_design_delivery_racing_a_turns_merge_ends_the_round_and_frees_the_goal_trai
 #[expect(clippy::too_many_lines, reason = "the bounded hold, independent train and release share one root story")]
 fn an_exhausted_turn_holds_only_its_goal_train_with_its_fresh_reads_then_releases() {
     use temper_engine_domain_forge_landing::{Hold, Phase};
-    let (mut world, goal, branch) = goal_delivery::running_goal_with(true);
+    let (mut world, goal, branch) = running_turn_goal();
     let attempts = world.env.limits.forge.client.write_attempts;
     assert_eq!(attempts, 2);
     world.lose_merges = u32::MAX;
@@ -246,7 +290,7 @@ fn unsent_merge(world: &World) -> Option<(u64, u64, u64)> {
 
 #[test]
 fn a_withdrawn_unsent_turn_merge_is_read_open_at_the_base_and_asked_again() {
-    let (mut world, goal, branch) = goal_delivery::running_goal_with(true);
+    let (mut world, goal, branch) = running_turn_goal();
     let (change, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 101, b"first");
     finish_producer(&mut world, &producer, forge_world::REPO);
     let mut withdrawn = None;
@@ -303,7 +347,7 @@ fn a_withdrawn_unsent_turn_merge_is_read_open_at_the_base_and_asked_again() {
 #[test]
 fn two_withdrawn_merges_hold_the_turn_with_the_last_outcome_and_reads() {
     use temper_engine_domain_forge_landing::{Hold, Phase};
-    let (mut world, goal, branch) = goal_delivery::running_goal_with(true);
+    let (mut world, goal, branch) = running_turn_goal();
     assert_eq!(world.env.limits.forge.client.write_attempts, 2);
     let (change, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 101, b"first");
     finish_producer(&mut world, &producer, forge_world::REPO);

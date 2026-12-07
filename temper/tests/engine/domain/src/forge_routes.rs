@@ -594,6 +594,7 @@ fn configure_question_room(config: &mut engine::Config, limits: &mut engine::Lim
     let GoalQuestionRoom { tasks, inbox_bytes, dependencies } = room;
     // Keep the question story's report room beside its live result label.
     limits.tasks.result_bytes += RESULT_MESSAGE_BYTES;
+    limits.journal.result_bytes = limits.journal.result_bytes.max(limits.tasks.result_bytes);
     limits.forge.client.op_bytes = limits.forge.client.op_bytes.max(limits.tasks.result_bytes);
     limits.tasks.tasks = tasks;
     limits.tasks.project_tasks = tasks;
@@ -3229,6 +3230,16 @@ impl World {
         let policy = defaults.policies.get(&1).expect("stock policy 1");
         config.core.defaults.policies.insert(1, policy.clone()).expect("stock policy 1 fits");
         self.restart_domain(config, true);
+    }
+
+    /// Restart at a committed landing cut with every job declaration but Prepare kept.
+    pub fn crash_restart_without_prepare(&mut self, seed: u64) {
+        let mut jobs = core::mem::take(&mut self.restart_config.core.jobs).into_vec();
+        let count = jobs.len();
+        jobs.retain(|bound| bound.kind != jig_domain_link::JobKind(1));
+        assert_eq!(jobs.len() + 1, count, "the former root declared Prepare");
+        self.restart_config.core.jobs = jobs.into_boxed_slice();
+        self.crash_restart(seed);
     }
 
     /// Crash at a tick boundary, not a drained cut (draft/reconciling-start.md, 7).

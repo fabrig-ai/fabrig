@@ -1,6 +1,9 @@
 //! A permanent refusal in one repository leaves another goal's work alone.
 use super::*;
-use temper_engine_domain_world::ends::{Bound, Expect};
+use temper_engine_domain_world::{
+    ends::{Bound, Expect},
+    starting,
+};
 
 const BOUND: Bound = Bound { minutes: 10, steps: 4000 };
 
@@ -19,16 +22,10 @@ fn a_goal_in_another_repository_ends_untouched_by_a_permanent_refusal() {
         1000,
         Gate::default(),
         None,
-        StoryLimits {
-            turn: true,
-            across: true,
-            scripted_ways: true,
-            goal_files: temper_engine_domain_world::starting::MAIN_GOAL,
-            slots: Some(4),
-            ..StoryLimits::default()
-        },
+        StoryLimits { turn: true, across: true, scripted_ways: true, slots: Some(4), ..StoryLimits::default() },
     );
-    world.adopt();
+    goal_branch::method_room(&mut world);
+    let mut world = starting::method_world(world, starting::MAIN_GOAL);
     adopt_library(&mut world);
     world.send(hello_prepare(4));
     let struck = goal(&mut world, 92);
