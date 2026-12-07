@@ -1182,6 +1182,9 @@ impl Host {
             tui::Event::Command { command: TuiCommand::New } => self.new_chat(),
             tui::Event::Command { command } => {
                 let picked = self.state().picked();
+                if matches!(command, TuiCommand::Model | TuiCommand::Effort | TuiCommand::Speed) {
+                    self.focus.active = None;
+                }
                 self.act(Act::Terminal(terminal::Act::Run { command }));
                 self.tell(Told::Cleared);
                 if command == TuiCommand::Help
@@ -1203,6 +1206,10 @@ impl Host {
             tui::Event::Send => self.send(duties),
             tui::Event::Act { act: Act::Confirm } => self.confirm(),
             tui::Event::Act { act: Act::Go { address } } => self.choose_address(address),
+            tui::Event::Act { act: act @ Act::Terminal(terminal::Act::ChooseModel { .. }) } => {
+                self.focus.active = None;
+                self.act(act);
+            }
             tui::Event::Act { act } => self.act(act),
             tui::Event::Aside { object } => {
                 if matches!(object, jig_client::contract::ObjectKey::Proposal(_))
@@ -2876,15 +2883,34 @@ fn list_command(
     {
         return completed;
     }
-    if *key == Key::Tab
-        && let Some(completed) = complete_project(view, focus, bounds)
-    {
-        return completed;
+    if *key == Key::Tab {
+        if picker_active(view, focus) {
+            return Command::Nothing;
+        }
+        if let Some(completed) = complete_project(view, focus, bounds) {
+            return completed;
+        }
     }
     if let Some(node) = paste::link_field(view, focus) {
         return command(key, view.tree(), focus, deleted, &paste::link_bounds(bounds, node));
     }
     command(key, view.tree(), focus, deleted, bounds)
+}
+
+// Picker labels describe choices, not words that can be completed in the composer.
+fn picker_active(view: &tui::View, focus: &Focus) -> bool {
+    use root::pages::choice;
+    use skein_ui_screen::options;
+    let tree = view.tree();
+    let Some(menu) = options::menu(tree, focus.node) else { return false };
+    let Some(active) = options::active(tree, menu.id, focus.active) else { return false };
+    matches!(
+        tui::event(view, active, skein_ui::Act::Press),
+        Some(tui::Event::Act {
+            act: Act::Terminal(terminal::Act::ChooseModel { .. })
+                | Act::Choice(choice::Act::Effort { .. } | choice::Act::Speed { .. }),
+        })
+    )
 }
 
 // A bare word is a prefix only after the slash (temper/docs/design/client/tui/pages/launchpad.md, 7,

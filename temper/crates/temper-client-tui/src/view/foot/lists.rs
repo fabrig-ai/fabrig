@@ -18,13 +18,15 @@ use temper_client_domain::{
     pages::{
         Act,
         chat::Copy,
-        delegation, home, launchpad, needs, rail,
-        terminal::{Command, Listing},
+        choice, delegation, home, launchpad, needs, rail,
+        terminal::{self, Command, Listing},
     },
     views::Part,
 };
 use temper_client_view_parts::{shared, views};
 use temper_client_view_words::words::{TimeForm, Word as SharedWord};
+
+pub(crate) const CURRENT_CHOICE: &[u8] = b" (current)";
 
 pub(super) enum Read {
     Other(Options),
@@ -79,39 +81,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
         }));
     }
     if let Some(listing @ (Listing::Model | Listing::Effort | Listing::Speed)) = root.pages().listing() {
-        let task = match root.pages().chat() {
-            Some(chat) => chat.task(root.client()),
-            None => None,
-        };
-        let choices = match listing {
-            Listing::Model => shared::models(root, task, words.view()),
-            Listing::Effort => shared::efforts(root, task, words.view()),
-            Listing::Speed => shared::speeds(root, task, words.view()),
-            Listing::Chats => unreachable!("only picker lists in the TUI"),
-        };
-        let mut items = List::with_capacity(u32::try_from(choices.len()).expect("choices fit"));
-        for choice in choices {
-            items
-                .push(OptionItem {
-                    name: choice.name,
-                    words: choice.words,
-                    side: Box::default(),
-                    selected: choice.selected,
-                    disabled: false,
-                    event: Event::Act { act: choice.act },
-                })
-                .expect("choices fit");
-        }
-        return Some(Read::Other(Options {
-            style: look::OPTION,
-            close_work: Box::default(),
-            path: None,
-            why: None,
-            head: Some(copy_of(shared::list_head(listing))),
-            name: copy_of(shared::list_head(listing)),
-            items: items.into_boxed(),
-            escape: Event::Dismiss,
-        }));
+        return Some(Read::Other(picker(root, words, listing)));
     }
     if let Some(projects) = projects(root, tui, words, value, wall) {
         return Some(projects);
@@ -130,6 +100,47 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
     }
     let question = shared::question(root, words.view())?;
     Some(Read::Other(question_list(question, tui.aside(), words)?))
+}
+
+fn picker(root: &Domain, words: &Words, listing: Listing) -> Options {
+    let task = match root.pages().chat() {
+        Some(chat) => chat.task(root.client()),
+        None => None,
+    };
+    let choices = match listing {
+        Listing::Model => shared::models(root, task, words.view()),
+        Listing::Effort => shared::efforts(root, task, words.view()),
+        Listing::Speed => shared::speeds(root, task, words.view()),
+        Listing::Chats => unreachable!("only picker lists in the TUI"),
+    };
+    let mut items = List::with_capacity(u32::try_from(choices.len()).expect("choices fit"));
+    for choice in choices {
+        let act = if let Act::Choice(choice::Act::Model { index, account }) = choice.act {
+            Act::Terminal(terminal::Act::ChooseModel { index, account })
+        } else {
+            choice.act
+        };
+        items
+            .push(OptionItem {
+                name: if choice.selected { concat(&[&choice.name, CURRENT_CHOICE]) } else { choice.name },
+                words: choice.words,
+                side: Box::default(),
+                selected: choice.selected,
+                disabled: false,
+                event: Event::Act { act },
+            })
+            .expect("choices fit");
+    }
+    Options {
+        style: look::OPTION,
+        close_work: Box::default(),
+        path: None,
+        why: None,
+        head: Some(copy_of(shared::list_head(listing))),
+        name: copy_of(shared::list_head(listing)),
+        items: items.into_boxed(),
+        escape: Event::Dismiss,
+    }
 }
 
 fn copy_close(root: &Domain, words: &Words) -> Option<Options> {

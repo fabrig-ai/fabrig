@@ -110,6 +110,8 @@ fn the_trees_fit_their_limits() {
     // and up to 16,384 rules with a 4 KiB path and 3 bytes per cell of fill.
     const PANE_NODES: u32 = 655_920;
     const PANE_BYTES: u32 = 3_304_428_030;
+    // One row in a picker appends " (current)".
+    const CURRENT_LABEL_BYTES: u32 = 10;
     let domain = f::limits();
     let bounds = crate::limits(&domain, &skein_ui::Limits::EMPTY, 512).expect("fixture limits fit");
     assert!(skein_ui::valid(&bounds));
@@ -125,7 +127,13 @@ fn the_trees_fit_their_limits() {
     let extra_nodes = other_nodes + delegate_nodes + 16 + PANE_NODES;
     let with_tui = skein_ui::Limits {
         nodes: chat.nodes + extra_nodes,
-        text_bytes: chat.text_bytes + other_text + delegate_text + 16 * landed.max(started) + PANE_BYTES,
+        text_per_node: chat.text_per_node + CURRENT_LABEL_BYTES,
+        text_bytes: chat.text_bytes
+            + other_text
+            + delegate_text
+            + 16 * landed.max(started)
+            + PANE_BYTES
+            + CURRENT_LABEL_BYTES,
         bindings: chat.bindings + 1, // The waiting band uses keys, not bindings.
         patches: chat.patches + extra_nodes * 4,
         ..chat
