@@ -47,7 +47,6 @@ fn a_held_tab_ticks_from_the_first_project_frame() {
     for (part, tabs, at_bound, one_second_later) in [
         (Part::Chats, 0, "Reading chats · 3 s", "Reading chats · 4 s"),
         (Part::Needs, 1, "Reading what needs you · 3 s", "Reading what needs you · 4 s"),
-        (Part::Team, 2, "Reading the team · 3 s", "Reading the team · 4 s"),
     ] {
         let (mut host, _) = held(part, tabs);
         says_only(&mut host, at_bound);
@@ -62,7 +61,6 @@ fn late_answers_replace_the_tabs_reading_line_with_rows() {
     for (part, tabs, answer, shown) in [
         (Part::Chats, 0, w::DeliveryValue::Tasks(home_tasks(false)), "Newest"),
         (Part::Needs, 1, w::DeliveryValue::Inbox(back::project_inbox(true)), "A question to answer"),
-        (Part::Team, 2, w::DeliveryValue::Tasks(talk::role_tasks()), "Porter"),
     ] {
         let (mut host, watches) = held(part, tabs);
         let watch = watches.watch(part);
@@ -75,11 +73,9 @@ fn late_answers_replace_the_tabs_reading_line_with_rows() {
 
 #[test]
 fn a_lasting_tab_refusal_replaces_the_tick_with_failure() {
-    for (part, tabs, line) in [
-        (Part::Chats, 0, "Couldn't read chats."),
-        (Part::Needs, 1, "Couldn't read what needs you."),
-        (Part::Team, 2, "Couldn't read the team."),
-    ] {
+    for (part, tabs, line) in
+        [(Part::Chats, 0, "Couldn't read chats."), (Part::Needs, 1, "Couldn't read what needs you.")]
+    {
         let (mut host, watches) = held(part, tabs);
         let watch = watches.watch(part);
         let ended = w::StreamEvent::Ended(w::WatchEnded { watch, why: w::WatchEnd::NotAllowed });

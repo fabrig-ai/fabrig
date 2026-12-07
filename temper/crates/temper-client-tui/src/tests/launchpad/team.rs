@@ -110,25 +110,103 @@ pub(in crate::tests) fn findings(fixture: &Fixture<'_>) -> w::Findings {
     }
 }
 pub(in crate::tests) fn root(fixture: Fixture<'_>) -> Domain {
-    home_team(
-        Some(false),
-        &[],
+    watched_home(fixture, &[]).0
+}
+
+fn watched_home(fixture: Fixture<'_>, chats: &[c::TaskLine]) -> (Domain, skein_lib::Token) {
+    let (root, watches) = read_home(
+        Some(&status(false, &BRIEF_POINTS)),
+        chats,
         &[],
         &entries(),
         None,
         Address::Home { project: PROJECT },
-        &BRIEF_POINTS,
-        false,
+        me(false),
         Some(fixture),
-    )
+        None,
+    );
+    (root, watches.roles.expect("the project's roles watch"))
+}
+
+fn deliver_roles(root: &mut Domain, watch: skein_lib::Token, names: &[&[u8]]) {
+    let up = Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(roles(names)))) };
+    f::client(root, jig_client::Event::Up { up });
+}
+
+fn tab_line(view: &crate::View) -> Box<[u8]> {
+    let tree = view.tree();
+    for node in tree.nodes() {
+        if node.region == Some(look::TABS) {
+            let line = &tree.nodes()[f::index(tree, node.id).checked_add(1).unwrap()];
+            return f::text(tree, line);
+        }
+    }
+    panic!("the tab row is drawn");
+}
+
+#[test]
+#[expect(clippy::manual_map, reason = "the expected tab becomes the event without a closure")]
+fn numbered_tabs_follow_the_roles_watch() {
+    use crate::{Arrow, Event};
+    let (mut root, watch) =
+        watched_home(Fixture { roles: None, areas: false, you: false }, &[line(CHAT, b"Newest", 4, false)]);
+    let mut tui = on(Tab::Chats);
+    pick(&mut tui, Some(Row::Chat { task: CHAT }), true);
+
+    for (names, label, expected, ignores_fifth) in [
+        (
+            &[][..],
+            b"Chats 1   Needs you 2   Status   Config".as_slice(),
+            [Some(Tab::Chats), Some(Tab::Needs), Some(Tab::Status), Some(Tab::Config), None],
+            true,
+        ),
+        (
+            &[b"Prover".as_slice()][..],
+            b"Chats 1   Needs you 2   Team 1   Status   Config".as_slice(),
+            [Some(Tab::Chats), Some(Tab::Needs), Some(Tab::Team), Some(Tab::Status), Some(Tab::Config)],
+            false,
+        ),
+    ] {
+        deliver_roles(&mut root, watch, names);
+        let view = build(&root, &tui);
+        let line = tab_line(&view);
+        assert_eq!(line.get(..label.len()), Some(label));
+        for (index, tab) in expected.into_iter().enumerate() {
+            let number = u32::try_from(index + 1).unwrap();
+            let event = match tab {
+                Some(tab) => Some(Event::Tab { tab }),
+                None => None,
+            };
+            assert_eq!(crate::arrow(&view, Arrow::SelectTab(number)), event);
+        }
+        assert_eq!(build(&root, &on(Tab::Chats)).ignores_fifth_tab_key(), ignores_fifth);
+    }
+}
+
+#[test]
+fn an_unread_roles_watch_keeps_team_hidden() {
+    let root = root(Fixture { roles: None, areas: false, you: true });
+    let view = build(&root, &on(Tab::Chats));
+    let line = tab_line(&view);
+    let expected = b"Chats   Needs you 2   Status   Config".as_slice();
+    assert_eq!(line.get(..expected.len()), Some(expected));
+}
+
+#[test]
+fn losing_the_last_role_opens_status() {
+    let (mut root, watch) = watched_home(Fixture { roles: Some(&[b"Prover"]), areas: false, you: false }, &[]);
+    let tui = on(Tab::Team);
+    let mut view = build(&root, &tui);
+    deliver_roles(&mut root, watch, &[]);
+    crate::build(&mut view, &tui, &root, NOW, &mut Queue::uncapped());
+    assert_eq!(view.tab(), Some(Tab::Status));
 }
 #[test]
 fn the_team_rows_follow_the_reads_and_keep_you_last() {
     let two: &[&[u8]] = &[b"Prover", b"Triager"];
     let five: &[&[u8]] = &[b"Prover", b"Triager", b"Writer", b"Fourth", b"Fifth"];
     for (label, roles, areas, you, expected) in [
-        ("unread", None, true, true, &[][..]),
-        ("empty", Some(&[][..]), false, false, &[][..]),
+        ("only you", Some(&[][..]), false, true, &["You   core   Two questions wait on you."][..]),
         (
             "held",
             Some(two),
@@ -168,15 +246,11 @@ fn the_team_rows_follow_the_reads_and_keep_you_last() {
         for (row, expected) in rows.iter().zip(expected) {
             assert_eq!(row.as_ref(), expected.as_bytes(), "{label}");
         }
-        if label == "empty" {
-            f::find(view.tree(), Role::Paragraph, b"No role works in Hello yet.");
-        }
+        assert_eq!(view.tab(), Some(Tab::Team), "{label}");
         let count = u32::try_from(expected.len()).unwrap();
         let part = launchpad::read(&root, &on(Tab::Team), &f::words(), NOW, &mut launchpad::FirstShown::new());
         assert_eq!(part.team_count, count, "{label}");
-        if you && count != 0 {
-            assert_eq!(view.rows().len(), count - 1, "You is not selectable");
-        }
+        assert_eq!(view.rows().len(), count - u32::from(you), "only roles are selectable: {label}");
     }
 }
 #[test]

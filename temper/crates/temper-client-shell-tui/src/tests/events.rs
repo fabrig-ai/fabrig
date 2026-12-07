@@ -690,10 +690,10 @@ fn tab_switches_without_typing_and_keeps_the_kind_of_focus() {
     host.report(Report::Key(Key::Up));
     assert_eq!(host.view.picked(), Some((Row::Need { target: NeedTarget::Object(object) }, true)));
     assert_eq!(host.event_of(&Key::Char('c')), None);
-    assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Team }));
+    assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Status }));
     host.report(Report::Key(Key::Tab));
-    assert_eq!(host.view.tab(), Some(Tab::Team));
-    assert_eq!(host.view.picked(), None, "there are no roles");
+    assert_eq!(host.view.tab(), Some(Tab::Status));
+    assert_eq!(host.view.picked(), None, "Status has no rows");
     assert!(host.frame().cursor().is_some());
     assert_eq!(host.words(), b"draft in the box");
 }

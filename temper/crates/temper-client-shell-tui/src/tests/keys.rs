@@ -81,16 +81,26 @@ fn escape_returns_to_the_row_kept_by_slash_words_without_a_menu() {
     assert!(host.frame().cursor().is_none());
 }
 
+fn home_with_role() -> (Host, u64) {
+    let (mut host, watches, _) = back::home_except(None);
+    let roles = watches.watch(root::pages::launchpad::Part::Team);
+    let arrived = delivery(&mut host, roles, &w::DeliveryValue::Tasks(talk::role_tasks()));
+    admit(&mut host, arrived);
+    finish_launchpad_wait(&mut host);
+    (host, roles)
+}
+
 #[test]
 fn numbered_tabs_take_the_first_row_only_when_switching() {
-    let (mut host, _, _, _) = back::answered_home();
+    let (mut host, _) = home_with_role();
     typed(&mut host, DRAFT);
     empty(&press(&mut host, Key::Up));
     empty(&press(&mut host, Key::Char('1')));
     assert_eq!(host.view.picked(), Some((LAST, true)));
     empty(&press(&mut host, Key::Char('3')));
     assert_eq!(host.view.tab(), Some(Tab::Team));
-    assert_eq!(host.view.picked(), None, "You is not selectable");
+    assert!(matches!(host.view.picked(), Some((Row::Role { .. }, true))));
+    empty(&press(&mut host, Key::Escape));
     assert!(host.frame().cursor().is_some());
     for ch in ['1', '2', '3', '4', '5', 'n', 'q', 'c', '?'] {
         empty(&press(&mut host, Key::Char(ch)));
@@ -108,14 +118,41 @@ fn numbered_tabs_take_the_first_row_only_when_switching() {
         (Key::BackTab, Tab::Config, Some(thinking)),
         (Key::BackTab, Tab::Status, Some(goal)),
         (Key::Char('1'), Tab::Chats, Some(FIRST)),
-        (Key::Char('5'), Tab::Config, Some(thinking)),
-        (Key::Char('4'), Tab::Status, Some(goal)),
+        (Key::Char('4'), Tab::Config, Some(thinking)),
+        (Key::Char('3'), Tab::Status, Some(goal)),
         (Key::Char('2'), Tab::Needs, None),
     ] {
         press(&mut host, key);
         assert_eq!(host.view.tab(), Some(tab));
         assert_eq!(host.view.picked(), row.map(|row| (row, true)));
     }
+}
+
+#[test]
+fn the_fifth_digit_is_inert_without_team() {
+    let mut host = left_off_host();
+    typed(&mut host, DRAFT);
+    for pick in [None, Some(FIRST)] {
+        if let Some(row) = pick {
+            close::pick_row(&mut host, row);
+        }
+        empty(&press(&mut host, Key::Char('5')));
+        assert_eq!(host.view.tab(), Some(Tab::Chats));
+        assert_eq!(host.view.picked(), pick.map(|row| (row, true)));
+        assert_eq!(host.words(), DRAFT);
+    }
+}
+
+#[test]
+fn status_stays_open_if_a_role_comes_back() {
+    let (mut host, roles) = home_with_role();
+    close::pick_row(&mut host, FIRST);
+    press(&mut host, Key::Char('3'));
+    let ended = delivery(&mut host, roles, &w::DeliveryValue::Tasks(back::empty_tasks()));
+    admit(&mut host, ended);
+    let arrived = delivery(&mut host, roles, &w::DeliveryValue::Tasks(talk::role_tasks()));
+    admit(&mut host, arrived);
+    assert_eq!(host.view.tab(), Some(Tab::Status));
 }
 
 #[test]
