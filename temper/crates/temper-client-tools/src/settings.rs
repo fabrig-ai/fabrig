@@ -588,6 +588,7 @@ pub const SETTING: Tool = Tool {
         rows::SETTING.forms[2],
         rows::CHARTER_PREVIEW,
     ],
+    reach: crate::jig::table::Reach::Read,
     ..rows::SETTING
 };
 

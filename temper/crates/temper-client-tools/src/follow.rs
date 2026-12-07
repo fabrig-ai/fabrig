@@ -5,7 +5,7 @@ use crate::{
         call::{Value, number, value},
         render::{self, Text},
         runner::{Called, Out},
-        table::{Keyed, Kind, Occurs::Required, Tool, flag, positional},
+        table::{Keyed, Kind, Occurs::Required, Reach, Tool, flag, positional},
     },
     root::Limits,
 };
@@ -27,6 +27,7 @@ pub const LIST: Tool = Tool {
     result: b"follows",
     forms: &[&[flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project")]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 6,
     notes: b"`follow show --project PROJECT FOLLOW` reads one whole.\n",
 };
@@ -46,6 +47,7 @@ pub const SHOW: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 6,
     notes: b"The lag and parity are the forge's retained facts.\n",
 };

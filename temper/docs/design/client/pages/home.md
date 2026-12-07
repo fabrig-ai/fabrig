@@ -37,7 +37,16 @@
   - *A failed try:* under the intro, "WHO didn’t answer when tried" and
     "Try again", while one of the person's trials is failed, whatever the
     intro says (`../../domain/trial.md`, 6.3). Running or answered adds no line.
-  - *To begin* (`../../draft/to-begin.md`, 2 to 4), while it shows (`home-to-begin.md`, 1).
+  - *To begin* (`../../draft/to-begin.md`, 2 to 4), while its facts say a step is left
+    (`home-to-begin.md`, 1). An unknown step leaves the ordinary Home to draw
+    from its own reads; an unavailable ways watch does not mean there are no ways.
+  - *The ways watch:* Home, Ask temper, How work runs and a piece's page
+    open the project's ways watch when they need it. An ended watch is
+    opened again while the page holds it and the project is still listed.
+    A busy or dropped watch uses the client's own backoff (jig's
+    `client/domain/client/watches.md`, 1). On returning to Home, if the
+    departing page's closing watches still fill the client's watch limit,
+    Home's new watches wait for room instead of losing their openings.
   - *Chats*, the switch, the area and the list are left out while To
     begin shows, even with a chat started from another page (the look
     request `to-begin-two-steps`). Once the card goes, they read as on

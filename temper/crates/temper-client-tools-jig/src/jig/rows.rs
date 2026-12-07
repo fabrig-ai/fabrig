@@ -2,7 +2,7 @@
 use super::table::{
     Keyed, Kind,
     Occurs::{Optional, Repeated, Required},
-    Tool, flag, positional, switch,
+    Reach, Tool, flag, positional, switch,
 };
 use jig_client::contract::WaitKind;
 /// Worker shorthands (client/ctl/workers.md, 1–3).
@@ -24,6 +24,7 @@ pub const WORKER_LIST: Tool = Tool {
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: DEPLOYMENT_CENSUS.area,
     notes: b"Runs are those of the connected host of the worker's name.\nJSON gives each worker not withdrawn, with its runs' count and pause:\ntaking, paused, draining or drained. The digest covers these rows.\nWaits on the deployment's watch. paused:WORKER holds for paused,\ndraining or drained; drained:WORKER holds for drained. An unknown\nlive worker in a condition is a usage error (exit 1) before watching.\n",
 };
@@ -38,6 +39,7 @@ pub const WORKER_ADD: Tool = Tool {
         flag(b"digest", b"SHA256", Kind::Sha256, Required, b"The SHA-256 of the worker's secret"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: DEPLOYMENT_CENSUS.area,
     notes: b"Make the secret on the worker's own machine as temper help server says;\nthe digest is its SHA-256. A worker started first redials until added.\nChanges one setting against the newest revision read; running work stays.\n",
 };
@@ -51,6 +53,7 @@ pub const WORKER_PLACES: Tool = Tool {
         positional(b"places", b"PLACES", Kind::Places, Required, b"The worker's new places"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: DEPLOYMENT_CENSUS.area,
     notes: b"A linked worker takes its new places at its next start.\nChanges one setting against the newest revision read; running work stays.\n",
 };
@@ -61,6 +64,7 @@ pub const WORKER_REMOVE: Tool = Tool {
     result: b"change_settings",
     forms: &[&[positional(b"worker", b"WORKER", Kind::Worker, Required, b"The live worker's name")]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: DEPLOYMENT_CENSUS.area,
     notes: b"Stop a linked worker first; its runs end interrupted.\nChanges one setting against the newest revision read; running work stays.\n",
 };
@@ -71,6 +75,7 @@ pub const WORKER_PAUSE: Tool = Tool {
     result: b"pause_worker",
     forms: WORKER_REMOVE.forms,
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: DEPLOYMENT_CENSUS.area,
     notes: b"A worker's restart ends its pause.\nAn ask is no settings change: no key, no revision, no retry.\n",
 };
@@ -81,6 +86,7 @@ pub const WORKER_DRAIN: Tool = Tool {
     result: b"pause_worker",
     forms: WORKER_REMOVE.forms,
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: DEPLOYMENT_CENSUS.area,
     notes: b"Each run stops at its turn's end; what is left is cut at the worker's\ndrain bound. A drained worker stays linked and takes nothing until\nworker resume or its stop, which then finds nothing to drain.\nAn older build is kept from new work but not drained.\nAn ask is no settings change: no key, no revision, no retry.\n",
 };
@@ -91,6 +97,7 @@ pub const WORKER_RESUME: Tool = Tool {
     result: b"pause_worker",
     forms: WORKER_REMOVE.forms,
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: DEPLOYMENT_CENSUS.area,
     notes: b"A run already asked to stop still stops at its turn's end.\nAn ask is no settings change: no key, no revision, no retry.\n",
 };
@@ -103,6 +110,7 @@ pub const DEPLOYMENT_CENSUS: Tool = Tool {
     result: b"census",
     forms: &[&[]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 3,
     notes: b"Needs a deployment role; jig's refusal exits 2 without one.\nPrefixes print in lower-case hex, - for the empty prefix or no name.\nHeads print H:R,H:R, - for an unnumbered head, heads - for none.\nJSON keeps the census whole, or null before the first report.\n",
 };
@@ -116,6 +124,7 @@ pub const DEPLOYMENT_BUDGETS: Tool = Tool {
     result: b"budgets",
     forms: &[&[]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: DEPLOYMENT_CENSUS.area,
     notes: b"Any signed-in party can read the switch. Other ctl reads still show\nbudgets, pools and spend when it is off.\n",
 };
@@ -129,6 +138,7 @@ pub const SET_BUDGETS: Tool = Tool {
         b"The switch's new state",
     )]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     notes: b"Only an owner of the deployment can set the switch.\n",
     ..DEPLOYMENT_BUDGETS
 };
@@ -143,6 +153,7 @@ pub const ME: Tool = Tool {
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Read it first: it gives the project and provider numbers other\ncalls take, and how long the engine keeps a keyed request.\n",
 };
@@ -161,6 +172,7 @@ pub const INBOX: Tool = Tool {
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Questions, proposals, escalations and person tasks come first.\nA chat's card is a person task; under it, `asks about task T's question Q` names the question it asks about.\nUnattended chats' offers follow the needs on the first page only;\n--kind offers prints them alone. Updates (results and replies)\nfollow once needs are read whole. A page holds at most 32 inbox\nrows, apart from offers. A filtered or continued read has no digest:\nwait on the inbox unfiltered.\n",
 };
@@ -232,6 +244,7 @@ pub const WAITS: Tool = Tool {
         flag(b"after", b"CURSOR", Kind::Cursor, Optional, b"The cursor a page printed, to read on with the same filters"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Overdue waits come first, then the other bounded waits, then those\nwithout a bound. Within each group, waits are by bound if any,\nthen by task. Continued pages use the first page's time.\n",
 };
@@ -254,6 +267,7 @@ pub const TASKS: Tool = Tool {
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"A page holds at most 32 tasks. Live and ended tasks are read apart.\nOnly the first page of live tasks has a digest to wait on.\n",
 };
@@ -273,6 +287,7 @@ pub const TASK: Tool = Tool {
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"`acts:` lists the calls the engine offers your party, ready to copy.\nAn act marked `(no tool)` has no tool here yet; one followed by a\ncolon and a reason is refused as it stands; one marked `proposed\nto` asks another party first. A change task adds `next:` and the\ncall that reads its change. An ended task prints its result.\nA model choice with a named speed ends with `at SPEED`.\nA chat in its own copy lists handed and sent files after its documents.\nText reads and waits fill `asked:` from the specification within their output\nbounds. If words remain, `task text TASK --field specification --from OFFSET`\nreads on from the first undisplayed byte. JSON keeps the bounded overview\nand its digest.\n",
 };
@@ -286,6 +301,7 @@ pub const CHAT: Tool = Tool {
         flag(b"before", b"CURSOR", Kind::Cursor, Optional, b"The cursor a page printed, to read further back"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Each page is older than the one before it. A run still writing\nadds its words so far. Read the brief supplied to the run and its system text with task turn TASK A.T,\nincluding charter document sections and their recorded commits.\nRead task activity TASK to find its attempt and turn as A.T, then\ntask turn TASK A.T for its parts and printed continuations.\nTool inputs, outcomes and result summaries are read with task turn TASK TURN;\nthey consume no conversation words budget. JSON leaves those payload fields null.\n",
 };
@@ -300,6 +316,7 @@ pub const ACTIVITY: Tool = Tool {
         flag(b"limit", b"COUNT", Kind::Count, Optional, b"At most COUNT lines"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"A turn's conversation prints whole; read its supplied system text with task turn TASK TURN.\nEach part is cut at 64 KB with `read on with:`;\na turn past a page's bytes prints as its size and\n`read with: task turn TASK TURN`.\nWith `--limit`, the page keeps its last COUNT lines, and `read on\nwith:` repeats the read without the limit.\n",
 };
@@ -314,6 +331,7 @@ pub const TASK_RUNS: Tool = Tool {
         flag(b"after", b"CURSOR", Kind::Cursor, Optional, b"The cursor a page printed, to read on"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Each guide names its repository, commit, path, bytes, whether whole and its SHA-256.\nPages follow task history; a page can have no attempts and still have a cursor.\n",
 };
@@ -329,6 +347,7 @@ pub const TURN: Tool = Tool {
         flag(b"from", b"OFFSET", Kind::Number, Optional, b"From this byte of the part"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Read task activity TASK to find the attempt and turn as A.T, then\ntask turn TASK A.T. Archived turn text includes the brief supplied to the run,\nwith the selected charter-part instructions, charter document sections and\ntheir recorded commits. These are the retained supplied words. Older turns\nthat did not retain system text have that context unavailable; task text\nand current settings cannot recover it.\nA part prints at most 65536 bytes at a time. A turn past ctl's\nbound prints its size and `past the limit; report it`, and one it\ncannot decode `unreadable; report it`, both with exit 0: report\neither as a finding.\n",
 };
@@ -346,6 +365,7 @@ pub const TASK_OUTPUT: Tool = Tool {
         flag(b"from", b"OFFSET", Kind::Number, Optional, b"The byte offset printed by the previous page"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Follow the printed call until no more. Kept output is dropped with the task's turns.\n",
 };
@@ -367,6 +387,7 @@ pub const RUN: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"With `--until ended`, it returns when the run ends, or at once when the task has no live run; a watch that ends with no read of it delivered is refused: `gone`, status 2.\n",
 };
@@ -380,6 +401,7 @@ pub const SIGN_IN: Tool = Tool {
         &[flag(b"service", b"FILE", Kind::File, Required, b"The private file party make wrote")],
     ],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: true },
     area: 1,
     notes: b"Writes the token, engine's address and party into DIR.\nA person's link signs in once and expires. A held token refuses it\nbefore sending, leaving it unspent: run `temper ctl DIR sign-out`\nfirst, or use another directory. `the sign-in link was refused`\n(exit 1) says whether the link was used, expired, or unknown; other\nrefusals give no reason. For a fresh link, use temper-box serve or\nask with `temper ctl DIRECTORY link --out FILE` when signed in.\nWith all sign-ins in use, it says when the earliest ends and when\nthe link expires. The link's file stays as it was.\nA service link from `party reissue` signs in as the service, even\nin a signed-in DIR. If refused, an owner can replace it with\n`temper ctl DIRECTORY party reissue PARTY --out FILE`.\n`--service FILE` takes party make's owner-only file instead; it\nrefuses any other form or mode before sending.\n",
 };
@@ -390,6 +412,7 @@ pub const LINK: Tool = Tool {
     result: b"link",
     forms: &[&[flag(b"out", b"FILE", Kind::File, Required, b"A new private file for the sign-in link")]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 1,
     notes: b"DIR must be signed in. FILE existing refuses before anything is sent.\nThe host writes the link's URL to FILE at 0o600 and makes it durable\nbefore success prints. The link is never printed or passed in argv.\nIt signs in DIR's party once, until U, in universal time to the second.\nAsking again replaces the previous asked link. The engine gives a\nlink to a person's sign-in alone, where its printed link is enabled.\n",
 };
@@ -400,6 +423,7 @@ pub const SIGN_OUT: Tool = Tool {
     result: b"sign_out",
     forms: &[&[]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: true },
     area: 1,
     notes: b"It sends none of the requests DIR keeps. If the engine answers\nand refuses the token, it still empties token, exits 0 and prints\nnothing: the sign-in is over either way. With no engine answer,\nit keeps token and exits 1, naming the address that did not answer.\nUse sign-out before a link's sign-in into an already signed-in DIR.\n",
 };
@@ -410,6 +434,7 @@ pub const PENDING: Tool = Tool {
     result: b"pending",
     forms: &[&[]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"It reads DIR's store alone: it takes no lock, signs in to nothing\nand sends nothing. Records these tools cannot read are counted,\nnever listed: `N kept records these tools cannot read; a call that\nsends drops them`, with exit 0. A store that cannot be read exits\n1.\n",
 };
@@ -423,6 +448,7 @@ pub const HELP: Tool = Tool {
         positional(b"verb", b"VERB", Kind::Literal, Optional, b"One of the group's tools, as help GROUP lists them"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"It takes no DIR. With --json, it prints the groups, a group's records\nor a tool's, as a JSON array, each record whole with every form.\n",
 };
@@ -500,6 +526,7 @@ pub const CHAT_CREATE: Tool = Tool {
         APPROVAL,
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"--effort needs --model; omitted, it takes the model's default effort.
 --model wins every run; otherwise keep the recipe or template choice.
@@ -529,6 +556,7 @@ pub const MESSAGE: Tool = Tool {
         super::table::repeated(b"file", b"PATH", Kind::Literal, 16, b"A regular file to send to a chat in its own copy"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Shell { lock: true },
     area: 1,
     notes: b"All paths must be readable regular files, each at most 1048576 bytes locally.
 Files are sent in order, then the words, if any. If a file is refused, files
@@ -548,6 +576,7 @@ pub const CLOSE: Tool = Tool {
         flag(b"reason", b"TEXT", Kind::Text, Optional, b"Why; empty when absent"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"Every live delegate that `--move` does not name is cancelled with\nthe chat. A `--move` naming no live delegate fails, `move is not a\nlive delegate` (exit 1).\n",
 };
@@ -599,6 +628,7 @@ pub const ANSWER: Tool = Tool {
         ],
     ],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 1,
     notes: b"Read task show first. A role-addressed person task must be taken
 with task take before answering; task hand-back returns it to the role.
@@ -635,6 +665,7 @@ pub const DECIDE: Tool = Tool {
         ],
     ],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 1,
     notes: b"A decision asked again under its key prints its first answer.\nA retained decision, by your party or another, answers `decided first:`\nwith exit 0 and changes nothing. An unknown proposal answers exit 2:\nthis proposal isn't waiting; it may have been decided or replaced.\n",
 };
@@ -650,6 +681,7 @@ pub const WITHDRAW: Tool = Tool {
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project printed with the proposal"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 2,
     notes: b"Sends without reading the proposal. Only the signed-in party's pN/K\nmay be withdrawn; a task's or another party's key is usage, exit 1,\nnothing sent. A withdrawal asked again under its key prints its first\nanswer. A retained decision, including withdrawal, answers `decided first:`\nwith exit 0 and changes nothing. An unknown proposal or one of another\nproject answers exit 2: this proposal isn't waiting; it may have been\ndecided or replaced. A proposal's acts offer withdrawal to its maker alone.\n",
 };
@@ -664,6 +696,7 @@ pub const RELEASE: Tool = Tool {
         switch(b"again", b"Repeat an uncertain effect: only once you have checked it did not happen"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 1,
     notes: b"A task a party's hold holds is theirs to release, or a role's above\ntheirs: task show says whether you may. Releasing the stopped task\nitself lifts its hold, with every task the hold holds.\n",
 };
@@ -679,6 +712,7 @@ pub const MEASURE: Tool = Tool {
         flag(b"hold", b"REV", Kind::Number, Required, b"The hold's revision, as the task prints it"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 1,
     notes: b"Lifts the procedure's own hold and asks it to measure its judgement\nonce more. It cannot lift a placed hold or settle an uncertain effect.\nA measurement asked again under its key prints its first answer.\n",
 };
@@ -693,6 +727,7 @@ pub const LIFT: Tool = Tool {
         switch(b"with-tasks", b"Also release every task it holds that nothing else holds"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 1,
     notes: b"Only the hold's owner, or a party whose role ranks above theirs,\nlifts it. Lifted alone, the tasks it holds stay held, each\nreleased with task release; with --with-tasks, every task it\nholds that nothing else holds runs again. A lift moves the hold's\nrevision.\n",
 };
@@ -706,6 +741,7 @@ pub const STOP: Tool = Tool {
         positional(b"reason", b"REASON", Kind::Text, Required, b"Why"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 1,
     notes: b"Separate reason words are joined with spaces. Without a reason,\nusage exits 2 before sending anything.\nThe stop is a placed hold of yours over the task's subtree. The\ntasks stay held until task release of the stopped task lifts it,\nhold lift lifts it, or task cancel ends them.\n",
 };
@@ -726,6 +762,7 @@ pub const CANCEL: Tool = Tool {
         positional(b"reason", b"REASON", Kind::Text, Required, b"Why"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 1,
     notes: b"A task that has ended refuses a cancel (exit 2), saying how it\nended. The same call again under its key prints its first answer,\nwhatever the task's state now.\n",
 };
@@ -741,6 +778,7 @@ pub const TREE: Tool = Tool {
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"With `--until ended`, it returns when a delivery shows the tree ended or its watch reports completion. Watch completion prints `tree ended (watch)` and labels the retained rows `last observed snapshot`; their phases and digest describe that snapshot. JSON keeps the tree unchanged and adds `completion: {source: \"watch\", ended: true}` and `snapshot: \"last_observed\"` outside it. A watch that ends with no delivery is refused: `gone`, status 2.\nA large tree folds what does not fit: read the rest with task list\n--parent TASK, a page at a time.\n",
 };
@@ -763,6 +801,7 @@ pub const ACCOUNTS: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 5,
     notes: b"The deployment's own accounts show beside your party's when your\nparty owns the deployment.\nEach readiness row names its payer: a project payer's row is for work\nthe project pays for itself, while your party's pool work uses its\nparty payer's row.\n",
 };
@@ -773,6 +812,7 @@ pub const MODELS: Tool = Tool {
     result: b"models",
     forms: &[&[flag(b"project", b"PROJECT", Kind::Project { empty: false }, Optional, b"Only this project")]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 5,
     notes: b"Use these speed names with --speed SPEED on work start, chat start or task amend.\nChat templates and task amendments also take --sub-agent-speed MODEL:SPEED.\nA faster speed costs more.\nChoose a listed speed or standard; leave it out to use the charter's\nspeed or the model's default.\nIts digest is the models' read, not the accounts'; to wait on the\naccounts, use the digest account list prints.\n",
 };
@@ -792,6 +832,7 @@ pub const CONNECT: Tool = Tool {
     result: b"connect",
     forms: &[&[positional(b"provider", b"PROVIDER", Kind::Number, Required, b"The provider's number, as me prints it")]],
     keyed: Keyed::Required,
+    reach: Reach::Shell { lock: true },
     area: 5,
     notes: b"It returns once the sign-in starts. Open the address in a browser\non the engine's machine, where the provider sends the browser back,\nthen account list --until settled.\n",
 };
@@ -802,6 +843,7 @@ pub const DISCONNECT: Tool = Tool {
     result: b"disconnect",
     forms: &[&[positional(b"account", b"ACCOUNT", Kind::Number, Required, b"The account's number, as account list prints it"), SOURCE]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 5,
     notes: b"Without `--source`, the account has one source. Where the\nprovider's grant cannot be revoked from here, the answer says where\nto revoke it, in the provider's settings.\n",
 };
@@ -817,6 +859,7 @@ pub const ADD_KEY: Tool = Tool {
         switch(b"deployment", b"Hold it for the deployment, not your party; an owner's"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Shell { lock: true },
     area: 5,
     notes: b"The file holds 1 to 4096 bytes after one final newline is trimmed.\nctl leaves it in place: remove it once the account is usable. Then\naccount list --until usable.\n",
 };
@@ -830,6 +873,7 @@ pub const REPLACE_KEY: Tool = Tool {
         positional(b"file", b"FILE", Kind::File, Required, b"The private file holding the new key"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Shell { lock: true },
     area: 5,
     notes: b"The account has one key source. The file's bounds are account\nadd-key's.\n",
 };
@@ -840,6 +884,7 @@ pub const FORGET: Tool = Tool {
     result: b"forget",
     forms: &[&[positional(b"account", b"ACCOUNT", Kind::Number, Required, b"The account's number, as account list prints it"), SOURCE]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 5,
     notes: b"Without `--source`, the whole account goes. With it, a sign-in or\nprogram source is signed out, and a key source is erased.\n",
 };
@@ -854,6 +899,7 @@ pub const RANK: Tool = Tool {
         SOURCE,
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 5,
     notes: b"Without `--source`, the account moves among the accounts; with it,\nthe source moves among its account's sources.\n",
 };
@@ -878,6 +924,7 @@ pub const USES: Tool = Tool {
         ],
     ],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 5,
     notes: b"Name at least one party or project, at most 16 uses together.\nEach flag repeats; the named uses replace the whole list.\n--default restores jig's defaults, with no --party or --project.\nA person's plan may pay for its holder's services, and projects\nwhose other members are services. Another person, or a project\nwith another person, is refused by the engine (exit 2).\n",
 };
@@ -891,6 +938,7 @@ pub const RETRY: Tool = Tool {
         SOURCE,
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 5,
     notes: b"",
 };
@@ -967,6 +1015,7 @@ pub const AMEND: Tool = Tool {
         flag(b"cadence", b"TIME/PERIOD", Kind::Literal, Optional, b"Set a standing task's cadence, counted from the amendment"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Shell { lock: true },
     area: 2,
     notes: b"A task whose spec moved since your read fails with `read again:\ntask show TASK`. Each file is read before anything is sent, one\nfinal newline trimmed, at most 32768 bytes of UTF-8. An amendment\nthat names no change fails (exit 1); one that names a value the task\nalready has is sent, and the engine answers it.\nAn address re-addresses at this read's person revision; a non-person\ntask fails (exit 1).\n--speed needs --model. --sub-agent-speed changes a kept sub-agent's speed;\nthe other sub-agents keep theirs. A faster speed costs more.\nChoose a speed from model list, or standard. A new main with no speed\nuses the charter's speed or the model's default, not the old main's speed.\n",
 };
@@ -990,6 +1039,7 @@ pub const DECLARE: Tool = Tool {
         flag(b"account", b"ACCOUNT", Kind::Number, Optional, b"Join this account instead of making one"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 5,
     notes:
         b"No program runs for you: run the printed command on each host that\nruns the program; skip it where the directory is already signed in.\nThen account verify.\n",
@@ -1004,6 +1054,7 @@ pub const VERIFY: Tool = Tool {
         SOURCE,
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 5,
     notes: b"Only a program source has a login to check; a sign-in or key\nsource fails (exit 1).\n",
 };
@@ -1019,6 +1070,7 @@ pub const EXPORT: Tool = Tool {
         positional(b"file", b"FILE", Kind::File, Required, b"The new file; nothing may be there"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: true },
     area: 5,
     notes: b"It takes no --key. It creates FILE, mode 0600, before sending\nanything, writes and syncs the account's record, and only then\ntells the engine; the account then leaves this deployment. A\nfailure before that removes FILE, and the account stays here.\n`the engine holds its N answers of the last day; room again at\nTIME` (exit 2): the engine has no room to keep this move's\nanswers, and nothing moved: export again after TIME. `unsent`\n(exit 1): the engine was busy, and nothing moved: export again\nlater. Any other failure: the engine cancels the move at its\ndeadline: export again after it.\nOn the deployment it moves to, account import FILE, as it is.\n",
 };
@@ -1029,6 +1081,7 @@ pub const IMPORT: Tool = Tool {
     result: b"import",
     forms: &[&[positional(b"file", b"FILE", Kind::File, Required, b"The private file account export wrote")]],
     keyed: Keyed::Required,
+    reach: Reach::Shell { lock: true },
     area: 5,
     notes: b"The file holds 1 to 131072 bytes, read whole. It is removed once\nthe engine holds the account, and kept otherwise: the same call\nwith the same key and file gets the first answer. A record of a\nnewer form than this binary reads asks for an upgrade.\n",
 };
@@ -1050,6 +1103,7 @@ pub const SETTINGS: Tool = Tool {
     result: b"settings",
     forms: &[&[], &[positional(b"kind", b"provider", Kind::Word { set: &[b"provider"] }, Required, b"Every provider, including withdrawn ones; taken at the engine's next start")]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"settings show KIND NUMBER --json prints one value to edit.\nsettings apply and settings propose take the newest revision this\nprints as `--against`.\n",
 };
@@ -1137,6 +1191,7 @@ pub const SETTING: Tool = Tool {
         CHARTER_PREVIEW,
     ],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"The JSON value is what a settings file's `set` takes.\nWith --project, preview a charter's instructions and parts by source.\n--json prints the whole read, regardless of --reason.\n--revision cannot be used with --project on a charter.\n",
 };
@@ -1153,6 +1208,7 @@ pub const REVISION: Tool = Tool {
         b"The revision's number",
     )]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"A forgotten revision prints `revision R is forgotten; the oldest\nkept is revision O`, with exit 0. An item too large to print names\nthe settings show call that reads it. For a landing rule or forge\ncharter this call includes --revision REVISION and reads the value\nthat revision set, including after later accepted changes. Text and\n--json print the whole historical value when it fits.\n",
 };
@@ -1169,6 +1225,7 @@ pub const REVISIONS: Tool = Tool {
         b"Older than this revision",
     )]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"",
 };
@@ -1189,6 +1246,7 @@ pub const CHANGE_SETTINGS: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Shell { lock: true },
     area: 1,
     notes: b"The file is `{\"items\": [ITEM, ...]}`, at most 1024 items; an item\nis `{\"setting\": {\"kind\": KIND, \"number\": NUMBER}, \"set\": VALUE}`, or\n`\"edit\": \"removed\"` or `\"reset\"` in place of `set`; rules takes no\nnumber. A file out of form names the item, member and rule (exit\n1). `settings apply: stale; newest revision R; read settings show\nagain` (exit 2): read the settings, then decide again.\n`{\"kind\": \"project-policy\", \"project\": P}` sets project P's own\npolicy, set alone, once a file; it needs an owner of P, and with\nthe deployment's items one owner of both.\n",
 };
@@ -1213,6 +1271,7 @@ pub const PROPOSE_SETTINGS: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Shell { lock: true },
     area: 1,
     notes: b"The file is settings apply's. Read the proposal with proposal show\nPROPOSAL.\n",
 };
@@ -1224,6 +1283,7 @@ pub const UPGRADE_SETTINGS: Tool = Tool {
     result: b"settings_file",
     forms: &[&[positional(b"items", b"FILE", Kind::File, Required, b"The settings file, JSON, or -")]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 1,
     notes: b"Reads no charter directory named in the file, writes no file, and\nneeds no sign-in. A refused file names what it could not read (exit 1).\n",
 };
@@ -1241,6 +1301,7 @@ pub const PROPOSAL: Tool = Tool {
         b"The proposal, tN/K or pN/K, as a read prints it",
     )]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 2,
     notes: b"A settings proposal includes landing rules and the forge's charters,\neach set whole, removed or reset.\nA decided proposal prints how it was decided. Decide a live one\nwith proposal decide.\n",
 };
@@ -1260,6 +1321,7 @@ pub const MOVE_TO_NEWEST: Tool = Tool {
         b"The held revision",
     )]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"",
 };
@@ -1286,6 +1348,7 @@ pub const TASK_DECIDE: Tool = Tool {
         ],
     ],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 1,
     notes: b"A decision made already, by your party or another, answers\n`decided first:` with exit 0 and changes nothing.\n",
 };
@@ -1351,6 +1414,7 @@ pub const PROJECT_SHOW: Tool = Tool {
     result: b"project",
     forms: &[&[positional(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project")]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Amounts are as task show prints budgets. Spent includes what ended tasks spent. A missing next start or open period says so. A deleted project prints project N was deleted on stderr, exit 2; an unknown one prints unknown.\n",
 };
@@ -1365,6 +1429,7 @@ pub const PROJECT_FUND: Tool = Tool {
         flag(b"role", b"ROLE", Kind::NumberRange { min: 0, max: 4_294_967_295 }, Optional, b"Set this role's spend per period"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"An owner's chats are funded from their pool, and pools reserve from the project's period. Raise both with two calls: project fund PROJECT AMOUNT first, then project fund PROJECT AMOUNT --role ROLE. A role's raise past the period's room is refused, exit 2, naming what the period has left. A cut keeps each budget at what it has used. A key replay prints the original edit, then today's balances marked now:. JSON has answer (project, optional role, period_spend) and now (the project read).\n",
 };
@@ -1396,6 +1461,7 @@ pub const TASK_TEXT: Tool = Tool {
         ),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Each chunk keeps UTF-8 characters whole. Follow the printed call\nuntil no more. Instructions use the task's override, or its charter\nat the task's recorded settings revision. Result reads the kept terminal\nreport; unavailable reports are unknown.\n",
 };
@@ -1413,6 +1479,7 @@ pub const TASK_NOTES: Tool = Tool {
         flag(b"after", b"CURSOR", Kind::Cursor, Optional, b"The cursor a page printed, to read on"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Reads the task's own note scope, as a chat's document pane does.\nBodies print whole, including those longer than a turn's part.\nAn unknown task or an empty scope answers `no notes`.\n",
 };
@@ -1443,6 +1510,7 @@ pub const ROLE_START: Tool = Tool {
         flag(b"cadence", b"TIME/PERIOD", Kind::Literal, Optional, b"First turn and period, as 2026-12-07T06:00Z/7d; whole m, h or d from 1h to 366d. Defaults to template 7's cadence"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Template 7 supplies the standing flags, label, contract and models.\nWithin your bounds the role is created; beyond them it is proposed\nwhen your role allows a proposal. It has no deadline.\n\nGive the grant with flags or with Ways:, May set: and May tighten:\nlines in TEXT, not both. May set names ci, up_to_date, approvals,\nllm, producer, questions, priority or deadline. May tighten names\nonly ci, up_to_date or approvals. A value can be named only once.\n\nGive topics with --hears or Hears: lines in TEXT, not both.\nQuote each TOPIC as one argument: landings REPOSITORY BRANCH [PATH]...,\nci REPOSITORY HEAD, pull REPOSITORY NUMBER, or participation REPOSITORY\nNUMBER. REPOSITORY is an adopted owner/name.\n",
 };
@@ -1456,6 +1524,7 @@ pub const ROLE_LIST: Tool = Tool {
         flag(b"after", b"CURSOR", Kind::Cursor, Optional, b"The cursor a page printed, to read on"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"Reads live tasks labelled 3 and the note described `now` in each\nrole's own scope. The lowest-numbered matching note is its status.\n",
 };
@@ -1469,6 +1538,7 @@ pub const ROLE_SHOW: Tool = Tool {
         switch(b"report", b"Read its weekly report instead of its status"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes: b"The status or report is the lowest-numbered note described `now` or\n`report` in the role's own task scope. A supplied cut body is marked.\n",
 };
@@ -1490,6 +1560,7 @@ pub const ROLE_TALK: Tool = Tool {
         ],
     ],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Your first words open a talk; later words continue it. Waits as\ntask show TASK --until replied, then reads the role's turns after\nthese words. Refusals: not a standing role; talking with PARTY;\nno talk to leave. TEXT and --leave cannot be used together.\n",
 };
@@ -1503,6 +1574,7 @@ pub const GOAL_SHOW: Tool = Tool {
     result: b"goal_show",
     forms: &[&[positional(b"task", b"TASK", Kind::Number, Required, b"The goal's task number")]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 2,
     notes: b"Reads the task, then its project's findings blamed on it, once.\nA task that is not a goal has no reds. A cut is marked.\n--since and --until are not taken. --json prints task, reds with stands, and cut.\n",
 };
@@ -1518,6 +1590,7 @@ pub const RESTORE: Tool = Tool {
         positional(b"reason", b"REASON", Kind::Text, Optional, b"Why; restores revision R when absent"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"A forgotten revision exits 2, naming the oldest kept. A revision\ntoo large to restore exits 2; restore a later revision instead.\nRead the proposal with proposal show PROPOSAL, then decide it\nwith proposal decide PROPOSAL accept --key KEY.\n",
 };
@@ -1534,6 +1607,7 @@ pub const PROJECT_AMEND: Tool = Tool {
         flag(b"visibility", b"public|private", Kind::Word { set: &[b"public", b"private"] }, Required, b"Public reading, or private again"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"Anything said in this project's chats may show on its public pages, in the titles of its goals and tasks. On a public repository, a change's pull request shows what its agent wrote too. Nothing asks first; made public, it prints these words on stderr. Only an owner changes visibility. A member and project 0 are refused, exit 2. The public page is a path under the deployment's address, from me's public identifier. A key replay prints the first answer.\n",
 };
@@ -1547,6 +1621,7 @@ pub const PROJECT_DELETE: Tool = Tool {
     result: b"project_removed",
     forms: &[&[positional(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project")]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"Only an owner deletes a project, a fresh store's default project among them. Live tasks refuse it in jig's words, naming the live roots: end them first, then use a new key. No confirmation. A number is sent as given, in me or not; a name is resolved through me, and one not there sends nothing, exit 2, unknown project. The ask has no grace and uses no chat template. A member who is not its owner, an unknown project, or one already being deleted under another key is refused, exit 2. A key replay prints the same deletion after it ends as while it lasts, within the engine's retention. A restored request prints kept: remove-project, deleted: project N, with no name. project show PROJECT then says project N was deleted, exit 2.\n",
 };
@@ -1564,6 +1639,7 @@ pub const PROJECT_ROLE: Tool = Tool {
         positional(b"role", b"owner|maintainer|member|observer|none", Kind::Word { set: &[b"owner", b"maintainer", b"member", b"observer", b"none"] }, Required, b"The role to give, or none to remove the party"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"Only a project's owner gives or removes a role. Reads the roster as project show does and sends it whole with that one holding set, or without the party for none. With none, a party that holds no role or is the project's only owner is refused without sending a roster, exit 2. An unknown role sends nothing, exit 1. A service or the forge's writer account is refused in jig's words, as are a member who isn't the owner and an unknown party or project, exit 2. A cut roster or a result past 32 holdings is refused without sending a roster, exit 2.\n",
 };
@@ -1580,6 +1656,7 @@ pub const TAKE: Tool = Tool {
     result: b"take",
     forms: &[&[positional(b"task", b"TASK", Kind::Number, Required, b"The person task's number")]],
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 3,
     notes: b"Read task show for the current holder and offered acts.\n",
 };
@@ -1591,6 +1668,7 @@ pub const HAND_BACK: Tool = Tool {
     result: b"hand-back",
     forms: TAKE.forms,
     keyed: Keyed::Optional,
+    reach: Reach::Act,
     area: 3,
     notes: b"Only the current holder may hand it back.\n",
 };
@@ -1609,6 +1687,7 @@ pub const PARTY_MAKE: Tool = Tool {
         positional(b"text", b"TEXT", Kind::Text, Required, b"The service's name"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Shell { lock: true },
     area: 3,
     notes: b"The project's owner makes a party with no person, holding ROLE.\nFILE existing refuses the call before anything is sent, exit 1.\nThe host writes FILE at 0o600, with this engine's address and\nthe credential answered once. The credential is never printed\nor passed in argv. A key replay prints the party and writes nothing.\n",
 };
@@ -1623,6 +1702,7 @@ pub const PARTY_REISSUE: Tool = Tool {
         flag(b"out", b"FILE", Kind::File, Required, b"A new private file for sign-in, or - for stdout"),
     ]],
     keyed: Keyed::Optional,
+    reach: Reach::Shell { lock: true },
     area: 3,
     notes: b"An owner of the deployment or of every project the service holds\na role in reissues it, not the service itself. Its sign-ins end at once.\nFILE must not exist; the service link is written at 0o600.\nWith --out -, stdout holds only the service link and the answer goes\nto stderr. Sign the service directory in again with sign-in FILE.\n",
 };
@@ -1635,6 +1715,7 @@ pub const PROJECT_MAKE: Tool = Tool {
     result: b"make-project",
     forms: &[&[positional(b"name", b"NAME", Kind::Literal, Required, b"The new project's name")]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 1,
     notes: b"Copies policy 1 as it is now. A key replay returns the first project's number. Add a repository with repository make --project PROJECT --forge FORGE ORG/NAME --until adopted --key KEY.\n",
 };
@@ -1682,7 +1763,9 @@ pub const FINDING_LIST: Tool = Tool {
         flag(b"goal", b"TASK", Kind::Number, Optional, b"Blamed on this goal; not with --milestone, --state or --mine"),
         flag(b"milestone", b"TASK", Kind::Number, Optional, b"Blamed on this milestone's goals; not with --goal, --state or --mine"),
     ]],
-    keyed: Keyed::Never, area: 2,
+    keyed: Keyed::Never,
+    reach: Reach::Read,
+    area: 2,
     notes: b"Reads the findings subject once. At most 128 findings; a cut is marked.\n--goal and --milestone take neither each other nor --state or --mine.\n--json rows carry proof, proof_why, delivery, goal, reason and cleared, null where absent.\n",
 };
 pub const FINDING_SHOW: Tool = Tool {
@@ -1692,6 +1775,7 @@ pub const FINDING_SHOW: Tool = Tool {
     result: b"finding",
     forms: &[&[FINDING]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 2,
     notes: b"FINDING is P/N, P the project's name or number.\n",
 };
@@ -1723,6 +1807,7 @@ pub const FINDING_FILE: Tool = Tool {
         flag(b"why", b"WHY", Kind::Text, Optional, b"Why depart from the default, one line of 1 to 200 bytes"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Shell { lock: true },
     area: 2,
     notes: b"An unknown area exits 2 naming the project's areas.\n",
 };
@@ -1737,6 +1822,7 @@ pub const FINDING_PROOF: Tool = Tool {
         positional(b"why", b"WHY", Kind::Text, Required, b"Why, one line of 1 to 200 bytes"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Only its holder or a project owner changes the proof, and not once claimed or closed.\n",
 };
@@ -1747,6 +1833,7 @@ pub const FINDING_ACCEPT: Tool = Tool {
     result: b"finding_accepted",
     forms: &[&[FINDING]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Only the party asked or a project owner may answer an acceptance.\n",
 };
@@ -1757,6 +1844,7 @@ pub const FINDING_REJECT: Tool = Tool {
     result: b"finding_rejected",
     forms: &[&[FINDING, positional(b"why", b"TEXT", Kind::Text, Required, b"Why, one line of 1 to 200 bytes")]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Only the party asked or a project owner may answer an acceptance.\n",
 };
@@ -1767,6 +1855,7 @@ pub const FINDING_HAND: Tool = Tool {
     result: b"finding_handed",
     forms: &[&[FINDING, AREA, positional(b"why", b"TEXT", Kind::Text, Required, b"Why, 1 to 200 bytes")]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Only its holder or a project owner hands it on. Its new owner hears why.\n",
 };
@@ -1777,6 +1866,7 @@ pub const FINDING_ROUTE: Tool = Tool {
     result: b"finding_routed",
     forms: &[&[FINDING, flag(b"goal", b"TASK", Kind::Number, Required, b"The live goal's task number")]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"The goal hears it. Only the holder or a project owner may triage.\n",
 };
@@ -1787,6 +1877,7 @@ pub const FINDING_BACKLOG: Tool = Tool {
     result: b"finding_backlog",
     forms: &[&[FINDING]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Only its holder or a project owner may triage.\n",
 };
@@ -1797,6 +1888,7 @@ pub const FINDING_DROP: Tool = Tool {
     result: b"finding_dropped",
     forms: &[&[FINDING, positional(b"reason", b"REASON", Kind::Text, Required, b"Why, 1 to 400 bytes")]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Only its holder or a project owner may triage. Its issue, if any, closes with the reason.\n",
 };
@@ -1812,6 +1904,7 @@ pub const FINDING_REPAIR: Tool = Tool {
         flag(b"way", b"NAME", Kind::Text, Optional, b"The way to start; otherwise the triager's default"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Only the holder or a project owner may triage. A refusal prints its words, exit 2.\n",
 };
@@ -1825,6 +1918,7 @@ pub const FINDING_BLAME: Tool = Tool {
         &[FINDING, super::table::Argument { occurs: Required, ..switch(b"none", b"Blame no landing") }, positional(b"why", b"TEXT", Kind::Text, Required, b"Why, 1 to 200 bytes")],
     ],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Name exactly one of --landing and --none. Only the holder or a project owner may triage. A refusal prints its words, exit 2.\n",
 };
@@ -1844,6 +1938,7 @@ pub const FINDING_ESCALATE: Tool = Tool {
         flag(b"because", b"class|decision", Kind::Word { set: &[b"class", b"decision"] }, Required, b"Class after a class refusal, decision when you choose to ask"),
     ]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 2,
     notes: b"Only the holder can escalate. Context lines must not start with \"Saw: \", \"Choice: \", \"Findings: \" or \"Group: \". A refusal prints its words, exit 2.\n",
 };
@@ -1856,7 +1951,9 @@ pub const NEED_ASK: Tool = Tool {
         super::table::repeated(b"choice", b"TEXT", Kind::Literal, 6, b"An answer choice; two to six, in code order from 1"),
         flag(b"why", b"TEXT", Kind::Text, Required, b"Why the answer is needed"),
         positional(b"text", b"TEXT", Kind::Text, Required, b"The question"),
-    ]], keyed: Keyed::Required, area: 3,
+    ]], keyed: Keyed::Required,
+    reach: Reach::Act,
+    area: 3,
     notes: b"Makes a person task without a template. The spec is the question,\na blank line, then Why: and the why. Choices are numbered from 1;\nthe specification's byte parameters keep their words under those codes.\nRead its answer with task show TASK. Jig's refusal prints in its words, exit 2.\n",
 };
 
@@ -1871,6 +1968,7 @@ pub const MILESTONE_WHOLE: Tool = Tool {
     result: b"milestone_whole",
     forms: &[&[positional(b"task", b"TASK", Kind::Number, Required, b"The milestone's task number")]],
     keyed: Keyed::Required,
+    reach: Reach::Act,
     area: 8,
     notes: b"Whole cannot be undone. A second call keeps the first conclusion.
 A task that is not a gathering, or has ended, is refused (exit 2).
@@ -1888,6 +1986,7 @@ pub const MILESTONE_LIST: Tool = Tool {
         flag(b"after", b"CURSOR", Kind::Cursor, Optional, b"Read on from the printed cursor"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 8,
     notes: b"Reads tracked tasks by template 8's label. State is live, or
 complete, ended when some goal failed, or closed when cancelled.
@@ -1901,6 +2000,7 @@ pub const MILESTONE_SHOW: Tool = Tool {
     result: b"milestone_show",
     forms: MILESTONE_WHOLE.forms,
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 8,
     notes: b"Goals merge live and ended delegates, each with its number, title
 and state: live, done, failed or closed. A list past one page prints

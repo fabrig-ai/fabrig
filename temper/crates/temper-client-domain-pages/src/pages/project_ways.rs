@@ -1,9 +1,10 @@
 //! The project's ways watch and the open stop card (temper/docs/design/client/forge/records.md, 13).
 use crate::forge::{Limits, wire_limits};
-use crate::{Address, forge::dismissed, owner::Owner, pages::Request};
+use crate::pages::{Request, accounts, contains, handle, unwatch};
+use crate::{Address, Limits as PageLimits, forge::dismissed, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Client, Family, Handle, Key, Latest, Told, Watchable, contract as c};
-use skein_lib::Queue;
+use skein_lib::{Duration, Env, Queue, Time};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_protocol_reaches::{Classes, classes_from};
@@ -48,8 +49,7 @@ pub enum State {
 
 #[derive(Debug)]
 pub struct ProjectWays {
-    project: u32,
-    handle: Option<Handle>,
+    watch: Watch,
     state: State,
     classes: Option<Classes>,
     edit: Edit,
@@ -82,36 +82,157 @@ pub fn place(offered: &[w::WayRow], name: &[u8]) -> u32 {
     0
 }
 
+/// One page's watch. Jig handles Busy and dropped streams without ending the handle.
+#[derive(Debug)]
+pub(super) struct Watch {
+    project: u32,
+    handle: Option<Handle>,
+    retry_at: Option<Time>,
+    span: Option<Duration>,
+}
+
+pub(super) enum Update {
+    Unrelated,
+    Behind,
+    TooLarge,
+    Ended,
+    Shown(Box<w::WaysPanel>),
+}
+
+impl Watch {
+    pub(super) fn new(project: u32, next: &mut u64, env: &Env<PageLimits>, out: &mut Queue<Request>) -> Self {
+        let mut read = Self { project, handle: None, retry_at: None, span: None };
+        read.open(next, env, out);
+        read
+    }
+
+    fn open(&mut self, next: &mut u64, env: &Env<PageLimits>, out: &mut Queue<Request>) {
+        self.retry_at = None;
+        if let Some(subject) = watch(self.project, &env.limits.forge) {
+            let handle = handle(next);
+            self.handle = Some(handle);
+            out.push(Request::Client(jig_client::Event::Watch { handle, subject }));
+        } else {
+            self.retry(env);
+        }
+    }
+
+    fn retry(&mut self, env: &Env<PageLimits>) {
+        let backoff = env.limits.client.domain.backoff;
+        let span = match self.span {
+            Some(span) => span.saturating_mul(2).min(backoff.most),
+            None => backoff.first,
+        };
+        self.span = Some(span);
+        self.retry_at = Some(env.now.saturating_add(span));
+    }
+
+    pub(super) const fn next_deadline(&self) -> Option<Time> {
+        self.retry_at
+    }
+
+    fn wanted(&self, client: &Client) -> bool {
+        if let jig_client::Link::SignedOut | jig_client::Link::OutOfDate = client.link().state {
+            return false;
+        }
+        match accounts::current_me(client) {
+            Some(me) => contains(me, Some(self.project)),
+            None => true,
+        }
+    }
+
+    pub(super) fn fire(&mut self, client: &Client, next: &mut u64, env: &Env<PageLimits>, out: &mut Queue<Request>) {
+        if let Some(at) = self.retry_at
+            && at <= env.now
+        {
+            self.retry_at = None;
+            if self.wanted(client) {
+                self.open(next, env, out);
+            }
+        }
+    }
+
+    pub(super) fn leave(&self, out: &mut Queue<Request>) {
+        if let Some(handle) = self.handle {
+            unwatch(handle, out);
+        }
+    }
+
+    fn end(&mut self, client: &Client, env: &Env<PageLimits>, out: &mut Queue<Request>) -> Update {
+        self.leave(out);
+        self.handle = None;
+        if self.wanted(client) {
+            self.retry(env);
+        }
+        Update::Ended
+    }
+
+    pub(super) fn told(
+        &mut self,
+        told: &Told,
+        client: &Client,
+        env: &Env<PageLimits>,
+        out: &mut Queue<Request>,
+    ) -> Update {
+        if let Told::Ended { handle, .. } = told
+            && Some(*handle) == self.handle
+        {
+            return self.end(client, env, out);
+        }
+        let Told::Changed { handle } = told else { return Update::Unrelated };
+        if Some(*handle) != self.handle {
+            return Update::Unrelated;
+        }
+        let Some(document) = client.document(*handle) else { return Update::Unrelated };
+        if document.too_large.is_some() {
+            return Update::TooLarge;
+        }
+        let panel = match document.state {
+            jig_client::State::Ended => None,
+            jig_client::State::Opening | jig_client::State::Behind => return Update::Behind,
+            jig_client::State::Live => match document.latest {
+                Some(Latest::Family(record)) => panel(record, env.limits.forge),
+                Some(Latest::Jig(_)) | None => None,
+            },
+        };
+        if let Some(panel) = panel
+            && panel.project == self.project
+        {
+            self.span = None;
+            Update::Shown(Box::new(panel))
+        } else {
+            self.end(client, env, out)
+        }
+    }
+}
+
 impl ProjectWays {
-    pub(crate) fn new(project: u32, next: &mut u64, limits: Limits, out: &mut Queue<Request>) -> Self {
-        let mut page = Self {
-            project,
-            handle: None,
-            state: State::Ended,
+    pub(crate) fn new(project: u32, next: &mut u64, env: &Env<PageLimits>, out: &mut Queue<Request>) -> Self {
+        let watch = Watch::new(project, next, env, out);
+        let state = if watch.handle.is_some() { State::Loading } else { State::Ended };
+        Self {
+            watch,
+            state,
             classes: None,
             edit: Edit::Clean,
             editable_watch: false,
             selected: None,
             keep: Keep::Idle,
-            offer_limit: match wire_limits(&limits) {
+            offer_limit: match wire_limits(&env.limits.forge) {
                 Some(bounds) => bounds.ways_batch_read_offer,
                 None => 0,
             },
-        };
-        if let Some(subject) = watch(project, &limits) {
-            let handle = Handle { asker: Owner::Pages.asker(), number: *next };
-            *next = next.checked_add(1).expect("page handles fit");
-            page.handle = Some(handle);
-            page.state = State::Loading;
-            out.push(Request::Client(jig_client::Event::Watch { handle, subject }));
         }
-        page
+    }
+    pub(super) fn fire(&mut self, client: &Client, next: &mut u64, env: &Env<PageLimits>, out: &mut Queue<Request>) {
+        self.watch.fire(client, next, env, out);
+    }
+    pub(super) const fn next_deadline(&self) -> Option<Time> {
+        self.watch.next_deadline()
     }
     pub(crate) fn leave(&mut self, out: &mut Queue<Request>) {
         self.leave_settings(out);
-        if let Some(handle) = self.handle {
-            out.push(Request::Client(jig_client::Event::Unwatch { handle }));
-        }
+        self.watch.leave(out);
     }
     pub(crate) fn leave_settings(&mut self, out: &mut Queue<Request>) {
         self.edit.leave(out);
@@ -136,7 +257,7 @@ impl ProjectWays {
         if !self.editable_watch {
             return false;
         }
-        let Some(handle) = self.handle else { return false };
+        let Some(handle) = self.watch.handle else { return false };
         let Some(document) = client.document(handle) else { return false };
         document.state == jig_client::State::Live && document.too_large.is_none()
     }
@@ -219,7 +340,7 @@ impl ProjectWays {
         if !self.can_keep(client) {
             return;
         }
-        let Some(request) = dismissed::ask(dismissed::PersonFact::Ways { project: self.project }, &limits) else {
+        let Some(request) = dismissed::ask(dismissed::PersonFact::Ways { project: self.project() }, &limits) else {
             self.keep = Keep::Refused;
             return;
         };
@@ -266,13 +387,13 @@ impl ProjectWays {
     }
 
     pub(super) const fn project(&self) -> u32 {
-        self.project
+        self.watch.project
     }
     #[must_use]
     pub const fn state(&self) -> &State {
         &self.state
     }
-    fn show(&mut self, panel: w::WaysPanel, out: &mut Queue<Request>) {
+    fn show(&mut self, panel: Box<w::WaysPanel>, out: &mut Queue<Request>) {
         self.prune_selection();
         if let Some(old) = self.panel()
             && (!editable(&panel)
@@ -286,12 +407,12 @@ impl ProjectWays {
         }
         self.editable_watch = true;
         self.classes = checked_classes(panel.classes.as_ref());
-        self.state = State::Shown(Box::new(panel));
+        self.state = State::Shown(panel);
         self.prune_selection();
     }
     #[must_use]
     pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
-        client.document(self.handle?)?.too_large
+        client.document(self.watch.handle?)?.too_large
     }
     #[must_use]
     pub fn classes(&self) -> Option<&Classes> {
@@ -311,7 +432,14 @@ impl ProjectWays {
             State::Loading | State::Ended => None,
         }
     }
-    pub(crate) fn told(&mut self, told: &Told, client: &Client, limits: Limits, out: &mut Queue<Request>) -> bool {
+    pub(crate) fn told(
+        &mut self,
+        told: &Told,
+        client: &Client,
+        env: &Env<PageLimits>,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        let limits = env.limits.forge;
         if let Keep::Sending(held) = self.keep {
             if let Told::Answered { key, outcome } = told
                 && *key == held
@@ -319,7 +447,7 @@ impl ProjectWays {
                 match dismissed::answer(outcome, limits) {
                     dismissed::Answer::Dismissed => {
                         self.keep = Keep::Kept;
-                        out.push(Request::Show { address: Address::Home { project: self.project } });
+                        out.push(Request::Show { address: Address::Home { project: self.project() } });
                     }
                     dismissed::Answer::Unknown | dismissed::Answer::Refused => self.keep = Keep::Refused,
                 }
@@ -339,64 +467,23 @@ impl ProjectWays {
         if self.edit.told(told, client, limits) {
             return true;
         }
-        match told {
-            Told::Changed { handle } if Some(*handle) == self.handle => {
-                let panel = match client.document(*handle) {
-                    Some(document) if document.too_large.is_some() => {
-                        self.editable_watch = false;
-                        self.classes = None;
-                        self.edit.discard_draft(out);
-                        self.prune_selection();
-                        return true;
-                    }
-                    Some(document) => match document.state {
-                        jig_client::State::Ended => None,
-                        jig_client::State::Opening | jig_client::State::Behind => {
-                            self.editable_watch = false;
-                            self.edit.discard_draft(out);
-                            self.prune_selection();
-                            return true;
-                        }
-                        jig_client::State::Live => match document.latest {
-                            Some(Latest::Family(record)) => panel(record, limits),
-                            Some(Latest::Jig(_)) => None,
-                            None => return true,
-                        },
-                    },
-                    None => return true,
-                };
-                match panel {
-                    Some(panel) if panel.project == self.project => {
-                        self.show(panel, out);
-                    }
-                    Some(_) | None => self.end(out),
+        match self.watch.told(told, client, env, out) {
+            Update::Unrelated => return false,
+            Update::Shown(panel) => self.show(panel, out),
+            update @ (Update::Behind | Update::TooLarge | Update::Ended) => {
+                self.editable_watch = false;
+                self.edit.discard_draft(out);
+                if let Update::TooLarge | Update::Ended = update {
+                    self.classes = None;
                 }
-                true
+                if let Update::Ended = update {
+                    self.state = State::Ended;
+                    self.selected = None;
+                }
+                self.prune_selection();
             }
-            Told::Ended { handle, .. } if Some(*handle) == self.handle => {
-                self.end(out);
-                true
-            }
-            Told::Link { .. }
-            | Told::Changed { .. }
-            | Told::Ended { .. }
-            | Told::Text { .. }
-            | Told::Pending { .. }
-            | Told::Answered { .. }
-            | Told::Kept { .. }
-            | Told::Dropped { .. }
-            | Told::Page { .. } => false,
         }
-    }
-    fn end(&mut self, out: &mut Queue<Request>) {
-        self.editable_watch = false;
-        self.edit.discard_draft(out);
-        if let Some(handle) = self.handle.take() {
-            out.push(Request::Client(jig_client::Event::Unwatch { handle }));
-        }
-        self.classes = None;
-        self.state = State::Ended;
-        self.selected = None;
+        true
     }
 }
 
@@ -404,7 +491,7 @@ fn editable(panel: &w::WaysPanel) -> bool {
     panel.may_change && panel.written_default.is_some()
 }
 
-pub(super) fn panel(record: &Family, limits: Limits) -> Option<w::WaysPanel> {
+fn panel(record: &Family, limits: Limits) -> Option<w::WaysPanel> {
     if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
         return None;
     }
