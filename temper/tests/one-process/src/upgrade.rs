@@ -142,7 +142,11 @@ pub fn golden_ranges(directory: &Path) {
             } else if let Some(keys::Own::History { .. } | keys::Own::TurnLog { .. } | keys::Own::LogAttempt { .. }) =
                 component
             {
-                assert!(families.is_empty(), "reserved log place {key:02x?} in {families:?}");
+                if matches!(component, Some(keys::Own::History { .. })) {
+                    assert_eq!(families, ["jig-store-component"], "history log place {key:02x?}");
+                } else {
+                    assert!(families.is_empty(), "reserved log place {key:02x?} in {families:?}");
+                }
                 let name = log_place(component.as_ref().expect("log place"), value);
                 seen.insert(name);
             } else if let Some(keys::Own::Layout { .. } | keys::Own::Text(_) | keys::Own::Job { .. }) = component {

@@ -1236,6 +1236,11 @@ impl Joint {
         let mut engine_limits = engine_limits();
         let configs = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
+            // Copy watches use the client's forge family (temper/docs/design/domain/copies/README.md, 6).
+            config.core.connectors = Box::new([fixtures::FORGE]);
+            for permission in &mut config.core.seed_projects[0].policy.permissions {
+                permission.connector = fixtures::FORGE;
+            }
             fixtures::configure_copy_chat_run(&mut config, &mut engine_limits);
             config
         });
