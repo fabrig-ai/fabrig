@@ -6,6 +6,7 @@ mod chat_files;
 mod deadline;
 pub(crate) mod fixtures;
 mod link;
+mod pin;
 mod playground;
 mod service;
 mod values;

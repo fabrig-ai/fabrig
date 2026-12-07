@@ -108,6 +108,29 @@ pub fn form() -> settings_form::Limits {
     crate::jig::form_limits(&tools())
 }
 
+/// Cut a checked call's wait after decoding, without changing its usage bounds
+/// (temper/docs/design/client/ctl/mcp.md, 7).
+pub fn cut_wait(call: &mut crate::jig::call::Call, most: Duration) {
+    use crate::jig::call::{Value, Values, waiting};
+    let row = crate::table::TOOLS.get(usize::from(call.tool)).expect("checked tool");
+    let default = if waiting(row, call) {
+        WAIT
+    } else if crate::checkpoint::owns(call) {
+        CHECKPOINT_WAIT
+    } else {
+        return;
+    };
+    let specs = row.forms.get(usize::from(call.form)).expect("checked form");
+    for (spec, slot) in specs.iter().zip(call.values.iter_mut()) {
+        if spec.name == b"timeout" {
+            let span = if let Some(Values::One(Value::Duration(span))) = slot { *span } else { default };
+            *slot = Some(Values::One(Value::Duration(span.min(most))));
+            return;
+        }
+    }
+    unreachable!("wait takes a timeout");
+}
+
 /// This act's wait replaces an ordinary call deadline (protocol/checkpoints.md, 3).
 #[must_use]
 pub fn call_deadline(call: &crate::jig::call::Call) -> Duration {

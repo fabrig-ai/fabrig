@@ -43,6 +43,7 @@ const DIRECTORY: i32 = 20;
 const ADDRESS: i32 = 21;
 const TOKEN: i32 = 22;
 const STORE: i32 = 24;
+const PARTY: i32 = 25;
 const CALL_PARENT: i32 = 18;
 const NATIVE_ROOT: i32 = 19;
 const PRIVATE_PARENT: i32 = 26;
@@ -111,6 +112,8 @@ pub struct Frame {
     hold_store_after: Option<u32>,
     pub hold_connect: bool,
     pub quiet: Vec<&'static [u8]>,
+    pub heartbeat: Duration,
+    pub me_retention: Option<Duration>,
     store: Option<Box<[u8]>>,
     offers: Option<recovery::Offers>,
     answer_kept: Option<()>,
@@ -254,6 +257,8 @@ impl Frame {
             hold_store_after: None,
             hold_connect: false,
             quiet: Vec::new(),
+            heartbeat: Duration::from_secs(60),
+            me_retention: None,
             store: None,
             offers: None,
             answer_kept: None,
@@ -472,7 +477,7 @@ impl Frame {
             self.address
         } else if fd == self.fd(TOKEN) {
             self.token
-        } else if fd == Fd::new(25) {
+        } else if fd == self.fd(PARTY) {
             self.party.expect("party file")
         } else if fd == LINK_FILE {
             self.link
@@ -564,7 +569,8 @@ impl Frame {
         } else if path == b"address" {
             self.address_error.map_or(Ok(Done::Fd(self.fd(ADDRESS))), Err)
         } else if path == b"party" {
-            self.party_error.map_or_else(|| self.party.map_or(Err(Error::NotFound), |_| Ok(Done::Fd(Fd::new(25)))), Err)
+            self.party_error
+                .map_or_else(|| self.party.map_or(Err(Error::NotFound), |_| Ok(Done::Fd(self.fd(PARTY)))), Err)
         } else if path == b"token" {
             self.token_reads += 1;
             self.token_error.map_or(Ok(Done::Fd(self.fd(TOKEN))), Err)
@@ -629,7 +635,7 @@ impl Frame {
             }
             Op::Stat { fd } => Ok(self.stat(*fd)),
             Op::Read { fd, buf, at } => {
-                if *fd == Fd::new(25) {
+                if *fd == self.fd(PARTY) {
                     self.party_reads += 1;
                 }
                 if *fd == LINK_FILE {
@@ -912,12 +918,15 @@ impl Frame {
         }
     }
     fn deliver_me(&mut self) {
-        let me = match self.offers {
+        let mut me = match self.offers {
             Some(recovery::Offers::Chat) => recovery::chat_me(),
             Some(recovery::Offers::Projects(count)) => recovery::project_me(count),
             None if self.move_mode => recovery::chat_me(),
             None => jig_client_test_records::frame_record(),
         };
+        if let Some(retention) = self.me_retention {
+            me.retention = retention;
+        }
         if let Some(hello) = self.opening.take() {
             let event = jig_client_test_records::opened_with_layouts(
                 hello,

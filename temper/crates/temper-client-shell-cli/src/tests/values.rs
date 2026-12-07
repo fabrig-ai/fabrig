@@ -137,14 +137,27 @@ fn cancelling_a_wait_closes_its_stream_and_leaves_an_act_running() {
 
 #[test]
 fn a_call_needing_an_external_file_is_refused_before_any_io() {
-    let mut calls = Calls::new(1, SEED);
-    let call = start(br#"{"tool":"push add","arguments":{"file":"subscription.json"}}"#, false);
-    let number = calls.start(call).expect("call slot");
-    let expected = Value {
-        status: 1,
-        stdout: Box::new([]),
-        stderr: b"temper ctl: push add requires the shell; temper ctl help push add\n".as_slice().into(),
+    use temper_client_tools::{
+        jig::{call::Source, json},
+        limits, table,
     };
-    assert_eq!(Frame::value_story(&mut calls, &mut [], Time::ZERO), [(number, End::Answer(expected))]);
+
+    let input = br#"{"tool":"push add","arguments":{"file":"subscription.json"}}"#;
+    let mut shell = Frame::act(&[b"--call", b"-"]);
+    shell.input = input;
+    shell.run();
+    assert_eq!(shell.exit(), Some(Exit::Code(1)));
+    assert!(!shell.opened(b"directory"));
+    assert_eq!(shell.stdout(), b"");
+    let line =
+        b"temper ctl: usage: temper ctl DIR GROUP VERB [ARGUMENT...]; temper ctl help GROUP VERB prints one tool\n";
+    assert_eq!(shell.stderr(), line);
+    let expected = || Value { status: 1, stdout: Box::new([]), stderr: line.as_slice().into() };
+    assert_eq!(crate::arguments::decode_call(input, Source::Stdin).err(), Some(expected()));
+
+    let call = json::call(table::TOOLS, input, Source::Stdin, &limits::tools()).expect("typed file argument");
+    let mut calls = Calls::new(1, SEED);
+    let number = calls.start(crate::calls::Start { call, ..start(ME, false) }).expect("call slot");
+    assert_eq!(Frame::value_story(&mut calls, &mut [], Time::ZERO), [(number, End::Answer(expected()))]);
     assert!(calls.is_empty());
 }

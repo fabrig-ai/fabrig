@@ -1,7 +1,8 @@
 //! One call, hosted with process streams or with a byte result (temper/docs/design/client/ctl/mcp.md, 5 and 8).
 use crate::{
     arguments::{self, Class},
-    directory::Directory,
+    calls::Pin,
+    directory::{Directory, Identity},
     limits,
     output::{self, Output},
     recovery::Recovery,
@@ -15,7 +16,7 @@ use skein_io::{
     kernel::{Complete, Exit, Fd, Op, ServiceSignal, Submit},
 };
 use skein_lib::{
-    Env, Queue, Time, Token, Wall,
+    Duration, Env, Queue, Time, Token, Wall,
     stream::{Down, Read, Up},
 };
 use skein_shell::Host;
@@ -138,9 +139,24 @@ impl OneShot {
             files,
         )
     }
-    pub(crate) fn capture(call: Invocation, parent: Fd, user: u32, seed: u64) -> Self {
-        Self::run_call(call, CallStartup { parent: Some(parent), file_parent: None, user, seed }, None, Vec::new())
-            .expect("shipped client limits")
+    pub(crate) fn capture(
+        call: Invocation,
+        parent: Fd,
+        user: u32,
+        seed: u64,
+        pin: Option<Pin>,
+        wait_most: Option<Duration>,
+    ) -> Self {
+        let mut host =
+            Self::run_call(call, CallStartup { parent: Some(parent), file_parent: None, user, seed }, None, Vec::new())
+                .expect("shipped client limits");
+        if let Some(pin) = pin {
+            host.directory.require_identity(Identity::Pinned(pin));
+        }
+        if let Some(most) = wait_most {
+            host.root_env.limits.tools.wait = host.root_env.limits.tools.wait.min(most);
+        }
+        host
     }
     fn run_call(
         call: Invocation,
@@ -263,14 +279,11 @@ impl OneShot {
         io::down(&mut self.io, &self.env, request, &mut self.raw);
     }
     fn fail(&mut self, text: &[u8]) {
-        self.fail_with_status(text, 1);
-    }
-    fn fail_with_status(&mut self, text: &[u8], status: u8) {
         if self.status.is_some() {
             return;
         }
         self.output.push(true, output::error_line(text));
-        self.finish(status, false);
+        self.finish(1, false);
     }
     fn print(&mut self, printed: temper_client_tools::jig::Printed) {
         use temper_client_tools::jig::FileEnd;
@@ -470,6 +483,7 @@ impl OneShot {
         }
         if self.transport.is_none()
             && matches!(self.class, Class::Read | Class::Wait | Class::Link)
+            && self.directory.ready()
             && let Some(token) = self.directory.token.take()
         {
             let connections = self.connections;

@@ -1,19 +1,20 @@
 use super::{Frame, USER};
-use crate::calls::{Calls, End, Number, Start};
+use crate::calls::{Calls, Check, End, Number, Start};
 use skein_io::kernel::{Fd, Op, Submit};
 use skein_lib::{Time, Wall};
-use temper_client_tools::{
-    jig::{call::Source, json},
-    limits, table,
-};
+use temper_client_tools::jig::call::Source;
 
 pub const PARENT: Fd = Fd::new(50);
 const FDS_PER_CALL: i32 = 1_000;
 
 pub fn start(bytes: &[u8], json: bool) -> Start {
-    let call = json::call(table::TOOLS, bytes, Source::Stdin, &limits::tools()).expect("decoded fixture call");
-    table::check_application(&call).expect("application arguments");
-    Start { call, json, parent: PARENT, directory: b"directory".as_slice().into(), user: USER }
+    let (call, _) = crate::arguments::decode_call(bytes, Source::Stdin).expect("decoded fixture call");
+    let Check { parent, directory, user } = location();
+    Start { call, json, parent, directory, user, pin: None, wait_most: None }
+}
+
+pub fn location() -> Check {
+    Check { parent: PARENT, directory: b"directory".as_slice().into(), user: USER }
 }
 
 impl Frame {
@@ -101,6 +102,16 @@ impl Frame {
             | Op::Usage
             | Op::Window { .. } => panic!("unexpected call value operation"),
         }
+    }
+
+    pub fn stream_used_token(&self) -> bool {
+        let socket = self.sockets.get(&self.stream.expect("opened stream")).expect("stream socket");
+        let request = std::str::from_utf8(&socket.request).expect("stream request head");
+        let Some(bearer) = request.lines().find_map(|line| line.strip_prefix("Authorization: Bearer ")) else {
+            return false;
+        };
+        skein_lib::base64::decode(skein_lib::base64::Alphabet::Url, bearer.as_bytes(), 40)
+            .is_ok_and(|bytes| bytes.as_ref() == self.token)
     }
 
     pub fn hold_store_after(&mut self, writes: u32) {
