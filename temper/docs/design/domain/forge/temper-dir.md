@@ -31,14 +31,17 @@ file. What is read of the files, and the judgement made of them, is
 - **A repository's own revision** (3.1): each writable repository's
   `.temper/`, read at its own landing branch by the same rules, kept as
   a record of its own holding its `ci.toml`, or its verified absence.
-- **The owners' sign-off** (5): a project setting, on by default; where
-  it is in force, a change touching `.temper/`, hooks included, also
-  waits for one owner's approval, on the forge or in Needs you, where
-  temper asks the project's owners (5.1) and admits an answer only from
-  a person who owns the project (5.2). Owners turn it off in the
-  project's settings, but a change of `ci.toml` still waits for an owner
-  on every forge. Whether it touches `.temper/` is read from the walk of
-  its trees (`tree-walk.md`).
+- **Guarded from the base** (`guards.md`): every guard a change is
+  judged by is the home's last good revision's, never the change's own.
+- **The owners' sign-off** (5): `[landing] sign_off` in the home's
+  `.temper/landing.toml`, on in the stock; where it is in force, a
+  change touching `.temper/`, hooks included, also waits for one owner's
+  approval, on the forge or in Needs you, where temper asks the
+  project's owners (5.1) and admits an answer only from a person who
+  owns the project (5.2). Owners turn it off by a landing, which the
+  sign-off in force covers, but a change of `ci.toml` still waits for an
+  owner on every forge. Whether it touches `.temper/` is read from the
+  walk of its trees (`tree-walk.md`).
 - **A project without temper's method** in its home runs as it does
   today: its read records that it holds none, and no change of it is
   checked (4).
@@ -393,15 +396,20 @@ so that what a page accepts is what lands:
 
 ## 5. The owners' sign-off
 
-- **A project setting:** kind 4's `temper_dir_sign_off`, a boolean, on
-  by default, taken at the next start as kind 4's members are
-  (`../landing-settings.md`, 1.1). Owners turn it off there, by any
-  entrance a kind 4 member takes; no file of `.temper/` names it, so no
-  landing turns it off, whether a guard holds at all being the owners'
-  (`../../draft/archive/temper-dir-settings.md`, section 2).
+- **In the file:** `[landing] sign_off`, a boolean of the home's
+  `.temper/landing.toml`, on in the stock
+  (`../../draft/project-as-code.md`, 4.1), one of the guards in force
+  (`guards.md`, 1), read at each step, never from a change's own head.
+  Owners turn it off by a landing, and the change that turns it off is
+  covered by the sign-off it turns off: it waits for an owner's approval
+  as any covered change does, so whether a guard holds at all stays the
+  owners' choice, made under the sign-off. Where the home's last good
+  revision holds no `landing.toml`, kind 4's `temper_dir_sign_off`
+  stands in, on by default and taken at the next start as kind 4's
+  members are (`../landing-settings.md`, 1.1), until kind 4 retires.
 - **In force wherever it is on:** on, it holds on each of the project's
   writable forges, the playground's included and one where no owner has
-  an account, since an owner signs in temper (5.1): the setting alone
+  an account, since an owner signs in temper (5.1): the sign-off alone
   decides, the owners' choice of whether the method's and `.temper/`'s
   changes wait at all (draft-9, 2026-12-01, making
   `../../draft/archive/owner-sign-off.md`, 4.4 explicit: a limit to forges where
@@ -430,18 +438,18 @@ so that what a page accepts is what lands:
   - **Under the turn,** each covered member's is judged as a rule's
     approval is judged for a member (`../../landing-turn.md`, 1).
 - **Not a rule:** it takes no rule's slot and no path set, and holds
-  whatever the floor's rules ask.
-- **Off, the floor alone guards `.temper/`:** a rule by path naming
-  `.temper/` is how owners ask for a person meanwhile
+  whatever the rules in force ask.
+- **Off, the rules in force alone guard `.temper/`:** a rule by path
+  naming `.temper/` is how owners ask for a person meanwhile
   (`../../draft/ways-temper-dir.md`, 6), but for `ci.toml`, below.
 - **`ci.toml` always waits for an owner:** a change covered by its
   `ci.toml` (4) waits for one approval by a person holding the
   project's owner role, counted and waited for, under the queue and
-  under the turn, as an approval is above, whatever
-  `temper_dir_sign_off` says, so that no landing by an agent alone
-  removes or loosens a gate or a tier. A change covered by the method or
-  by `.temper/` alone, and not by `ci.toml`, waits for one only where
-  the setting is in force. It waits on every forge, the playground's
+  under the turn, as an approval is above, whatever the sign-off says,
+  so that no landing by an agent alone removes or loosens a gate or a
+  tier. A change covered by the method or by `.temper/` alone, and not
+  by `ci.toml`, waits for one only where the sign-off is in force. It
+  waits on every forge, the playground's
   included: an owner with no account there signs in temper (5.1), so the
   judgement refuses no `ci.toml` for want of one.
 - **Where no person owns the project,** no one can sign: a covered
@@ -488,7 +496,8 @@ so that what a page accepts is what lands:
   link and cancels the task, its reason saying which: a new head, from
   an update, a repair or a resolution; the change landing, ending, or
   leaving its landing for good; an approval on the forge counting first;
-  or no person owning the project (5.2). A change that only leaves a
+  no person owning the project (5.2); or the sign-off in force no
+  longer covering it (`guards.md`, 3). A change that only leaves a
   turn and stays eligible, or is held for anything else, keeps its ask.
 - **Out of the line:** a change waiting on its ask holds no queue place
   and no turn slot, as a change short of a sign-off waits out of its
@@ -655,7 +664,8 @@ it says; a story crossing the root in temper's world.
   whose prefix first faults above one with no fault blamed and the
   round ending unlanded; a base that faults holds the suspects, repairs
   none and lands the rest; a member's own fault repairs before it joins.
-- **The sign-off:** on by default and off where kind 4 says so; off,
+- **The sign-off:** on in the stock, off where the base's `landing.toml`
+  says so and kind 4's where it holds none; off,
   waits for nothing; on, it waits on every forge, the playground's and
   one where no owner has an account included, for an owner's approval
   at the head or one a clean update carried, for a method change and
@@ -696,7 +706,7 @@ it says; a story crossing the root in temper's world.
 - **`ci.toml` covered:** a change adding, editing, deleting or renaming
   it away is covered in a repository holding no method; one touching
   neither it nor method is not; a covered change waits for an owner's
-  approval with `temper_dir_sign_off` off, under the queue and the
+  approval with the sign-off off, under the queue and the
   turn; on the playground's forge, and where no owner has an account,
   an addition, an edit and a removal each wait for an owner as anywhere,
   and the judgement refuses none of them for want of a signer.
