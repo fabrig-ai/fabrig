@@ -132,14 +132,15 @@
   browser does; Escape is the form's, as above. A press on an option
   presses it, and its pointer's down keeps the focus in the field.
   PageUp and PageDown scroll the log as from any field (below).
-  **An address changed folds the
-  disclosures:** when the path or the query the page shows moved since
-  the page part's last apply (a new entry, one replaced, back or
-  forward), it folds every open `<details>` in that apply, so a
-  disclosure whose link led elsewhere (a ☰ in the banner) is closed on
-  the page it led to. Its platform half reads the address after the
-  patches; the first apply only remembers it, and an apply at the same
-  address folds nothing. The shell does nothing for it. **A dialog**
+  **An address change restores each disclosure's default.** When the path
+  or query moved since the page part's last apply (a new entry, one replaced,
+  back or forward), it opens disclosures marked expanded and folds the others,
+  so a disclosure whose link led elsewhere (a ☰ in the banner) is closed on
+  the page it led to. Its platform half reads the address at each apply and
+  restores the defaults after writes, before requested focus and reveal.
+  The first apply only remembers the address. At the same address, a patch
+  applies a changed default and otherwise preserves a person's toggle. The
+  shell does nothing for it. **A dialog**
   is shown modal while it is in the tree, and takes its own opening
   focus: its element carries `tabindex="-1"`, the mapping's, and each
   time the page part shows it, it takes the focus once shown, in place

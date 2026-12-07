@@ -78,6 +78,7 @@ fn the_list_reads_on_and_holds_while_busy() {
         let (empty, _) = self::tree(&sheet);
         let none = empty.nodes().iter().position(|n| n.styles.as_slice().contains(&look::CONNECT_NONE)).unwrap();
         assert_eq!(f::node_text(&empty, none).as_ref(), "Nothing here matches “MiSsInG”.".as_bytes());
+        assert!(node(&empty, Role::Disclosure, b"Not listed").states.as_slice().contains(&State::Expanded));
         assert!(!empty.nodes().iter().any(|n| n.styles.as_slice().contains(&look::CONNECT_COUNT)));
     }
     sheet.rows.clear();
@@ -85,6 +86,7 @@ fn the_list_reads_on_and_holds_while_busy() {
     let (blank, _) = self::tree(&sheet);
     let none = blank.nodes().iter().position(|n| n.styles.as_slice().contains(&look::CONNECT_NONE)).unwrap();
     assert_eq!(f::node_text(&blank, none).as_ref(), b"None reachable.");
+    assert!(!node(&blank, Role::Disclosure, b"Not listed").states.as_slice().contains(&State::Expanded));
 }
 
 #[test]
@@ -145,12 +147,12 @@ fn checks_keep_names_marks_picks_and_hide_home_for_plural() {
 }
 
 #[test]
-fn more_keeps_the_forms_fields_and_summary() {
+fn more_opens_by_default_and_keeps_the_forms_fields_and_summary() {
     let root = root();
     let sheet = sheet::Sheet::new(f::PROJECT, root.forges());
     let (tree, _) = tree(&sheet);
     let more = node(&tree, Role::Disclosure, b"More");
-    assert!(more.states.is_empty());
+    assert!(more.states.as_slice().contains(&State::Expanded));
     assert_eq!(more.description.as_deref(), Some("· Owned, it runs CI".as_bytes()));
     for name in [b"Branch prefix".as_slice(), b"Landing branch", b"Checks: gate numbers, separated by spaces or commas"]
     {

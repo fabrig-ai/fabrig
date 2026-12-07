@@ -42,7 +42,10 @@ pub(super) fn start(mount: web_sys::Element, primary: Primary) {
     let dom = Dom::new(mount, &page, &inbox, |node, act| (node, act), &[]);
     let mut view = View::new(&limits);
     let mut builder = view.builder();
-    build(&mut builder, true);
+    let mut editing = true;
+    let mut options_edits = 0_u64;
+    let mut revision = 0_u64;
+    build(&mut builder, editing, options_edits, false);
     let mut patches = Queue::with_capacity(limits.patches);
     view.finish(builder, 0, &mut patches);
     let initial: Vec<_> = std::iter::from_fn(|| patches.pop()).collect();
@@ -50,7 +53,7 @@ pub(super) fn start(mount: web_sys::Element, primary: Primary) {
     page.borrow_mut().apply(&initial, &mut ops);
     dom.apply(&ops);
     document.get_element_by_id("app").expect("mount").append_child(&component).expect("component mounted");
-    // Escape removes the editor's form; other acts leave the disclosures in place.
+    // Escape removes the editor's form; the fixture can patch or reset retained disclosures.
     inbox.start(Box::new(move |inbox| {
         let _keep_dom_alive = (&dom, &listener);
         while let Some((node, act)) = inbox.next() {
@@ -58,15 +61,28 @@ pub(super) fn start(mount: web_sys::Element, primary: Primary) {
                 let document = web_sys::window().expect("window").document().expect("document");
                 let status = document.query_selector("[role=status]").expect("status selector").expect("status");
                 status.set_text_content(Some(&format!("Pressed {}", bound.binding.token.raw())));
-                if bound.binding.token == Token::new(5) {
-                    let mut builder = view.builder();
-                    build(&mut builder, false);
-                    view.finish(builder, 1, &mut patches);
-                    let patches: Vec<_> = std::iter::from_fn(|| patches.pop()).collect();
-                    let mut ops = Vec::new();
-                    page.borrow_mut().apply(&patches, &mut ops);
-                    dom.apply(&ops);
+                let token = bound.binding.token.raw();
+                match token {
+                    5 => editing = false,
+                    7 => options_edits = options_edits.checked_add(1).expect("fixture patches fit"),
+                    8 => {
+                        web_sys::window()
+                            .expect("window")
+                            .history()
+                            .expect("history")
+                            .push_state_with_url(&wasm_bindgen::JsValue::NULL, "", Some("?changed"))
+                            .expect("same-origin query");
+                    }
+                    _ => continue,
                 }
+                revision = revision.checked_add(1).expect("fixture revision fits");
+                let mut builder = view.builder();
+                build(&mut builder, editing, options_edits, token == 8);
+                view.finish(builder, revision, &mut patches);
+                let patches: Vec<_> = std::iter::from_fn(|| patches.pop()).collect();
+                let mut ops = Vec::new();
+                page.borrow_mut().apply(&patches, &mut ops);
+                dom.apply(&ops);
             }
         }
     }));
@@ -77,7 +93,7 @@ fn button(builder: &mut Builder, name: &[u8], token: u64) {
     builder.name(name);
     builder.bind(Binding { owner: OWNER, token: Token::new(token) });
 }
-fn build(builder: &mut Builder, editing: bool) {
+fn build(builder: &mut Builder, editing: bool, options_edits: u64, focus_options: bool) {
     builder.open(Role::Page);
     builder.open(Role::Main);
     builder.open(Role::Form);
@@ -126,6 +142,21 @@ fn build(builder: &mut Builder, editing: bool) {
         builder.close();
         builder.close();
     }
+    builder.close();
+    builder.open(Role::Disclosure);
+    builder.name(if options_edits == 0 { b"Options" } else { b"Updated options" });
+    if options_edits != 2 {
+        builder.state(State::Expanded);
+    }
+    button(builder, b"Inside options", 9);
+    if focus_options {
+        builder.focus(0);
+    }
+    builder.close();
+    builder.close();
+    button(builder, b"Patch disclosure", 7);
+    builder.close();
+    button(builder, b"Change query", 8);
     builder.close();
     builder.open(Role::Status);
     builder.text(Run::Plain, b"No presses");

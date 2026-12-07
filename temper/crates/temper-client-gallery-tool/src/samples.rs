@@ -106,7 +106,6 @@ impl Sample {
     #[must_use]
     pub fn open_disclosure(&self) -> Option<&[u8]> {
         match self.name {
-            "sheet-few" => Some(b"More"),
             "needs-saw-open" => Some(b"What the agent saw"),
             "rail-all-projects" => Some(b"vsr"),
             "rail-across" => Some(b"All projects"),
