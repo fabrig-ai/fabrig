@@ -801,8 +801,16 @@ fn a_changes_batch_warns_once_after_the_tasks() {
 }
 
 pub(super) fn wait_answer(world: &mut World, producer: u64, change: u64) {
+    wait_answer_with_dependency(world, producer, change, None);
+}
+
+fn wait_answer_with_dependency(world: &mut World, producer: u64, change: u64, dependency: Option<u64>) {
+    let mut setup = std::collections::BTreeSet::new();
     for _ in 0..TICKS {
         world.tick();
+        if let Some(dependency) = dependency {
+            approve_sibling_review(world, dependency, &mut setup);
+        }
         if !replies(world, producer, change).is_empty()
             && row(world, change).questions.open.is_empty()
             && world.store.pending.is_empty()
@@ -1124,7 +1132,7 @@ fn an_answer_with_a_new_dependency_waits_for_it_to_land() {
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"prerequisite", b"ready", 1)
         .expect("prerequisite pushed");
     super::delegates::fixtures::answer_producer(&mut world, &upstream);
-    wait_answer(&mut world, producer.task, change);
+    wait_answer_with_dependency(&mut world, producer.task, change, Some(dependency));
     assert_eq!(world.merges, 1);
     assert_eq!(replies(&world, producer.task, change)[0].words.as_ref(), ANSWER);
 }
@@ -1388,13 +1396,14 @@ fn both_land(world: &mut World, change: u64, dependency: u64) {
     let mut setup = std::collections::BTreeSet::new();
     for _ in 0..LAND_TICKS {
         world.tick();
+        approve_sibling_review(world, dependency, &mut setup);
         approve_sibling_review(world, change, &mut setup);
         if matches!(row(world, change).change.state, State::Landed { .. }) {
             break;
         }
     }
-    assert!(matches!(row(world, dependency).change.state, State::Landed { .. }));
-    assert!(matches!(row(world, change).change.state, State::Landed { .. }));
+    assert!(matches!(row(world, dependency).change.state, State::Landed { .. }), "{:?}", row(world, dependency));
+    assert!(matches!(row(world, change).change.state, State::Landed { .. }), "{:?}", row(world, change));
     assert_eq!(world.merges, 2);
 }
 

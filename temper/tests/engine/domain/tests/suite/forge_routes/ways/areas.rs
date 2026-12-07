@@ -128,14 +128,38 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
     };
     assert_eq!((first_hold.generation, second_hold.generation), (2, 2));
 
-    world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: WATCH }));
-    world.oracle_documents.clear();
+    let saved_source = doc.areas_from;
+    let third_change = next_edit(&mut world, &editor, saved_source);
     let same = [body.as_slice(), b"# No change to the areas\n"].concat();
-    let third = land_method(&mut world, &editor, 103, PATH, &[(PATH, &same)]);
+    let third = land_method_change(&mut world, third_change, PATH, &[(PATH, &same)], None);
     assert!(third.number > second.number);
     settle(&mut world);
-    assert!(document(&world).is_none(), "an equivalent file does not mark findings");
+    assert!(
+        document(&world).is_none(),
+        "an equivalent file does not mark findings: source {:?}; equivalent file revision {}",
+        document(&world).and_then(|doc| doc.areas_from),
+        third.number
+    );
     assert_eq!(ownership_news(&world, editor.task).len(), 1);
     world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher: WATCH }));
     world.close();
+}
+
+fn next_edit(world: &mut World, editor: &engine::Assignment, saved_source: Option<forge_top::ChecksRevision>) -> u64 {
+    world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: WATCH }));
+    world.oracle_documents.clear();
+    let third_change = delegate_change(world, editor, 103, b"Update the repository's ways");
+    assert_role_work(world, editor.task, third_change, HAND);
+    // Opening the next change can deliver the previous revision again,
+    // before the equivalent file is even produced. Account for that draw
+    // separately, with the watch still live for the third landing.
+    let redrawn = document(world).expect("the preceding source was redrawn before the file edit");
+    assert_eq!(redrawn.areas_from, saved_source);
+    assert_eq!(
+        redrawn.rows.iter().map(|row| (row.number, row.holder)).collect::<Vec<_>>(),
+        [(2, Holder::Task(editor.task)), (1, Holder::Task(editor.task))]
+    );
+    world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: WATCH }));
+    world.oracle_documents.clear();
+    third_change
 }

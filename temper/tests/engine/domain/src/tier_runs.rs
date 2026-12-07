@@ -395,11 +395,22 @@ fn find_tier<'a>(world: &'a World, name: &[u8]) -> Option<&'a forge_top::TierRow
 }
 
 pub fn until(world: &mut World, ticks: u32, description: &str, met: impl Fn(&World) -> bool) {
+    until_with_peer(world, ticks, description, |_| {}, met);
+}
+
+pub fn until_with_peer(
+    world: &mut World,
+    ticks: u32,
+    description: &str,
+    mut peer: impl FnMut(&mut World),
+    met: impl Fn(&World) -> bool,
+) {
     for _ in 0..ticks {
         if met(world) {
             return;
         }
         tier_runs::tick(world);
+        peer(world);
     }
     assert!(
         met(world),
@@ -438,6 +449,18 @@ pub fn produce_delegated(
     path: &[u8],
     content: &[u8],
 ) -> u64 {
+    produce_delegated_with_peer(world, answer, base, path, content, |_, _| {})
+}
+
+/// The same bounded landing with a scripted independent peer.
+pub fn produce_delegated_with_peer(
+    world: &mut World,
+    answer: engine::CallAnswer,
+    base: &[u8],
+    path: &[u8],
+    content: &[u8],
+    mut peer: impl FnMut(&mut World, u64),
+) -> u64 {
     let engine::CallAnswer::Delegated(made) = answer else { panic!("change delegated") };
     let number = made[0].task;
     until(world, LANDING_TICKS, "producer assigned", |world| {
@@ -473,9 +496,13 @@ pub fn produce_delegated(
         engine::Parts::none(),
     );
     world.send(event);
-    until(world, LANDING_TICKS, "change landed and verifying", |world| {
-        matches!(change_state(world, number), State::Landed { .. })
-    });
+    until_with_peer(
+        world,
+        LANDING_TICKS,
+        "change landed and verifying",
+        |world| peer(world, number),
+        |world| matches!(change_state(world, number), State::Landed { .. }),
+    );
     number
 }
 

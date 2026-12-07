@@ -686,7 +686,7 @@ fn fault(line: &[u8]) -> engine::ApplicationAnswer {
 fn nothing(world: &mut World, key: u8, value: &w::Requesting) -> engine::ApplicationAnswer {
     let before = (world.root.deployment().tasks, world.writes.len());
     let answer = apply(world, key, value);
-    assert_eq!((world.root.deployment().tasks, world.writes.len()), before);
+    assert_eq!((world.root.deployment().tasks, world.writes.len()), before, "write-ways reply {answer:?}");
     answer
 }
 
@@ -765,8 +765,15 @@ fn a_missing_home_and_an_unread_home_are_refused_whole() {
     let mut world = ways::configured_world();
     world.sign_in();
     assert_eq!(nothing(&mut world, 110, &first()), fault(b".temper/: this project has no home repository"));
-    world.refuse_tree_reads(true);
+    world.refuse_temper_reads(true);
+    world.forge_reads = Some(Vec::new());
     world.adopt();
+    world.until(Until::ForgeReplies);
+    let tip = translate::commit(world.main_tip());
+    assert!(world.forge_reads.as_ref().expect("record reads").iter().any(|(_, read)| {
+        matches!(read, skein_forge::api::Read::File { head, path, .. } if *head == tip && path.as_ref() == b".temper")
+    }));
+    assert!(world.root.project_temper_revision(PROJECT).is_none_or(|row| row.number == 0 && row.commit.is_none()));
     assert_eq!(nothing(&mut world, 111, &first()), fault(b".temper/: the home's tree isn't read yet"));
     world.close();
 }

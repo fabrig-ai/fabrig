@@ -162,10 +162,11 @@ fn the_start_backfill_moves_an_already_live_triager() {
     row.number += 1;
     row.observed += 1;
     row.method = true;
-    row.files = files
-        .iter()
-        .map(|&(path, bytes)| forge_top::DotTemperFile { path: path.into(), bytes: bytes.into() })
-        .collect();
+    // Model the whole saved home, including its unchanged landing file.
+    let mut read = row.files.into_vec();
+    read.extend(files.iter().map(|&(path, bytes)| forge_top::DotTemperFile { path: path.into(), bytes: bytes.into() }));
+    read.sort_by(|left, right| left.path.cmp(&right.path));
+    row.files = read.into_boxed_slice();
     world.store.seed(
         Box::new([Record::Forge { row: Box::new(forge_top::Stored::DotTemperRevision(row.clone())) }]),
         Box::new([]),

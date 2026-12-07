@@ -35,7 +35,7 @@ pub(super) fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyInten
             }
             _ => None,
         })
-        .expect("party request answered")
+        .unwrap_or_else(|| panic!("party request {key} answered: {:?}", world.web_replies))
 }
 const MILESTONE: &[u8] = b"milestone";
 const WIDE_MILESTONE: &[u8] = b"branch-milestone";
@@ -481,6 +481,7 @@ fn a_milestones_goal_lands_its_changes_on_its_tree_branch_then_lands_it_whole() 
         stored(&world, milestone).last_landing,
         Some(forge_top::MilestoneLanding { at: since, goal: goal.task, change: landing }),
     );
+    world.renew_sign_in();
     ask(
         &mut world,
         182,
