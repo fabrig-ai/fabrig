@@ -87,6 +87,21 @@ This document holds the forge's deployment records, split from [`records.md`](re
     `$HOME` unset, relative or `/` leads nothing.
   - *The bound.* The words fit the answer's 49,216 bytes: a word for the binary
     that would pass it gives way to `temper-box`.
+- **What waits for a restart, `restart`:** of the deployment's scope, with
+  no fields and no subject: each writable repository whose `.temper/`
+  waits for the next start (`../../domain/landing-settings.md`, 1.4, *A
+  restart said where it's needed*), computed as the read arrives. It is
+  the deployment's owner's read alone, as `program_environment` is; anyone
+  else's is refused, and of a project's scope it is refused too. Its
+  answer is the record `RestartAnswer`: `rows`, at most 32, each a
+  `RestartRow`, by project number, then in the order How work runs lists
+  that project's repositories (`records.md`, 13, *A project's ways*); and
+  `more` (u32), the count of waiting repositories past the 32, 0 when
+  none. A `RestartRow` is `name`, the repository as its `RepositoryFile`
+  names it (text, at most 256 bytes), and `revision`, the waiting
+  revision as a `FileRevision`, its number and its commit's hex. No row
+  waits, `rows` is empty. On the wire it is `Reading`'s `restart`, beside
+  `program_environment`.
 ## 2. The deployment’s forges
 - **The deployment's forges, the subject `forges`** (`deployment.md` and `served.md`
   ): of the deployment's scope, with no fields, its window

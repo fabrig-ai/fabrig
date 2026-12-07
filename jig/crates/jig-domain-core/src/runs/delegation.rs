@@ -234,6 +234,7 @@ impl Core {
                     dependencies: Box::new([]),
                     holdings: Box::new([]),
                     wake: member.wake.unwrap_or(crate::admission::amendments::default_wake(self, effective)),
+                    wake_mark: member.wake_mark,
                     recurring: None,
                     tracked: member.tracked,
                     label: member.label,

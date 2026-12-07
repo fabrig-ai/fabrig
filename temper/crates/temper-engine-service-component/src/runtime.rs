@@ -473,6 +473,7 @@ impl engine::Engine {
             | io::Event::Output { owner, .. }
             | io::Event::Spawned { owner, .. }
             | io::Event::Exited { owner, .. }
+            | io::Event::ChildUsage { owner, .. }
             | io::Event::Usage { owner, .. }
             | io::Event::Window { owner, .. }
             | io::Event::Failed { owner, .. }

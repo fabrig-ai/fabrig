@@ -1,6 +1,6 @@
 //! The project's defaults and gate recipes (temper/docs/design/protocol/way-file.md, 6).
 use crate::way_checks::find;
-use crate::way_landing::{combine_method, landing, landing_fields, patterns, questions};
+use crate::way_landing::{combine_method, landing, landing_fields, patterns};
 use crate::way_names::Place;
 use crate::way_reaches::{class, reaches};
 use crate::way_recipe::gate_names;
@@ -12,7 +12,7 @@ use skein_toml::{Table, Value};
 
 pub(crate) fn defaults(file: &mut File, raw: Value, recipes: &[Recipe], tasks_valid: bool) -> Option<Defaults> {
     let table = file.table(raw, b"defaults", b"a table of project defaults")?;
-    file.keys(table, Place::Defaults);
+    file.keys_except(table, Place::Defaults, &[b"questions"]);
     let mut result = Defaults::empty();
     if let Some(raw) = file.value(table, b"landing")
         && let Some(sides) = per_target(file, raw, b"landing", Place::LandingTarget)
@@ -30,7 +30,7 @@ pub(crate) fn defaults(file: &mut File, raw: Value, recipes: &[Recipe], tasks_va
         result.reaches = reaches(file, raw);
     }
     if let Some(raw) = file.value(table, b"questions") {
-        result.questions = questions(file, raw);
+        file.retired_questions(raw, file.at(table, b"questions"));
     }
     if let Some(raw) = file.value(table, b"combine") {
         result.combine = read_combine(file, raw);

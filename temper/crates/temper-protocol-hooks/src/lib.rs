@@ -25,6 +25,7 @@ pub struct Times {
     pub pre_merge: Option<u32>,
     pub merge: Option<u32>,
     pub close: Option<u32>,
+    pub trial: Option<u32>,
 }
 
 /// Why a time file was refused, on a line from 1 or at 0 for the whole file.
@@ -83,8 +84,7 @@ impl Fault {
     }
 }
 
-/// A line for a hook time cut to the project's ceiling. `moment` is one of
-/// `deliver`, `finish`, `merge` or `close`.
+/// A line for a hook time cut to the project's ceiling, naming its moment.
 #[must_use]
 pub fn cut_text(moment: &[u8], asked: u32, ceiling: u32) -> Box<[u8]> {
     bytes::concat(&[
@@ -104,7 +104,7 @@ pub fn times(file: &[u8]) -> Result<Times, Fault> {
     if file.len() > CONFIG_BYTES {
         return Err(fault(0, b"file too large"));
     }
-    let mut times = Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None };
+    let mut times = Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None, trial: None };
     let mut seen = 0;
     let mut current = None;
     let mut rest = file;
@@ -258,6 +258,7 @@ enum Moment {
     PreMerge,
     Merge,
     Close,
+    Trial,
 }
 
 impl Moment {
@@ -268,6 +269,7 @@ impl Moment {
             Self::PreMerge => 16,
             Self::Merge => 4,
             Self::Close => 8,
+            Self::Trial => 32,
         }
     }
 
@@ -278,6 +280,7 @@ impl Moment {
             Self::PreMerge => &mut times.pre_merge,
             Self::Merge => &mut times.merge,
             Self::Close => &mut times.close,
+            Self::Trial => &mut times.trial,
         }
     }
 }
@@ -300,6 +303,7 @@ fn table(name: &[u8], line: u32) -> Result<Moment, Fault> {
         b"pre-merge" => Ok(Moment::PreMerge),
         b"merge" => Ok(Moment::Merge),
         b"close" => Ok(Moment::Close),
+        b"trial" => Ok(Moment::Trial),
         _ => Err(Fault::Line { line, why: bytes::concat(&[b"unknown table `", name, b"`"]) }),
     }
 }

@@ -126,6 +126,7 @@ impl Below {
             | skein_io::Request::Reject { .. }
             | skein_io::Request::Stream { .. }
             | skein_io::Request::Output { .. }
+            | skein_io::Request::SpawnMeasured { .. }
             | skein_io::Request::Signal { .. }
             | skein_io::Request::Usage { .. }
             | skein_io::Request::Window { .. }
@@ -279,6 +280,7 @@ impl Started {
             | skein_io::kernel::Op::Stat { .. }
             | skein_io::kernel::Op::Spawn { .. }
             | skein_io::kernel::Op::Wait { .. }
+            | skein_io::kernel::Op::ReapWithUsage { .. }
             | skein_io::kernel::Op::Signal { .. }
             | skein_io::kernel::Op::Usage
             | skein_io::kernel::Op::Window { .. }
@@ -323,6 +325,7 @@ impl Started {
             | Op::List { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }
@@ -373,6 +376,7 @@ impl Started {
             | Op::MakeDirectory { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }
@@ -527,6 +531,7 @@ fn clone_file_kind(kind: &skein_io::kernel::Op) -> skein_io::kernel::Op {
         | Op::Stat { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }

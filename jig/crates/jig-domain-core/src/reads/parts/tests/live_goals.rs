@@ -229,6 +229,7 @@ fn reprioritizing_a_goal_does_not_refresh_its_descendants_part() {
                 stop_run: false,
                 funder: None,
                 amendment: Box::new(tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     tracked: Some(tasks::Tracking::Tracked { priority: PRIORITY }),
                     addressed: None,

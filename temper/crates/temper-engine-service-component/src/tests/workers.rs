@@ -452,6 +452,7 @@ fn an_assignment_preserves_its_ordered_messages_and_answered_calls() {
 
 fn word(number: u64, from: jig_domain_tasks::Party, words: &[u8]) -> jig_domain_tasks::Word {
     jig_domain_tasks::Word {
+        forced: false,
         number,
         from,
         words: words.into(),

@@ -208,6 +208,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `members-refused` | Members with one project's read refused: its title and "Read by the project’s members." |
 | `limits` | Deployment's Limits: the capacities, two waiting attempts, and two projects' tasks |
 | `limits-not-owner` | Limits for a person with no role in the deployment: its one line |
+| `limits-restart` | `limits` with one repository's `.temper/` waiting for a restart: under the lede, "Restart temper to take NAME's .temper/ at C12: its landing and gates wait for the next start." (`../pages/settings.md`, 1, *What waits for a restart*); `limits` itself, whose world has none waiting, draws no such line |
 | `night-work` | `work` with the night look on |
 | `night-limits` | `limits` with the night look on |
 | `remembered-none` | "What temper remembers about you" with none kept: its quiet band (`../pages/remembered.md`) |

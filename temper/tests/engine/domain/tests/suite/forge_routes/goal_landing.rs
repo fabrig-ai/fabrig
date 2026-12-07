@@ -55,24 +55,6 @@ pub(super) fn assert_goal_holds(world: &World, goal: u64, branch: &[u8]) {
     }));
 }
 
-fn enable_scope_questions(world: &mut World) {
-    use temper_engine_domain_world::kinds;
-    let revision = kinds::revision(&world.store.rows);
-    world.send(kinds::change(
-        world.signed_in.expect("owner"),
-        revision,
-        191,
-        Box::new([kinds::item(
-            6,
-            1,
-            1,
-            &forge_top::settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
-        )]),
-    ));
-    world.until(Until::Ready);
-    assert_eq!(kinds::revision(&world.store.rows), revision + 1, "{:?}", world.web_replies);
-}
-
 fn settle_scope_question(
     world: &mut World,
     goal: &engine::Assignment,
@@ -149,7 +131,6 @@ pub(super) fn await_landed(world: &mut World, change: u64) {
 fn a_whole_goals_words_only_child_lands_into_its_goal_branch() {
     let (mut world, goal, branch) = goal_branch::running_stock_goal_after(|world| {
         project_plan(world);
-        enable_scope_questions(world);
     });
     let main = branch_tip(&mut world, b"main");
     // Reconstructed brief: the retained walk has no verbatim tool transcript.
@@ -595,7 +576,7 @@ pub(super) fn push_goal_child(
     status(world, head, raw::Check::Passed);
 }
 
-pub(super) fn finish_goal_change(world: &mut World, change: u64, producer: &engine::Assignment) {
+pub(super) fn report_produced_change(world: &mut World, producer: &engine::Assignment) {
     let tasks::Contract::Change { connector, .. } = live_task(world, producer.task).contract else {
         panic!("producer's change contract")
     };
@@ -610,6 +591,10 @@ pub(super) fn finish_goal_change(world: &mut World, change: u64, producer: &engi
             words: b"pushed".as_slice().into(),
         },
     );
+}
+
+pub(super) fn finish_goal_change(world: &mut World, change: u64, producer: &engine::Assignment) {
+    report_produced_change(world, producer);
     for _ in 0..STEPS {
         world.tick();
         if ended(world, change).is_some() {

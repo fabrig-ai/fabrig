@@ -256,6 +256,7 @@ fn every_operational_entrance_consumes_input() {
                 let request =
                     core.flights.fly(crate::routing::flight::Flight::Saying { request, task: 1, question: None });
                 let word = tasks::Word {
+                    forced: false,
                     number: 1,
                     from: tasks::Party::Person(1),
                     kind: tasks::MessageKind::Words,

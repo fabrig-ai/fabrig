@@ -2,7 +2,7 @@
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::{Decimal, Env, List, Map, Queue, Set, Time, Token, bytes, len_u64};
-use temper_protocol_temper_dir::{Reading, Touch, Verdict};
+use temper_protocol_temper_dir::{Fault, Reading, Touch, Verdict};
 
 use crate::{Domain, DotTemperFile, DotTemperRefusal, DotTemperRevision, Key, Limits, Request, Role, effect_words};
 
@@ -82,6 +82,7 @@ pub(crate) struct State {
     pub(crate) rows: Map<u32, DotTemperRevision>,
     provisional: Map<Repository, Token>,
     stamped: Map<u32, u64>,
+    read_good: Set<u32>,
     reads: Map<Token, Pending>,
     retries: Map<u32, Retry>,
     watches: Map<u32, Watch>,
@@ -93,6 +94,7 @@ impl State {
             rows: Map::with_capacity(limits.judge_projects),
             provisional: Map::with_capacity(limits.repositories),
             stamped: Map::with_capacity(limits.judge_projects),
+            read_good: Set::with_capacity(limits.judge_projects),
             reads: Map::with_capacity(limits.judge_projects),
             retries: Map::with_capacity(limits.judge_projects),
             watches: Map::with_capacity(limits.judge_projects),
@@ -121,6 +123,19 @@ impl Domain {
     #[must_use]
     pub fn temper_revision(&self, project: u32) -> Option<&DotTemperRevision> {
         self.temper_revisions.rows.get(&project)
+    }
+
+    /// The current home's last good revision, when it holds a landing file.
+    #[must_use]
+    pub fn home_landing_revision(&self, project: u32) -> Option<&DotTemperRevision> {
+        let revision = self.temper_revision(project)?;
+        let home = self.home(project)?;
+        if revision.home != home.provider {
+            return None;
+        }
+        revision.commit?;
+        revision.landing_file()?;
+        Some(revision)
     }
 
     /// The next retained revision in project order, for the root's start.
@@ -351,7 +366,7 @@ pub(crate) fn answered(
                 Some(tree) => Some(tree.commit),
                 None => None,
             };
-            take(d, &pending, commit, Err(effect_words::error_words(error)), out);
+            take(d, env, &pending, commit, Err(effect_words::error_words(error)), out);
             if !pending.again {
                 let retry = Retry { home: pending.home, at: env.now.saturating_add(env.limits.client.backoff) };
                 d.temper_revisions.retries.insert(project, retry).expect("one retry per observed project");
@@ -365,8 +380,9 @@ pub(crate) fn answered(
             let judged =
                 crate::domain::temper_dir::judge_tree(d, pending.home, &tree.reading, &env.limits, Some(&tree.reading));
             let tip = tree.commit;
-            take(d, &pending, Some(tip), judgement(&tree.reading, &judged), out);
-            if judged.method {
+            let method = judged.method;
+            take(d, env, &pending, Some(tip), judgement(&tree.reading, judged), out);
+            if method {
                 watch(d, env, &pending, tip);
             }
         }
@@ -380,11 +396,12 @@ struct Good {
     method: bool,
     delivery_hook: bool,
     files: Box<[DotTemperFile]>,
+    warnings: Box<[Fault]>,
 }
 
-fn judgement(reading: &Reading, verdict: &Verdict) -> Result<Good, Box<[u8]>> {
+fn judgement(reading: &Reading, verdict: Verdict) -> Result<Good, Box<[u8]>> {
     if verdict.method
-        && let Some(words) = fault_words(verdict)
+        && let Some(words) = fault_words(&verdict)
     {
         return Err(words);
     }
@@ -393,7 +410,12 @@ fn judgement(reading: &Reading, verdict: &Verdict) -> Result<Good, Box<[u8]>> {
     for file in method_files {
         files.push(DotTemperFile { path: file.path, bytes: file.bytes }).expect("one row per method file");
     }
-    Ok(Good { method: verdict.method, delivery_hook: reading.delivery_hook(), files: files.into_boxed() })
+    Ok(Good {
+        method: verdict.method,
+        delivery_hook: reading.delivery_hook(),
+        files: files.into_boxed(),
+        warnings: verdict.warnings,
+    })
 }
 
 pub(crate) fn fault_words(verdict: &Verdict) -> Option<Box<[u8]>> {
@@ -401,12 +423,16 @@ pub(crate) fn fault_words(verdict: &Verdict) -> Option<Box<[u8]>> {
     let after = len_u64(verdict.faults.len()).saturating_add(u64::from(verdict.more)).saturating_sub(1);
     let count = Decimal::of(after);
     let suffix = if after == 0 { Box::default() } else { bytes::concat(&[b" (and ", count.as_bytes(), b" more)"]) };
+    Some(diagnostic_words(first, &suffix))
+}
+
+fn diagnostic_words(first: &Fault, suffix: &[u8]) -> Box<[u8]> {
     let line = Decimal::of(u64::from(first.line));
     let number = if first.line == 0 { Box::default() } else { bytes::concat(&[b":", line.as_bytes()]) };
     let path_room = WORDS.saturating_sub(suffix.len()).saturating_sub(number.len()).saturating_sub(2);
     let path = prefix(&first.path, path_room);
     let why = prefix(&first.why, path_room.saturating_sub(path.len()));
-    Some(bytes::concat(&[path, &number, b": ", why, &suffix]))
+    bytes::concat(&[path, &number, b": ", why, suffix])
 }
 
 pub(crate) fn refusal(commit: Option<Commit>, observed: u64, words: Box<[u8]>) -> DotTemperRefusal {
@@ -420,6 +446,7 @@ fn prefix(words: &[u8], room: usize) -> &[u8] {
 
 fn take(
     d: &mut Domain,
+    env: &Env<Limits>,
     pending: &Pending,
     commit: Option<Commit>,
     result: Result<Good, Box<[u8]>>,
@@ -438,6 +465,7 @@ fn take(
         refused: None,
     });
     let previous = row.number;
+    let previous_home = row.home;
     row.observed = pending.observed;
     let mut old_areas = None;
     match result {
@@ -461,6 +489,12 @@ fn take(
                 }
             }
             row.refused = None;
+            let first_good = d.temper_revisions.read_good.insert(project).expect("one mark per observed project");
+            if (first_good || row.number != previous) && !good.warnings.is_empty() {
+                let repository = d.repository(pending.home).expect("accepted observation of the home");
+                let commit = commit.expect("a good read has a commit");
+                log_warnings(repository, &commit, &good.warnings, out);
+            }
         }
         Err(words) => {
             row.refused = Some(refusal(commit, row.observed, words));
@@ -469,6 +503,42 @@ fn take(
     d.temper_revisions.rows.insert(project, row.clone()).expect("one revision per observed project");
     let moved = row.number != previous;
     out.push(Request::SaveTemperRevision { row, moved, old_areas });
+    if moved {
+        take_landing_rules(d, env, project, previous_home, pending.home, out);
+    }
+}
+
+fn take_landing_rules(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    project: u32,
+    previous_home: Repository,
+    home: Repository,
+    out: &mut Queue<Request>,
+) {
+    use crate::landing::project_file;
+    let rules = if let Some(revision) = d.home_landing_revision(project)
+        && let Some(bytes) = revision.landing_file()
+    {
+        let file = temper_protocol_temper_dir::read_landing_file(bytes).expect("the taken tree was judged");
+        Some(project_file::rules(project, file.rules))
+    } else {
+        None
+    };
+    if previous_home != home {
+        d.held_rules.file_projects.remove(&project);
+    }
+    d.keep_file_rules(env, project, rules, out);
+}
+
+fn log_warnings(repository: &crate::Repository, commit: &Commit, warnings: &[Fault], out: &mut Queue<Request>) {
+    let hex = crate::commit_text(commit);
+    let commit = hex.get(..12).expect("commit has twelve digits");
+    for warning in warnings {
+        let words = diagnostic_words(warning, b"");
+        let line = bytes::concat(&[&repository.owner, b"/", &repository.name, b" at ", commit, b": ", &words]);
+        out.push(Request::StartupWarning { line });
+    }
 }
 
 fn areas_moved(before: &crate::AreasInForce, after: &crate::AreasInForce) -> bool {
@@ -589,8 +659,10 @@ pub(crate) fn retire(d: &mut Domain, repository: Repository) {
 }
 
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
+    crate::landing::project_file::erase(d, project);
     d.temper_revisions.watches.remove(&project);
     d.temper_revisions.stamped.remove(&project);
+    d.temper_revisions.read_good.remove(&project);
     d.temper_revisions.retries.remove(&project);
     let mut reading = None;
     for (owner, pending) in &d.temper_revisions.reads {

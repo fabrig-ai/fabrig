@@ -56,7 +56,7 @@ fn runs_park_resume_and_move_at_any_step() -> Result<(), String> {
         parks::REMINDER,
         parks::MET_BY_ANSWER,
         parks::MET_BY_TASK_END,
-        parks::MET_BY_TIME,
+        parks::REFUSED_OUTSIDE_WORK,
         parks::DEAD_BY_QUESTION_END,
         parks::DEAD_BY_UNREADABLE_WATCH,
         parks::DEAD_BY_UNSUBSCRIBE,

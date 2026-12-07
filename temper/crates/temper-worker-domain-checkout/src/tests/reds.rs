@@ -46,6 +46,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Op::Create { .. }
             | Op::IsAncestor { .. }
             | Op::Message { .. }
+            | Op::CommitMessages { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
             | Op::Contents { .. }
@@ -90,7 +91,7 @@ fn an_ended_check_clears_an_inflight_write_before_the_delivery_can_start() {
     let hold = h.ready(1, one(b"reds"));
     let reds = Box::new([crate::git::Red { key: bytes(b"test a::t x"), head: Box::new(commit(1).raw()) }]);
     let Request::Io { op: Op::Reds { action: Reds::Write { .. }, .. }, .. } =
-        h.one(Event::Reds { hold, action: Reds::Write { reds } })
+        h.one(Event::Reds { hold, action: Reds::Write { reds, watch: Box::new([]) } })
     else {
         panic!("write")
     };
@@ -108,7 +109,10 @@ fn a_new_check_discards_old_pending_reds_and_finishes_its_clear_before_writing()
         panic!("clear")
     };
     for action in [
-        Reds::Write { reds: Box::new([crate::git::Red { key: bytes(b"old"), head: Box::new(commit(1).raw()) }]) },
+        Reds::Write {
+            reds: Box::new([crate::git::Red { key: bytes(b"old"), head: Box::new(commit(1).raw()) }]),
+            watch: Box::new([bytes(b"old watch")]),
+        },
         Reds::Clear,
     ] {
         assert!(h.step(Event::Reds { hold, action }).len() <= 1);
@@ -117,11 +121,15 @@ fn a_new_check_discards_old_pending_reds_and_finishes_its_clear_before_writing()
         hold,
         action: Reds::Write {
             reds: Box::new([crate::git::Red { key: bytes(b"new"), head: Box::new(commit(2).raw()) }]),
+            watch: Box::new([bytes(b"new watch")]),
         },
     });
     let Op::Reds { action: Reds::Clear, .. } = h.next(hold, Done::Succeeded) else { panic!("fresh clear") };
-    let Op::Reds { action: Reds::Write { reds }, .. } = h.next(hold, Done::Succeeded) else { panic!("new write") };
+    let Op::Reds { action: Reds::Write { reds, watch }, .. } = h.next(hold, Done::Succeeded) else {
+        panic!("new write")
+    };
     assert_eq!(reds[0].key.as_ref(), b"new");
+    assert_eq!(watch.as_ref(), [bytes(b"new watch")]);
     h.none(Event::Done { owner: hold, done: Done::Failed { fault: Fault::Broken } });
     let Request::Io { op: Op::Reds { action: Reds::Clear, .. }, .. } = h.one(Event::Reds { hold, action: Reds::Clear })
     else {
@@ -136,7 +144,7 @@ fn results_reads_report_each_repository_before_the_queued_delivery() {
     spec.repositories[1].push = Some(bytes(b"topic"));
     let hold = h.ready(1, spec);
     let Request::Io { op: Op::Reds { action: Reds::Write { .. }, .. }, .. } =
-        h.one(Event::Reds { hold, action: Reds::Write { reds: Box::new([]) } })
+        h.one(Event::Reds { hold, action: Reds::Write { reds: Box::new([]), watch: Box::new([]) } })
     else {
         panic!("write")
     };

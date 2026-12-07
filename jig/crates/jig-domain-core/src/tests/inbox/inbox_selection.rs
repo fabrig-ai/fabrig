@@ -975,6 +975,7 @@ fn stored_waiting_and_reply_entries_keep_separate_original_contexts_and_activity
     let (mut core, limits) = fixture();
     let mut owner = core.tasks.task(1).unwrap().clone();
     owner.inbox = Box::new([tasks::Word {
+        forced: false,
         number: u64::MAX,
         from: tasks::Party::Task(2),
         kind: tasks::MessageKind::Question,
@@ -1015,6 +1016,7 @@ fn stored_waiting_and_reply_entries_keep_separate_original_contexts_and_activity
     assert_eq!(needs.rows.len(), 1);
     assert_eq!(needs.inbox_selection.as_ref().unwrap().get(0).unwrap().goals.as_slice(), &[1, u64::MAX]);
     let word = tasks::Word {
+        forced: false,
         number: u64::MAX - 1,
         from: tasks::Party::Task(2),
         kind: tasks::MessageKind::Words,

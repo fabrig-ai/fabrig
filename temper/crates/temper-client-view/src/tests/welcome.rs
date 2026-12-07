@@ -658,6 +658,127 @@ fn an_empty_store_offers_both_cards() {
         d::Action::Pages(pages::Act::Go { address: Address::Welcome { step: Step::Forge { forge: None } } })
     );
 }
+const STARTING: &str = "Starting the playground…";
+
+fn assert_welcome_holds_while_starting(root: &d::Domain) {
+    let mut view = f::browser_page_view(root);
+    let tree = view.tree();
+    let setup_card = node(tree, Role::Region, "Set up temper");
+    let playground_card = node(tree, Role::Region, "Try the playground");
+    let setup = node(tree, Role::Link, "Set up temper");
+    let start = node(tree, Role::Button, STARTING);
+    for (id, card, flow, style, states) in [
+        (setup, setup_card, crate::look::FLOW_PRIMARY, crate::look::WELCOME_HELD, &[State::Disabled][..]),
+        (
+            start,
+            playground_card,
+            crate::look::FLOW_SECONDARY,
+            crate::look::WELCOME_STARTING,
+            &[State::Disabled, State::Busy][..],
+        ),
+    ] {
+        let control = tree.find(id).unwrap();
+        assert_eq!(control.states.as_slice(), states);
+        assert!(control.binding.is_none());
+        assert_eq!(forge::parent(tree, id), Some(card));
+        assert!(styled(tree, id, flow));
+        assert!(styled(tree, id, style));
+    }
+    for (role, words) in [
+        (Role::Heading { level: 2 }, "Set up temper"),
+        (Role::Heading { level: 2 }, "Try the playground"),
+        (Role::Paragraph, "About five minutes"),
+        (
+            Role::Paragraph,
+            "A scripted model and a forge, built in. A taste of how temper feels, with nothing to connect.",
+        ),
+        (Role::Paragraph, "Fully offline · Ready at once"),
+    ] {
+        node(tree, role, words);
+    }
+    assert!(
+        skein_lib::bytes::find(
+            &f::text(tree),
+            b"Your forge: a Forgejo temper runs for you, or GitHub. Your model: ChatGPT or Claude."
+        )
+        .is_some()
+    );
+    assert_eq!(crate::act(&mut view, setup, Act::Press), None);
+    assert_eq!(crate::act(&mut view, start, Act::Press), None);
+}
+
+#[test]
+fn welcome_holds_both_cards_through_the_start_and_its_reads() {
+    const NOT_LISTED: u32 = f::SECOND_PROJECT + 1;
+    for (state, project) in [(w::PlaygroundState::Starting, None), (w::PlaygroundState::Running, Some(NOT_LISTED))] {
+        let mut root = f::welcome_root(Step::Welcome, false);
+        let attempt = f::playground_start_attempt(&mut root);
+        assert_welcome_holds_while_starting(&root);
+        let read = f::playground_start_answer(&mut root, attempt, w::Outcome::Running).expect("fresh read");
+        assert_welcome_holds_while_starting(&root);
+        f::deliver_playground(&mut root, read, state, f::FORGE, project);
+        assert_welcome_holds_while_starting(&root);
+    }
+}
+
+#[test]
+fn each_failure_explains_why_on_the_welcome_card_with_try_again() {
+    for (why, expected) in [
+        (
+            w::StartFailure::Group(w::GroupFailed { why: b"fetch failed".as_slice().into() }),
+            "The playground did not start: its fakes did not start (fetch failed).",
+        ),
+        (w::StartFailure::Account, "The playground did not start: the scripted model's account was refused."),
+        (w::StartFailure::Adoption, "The playground did not start: acme/shop was not adopted."),
+        (w::StartFailure::NotConnected, "The playground did not start: Playground forge did not connect."),
+    ] {
+        let mut root = f::welcome_root(Step::Welcome, false);
+        let attempt = f::playground_start_attempt(&mut root);
+        let read = f::playground_start_answer(&mut root, attempt, w::Outcome::StartFailed(w::StartFailed { why }))
+            .expect("failure rereads the playground");
+        // With no playground read there is no sentence, and the original choice returns.
+        let first = f::browser_page_view(&root);
+        assert!(f::find(first.tree(), Role::Alert, expected.as_bytes()).is_none());
+        node(first.tree(), Role::Button, "Try the playground");
+        f::deliver_playground(&mut root, read, w::PlaygroundState::Starting, f::FORGE, None);
+        let mut view = f::browser_page_view(&root);
+        let tree = view.tree();
+        let card = node(tree, Role::Region, "Try the playground");
+        let after = node(tree, Role::Paragraph, "Fully offline · Ready at once");
+        let alert = node(tree, Role::Alert, expected);
+        let again = node(tree, Role::Button, "Try again");
+        assert_eq!(forge::parent(tree, alert), Some(card));
+        assert_eq!(forge::parent(tree, again), Some(card));
+        let position = |id| tree.nodes().iter().position(|node| node.id == id).unwrap();
+        assert!(position(after) < position(alert) && position(alert) < position(again));
+        let setup = node(tree, Role::Link, "Set up temper");
+        assert_eq!(crate::act(&mut view, again, Act::Press), Some(d::Action::Pages(pages::Act::RetryPlayground)));
+        assert_eq!(
+            crate::act(&mut view, setup, Act::Press),
+            Some(d::Action::Pages(pages::Act::Go { address: Address::Welcome { step: Step::Forge { forge: None } } }))
+        );
+        f::root_event(&mut root, d::Event::Act { action: d::Action::Pages(pages::Act::RetryPlayground) });
+        assert_welcome_holds_while_starting(&root);
+    }
+}
+
+#[test]
+fn a_full_group_failure_keeps_each_utf8_replacement_as_the_forge_failure_does() {
+    let mut root = f::welcome_root(Step::Welcome, false);
+    let attempt = f::playground_start_attempt(&mut root);
+    let why = w::StartFailure::Group(w::GroupFailed { why: Box::from([255_u8; 256]) });
+    let read = f::playground_start_answer(&mut root, attempt, w::Outcome::StartFailed(w::StartFailed { why }))
+        .expect("failure rereads the playground");
+    f::deliver_playground(&mut root, read, w::PlaygroundState::Starting, f::FORGE, None);
+    let domain = f::domain_limits();
+    let words = f::words();
+    let limits = crate::Limits::of(&domain, &words).unwrap();
+    let mut view = crate::View::new(&limits, &domain, words, f::FORGE);
+    crate::build(&mut view, &root, f::NOW, &mut skein_lib::Queue::with_capacity(limits.tree.patches));
+    let alert = view.tree().nodes().iter().find(|node| node.role == Role::Alert).unwrap();
+    assert_eq!(core::str::from_utf8(alert.name.as_deref().unwrap()).unwrap().matches('�').count(), 256);
+}
+
 #[test]
 fn the_welcome_tagline_and_lead_are_named_and_emphasize_what_and_how() {
     let view = f::page_view(&f::welcome_root(Step::Welcome, true));

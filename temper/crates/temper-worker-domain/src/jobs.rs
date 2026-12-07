@@ -1,11 +1,12 @@
 //! The job capability beside smith and the checkout: routing and translation
-//! and temper's own prepare, head and write jobs (temper/docs/design/domain/worker/jobs.md).
+//! and temper's own prepare, head, write and trial jobs (temper/docs/design/domain/worker/jobs.md).
 
 pub(crate) mod finish;
 mod head;
 pub(crate) mod output;
 mod pre_merge;
 mod prepare;
+pub mod trial;
 mod write;
 
 use alloc::boxed::Box;
@@ -25,6 +26,7 @@ pub(crate) struct Spec {
     result: Option<(Box<[u8]>, u8)>,
     ceiling: u32,
     finish: Option<finish::Finish>,
+    trial: Option<trial::Trial>,
     deadline: Duration,
     attempt_deadline: Time,
     pre_merge: Option<Box<[u8]>>,
@@ -105,6 +107,7 @@ pub(crate) fn assign(
         // The wire boundary also decodes the typed requests for finish and write.
         let why: &[u8] = match job.kind {
             tooling::FINISH_KIND => b"finish job spec",
+            tooling::TRIAL_KIND => b"trial job spec",
             tooling::WRITE_KIND | tooling::PUBLISH_WAYS_KIND => b"write request",
             JobKind(_) => b"job spec",
         };
@@ -131,6 +134,10 @@ pub(crate) fn assign(
         None
     };
     let ceiling = items.hook_timeout_max_seconds;
+    let trial = match trial::stage(&job, &mut spec, &items) {
+        Ok(trial) => trial,
+        Err(why) => return refuse(domain, run, attempt, why, env, out),
+    };
     if domain.job_specs.len() == domain.job_specs.capacity() || workspace::stage_job(domain, &mut job, items).is_none()
     {
         refused(domain, run, attempt, host::JobRefusal::Busy, out);
@@ -152,6 +159,7 @@ pub(crate) fn assign(
                 ceiling,
                 deadline: job.deadline,
                 finish,
+                trial,
                 pre_merge: None,
                 output: Box::new(output::Job::new(env.limits.tooling.output)),
                 value: Some(spec),
@@ -253,6 +261,9 @@ pub(crate) fn run(
         return start_refused(domain, env, owner, b"job workspace");
     };
     domain.jobs.insert(owner, workspace).expect("one job per hosted slot");
+    if kind == tooling::TRIAL_KIND {
+        return trial::run(domain, env, owner, workspace, out);
+    }
     if kind == tooling::FINISH_KIND {
         return finish::run(domain, env, owner, workspace, deadline, ceiling, out);
     }
@@ -492,7 +503,7 @@ pub(crate) fn deliver(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
     }
     let identity = workspace::job_run(domain, workspace);
     let title = domain.job_specs.get(&identity).expect("job metadata lives through delivery").title.clone();
-    workspace::write(domain, env, owner, workspace, Write::Push { title, body: Box::new([]), way: None });
+    workspace::write(domain, env, owner, workspace, Write::Job { title });
 }
 
 /// Close titles name the goal in the canonical request (temper/docs/design/protocol/tooling.md, 4.2).

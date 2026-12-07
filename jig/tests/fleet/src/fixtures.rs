@@ -210,6 +210,7 @@ pub fn message(number: u64) -> jig_domain_fleet::Message {
         number,
         from: Party::Task(5),
         kind: MessageKind::Words,
+        forced: false,
         words: Box::from(number.to_be_bytes()),
         at: skein_lib::Wall::EPOCH,
         hits: 1,

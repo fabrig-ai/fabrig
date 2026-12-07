@@ -128,7 +128,7 @@ fn steps(data: &Path) -> Vec<Step> {
     steps
 }
 
-// The seed has 25 pieces, four chats and the Triager, spread across
+// The seed has 25 pieces, three chats and the Triager, spread across
 // bounded ctl pages. Follow the cursors rather than assuming a first page.
 const MAX_TASK_PAGES: usize = 8;
 

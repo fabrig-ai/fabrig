@@ -176,7 +176,6 @@ fn each_family_needs_both_charter_and_authority() {
         (f.control.0, &[b"decided", b"amend", b"cancel", b"measure", b"release"]),
         (f.decide.0, &[b"decide", b"decide_escalation", b"withdraw"]),
         (f.propose.0, &[b"propose"]),
-        (f.subscribe.0, &[b"subscribe", b"unsubscribe", b"subscribe_forge"]),
         (f.effect.0, &[b"effect_forge"]),
         (f.note.0, &[b"note"]),
         (f.recall.0, &[b"recall"]),
@@ -276,8 +275,8 @@ fn stock_coder_and_goal_offers_follow_their_family_intersection() {
     }
     let goal = crate::calls::tools_for(
         Duration::from_secs(1),
-        tasks::Tools(1_023),
-        tasks::Tools(4_007),
+        tasks::Tools(991),
+        tasks::Tools(3_975),
         crate::calls::WorkTools::None,
         false,
     );
@@ -528,6 +527,7 @@ fn a_starting_run_hears_its_met_dependency_by_name() {
     // domain/tasks/messages.md, section 1), as a live run does.
     let mut assignment = assignment();
     assignment.messages = Box::new([tasks::Word {
+        forced: false,
         number: 2,
         from: tasks::Party::Task(2),
         kind: tasks::MessageKind::Met { dependency: 2, removed: false },
@@ -559,6 +559,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
     let mut assignment = assignment();
     assignment.messages = Box::new([
         tasks::Word {
+            forced: false,
             number: 4,
             from: tasks::Party::Task(2),
             kind: tasks::MessageKind::Question,
@@ -570,6 +571,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             passed: None,
         },
         tasks::Word {
+            forced: false,
             number: 9,
             from: tasks::Party::Person(1),
             kind: tasks::MessageKind::Answer { question: 4 },
@@ -651,7 +653,6 @@ fn message_defer_decodes_each_condition() {
     for (input, until) in [
         (r#"{"answer":31}"#, tasks::DeferUntil::Answer { question: 31 }),
         (r#"{"task":42}"#, tasks::DeferUntil::Task { task: 42 }),
-        (r#"{"at":0}"#, tasks::DeferUntil::At { at: skein_lib::Wall::from_nanos(0) }),
     ] {
         let body = defer_body(input, "waiting");
         assert_eq!(
@@ -677,7 +678,7 @@ fn message_defer_rejects_malformed_conditions_and_unfit_words() {
         (r#"{"other":1}"#, Problem::Malformed),
         (r#"{"answer":0}"#, Problem::Range(b"answer")),
         (r#"{"task":0}"#, Problem::Range(b"task")),
-        (r#"{"at":-1}"#, Problem::Range(b"at")),
+        (r#"{"at":1}"#, Problem::Malformed),
     ] {
         assert_eq!(decided(b"message", &defer_body(until, "waiting")), Err(problem), "until {until}");
     }
@@ -685,7 +686,7 @@ fn message_defer_rejects_malformed_conditions_and_unfit_words() {
         let body = format!(r#"{{"target":23,"form":"{form}","question":17,"words":"x","until":{{"at":1}}}}"#);
         assert_eq!(decided(b"message", body.as_bytes()), Err(Problem::Malformed), "{form} with until");
     }
-    let until = r#"{"at":1}"#;
+    let until = r#"{"task":42}"#;
     let at_bound = "é".repeat(100);
     let over_bound = format!("{at_bound}x");
     for (words, fits) in [("x", true), (&at_bound, true), ("", false), (&over_bound, false), (r"two\nlines", false)] {
@@ -696,6 +697,45 @@ fn message_defer_rejects_malformed_conditions_and_unfit_words() {
             assert_eq!(decoded, Err(Problem::Range(b"words")), "{words:?}");
         }
     }
+}
+
+const FIRST_CONTRACT_WITHOUT_AT: u16 = 29;
+
+#[test]
+fn message_at_reaches_admission_only_from_kept_deferral_contracts() {
+    let input = defer_body(r#"{"at":42}"#, "waiting");
+    for version in 16..FIRST_CONTRACT_WITHOUT_AT {
+        let crate::Decoded::Call(call) = decoded_for_contract(version, b"message", &input).unwrap() else {
+            panic!("a kept defer reaches admission")
+        };
+        assert_eq!(
+            call.tool,
+            engine::Tool::Message {
+                target: 23,
+                form: engine::MessageForm::Defer {
+                    question: 17,
+                    until: tasks::DeferUntil::At { at: skein_lib::Wall::from_nanos(42) },
+                },
+                words: b"waiting".as_slice().into(),
+            }
+        );
+    }
+    for version in FIRST_CONTRACT_WITHOUT_AT..=crate::wire::VERSION {
+        assert_eq!(decoded_for_contract(version, b"message", &input).unwrap_err(), Problem::Malformed, "v{version}");
+    }
+}
+
+fn decoded_for_contract(version: u16, tool: &[u8], json: &[u8]) -> Result<crate::Decoded, Problem> {
+    let input = run::HostInput::attested(json.into()).expect("bounded object exterior");
+    crate::call_for_contract(
+        version,
+        run::CallName { activation: 7, completion: 2, position: 1 },
+        tool,
+        &input,
+        &[],
+        &[],
+        &[],
+    )
 }
 
 fn defer_body(until: &str, words: &str) -> Box<[u8]> {
@@ -751,6 +791,19 @@ fn tool_cases() -> &'static [(&'static [u8], &'static [u8], &'static [u8])] {
         (b"read_docs", br#"{"topic":"box"}"#, br#"{"topic":3}"#),
         (b"recall", br#"{"kind":"name","name":1}"#, br#"{"kind":"name","name":0}"#),
     ]
+}
+
+#[test]
+fn kept_subscriptions_still_decode() {
+    for &(tool, valid, invalid) in tool_cases() {
+        if [b"subscribe".as_slice(), b"unsubscribe", b"subscribe_forge"].contains(&tool) {
+            let crate::Decoded::Call(call) = decoded_for_contract(26, tool, valid).unwrap() else {
+                panic!("kept call reaches admission")
+            };
+            assert_eq!(call, decided(tool, valid).unwrap());
+            assert_eq!(decoded_for_contract(26, tool, invalid).unwrap_err(), decoded(tool, invalid).unwrap_err());
+        }
+    }
 }
 
 fn note_input(members: &str) -> Box<[u8]> {
@@ -1661,6 +1714,7 @@ fn amend_and_release_calls_name_their_revision() {
                 target: CALL_TASK,
                 revision: 0,
                 amendment: tasks::Amendment {
+                    wake_mark: None,
                     cadence: None,
                     name: None,
                     tracked: None,
@@ -1907,6 +1961,46 @@ fn a_delegate_keeps_its_llm_preference() {
             subagents: Box::new([tasks::ModelEffort { model: 3, effort: None, speed: None }]),
         })
     );
+}
+
+#[test]
+fn delegate_wake_marks_every_member_without_changing_its_policy() {
+    const DELEGATE: &str = r#""executor":{"kind":"agent","charter":1},"spec":{"words":"work"},
+        "contract":{"kind":"report","words":32},
+        "authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":0},"notes":0}"#;
+    for (wake, marked) in [("", false), (r#""wake":true,"#, true)] {
+        let input = format!(
+            r#"{{{wake}"batch":[
+            {{{DELEGATE},"wake":{{"words":{{"kind":"never"}},"notices":{{"kind":"never"}},"news":{{"kind":"never"}},
+                "results":"each","questions":false,"answers":false,"timers":false}}}},
+            {{{DELEGATE}}}
+        ]}}"#
+        );
+        let engine::Tool::Delegate { batch } = decided(b"delegate", input.as_bytes()).unwrap().tool else {
+            panic!("delegate")
+        };
+        let [first, second] = batch.as_ref() else { panic!("two delegates") };
+        assert_eq!((first.wake_mark, second.wake_mark), (marked, marked));
+        assert_eq!(first.wake.unwrap().results, tasks::ResultsWake::Each);
+        assert_eq!(second.wake, None);
+    }
+}
+
+#[test]
+fn amend_wake_mark_alone_needs_no_amendment_or_revision() {
+    for (input, mark) in [
+        (br#"{"target":23,"wake":true}"#.as_slice(), true),
+        (br#"{"target":23,"wake":false,"amendment":{"reason":"No longer needed."}}"#, false),
+    ] {
+        let engine::Tool::Amend { amendment, target, revision, .. } = decided(b"amend", input).unwrap().tool else {
+            panic!("amendment")
+        };
+        assert_eq!((target, revision, amendment.wake_mark, amendment.wake), (23, 0, Some(mark), None));
+        assert!(amendment.wake_mark_only());
+    }
+    assert_eq!(decided(b"amend", br#"{"target":23}"#), Err(Problem::Missing(b"amendment")));
+    let input = br#"{"target":23,"wake":true,"amendment":{"instructions":"Do this.","reason":"Changed."}}"#;
+    assert_eq!(decided(b"amend", input), Err(Problem::Missing(b"revision")));
 }
 
 #[test]
@@ -2217,7 +2311,7 @@ fn change_decodes_a_plan_member_each() {
                 producer: None,
                 llm: engine::ChangeLlm::default(),
                 llm_present: false,
-                questions: None,
+                questions_ignored: false,
                 repairs: None,
             }]
         );
@@ -2237,14 +2331,11 @@ fn change_decodes_repairs_alone_and_in_changes_at_each_commit_width() {
         let text = "ab".repeat(digits / 2);
         let mut commit = [0_u8; 32];
         commit[..digits / 2].fill(0xab);
-        for (input, questions) in [
-            (format!(r#"{{"words":"a","repairs":"{text}"}}"#), None),
-            (format!(r#"{{"changes":[{{"words":"a","repairs":"{text}"}}]}}"#), None),
-            (format!(r#"{{"words":"a","repairs":"{text}","questions":"up"}}"#), Some(engine::ChangeQuestions::Up)),
-            (
-                format!(r#"{{"changes":[{{"words":"a","repairs":"{text}","questions":"up"}}]}}"#),
-                Some(engine::ChangeQuestions::Up),
-            ),
+        for (input, questions_ignored) in [
+            (format!(r#"{{"words":"a","repairs":"{text}"}}"#), false),
+            (format!(r#"{{"changes":[{{"words":"a","repairs":"{text}"}}]}}"#), false),
+            (format!(r#"{{"words":"a","repairs":"{text}","questions":"up"}}"#), true),
+            (format!(r#"{{"changes":[{{"words":"a","repairs":"{text}","questions":"up"}}]}}"#), true),
         ] {
             let engine::Tool::Change { changes } = decided(b"change", input.as_bytes()).expect("repair change").tool
             else {
@@ -2254,7 +2345,7 @@ fn change_decodes_repairs_alone_and_in_changes_at_each_commit_width() {
                 changes.as_ref(),
                 &[engine::ChangeCall {
                     repairs: Some(commit),
-                    questions,
+                    questions_ignored,
                     ..engine::ChangeCall::words(b"a".as_slice().into(), None)
                 }]
             );
@@ -2344,32 +2435,44 @@ fn change_refuses_a_branch_other_than_mine() {
 }
 
 #[test]
-fn change_decodes_its_questions() {
-    for (questions, expected) in [("up", engine::ChangeQuestions::Up), ("none", engine::ChangeQuestions::None)] {
-        let member = format!(r#"{{"words":"a","questions":"{questions}"}}"#);
-        for input in [member.clone(), format!(r#"{{"changes":[{{"words":"first"}},{member}]}}"#)] {
-            let engine::Tool::Change { changes } = decided(b"change", input.as_bytes()).expect("questions").tool else {
-                panic!("change")
-            };
-            assert_eq!(
-                changes.last().expect("change member"),
-                &engine::ChangeCall {
-                    questions: Some(expected.clone()),
-                    ..engine::ChangeCall::words(b"a".as_slice().into(), None)
-                }
-            );
-            if changes.len() == 2 {
-                assert_eq!(changes[0].questions, None);
-            }
+fn change_marks_obsolete_up_for_a_notice() {
+    for (input, expected) in [
+        (br#"{"words":"a","questions":"up"}"#.as_slice(), &[true][..]),
+        (br#"{"changes":[{"words":"a"},{"words":"b","questions":"up"}]}"#, &[false, true]),
+    ] {
+        let engine::Tool::Change { changes } = decided(b"change", input).expect("obsolete up still decodes").tool
+        else {
+            panic!("change")
+        };
+        assert_eq!(changes.len(), expected.len());
+        for (change, expected) in changes.iter().zip(expected) {
+            assert_eq!(change.questions_ignored, *expected);
         }
     }
 }
 
 #[test]
-fn change_refuses_unknown_questions() {
+fn start_marks_obsolete_up_for_a_notice() {
+    for (input, expected) in [
+        (br#"{"words":"a","questions":"up"}"#.as_slice(), &[true][..]),
+        (br#"{"batch":[{"words":"a"},{"words":"b","questions":"up"}]}"#, &[false, true]),
+    ] {
+        let engine::Tool::Start { batch } = decided(b"start", input).expect("obsolete up still decodes").tool else {
+            panic!("start")
+        };
+        assert_eq!(batch.len(), expected.len());
+        for (start, expected) in batch.iter().zip(expected) {
+            assert_eq!(start.call.questions_ignored, *expected);
+        }
+    }
+}
+
+#[test]
+fn change_and_start_refuse_every_other_question_route() {
     for (questions, expected) in [
-        (r#""foreman""#, Problem::Range(b"questions")),
-        (r#""ask""#, Problem::Range(b"questions")),
+        (r#""none""#, Problem::QuestionRoute),
+        (r#""foreman""#, Problem::QuestionRoute),
+        (r#""ask""#, Problem::QuestionRoute),
         ("true", Problem::Type(b"questions")),
         ("0", Problem::Type(b"questions")),
         ("null", Problem::Type(b"questions")),
@@ -2377,8 +2480,10 @@ fn change_refuses_unknown_questions() {
         ("{}", Problem::Type(b"questions")),
     ] {
         let member = format!(r#"{{"words":"a","questions":{questions}}}"#);
-        for input in [member.clone(), format!(r#"{{"changes":[{member}]}}"#)] {
-            assert_eq!(decided(b"change", input.as_bytes()), Err(expected.clone()), "{input}");
+        for (tool, batch) in [(b"change".as_slice(), "changes"), (b"start", "batch")] {
+            for input in [member.clone(), format!(r#"{{"{batch}":[{member}]}}"#)] {
+                assert_eq!(decided(tool, input.as_bytes()), Err(expected.clone()), "{tool:?}: {input}");
+            }
         }
     }
 }
@@ -2429,7 +2534,7 @@ fn change_decodes_several_changes_in_order() {
             producer: None,
             llm: engine::ChangeLlm::default(),
             llm_present: false,
-            questions: None,
+            questions_ignored: false,
             repairs: None,
         }]
     );
@@ -2627,7 +2732,7 @@ fn change_batch_keeps_member_options(options: &str) {
         assert_eq!(change.words.as_ref(), words.as_bytes());
         assert_eq!(change.landing, Some(engine::ChangeLanding::Goal));
         assert_eq!(change.producer, Some(2));
-        assert_eq!(change.questions, Some(engine::ChangeQuestions::Up));
+        assert!(change.questions_ignored);
         assert_eq!(
             change.llm.producer.as_ref().expect("producer choice").main,
             tasks::ModelEffort { model: 0, effort: Some(1), speed: None }
@@ -4064,8 +4169,8 @@ fn pull_inventory_limits() {
 #[test]
 fn change_decodes_branch_mine_with_questions() {
     for input in [
-        br#"{"words":"a","branch":"mine","questions":"none"}"#.as_slice(),
-        br#"{"changes":[{"words":"a","branch":"mine","questions":"none"}]}"#,
+        br#"{"words":"a","branch":"mine","questions":"up"}"#.as_slice(),
+        br#"{"changes":[{"words":"a","branch":"mine","questions":"up"}]}"#,
     ] {
         let engine::Tool::Change { changes } = decided(b"change", input).expect("branch and questions").tool else {
             panic!("change")
@@ -4074,7 +4179,7 @@ fn change_decodes_branch_mine_with_questions() {
             changes.as_ref(),
             &[engine::ChangeCall {
                 branch: Some(engine::ChangeBranch::Mine),
-                questions: Some(engine::ChangeQuestions::None),
+                questions_ignored: true,
                 ..engine::ChangeCall::words(b"a".as_slice().into(), None)
             }]
         );
@@ -4290,6 +4395,7 @@ fn escalations_name_the_subject_revision_and_task_read_recovery() {
     const WHY: &[u8] =
         b"Its deadline 2026-11-24T06:00Z passed. Held since 2026-11-24T06:07Z. Move its deadline, then release it.";
     let word = tasks::Word {
+        forced: false,
         number: 1,
         from: tasks::Party::Task(23),
         at: skein_lib::Wall::EPOCH,
@@ -4585,7 +4691,7 @@ fn task_reads_name_the_wait_hold_with_its_words() {
 
 #[test]
 fn start_decodes_one_batch_and_checks_its_boundaries() {
-    let body = decided(b"start", br#"{"batch":[{"words":"Fix","way":"change","priority":0,"deadline":60,"ci":false},{"words":"Read","recipe":"survey","agree":true}]}"#).unwrap();
+    let body = decided(b"start", br#"{"batch":[{"words":"Fix","way":"change","priority":0,"deadline":60,"ci":false,"wake":true},{"words":"Read","recipe":"survey","agree":true}]}"#).unwrap();
     let engine::Tool::Start { batch } = body.tool else { panic!("start") };
     let [first, second] = batch.as_ref() else { panic!("two starts") };
     assert_eq!(first.call.words.as_ref(), b"Fix");
@@ -4596,10 +4702,16 @@ fn start_decodes_one_batch_and_checks_its_boundaries() {
     assert_eq!(second.call.words.as_ref(), b"Read");
     assert_eq!(second.call.recipe.as_deref(), Some(b"survey".as_slice()));
     assert_eq!(second.agree, Some(true));
+    assert_eq!((first.wake_mark, second.wake_mark), (true, false));
+    let one = decided(b"start", br#"{"words":"Fix","wake":true}"#).unwrap();
+    let engine::Tool::Start { batch } = one.tool else { panic!("one start") };
+    assert!(batch[0].wake_mark);
     for (input, problem) in [
         (br#"{"batch":[{"words":"Fix"}],"ci":true,"way":"change"}"#.as_slice(), Problem::BesideStart(b"way")),
         (br#"{"batch":[{"words":"Fix"}],"words":"Fix"}"#, Problem::Range(b"batch")),
         (br#"{"batch":[]}"#, Problem::Range(b"batch")),
+        (br#"{"batch":[{"words":"Fix"}],"wake":true}"#, Problem::BesideStart(b"wake")),
+        (br#"{"words":"Fix","wake":1}"#, Problem::Type(b"wake")),
         (
             br#"{"batch":[{"words":"Fix","branch":"mine"}]}"#,
             Problem::ActMember { tool: b"start", member: b"branch".as_slice().into() },

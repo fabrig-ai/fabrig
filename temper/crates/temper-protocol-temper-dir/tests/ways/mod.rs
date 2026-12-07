@@ -1,12 +1,13 @@
 use super::*;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_temper_dir::{
-    AgentCharter, Approval, Executor, Freshness, Landing, Questions, Take, read_way, read_ways_toml, stock_ways,
+    AgentCharter, Approval, Executor, Freshness, Landing, Take, read_way, read_ways_toml, stock_ways,
 };
 
 mod faults;
 mod gallery;
 mod models;
+mod warnings;
 
 const WAY: &str = ".temper/ways/fast.toml";
 pub(super) const BASE: &str =
@@ -34,7 +35,8 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     let mut tree = Tree::default();
     load_fixture(&mut tree, ROOT, &root);
     let (reading, _) = tree.read(FILE_BYTES);
-    judge_ways(&reading);
+    let warnings = [warnings::retired(OFFERS, 10)]; // The frozen ways.toml names questions on line 10.
+    judge_ways_with_warnings(&reading, warnings.as_slice());
     let fixture = std::fs::read(root.join("ways.toml")).unwrap();
     let ways = read_ways_toml(&fixture).expect("the fixture reads standalone too");
     let names = [Box::from(b"hand-it-over".as_slice()), Box::from(b"milestone".as_slice())];
@@ -52,7 +54,6 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     assert_eq!(ways.defaults.landing_held, Landing { ci: Some(false), up_to_date: None, approvals: None });
     assert_eq!(ways.defaults.gates_held.as_deref(), Some([].as_slice()));
     assert_eq!(ways.defaults.gates_base.unwrap().as_ref(), [Box::from(b"review".as_slice())]);
-    assert_eq!(ways.defaults.questions, Some(Questions::Up));
     assert_eq!(ways.defaults.reaches.unwrap().class_of(Subject::Kind(Kind::Tests)), Class::MustAsk);
     let set = &ways.defaults.sets[0];
     assert_eq!(set.name.as_ref(), b"public");
@@ -87,7 +88,7 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
         tree.replace_file(&format!("{ROOT}/{path}"), stock.text);
     }
     let (built, _) = tree.read(FILE_BYTES);
-    judge_ways(&built);
+    judge_ways_with_warnings(&built, warnings.as_slice());
 }
 
 #[test]
@@ -161,8 +162,8 @@ class = "ask-away"
     tree.file(OFFERS, offers);
     let (reading, _) = tree.read(FILE_BYTES);
     assert_eq!(
-        reading.judge(Home::Here, &stock_deployment(), None),
-        Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
+        reading.judge(Home::Here, &stock_deployment(), &LANDING_BOUNDS, None),
+        Verdict { method: true, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) }
     );
     let ways = read_ways_toml(offers).expect("the former word reads on a path set");
     assert_eq!(ways.defaults.sets[0].reaches, Some(Class::MustAsk));
@@ -253,10 +254,13 @@ fn stock_deployment() -> DeploymentCharters {
 }
 
 fn judge_ways(reading: &Reading) {
-    assert_eq!(
-        reading.judge(Home::Here, &stock_deployment(), Some(reading)),
-        Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
-    );
+    judge_ways_with_warnings(reading, &[]);
+}
+
+fn judge_ways_with_warnings(reading: &Reading, warnings: &[Fault]) {
+    let verdict = reading.judge(Home::Here, &stock_deployment(), &LANDING_BOUNDS, Some(reading));
+    assert_eq!((verdict.method, verdict.ci, verdict.faults.as_ref(), verdict.more), (true, false, [].as_slice(), 0));
+    assert_eq!(verdict.warnings.as_ref(), warnings);
 }
 
 fn check_stock(root: &Path, name: &[u8]) {

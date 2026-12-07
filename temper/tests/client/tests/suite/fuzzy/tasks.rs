@@ -284,6 +284,85 @@ fn summary(queued: u32) -> c::Delivery {
     })
 }
 
+const PERSON: u64 = 19;
+const PERSON_WORDS: &[u8] = b"Is this release ready?";
+const PERSON_FIELD: c::TaskTextField = c::TaskTextField::Specification;
+
+fn open_person(w: &mut World, watches: Watches, project: u32, view: TasksView) -> Token {
+    let out = w.go(&Address::Tasks { project, task: Some(PERSON), view, raw: false });
+    w.same_census(&out, watches);
+    let watch = out
+        .iter()
+        .find_map(|request| {
+            if let Some(Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: PERSON }), .. }) =
+                down(request)
+            {
+                Some(*watch)
+            } else {
+                None
+            }
+        })
+        .expect("person task document watch");
+    let mut task = fixture::task::document();
+    task.project = project;
+    task.chip.task = PERSON;
+    task.chip.details.details.project = project;
+    task.chip.executor = c::ChipExecutor::Party { party: PERSON };
+    task.chip.details.details.executor = c::Executor::Person(c::PersonAddress::Party(PERSON));
+    task.requester = c::Requester::Person(PERSON);
+    task.result = None;
+    task.chip.details.details.ending = None;
+    task.spec.specification.words.cut = true;
+    let out = w.deliver(watch, c::Delivery::Task(Box::new(task)));
+    w.same_census(&out, watches);
+    let detail = w.root.pages().task_detail().expect("selected person task");
+    assert_eq!(detail.state(), d::pages::task_detail::State::Live);
+    assert!(detail.person_words().is_none());
+    assert!(detail.thread().is_none() && detail.output().is_none());
+    out.iter()
+        .find_map(|request| {
+            if let Some(Down::Read {
+                read,
+                what: Readable::Jig(c::Read::TaskText { task: PERSON, field: PERSON_FIELD, from: 0 }),
+            }) = down(request)
+            {
+                Some(*read)
+            } else {
+                None
+            }
+        })
+        .expect("person task reads its cut words whole")
+}
+
+fn person_reply(w: &mut World, read: Token, words: &[u8]) -> Queue<Request> {
+    let bound = u32::try_from(words.len()).expect("fixture bound");
+    w.event(Event::Client {
+        event: jig_client::Event::Up {
+            up: Up::ReadDone {
+                read,
+                result: Readout::Jig(c::ReadResult::Value(c::ReadValue::TaskText(Box::new(c::TaskText {
+                    task: PERSON,
+                    field: PERSON_FIELD,
+                    from: 0,
+                    total: u64::from(bound),
+                    next: None,
+                    text: c::Text::new(words.into(), bound).expect("fixture words"),
+                })))),
+            },
+        },
+    })
+}
+
+fn settle_person(w: &mut World, watches: Watches, retired: Token, current: Token) {
+    assert_ne!(retired, current, "a new selection does not use a retired exchange");
+    let out = person_reply(w, retired, b"Words from the retired selection");
+    w.same_census(&out, watches);
+    assert_eq!(w.root.pages().task_detail().expect("selected person task").person_words(), None);
+    let out = person_reply(w, current, PERSON_WORDS);
+    w.same_census(&out, watches);
+    assert_eq!(w.root.pages().task_detail().expect("selected person task").person_words(), Some(PERSON_WORDS));
+}
+
 fn sweep(seed: u64) {
     let mut cuts = Rng::new(seed ^ 0xc07);
     let mut delivery = Rng::new(seed ^ 0xd311);
@@ -309,19 +388,25 @@ fn sweep(seed: u64) {
     w.same_census(&out, watches);
     match move_kind {
         0 => {
-            let out = w.go(&Address::Tasks { project, task: Some(19), view: picked, raw: false });
-            w.same_census(&out, watches);
+            let retired = open_person(&mut w, watches, project, picked.clone());
             let out = w.event(Event::Returned { place: Place::Address(picked_list.clone()) });
             assert_eq!(w.root.pages().address(), &picked_list);
+            w.same_census(&out, watches);
+            let current = open_person(&mut w, watches, project, picked);
+            settle_person(&mut w, watches, retired, current);
+            let out = w.go(&picked_list);
             w.same_census(&out, watches);
         }
         1 => {
             let old = read;
+            let retired = open_person(&mut w, watches, project, picked);
             let old_watch = watches;
             project = SECOND;
             base = 31;
             watches = w.open(project, Some(old_watch));
             read = w.first_cut(watches, project, base..base + cut, count, delivery.chance(500));
+            let current = open_person(&mut w, watches, project, TasksView::all());
+            settle_person(&mut w, watches, retired, current);
             assert_ne!(read, old, "seed {seed}: a new project does not reuse an old exchange");
             let out = w.answer(
                 old,

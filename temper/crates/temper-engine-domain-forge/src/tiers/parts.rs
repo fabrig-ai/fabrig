@@ -72,11 +72,16 @@ pub(crate) fn artifact_read(run: u64, name: Box<[u8]>, format: p::Format, env: &
             .checked_mul(u64::from(limits.failing_tests))?
             .checked_add(128)?,
     };
-    Some(api::Read::Artifact {
-        run,
-        name,
-        max_bytes: u32::try_from(bytes.min(u64::from(env.limits.client.answer_bytes))).ok()?.max(1),
-    })
+    Some(artifact(run, name, u32::try_from(bytes.min(u64::from(env.limits.client.answer_bytes))).ok()?))
+}
+
+/// The failure bound does not bound how many passing cases a report may list.
+pub(crate) fn enumeration_read(run: u64, name: Box<[u8]>, env: &Env<Limits>) -> api::Read {
+    artifact(run, name, env.limits.client.answer_bytes)
+}
+
+fn artifact(run: u64, name: Box<[u8]>, bound: u32) -> api::Read {
+    api::Read::Artifact { run, name, max_bytes: bound.max(1) }
 }
 pub(super) fn reported(
     d: &Domain,

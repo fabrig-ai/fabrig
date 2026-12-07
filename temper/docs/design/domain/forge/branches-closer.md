@@ -137,8 +137,8 @@ comes and lands its branch, and the report carries what the run said
   branch kept. A question any of its open steps' changes passes up
   reaches the goal through the closer (below).
 - **Its changes' questions go up to the goal.** The closer makes each
-  step's change with questions `up` (`change/questions.md`, 1; `"questions":
-  "up"` in the change it makes, whatever the project's questions), so that
+  step's change with questions `up`, as every change a task makes
+  (`change/questions.md`, 1), so that
   the change's agents, the land step's CI repair and conflict resolution
   and either step's repair, are delegated with the Message family and
   may ask; their change passes each question up to its requester, the

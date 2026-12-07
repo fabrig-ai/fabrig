@@ -167,7 +167,7 @@ fn a_stock_triager_starts_its_granted_ways_and_its_first_as_default() {
         let answer = world.scripted_call(
             &role,
             number,
-            Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+            Tool::Start { batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]) },
         );
         let engine::CallAnswer::Delegated(made) = answer else { panic!("start: {answer:?}") };
         let [member] = made.as_ref() else { panic!("one start: {made:?}") };

@@ -1,6 +1,6 @@
 //! Temper's pages and forge share one durable jig client.
 use crate::{Event, Limits, Request, forge, route};
-use skein_lib::{Env, Queue, Rng, Time};
+use skein_lib::{Env, Map, Queue, Rng, Time};
 #[derive(Debug)]
 pub struct Domain {
     zone_minutes: i32,
@@ -9,6 +9,7 @@ pub struct Domain {
     pub(crate) forge: forge::Side,
     pub(crate) playground: crate::playground::State,
     pub(crate) client: jig_client::Client,
+    pub(crate) home_watches: Map<jig_client::Handle, jig_client::Watchable>,
     pub(crate) unlinked: bool,
     pub(crate) tab: Option<jig_client::Key>,
     pub(crate) tab_revision: u64,
@@ -48,6 +49,7 @@ fn build(limits: &Limits, seed: u64, unlinked: bool) -> Domain {
         forge: forge::Side::new(&limits.forge, rng.next_u64()),
         playground: crate::playground::State::new(),
         client,
+        home_watches: Map::with_capacity(limits.client.domain.handles),
         unlinked,
         tab: None,
         tab_revision: 0,
@@ -195,6 +197,7 @@ pub fn settle(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 }
 
 fn finish_routing(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>, before: u64) {
+    route::admit_home_watches(root, env, out);
     let mut routed = route::Routed { root, out };
     if shown(routed.root) != before {
         crate::pages::home::dashboard::refresh(&mut routed, env.now);

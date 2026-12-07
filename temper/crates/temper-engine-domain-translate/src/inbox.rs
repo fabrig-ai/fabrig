@@ -299,6 +299,7 @@ mod tests {
     use super::*;
     fn rendered_line(from: tasks::Party, kind: tasks::MessageKind) -> Box<[u8]> {
         let word = tasks::Word {
+            forced: false,
             number: 4,
             from,
             kind,
@@ -382,6 +383,7 @@ mod tests {
         ];
         for (task, kind, words, expected) in cases {
             let word = tasks::Word {
+                forced: false,
                 number: 7,
                 from: tasks::Party::Task(2),
                 kind: kind.clone(),
@@ -407,6 +409,7 @@ mod tests {
         // Both envelope rows measured 3.8 ms CPU together.
         for (source, bytes) in [(1, 10_622), (u64::MAX, RESULT_BYTES)] {
             let word = tasks::Word {
+                forced: false,
                 number: 7,
                 from: tasks::Party::Task(source),
                 kind: tasks::MessageKind::Result(tasks::ResultKind::Change { connector: 0, kind: 1, resource: 1 }),
@@ -440,6 +443,7 @@ mod tests {
         ];
         for &(removed, words, expected) in cases {
             let word = tasks::Word {
+                forced: false,
                 number: 2,
                 from: tasks::Party::Task(7),
                 kind: tasks::MessageKind::Met { dependency: 42, removed },

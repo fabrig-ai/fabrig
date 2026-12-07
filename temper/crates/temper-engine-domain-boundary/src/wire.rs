@@ -2,6 +2,7 @@
 //! temper/docs/design/domain/worker/checkouts.md, A landed dependency's catch-up).
 use alloc::boxed::Box;
 use skein_lib::Token;
+pub use temper_engine_domain_forge::change_claims::{AdmitClaims, ClaimLine};
 pub use temper_protocol_ways::goals;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -60,6 +61,7 @@ pub enum Ask {
         goals: goals::Delivery,
         documents: Option<crate::DocumentsChange>,
         documents_parent: Option<[u8; 32]>,
+        claims: Option<Box<AdmitClaims>>,
     },
     Landed {
         head: [u8; 32],
@@ -101,8 +103,35 @@ pub enum Answer {
     Unlanded,
     Unadmitted { words: Box<[u8]> },
     Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
-    Reds { reds: Box<[RunRed]> },
+    Reds { reds: Box<[RunRed]>, watch: Box<[Box<[u8]>]> },
     Piece { bytes: Box<[u8]> },
     Handed { number: u64 },
     NotWaiting,
+}
+
+/// The trial job's finding and claim, exact hook arguments, and remaining count.
+#[derive(PartialEq, Eq, Debug)]
+pub struct TrialRequest {
+    pub project: u32,
+    pub number: u32,
+    pub claim: u32,
+    pub source: Box<[u8]>,
+    pub ids: Box<[Box<[u8]>]>,
+    pub trials: u32,
+}
+
+/// The trials completed in this assignment, including CPU spent on the last trial.
+#[derive(PartialEq, Eq, Debug)]
+pub struct TrialResult {
+    pub passed: u32,
+    pub cpu_ms: u64,
+    pub end: TrialEnd,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum TrialEnd {
+    Done,
+    Failed { trial: u32, log: Box<[u8]> },
+    Unrun { words: Box<[u8]> },
+    Time,
 }

@@ -111,6 +111,7 @@ fn make_delegate(world: &mut World, procedure: u64) -> u64 {
         world,
         procedure,
         core::ProcedureStep {
+            card: None,
             ops: Box::new([ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) }]),
             ..core::ProcedureStep::new(core::StepEnd::Wait)
         },
@@ -140,6 +141,7 @@ fn a_step_naming_a_moved_revision_is_refused_and_told_what_it_is_now() {
     let child = make_delegate(&mut world, procedure);
     let run = world.assignments[0];
     let amendment = tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,
@@ -180,13 +182,17 @@ fn a_step_naming_a_moved_revision_is_refused_and_told_what_it_is_now() {
         &mut world,
         procedure,
         0,
-        core::ProcedureStep { ops: Box::new([op.clone()]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+        core::ProcedureStep {
+            card: None,
+            ops: Box::new([op.clone()]),
+            ..core::ProcedureStep::new(core::StepEnd::Wait)
+        },
         ops::Why::Moved { task: child, now: ops::party::Moved::Spec { revision: before.revisions.spec } },
     );
     decide(
         &mut world,
         procedure,
-        core::ProcedureStep { ops: Box::new([op]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+        core::ProcedureStep { card: None, ops: Box::new([op]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
     );
     assert_eq!(live_row(&world, child), &before);
     let record = connector::Record::ProcedureDelegateOutcome {
@@ -253,6 +259,7 @@ fn a_procedure_steps_again_after_its_amendment_is_refused_as_moved() {
     let child = live_row(&world, procedure).delegates[0];
     let run = world.assignments[0];
     let amendment = tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         spec: Some(tasks::Spec {
@@ -332,6 +339,7 @@ fn a_procedure_proposes_a_widening_while_its_message_commits() {
         &mut world,
         procedure,
         core::ProcedureStep {
+            card: None,
             ops: Box::new([
                 ops::Op::Message { task: child, kind: tasks::MessageKind::Words, words: b"hello".as_slice().into() },
                 ops::Op::Propose {
@@ -487,7 +495,11 @@ fn assert_cancel_refused(world: &mut World, procedure: u64, child: u64, cancels:
     decide(
         world,
         procedure,
-        core::ProcedureStep { ops: ops.into_boxed_slice(), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+        core::ProcedureStep {
+            card: None,
+            ops: ops.into_boxed_slice(),
+            ..core::ProcedureStep::new(core::StepEnd::Wait)
+        },
     );
     assert_eq!(live_row(world, child), &before);
     assert_eq!(live_row(world, procedure), &parent);
@@ -581,6 +593,7 @@ fn a_kept_procedures_result_refuses_its_whole_step_including_its_message() {
         &mut world,
         procedure,
         core::ProcedureStep {
+            card: None,
             ops: Box::new([ops::Op::Message {
                 task: dependency,
                 kind: tasks::MessageKind::Words,
@@ -644,6 +657,7 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
         &mut world,
         procedure,
         core::ProcedureStep {
+            card: None,
             words: Some(b"execution identity".as_slice().into()),
             started_from: Box::new([dependency]),
             ..core::ProcedureStep::new(core::StepEnd::Wait)
@@ -737,6 +751,7 @@ fn a_procedure_step_replaces_only_its_own_words() {
         &mut world,
         procedure,
         core::ProcedureStep {
+            card: None,
             words: Some(b"execution identity".as_slice().into()),
             ..core::ProcedureStep::new(core::StepEnd::Wait)
         },
@@ -769,6 +784,7 @@ fn procedure_words_require_the_due_task_connector_and_code() {
 
                 code: program,
                 decision: core::ProcedureStep {
+                    card: None,
                     words: Some(b"refused words".as_slice().into()),
                     ..core::ProcedureStep::new(core::StepEnd::Wait)
                 },

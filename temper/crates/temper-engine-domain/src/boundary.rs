@@ -12,17 +12,17 @@ pub use temper_engine_domain_boundary::{
     DocumentsVersionsPage, EditedDocument, Event, Fact, FollowNeed, ForgeBriefKind, ForgeRead, ForgeReadAnswer,
     ForgeRepository, ForgeStart, ForgeWorkspace, HandedFilePiece, HandedFileResult, HeldAreas, JobDiagnostic,
     JobDiagnosticEnding, JournalStop, Link, LinkedDocument, Missing, OfferedWorkWay, Parts, PartyInput, PartyRequest,
-    Preparation, ProjectChartersDiagnostic, ProjectChartersFault, Released, Request, RunDiagnostic,
-    RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartChat, StartWork, StockKind, StoreInput, StoreRequest,
-    TRIALS_SUBJECT, TakenFile, TakenStock, TaskDetails, TrialRow, TryAnswer, Unsettled, WaysAnswer, WaysBatchAnswer,
-    WaysBatchRead, WorkApproval, WorkClassesDiagnostic, WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput,
-    WorkerRequest, YourReview,
+    Preparation, ProjectChartersDiagnostic, ProjectChartersFault, Released, Request, RestartAnswer, RestartRow,
+    RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartChat, StartWork, StockKind, StoreInput,
+    StoreRequest, TRIALS_SUBJECT, TakenFile, TakenStock, TaskDetails, TrialRow, TryAnswer, Unsettled, WaysAnswer,
+    WaysBatchAnswer, WaysBatchRead, WorkApproval, WorkClassesDiagnostic, WorkFreshness, WorkLlm, WorkWays,
+    WorkWaysState, WorkerInput, WorkerRequest, YourReview,
 };
 pub use temper_engine_domain_boundary::{
-    Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,
-    EscalationDecision, FindingCall, FindingToolAnswer, FollowCall, FollowToolAnswer, KindValue, MessageForm,
-    ProposalDecision, ProposedAction, RedCall, RedToolAnswer, RememberAction, RoleWork, SeeGroup, SeePage, StartCall,
-    Tool, WaysRead, asking, no_workspace,
+    Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, DocumentAction, EscalationDecision,
+    FindingCall, FindingToolAnswer, FollowCall, FollowToolAnswer, KindValue, MessageForm, ProposalDecision,
+    ProposedAction, RedCall, RedToolAnswer, RememberAction, RoleWork, SeeGroup, SeePage, StartCall, Tool, WaysRead,
+    asking, no_workspace,
 };
 
 pub(crate) use temper_engine_domain_boundary::routing::{GoalWords, Work};

@@ -542,6 +542,7 @@ impl Terminal {
                 | Event::Spawned { .. }
                 | Event::Exited { .. }
                 | Event::Usage { .. }
+                | Event::ChildUsage { .. }
                 | Event::Resized
                 | Event::Shutdown { .. } => unreachable!("terminal owns pipes and a window request"),
             }

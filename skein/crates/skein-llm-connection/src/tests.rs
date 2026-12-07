@@ -135,6 +135,7 @@ fn start(component: &mut Component, up: &mut Queue<Event>, io: &mut Queue<Lower>
         | Lower::Output { .. }
         | Lower::Spawn { .. }
         | Lower::SpawnAlone { .. }
+        | Lower::SpawnMeasured { .. }
         | Lower::Window { .. }
         | Lower::Usage { .. }
         | Lower::Signal { .. }
@@ -454,6 +455,7 @@ fn abort_starts_one_binding_per_entrance_and_waits_for_physical_settlement() {
             | Lower::Output { .. }
             | Lower::Spawn { .. }
             | Lower::SpawnAlone { .. }
+            | Lower::SpawnMeasured { .. }
             | Lower::Window { .. }
             | Lower::Usage { .. }
             | Lower::Signal { .. }
@@ -526,6 +528,7 @@ fn is_abort(request: Option<Lower>) -> bool {
             | Lower::Output { .. }
             | Lower::Spawn { .. }
             | Lower::SpawnAlone { .. }
+            | Lower::SpawnMeasured { .. }
             | Lower::Window { .. }
             | Lower::Usage { .. }
             | Lower::Signal { .. }
@@ -657,6 +660,7 @@ fn two_endpoints_drive_uploads_with_their_own_client_limits() {
             | Lower::Output { .. }
             | Lower::Spawn { .. }
             | Lower::SpawnAlone { .. }
+            | Lower::SpawnMeasured { .. }
             | Lower::Window { .. }
             | Lower::Usage { .. }
             | Lower::Signal { .. }
@@ -685,6 +689,7 @@ fn two_endpoints_drive_uploads_with_their_own_client_limits() {
                 | Lower::Output { .. }
                 | Lower::Spawn { .. }
                 | Lower::SpawnAlone { .. }
+                | Lower::SpawnMeasured { .. }
                 | Lower::Window { .. }
                 | Lower::Usage { .. }
                 | Lower::Signal { .. } => {}

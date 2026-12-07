@@ -61,6 +61,7 @@ pub fn adoption(forge: u16) -> forge::Adoption {
 #[must_use]
 pub fn report_delegate(words: &[u8], dependencies: Box<[engine::Dependency]>) -> engine::Delegate {
     engine::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
@@ -104,6 +105,7 @@ pub fn tool_call(driver: &mut Driver, source: &engine::Assignment, call: u64, to
 #[must_use]
 pub fn task_amendment(words: Option<&[u8]>, authority: Option<tasks::Authority>, reason: &[u8]) -> tasks::Amendment {
     tasks::Amendment {
+        wake_mark: None,
         cadence: None,
         name: None,
         tracked: None,

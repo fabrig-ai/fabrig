@@ -8,6 +8,7 @@ use temper_worker_domain_checkout::git;
 pub(crate) struct Files {
     directory: Box<[u8]>,
     content: Option<Box<[u8]>>,
+    reds: Option<Box<[u8]>>,
     writing: Writing,
     rerun: Option<u32>,
     phase: Phase,
@@ -21,6 +22,7 @@ pub(crate) struct Files {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Writing {
     Reds,
+    Watch,
     Marker,
     Rerun,
 }
@@ -30,6 +32,7 @@ enum Phase {
     Directory,
     OpenDirectory,
     Clear,
+    ClearWatch,
     ClearResults,
     Discard,
     Open,
@@ -41,11 +44,25 @@ enum Phase {
     CloseParent,
 }
 impl Files {
-    pub fn new(directory: Box<[u8]>, content: Option<Box<[u8]>>, marker: bool, rerun: Option<u32>) -> Self {
+    pub fn new(
+        directory: Box<[u8]>,
+        content: Option<Box<[u8]>>,
+        watch: Option<Box<[u8]>>,
+        marker: bool,
+        rerun: Option<u32>,
+    ) -> Self {
+        let (writing, content, reds) = if let Some(watch) = watch {
+            (Writing::Watch, Some(watch), content)
+        } else if marker {
+            (Writing::Marker, content, None)
+        } else {
+            (Writing::Reds, content, None)
+        };
         Self {
             directory,
             content,
-            writing: if marker { Writing::Marker } else { Writing::Reds },
+            reds,
+            writing,
             rerun,
             phase: Phase::Parent,
             parent: None,
@@ -57,15 +74,15 @@ impl Files {
         }
     }
     fn name(&self, temporary: bool) -> Box<[u8]> {
-        if self.writing == Writing::Rerun {
-            return Box::from(if temporary { b"rerun.tmp".as_slice() } else { b"rerun" });
-        }
         Box::from(match (self.writing, temporary) {
             (Writing::Reds, false) => b"reds".as_slice(),
             (Writing::Reds, true) => b"reds.tmp",
             (Writing::Marker, false) => b"reds-wait",
             (Writing::Marker, true) => b"reds-wait.tmp",
-            (Writing::Rerun, _) => unreachable!("rerun names handled above"),
+            (Writing::Watch, false) => b"watch",
+            (Writing::Watch, true) => b"watch.tmp",
+            (Writing::Rerun, false) => b"rerun",
+            (Writing::Rerun, true) => b"rerun.tmp",
         })
     }
     pub fn first(&self, settings: &Settings) -> Action {
@@ -87,6 +104,9 @@ impl Files {
             },
             Phase::Clear => {
                 Op::Remove { dir: dir.expect("temper opened"), name: Box::from(b"reds".as_slice()), directory: false }
+            }
+            Phase::ClearWatch => {
+                Op::Remove { dir: dir.expect("temper opened"), name: Box::from(b"watch".as_slice()), directory: false }
             }
             Phase::ClearResults => Op::Remove {
                 dir: dir.expect("temper opened"),
@@ -121,7 +141,9 @@ impl Files {
     }
     pub fn complete(&mut self, result: Result<Done, Error>, settings: &Settings, stop: bool) -> Action {
         let allowed = match self.phase {
-            Phase::Clear | Phase::ClearResults | Phase::Discard | Phase::Cleanup => result == Err(Error::NotFound),
+            Phase::Clear | Phase::ClearWatch | Phase::ClearResults | Phase::Discard | Phase::Cleanup => {
+                result == Err(Error::NotFound)
+            }
             Phase::Directory => result == Err(Error::Exists),
             Phase::Parent
             | Phase::OpenDirectory
@@ -155,17 +177,17 @@ impl Files {
                 Ok(count) => self.written = self.written.checked_add(count).expect("bounded check bytes"),
             },
             Phase::Close => self.file = None,
+            Phase::Clear => {
+                // The pair is cleared together even when the first unlink was cancelled or failed.
+                self.phase = Phase::ClearWatch;
+                return self.first(settings);
+            }
             Phase::Cleanup => self.temporary = false,
             Phase::Rename if result.is_ok() => {
                 self.temporary = false;
-                if let Some(rerun) = self.rerun.take() {
-                    self.writing = Writing::Rerun;
+                if let Some(content) = self.next_content() {
                     self.written = 0;
-                    self.content = Some(crate::invocation::joined(&[
-                        b"temper-rerun 1 ",
-                        skein_lib::Decimal::of(u64::from(rerun)).as_bytes(),
-                        b"\n",
-                    ]));
+                    self.content = Some(content);
                     self.phase = Phase::Discard;
                     return if self.failed { self.drain(settings) } else { self.first(settings) };
                 }
@@ -175,7 +197,7 @@ impl Files {
                 self.parent = None;
                 return Self::end(self.failed);
             }
-            Phase::Clear | Phase::ClearResults | Phase::Directory | Phase::Discard | Phase::Rename => {}
+            Phase::ClearWatch | Phase::ClearResults | Phase::Directory | Phase::Discard | Phase::Rename => {}
         }
         if self.failed {
             return self.drain(settings);
@@ -190,7 +212,8 @@ impl Files {
                     Phase::Discard
                 }
             }
-            Phase::Clear => Phase::ClearResults,
+            Phase::Clear => unreachable!("paired clear issued above"),
+            Phase::ClearWatch => Phase::ClearResults,
             Phase::ClearResults if self.content.is_none() => Phase::CloseDirectory,
             Phase::ClearResults => Phase::Discard,
             Phase::Discard => Phase::Open,
@@ -210,6 +233,19 @@ impl Files {
             Phase::CloseParent => unreachable!("last close settled above"),
         };
         self.first(settings)
+    }
+    fn next_content(&mut self) -> Option<Box<[u8]>> {
+        if let Some(reds) = self.reds.take() {
+            self.writing = Writing::Reds;
+            return Some(reds);
+        }
+        let rerun = self.rerun.take()?;
+        self.writing = Writing::Rerun;
+        Some(crate::invocation::joined(&[
+            b"temper-rerun 1 ",
+            skein_lib::Decimal::of(u64::from(rerun)).as_bytes(),
+            b"\n",
+        ]))
     }
     fn drain(&mut self, settings: &Settings) -> Action {
         self.phase = if self.file.is_some() {

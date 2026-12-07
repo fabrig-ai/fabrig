@@ -19,8 +19,9 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
 ## 1. In one page
 
 - **A finding is temper's record,** numbered in its project: its kind
-  (`qa`, `flake`, `red`, `review` or `feedback`), its severity, its area
-  and its state (`new`, `routed`, `backlog` or `dropped`), its title and
+  (`qa`, `flake`, `red`, `review` or `feedback`), its severity, its area,
+  its proof and its state (`new`, `routed`, `claimed`, `backlog` or
+  `dropped`), its title and
   its body, which carries its reproduction, its commit and its
   signature: the failing test ids and the failure's first line, where it
   has one. Its issue in the project's home, labelled `finding` and with
@@ -39,12 +40,13 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   project's triager, a task or a person, hears it; it hands it on to an
   area, routes it to a goal, to a new goal, to the backlog, or drops
   it.
-- **Closed when its fix clears** (section 7): a landing whose change
-  says `Fixes #n` closes finding n once the landing is cleared, not
-  when it lands. A finding a person closes on the forge is closed in
-  temper. A red finding a tier's run files, under `wait: landed` or
-  `wait: cleared`, is blamed on its landing and cleared by a run that
-  passes its tests instead (`red-findings.md`, sections 2 and 3).
+- **Closed by proof** (section 7): its proof is recorded at filing, a
+  change claims it, and a run, its trials or a person's acceptance
+  proves it once the claim lands in the base (`finding-proofs.md`). A
+  finding a person closes on the forge is dropped in temper. A red
+  finding a tier's run files, under `wait: landed` or `wait: cleared`,
+  is blamed on its landing and cleared by a run that passes its tests
+  (`red-findings.md`, sections 2 and 3).
 - **QA after landing** (section 8): marks (`QA:` trailers, a `qa`
   label), a chooser, one pass at a time per project on the newest
   cleared main, a tester with no forge effects whose findings are filed.
@@ -58,9 +60,15 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   (at most 4,096 bytes of UTF-8), its filer (a task or a party), when it
   was filed, the last hand-off's why and who handed it, the goal it was
   routed to, a drop's reason, its signature's ids, the times a flake was
-  seen, the landing that fixes it, its home's issue once projected, and
-  the forge's labels as last read. Its owner is not kept: `areas.md`,
-  section 4 derives it.
+  seen, its home's issue once projected, and the forge's labels as last
+  read; and its proof, its current claim, a flake's rate and trials, a
+  person's acceptance asked and its proof's evidence
+  (`finding-proofs.md`, 14). Its owner is not kept: `areas.md`, section
+  4 derives it.
+- **Its states:** `new`, `routed`, `claimed`, `backlog` and `dropped`;
+  `claimed` moved by its claim's integration alone, and closed, by its
+  proof's evidence or a red's clearing, kept apart from its state
+  (`finding-proofs.md`, 7).
 - **Its kinds:** `qa`, `flake`, `red` and `review`, and `feedback`, a
   person's word (`../draft/whole-story.md`, section 2).
 - **Its issue,** in the project's home (jig's `domain/model.md`, 6.1),
@@ -70,7 +78,7 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
 - **Its labels:** `finding`; `kind:qa`, `kind:flake`, `kind:red` or
   `kind:review`; `severity:low`, `severity:medium` or `severity:high`;
   `area:<name>`, from the project's areas; `state:new`, `state:routed`,
-  `state:backlog` or `state:dropped`. A project that turns findings on
+  `state:claimed`, `state:backlog` or `state:dropped`. A project that turns findings on
   has its labels made in its home by temper's own setup, not an effect:
   once its findings are on and its home adopted, temper writes each
   label it lacks through the forge client directly, as an adoption's
@@ -87,9 +95,10 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
 - **The keep reads the home's issues** as ever (`forge/keeping-up.md`, 2); each
   finding's labels, as the change feed's row carries them, are compared
   with its record. A `state:` label a person changed is the finding's
-  new state; a `severity:` or `area:` label is its new severity or
-  area; two `state:` labels, or none, is the newest the record knew,
-  and temper writes it back.
+  new state, but for one moving it into or out of `claimed`, which only
+  events move (`finding-proofs.md`, 13); a `severity:` or `area:` label
+  is its new severity or area; two `state:` labels, or none, is the
+  newest the record knew, and temper writes it back.
 - **Nothing else is read:** not its body, not its comments, not who
   changed the label. An issue without the marker of temper's key is no
   finding, whatever its labels.
@@ -195,8 +204,9 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   starts the next holder's; the backlog and a drop end it; an
   escalation holds it until its end; `blame` settles nothing.
 - **Not now, said once:** the task holding a finding defers it with
-  `finding defer`, why and until what, at most six hours ahead
-  (`finding-holdings.md`, 6), rather than leaving it owed and reminded
+  `finding defer`, why and until an answer it asked for or the end of
+  a task of its own work, six hours at most (`finding-holdings.md`, 6),
+  rather than leaving it owed and reminded
   every 30 minutes.
 - **Its acts,** by its holder or a project owner (`areas.md`, section
   7), a task's through its `finding` tool and a party's through `temper
@@ -232,34 +242,38 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   is no one's to triage: its holder still reads by the rule, and it
   leaves Needs you.
 - **A goal hears a finding** as news it may act on: the fix is a change
-  like any, which says `Fixes #n`.
+  like any, which claims it, `Fixes-finding: n` and its test where its
+  proof needs one (`finding-proofs.md`, 3).
 
 ## 7. Closing
 
-- **`Fixes #n`,** in a landed commit's trailers or its pull request's
-  body, names finding n in the project's home. The finding is closed,
-  with a comment naming the landing, once that landing is cleared
-  (after-landing.md, 5.3), not when it lands; a red landing closes
-  nothing until it is repaired. A blamed red finding, filed by a tier's
-  run under `wait: landed` or `wait: cleared` (`red-findings.md`, 3),
-  is closed by no landing: a run that passes its tests clears
-  it, and the landing that names it is named in that run's comments
-  (`red-findings.md`, section 6).
-- **The forge's own keywords** would close it at the merge: an owned
-  Forgejo's setup turns its closing keywords off
+- **Closed by proof,** never by a landing that names it:
+  `finding-proofs.md` says how. A change claims a finding by
+  `Fixes-finding: n` in its commits' trailers or its pull request's
+  body, checked at its delivery; the claim's landing into the base
+  makes it `claimed`; and its proof, recorded at its filing, closes it:
+  a run, a flake's trials or a person's acceptance. A blamed red
+  finding, filed by a tier's run under `wait: landed` or `wait:
+  cleared` (`red-findings.md`, 3), is closed by a run that passes its
+  tests, which clears it with or without a claim, and the landing that
+  names it is named in that run's comments (`red-findings.md`, section
+  6).
+- **The forge's own keywords** would close its issue at the merge: an
+  owned Forgejo's setup turns its closing keywords off
   (`../protocol/setup/README.md`, `CLOSE_KEYWORDS` empty); GitHub's
   per-repository setting, "Auto-close issues with merged linked pull
   requests", is named at adoption, with whether it is off. On GitHub,
   whatever it says, and on any other forge, a finding closed in the
   minute after a landing whose commits name it is the keyword's, and
-  temper reopens it with a comment saying it closes once its landing is
-  cleared, until a check of whether the setting also stops a commit's
-  keyword under a ref update says the reopening can go.
+  temper reopens it with a comment saying it closes once proved, until
+  a check of whether the setting also stops a commit's keyword under a
+  ref update says the reopening can go.
 - **From a repository other than the home,** `Fixes #n` would name that
   repository's own issue n. There a change names a finding by the
   trailer `Fixes-finding: n`, which no forge reads; temper reads it in
   any member repository, and `Fixes #n` in the home alone.
-- **A finding closed on the forge** is closed in temper (section 3).
+- **A finding closed on the forge** by another hand is dropped in temper
+  (section 3).
 
 ## 8. QA after landing
 
@@ -302,7 +316,8 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
 - **Views and acts** (`../client/ctl/tools.md`, a group `finding` and a
   group `qa`): `finding file`, `finding list`, `finding show`, `finding
   hand`, `finding route`, `finding backlog`, `finding drop`, `finding
-  repair` and `finding blame`; `qa
+  repair`, `finding blame`, `finding proof`, and a person's `finding
+  accept` and `finding reject` (`finding-proofs.md`, 2 and 9); `qa
   marks --project PROJECT`, `qa choose LANDING`, `qa passes --project
   PROJECT`. They are the forge's requests `FileFinding`, `HandFinding`
   and `TriageFinding`, its subject `findings` and its read `Finding`
@@ -341,7 +356,7 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
 Stories in the forge's world, the fake forge keeping labels and
 reading them back: a verdict's flake filed as a labelled finding,
 counted when seen again; a person relabelling one `state:backlog`,
-read back; the triager routing one to a goal; a landing with `Fixes
-#n` closing it once cleared, and the forge's keyword closing reopened
-before; a gate's failure matching only flakes rerun once; a QA pass on
+read back; the triager routing one to a goal; a claimed finding closed
+by its proof (`finding-proofs.md`, 15), and the forge's keyword closing
+reopened before; a gate's failure matching only flakes rerun once; a QA pass on
 the newest cleared main, its tester's report filed.

@@ -84,8 +84,8 @@ pub use crate::{
         brief_text::{BriefPart, BriefTextLimits, note_index_text, read_brief_part},
         conversation::{DeliveryOutcome, Settled, SettledAnswer, SettledCall},
         delegation::{
-            Delegate, Delegating, Dependency, ProcedureStep, StepEnd, StepNotice, resolved_delegate_authority,
-            symbolic_grants,
+            Delegate, Delegating, Dependency, ProcedureStep, StepCard, StepEnd, StepNotice,
+            resolved_delegate_authority, symbolic_grants,
         },
         host_rule::HostRule,
         live::LiveAsk,

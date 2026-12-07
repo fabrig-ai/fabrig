@@ -20,6 +20,7 @@ pub(super) struct Source {
     pub arrival: Seed,
     pub pieces: Box<[Piece]>,
     pub chats: Box<[Chat]>,
+    pub ask_temper: Box<[Reply]>,
     pub triager: Triager,
     pub review_approval: Text,
     pub status_comments_complete: Text,
@@ -144,6 +145,12 @@ pub(super) struct Chat {
     pub say: Option<Text>,
     pub offer: Option<Offer>,
     pub toured: bool,
+}
+
+#[derive(Debug)]
+pub(super) struct Reply {
+    pub request: Text,
+    pub say: Text,
 }
 
 #[derive(Debug)]
@@ -323,6 +330,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
     let review_approval = root.text(d, b"review_approval", 4096)?;
     let status_comments_complete = root.text(d, b"status_comments_complete", 4096)?;
     let otherwise = root.text(d, b"otherwise", 4096)?;
+    let ask_temper = ask_temper(d, &mut root)?;
     let rows = root.records(d, b"work", 1, 32)?;
     let chat_rows = root.records(d, b"chats", 1, 8)?;
     let tour_rows = root.records(d, b"tours", 1, 2)?;
@@ -373,6 +381,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
         arrival,
         pieces,
         chats: scripts.into_boxed(),
+        ask_temper,
         triager,
         review_approval,
         status_comments_complete,
@@ -396,6 +405,18 @@ fn keep_chat(chats: &mut List<Chat>, chat: Chat, path: &Path) -> Result<(), Refu
     }
     chats.push(chat).expect("one script per admitted row");
     Ok(())
+}
+
+fn ask_temper(d: &Document, root: &mut Record) -> Result<Box<[Reply]>, Refusal> {
+    let rows = root.records(d, b"ask_temper", 1, 2)?;
+    let mut replies = List::with_capacity(rows.len());
+    for mut row in rows.into_boxed() {
+        let request = row.text(d, b"request", 220)?;
+        let say = row.text(d, b"say", 4096)?;
+        row.finish(d)?;
+        replies.push(Reply { request, say }).expect("one reply per admitted row");
+    }
+    Ok(replies.into_boxed())
 }
 
 fn brief(d: &Document, root: &mut Record) -> Result<SeedBrief, Refusal> {

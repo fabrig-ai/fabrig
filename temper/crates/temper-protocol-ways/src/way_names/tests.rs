@@ -170,7 +170,7 @@ fn samples(place: Place) -> &'static [Sample] {
                 &[sample(
                     "headline = 'Example'\nstart = 'lead'\n[tasks.lead]\nexecutor = { agent = 'guide' }\nholds = ['branch']\ndelegates = { first = {} }\n[tasks.first]\nexecutor = 'change'\n",
                     &[
-                        "into = 'parent'\n!producer = 'build'\ngates = []\nlanding = {}\nquestions = 'none'\npriority = 0\nshare = { alone = true }\n",
+                        "into = 'parent'\n!producer = 'build'\ngates = []\nlanding = {}\npriority = 0\nshare = { alone = true }\n",
                     ],
                     PRODUCER,
                 )]
@@ -328,9 +328,7 @@ fn samples(place: Place) -> &'static [Sample] {
             const {
                 &[sample(
                     "offer = ['example']\n[defaults]\n",
-                    &[
-                        "landing = {}\ngates = {}\nreaches = {}\nquestions = 'up'\nsets = []\nrules = []\ncombine = {}\n",
-                    ],
+                    &["landing = {}\ngates = {}\nreaches = {}\nsets = []\nrules = []\ncombine = {}\n"],
                     "",
                 )]
             }

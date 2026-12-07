@@ -1102,6 +1102,11 @@ pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord, rule: No
     {
         return false;
     }
+    for word in &row.inbox {
+        if word.forced_result() {
+            return false;
+        }
+    }
     if crate::questions::holdings::has_question(domain, row) || crate::decision_holdings::holds(domain, row.number) {
         return false;
     }
@@ -1157,6 +1162,7 @@ pub(crate) fn nothing_awaited_notice(
         return;
     }
     let word = crate::Word {
+        forced: false,
         number: message,
         from: crate::Party::Task(number),
         kind: crate::MessageKind::NothingAwaited,

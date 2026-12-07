@@ -36,6 +36,7 @@ fn batch(h: &mut Harness, parent: u64, number: u64) -> Vec<Request> {
         step,
         read,
         decision: ProcedureDecision {
+            card: None,
             batch: Box::new([child(parent, number)]),
             ..ProcedureDecision::new(StepEnd::Wait)
         },

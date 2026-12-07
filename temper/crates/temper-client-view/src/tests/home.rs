@@ -2272,6 +2272,11 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool) -
                             no_longer_run: None,
                             delivery: None,
                             tests: None,
+                            proof: w::FindingProof::Test,
+                            proof_why: None,
+                            claim: None,
+                            ask: None,
+                            proved: None,
                         })
                         .unwrap();
                     }
@@ -2930,6 +2935,36 @@ fn home_progress_draws_a_goals_work_line_before_status() {
     let terminal = printed(&status_view(&root, false));
     contains(&terminal, "Preferences layout · 1 / 3 · moving\n");
     absent(&terminal, "The menu now fits.");
+}
+
+#[test]
+fn home_progress_uses_works_state_for_a_closing_goal() {
+    use w::GoalClosing::{Closing, Landing, Resolving};
+    for (closing, held, state, terminal_line) in [
+        (Closing, false, "moving", "Preferences layout · 1 / 3 · moving\n"),
+        (Landing, false, "landing", "Preferences layout · 1 / 3 · landing\n"),
+        (Resolving, false, "repairing", "Preferences layout · 1 / 3 · repairing\n"),
+        (Closing, true, "stuck", "Preferences layout · 1 / 3 · stuck\n"),
+        (Landing, true, "stuck", "Preferences layout · 1 / 3 · stuck\n"),
+        (Resolving, true, "stuck", "Preferences layout · 1 / 3 · stuck\n"),
+    ] {
+        let [mut active, _] = progress_goals();
+        let attention = held.then_some(w::Attention::ForgeHeld(w::AttentionForgeHeld {
+            since: PROGRESS_NOW.as_nanos(),
+            hold: w::Hold::Repairs,
+        }));
+        active.parts = List::from_boxed(Box::new([super::work::work_part(attention, closing, 0)]));
+        let root = progress_home(None, &[active], f::home::empty_changes());
+        let view = status_view(&root, true);
+        let tree = view.tree();
+        let part = progress_nodes(tree);
+        assert_progress_rows(
+            tree,
+            &part[1..2],
+            &[ProgressExpected { title: "Preferences layout", tag: "goal", count: Some("1 / 3"), state }],
+        );
+        contains(&printed(&status_view(&root, false)), terminal_line);
+    }
 }
 
 #[test]
@@ -4661,6 +4696,38 @@ fn home_counts_only_its_landing_branch_in_tile_and_foot() {
             let line = f::nodes_text(subtree(tree, home_foot(tree).id));
             assert_eq!(line.as_ref(), foot.as_bytes());
             check_tile(&mut view, QUEUE_LABEL, count, lines, Some(QUEUE_ADDRESS), browser);
+        }
+    }
+}
+
+#[test]
+fn home_agrees_on_the_goal_while_its_change_resolves_and_rejoins() {
+    use w::GoalClosing::{Closing, Landing, Resolving};
+    const GOAL: u64 = TILE_WORK;
+    const LAND_CHANGE: u64 = QUEUE_FIRST_TASK;
+    const MAIN_MOVED: &str = "main moved 6 min ago";
+    for (closing, queued, queue_count, queue_line, state, work_line) in [
+        (Closing, false, "0", "nothing queued", "moving", "moving 1"),
+        (Landing, true, "1", "1 waiting", "landing", "landing 1"),
+        (Resolving, false, "0", "nothing queued", "repairing", "repairing 1"),
+        (Landing, true, "1", "1 waiting", "landing", "landing 1"),
+    ] {
+        let mut queue = home_queue(w::Way::Turn, u32::from(queued));
+        if queued {
+            let mut row = waiting_row(LAND_CHANGE, None);
+            row.goal = Some(w::ChangeFrom { task: GOAL, title: b"Preferences".as_slice().into() });
+            queue.changes.push(row).unwrap();
+        }
+        let goal = work_tile_goal(GOAL, c::ChipPhase::Active(c::RunStage::Idle), closing, None);
+        let panel = w::ChangesPanel { queues: List::from_boxed(Box::new([queue])), ..f::home::empty_changes() };
+        let root = work_tile_root_with_changes(&[goal], &[], panel);
+        check_queue_tile(&root, queue_count, &[queue_line, MAIN_MOVED], &[]);
+        for browser in [true, false] {
+            let mut view = status_view(&root, browser);
+            check_tile(&mut view, "Work", "1", &[work_line], Some(work_address()), browser);
+            let tree = view.tree();
+            let row = styled(tree, crate::look::FLIGHT_LINE);
+            assert!(f::nodes_text(subtree(tree, row.id)).ends_with(state.as_bytes()));
         }
     }
 }

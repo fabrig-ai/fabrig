@@ -296,7 +296,9 @@ pub(crate) fn world(document_rows: u32, load_rows: u32) -> PersonWorld {
         &mut world,
         &goal,
         41,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call: change, advisor: None, agree: None }]),
+        },
     );
     let engine::CallAnswer::Delegated(made) = answer else { panic!("{answer:?}") };
     let change = made[0].task;

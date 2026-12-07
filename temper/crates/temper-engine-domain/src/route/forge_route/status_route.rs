@@ -1,5 +1,5 @@
 //! Home's status procedure and its agent (temper/docs/design/domain/forge/attention.md, 3).
-use super::{Box, Domain, Env, Limits, RunWorkspace, STATUS_CODE, Work, forge, tasks};
+use super::{Box, Domain, Env, Limits, STATUS_CODE, Work, forge, tasks};
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::procedures;
 use temper_engine_domain_procedures::status;
@@ -122,8 +122,4 @@ pub(crate) fn refused(
             true
         }
     }
-}
-
-pub(super) fn workspace(domain: &Domain, project: u32, task: u64) -> RunWorkspace {
-    status::workspace(&domain.forge, project, task)
 }

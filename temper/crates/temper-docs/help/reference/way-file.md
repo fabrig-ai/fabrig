@@ -12,6 +12,7 @@ The work's own value wins over the way, then project defaults apply member by me
 A start can set its own CI, up-to-date and approval requirements for landings into `base`. Covering rules still add their requirements and gates.
 A goal's Always ask can replace `reaches`. Fixed waits and path-set classes still apply.
 Floor reviews use the project's reviewer.
+A change made by a task relays its producer's questions to that task. Way files and project defaults do not set the route.
 A start or the change tool can set models. The catalogue, settings charter and authority limit the choice at creation.
 The file reader accepts model choices by their form. When work starts, choices the deployment cannot use fall back to the charter's.
 
@@ -232,13 +233,6 @@ Set landing requirements member by member.
 
 Form: A landing table.
 If omitted: The defaults' landing requirements for `into`.
-
-### `questions`
-
-Pass the producer's questions up or keep them from travelling. The change tool can set this too.
-
-Form: `up` or `none`.
-If omitted: The project default.
 
 ### `priority`
 
@@ -671,13 +665,6 @@ Choose what reaches the requester.
 Form: A reaches table, taken whole.
 If omitted: The project's classes settings, or the stock classes table.
 
-### `questions`
-
-Set how producers' questions travel by default.
-
-Form: `up` or `none`.
-If omitted: The project's change settings, with `up` in the stock.
-
 ### `sets`
 
 Name groups of paths for the project's default rules.
@@ -962,13 +949,6 @@ If omitted: Not granted.
 ### `producer`
 
 Grant the choice of change producer.
-
-Form: `May set:` only.
-If omitted: Not granted.
-
-### `questions`
-
-Grant the choice of how a producer's questions travel.
 
 Form: `May set:` only.
 If omitted: Not granted.

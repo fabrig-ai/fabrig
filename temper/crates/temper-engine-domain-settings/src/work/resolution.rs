@@ -78,14 +78,6 @@ pub fn charter_bindings(
     CharterBindings { project: charters, composed, deployment }
 }
 
-#[must_use]
-pub fn questions(forge: &forge::Domain, project: u32) -> method::Questions {
-    match forge.project_questions(project) {
-        temper_engine_domain_forge_change::Route::None => method::Questions::None,
-        temper_engine_domain_forge_change::Route::Up => method::Questions::Up,
-    }
-}
-
 /// Resolve a start against the forge facts and the admitted work settings.
 /// # Errors
 /// Missing templates, invalid recipes or approval signers, or a start beyond the grant.
@@ -126,7 +118,6 @@ pub fn resolution_current(
         name: name.clone(),
         source: source.clone(),
         revision: *revision,
-        questions: questions(forge, project),
         values,
         charters: names.project,
         composed: names.composed,

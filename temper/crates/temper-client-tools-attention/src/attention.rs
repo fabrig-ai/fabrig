@@ -9,7 +9,7 @@ use jig::{
     table::{
         Keyed, Kind,
         Occurs::{Optional, Required},
-        Tool, flag, positional, switch,
+        Reach, Tool, flag, positional, switch,
     },
 };
 use jig_client::{
@@ -33,6 +33,7 @@ pub const ATTEND: Tool = Tool {
         switch(b"leave", b"Forget the lease instead of renewing it"),
     ]],
     keyed: Keyed::Never,
+    reach: Reach::Shell { lock: false },
     area: 1,
     notes: b"Sends one request; it does not keep renewing the lease.\n",
 };
@@ -44,6 +45,7 @@ pub const OFFERS: Tool = Tool {
     result: b"offers",
     forms: &[&[flag(b"project", b"PROJECT", Kind::Project { empty: false }, Optional, b"Only chats in this project")]],
     keyed: Keyed::Never,
+    reach: Reach::Read,
     area: 1,
     notes:
         b"Reads your newest 64 standing offers. With --project, shows only that project's rows from this document.\n",

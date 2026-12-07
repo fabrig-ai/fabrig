@@ -4,7 +4,7 @@ use skein_lib::List;
 use temper_engine_domain_ways::work::cap_words;
 
 pub(super) fn admit(forge: &forge::Domain, limits: &Limits, project: u32, person: u64) -> Result<(), Refusal> {
-    let (_, cap) = forge.copy_bounds(project);
+    let cap = limits.forge.live_copies_per_person;
     let mut holders = List::uncapped();
     for task in &forge.copy_holders(project, limits.forge.name_bytes) {
         if owned_by(task, person) {

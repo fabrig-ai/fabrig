@@ -515,6 +515,7 @@ fn settings_decisions_translate_the_revision_and_stale_newest_without_changing_r
         (t::SettingsOutcome::Stale { newest: 9 }, w::SettingsOutcome::Stale(w::SettingsStale { newest: 9 })),
     ] {
         let word = t::Word {
+            forced: false,
             number: 43,
             from: t::Party::Person(1),
             kind: t::MessageKind::SettingsDecision { proposal: 41, outcome },

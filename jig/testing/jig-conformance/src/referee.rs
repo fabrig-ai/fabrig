@@ -157,6 +157,12 @@ pub enum Phase {
     Ended,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CardPerson {
+    Linked(u64),
+    Unlinked(u64),
+}
+
 /// The externally visible parts of one durable task row.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Task {
@@ -169,8 +175,8 @@ pub struct Task {
     pub source: Source,
     pub scope: Scope,
     pub executor: (u8, u32),
-    /// A card is made by the application, not by its parent's delegation authority.
-    pub card_person: Option<u64>,
+    /// Cards are made outside their parent's delegation authority.
+    pub card_person: Option<CardPerson>,
     pub budget: u64,
     pub spent: u64,
     pub spent_below: u64,
@@ -654,21 +660,29 @@ impl Referee {
         snapshot: &Snapshot,
         task: &Task,
     ) -> Result<(), Violation> {
-        if let Some(person) = task.card_person {
+        if let Some(card) = task.card_person {
             let parent = match task.source {
                 Source::Task(parent) => snapshot.tasks.get(&parent),
                 Source::Person(_) | Source::Deployment => None,
             };
-            return require(
-                person != 0
-                    && parent.is_some_and(|parent| parent.source == Source::Person(person))
-                    && task.budget == 0
-                    && task.scope.descendants == 0
-                    && task.scope.depth == 0
-                    && task.delegates.is_empty(),
-                Promise::Authority,
-                "an application card must be a zero-spend leaf for the conversation's person",
-            );
+            let person = match card {
+                CardPerson::Linked(person) => Some(person),
+                CardPerson::Unlinked(person) => parent
+                    .filter(|parent| parent.executor.0 == 1 && parent.source == Source::Person(person))
+                    .map(|_| person),
+            };
+            if let Some(person) = person {
+                return require(
+                    person != 0
+                        && parent.is_some_and(|parent| parent.source == Source::Person(person))
+                        && task.budget == 0
+                        && task.scope.descendants == 0
+                        && task.scope.depth == 0
+                        && task.delegates.is_empty(),
+                    Promise::Authority,
+                    "a card must be a zero-spend leaf for its requester's person",
+                );
+            }
         }
         let authority_source = snapshot.authority_source(task);
         if let Source::Task(parent) = authority_source {

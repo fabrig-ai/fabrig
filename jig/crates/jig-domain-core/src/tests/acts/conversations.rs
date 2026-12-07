@@ -290,6 +290,7 @@ fn a_task_requested_conversation_hears_task_words_by_reference_but_not_its_perso
             operation: tasks::Message {
                 task: DELEGATE,
                 word: tasks::Word {
+                    forced: false,
                     number: 1,
                     from,
                     kind: tasks::MessageKind::Words,

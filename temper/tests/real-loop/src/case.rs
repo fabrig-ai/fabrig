@@ -257,7 +257,7 @@ fn small_two_call_window(value: &mut Value, agent: &mut Value) {
     agent["endpoints"][0]["limits"]["window"] = 262_144.into();
 }
 
-/// The check keeps all three runs in place, with timer and cancellation authority.
+/// The check keeps all three runs in place, with message and cancellation authority.
 #[must_use]
 pub fn fixture_check() -> forge::Fixture {
     forge::Fixture {
@@ -267,15 +267,15 @@ pub fn fixture_check() -> forge::Fixture {
             value["world_settings"]["llm"]["providers"][0]["models"] = json!([DEFAULT_MODEL]);
             // One adopted repository contains one pull. Its initial scan and
             // the scripted forge hooks supply the listing changes; repeating
-            // the listing every 10 ms adds traffic throughout the timer story.
+            // the listing every 10 ms adds traffic throughout the cancellation story.
             let story_ms = crate::PATIENCE.as_nanos().div_euclid(1_000_000);
             for name in ["poll_ms", "poll_max_ms"] {
                 value.temper_over(format!("forge.client.{name}"), story_ms + 1);
             }
             // Branch watches keep their 100 ms slow reconciliation: at most
             // 2 * (PATIENCE / 100 ms + 1) steady reads for the two branches.
-            // Subscribe is family 32; cancel shares control (4), already in 391.
-            let tools = 0x0187 | 0x0020;
+            // Cancel shares the control family (4).
+            let tools = 0x0187;
             for project in value["world_settings"]["policies"].as_array_mut().expect("projects") {
                 project["policy"]["ceiling"]["tools"] = tools.into();
                 project["policy"]["roles"][0]["authority"]["tools"] = tools.into();
