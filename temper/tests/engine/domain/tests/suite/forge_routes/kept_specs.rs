@@ -222,6 +222,7 @@ fn run_kept_jobs(before: Before, malformed_close: bool) {
     goal_closer::finish_close(&mut world, close_change, &branch, &closing);
     world.automatic_prepare_jobs();
     goal_closer::wait_ended(&mut world, landing);
+    goal_closer::wait_ended(&mut world, change);
     assert!(matches!(
         landing::task_row(&world, landing).expect("kept landing").phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { .. }))

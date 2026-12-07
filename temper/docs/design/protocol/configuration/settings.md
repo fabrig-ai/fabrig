@@ -22,7 +22,7 @@ The pages a person meets it on are `../../client/pages/settings.md`, 2.
 | jig's `engine.templates` | jig's templates | jig's chat (1) and goal (2), and temper's Ask temper (5), standing role (7) and milestone (8) |
 | jig's `engine.policies` | jig's policies projects are made from | the stock policy (1) |
 | jig's `engine.rules` | jig's rules | temper's stock rules, the landing's two requirements among them (3) |
-| `application.landing` | temper's kinds 1 and 2: the deployment's landing rules, and each project's (`settings-kinds.md`, 1) | each project's rule 1: CI passed, up to date and gate 1's agent review on every branch of each of its repositories; no deployment rule |
+| `application.landing` | temper's kind 1, the deployment's landing rules (`settings-kinds.md`, 1); each project's are its home's `.temper/landing.toml`'s (`../landing-file.md`) | the stock's rule 1, held in code: CI passed, up to date and gate 1's agent review on every branch of each of its repositories; no deployment rule |
 | `application.charter` | temper's kind 3: the forge's charter (`settings-kinds.md`, 1) | charter 2 |
 
 - **What stays** is `engine.md`'s other members and jig's other parts:
@@ -51,13 +51,13 @@ The pages a person meets it on are `../../client/pages/settings.md`, 2.
   part by part, or whole as an item of a change of settings (jig's
   `domain/engine/settings.md`, 2), so that one proposal sets a project up
   beside the deployment's settings: the charters and templates its
-  work runs under, its landing rules, and its policy, with its roles,
+  work runs under, and its policy, with its roles,
   delegations, tasks and depth. Such a set is decided by one person
   who owns both the deployment and the project, in one decision; a
   restored version sets the policy back as it set the rest (jig's
   `domain/engine/settings.md`, 10). What a project adds to how its changes
-  land is its landing rules, a setting of kind 2, decided by its
-  owners.
+  land is its landing rules, its home's `.temper/landing.toml`'s,
+  changed by a landing (`../../domain/landing-settings.md`, 1.5).
 
 ## 3. How the landing rules are enforced
 
@@ -81,7 +81,8 @@ The pages a person meets it on are `../../client/pages/settings.md`, 2.
   branch of that name in each of the project's repositories (`settings-kinds.md`, 1), a rule
   naming path sets only where the change touches one of them at the
   merge's head (`../../domain/forge/change/gates.md`, 2), and
-  its rule 1 the stock's while its owners have set none (`stock.md`):
+  its rules its home's `landing.toml`'s, or the stock's rule 1 where
+  that names none (`../../domain/landing-settings.md`, 1.5):
   requirement 5 meets when each one's CI, gates and
   approvals are met, waits when one waits and none refuses, and refuses
   when one refuses; requirement 6 likewise for each one's up to date. A

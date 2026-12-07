@@ -50,7 +50,7 @@ const CASES: [Case; 4] = [
     Case {
         part: Part::Roots,
         held_row: "Store shape",
-        other: "Dashboard",
+        other: "Landing queue",
         details: "Work: Owned.record passes its bound of 4096.",
         ended_copy: None,
     },

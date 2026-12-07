@@ -17,6 +17,7 @@ pub(super) fn document(landed: u64, seen: u64, brief: Option<u64>) -> w::Project
         recent_main: skein_lib::List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
+        status_agent: false,
         brief: match brief {
             Some(landed) => Some(w::StatusBrief {
                 points: skein_lib::List::from_boxed(Box::new([

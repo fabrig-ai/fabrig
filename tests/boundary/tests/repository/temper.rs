@@ -86,13 +86,16 @@ fn process_and_file_locks_stay_in_their_declared_modules() {
 #[test]
 fn the_dev_text_equals_the_deployed_layout_guards_copy() {
     let snapshot = snapshot();
-    let dev = snapshot
-        .bytes(Path::new("temper/crates/temper-protocol-store/src/tests/fixtures/dev-store-v25.schema"))
-        .expect("read protocol-store's dev layout fixture");
-    let deployed = snapshot
-        .bytes(Path::new("temper/tests/codecs/deployed/13efa77461/temper-store-v25.schema"))
-        .expect("read the deployed dev layout");
-    assert!(dev == deployed, "the step fixture and guard keep the same verbatim dev store-v25 text");
+    let fixtures = Path::new("temper/crates/temper-protocol-store/src/tests/fixtures");
+    let guard = Path::new("temper/tests/codecs/deployed");
+    for (build, fixture) in
+        [("13efa77461", "dev-store-v25.schema"), ("050b8fe3d20e", "dev-050b8fe3d20e-store-v25.schema")]
+    {
+        let dev = snapshot.bytes(&fixtures.join(fixture)).expect("read protocol-store's dev layout fixture");
+        let deployed =
+            snapshot.bytes(&guard.join(build).join("temper-store-v25.schema")).expect("read deployed layout");
+        assert!(dev == deployed, "{build}: the step fixture and guard keep the same verbatim dev store-v25 text");
+    }
 }
 
 #[test]

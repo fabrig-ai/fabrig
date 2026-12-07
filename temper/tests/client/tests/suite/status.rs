@@ -31,11 +31,12 @@ const LANDING_ROUNDS: usize = 200;
 const SECOND_DEVICE: ClientId = ClientId(1);
 const OTHER_CLIENT: ClientId = ClientId(2);
 // The owner and its two sign-ins occupy the first three people identifiers.
-const OTHER_PARTY: u64 = 4;
+// The owner’s settings sign-in consumes a person number before the client sign-ins.
+const OTHER_PARTY: u64 = 5;
 const OTHER_SUBJECT: u64 = 8;
 const WATCH: Handle = Handle { asker: Owner::Forge.asker(), number: 2202 };
 const OFFLINE: Duration = Duration::from_millis(30);
-// temper/docs/design/domain/forge/attention.md, 3: the root's status procedure.
+// temper/docs/design/domain/forge/status-agent.md, 1: the root's status procedure.
 const STATUS_PROCEDURE: u32 = 5;
 
 struct Probe {
@@ -596,6 +597,7 @@ impl Story {
         for project in &mut config.core.seed_projects {
             project.policy.policy.ceiling.delegation.kinds.clone_from(&kinds);
         }
+        fixtures::declare_status_agent(&mut config, &bounds);
         let bootstrap = temper_engine_domain_world::oracle::config::copy(&config);
         let mut retained = temper_engine_domain_world::fixtures::restored_over(Store::new(), bootstrap, &bounds);
         // Committed landing history, as in the refused-run story; both briefs below come from the procedure.
@@ -634,6 +636,7 @@ impl Story {
         retained.seed(rows, Box::new([]));
         let restart = temper_engine_domain_world::oracle::config::copy(&config);
         story.front = Joint::with_engine(fixtures::SEED, &story.env.limits, retained, [config, restart], &bounds, 4);
+        fixtures::enable_status_agent(&mut story.front, &[PROJECT, OTHER_PROJECT]);
         for project in [PROJECT, OTHER_PROJECT] {
             story.front.engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Period {
                 project,
@@ -927,7 +930,7 @@ fn a_restart_keeps_the_rows() {
     assert_eq!(looked.previous, Some(Wall::EPOCH));
     let rows = story.rows();
     assert_eq!(rows.len(), 3, "one ProjectFacts, one Looked and one PersonBrief row");
-    story.front.restart_dismissal_people(OFFLINE);
+    story.front.restart_status_people(OFFLINE);
     assert_eq!(story.rows(), rows, "the committed rows survive the engine restart");
     story.front.reload(CLIENT, story.env.now);
     story.probes[CLIENT.0] = Probe {

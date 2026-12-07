@@ -7,7 +7,8 @@ pub struct Member {
     pub path: &'static str,
     pub words: &'static str,
 }
-pub const LANDING: &str = "moved: a project's landing is settings, project-landing and project-gates; set them with temper ctl settings apply";
+pub const LANDING: &str =
+    "moved: change a project's home .temper/landing.toml and each repository's .temper/ci.toml by a landing";
 pub const MEMBERS: &[Member] = &[
     Member {
         path: "engine.llm",

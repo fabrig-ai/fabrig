@@ -8,7 +8,7 @@ use skein_fake_person::{Find, Step, Target};
 use skein_lib::Duration;
 use skein_ui::{Role, Tree};
 use skein_world::domain::Verdict;
-use temper_client_domain::{Action, Address, Event, address::Filter, pages::Act};
+use temper_client_domain::{Address, address::Filter};
 use temper_client_world::{
     app::{LIVE, Root, Temper, View},
     fixtures,
@@ -44,9 +44,7 @@ fn a_large_project_inbox_heals_without_reopening_the_link() {
     let person = world.client_with(fixtures::PARTY, Address::Home { project: PROJECT }, limits, browser);
     walk(&mut world, person, vec![see(Find::exactly_named(Role::Status, LIVE))]);
     let stream = world.front().client_stream(person).expect("Live has an open stream");
-    // The ways panel is also too large. Home shows its ordinary mode switch, not To begin.
-    walk(&mut world, person, vec![see(Find::exactly_named(Role::Button, b"Dashboard"))]);
-    world.event(person, Event::Act { action: Action::Pages(Act::OpenDashboard { project: PROJECT }) }.into());
+    // The ways panel is also too large. Home goes straight to Dashboard, not To begin.
     walk(
         &mut world,
         person,

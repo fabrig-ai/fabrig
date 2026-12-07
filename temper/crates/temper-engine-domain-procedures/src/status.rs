@@ -1,4 +1,4 @@
-//! Standing roles' Nows in status words (domain/forge/attention.md, 3; domain/agent/standing.md, 8).
+//! Standing roles' Nows in status words (domain/forge/status-agent.md, 1; domain/agent/standing.md, 8).
 use alloc::boxed::Box;
 use forge::routing::append;
 use jig_domain_core::{

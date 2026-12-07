@@ -163,6 +163,8 @@ pub(super) fn pushed_path_change_with_key(
     // A methodless home uses stock; installing a fixture method in it would
     // mask the methodless and first-method cases these stories exercise.
     let mut call = starting::call(Some(b"change"));
+    call.repository =
+        Some(forge_top::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() });
     call.words = b"Small fix".as_slice().into();
     call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
     call.values.ci = Some(false);

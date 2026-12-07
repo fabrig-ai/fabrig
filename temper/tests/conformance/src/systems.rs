@@ -88,9 +88,15 @@ impl FakeForge {
     }
 
     pub(crate) fn with_method(seed: u64, passes: u32, work: bool) -> Self {
+        let landing = raw::File {
+            path: b".temper/landing.toml".as_slice().into(),
+            content: b"[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'fixture-unused' }\nenforce = false\nci = false\nup_to_date = false\n".as_slice().into(),
+        };
         let mut config = temper_engine_forge_world::fake_config();
+        config.limits.content_bytes =
+            config.limits.content_bytes.max(u32::try_from(landing.content.len()).expect("landing file size"));
         if work {
-            config.limits.files = 5; // Four method files and the producer’s file.
+            config.limits.files = 6; // Five method files and the producer’s file.
             config.limits.content_bytes = u32::try_from(CALLER.len().max(TRACKED.len())).expect("way file size");
         }
         config.latency_min = Duration::ZERO;
@@ -106,6 +112,7 @@ impl FakeForge {
                 default: b"main".as_slice().into(),
                 tree: if work {
                     Box::new([
+                        landing,
                         raw::File {
                             path: b".temper/charters/story-agent.md".as_slice().into(),
                             content: b"+++\nsettings = 'story-agent'\n+++\nComplete the task within its authority.\n"
@@ -117,7 +124,7 @@ impl FakeForge {
                         raw::File { path: b".temper/ways/tracked.toml".as_slice().into(), content: TRACKED.into() },
                     ])
                 } else {
-                    Box::new([])
+                    Box::new([landing])
                 },
                 labels: Box::new([]),
                 checks: raw::Checks {

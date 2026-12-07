@@ -36,6 +36,9 @@ pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 if item.kind == 14 || item.kind == 15 {
                     temper_engine_domain_forge::findings::mark_findings(item.scope, &mut out);
                 }
+                if item.kind == 23 {
+                    out.push(forge::Request::Marked { tasks: Box::new([forge::status_subject(item.scope)]) });
+                }
             }
             for project in &facts.projects {
                 let project = project.number;
@@ -112,14 +115,7 @@ fn restore(
     items: &[application::Restored],
     out: &mut Queue<temper_engine_domain_forge::Request>,
 ) -> Box<[application::Judged]> {
-    let limits = domain.limits;
-    let config = settings_routes::OfferBounds {
-        prepare: domain.config.prepare_kind.is_some(),
-        slots: domain.config.prepare_capacity,
-        turn: domain.config.turn_capacity,
-        limits: &limits,
-    };
-    settings_routes::restore(&mut domain.forge, config, bounds, owner_roles, facts, proposal, items, out)
+    settings_routes::restore(&mut domain.forge, bounds, owner_roles, facts, proposal, items, out)
 }
 
 fn judge(
@@ -131,16 +127,8 @@ fn judge(
     proposal: Option<u64>,
     item: &application::Item,
 ) -> application::Judged {
-    let answer = settings_routes::judge(
-        &domain.forge,
-        offer_bounds(domain),
-        &domain.kinds,
-        bounds,
-        env.limits.authority.roles,
-        facts,
-        proposal,
-        item,
-    );
+    let answer =
+        settings_routes::judge(&domain.forge, &domain.kinds, bounds, env.limits.authority.roles, facts, proposal, item);
     if item.kind == 12
         && let application::Judged::Accept { .. } | application::Judged::Same = answer
         && let application::Edit::Set(_) = item.edit
@@ -405,8 +393,8 @@ fn read_allowed(
     query: &crate::ForgeRead,
 ) -> bool {
     use jig_domain_core_vocabulary::people::{ApplicationScope, DEPLOYMENT};
-    if let crate::ForgeRead::Setting { kind: 7 | 8 | 10, .. }
-    | crate::ForgeRead::RevisionSetting { kind: 7 | 8 | 10, .. } = query
+    if let crate::ForgeRead::Setting { kind, .. } | crate::ForgeRead::RevisionSetting { kind, .. } = query
+        && settings::retired_refusal(*kind).is_some()
     {
         return false;
     }
@@ -453,7 +441,7 @@ fn read_allowed(
                 | crate::ForgeRead::Milestone { project: requested, .. } => *requested == project,
                 crate::ForgeRead::Setting { kind, scope, .. }
                 | crate::ForgeRead::RevisionSetting { kind, scope, .. } => {
-                    [2, 6, 8, 12, 13, 14, 15].contains(kind) && *scope == project
+                    [12, 13, 14, 15, 23].contains(kind) && *scope == project
                 }
                 crate::ForgeRead::LimitHolds { .. } => true,
                 crate::ForgeRead::Limits { .. }
@@ -741,12 +729,3 @@ pub(super) fn history_answer(
 }
 
 use temper_engine_domain_settings::kinds as settings_routes;
-
-fn offer_bounds(domain: &Domain) -> settings_routes::OfferBounds<'_> {
-    settings_routes::OfferBounds {
-        prepare: domain.config.prepare_kind.is_some(),
-        slots: domain.config.prepare_capacity,
-        turn: domain.config.turn_capacity,
-        limits: &domain.limits,
-    }
-}

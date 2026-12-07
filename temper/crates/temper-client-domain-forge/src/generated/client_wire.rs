@@ -1022,11 +1022,3 @@ pub fn page_to_domain(record: temper_client_protocol_wire::v1::Page) -> crate::f
     }
 }
 
-#[must_use]
-pub fn questions_route_to_domain(record: temper_client_protocol_wire::v1::QuestionsRoute) -> crate::forge::ways::Route {
-    match record {
-        temper_client_protocol_wire::v1::QuestionsRoute::None => crate::forge::ways::Route::None,
-        temper_client_protocol_wire::v1::QuestionsRoute::Up => crate::forge::ways::Route::Up,
-    }
-}
-

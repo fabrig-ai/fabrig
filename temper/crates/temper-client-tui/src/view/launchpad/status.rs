@@ -1,4 +1,4 @@
-//! The Status tab's headline, latest brief and live and ended work (temper/docs/design/client/tui/pages/launchpad.md, 3).
+//! The Status tab's headline, latest brief and live and ended work (temper/docs/design/client/tui/pages/status.md, 1).
 use super::{Entry, Launchpad, activity, add_tick, push, refused_lines, wait_time};
 use crate::{
     look,
@@ -144,7 +144,9 @@ fn status(part: &mut Launchpad, root: &Domain, project: u32, needs: home::Needs,
     add_tick(&mut part.tick, tick);
     match &facts.status {
         home::Status::Shown(document) => {
-            if let Some(brief) = &document.brief {
+            if document.status_agent
+                && let Some(brief) = &document.brief
+            {
                 let (clock, tick) = words.view().time(TimeForm::Clock, Wall::from_nanos(brief.at), part.wall);
                 add_tick(&mut part.tick, tick);
                 part.summary.points = Some(Points {

@@ -489,16 +489,19 @@ fn person(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mu
             b.style(crate::look::RAIL_PERSON);
             b.open(Role::Menu);
             b.name(me.party.name.bytes());
-            for (word, act) in [
-                (Word::SettingsAccountsTab, PageAct::Go { address: Address::Accounts }),
-                (Word::RememberedTitle, PageAct::Go { address: Address::Remembered }),
-                (Word::ToldTitle, PageAct::Go { address: Address::Told }),
-                (Word::SignOut, PageAct::SignOut),
+            let unreleased = root.unreleased();
+            for (show, word, act) in [
+                (true, Word::SettingsAccountsTab, PageAct::Go { address: Address::Accounts }),
+                (unreleased.remembered, Word::RememberedTitle, PageAct::Go { address: Address::Remembered }),
+                (unreleased.told, Word::ToldTitle, PageAct::Go { address: Address::Told }),
+                (true, Word::SignOut, PageAct::SignOut),
             ] {
-                b.open(Role::MenuItem);
-                b.name(&w.say(word, &[]));
-                b.bind(bindings.insert(act));
-                b.close();
+                if show {
+                    b.open(Role::MenuItem);
+                    b.name(&w.say(word, &[]));
+                    b.bind(bindings.insert(act));
+                    b.close();
+                }
             }
             b.close();
             b.close();

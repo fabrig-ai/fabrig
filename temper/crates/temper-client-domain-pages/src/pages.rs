@@ -66,6 +66,7 @@ pub mod project_ways;
 pub mod rail;
 pub mod report;
 mod signing;
+pub mod status_agent;
 pub mod switcher;
 pub mod task;
 pub mod task_detail;
@@ -107,6 +108,7 @@ pub struct Pages {
     decided: decided::Store,
     overturns: decided::Overturns,
     dial_writes: how::DialWrites,
+    status_agent_writes: status_agent::Writes,
     reaches_focus_count: u64,
     reaches_focus_for: Option<u32>,
     address: Address,
@@ -260,6 +262,10 @@ pub enum Act {
     SetDial {
         project: u32,
         position: how::ReachDial,
+    },
+    SetStatusAgent {
+        project: u32,
+        on: bool,
     },
     Models(models::Act),
     Builders(builders::Act),
@@ -488,6 +494,11 @@ impl Pages {
     pub fn take_dial_toast(&mut self) -> Option<needs::Toasted> {
         self.needs.take_dial_toast()
     }
+    /// Take the Config switch's answer for the terminal's notice.
+    #[must_use]
+    pub fn take_status_agent_answer(&mut self) -> Option<status_agent::Answer> {
+        self.status_agent_writes.answers.pop()
+    }
     /// The look a person chose (client/pages/README.md, A chat's terminal).
     #[must_use]
     pub const fn look(&self) -> terminal::Look {
@@ -504,6 +515,7 @@ impl Pages {
             hand_area: None,
             overturns: decided::Overturns::new(),
             dial_writes: how::DialWrites::new(),
+            status_agent_writes: status_agent::Writes::new(),
             reaches_focus_count: 0,
             reaches_focus_for: None,
             address: Address::Inbox { filter: crate::address::Filter::ALL },
@@ -1004,6 +1016,13 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
         root.pages_mut().shown = root.pages().shown.checked_add(1).expect("pages shown count fits");
         return;
     }
+    if let Event::Act { act: Act::SetStatusAgent { project, on } } = event {
+        let parts = root.parts();
+        let against = parts.forge.settings_newest().unwrap_or(0);
+        status_agent::set(parts.pages, parts.client, &env.limits, project, on, against, out);
+        parts.pages.shown = parts.pages.shown.checked_add(1).expect("pages shown count fits");
+        return;
+    }
     if let Event::Act { act: Act::OpenNewChatSheet { project } } = &event
         && !home::beginning(root, *project, env.wall)
     {
@@ -1130,7 +1149,7 @@ fn step_inner(
             }
         }
         Event::Act { act: Act::StepNeed { key } } => needs::step_need(pages, approvals, key, out),
-        Event::Act { act: Act::Decided(_) } => {}
+        Event::Act { act: Act::Decided(_) | Act::SetStatusAgent { .. } } => {}
         Event::Act { act: Act::SetDial { project, position } } => how::set_dial(pages, client, project, position, out),
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
         Event::Started => started(pages, out),
@@ -2199,7 +2218,10 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if pages.decided.told(&told, client, env.limits.forge, out) {
         return true;
     }
-    if how::dial_told(pages, client, &told, env) || decided::overturn_told(pages, env, client, &told, out) {
+    if how::dial_told(pages, client, &told, env)
+        || status_agent::told(pages, &env.limits, &told, out)
+        || decided::overturn_told(pages, env, client, &told, out)
+    {
         return true;
     }
     if let Some(members) = &mut pages.members
@@ -3833,6 +3855,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::ChatName(_)
         | Act::Decided(_)
         | Act::SetDial { .. }
+        | Act::SetStatusAgent { .. }
         | Act::Terminal(_)
         | Act::Told(_)
         | Act::Remembered(_)
@@ -4199,6 +4222,10 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             team::hand::leave(pages, out);
             pages.overturns = decided::Overturns::new();
             pages.dial_writes = how::DialWrites::new();
+            pages.status_agent_writes = status_agent::Writes::new();
+            if let Some(home) = &mut pages.home {
+                home.status_agent.leave(out);
+            }
             pages.choice = choice::Draft::default();
             pages.switcher = switcher::Switcher::default();
             pages.chat_name = None;

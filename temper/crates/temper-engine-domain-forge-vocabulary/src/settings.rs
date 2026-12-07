@@ -36,6 +36,7 @@ pub enum Kind {
     Welcome,
     /// Deployment overrides (protocol/configuration/limit-settings.md, 2.3).
     Limits,
+    ProjectStatusAgent,
 }
 
 impl Kind {
@@ -60,6 +61,7 @@ impl Kind {
             Self::Agents => 21,
             Self::Welcome => 20,
             Self::Limits => 22,
+            Self::ProjectStatusAgent => 23,
         }
     }
 
@@ -84,6 +86,7 @@ impl Kind {
             21 => Some(Self::Agents),
             20 => Some(Self::Welcome),
             22 => Some(Self::Limits),
+            23 => Some(Self::ProjectStatusAgent),
             _ => None,
         }
     }
@@ -135,6 +138,12 @@ pub struct RuleApproval {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Welcome {
     pub shown: bool,
+}
+
+/// The project's status agent switch (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct StatusAgent {
+    pub on: bool,
 }
 
 /// A charter's line's byte bound (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
@@ -258,13 +267,17 @@ pub struct Dependency {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Value {
-    Landing(ProjectLanding),
-    Gates(ProjectGates),
+    /// Retired; kept empty for stored rows.
+    Landing,
+    /// Retired; kept empty for stored rows.
+    Gates,
     Welcome(Welcome),
+    StatusAgent(StatusAgent),
     Limits(Box<[Override]>),
     Rule(LandingRule),
     Charter(u32),
-    Questions(temper_engine_domain_forge_change::Route),
+    /// Retired; kept empty for stored rows.
+    Questions,
     /// An empty, retired setting retained for stored rows.
     Ways,
     Classes(temper_protocol_reaches::Classes),
@@ -423,7 +436,6 @@ pub enum Refusal {
         field: &'static [u8],
         rule: &'static [u8],
     },
-    LandingCarrier,
     Kind,
     Scope,
     Number,
@@ -435,6 +447,8 @@ pub enum Refusal {
     Value,
     Replaced,
     Retired,
+    RetiredProjectLanding,
+    RetiredProjectGates,
     QuestionsAlwaysUp,
     RetiredWays,
     RetiredProjectWords,
@@ -484,18 +498,6 @@ impl Refusal {
             }
             return words.into_boxed();
         }
-        if let Self::LandingCarrier = self {
-            let number = skein_lib::Decimal::of(u64::from(CARRIER));
-            let mut words = skein_lib::List::uncapped();
-            for part in
-                [b"repositories: encoded bytes pass the settings carrier bound of ".as_slice(), number.as_bytes()]
-            {
-                for &byte in part {
-                    words.push(byte).expect("bounded carrier refusal");
-                }
-            }
-            return words.into_boxed();
-        }
         if let Self::Owner { name, owner } = self {
             let (kind, number) = match owner {
                 AreaOwner::Task(n) => (b"task".as_slice(), *n),
@@ -536,14 +538,12 @@ impl Refusal {
             Self::FollowBranch => b"a branch past forge.name_bytes",
             Self::FollowFixed => b"its source and target are fixed; remove it and add another",
             Self::Words => b"words that are empty, past their bound, not UTF-8 or holding a control character",
+            Self::RetiredProjectLanding => b"a project's landing is in .temper/landing.toml: change it by a landing",
+            Self::RetiredProjectGates => b"gates and tiers are in each repository's .temper/ci.toml",
             Self::QuestionsAlwaysUp => b"questions always go up",
             Self::RetiredWays => b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files",
             Self::RetiredProjectWords => b"kind 10, a project's words, is retired",
-            Self::Landing { .. }
-            | Self::LandingCarrier
-            | Self::Agent { .. }
-            | Self::Area { .. }
-            | Self::Owner { .. } => {
+            Self::Landing { .. } | Self::Agent { .. } | Self::Area { .. } | Self::Owner { .. } => {
                 unreachable!("area refusal rendered above")
             }
             Self::RetiredClasses => {
@@ -558,6 +558,8 @@ impl Refusal {
 #[must_use]
 pub const fn retired_refusal(number: u32) -> Option<Refusal> {
     match number {
+        2 | 4 => Some(Refusal::RetiredProjectLanding),
+        5 => Some(Refusal::RetiredProjectGates),
         6 => Some(Refusal::QuestionsAlwaysUp),
         7 => Some(Refusal::RetiredWays),
         8 => Some(Refusal::RetiredClasses),
@@ -596,6 +598,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
         | Kind::ProjectClasses
         | Kind::ProjectAreas
         | Kind::ProjectTriager
+        | Kind::ProjectStatusAgent
         | Kind::ProjectWords
         | Kind::Dependency
         | Kind::Follow
@@ -616,6 +619,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
         | Kind::TemplateGoal
         | Kind::ProjectAreas
         | Kind::ProjectTriager
+        | Kind::ProjectStatusAgent
         | Kind::Dependency
         | Kind::Follow
         | Kind::Limits
@@ -633,6 +637,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
         | Kind::ProjectClasses
         | Kind::ProjectAreas
         | Kind::ProjectTriager
+        | Kind::ProjectStatusAgent
         | Kind::ProjectWords
         | Kind::Limits
         | Kind::Agents
@@ -656,12 +661,13 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 None => Ok(()),
                 Some(
                     Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::CharterWords(_)
@@ -674,70 +680,23 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 ) => Err(Refusal::Value),
             };
         }
-        Kind::ProjectLanding => {
-            return match &item.value {
-                Some(Value::Landing(v)) => landing::judge_landing(v, bounds),
-                None => Ok(()),
-                Some(
-                    Value::AgentFigures(_)
-                    | Value::Gates(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Questions(_)
-                    | Value::Ways
-                    | Value::Classes(_)
-                    | Value::Limits(_)
-                    | Value::CharterWords(_)
-                    | Value::ProjectWords
-                    | Value::Goal(_)
-                    | Value::Follow(_)
-                    | Value::Dependency(_)
-                    | Value::ProjectAreas(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_),
-                ) => Err(Refusal::Value),
-            };
-        }
-        Kind::ProjectGates => {
-            return match &item.value {
-                Some(Value::Gates(v)) => landing::judge_gates(v, bounds),
-                None => Ok(()),
-                Some(
-                    Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Questions(_)
-                    | Value::Ways
-                    | Value::Classes(_)
-                    | Value::Limits(_)
-                    | Value::CharterWords(_)
-                    | Value::ProjectWords
-                    | Value::Goal(_)
-                    | Value::Follow(_)
-                    | Value::Dependency(_)
-                    | Value::ProjectAreas(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_),
-                ) => Err(Refusal::Value),
-            };
-        }
-        Kind::DeploymentRules | Kind::ProjectRules => match &item.value {
+        Kind::DeploymentRules => match &item.value {
             Some(Value::Rule(rule)) => rule,
             Some(
                 Value::Dependency(_)
                 | Value::Follow(_)
                 | Value::Charter(_)
                 | Value::Goal(_)
-                | Value::Questions(_)
+                | Value::Questions
                 | Value::Ways
                 | Value::Limits(_)
                 | Value::CharterWords(_)
                 | Value::Classes(_)
                 | Value::ProjectAreas(_)
                 | Value::AgentFigures(_)
-                | Value::Landing(_)
-                | Value::Gates(_)
+                | Value::Landing
+                | Value::Gates
+                | Value::StatusAgent(_)
                 | Value::Welcome(_)
                 | Value::ProjectTriager(_)
                 | Value::ProjectWords,
@@ -757,24 +716,29 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Follow(_)
                     | Value::Rule(_)
                     | Value::Goal(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Limits(_)
                     | Value::CharterWords(_)
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::ProjectWords,
                 ) => Err(Refusal::Value),
             };
         }
-        Kind::ProjectQuestions | Kind::ProjectClasses | Kind::ProjectWays | Kind::ProjectWords => {
-            unreachable!("retired kinds judged above")
-        }
+        Kind::ProjectRules
+        | Kind::ProjectLanding
+        | Kind::ProjectGates
+        | Kind::ProjectQuestions
+        | Kind::ProjectClasses
+        | Kind::ProjectWays
+        | Kind::ProjectWords => unreachable!("retired kinds judged above"),
         Kind::CharterWords => {
             return match &item.value {
                 Some(Value::CharterWords(line)) => {
@@ -792,13 +756,14 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Goal(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::ProjectWords,
@@ -816,14 +781,15 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Goal(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
                     | Value::CharterWords(_)
                     | Value::ProjectWords
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_),
                 ) => Err(Refusal::Value),
@@ -835,12 +801,13 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 None => Ok(()),
                 Some(
                     Value::Limits(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::CharterWords(_)
@@ -863,15 +830,16 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Goal(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
                     | Value::CharterWords(_)
                     | Value::ProjectWords
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
                     | Value::ProjectAreas(_)
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_),
                 ) => Err(Refusal::Value),
             };
@@ -883,15 +851,16 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 Some(
                     Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::Dependency(_)
                     | Value::Follow(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
@@ -908,14 +877,15 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 Some(
                     Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::Dependency(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
@@ -932,7 +902,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     Value::AgentFigures(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
@@ -942,9 +912,34 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Follow(_)
                     | Value::Dependency(_)
                     | Value::ProjectAreas(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
-                    | Value::ProjectTriager(_),
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::ProjectTriager(_)
+                    | Value::StatusAgent(_),
+                ) => Err(Refusal::Value),
+            };
+        }
+        Kind::ProjectStatusAgent => {
+            return match &item.value {
+                Some(Value::StatusAgent(_)) | None => Ok(()),
+                Some(
+                    Value::AgentFigures(_)
+                    | Value::Rule(_)
+                    | Value::Charter(_)
+                    | Value::Questions
+                    | Value::Ways
+                    | Value::Classes(_)
+                    | Value::Limits(_)
+                    | Value::CharterWords(_)
+                    | Value::ProjectWords
+                    | Value::Goal(_)
+                    | Value::Follow(_)
+                    | Value::Dependency(_)
+                    | Value::ProjectAreas(_)
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::ProjectTriager(_)
+                    | Value::Welcome(_),
                 ) => Err(Refusal::Value),
             };
         }
@@ -956,15 +951,16 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Follow(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
-                    | Value::Questions(_)
+                    | Value::Questions
                     | Value::Ways
                     | Value::Limits(_)
                     | Value::CharterWords(_)
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
                     | Value::ProjectWords,
@@ -1105,8 +1101,7 @@ pub(crate) mod landing;
 mod repairs;
 pub use landing::{
     CARRIER, COPY_IDLE_ASK_SECONDS_DEFAULT, COPY_IDLE_SECONDS, Flakes, GATE_TIMEOUT_MS, LIVE_COPIES_PER_PERSON_DEFAULT,
-    LandingWait, LandingWay, ProjectGates, ProjectLanding, RepositoryGateBounds, SIGN_OFF_DEFAULT, gates_bytes,
-    gates_from, gates_heap, gates_record, judge_batch, judge_gate_timeout, judge_reruns, landing_from, landing_record,
-    repair_wait_fault,
+    LandingWait, LandingWay, ProjectLanding, RepositoryGateBounds, SIGN_OFF_DEFAULT, judge_batch, judge_gate_timeout,
+    judge_reruns, repair_wait_fault,
 };
 pub use repairs::{REPAIR_ATTEMPTS, REPAIR_DEADLINE_MS, REPAIR_GOALS, RepairSettings, Repairs};

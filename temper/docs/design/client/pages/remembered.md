@@ -3,7 +3,9 @@
 The person's own page of what Ask temper keeps about them
 (`../../draft/ask-temper.md`, section 7): the lines of their party scope (jig's
 `domain/engine/briefs.md`, 2.1), which only they read, each changed or deleted
-there. It draws what the engine holds, with no placeholder.
+there. It draws what the engine holds, with no placeholder. It is
+unreleased: no build shows it, and its address is no page until its
+flag turns on (`../root.md`, 1.1).
 
 - **Its address,** `Remembered`, at `/remembered`, of no project: the
   person's menu (`../view-navigation.md`, 1) and, on a phone, the `Accounts` tab's last row (`settings.md`, 1)

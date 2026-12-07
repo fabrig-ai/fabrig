@@ -36,10 +36,11 @@ smith decodes a run's kind 8 proposal
 (`settings_proposals_carry_typed_project_questions`), but no world
 makes and accepts one.
 
-`settings-kinds.md`, section 1, and `settings.md`, section 3 and `stock.md` have the branch-relative project patterns and the
-forge's every-project rule defaults, including removal and reset, held
-rules and the client and run settings reads. The binary supplies kind 2's
-rule 1 and no kind 1 rule. Focused tables and the 64-seed fuzzy pattern
+`settings-kinds.md`, section 1, and `settings.md`, section 3 and `stock.md` have the branch-relative project patterns, the
+stock's rule 1 held in code as each project's where its home's
+`.temper/landing.toml` names no rule, and the deployment's held rules
+with their client and run settings reads. The binary gives no kind 1
+rule and no kind 2 default. Focused tables and the 64-seed fuzzy pattern
 story cover the mechanism in code. No implementation gap is known in
 these paths; real-forge observation remains after-landing work
 (`../../domain/forge/README.md`, section 11).

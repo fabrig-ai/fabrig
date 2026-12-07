@@ -95,7 +95,8 @@ pub fn top_line(w: &Words, facts: &Facts, times: &mut Times, mode: Mode) -> TopL
     let day = day_time(w, times);
     let Status::Shown(status) = &facts.status else { return TopLine { words: day, refresh: false } };
     let mut refresh = false;
-    let line = match (mode, status.read) {
+    let read = if status.status_agent { status.read } else { None };
+    let line = match (mode, read) {
         (Mode::Brief, Some(read)) if Some(read) > status.previous && facts.brief().is_some() => {
             let brief = facts.brief().expect("shown brief");
             let count = status.main.saturating_sub(brief.main);

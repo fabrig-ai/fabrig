@@ -62,32 +62,16 @@ fn producing_under_rule(base: &[u8], last: GateLast, up_to_date: bool) -> Domain
     row.base = base.into();
     row.change.early = change::Early::None;
     let repository = adopted();
-    d.give_settings_defaults(Box::new([settings::Stock {
-        kind: 1,
-        scope: 0,
-        number: 1,
-        value: settings::SizedValue {
-            size: 0,
-            value: settings::Value::Rule(settings::LandingRule {
-                sets: Box::new([]),
-                pattern: GatePattern {
-                    segments: Box::new([
-                        b"forge".as_slice().into(),
-                        repository.host,
-                        repository.owner,
-                        repository.name,
-                        b"branch".as_slice().into(),
-                    ]),
-                    last,
-                },
-                enforce: true,
-                ci: false,
-                up_to_date,
-                gates: Box::new([]),
-                approvals: Box::new([]),
-            }),
+    standing::keep(
+        &mut d,
+        repository.project,
+        1,
+        settings::LandingRule {
+            pattern: GatePattern { segments: Box::new([b"branch".as_slice().into()]), last },
+            up_to_date,
+            ..standing::rule()
         },
-    }]));
+    );
     head(&mut d, base, fixtures::BASE);
     d
 }

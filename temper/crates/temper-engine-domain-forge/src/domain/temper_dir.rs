@@ -78,6 +78,11 @@ pub(crate) struct Tip {
 }
 
 impl Tip {
+    #[cfg(test)]
+    pub(crate) const fn uncovered() -> Self {
+        Self { method: false, ci: false, temper: false }
+    }
+
     pub(crate) fn from_root(root: &Reading) -> Option<Self> {
         Some(Self { method: root.method_present()?, ci: root.ci_present()?, temper: root.root_present()? })
     }

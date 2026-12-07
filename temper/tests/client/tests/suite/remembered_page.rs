@@ -1,12 +1,23 @@
 //! Ask temper's kept line reaches its person's page and its Delete button
 //! (temper/docs/design/client/pages/remembered.md; temper/docs/design/domain/agent/ask-temper.md, 4).
-use jig_client_kit::harness::Until;
+use jig_client_kit::harness::{App, Until};
 use skein_fake_person::{Find, Step};
 use skein_ui::Role;
 use skein_world::domain::Verdict;
-use temper_client_domain::{Address, pages::remembered::Row};
-use temper_client_world::{fixtures as f, front::HostAnswer};
+use temper_client_domain::{Address, Unreleased, pages::remembered::Row};
+use temper_client_world::{
+    app::{self, Root, Temper, View},
+    fixtures as f,
+    front::HostAnswer,
+};
 use temper_engine_domain as engine;
+
+fn remembered_client(seed: u64) -> (Root, View) {
+    let (mut root, view) = Temper::new(seed);
+    let Root::Person(domain) = &mut root else { panic!("a person's root") };
+    domain.release_for_tests(Unreleased { remembered: true, ..Unreleased::NONE });
+    (root, view)
+}
 
 #[test]
 fn the_page_reads_and_deletes_what_ask_temper_kept() {
@@ -48,7 +59,7 @@ fn the_page_reads_and_deletes_what_ask_temper_kept() {
     assert_eq!(line, 1);
     assert_eq!(lines.as_slice(), &[Box::<[u8]>::from(b"I want short answers.".as_slice())]);
     world.front().asking_reply(task, b"I will keep answers short.");
-    let person = world.client(f::PARTY, Address::Remembered);
+    let person = world.client_with(f::PARTY, Address::Remembered, app::limits(), remembered_client);
     world.person(
         person,
         vec![

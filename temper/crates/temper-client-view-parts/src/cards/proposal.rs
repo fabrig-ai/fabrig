@@ -811,15 +811,17 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
     b.close();
     let mut rows = skein_lib::List::uncapped();
     for item in facts.items {
+        if facts.live.is_some()
+            && let c::Setting::Application { kind: 2 | 4 | 5 | 6, .. } = item.setting
+        {
+            continue;
+        }
         rows.push(item.clone()).expect("proposal heads fit");
     }
     for item in facts.review {
         match item.setting {
-            c::Setting::Application { .. } | c::Setting::ProjectPolicy { .. } => {
-                rows.push(c::RevisionItemHead { setting: item.setting, edit: item.edit.clone() })
-                    .expect("review rows fit");
-            }
-            c::Setting::Charter(_)
+            c::Setting::Application { kind: 2 | 4 | 5 | 6, .. }
+            | c::Setting::Charter(_)
             | c::Setting::Template(_)
             | c::Setting::Policy(_)
             | c::Setting::Provider(_)
@@ -827,6 +829,10 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
             | c::Setting::Model(_)
             | c::Setting::Rules
             | c::Setting::Limits => {}
+            c::Setting::Application { .. } | c::Setting::ProjectPolicy { .. } => {
+                rows.push(c::RevisionItemHead { setting: item.setting, edit: item.edit.clone() })
+                    .expect("review rows fit");
+            }
         }
     }
     if facts.live.is_none()
@@ -834,8 +840,8 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
     {
         for value in values {
             let (kind, project) = match value {
-                Proposed::Questions { project, .. } => (6, *project),
                 Proposed::Classes { project, .. } => (8, *project),
+                Proposed::StatusAgent { .. } => continue,
             };
             rows.push(c::RevisionItemHead {
                 setting: c::Setting::Application { kind, scope: project, number: 1 },
@@ -863,29 +869,19 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
         if let Some(values) = root.forge().proposed(facts.key.number) {
             for value in values {
                 match value {
-                    Proposed::Questions { project, route }
-                        if item.setting == (c::Setting::Application { kind: 6, scope: *project, number: 1 }) =>
-                    {
-                        use temper_client_domain::forge::ways::Route;
-                        setting_line(
-                            b,
-                            &words.say(
-                                match route {
-                                    Route::None => Word::SettingsProposalNone,
-                                    Route::Up => Word::SettingsProposalUp,
-                                },
-                                &[],
-                            ),
-                        );
-                        rendered = true;
-                    }
                     Proposed::Classes { project, classes }
                         if item.setting == (c::Setting::Application { kind: 8, scope: *project, number: 1 }) =>
                     {
                         proposed_classes(b, classes, words, crate::shared::budgets(root));
                         rendered = true;
                     }
-                    Proposed::Questions { .. } | Proposed::Classes { .. } => {}
+                    Proposed::StatusAgent { project, on }
+                        if item.setting == (c::Setting::Application { kind: 23, scope: *project, number: 1 }) =>
+                    {
+                        setting_line(b, &status_agent_setting(root, *project, *on, &item.edit, words));
+                        rendered = true;
+                    }
+                    Proposed::Classes { .. } | Proposed::StatusAgent { .. } => {}
                 }
             }
         }
@@ -1082,18 +1078,38 @@ fn proposed_classes(b: &mut Builder, classes: &temper_protocol_reaches::Classes,
         );
     }
 }
+fn status_agent_setting(
+    root: &temper_client_domain::Domain,
+    project: u32,
+    on: Option<bool>,
+    edit: &c::RevisionItemEdit,
+    words: &Words,
+) -> Box<[u8]> {
+    let name = project_label(root, project);
+    let base = words.say(
+        match on {
+            Some(true) => Word::SettingsProposalStatusAgentOn,
+            Some(false) => Word::SettingsProposalStatusAgentOff,
+            None => Word::SettingsProposalStatusAgent,
+        },
+        &[super::name(&name)],
+    );
+    with_setting_edit(&base, edit)
+}
 fn setting_name(root: &temper_client_domain::Domain, item: &c::RevisionItemHead, words: &Words) -> Box<[u8]> {
     let base = match template_name(root, item.setting, words) {
         Some(name) => name,
         None => setting_base(item.setting),
     };
-
-    let suffix = match item.edit {
+    with_setting_edit(&base, &item.edit)
+}
+fn with_setting_edit(base: &[u8], edit: &c::RevisionItemEdit) -> Box<[u8]> {
+    let suffix = match edit {
         c::RevisionItemEdit::Set => b"".as_slice(),
         c::RevisionItemEdit::Removed => b" removed",
         c::RevisionItemEdit::Reset => b" reset",
     };
-    joined(&[&base, suffix])
+    joined(&[base, suffix])
 }
 fn template_name(root: &temper_client_domain::Domain, setting: c::Setting, words: &Words) -> Option<Box<[u8]>> {
     let c::Setting::Template(number) = setting else { return None };
@@ -1132,6 +1148,7 @@ fn setting_base(setting: c::Setting) -> Box<[u8]> {
         c::Setting::Application { kind: 14, scope, .. } => (b"project-areas".as_slice(), Some(scope)),
         c::Setting::Application { kind: 21, .. } => (b"agents".as_slice(), None),
         c::Setting::Application { kind: 15, scope, .. } => (b"project-triager".as_slice(), Some(scope)),
+        c::Setting::Application { kind: 23, scope, .. } => (b"project-status-agent".as_slice(), Some(scope)),
         c::Setting::Application { kind: 20, .. } => (b"welcome".as_slice(), None),
         c::Setting::Application { kind, scope, number } => {
             return joined(&[

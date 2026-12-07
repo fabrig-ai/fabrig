@@ -115,6 +115,7 @@ enum Part {
     Selected { name: &'static str },
     Pressed { name: &'static str },
     Text { text: &'static str },
+    NoText { text: &'static str },
     Named { role: Role, name: &'static str },
     Ordered { role: Role, name: &'static str },
     Described { role: Role, name: &'static str, description: &'static str },
@@ -2650,6 +2651,29 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
+        name: "home-agent-off",
+        heading: "",
+        parts: &[
+            Part::Named { role: Role::Link, name: "Landed, last 24 h" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Dashboard" },
+            Part::NoStyle { style: look::HOME_BYLINE },
+            Part::NoStyle { style: look::HOME_PROGRESS },
+        ],
+    },
+    Holds {
+        name: "night-home-agent-off",
+        heading: "",
+        parts: &[
+            Part::Pressed { name: "Night mode" },
+            Part::Named { role: Role::Link, name: "Landed, last 24 h" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Dashboard" },
+            Part::NoStyle { style: look::HOME_BYLINE },
+            Part::NoStyle { style: look::HOME_PROGRESS },
+        ],
+    },
+    Holds {
         name: "home-morning",
         heading: "41 pieces of work landed since your last sitting.",
         parts: &[
@@ -2778,7 +2802,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-with-goals",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
@@ -2790,7 +2814,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-at-work",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::Named { role: Role::Link, name: "Tasks" },
             Part::StyledText {
@@ -2811,7 +2835,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-needs-several",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
@@ -3102,7 +3126,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-morning-card",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
@@ -3112,7 +3136,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-answered",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
@@ -3122,7 +3146,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-one-need",
         heading: "",
         parts: &[
-            Part::Named { role: Role::Button, name: "Brief" },
+            Part::AbsentExact { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
@@ -4038,7 +4062,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Text { text: "How temper will run tally" },
             Part::Named { role: Role::Heading { level: 5 }, name: "temper enforces" },
-            Part::Text { text: "Questions: asked of me too" },
+            Part::NoText { text: "Questions: asked of me too" },
             Part::Named { role: Role::Button, name: "Accept" },
             Part::Named { role: Role::Button, name: "Change something" },
         ],
@@ -4048,7 +4072,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Questions: asked of me too" },
+            Part::NoText { text: "Questions: asked of me too" },
             Part::Named { role: Role::Paragraph, name: "✓ Accepted · new work follows it" },
             Part::Absent { role: Role::Button, name: "Accept" },
         ],
@@ -4058,7 +4082,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Questions: asked of me too" },
+            Part::NoText { text: "Questions: asked of me too" },
             Part::Named { role: Role::Paragraph, name: "Rejected · nothing changes" },
             Part::Absent { role: Role::Paragraph, name: "Waiting for an owner" },
             Part::Absent { role: Role::Button, name: "Accept" },
@@ -4070,7 +4094,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Questions: asked of me too" },
+            Part::NoText { text: "Questions: asked of me too" },
             Part::Named { role: Role::Paragraph, name: "Withdrawn · nothing changes" },
             Part::Absent { role: Role::Paragraph, name: "Waiting for an owner" },
             Part::Absent { role: Role::Button, name: "Accept" },
@@ -4082,7 +4106,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "T10 · Add a --json flag to tally report",
         parts: &[
             Part::Text { text: "How temper will run tally" },
-            Part::Text { text: "Questions: asked of me too" },
+            Part::NoText { text: "Questions: asked of me too" },
             Part::Named { role: Role::Paragraph, name: "Replaced by the proposal below" },
             Part::Named { role: Role::Button, name: "Accept" },
         ],
@@ -5619,6 +5643,9 @@ fn states(project_home: bool) {
                 }
                 Part::Text { text } => {
                     assert!(has_text(tree, text), "{}: missing text {text:?}", sample.name);
+                }
+                Part::NoText { text } => {
+                    assert!(!has_text(tree, text), "{}: unexpected text {text:?}", sample.name);
                 }
                 Part::Named { role, name } => {
                     find(tree, *role, name, sample.name);

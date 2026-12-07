@@ -1,6 +1,5 @@
 //! Mockup documents, answered through the same windows as the engine.
 //! First-run records follow temper/docs/design/client/forge/deployment.md; temper/docs/design/client/pages/README.md and temper/docs/design/client/forge/family.md, 7.
-use temper_client_protocol_wire::v1::Record;
 use temper_fixtures::client_documents as documents;
 pub(crate) mod chat_cards;
 mod chat_work;
@@ -38,7 +37,7 @@ use crate::samples::{Confirmation, Then, World};
 use World::{FirstRun, Reference, Solo};
 use jig_client::contract as c;
 use skein_lib::{Duration, List, Queue, Token, Wall};
-use temper_client_domain::{Address, Domain, Event, Request, pages::goals::State as GoalState};
+use temper_client_domain::{Address, Domain, Event, Request, Unreleased, pages::goals::State as GoalState};
 const FORGE: u16 = temper_client_protocol_wire::FORGE;
 const PROJECT: u32 = 1;
 const SEED: u64 = 11;
@@ -538,7 +537,16 @@ pub(super) fn goals_world(w: World, address: Address, name: &str) -> Domain {
 /// The browser reports its own facts; the watch supplies two real device rows (client/pages/told.md).
 pub(super) fn told_world(name: &str) -> Domain {
     use temper_client_domain::pages::told::{Act, Browser, Duty, Permission, Refusal, Report};
-    let mut root = world_in_layout(Reference, Address::Told, Then::Shown, false, Some(name), None, false).0;
+    let mut root = world_from(
+        Reference,
+        (Address::Told, Unreleased { told: true, ..Unreleased::NONE }),
+        Then::Shown,
+        false,
+        Some(name),
+        None,
+        false,
+    )
+    .0;
     let mut out = Queue::uncapped();
     step(
         &mut root,
@@ -608,7 +616,16 @@ fn told_devices(root: &mut Domain, watch: Token, out: &mut Queue<Request>) {
 /// Remembered states use the person's party documents and public acts (client/pages/remembered.md).
 pub(super) fn remembered_world(name: &str) -> Domain {
     use temper_client_domain::pages::{Act, remembered::Act as R};
-    let mut root = world_in_layout(Reference, Address::Remembered, Then::Shown, false, Some(name), None, false).0;
+    let mut root = world_from(
+        Reference,
+        (Address::Remembered, Unreleased { remembered: true, ..Unreleased::NONE }),
+        Then::Shown,
+        false,
+        Some(name),
+        None,
+        false,
+    )
+    .0;
     if matches!(name, "remembered-changing" | "remembered-refused") {
         let mut out = Queue::uncapped();
         for act in [
@@ -712,10 +729,21 @@ fn remembered_notes(name: &str, scope: &c::NoteScope) -> c::NotePage {
 pub(super) fn copies_world(address: Address, then: Then) -> Domain {
     world_in_layout(FirstRun { step: 7 }, address, then, false, None, None, true).0
 }
-#[expect(clippy::too_many_lines, reason = "one ordered dispatch answers the gallery page’s document reads")]
 fn world_in_layout(
     w: World,
     address: Address,
+    then: Then,
+    asking_chat: bool,
+    goals: Option<&str>,
+    settings: Option<&str>,
+    copies: bool,
+) -> (Domain, Option<Token>) {
+    world_from(w, (address, Unreleased::NONE), then, asking_chat, goals, settings, copies)
+}
+#[expect(clippy::too_many_lines, reason = "one ordered dispatch answers the gallery page’s document reads")]
+fn world_from(
+    w: World,
+    (address, unreleased): (Address, Unreleased),
     then: Then,
     asking_chat: bool,
     goals: Option<&str>,
@@ -736,7 +764,7 @@ fn world_in_layout(
         Address::ConnectModel { .. } | Address::Welcome { step: temper_client_domain::Step::Model { .. } }
     );
     let limits = limits();
-    let (mut root, mut out) = started(address);
+    let (mut root, mut out) = started_with(address, unreleased);
     if matches!(goals, Some("chat-terminal-question" | "chat-terminal-card")) {
         step(
             &mut root,
@@ -1044,9 +1072,6 @@ fn world_in_layout(
                             };
                             family_page(&mut root, read, wire::setting_answer(&value), &mut out);
                         }
-                        v1::Read::ProposalItems(_) if settings_chat.is_some() => {
-                            settings_proposal_values(&mut root, read, &mut out);
-                        }
                         v1::Read::ProgramEnvironment => {
                             if let Address::ConnectModel { .. } = root.pages().address() {
                                 let value = v1::ProgramEnvironmentAnswer { environment: Box::new([]) };
@@ -1302,8 +1327,14 @@ fn world_in_layout(
     (root, accounts_watch)
 }
 fn started(address: Address) -> (Domain, Queue<Request>) {
+    started_with(address, Unreleased::NONE)
+}
+fn started_with(address: Address, unreleased: Unreleased) -> (Domain, Queue<Request>) {
     let limits = limits();
     let mut root = temper_client_domain::unlinked(&limits, SEED);
+    if unreleased != Unreleased::NONE {
+        root.release_for_tests(unreleased);
+    }
     let mut out = Queue::uncapped();
     step(&mut root, Event::Start { address, kept: List::with_capacity(0), with: None }, &mut out);
     for event in [
@@ -5105,9 +5136,12 @@ pub(super) fn sample_now(world: World, name: &str) -> Wall {
         name if name.starts_with("chat-work-") || name == "agent-work" || name == "role-talk" => {
             Wall::from_nanos(chat_work::AT + 60_000_000_000)
         }
-        "home-morning" | "home-decided" | "needs-decided" | "needs-decided-project" => {
-            Wall::from_nanos(1_792_483_440_000_000_000)
-        }
+        "home-morning"
+        | "home-agent-off"
+        | "night-home-agent-off"
+        | "home-decided"
+        | "needs-decided"
+        | "needs-decided-project" => Wall::from_nanos(1_792_483_440_000_000_000),
         name if name.starts_with("goal-") => goal_wall(world, 0),
         "changes" | "changes-one" | "changes-empty" => offset(Reference, -173),
         "changes-landed-only" => offset(Reference, 2),
@@ -5355,6 +5389,7 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
+        status_agent: true,
         brief: None,
         branch: b"main".as_slice().into(),
         unpaid: false,
@@ -5395,13 +5430,13 @@ fn settings_proposal(key: c::ProposalKey, name: &str) -> c::ReadValue {
         List::from_boxed(Box::new([c::Setting::Charter(c::SettingNumber { number: 1 })]))
     } else if name == "ask-chat-proposal-two-projects" {
         List::from_boxed(Box::new([
-            c::Setting::Application { kind: 6, scope: PROJECT, number: 1 },
-            c::Setting::Application { kind: 6, scope: 2, number: 1 },
+            c::Setting::Application { kind: 14, scope: PROJECT, number: 1 },
+            c::Setting::Application { kind: 14, scope: 2, number: 1 },
         ]))
     } else {
         List::from_boxed(Box::new([
-            c::Setting::Application { kind: 6, scope: PROJECT, number: 1 },
-            c::Setting::Application { kind: 6, scope: PROJECT, number: 1 },
+            c::Setting::Application { kind: 14, scope: PROJECT, number: 1 },
+            c::Setting::Application { kind: 15, scope: PROJECT, number: 1 },
         ]))
     };
     let mut review = List::with_capacity(3);
@@ -5429,32 +5464,6 @@ fn settings_proposal(key: c::ProposalKey, name: &str) -> c::ReadValue {
         made: None,
     }));
     c::ReadValue::Proposal(proposal)
-}
-fn settings_proposal_values(root: &mut Domain, read: Token, out: &mut Queue<Request>) {
-    use temper_client_protocol_wire::{self as wire, v1 as v};
-    let value = v::SettingValue {
-        value: v::ProjectQuestions { route: v::QuestionsRoute::Up }
-            .encode(&v::CEILINGS)
-            .expect("proposal questions fit"),
-    };
-    let item = v::ProposalItem { kind: 6, scope: PROJECT, number: 1, edit: v::SettingEdit::Set(value) };
-    let items = List::from_boxed(Box::new([item]));
-    let record = v::ProposalItemsAnswer { items, owned_approval: false };
-    step(
-        root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family {
-                        family: FORGE,
-                        record: Some(wire::proposal_items_answer(&record)),
-                    },
-                },
-            },
-        },
-        out,
-    );
 }
 fn settings_activity(name: &str) -> c::ActivityPage {
     // Each proposal has its making line, tool completion and following reply.
@@ -5744,6 +5753,7 @@ pub(super) fn decided_status() -> temper_client_protocol_wire::v1::ProjectStatus
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
+        status_agent: true,
         branch: b"main".as_slice().into(),
         unpaid: false,
         brief: Some(w::StatusBrief {

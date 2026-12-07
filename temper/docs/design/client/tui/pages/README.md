@@ -92,6 +92,7 @@ the foot and the commands (`../box.md`).
 - `refused.md`: the screen for a build the engine refuses.
 - `launchpad.md`: the launchpad, its tabs and their list, and walking
   what needs you.
+- `status.md`: the launchpad's Status tab.
 - `projects.md`: another project, `/project` and its list.
 - `chat.md`: a chat's conversation and its question.
 - `every-call.md`: Ctrl-t's every call shown, each with its result

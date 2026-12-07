@@ -22,7 +22,7 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   1. Yes, add it — it applies from my next run
   2. Just for this port
   3. Tell it something else
-──────────────────────────────────────── talking with Porter · 26% of context ──
+────────────────────────── talking with Porter · 76,809 tokens (window unknown) ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 ❯ 1. Yes, add it  it applies from my next run
@@ -50,8 +50,8 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   aligned to its end (`tui-rule-title`): "talking with " (`tui-hint`),
   NAME (`tui-name`), NAME the role's (`Talking::name`), or "role TN"
   before its task is read. Then " · " (`tui-faint`) and the role's
-  context figure (`tui-hint`), read from its thread as for a chat with
-  no picker (`chat.md`, 1, *The context figure*). NAME is cut as a
+  context figure (`tui-hint`) when present, read from the recorded turn
+  as for a chat (`chat.md`, 1, *The context figure*). NAME is cut as a
   chat's title is, to at most 20 characters. The figure and its
   separator go first where the window is narrow; then skein leaves out
   what still does not fit, whole. No place or project: the quiet line

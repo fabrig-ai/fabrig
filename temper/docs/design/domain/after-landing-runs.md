@@ -57,8 +57,9 @@ This document holds tier definitions, scheduling and run reports, split from [`a
   the baseline: blamed on no landing, inherited by the first run after
   it, and kept on the tier's record. The first run's range starts after
   the baseline's tip.
-- **A tier no longer run:** a tier its repository's gates and tiers taken at a
-  start no longer hold, from kind 5 or a file (`landing-settings.md`, 1.4),
+- **A tier no longer run:** a tier its repository's gates and tiers no
+  longer hold, taken at a start or at a revision of its `.temper/`
+  (`landing-settings.md`, 1.4),
   keeps its record, read-only: no run of it starts, and a run in flight settles
   what it already asked and ends, `Tier NAME run N: ended, its tier is no longer
   configured`. Its uncleared findings stay with their holder (`findings.md`,

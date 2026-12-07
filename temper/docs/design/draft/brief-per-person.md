@@ -2,7 +2,7 @@
 
 Draft, 2026-11-18, from a session with the user that day. The few lines
 at the top of a project's Home, the status agent's brief
-(`../domain/forge/attention.md`, 3), become each person's own, written
+(`../domain/forge/status-agent.md`, 1), become each person's own, written
 when they look and paid as their own work. The user: "we'll need this
 sorted", on finding that a project with several members never has one
 unless a key pays for it.
@@ -10,7 +10,7 @@ unless a key pays for it.
 ## 1. In one page
 
 - **Today a project's brief is the project's work.** Its run's payer is
-  the project (`../domain/forge/attention.md`, 3, *What funds it*), and a
+  the project (`../domain/forge/status-agent.md`, 1, *What funds it*), and a
   project with another party is paid for by a key alone: the
   deployment's, or one whose uses name the project. No plan pays for it
   (jig's `domain/accounts-uses.md`, 1.2, *A shared project's automatic
@@ -33,7 +33,7 @@ unless a key pays for it.
 ## 2. A person's brief
 
 - **When:** in the decision of a party's `Looked` that moves `previous`
-  (`../domain/forge/attention.md`, 2), by section 3's rule, read per
+  (`../domain/forge/attention.md`, 2), by `../domain/forge/status-agent.md`, 1's rule, read per
   person: something new since this person's brief (a landing past its
   `landed`, or the open findings' mark other than its `findings`), their
   brief over an hour old or none, and no run of theirs in flight. A
@@ -50,7 +50,7 @@ unless a key pays for it.
   chosen as for any of the person's runs (jig's `domain/accounts-uses.md`,
   1.3): their own, then those naming them or the project, then the
   deployment's.
-- **Its words:** section 3's words, with the span since this person's
+- **Its words:** `../domain/forge/status-agent.md`, 1's words, with the span since this person's
   last brief, and their name where the words name the reader. The facts
   are the project's and read the same for everyone.
 - **Drawn** on that person's Home alone, as today's brief is drawn, new

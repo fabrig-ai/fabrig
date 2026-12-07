@@ -491,6 +491,7 @@ impl Task {
             | Act::ChatName(_)
             | Act::Decided(_)
             | Act::SetDial { .. }
+            | Act::SetStatusAgent { .. }
             | Act::Terminal(_)
             | Act::Told(_)
             | Act::Remembered(_)
@@ -651,6 +652,7 @@ impl Task {
             | Act::ChatName(_)
             | Act::Decided(_)
             | Act::SetDial { .. }
+            | Act::SetStatusAgent { .. }
             | Act::Terminal(_)
             | Act::Told(_)
             | Act::Remembered(_)

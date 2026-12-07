@@ -60,6 +60,13 @@ const BASE_WRITES: u32 = 2_118;
 // Writes for the system forge change world's twelve-task route.
 const CHANGE_WRITES: u32 = 8_696;
 
+// The change way supplies its own reviewer; the base rule requires CI, not a second review gate.
+const CHANGE_LANDING: &[u8] = b"[[rules]]\n\
+pattern = { segments = ['branch'], last = 'exact', value = 'main' }\n\
+enforce = true\n\
+ci = true\n\
+up_to_date = true\n";
+
 fn change_charters(config: &mut engine::Config, limits: &mut engine::Limits) {
     limits.tasks.executor_kinds = 4;
     limits.tasks.charters = 3;
@@ -226,9 +233,7 @@ impl World {
                         gates: Box::new([]),
                         approvals: Box::new([engine::Approval { role: 2, people: 1, freshness }]),
                     }]);
-                    let mut projects = skein_lib::Map::with_capacity(1);
-                    projects.insert(1, landing.clone()).expect("one project landing rule");
-                    config.kinds_stock = engine::landing_stock(&landing, &projects, 1, 4);
+                    config.kinds_stock = engine::landing_stock(&landing, &skein_lib::Map::with_capacity(0), 1, 4);
                 }
                 if with_change {
                     rules.ceiling.delegation.kinds = change_executors();
@@ -277,7 +282,10 @@ impl World {
                 id: 2,
                 name: Box::from(&b"org/repo"[..]),
                 default: Box::from(&b"main"[..]),
-                tree: Box::new([]),
+                tree: Box::new([raw::File {
+                    path: b".temper/landing.toml".as_slice().into(),
+                    content: CHANGE_LANDING.into(),
+                }]),
                 labels: Box::new([]),
                 checks: raw::Checks {
                     sequence: None,

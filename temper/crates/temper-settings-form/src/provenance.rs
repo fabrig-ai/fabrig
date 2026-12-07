@@ -15,61 +15,10 @@ pub fn stock_text(name: &[u8], refusal: &w::FileRefusal, out: &mut Text) {
 }
 
 pub fn details_text(kind: u32, answer: &w::SettingAnswer, out: &mut Text) {
-    if kind == 14 {
-        if let Some(held) = &answer.areas_from {
-            areas_text(held, answer.value.as_deref(), out);
-        }
-        return;
-    }
-    for row in &answer.files {
-        out.put(b"repository ");
-        out.put(&row.name);
-        out.put(b": gates and tiers from ");
-        if let Some(taken) = &row.taken {
-            out.put(b".temper/ci.toml at ");
-            revision_text(taken, out);
-            out.put(b"; its entry here is ignored\n");
-        } else {
-            out.put(b"its settings\n");
-        }
-        if let Some(not_taken) = &row.not_taken {
-            out.put(b"  .temper/ci.toml at ");
-            out.put(refusal_commit(not_taken));
-            out.put(b" isn't taken at this start: ");
-            out.put(&not_taken.words);
-            out.put(b"\n");
-        } else if let w::FileState::Held(stored) = &row.stored
-            && Some(stored) != row.taken.as_ref()
-        {
-            out.put(b"  .temper/ci.toml at ");
-            revision_text(stored, out);
-            out.put(b", isn't taken: it doesn't read under this start's limits\n");
-        }
-        if let Some(refused) = &row.refused {
-            out.put(b"  a read at ");
-            out.put(refusal_commit(refused));
-            out.put(b" was refused: ");
-            out.put(&refused.words);
-            out.put(b"\n");
-        }
-        if kind == 4 && row.taken.is_some() {
-            out.put(b"gate_retries, gate_timeout_ms and tier_retries: ");
-            out.put(&row.name);
-            out.put(b"'s .temper/ci.toml sets them for its own gates and tiers where it names them\n");
-        }
-    }
-    if kind == 4
-        && let Some(held) = &answer.combine_from
+    if kind == 14
+        && let Some(held) = &answer.areas_from
     {
-        out.put(b"combine: ");
-        out.put(&held.home);
-        out.put(b"'s .temper/ways.toml at ");
-        revision_text(&held.revision, out);
-        out.put(b", sets it, main ");
-        out.put(combine_word(&held.main));
-        out.put(b" and other ");
-        out.put(combine_word(&held.other));
-        out.put(b"; its value here is ignored\n");
+        areas_text(held, answer.value.as_deref(), out);
     }
 }
 
@@ -102,13 +51,6 @@ fn areas_text(held: &w::HeldAreas, stored: Option<&[u8]>, out: &mut Text) {
     }
 }
 
-fn combine_word(method: &w::SettingsCombine) -> &'static [u8] {
-    match method {
-        w::SettingsCombine::Merge => b"merge",
-        w::SettingsCombine::Squash => b"squash",
-    }
-}
-
 #[must_use]
 pub fn short_commit(commit: &[u8]) -> &[u8] {
     commit.get(..commit.len().min(12)).expect("bounded commit prefix")
@@ -132,74 +74,10 @@ pub fn details_json(kind: u32, answer: &w::SettingAnswer, out: &mut skein_json::
         out.key(b"stock");
         refusal_json(stock, out);
     }
-    if kind == 14 {
-        if let Some(held) = &answer.areas_from {
-            areas_json(held, out);
-        }
-        return;
-    }
-    out.key(b"files");
-    out.array_start();
-    for row in &answer.files {
-        out.object_start();
-        out.key(b"forge");
-        out.unsigned(u64::from(row.forge));
-        out.key(b"repository");
-        out.unsigned(u64::from(row.repository));
-        out.key(b"name");
-        out.string(&row.name);
-        out.key(b"stored");
-        out.object_start();
-        out.key(b"state");
-        match &row.stored {
-            w::FileState::Unread => out.string(b"unread"),
-            w::FileState::Absent(revision) => {
-                out.string(b"absent");
-                revision_json(revision, out);
-            }
-            w::FileState::Held(revision) => {
-                out.string(b"held");
-                revision_json(revision, out);
-            }
-        }
-        out.object_end();
-        out.key(b"taken");
-        if let Some(taken) = &row.taken {
-            out.object_start();
-            revision_json(taken, out);
-            out.object_end();
-        } else {
-            out.null();
-        }
-        out.key(b"refused");
-        if let Some(refused) = &row.refused {
-            refusal_json(refused, out);
-        } else {
-            out.null();
-        }
-        if let Some(not_taken) = &row.not_taken {
-            out.key(b"not_taken");
-            refusal_json(not_taken, out);
-        }
-        out.object_end();
-    }
-    out.array_end();
-    if kind == 4
-        && let Some(held) = &answer.combine_from
+    if kind == 14
+        && let Some(held) = &answer.areas_from
     {
-        out.key(b"combine_from");
-        out.object_start();
-        out.key(b"home");
-        out.string(&held.home);
-        out.key(b"revision");
-        out.object_start();
-        revision_json(&held.revision, out);
-        out.object_end();
-        out.key(b"main");
-        out.string(combine_word(&held.main));
-        out.key(b"other");
-        out.string(combine_word(&held.other));
-        out.object_end();
+        areas_json(held, out);
     }
 }
 

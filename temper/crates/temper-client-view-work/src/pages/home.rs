@@ -175,18 +175,27 @@ fn top(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts, times
         }
     }
     b.close();
-    switch(b, w, bindings, facts.mode);
+    switch(b, w, bindings, facts);
     b.close();
 }
 
-fn switch(b: &mut Builder, w: &Words, bindings: &mut Bindings, shown: HomeMode) {
+fn switch(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts) {
+    let on = facts.status_agent();
+    if !on && w.shell == Shell::Terminal {
+        return;
+    }
     b.open(Role::Slot);
     b.style(look::SEG);
     b.style(look::HOME_SWITCH);
+    if !on {
+        b.style(look::HOME_HIDDEN);
+        b.close();
+        return;
+    }
     for (mode, word) in [(HomeMode::Brief, Word::HomeBrief), (HomeMode::Dashboard, Word::HomeDashboard)] {
         b.open(Role::Button);
         b.name(&w.say(word, &[]));
-        if mode == shown {
+        if mode == facts.mode {
             b.state(State::Pressed);
         }
         b.bind(bindings.insert(Act::Home(HomeAct::Choose(mode))));
@@ -196,6 +205,10 @@ fn switch(b: &mut Builder, w: &Words, bindings: &mut Bindings, shown: HomeMode) 
 }
 
 fn brief(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts, times: &mut Times, show_brief: bool) {
+    match &facts.status {
+        Status::Shown(document) if !document.status_agent => return,
+        Status::Shown(_) | Status::Unknown | Status::TooLarge(_) => {}
+    }
     b.open(Role::Slot);
     b.style(look::HOME_BRIEF);
     if let Status::TooLarge(refused) = facts.status {

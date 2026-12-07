@@ -1,0 +1,14 @@
+temper/crates/temper-client-domain/src/domain.rs
+temper/crates/temper-client-domain/src/tests/deployment.rs
+temper/crates/temper-client-domain/src/tests/pages/all_home.rs
+temper/crates/temper-client-domain/src/tests/pages/kept.rs
+temper/crates/temper-client-domain/src/tests/pages/kept/ahead.rs
+temper/crates/temper-client-domain/src/tests/told.rs
+temper/crates/temper-client-domain/src/tests/unreleased.rs
+temper/crates/temper-client-gallery-tool/src/worlds.rs
+temper/crates/temper-client-view-setup/src/tests/too_large.rs
+temper/crates/temper-client-view/src/tests/frame.rs
+temper/crates/temper-client-view/src/tests/person_menu.rs
+temper/crates/temper-client-view/src/tests/remembered.rs
+temper/crates/temper-client-view/src/tests/told.rs
+temper/tests/client/tests/suite/remembered_page.rs

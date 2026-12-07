@@ -19,17 +19,24 @@ use temper_fake::{
 const START: Wall = Wall::from_nanos(Duration::from_secs(3600).as_nanos());
 // Page the full connector history like the engine world's larger restore fixtures.
 pub(super) const RESTORE_PAGE_ROWS: u32 = 32;
+// The screenplay supplies the landings' requirements; do not add a floor review.
+const SCREENPLAY_LANDING: &[u8] = b"\
+[[rules]]\n\
+pattern = { segments = ['branch'], last = 'exact', value = 'fixture-uncovered' }\n\
+enforce = false\nci = false\nup_to_date = false\n";
 
 fn seeded_whiteboard(screenplay: &Screenplay, repository_id: u32) -> (ForgeStand, Box<[u8]>) {
     let doc =
         screenplay.forge(([127, 0, 0, 1], 0).into(), b"/whiteboard/admin-token").expect("Whiteboard forge document");
     let [repo] = doc.repositories() else { panic!("one Whiteboard repository") };
     let repository: Box<[u8]> = [repo.owner.as_ref(), b"/", &repo.name].concat().into();
+    let mut tree = repo.tree.clone().expect("Whiteboard home tree").into_vec();
+    tree.push(raw::File { path: temper_protocol_temper_dir::LANDING_TOML.into(), content: SCREENPLAY_LANDING.into() });
     let setup = raw::Setup {
         id: repository_id,
         name: repository.clone(),
         default: repo.landing.clone(),
-        tree: repo.tree.clone().expect("Whiteboard home tree"),
+        tree: tree.into_boxed_slice(),
         workflows: Box::new([]),
         labels: Box::new([]),
         checks: document::checks(repo.ci.as_ref()),
@@ -207,8 +214,16 @@ fn read_arrival((mut driver, numbers, _): (Driver, Numbers, Screenplay)) {
     let sign_in = driver.session();
     let home = arrival::home_status(&mut driver, sign_in, PROJECT);
     assert_eq!(home.main, 7);
-    assert!(!home.writing);
-    let brief = home.brief.as_ref().expect("Home already has its brief");
+    assert!(!home.status_agent && !home.writing && !home.brief_deferred);
+    assert_eq!(home.writing_since, None);
+    let (_, deployment) = numbers.deployments();
+    assert_eq!(driver.store.header().tasks, deployment.tasks, "arrival did not create a status task");
+    let brief = driver
+        .root
+        .forge()
+        .person_brief(PERSON, PROJECT)
+        .and_then(|row| row.brief.as_ref())
+        .expect("the seed still keeps its laid brief");
     assert_eq!(
         brief.points.as_ref(),
         [Box::from(b"7 landed today, Offline mode is three fifths done, and one question waits for you.".as_slice())]

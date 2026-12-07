@@ -136,18 +136,17 @@ this document says how settings lie over it.
 - **A stored departure is carried by hand,** at the redeploy that
   brings these names (the owner, 2026-12-07: dev.fabrig.ai is the one
   deployment to move, and its operators redeploy it). No start moves
-  anything. The store opens as it is: kind 4's record keeps its layout,
-  and a start judges no stored value (jig's
-  `domain/engine/settings-application.md`, 1: nothing is judged again),
-  so a project's kind 4 change holding 7,200 or 32 opens as one holding
-  the old defaults does, read by no one (`../../domain/landing-settings.md`,
-  1.1). The operators:
+  anything. The store opens as it is: kind 4 is retired, every field of
+  its record dropped by its tombstone, so a project's kind 4 change
+  holding 7,200 or 32 decodes empty, as one holding the old defaults
+  does, read by no one (`settings-kinds.md`, 1;
+  `../../domain/landing-settings.md`, 1.1). The operators:
   1. *Before the redeploy,* on the build running, read each project's
-     kind 4 with `temper ctl settings show project-landing PROJECT`:
-     `hook_timeout_max_seconds` (printed only where it is not 3,600)
-     and `live_copies_per_person`. A project with no value, or a member
-     not printed, holds the old default, 3,600 seconds or 16. The new
-     build writes neither member out, so this read comes first.
+     kind 4 with that build's `temper ctl settings show project-landing
+     PROJECT`: `hook_timeout_max_seconds` (printed only where it is not
+     3,600) and `live_copies_per_person`. A project with no value, or a
+     member not printed, holds the old default, 3,600 seconds or 16. A
+     later build reads no kind 4, so this read comes first.
   2. *The figures to set,* for each member, the largest of every
      project's value: where that is above the old default, the override
      `forge.hook_timeout_max_ms` at the seconds times 1,000, or
@@ -164,10 +163,11 @@ this document says how settings lie over it.
      the stock holds.
 
   Nothing else needs doing: a project's kind 4 departure stays stored,
-  read by no one, until the project's next landing settings, written
-  with neither member, return both to the old defaults, or kind 4
-  retires. A pending proposal or a restore carrying a departure is
-  refused naming the limit, as any change is.
+  decoding empty and read by no one, until a removal or a reset of kind
+  4, or the project's deletion, erases it. A pending proposal or a
+  restore carrying a kind 4 value is refused as any item of it is,
+  ``a project's landing is in .temper/landing.toml: change it by a
+  landing`` (`settings-kinds.md`, 1).
 
 ### 2.4 The two lists as one
 
@@ -462,8 +462,8 @@ this document says how settings lie over it.
 - **The root's live figures:** the root holds three, which its
   environment's limits carry: `forge.hook_timeout_max_ms` and
   `forge.live_copies_per_person` in the forge's limits, which the forge
-  child copies, and `checkout.rerun_processes`, the bound kind 4's
-  `flakes` is judged by. Where a take, whole or of the live figures
+  child copies, and `checkout.rerun_processes`, the bound `[landing]`'s
+  `flakes` is judged by (`../landing-file.md`, 5). Where a take, whole or of the live figures
   alone (section 4), moves one, the service gives the root its new
   limits by the step that gives it a raise (5.1), and the root and the
   forge child take each of the three in either direction; in a take of

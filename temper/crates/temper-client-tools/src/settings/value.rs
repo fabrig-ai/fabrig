@@ -6,7 +6,7 @@ use temper_client_protocol_wire::v1::Record;
 pub(crate) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
     let mut reader = Reader::new(bytes);
     match kind {
-        1 | 2 => {
+        1 => {
             let Ok(value) = w::LandingRule::decode(&w::CEILINGS, &mut reader) else { return false };
             if !reader.is_empty() {
                 return false;
@@ -32,17 +32,7 @@ pub(crate) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
             out.boolean(value.close_out);
             out.object_end();
         }
-        6 => {
-            let Ok(value) = w::ProjectQuestions::decode(&w::CEILINGS, &mut reader) else { return false };
-            if !reader.is_empty() {
-                return false;
-            }
-            out.string(match &value.route {
-                w::QuestionsRoute::None => b"none",
-                w::QuestionsRoute::Up => b"up",
-            });
-        }
-        8 | 14 | 15 => {
+        8 | 14 | 15 | 23 => {
             return settings_form::render::application_value(kind, bytes, out);
         }
         _ => return false,

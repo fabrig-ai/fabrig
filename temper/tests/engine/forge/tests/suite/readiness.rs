@@ -1,6 +1,6 @@
 //! Readiness is history of decisions, not of polls (domain/landing-history.md, 2.4 and 3).
 use skein_fake_forge_domain::api as raw;
-use temper_engine_domain_forge::{self as top, history as h, settings};
+use temper_engine_domain_forge::{self as top, history as h};
 use temper_engine_domain_forge_change as c;
 use temper_engine_forge_world::{World, changes, landings, translate};
 
@@ -195,32 +195,12 @@ fn a_queued_head_move_closes_both_intervals_and_the_next_ready_is_new() {
 }
 
 fn approval_rule(world: &mut World) {
-    world.keep_settings(
-        1,
-        &[settings::Asked {
-            kind: 2,
-            scope: 5,
-            number: 1,
-            edit: settings::Edit::Set(settings::SizedValue {
-                size: 128,
-                value: settings::Value::Rule(settings::LandingRule {
-                    sets: Box::new([]),
-                    pattern: top::GatePattern {
-                        segments: Box::new([b"branch".as_slice().into()]),
-                        last: top::GateLast::Exact(b"main".as_slice().into()),
-                    },
-                    enforce: true,
-                    ci: true,
-                    up_to_date: true,
-                    gates: Box::new([]),
-                    approvals: Box::new([settings::RuleApproval {
-                        role: 1,
-                        people: 1,
-                        freshness: top::JudgeFreshness::Exact,
-                    }]),
-                }),
-            }),
-        }],
+    world.set_landing_file(
+        b"\
+[[rules]]\n\
+pattern={segments=['branch'],last='exact',value='main'}\n\
+enforce=true\nci=true\nup_to_date=true\n\
+approvals=[{role=1,people=1,freshness='exact'}]\n",
     );
 }
 

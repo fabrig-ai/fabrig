@@ -1,6 +1,6 @@
 //! The browser walk from Home into a piece (temper/docs/design/client/web/testing.md, 2).
 use super::{
-    Find, HOME, PersonStep, Role, Script, Step, Stories, Target, Tier, address, go_in_playground, see, welcome_steps,
+    Find, HOME, PersonStep, Role, Script, Step, Stories, Target, Tier, address, go_in_playground, see, signed_in_steps,
 };
 
 const ROOT_TITLE: &str = "Improve the widget reports";
@@ -23,7 +23,8 @@ fn home_opens_work_and_its_part() {
     );
     let _model = tier.scripted_model();
     let mut owner = tier.ctl_face(tier.ctl(&["playground", "start", "--key", "work-playground"]).into());
-    let mut steps = welcome_steps();
+    // The standalone scripted model is already connected, so the signed-in Welcome opens at Forge.
+    let mut steps = signed_in_steps();
     let mut stories = Stories::of_person(1);
     stories.begin("Home into a piece and its part", &steps);
     steps.extend(go_in_playground(HOME));
@@ -34,8 +35,6 @@ fn home_opens_work_and_its_part() {
     steps.extend(seed_work(&tier));
     steps.extend([Step::Back, address(HOME)]);
     steps.extend(temper_client_browser_world::dismiss_to_begin());
-    let dashboard = Find::exactly_named(Role::Button, b"Dashboard");
-    steps.extend([see(dashboard.clone()), Step::Person(PersonStep::Press { find: dashboard })]);
 
     let flight = Target::Role { role: Role::Region, name: b"In flight".as_slice().into() };
     steps.extend(follow(link_in(ROOT_TITLE, flight), ROOT_WORK));

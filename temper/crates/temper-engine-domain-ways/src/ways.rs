@@ -1,6 +1,7 @@
 //! Ways documents and settings overlays (temper/docs/design/protocol/configuration/settings.md, 8).
 use crate::{Card, Path};
 use alloc::boxed::Box;
+use temper_engine_domain_forge_vocabulary::settings::Value;
 pub use temper_protocol_ways::GalleryKind;
 /// An item of temper's kinds, as jig's `ChangeSettings` carries one.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -130,65 +131,6 @@ pub struct WayView {
     pub line: Box<[u8]>,
     pub path: Path,
     pub current: bool,
-}
-
-use skein_lib::{List, Map};
-use temper_engine_domain_forge_vocabulary::settings::{Held, Value};
-
-/// Held rules after the edits: deployment order, then the project's numbers.
-/// Removed project rules fall back to the stock's every-project rule.
-#[must_use]
-pub fn laid(rules: &[Held], stock: &[Held], project: u32, items: &[Item]) -> Box<[Held]> {
-    let mut result = List::uncapped();
-    let mut own = Map::uncapped();
-    for held in rules {
-        if held.scope == 0 {
-            result.push(held.clone()).expect("held deployment rules");
-        } else if held.scope == project {
-            own.insert(held.number, held.rule.clone()).expect("held project rules");
-        }
-    }
-    for item in items {
-        if item.kind != 2 || item.scope != project {
-            continue;
-        }
-        match &item.edit {
-            Edit::Set(value) => match value {
-                Value::Rule(rule) => {
-                    own.insert(item.number, rule.clone()).expect("edited project rule");
-                }
-                Value::Charter(_)
-                | Value::Goal(_)
-                | Value::Questions(_)
-                | Value::CharterWords(_)
-                | Value::Classes(_)
-                | Value::ProjectAreas(_)
-                | Value::AgentFigures(_)
-                | Value::Landing(_)
-                | Value::Gates(_)
-                | Value::Limits(_)
-                | Value::Welcome(_)
-                | Value::ProjectTriager(_)
-                | Value::Dependency(_)
-                | Value::Follow(_)
-                | Value::ProjectWords
-                | Value::Ways => {}
-            },
-            Edit::Remove => {
-                own.remove(&item.number);
-                for held in stock {
-                    if held.number == item.number {
-                        own.insert(item.number, held.rule.clone()).expect("stock project rule");
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    for (&number, rule) in &own {
-        result.push(Held { scope: project, number, rule: rule.clone() }).expect("project rules by number");
-    }
-    result.into_boxed()
 }
 
 /// The watched subject of a project's ways, outside every other subject's bits.

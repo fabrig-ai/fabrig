@@ -4,7 +4,8 @@ Draft, 2026-12-07, from a chat with the user that day. A project's
 standing roles, the agents that own some of its work for the project's
 life (`../domain/agent/standing.md`), are files in its home repository's
 `.temper/roles/`. Landing a file starts its role, landing an edit
-changes it, and landing its removal ends it. This carries
+changes it, and landing its removal ends it. temper brings no role of
+its own and starts none. This carries
 [project-as-code.md](project-as-code.md), 2's rule to the roles: what a
 role does is how the project's work runs, so it is the project's code.
 Who a role answers to and what it may spend at most stay the
@@ -12,55 +13,73 @@ deployment's. Reasons: [roles-as-code.notes.md](roles-as-code.notes.md).
 
 It revises:
 
-- `../domain/agent/standing.md`, 1, 2, 5 and 6: a project's roles come
-  from its files, and a role proposes its own rules as a change of its
-  file;
+- `../domain/agent/standing.md`, 1, 2, 5, 6 and 7: a project's roles come
+  from its files alone, under its own charters, and a role proposes its
+  own rules as a change of its files;
+- `../domain/agent/project-charters.md`, 3: every role from a file
+  follows its charter's newest words, as the triager does;
 - `../domain/forge/temper-dir.md`, 3: the decision that saves a moved
   revision also starts, amends and ends roles;
 - `../protocol/temper-dir.md`, 2, 4 and 6: `roles/` is read, named and
   kept in the home;
-- `../client/ctl/tools-acts.md`, 1: `role start` where `roles/` stands;
-- `../client/pages/team.md`: a role's file;
-- `../protocol/configuration/stock-settings.md`, 1: charters 13 to 16's
-  words;
+- `../domain/areas.md`, 6 and `../domain/ways/README.md`, 10: a project
+  writes its triager, and no `role start` starts one;
+- `../protocol/configuration/stock-settings.md`, 1 and
+  `../protocol/configuration/stock.md`: charters 14 to 16 go, charter 13
+  keeps its settings and loses its words, and template 7 names no
+  charter;
+- `../protocol/setup/playground-laying.md`, 3: the playground's Triager
+  runs by its project's files;
+- `../client/ctl/tools-acts.md`, 1: `role start` retires;
+- `../client/pages/team.md` and `../client/tui/pages/launchpad.md`, 7:
+  every view of a role reads and changes nothing, and a project with no
+  role draws none of a role's parts;
 - jig's `domain/people/acts.md`, 3: the deployment's acts on a standing
   task;
 - [ways-temper-dir.md](ways-temper-dir.md), 1: the layout gains `roles/`.
 
-It wins where they differ. jig's part (section 5) lands before temper's.
-temper/forge carries the rest, with temper/ui for Team and `temper ctl`
-(section 8).
+It wins where they differ. jig's part (section 6) lands before temper's.
+temper/forge carries the rest, with temper/ui for the views and `temper
+ctl` (section 9).
 
 ## 1. In one page
 
 - **A role is a file** (2): `.temper/roles/NAME.toml` holds its charter,
   its brief, its budget, its cadence, the ways it may start and the
   topics it hears. The file's name is the role's name.
+- **Its words are the project's** (2, 4): a role's charter is a file of
+  the project's `.temper/charters/`, as a way's agents' are. temper
+  brings no role, no charter with a role's words, and starts no role.
+  Charter 13 stays as the settings a role's charter runs by, its models,
+  tools and wakes, with no words (the user, 2026-12-07).
 - **Landing moves the roles** (3): when temper takes a revision of the
   home's `.temper/`, it starts the role of each new file, amends the
   role of each changed one, and ends the role of each file removed. A
-  rename ends one role and starts another.
+  rename ends one role and starts another. A role takes its charter
+  file's newest words at its next wake.
 - **Its person is the project's owner** (3): the role's questions,
-  holds and proposals reach that owner, as they reach the person who
-  ran `role start` today.
+  holds and proposals reach the project's owner with the lowest number.
 - **Ending keeps the work** (3): the goals, changes and follows a role
   started move to its person, and their questions reach that person's
   Needs you. Then the role ends. Its status and reports stay readable.
 - **Nothing but a taken revision moves a role** (3): a revision with a
   fault, a forge that can't be read, or a project running temper's
-  stock starts, changes and ends none.
-- **All or nothing** (4): once a home holds `roles/`, the files are the
-  project's roles, and `role start` there is refused naming the
-  directory. A home without it keeps `role start` as it is.
-- **What doesn't change** (6): talking with a role, its status, its
+  stock starts, changes and ends none. `role start` retires (the user,
+  2026-12-07), and an amendment or a close of a role from a file is
+  refused, naming the file.
+- **Views read** (5): Team, the TUI's Team tab and `temper ctl` show a
+  role and change nothing of it. A project with no role shows no role's
+  part: no Standing roles on Team, and no Team tab in the TUI. A role is
+  paused and resumed as any agent's task, on its task's page or with
+  `temper ctl`.
+- **What doesn't change** (7): talking with a role, its status, its
   sessions, its weekly report, its authority, and how its work lands.
-- **jig first** (5): the deployment may make a standing task for a
+- **jig first** (6): the deployment may make a standing task for a
   project's owner, amend one it made, and close one as it closes a
   conversation.
-- **dev.fabrig.ai** (7): a build before this one doesn't judge
-  `roles/`, so fabrig's file may land at any time. The build that reads
-  it takes fabrig's live triager over rather than starting a second
-  one.
+- **dev.fabrig.ai** (8): fabrig lands its triager's charter and file
+  first. The build that reads them takes its live triager over. The
+  stock's role charters go once dev runs that build.
 
 ## 2. The file
 
@@ -87,17 +106,29 @@ in and whom you handed it to.
 | Key | Its value | Absent |
 |---|---|---|
 | `format` | a whole number from 1 (`../protocol/temper-dir.md`, 7) | 1 |
-| `charter` | a charter's name: the project's `.temper/charters/NAME.md` where it has one, else the deployment's charter of that name, as a way's recipe names one | `standing-role`, the stock's charter 13 |
+| `charter` | a charter's name: the project's `.temper/charters/NAME.md` | a fault |
 | `brief` | text, the role's spec words: what it covers and how | a fault |
 | `budget` | an amount, as `temper ctl` reads one (`../client/ctl/results.md`, 1): its budget each period | a fault |
-| `cadence` | `TIME/PERIOD`, as `role start --cadence` reads it (`../domain/agent/standing.md`, 6) | template 7's |
+| `cadence` | `TIME/PERIOD`, as `role start --cadence` read it (`../domain/agent/standing.md`, 6) | template 7's |
 | `hears` | an array of topics, at most 4 (`../domain/forge/topics.md`, 1.4) | none |
 | `ways` | an array of the project's ways' names: the ways it may start, its grant (`../domain/ways/README.md`, 10) | none: its project's default way alone |
 | `may_set`, `may_tighten` | arrays of values, as the grant's lines name them (`../protocol/way-file.md`, 7.2) | none |
 
-- **The keys write what `role start` writes:** temper lays the file
-  down as `role start`'s flags lay down template 7's fill: the spec's
-  words `brief`, then the grant's lines, then the `Hears:` lines.
+- **Its charter is the project's:** `charter` names a file of the same
+  revision's `.temper/charters/`, never the deployment's charter alone,
+  as a way's agents never take the stock's text
+  (`../domain/agent/project-charters.md`, 3). The charter's file is read
+  as any (`../protocol/temper-dir.md`, 3.3): its words are its
+  instructions and parts, and its front matter's `settings` names the
+  deployment's charter it runs by. A role's charter names `settings =
+  "standing-role"`, charter 13 (4); a charter that names none runs by the
+  deployment's charter of its own name, and where the deployment has
+  none, that is a fault at the role's line, ``.temper/roles/triager.toml:3:
+  `charter`: .temper/charters/triager.md names no settings, and the
+  deployment has no charter triager: write settings = "standing-role"``.
+- **The keys write what `role start` wrote:** temper lays the file
+  down as template 7's fill: the spec's words `brief`, then the grant's
+  lines, then the `Hears:` lines.
 - **Judged with `.temper/`** (`../protocol/temper-dir.md`, 8): an
   unknown key, a value of another type or out of bounds, a missing key,
   or a charter, a way or a topic that doesn't resolve is a fault, at its
@@ -133,7 +164,7 @@ in and whom you handed it to.
   name. A rename is a removal and an addition: the old role ends and a
   new one starts.
 - **Started** from template 7, by the deployment for the project's
-  owner (5): the owner is its requester and funds it, and its label is
+  owner (6): the owner is its requester and funds it, and its label is
   3 (`../domain/agent/standing.md`, 2). Its person is the project's
   owner with the lowest number, the same owner jig's move picks when a
   role's person leaves (jig's `domain/tasks/standing.md`, 3). With one
@@ -145,6 +176,12 @@ in and whom you handed it to.
   open session, and its next wake starts fresh with them, as any new
   rules do (jig's `domain/tasks/standing.md`, 5.2). Its status, its
   history, its talks and its open questions stay.
+- **Its charter's words follow the file:** a role from a file takes the
+  project's newest set at each revision taken, its open session ending
+  so that its next wake reads the newest words of its charter's file, as
+  the triager does today (`../domain/agent/project-charters.md`, 3, *The
+  triager follows the newest set*). The rule names every role from a
+  file, not the name `triager`.
 - **Ended** where the file is gone, as a person's chat closes (jig's
   `domain/people/acts.md`, 3, `Close`): each live task the role started
   that its person funds moves to that person, and each other is
@@ -157,7 +194,11 @@ in and whom you handed it to.
   - a project that runs the stock (`../domain/forge/temper-dir-stock.md`,
     2) starts, amends and ends none, since the stock names no roles;
   - a restart takes the revision in force and changes no role that
-    already matches it.
+    already matches it;
+  - a person's act: `role start` retires (5), and an amendment, a
+    cancel or a success of a role from a file, by `temper ctl` or a
+    page, is refused, naming the file: ``task amend: task 4210 is the
+    role .temper/roles/triager.toml: change the file``.
 - **A refused act is tried again:** where jig refuses a start, an
   amendment or a close, for room or for funding, the root leaves that
   role as it was, tells the owners once, as a stock fallback is told
@@ -166,43 +207,103 @@ in and whom you handed it to.
 - **Taking over the roles already live:** at the first revision taken
   under this build whose `roles/` holds a file, each file with no role
   of its name takes over a live role of the project that no file holds,
-  labelled 3, running under the charter the file names, the one with
-  the lowest number, as `charter NAME` finds one (`../domain/areas.md`,
-  3). It is amended to the file and keeps its person, its status and its
-  history. A file that finds none starts its own. A live role no file
-  takes over is left as it is, marked on Team as not from a file, until
-  its person ends it (the user, 2026-12-07).
+  labelled 3, running under a charter of the file's charter's name, the
+  one with the lowest number, as `charter NAME` finds one
+  (`../domain/areas.md`, 3). It is amended to the file and keeps its
+  person, its status and its history. A file that finds none starts its
+  own. A live role no file takes over is left as it is, marked on Team
+  as not from a file, until its person ends it with `task cancel` (the
+  user, 2026-12-07).
 
-## 4. What a person sees and does
+## 4. No stock role
 
-- **Team and `temper ctl`:** Team's card for a role names its file,
-  `from .temper/roles/triager.toml at C12`, C12 the revision's commit's
-  first 12 hexadecimal digits. `role list` adds the name, and `role
-  show` the file and the commit (`../client/pages/team.md`;
-  `../client/ctl/tools-reads.md`, 1).
-- **Starting, changing and ending one is a landing:** where the home
-  holds `roles/`, `role start` is refused, ``role start: project 2's
-  roles are its .temper/roles/: add a file there``, and Ask temper hands
-  the request to a chat in the project's copy, as it hands any change
-  of the project ([project-as-code.md](project-as-code.md), 8). `task
-  amend` of a role's spec, grant, topics, charter, budget or cadence is
-  refused naming the file. Its priority and whether it is tracked stay
-  a person's.
-- **A home without `roles/`** keeps `role start` and `task amend` as
-  they are (`../domain/agent/standing.md`, 6), as a home without
-  `ways.toml` keeps the stock ways
-  ([ways-temper-dir.md](ways-temper-dir.md), 1).
-- **A role's own rules:** a role whose file holds it proposes a change
-  to its rules, its wakes or its budget as a change of its own file, or
-  of its charter's file where the project keeps one, with `start`, as it
-  proposes its area's words as a change of `.temper/areas.toml`
-  (`../domain/agent/standing.md`, 5). Its person reviews it and lands it
-  as any change. Charters 13 to 16 say so.
+temper starts no role and brings none: a project has the roles its
+files name, and none where it names none (the user, 2026-12-07).
+
+- **Charters 14, 15 and 16 go:** the triager's, the prover's and the
+  porter's, their rows in `../protocol/configuration/stock-settings.md`,
+  1, their names among the stock's, their files
+  `temper/crates/temper-engine-service-stock/src/stock/{triager,prover,porter}.md`,
+  and their place in the rules' delegation. A project that wants one
+  writes its charter's file and its role's file.
+- **Charter 13 keeps its settings alone:** `standing-role`, the
+  settings every role's charter runs by: its models, hosts, sessions
+  resuming, waiting 0, its run, no workspace, and its wake policy
+  (`../protocol/configuration/stock.md`, 3). Its words go, the stock's
+  `role.md` with them, so that it has no instructions and no parts and
+  no run takes its text, as charter 5 gives a way's goal agent its
+  figures while the way's file gives its words
+  (`../domain/agent/project-charters.md`, 3). A role's own charter holds
+  what a standing role does: its Now before every park, its weekly
+  report on `cadence`, its part on `first`, and what its talks do
+  (`../domain/agent/standing.md`, 4, 7 and 8).
+- **Template 7 names no charter:** a role from a file names its own (2),
+  and template 7 keeps the rest it gives today: `ended_by` `standing`,
+  untracked, labelled 3, the report, no deadline, the stock cadence.
+- **The triager is a project's:** `../domain/areas.md`, 6's "Start the
+  stock triager, charter 14, with `role start`" becomes: a project that
+  wants a triager writes `.temper/charters/triager.md` and
+  `.temper/roles/triager.toml`, and kind 15 names it. With none, the
+  project's owners triage, as today.
+- **The playground's Triager** (`../protocol/setup/playground-laying.md`,
+  3) is laid under its project's charter `triager`, a charter of the
+  playground's own set, the words charter 14 holds today, rather than
+  the stock's charter 14.
+- **Examples come separately** (the user, 2026-12-07): the prover's and
+  the porter's words leave the stock with nothing in their place (10).
+
+## 5. What a person sees and does
+
+- **Every view of a role reads:** Team (`../client/pages/team.md`), the
+  TUI's Team tab (`../client/tui/pages/launchpad.md`, 7) and `temper
+  ctl`'s `role list` and `role show` show a role, its file and its
+  charter, and change none of it. Changing what a role is, starting one
+  or ending one is a landing of its files: an edit in a chat's copy, or
+  Ask temper handing the request to such a chat
+  ([project-as-code.md](project-as-code.md), 8).
+- **Team** (web):
+  - a role's card names its file, `from .temper/roles/triager.toml at
+    C12`, C12 the revision's commit's first 12 hexadecimal digits, and
+    its rules link to its charter's file, `.temper/charters/triager.md`,
+    in place of "change by proposal";
+  - "+ Hand an area to a role" and its sheet go, with "Give the area
+    back": they wrote kind 14 and started the stock's prover and porter.
+    An area's owner changes by Ask temper's proposal of kind 14, the
+    live setting it stays until areas' owners move into `areas.toml`
+    (10);
+  - Standing roles and a role's card are drawn while the project has a
+    role, as today, and the rail's Team while the project has two people
+    or a role, as today;
+  - the card keeps "Talk to it", a link (7), and loses Pause and
+    Resume (the user, 2026-12-07);
+  - a role's task's page (`../client/pages/task.md`, 4) keeps Pause and
+    Resume, as on any agent's task, and is offered no Amend and no Close
+    for a role from a file. `temper ctl task stop` and `task release`
+    pause and resume a role as any task. Ask temper doesn't: it proposes
+    settings and acts on no task.
+- **The TUI's Team tab** is one of the launchpad's tabs while the roles'
+  watch lists a role of the project or the person holds an area of it,
+  and is drawn nowhere otherwise: the tabs read "Chats", "Needs you",
+  "Status", numbered `1` to `3`, and the line "No role works in PROJECT
+  yet." goes. Enter on a role's row still talks with it.
+- **`temper ctl`:** `role list` adds the name, and `role show` the file
+  and the commit (`../client/ctl/tools-reads.md`, 1). `role start`
+  retires, ``role start: a project's roles are its .temper/roles/: add a
+  file there``, in every project, whether or not its home holds
+  `roles/`. `role talk` stays.
+- **A role's own rules:** a role proposes a change to its rules, its
+  wakes or its budget as a change of its own file or its charter's file,
+  with `start`, as it proposes its area's words as a change of
+  `.temper/areas.toml` (`../domain/agent/standing.md`, 5). Its person
+  reviews it and lands it as any change. No role proposes settings of
+  its own any more.
 - **Talking with a role** stays as it is (`../domain/agent/standing.md`,
-  7), with one change: an instruction for every case becomes a change of
-  the role's file or charter, never a proposal of settings.
+  7), with one change: an instruction for every case becomes a change
+  the role starts of its charter's file, never a proposal of settings,
+  so a talk offers no proposal to accept in place
+  (`../client/tui/pages/talk.md`, 1).
 
-## 5. jig's part
+## 6. jig's part
 
 A generic mechanism goes into jig before temper uses it (`AGENTS.md`,
 1). The deployment's acts (jig's `domain/people/acts.md`, 3) gain three,
@@ -221,7 +322,7 @@ each for a standing task of a live project:
   its person funds moved to that person, each other cancelled, then the
   task cancelled, in one decision.
 
-## 6. What doesn't change
+## 7. What doesn't change
 
 - A role's sessions, its status (the Now), its weekly report, its
   authority from its project's policy, its period's budget renewing,
@@ -230,12 +331,12 @@ each for a standing task of a live project:
 - Who may land a change of `.temper/roles/`: the project's landing rules
   and sign-off, as for any file of `.temper/` (`../domain/forge/temper-dir.md`,
   5).
-- Template 7, which gives a file's role everything the file doesn't
-  name.
+- Template 7's shape, which gives a file's role everything the file
+  doesn't name.
 - Areas and the triager, kinds 14 and 15 (`../domain/areas.md`, 3 and 6),
-  still name a role by `charter NAME` or by its task (9).
+  still name a role by `charter NAME` or by its task (10).
 
-## 7. dev.fabrig.ai
+## 8. dev.fabrig.ai
 
 dev.fabrig.ai is the one deployment to move, and its owners move it by
 hand ([project-as-code.md](project-as-code.md), 4.3). Its one live role
@@ -243,71 +344,105 @@ is its triager (the user, 2026-12-07), which runs by the stock's charter
 14, `triager`. fabrig has no `.temper/roles/` and no
 `.temper/charters/triager.md` today.
 
-1. **Any time:** a build before this one doesn't judge `roles/`
-   (`../protocol/temper-dir.md`, 2, *The rest of `.temper/` is not
-   judged*), so fabrig may land `.temper/roles/triager.toml` before dev
-   runs the build that reads it. Its owners write it by hand from `temper
-   ctl role show` of the live triager: its words as `brief`, its budget,
-   its cadence, its topics and its grant.
+1. **Any time:** fabrig lands `.temper/charters/triager.md`, charter
+   14's words in a charter file's form with `settings =
+   "standing-role"`, and `.temper/roles/triager.toml`, which its owners
+   write by hand from `temper ctl role show` of the live triager: its
+   words as `brief`, its budget, its cadence, its topics and its grant.
+   The build dev runs takes the charter's words at the triager's next
+   wake, since the triager follows the newest set
+   (`../domain/agent/project-charters.md`, 3), and doesn't judge
+   `roles/` (`../protocol/temper-dir.md`, 2, *The rest of `.temper/` is
+   not judged*).
 2. **The build that reads it** takes the live triager over (3): amended
-   to the file, keeping its status, its history and its person.
+   to the file and to the project's charter `triager`, keeping its
+   status, its history and its person.
 3. **dev's store opens on that build:** its one stored addition, each
    role's name and task, takes its default, and no store job is written.
    The store test opens a store at the layout `temper/tests/codecs/deployed/`
    keeps.
+4. **The stock's role charters go after:** once its owners confirm dev
+   runs step 2's build and `temper ctl role show` names the triager's
+   file, a later landing removes charters 14 to 16 and charter 13's
+   words (4). A role that still runs under one of them then has no
+   words, so the removal waits for that confirmation, as the kinds'
+   retirement waited for dev's build
+   ([project-as-code.md](project-as-code.md), 4.3).
 
-## 8. Parts and their checks
+## 9. Parts and their checks
 
 Each part's checks are focused or fuzzy suites, run as `AGENTS.md`, 5
 says.
 
-1. **jig: the deployment's acts on a standing task** (5). *Check:* a
+1. **jig: the deployment's acts on a standing task** (6). *Check:* a
    jig world where the deployment makes a standing task for an owner
    and it runs funded by them; amends its words and cadence, and its
    next session starts fresh with them; and closes it with a live
    delegate, which moves to the owner, whose answer then reaches it.
 2. **The file** (2): its reader and judgement in
    `temper-protocol-temper-dir`, with a frozen fixture of format 1.
-   *Check:* each key's fault at its line; `roles/` in another
-   repository refused; a budget past `forge.role_budget` refused with
-   the figure; a tree holding `roles/` alone holds method.
+   *Check:* each key's fault at its line; a missing `charter` or one
+   with no file refused; a charter with no settings to run by refused;
+   `roles/` in another repository refused; a budget past
+   `forge.role_budget` refused with the figure; a tree holding `roles/`
+   alone holds method.
 3. **Files and live roles** (3), in the forge. *Check:* a forge world
    where landing a file starts its role with the owner as its person;
-   an edit amends it and keeps its status; a removal moves its live
-   change to the owner and ends it; a rename ends one and starts
-   another; a revision with a fault, a forge failure and the stock each
-   change no role; a restart starts no second role; a live role under
-   charter `triager` is taken over by `triager.toml`.
-4. **What a person sees** (4): Team's card and `role list` and `role
-   show` name the file; `role start` and `task amend` refused where
-   `roles/` stands; Ask temper hands off. *Check:* the client's gallery
-   state with a role from a file, the ctl goldens, and an Ask temper
-   story handing "start a prover" to a chat.
-5. **The charters' words** (4): charters 13 to 16 tell a role from a
-   file to propose a change of its file. *Check:* the stock's charters'
-   test that reads their words.
+   an edit amends it and keeps its status; an edit of its charter's file
+   alone reaches its next wake; a removal moves its live change to the
+   owner and ends it; a rename ends one and starts another; a revision
+   with a fault, a forge failure and the stock each change no role; a
+   restart starts no second role; an amendment and a cancel of a role
+   from a file refused naming it; a live role under charter
+   `triager` is taken over by `triager.toml`.
+4. **What a person sees** (5): Team's card names the file and links its
+   charter's; Team draws no sheet and no Give back; the TUI's Team tab
+   absent with no role; `role list` and `role show` name the file; `role
+   start` refused; Ask temper hands off. *Check:* the client's gallery
+   states with a role from a file and with none, the TUI's launchpad
+   with no role, the ctl goldens, and an Ask temper story handing "start
+   a prover" to a chat.
+5. **The roles' words leave the stock** (4): template 7 names no
+   charter; the playground's Triager laid under its project's `triager`;
+   charter 13's settings kept. *Check:* the stock's test that reads its
+   charters, and the playground's laying test.
+6. **Charters 14 to 16 and charter 13's words go** (4; 8, step 4),
+   last, after asking the user to confirm step 4's condition. *Check:*
+   the stock's charters' test; a store opened at dev's layout with a role
+   under charter 14 taken over by a file before the removal.
 
-One goal carries parts 1 to 5, part 1 first.
+One goal carries parts 1 to 6, part 1 first and part 6 last.
 
-## 9. Later
+## 10. Later
 
+- **Examples:** a triager's, a prover's and a porter's charter and role
+  file a project may copy, kept outside the stock, where the user
+  chooses (the user, 2026-12-07: "We might provide examples,
+  separately"). fabrig's own triager (8) is the first.
 - **Areas' owners and the triager in `.temper/`:** `areas.toml` names
   each area's owner and the project's triager, a role by its file's
   name among the owners, and kinds 14 and 15 retire as kinds 2, 4, 5
-  and 6 do ([project-as-code.md](project-as-code.md), 4.3). Its own goal,
-  after this one, with its own store-open check.
+  and 6 did ([project-as-code.md](project-as-code.md), 4.3). Its own
+  goal, after this one, with its own store-open check. Until then an
+  area's owner is a live setting, changed by Ask temper's proposal.
 - **jig's project templates and policy,** template 7 among them, stored
   still ([project-as-code.md](project-as-code.md), 11).
 
-## 10. Open questions
+## 11. Open questions
 
-None. The user settled all five on 2026-12-07, each as recommended:
+None. The user settled each on 2026-12-07:
 
-- a role's budget is in its file, at most the deployment's
-  `forge.role_budget` (2);
-- a role's person is the project's owner with the lowest number (3);
+- a role's budget is in its file, at most `forge.role_budget` (2);
+- its person is the project's owner with the lowest number (3);
 - a role that ends moves its live work to its person (3);
-- `role start` is refused where `roles/` stands (4);
-- a live role no file takes over is left as it is and marked (3).
+- a live role no file takes over is left as it is and marked (3);
+- no role is stock, nothing starts one, and every view of a role reads
+  (4, 5);
+- charter 13 stays as the settings a role's charter runs by, with no
+  words (4);
+- `role start` retires in every project (5), replacing the earlier
+  choice to refuse it only where `roles/` stands;
+- Pause and Resume leave Team's card, and a role is paused on its
+  task's page or with `temper ctl` (5).
 
 The reasons are in [roles-as-code.notes.md](roles-as-code.notes.md).

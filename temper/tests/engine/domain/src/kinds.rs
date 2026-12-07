@@ -64,6 +64,11 @@ pub fn item(kind: u32, scope: u32, number: u32, value: &settings::Value) -> s::I
 }
 
 #[must_use]
+pub fn status_agent_on(project: u32) -> s::Item {
+    item(23, project, 1, &settings::Value::StatusAgent(settings::StatusAgent { on: true }))
+}
+
+#[must_use]
 pub fn decoded(items: &[s::Item]) -> Box<[engine::KindValue]> {
     items
         .iter()
@@ -362,43 +367,6 @@ pub fn produce(world: &mut crate::forge_routes::World, change: u64, producer: &e
         engine::Parts::none(),
     );
     world.send(event);
-}
-
-/// Cut after the real store keeps the rule decision, before the root hears
-/// its commit terminal and releases any steps of the changes it covers.
-pub fn restart_after_rule_commit(world: &mut crate::forge_routes::World, key: u8, item: s::Item) {
-    use temper_engine_domain_forge as forge;
-    for _ in 0..200 {
-        if world.pending.is_empty() && world.events.is_empty() && world.store.pending.is_empty() {
-            break;
-        }
-        world.tick();
-    }
-    assert!(world.pending.is_empty(), "forge reads settle before the settings cut");
-    let against = revision(&world.store.rows);
-    world.send(change(world.signed_in.expect("owner session"), against, key, Box::new([item])));
-    for _ in 0..200 {
-        let target = world.store.pending.front().is_some_and(|(_, writes)| {
-            writes.iter().any(|write| {
-                matches!(write, engine::Write::Save(Record::Forge { row })
-                if matches!(row.as_ref(), forge::Stored::Setting(settings::SettingRow {
-                    key: settings::SettingKey { kind: 2, scope: 1, number: 1, slot: settings::SettingSlot::Change }, ..
-                })))
-            })
-        });
-        if target {
-            // apply uses the world's real store; only its terminal is lost.
-            let _commit = world.store.apply();
-            assert_eq!(revision(&world.store.rows), against + 1);
-            assert!(world.store.pending.is_empty());
-            assert_eq!(world.merges, 0, "no merge precedes the restart cut");
-            world.store.crash(0);
-            world.restart_same();
-            return;
-        }
-        world.tick();
-    }
-    panic!("settings decision did not reach the store");
 }
 
 /// Restore through the same party entrance as a settings proposal

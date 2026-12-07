@@ -700,12 +700,12 @@ fn terminal_numbers_one_line_per_piece_without_detail_or_a_bar() {
     skein_ui_text::render(&tree, b"temper", None, &mut print);
     let printed = core::str::from_utf8(print.text.as_slice()).unwrap();
     let mut lines = printed.lines().skip_while(|line| !line.contains("campaign ["));
-    // The Work tile takes a numbered choice before the In flight rows.
+    // With no visible Brief/Dashboard switch, the four tiles take the first four choices.
     for value in [
-        "campaign [7] Store shape · 2 reds · 2 / 8 · failed",
-        "fix [8] Fix my witness · repairing",
-        "mission [9] membership-handoff · 1 red · 6 / 9 · waiting",
-        "sign-off [10] Human check · moving",
+        "campaign [5] Store shape · 2 reds · 2 / 8 · failed",
+        "fix [6] Fix my witness · repairing",
+        "mission [7] membership-handoff · 1 red · 6 / 9 · waiting",
+        "sign-off [8] Human check · moving",
     ] {
         assert_eq!(lines.next().map(str::trim), Some(value), "one numbered line per piece");
     }

@@ -82,10 +82,11 @@ place (jig's `domain/engine/overlays.md`).
   on `temper`: enforced, asking no CI, no update and no gate), and no
   rule on every branch, since rules add (`../../domain/forge/change/gates.md`, 2) and
   such a rule's CI would hold every merge into a goal's branch. So the
-  case's project sets its own rule 1 in `project.json`, main's rule
-  naming a branch (`branch`, exactly `main`, as above: `settings-kinds.md`, 1), in place
-  of the stock's rule 1 over every branch, whose CI and review would
-  hold every merge into a goal's branch (`stock.md`).
+  case's project's home holds its own rule 1 in its `.temper/landing.toml`,
+  main's rule naming a branch (`branch`, exactly `main`, as above:
+  `../landing-file.md`, 3), in place of the stock's rule 1 over every
+  branch, whose CI and review would hold every merge into a goal's
+  branch (`stock-settings.md`, 1).
   `temper/crates/temper-docs/reference/landing.json` is the document's
   `application.landing` (`engine.md`), which the walk's document carries:
   project 1's `flakes`, `none`, since
@@ -129,12 +130,10 @@ place (jig's `domain/engine/overlays.md`).
   - `settings.json`, applied once after the first start; then the rules
     and policy 1 changed as above, before the case's project is made,
     since a project takes policy 1 as it is made (`settings.md`, 5, step 1);
-  - `project.json`, applied once the case's project is made, its number
-    set by `jq` as its `../README.md` sets a `project-policy`'s: kind
-    7 of that project, all four shown and `way` 4, so that the project
-    shows its goals, and its kind 2 rule 1, main's (the landing rules,
-    above). A project's setting cannot be in `settings.json`,
-    which is applied before the project exists;
+  - the case's home's `.temper/landing.toml`, its rule 1 main's (the
+    landing rules, above), landed as any change of the home: no
+    project's setting holds it, kind 2 being retired
+    (`settings-kinds.md`, 1);
   - the repository's hooks, `.temper/hooks/` (`../hooks.md`), and its
     tiers' workflows (below).
 

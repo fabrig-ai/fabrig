@@ -5,7 +5,9 @@ The person's own page of where temper pushes what needs them
 `../../domain/forge/being-told.md`): this browser turned on or
 off, and the devices pushes go to. It draws what the engine holds, with
 no placeholder. Mail and the digest have no row: they are not built
-(`../../domain/forge/being-told.md`, 4).
+(`../../domain/forge/being-told.md`, 4). It is unreleased: no build
+shows it, and its address is no page until its flag turns on
+(`../root.md`, 1.1).
 
 - **Its address,** `Told`, at `/told`, of no project: the person's menu
   (`../view-navigation.md`, 1) and, on a phone, the `Accounts` tab's last row

@@ -1446,6 +1446,48 @@ pub fn adopt_change_repository(front: &mut Joint) {
     adopt_current_home(front);
 }
 
+/// Declare the switch and the fixture's other stock kinds before opening the engine.
+pub fn declare_status_agent(config: &mut engine::Config, limits: &engine::Limits) {
+    // These small worlds may not install every charter named by walking's fixture stock.
+    let charters = &config.core.defaults.charters;
+    config.kinds_stock = std::mem::take(&mut config.kinds_stock)
+        .into_iter()
+        .filter(|row| match &row.value.value {
+            temper_engine_domain_forge::settings::Value::Charter(number) => {
+                charters.iter().any(|c| c.number == *number)
+            }
+            _ => true,
+        })
+        .collect();
+    assert!(config.core.kinds.is_empty());
+    config.core.kinds = temper_engine_service_stock::stock::kinds(limits, config.core.connectors[0])
+        .into_iter()
+        .filter(|kind| kind.number == 23 || config.kinds_stock.iter().any(|row| row.kind == kind.number))
+        .collect();
+}
+
+/// The fixture's project owner turns on the status agent before the first look.
+pub fn enable_status_agent(front: &mut Joint, projects: &[u32]) {
+    use temper_engine_domain_forge::settings::{StatusAgent, Value};
+    use temper_engine_domain_world::kinds;
+    const KEY: u8 = 74;
+    let temporary = work_ways::existing_work_session(&front.engine).is_none();
+    let owner = work_ways::work_session(&mut front.engine);
+    let against = kinds::revision(&front.engine.store.rows);
+    let on = Value::StatusAgent(StatusAgent { on: true });
+    let items = projects.iter().map(|project| kinds::item(23, *project, 1, &on)).collect();
+    front.engine.send(kinds::change(owner, against, KEY, items));
+    front.engine.settle();
+    assert_eq!(kinds::revision(&front.engine.store.rows), against + 1, "{:?}", front.engine.delivered);
+    if temporary {
+        front.engine.send(engine::Event::Party(engine::PartyInput::SignOut {
+            reply_to: skein_lib::ReplyTo::new(Token::new(u64::from(KEY) + 1)),
+            sign_in: owner,
+        }));
+        front.engine.settle();
+    }
+}
+
 fn adopt_current_home(front: &mut Joint) {
     let session = work_ways::work_session(&mut front.engine);
     adopt_goal_repository(&mut front.engine, session, GOAL_PROJECT, b"shop");
@@ -2103,7 +2145,7 @@ pub(crate) fn asking_configuration(seed: u64, member: bool, connector: u16) -> e
     )
     .into_vec()
     .into_iter()
-    .filter(|kind| kind.number == 2 || kind.number == 7)
+    .filter(|kind| kind.number == 14 || kind.number == 7)
     .collect();
     config.kinds_stock = Box::new([]);
     let llm = jig_protocol_config::Llm {

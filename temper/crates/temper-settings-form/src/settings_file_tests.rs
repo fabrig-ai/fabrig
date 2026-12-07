@@ -260,36 +260,24 @@ fn charter_owners_keep_names_and_numbers_in_the_settings_form() {
 fn temper_kinds_round_trip_from_file_to_shown_json() {
     for (setting, json, expected) in [
         (DEPLOYMENT_RULE, LANDING, c::Setting::Application { kind: 1, scope: 0, number: 1 }),
-        (PROJECT_RULE, LANDING, c::Setting::Application { kind: 2, scope: 7, number: 2 }),
-        (
-            PROJECT_RULE,
-            br#"{"pattern":{"segments":["6272616e6368"],"last":{"exact":"6d61696e"}},"enforce":true,"ci":true,"up_to_date":true,"gates":[],"approvals":[]}"#,
-            c::Setting::Application { kind: 2, scope: 7, number: 2 },
-        ),
         (FORGE_CHARTER, b"23".as_slice(), c::Setting::Application { kind: 3, scope: 0, number: 1 }),
         (CHARTER_WORDS, LINE, c::Setting::Application { kind: 9, scope: 0, number: 4 }),
-        (br#"{"kind":"project-areas","project":3}"#, br#"{"areas":[{"name":"tests","words":"vsr's C tests","owner":{"role":0}}]}"#, c::Setting::Application { kind: 14, scope: 3, number: 1 }),
-        (br#"{"kind":"project-triager","project":3}"#, br#"{"owner":{"charter":14}}"#, c::Setting::Application { kind: 15, scope: 3, number: 1 }),
-        (br#"{"kind":"project-landing","project":1}"#, b"{}", c::Setting::Application { kind: 4, scope: 1, number: 1 }),
-        (br#"{"kind":"project-landing","project":1}"#, br#"{"wait":"landed"}"#, c::Setting::Application { kind: 4, scope: 1, number: 1 }),
-        (br#"{"kind":"project-landing","project":1}"#, br#"{"by":"turn","batch":4}"#, c::Setting::Application { kind: 4, scope: 1, number: 1 }),
-        (br#"{"kind":"project-gates","project":1}"#, br#"{"repositories":[{"forge":1,"repository":7,"gates":[{"name":"gate","workflow":"gate.yml","blocking":true,"report":{"artifact":"report","format":"lines","fuzzy":"slow::","matched":"slow","rest":"quick"}}],"tiers":[{"name":"slow","workflow":"slow.yml","artifact":"report","format":"junit","branch":"goal"}]}]}"#, c::Setting::Application { kind: 5, scope: 1, number: 1 }),
+        (
+            br#"{"kind":"project-areas","project":3}"#,
+            br#"{"areas":[{"name":"tests","words":"vsr's C tests","owner":{"role":0}}]}"#,
+            c::Setting::Application { kind: 14, scope: 3, number: 1 },
+        ),
+        (
+            br#"{"kind":"project-triager","project":3}"#,
+            br#"{"owner":{"charter":14}}"#,
+            c::Setting::Application { kind: 15, scope: 3, number: 1 },
+        ),
         (TEMPLATE_GOAL, GOAL, c::Setting::Application { kind: 11, scope: 0, number: 4 }),
     ] {
         let items = file::decode(&kind_file(setting, json), &Limits::standard()).expect("temper kind file");
         let item = items.get(0).expect("one item");
         assert_eq!(item.setting, expected);
         let c::SettingEdit::Set(set) = &item.edit else { panic!("set value") };
-        if item.setting == (c::Setting::Application { kind: 4, scope: 1, number: 1 }) {
-            use temper_client_protocol_wire::v1 as w;
-            let c::SettingValue::Application(bytes) = &set.value else { panic!("landing bytes") };
-            let landing = w::ProjectLanding::decode(&w::CEILINGS, &mut skein_lib::Reader::new(bytes)).unwrap();
-            assert_eq!(landing.wait, if json == br#"{"wait":"landed"}"# {
-                w::SettingsLandingWait::Landed
-            } else {
-                w::SettingsLandingWait::Cleared
-            });
-        }
         let document = c::ReadValue::Setting(Box::new(c::SettingDocument {
             overlay: None,
             setting: item.setting,
@@ -299,148 +287,8 @@ fn temper_kinds_round_trip_from_file_to_shown_json() {
             proposed: None,
             project: None,
         }));
-        let expected = if expected == (c::Setting::Application { kind: 4, scope: 1, number: 1 }) {
-            landing_shown(json, 259_200)
-        } else {
-            json.into()
-        };
-        assert_eq!(shown(&document), joined(&[br#"{"setting":"#, setting, br#","revision":1,"value":"#, &expected, b"}"]));
+        assert_eq!(shown(&document), joined(&[br#"{"setting":"#, setting, br#","revision":1,"value":"#, json, b"}"]));
     }
-}
-const LANDING_SETTING: &[u8] = br#"{"kind":"project-landing","project":7}"#;
-fn landing_shown(json: &[u8], seconds: u32) -> Box<[u8]> {
-    let prior = json.strip_suffix(b"}").expect("landing object");
-    let comma = if prior == b"{" { b"".as_slice() } else { b",".as_slice() };
-    let seconds = skein_lib::Decimal::of(u64::from(seconds));
-    joined(&[prior, comma, b"\"copy_idle_ask_seconds\":", seconds.as_bytes(), b"}"])
-}
-fn landing_round_trip(json: &[u8]) -> temper_client_protocol_wire::v1::ProjectLanding {
-    check_landing_show(json, &landing_shown(json, 259_200))
-}
-fn check_landing_show(json: &[u8], shown: &[u8]) -> temper_client_protocol_wire::v1::ProjectLanding {
-    use temper_client_protocol_wire::v1 as w;
-    let items = file::decode(&kind_file(LANDING_SETTING, json), &Limits::standard()).expect("landing setting file");
-    let item = items.get(0).unwrap();
-    let c::SettingEdit::Set(set) = &item.edit else { panic!("set") };
-    let c::SettingValue::Application(bytes) = &set.value else { panic!("kind 4 bytes") };
-    let landing = w::ProjectLanding::decode(&w::CEILINGS, &mut skein_lib::Reader::new(bytes)).unwrap();
-    assert_eq!(render_landing(bytes).as_ref(), shown);
-    landing
-}
-fn render_landing(bytes: &[u8]) -> Box<[u8]> {
-    let mut measure = Encoder::measure(&JsonLimits { depth: 32, length: 8192 });
-    assert!(crate::kinds::render(4, bytes, &mut measure));
-    let bounds = JsonLimits { depth: 32, length: 8192 };
-    let mut out = Encoder::write(measure.measured().unwrap(), &bounds);
-    assert!(crate::kinds::render(4, bytes, &mut out));
-    out.finish()
-}
-#[test]
-fn landing_copy_idle_span_shows_default_and_applies_both_endpoints() {
-    assert_eq!(landing_round_trip(b"{}").copy_idle_ask_seconds, 259_200);
-    for seconds in [3_600, 31_536_000] {
-        let json = landing_shown(b"{}", seconds);
-        assert_eq!(check_landing_show(&json, &json).copy_idle_ask_seconds, seconds);
-    }
-}
-#[test]
-fn landing_copy_idle_span_refuses_outside_values_by_field_and_bounds() {
-    for (json, why) in [
-        (
-            br#"{"copy_idle_ask_seconds":3599}"#.as_slice(),
-            b"copy_idle_ask_seconds: must be whole seconds from 3600 to 31536000".as_slice(),
-        ),
-        (
-            br#"{"copy_idle_ask_seconds":31536001}"#,
-            b"copy_idle_ask_seconds: must be whole seconds from 3600 to 31536000",
-        ),
-    ] {
-        let error = file::decode(&kind_file(LANDING_SETTING, json), &Limits::standard()).unwrap_err();
-        assert_eq!(error.as_ref(), joined(&[b"settings file item 1: ", why]).as_ref());
-    }
-}
-#[test]
-fn landing_file_refuses_both_moved_fields_even_at_the_old_defaults() {
-    for (json, why) in [
-        (
-            br#"{"hook_timeout_max_seconds":3600}"#.as_slice(),
-            b"hook_timeout_max_seconds: moved to the deployment's limit forge.hook_timeout_max_ms (temper-limits)"
-                .as_slice(),
-        ),
-        (
-            br#"{"live_copies_per_person":16}"#,
-            b"live_copies_per_person: moved to the deployment's limit forge.live_copies_per_person (temper-limits)",
-        ),
-    ] {
-        let error = file::decode(&kind_file(LANDING_SETTING, json), &Limits::standard()).unwrap_err();
-        assert_eq!(error.as_ref(), joined(&[b"settings file item 1: ", why]).as_ref());
-    }
-}
-#[test]
-fn landing_file_omits_stored_departures_and_reads_with_legacy_defaults() {
-    use temper_client_protocol_wire::v1 as w;
-    let mut value = landing_round_trip(b"{}");
-    value.hook_timeout_max_seconds = 7_200;
-    value.live_copies_per_person = 32;
-    let bytes = value.encode(&w::CEILINGS).unwrap();
-    let written = render_landing(&bytes);
-    assert_eq!(written, landing_shown(b"{}", 259_200));
-    let reread = check_landing_show(&written, &written);
-    assert_eq!((reread.hook_timeout_max_seconds, reread.live_copies_per_person), (3_600, 16));
-}
-#[test]
-fn landing_sign_off_defaults_to_on_and_is_written_only_when_off() {
-    let limits = Limits::standard();
-    let default = landing_shown(b"{}", 259_200);
-    assert!(check_landing_show(b"{}", &default).temper_dir_sign_off);
-    assert!(check_landing_show(br#"{"temper_dir_sign_off":true}"#, &default).temper_dir_sign_off);
-    assert!(!landing_round_trip(br#"{"temper_dir_sign_off":false}"#).temper_dir_sign_off);
-    let error = file::decode(&kind_file(LANDING_SETTING, br#"{"temper_dir_sign_off":"true"}"#), &limits).unwrap_err();
-    assert!(skein_lib::bytes::find(&error, b"temper_dir_sign_off: expected boolean").is_some(), "{error:?}");
-}
-#[test]
-fn landing_flakes_round_trip_unset_never_and_rerun() {
-    use temper_client_protocol_wire::v1::{SettingsFlakeRerun, SettingsFlakes};
-    for (json, expected) in [
-        (b"{}".as_slice(), None),
-        (br#"{"flakes":"none"}"#, Some(SettingsFlakes::Never)),
-        (br#"{"flakes":{"rerun":3}}"#, Some(SettingsFlakes::Rerun(SettingsFlakeRerun { processes: 3 }))),
-    ] {
-        assert_eq!(landing_round_trip(json).flakes, expected);
-    }
-}
-#[test]
-fn malformed_landing_flakes_are_refused_by_path() {
-    for (json, why) in [
-        (br#"{"flakes":"sometimes"}"#.as_slice(), b"flakes: none or an object with rerun required".as_slice()),
-        (br#"{"flakes":{"rerun":-1}}"#, b"flakes.rerun: expected unsigned integer"),
-        (br#"{"flakes":{"rerun":4294967296}}"#, b"flakes.rerun: u32 bound"),
-        (br#"{"flakes":{"rerun":1,"other":0}}"#, b"flakes.other: unknown member"),
-        (br#"{"flakes":{}}"#, b"flakes.rerun: missing member"),
-    ] {
-        let error = file::decode(&kind_file(LANDING_SETTING, json), &Limits::standard()).unwrap_err();
-        assert_eq!(error.as_ref(), joined(&[b"settings file item 1: ", why]).as_ref());
-    }
-}
-#[test]
-fn repair_settings_default_counts_and_deadline_are_omitted_when_shown() {
-    let canonical = br#"{"wait":"landed","repairs":{}}"#;
-    let landing =
-        check_landing_show(br#"{"wait":"landed","repairs":{"repair_goals":2}}"#, &landing_shown(canonical, 259_200));
-    assert_eq!(landing_round_trip(canonical), landing);
-    let repairs = landing.repairs.unwrap();
-    assert_eq!((repairs.goals, repairs.attempts, repairs.deadline_ms), (2, 2, 86_400_000));
-}
-#[test]
-fn repair_settings_round_trip_all_three_limits() {
-    use temper_client_protocol_wire::v1 as w;
-    let landing = landing_round_trip(
-        br#"{"wait":"landed","repairs":{"repair_goals":16,"repair_attempts":8,"repair_deadline_ms":604800000}}"#,
-    );
-    let repairs = landing.repairs.as_ref().unwrap();
-    assert_eq!((repairs.goals, repairs.attempts, repairs.deadline_ms), (16, 8, 604_800_000));
-    let bytes = landing.encode(&w::CEILINGS).unwrap();
-    assert_eq!(w::ProjectLanding::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&bytes)), Ok(landing));
 }
 #[test]
 fn a_templates_model_speeds_round_trip_through_jigs_client_wire() {
@@ -500,25 +348,6 @@ fn a_template_speed_is_text_bounded_at_the_wire_limit() {
         );
     }
 }
-#[test]
-fn repair_settings_refuse_the_retired_goal_member() {
-    for (json, why) in [
-        (br#"{"repairs":{"other":0}}"#.as_slice(), b"repairs.other: unknown member".as_slice()),
-        (br#"{"repairs":{"goal":{"charter":5,"priority":0,"budget":2}}}"#, b"repairs.goal: unknown member"),
-    ] {
-        let error = file::decode(&kind_file(LANDING_SETTING, json), &Limits::standard()).unwrap_err();
-        assert_eq!(error.as_ref(), joined(&[b"settings file item 1: ", why]).as_ref());
-    }
-}
-
-#[test]
-fn landing_wait_refuses_another_word_at_wait() {
-    let bytes = kind_file(br#"{"kind":"project-landing","project":1}"#, br#"{"wait":"soon"}"#);
-    assert_eq!(
-        file::decode(&bytes, &Limits::standard()).expect_err("unknown wait").as_ref(),
-        b"settings file item 1: wait: cleared or landed required"
-    );
-}
 
 #[test]
 fn welcome_is_an_unnumbered_deployment_setting_with_a_boolean_value_and_reset() {
@@ -553,6 +382,31 @@ fn welcome_is_an_unnumbered_deployment_setting_with_a_boolean_value_and_reset() 
     }
 }
 
+#[test]
+fn project_status_agent_round_trips_both_switch_values() {
+    use temper_client_protocol_wire::v1 as w;
+    const PROJECT: u32 = 3;
+    let setting = br#"{"kind":"project-status-agent","project":3}"#;
+    for (json, on) in [(br#"{"on":true}"#.as_slice(), true), (br#"{"on":false}"#, false)] {
+        let items = file::decode(&kind_file(setting, json), &Limits::standard()).unwrap();
+        let item = items.get(0).expect("one item");
+        assert_eq!(item.setting, c::Setting::Application { kind: 23, scope: PROJECT, number: 1 });
+        let c::SettingEdit::Set(set) = &item.edit else { panic!("set status agent") };
+        let c::SettingValue::Application(bytes) = &set.value else { panic!("status agent bytes") };
+        assert_eq!(w::StatusAgent::decode(&w::CEILINGS, &mut skein_lib::Reader::new(bytes)).unwrap().on, on);
+        let document = c::ReadValue::Setting(Box::new(c::SettingDocument {
+            overlay: None,
+            setting: item.setting,
+            revision: 1,
+            value: Some(set.value.clone()),
+            application: None,
+            proposed: None,
+            project: None,
+        }));
+        assert_eq!(shown(&document), joined(&[br#"{"setting":"#, setting, br#","revision":1,"value":"#, json, b"}"]));
+    }
+}
+
 fn landing_sets(member: &[u8]) -> Box<[u8]> {
     joined(&[LANDING.strip_suffix(b"}").expect("rule object"), member, b"}"])
 }
@@ -566,7 +420,7 @@ fn landing_sets_default_empty_and_round_trip_in_number_order_given() {
         (br#","sets":[6,5,4,3,2,1]"#, &[6, 5, 4, 3, 2, 1], br#","sets":[6,5,4,3,2,1]"#),
     ] {
         let items =
-            file::decode(&kind_file(PROJECT_RULE, &landing_sets(member)), &Limits::standard()).expect("sets file");
+            file::decode(&kind_file(DEPLOYMENT_RULE, &landing_sets(member)), &Limits::standard()).expect("sets file");
         let item = items.get(0).expect("one rule");
         let c::SettingEdit::Set(set) = &item.edit else { panic!("set rule") };
         let c::SettingValue::Application(bytes) = &set.value else { panic!("rule bytes") };
@@ -583,7 +437,7 @@ fn landing_sets_default_empty_and_round_trip_in_number_order_given() {
         }));
         assert_eq!(
             shown(&document),
-            joined(&[br#"{"setting":"#, PROJECT_RULE, br#","revision":1,"value":"#, &landing_sets(printed), b"}"])
+            joined(&[br#"{"setting":"#, DEPLOYMENT_RULE, br#","revision":1,"value":"#, &landing_sets(printed), b"}"])
         );
     }
 }
@@ -597,7 +451,7 @@ fn landing_sets_refuse_wrong_types_numbers_and_counts_by_path() {
         (br#","sets":[1,2,3,4,5,6,1]"#, b"settings file item 1: landing-rule.sets: bound 6"),
     ] {
         assert_eq!(
-            file::decode(&kind_file(PROJECT_RULE, &landing_sets(member)), &Limits::standard())
+            file::decode(&kind_file(DEPLOYMENT_RULE, &landing_sets(member)), &Limits::standard())
                 .expect_err("bad sets")
                 .as_ref(),
             expected
@@ -606,7 +460,7 @@ fn landing_sets_refuse_wrong_types_numbers_and_counts_by_path() {
 }
 #[test]
 fn temper_kind_edits_keep_removed_and_reset() {
-    for setting in [DEPLOYMENT_RULE, PROJECT_RULE, FORGE_CHARTER, TEMPLATE_GOAL] {
+    for setting in [DEPLOYMENT_RULE, FORGE_CHARTER, TEMPLATE_GOAL] {
         for (word, expected) in [(b"removed".as_slice(), c::SettingEdit::Removed), (b"reset", c::SettingEdit::Reset)] {
             let bytes = joined(&[br#"{"items":[{"setting":"#, setting, br#", "edit":""#, word, br#""}]}"#]);
             let items = file::decode(&bytes, &Limits::standard()).expect("kind edit");
@@ -618,15 +472,19 @@ fn temper_kind_edits_keep_removed_and_reset() {
 fn temper_kind_member_refusals_name_the_file_path() {
     for (setting, value, expected) in [
         (
-            br#"{"kind":"landing-rule","project":0,"number":1}"#.as_slice(),
+            PROJECT_RULE,
             LANDING,
-            b"settings file item 1: landing-rule.project: from 1".as_slice(),
+            b"settings file item 1: landing-rule.project: unknown member".as_slice(),
         ),
         (br#"{"kind":"landing-rule","number":0}"#, LANDING, b"settings file item 1: landing-rule.number: from 1"),
         (DEPLOYMENT_RULE, br#"{"other":true}"#, b"settings file item 1: landing-rule.other: unknown member"),
         (DEPLOYMENT_RULE, br#"{"connector":1}"#, b"settings file item 1: landing-rule.connector: unknown member"),
         (DEPLOYMENT_RULE, br#"{"kind":4}"#, b"settings file item 1: landing-rule.kind: unknown member"),
         (FORGE_CHARTER, b"null", b"settings file item 1: forge-charter: expected unsigned integer"),
+        (br#"{"kind":"project-status-agent","project":3}"#, br#"{"on":"true"}"#, b"settings file item 1: on: expected boolean"),
+        (br#"{"kind":"project-status-agent","project":3}"#, b"{}", b"settings file item 1: on: missing member"),
+        (br#"{"kind":"project-status-agent"}"#, br#"{"on":true}"#, b"settings file item 1: project-status-agent.project: missing member"),
+        (br#"{"kind":"project-status-agent","project":3,"number":1}"#, br#"{"on":true}"#, b"settings file item 1: project-status-agent.number: project setting has no number"),
         (TEMPLATE_GOAL, br#"{"design":true}"#, b"settings file item 1: template-goal.close_out: missing member"),
         (TEMPLATE_GOAL, br#"{"close_out":false}"#, b"settings file item 1: template-goal.design: missing member"),
         (
@@ -1114,18 +972,41 @@ fn forge_document_forms_use_the_registered_connector_and_round_trip() {
 
 #[test]
 fn a_settings_file_does_not_name_retired_project_settings() {
-    for kind in [b"project-ways".as_slice(), b"project-classes", b"project-words"] {
-        let selector = joined(&[br#"{"setting":{"kind":""#, kind, br#"","project":7}}"#]);
-        let why = file::read_setting(&selector, &Limits::standard()).expect_err("retired selector");
-        assert!(skein_lib::bytes::find(&why, b"project: unknown member").is_some(), "{why:?}");
+    let limits = Limits::standard();
+    for kind in [
+        b"project-ways".as_slice(),
+        b"project-classes",
+        b"project-words",
+        b"project-landing",
+        b"project-gates",
+        b"project-questions",
+    ] {
+        let setting = joined(&[br#"{"kind":""#, kind, br#"","project":7}"#]);
+        let selector = joined(&[br#"{"setting":"#, &setting, b"}"]);
+        assert_eq!(
+            file::read_setting(&selector, &limits).unwrap_err().as_ref(),
+            b"settings file: project: unknown member"
+        );
+        assert_eq!(
+            file::decode(&kind_file(&setting, b"null"), &limits).unwrap_err().as_ref(),
+            b"settings file item 1: project: unknown member"
+        );
     }
+    let project_rule = joined(&[br#"{"setting":"#, PROJECT_RULE, b"}"]);
+    assert_eq!(
+        file::read_setting(&project_rule, &limits).unwrap_err().as_ref(),
+        b"settings file: landing-rule.project: unknown member"
+    );
+    let deployment_rule = joined(&[br#"{"setting":"#, DEPLOYMENT_RULE, b"}"]);
+    assert_eq!(
+        file::read_setting(&deployment_rule, &limits),
+        Ok(c::Setting::Application { kind: 1, scope: 0, number: 1 })
+    );
 }
 
 #[test]
 fn project_settings_require_the_project_and_refuse_a_number() {
-    {
-        let kind = b"project-questions";
-        let number = 6;
+    for (kind, number) in [(b"project-areas".as_slice(), 14), (b"project-triager", 15)] {
         for (suffix, member) in [
             ("", "project"),
             (",\"project\":0", "project"),
@@ -1141,18 +1022,6 @@ fn project_settings_require_the_project_and_refuse_a_number() {
             file::read_setting(&selector, &Limits::standard()).expect("project selector"),
             c::Setting::Application { kind: number, scope: 7, number: 1 }
         );
-    }
-}
-#[test]
-fn project_questions_refuse_malformed_routes() {
-    for route in [b"\"none\"".as_slice(), b"\"up\""] {
-        file::decode(&kind_file(br#"{"kind":"project-questions","project":7}"#, route), &Limits::standard())
-            .expect("valid route");
-    }
-    for value in [b"\"foreman\"".as_slice(), b"\"other\"", b"true", b"{}"] {
-        let why = file::decode(&kind_file(br#"{"kind":"project-questions","project":7}"#, value), &Limits::standard())
-            .expect_err("malformed route");
-        assert!(skein_lib::bytes::find(&why, b"project-questions").is_some());
     }
 }
 
@@ -1413,14 +1282,6 @@ fn follow_owners_accept_one_person_or_task_and_render_the_same_variant() {
     for owner in [br#"{"person":4,"task":52}"#.as_slice(), b"{}", br#"{"role":3}"#] {
         file::decode(&kind_file(selector, &joined(&[prefix, owner, suffix])), &Limits::standard()).unwrap_err();
     }
-}
-
-#[test]
-fn settings_files_refuse_the_retired_questions_route_by_name() {
-    let why =
-        file::decode(&kind_file(br#"{"kind":"project-questions","project":2}"#, br#""foreman""#), &Limits::standard())
-            .expect_err("retired route");
-    assert_eq!(why.as_ref(), b"settings file item 1: project-questions: none or up required");
 }
 
 #[test]

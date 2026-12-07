@@ -168,8 +168,6 @@ pub struct SeeGates {
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum SeeChecks {
     File(skein_forge::api::Commit),
-    /// The kind 5 entry, written as `.temper/ci.toml`.
-    Settings(Box<[u8]>),
     None,
 }
 

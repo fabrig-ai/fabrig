@@ -78,7 +78,7 @@ pub(crate) fn revision(call: &Call) -> Option<u64> {
         call,
         if call.form == 9 {
             1
-        } else if call.form == 2 || call.form == 7 {
+        } else if call.form == 7 {
             3
         } else {
             2

@@ -260,6 +260,14 @@ fn store_decoders_never_panic_and_reencode_the_same() {
             mutations.judge(temper_codecs_world::mutated(&mut rng, bytes), |bytes| fixed_value(&bytes, &bounds));
         }
     }
+    for on in [false, true] {
+        use forge::settings as s;
+        let row = forge::Stored::Setting(s::SettingRow {
+            key: s::SettingKey { kind: 23, scope: 1, number: 1, slot: s::SettingSlot::Change },
+            edit: s::Edit::Set(s::SizedValue { value: s::Value::StatusAgent(s::StatusAgent { on }), size: 1 }),
+        });
+        row_and_key(&mut mutations, &row, &mut rng, &bounds);
+    }
     mutations.finish();
 }
 

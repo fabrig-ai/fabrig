@@ -32,14 +32,14 @@ fn resolver(files: u32, extra_commits: u32, missing: bool) -> (World, u64, api::
     let head = translate::commit(world.branch(b"temper/51"));
     for (branch, count) in [(b"landing-one".as_slice(), 2), (b"landing-two".as_slice(), files)] {
         world.produce_on(branch, b"g");
-        world.push_tree(branch, tree(count));
+        world.push_tree_with_landing_file(branch, tree(count));
         world.status(branch, raw::Check::Passed);
         let landed = world.open_pull(branch, b"g");
         world.merge(landed, branch);
         world.delete_branch(branch);
     }
     for _ in 0..extra_commits {
-        world.push_tree(b"g", tree(files));
+        world.push_tree_with_landing_file(b"g", tree(files));
     }
     let base = if missing { translate::commit(u64::MAX) } else { translate::commit(world.branch(b"g")) };
     let mut row = changes::change_row();

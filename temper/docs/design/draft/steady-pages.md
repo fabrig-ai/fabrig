@@ -67,7 +67,7 @@ this repository, give the figures; the code gives the causes.
   needs start over.
 - **The engine's own work grows with the project:** `status`'s queue count
   is the `changes` subject's view, built whole to be counted
-  (`../client/forge/records.md`, 11).
+  (`../client/forge/records-status.md`, 1).
 
 ## 3. A delivery says something new
 

@@ -194,8 +194,8 @@ the same pages fast.
 
 ## 10. Words for a person
 
-- **The brief** (the stock status agent's, `../domain/forge/attention.md`,
-  3), from landings into main alone: what moved for the person in two or
+- **The brief** (the stock status agent's, `../domain/forge/status-agent.md`,
+  1), from landings into main alone: what moved for the person in two or
   three sentences; at most three landings named, by what they did, never
   by their titles; no UTC times, no kinds' codes, no count the headline
   says. Findings-only news stays in it.

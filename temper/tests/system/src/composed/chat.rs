@@ -424,6 +424,7 @@ fn every_composed_clock_move_visits_an_off_grid_stall_bound() {
             b"org/repo",
             b"main",
             super::Tree::from([
+                (b".temper/landing.toml".to_vec(), super::FIXTURE_LANDING.to_vec()),
                 (b"README.md".to_vec(), b"The answer is 42.\n".to_vec()),
                 (b"AGENTS.md".to_vec(), b"Report what you found.\n".to_vec()),
                 (b"src/lib.rs".to_vec(), b"pub fn answer() -> u32 { 42 }\n".to_vec()),

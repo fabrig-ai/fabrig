@@ -2138,6 +2138,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session .temper-seg > button[aria-pressed=true],
 #app > .temper-home .temper-home-switch > button[aria-pressed=true] { background: var(--gf-surface); color: var(--gf-ink); font-weight: 500; box-shadow: 0 1px 2px var(--gf-selection-shadow); }
 #app > .temper-home .temper-home-switch > button { position: relative; display: grid; place-items: center; width: 30px; height: 26px; padding: 0; font-size: 0; cursor: pointer; }
+/* The empty well keeps the room of both buttons, their gap and padding. */
+#app > .temper-home .temper-home-switch:empty { inline-size: 68px; block-size: 32px; }
 .temper-home-switch > button::before { content: ''; width: 16px; height: 16px; background: var(--gf-muted); mask: url(files/home-brief.svg) center / contain no-repeat; }
 .temper-home-switch > button:last-child::before { mask-image: url(files/home-dashboard.svg); }
 .temper-home-switch > button[aria-pressed=true]::before { background: var(--gf-ink); }

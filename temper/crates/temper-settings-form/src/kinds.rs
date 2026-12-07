@@ -9,7 +9,6 @@ use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;
 mod agents;
 mod follow;
-mod landing;
 pub(crate) mod limits;
 
 fn dependency(d: &Decoder<'_>, at: u32) -> Result<w::Dependency, Error> {
@@ -80,9 +79,7 @@ fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Set
         }
         return Ok(c::Setting::Application { kind: 21, scope: 0, number: 1 });
     }
-    if [b"project-questions".as_slice(), b"project-landing", b"project-gates", b"project-areas", b"project-triager"]
-        .contains(&kind)
-    {
+    if kind == b"project-areas" || kind == b"project-triager" || kind == b"project-status-agent" {
         if optional(fields, b"number").is_some() {
             return Err(error(b"number", b"project setting has no number"));
         }
@@ -92,11 +89,9 @@ fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Set
         }
         return Ok(c::Setting::Application {
             kind: match kind {
-                b"project-questions" => 6,
-                b"project-landing" => 4,
-                b"project-gates" => 5,
                 b"project-areas" => 14,
                 b"project-triager" => 15,
+                b"project-status-agent" => 23,
                 _ => unreachable!("project kind selected"),
             },
             scope: project,
@@ -114,53 +109,25 @@ fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Set
         }
         return Ok(c::Setting::Application { kind: if kind == b"follow" { 12 } else { 13 }, scope: project, number });
     }
+    if optional(fields, b"project").is_some() {
+        return Err(error(b"project", b"unknown member"));
+    }
     let number = number(d, fields, b"number")?;
     if number == 0 {
         return Err(error(b"number", b"from 1"));
     }
-    let project = optional(fields, b"project");
-    if kind == b"forge-charter" || kind == b"charter-words" || kind == b"template-goal" {
-        if project.is_some() {
-            return Err(error(b"project", b"unknown member"));
-        }
-        return Ok(c::Setting::Application {
-            kind: if kind == b"charter-words" {
-                9
-            } else if kind == b"template-goal" {
-                11
-            } else {
-                3
-            },
-            scope: 0,
-            number,
-        });
-    }
-    let scope = if project.is_some() {
-        let project = self::number(d, fields, b"project")?;
-        if project == 0 {
-            return Err(error(b"project", b"from 1"));
-        }
-        project
-    } else {
-        0
+    let kind = match kind {
+        b"landing-rule" => 1,
+        b"forge-charter" => 3,
+        b"charter-words" => 9,
+        b"template-goal" => 11,
+        _ => unreachable!("numbered deployment kind selected"),
     };
-    Ok(c::Setting::Application { kind: if scope == 0 { 1 } else { 2 }, scope, number })
+    Ok(c::Setting::Application { kind, scope: 0, number })
 }
 pub(super) fn value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Error> {
     if kind == 22 {
         return limits::value(d, at);
-    }
-    if kind == 4 {
-        let r = landing::landing(d, at)?;
-        let mut out = Writer::new(skein_lib::usize_of(r.measure(&d.kinds).expect("checked wire value")));
-        r.write(&d.kinds, &mut out).expect("measured landing");
-        return Ok(out.finish());
-    }
-    if kind == 5 {
-        let r = landing::gates(d, at)?;
-        let mut out = Writer::new(skein_lib::usize_of(r.measure(&d.kinds).expect("checked wire value")));
-        r.write(&d.kinds, &mut out).expect("measured gates");
-        return Ok(out.finish());
     }
     if kind == 20 {
         let fields = d.object(at, &[b"shown"])?;
@@ -177,6 +144,11 @@ pub(super) fn value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Er
         );
         record.write(&d.kinds, &mut out).expect("measured record");
         return Ok(out.finish());
+    }
+    if kind == 23 {
+        let fields = d.object(at, &[b"on"])?;
+        let record = w::StatusAgent { on: boolean(d, &fields, b"on")? };
+        return record.encode(&d.kinds).or(Err(error(b"", b"wire value bound")));
     }
     if kind == 21 {
         return agents::value(d, at);
@@ -217,30 +189,6 @@ pub(super) fn value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Er
     remaining_value(d, at, kind)
 }
 fn remaining_value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Error> {
-    if kind == 6 {
-        let word = match d.string(at) {
-            Ok(word) => word,
-            Err(why) => return Err(why.at(b"project-questions")),
-        };
-        let route = match word {
-            b"none" => w::QuestionsRoute::None,
-            b"up" => w::QuestionsRoute::Up,
-            _ => return Err(error(b"project-questions", b"none or up required")),
-        };
-        let record = {
-            let value = w::ProjectQuestions { route };
-            match value.encode(&d.kinds) {
-                Ok(_) => Ok(value),
-                Err(problem) => Err(problem),
-            }
-        }
-        .or(Err(error(b"project-questions", b"wire value bound")))?;
-        let mut out = Writer::new(
-            usize::try_from(record.measure(&d.kinds).expect("checked wire value")).expect("record length fits"),
-        );
-        record.write(&d.kinds, &mut out).expect("measured record");
-        return Ok(out.finish());
-    }
     if kind == 11 {
         let record = match goal(d, at) {
             Ok(record) => record,
@@ -507,25 +455,11 @@ fn approval(d: &Decoder<'_>, at: u32) -> Result<w::RuleApproval, Error> {
     .or(Err(error(b"", b"wire value bound")))
 }
 
-#[expect(clippy::too_many_lines, reason = "one dispatch renders each settings kind with its codec")]
+#[expect(clippy::too_many_lines, reason = "the application setting kinds share one value renderer")]
 pub(super) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
     let mut reader = Reader::new(bytes);
     match kind {
         22 => return limits::render(bytes, out),
-        4 => {
-            let Ok(v) = w::ProjectLanding::decode(&w::CEILINGS, &mut reader) else { return false };
-            if !reader.is_empty() {
-                return false;
-            }
-            landing::render_landing(&v, out);
-        }
-        5 => {
-            let Ok(v) = w::ProjectGates::decode(&w::CEILINGS, &mut reader) else { return false };
-            if !reader.is_empty() {
-                return false;
-            }
-            return landing::render_gates(&v, out);
-        }
         20 => {
             let Ok(value) = w::Welcome::decode(&w::CEILINGS, &mut reader) else { return false };
             if !reader.is_empty() {
@@ -534,6 +468,16 @@ pub(super) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
             out.object_start();
             out.key(b"shown");
             out.boolean(value.shown);
+            out.object_end();
+        }
+        23 => {
+            let Ok(value) = w::StatusAgent::decode(&w::CEILINGS, &mut reader) else { return false };
+            if !reader.is_empty() {
+                return false;
+            }
+            out.object_start();
+            out.key(b"on");
+            out.boolean(value.on);
             out.object_end();
         }
         21 => return agents::render(bytes, out),
@@ -568,7 +512,7 @@ pub(super) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
             render_owner(&value.owner, out);
             out.object_end();
         }
-        1 | 2 => {
+        1 => {
             let Ok(value) = w::LandingRule::decode(&w::CEILINGS, &mut reader) else { return false };
             if !reader.is_empty() {
                 return false;
@@ -581,16 +525,6 @@ pub(super) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
                 return false;
             }
             out.unsigned(u64::from(value.charter));
-        }
-        6 => {
-            let Ok(value) = w::ProjectQuestions::decode(&w::CEILINGS, &mut reader) else { return false };
-            if !reader.is_empty() {
-                return false;
-            }
-            out.string(match &value.route {
-                w::QuestionsRoute::None => b"none",
-                w::QuestionsRoute::Up => b"up",
-            });
         }
         9 => {
             let Ok(value) = w::CharterWords::decode(&w::CEILINGS, &mut reader) else { return false };

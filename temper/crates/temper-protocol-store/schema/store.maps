@@ -503,19 +503,7 @@ record RuleApproval by hand
 record LandingRule = d::settings::LandingRule { gates slice, approvals slice, sets slice }
 record CharterValue stands for number
 record TemplateGoal = d::settings::TemplateGoal
-record ProjectQuestions stands for route
-enum SettingsLandingWay = c::Way
 enum SettingsLandingWait = c::Wait
-record SettingsFlakeRerun stands for processes
-enum SettingsFlakes = d::settings::Flakes { rerun tuple }
-enum SettingsCombine = l::Combine
-record RepairSettings = d::settings::RepairSettings
-record ProjectLanding = d::settings::ProjectLanding
-record SettingsBranch stands for name
-enum SettingsFollows = d::Follows { branch tuple }
-record SettingsTier by hand
-record RepositoryGates by hand
-record ProjectGates by hand
 enum ClassSubject by hand
 enum ClassAct = temper_protocol_reaches::Act
 record ClassItem = temper_protocol_reaches::Item
@@ -725,6 +713,7 @@ record Area = d::settings::Area
 record ProjectAreas = d::settings::ProjectAreas { areas slice }
 record ProjectTriager = d::settings::ProjectTriager
 record Welcome = d::settings::Welcome
+record StatusAgent = d::settings::StatusAgent
 record LimitOverride = jig_domain_core_vocabulary::settings::Override
 record LimitOverrides by hand
 record AgentFigure = temper_client_protocol_wire::v1::AgentFigure

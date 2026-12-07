@@ -567,7 +567,7 @@ values at a written job's layouts to the job, never to a plan
   and with a stored text whose bytes do not give its digest, refused as
   before though a prepared schema holds the text it should be.
 - **Dev's build's store,** step tests: a store whose registry holds the
-  jig texts of `13efa77461`, the build dev.fabrig.ai runs, kept verbatim
+  jig texts of `13efa77461`, a build dev.fabrig.ai ran, kept verbatim
   as fixtures, with values at those layouts: refused delegations
   (core's calls, whose `TaskBytes` hold the tasks' `TaskProblem`), ended
   tasks whose history and ended records are in their task logs, in more

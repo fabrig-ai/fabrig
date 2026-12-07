@@ -57,6 +57,10 @@ pub fn world() -> World {
 
 pub fn adopted(mut world: World) -> World {
     world.declare_settings_kinds();
+    adopted_with_kinds(world)
+}
+
+pub(crate) fn adopted_with_kinds(mut world: World) -> World {
     world.adopt();
     wait_home(&mut world);
     world.work_answers = Some(Vec::new());

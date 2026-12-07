@@ -406,10 +406,11 @@ What reaches the work's requester, written out
     `other` for those into any other branch, the default a change's
     `share.combine` narrows (4.5; `../domain/landing-share.md`, 4).
     Present, it holds the project's combine whole: a member it leaves
-    out takes its default, `main` `"merge"` and `other` `"squash"`,
-    never kind 4's. Absent, the project's combine is kind 4's
-    (`../domain/landing-settings.md`, 1.1), as before. Its members are
-    judged as kind 4's are, by their names alone:
+    out takes its default, `main` `"merge"` and `other` `"squash"`.
+    Absent, the project's combine is those defaults, the stock's: kind
+    4, which held it before, is retired and read by no one
+    (`configuration/settings-kinds.md`, 1). Its members are
+    judged by their names alone:
     ``.temper/ways.toml:9: `combine.main`: `merge` or `squash` ``; any
     other member is an unknown key (`temper-dir.md`, 3.1). It is read
     from the home's last good revision in each decision that makes a

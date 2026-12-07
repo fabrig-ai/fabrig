@@ -54,8 +54,8 @@ what waits, `after-landing.md`, section 14.
   then cleared, and its result comes only then, so its goal waits for
   verification. Past the project's bound with no verdict, it ends
   landed and uncleared, and a later verdict still counts.
-- **Or ends at landed** (section 6), where its project's kind 4 says
-  `wait: landed`: its result comes at its landing, so its goal, and
+- **Or ends at landed** (section 6), where its project's `[landing]` says
+  `wait = "landed"`: its result comes at its landing, so its goal, and
   every goal waiting on that goal, goes on then. The tiers judge the
   landing as any other, its members read from the landing log, which
   keeps it until every tier following its branch has judged it.
@@ -202,10 +202,11 @@ those IDs is known to be still failing; each is new (2026-11-04).
   the goal may have ended.
 - **Cancelling a verifying change** ends it landed and uncleared at
   once; its verdict counts as after the bound.
-- **`wait`,** kind 4's (`landing-settings.md`, 1.1): whether a
+- **`wait`,** `[landing]`'s (`landing-settings.md`, 1.1): whether a
   project's change into a branch a tier follows lives to cleared, as
   above (`cleared`, the default), or ends at landed (`landed`). It is
-  taken at the next start, as kind 4's other members are. A change into
+  read as a change is registered and kept to its end
+  (`landing-settings.md`, 1.1, *Taken at once*). A change into
   a branch no tier follows, or only a tier following goal branches
   does, is cleared as it lands under either.
 - **Under `landed`, a change ends at landed.** Its landing makes no
@@ -231,8 +232,9 @@ those IDs is known to be still failing; each is new (2026-11-04).
   every tier following its branch has judged it, within
   `landings_pending` (`after-landing-storage.md`, section 1). A red one is a red finding
   (`red-findings.md`).
-- **Switching** a project from `cleared` to `landed` takes effect at
-  the start that takes kind 4's new value: each of its changes still
+- **Switching** a project from `cleared` to `landed` takes effect as
+  the forge takes the home's revision whose `[landing]` says it
+  (`landing-settings.md`, 1.5): each of its changes still
   verifying or red then ends landed and uncleared at its first step, as
   a cancel would end it, its result's line `Not cleared: its project
   now ends a change at its landing; after landing judges it later.` Its
@@ -481,14 +483,15 @@ Run: URL
 
 ## 11. Settings
 
-Beside kind 5's gates, each repository's tiers, each with the branch
-it follows, or goal branches, and its span (`after-landing-runs.md`, section 1); with kind 4, the
-project's `wait` (`cleared`, `after-landing.md`, section 6), `tier_retries` (2), `verification_bound` (two hours), several
-suspects' rule (`bisect` or `tell all`), and whether a red pauses its
-repository (no). Until the kinds are settings, the tiers,
-`tier_retries` and `verification_bound` are in the document's
-`landing` member, as the gates are, and the suspects' rule and a red's
-pause wait for kind 4 (`landing-settings.md`, 1.1).
+Beside its gates, each repository's `.temper/ci.toml` holds its tiers,
+each with the branch it follows, or goal branches, and its span
+(`after-landing-runs.md`, section 1; `landing-settings.md`, 1.4). The
+home's `.temper/landing.toml`'s `[landing]` holds the project's `wait`
+(`cleared`, `after-landing.md`, section 6), `tier_retries` (2) and
+`verification_bound` (two hours), the stock's where it holds none
+(`landing-settings.md`, 1.5); several suspects' rule (`bisect` or
+`tell all`) and whether a red pauses its repository (no) join
+`[landing]` as each is built (`landing-settings.md`, 1.1).
 
 A tier's settings start its runs, never its record. A tier newly
 configured starts its baseline at its branch's tip read afresh

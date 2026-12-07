@@ -198,9 +198,9 @@ file. What is read of the files, and the judgement made of them, is
   read's `commit` and `files`; where they are the same, the revision
   stands. Either way `observed` moves and `refused` clears.
 - **Absent, unread and refused are three things:** `number` 0 is unread,
-  and the repository runs by kind 5 as before its first read; a good
-  revision without `ci.toml` is its verified absence, and it runs by
-  kind 5 too; a read that fails, or a tree holding `ci.toml` that judges
+  and the repository has no gates or tiers before its first read; a good
+  revision without `ci.toml` is its verified absence, and it has none
+  then too; a read that fails, or a tree holding `ci.toml` that judges
   with a fault, keeps the last good revision, file or absence, and sets
   `refused`.
 - **Room:** at most one row per adopted repository, within
@@ -208,8 +208,8 @@ file. What is read of the files, and the judgement made of them, is
 - **Erased with the repository,** at its release or its project's, as
   its other forge rows are. A repository no longer writable keeps its
   row, is no longer read, and its file is taken at no start.
-- **What its readers take:** the forge's start, and the root's judgement
-  of kind 5 and the clients' rows (`../landing-settings.md`, 1.4).
+- **What its readers take:** the forge, at its start and as it takes a
+  revision, and the clients' rows (`../landing-settings.md`, 1.4).
 
 ## 4. The check before landing
 
@@ -417,10 +417,10 @@ so that what a page accepts is what lands:
   stays the owners' choice (`../../draft/archive/temper-dir-settings.md`,
   section 2), made under the sign-off.
 - **Without the file:** where the home's last good revision holds no
-  `landing.toml`, kind 4's `temper_dir_sign_off` stands in until kind 4
-  retires. It is on by default, owners can turn it off by any entrance a
-  kind 4 member takes, and the change takes effect at once
-  (`../landing-settings.md`, 1.1).
+  `landing.toml`, the stock's sign-off holds, on
+  (`../landing-settings.md`, 1.5); owners turn it off by landing a file
+  that says so. Kind 4, which held it before, is retired
+  (`../../protocol/configuration/settings-kinds.md`, 1).
 - **In force wherever it is on:** on, it holds on each of the project's
   writable forges, the playground's included and one where no owner has
   an account, since an owner signs in temper (5.1): the sign-off alone
@@ -590,11 +590,10 @@ so that what a page accepts is what lands:
   registered as `../../protocol/store.md`, 2 registers each, and no
   version moves. A store an earlier build wrote holds no row of it, and
   each project with a home is read at the engine's first start.
-- **Kind 4's `temper_dir_sign_off`** defaults on: the store's and the
-  clients' schemas declare it `= true`, so a value at a layout without
-  it, dev.fabrig.ai's recorded build's among them, reads on, and a
-  value stored with it keeps what it holds, off where a build before
-  this one wrote its default. No version moves (`AGENTS.md`, 2).
+- **Kind 4's `temper_dir_sign_off`** is read by no one: kind 4 is
+  retired, every field of its record dropped by its tombstone, so a
+  stored value decodes empty (`../../protocol/configuration/settings-kinds.md`,
+  1). No version moves (`AGENTS.md`, 2).
 - **The landing's row** gains a leave, `TemperDir`, with its red and
   green prefixes, appended to the union (4); an older build refuses to
   open a store holding one, as for the change's `Repair` below.
@@ -618,9 +617,8 @@ so that what a page accepts is what lands:
 - **A repository's own revision** (3.1) is a new family of the forge's,
   registered as `DotTemperRevision` is, and no version moves. A store an
   earlier build wrote holds no row of it: each writable repository is
-  read at the first start, and runs by kind 5 until a revision holding
-  `ci.toml` is taken at a start after that (`../landing-settings.md`,
-  1.4). fabrig's repositories hold no `ci.toml` until a landing adds
+  read at the first start, and has no gates or tiers until a revision
+  holding `ci.toml` is taken (`../landing-settings.md`, 1.4). fabrig's repositories hold no `ci.toml` until a landing adds
   one, so each reads as a verified absence, and none of their changes is
   covered by it.
 - **On every forge** (5): a project whose sign-off is on, the default,
@@ -679,7 +677,7 @@ it says; a story crossing the root in temper's world.
   round ending unlanded; a base that faults holds the suspects, repairs
   none and lands the rest; a member's own fault repairs before it joins.
 - **The sign-off:** on in the stock, off where the base's `landing.toml`
-  says so and kind 4's where it holds none; off,
+  says so, and on, the stock's, where it holds none; off,
   waits for nothing; on, it waits on every forge, the playground's and
   one where no owner has an account included, for an owner's approval
   at the head or one a clean update carried, for a method change and

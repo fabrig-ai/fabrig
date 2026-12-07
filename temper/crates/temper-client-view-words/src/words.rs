@@ -453,6 +453,9 @@ pub enum Word {
     SettingsProposalHidden,
     SettingsProposalUp,
     SettingsProposalNone,
+    SettingsProposalStatusAgent,
+    SettingsProposalStatusAgentOn,
+    SettingsProposalStatusAgentOff,
     SettingsProposalChange,
     SettingsProposalChangeAsks,
     SettingsProposalWaiting,
@@ -3101,8 +3104,9 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
+// The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
-const PHRASES: u32 = 3701;
+const PHRASES: u32 = 3704;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3142,10 +3146,11 @@ const PHRASES: u32 = 3701;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6913;
+// The status agent proposal adds nine literal and hole segments.
+const SEGMENTS: u32 = 6922;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84386;
-const ALL: [Word; 2902] = [
+const ENGLISH_BYTES: u32 = 84455;
+const ALL: [Word; 2905] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3544,6 +3549,9 @@ const ALL: [Word; 2902] = [
     Word::SettingsProposalHidden,
     Word::SettingsProposalUp,
     Word::SettingsProposalNone,
+    Word::SettingsProposalStatusAgent,
+    Word::SettingsProposalStatusAgentOn,
+    Word::SettingsProposalStatusAgentOff,
     Word::SettingsProposalChange,
     Word::SettingsProposalChangeAsks,
     Word::SettingsProposalWaiting,
@@ -6449,6 +6457,9 @@ impl Word {
             Self::SettingsProposalHidden => 3425,
             Self::SettingsProposalUp => 3427,
             Self::SettingsProposalNone => 3428,
+            Self::SettingsProposalStatusAgent => 11617,
+            Self::SettingsProposalStatusAgentOn => 11618,
+            Self::SettingsProposalStatusAgentOff => 11619,
             Self::SettingsProposalChange => 3429,
             Self::SettingsProposalChangeAsks => 3928,
             Self::SettingsProposalWaiting => 3430,
@@ -12180,6 +12191,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::SettingsProposalHidden => (&[b"hidden"], &[]),
         Word::SettingsProposalUp => (&[b"Questions: asked of me too"], &[]),
         Word::SettingsProposalNone => (&[b"Questions: not asked"], &[]),
+        Word::SettingsProposalStatusAgent => (&[b"The status agent on ", b""], &[Name]),
+        Word::SettingsProposalStatusAgentOn => (&[b"The status agent on ", b": on"], &[Name]),
+        Word::SettingsProposalStatusAgentOff => (&[b"The status agent on ", b": off"], &[Name]),
         Word::SettingsProposalChange => (&[b"Change something"], &[]),
         Word::SettingsProposalChangeAsks => (&[b"What should change?"], &[]),
         Word::SettingsProposalWaiting => (&[b"Waiting for an owner"], &[]),

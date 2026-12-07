@@ -18,7 +18,7 @@ use smith_domain_session::llm::Block;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_client_domain::{self as client, Event as RootEvent, Request};
 use temper_engine_domain as engine;
-use temper_engine_domain_world::{direct::Driver, store::Store, walking};
+use temper_engine_domain_world::{direct::Driver, forge_stand::ForgeStand, store::Store, walking};
 
 pub mod ways;
 
@@ -39,10 +39,11 @@ fn link_url(secret: &[u8]) -> Box<[u8]> {
     out.finish()
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Default)]
 struct EngineSetup {
     refuse_hello: bool,
     budgets_on: bool,
+    forge: Option<ForgeStand>,
 }
 
 /// The common client Front backed by temper's own engine root.
@@ -1654,7 +1655,7 @@ impl Joint {
     fn change_landing(
         seed: u64,
         limits: &client::Limits,
-        session: Option<Duration>,
+        status_session: Option<Duration>,
         mode: LandingMode,
         approval: bool,
         changes: Option<u32>,
@@ -1694,7 +1695,7 @@ impl Joint {
             if let Some(changes) = changes {
                 limits.forge.changes = changes;
             }
-            if let Some(session) = session {
+            if let Some(session) = status_session {
                 limits.people.sign_in_lifetime = session;
             }
             let connector = config.core.connectors[0];
@@ -1917,6 +1918,9 @@ impl Joint {
             assert_eq!(out.pop(), Some(a::PolicyFact::Added { project: 1 }));
             config.core.seed_projects[0].policy.policy = domain.policy(1).expect("configured seed policy").clone();
             config.core.defaults.rules = domain.rules().clone();
+            if status_session.is_some() {
+                fixtures::declare_status_agent(&mut config, &limits);
+            }
             (config, limits)
         });
         if settings {
@@ -2018,7 +2022,7 @@ impl Joint {
         slots: u32,
         setup: EngineSetup,
     ) -> Self {
-        let EngineSetup { refuse_hello, budgets_on } = setup;
+        let EngineSetup { refuse_hello, budgets_on, forge } = setup;
         let (transport, component) = Self::client_parts(&configs[1], limits);
         let hello = Self::worker_hello(&configs[1], engine_limits, slots, refuse_hello);
         // protocol/configuration/limits.md: documents fit the client this world serves.
@@ -2031,7 +2035,7 @@ impl Joint {
             store.seed_budgets_on();
         }
         let mut engine = Driver::cold(store, config, &engine_limits);
-        engine.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with(fixtures::REPOSITORIES));
+        engine.forge = Some(forge.unwrap_or_else(|| ForgeStand::with(fixtures::REPOSITORIES)));
         engine.settle();
         engine.send(hello);
         engine.settle();

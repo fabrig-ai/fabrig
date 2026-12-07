@@ -18,21 +18,15 @@ pub use follows::{defaults as follow_defaults, words as follow_words};
 
 pub use landing::turn_refusal;
 
-/// Refuse unavailable resources, and changes to file-held settings at apply or acceptance.
+/// Refuse unavailable project resources.
 #[must_use]
 pub fn refusal(
     facts: &Facts,
     forge: &forge::Domain,
     asked: &settings::Asked,
     standing_owner: bool,
-    check_file: bool,
 ) -> Option<Box<[u8]>> {
-    if check_file && let Some(why) = landing::home_file_refusal(forge, asked) {
-        return Some(why);
-    }
-    follows::refusal(facts, forge, asked, standing_owner)
-        .or(dependencies::refusal(&facts.projects, asked))
-        .or(landing::gates_refusal(forge, asked, check_file))
+    follows::refusal(facts, forge, asked, standing_owner).or(dependencies::refusal(&facts.projects, asked))
 }
 
 /// Name an area owner or triager absent from the project or deployment.
@@ -90,11 +84,11 @@ fn owner_refusal(
                 Some(settings::Refusal::Owner { name: b"triager".as_slice().into(), owner: value.owner.clone() })
             }
         }
-        settings::Value::Landing(_)
-        | settings::Value::Gates(_)
+        settings::Value::Landing
+        | settings::Value::Gates
         | settings::Value::Rule(_)
         | settings::Value::Charter(_)
-        | settings::Value::Questions(_)
+        | settings::Value::Questions
         | settings::Value::Ways
         | settings::Value::Classes(_)
         | settings::Value::Goal(_)
@@ -103,6 +97,7 @@ fn owner_refusal(
         | settings::Value::Dependency(_)
         | settings::Value::Follow(_)
         | settings::Value::AgentFigures(_)
+        | settings::Value::StatusAgent(_)
         | settings::Value::Welcome(_)
         | settings::Value::Limits(_) => None,
     }

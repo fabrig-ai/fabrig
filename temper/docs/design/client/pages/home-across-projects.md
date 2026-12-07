@@ -50,7 +50,7 @@ This document holds home on All projects, split from [`home.md`](home.md).
       keeps*, *The needs' rows*), "N+" where the needs' rows or
       `approvals` is cut. With N the sum
       over the projects shown of `main` less `seen_main`, the pieces of
-      work landed into main (`../forge/records.md`, 11), and P the number of
+      work landed into main (`../forge/records-status.md`, 1), and P the number of
       them where it is above 0: "N pieces of work landed across P
       projects.", P in number words to "nine", digits after; with P one,
       "N pieces of work landed in PROJECT." or "One piece of work landed
@@ -60,9 +60,10 @@ This document holds home on All projects, split from [`home.md`](home.md).
       points: across projects the headline is code's;
     - *the lede:* the briefs joined, `all_home::brief`: each project's
       brief that is new to the person by Home's rule (`home.md`, 1, *The
-      brief*), newest `at` first, at most four, each its project's name
+      brief*), of the projects whose `status` says their status agent
+      is on alone (`home-status-agent.md`, 2), newest `at` first, at most four, each its project's name
       and ": " in the strong weight, then the brief's first point
-      (`../../domain/forge/attention.md`, 3, *Heard*). The name says whose,
+      (`../../domain/forge/status-agent.md`, 1, *Heard*). The name says whose,
       since the person's brief in each project is written in that project's words
       (`../../draft/surfaces.md`, 15, its default);
     - *the byline:* "Each project's brief, its first line · the newest,

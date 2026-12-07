@@ -63,6 +63,7 @@ fn status(brief: bool, points: &[&[u8]]) -> w::ProjectStatus {
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
+        status_agent: true,
         previous: Some(BRIEF_AT + 1),
         queued: 0,
         red: false,
@@ -200,6 +201,7 @@ fn home_projects(
     home_team(brief, chats, work, &needs, playground, address, points, third_project, None)
 }
 #[expect(clippy::too_many_arguments, reason = "the fixture supplies independent public reads for two projects")]
+#[expect(clippy::manual_map, reason = "the status fixture is built without a closure")]
 fn home_team(
     brief: Option<bool>,
     chats: &[c::TaskLine],
@@ -211,7 +213,11 @@ fn home_team(
     third_project: bool,
     team: Option<team::Fixture<'_>>,
 ) -> Domain {
-    read_home(brief, chats, work, needs, playground, address, points, me(third_project), team, None).0
+    let document = match brief {
+        Some(brief) => Some(status(brief, points)),
+        None => None,
+    };
+    read_home(document.as_ref(), chats, work, needs, playground, address, me(third_project), team, None).0
 }
 
 // A start fixture sees each delivery separately and can hold one of the start's reads.
@@ -328,19 +334,19 @@ struct HomeWatches {
     live_chats: Option<skein_lib::Token>,
     work: Option<skein_lib::Token>,
     ended: Option<skein_lib::Token>,
+    status: Option<skein_lib::Token>,
     delegate: Option<skein_lib::Token>,
 }
 
 #[expect(clippy::too_many_arguments, reason = "the fixture supplies independent public reads for two projects")]
 #[expect(clippy::too_many_lines, reason = "the fixture supplies Home's independent public reads and brief")]
 fn read_home(
-    brief: Option<bool>,
+    status: Option<&w::ProjectStatus>,
     chats: &[c::TaskLine],
     work: &[c::TaskLine],
     needs: &List<c::InboxEntry>,
     playground: Option<w::PlaygroundAnswer>,
     address: Address,
-    points: &[&[u8]],
     me: c::Me,
     team: Option<team::Fixture<'_>>,
     mut loading: Option<&mut Loading>,
@@ -397,7 +403,8 @@ fn read_home(
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
     }
-    let mut watches = HomeWatches { rail: None, live_chats: None, work: None, ended: None, delegate: None };
+    let mut watches =
+        HomeWatches { rail: None, live_chats: None, work: None, ended: None, status: None, delegate: None };
     while let Some(request) = next_read(&mut out, loading.is_some()) {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let kind = if loading.is_some() { load_read(&down) } else { LoadRead::Other };
@@ -481,7 +488,7 @@ fn read_home(
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(document))) }
             }
             Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { project, .. }), .. } => {
-                if brief.is_none() && !chat {
+                if status.is_none() && !chat {
                     continue;
                 }
                 if project.is_none() {
@@ -508,9 +515,9 @@ fn read_home(
             Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::status::watch(PROJECT, &limits.forge).as_ref() =>
             {
-                let Some(brief) = brief else { continue };
-                let status = status(brief, points);
-                let record = family(wire::project_status(&status));
+                watches.status = Some(watch);
+                let Some(document) = status else { continue };
+                let record = family(wire::project_status(document));
                 assert!(d::forge::status::document(&record, limits.forge).is_some(), "status decodes");
                 Up::FamilyDelivered { watch, record, digest: [0; 32] }
             }
@@ -589,7 +596,7 @@ fn read_home(
                 }
             }
             Down::Read { read, what: Readable::Jig(c::Read::Inbox { group, .. }) } => {
-                if brief.is_none() {
+                if status.is_none() {
                     continue;
                 }
                 Up::ReadDone {
@@ -760,13 +767,12 @@ fn start_home(loading: &mut Loading) -> Domain {
     let mut needs = entries();
     needs.swap_remove(1).unwrap(); // One listed question has an asking-task read.
     read_home(
-        Some(true),
+        Some(&status(true, &BRIEF_POINTS)),
         &[chat],
         &[],
         &needs,
         None,
         Address::Home { project: PROJECT },
-        &BRIEF_POINTS,
         me(false),
         Some(team::Fixture { roles: Some(&[b"Prover"]), areas: true, you: false }),
         Some(loading),
@@ -1134,13 +1140,12 @@ fn work_home(chats: &[c::TaskLine], work: &[c::TaskLine]) -> Domain {
 
 pub(super) fn work_roots_watch() -> (Domain, skein_lib::Token) {
     let (root, watches) = read_home(
-        Some(false),
+        Some(&status(false, &[])),
         &[],
         &[],
         &List::with_capacity(0),
         None,
         Address::Home { project: PROJECT },
-        &BRIEF_POINTS,
         me(false),
         None,
         None,
@@ -1195,13 +1200,12 @@ fn deliver_history(root: &mut Domain, read: skein_lib::Token, rows: &[c::TaskLin
 
 fn work_history_home(work: &[c::TaskLine], ended: &[c::TaskLine], more: bool) -> Domain {
     let (mut root, watches) = read_home(
-        Some(false),
+        Some(&status(false, &[])),
         &[],
         work,
         &List::with_capacity(0),
         None,
         Address::Home { project: PROJECT },
-        &BRIEF_POINTS,
         me(false),
         None,
         None,
@@ -1455,13 +1459,12 @@ fn delegating_home(count: u32) -> (Domain, HomeWatches) {
 
 fn chat_row_home(chat: c::TaskLine) -> (Domain, HomeWatches) {
     read_home(
-        Some(false),
+        Some(&status(false, &[])),
         &[chat],
         &[],
         &List::with_capacity(0),
         None,
         Address::Home { project: PROJECT },
-        &BRIEF_POINTS,
         me(false),
         None,
         None,
@@ -1779,13 +1782,12 @@ pub(super) fn command_home() -> (Domain, Row) {
     let mut chat = line(CHAT, b"Newest", 4, false);
     chat.chip.details.details.live_delegates = 0;
     let (root, _) = read_home(
-        Some(false),
+        Some(&status(false, &[])),
         &[chat],
         &[],
         &team::entries(),
         None,
         Address::Home { project: PROJECT },
-        &BRIEF_POINTS,
         me,
         Some(team::Fixture { roles: Some(&[b"Prover"]), areas: true, you: true }),
         None,
@@ -2343,17 +2345,46 @@ fn the_brief_shows_only_after_status_and_shows_the_latest_whole() {
     ] {
         let root = briefs_home(brief, &[]);
         let view = build(&root, &on(Tab::Status));
-        let lines = body(view.tree());
-        assert_eq!(lines.as_slice().len(), expected.len());
-        for (line, expected) in lines.iter().zip(expected) {
-            assert_eq!(line.as_ref(), expected.as_bytes());
-        }
+        assert_body(&view, expected);
         let chats = build(&root, &on(Tab::Chats));
         assert!(heading(&body(chats.tree()), SENTENCE.as_bytes()).is_none());
         if brief == Some(true) {
             assert!(d::pages::home::facts(&root, PROJECT, NOW).brief().is_none());
             assert_eq!(f::find(view.tree(), Role::Paragraph, BYLINE.as_bytes()).styles.as_slice(), [look::BYLINE]);
         }
+    }
+}
+
+#[test]
+fn a_kept_brief_appears_when_the_status_agent_turns_on() {
+    let mut document = status(true, &BRIEF_POINTS);
+    document.status_agent = false;
+    let (mut root, watches) = read_home(
+        Some(&document),
+        &[],
+        &[],
+        &List::with_capacity(0),
+        None,
+        Address::Home { project: PROJECT },
+        me(false),
+        None,
+        None,
+    );
+    let tui = on(Tab::Status);
+    assert_body(&build(&root, &tui), &[BRIEF_HEADLINE]);
+
+    document.status_agent = true;
+    let watch = watches.status.expect("the open status watch");
+    let record = family(wire::project_status(&document));
+    f::client(&mut root, jig_client::Event::Up { up: Up::FamilyDelivered { watch, record, digest: [1; 32] } });
+    assert_body(&build(&root, &tui), &[BRIEF_HEADLINE, SENTENCE, LEDE, BYLINE]);
+}
+
+fn assert_body(view: &crate::View, expected: &[&str]) {
+    let lines = body(view.tree());
+    assert_eq!(lines.as_slice().len(), expected.len(), "Status body: {lines:?}");
+    for (line, expected) in lines.iter().zip(expected) {
+        assert_eq!(line.as_ref(), expected.as_bytes());
     }
 }
 
@@ -2482,7 +2513,17 @@ fn read_needs_home(
     third: bool,
     loading: Option<&mut Loading>,
 ) -> (Domain, HomeWatches) {
-    read_home(Some(true), &[], &[], rows, None, Address::Home { project }, &BRIEF_POINTS, me(third), None, loading)
+    read_home(
+        Some(&status(true, &BRIEF_POINTS)),
+        &[],
+        &[],
+        rows,
+        None,
+        Address::Home { project },
+        me(third),
+        None,
+        loading,
+    )
 }
 
 fn needs_home(local: bool, third: bool) -> (Domain, skein_lib::Token) {
@@ -2499,13 +2540,12 @@ fn project_list_home(needs: bool, activity: DemoStatus) -> Domain {
     use d::pages::Act;
     let needs = if needs { project_needs(false, false) } else { List::with_capacity(0) };
     let (mut root, _) = read_home(
-        Some(true),
+        Some(&status(true, &BRIEF_POINTS)),
         &[],
         &[],
         &needs,
         None,
         Address::Home { project: PROJECT },
-        &BRIEF_POINTS,
         me(false),
         None,
         None,
@@ -2788,13 +2828,12 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
     let mut loading = Loading::holding(None);
     let rows = project_needs(true, false);
     let (mut root, watches) = read_home(
-        Some(true),
+        Some(&status(true, &BRIEF_POINTS)),
         &[line(CHAT, b"Away mode", BRIEF_AT, false)],
         &[],
         &rows,
         None,
         Address::Home { project: PROJECT },
-        &BRIEF_POINTS,
         me(false),
         None,
         Some(&mut loading),

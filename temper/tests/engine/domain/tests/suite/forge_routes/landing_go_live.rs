@@ -118,18 +118,20 @@ pub(crate) fn a_project_with_its_own_roles_goes_live_by_turn_with_running_stays(
     assert_eq!(policy_before.roles.iter().find(|role| role.number == 1).expect("own member").requests, 185);
     let (mut next, _) = landing(temper_landing_fixtures::Way::Turn).values();
     next.batch = 2;
-    let items =
-        Box::new([temper_engine_domain_world::kinds::item(4, 1, 1, &forge_top::settings::Value::Landing(next))]);
-    world.send(temper_engine_domain_world::kinds::change(world.signed_in.expect("owner"), prior, 94, items));
-    world.until(Until::Ready);
-    assert_eq!(temper_engine_domain_world::kinds::revision(&world.store.rows), prior + 1, "{:?}", world.web_replies);
+    let file = temper_engine_domain_world::oracle::config::landing_file(&next);
+    world.advance_home_file(temper_protocol_temper_dir::LANDING_TOML, &file);
+    assert_eq!(
+        temper_engine_domain_world::kinds::revision(&world.store.rows),
+        prior,
+        "landing is not a settings revision"
+    );
     assert_eq!(world.root.landing_way(1), Way::Turn);
     assert_eq!(world.root.forge().train_batch(forge_world::REPO, b"main"), 2);
     assert_eq!(goal_landing::row(&world, change).change.way, Way::Queue);
     assert_eq!(*project_policy(&world), policy_before, "the project's own roles stay");
     world.send(engine::Event::Party({
         let change = Box::new(s::Change {
-            against: prior + 1,
+            against: prior,
             running: s::Running::Stays,
             items: Box::new([
                 s::Item { setting: s::Setting::Rules, edit: s::Edit::Set(s::Value::Rules(Box::new(broad.rules))) },
@@ -163,7 +165,7 @@ pub(crate) fn a_project_with_its_own_roles_goes_live_by_turn_with_running_stays(
         }
     }));
     world.until(Until::Ready);
-    assert_eq!(temper_engine_domain_world::kinds::revision(&world.store.rows), prior + 2, "{:?}", world.web_replies);
+    assert_eq!(temper_engine_domain_world::kinds::revision(&world.store.rows), prior + 1, "{:?}", world.web_replies);
     assert_eq!(live_task(&world, producer.task).settings.task, prior, "running stays");
     assert_eq!(live_task(&world, producer.task).settings.run, Some(prior));
     assert!(matches!(live_task(&world, producer.task).phase, tasks::Phase::Active(tasks::Active::Running { .. })));

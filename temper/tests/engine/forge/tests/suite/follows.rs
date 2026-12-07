@@ -26,7 +26,9 @@ fn setting(paths: &[&[u8]]) -> s::Follow {
     }
 }
 pub(super) fn world(queue: u32) -> World {
-    let mut world = World::following(401, queue);
+    watching(World::following(401, queue))
+}
+fn watching(mut world: World) -> World {
     world.keep_follow(1, Some(setting(&[b"src", b"include"])));
     world.run_for(3);
     assert!(row(&world).heard.is_some(), "first watched read establishes the baseline");
@@ -230,7 +232,7 @@ fn full_queue_stops_reads_until_followed_then_reads_one_accumulated_range() {
 fn a_temper_merge_is_heard_with_its_pull_number() {
     use temper_engine_domain_forge_change as change;
     use temper_engine_forge_world::landings;
-    let mut world = world(16);
+    let mut world = watching(World::following_with_landing(401, 16));
     let before = row(&world).heard.expect("baseline");
     assert!(world.project_landing(5, change::Way::Turn, Box::new([])));
     world.detect_manual_merges();

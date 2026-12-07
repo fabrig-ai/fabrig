@@ -216,22 +216,6 @@ pub fn template_goal_to_domain(record: temper_client_protocol_wire::v1::Template
 }
 
 #[must_use]
-pub fn questions_route_to_record(value: &temper_engine_domain_forge_change::Route) -> temper_client_protocol_wire::v1::QuestionsRoute {
-    match value {
-        temper_engine_domain_forge_change::Route::None => temper_client_protocol_wire::v1::QuestionsRoute::None,
-        temper_engine_domain_forge_change::Route::Up => temper_client_protocol_wire::v1::QuestionsRoute::Up,
-    }
-}
-
-#[must_use]
-pub fn questions_route_to_domain(record: temper_client_protocol_wire::v1::QuestionsRoute) -> temper_engine_domain_forge_change::Route {
-    match record {
-        temper_client_protocol_wire::v1::QuestionsRoute::None => temper_engine_domain_forge_change::Route::None,
-        temper_client_protocol_wire::v1::QuestionsRoute::Up => temper_engine_domain_forge_change::Route::Up,
-    }
-}
-
-#[must_use]
 pub fn dependency_to_record(value: &temper_engine_domain_forge::settings::Dependency) -> temper_client_protocol_wire::v1::Dependency {
     let temper_engine_domain_forge::settings::Dependency { project: field_000000 } = value;
     temper_client_protocol_wire::v1::Dependency {
@@ -366,6 +350,22 @@ pub fn welcome_to_domain(record: temper_client_protocol_wire::v1::Welcome) -> te
     let temper_client_protocol_wire::v1::Welcome { shown: field_000000 } = record;
     temper_engine_domain_forge::settings::Welcome {
         shown: field_000000
+    }
+}
+
+#[must_use]
+pub fn status_agent_to_record(value: &temper_engine_domain_forge::settings::StatusAgent) -> temper_client_protocol_wire::v1::StatusAgent {
+    let temper_engine_domain_forge::settings::StatusAgent { on: field_000000 } = value;
+    temper_client_protocol_wire::v1::StatusAgent {
+        on: *field_000000
+    }
+}
+
+#[must_use]
+pub fn status_agent_to_domain(record: temper_client_protocol_wire::v1::StatusAgent) -> temper_engine_domain_forge::settings::StatusAgent {
+    let temper_client_protocol_wire::v1::StatusAgent { on: field_000000 } = record;
+    temper_engine_domain_forge::settings::StatusAgent {
+        on: field_000000
     }
 }
 

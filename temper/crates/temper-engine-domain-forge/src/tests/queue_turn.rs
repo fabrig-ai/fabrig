@@ -1,8 +1,7 @@
 //! A queue's exclusive turn and same-step handoff (temper/docs/design/domain/forge/queues.md).
 use super::*;
-use crate::tests::{adopted, domain, env, fixtures};
+use crate::tests::{adopted, domain, env, fixtures, outputs, standing};
 use skein_lib::Wall;
-use temper_client_protocol_wire::v1::Record;
 
 const OWNER: u64 = fixtures::CHANGE;
 const SECOND: u64 = OWNER + 1;
@@ -34,6 +33,7 @@ fn gating() -> change::State {
 fn changes_setup(state: change::State, second_since: Wall) -> Domain {
     let mut d = domain();
     d.repositories.insert(fixtures::opening_row().repository, Box::new(adopted())).unwrap();
+    standing::without_standing_gate(&mut d, 5);
     for (task, priority, since) in [(OWNER, 9_i32, SINCE), (SECOND, 1_i32, second_since)] {
         let mut row = fixtures::opening_row();
         row.task = task;
@@ -114,25 +114,17 @@ fn follower_facts(d: &Domain) -> change::Facts {
 fn change_facts_take_the_projects_held_wait_or_cleared_without_landing() {
     use change::Wait;
     let mut d = changes_setup(first(), SINCE);
-    assert!(d.after_landing(5).is_none());
+    assert_eq!(d.after_landing(5).unwrap().wait, Wait::Cleared);
     assert_eq!(follower_facts(&d).wait, Wait::Cleared);
-    let value = crate::settings::ProjectLanding { wait: Wait::Landed, ..crate::settings::ProjectLanding::default() };
-    d.give_settings_defaults(Box::new([crate::settings::Stock {
-        kind: 4,
-        scope: 5,
-        number: 1,
-        value: crate::settings::SizedValue {
-            size: crate::settings::landing_record(&value)
-                .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                .expect("within ceilings"),
-            value: crate::settings::Value::Landing(value),
-        },
-    }]));
-    d.restore_landing_settings(&mut Queue::uncapped());
+    outputs(
+        &mut d,
+        Event::Restore { record: crate::tests::ci_start::project_file::home_file(b"[landing]\nwait = 'landed'\n") },
+    );
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     assert_eq!(d.after_landing(5).unwrap().wait, Wait::Landed);
     assert_eq!(follower_facts(&d).wait, Wait::Landed);
     d.repositories.get_mut(&fixtures::opening_row().repository).unwrap().project = 6;
-    assert!(d.after_landing(6).is_none());
+    assert_eq!(d.after_landing(6).unwrap().wait, Wait::Cleared);
     assert_eq!(follower_facts(&d).wait, Wait::Cleared);
 }
 
@@ -475,10 +467,11 @@ fn leave(d: &mut Domain, how: Leave) -> Queue<Request> {
             return out;
         }
         Leave::Veto | Leave::ReviewVeto => {
+            let clear = temper_dir::Tip::uncovered();
+            d.temper_dir_probes.insert(OWNER, temper_dir::Probed::new(HEAD, BASE, clear, clear)).unwrap();
             let prior = d.changes.get(&OWNER).unwrap().change.clone();
             let entry = p.entry;
             decide_step(d, &env(), p, Budgets::On, &mut out);
-            out = fixtures::ordinary_method_probes(d, &env(), out);
             assert!(d.entries.contains_key(&entry), "there must be a merge to veto");
             veto_change(d, &env(), OWNER, entry, prior, matches!(how, Leave::Veto), &mut out);
             fixtures::assert_write_withdrawn(d, OWNER, entry);

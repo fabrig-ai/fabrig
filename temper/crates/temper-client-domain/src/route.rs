@@ -21,6 +21,7 @@ pub(crate) fn forge(root: &mut Domain, env: &Env<Limits>, event: forge::Event, o
 fn approvals_changed(event: &forge::Event) -> bool {
     if let forge::Event::Approvals { .. } = event { true } else { false }
 }
+#[expect(clippy::too_many_lines, reason = "the event dispatcher keeps the restart guard and release routing together")]
 pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     if blocked_during_restart(root, env, &event, out) {
         return;
@@ -107,6 +108,9 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             Action::Pages(crate::pages::Act::Decided(act)) => {
                 crate::pages::decided::act(&mut Routed { root, out }, env, act);
             }
+            Action::Pages(crate::pages::Act::Go { address }) if root.unreleased().hides(&address) => {
+                went(root, env, Place::Missing, false, out);
+            }
             Action::Pages(act) => pages(root, env, crate::pages::Event::Act { act }, out),
             Action::Forge(act) => forge(root, env, forge::Event::Act { act }, out),
         },
@@ -158,6 +162,13 @@ fn blocked_during_restart(root: &mut Domain, env: &Env<Limits>, event: &Event, o
 }
 
 fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out: &mut Queue<Request>) {
+    let place = if let Place::Address(address) = &place
+        && root.unreleased().hides(address)
+    {
+        Place::Missing
+    } else {
+        place
+    };
     crate::authorize::went(root, &place);
     crate::approve::went(root, &place);
     match place {

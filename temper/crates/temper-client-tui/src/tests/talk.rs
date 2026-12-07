@@ -326,12 +326,12 @@ fn frame(view: &crate::View, size: Size, focus: &mut Focus) -> String {
 #[test]
 fn a_talk_rule_drops_the_figure_before_the_whole_title() {
     // A title uses its display width plus six columns (skein's ui/screen.md, 5.2).
-    const WITH_CONTEXT: u16 = 42; // "talking with Porter · 26% of context" is 36 columns.
+    const WITH_CONTEXT: u16 = 55; // "talking with Porter · 260 tokens (window unknown)" is 49 columns.
     const WITHOUT_PLACE: u16 = 25; // "talking with Porter" is 19 columns.
-    let root = chat::context_root(true, Some(chat::CONTEXT_USAGE), Some(1_000));
+    let (root, _) = chat::context_root(true, Some(chat::CONTEXT_USAGE));
     let mut tui = Tui::new(&super::origin::named(443));
     for (columns, title) in [
-        (WITH_CONTEXT, "talking with Porter · 26% of context ──"),
+        (WITH_CONTEXT, "talking with Porter · 260 tokens (window unknown) ──"),
         (WITH_CONTEXT - 1, "talking with Porter ──"),
         (WITHOUT_PLACE, "talking with Porter ──"),
         (WITHOUT_PLACE - 1, ""),
@@ -378,7 +378,7 @@ fn the_head_scrolls_with_the_conversation_but_the_rule_stays() {
     let end = frame(&view, SHORT, &mut focus);
     assert!(end.lines().next().unwrap().starts_with("❯ Fine. From now on"), "{end}");
     assert!(!end.contains("a standing role") && !end.contains("Status,"), "{end}");
-    assert!(end.contains("talking with Porter ──"), "{end}");
+    assert!(end.contains("talking with Porter · 8,220 tokens (window unknown) ──"), "{end}");
 }
 
 const HEADLINE: &str = "Waiting for CI before handing the fix back to the area owner";

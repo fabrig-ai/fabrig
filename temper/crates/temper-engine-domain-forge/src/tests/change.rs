@@ -36,6 +36,10 @@ fn an_in_flight_change_keeps_its_registered_way_before_becoming_ready() {
         row.change.way = way;
         row.change.ready_since = since;
         outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
+        outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+        outputs(&mut d, Event::CatchUp);
+        fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
+        standing::without_standing_gate(&mut d, 5);
         assert!(d.project_landing(
             5,
             match way {
@@ -53,9 +57,6 @@ fn an_in_flight_change_keeps_its_registered_way_before_becoming_ready() {
                 bound: Duration::from_secs(7200),
             },
         ));
-        outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-        outputs(&mut d, Event::CatchUp);
-        fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
 
         // A turn change already checking its head takes that result before its gating step.
         let finishing_check = checking && way == c::Way::Turn;
@@ -996,6 +997,7 @@ fn reversed_openings(lower_requested: bool) -> (Domain, Token) {
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
     fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
+    standing::without_standing_gate(&mut d, 5);
 
     let mut row = fixtures::opening_row();
     row.pending = None;
@@ -1091,6 +1093,7 @@ fn a_wake_that_unkeeps_an_inflight_chain_is_not_lost() {
     use temper_engine_domain_forge_change as change;
     let mut d = fixtures::connected_domain();
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    standing::without_standing_gate(&mut d, 5);
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
 
@@ -1262,6 +1265,7 @@ fn first_change(protection: Protection, pull_ci: skein_forge::api::Ci, mergeable
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
     fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
+    standing::without_standing_gate(&mut d, 5);
 
     let mut row = fixtures::opening_row();
     row.pending = None;
@@ -3052,6 +3056,7 @@ fn failed_head_jobs_are_read_once_and_only_runner_faults_run_again() {
         let mut repository = adopted();
         repository.protection = ci_protection(false);
         outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
+        standing::without_standing_gate(&mut d, 5);
         outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         outputs(&mut d, Event::CatchUp);
 
@@ -3236,6 +3241,7 @@ fn held_landing(effect: temper_engine_domain_forge_change::EffectResult) -> (Dom
     use temper_engine_domain_forge_change as change;
     let mut d = fixtures::adopted_domain();
     fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
+    standing::without_standing_gate(&mut d, 5);
     seen_base(&mut d, fixtures::BASE);
     let mut row = fixtures::opening_row();
     row.pull = Some(1);

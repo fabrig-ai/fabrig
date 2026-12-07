@@ -9,6 +9,14 @@ const OUTPUTS: u32 = 16;
 const SERIAL: u64 = 37;
 const EMPTY: u32 = 0;
 const REPLY: u64 = 1;
+fn starting_on_told() -> crate::tests::pages::all_home::Across {
+    crate::tests::pages::all_home::Across::with_unreleased(
+        &[fixtures::PROJECT],
+        crate::Address::Told,
+        crate::Unreleased { told: true, ..crate::Unreleased::NONE },
+    )
+}
+
 #[test]
 fn opening_a_chat_watches_task_and_reads_its_first_activity_page() {
     let mut out = Queue::with_capacity(OUTPUTS);
@@ -30,7 +38,7 @@ fn opening_a_chat_watches_task_and_reads_its_first_activity_page() {
     assert!(out.is_empty());
 }
 mod waiting_reads {
-    use super::{EMPTY, f, fixtures};
+    use super::{EMPTY, f, fixtures, starting_on_told};
     use crate::{
         Address, Request,
         tests::pages::all_home::{Across, ROWS, closes},
@@ -63,7 +71,7 @@ mod waiting_reads {
     }
 
     fn waiting_reads(terminal: bool) -> Across {
-        let mut fixture = Across::new(&[fixtures::PROJECT], Address::Told);
+        let mut fixture = starting_on_told();
         if terminal {
             fixture.event(crate::Event::Launchpad);
         }
@@ -4093,7 +4101,6 @@ fn transient_view_reads_retry_with_the_settings_waits() {
 #[test]
 fn chat_file_events_and_requests_cross_the_root() {
     use crate::pages::chat::files::{COMPOSER_FILES, DownloadNotice, FILE_BYTES};
-    use crate::tests::pages::all_home::Across;
     use crate::{Action, Address, Event as RootEvent, Given, Request as RootRequest, Saved};
     use jig_client::{Down, Family, Readout, UnlinkedRequest, Up};
     use skein_lib::{List, sha256};
@@ -4103,7 +4110,7 @@ fn chat_file_events_and_requests_cross_the_root() {
     const NAME: &[u8] = b"notes.txt";
     const CONTENTS: &[u8] = b"contents\0";
     const FILE: u64 = 1;
-    let mut fixture = Across::new(&[fixtures::PROJECT], Address::Told);
+    let mut fixture = starting_on_told();
     fixture.up(Up::FamilyServed { family: wire::FORGE, served: true });
     fixture.go(Address::Chat { task: f::TASK });
     let task_watch = fixture.watch(Watchable::Jig(c::Subject::Task { task: f::TASK }));

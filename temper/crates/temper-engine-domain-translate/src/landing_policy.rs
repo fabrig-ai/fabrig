@@ -98,15 +98,12 @@ fn standing(connector: u16, requirement: u16, guarded: bool) -> authority::Requi
 #[must_use]
 pub fn landing_stock(
     deployment: &[LandingRule],
-    projects: &Map<u32, Box<[LandingRule]>>,
+    _projects: &Map<u32, Box<[LandingRule]>>,
     change: u32,
     review: u32,
 ) -> Box<[settings::Stock]> {
     let mut stock = List::uncapped();
     rules(&mut stock, 1, 0, deployment);
-    for (&project, landing) in projects {
-        rules(&mut stock, 2, project, landing);
-    }
     for (number, charter) in [(1, change), (2, review)] {
         stock
             .push(settings::Stock {

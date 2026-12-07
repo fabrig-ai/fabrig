@@ -190,7 +190,7 @@ start and stop are this section's own.
   chat's, is the running playground's (`../forge/family.md`, 7: its read's `project` while
   it runs), in front of a box or not. The TUI works in it as in any
   project.
-- **The Status tab** (`pages/launchpad.md`, 3) shows the line above in place of
+- **The Status tab** (`pages/status.md`, 1) shows the line above in place of
   Home's brief and headline while Whiteboard runs. A playground without
   tours describes the scripted model and in-memory forge and points to
   setting up in the browser, without listing tour commands. Other tabs,

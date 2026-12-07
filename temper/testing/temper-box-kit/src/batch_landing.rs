@@ -205,9 +205,8 @@ exit "$status"
 
 /// The turn and runner-cancellation stories use the same owned forge, policy,
 /// producer and funding setup. The batch stories also hold concurrent model turns.
-#[expect(clippy::must_use_candidate, reason = "subprocess worlds use the files; in-process checks retain the figures")]
-pub fn configure(root: &Path, repository: u64) -> temper_playground::documents::Configuration {
-    turn_restart::configure_at(root, repository, turn_restart::Profile::NarrowedBatch)
+pub fn configure(root: &Path, forge: &crate::forgejo::Throwaway) -> temper_playground::documents::Configuration {
+    turn_restart::configure_at(root, forge, turn_restart::Profile::NarrowedBatch)
 }
 
 /// Hold the prepare job and the batch call under the standard engine profile.

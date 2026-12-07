@@ -24,7 +24,7 @@ fn the_fake_slot_names_its_forge_by_the_argument_and_has_a_remover() {
 }
 
 #[test]
-fn the_configuring_cue_proposes_a_project_landing_rule() {
+fn the_configuring_cue_proposes_project_areas() {
     let document = crate::backends::model_document(b"127.0.0.1:8370", b"/data").unwrap();
     crate::llm::Document::decode(&document).expect("fake model document");
     let value: serde_json::Value = serde_json::from_slice(&document).unwrap();
@@ -40,7 +40,7 @@ fn the_configuring_cue_proposes_a_project_landing_rule() {
     assert_eq!(
         call["arguments"]["items"],
         serde_json::json!([
-            {"setting":{"kind":"landing-rule","project":1,"number":1},"set":{"pattern":{"segments":["6272616e6368"],"last":{"exact":"6d61696e"}},"enforce":true,"ci":true,"up_to_date":false,"gates":[],"approvals":[]}}
+            {"setting":{"kind":"project-areas","project":1},"set":{"areas":[{"name":"tests","words":"Tests and fixtures","owner":{"role":0}}]}}
         ])
     );
     assert_eq!(cue["turns"][1]["finish"], "stop");

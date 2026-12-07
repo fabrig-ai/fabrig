@@ -12,17 +12,16 @@ who may answer it, `temper-dir.md`, 5.
 
 - **The project's landing rules:** `[[rules]]` of the home's
   `.temper/landing.toml` (`../../draft/project-as-code.md`, 4.1), each
-  a rule as kind 2 holds one (`change/gates.md`, 2).
+  a rule as kind 1 holds one (`change/gates.md`, 2).
 - **The owners' sign-off:** its `[landing] sign_off`, on in the stock
   (`temper-dir.md`, 5).
 - **The classes and path sets:** `.temper/ways.toml`'s (`attention.md`,
   6).
 - **The rules by path:** `[[defaults.rules]]` (`../ways/README.md`, 3).
 - **From the home's last good revision** (`temper-dir.md`, 3), each of
-  them. Kinds 2 and 4 stand in for a revision that holds no
-  `landing.toml`, until those kinds retire (`../landing-settings.md`,
-  1.1). The deployment's rules, kind 1, hold over the project's as
-  before (`change/gates.md`, 2).
+  them; the stock's rule 1 and sign-off, on, where it holds no
+  `landing.toml` (`../landing-settings.md`, 1.5). The deployment's
+  rules, kind 1, hold over the project's (`change/gates.md`, 2).
 
 ## 2. Never the change's own
 
@@ -87,15 +86,15 @@ who may answer it, `temper-dir.md`, 5.
 ## 6. Upgrades
 
 - **No stored form and no wire moves:** the rules and the sign-off are
-  read from the revision already stored (`temper-dir.md`, 3), kind 4's
-  member is kept as it is for a revision holding no `landing.toml`, and
-  a kept pass or probe is working state, never stored.
+  read from the revision already stored (`temper-dir.md`, 3), the
+  stock's where it holds no `landing.toml`, and a kept pass or probe is
+  working state, never stored.
 
 ## 7. Testing
 
 - **Focused,** in the forge domain's crate: the sign-off read from the
   revision in force, on in the stock, off where its `landing.toml` says
-  so, and kind 4's where it holds none; a moved revision whose rules or
+  so, and on, the stock's, where it holds none; a moved revision whose rules or
   sign-off differ steps each live change of the project, and one whose
   don't steps none; a pass kept while the sign-off was off holds no
   change once a revision turns it on.

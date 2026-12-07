@@ -1702,42 +1702,9 @@ fn copies_with_settings_owner() -> World {
     adopted(unadopted().with_settings_owner(&owner))
 }
 
-fn change_copy_idle_span(world: &mut World, key: u8, seconds: u32) {
-    use forge_top::settings as forge_settings;
-    use jig_domain_core::settings;
-    use temper_engine_domain_world::kinds;
-    let against = kinds::revision(&world.store.rows);
-    let item = kinds::item(
-        4,
-        PROJECT,
-        1,
-        &forge_settings::Value::Landing(forge_settings::ProjectLanding {
-            copy_idle_ask_seconds: seconds,
-            ..forge_settings::ProjectLanding::default()
-        }),
-    );
-    let items: Box<[settings::Item]> = Box::new([item]);
-    let kinds = kinds::decoded(&items);
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(Act::one(
-            Actor::Party {
-                reply: ReplyTo::new(Token::new(u64::from(key))),
-                sign_in: world.signed_in.expect("owner"),
-                key: [key; 16],
-            },
-            ApplicationScope::Deployment,
-            Op::ChangeSettings { against, digest: [key; 32], projects: settings::application::projects(&items) },
-        )),
-        carrying: Some(core::Carrying::Settings(Box::new(settings::Change {
-            against,
-            items,
-            running: settings::Running::Stays,
-        }))),
-        models: Box::new([]),
-        kinds,
-    }));
-    world.until(Until::Ready);
-    assert_eq!(kinds::revision(&world.store.rows), against + 1);
+fn change_copy_idle_span(world: &mut World, seconds: u32) {
+    let body = format!("[landing]\ncopy_idle_ask_seconds = {seconds}\n");
+    world.advance_home_file(temper_protocol_temper_dir::LANDING_TOML, body.as_bytes());
 }
 
 pub(crate) fn chat_request() -> StartChat {
@@ -1863,7 +1830,7 @@ fn park_copy(world: &mut World, key: u8) -> u64 {
 #[test]
 fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
     let mut world = copies_with_settings_owner();
-    change_copy_idle_span(&mut world, 192, IDLE_SECONDS);
+    change_copy_idle_span(&mut world, IDLE_SECONDS);
     let task = park_copy(&mut world, 198);
     let since = live_task(&world, task).phase_since;
     let hour = u64::from(IDLE_SECONDS);
@@ -1943,7 +1910,7 @@ fn a_shorter_project_idle_bound_applies_to_both_standing_copy_refs() {
     };
     assert_bounds(&world, 3);
     jump(&mut world, u64::from(DAY / 2));
-    change_copy_idle_span(&mut world, 192, DAY);
+    change_copy_idle_span(&mut world, DAY);
     assert_bounds(&world, 1);
     let at = since.as_nanos() + skein_lib::Duration::from_secs(u64::from(DAY)).as_nanos();
     let before = at - skein_lib::Duration::from_secs(1).as_nanos();

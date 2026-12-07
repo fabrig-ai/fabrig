@@ -103,23 +103,6 @@ fn bad_or_newer_format_is_refused_before_other_members() {
 }
 
 #[test]
-#[expect(clippy::disallowed_macros, reason = "generate the file and expected refusal for each retired member")]
-fn format_one_refuses_retired_landing_members_by_name() {
-    let limits = Limits::standard();
-    for format in ["", r#""format":1,"#] {
-        for (name, value) in
-            [("merge_job", "\"tools/merge\""), ("close_job", "\"tools/close\""), ("check_timeout_ms", "900000")]
-        {
-            let source = format!(
-                r#"{{{format}"items":[{{"setting":{{"kind":"project-landing","project":1}},"set":{{"{name}":{value},"by":"queue"}}}}]}}"#
-            );
-            let why = read(source.as_bytes(), &limits).expect_err("retired member");
-            assert_eq!(why.as_ref(), format!("settings file item 1: {name}: unknown member").as_bytes());
-        }
-    }
-}
-
-#[test]
 fn inline_proposal_items_take_no_format() {
     assert_eq!(
         proposal_items(br#"{"items":[],"format":1}"#, &Limits::standard()).expect_err("not a person's file").as_ref(),

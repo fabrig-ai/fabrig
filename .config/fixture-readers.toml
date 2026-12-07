@@ -814,6 +814,18 @@ pair = "default"
 package = "temper-protocol-store"
 filter = "kind(lib) & test(=tests::settings::numeric_area_and_triager_owners_read_from_the_preceding_store_layout)"
 
+# The running dev build's store text seeds a directory upgrade; the boundary pins its provenance.
+[[fixture]]
+paths = ["temper/crates/temper-protocol-store/src/tests/fixtures/dev-050b8fe3d20e-store-v25.schema"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-protocol-store"
+filter = "kind(lib) & test(=tests::dev_directory::running_dev_rows_open_in_a_new_generation_and_reopen_without_writing)"
+[[fixture.reader]]
+pair = "default"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=temper::the_dev_text_equals_the_deployed_layout_guards_copy)"
+
 # The worker service's own step tests keep their private fixture copy.
 [[fixture]]
 paths = ["temper/crates/temper-worker-service/src/tests/fixtures/*.rs"]

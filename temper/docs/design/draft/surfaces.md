@@ -98,7 +98,7 @@ the terminal. Reasons: `whole-story.md` and `whole-story.notes.md`.
 - **The brief rolls up the owners.** The status agent writes it from
   each area's owner's Now and report (`standing-roles.md`, section 7) and
   what the engine keeps, on the triggers it has today, a look with
-  something new and none over an hour old (`../domain/forge/attention.md`, 3). Its
+  something new and none over an hour old (`../domain/forge/status-agent.md`, 1). Its
   instructions and its brief are temper/ui's alone, as the status agent's
   are.
 - **On All projects,** one brief a project, as today, until a brief per
@@ -434,7 +434,7 @@ them, shows exactly its parts, and moving along it never flips a page.
 
 | Part | Shows when |
 |---|---|
-| Home's brief | the status agent has written one (`../domain/forge/attention.md`, 3) |
+| Home's brief | the status agent has written one (`../domain/forge/status-agent.md`, 1) |
 | All projects, and Home's projects | the person is in two projects or more |
 | Needs you's approvals and sign-offs | a change waits for the person's review under a landing rule |
 | Needs you's questions, money, Only you | such an entry waits for the person |

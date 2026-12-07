@@ -552,7 +552,7 @@ it (`../worker/jobs.md`):
 - **What it runs:** where asked, `.temper/hooks/finish` of that tree,
   given and bounded as a `finish` hook is ([../../draft/hooks.md](../../draft/hooks.md), 3.1 and 3.4):
   no credential, its timeout from the tree's `.temper/hooks/config.toml`
-  within the project's ceiling. Exit 0 passes; any other refuses, with
+  within the hooks' ceiling, the deployment's `forge.hook_timeout_max_ms`. Exit 0 passes; any other refuses, with
   its output's tail. A run that leaves a tracked file changed is refused,
   naming it.
 - **What it pushes:** for an update (5), on a pass, the offer's commit to

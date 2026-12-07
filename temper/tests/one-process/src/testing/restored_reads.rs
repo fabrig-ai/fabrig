@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use skein_fake_forge_domain as forge;
 use skein_fake_peers::forge::{Forge, Peer};
 use skein_io::kernel::{Exit, ServiceSignal};
-use skein_lib::{Secret, Time, Wall};
+use skein_lib::{Env, Secret, Time, Wall};
 use skein_shell::Host;
 use skein_world::{Controls, Referee};
 use std::{cell::RefCell, rc::Rc};
@@ -23,15 +23,12 @@ const SETUP: &[&str] = &[
     "forge connect forgejo-admin /setup/admin.token --first work/hello --project Hello \
      --api 127.0.0.1:3000 --git http://127.0.0.1:3000 --git-program /usr/bin/git --key qa-hello",
     "forge list --until made:1 --json",
-    "settings apply /setup/landing.json --against 1 --key qa-turn-landing --json",
 ];
 const READS: &[&str] = &[
     "project show Hello --json",
     "forge list --until connected:1 --json",
     "forge repositories 1 --json",
     "landing list --project Hello --ended --json",
-    "settings show project-landing 1 --revision 2 --json",
-    "settings show project-gates 1 --revision 2 --json",
 ];
 
 struct Restore;
@@ -79,8 +76,46 @@ fn fake_forge(image: Option<&[u8]>) -> (temper_fake_git_hosted::Typed, Peer) {
     (transport, peer)
 }
 
+fn commit_landing(forge: &mut Forge, by: u64) -> Result<(), String> {
+    let env = Env { now: forge.now, wall: Wall::EPOCH, limits: forge.config.clone() };
+    let files = temper_qa_tool::TURN_LANDING_FILES
+        .iter()
+        .map(|&(path, content)| forge::ContentsChange { path: path.into(), content: content.into(), expected: None })
+        .collect::<Vec<_>>();
+    forge::change_files(
+        &mut forge.domain,
+        &env,
+        b"work/hello",
+        b"main",
+        None,
+        b"Configure turn landing and its gate",
+        &files,
+        by,
+    )
+    .map_err(|why| format!("commit the landing and CI files: {why:?}"))?;
+    Ok(())
+}
+
+fn reads_landing_in_force(engine: &temper_engine_domain::Domain) -> bool {
+    let forge = engine.forge();
+    let hello = skein_forge::api::Repository { forge: 1, repository: 1 };
+    let (Some((_, landing_commit)), Some(ci)) = (forge.landing_file_in_force(1), forge.checks_revision(hello)) else {
+        return false;
+    };
+    assert_eq!(ci.commit, landing_commit, "both files are in force from the same commit");
+    assert_eq!(forge.landing_way(1), temper_engine_domain_forge_change::Way::Turn);
+    assert_eq!(forge.train_batch(hello, b"main"), 2, "the batch in force");
+    let checks = engine.inspection_repository_gates(1, hello).expect("repository checks in force");
+    let [gate] = checks.gates.as_ref() else { panic!("one blocking gate: {checks:?}") };
+    assert_eq!(gate.name.as_ref(), b"gate");
+    assert_eq!(gate.workflow.as_ref(), b"gate.yml");
+    assert!(gate.blocking);
+    true
+}
+
 struct Judge {
     controls: Controls,
+    forge: Rc<RefCell<Forge>>,
     opening: Opening,
     queued: bool,
     checked: usize,
@@ -130,6 +165,12 @@ impl Judge {
             self.deadline = now.saturating_add(temper_client_shell_cli::limits::DEADLINE);
         }
         if self.checked == calls.len() + sign_in {
+            if setup {
+                let admin = peer.setup_mut().find(b"stranger").expect("site admin").id;
+                commit_landing(&mut self.forge.borrow_mut(), admin)?;
+            } else if !service.service.engine_domain().is_some_and(reads_landing_in_force) {
+                return Ok(());
+            }
             caller.closed = true;
             self.controls.signal(0, ServiceSignal::Terminate);
             peer.shutdown();
@@ -185,6 +226,7 @@ impl Place {
         let root = self.disk.reopen_root(2);
         let machine = Machine::new(std::mem::replace(&mut self.disk, machine::fresh()));
         let (transport, peer) = fake_forge(self.forge.as_deref());
+        let forge = transport.forge.clone();
         let parameters = programs::Parameters::new(
             deployment,
             fixtures::SEED,
@@ -202,6 +244,7 @@ impl Place {
                 skein_world::Memory::Unchecked,
                 |controls| Judge {
                     controls,
+                    forge,
                     opening,
                     queued: false,
                     checked: 0,
@@ -251,8 +294,8 @@ impl Place {
 }
 
 fn reads(mut answers: Vec<Value>) -> Vec<Value> {
-    let [project, connected, repositories, landings, landing, gates] = answers.as_mut_slice() else {
-        panic!("six ctl reads: {answers:?}");
+    let [project, connected, repositories, landings] = answers.as_mut_slice() else {
+        panic!("four ctl reads: {answers:?}");
     };
     assert_eq!(project["number"], 1);
     assert_eq!(project["cut"], false);
@@ -287,23 +330,6 @@ fn reads(mut answers: Vec<Value>) -> Vec<Value> {
         *landings,
         json!({"project":1,"turn":null,"turn_since":null,"landings":[],"refused":[],"refused_more":0})
     );
-    assert_eq!(landing["setting"], json!({"kind":"project-landing","project":1}));
-    assert_eq!(landing["revision"], 2);
-    assert_eq!(landing["value"]["by"], "turn");
-    assert_eq!(landing["value"]["batch"], 2, "the revised batch size");
-    assert_eq!(gates["setting"], json!({"kind":"project-gates","project":1}));
-    assert_eq!(gates["revision"], 2);
-    let [repository] = gates["value"]["repositories"].as_array().expect("gate repositories").as_slice() else {
-        panic!("one repository's gates: {gates}");
-    };
-    assert_eq!(repository["forge"], 1);
-    assert_eq!(repository["repository"], 1);
-    let [gate] = repository["gates"].as_array().expect("repository gates").as_slice() else {
-        panic!("one blocking gate: {repository}");
-    };
-    assert_eq!(gate["name"], "gate");
-    assert_eq!(gate["workflow"], "gate.yml");
-    assert_eq!(gate["blocking"], true);
     answers
 }
 
@@ -326,13 +352,11 @@ pub fn restored_deployment_reads() {
     let deployment = Rc::new(deployment);
     let mut disk = machine::fresh();
     machine::setup(&mut disk);
-    machine::lay_handover(&mut disk, b"/setup/landing.json", temper_qa_tool::TURN_LANDING_SETTINGS);
     let mut place = Place { disk, forge: None, clock: skein_sim::Config::calm() };
     let setup = place.start(deployment.clone(), Opening::Make);
     assert_eq!(setup[0]["met"], true, "first repository adopted: {}", setup[0]);
-    assert_eq!(setup[1], json!({"revision": 2}));
-    // The setup stored kinds 4 and 5. Read on one start, stop settled, then
-    // read again without signing in or doing any setup again.
+    // The setup committed the files externally. Read on one start, stop settled,
+    // then read again without signing in or doing any setup again.
     let before = reads(place.start(deployment.clone(), Opening::Baseline));
     let after = reads(place.start(deployment, Opening::Reopen));
     for ((call, before), after) in READS.iter().zip(before).zip(after) {

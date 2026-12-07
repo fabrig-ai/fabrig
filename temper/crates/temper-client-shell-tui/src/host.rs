@@ -18,7 +18,7 @@ use temper_client_domain::{
         chat::{Earlier, document::Mode},
         chat_name,
         how::{self, ReachDial},
-        needs,
+        needs, status_agent,
         terminal::{self, Command as TuiCommand, Font, Look},
     },
 };
@@ -604,6 +604,7 @@ impl Host {
 
         self.tour_progress();
         self.dial_notice();
+        self.status_agent_notice();
         self.keep_row_rename();
         self.rename_outcome(renaming_box);
         if self.words().is_empty() {
@@ -1120,6 +1121,7 @@ impl Host {
                     self.keep_theme(choice, duties);
                 }
                 tui::Preference::Dial => self.change_dial(),
+                tui::Preference::StatusAgent => self.change_status_agent(),
             },
             tui::Event::Theme { choice } => {
                 self.tell(Told::ThemeList { open: false });
@@ -1789,18 +1791,35 @@ impl Host {
     fn dial_notice(&mut self) {
         let answer = self.root.take_dial_toast();
         if let Some(needs::Toasted::DialSaved { project, position }) = answer {
-            let name = match self
-                .root
-                .pages()
-                .me(self.root.client())
-                .and_then(|me| root::address::project_name(me, project))
-            {
-                Some(name) => name.into(),
-                None => self.view.words().view().say(SharedWord::Project, &[Hole::Number(u64::from(project))]),
-            };
+            let name = self.project_label(project);
             self.notice(tui::Notice::DialSaved { project: name, position });
         } else if let Some(needs::Toasted::DialUnchanged) = answer {
             self.notice(tui::Notice::DialUnchanged);
+        }
+    }
+
+    fn change_status_agent(&mut self) {
+        let Some(project) = self.shown_launchpad() else { return };
+        let Some(choice) = status_agent::choice(&self.root, project) else { return };
+        if !choice.sending {
+            self.act(Act::SetStatusAgent { project, on: !choice.on });
+        }
+    }
+
+    fn status_agent_notice(&mut self) {
+        match self.root.take_status_agent_answer() {
+            Some(status_agent::Answer::Saved { project, on }) => {
+                self.notice(tui::Notice::StatusAgentSaved { project: self.project_label(project), on });
+            }
+            Some(status_agent::Answer::Unchanged) => self.notice(tui::Notice::StatusAgentUnchanged),
+            None => {}
+        }
+    }
+
+    fn project_label(&self, project: u32) -> Box<[u8]> {
+        match self.root.pages().me(self.root.client()).and_then(|me| root::address::project_name(me, project)) {
+            Some(name) => name.into(),
+            None => self.view.words().view().say(SharedWord::Project, &[Hole::Number(u64::from(project))]),
         }
     }
 

@@ -1,5 +1,5 @@
 //! Arrival latency at 1× (temper/docs/design/playground.md, 9).
-use super::{BOUND, BRIEF, WHITEBOARD, send_followup};
+use super::{BOUND, WHITEBOARD, send_followup};
 use skein_fake_person::Find;
 use skein_lib::{Time, Wall};
 use skein_ui::{Act, Role};
@@ -58,7 +58,7 @@ fn measure<H: Harness>(page: &mut Page<H>) -> Result<(), Failed> {
         stamps: BTreeMap::new(),
     }));
     page.act(try_it, Act::Press)?;
-    page.wait(&Find::text(BRIEF), None, BOUND)?;
+    page.wait(&Find::text(b"Landed, last 24 h"), None, BOUND)?;
     stamp("Home".into(), Some(page.now()));
     send_followup(page)?;
     stamp("FollowupSent".into(), Some(page.now()));

@@ -132,9 +132,8 @@ force; under the stock, what it takes for a home whose tree holds no
 - **Where the owners look:**
   - How work runs, under its ways' head
     (`../../client/pages/settings-workflow.md`, 1);
-  - `temper ctl settings show project-landing`, `project-gates` and
-    `project-areas`, before the value (`../../client/ctl/tools-reads.md`,
-    1);
+  - `temper ctl settings show project-areas`, before the value
+    (`../../client/ctl/tools-reads.md`, 1);
   - Needs you, a card for each person holding the project's owner role,
     role 0 (`../../client/pages/needs-you.md`, 1, *The open cards*).
 - **Once, until a revision reads:** the root derives one row per
@@ -167,15 +166,15 @@ force; under the stock, what it takes for a home whose tree holds no
 ## 6. A repository's own `ci.toml`
 
 - **Runs as a repository without one:** a stored file a start can't take
-  (`../landing-settings.md`, 1.4) leaves the repository on kind 5's
-  entry for that start, as a repository holding no `ci.toml` is, the
-  stock's being none (`../../draft/project-as-code.md`, 4.2).
+  (`../landing-settings.md`, 1.4) leaves the repository with no gates or
+  tiers for that start, as a repository holding no `ci.toml` is
+  (`../../draft/project-as-code.md`, 4.2).
 - **Said on its row:** the start keeps, in memory beside where the
   repository's gates and tiers came from, the commit and fault of the
   file it didn't take. The repository's `RepositoryFile` carries them as
-  `not_taken` (`../../client/forge/records-stock.md`, 1); How work runs and
-  `settings show project-gates` and `project-landing` say ``C12 isn't
-  taken at this start: FAULT``, beside the once-said line on stderr.
+  `not_taken` (`../../client/forge/records-stock.md`, 1); How work runs
+  says ``C12 isn't taken at this start: FAULT``, beside the once-said
+  line on stderr.
   Needs you shows none: the home's `.temper/` is the project's, a
   repository's file its gates alone.
 

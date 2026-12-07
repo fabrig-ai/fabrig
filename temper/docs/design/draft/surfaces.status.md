@@ -7,8 +7,8 @@
     Now on a project's row, and no tiers, follow's parity or "owned"
     chip; its What follows what reads the first four projects' `follows`
     documents alone (`../client/pages/home.md`, 2); the Decided for you detail names the task, not who
-    decided, and its cards, as a project's Home's, name no asker (4). `../domain/forge/attention.md`,
-    3, has the status agent write a project's brief from what the
+    decided, and its cards, as a project's Home's, name no asker (4). `../domain/forge/status-agent.md`,
+    1, has the status agent write a project's brief from what the
     engine keeps, not from owners' Nows.
   - 4: `../client/pages/README.md`, *Needs you*, has no "What reaches
     you" lede, and no terminal command to talk a need
@@ -62,7 +62,7 @@
     an owner changing them. Its section 11 defers both (*Deployment's
     later parts*).
   - 9: no design has the brief tell what became of a word filed through
-    Tell temper (`../domain/forge/attention.md`, 3), an open question of
+    Tell temper (`../domain/forge/status-agent.md`, 1), an open question of
     `../client/pages/needs-you.md`, section 2, *What became of a word, in
     the brief*: its section 1, *Tell temper*, says nothing of it, where
     `phone-tell.html` says "It comes back in your Home's brief once it's
@@ -236,7 +236,7 @@
     (4). Decided by T1's repair's design, 2026-11-11.
   - 11.1: the launchpad is one project's, the root's, where 11.1 has the
     brief, Where you left off and Needs you across the person's projects
-    (`../client/tui/pages/launchpad.md`, 1 to 5): its headline and brief
+    (`../client/tui/pages/launchpad.md`, 1 to 2, and `../client/tui/pages/status.md`, 1, and `../client/tui/pages/launchpad.md`, 4 to 5): its headline and brief
     are the project's Home's, its rows name no project, and while another
     project has open needs Needs you ends with one line, "Also 2 in shop
     · /project shop"; `/project` lists the person's other projects, each

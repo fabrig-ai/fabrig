@@ -8,6 +8,10 @@ use skein_ui::phrases::{
 };
 use temper_client_domain::{Limits, pages::how::ReachDial};
 
+pub(crate) const fn status_agent_value(on: bool) -> Word {
+    if on { Word::StatusAgentOn } else { Word::StatusAgentOff }
+}
+
 pub(crate) const fn dial_position(position: &ReachDial) -> Word {
     match position {
         ReachDial::HandsOn => Word::DialHandsOn,
@@ -38,6 +42,12 @@ pub enum Word {
     ConfigDialHint,
     DialSaved,
     DialUnchanged,
+    ConfigStatusAgent,
+    StatusAgentOff,
+    StatusAgentOn,
+    ConfigStatusAgentHint,
+    StatusAgentSaved,
+    StatusAgentUnchanged,
     TabSwitches,
     MoreAbove,
     MoreBelow,
@@ -106,7 +116,8 @@ pub enum Word {
     TypeCode,
     Separator,
     Between,
-    ContextUsed,
+    ContextTokens,
+    ContextOneToken,
     LookedLandedOne,
     LookedLandedMany,
     NeedsYou,
@@ -436,7 +447,7 @@ pub enum Word {
     NoReply,
     FileSendRefused,
 }
-pub(crate) const ALL: [Word; 417] = [
+pub(crate) const ALL: [Word; 424] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -457,6 +468,12 @@ pub(crate) const ALL: [Word; 417] = [
     Word::ConfigDialHint,
     Word::DialSaved,
     Word::DialUnchanged,
+    Word::ConfigStatusAgent,
+    Word::StatusAgentOff,
+    Word::StatusAgentOn,
+    Word::ConfigStatusAgentHint,
+    Word::StatusAgentSaved,
+    Word::StatusAgentUnchanged,
     Word::TabSwitches,
     Word::MoreAbove,
     Word::MoreBelow,
@@ -525,7 +542,8 @@ pub(crate) const ALL: [Word; 417] = [
     Word::TypeCode,
     Word::Separator,
     Word::Between,
-    Word::ContextUsed,
+    Word::ContextTokens,
+    Word::ContextOneToken,
     Word::LookedLandedOne,
     Word::LookedLandedMany,
     Word::NeedsYou,
@@ -871,7 +889,7 @@ enum Slot {
     Port,
     Span,
     Number,
-    ContextPercent,
+    ContextCount,
     Moment,
     Clock,
     Step,
@@ -892,7 +910,6 @@ impl Slot {
     const fn kind(self) -> HoleKind {
         match self {
             Self::Number => HoleKind::Number,
-            Self::ContextPercent => HoleKind::WideNumber,
             Self::Moment => HoleKind::Moment,
             Self::Address
             | Self::State
@@ -913,6 +930,7 @@ impl Slot {
             | Self::PlaygroundName
             | Self::TourCommands
             | Self::LogLine
+            | Self::ContextCount
             | Self::End
             | Self::Separator => HoleKind::Name,
         }
@@ -957,7 +975,7 @@ impl Slot {
             Self::Span | Self::Label => 32,
             Self::Number => 20,
             Self::Separator => u32::try_from(SEPARATOR.len()).expect("separator length fits"),
-            Self::ContextPercent => skein_lib::WideDecimal::DIGITS,
+            Self::ContextCount => skein_lib::WideDecimal::DIGITS,
             Self::Moment | Self::Clock => 13,
             Self::State => 320, // A deployment's name and the last TLS failure's words.
         }
@@ -987,6 +1005,12 @@ impl Word {
             Self::ConfigDialHint => 524,
             Self::DialSaved => 525,
             Self::DialUnchanged => 526,
+            Self::ConfigStatusAgent => 575,
+            Self::StatusAgentOff => 570,
+            Self::StatusAgentOn => 571,
+            Self::ConfigStatusAgentHint => 572,
+            Self::StatusAgentSaved => 573,
+            Self::StatusAgentUnchanged => 574,
             Self::TabSwitches => 416,
             Self::MoreAbove => 417,
             Self::MoreBelow => 418,
@@ -1054,7 +1078,8 @@ impl Word {
             Self::ApprovalNotAskedDown => 35,
             Self::Separator => 36,
             Self::Between => 37,
-            Self::ContextUsed => 535,
+            Self::ContextTokens => 535,
+            Self::ContextOneToken => 569,
             Self::LookedLandedOne => 375,
             Self::LookedLandedMany => 376,
             Self::NeedsYou => 40,
@@ -1465,6 +1490,12 @@ impl Word {
             Self::ConfigDialHint => (&[b"how much agents ask you on ", b""], &[Slot::Label]),
             Self::DialSaved => (&[b"Your dial on ", b" is ", b"."], &[Slot::Label, Slot::Label]),
             Self::DialUnchanged => (&[b"Your dial didn't change. Try again."], &[]),
+            Self::ConfigStatusAgent => (&[b"Status agent"], &[]),
+            Self::StatusAgentOff => (&[b"off"], &[]),
+            Self::StatusAgentOn => (&[b"on"], &[]),
+            Self::ConfigStatusAgentHint => (&[b"a brief for each person on ", b""], &[Slot::Label]),
+            Self::StatusAgentSaved => (&[b"The status agent is ", b" for ", b"."], &[Slot::Label, Slot::Label]),
+            Self::StatusAgentUnchanged => (&[b"The status agent didn't change. Try again."], &[]),
             Self::TabSwitches => (&[b"Tab switches"], &[]),
             Self::MoreAbove => (&[b"\xe2\x86\x91 ", b" more"], &[Slot::Number]),
             Self::MoreBelow => (&[b"\xe2\x86\x93 ", b" more"], &[Slot::Number]),
@@ -1682,7 +1713,8 @@ impl Word {
                 &[Slot::Separator, Slot::Number, Slot::Number],
             ),
             Self::Between => (&[b" / "], &[]),
-            Self::ContextUsed => (&[b"", b"% of context"], &[Slot::ContextPercent]),
+            Self::ContextTokens => (&[b"", b" tokens (window unknown)"], &[Slot::ContextCount]),
+            Self::ContextOneToken => (&[b"1 token (window unknown)"], &[]),
             Self::LookedLandedOne => (&[b"One piece of work landed since you last looked."], &[]),
             Self::LookedLandedMany => (&[b"", b" pieces of work landed since you last looked."], &[Slot::Span]),
             Self::NeedsYou => (&[b"Needs you"], &[]),
@@ -2030,6 +2062,11 @@ impl Words {
                 &[Hole::Name(project.clone()), Hole::Name(self.say(dial_position(position), &[]))],
             ),
             crate::Notice::DialUnchanged => self.say(Word::DialUnchanged, &[]),
+            crate::Notice::StatusAgentSaved { project, on } => self.say(
+                Word::StatusAgentSaved,
+                &[Hole::Name(self.say(status_agent_value(*on), &[])), Hole::Name(project.clone())],
+            ),
+            crate::Notice::StatusAgentUnchanged => self.say(Word::StatusAgentUnchanged, &[]),
             crate::Notice::Theme { choice, terminal } => {
                 let word = match choice {
                     crate::theme::ThemeChoice::Auto => match terminal {

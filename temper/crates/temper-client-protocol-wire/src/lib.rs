@@ -66,6 +66,7 @@ pub const fn settings_kind(kind: u32) -> bool {
         || kind == 20
         || kind == 21
         || kind == 22
+        || kind == 23
 }
 
 /// The forge's visitor records (temper/docs/design/client/forge/README.md, 9.4).

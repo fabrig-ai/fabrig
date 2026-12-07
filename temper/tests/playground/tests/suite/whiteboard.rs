@@ -222,7 +222,11 @@ fn press(page: &mut Page<()>, role: Role, name: &[u8]) {
 pub(super) fn read_home(page: &mut Page<()>) {
     page.wait(&Find::exactly_named(Role::Dialog, b"This is the playground"), None, BOUND)
         .expect("the welcome action opens the guide");
-    see(page, BRIEF);
+    see(page, b"Landed, last 24 h");
+    assert_eq!(TreeFace::new(page.tree()).find(&Find::text(BRIEF)), Found::Absent);
+    for name in [b"Brief".as_slice(), b"Dashboard"] {
+        assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::Button, name)), Found::Absent);
+    }
     // The native page draws the host's route without following browser history.
     assert!(
         page.tree().nodes().iter().any(|row| row.role == Role::Link
@@ -239,7 +243,6 @@ pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
 }
 
 fn read_details(page: &mut Page<()>, arrival: &Arrived, triager_text: &[u8]) {
-    press(page, Role::Button, b"Dashboard");
     see(page, "In flight · 3".as_bytes());
     for title in [OFFLINE, CURSOR] {
         see(page, title);
@@ -329,6 +332,8 @@ fn start_over_lays_again_on_the_same_disk() {
         skein_fake_forge_domain::lay::branch(&mut forge.domain, REPOSITORY, previous_branch, head)
             .expect("a branch present only in the first playground");
     }
+    let dashboard_piece = b"Export a board as SVG";
+    see(&mut page, dashboard_piece);
     let restart = Find::exactly_named(Role::Button, b"Start over").within(Box::new([Target::ExactRole {
         role: Role::Dialog,
         name: b"This is the playground".as_slice().into(),
@@ -343,7 +348,10 @@ fn start_over_lays_again_on_the_same_disk() {
         assert_eq!(face.find(&Find::text(b"No project yet")), Found::Absent);
         assert_eq!(face.find(&Find::exactly_named(Role::Button, b"Try the playground")), Found::Absent);
         if let Found::Node(button) = face.find(&starting) {
-            assert!(matches!(face.find(&Find::text(BRIEF)), Found::Node(_)), "the busy panel holds the old Home");
+            assert!(
+                matches!(face.find(&Find::text(dashboard_piece)), Found::Node(_)),
+                "the busy panel holds the old Home's dashboard"
+            );
             held = true;
             assert!(page.tree().disabled(button));
             assert!(

@@ -220,6 +220,12 @@ This project's triager, or that it has none.
 
 Next: settings · revisions · help settings-fields
 
+## settings project-status-agent
+
+This project's status agent setting. It is off when no value is set.
+
+Next: settings · revisions · help settings-fields
+
 ## revisions
 
 The newest history page: each revision's decider, time, source proposal and items without values.

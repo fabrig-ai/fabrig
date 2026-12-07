@@ -1,9 +1,10 @@
-//! Home's status agent through the root and its durable document (temper/docs/design/domain/forge/attention.md, 3).
+//! Home's status agent through the root and its durable document (temper/docs/design/domain/forge/status-agent.md, 1).
 use super::*;
 use jig_domain_core::test_access;
 use jig_domain_core::{engine::store as engine_store, reads};
 use jig_domain_notes as notes;
 use skein_lib::{List, Wall};
+use temper_engine_domain_world::kinds;
 
 const CHANNEL: Token = Token::new(7);
 const PROJECT: u32 = 1;
@@ -173,6 +174,7 @@ fn opened_chat(allowed: bool, funded: bool) -> (World, engine::Assignment) {
 }
 fn open_status_world(mut world: World) -> World {
     world.adopt_with_checks(false, Box::new([1]));
+    enable_status_agent(&mut world, 169);
     host_status_world(&mut world);
     world
 }
@@ -192,15 +194,54 @@ fn opened_chat_in(world: World) -> (World, engine::Assignment) {
     opened_requester(world, true)
 }
 fn opened_requester(world: World, track_goal: bool) -> (World, engine::Assignment) {
+    open_requester(world, track_goal, true)
+}
+fn open_requester(world: World, track_goal: bool, agent_on: bool) -> (World, engine::Assignment) {
     use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
     let kind = if track_goal { ChangeOwner::Goal } else { ChangeOwner::Untracked };
     let bound = world.env.limits.tasks.result_bytes;
     let mut world = change_method(world, kind, true, bound);
+    if agent_on {
+        enable_status_agent(&mut world, 169);
+    }
     host_status_world(&mut world);
     let requester =
         start_change_owner(&mut world, 92, b"Make the widget fix", tasks::TemplateBudget::AsAllowed { cap: Some(400) });
     (world, requester)
 }
+fn enable_status_agent(world: &mut World, key: u8) {
+    let revision = kinds::revision(&world.store.rows);
+    world.send(kinds::change(
+        world.signed_in.expect("owner session"),
+        revision,
+        key,
+        Box::new([kinds::status_agent_on(PROJECT)]),
+    ));
+    settle(world);
+    assert_eq!(kinds::revision(&world.store.rows), revision + 1, "owner's change: {:?}", world.web_replies);
+    assert!(world.root.forge().status_agent(PROJECT));
+}
+
+#[test]
+fn a_project_owner_enables_runs_for_the_next_sitting() {
+    let (mut world, requester) = open_requester(status_world(true, true), true, false);
+    land(&mut world, &requester);
+    let tasks = world.store.header().tasks;
+    next_sitting(&mut world, 171);
+    assert_eq!(world.store.header().tasks, tasks, "the off project starts no status task");
+    assert!(world.root.forge().person_brief(1, PROJECT).is_none());
+    assert!(!world.root.forge().status_agent(PROJECT));
+
+    super::restored_starts::assert_member_cannot_enable_status_agent(&mut world);
+    enable_status_agent(&mut world, 169);
+    assert_eq!(world.store.header().tasks, tasks, "enabling alone starts nothing");
+    next_sitting(&mut world, 172);
+    let running = own_brief(&world).running.as_ref().expect("the next sitting starts a run");
+    assert!(running.task.is_some());
+    assert_eq!(running.main, 1);
+    assert_eq!(run(&world).charter, 9);
+}
+
 fn land_and_look(world: &mut World, requester: &engine::Assignment) -> u64 {
     let change = land(world, requester);
     next_sitting(world, 171);
@@ -444,6 +485,7 @@ fn stock_change_delegates(restart: bool) {
     // With CI on the repository, the stock way and the floor share a reviewer.
     // The local check fixture would make floor gate 1 a check instead.
     world.adopt();
+    enable_status_agent(&mut world, 169);
     host_status_world(&mut world);
     if restart {
         restart_status_world(&mut world);
@@ -555,6 +597,7 @@ fn drain_api(world: &mut World) {
 }
 
 pub(crate) fn restart_status_world(world: &mut World) {
+    let agent_on = world.root.forge().status_agent(PROJECT);
     drain_api(world);
     world.restart_same();
     for event in &mut world.events {
@@ -567,6 +610,7 @@ pub(crate) fn restart_status_world(world: &mut World) {
     // First drain restoration itself, then observe stable quiescence like other status actions.
     world.until(Until::Ready);
     settle(world);
+    assert_eq!(world.root.forge().status_agent(PROJECT), agent_on);
 }
 
 fn standing_role(world: &mut World, key: u8) -> u64 {
@@ -1354,7 +1398,7 @@ fn status_words_keep_recently_ended_but_not_live_milestones() {
 fn status_milestones_keep_eight_ended_newest_first() {
     let mut complete = String::new();
     for bound in [None, Some(650)] {
-        let (mut world, requester) = opened_chat(true, true);
+        let (mut world, requester) = opened_chat_in(status_world_with_spec(true, true, bound));
         land(&mut world, &requester);
         settle(&mut world);
         let mut saves = Vec::new();
@@ -1371,10 +1415,6 @@ fn status_milestones_keep_eight_ended_newest_first() {
             saves.push(milestone_row(row));
         }
         world.store.seed(saves.into_boxed_slice(), Box::new([]));
-        if let Some(bound) = bound {
-            // Apply the tight status spec bound only after the real landing's review.
-            world.env.limits.tasks.spec_bytes = bound;
-        }
         restart_status_world(&mut world);
         next_sitting(&mut world, 171);
         let words = status_words(&world);

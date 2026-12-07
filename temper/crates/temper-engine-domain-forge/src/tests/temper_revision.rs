@@ -707,15 +707,15 @@ fn home_reads_log_warnings_only_when_first_good_or_moved() {
 }
 
 #[test]
-fn removing_the_home_file_returns_to_the_right_kind_four_sign_off() {
+fn removing_the_home_file_returns_to_the_stock_sign_off() {
     use super::ci_start::setting;
-    use crate::settings::{Asked, Edit, ProjectLanding, SizedValue, Value};
+    use crate::settings::Value;
     use temper_protocol_temper_dir::LANDING_TOML;
 
     for from_file in [false, true] {
         let mut w = World::new(19, Vec::new());
         let without_file = w.tip();
-        let mut stored = vec![setting(4, Value::Landing(ProjectLanding::default()))];
+        let mut stored = vec![setting(4, Value::Landing)];
         if from_file {
             w.restore_home();
             let tip = w.advance(LANDING_TOML, check_temper_dir::SIGN_OFF_OFF);
@@ -727,11 +727,6 @@ fn removing_the_home_file_returns_to_the_right_kind_four_sign_off() {
         assert_eq!(w.d.landing_file_in_force(PROJECT).is_some(), from_file);
         assert_eq!(w.d.temper_dir_sign_off_in_force(PROJECT), !from_file);
         if !from_file {
-            // Kind 4 takes effect immediately when there is no landing file.
-            let value = Value::Landing(ProjectLanding { temper_dir_sign_off: false, ..Default::default() });
-            let asked = Asked { kind: 4, scope: PROJECT, number: 1, edit: Edit::Set(SizedValue { value, size: 0 }) };
-            w.d.keep_settings(&w.env, 2, None, &[asked], &mut Queue::uncapped());
-            assert!(!w.d.temper_dir_sign_off_in_force(PROJECT));
             let tip = w.advance(LANDING_TOML, check_temper_dir::SIGN_OFF_ON);
             w.trigger(Some(tip));
             w.settle();
@@ -742,7 +737,7 @@ fn removing_the_home_file_returns_to_the_right_kind_four_sign_off() {
         w.trigger(Some(without_file));
         w.settle();
         assert!(w.revision().landing_file().is_none());
-        assert_eq!(w.d.temper_dir_sign_off_in_force(PROJECT), from_file);
+        assert!(w.d.temper_dir_sign_off_in_force(PROJECT));
     }
 }
 

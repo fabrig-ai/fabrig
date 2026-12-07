@@ -1,6 +1,5 @@
 //! Settings values cross the protocol boundary whole and within its bounds
 //! (temper/docs/design/domain/routing.md, 6).
-use temper_client_protocol_wire::v1::Record;
 use temper_engine_domain_forge::{GateLast, GatePattern, JudgeFreshness, settings};
 
 use crate::kinds::{Bounds, decode, encode, size};
@@ -47,8 +46,6 @@ fn values() -> [(u32, settings::Value); 18] {
         (1, settings::Value::Rule(deployment())),
         (2, settings::Value::Rule(project)),
         (3, settings::Value::Charter(23)),
-        (6, settings::Value::Questions(temper_engine_domain_forge_change::Route::None)),
-        (6, settings::Value::Questions(temper_engine_domain_forge_change::Route::Up)),
         (
             14,
             settings::Value::ProjectAreas(settings::ProjectAreas {
@@ -100,6 +97,8 @@ fn values() -> [(u32, settings::Value); 18] {
         (11, settings::Value::Goal(settings::TemplateGoal { design: true, close_out: true })),
         (11, settings::Value::Goal(settings::TemplateGoal { design: true, close_out: false })),
         (11, settings::Value::Goal(settings::TemplateGoal { design: false, close_out: true })),
+        (23, settings::Value::StatusAgent(settings::StatusAgent { on: false })),
+        (23, settings::Value::StatusAgent(settings::StatusAgent { on: true })),
     ]
 }
 
@@ -121,7 +120,7 @@ fn each_kind_round_trips_its_value() {
         let kind = match &value {
             settings::Value::Rule(_) => 1,
             settings::Value::Charter(_) => 3,
-            settings::Value::Questions(_) => 6,
+            settings::Value::Questions => 6,
             settings::Value::Ways => 7,
             settings::Value::Classes(_) => 8,
             settings::Value::CharterWords(_) => 9,
@@ -130,12 +129,13 @@ fn each_kind_round_trips_its_value() {
             settings::Value::Dependency(_) => 13,
             settings::Value::Goal(_) => 11,
             settings::Value::ProjectAreas(_) => 14,
-            settings::Value::Landing(_) => 4,
-            settings::Value::Gates(_) => 5,
+            settings::Value::Landing => 4,
+            settings::Value::Gates => 5,
             settings::Value::ProjectTriager(_) => 15,
             settings::Value::AgentFigures(_) => 21,
             settings::Value::Welcome(_) => 20,
             settings::Value::Limits(_) => 22,
+            settings::Value::StatusAgent(_) => 23,
         };
         let bytes = encode(&value);
         assert_eq!(decode(kind, &bytes, &BOUNDS).expect("shaped value").value, value);
@@ -174,11 +174,16 @@ fn a_value_past_its_bounds_or_cut_short_is_out_of_shape() {
         let trailing = writer.finish();
         assert!(decode(kind, &trailing, &BOUNDS).is_none(), "trailing byte for kind {kind}");
     }
-    for kind in [0, 4, u32::MAX] {
+    for kind in [0, 16, u32::MAX] {
         assert!(decode(kind, &bytes, &BOUNDS).is_none(), "unknown kind {kind}");
     }
     assert!(decode(3, &bytes, &BOUNDS).is_none(), "a rule is not a charter");
     assert!(decode(1, &encode(&settings::Value::Charter(23)), &BOUNDS).is_none(), "a charter is not a rule");
+}
+
+#[test]
+fn a_status_agent_value_must_encode_a_boolean() {
+    assert_eq!(decode(23, &[2], &BOUNDS), None);
 }
 
 #[test]
@@ -234,30 +239,13 @@ fn follows_round_trip_all_members_and_require_a_whole_record() {
 }
 
 #[test]
-fn project_gates_refuse_unfinished_pieces_at_both_levels() {
-    use temper_client_protocol_wire::v1 as w;
-
-    let mut cases = skein_lib::List::with_capacity(3);
-    cases.push(Box::from([0, 0, 0, 5, 0].as_slice())).expect("three malformed pieces");
-    for gates in [Box::from([0, 0, 0].as_slice()), Box::from([0, 0, 0, 7, 0].as_slice())] {
-        let repository = w::RepositoryGates { forge: 1, repository: 2, gates, tiers: Box::new([]) };
-        let mut item = Writer::new(skein_lib::usize_of(
-            repository.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
-        ));
-        repository.write(&temper_client_protocol_wire::v1::CEILINGS, &mut item).expect("measured repository");
-        let mut out = Writer::new(skein_lib::usize_of(
-            repository.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings") + 4,
-        ));
-        skein_codec::piece::write(&mut out, &item.finish()).expect("measured piece");
-        cases.push(out.finish()).expect("three malformed pieces");
-    }
-    for repositories in cases.into_boxed() {
-        let record = w::ProjectGates { repositories };
-        let mut out = Writer::new(skein_lib::usize_of(
-            record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
-        ));
-        record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut out).expect("measured project gates");
-        assert!(decode(5, &out.finish(), &BOUNDS).is_none(), "an unfinished repository or check piece is malformed");
+fn retired_project_values_reach_judgement_without_decoding_payloads() {
+    const UNINTERPRETED: &[u8] = &[0xff];
+    const BYTES: u32 = 1;
+    for (kind, value) in [(4, settings::Value::Landing), (5, settings::Value::Gates), (6, settings::Value::Questions)] {
+        assert!(encode(&value).is_empty());
+        assert_eq!(size(&value), 0);
+        assert_eq!(decode(kind, UNINTERPRETED, &BOUNDS), Some(settings::SizedValue { value, size: BYTES }));
     }
 }
 

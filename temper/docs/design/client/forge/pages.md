@@ -41,7 +41,7 @@
   `../view.md`, 6's *ago*, of the newest landing into main, "landed"
   meaning that (`../../domain/forge/attention.md`, 2, `main`):
   `landed_default`'s first row's `at` (`records.md`, 9), or, on Home,
-  the status document's `last_main` (`records.md`, 11); a landing into a
+  the status document's `last_main` (`records-status.md`, 1); a landing into a
   goal's branch alone is no landing here. No green time is kept, so none
   is said.
 - **Changes** (the look request `changes-page`; `README.md`, section 3):

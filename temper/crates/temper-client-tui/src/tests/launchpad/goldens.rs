@@ -1,7 +1,7 @@
 //! The launchpad tabs, laid with the measured body rows of the window.
 use super::{
     BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PROJECT, deliver_history, editing_name, f, family, history_example, line,
-    me, on, piece, project_needs, read_home, team,
+    me, on, piece, project_needs, read_home, status, team,
 };
 use crate::{
     Preference, Row, Scheme, Tab, Told, Tui,
@@ -10,7 +10,7 @@ use crate::{
         launchpad::{self, Entry, NeedRow},
     },
 };
-use jig_client::{Down, Up, contract as c};
+use jig_client::{Down, Readable, Readout, Up, contract as c};
 use skein_lib::{List, Queue, Token};
 use skein_ui::Role;
 use skein_ui_screen::{Focus, Frame, Size, render};
@@ -18,6 +18,7 @@ use temper_client_domain::{self as d, Address, Domain, Event, Request, pages::ne
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_client_view_parts::shared::NeedMark;
 use temper_client_view_parts::shared::NeedTarget;
+use w::Record;
 
 const FULL: Size = Size { columns: 80, rows: 24 };
 const WIDE: Size = Size { columns: 110, rows: 32 };
@@ -27,6 +28,10 @@ const NARROW_KEYS: Size = Size { columns: 40, rows: 14 }; // Enough body rows to
 const BILLING_CHAT: u64 = 21;
 
 fn root(scrolled: bool) -> Domain {
+    root_with_status_agent(scrolled, true)
+}
+
+fn root_with_status_agent(scrolled: bool, status_agent: bool) -> Domain {
     // In flight's newest-started order, independent of last activity.
     const MILESTONE: u64 = 13;
     const GOAL: u64 = 12;
@@ -96,14 +101,14 @@ fn root(scrolled: bool) -> Domain {
     let [first, second, _, fourth] = FOUR_POINTS;
     // Two lines at 80 columns, leaving room there for all four pieces.
     let point = b"Project URLs now use names, and you can choose how work runs without losing the conversation you already opened.";
+    let document = w::ProjectStatus { status_agent, ..status(true, &[first, second, point, fourth]) };
     let (mut root, watches) = read_home(
-        Some(true),
+        Some(&document),
         chats.as_slice(),
         &[milestone, goal, change, land],
         &project_needs(true, false),
         None,
         Address::Home { project: PROJECT },
-        &[first, second, point, fourth],
         me(false),
         Some(team::Fixture { roles: Some(&[b"Prover", b"Triager", b"Writer"]), areas: true, you: true }),
         None,
@@ -357,40 +362,97 @@ fn the_launchpads_are_their_goldens() {
             tui.step(Told::Picked { row: Some(Row::Chat { task: 46 }), in_list: true });
             tui.step(Told::Window { first: 10 });
         }
-        let view = laid(root, &mut tui, scheme, size, empty);
-        super::super::goldens::check(&[super::super::goldens::Golden {
-            name,
-            tree: view.tree(),
-            scheme,
-            size,
-            background: Some(crate::theme::palette(scheme)[0].1),
-            focus: Focus::default(),
-            want: expected,
-        }]);
+        check_frame(root, &mut tui, scheme, size, empty, name, expected);
     }
     row_name_golden(&mut normal);
 }
 
-fn config_root() -> (Domain, Token) {
-    // The unlinked fixture allocates its Me watch first.
-    const ME: Token = Token::new(0);
-    let mut root = root(false);
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden table embeds its reviewed prints")]
+fn status_without_the_brief_keeps_both_work_sections() {
+    let root = root_with_status_agent(false, false);
+    for (name, scheme, expected) in [
+        (
+            "launchpad-status-agent-off-80x24-dark",
+            Scheme::Dark,
+            include_bytes!("../golden/launchpad-status-agent-off-80x24-dark.txt").as_slice(),
+        ),
+        (
+            "launchpad-status-agent-off-80x24-light",
+            Scheme::Light,
+            include_bytes!("../golden/launchpad-status-agent-off-80x24-light.txt").as_slice(),
+        ),
+    ] {
+        let mut tui = on(Tab::Status);
+        tui.step(Told::Size { columns: FULL.columns });
+        check_frame(&root, &mut tui, scheme, FULL, false, name, expected);
+    }
+}
+
+fn check_frame(root: &Domain, tui: &mut Tui, scheme: Scheme, size: Size, empty: bool, name: &str, expected: &[u8]) {
+    let view = laid(root, tui, scheme, size, empty);
+    super::super::goldens::check(&[super::super::goldens::Golden {
+        name,
+        tree: view.tree(),
+        scheme,
+        size,
+        background: Some(crate::theme::palette(scheme)[0].1),
+        focus: Focus::default(),
+        want: expected,
+    }]);
+}
+
+const CONFIG_ME: Token = Token::new(0); // The unlinked fixture allocates its Me watch first.
+const STATUS_AGENT_KIND: u32 = 23;
+
+fn config_setting() -> c::Setting {
+    c::Setting::Application { kind: STATUS_AGENT_KIND, scope: PROJECT, number: 1 }
+}
+
+fn config_role(root: &mut Domain, role: c::HeldRole) {
     let mut me = root.pages().me(root.client()).unwrap().clone();
-    me.projects.get_mut(0).unwrap().name =
-        c::DocumentText::complete(c::Text::new(b"fabrig".as_slice().into(), 32).unwrap());
-    f::deliver(&mut root, ME, me);
+    let project = me.projects.get_mut(0).unwrap();
+    project.name = c::DocumentText::complete(c::Text::new(b"fabrig".as_slice().into(), 32).unwrap());
+    project.role = role;
+    f::deliver(root, CONFIG_ME, me);
+}
+
+fn config_root() -> (Domain, Token, Token) {
+    let mut root = root(false);
+    config_role(&mut root, c::HeldRole::Owner);
     let subject = d::forge::dial::watch(&f::limits().forge).unwrap();
     let out = f::event(&mut root, Event::Config);
+    let mut dial = None;
+    let mut status_agent = None;
     for request in &out {
-        if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: opened, .. } },
-        } = request
-            && *opened == subject
-        {
-            return (root, *watch);
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
+            if let Down::Open { watch, subject: opened, .. } = down
+                && *opened == subject
+            {
+                dial = Some(*watch);
+            }
+            if let Down::Read { read, what: Readable::Jig(c::Read::Setting(setting)) } = down
+                && setting.setting == config_setting()
+            {
+                status_agent = Some(*read);
+            }
         }
     }
-    panic!("the Config dial watch")
+    (root, dial.expect("the Config dial watch"), status_agent.expect("the Config setting read"))
+}
+
+fn deliver_status_agent(root: &mut Domain, read: Token, on: bool) {
+    let document = c::SettingDocument {
+        overlay: None,
+        setting: config_setting(),
+        revision: 1,
+        value: Some(c::SettingValue::Application(w::StatusAgent { on }.encode(&w::CEILINGS).unwrap())),
+        application: None,
+        proposed: None,
+        project: None,
+    };
+    let result = Readout::Jig(c::ReadResult::Value(c::ReadValue::Setting(Box::new(document))));
+    f::client(root, jig_client::Event::Up { up: Up::ReadDone { read, result } });
 }
 
 fn deliver_default_dial(root: &mut Domain, watch: Token) {
@@ -403,7 +465,7 @@ fn deliver_default_dial(root: &mut Domain, watch: Token) {
 fn config_draws_the_preference_rows() {
     const SHORT: Size = Size { columns: 64, rows: 24 };
     const EXAMPLE: Size = Size { columns: 100, rows: 24 };
-    let (mut root, watch) = config_root();
+    let (mut root, watch, _) = config_root();
     deliver_default_dial(&mut root, watch);
     for (name, scheme, size, shown, expected) in [
         (
@@ -477,7 +539,7 @@ fn config_draws_the_preference_rows() {
 #[expect(clippy::disallowed_methods, reason = "the test finds each Config row by its name")]
 fn config_draws_only_local_preferences_without_a_dial_document() {
     for end in [None, Some(c::WatchEnd::NotAllowed), Some(c::WatchEnd::SubjectEnded)] {
-        let (mut root, watch) = config_root();
+        let (mut root, watch, _) = config_root();
         if let Some(end) = end {
             deliver_default_dial(&mut root, watch);
             f::client(&mut root, jig_client::Event::Up { up: Up::WatchEnded { watch, end } });
@@ -486,7 +548,9 @@ fn config_draws_only_local_preferences_without_a_dial_document() {
         tui.step(Told::Size { columns: FULL.columns });
         let view = laid(&root, &mut tui, Scheme::Dark, FULL, false);
         let tree = view.tree();
-        for (name, shown) in [(b"Thinking".as_slice(), true), (b"Theme", true), (b"Your dial", false)] {
+        for (name, shown) in
+            [(b"Thinking".as_slice(), true), (b"Theme", true), (b"Your dial", false), (b"Status agent", false)]
+        {
             assert_eq!(tree.nodes().iter().any(|node| f::text(tree, node).as_ref() == name), shown);
         }
     }
@@ -495,7 +559,7 @@ fn config_draws_only_local_preferences_without_a_dial_document() {
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test locates the dial value by its text")]
 fn config_dims_the_asked_position_while_a_write_is_out() {
-    let (mut root, watch) = config_root();
+    let (mut root, watch, _) = config_root();
     deliver_default_dial(&mut root, watch);
     f::event(
         &mut root,
@@ -509,6 +573,90 @@ fn config_dims_the_asked_position_while_a_write_is_out() {
     let view = laid(&root, &mut tui, Scheme::Dark, FULL, false);
     let tree = view.tree();
     let value = tree.nodes().iter().find(|node| f::text(tree, node).as_ref() == b"hands-off").expect("dial value");
+    assert_eq!(value.styles.as_slice(), [crate::look::HINT]);
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden table embeds its reviewed prints")]
+fn config_status_agent_off_and_on_are_their_goldens() {
+    for (name, scheme, enabled, expected) in [
+        (
+            "launchpad-config-status-agent-off-80x24-dark",
+            Scheme::Dark,
+            false,
+            include_bytes!("../golden/launchpad-config-status-agent-off-80x24-dark.txt").as_slice(),
+        ),
+        (
+            "launchpad-config-status-agent-off-80x24-light",
+            Scheme::Light,
+            false,
+            include_bytes!("../golden/launchpad-config-status-agent-off-80x24-light.txt").as_slice(),
+        ),
+        (
+            "launchpad-config-status-agent-on-80x24-dark",
+            Scheme::Dark,
+            true,
+            include_bytes!("../golden/launchpad-config-status-agent-on-80x24-dark.txt").as_slice(),
+        ),
+        (
+            "launchpad-config-status-agent-on-80x24-light",
+            Scheme::Light,
+            true,
+            include_bytes!("../golden/launchpad-config-status-agent-on-80x24-light.txt").as_slice(),
+        ),
+    ] {
+        let (mut root, dial, read) = config_root();
+        deliver_default_dial(&mut root, dial);
+        deliver_status_agent(&mut root, read, enabled);
+        let mut tui = on(Tab::Config);
+        tui.step(Told::Size { columns: FULL.columns });
+        tui.step(Told::Picked { row: Some(Row::Preference { preference: Preference::StatusAgent }), in_list: true });
+        let view = laid(&root, &mut tui, scheme, FULL, false);
+        super::super::goldens::check(&[super::super::goldens::Golden {
+            name,
+            tree: view.tree(),
+            scheme,
+            size: FULL,
+            background: Some(crate::theme::palette(scheme)[0].1),
+            focus: Focus::default(),
+            want: expected,
+        }]);
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test finds each Config row by its name")]
+fn config_hides_the_switch_when_the_project_owner_becomes_member() {
+    let (mut root, dial, read) = config_root();
+    deliver_default_dial(&mut root, dial);
+    deliver_status_agent(&mut root, read, true);
+    config_role(&mut root, c::HeldRole::Member);
+    let mut tui = on(Tab::Config);
+    tui.step(Told::Size { columns: FULL.columns });
+    let view = laid(&root, &mut tui, Scheme::Dark, FULL, false);
+    let tree = view.tree();
+    for (name, shown) in
+        [(b"Thinking".as_slice(), true), (b"Theme", true), (b"Your dial", true), (b"Status agent", false)]
+    {
+        assert_eq!(tree.nodes().iter().any(|node| f::text(tree, node).as_ref() == name), shown);
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test locates the switch value by its text")]
+fn config_dims_the_asked_switch_value_until_it_answers() {
+    let (mut root, _, read) = config_root();
+    deliver_status_agent(&mut root, read, false);
+    f::event(
+        &mut root,
+        Event::Act { action: d::Action::Pages(d::pages::Act::SetStatusAgent { project: PROJECT, on: true }) },
+    );
+    let mut tui = on(Tab::Config);
+    tui.step(Told::Size { columns: FULL.columns });
+    tui.step(Told::Picked { row: Some(Row::Preference { preference: Preference::StatusAgent }), in_list: true });
+    let view = laid(&root, &mut tui, Scheme::Dark, FULL, false);
+    let tree = view.tree();
+    let value = tree.nodes().iter().find(|node| f::text(tree, node).as_ref() == b"on").expect("asked value");
     assert_eq!(value.styles.as_slice(), [crate::look::HINT]);
 }
 
@@ -558,13 +706,12 @@ fn stock_and_follow_needs_on_the_launchpad_are_their_golden() {
     let mut person = me(false);
     person.projects.get_mut(0).unwrap().name = f::me(&[b"acme"]).projects.get(0).unwrap().name.clone();
     let (mut root, _) = read_home(
-        Some(false),
+        Some(&status(false, &[])),
         &[],
         &[],
         &List::with_capacity(0),
         None,
         Address::Home { project: PROJECT },
-        &super::BRIEF_POINTS,
         person,
         None,
         None,

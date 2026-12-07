@@ -5,7 +5,7 @@
 use crate::generated::client_wire::{
     dependency_to_domain, dependency_to_record, landing_rule_to_domain, landing_rule_to_record,
     project_areas_to_domain, project_areas_to_record, project_triager_to_domain, project_triager_to_record,
-    questions_route_to_domain, questions_route_to_record, template_goal_to_domain, template_goal_to_record,
+    status_agent_to_domain, status_agent_to_record, template_goal_to_domain, template_goal_to_record,
     welcome_to_domain, welcome_to_record,
 };
 use alloc::boxed::Box;
@@ -13,7 +13,6 @@ use skein_lib::Reader;
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1};
 use temper_engine_domain_forge::settings;
-use temper_engine_domain_forge_change::Route;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Bounds {
@@ -42,19 +41,14 @@ pub fn decode(kind: u32, bytes: &[u8], bounds: &Bounds) -> Option<settings::Size
             let record = v1::LandingRule::decode(&limits, &mut reader).ok()?;
             settings::Value::Rule(landing_rule_to_domain(record))
         }
-        4 => settings::Value::Landing(settings::landing_from(
-            v1::ProjectLanding::decode(&v1::CEILINGS, &mut reader).ok()?,
-        )),
-        5 => settings::Value::Gates(settings::gates_from(v1::ProjectGates::decode(&v1::CEILINGS, &mut reader).ok()?)?),
         3 => {
             let record = v1::ForgeCharter::decode(&v1::CEILINGS, &mut reader).ok()?;
             settings::Value::Charter(record.charter)
         }
-        6 => {
-            let record = v1::ProjectQuestions::decode(&v1::CEILINGS, &mut reader).ok()?;
-            settings::Value::Questions(questions_route_to_domain(record.route))
-        }
-        // A set of this kind reaches the forge's refusal without interpreting the payload.
+        // A set of a retired kind reaches the forge's refusal without interpreting the payload.
+        4 => return Some(settings::SizedValue { value: settings::Value::Landing, size }),
+        5 => return Some(settings::SizedValue { value: settings::Value::Gates, size }),
+        6 => return Some(settings::SizedValue { value: settings::Value::Questions, size }),
         7 => return Some(settings::SizedValue { value: settings::Value::Ways, size }),
         8 => {
             return Some(settings::SizedValue {
@@ -93,6 +87,10 @@ pub fn decode(kind: u32, bytes: &[u8], bounds: &Bounds) -> Option<settings::Size
             let record = v1::Welcome::decode(&v1::CEILINGS, &mut reader).ok()?;
             settings::Value::Welcome(welcome_to_domain(record))
         }
+        23 => {
+            let record = v1::StatusAgent::decode(&v1::CEILINGS, &mut reader).ok()?;
+            settings::Value::StatusAgent(status_agent_to_domain(record))
+        }
         _ => return None,
     };
     if !reader.is_empty() {
@@ -108,20 +106,16 @@ pub fn encode(value: &settings::Value) -> Box<[u8]> {
         settings::Value::AgentFigures(record) => {
             record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
-        settings::Value::Gates(value) => {
-            let record = settings::gates_record(value);
-            record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
-        }
-        settings::Value::Landing(value) => {
-            let record = settings::landing_record(value);
-            record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
-        }
         settings::Value::Limits(value) => {
             let record = settings::limits_record(value);
             record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
         settings::Value::Welcome(value) => {
             let record = welcome_to_record(value);
+            record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
+        }
+        settings::Value::StatusAgent(value) => {
+            let record = status_agent_to_record(value);
             record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
         settings::Value::ProjectAreas(value) => {
@@ -138,10 +132,6 @@ pub fn encode(value: &settings::Value) -> Box<[u8]> {
         }
         settings::Value::Charter(charter) => {
             let record = wire_charter(*charter);
-            record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
-        }
-        settings::Value::Questions(route) => {
-            let record = wire_questions(*route);
             record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
         settings::Value::Classes(classes) => {
@@ -164,7 +154,11 @@ pub fn encode(value: &settings::Value) -> Box<[u8]> {
             let record = wire_charter_words(line);
             record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
-        settings::Value::Ways | settings::Value::ProjectWords => Box::new([]),
+        settings::Value::Landing
+        | settings::Value::Gates
+        | settings::Value::Questions
+        | settings::Value::Ways
+        | settings::Value::ProjectWords => Box::new([]),
     }
 }
 
@@ -175,21 +169,12 @@ pub fn size(value: &settings::Value) -> u32 {
         settings::Value::AgentFigures(record) => {
             record.measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
-        settings::Value::Gates(v) => {
-            settings::gates_record(v).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
-        }
-        settings::Value::Landing(v) => {
-            settings::landing_record(v).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
-        }
         settings::Value::Rule(rule) => landing_rule_to_record(rule)
             .expect("admitted landing rule counts")
             .measure(&v1::CEILINGS)
             .expect("admitted setting within ceilings"),
         settings::Value::Charter(charter) => {
             wire_charter(*charter).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
-        }
-        settings::Value::Questions(route) => {
-            wire_questions(*route).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
         settings::Value::Classes(classes) => temper_protocol_reaches::classes_record(classes)
             .expect("admitted classes fit the record")
@@ -198,7 +183,11 @@ pub fn size(value: &settings::Value) -> u32 {
         settings::Value::CharterWords(line) => {
             wire_charter_words(line).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
-        settings::Value::Ways | settings::Value::ProjectWords => 0,
+        settings::Value::Landing
+        | settings::Value::Gates
+        | settings::Value::Questions
+        | settings::Value::Ways
+        | settings::Value::ProjectWords => 0,
         settings::Value::Goal(goal) => {
             template_goal_to_record(goal).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
@@ -222,15 +211,14 @@ pub fn size(value: &settings::Value) -> u32 {
         settings::Value::Welcome(value) => {
             welcome_to_record(value).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
+        settings::Value::StatusAgent(value) => {
+            status_agent_to_record(value).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
+        }
     }
 }
 
 fn wire_charter(charter: u32) -> v1::ForgeCharter {
     v1::ForgeCharter { charter }
-}
-
-fn wire_questions(route: Route) -> v1::ProjectQuestions {
-    v1::ProjectQuestions { route: questions_route_to_record(&route) }
 }
 
 fn wire_charter_words(line: &[u8]) -> v1::CharterWords {

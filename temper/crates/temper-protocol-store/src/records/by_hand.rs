@@ -32,7 +32,6 @@ pub use super::names::{segments_to_domain, segments_to_record};
 pub use super::reds::{red_reply_to_domain, red_reply_to_record};
 pub use super::reds::{red_to_domain, red_to_record};
 pub use super::settings::{project_classes_to_domain, project_classes_to_record};
-pub use super::settings::{project_gates_to_domain, project_gates_to_record};
 pub use super::settings::{rule_approval_to_domain, rule_approval_to_record};
 pub use super::settings::{rule_gate_to_domain, rule_gate_to_record};
 pub use super::settings::{rule_pattern_to_domain, rule_pattern_to_record};

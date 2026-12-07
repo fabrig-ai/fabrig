@@ -106,6 +106,7 @@ Documents:
 - `goal-plan.md`: a goal's own plan in `.goal/`: whose it is, its delivery, the prepared landing head that leaves it out, its check and its record.
 - `issues.md`: goals' issues on the forge.
 - `attention.md`: what reaches a person.
+- `status-agent.md`: the status agent, a person's brief, and the project's switch that turns it on.
 - `being-told.md`: devices, push, mail and the digest.
 - `follows.md`: following another project's branch.
 - `dependencies.md`: dependencies between projects.

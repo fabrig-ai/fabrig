@@ -193,6 +193,7 @@ fn partyless_watches_and_reads_leave_in_the_live_step() {
     use jig_client::{Down, UnlinkedRequest, Up, Watchable};
     for end in [Link::SignedOut, Link::OutOfDate] {
         let mut root = crate::unlinked(&f::limits(), f::SEED);
+        root.release_for_tests(crate::Unreleased { told: true, ..crate::Unreleased::NONE });
         f::start(&mut root, List::uncapped());
         crate::step(
             &mut root,
