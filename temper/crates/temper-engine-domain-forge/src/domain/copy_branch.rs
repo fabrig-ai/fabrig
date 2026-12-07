@@ -50,7 +50,7 @@ impl Domain {
     #[must_use]
     pub fn copy_idle_bound(&self, project: u32) -> resources::IdleBound {
         resources::IdleBound {
-            span: Duration::from_secs(u64::from(self.copy_bounds(project).0)),
+            span: Duration::from_secs(u64::from(self.copy_idle_ask_seconds(project))),
             words: bytes::copy_of(b"release it to keep it, or cancel it to close it."),
         }
     }
@@ -69,7 +69,7 @@ impl Domain {
             let Some(project) = idle_project(self, &name, task) else { continue };
             if let Some(before) = before {
                 let Some(&seconds) = before.get(&project) else { continue };
-                if self.copy_bounds(project).0 == seconds {
+                if self.copy_idle_ask_seconds(project) == seconds {
                     continue;
                 }
             }

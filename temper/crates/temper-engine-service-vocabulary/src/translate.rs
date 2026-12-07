@@ -772,13 +772,15 @@ mod tests {
     }
 
     #[test]
-    fn workspace_items_encode_the_projects_hook_ceiling() {
+    fn workspace_items_encode_the_deployments_hook_ceiling() {
         use crate::tests::fixtures;
         let limits = fixtures::wire_limits();
         let forges = fixtures::forge_table(&fixtures::forges());
         let tokens = crate::forge::tokens::Tokens::empty();
+        let mut forge_limits = crate::limits::stock().forge;
+        forge_limits.hook_timeout_max_ms = 1_800_500;
         let workspace = engine::ForgeWorkspace {
-            hook_timeout_max_seconds: 1_800,
+            hook_timeout_max_seconds: forge_limits.hook_ceiling_seconds(),
             repositories: Box::new([fixtures::repository(1, b"acme", b"shop")]),
             ..engine::ForgeWorkspace::default()
         };
@@ -787,7 +789,7 @@ mod tests {
             .expect("workspace items");
         let bytes = items.encode(&limits).expect("encode items");
         let decoded = v1::Items::decode(&limits, &mut Reader::new(&bytes)).expect("wire items");
-        assert_eq!(decoded.hook_timeout_max_seconds, 1_800);
+        assert_eq!(decoded.hook_timeout_max_seconds, 1_801);
     }
 
     #[test]

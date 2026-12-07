@@ -18,6 +18,19 @@ fn the_source_figures_have_their_stock_units_and_lines() {
     }
 }
 
+#[test]
+fn forge_caps_have_their_stock_units_and_values() {
+    // Stock caps: configuration/limit-settings.md, 2.3.
+    let stock = limits::stock();
+    for (name, unit, value) in [
+        ("forge.hook_timeout_max_ms", Unit::Milliseconds, 3_600_000),
+        ("forge.live_copies_per_person", Unit::Count, 16),
+    ] {
+        let row = limits::find(name.as_bytes()).unwrap();
+        assert_eq!((row.unit, (row.value)(&stock)), (unit, value), "{name}");
+    }
+}
+
 fn temper_names(applies: Applies) -> Box<[&'static str]> {
     let mut names = skein_lib::List::with_capacity(u32::try_from(NAMES.len()).unwrap());
     for row in &NAMES {
@@ -40,7 +53,7 @@ fn only_the_live_limits_take_a_raise_at_once() {
 
 #[test]
 fn live_rows_match_the_design_for_temper_and_jig() {
-    // configuration/limit-settings.md, 5.2: eleven temper rows and ten jig rows.
+    // configuration/limit-settings.md, 5.2: thirteen temper rows and ten jig rows.
     assert_eq!(
         temper_names(Applies::Live).as_ref(),
         [
@@ -50,6 +63,8 @@ fn live_rows_match_the_design_for_temper_and_jig() {
             "checkout.reds_read_ms",
             "checkout.remote_timeout_ms",
             "checkout.rerun_processes",
+            "forge.hook_timeout_max_ms",
+            "forge.live_copies_per_person",
             "git_component.read_bytes",
             "git_component.stderr_bytes",
             "git_component.stdout_bytes",

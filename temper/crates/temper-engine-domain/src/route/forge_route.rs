@@ -708,7 +708,7 @@ pub(crate) fn holdings_scope<'a>(domain: &'a Domain, env: &'a Env<Limits>) -> Ho
     }
 }
 
-pub(crate) use temper_engine_domain_procedures::workspace::{RunWorkspace, WorkspacePlan};
+pub(crate) use temper_engine_domain_procedures::workspace::WorkspacePlan;
 
 /// Translate committed tracked-task facts into one bounded issue projection.
 pub(crate) fn project_goal(
@@ -3664,7 +3664,10 @@ pub fn prepared_change(
 /// Route the specialised preparation workspaces before ordinary run planning.
 pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts::Preparation) -> Option<WorkspacePlan> {
     if let tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER | STATUS_CHARTER } = context.executor {
-        return Some(WorkspacePlan::required(status_route::workspace(domain, context.project, context.task)));
+        return Some(WorkspacePlan::required(temper_engine_domain_procedures::status::workspace(
+            &env.limits.forge,
+            context.task,
+        )));
     }
     if context.executor == (tasks::Executor::Job { kind: forge::TRIAL_KIND }) {
         return super::flake_trials::workspace(domain, env, context);

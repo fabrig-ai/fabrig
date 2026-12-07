@@ -12,7 +12,7 @@ pub fn cap_words(project: u32, cap: u16, holders: &List<u64>, bound: u32) -> Box
     append(&mut reason, Decimal::of(u64::from(project)).as_bytes());
     append(&mut reason, b", at most ");
     append(&mut reason, Decimal::of(u64::from(cap)).as_bytes());
-    append(&mut reason, b": tasks ");
+    append(&mut reason, b" (forge.live_copies_per_person): tasks ");
     let mut remaining = holders.len();
     let mut all = 0_u64;
     for &task in holders {
@@ -50,8 +50,8 @@ mod tests {
     fn a_copy_cap_refusal_names_whole_numbers_and_counts_the_rest() {
         const CAP: u16 = 1_024;
         const BOUND: u32 = 4_608;
-        // With 20 digits apiece, 206 numbers and the omitted count fit; 207 do not.
-        const LISTED: u32 = 206;
+        // With 20 digits apiece, 204 numbers and the omitted count fit; 205 do not.
+        const LISTED: u32 = 204;
         let first =
             u64::MAX.checked_sub(u64::from(CAP).checked_sub(1).expect("positive cap")).expect("fixture task numbers");
         let mut holders = List::with_capacity(u32::from(CAP));
@@ -61,7 +61,9 @@ mod tests {
         let report = cap_words(3, CAP, &holders, BOUND);
         assert!(report.len() <= skein_lib::usize_of(BOUND));
         let mut remaining = report
-            .strip_prefix(b"you have 1024 live copies in project 3, at most 1024: tasks ")
+            .strip_prefix(
+                b"you have 1024 live copies in project 3, at most 1024 (forge.live_copies_per_person): tasks ",
+            )
             .expect("copy cap context");
         for i in 0..LISTED {
             if i != 0 {
@@ -70,6 +72,6 @@ mod tests {
             let number = Decimal::of(*holders.get(i).expect("fixture holder"));
             remaining = remaining.strip_prefix(number.as_bytes()).expect("whole task number in order");
         }
-        assert_eq!(remaining, b" and 818 more");
+        assert_eq!(remaining, b" and 820 more");
     }
 }

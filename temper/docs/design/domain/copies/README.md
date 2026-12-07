@@ -279,9 +279,13 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   holding as it takes it, and gives it again where the setting changes,
   and jig holds the chat at it (jig's `domain/tasks/holds.md`, 5), so the
   forge keeps no sweep and reads no task's phase for it.
-- **Live copies** per person, in a project: at most the project's
-  `live_copies_per_person`, 16 unless set. A start past it is refused,
-  naming the open ones. A live copy costs its two refs and its reserved
+- **Live copies** per person, in a project: at most the deployment's
+  limit `forge.live_copies_per_person`, 16 unless an owner sets it, one
+  figure for every project, read at each copy's start
+  (`../../protocol/configuration/limit-settings.md`, 2.3). A start past
+  it is refused, naming the open ones and the limit, as `you have 2
+  live copies in project 1, at most 2 (forge.live_copies_per_person):
+  tasks 41, 42`; a raise lets the next start through with no restart. A live copy costs its two refs and its reserved
   funds, and no worker between turns.
 - **Closing,** by its person's cancel: its run ends, its refs are
   deleted (2), its funds released; a change it opened stays open, its
