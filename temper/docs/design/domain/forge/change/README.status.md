@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 1: the root writes parameter 14 only for a route `up` its maker or kind 6 chose [in flight: change 38023].
 
 
 

@@ -2,7 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
-- **Not yet:** 1, `role start`: `--may-set questions` is a value it writes into the grant, and it prints no warning [in flight: change 38023].
 
 
 

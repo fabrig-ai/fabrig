@@ -2,8 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [stock-settings.md](stock-settings.md).
 
-- **Not yet:** 1, kind 6: the stock gives `none` for every project [in flight: change 38034].
-- **Not yet:** 1, charter 5: its *A change* line tells the goal to start each change with `"questions": "up"` [in flight: change 38023].
 
 
 
