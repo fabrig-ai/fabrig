@@ -2,6 +2,8 @@
 
 2026-12-07. Where the tree's code lags or departs from [records-deployment.md](records-deployment.md).
 
+- **Not yet:** 1: the `restart` read, its `RestartAnswer` and `RestartRow`, and the client wire's `Reading.restart` remain (`../../domain/landing-settings.md`, 1.1, *No restart is said for a landing*) [in flight: change 38602].
+
 The document and `../tui/box.md` have no known implementation gap in the TUI in
 front of a box, by the look request `tui-box-front` (its account
 `0030c4f597`): the forges document's `linked`, set at jig's

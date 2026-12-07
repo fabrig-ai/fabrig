@@ -8,8 +8,6 @@
   - 4.1: `../domain/landing-settings.md`, 1.5 and `../domain/forge/change/gates.md`, 3 land a project whose home holds no `landing.toml` by kinds 2 and 4, not by the stock's, until they retire (4.3, step 3).
   - 4.2: `../domain/landing-settings.md`, 1.4 and `../protocol/ci-file.md` keep kind 5 for a repository with no `ci.toml`.
   - 5: `../domain/forge/temper-dir.md`, 5 keeps the sign-off in kind 4 where the home holds no `landing.toml`.
-  - 7: no page outside How work runs says that a restart waits.
-  - 7: `../domain/landing-settings.md`, 1.5 still takes `landing.toml`'s `[landing]` at the next start alone.
   - 8: `../domain/agent/ask-temper.md`, 1 and 2 read kinds 2, 4 and 5 where the home holds no `landing.toml` or a repository no `ci.toml`, and propose them, until they retire (4.3, step 3); `../client/pages/settings-workflow.md`, 1 says gates and tiers come from a repository's settings where no `ci.toml` holds and links "+ A rule" to Ask temper; `../client/pages/settings.md`, 1 and `../client/pages/settings-proposals.md`, 1 draw the kinds as stored; `../client/ctl/tools-reads.md`, 1 and `../client/ctl/tools-acts.md`, 1 read and set them.
   - 4.1: `../protocol/configuration/stock-settings.md`, 1 gives the stock's rule 1 as a stored kind 2 entry.
 - **Design departs:**

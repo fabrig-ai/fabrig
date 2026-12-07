@@ -122,8 +122,8 @@ Kind 4's members, each with its default and the section it serves:
   - **No restart is said for a landing:** nothing of a project's landing
     waits for a start, so no repository waits for one to take its
     `.temper/`. The forge's `restart` read and the "restart temper to
-    take" lines on Deployment and in `temper ctl status` go (1.4 had
-    them while a revision waited). A stored file a start's bounds
+    take" lines on Deployment go, and `temper ctl status`, which printed
+    only them, goes too. A stored file a start's bounds
     refused is said on its repository's rows (1.4); the next start
     under the same bounds refuses it too.
   - The settings-fields page and each kind's line say it: kind 4's
@@ -235,7 +235,7 @@ runs by the file alone, while kinds 4 and 5 stay.
   start's bounds, a limit lowered since it was read, isn't taken: the
   repository runs by kind 5 for that start, and the start says once on
   stderr ``OWNER/NAME: .temper/ci.toml at COMMIT12 is not taken at this
-  start: FAULT``, and its rows say so until the next start
+  start: FAULT``, and its rows say so until another revision is taken
   (`forge/temper-dir-stock.md`, 6). The read after the start judges the
   tree under the new bounds, the last good revision holding.
 - **Kind 4's tries:** a gate's `gate_retries` and `gate_timeout_ms` and a
@@ -278,31 +278,8 @@ runs by the file alone, while kinds 4 and 5 stay.
   the file's gates and tiers as the file's; a stored revision this
   start's bounds refused; and its last refusal. Ask temper's `see settings gates`
   names the file too, and writes a repository's kind 5 entry out as a
-  file (below).
-- **A restart said where it's needed** (`../draft/project-as-code.md`,
-  7, its last item): until a landing is taken without one, the
-  deployment's owners are told which repositories wait for a start.
-  - *What waits:* a writable repository whose stored revision is good
-    and holds another file than this start took: `ci.toml` at a revision
-    other than the one taken, or no file where this start took one. These
-    are the rows How work runs says wait or were removed. A stored
-    revision this start refused to take (*A file the start can't take*,
-    above) gives none, since the next start would refuse it too; neither
-    does a repository no longer writable, whose file no start takes, nor
-    a stored kind 4 or 5 change, whose own lines say "at the next start"
-    (1.1). A file of `.temper/` the forge comes to take only at a start
-    gives its repository a row by the same rule.
-  - *The line:* each waiting repository gives one, ``restart temper to
-    take NAME's .temper/ at C12: its landing and gates wait for the next
-    start``, NAME the repository as its How work runs row names it and
-    C12 its waiting revision's commit's first twelve hex digits, the
-    draft's words whichever of the two that revision moves. It goes at
-    the start that takes the stored revision.
-  - *Where:* the forge's `restart` read answers the rows, to the
-    deployment's owner alone (`../client/forge/records-deployment.md`,
-    1); Deployment's head (`../client/pages/settings.md`, 1) and `temper
-    ctl status` (`../client/ctl/tools-reads.md`, 1) print them. How work
-    runs' rows stay as they are.
+  file (below). Nothing says a revision waits for a start: none does
+  (1.1, *No restart is said for a landing*).
 - **Moving is a landing:** Ask temper proposes a repository's file from
   its kind 5 entry and kind 4's tries, written out
   (`../protocol/ci-file.md`, 6), as a change of that repository's, which
@@ -326,8 +303,9 @@ file, while kinds 2 and 4 stay.
     next step. A revision taken without the file gives kind 2's back
     the same way. At a start, from the revision as the store holds it.
   - *`[landing]`,* as kind 4 is (1.1): at each start, from the revision
-    as the store holds it then, kept until the next start; a revision
-    taken while the engine runs waits for it. `copy_idle_ask_seconds`,
+    as the store holds it then, and in the decision that takes a
+    revision of the home, each member at the time 1.1 gives it: a train
+    or a change keeps what it formed or registered with. `copy_idle_ask_seconds`,
     which a copy reads from kind 4 at each use (`copies/README.md`, 5),
     is read from the revision in force at each use.
   - *What the file doesn't hold* is read where it is today: `combine`
@@ -347,8 +325,9 @@ file, while kinds 2 and 4 stay.
   start judges the tree under the new figures, the last good revision
   holding.
 - **In force:** the forge keeps in memory, per project, the revision
-  whose `[landing]` this start took, its number and commit, none where
-  kind 4's; the rules follow the revision taken.
+  whose `[landing]` is in force, taken at a start and at each revision,
+  its number and commit, none where kind 4's; the rules follow the
+  revision taken.
 - **Kinds 2 and 4 refused, naming the file:** while the home's last
   good revision holds `landing.toml`, an item of the project's kind 2
   that adds a rule or sets one otherwise than it stands, and a kind 4
@@ -361,7 +340,7 @@ file, while kinds 2 and 4 stay.
   and at a proposal's acceptance.
 - **Shown in force:** Ask temper's `see settings landing`
   (`agent/ask-temper.md`, 1) shows the landing the forge lands the
-  project by, and, where this start's `[landing]` came from the file,
+  project by, and, where the `[landing]` in force came from the file,
   `from .temper/landing.toml at COMMIT12`, the revision in force's
   commit.
 - **No write-out:** nothing writes kinds 2 and 4 out as a file. A
