@@ -319,8 +319,7 @@ client removes no account and closes no chat of its own.
 - **Reset by "Set up temper" or "Start over"** (`../pages/welcome.md`, 2).
   Set up temper sends `EndPlayground` while a playground is read and
   no reset is under way. Start over takes the same reset, then sends
-  one fresh `StartPlayground` and opens the welcome's Welcome step,
-  whose card shows it, rather than opening Forge. The self-contained
+  one fresh `StartPlayground`. Only the initiating browser holds its page through both operations. Its panel, not the welcome, shows waiting, failure and retry. A missing project in `me`, an unavailable read or a late answer from the replaced playground cannot draw an intervening page or send another start. On the new running read with membership, discard the previous project's page and tour state and open Home with the arrival guide. The self-contained
   browser playground instead starts a fresh worker with the same story
   and chooses Try the playground after sign-in (`../../playground.md`, 6).
   From an end's sending, the side holds the playground as leaving;
@@ -357,9 +356,9 @@ client removes no account and closes no chat of its own.
   For any other person, and on any other page, Work's among them, it
   opens none, so that it never holds a page's drawing a wave past its
   batch (`../pages/work.md`, 1, *Its budget*).
-- **What shows:** the web tag and guide in the playground's project
-  and the noninteractive leaving tag during its reset (`../view.md`, 1,
-  `../pages/welcome.md`, 2); the playground's start, on the welcome's
+- **What shows:** the web panel and arrival guide in the playground's project
+  and the panel's noninteractive leaving or restarting state during its reset (`../view.md`, 1,
+  `../pages/welcome.md`, 2); the first playground start, on the welcome's
   card, while this client's start is out, its read answers starting or
   it runs before Home opens, and its failure (`../pages/welcome.md`,
   2); the context line, on `NewChat` and on a

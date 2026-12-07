@@ -125,8 +125,7 @@
     them, so no page says "No project yet" on the way (the look request
     `playground-arrival`). A start chosen off the Welcome step, by the
     foot's "Try the playground instead" on Forge and Model, by the page
-    with no project's "Try the playground" (`README.md`), or by Start
-    over once its reset is answered (`../forge/family.md`, 7), opens the
+    with no project's "Try the playground" (`README.md`), opens the
     Welcome step at `/welcome?at=welcome` first, as a new entry, so that
     its card shows the start. Home then opens in that Welcome step's
     place, and as a new entry over a Welcome step the person pressed on,
@@ -469,6 +468,7 @@ repository, and the tours are copied from its read (`../forge/family.md`, 7.1):
   ×, Escape, the backdrop or Got it. Once closed, the current step's
   target is ringed only where the ordinary page shows that work; nothing
   unrelated is ringed and no page opens just to show a target.
+- **Start over** in the browser (`../forge/family.md`, 7) closes the guide and holds the current page inert and dimmed. The panel head and body fade; above the foot's buttons: “A fresh playground opens here in a moment.” Start over reads “Starting over…” with the welcome spinner, disabled and busy, Set up temper disabled. Hold this frame while ending the old playground and starting its replacement, even between memberships. Neither Welcome nor “No project yet” shows. Home opens directly with a fresh guide and timeline, by reload if necessary. A failed start shows “The playground did not start: WHY.” as below, in the foot, with “Try again” instead of Start over. Set up temper is the separate exit to Forge; while leaving the foot says “Leaving the playground…” and no panel control takes a press.
 - **The playground's start,** on the Welcome step's "Try the
   playground" card (1, *"Try the playground"*; the look request
   `playground-arrival`): while this client's start is out, its read

@@ -264,9 +264,9 @@ desktop browsers are well supported (the user, 10-26).
   displayed precision.
 - **One life per page.** A reload, a reset or a new story ends the
   worker and starts a fresh world; nothing is saved. The guide's Start
-  over starts a fresh life for the same story, choosing Try the
-  playground once after the new sign-in, so the visitor returns to
-  Home and a fresh guide. The frame's Reset still opens the welcome.
+  over, also in the panel, starts a fresh life for the same story, choosing Try the
+  playground once after the new sign-in. Keep the restarting frame until that
+  world's Home and fresh guide are ready; never expose setup or an empty project on the way. The frame's Reset still opens the welcome.
   The ended life cannot report to its replacement. Set up temper
   ends the playground's records and opens Forge without choosing
   Try the playground again (`client/forge/family.md`, 7).
