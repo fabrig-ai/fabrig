@@ -134,8 +134,10 @@ for the pages and Ask temper (section 10).
 
 ### 4.1 `.temper/landing.toml`
 
-The home repository's, one per project, beside `ways.toml`. Left out,
-the stock's, which it reads as written out:
+The home repository's, one per project, beside `ways.toml` and a file
+of its own (the user, 2026-12-07): `ways.toml`'s `[defaults]` are what a
+way may lower, and these hold every merge, work of no way included.
+Left out, the stock's, which it reads as written out:
 
 ```toml
 # .temper/landing.toml, the stock's written out
@@ -424,9 +426,6 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
   merge and are read at each step; `ways.toml`'s `[[defaults.rules]]`
   are by path, join a way's change alone and are recorded at its start.
   Default: both, as they are, until the floor's design folds them.
-- **Its file** (4.1): `landing.toml`, or a `[landing]` and `[[rules]]`
-  in `ways.toml`. Default: `landing.toml`, since `ways.toml`'s
-  `[defaults]` are what a way may lower and these are the floor.
 - **The stock while nothing reads** (section 6): it may drop a
   project's approval rule. Default: it runs, said to the owners; hold
   every landing but `.temper/`'s fix if one is ever lost that way.
