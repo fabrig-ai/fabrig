@@ -436,7 +436,7 @@ hands it its macOS tiers' runs. Linux's own tests are listed by name.
   apply (`live-settings`) against the first's revision, and the real
   launch with
   `--model claude-haiku-5-5 --effort low`, through landing and restart.
-  Keep the ChatGPT story on stock row 7, `gpt-6-luna`. The focused
+  Use stock row 6, `gpt-6.1-terra`, for the ChatGPT story. The focused
   joined-world apply checks settings acceptance; a real launch and model
   outcome need this live story. Keep the live story compiled during the
   plan; its held login and real execution

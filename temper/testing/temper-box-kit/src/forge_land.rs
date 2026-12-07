@@ -397,7 +397,7 @@ fn change_steps(steps: &mut Vec<super::ctl::Step>, setup_calls: usize, words: &s
             "--project",
             FIRST_PROJECT,
             "--model",
-            "gpt-6-luna",
+            "gpt-6.1-terra",
             "--key",
             "change-on-plan",
             &format!("{words} {}", offer::REQUEST),
@@ -1101,7 +1101,7 @@ impl LiveModel<'_> {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::ChatGpt { .. } => "gpt-6-luna",
+            Self::ChatGpt { .. } => "gpt-6.1-terra",
             Self::ClaudeCode { .. } | Self::AnthropicKey { .. } => "claude-haiku-5-5",
         }
     }
@@ -1110,13 +1110,13 @@ impl LiveModel<'_> {
     /// (jig's `domain/engine/settings-catalogue.md`, 1).
     const fn number(self) -> &'static str {
         match self {
-            Self::ChatGpt { .. } => "7",
+            Self::ChatGpt { .. } => "6",
             Self::ClaudeCode { .. } | Self::AnthropicKey { .. } => "3",
         }
     }
     const fn row(self) -> &'static str {
         match self {
-            Self::ChatGpt { .. } => "gpt-6-luna",
+            Self::ChatGpt { .. } => "gpt-6.1-terra",
             Self::ClaudeCode { .. } | Self::AnthropicKey { .. } => "claude-fable-5-1",
         }
     }

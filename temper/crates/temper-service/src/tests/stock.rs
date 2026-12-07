@@ -9,8 +9,8 @@ use jig_protocol_config as config;
 // Both policies charge the main Model inline, plus model carriers. A model
 // includes eight aligned cache-lifetime bytes, a 16-byte speeds slice and a
 // 16-byte optional default speed name; stock owns no speed payload.
-const CODING_CHARTER_BYTES: u64 = 14_333;
-const GOAL_CHARTER_BYTES: u64 = 30_884;
+const CODING_CHARTER_BYTES: u64 = 13_744;
+const GOAL_CHARTER_BYTES: u64 = 30_295;
 
 /// Replace one engine override, keeping every other generated entry.
 pub(super) fn limited(document: &(impl fixtures::Input + ?Sized), name: &[u8], value: u64) -> fixtures::Start {
@@ -88,7 +88,7 @@ fn each_floor_refuses_one_below_the_stocks_need() {
         (b"core.templates", 5, Setting::Template(1), "the stock offers 5 templates"),
         (b"documents.text_bytes", 13, Setting::Template(7), "the stock's template 7 needs 13 bytes"),
         (b"tasks.grace_ms", 5000, Setting::Template(1), "the stock's template 1 needs 5000 ms of grace"),
-        (b"core.settings.alternatives", 2, Setting::Charter(11), "the stock's charter 11 needs 2 alternatives"),
+        (b"core.settings.alternatives", 2, Setting::Charter(5), "the stock's charter 5 needs 2 alternatives"),
         (b"core.settings.permissions", 3, Setting::Policy(1), "the stock's policy 1 needs 3 permissions"),
     ];
     let floors = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
@@ -207,7 +207,8 @@ fn stock_startup_keeps_its_models_even_without_running_providers() {
     let document = fixtures::engine_alone_document();
     let given = crate::stock::Given::Stock.with_providers(Box::new([]), Box::new([]));
     let named = crate::startup::named_with(&document, &config::Directories::working(), &given).unwrap();
-    assert_eq!(named.llm.models.len(), 8);
+    assert_eq!(named.llm.models.len(), 10);
+    assert_eq!(named.llm.models.iter().filter(|row| !row.withdrawn).count(), 6);
     assert!(named.llm.providers.is_empty());
     assert!(named.llm.endpoints.is_empty());
 }

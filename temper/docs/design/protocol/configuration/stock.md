@@ -209,11 +209,10 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   each start: one worst-case completion of the costliest stock model
   among the defaults, in the deployment's units, as jig prices it
   for a run's admission (its window and output at its costliest
-  prices), since a person may pick any of them and a charter's order
-  falls to any of them: sized by the first alone, K would admit no run on
-  Astra 6 where Opus 5.5 comes first. At `temper-box init`'s models that is
-  Fable 5.1's, its window at its cache write's price and its output of
-  128,000 at its output's, 19,508 (Astra 6's is 16,886), so K is 78,032
+  prices). The calculation includes retired rows kept for old settings
+  and tasks, so a change of offers does not itself cut the budget.
+  The retired Fable 5.1 row gives C = 19,508: its window at its cache
+  write's price and 128,000 tokens at its output price. So K is 78,032
   and a chat's 24K 1,872,768. A run is admitted only with two of them free (its reserve,
   reserve turns 1 + 1), so its allowance is K = 4C: its admission and
   room for its working turns; and at least four units for each of a
@@ -257,37 +256,34 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 
 ## 6. Models and prices
 
-- **The stock's models,** the binary's, as read from the providers' pages on
-  2026-11-06, numbered in this order and for good, the scripted model 8,
-  its prices its own (`../setup/init.md`, 6), and GPT-6.2 Sol, read on
-  2026-11-21 and added since, 9. The eight of OpenAI and Anthropic
-  are every deployment's defaults, the stock's providers being every
-  deployment's, and the scripted model is the box's, beside its scripted
-  provider (`providers.md`, 2 and 4). Each has a window of 1,048,576 and an
-  output of 128,000, the scripted model its own 8,192 ("The stock's output
-  is the models' 128,000", below); takes the efforts `low`,
-  `medium`, `high`, `xhigh` and `max`, low to high, so that a picker has
-  one scale, where Terra and Luna also take OpenAI's `none`; is
-  priced for cached input as for input, with no cache write of its own,
-  so that a budget stops early rather than late, where its provider's
-  page gives no figure on the stock's terms, which is OpenAI's for all
-  but GPT-6.2 Sol, whose page gives both at short context
-  (`../../draft/archive/model-speeds.md`, section 2); and each
-  but the scripted model declares a prompt cache's life
-  of five minutes, `cache_life_ms` 300,000, its provider's default, so
-  that a standing role's sessions resume within it, the scripted model
-  declaring none (jig's `domain/tasks/standing.md`, 5.3):
+- **The stock catalogue** offers six models, three per provider. Their
+  prices are in thousandths of a dollar per million tokens. Fable 5.2's
+  and GPT-6.2 Astra's standard prices were read on 2026-12-07 from
+  [Anthropic's pricing](https://platform.claude.com/docs/en/about-claude/pricing)
+  and [OpenAI's pricing](https://developers.openai.com/api/docs/pricing).
+  The GPT-6.2 prices are for short context and 30-minute cache writes;
+  Terra is priced for cached input as for input. Each model takes efforts
+  `low`, `medium`, `high`, `xhigh` and `max`; Terra also takes `none`.
+  The window is 1,048,576 and output 128,000. The five-minute cache life
+  (`cache_life_ms` 300,000) lets a standing role resume within it
+  (jig's `domain/tasks/standing.md`, 5.3).
 
-  | `name` | `shown` | Provider | `effort` | Input, output | Cached, cache write |
-  |---|---|---|---|---|---|
-  | `claude-opus-5-5` | Opus 5.5 | Anthropic | `high` | 4,000, 20,000 | 200, 5,000 |
-  | `claude-sonnet-5-5` | Sonnet 5.5 | Anthropic | `high` | 2,000, 10,000 | 200, 2,500 |
-  | `claude-fable-5-1` | Fable 5.1 | Anthropic | `high` | 10,000, 50,000 | 250, 12,500 |
-  | `gpt-6.1-sol` | GPT-6.1 Sol | OpenAI | `high` | 2,000, 10,000 | as input, none |
-  | `gpt-6-astra` | GPT-6 Astra | OpenAI | `high` | 10,000, 50,000 | as input, none |
-  | `gpt-6.1-terra` | GPT-6.1 Terra | OpenAI | `medium` | 1,000, 5,000 | as input, none |
-  | `gpt-6-luna` | GPT-6 Luna | OpenAI | `medium` | 100, 500 | as input, none |
-  | `gpt-6.2-sol` | GPT-6.2 Sol | OpenAI | `high` | 2,000, 10,000 | 100, 2,500 |
+  | Number | `name` | `shown` | Provider | `effort` | Input, output | Cached, cache write |
+  |---|---|---|---|---|---|---|
+  | 1 | `claude-opus-5-5` | Opus 5.5 | Anthropic | `high` | 4,000, 20,000 | 200, 5,000 |
+  | 2 | `claude-sonnet-5-5` | Sonnet 5.5 | Anthropic | `high` | 2,000, 10,000 | 200, 2,500 |
+  | 6 | `gpt-6.1-terra` | GPT-6.1 Terra | OpenAI | `medium` | 1,000, 5,000 | as input, none |
+  | 9 | `gpt-6.2-sol` | GPT-6.2 Sol | OpenAI | `high` | 2,000, 10,000 | 100, 2,500 |
+  | 10 | `claude-fable-5-2` | Fable 5.2 | Anthropic | `high` | 8,000, 40,000 | 200, 10,000 |
+  | 11 | `gpt-6.2-astra` | GPT-6.2 Astra | OpenAI | `high` | 8,000, 40,000 | 400, 10,000 |
+
+  Numbers 3 (`claude-fable-5-1`), 4 (`gpt-6.1-sol`), 5 (`gpt-6-astra`)
+  and 7 (`gpt-6-luna`) stay with their names for stored references, but
+  their defaults are withdrawn and not offered to new work. A model a
+  deployment changed stays as it left it (8). Provider discovery and a
+  deployment's own model settings still work as before. Number 8 is the
+  box's scripted model, with the same window, output 8,192, its own prices
+  and no cache life (`../setup/init.md`, 6; `providers.md`, 4).
 - **Two stock models declare faster speeds** (jig's
   `domain/engine/settings-catalogue.md`, 1), at their providers' prices
   for them, in the same unit, read on 2026-11-21 and 2026-11-27
@@ -302,15 +298,11 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   Ultrafast is six times standard, its list price from 2027-03-01, the
   user's figure of 2026-11-27: until then it overcounts by half, so a
   budget stops early rather than late, and nothing held needs repricing
-  on that date. No stock model names a default speed, and no stock
-  charter or template chooses one: a faster speed costs more, so it is
-  a deployment's choice, by a set of its model or a task's choice. The
-  others declare none until their providers' prices for one are read;
-  Sonnet 5.5 and Fable 5.1 have no faster speed. A deployment declares
-  more by a set.
-- **Claude's cache prices are Anthropic's,** read on 2026-11-11: a cache
-  read $0.20 per million tokens for Opus 5.5 and Sonnet 5.5 and $0.25 for
-  Fable 5.1, and a cache write 1.25 times the input price, for the
+  on that date. No stock model, charter or template defaults to a faster
+  speed. Fable 5.2 and GPT-6.2 Astra declare standard pricing alone in the
+  stock. A deployment can declare other speeds by a set.
+- **Claude's cache prices are Anthropic's:** a cache read $0.20 per
+  million tokens and a cache write 1.25 times the input price, for the
   five-minute cache smith's marks ask for (skein's `llm/wire.md`, 1.7),
   since Anthropic's page gives them and a key pays them. They are the same
   whichever way a run reaches Claude, Claude Code's program or a key:
@@ -451,15 +443,15 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 
   | Charter | First choices, in order | Then |
   |---|---|---|
-  | charter 11, Ask temper's | `claude-opus-5-5`, `gpt-6-astra`, `gpt-6.2-sol` | the rest |
+  | charters 5 (goal) and 11 (Ask temper) | `claude-opus-5-5`, `gpt-6.2-astra`, `gpt-6.2-sol` | the rest |
   | every other stock charter | `claude-opus-5-5`, `gpt-6.2-sol` | the rest |
 
-  OpenAI's first choice is its newest Sol, `gpt-6.2-sol`, so that a fresh
-  box on a ChatGPT plan alone takes GPT-6.2 Sol for every charter but
-  Ask temper's, which takes `gpt-6-astra`; `gpt-6.1-sol` is one of the
-  rest. A catalogue holding neither first choice takes its
-  lowest-numbered model, as the owned example's OpenAI pair does
-  (`../setup/init.md`, 4).
+  On a ChatGPT plan alone, the goal agent uses GPT-6.2 Astra at `high`
+  effort and `standard` speed, including for goals in Milestone. Ask
+  temper also prefers Astra to Sol; ordinary chats, implementers and
+  reviewers still default to GPT-6.2 Sol. On Claude alone, Opus 5.5
+  is first for them all. A catalogue holding none of a charter's first
+  choices starts with its lowest-numbered active model.
   A release whose models differ gives new defaults, which make a revision
   recorded as the release's (jig's `domain/engine/settings-store.md`, 1); a model a
   person changed or turned off stays as they left it.
@@ -490,7 +482,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   `domain/engine/settings.md`, 3), and the release's notes name each default
   it changed. A setting a deployment changed keeps its change; a reset
   removes the stored change, as a change of its own, and the setting
-  follows the default again. The stock models' output of 128,000 is such a
+  follows the default again. Before upgrading a deployment that pins a
+  retired model, use `upgrade --check` and retarget it or explicitly keep
+  that model enabled. The stock models' output of 128,000 is such a
   default (section 6): a stock model a deployment kept takes it at the
   next start; one whose output it changed keeps its change, a whole
   model's (jig's `domain/engine/settings-store.md`, 1), so dev.fabrig.ai's

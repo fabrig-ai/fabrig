@@ -16,7 +16,7 @@ use alloc::boxed::Box;
 use jig_domain_core::authority;
 use jig_domain_core::people::{TemplateBudget, TemplateDeadline, TemplateExecutor};
 use jig_domain_core::tasks::{
-    Cadence, Contract, EndedBy, Flags, Reasons, ResultsWake, Retention, WakePolicy, WakeRule,
+    Cadence, Contract, EndedBy, Flags, Reasons, ResultsWake, Retention, STANDARD_SPEED, WakePolicy, WakeRule,
 };
 use jig_domain_core::{
     Charter, CharterPart, ConfiguredPolicy, Model, RunPolicy, Speed, Template, ToolFamilies,
@@ -337,7 +337,38 @@ const MODELS: &[StockModel] = &[
             },
         ],
     },
+    StockModel {
+        number: 10,
+        provider: 2,
+        name: b"claude-fable-5-2",
+        shown: Some(b"Fable 5.2"),
+        effort: Some(b"high"),
+        efforts: &[b"low", b"medium", b"high", b"xhigh", b"max"],
+        input: 8_000,
+        cached: 200,
+        cache_write: Some(10_000),
+        output: 40_000,
+        unit: 1_000_000,
+        speeds: &[],
+    },
+    StockModel {
+        number: 11,
+        provider: 1,
+        name: ASTRA,
+        shown: Some(b"GPT-6.2 Astra"),
+        effort: Some(b"high"),
+        efforts: &[b"low", b"medium", b"high", b"xhigh", b"max"],
+        input: 8_000,
+        cached: 400,
+        cache_write: Some(10_000),
+        output: 40_000,
+        unit: 1_000_000,
+        speeds: &[],
+    },
 ];
+
+// Keep the numbers and names of retired defaults for stored references.
+const RETIRED_MODELS: &[u32] = &[3, 4, 5, 7];
 
 fn boxed_names(names: &[&[u8]]) -> Box<[Box<[u8]>]> {
     let mut values = List::with_capacity(u32::try_from(names.len()).expect("stock names"));
@@ -364,7 +395,8 @@ fn speeds(rows: &[StockSpeed]) -> Box<[Speed]> {
     values.into_boxed()
 }
 
-/// Eight stock models in every deployment, and the scripted model where its provider runs.
+/// The stock catalogue: six offered provider models, withdrawn rows for their old
+/// numbers, and the scripted model where its provider runs.
 #[must_use]
 pub fn models(llm: &jig_protocol_config::Llm) -> Box<[CatalogueModel]> {
     let mut models = List::with_capacity(u32::try_from(MODELS.len()).expect("stock model count"));
@@ -396,6 +428,7 @@ pub fn models(llm: &jig_protocol_config::Llm) -> Box<[CatalogueModel]> {
                 if provider.endpoint.as_deref() != Some(endpoint.name.as_ref()) {
                     continue;
                 }
+                let withdrawn = RETIRED_MODELS.contains(&row.number);
                 models
                     .push(CatalogueModel {
                         first_read: None,
@@ -427,8 +460,8 @@ pub fn models(llm: &jig_protocol_config::Llm) -> Box<[CatalogueModel]> {
                             None => None,
                         },
                         description: None,
-                        picker: true,
-                        withdrawn: false,
+                        picker: !withdrawn,
+                        withdrawn,
                         source: ModelSource::Stock,
                         estimated: false,
                     })
@@ -440,8 +473,9 @@ pub fn models(llm: &jig_protocol_config::Llm) -> Box<[CatalogueModel]> {
 }
 
 const FORGE: u16 = 1;
+const ASTRA: &[u8] = b"gpt-6.2-astra";
 const AGENT_MODELS: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6.2-sol"];
-const ASK_MODELS: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.2-sol"];
+const ASTRA_MODELS: &[&[u8]] = &[b"claude-opus-5-5", ASTRA, b"gpt-6.2-sol"];
 
 /// Each project's funding span, from its first period (protocol/configuration/stock.md).
 pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -614,7 +648,7 @@ pub(crate) fn checked(llm: &jig_protocol_config::Llm, result_bytes: u32) -> Opti
 
 #[must_use]
 pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<Defaults> {
-    models.first()?;
+    first_active_model(&models)?;
     let mut charters: Box<[Charter; CHARTER_COUNT]> = Box::new([
         charter(2, WORK_TURNS, WORK_TIME, &temper_charter_set::implementer(&charter_set()), &models, AGENT_MODELS),
         reviewer(&models),
@@ -629,6 +663,7 @@ pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<
         copy_chat(&models),
     ]);
     // jig prices the costliest completion; one reserve turn plus one is 2C.
+    // Retired rows still size budgets for work and settings that kept them.
     let mut completion = 0;
     for model in &models {
         completion = completion.max(jig_domain_core::most_costly(&model.model)?);
@@ -745,6 +780,22 @@ const WORK_TURNS: u32 = 800;
 // Coding and reviewer rows: eight hours (temper/docs/design/protocol/configuration/stock.md).
 const WORK_TIME: Duration = Duration::from_secs(28_800);
 
+fn first_active_model(models: &[CatalogueModel]) -> Option<&CatalogueModel> {
+    let mut first: Option<&CatalogueModel> = None;
+    for model in models {
+        if model.withdrawn {
+            continue;
+        }
+        if let Some(kept) = first
+            && model.number >= kept.number
+        {
+            continue;
+        }
+        first = Some(model);
+    }
+    first
+}
+
 fn charter(
     number: u32,
     turns: u32,
@@ -756,18 +807,18 @@ fn charter(
     let mut ordered = List::with_capacity(u32::try_from(models.len()).expect("model count"));
     for name in first_choices {
         for model in models {
-            if model.model.name.as_ref() == *name {
-                ordered.push(model.model.clone()).expect("one per configured model");
+            if !model.withdrawn && model.model.name.as_ref() == *name {
+                let mut choice = model.model.clone();
+                if number == 5 && *name == ASTRA {
+                    choice.effort = Some(bytes::copy_of(b"high"));
+                    choice.speed = Some(bytes::copy_of(STANDARD_SPEED));
+                }
+                ordered.push(choice).expect("one per configured model");
             }
         }
     }
     if ordered.is_empty() {
-        let mut first = models.first().expect("nonempty catalogue");
-        for model in models {
-            if model.number < first.number {
-                first = model;
-            }
-        }
+        let first = first_active_model(models).expect("checked catalogue has an active model");
         ordered.push(first.model.clone()).expect("first model");
     }
     let mut ordered = ordered.into_boxed().into_iter();
@@ -829,7 +880,7 @@ fn charter(
     }
 }
 fn ask_charter(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(11, AGENT_TURNS, AGENT_TIME, ASK_INSTRUCTIONS.as_bytes(), models, ASK_MODELS);
+    let mut value = charter(11, AGENT_TURNS, AGENT_TIME, ASK_INSTRUCTIONS.as_bytes(), models, ASTRA_MODELS);
     value.policy.inspect = false;
     value.policy.modify = false;
     value.policy.shell = false;
@@ -886,7 +937,7 @@ pub fn charter_set() -> temper_charter_set::Set<'static> {
 fn coordinator(models: &[CatalogueModel]) -> Charter {
     let assembled = temper_charter_set::goal_agent(&charter_set(), |name| Reasons::named(name.as_bytes()))
         .expect("the stock set's focused test holds its assembly");
-    let mut value = charter(5, WORK_TURNS, WORK_TIME, &assembled.instructions, models, AGENT_MODELS);
+    let mut value = charter(5, WORK_TURNS, WORK_TIME, &assembled.instructions, models, ASTRA_MODELS);
     let mut parts = List::with_capacity(u32::try_from(assembled.parts.len()).expect("stock part count"));
     for part in assembled.parts {
         let mut on = Reasons::EMPTY;

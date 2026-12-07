@@ -196,11 +196,10 @@ QA's host starts from a copy and `temper box --config COPY` runs it
   read, push, open a pull request, merge, comment, create an issue, edit
   a pull request, update it from its base, close or reopen it, and edit,
   close or reopen an issue; 10, as the process tier's owner holds them.
-- **Its LLM providers** (../configuration/README.md, section 2), written out
-  whole: 1, OpenAI, its public Responses endpoint and gpt-6.1-sol, the
-  first and so the charters' default, then gpt-6-luna, the cheapest,
-  each with its window, output and prices, offering keys and ChatGPT's
-  sign-in.
+- **Its LLM providers** (../configuration/README.md, section 2) include
+  OpenAI, provider 1, and its public Responses endpoint, offering keys and
+  ChatGPT sign-in. Its stock model offer and the charters' default order
+  are in `../configuration/stock.md`, sections 6 and 8.
   The sign-in is a plan's (`signed_in_plan`, its manage-usage address
   `https://chatgpt.com/settings/usage`), on ChatGPT's public
   registration as jig's live sign-in uses it (jig's

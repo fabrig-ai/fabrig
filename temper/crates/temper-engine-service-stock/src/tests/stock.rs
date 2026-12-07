@@ -23,7 +23,10 @@ pub(super) fn engine(document: &[u8]) -> config::Engine {
 }
 fn single_engine() -> config::Engine {
     let mut engine = engine(&generated());
-    let sol = engine.llm.models.iter().find(|entry| entry.model.name.as_ref() == b"gpt-6.1-sol").unwrap().clone();
+    let mut sol = engine.llm.models.iter().find(|entry| entry.model.name.as_ref() == b"gpt-6.1-sol").unwrap().clone();
+    // This fixture represents a deployment keeping only Sol 6.1.
+    sol.withdrawn = false;
+    sol.picker = true;
     let defaults = crate::stock::checked_with(Box::new([sol]), engine.limits.core.tasks.result_bytes).unwrap();
     config::pass(&mut engine, defaults).unwrap();
     engine
@@ -948,7 +951,7 @@ fn jig_accepts_stock_settings(mut defaults: jig_domain_core::settings::Defaults,
 #[test]
 fn stock_models_keep_a_five_minute_cache_except_the_scripted_one() {
     let models = crate::stock::models(&with_scripted(engine(&generated()).llm));
-    assert_eq!(models.len(), 9);
+    assert_eq!(models.len(), 11);
     for model in models {
         assert_eq!(model.model.cache_life_ms, if model.model.name.as_ref() == b"demo" { 0 } else { 300_000 });
     }
@@ -1229,70 +1232,28 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
         .filter(|model| {
             model.model.name.as_ref() != b"claude-opus-5-5"
                 && model.model.name.as_ref() != b"gpt-6.2-sol"
-                && model.model.name.as_ref() != b"gpt-6-astra"
+                && model.model.name.as_ref() != b"gpt-6.2-astra"
         })
         .collect();
     unnamed.llm.models.reverse();
-    for (llm, ordinary, asking) in [
-        (single_engine().llm, vec!["gpt-6.1-sol"], vec!["gpt-6.1-sol"]),
-        (
-            engine(&generated()).llm,
-            vec![
-                "claude-opus-5-5",
-                "gpt-6.2-sol",
-                "claude-sonnet-5-5",
-                "claude-fable-5-1",
-                "gpt-6.1-sol",
-                "gpt-6-astra",
-                "gpt-6.1-terra",
-                "gpt-6-luna",
-            ],
-            vec![
-                "claude-opus-5-5",
-                "gpt-6-astra",
-                "gpt-6.2-sol",
-                "claude-sonnet-5-5",
-                "claude-fable-5-1",
-                "gpt-6.1-sol",
-                "gpt-6.1-terra",
-                "gpt-6-luna",
-            ],
-        ),
-        (
-            engine(&temper_config_shell::init_document(false)).llm,
-            vec![
-                "claude-opus-5-5",
-                "gpt-6.2-sol",
-                "claude-sonnet-5-5",
-                "claude-fable-5-1",
-                "gpt-6.1-sol",
-                "gpt-6-astra",
-                "gpt-6.1-terra",
-                "gpt-6-luna",
-            ],
-            vec![
-                "claude-opus-5-5",
-                "gpt-6-astra",
-                "gpt-6.2-sol",
-                "claude-sonnet-5-5",
-                "claude-fable-5-1",
-                "gpt-6.1-sol",
-                "gpt-6.1-terra",
-                "gpt-6-luna",
-            ],
-        ),
-        (
-            unnamed.llm,
-            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"],
-            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"],
-        ),
+    let ordinary: &[&str] =
+        &["claude-opus-5-5", "gpt-6.2-sol", "claude-sonnet-5-5", "gpt-6.1-terra", "claude-fable-5-2", "gpt-6.2-astra"];
+    let astra_first: &[&str] =
+        &["claude-opus-5-5", "gpt-6.2-astra", "gpt-6.2-sol", "claude-sonnet-5-5", "gpt-6.1-terra", "claude-fable-5-2"];
+    let fallback: &[&str] = &["claude-sonnet-5-5", "gpt-6.1-terra", "claude-fable-5-2"];
+    for (llm, ordinary, astra_first) in [
+        (single_engine().llm, &["gpt-6.1-sol"][..], &["gpt-6.1-sol"][..]),
+        (engine(&generated()).llm, ordinary, astra_first),
+        (engine(&temper_config_shell::init_document(false)).llm, ordinary, astra_first),
+        (unnamed.llm, fallback, fallback),
     ] {
         let defaults = crate::stock::checked_with(llm.models.clone(), 10_660).expect("representable stock");
         for charter in &defaults.charters {
-            let names = if charter.number == 11 { &asking } else { &ordinary };
+            let has_astra_first = matches!(charter.number, 5 | 11);
+            let names = if has_astra_first { astra_first } else { ordinary };
             assert!(charter.rest);
-            let first_choices: &[&[u8]] = if charter.number == 11 {
-                &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.2-sol"]
+            let first_choices: &[&[u8]] = if has_astra_first {
+                &[b"claude-opus-5-5", b"gpt-6.2-astra", b"gpt-6.2-sol"]
             } else {
                 &[b"claude-opus-5-5", b"gpt-6.2-sol"]
             };
@@ -1302,7 +1263,8 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
                 assert!(choices.iter().all(|model| first_choices.contains(&model.name.as_ref())));
             } else {
                 assert_eq!(choices.len(), 1);
-                assert_eq!(choices[0], &defaults.models.iter().min_by_key(|entry| entry.number).unwrap().model);
+                let first = defaults.models.iter().filter(|entry| !entry.withdrawn).min_by_key(|entry| entry.number);
+                assert_eq!(choices[0], &first.unwrap().model);
             }
             let charter = jig_domain_core::settings::charters::resolved(
                 charter,
@@ -1316,6 +1278,32 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
                 .collect();
             assert_eq!(offered.as_ref(), names, "charter {}", charter.number);
         }
+    }
+}
+
+#[test]
+fn the_goal_charter_pins_astras_effort_and_speed_not_its_catalogue_defaults() {
+    let engine = engine(&generated());
+    let mut defaults = crate::stock::with_models(engine.llm.models, engine.limits.core.tasks.result_bytes);
+    // Resolve the stock charters over a deployment's later catalogue edit.
+    let astra = defaults.models.iter_mut().find(|row| row.model.name.as_ref() == b"gpt-6.2-astra").unwrap();
+    astra.model.effort = Some(b"medium".as_slice().into());
+    astra.model.speed = Some(b"fast".as_slice().into());
+    astra.model.speeds = Box::new([jig_domain_core::Speed {
+        name: b"fast".as_slice().into(),
+        also: Box::default(),
+        input_price: 16_000,
+        cached_price: 800,
+        cache_write_price: Some(20_000),
+        output_price: 80_000,
+    }]);
+    for (number, speed) in [(5, None), (11, Some(b"fast".as_slice()))] {
+        let charter = defaults.charters.iter().find(|charter| charter.number == number).unwrap();
+        let resolved =
+            jig_domain_core::settings::charters::resolved(charter, &defaults.models, &engine.limits.core).unwrap();
+        let astra = resolved.policy.alternatives.iter().find(|model| model.name.as_ref() == b"gpt-6.2-astra").unwrap();
+        assert_eq!(astra.default_effort(), Some(b"high".as_slice()));
+        assert_eq!(astra.speed.as_deref(), speed);
     }
 }
 
@@ -1383,9 +1371,9 @@ fn stock_budgets_follow_the_costliest_completion_and_run_turn_floor() {
     assert_eq!(c, 19_508, "Fable's window at its cache-write rate plus output, rounded once");
     assert_eq!(jig_domain_core::most_costly(fable), Some(c));
     assert_eq!((4 * c, 24 * 4 * c), (78_032, 1_872_768), "K and a chat's 24K at init's models");
-    let astra = init[4].clone();
+    let astra = init.iter().find(|row| row.model.name.as_ref() == b"gpt-6.2-astra").unwrap().clone();
     let astra_c = jig_domain_core::most_costly(&astra.model).unwrap();
-    assert_eq!(astra_c, 16_886, "Astra's window and output at their rates, rounded once");
+    assert_eq!(astra_c, 15_606, "Astra's window at its cache-write rate plus output, rounded once");
     let mut cheap = init[0].clone();
     cheap.model.window = 1501;
     cheap.model.output = 503;
@@ -1397,7 +1385,7 @@ fn stock_budgets_follow_the_costliest_completion_and_run_turn_floor() {
     for (row, models, c, k) in [
         ("init", init.clone(), c, 4 * c),
         ("cheap with costliest prices and rounding", Box::new([cheap.clone()]), 7, 256),
-        ("cheap before Fable", Box::new([cheap, init[2].clone()]), c, 4 * c),
+        ("cheap before retired Fable", Box::new([cheap, init[2].clone()]), c, 4 * c),
         ("OpenAI only", Box::new([astra]), astra_c, 4 * astra_c),
     ] {
         let stock = crate::stock::checked_with(models, engine.limits.core.tasks.result_bytes).expect("world stock");
@@ -2161,6 +2149,8 @@ fn the_stock_reports_follow_the_deployment_result_bound_and_keep_its_floor() {
     expected.number = 5;
     expected.name = Some(b"goal".as_slice().into());
     expected.policy.instructions = coordinator.policy.instructions.clone();
+    // The charter's distinct model order is checked by the model-order test.
+    expected.policy.alternatives = coordinator.policy.alternatives.clone();
     expected.parts = coordinator.parts.clone();
     expected.policy.resume = false;
     expected.policy.waiting = skein_lib::Duration::ZERO;
@@ -2268,12 +2258,12 @@ fn no_policy_delegates_to_the_trial_charter() {
 }
 
 #[test]
-fn stock_numbers_each_model_for_good() {
+fn stock_numbers_each_model_for_good_and_withdraws_retired_models() {
     let mut llm = with_scripted(engine(&generated()).llm);
     // A typed caller's leftover table cannot replace the binary's catalogue.
     llm.models = Box::new([fixtures::small_model()]);
     let models = crate::stock::models(&llm);
-    assert_eq!(models.len(), 9);
+    assert_eq!(models.len(), 11);
     for (entry, (number, provider, name, cached, cache_write)) in models.iter().zip([
         (1, 2, "claude-opus-5-5", 200, Some(5_000)),
         (2, 2, "claude-sonnet-5-5", 200, Some(2_500)),
@@ -2284,14 +2274,17 @@ fn stock_numbers_each_model_for_good() {
         (7, 1, "gpt-6-luna", 100, None),
         (8, 3, "demo", 1, None),
         (9, 1, "gpt-6.2-sol", 100, Some(2_500)),
+        (10, 2, "claude-fable-5-2", 200, Some(10_000)),
+        (11, 1, "gpt-6.2-astra", 400, Some(10_000)),
     ]) {
         assert_eq!(
             (entry.number, entry.model.provider, entry.model.name.as_ref()),
             (number, provider, name.as_bytes())
         );
         assert_eq!(entry.source, jig_domain_core::settings::ModelSource::Stock);
-        assert!(entry.picker);
-        assert!(!entry.withdrawn);
+        let retired = matches!(number, 3 | 4 | 5 | 7);
+        assert_eq!(entry.picker, !retired, "{name}");
+        assert_eq!(entry.withdrawn, retired, "{name}");
         assert!(!entry.estimated);
         assert_eq!(entry.model.window, 1_048_576);
         assert_eq!(entry.model.output, if number == 8 { 8192 } else { 128_000 }, "{name}");
@@ -2300,6 +2293,12 @@ fn stock_numbers_each_model_for_good() {
         assert!(entry.description.is_none());
     }
     assert_eq!(models[7].model.name.as_ref(), b"demo");
+    for row in &models[9..] {
+        let model = &row.model;
+        assert_eq!((model.price_unit, model.input_price, model.output_price), (1_000_000, 8_000, 40_000));
+        assert_eq!(model.default_effort(), Some(b"high".as_slice()));
+        assert!(model.speed.is_none());
+    }
 }
 
 #[test]
@@ -2351,14 +2350,17 @@ fn the_stock_declares_faster_speeds_without_choosing_them() {
 }
 
 #[test]
-fn all_deployments_keep_eight_models_and_the_boxs_default_is_scripted() {
+fn all_deployments_have_six_active_models_and_the_playground_default_is_scripted() {
     let bare = engine(&temper_config_shell::init_document(false));
     let models = crate::stock::models(&bare.llm);
-    assert_eq!(models.iter().map(|entry| entry.number).collect::<Box<[_]>>().as_ref(), [1, 2, 3, 4, 5, 6, 7, 9]);
+    assert_eq!(
+        models.iter().filter(|entry| !entry.withdrawn).map(|entry| entry.number).collect::<Vec<_>>(),
+        [1, 2, 6, 9, 10, 11]
+    );
     let mut llm = with_scripted(engine(&generated()).llm);
     llm.providers = llm.providers.into_vec().into_iter().filter(|provider| provider.number == 3).collect();
     let models = crate::stock::models(&llm);
-    assert_eq!(models.len(), 9);
+    assert_eq!(models.len(), 11);
     assert_eq!((models[7].number, models[7].model.provider, models[7].model.name.as_ref()), (8, 3, b"demo".as_slice()));
     let defaults = crate::stock::checked(&llm, 10_660).unwrap();
     for charter in &defaults.charters {

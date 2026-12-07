@@ -49,8 +49,8 @@ reproduces that refusal with a scripted list; and
 and reads back the bootstrap's provider edit. The end-to-end suite's
 joined world (`bin/temper-box/tests/suite/forge_land.rs`) also checks
 Claude Code on its story configuration after declaring a program account.
-The settings table retains ChatGPT's single change on stock row 7,
-`gpt-6-luna`, and refusal of an unexpected stock model. These checks
+The settings table retains ChatGPT's single change on stock row 6,
+`gpt-6.1-terra`, and refusal of an unexpected stock model. These checks
 establish no real-model launch or live landing; `README.md`, section 7
 retains that proof.
 

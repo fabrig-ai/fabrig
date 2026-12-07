@@ -881,7 +881,7 @@ fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>, ch
             ctl::setting_change_file(&file, &calls[2], |value| {
                 assert_eq!(value["executor"]["charter"], charter, "stock chat template {template}");
                 // This world's standalone peer, rather than the box's scripted default, answers the chat.
-                value["llm"] = serde_json::json!({"account":null, "main":{"model":"gpt-6.1-sol", "effort":"high"}, "subagents":[]});
+                value["llm"] = serde_json::json!({"account":null, "main":{"model":"gpt-6.2-sol", "effort":"high"}, "subagents":[]});
             });
             let directory = file.parent().expect("settings directory");
             if let Some(value) = agents {

@@ -24,7 +24,7 @@ fn catalogue_reads_preserve_scripted_call_counts() {
     let query = Query {
         credential: Some(0),
         caching: Caching::Unscoped,
-        model: b"gpt-6-luna".as_slice().into(),
+        model: b"gpt-6.1-terra".as_slice().into(),
         system: words.as_slice().into(),
         tools: Box::new([]),
         choice: ToolChoice::None,
@@ -323,7 +323,7 @@ fn a_fresh_sitting_selects_its_model_in_every_charter() {
         "output_price":15,"price_unit":1_000_000,"efforts":["low","medium","high","xhigh","max"],"effort":"high"
     });
     let mut gpt_model = stock_model.clone();
-    gpt_model["name"] = "gpt-6-luna".into();
+    gpt_model["name"] = "gpt-6.1-terra".into();
     let mut haiku_model = stock_model.clone();
     haiku_model["name"] = "claude-haiku-5-5".into();
     haiku_model["effort"] = "low".into();
@@ -345,8 +345,8 @@ fn a_fresh_sitting_selects_its_model_in_every_charter() {
     let cases = [
         (
             LiveModel::ChatGpt { account: None },
-            "gpt-6-luna",
-            "gpt-6-luna",
+            "gpt-6.1-terra",
+            "gpt-6.1-terra",
             Ok(vec![LiveChange { key: "live-settings".into(), file: json!({"items":gpt_items}) }]),
         ),
         (
@@ -376,7 +376,7 @@ fn a_fresh_sitting_selects_its_model_in_every_charter() {
     for (model, row_name, selected, expected) in cases {
         let mut row_model = stock_model.clone();
         row_model["name"] = row_name.into();
-        let number = if row_name == "gpt-6-luna" { 7 } else { 3 };
+        let number = if row_name == "gpt-6.1-terra" { 6 } else { 3 };
         let row = json!({"setting":{"kind":"model","number":number},"value":{
             "number":number,"model":row_model,"shown":"Stock model","description":"Stock description",
             "picker":false,"withdrawn":true,"source":"stock","estimated":false
@@ -1764,7 +1764,7 @@ fn a_claude_configuration_replaces_openai_and_keeps_the_demo() {
 }
 
 #[test]
-fn stock_charters_keep_eight_models_and_choose_the_boxs_scripted_default() {
+fn stock_charters_keep_the_active_models_and_choose_the_boxs_scripted_default() {
     use std::path::Path;
     use support::forge_land::{LiveModel, LiveProfile};
 
@@ -1781,10 +1781,10 @@ fn stock_charters_keep_eight_models_and_choose_the_boxs_scripted_default() {
     let mut ordinary: Vec<_> = defaults
         .models
         .iter()
-        .filter(|entry| entry.number != 8)
+        .filter(|entry| entry.number != 8 && !entry.withdrawn)
         .map(|entry| (entry.model.name.as_ref(), entry.model.endpoint))
         .collect();
-    assert_eq!(ordinary.len(), 8);
+    assert_eq!(ordinary.len(), 6);
     ordinary.sort();
     for charter in &defaults.charters {
         assert_eq!((charter.policy.model.name.as_ref(), charter.policy.model.endpoint), (b"demo".as_slice(), 3));
