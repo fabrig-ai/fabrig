@@ -1419,9 +1419,10 @@ fn a_revision_item_past_the_single_read_budget_answers_its_encoded_size() {
     use jig_protocol_engine_clients::translate::settings as wire;
     const SINGLE_READ_BYTES: u64 = 4096;
     const SHOWN_BYTES: usize = 4096;
-    // One byte for the SettingValue tag + 50 fixed Template bytes (including
-    // the empty resource list's count and the None tag for name) + 4096 bytes of shown text.
-    const ENCODED_TEMPLATE_BYTES: u64 = 4147;
+    // client-v45.schema: the SettingValue tag (1), the fixture's Template fields
+    // besides shown text (51, including the resource count and absent name and
+    // cadence tags), and the shown text itself.
+    const ENCODED_TEMPLATE_BYTES: usize = 52 + SHOWN_BYTES;
     let (config, mut limits) = configuration();
     limits.engine.load_bytes = SINGLE_READ_BYTES;
     let mut world = World::new(Setup {
@@ -1438,8 +1439,16 @@ fn a_revision_item_past_the_single_read_budget_answers_its_encoded_size() {
     let reads::Answer::Revision(answer) = client_read(&mut world, signed, reads::Read::Revision { number: 2 }) else {
         panic!("revision read")
     };
-    let reads::RevisionAnswer::Revision { value_bytes, .. } = answer.as_ref() else { panic!("revision") };
+    let reads::RevisionAnswer::Revision { revision, value_bytes } = answer.as_ref() else { panic!("revision") };
+    let [settings::RevisionItem { edit: settings::Edit::Set(template), .. }] = revision.items.as_ref() else {
+        panic!("the revision only sets the changed template")
+    };
+    let encoded = wire::value(template, &[], &w::CEILINGS)
+        .expect("the changed template on the wire")
+        .encode(&w::CEILINGS)
+        .expect("the whole template encoding");
     assert_eq!(*value_bytes, SINGLE_READ_BYTES);
+    assert_eq!(encoded.len(), ENCODED_TEMPLATE_BYTES);
     let w::RevisionAnswer::Revision(document) = wire::revision(&answer, &[], &w::CEILINGS).expect("revision answer")
     else {
         panic!("revision record")
@@ -1449,7 +1458,7 @@ fn a_revision_item_past_the_single_read_budget_answers_its_encoded_size() {
     let bytes = pieces.bytes(length).expect("item bytes");
     let item = w::RevisionItem::decode(&w::CEILINGS, &mut skein_lib::Reader::new(bytes)).expect("revision item");
     let w::RevisionEdit::TooLarge(size) = &item.edit else { panic!("item size") };
-    assert_eq!(size.bytes, ENCODED_TEMPLATE_BYTES);
+    assert_eq!(size.bytes, skein_lib::len_u64(encoded.len()));
 }
 
 fn held_goal(world: &mut World, signed: u64, request: u8) -> u64 {
