@@ -50,7 +50,9 @@
     recorded as the release's, with no proposal, once the core's
     records are restored and every connector has said which of its
     kinds' defaults differ (`restart.md`, steps 1 and 2; 5), with the
-    connectors' new defaults saved in it; like any revision, it
+    connectors' new defaults saved in it, and the connectors' own
+    changes at the start join it, which make it where no default
+    differs too (`settings-application.md`, 1); like any revision, it
     withdraws stale proposals of settings (6); new work takes it,
     running work keeps its own. A model a change is over stays as that
     change left it, so one a person turned off stays off, and a release's

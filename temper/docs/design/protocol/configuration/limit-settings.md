@@ -119,6 +119,45 @@ this document says how settings lie over it.
   `transcript_memory` is the root's budget, formerly `memory_bytes`
   (`../../domain/root.md`): new work waits to prepare while what the root
   holds is past it, as before.
+- **Two of its names are caps a project held,** kind 4's members until
+  the user moved them (2026-12-06, `../../draft/project-as-code.md`,
+  4.1), since each caps what one job or one person holds of the
+  deployment's workers. One figure holds for every project:
+
+  | Name | Unit | Stock | What | Applies |
+  |---|---|---|---|---|
+  | `forge.hook_timeout_max_ms` | milliseconds | 3,600,000 | the ceiling on any hook's time, and a merge or close job's deadline, from 1,000 to 86,400,000 (`../hooks.md`, 2.3); a worker's items carry it in whole seconds, rounded up (`../wires.md`, 8) | live, read at each run's and job's start (5.2) |
+  | `forge.live_copies_per_person` | count | 16 | the live copies one person may hold in a project, from 1 to 1,024 (`../../domain/copies/README.md`, 5) | live, read at each copy's start (5.2) |
+
+  Their bounds are kind 4's, so every value a project held is a figure
+  here; 86,400,000 is the merge, close and prepare kinds' declared
+  deadline. Each is a member of the forge's limits, which the root
+  holds (5.2).
+- **A start moves a stored departure here,** until kind 4 retires. As
+  the forge reports its kinds' defaults at a start (jig's
+  `domain/engine/settings-application.md`, 1, *A connector's changes at
+  a start*), it reads, for each of the two members, every project's kind
+  4 value in force, its change's or the stock's. Where a project's
+  change departs from the member's old default, 3,600 seconds or 16, it
+  hands jig one change, which joins the release's revision:
+  - *kind 22's whole list,* the overrides it held kept and, for each
+    member a project departs on, the largest of every project's value,
+    the ceiling in milliseconds, added as an override where it departs
+    from the stock and the list holds none of that name; one the list
+    holds stays. Its reason names each departing project and its value
+    in project order: `from project 3's kind 4: 7200 s` for one, and
+    `the largest of the projects' kind 4: project 3 at 7200 s, project 7 at 1800 s`
+    for several, a count bare (`project 3 at 32`); a list past the
+    reason's 120 bytes ends at the last whole project that fits, then
+    `, and N more`;
+  - *each departing project's kind 4 value,* both members at the old
+    defaults, so that the next start finds nothing to move.
+
+  The largest, since one figure now holds every project's work and a
+  smaller one would cut a project's hooks or copies below what it held:
+  a project below the stock beside one at it moves no override. A start
+  with no departure hands no change. The revision is recorded as the
+  release's, with no proposal, and is the history's record of the move.
 
 ### 2.4 The two lists as one
 
@@ -385,6 +424,8 @@ this document says how settings lie over it.
   | `git_component.read_bytes` | temper's | each read of a workspace's file |
   | `git_component.sweep_entries` | temper's | each page of a workspace's sweep |
   | `git_component.sweep_bytes` | temper's | each page of a workspace's sweep |
+| `forge.hook_timeout_max_ms` | temper's | each run's and job's start, by the engine: the ceiling its items carry, and a merge, close or prepare job's deadline (2.3) |
+| `forge.live_copies_per_person` | temper's | each copy's start, by the engine, as it counts the person's live copies (2.3) |
   | `link.handshake_ms` | jig's | each handshake, on the worker's dial and at the engine's workers host |
   | `link.hello_ms` | jig's | the engine's workers host's wait for each opening's hello |
   | `link.stall_ms` | jig's | each stall deadline, on either side of a link |
@@ -407,8 +448,18 @@ this document says how settings lie over it.
   workers host the three, `jig_protocol_engine_workers::Timers {
   handshake, hello, stall }` through `host::Workers::retime`, which its
   connections read at their next use (jig's
-  `protocol/channel/figures.md`, 3). The engine holds no other copy of a
-  live figure.
+  `protocol/channel/figures.md`, 3).
+- **The root's live figures:** the root holds three, which its
+  environment's limits carry: `forge.hook_timeout_max_ms` and
+  `forge.live_copies_per_person` in the forge's limits, which the forge
+  child copies, and `checkout.rerun_processes`, the bound kind 4's
+  `flakes` is judged by. Where a take, whole or of the live figures
+  alone (section 4), moves one, the service gives the root its new
+  limits by the step that gives it a raise (5.1), and the root and the
+  forge child take each of the three in either direction; in a take of
+  the live figures alone, nothing else of the root's moves. A run, a job
+  or a copy that started keeps what it began with. The engine holds no
+  other copy of a live figure.
 - **Not live, though a time bound:** `link.ping_ms` and
   `link.silence_ms`, which make the stop bound a worker's hello states
   and the engine checks against its grace (`../../draft/archive/redeploys.md`,
@@ -542,6 +593,18 @@ Focused and fuzzy, in the crates that hold each piece:
   timers; with `limits-held`, nothing is taken. The rows: each names
   table's `Live` rows are 5.2's names, and its `AtOnce` rows 5.1's. A
   worker's side is `figures.md`, 9.
+- **The root's live figures** (5.2), focused, in the engine's service: a
+  durable revision raising or lowering each of the three is taken at
+  once and is in the root's and the forge child's limits; one moving it
+  with `live_goals` takes it alone.
+- **The two caps** (2.3): in a forge world, a copy's start past
+  `forge.live_copies_per_person` is refused naming it, and a raise
+  accepted then lets the next start through with no restart; a run's
+  items and a merge job's deadline follow a changed
+  `forge.hook_timeout_max_ms`, rounded up to whole seconds. A start over
+  a store whose two projects' kind 4 hold differing ceilings writes the
+  largest as an override, its reason naming both, and both members back
+  at their old defaults; the next start writes nothing.
 - **A limit reached:** the hold's words name the setting; room freeing
   ends the oldest hold; a restart ends them all; the Needs-you card's
   raise is the round figure, and its act sends the list with the
@@ -604,6 +667,12 @@ These names cross changes:
 - The root's word to the service of a durable revision naming either
   kind, and its input taking raised limits at once.
 - temper's client wire's reads `limits` and `limit-holds`.
+- The forge's limits' `hook_timeout_max_ms` and
+  `live_copies_per_person`, the rows `forge.hook_timeout_max_ms` and
+  `forge.live_copies_per_person`, and the one conversion of the ceiling
+  to a worker's whole seconds (2.3).
+- jig's `settings::Up::Defaults`' `changes`, the forge's upgrade of
+  kind 4's two members (2.3).
 
 ## 11. Open questions
 
