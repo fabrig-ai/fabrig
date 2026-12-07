@@ -106,7 +106,7 @@ pub enum Word {
     TypeCode,
     Separator,
     Between,
-    ContextUsed,
+    ContextTokens,
     LookedLandedOne,
     LookedLandedMany,
     NeedsYou,
@@ -525,7 +525,7 @@ pub(crate) const ALL: [Word; 417] = [
     Word::TypeCode,
     Word::Separator,
     Word::Between,
-    Word::ContextUsed,
+    Word::ContextTokens,
     Word::LookedLandedOne,
     Word::LookedLandedMany,
     Word::NeedsYou,
@@ -871,7 +871,7 @@ enum Slot {
     Port,
     Span,
     Number,
-    ContextPercent,
+    ContextCount,
     Moment,
     Clock,
     Step,
@@ -892,7 +892,7 @@ impl Slot {
     const fn kind(self) -> HoleKind {
         match self {
             Self::Number => HoleKind::Number,
-            Self::ContextPercent => HoleKind::WideNumber,
+            Self::ContextCount => HoleKind::WideNumber,
             Self::Moment => HoleKind::Moment,
             Self::Address
             | Self::State
@@ -957,7 +957,7 @@ impl Slot {
             Self::Span | Self::Label => 32,
             Self::Number => 20,
             Self::Separator => u32::try_from(SEPARATOR.len()).expect("separator length fits"),
-            Self::ContextPercent => skein_lib::WideDecimal::DIGITS,
+            Self::ContextCount => skein_lib::WideDecimal::DIGITS,
             Self::Moment | Self::Clock => 13,
             Self::State => 320, // A deployment's name and the last TLS failure's words.
         }
@@ -1054,7 +1054,7 @@ impl Word {
             Self::ApprovalNotAskedDown => 35,
             Self::Separator => 36,
             Self::Between => 37,
-            Self::ContextUsed => 535,
+            Self::ContextTokens => 535,
             Self::LookedLandedOne => 375,
             Self::LookedLandedMany => 376,
             Self::NeedsYou => 40,
@@ -1682,7 +1682,7 @@ impl Word {
                 &[Slot::Separator, Slot::Number, Slot::Number],
             ),
             Self::Between => (&[b" / "], &[]),
-            Self::ContextUsed => (&[b"", b"% of context"], &[Slot::ContextPercent]),
+            Self::ContextTokens => (&[b"", b" tokens (window unknown)"], &[Slot::ContextCount]),
             Self::LookedLandedOne => (&[b"One piece of work landed since you last looked."], &[]),
             Self::LookedLandedMany => (&[b"", b" pieces of work landed since you last looked."], &[Slot::Span]),
             Self::NeedsYou => (&[b"Needs you"], &[]),

@@ -13,12 +13,9 @@ use skein_lib::{
 use skein_ui::{Binding, Builder, Role, State, Style, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::{Act, chat, chat_name, chats, choice, needs::Count, rail, terminal::Command},
+    pages::{Act, chat, chat_name, chats, needs::Count, rail, terminal::Command},
 };
-use temper_client_view_parts::{
-    choice::picker,
-    shared::{self, TerminalWord},
-};
+use temper_client_view_parts::shared::{self, TerminalWord};
 use temper_client_view_words::words::Word as Shared;
 
 pub(crate) mod lists;
@@ -314,7 +311,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         let context = match kind {
             RuleKind::Start { .. } => None,
             RuleKind::Chat | RuleKind::Talk => match chat {
-                Some(chat) => context(root, chat, task, project, picker, words),
+                Some(chat) => context(chat, words),
                 None => None,
             },
         };
@@ -470,16 +467,9 @@ fn chat_title(
     Some((RuleKind::Chat, title))
 }
 
-fn context(
-    root: &Domain,
-    chat: &chat::Chat,
-    task: Option<&c::Task>,
-    project: Option<u32>,
-    picker: bool,
-    words: &Words,
-) -> Option<Box<[u8]>> {
+fn context(chat: &chat::Chat, words: &Words) -> Option<Box<[u8]>> {
     let used = chat.thread.latest_usage()?;
-    // Four u64 counts, even multiplied by 100, fit exactly in u128.
+    // The four counts are disjoint and their sum fits in u128.
     let used = u128::from(used.input)
         .saturating_add(u128::from(used.cached))
         .saturating_add(u128::from(used.cache_written))
@@ -487,15 +477,8 @@ fn context(
     if used == 0 {
         return None;
     }
-    let me = temper_client_domain::pages::accounts::current_me(root.client())?;
-    let name = if picker {
-        &picker::closed_choice(root, Some(me), task)?.main.model
-    } else {
-        &chat.thread.latest_llm.as_ref()?.model
-    };
-    let window = picker::offered_model(choice::offer(me, project?), name)?.window;
-    let percent = used.saturating_mul(100).checked_div(u128::from(window))?;
-    Some(words.say(Word::ContextUsed, &[Hole::WideNumber(percent)]))
+    // A catalogue window is a configured allowance, not a usable window reported for this turn.
+    Some(words.say(Word::ContextTokens, &[Hole::WideNumber(used)]))
 }
 
 fn own_change(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
