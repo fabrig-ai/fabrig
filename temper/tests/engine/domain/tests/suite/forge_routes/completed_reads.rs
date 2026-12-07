@@ -1,6 +1,6 @@
 //! Completed changes stop reading their work (domain/forge/keeping-up.md, 3).
 use super::*;
-use skein_forge::api::{Change as HintChange, Hint, Op, Read};
+use skein_forge::api::{Change as HintChange, Commit, Hint, Op, Read};
 use temper_engine_domain_forge_change as change;
 
 const TASK: u64 = 51;
@@ -28,13 +28,27 @@ fn watched() -> forge_world::World {
     world
 }
 
-fn move_after_completion(world: &mut forge_world::World) {
+// A move of the home's landing branch still compares its revisions. This
+// assertion admits exactly that read and no comparison of the change's work
+// (temper/docs/design/domain/forge/temper-dir.md, 2).
+fn home_comparison(calls: &[Op], before: Commit, after: Commit) {
+    let compares: Vec<_> = calls.iter().filter(|op| matches!(op, Op::Read(Read::Compare { .. }))).collect();
+    assert_eq!(compares, [&Op::Read(Read::Compare { before, after })], "only the home comparison: {calls:?}");
+    assert_eq!(
+        calls.iter().filter(|op| matches!(op, Op::Read(Read::File { .. }))).count(),
+        0,
+        "no raw file read after completion: {calls:?}"
+    );
+}
+
+fn move_after_completion(world: &mut forge_world::World, home_before: Commit) {
     world.take_calls();
     world.push(BRANCH, b"later work");
     world.event(forge_top::Event::Hint {
         hint: Hint { repository: forge_world::REPO, change: HintChange::Branch(BRANCH.into()), key: None },
     });
     world.push_file(b"main", b"base", b"later base");
+    let home_after = translate::commit(world.branch(b"main"));
     world.event(forge_top::Event::Hint {
         hint: Hint { repository: forge_world::REPO, change: HintChange::Branch(b"main".as_slice().into()), key: None },
     });
@@ -45,21 +59,13 @@ fn move_after_completion(world: &mut forge_world::World) {
         calls.iter().any(|op| matches!(op, Op::Read(Read::Branch { branch }) if branch.as_ref() == BRANCH)),
         "the watched move was read"
     );
-    assert_eq!(
-        calls.iter().filter(|op| matches!(op, Op::Read(Read::Compare { .. }))).count(),
-        0,
-        "no comparison after completion: {calls:?}"
-    );
-    assert_eq!(
-        calls.iter().filter(|op| matches!(op, Op::Read(Read::File { .. }))).count(),
-        0,
-        "no raw file read after completion: {calls:?}"
-    );
+    home_comparison(&calls, home_before, home_after);
 }
 
 #[test]
 fn an_ended_changes_branch_move_reads_no_comparison_or_file() {
     let mut world = watched();
+    let home_before = translate::commit(world.branch(b"main"));
     world.event(forge_top::Event::StepChange {
         task: TASK,
         entry: 90,
@@ -86,12 +92,13 @@ fn an_ended_changes_branch_move_reads_no_comparison_or_file() {
     });
     world.run_for(2);
     assert_eq!(world.change(TASK).change.state, change::State::Ended);
-    move_after_completion(&mut world);
+    move_after_completion(&mut world, home_before);
 }
 
 #[test]
 fn a_branch_comparison_in_flight_at_landing_is_dropped() {
     let mut world = watched();
+    let home_before = translate::commit(world.branch(b"main"));
     world.event(forge_top::Event::Subscribe {
         subscription: forge_top::Subscriber {
             named: false,
@@ -105,17 +112,21 @@ fn a_branch_comparison_in_flight_at_landing_is_dropped() {
     });
     world.take_calls();
     world.slow_calls(Duration::from_secs(3));
+    let before = translate::commit(world.branch(BRANCH));
     world.push(BRANCH, b"work before landing");
+    let after = translate::commit(world.branch(BRANCH));
+    let compare = Op::Read(Read::Compare { before, after });
     world.event(forge_top::Event::Hint {
         hint: Hint { repository: forge_world::REPO, change: HintChange::Branch(BRANCH.into()), key: None },
     });
     world.run_for(4);
     let calls = world.take_calls();
     assert_eq!(
-        calls.iter().filter(|op| matches!(op, Op::Read(Read::Compare { .. }))).count(),
-        1,
-        "a comparison has been sent and still awaits its answer: {calls:?}"
+        calls.iter().filter(|op| matches!(op, Op::Read(Read::Compare { .. }))).collect::<Vec<_>>(),
+        [&compare],
+        "one comparison for the moved work branch: {calls:?}"
     );
+    assert!(world.awaiting_forge_reply(&compare), "the comparison still awaits its answer");
     world.slow_calls(Duration::ZERO);
     let pull = world.change(TASK).pull.expect("open pull");
     let merge = world.merge(pull, BRANCH);
@@ -130,19 +141,17 @@ fn a_branch_comparison_in_flight_at_landing_is_dropped() {
         world.seen()
     );
     let calls = world.take_calls();
-    assert_eq!(
-        calls.iter().filter(|op| matches!(op, Op::Read(Read::Compare { .. } | Read::File { .. }))).count(),
-        0,
-        "no read follows the late answer: {calls:?}"
-    );
+    home_comparison(&calls, home_before, merge);
+    assert!(!world.awaiting_forge_reply(&compare), "the late comparison answer arrived");
 }
 
 #[test]
 fn a_landed_changes_branch_move_reads_no_comparison_or_file() {
     let mut world = watched();
+    let home_before = translate::commit(world.branch(b"main"));
     let pull = world.change(TASK).pull.expect("open pull");
     let merge = world.merge(pull, BRANCH);
     forge_world::changes::change_step(&mut world, 90, change::Status::Passed, Box::new([]));
     assert!(matches!(world.change(TASK).change.state, change::State::Landed { merge: landed, .. } if landed == merge));
-    move_after_completion(&mut world);
+    move_after_completion(&mut world, home_before);
 }

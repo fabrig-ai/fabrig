@@ -121,18 +121,27 @@ impl Held {
 
     pub fn defer_dead(&self, world: &mut World, run: &engine::Assignment) {
         let owed = self.hear(world, run);
-        let watch = self.defer(world, run, run.task, &owed);
-        let (error, words) =
-            question_deferrals::host_write(world, run, b"unsubscribe", format!(r#"{{"subscription":{watch}}}"#), 3);
-        assert!(!error, "{}", String::from_utf8_lossy(&words));
+        self.defer(world, run, run.task, &owed);
+        let jig = self.jig(world, run.task).expect("the deferred holding");
+        let since = jig.state.deferral.as_ref().expect("live deferral").since;
+        let expires = plus(since, Duration::from_secs(6 * 60 * 60));
+        at(world, Wall::from_nanos(expires.as_nanos() - 1));
+        assert!(self.jig(world, run.task).expect("the deferred holding").state.deferral.is_some());
+        at(world, expires);
         let jig = self.jig(world, run.task).expect("jig keeps the owed holding");
         assert!(jig.state.deferral.is_none());
         assert_eq!((self.record)(world, run.task).state, owed, "forge receives deferral_ended when dead");
     }
 
-    fn defer(&self, world: &mut World, run: &engine::Assignment, task: u64, owed: &HoldingState) -> u64 {
+    fn defer(&self, world: &mut World, run: &engine::Assignment, task: u64, owed: &HoldingState) {
+        // Only a kept worker contract decodes a time and reaches the deferral refusal.
         let too_late = plus(world.env.wall, Duration::from_secs(7 * 60 * 60));
-        let (error, words) = self.defer_until(world, run, &format!(r#"{{"at":{}}}"#, too_late.as_nanos()), 1);
+        let subject = &self.subject;
+        let timed = format!(
+            r#"{{"form":"defer","holding":"{subject}","words":"{WHY}","until":{{"at":{}}}}}"#,
+            too_late.as_nanos()
+        );
+        let (error, words) = question_deferrals::host_write_for_contract(world, run, b"message", timed, 1, 28);
         assert_eq!(
             (error, words.as_ref()),
             (true, b"Refused: until at: a deferral waits for an answer or a task's end, never a time".as_slice())
@@ -149,7 +158,7 @@ impl Held {
         let jig = self.jig(world, run.task).expect("deferral's jig holding");
         let defer = jig.state.deferral.as_ref().expect("jig admitted the deferral");
         assert_eq!((defer.until, defer.words.as_ref()), (expected, WHY.as_bytes()));
-        defer.condition.expect("the watch's subscription")
+        assert!(defer.condition.is_some(), "the deferral installed a watch");
     }
 
     fn defer_until(

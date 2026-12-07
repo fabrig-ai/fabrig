@@ -339,17 +339,20 @@ pub fn activity_before(call: usize) -> Arg {
 pub fn occurrences(bytes: &[u8], needle: &[u8]) -> usize {
     bytes.windows(needle.len()).filter(|part| *part == needle).count()
 }
-pub(crate) fn task_number(stdout: &[u8]) -> u64 {
-    std::str::from_utf8(stdout)
-        .expect("call stdout")
-        .split("done: task ")
-        .nth(1)
-        .expect("created task")
-        .split(|c: char| !c.is_ascii_digit())
-        .next()
-        .expect("task number")
-        .parse()
-        .expect("created task number")
+pub(crate) fn task_number(called: &Called) -> u64 {
+    created_task(&called.stdout).unwrap_or_else(|| {
+        panic!(
+            "expected a created task: exit {:?}, stdout {}, stderr {}",
+            called.exit,
+            String::from_utf8_lossy(&called.stdout),
+            String::from_utf8_lossy(&called.stderr)
+        )
+    })
+}
+
+fn created_task(stdout: &[u8]) -> Option<u64> {
+    let (_, tail) = std::str::from_utf8(stdout).ok()?.split_once("done: task ")?;
+    tail.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()
 }
 #[derive(Debug)]
 pub struct Called {
@@ -493,7 +496,7 @@ impl Caller {
             let task = match task {
                 Arg::Lit(word) => word.parse().expect("chat task number"),
                 Arg::Number(number) => *number,
-                Arg::Task(call) => task_number(&self.calls[*call].stdout),
+                Arg::Task(call) => task_number(&self.calls[*call]),
                 _ => panic!("chat task number"),
             };
             (engine.domain().commit_position(), engine.live_text_revision(OWNER, task))
@@ -600,10 +603,7 @@ impl Caller {
                 Arg::Task(index) => self
                     .calls
                     .get(*index)
-                    .and_then(|call| std::str::from_utf8(&call.stdout).ok())
-                    .and_then(|text| text.split_once("done: task "))
-                    .and_then(|(_, tail)| tail.split(|c: char| !c.is_ascii_digit()).next())
-                    .and_then(|number| number.parse::<u64>().ok())
+                    .and_then(|call| created_task(&call.stdout))
                     .map_or_else(|| format!("<task from call {index}>"), |number| number.to_string()),
                 Arg::ActivityBefore(index) => self
                     .diagnostic_pointer(*index, &["/activity/before/value", "/before/value"])
@@ -843,7 +843,7 @@ impl Caller {
         for arg in &argv.0 {
             words.push(match arg {
                 Arg::Lit(word) => word.as_bytes().into(),
-                Arg::Task(call) => task_number(&self.calls[*call].stdout).to_string().into_bytes().into(),
+                Arg::Task(call) => task_number(&self.calls[*call]).to_string().into_bytes().into(),
                 Arg::ActivityBefore(call) => activity_cursor(&self.calls[*call].stdout)
                     .unwrap_or_else(|| {
                         panic!(

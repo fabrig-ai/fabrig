@@ -7,7 +7,6 @@ pub use temper_fixtures::landing_story::{EDIT, README};
 pub mod kept;
 
 // A created member owns all ten grants, their segment boxes and executor kinds.
-const MEMBER_BYTES: u32 = 2048;
 
 #[must_use]
 pub fn fixture() -> crate::forge::Fixture {
@@ -118,7 +117,7 @@ pub fn configure(value: &mut temper_playground::documents::Configuration, agent:
         ("people.inbox_tasks", 16),
         ("people.pending", 4),
         ("people.waiters", 4),
-        ("people.amendment_bytes", MEMBER_BYTES),
+        ("people.amendment_bytes", crate::fixtures::MEMBER_BYTES),
         ("core.policy_bytes", 8192),
     ] {
         value.jig_over(name, size);

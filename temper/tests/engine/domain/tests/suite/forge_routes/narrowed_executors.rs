@@ -79,8 +79,8 @@ fn world() -> World {
         },
     );
     world.fake_env.limits.limits.content_bytes = 2048;
-    // The full close tree holds the method, main's new file and the close job's status.
-    world.fake_env.limits.limits.files = u32::try_from(FILES.len() + 2).expect("close tree size");
+    // The close tree holds the method, landing settings, main's new file and the close job's status.
+    world.fake_env.limits.limits.files = u32::try_from(FILES.len() + 3).expect("close tree size");
     let mut world = work::method_world(world, FILES);
     let spend = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(
@@ -188,8 +188,10 @@ fn a_goal_catches_up_and_closes_after_its_ceilings_narrow() {
     assert!(!holds_unused(&world, catch));
     let job = catch_up::next_job(&mut world, catch);
     catch_up::check_job(&world, catch, &job, branch, head, base);
-    // A catch-up adds main's work, not a deletion of the project's method.
-    catch_up::push_merge_with_files(&mut world, super::merge_job::Writer::Job(CHANNEL, &job), head, base, FILES);
+    // A catch-up adds main's work to the entire current goal tree.
+    let tree = world.fake.object(head).expect("goal tree").tree.clone();
+    let files: Vec<_> = tree.iter().map(|(path, content)| (path.as_ref(), content.as_ref())).collect();
+    catch_up::push_merge_with_files(&mut world, super::merge_job::Writer::Job(CHANNEL, &job), head, base, &files);
     catch_up::finish_job(&mut world, &job, br#"{"left":[]}"#);
     catch_up::landed(&mut world, catch, branch, base);
     wait_ended(&mut world, catch);

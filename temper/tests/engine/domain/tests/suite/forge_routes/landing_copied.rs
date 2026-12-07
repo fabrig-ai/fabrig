@@ -58,8 +58,12 @@ fn copied_policy(defaults: &s::Defaults, policy: Policy) -> jig_domain_core::Con
 }
 
 fn repository(world: &mut World) {
-    let mut tree = vec![raw::File { path: CUE.into(), content: b"green".as_slice().into() }];
-    for entry in 1..ROOT_ENTRIES {
+    let mut tree = landing_home_tree(world);
+    tree.push(raw::File { path: CUE.into(), content: b"green".as_slice().into() });
+    let fillers = ROOT_ENTRIES
+        .checked_sub(u32::try_from(tree.len()).expect("fixture file count"))
+        .expect("room for method files");
+    for entry in 1..=fillers {
         tree.push(raw::File {
             path: format!("file{entry}").into_bytes().into_boxed_slice(),
             content: b"base".as_slice().into(),
@@ -142,6 +146,18 @@ fn setup(policy: Policy, batch: u16) -> World {
     world.fake_env.limits.limits.files = ROOT_ENTRIES;
     repository(&mut world);
     world.adopt();
+    assert_eq!(
+        world.root.forge().landing_way(1),
+        change::Way::Turn,
+        "home {:?}, limits: ({}, {}, {}, {}, {}, {})",
+        world.root.project_temper_revision(1),
+        world.env.limits.forge.landings,
+        world.env.limits.forge.landing_members,
+        world.env.limits.forge.holds,
+        world.env.limits.authority.writes,
+        world.env.limits.forge.resources_per_task,
+        world.env.limits.tasks.holdings
+    );
     let before = temper_engine_domain_world::kinds::revision(&world.store.rows);
     let mut kinds = copy.policy.ceiling.delegation.kinds.into_vec();
     kinds.push(authority::Executor::Job(1));

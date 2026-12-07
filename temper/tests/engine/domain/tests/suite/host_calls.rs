@@ -1535,14 +1535,28 @@ fn person_question_round_trip(world: &mut PersonWorld, goal: &engine::Assignment
     let (producer, change, question) = reference_person_escalation(world, goal);
     person_park(world, goal);
     let answering = person_assignment(world, 5, Some(goal));
-    let call = person_tool(&answering, 72, b"delegate", person_delegate_input());
+    let mut delegate: serde_json::Value = serde_json::from_slice(person_delegate_input()).expect("delegate input");
+    delegate["wake"] = true.into();
+    let call = person_tool(&answering, 72, b"delegate", delegate.to_string().as_bytes());
     let answer = world.scripted_call(&answering, 72, call.tool);
     let engine::CallAnswer::Delegated(made) = answer else { panic!("person delegated: {answer:?}") };
     let person = made[0].task;
+    let before = test_access::core(world.root.test_engine())
+        .tasks
+        .task(answering.task)
+        .expect("stock requester")
+        .subscriptions
+        .clone();
     let input = format!(r#"{{"kind":"task","target":{person}}}"#);
     let call = person_tool(&answering, 76, b"subscribe", input.as_bytes());
     let answer = world.scripted_call(&answering, 76, call.tool);
-    assert!(matches!(answer, engine::CallAnswer::Subscribed { .. }), "person watch: {answer:?}");
+    assert!(
+        matches!(&answer, engine::CallAnswer::ToolDenied { answer: jig_domain_authority::Answer::Refuse, findings }
+        if findings.as_ref() == [jig_domain_authority::Finding::Tool; 3]),
+        "stock subscribe: {answer:?}"
+    );
+    let row = test_access::core(world.root.test_engine()).tasks.task(answering.task).expect("stock requester");
+    assert_eq!(row.subscriptions, before, "the refused watch saves no subscription");
     assert!(person_needs(world) > 0);
     assert_person_inbox(world, person);
     let jig_domain_core::reads::Answer::Document(doc) =
@@ -1686,12 +1700,13 @@ fn reference_person_answer(
     person: u64,
 ) {
     let resumed = person_assignment(world, 5, Some(goal));
-    assert!(
-        resumed.messages.iter().any(|word| matches!(word.kind,
-            tasks::MessageKind::Notice { target, state: tasks::NoticeState::Done, .. } if target == person)
-            && String::from_utf8_lossy(&word.words).contains("Keep the design.")),
-        "person result wakes coordinator"
-    );
+    let result = resumed
+        .messages
+        .iter()
+        .find(|word| word.from == tasks::Party::Task(person) && matches!(word.kind, tasks::MessageKind::Result(_)))
+        .expect("marked person result wakes its requester");
+    assert_eq!(result.kind, tasks::MessageKind::Result(tasks::ResultKind::Verdict { code: 1, fields: Box::new([]) }));
+    assert_eq!(result.words.as_ref(), b"Keep the design.");
     let input = format!(r#"{{"target":{change},"form":"answer","question":{question},"words":"Keep the design."}}"#);
     let call = person_tool(&resumed, 73, b"message", input.as_bytes());
     assert!(matches!(world.scripted_call(&resumed, 73, call.tool), engine::CallAnswer::Sent { .. }));

@@ -600,7 +600,7 @@ fn an_unknown_head_approval_waits_until_the_approval_requirement_is_removed() {
 
 /// Reproduce an approval wait, an unmapped review, a satisfied rule and its removal.
 pub(crate) fn approval_wait_story() {
-    let (mut world, change) = waiting_approval();
+    let (mut world, change) = waiting_approval_with_client(false, true);
     let panel = approval_panel(&mut world, change, 990);
     assert!(matches!(panel.step, forge_top::PanelStep::Queued { .. }), "a sign-off waits outside the queue");
     assert_eq!(panel.ci, temper_engine_domain_forge_change::Status::Passed);
@@ -617,6 +617,11 @@ pub(crate) fn approval_wait_story() {
     assert_eq!(world.merges, 1, "a mapped reviewer with role 0 satisfies both rules");
     let panel = approval_panel(&mut world, change, 992);
     assert!(panel.approvals.iter().all(|line| line.remaining != Some(1)), "the satisfied deficit must cease");
+    temper_engine_domain_world::starting::publish(
+        &mut world,
+        &[(temper_protocol_temper_dir::LANDING_TOML, b"[landing]\n")],
+        false,
+    );
     drop_approvals(&mut world);
     assert!(approval_panel(&mut world, change, 993).approvals.is_empty(), "live rules determine the panel");
     world.close();
@@ -686,7 +691,7 @@ fn a_later_approved_change_lands_while_the_earlier_waits_outside_the_queue() {
 #[test]
 fn a_returning_signoff_follows_the_owner_and_yields_when_its_exact_gate_is_asked_again() {
     use temper_engine_domain_forge_change::State;
-    let (mut world, x) = waiting_approval_with_client(true);
+    let (mut world, x) = waiting_approval_with_client(true, false);
     let since = light_rules::change_row(&world, x).change.ready_since;
     world.advance_to(world.env.now.saturating_add(Duration::from_secs(1)));
     let y = another_waiting_approval(&mut world, 94);
@@ -813,7 +818,12 @@ fn assert_approval_wait(panel: &forge_top::Panel) {
 }
 
 fn approval_panel(world: &mut World, change: u64, watcher: u64) -> forge_top::Panel {
-    world.signed_in = None;
+    if let Some(sign_in) = world.signed_in.take() {
+        world.send(engine::Event::Party(engine::PartyInput::SignOut {
+            reply_to: ReplyTo::new(Token::new(watcher)),
+            sign_in,
+        }));
+    }
     world.sign_in();
     world.send(engine::Event::Party(engine::PartyInput::Watch {
         watcher: Token::new(watcher),
@@ -1273,10 +1283,10 @@ fn a_box_persons_change_waits_under_needs_you_until_their_review_lands_it() {
 }
 
 fn waiting_approval() -> (World, u64) {
-    waiting_approval_with_client(false)
+    waiting_approval_with_client(false, false)
 }
 
-fn waiting_approval_with_client(concurrent: bool) -> (World, u64) {
+fn waiting_approval_with_client(concurrent: bool, project_approval: bool) -> (World, u64) {
     let mut world = World::configured_limits(
         true,
         true,
@@ -1295,6 +1305,16 @@ fn waiting_approval_with_client(concurrent: bool) -> (World, u64) {
         world = world.with_forge_client(client);
     }
     forge_with_only_temper(&mut world);
+    if project_approval {
+        let mut rule = settings::stock_project_rule();
+        rule.approvals =
+            Box::new([settings::RuleApproval { role: 0, people: 1, freshness: forge_top::JudgeFreshness::Clean }]);
+        let file = temper_landing_fixtures::rule_text(&[rule]);
+        temper_engine_domain_world::starting::put_files(
+            &mut world,
+            &[(temper_protocol_temper_dir::LANDING_TOML, &file)],
+        );
+    }
     let (mut world, _, producer, branch) = change_world_in(world, Change::default());
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
     let revision = kinds::revision(&world.store.rows);

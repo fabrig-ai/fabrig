@@ -60,7 +60,7 @@ contract = 'change'
 ];
 
 const CHAT_EXIT: &[u8] = b"accept-plan";
-const CHAT_WAYS: &[u8] = b"offer = ['accept-plan']\n[chat]\nexecutor = { agent = 'owner' }\ncontract = 'report'\nholds = ['copy']\nconversation = true\n";
+const CHAT_WAYS: &[u8] = b"offer = ['accept-plan']\n[chat]\nexecutor = { agent = 'chat' }\ncontract = 'report'\nholds = ['copy']\nconversation = true\n";
 const CHAT_GOAL: &[u8] = br"headline = 'Work on the plan'
 start = 'goal'
 takes = ['words']
@@ -136,6 +136,8 @@ fn started_world_with_words(
         if matches!(mode, StartAs::Copy) {
             files[0].1 = CHAT_WAYS;
             files.push((b".temper/ways/accept-plan.toml", CHAT_GOAL));
+            // An unlisted project chat has its person answer in their inbox.
+            files.push((b".temper/charters/chat.md", super::work::CHARTER_WORDS));
         }
         world = starting::method_world(world, &files);
     }
@@ -187,6 +189,16 @@ fn started_world_with_words(
         let owner = admitted(&world, task);
         return (world, owner);
     }
+    let chat = start_legacy_chat(&mut world, defaults, CHAT_KEY, words);
+    (world, chat)
+}
+
+fn start_legacy_chat(
+    world: &mut World,
+    defaults: &jig_domain_core::settings::Defaults,
+    key: u8,
+    words: &[u8],
+) -> engine::Assignment {
     // jig's Creating fixture supplies authority but hard-codes its own chat contract
     // and ending. Apply the stock template's fields instead of inheriting those.
     let intent = world.chat(PROJECT, words);
@@ -215,15 +227,14 @@ fn started_world_with_words(
         None => None,
         Some(_) => panic!("stock takes its charter model"),
     };
-    let chat = assigned_chat(
-        &mut world,
-        CHAT_KEY,
+    assigned_chat(
+        world,
+        key,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(project),
             jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
         ),
-    );
-    (world, chat)
+    )
 }
 
 fn stock_world() -> (World, engine::Assignment) {
@@ -965,6 +976,7 @@ fn accepted_chat_work(defaults: &jig_domain_core::settings::Defaults) -> (World,
     advance(&mut world);
     let work = admitted(&world, task);
     assert_eq!(record(&world, task).requester, tasks::Party::Task(chat.task));
+    assert_ne!(chat.charter, engine::room::COPY_CHAT_CHARTER, "the person's questions need an unlisted chat");
     (world, chat.task, work)
 }
 
@@ -1054,19 +1066,41 @@ fn a_chats_forged_answer_is_refused_by_name() {
     );
     world.send(event);
     advance(&mut world);
-    let answer = world.answers.get(before).expect("committed refusal");
+    let refused = world.answers.get(before).expect("committed refusal");
     assert!(
-        matches!(&answer, engine::CallAnswer::MessageRefused(problem)
+        matches!(refused, engine::CallAnswer::MessageRefused(problem)
         if problem.why == tasks::Refusal::PersonAnswers { question }),
-        "{answer:?}"
+        "{refused:?}"
     );
-    let rendered = temper_engine_smith::answer(answer);
+    let rendered = temper_engine_smith::answer(refused);
     assert!(rendered.error());
     assert_eq!(
         rendered.text(),
         format!("Refused: task {} your person answers question {question} in their inbox", work.task).as_bytes()
     );
     assert_eq!(record(&world, work.task).questions.len(), 1);
+    assert!(!record(&world, work.task).inbox.iter().any(|word| matches!(word.kind, tasks::MessageKind::Answer { .. })));
+
+    answer(&mut world, &work, WORK_TURNS, tasks::End::Parked);
+    let other = start_legacy_chat(&mut world, &defaults(), 181, b"Help with an unrelated task");
+    assert_ne!(other.task, chat.task);
+    assert!(record(&world, other.task).flags.conversation);
+    assert_eq!(record(&world, other.task).requester, record(&world, chat.task).requester);
+    let refused = call(
+        &mut world,
+        &other,
+        engine::Tool::Message {
+            target: work.task,
+            form: engine::MessageForm::Answer { question },
+            words: GO_AHEAD.into(),
+        },
+    );
+    assert!(
+        matches!(&refused, engine::CallAnswer::ToolDenied { findings, .. }
+        if findings.as_ref() == [jig_domain_authority::Finding::Reference]),
+        "{refused:?}"
+    );
+    assert_eq!(record(&world, work.task).questions[0].number, question);
     assert!(!record(&world, work.task).inbox.iter().any(|word| matches!(word.kind, tasks::MessageKind::Answer { .. })));
 }
 
@@ -1288,7 +1322,7 @@ fn an_agreed_goal_asks_in_its_reserve_turn() {
     else {
         panic!("message reaches the root")
     };
-    let answer = call(&mut world, &work, decoded.tool);
+    let answer = world.scripted_call_at(&work, FIRST_CALL, decoded);
     let engine::CallAnswer::Sent { message, deferred: false, .. } = answer else {
         panic!("reserve question accepted: {answer:?}")
     };

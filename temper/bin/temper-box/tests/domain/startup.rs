@@ -48,32 +48,58 @@ fn a_rung_reads_created_chats_waited_changes_and_both_child_sets_in_ctls_forms()
 }
 
 #[test]
-fn a_rung_recognizes_the_exact_delivered_approval_in_explicit_message_activity() {
+fn a_rung_reads_the_card_that_quotes_its_planners_question() {
     use serde_json::json;
-    use support::forge_land::rung::{answered_message, approval_at};
-    // The person's public act receipt and the planner's authored activity are distinct:
-    // delivery keeps the message number and presents the words as the requester's.
-    let receipt = json!({"operation":"answer","task":7,"outcome":{"done":{"document":{
-        "question_answered":{"task":7,"question":9,"message":12}
+    use support::forge_land::rung::{card_revision, waiting_card};
+    let mut inbox = json!({"inbox":{"more":false,"rows":[
+        {"object":"person_task","task":{"live":{"task":19}}}, {"object":{"reply":{"message":8}}}
+    ]}, "met":true});
+    assert_eq!(waiting_card(&inbox), Ok(19));
+    inbox["inbox"]["rows"][0]["object"] = json!({"question":{"message":9}});
+    assert!(waiting_card(&inbox).is_err(), "an open question isn't a card");
+    let asked = "May I go ahead with the plan?";
+    let mut card = json!({"task":{"requester":{"task":7}},"person_task":{
+        "task":{"task":19},"revision":{"value":2},"address":{"party":1},"cut":false,
+        "spec":{"specification":{"words":{"bytes":format!("Approve the plan?\n\nYour work asks: {asked}\nChoice: Go ahead"),"cut":false}}}
+    }});
+    assert_eq!(card_revision(&card, 7, 19, asked).map(|(revision, _)| revision), Ok(2));
+    assert!(card_revision(&card, 8, 19, asked).is_err(), "an unrelated chat's card isn't approval");
+    assert!(card_revision(&card, 7, 19, "May I edit a different file?").is_err(), "the card names this question");
+    card["person_task"]["spec"]["specification"]["words"]["cut"] = true.into();
+    assert!(card_revision(&card, 7, 19, asked).is_err(), "a cut card can't prove what the person read");
+}
+
+#[test]
+fn a_rung_recognizes_approval_after_the_named_card_result() {
+    use serde_json::json;
+    use support::forge_land::rung::{answered_card, approval_at, card_result_at};
+    let receipt = json!({"operation":"answer","task":19,"outcome":{"done":{"document":{
+        "person_answered":{"task":19}
     }}}});
-    assert_eq!(answered_message(&receipt, 7, 9), Ok(12));
-    assert!(answered_message(&receipt, 18, 9).is_err(), "the inbox act is on the chat, not on the planner");
-    assert!(answered_message(&receipt, 7, 8).is_err(), "the receipt must name the inbox question");
-    let delivered = json!({"position":9,"at":42,"event":{"owner":{"source":{"line":{"words":{
-        "message":12,"by":{"task":7},"kind":{"answer":{"question":9}},
+    assert!(answered_card(&receipt, 19).is_ok());
+    assert!(answered_card(&receipt, 7).is_err(), "the person's act answers the card, not the chat");
+    let result = json!({"position":8,"at":41,"event":{"owner":{"source":{"line":{"heard":{
+        "from":{"task":19},"kind":{"result":"report"},
         "words":"Go ahead. The CSV's first line must be the header fruit,count."
     }}}}}});
+    let rows = std::slice::from_ref(&result);
+    assert_eq!(card_result_at(rows, 19), Some(41));
+    assert_eq!(card_result_at(rows, 20), None, "only the named card's result qualifies");
+    let delivered = json!({"position":9,"at":42,"event":{"owner":{"source":{"line":{"words":{
+        "message":12,"by":{"task":7},"kind":{"answer":{"question":9}},
+        "words":"Proceed with the plan and use fruit,count as the CSV header."
+    }}}}}});
     let rows = std::slice::from_ref(&delivered);
-    assert_eq!(approval_at(rows, 7, 9, 12), Some(42));
-    assert_eq!(approval_at(rows, 18, 9, 12), None, "delivery must come through the planner's requester");
-    assert_eq!(approval_at(rows, 7, 8, 12), None, "answers the planner's exact question");
-    assert_eq!(approval_at(rows, 7, 9, 13), None, "only the person's act receipt qualifies, not another answer");
+    assert_eq!(approval_at(rows, 7, 9, 41), Some(42));
+    assert_eq!(approval_at(rows, 18, 9, 41), None, "delivery must come through the planner's requester");
+    assert_eq!(approval_at(rows, 7, 8, 41), None, "answers the planner's exact question");
+    assert_eq!(approval_at(rows, 7, 9, 43), None, "only an answer after the card's result qualifies");
     let mut words_only = delivered.clone();
     words_only["event"]["owner"]["source"]["line"]["words"]["kind"] = "words".into();
-    assert_eq!(approval_at(&[words_only], 7, 9, 12), None, "chat words are not the routed answer");
+    assert_eq!(approval_at(&[words_only], 7, 9, 41), None, "chat words are not the routed answer");
     let mut no_header = delivered;
     no_header["event"]["owner"]["source"]["line"]["words"]["words"] = "Go ahead.".into();
-    assert_eq!(approval_at(&[no_header], 7, 9, 12), None, "the header condition must reach the work too");
+    assert_eq!(approval_at(&[no_header], 7, 9, 41), None, "the header condition must reach the work too");
 }
 
 #[test]

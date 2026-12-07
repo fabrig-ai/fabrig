@@ -665,6 +665,7 @@ impl Driver {
         sweep: &Sweep,
         inject: &mut impl FnMut(&mut World, &Names, &mut FaultLedger, u64),
     ) -> Result<(), String> {
+        let mut checked = BTreeSet::new();
         for step in 0..BOUND.steps {
             self.step = step;
             inject(&mut self.world, &self.names, &mut self.ledger, step);
@@ -707,6 +708,9 @@ impl Driver {
                     crate::tier_runs::tier(&self.world)
                 )
             })?;
+            if self.world.bounds.is_some() {
+                self.complete_checks(&mut checked);
+            }
             self.fire_actions(sweep)?;
             self.end_askers();
             self.settle_stops();
@@ -1241,6 +1245,43 @@ impl Driver {
         );
     }
 
+    // The table workload's forge has healthy CI. Include heads from the
+    // queue/update and goal closer, not just those the producer pushes.
+    fn complete_checks(&mut self, checked: &mut BTreeSet<skein_forge::api::Commit>) {
+        use skein_fake_forge_domain::api as raw;
+        use temper_engine_domain_forge_change::State;
+        let pending: Vec<_> = self
+            .world
+            .root
+            .forge()
+            .inspection_changes()
+            .iter()
+            .filter_map(|(_, row)| match row.change.state {
+                State::Checking { head } if checked.insert(head) => Some((row.repository, head)),
+                _ => None,
+            })
+            .collect();
+        for (repository, head) in pending {
+            let commit = fake::commit_count(&head).expect("fake workload head");
+            assert_eq!(
+                self.world.external(
+                    1,
+                    raw::Op::Write(raw::Write::Status {
+                        commit,
+                        context: b"build".as_slice().into(),
+                        state: raw::Check::Passed,
+                        description: Box::new([]),
+                        link: Box::new([]),
+                    })
+                ),
+                raw::Answer::Done
+            );
+            self.world.send(engine::Event::Forge(Box::new(forge::Event::Hint {
+                hint: skein_forge::api::Hint { repository, change: skein_forge::api::Change::Commit(head), key: None },
+            })));
+        }
+    }
+
     fn tier(&mut self) -> Result<(), String> {
         if !self.workload.tier {
             return Ok(());
@@ -1351,6 +1392,9 @@ fn setup(
         &limits,
         StoryLimits {
             scheduling_seed: Some(streams.seed_of(Stream::Scheduling, "engine")),
+            // Bounds stories supply their own hold capacity; do not replace
+            // it with the turn fixture's full landing-room default.
+            forge_holds: bounds.map(|story| story.limits.forge.holds),
             forge_peer_repositories: bounds.filter(|story| story.revisions).map(|_| limits.forge.repositories),
             forge_branches: Some(fixture_branches(workload)),
             // Each input file, its repair and its prepared prefix; goal landings add two commits apiece.

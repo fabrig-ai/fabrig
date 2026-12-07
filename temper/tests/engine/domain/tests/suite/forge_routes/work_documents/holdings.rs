@@ -15,38 +15,31 @@ fn subject() -> Held {
     Held { subject: HELD.into(), record: holding }
 }
 
-fn failed_save(keep_open: bool) -> (World, engine::Assignment) {
+fn offered(keep_open: bool) -> (World, engine::Assignment, Option<u64>) {
     let (mut world, first, _) = goal_branch::running_stock_goal();
-    if keep_open {
-        keep_goal_open(&mut world, &first);
-    }
+    let advisor = if keep_open { Some(await_report(&mut world, &first)) } else { None };
     park_with_documents(&mut world, &first, forge_top::CopyLanding::Failed);
-    (world, first)
-}
-
-fn offered(keep_open: bool) -> (World, engine::Assignment) {
-    let (mut world, first) = failed_save(keep_open);
     let run = invite_next(&mut world, &first, 188);
-    (world, run)
+    (world, run, advisor)
 }
 
 #[test]
 fn unsaved_documents_are_reminded_at_the_owed_pace() {
-    let (mut world, run) = offered(true);
+    let (mut world, run, _) = offered(true);
     subject().reminders(&mut world, &run);
     world.close();
 }
 
 #[test]
 fn unsaved_documents_wake_owed_when_their_deferral_is_met() {
-    let (mut world, run) = offered(true);
-    subject().defer_met(&mut world, &run, None);
+    let (mut world, run, advisor) = offered(true);
+    subject().defer_met(&mut world, &run, advisor);
     world.close();
 }
 
 #[test]
 fn unsaved_documents_are_owed_again_when_their_deferral_dies() {
-    let (mut world, run) = offered(true);
+    let (mut world, run, _) = offered(true);
     subject().defer_dead(&mut world, &run);
     world.close();
 }
@@ -133,7 +126,7 @@ fn assert_settled(world: &World, task: u64) {
 
 #[test]
 fn unsaved_documents_settle_when_a_run_end_save_lands_a_commit() {
-    let (mut world, run) = offered(true);
+    let (mut world, run, _) = offered(true);
     world.scripted_read_inbox(&run);
     assert!(matches!(holding(&world, run.task).state, HoldingState::Heard { .. }));
     let item = run.workspace.documents.as_ref().expect("writable documents");
@@ -174,7 +167,7 @@ fn unsaved_documents_settle_when_a_run_end_save_lands_a_commit() {
 #[test]
 fn stale_unsaved_documents_settle_at_the_first_receipt() {
     let (mut world, first, _) = goal_branch::running_stock_goal();
-    keep_goal_open(&mut world, &first);
+    await_report(&mut world, &first);
     park_with_documents(&mut world, &first, forge_top::CopyLanding::Moved);
     let run = invite_next(&mut world, &first, 188);
     assert_eq!(holding(&world, run.task).state, HoldingState::Delivered);
@@ -186,7 +179,7 @@ fn stale_unsaved_documents_settle_at_the_first_receipt() {
 
 #[test]
 fn ending_the_holder_settles_its_unsaved_documents() {
-    let (mut world, run) = offered(false);
+    let (mut world, run, _) = offered(false);
     assert_eq!(holding(&world, run.task).state, HoldingState::Delivered);
     assert!(subject().jig(&world, run.task).is_some());
     // End the holder without taking the offer, so no documents save can

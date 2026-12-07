@@ -2390,6 +2390,15 @@ fn a_copy_signal_is_merged_then_an_unheard_repair_is_raised_on_its_read() {
     };
     advance(&mut world, first);
     let signalled = signal_inbox(&world).expect("first copy-topic signal");
+    let mut inspection = skein_world::inspect::Inspection::new("engine", temper_engine_inspect::KINDS);
+    temper_engine_inspect::inspect(&world.root, &mut inspection);
+    let wait = inspection
+        .waits()
+        .iter()
+        .find(|wait| wait.waiter == format!("task {change}") && wait.kind == "change: waiting for copy repair")
+        .expect("a live copy-repair wait");
+    assert_eq!(wait.bound, None, "no forge stall while the change waits on its copy");
+    assert!(wait.wakes.contains(&skein_world::inspect::Wake::Party(format!("person of copy holder {holder}"))));
     assert!(!signalled.each);
     assert!(matches!(signalled.kind, tasks::MessageKind::News { class: tasks::NewsClass::Wakes, .. }));
     let next = copy(&world, holder).repair_holding.as_ref().unwrap().holding.due.unwrap();

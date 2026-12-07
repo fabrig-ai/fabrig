@@ -45,13 +45,16 @@ struct Story {
 }
 impl Story {
     fn new() -> Self {
+        Self::with_brief(false)
+    }
+    fn with_brief(brief: bool) -> Self {
         let mut limits = fixtures::domain_limits();
         // Home may open while the previous page's handles retire. The session holds trials and
         // a running trial task; Home holds Work's live root list as well as status and decided
         // (temper/docs/design/client/pages/home.md, 1, Its budget).
         limits.client.domain.handles = 19;
         limits.client.domain.watches = 19;
-        Self::with_front(Joint::with_away_people(fixtures::SEED, limits), &limits)
+        Self::with_front(Joint::with_away_people(fixtures::SEED, limits, brief), &limits)
     }
     fn with_front(front: Joint, limits: &temper_client_domain::Limits) -> Self {
         let mut story = Self {
@@ -952,7 +955,7 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
 
 #[test]
 fn a_goals_answer_and_home_decision_follow_the_engine_row() {
-    let mut story = Story::new();
+    let mut story = Story::with_brief(true);
     let goal = story.front.begin_away_goal();
     story.pump();
     story.home(CLIENT);

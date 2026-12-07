@@ -30,6 +30,14 @@ fn refusal(d: &Domain, more: &[u32]) -> Box<[u8]> {
 }
 
 #[test]
+fn a_claimed_qa_refuses_an_enabled_repair_without_moving_the_claim() {
+    let claimed = Finding { kind: FindingKind::Qa, state: FindingState::Claimed, ..row(1) };
+    let d = fixture(core::slice::from_ref(&claimed));
+    assert_eq!(refusal(&d, &[]).as_ref(), b"finding 1/1 is claimed: its proof decides it");
+    assert_eq!(d.finding(1, 1), Some(&claimed));
+}
+
+#[test]
 #[expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

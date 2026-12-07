@@ -46,11 +46,8 @@ fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bo
         1000,
         Gate::default(),
         None,
-        // The two descriptions and the goal-branch upstream need more than the
-        // world's 512-byte empty-description prepare carrier.
         goal_branch::with_goals(StoryLimits {
             turn: true,
-            spec_bytes: Some(1024),
             forge_rows: long_history.then_some(PAGE_ROWS),
             forge_commits: long_history.then_some(48),
             ..StoryLimits::default()
@@ -74,6 +71,7 @@ fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bo
         assert_eq!(row(&world, change).base.as_ref(), branch.as_bytes());
         (world, goal, producer, change)
     };
+    assert_eq!(world.root.forge().landing_way(1), temper_engine_domain_forge_change::Way::Turn);
     world.send(hello_prepare(2));
     world.manual_prepare_jobs();
     let branch = producer.workspace.repositories[0].push.clone().expect("producer's push branch");
@@ -199,11 +197,10 @@ fn a_main_prepare_keeps_the_members_goal_in_both_messages() {
 fn a_main_prepare_gives_only_combines_that_differ_and_flags_only_squashes() {
     use engine::Combine::{Merge, Squash};
     use forge_top::change_way::{ChangeShare, ChangeWay, WayRequirements};
-    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method_with, start_change_owner};
 
     for (train, name) in [(Merge, "merge"), (Squash, "squash")] {
         let mut policy = super::go_live::landing(temper_landing_fixtures::Way::Turn);
-        policy.combine_main = train;
         policy.batch = 3;
         policy.repositories = Box::new([]);
         let world = World::configured_limits(
@@ -218,14 +215,16 @@ fn a_main_prepare_gives_only_combines_that_differ_and_flags_only_squashes() {
                 slots: Some(4),
                 batch: Some(3),
                 forge_branches: Some(12),
-                spec_bytes: Some(4096),
                 project_landing: Some((1, policy)),
                 ..StoryLimits::default()
             },
         )
         .with_landing_held(true);
         let bound = world.env.limits.tasks.result_bytes;
-        let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
+        let ways = format!("offer = ['coordinate']\n[defaults]\ncombine = {{ main = '{name}', other = 'squash' }}\n");
+        let mut world =
+            change_method_with(world, ChangeOwner::Untracked, false, bound, &[(b".temper/ways.toml", ways.as_bytes())]);
+        assert_eq!(world.root.forge().landing_way(1), temper_engine_domain_forge_change::Way::Turn);
         let mut hello = hello_prepare(4);
         let engine::Event::Worker(engine::WorkerInput::Link {
             link: engine::Link::Hello { hello: worker, .. }, ..

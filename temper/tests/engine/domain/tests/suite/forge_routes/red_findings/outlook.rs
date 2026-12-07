@@ -76,7 +76,25 @@ fn a_reds_outlook_tracks_live_goals_funds_and_repairs_off() {
     let mut landing = repairs::landing();
     landing.repairs = None;
     let file = temper_engine_domain_world::oracle::config::landing_file(&landing);
-    world.advance_home_file(temper_protocol_temper_dir::LANDING_TOML, &file);
+    let tip = temper_engine_domain_world::starting::put_files(
+        &mut world,
+        &[(temper_protocol_temper_dir::LANDING_TOML, &file)],
+    );
+    let head = translate::commit(tip);
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
+        hint: skein_forge::api::Hint {
+            repository: forge_world::REPO,
+            change: skein_forge::api::Change::Branch(b"main".as_slice().into()),
+            key: None,
+        },
+    })));
+    until(&mut world, LANDING_TICKS, "project two reads repairs off from its home", |world| {
+        world
+            .root
+            .project_temper_revision(PROJECT)
+            .is_some_and(|row| row.commit == Some(head) && row.landing_file() == Some(file.as_ref()))
+    });
+    settle_slow(&mut world, 2);
     world.drain_cut();
     world.restart_same();
     world.until(Until::Ready);
@@ -115,7 +133,7 @@ fn a_reds_outlook_names_its_attempts_cancellation_and_last_failure() {
         .iter()
         .map(|(number, prior, ..)| forge::Finding { repair: Some(prior.clone()), ..repairs::finding(*number) })
         .collect();
-    let (mut world, triager) = repairs::project_two(TRIAGE_WORDS, findings, None);
+    let (mut world, triager) = repairs::settled_project_two(TRIAGE_WORDS, findings, None);
     for (number, _, reply, attempts) in &cases {
         check(&mut world, &triager, *number, reply, attempts, NONE_LIVE);
     }
@@ -145,7 +163,7 @@ fn escalation_outlook_follows_the_answer_and_repair_needs_no_judgement() {
 #[test]
 fn show_omits_the_outlook_for_other_tasks_and_kinds() {
     let qa = forge::Finding { kind: forge::FindingKind::Qa, signature: None, blame: None, ..repairs::finding(SECOND) };
-    let (mut world, triager) = repairs::project_two(TRIAGE_WORDS, vec![repairs::finding(FIRST), qa], None);
+    let (mut world, triager) = repairs::settled_project_two(TRIAGE_WORDS, vec![repairs::finding(FIRST), qa], None);
     let goal = repair(&mut world, &triager, 180, FIRST);
     let other = repairs::assignment(&mut world, goal);
     for (reader, number) in [(&triager, SECOND), (&other, FIRST)] {

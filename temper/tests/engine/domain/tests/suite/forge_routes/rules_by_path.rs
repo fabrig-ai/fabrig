@@ -1,15 +1,26 @@
 //! Rules cover a change's own diff at its judged head, and a sign-off waits outside the queue
 //! (temper/docs/design/domain/forge/change/gates.md, 2; queues.md; change/questions.md, 2).
+//! A turn takes its matching branch rule from the home (temper/docs/design/domain/landing-settings.md, 1.5).
 use super::approval_identity::{approvals_of, forge_with_only_temper, post_approval, post_approval_read, settle};
 use super::light_rules::change_row;
 use super::update_first::{finish, status};
 use super::*;
-use temper_engine_domain_forge_change::State;
+use temper_engine_domain_forge_change::{Delegate, State, Way};
 use temper_engine_domain_world::forge_routes::{
     ChangeOwner, change_method_with, host_change_owner, start_change_owner,
 };
 
 const WATCHER: Token = Token::new(990);
+const TURN_FILE: &[u8] = br"
+[landing]
+by = 'turn'
+[[rules]]
+pattern = { segments = ['forge', 'forge.example', 'org', 'repo', 'branch'], last = 'exact', value = 'main' }
+enforce = true
+ci = true
+up_to_date = true
+approvals = [{ role = 0, people = 1, freshness = 'clean' }]
+";
 
 fn story() -> (World, engine::Assignment) {
     story_with_people(false)
@@ -40,7 +51,7 @@ fn story_options(part: bool, turn: bool) -> (World, engine::Assignment) {
         seed_signers(&mut world);
     }
     if turn {
-        return turn_with_legacy_rule(world);
+        return turn_with_home_rule(world);
     }
     let (role, people) = if part { (people::Role::Member.number(), 2) } else { (people::Role::Owner.number(), 1) };
     let ways = format!(
@@ -66,33 +77,30 @@ approvals = [{{ role = {role}, people = {people}, freshness = 'clean' }}]
     (world, producer)
 }
 
-fn turn_with_legacy_rule(mut world: World) -> (World, engine::Assignment) {
-    use temper_engine_domain_forge::settings;
-    let rule = settings::Value::Rule(settings::LandingRule {
-        sets: Box::new([1]),
-        pattern: forge_top::GatePattern {
-            segments: [b"forge".as_slice(), b"forge.example", b"org", b"repo", b"branch"].map(Box::from).into(),
-            last: forge_top::GateLast::Exact(b"main".as_slice().into()),
-        },
-        enforce: true,
-        ci: true,
-        up_to_date: true,
-        gates: Box::default(),
-        approvals: Box::new([settings::RuleApproval {
-            role: people::Role::Owner.number(),
-            people: 1,
-            freshness: forge_top::JudgeFreshness::Clean,
-        }]),
-    });
-    // This was written by a build that offered rule sets. New settings cannot write it.
-    let key = settings::SettingKey { kind: 2, scope: 1, number: 1, slot: settings::SettingSlot::Change };
-    let size = temper_engine_smith::kinds::size(&rule);
-    let edit = settings::Edit::Set(settings::SizedValue { size, value: rule });
-    world.store.seed(
-        Box::new([Record::Forge { row: Box::new(forge_top::Stored::Setting(settings::SettingRow { key, edit })) }]),
-        Box::new([]),
-    );
+fn turn_with_home_rule(mut world: World) -> (World, engine::Assignment) {
+    use temper_engine_domain_world::starting;
+    starting::put_files(&mut world, &[(temper_protocol_temper_dir::LANDING_TOML, TURN_FILE)]);
     let (world, _, producer, _) = change_world_in(world, Change::default());
+    let row = change_row(&world, change_of(&world, &producer));
+    let forge = world.root.forge();
+    let repository = forge.repository(row.repository).expect("member's repository");
+    let project = repository.project;
+    let revision = world.root.project_temper_revision(project).expect("adopted home revision");
+    let tip = translate::commit(world.main_tip());
+    assert_eq!(forge.landing_file_in_force(project), Some((revision.number, tip)));
+    assert_eq!(revision.landing_file(), Some(TURN_FILE));
+    assert_eq!(forge.landing_way(project), Way::Turn);
+    assert_eq!(row.change.way, Way::Turn);
+    let (rules, commit) = forge.file_landing_rules(project).expect("home branch rule");
+    assert_eq!(commit, tip);
+    let [held] = rules else { panic!("one home branch rule: {rules:?}") };
+    assert_eq!((held.scope, held.number), (project, 1));
+    // The branch rule has no path table. The queue stories exercise the way's path sets.
+    assert!(held.rule.sets.is_empty());
+    assert!(held.rule.enforce && held.rule.ci && held.rule.up_to_date);
+    assert_eq!(row.base.as_ref(), b"main");
+    assert!(forge_top::covers_branch(&held.rule.pattern, repository, &row.base));
+    assert!(!forge_top::covers_branch(&held.rule.pattern, repository, b"main-next"));
     (world, producer)
 }
 
@@ -111,7 +119,7 @@ fn next_change(world: &mut World) -> engine::Assignment {
 }
 
 // None makes an empty commit: a change whose own diff touches no path.
-fn publish(world: &mut World, producer: &engine::Assignment, path: Option<&[u8]>, pending: bool) -> u64 {
+fn begin_publish(world: &mut World, producer: &engine::Assignment, path: Option<&[u8]>, pending: bool) -> u64 {
     let change = change_of(world, producer);
     let branch = change_row(world, change).branch.clone();
     let base = world.fake.branch(b"org/repo", b"main").expect("main tip");
@@ -129,6 +137,12 @@ fn publish(world: &mut World, producer: &engine::Assignment, path: Option<&[u8]>
         status(world, head, raw::Check::Pending);
     }
     finish(world, producer);
+    head
+}
+
+fn publish(world: &mut World, producer: &engine::Assignment, path: Option<&[u8]>, pending: bool) -> u64 {
+    let change = change_of(world, producer);
+    let head = begin_publish(world, producer, path, pending);
     if pending {
         for _ in 0..200 {
             world.tick();
@@ -137,9 +151,28 @@ fn publish(world: &mut World, producer: &engine::Assignment, path: Option<&[u8]>
             }
         }
     } else {
+        if change_row(world, change).change.way == Way::Queue {
+            approve_agent_review(world, change, head);
+        }
         settle(world);
     }
     head
+}
+
+// The agent's verdict and a person's forge review are separate requirements.
+fn approve_agent_review(world: &mut World, change: u64, head: u64) {
+    for _ in 0..200 {
+        if let Some((reviewer, Delegate::Gate { number, head: judged })) = change_row(world, change).delegate {
+            assert_eq!(number, 1, "the independent agent gate");
+            assert_eq!(judged, translate::commit(head), "review of the judged head");
+            let run = temper_engine_domain_world::starting::assigned(world, reviewer);
+            reviews::assert_review_head(world, &run, judged);
+            super::ways::approve(world, &run);
+            return;
+        }
+        world.tick();
+    }
+    panic!("agent review for {change} not reached: {:?}", change_row(world, change).change);
 }
 
 fn approvals(world: &mut World) -> engine::Approvals {
@@ -301,6 +334,7 @@ fn a_new_head_touching_the_header_waits_for_approval() {
         models: Box::new([]),
         kinds: Box::new([]),
     }));
+    approve_agent_review(&mut world, change, head);
     settle(&mut world);
     assert_wait(&mut world, change, head);
     assert_eq!(world.merges, 0);
@@ -333,6 +367,7 @@ fn taking_mains_protocol_edit_in_an_update_touches_nothing() {
     assert_eq!(world.merges, 1);
     let main = world.fake.branch(b"org/repo", b"main").expect("protocol landing");
     status(&mut world, head, raw::Check::Passed);
+    approve_agent_review(&mut world, empty, head);
     settle(&mut world);
     assert_landed(&mut world, empty);
     assert_eq!(world.merges, 2, "an update brings main's edit, not a new approval requirement");
@@ -359,11 +394,17 @@ fn untouching_changes_land_with_no_comparisons_but_wait_with_no_trees() {
     for trees in [true, false] {
         let (mut world, producer) = story();
         world.reject_comparisons();
-        if !trees {
-            world.refuse_tree_reads(true);
-        }
         let change = change_of(&world, &producer);
-        let head = publish(&mut world, &producer, None, false);
+        let head = if trees {
+            publish(&mut world, &producer, None, false)
+        } else {
+            // Refuse the tree reads for this head from the outset; a successful
+            // walk during opening would already establish that the diff is empty.
+            world.refuse_tree_reads(true);
+            let head = begin_publish(&mut world, &producer, None, false);
+            settle(&mut world);
+            head
+        };
         if trees {
             assert_landed(&mut world, change);
             assert_eq!(world.merges, 1);
@@ -380,7 +421,9 @@ fn untouching_changes_land_with_no_comparisons_but_wait_with_no_trees() {
             assert_eq!(row.change.last_head, Some(translate::commit(head)));
             assert!(!row.change.owns_turn);
             assert_eq!(world.merges, 0);
+            assert!(matches!(row.change.state, State::Opening { .. }), "unread trees stop opening: {row:?}");
             world.refuse_tree_reads(false);
+            approve_agent_review(&mut world, change, head);
             assert_landed(&mut world, change);
             assert!(approvals(&mut world).rows.is_empty());
         }
@@ -520,10 +563,25 @@ fn landed_sign_offs_keep_the_counted_review_and_survive_restart() {
 fn a_turn_keeps_sign_offs_on_the_member_changes_landed_row() {
     let (mut world, producer) = story_way(true);
     let change = change_of(&world, &producer);
-    publish(&mut world, &producer, Some(b"src/protocol.c"), false);
+    let head = publish(&mut world, &producer, Some(b"src/protocol.c"), false);
+    let row = change_row(&world, change);
+    assert_eq!(row.change.last_head, Some(translate::commit(head)));
+    let panel = world
+        .root
+        .forge()
+        .panel(change, people::ApplicationScope::Project(1), world.env.wall, &world.env.limits.forge)
+        .expect("turn member's panel");
+    let [approval] = panel.approvals.as_ref() else { panic!("one short owner approval: {:?}", panel.approvals) };
+    assert_eq!((approval.scope, approval.rule), (1, 1), "the home rule asks for the review");
+    assert_eq!(
+        (approval.role, approval.required, approval.freshness),
+        (people::Role::Owner.number(), 1, forge_top::JudgeFreshness::Clean)
+    );
+    assert!(approval.counted.is_empty());
     assert_eq!(world.merges, 0, "turn waits for its member's approval");
     post_approval_read(&mut world, change, 7);
     let review = pull_of(&mut world, change).reviews.into_vec().pop().expect("member review");
+    assert_eq!(review.commit, head);
     // Drive the forge reads during the queue window; a clock jump can cross the landing's read stall.
     let until = world.env.now.saturating_add(world.env.limits.forge.queue_window);
     while world.env.now < until {
@@ -537,6 +595,13 @@ fn a_turn_keeps_sign_offs_on_the_member_changes_landed_row() {
     }
     settle(&mut world);
     assert_eq!(world.merges, 1, "member merged under the turn");
+    assert!(super::landing::landing_rows(&world).iter().any(|row| {
+        row.landing.phase == forge_top::LandingPhase::Landed
+            && row.landing.members.iter().any(|member| member.change == change && member.landed.is_some())
+    }));
+    assert!(world.writes.iter().any(|write| {
+        matches!(write, skein_forge::api::Write::Merge { how: skein_forge::api::MergeHow::FastForwardOnly, .. })
+    }));
     let view = changes_document(&mut world);
     let row = view.landed.iter().find(|row| row.task == change).expect("member change, not its landing task");
     assert_eq!(row.signed.len(), 1);

@@ -615,7 +615,23 @@ fn a_coding_agent_reads_its_changes_after_dependency_but_cannot_message_it() {
     let other_change = make(&mut world, &goal, b"No after dependency", &[]);
     let other = questions::next_producer(&mut world, other_change);
     assert_eq!(live_task(&world, other.task).requester, tasks::Party::Task(other_change));
-    assert_eq!(scripted_task_read(&mut world, &other, 302, dependency, false), "Task read refused: no reference");
+    assert!(
+        scripted_task_read(&mut world, &other, 302, dependency, false).contains("Implement the prerequisite"),
+        "the root person's current project role permits reading without a dependency"
+    );
+    let project = live_task(&world, goal.task).project;
+    let outcome = super::milestones::ask(
+        &mut world,
+        181,
+        people::PartyIntent::one(
+            people::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) },
+        ),
+    );
+    assert_eq!(outcome, people::Outcome::RolesSet { project });
+    let text = scripted_task_read(&mut world, &producer, 306, dependency, false);
+    assert!(text.contains("Implement the prerequisite") && text.contains("active"), "{text}");
+    assert_eq!(scripted_task_read(&mut world, &other, 307, dependency, false), "Task read refused: no reference");
     finish(&mut world, &upstream, b"Prerequisite done");
     landed(&mut world, dependency);
     assert!(
@@ -629,7 +645,7 @@ fn a_coding_agent_reads_its_changes_after_dependency_but_cannot_message_it() {
     assert!(text.contains("Result from 0:"), "{text}");
     assert!(text.contains("pull request #"), "{text}");
     assert_eq!(scripted_task_read(&mut world, &other, 305, dependency, true), "Task read refused: no reference");
-    stop(&mut world, &goal);
+    world.close();
 }
 
 #[test]
