@@ -1,6 +1,8 @@
 # charter: status
 
-2026-12-02. Where the tree's code lags or departs from [charter.md](charter.md).
+2026-12-07. Where the tree's code lags or departs from [charter.md](charter.md).
+
+- **Not yet:** 4, *How long a check may take*: the engine sends the project's kind 4 `hook_timeout_max_seconds` as the ceiling, not the deployment's `forge.hook_timeout_max_ms`. [in flight: change 37992]
 
 
 

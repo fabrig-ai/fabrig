@@ -1,6 +1,8 @@
 # vocabulary: status
 
-2026-12-01. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+2026-12-07. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+
+- **Not yet:** 2.6: `settings::Up::Defaults` carries no connector's own changes. [in flight: change 37988]
 
 - **Design departs:** 2.2: `Request` has `AskApplication` and
   `AskDecided` beside the draft's four marks

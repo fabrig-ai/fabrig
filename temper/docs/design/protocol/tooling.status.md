@@ -1,6 +1,8 @@
 # tooling: status
 
-2026-12-04. Where temper's code lags or departs from [tooling.md](tooling.md).
+2026-12-07. Where temper's code lags or departs from [tooling.md](tooling.md).
+
+- **Not yet:** 2, *Its time*: a hook's time is cut at the project's kind 4 ceiling, not the deployment's `forge.hook_timeout_max_ms`. [in flight: change 37992]
 
 
 

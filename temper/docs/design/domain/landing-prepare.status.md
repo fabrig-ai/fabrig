@@ -1,6 +1,8 @@
 # landing-prepare: status
 
-2026-12-01. Where the tree's code lags or departs from [landing-prepare.md](landing-prepare.md).
+2026-12-07. Where the tree's code lags or departs from [landing-prepare.md](landing-prepare.md).
+
+- **Not yet:** 1.4, *One clock*: the job's deadline follows the project's kind 4 ceiling, not the deployment's `forge.hook_timeout_max_ms`. [in flight: change 37992]
 
 - **Not yet:** 1.3: the project's
   prepare and key commands, as jobs (`worker/jobs.md`).

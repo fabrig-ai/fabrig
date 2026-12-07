@@ -1,6 +1,10 @@
 # limit-settings: status
 
-2026-12-02. Where the tree's code lags or departs from [limit-settings.md](limit-settings.md).
+2026-12-07. Where the tree's code lags or departs from [limit-settings.md](limit-settings.md).
+
+- **Not yet:** 2.3 and 5.2: the names table has neither `forge.hook_timeout_max_ms` nor `forge.live_copies_per_person`, and the root takes no live figure: a take moving `checkout.rerun_processes` alone fails the root's assert. [in flight: change 37989]
+- **Not yet:** 2.3, *Two of its names are caps a project held*: the engine reads the ceiling and the copies from kind 4. [in flight: change 37992]
+- **Not yet:** 2.3, *A start moves a stored departure here*: no start moves kind 4's departures. [in flight: change 37993]
 
 
 - **Not yet:** 3: `temper-box`'s stopped tools, `upgrade`, `checkpoint` and `restore`, size their engine from the stock alone: they take neither `limits-held` nor, for `upgrade --check`, the copy's two kinds (`temper-box-shell/src/upgrade.rs`).

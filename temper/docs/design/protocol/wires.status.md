@@ -1,6 +1,8 @@
 # wires: status
 
-2026-12-02. Where temper's code lags or departs from [wires.md](wires.md).
+2026-12-07. Where temper's code lags or departs from [wires.md](wires.md).
+
+- **Not yet:** 8: the items carry the project's kind 4 ceiling, not the deployment's `forge.hook_timeout_max_ms`. [in flight: change 37992]
 
 
 
