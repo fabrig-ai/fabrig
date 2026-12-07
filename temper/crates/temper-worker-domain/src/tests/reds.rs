@@ -203,6 +203,7 @@ fn answer(h: &mut Harness, number: u64, key: Option<&[u8]>) -> Box<[Request]> {
             let answer = match key {
                 Some(key) => Some(wire::Answer::Reds {
                     reds: Box::new([wire::Red { key: Box::from(key), head: Box::new([1; 20]) }]),
+                    watch: Box::new([Box::from(key)]),
                 }),
                 None => None,
             };
@@ -218,12 +219,13 @@ fn each_check_asks_afresh_writes_its_own_answer_and_clears_at_long_done() {
         let (number, hold) = start(&mut h);
         assert!(answer(&mut h, number, Some(key)).is_empty());
         let rows = h.step(Event::Done { owner: hold, done: Done::Succeeded });
-        let [Request::Io { op: Op::Reds { at, action: Reds::Write { reds } }, .. }] = rows.as_ref() else {
+        let [Request::Io { op: Op::Reds { at, action: Reds::Write { reds, watch } }, .. }] = rows.as_ref() else {
             panic!("current reds: {rows:?}")
         };
         assert_eq!(at.repository.as_ref(), b"app");
         assert_eq!(reds.len(), 1);
         assert_eq!(reds[0].key.as_ref(), key);
+        assert_eq!(watch.as_ref(), [Box::from(key)]);
         h.step(Event::Done { owner: hold, done: Done::Succeeded });
         ended(&mut h);
         let Request::Io { owner, op: Op::Reds { action: Reds::Read { .. }, .. }, .. } = h.out.pop().expect("end reads")
@@ -527,6 +529,16 @@ fn the_next_check_drops_unsent_reports_and_late_reads_and_decodes() {
             panic!("late read must be dropped");
         }
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the fixture is checked against the reference check's output")]
+fn the_reference_checks_watched_pass_is_read_by_the_worker() {
+    let file = include_bytes!("reds/watched-check-results.txt");
+    let report = crate::results::parse(19, 3, file).unwrap();
+    assert_eq!(report.verdict, wire::Verdict::Passed);
+    assert_eq!(report.passed.as_ref(), [Box::from(b"test example::cases intermittent".as_slice())]);
+    assert!(report.failed.is_empty());
 }
 
 #[test]

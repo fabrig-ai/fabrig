@@ -332,6 +332,7 @@ impl Parent {
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }
             | Op::List { .. }
+            | Op::ReapWithUsage { .. }
             | Op::ReadSignal { .. }
             | Op::Window { .. }
             | Op::Usage => unreachable!("scripted parent owns only process pipes"),

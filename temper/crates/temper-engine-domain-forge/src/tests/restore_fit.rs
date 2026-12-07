@@ -306,6 +306,13 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         }),
         RecordKind::Finding => Stored::Finding(Finding {
             filed_tests: None,
+            proof: None,
+            claims: 0,
+            claim: None,
+            rate: None,
+            trials: None,
+            ask: None,
+            proved: None,
             escalation: None,
             holding: None,
             project: 1,
@@ -1184,6 +1191,7 @@ fn setting_rule_fields_fit_at_the_bound_and_refuse_one_more_before_insertion() {
 
 fn tier_row(number: u32) -> TierRow {
     TierRow {
+        whole_run: None,
         many: None,
         posting: None,
         hold: None,

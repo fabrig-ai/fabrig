@@ -32,6 +32,7 @@ pub mod parts;
 pub mod pause;
 pub mod prepare;
 pub mod restarts;
+pub mod trial;
 pub mod workload;
 pub mod write;
 
@@ -383,6 +384,7 @@ impl World {
             | Request::Unprepared { .. }
             | Request::FenceRefused { .. } => {}
             Request::EncodeGuides { .. }
+            | Request::Trial { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::PreMerge { .. }

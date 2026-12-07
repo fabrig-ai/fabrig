@@ -1,12 +1,14 @@
 //! A project's refused trains (temper/docs/design/domain/landing-forming.md, 3).
-use super::{Encoder, Text, details, optional_number, w};
-use crate::jig::render::document::clock;
+use super::{Encoder, Text, train_json, train_name, w};
+use crate::optional_number;
 use skein_lib::Wall;
+use temper_client_tools_jig::jig::render::document::clock;
 
-pub(super) fn text(panel: &w::LandingsPanel, out: &mut Text) {
+/// Append refused trains and their retry times to the landings list.
+pub fn text(panel: &w::LandingsPanel, out: &mut Text) {
     for row in &panel.refused {
         out.put(b"refused: train ");
-        details::train_name(&row.train, out);
+        train_name(&row.train, out);
         out.put(b" \xc2\xb7 ");
         let retry = match &row.cause {
             w::RefusedTrainCause::Jig(jig) => {
@@ -54,14 +56,15 @@ fn numbers(ids: &[u64], out: &mut Text) {
     }
 }
 
-pub(super) fn json(panel: &w::LandingsPanel, out: &mut Encoder) {
+/// Write the refused-train fields of the landings list object.
+pub fn json(panel: &w::LandingsPanel, out: &mut Encoder) {
     out.key(b"refused");
     out.array_start();
     let no_holders: &[u64] = &[];
     for row in &panel.refused {
         let (cause, make, why, retry, landings, holders) = match &row.cause {
             w::RefusedTrainCause::Jig(jig) => {
-                (b"jig".as_slice(), Some(&jig.make), Some(jig.why.as_ref()), Some(&jig.retry), None, no_holders)
+                (b"jig".as_slice(), Some(jig.make), Some(jig.why.as_ref()), Some(jig.retry), None, no_holders)
             }
             w::RefusedTrainCause::Landings(room) => {
                 (b"landings".as_slice(), None, None, None, Some(u64::from(room.landings)), room.holders.as_slice())
@@ -69,7 +72,7 @@ pub(super) fn json(panel: &w::LandingsPanel, out: &mut Encoder) {
         };
         out.object_start();
         out.key(b"train");
-        details::train_json(Some(&row.train), out);
+        train_json(Some(&row.train), out);
         out.key(b"since");
         out.unsigned(row.since);
         out.key(b"cause");
@@ -84,7 +87,7 @@ pub(super) fn json(panel: &w::LandingsPanel, out: &mut Encoder) {
         out.key(b"retry");
         optional_number(retry, out);
         out.key(b"landings");
-        optional_number(landings.as_ref(), out);
+        optional_number(landings, out);
         out.key(b"holders");
         number_array(holders, out);
         out.key(b"changes");

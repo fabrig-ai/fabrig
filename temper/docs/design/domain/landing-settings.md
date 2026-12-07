@@ -222,6 +222,30 @@ runs by the file alone, while kinds 4 and 5 stay.
   next start; and its last refusal. Ask temper's `see settings gates`
   names the file too, and writes a repository's kind 5 entry out as a
   file (below).
+- **A restart said where it's needed** (`../draft/project-as-code.md`,
+  7, its last item): until a landing is taken without one, the
+  deployment's owners are told which repositories wait for a start.
+  - *What waits:* a writable repository whose stored revision is good
+    and holds another file than this start took: `ci.toml` at a revision
+    other than the one taken, or no file where this start took one. These
+    are the rows How work runs says wait or were removed. A stored
+    revision this start refused to take (*A file the start can't take*,
+    above) gives none, since the next start would refuse it too; neither
+    does a repository no longer writable, whose file no start takes, nor
+    a stored kind 4 or 5 change, whose own lines say "at the next start"
+    (1.1). A file of `.temper/` the forge comes to take only at a start
+    gives its repository a row by the same rule.
+  - *The line:* each waiting repository gives one, ``restart temper to
+    take NAME's .temper/ at C12: its landing and gates wait for the next
+    start``, NAME the repository as its How work runs row names it and
+    C12 its waiting revision's commit's first twelve hex digits, the
+    draft's words whichever of the two that revision moves. It goes at
+    the start that takes the stored revision.
+  - *Where:* the forge's `restart` read answers the rows, to the
+    deployment's owner alone (`../client/forge/records-deployment.md`,
+    1); Deployment's head (`../client/pages/settings.md`, 1) and `temper
+    ctl status` (`../client/ctl/tools-reads.md`, 1) print them. How work
+    runs' rows stay as they are.
 - **Moving is a landing:** Ask temper proposes a repository's file from
   its kind 5 entry and kind 4's tries, written out
   (`../protocol/ci-file.md`, 6), as a change of that repository's, which

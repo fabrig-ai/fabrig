@@ -318,14 +318,31 @@ An agent runs a wait while it acts, or several agents share a party.
   process exits after, touching nothing of DIRECTORY, so the next call
   never waits on a slow reader of this one's output. A process that ends
   sooner, however it ends, ends the lock with its descriptor.
-- **Which take it:** every act, `sign-in` and `sign-out`; never
-  `pending`, `help`, a read or a wait.
-- **A read and a wait** take no lock, and hold their client's store in
-  memory, empty, never DIRECTORY's file: they write no record and send
-  nothing but reads and watches. A client loaded from DIRECTORY's
-  records would send the stream they name gone (jig's
-  `client/domain/client/small-store.md`, section 1), ending the watches of the
-  call that opened it.
+- **Which take it** follows the reach of the call's row (`tools.md`, 1),
+  never its being keyed:
+  - *act:* every call, which runs as an act;
+  - *shell:* where the row says so: `sign-in` and `sign-out`; every
+    keyed shell row and `account export`, which run as acts; and `forge
+    link-client` and `forge link`, which change things with no key and
+    run as acts too, keyed as the table says;
+  - *read:* never, `pending`, `help` and a wait among them.
+
+  A shell row without the lock runs as a read does: `link`, `settings
+  upgrade`, `charter copy`, `way copy` and `task file`; and `chat
+  attend`, `worker pause`, `worker drain` and `worker resume`, which
+  keep their class, since each row's notes promise one request with no
+  key and no retry.
+- **A call without the lock** that reaches the engine holds its
+  client's store in memory, empty, never DIRECTORY's file: it writes no
+  record. `pending` reads DIRECTORY's records and writes none; `help`
+  and `settings upgrade` reach no engine. A client loaded
+  from DIRECTORY's records would send the stream they name gone (jig's
+  `client/domain/client/small-store.md`, section 1), ending the watches
+  of the call that opened it.
+- **Checked** in the CLI's scripted machine world (`testing.md`, 4): a
+  call of `forge link-client` and of `forge link` each takes the lock
+  before anything is sent, and on a busy DIRECTORY waits the lock's
+  wait and exits 1 with the busy line, nothing sent.
 - **Several parties** are several directories, each signed in as its
   own.
 

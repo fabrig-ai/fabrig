@@ -240,7 +240,15 @@ impl Domain {
     pub fn goal_closing(&self, goal: u64) -> GoalClosing {
         for (_, row) in &self.closing.rows {
             if row.goal == goal && !row.done {
-                return goal_closing(row);
+                let mut step = None;
+                if let Some(task) = land_change(row)
+                    && let Some(change) = self.change(task)
+                    && let Some(repository) = self.repository(change.repository)
+                    && let Some(queues) = self.queue_status.get(&repository.project)
+                {
+                    step = queues.home.get(&task);
+                }
+                return goal_closing(row, step);
             }
         }
         GoalClosing::None
@@ -298,7 +306,19 @@ impl Domain {
         if *checked_step == step { Some(result) } else { None }
     }
 }
-fn goal_closing(row: &CloserRow) -> GoalClosing {
+fn land_change(row: &CloserRow) -> Option<u64> {
+    if let Some(running) = row.closer.running
+        && running.step == Step::Land
+    {
+        return Some(running.change);
+    }
+    row.closer.landing
+}
+
+fn goal_closing(row: &CloserRow, land: Option<&GoalClosing>) -> GoalClosing {
+    if land == Some(&GoalClosing::Resolving) {
+        return GoalClosing::Resolving;
+    }
     let running = match row.closer.running {
         Some(running) => Some(running.step),
         None => None,
@@ -308,10 +328,41 @@ fn goal_closing(row: &CloserRow) -> GoalClosing {
             return GoalClosing::Closing;
         }
     }
-    if row.closer.landing.is_some() || running == Some(Step::Land) || row.making == Some(Step::Land) {
-        GoalClosing::Landing
-    } else {
-        GoalClosing::Closing
+    if land == Some(&GoalClosing::Landing) { GoalClosing::Landing } else { GoalClosing::Closing }
+}
+
+/// The home queue may change without a save of the closer or its Land delegate.
+pub(crate) fn home_queue_changed(
+    d: &Domain,
+    before: Option<&crate::status::HomeQueue>,
+    after: &crate::status::HomeQueue,
+    out: &mut Queue<Request>,
+) {
+    for (_, row) in &d.closing.rows {
+        if row.done {
+            continue;
+        }
+        let Some(change) = land_change(row) else { continue };
+        let old = match before {
+            Some(before) => before.get(&change),
+            None => None,
+        };
+        if goal_closing(row, old) != goal_closing(row, after.get(&change)) {
+            mark_parts(d, row.task, row.goal, out);
+        }
+    }
+}
+
+fn mark_parts(d: &Domain, task: u64, goal: u64, out: &mut Queue<Request>) {
+    out.push(Request::PartMarked { task: goal });
+    // The closer's requester lineage comes from jig while the tasks are live.
+    if let Some(context) = d.procedure_context(task)
+        && let Some(requester) = context.lineage.first()
+        && requester.task == goal
+        && let Some(parent) = context.lineage.get(1)
+        && jig_domain_core_vocabulary::tasks::gathering::executor(parent.executor)
+    {
+        out.push(Request::PartMarked { task: parent.task });
     }
 }
 
@@ -337,16 +388,7 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
     d.closing.rows.insert(task, row.clone()).expect("closer is bounded by tasks");
     out.push(Request::Save { record: Stored::Closer(row), release: None, read_afresh: None });
     if d.goal_closing(goal) != closing || close_repair_key(d, task) != repair_before {
-        out.push(Request::PartMarked { task: goal });
-        // The closer's requester lineage comes from jig while the tasks are live.
-        if let Some(context) = d.procedure_context(task)
-            && let Some(requester) = context.lineage.first()
-            && requester.task == goal
-            && let Some(parent) = context.lineage.get(1)
-            && jig_domain_core_vocabulary::tasks::gathering::executor(parent.executor)
-        {
-            out.push(Request::PartMarked { task: parent.task });
-        }
+        mark_parts(d, task, goal, out);
     }
     crate::waits::changed(d, task);
 }

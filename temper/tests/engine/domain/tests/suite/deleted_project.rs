@@ -93,6 +93,7 @@ fn pull(repository: Repository, number: u64) -> forge::Name {
 
 fn tier(repository: Repository) -> forge::Stored {
     forge::Stored::Tier(forge::TierRow {
+        whole_run: None,
         many: None,
         repository,
         tier: b"focused".as_slice().into(),
@@ -150,6 +151,8 @@ fn ended_change(repository: Repository) -> forge::Stored {
         branch: b"temper/old".as_slice().into(),
         base: b"main".as_slice().into(),
         title: b"Kept change".as_slice().into(),
+        claims: Box::default(),
+        reverts: Box::default(),
         body: Box::new([]),
         asks: Box::new([]),
         handed: 0,

@@ -1589,6 +1589,46 @@ class Changes(unittest.TestCase):
         self.assertEqual(list(store.iterdir()), [old])
         self.assertEqual(old.read_text(), 'old cache\n')
 
+    def test_delivery_reports_selected_watched_tests_without_inheriting_their_failures(self):
+        self.git('update-ref', 'refs/temper/landing', self.main)
+        directory = self.root / '.git/temper'
+        directory.mkdir()
+        (directory / 'reds-wait').write_text('temper-reds-wait 1 6000\n')
+        key = ('example::cases', 'intermittent')
+        results = directory / 'check-results'
+        tree = self.git('write-tree')
+        golden = (HERE.parents[1] / 'temper/crates/temper-worker-domain/src/tests/reds/watched-check-results.txt').read_bytes()
+
+        for watched, test_outcome in [(True, 'passed'), (True, 'failed'), (False, 'passed')]:
+            watch = directory / 'watch'
+            if watched:
+                watch.write_text('temper-watch 1\n- test example::cases intermittent\n- test example::cases unselected\n')
+            else:
+                watch.unlink()
+            reds = 'temper-reds 1\n'
+            if test_outcome == 'failed':
+                reds += '- test example::cases intermittent\n'
+            (directory / 'reds').write_text(reds)
+
+            def check(root, paths, tree_id, env, errors, outcomes, **options):
+                outcomes[key] = {'outcome': test_outcome}
+                if test_outcome == 'failed':
+                    errors.append(PRE.failure('test ' + ' '.join(key), 'failed under load', key))
+                return ['example']
+
+            with self.subTest(watched=watched, outcome=test_outcome), mock.patch.object(Path, 'cwd', return_value=self.root), \
+                 mock.patch.dict(os.environ, self.env), mock.patch.object(PRE, 'workspace_checks', side_effect=check), \
+                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(PRE.main([]), int(test_outcome == 'failed'))
+                header = f'temper-check 1\ncheck {tree} {self.main} '
+                if watched and test_outcome == 'passed':
+                    normalized = results.read_bytes().replace(header.encode(),
+                                                              f'temper-check 1\ncheck {"0" * 40} {"1" * 40} '.encode(), 1)
+                    self.assertEqual(normalized, golden)
+                else:
+                    suffix = 'refused\nfailed test example::cases intermittent\n' if watched else 'passed\n'
+                    self.assertEqual(results.read_text(), header + suffix)
+
     def test_a_broken_delivery_discards_stale_temper_results(self):
         self.git('update-ref', 'refs/temper/landing', self.main)
         directory = self.root / '.git/temper'

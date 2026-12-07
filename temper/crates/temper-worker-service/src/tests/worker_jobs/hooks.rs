@@ -551,3 +551,147 @@ fn a_missing_or_broken_finish_hook_is_not_run() {
         );
     }
 }
+
+fn find_trial(worker: &mut Worker, ceiling: u32) {
+    worker.trial_request(
+        JOB,
+        temper_worker_domain::trial::Request::Find {
+            directory: b"workspaces/7/repo".as_slice().into(),
+            deadline: JOB_TIME,
+            ceiling,
+        },
+    );
+}
+
+/// The same sibling-file and execute check is used for trial as for merge and close.
+#[test]
+fn a_trial_hook_that_is_missing_or_not_executable_never_spawns() {
+    use temper_worker_domain::{self as root, trial};
+
+    for executable in [None, Some(0o644)] {
+        let mut stand = fixtures::started_worker();
+        let worker = &mut stand.worker;
+        find_trial(worker, 3600);
+        step(worker, directory(), Time::ZERO);
+        let why: &[u8] = if let Some(mode) = executable {
+            steps(worker, [open_file(b"trial", Ok(Done::Fd(FILE))), stat(Kind::File, mode), close(FILE)]);
+            b"hook `.temper/hooks/trial`: not executable"
+        } else {
+            step(worker, open_file(b"trial", Err(Error::NotFound)), Time::ZERO);
+            b"hook `.temper/hooks/trial`: missing"
+        };
+        step(worker, close(HOOKS), Time::ZERO);
+        assert_eq!(
+            worker.events.pop(),
+            Some(root::Event::Trial { owner: JOB, event: trial::Event::NotFound { words: why.into() } })
+        );
+        assert!(worker.events.is_empty());
+        assert!(worker.io().is_empty());
+    }
+}
+
+#[test]
+fn a_trial_hook_uses_the_checked_file_default_and_ceiling() {
+    use temper_worker_domain::{self as root, trial};
+
+    for (file, ceiling, time) in [
+        (None, 3600, 600),
+        (Some(b"[trial]\ntimeout_seconds = 42\n".as_slice()), 3600, 42),
+        (Some(b"[trial]\ntimeout_seconds = 7200\n".as_slice()), 3600, 3600),
+    ] {
+        let mut stand = fixtures::started_worker();
+        let worker = &mut stand.worker;
+        find_trial(worker, ceiling);
+        steps(worker, [directory(), open_file(b"trial", Ok(Done::Fd(FILE))), stat(Kind::File, 0o755), close(FILE)]);
+        config_file(worker, file, Time::ZERO);
+        if time == ceiling {
+            let line = b"hook `.temper/hooks/trial`: asks 7200 s, past the project's ceiling: runs at 3600 s";
+            assert_eq!(event(worker), Event::TimeCut { owner: JOB, line: line.as_slice().into() });
+        }
+        assert_eq!(
+            worker.events.pop(),
+            Some(root::Event::Trial {
+                owner: JOB,
+                event: trial::Event::Found { time: Duration::from_secs(u64::from(time)) }
+            })
+        );
+        assert!(worker.events.is_empty());
+        assert!(worker.io().is_empty(), "the domain decides whether the first trial fits");
+    }
+}
+
+#[test]
+fn a_trial_kills_its_group_and_reports_output_and_cpu_only_after_reaping() {
+    use super::{STDOUT, output};
+    use temper_worker_domain::{self as root, trial};
+
+    let mut stand = fixtures::started_worker();
+    let worker = &mut stand.worker;
+    worker.trial_request(
+        JOB,
+        trial::Request::Spawn {
+            directory: b"workspaces/7/repo".as_slice().into(),
+            args: Box::new([b"source".as_slice().into(), b"-test id".as_slice().into()]),
+            deadline: DEADLINE,
+        },
+    );
+    let Some(io::Request::SpawnMeasured { owner, spawn }) = worker.io().pop() else { panic!("a measured child") };
+    assert_eq!(spawn.program.as_ref(), b"/worker/workspaces/7/repo/.temper/hooks/trial");
+    assert_eq!(spawn.dir.as_ref(), b"workspaces/7/repo");
+    assert_eq!(spawn.args.len(), 2);
+    assert_eq!(spawn.args.first().expect("source").as_ref(), b"source");
+    assert_eq!(spawn.args.get(1).expect("test id").as_ref(), b"-test id");
+    assert_eq!(spawn.env.len(), 3);
+    assert!(spawn.env[0].starts_with(b"PATH="));
+    assert_eq!(spawn.env[1].as_ref(), b"HOME=/worker/workspaces/7/repo");
+    assert_eq!(spawn.env[2].as_ref(), b"LANG=C.UTF-8");
+    worker.up(Time::ZERO, io::Event::Spawned { owner, child: CHILD, pipes: Box::new([STDOUT, STDERR]) });
+    let _begin = output(worker);
+    for pipe in [STDOUT, STDERR] {
+        assert_eq!(worker.io().pop(), Some(demand(pipe)));
+    }
+    for (pipe, bytes) in [(STDOUT, b"out...".as_slice()), (STDERR, b"err\n".as_slice())] {
+        worker.up(Time::ZERO, io::Event::Stream { owner: pipe, up: stream::Up::Bytes(bytes.into()) });
+        assert_eq!(worker.io().pop(), Some(demand(pipe)));
+        let _read = output(worker);
+    }
+    worker.jobs_fire(DEADLINE, false);
+    assert_eq!(
+        worker.io().pop(),
+        Some(io::Request::Signal {
+            child: CHILD,
+            signal: kernel::Signal::Kill,
+            to: kernel::Target::Group,
+            reason: kernel::Reason::Deadline,
+        })
+    );
+    worker.up(DEADLINE, io::Event::Exited { owner, exit: kernel::Exit::Signal(9) });
+    eof(worker);
+    let _end = output(worker);
+    assert!(worker.events.is_empty(), "no terminal before accounting");
+    worker.up(
+        DEADLINE,
+        io::Event::ChildUsage {
+            owner,
+            usage: kernel::Resources {
+                user: Duration::from_millis(6),
+                system: Duration::from_millis(4),
+                peak_rss_bytes: 4096,
+            },
+        },
+    );
+    assert!(worker.events.is_empty(), "the child still holds the checkout");
+    worker.up(DEADLINE, io::Event::Closed { owner });
+    assert_eq!(
+        worker.events.pop(),
+        Some(root::Event::Trial {
+            owner: JOB,
+            event: trial::Event::Exited {
+                exit: Exit::Time,
+                output: b"out...err\n".as_slice().into(),
+                cpu: Duration::from_millis(10),
+            }
+        })
+    );
+    assert!(worker.jobs.empty());
+}

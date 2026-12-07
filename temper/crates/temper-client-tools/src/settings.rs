@@ -10,6 +10,7 @@ use jig_client::{Family, Readable, Readout, contract as c};
 use skein_lib::{List, Reader};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_client_tools_attention::revision::{revision_json, short_commit};
 pub(crate) fn resolve_project(call: &mut Call, me: Option<&c::Me>) -> bool {
     if call.tool != rows::SETTING_AT || call.form != 2 && call.form != 4 && call.form != 7 {
         return true;
@@ -205,10 +206,6 @@ fn combine_word(method: &w::SettingsCombine) -> &'static [u8] {
     }
 }
 
-pub(crate) fn short_commit(commit: &[u8]) -> &[u8] {
-    commit.get(..commit.len().min(12)).expect("bounded commit prefix")
-}
-
 fn revision_text(revision: &w::FileRevision, out: &mut Text) {
     out.put(short_commit(&revision.commit));
     out.put(b", revision ");
@@ -311,13 +308,6 @@ fn areas_json(held: &w::HeldAreas, out: &mut skein_json::writer::Encoder) {
     }
     out.array_end();
     out.object_end();
-}
-
-pub(crate) fn revision_json(revision: &w::FileRevision, out: &mut skein_json::writer::Encoder) {
-    out.key(b"number");
-    out.unsigned(revision.number);
-    out.key(b"commit");
-    out.string(&revision.commit);
 }
 
 fn stock(kind: u32) -> Option<c::SettingValue> {
@@ -598,6 +588,7 @@ pub const SETTING: Tool = Tool {
         rows::SETTING.forms[2],
         rows::CHARTER_PREVIEW,
     ],
+    reach: crate::jig::table::Reach::Read,
     ..rows::SETTING
 };
 

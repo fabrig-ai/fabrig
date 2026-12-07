@@ -4,8 +4,14 @@ use jig_protocol_config::Path;
 use skein_fake_forge_domain::{Config, Domain};
 use skein_lib::{Env, Time};
 use skein_shell::Clock;
-use std::{net::SocketAddr, os::unix::ffi::OsStrExt, path};
-use temper_forge_setup::machine::BoxKind;
+use std::{os::unix::ffi::OsStrExt, path};
+use temper_engine_domain_forge::playground_story::Story;
+use temper_fake::demo::Playground;
+use temper_forge_setup::{
+    machine::{BoxKind, FakeMachine},
+    setup::{Fake, Repository},
+    setup_file::SetupFile,
+};
 use temper_forge_setup_shell::setup_file;
 use temper_service::{Laid, Lay, LayRefusal};
 
@@ -16,15 +22,25 @@ pub(super) fn answer(directories: &crate::Directories, lay: Lay, timed: bool) ->
     let start = timed.then(now);
     let directories = temper_service_shell::jig_directories(directories);
     let forge = lay.site.forge;
-    let setup = setup_file::read(&directories, forge, BoxKind::Fake)
-        .map_err(|_| refusal(b"setup", b"could not read the playground's place"))?;
+    let Ok(SetupFile::Fake(setup)) = setup_file::read(&directories, forge, BoxKind::Fake) else {
+        return Err(refusal(b"setup", b"could not read the playground's place"));
+    };
     let setup_path = setup_file::path(&directories, forge, BoxKind::Fake);
     let place = setup_path.parent().expect("setup has a forge directory");
-    let (mut domain, limits) = seed(place, setup.listen())?;
+    // The setup file holds the machine's place, not its repository. The
+    // served executable's story supplies that identity on the lay request.
+    let site = &lay.site;
+    let playground = if (site.owner.as_ref(), site.name.as_ref(), site.landing.as_ref()) == Story::widget().repository()
+    {
+        Playground::Widget
+    } else {
+        Playground::Whiteboard
+    };
+    let (mut domain, limits) = seed(place, setup, playground)?;
     time(start, "place and forge seed", None);
 
     let env = Env { now: Time::ZERO, wall: lay.now, limits };
-    let rows = if timed {
+    let rows = if timed && matches!(playground, Playground::Whiteboard) {
         lay_timed(&mut domain, &env, lay)?
     } else {
         temper_fake::laid::playground(&mut domain, &env, &lay.deployment, *lay.site, lay.now)?
@@ -45,11 +61,24 @@ fn save(place: &path::Path, domain: &Domain, rows: Laid, timed: bool) -> Result<
     Ok(rows)
 }
 
-fn seed(place: &path::Path, listen: SocketAddr) -> Result<(Domain, Config), LayRefusal> {
+fn seed(place: &path::Path, setup: FakeMachine, playground: Playground) -> Result<(Domain, Config), LayRefusal> {
     // The document takes the name only. Preparation will create the credential
     // later, in the fake forge's own group.
     let admin = place.join("admin_token");
-    let document = temper_fake::whiteboard::load()?.forge(listen, admin.as_os_str().as_bytes())?;
+    let admin = admin.as_os_str().as_bytes();
+    let document = match playground {
+        Playground::Whiteboard => temper_fake::whiteboard::load()?.forge(setup.listen, admin)?,
+        Playground::Widget => {
+            let story = Story::widget();
+            let fake = Fake {
+                listen: setup.listen,
+                git: setup.git,
+                owner: story.owner,
+                repositories: Box::new([Repository { name: story.name, landing: story.landing }]),
+            };
+            temper_fake::forge::Document::fake_paced(&fake, admin, temper_fake::demo::WIDGET_FORGE_PACE)?
+        }
+    };
     Ok(document.seed_domain(crate::fake::FORGE_SEED.parse().expect("the box's fake seed is decimal")))
 }
 

@@ -3736,6 +3736,12 @@ fn status_rows_round_trip_all_options_and_field_bounds() {
             }
             let brief = present.then_some(forge::Brief {
                 points: points.into_boxed(),
+                tones: Box::new([
+                    forge::PointTone::Landed,
+                    forge::PointTone::Moving,
+                    forge::PointTone::Trouble,
+                    forge::PointTone::NeedsYou,
+                ]),
                 purposes: purposes.into_boxed(),
                 at: Wall::from_nanos(count),
                 landed: count,
@@ -3808,6 +3814,7 @@ fn status_findings_row(brief: Option<[u8; 32]>, running: Option<[u8; 32]>) -> fo
         unpaid: None,
         brief: Some(forge::Brief {
             points: Box::new([b"Findings remain".as_slice().into()]),
+            tones: Box::new([forge::PointTone::None]),
             purposes: Box::default(),
             at: Wall::EPOCH,
             landed: 0,
@@ -3871,6 +3878,79 @@ fn status_written_before_findings_marks_defaults_to_none() {
 }
 
 #[test]
+fn status_keeps_the_stored_tone_list_independent_of_the_point_count() {
+    use skein_lib::{List, Reader};
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let row = status_findings_row(None, None);
+    let mut stored = v25::Row::decode(&v25::CEILINGS, &mut Reader::new(&records::encode(&row))).unwrap();
+    for (tones, first) in [
+        (&[][..], forge::PointTone::None),
+        (&[v25::PointTone::Landed, v25::PointTone::Trouble][..], forge::PointTone::Landed),
+    ] {
+        let v25::Value::PersonBrief(person) = &mut stored.value else { panic!("a person brief row") };
+        person.brief.as_mut().unwrap().tones = List::from_boxed(tones.into());
+        let bytes = stored.encode(&v25::CEILINGS).unwrap();
+        let read = records::decode(&bytes, &bounds).unwrap();
+        let forge::Stored::PersonBrief(person) = &read else { panic!("a person brief row") };
+        let brief = person.brief.as_ref().unwrap();
+        assert_eq!(brief.points.len(), 1);
+        assert_eq!(brief.point_tone(0), first);
+        assert_eq!(records::encode(&read), bytes, "keep exactly the stored tones");
+    }
+}
+
+const TONES_FIELD: &str = " tones: list 4 PointTone = []";
+const POINT_TONE_DECLARATION: &str = "enum PointTone { none, landed, moving, trouble, needs_you }\n";
+
+#[test]
+fn status_written_before_tones_reads_with_no_tone_on_each_point() {
+    use skein_codec::{layout, schema};
+    let current = temper_protocol_store_codec::SCHEMA;
+    let before = current.replace(TONES_FIELD, "").replace(POINT_TONE_DECLARATION, "");
+    let old = schema::parse(before.as_bytes()).unwrap();
+    let new = schema::parse(current.as_bytes()).unwrap();
+    let (old_root, new_root) = (old.root(b"Row", None).unwrap(), new.root(b"Row", None).unwrap());
+    let write_old = layout::Plan::between(layout::Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let upgrade = layout::Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
+    assert!(!write_old.keeps() && !upgrade.keeps());
+
+    let mut person = forge::PersonBrief {
+        party: 8,
+        project: 6,
+        running: None,
+        unpaid: None,
+        brief: Some(forge::Brief {
+            points: Box::new([b"Sign-in landed.".as_slice().into(), b"Tests failing.".as_slice().into()]),
+            tones: Box::new([forge::PointTone::Landed, forge::PointTone::Trouble]),
+            purposes: Box::default(),
+            at: Wall::from_nanos(45),
+            landed: 9,
+            main: 3,
+            findings: None,
+        }),
+    };
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let mut work = layout::Workspace::new();
+    let mut old_bytes = skein_lib::Buffer::with_capacity(131_072);
+    let mut output = skein_lib::Buffer::with_capacity(131_072);
+    assert!(work.fit(&write_old));
+    write_old
+        .convert(&records::encode(&forge::Stored::PersonBrief(person.clone())), &mut old_bytes, &mut work)
+        .unwrap();
+    assert!(work.fit(&upgrade));
+    upgrade.convert(old_bytes.as_slice(), &mut output, &mut work).unwrap();
+    person.brief.as_mut().unwrap().tones = Box::default();
+    let decoded = records::decode(output.as_slice(), &bounds).unwrap();
+    let forge::Stored::PersonBrief(read) = &decoded else { panic!("a person brief row") };
+    let brief = read.brief.as_ref().unwrap();
+    for index in 0..brief.points.len() {
+        assert_eq!(brief.point_tone(index), forge::PointTone::None);
+    }
+    assert_eq!(decoded, forge::Stored::PersonBrief(person));
+    assert_eq!(records::encode(&decoded).as_ref(), output.as_slice());
+}
+
+#[test]
 fn status_written_before_points_read_marks_and_recent_landings_reads_at_current_layout() {
     use skein_codec::{layout, schema};
     let current = temper_protocol_store_codec::SCHEMA;
@@ -3878,6 +3958,8 @@ fn status_written_before_points_read_marks_and_recent_landings_reads_at_current_
         .replace("first was sentence: bytes 200 dropped lede: bytes 600 = 0x", "sentence: bytes 200 lede: bytes 600")
         .replace(" more: list 3 bytes 200 = [] purposes: list 4 StatusPurpose = []", "")
         .replace("record StatusPurpose { name: bytes 80 pieces: list 16 u64 }\n", "")
+        .replace(TONES_FIELD, "")
+        .replace(POINT_TONE_DECLARATION, "")
         .replace(" recent_main: list 512 u64 = []", "")
         .replace(" read: option u64 = none read_main: u64 = 0 brief_deferred: option bool = none", "");
     let old = schema::parse(before.as_bytes()).unwrap();
@@ -3917,6 +3999,7 @@ fn status_written_before_points_read_marks_and_recent_landings_reads_at_current_
         unpaid: None,
         brief: Some(forge::Brief {
             points: Box::new([b"S".as_slice().into()]),
+            tones: Box::default(),
             purposes: Box::default(),
             at,
             landed: 9,
@@ -5360,6 +5443,7 @@ fn project_facts_written_with_a_brief_and_run_decode_with_both_dropped() {
         landed: 7,
         main: 7,
         findings: Some([3; 32]),
+        tones: skein_lib::List::with_capacity(0),
     };
     let run = v25::StatusRunning { task: Some(19), landed: 9, since: 13, findings: Some([5; 32]), main: 9 };
     let facts_bytes = records::encode(&facts);

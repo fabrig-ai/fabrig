@@ -269,7 +269,11 @@ fn staged_asks_leave_no_payload_after_drop_or_take_up() {
             };
             assert_eq!(
                 *delivery,
-                HostDelivery::Asked { refused_at_fence: false, asking, answer: Answer::Reds { reds: Box::new([]) } }
+                HostDelivery::Asked {
+                    refused_at_fence: false,
+                    asking,
+                    answer: Answer::Reds { reds: Box::new([]), watch: Box::new([]) }
+                }
             );
             assert!(root.host_calls.asks_empty(), "the answered ask no longer owns a staged payload");
         } else {

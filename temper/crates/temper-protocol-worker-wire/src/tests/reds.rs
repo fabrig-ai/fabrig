@@ -12,7 +12,7 @@ fn reds_bound_the_count_and_key_when_encoded_and_decoded() {
         for _ in 0..count {
             reds.push(v1::Red { key: b"lint p c f".as_slice().into(), head: Box::new([1; 20]) }).unwrap();
         }
-        let value = v1::Reds { reds };
+        let value = v1::Reds { reds, watch: List::with_capacity(0) };
         let bytes = value.encode(&v1::CEILINGS).expect("within bounds");
         assert_eq!(value.encode(&limits).is_ok(), count == 2);
         assert_eq!(v1::Reds::decode(&limits, &mut Reader::new(&bytes)).is_ok(), count == 2);

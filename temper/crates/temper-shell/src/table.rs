@@ -37,7 +37,7 @@ pub const CTL: Command = Command {
     set: Set::Internal,
     forms: &[
         "DIR GROUP VERB [ARGUMENT...] [--json]",
-        "DIR me|inbox|sign-in|sign-out|link|pending [ARGUMENT...] [--json]",
+        "DIR me|status|inbox|sign-in|sign-out|link|pending [ARGUMENT...] [--json]",
         "DIR --call FILE [--json]",
         "help [GROUP [VERB]]",
         "skill [--for PROGRAM | --out DIR]",
