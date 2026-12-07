@@ -19,7 +19,8 @@ fn the_application_sizes_are_the_largest_key_and_row() {
     assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_199_279));
     assert_eq!(crate::v25::RepositoryRevision::encoded_bound(limits), Some(4_199_277));
     // Each waiting filing can blame landings with up to 64 members apiece.
-    assert_eq!(crate::v25::TierRow::encoded_bound(limits), Some(6_232_521));
+    // The whole-run number takes a one-byte option tag and an eight-byte run id.
+    assert_eq!(crate::v25::TierRow::encoded_bound(limits), Some(6_232_530));
     assert_eq!(
         application(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes),
         Some(jig_protocol_store::sizes::Application {
@@ -57,7 +58,7 @@ fn the_change_bound_follows_the_tier_landings_ceilings() {
         [1024, 1024, 4096]
     );
     assert_eq!(bound, (least - 1) / 2);
-    assert_eq!(crate::v25::TierRow::encoded_bound(&ceilings), Some(1_911_361_257));
+    assert_eq!(crate::v25::TierRow::encoded_bound(&ceilings), Some(1_911_361_266));
     let mut forge = fixtures::LIMITS;
     forge.changes = bound;
     let limits = records::limits(&forge).unwrap();

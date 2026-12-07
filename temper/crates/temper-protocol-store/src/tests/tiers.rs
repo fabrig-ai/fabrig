@@ -52,7 +52,9 @@ fn tier_rows_at_fixture_and_stock_failure_bounds_round_trip() {
     limits.tiers.test_id_bytes = 512;
     let bounds = crate::bounds(&limits, limits.client.op_bytes).unwrap();
     let fixture_bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
-    let row = d::Stored::Tier(fixtures::tier_row());
+    let mut row = fixtures::tier_row();
+    row.whole_run = Some(24);
+    let row = d::Stored::Tier(row);
     let key = keys::encode(&d::stored_key(&row), u32::MAX).unwrap();
     let encoded = records::encode(&row);
     assert_eq!(records::row(&key, &encoded, &fixture_bounds), Ok(row.clone()));
@@ -446,9 +448,11 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     assert_eq!(l.shown_test_test_id, fixtures::LIMITS.tiers.test_id_bytes);
     assert_eq!(l.failing_test_test_id, fixtures::LIMITS.tiers.test_id_bytes);
     let empty_goals = records::encode(&d::Stored::Tier(fixtures::tier_row()));
-    assert_eq!(empty_goals.len(), 120_249);
+    // This row keeps only the option tag for whole_run, not its eight-byte id.
+    assert_eq!(empty_goals.len(), 120_241);
     assert!(skein_lib::len_u64(empty_goals.len()) < crate::v25::TierRow::encoded_bound(l).unwrap());
     let mut full = fixtures::tier_row();
+    full.whole_run = Some(24);
     full.record.last_run = Some(u64::MAX);
     full.record.run.as_mut().unwrap().checks = Some(fixtures::CHECKS);
     full.flight.as_mut().unwrap().clock = Some(waiting_clock());
