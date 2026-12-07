@@ -28,6 +28,7 @@ pub struct Tool {
     pub result: &'static [u8],
     pub forms: &'static [&'static [Argument]],
     pub keyed: Keyed,
+    pub reach: Reach,
     pub area: u8,
     /// What this tool alone does beyond its line; lines end with `\n`.
     pub notes: &'static [u8],
@@ -58,6 +59,13 @@ pub enum Keyed {
     Never,
     Optional,
     Required,
+}
+/// What a call can do (temper/docs/design/client/ctl/tools.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    Read,
+    Act,
+    Shell { lock: bool },
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
