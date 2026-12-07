@@ -290,7 +290,35 @@ const VIEW_MAIN: &[&str] =
     &["you ask", "produce", "check", "review", "repair", "check", "conflict", "resolve", "merge", "verify", "main"];
 const VIEW_OTHER: &[&str] =
     &["you ask", "produce", "check", "review", "repair", "check", "conflict", "resolve", "merge", "other"];
-const VIEW_AFTER: &[&str] = &["you ask", "produce", "you approve", "merge", "verify", "main"];
+const VIEW_AFTER_OWNER: &[&str] = &[
+    "you ask",
+    "produce",
+    "check",
+    "review",
+    "repair",
+    "check",
+    "you approve",
+    "conflict",
+    "resolve",
+    "merge",
+    "verify",
+    "main",
+];
+const VIEW_AFTER_MEMBER: &[&str] = &[
+    "you ask",
+    "produce",
+    "check",
+    "review",
+    "repair",
+    "check",
+    "an owner approves",
+    "conflict",
+    "resolve",
+    "merge",
+    "verify",
+    "main",
+];
+const VIEW_LANDING: &[u8] = b"[landing]\ntier_retries = 1\nverification_bound_ms = 60000\n";
 const VIEW_WAY_LINE: &str = "Hand in a change.";
 const VIEW_WAY_FILES: &[(&[u8], &[u8])] = &[
     (b".temper/ways.toml", b"offer = ['ship']\n"),
@@ -347,7 +375,7 @@ fn view_driver() -> (Driver, engine::Assignment) {
     let run = view_agent(&mut driver);
     let mut files = VIEW_WAY_FILES.to_vec();
     files.extend([
-        (temper_protocol_temper_dir::LANDING_TOML, b"[landing]\ntier_retries = 1\nverification_bound_ms = 60000\n".as_slice()),
+        (temper_protocol_temper_dir::LANDING_TOML, VIEW_LANDING),
         (temper_protocol_temper_dir::CI_TOML, b"[[tiers]]\nname = 'focused'\nworkflow = 'checks.yml'\nartifact = 'result'\nformat = 'junit'\nbranch = 'main'\n".as_slice()),
         (b".forgejo/workflows/checks.yml".as_slice(), b"on: workflow_dispatch\n".as_slice()),
     ]);
@@ -356,7 +384,12 @@ fn view_driver() -> (Driver, engine::Assignment) {
     change(
         &mut driver,
         31,
-        Box::new([kinds::item(9, 0, 1, &settings::Value::CharterWords(b"makes changes".as_slice().into()))]),
+        Box::new([kinds::item(
+            9,
+            0,
+            1,
+            &settings::Value::CharterWords(b"Complete the task within its authority.".as_slice().into()),
+        )]),
     );
     driver.settle();
     (driver, run)
@@ -438,12 +471,15 @@ fn view_agent(driver: &mut Driver) -> engine::Assignment {
 }
 
 fn view_proposal(driver: &mut Driver, run: &engine::Assignment) -> (u64, u64) {
+    let home = driver.root.forge().home(PROJECT).expect("preview home");
+    let segments = [b"forge".as_slice(), home.host.as_ref(), home.owner.as_ref(), home.name.as_ref(), b"branch"];
+    let pattern = segments.map(crate::configuring::hex_segment);
     let value = serde_json::json!({
-        "pattern":{"segments":["6272616e6368"],"last":{"open":""}},
+        "pattern":{"segments":pattern,"last":{"exact":"6d61696e"}},
         "enforce":true,"ci":false,"up_to_date":false,"gates":[],
         "approvals":[{"role":0,"people":1,"freshness":"clean"}]
     });
-    let input = serde_json::json!({"against": kinds::revision(&driver.store.rows), "reason":"Let the owner approve", "items":[{"setting":{"kind":"landing-rule","project":PROJECT,"number":1},"set":value}]});
+    let input = serde_json::json!({"against": kinds::revision(&driver.store.rows), "reason":"Let the owner approve", "items":[{"setting":{"kind":"landing-rule","number":1},"set":value}]});
     let (body, error) = host_tool(driver, run, 1, b"propose_settings", input.to_string().as_bytes());
     assert!(!error, "{}", String::from_utf8_lossy(&body));
     let proposal = driver.task(run.task).expect("proposing task").proposal.as_ref().expect("waiting proposal").number;
@@ -514,6 +550,11 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
     let (task, proposal) = view_proposal(&mut driver, &run);
     let proposal_address = format!("proposal t{task}/{proposal}");
     let newest = kinds::revision(&driver.store.rows);
+    let mut project_rule = rule();
+    project_rule.approvals =
+        Box::new([settings::RuleApproval { role: 0, people: 1, freshness: forge::JudgeFreshness::Clean }]);
+    let mut proposal_decided = false;
+    let mut home_written = false;
     for (address, session, accept, expected) in [
         ("roles".to_owned(), owner, false, Picture::Roles(vec![("Chat".into(), "For each chat: Complete the task within its authority.".into()), ("Coding agent".into(), "For each change: makes each change, repairs it and resolves its conflicts".into()), ("Reviewer".into(), "For each change: reviews each change at its head, and holds it until it approves".into())])),
         ("path org/repo".to_owned(), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "main".into(), words: strings(VIEW_MAIN) }),
@@ -531,18 +572,29 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
         ("proposal t99/1".to_owned(), owner, false, Picture::NotDrawn("no proposal t99/1.".into())),
         ("path malformed".to_owned(), owner, false, Picture::NotDrawn(format!("no view path malformed; {UNKNOWN_VIEW_ADDRESSES}"))),
         ("charter 99".to_owned(), owner, false, Picture::NotDrawn("no charter 99.".into())),
-        (proposal_address.clone(), owner, false, Picture::Proposal { before: strings(VIEW_MAIN), after: strings(VIEW_AFTER) }),
+        (proposal_address.clone(), owner, false, Picture::Proposal { before: strings(VIEW_MAIN), after: strings(VIEW_AFTER_OWNER) }),
         ("way You approve".to_owned(), owner, false, Picture::NotDrawn(format!("no view way You approve; {UNKNOWN_VIEW_ADDRESSES}"))),
         ("way ship".to_owned(), owner, false, Picture::Way { name: "ship".into(), line: VIEW_WAY_LINE.into(), repository: Some("org/repo".into()), branch: "main".into(), current: true }),
         ("charter 99".to_owned(), member, false, Picture::NotDrawn("no charter 99.".into())),
-        (proposal_address.clone(), member, false, Picture::Proposal { before: strings(VIEW_MAIN), after: strings(&["you ask", "produce", "an owner approves", "merge", "verify", "main"]) }),
+        (proposal_address.clone(), member, false, Picture::Proposal { before: strings(VIEW_MAIN), after: strings(VIEW_AFTER_MEMBER) }),
         (proposal_address.clone(), owner, true, Picture::NotDrawn(format!("proposal t{task}/{proposal} is decided; a decided proposal's paths aren't drawn yet."))),
         ("rule 2/1".to_owned(), owner, false, Picture::Rule { kind: 2, number: 1, who: "a landing rule · holds a merge until it is met".into(), name: "the project's rule 1".into(), facts: vec![("Covers".into(), "every branch".into()), ("Approvals".into(), "you approve".into())] }),
         ("rule 2/1".to_owned(), member, false, Picture::Rule { kind: 2, number: 1, who: "a landing rule · holds a merge until it is met".into(), name: "the project's rule 1".into(), facts: vec![("Covers".into(), "every branch".into()), ("Approvals".into(), "an owner approves".into())] }),
     ] {
         if accept {
+            let project_rule_before = driver.root.forge().landing_rules(PROJECT).into_iter().find(|rule| rule.scope == PROJECT);
             driver.send(Event::Party(PartyInput::Act { act: Box::new(jig_domain_contract::ops::Act::one(jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(50)), sign_in: owner, key: [50; 16] }, jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT), jig_domain_contract::ops::Op::DecideProposal { proposer: people::Proposer::Task(task), proposal, decision: people::ProposalDecision::Accept, running: Some(people::Running::Stays) })), carrying: None, models: Box::new([]), kinds: Box::new([]) }));
             driver.settle();
+            assert_eq!(
+                driver.root.forge().landing_rules(PROJECT).into_iter().find(|rule| rule.scope == PROJECT),
+                project_rule_before,
+                "accepting a deployment proposal does not change the project's rule",
+            );
+            proposal_decided = true;
+        }
+        if proposal_decided && !home_written && address == "rule 2/1" {
+            write_view_rule(&mut driver, &[project_rule.clone()]);
+            home_written = true;
         }
         assert_eq!(drawn(read_view(&mut driver, session, &address).expect("authorized view")), expected, "{address}");
     }
@@ -569,15 +621,19 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
         ]);
         let kind = if forge_pattern { 1 } else { 2 };
         let scope = if forge_pattern { 0 } else { PROJECT };
-        let against = kinds::revision(&driver.store.rows);
-        driver.send(kinds::change(
-            owner,
-            against,
-            key,
-            Box::new([kinds::item(kind, scope, 1, &settings::Value::Rule(advice))]),
-        ));
-        driver.settle();
-        assert_eq!(kinds::revision(&driver.store.rows), against + 1, "{key}: {:?}", driver.delivered);
+        if forge_pattern {
+            let against = kinds::revision(&driver.store.rows);
+            driver.send(kinds::change(
+                owner,
+                against,
+                key,
+                Box::new([kinds::item(kind, scope, 1, &settings::Value::Rule(advice))]),
+            ));
+            driver.settle();
+            assert_eq!(kinds::revision(&driver.store.rows), against + 1, "{key}: {:?}", driver.delivered);
+        } else {
+            write_view_rule(&mut driver, &[advice]);
+        }
         assert_eq!(
             drawn(read_view(&mut driver, member, &format!("rule {kind}/1")).expect("rule advice")),
             Picture::Rule {
@@ -593,6 +649,22 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
             }
         );
     }
+    write_view_rule(&mut driver, &[]);
+    let restored = drawn(read_view(&mut driver, owner, "rule 2/1").expect("stock rule from cleared file"));
+    assert_eq!(
+        restored,
+        Picture::Rule {
+            kind: 2,
+            number: 1,
+            who: "a landing rule · holds a merge until it is met".into(),
+            name: "the project's rule 1".into(),
+            facts: vec![
+                ("Covers".into(), "every branch".into()),
+                ("Asks".into(), "CI, up to date".into()),
+                ("Gates".into(), "the reviewer, blocking, at a clean head".into())
+            ],
+        }
+    );
     let owner_view = read_view(&mut driver, owner, "charter 4");
     assert_eq!(read_view(&mut driver, member, "charter 4"), owner_view);
     driver.send(Event::Party(PartyInput::SignedIn {
@@ -698,9 +770,9 @@ fn path_driver(ci_and_tiers: bool) -> Driver {
     let files: &[(u32, &[u8], &[u8])] = if ci_and_tiers {
         &[
             (2, temper_protocol_temper_dir::LANDING_TOML, b"[landing]\ntier_retries = 0\nverification_bound_ms = 1000\n"),
-            (2, temper_protocol_temper_dir::CI_TOML, b"[[tiers]]\nname = 'slow'\nworkflow = 'slow'\nartifact = 'tests'\nformat = 'lines'\n[[tiers]]\nname = 'goal'\nworkflow = 'goal'\nartifact = 'tests'\nformat = 'lines'\nbranch = 'goal'\n"),
-            (2, b".forgejo/workflows/slow", b"on: workflow_dispatch\n"),
-            (2, b".forgejo/workflows/goal", b"on: workflow_dispatch\n"),
+            (2, temper_protocol_temper_dir::CI_TOML, b"[[tiers]]\nname = 'slow'\nworkflow = 'slow.yml'\nartifact = 'tests'\nformat = 'lines'\n[[tiers]]\nname = 'goal'\nworkflow = 'goal.yml'\nartifact = 'tests'\nformat = 'lines'\nbranch = 'goal'\n"),
+            (2, b".forgejo/workflows/slow.yml", b"on: workflow_dispatch\n"),
+            (2, b".forgejo/workflows/goal.yml", b"on: workflow_dispatch\n"),
         ]
     } else {
         &[]
@@ -718,6 +790,9 @@ fn path_driver(ci_and_tiers: bool) -> Driver {
     driver.settle();
     driver.sign_in();
     driver.settle();
+    driver.connect_forges();
+    driver.send(Event::Credential { number: 1, generation: 1, valid: skein_lib::Duration::from_secs(3600) });
+    driver.settle();
     let adoption = fixtures::adoption(FORGE);
 
     driver.send(Event::Party(PartyInput::Application {
@@ -730,6 +805,15 @@ fn path_driver(ci_and_tiers: bool) -> Driver {
         request: engine::Application::Forge(forge::Ask::Adopt(adoption)),
     }));
     driver.settle();
+    if ci_and_tiers {
+        let revision = driver.root.project_temper_revision(PROJECT).expect("the adopted home");
+        assert!(revision.refused.is_none(), "tier files: {revision:?}");
+    }
+    if ci_and_tiers {
+        let repo = skein_forge::api::Repository { forge: FORGE, repository: 2 };
+        let forge = driver.root.forge();
+        assert!(forge.checks_revision(repo).is_some(), "tier revision: {:?}", forge.repository_revision(repo));
+    }
     // Restore the adopted repository before the configured tiers start following it.
     let mut store = driver.take_store();
     if !ci_and_tiers {
@@ -966,10 +1050,18 @@ fn the_copy_form_refuses_a_goal_without_a_copy() {
     assert_eq!((body.as_ref(), error), (b"read_ways: this task holds no copy".as_slice(), true));
 }
 
+fn write_view_rule(driver: &mut Driver, rules: &[settings::LandingRule]) {
+    let rule = temper_landing_fixtures::rule_text(rules);
+    write_home_landing(driver, &[rule.as_ref(), VIEW_LANDING].concat());
+}
+
 fn replace_home_rule(driver: &mut Driver, rule: settings::LandingRule) {
-    let body = temper_landing_fixtures::rule_text(&[rule]);
+    write_home_landing(driver, &temper_landing_fixtures::rule_text(&[rule]));
+}
+
+fn write_home_landing(driver: &mut Driver, body: &[u8]) {
     let path = temper_protocol_temper_dir::LANDING_TOML;
-    let tip = driver.forge.as_mut().expect("adopted home").advance_file(2, b"main", path, &body);
+    let tip = driver.forge.as_mut().expect("adopted home").advance_file(2, b"main", path, body);
     driver.send(Event::Forge(Box::new(forge::Event::Hint {
         hint: skein_forge::api::Hint {
             repository: skein_forge::api::Repository { forge: FORGE, repository: 2 },

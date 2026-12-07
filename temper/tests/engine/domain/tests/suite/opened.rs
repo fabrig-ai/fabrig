@@ -284,18 +284,22 @@ fn gated_config() -> root::Config {
 
 #[test]
 fn a_covering_person_gate_and_configured_question_route_are_kept() {
-    use temper_engine_domain_forge_change::Route;
-    for (into, route) in [(b"main".as_slice(), Route::Up), (b"release".as_slice(), Route::None)] {
-        let question: &[u8] = if route == Route::Up { b"up" } else { b"none" };
-        let recipe = [b"headline = 'Land'\nstart = 'land'\ntakes = ['diff']\n[tasks.land]\nexecutor = 'change'\ninto = 'base'\nproducer = 'handed'\ngates = []\nquestions = '".as_slice(), question, b"'\n"].concat();
+    use temper_protocol_temper_dir::{Questions, read_change};
+    const RECIPE: &[u8] = b".temper/ways/land.toml";
+    const GOOD: &[u8] = b"headline = 'Land'\nstart = 'land'\ntakes = ['diff']\n[tasks.land]\nexecutor = 'change'\ninto = 'base'\nproducer = 'handed'\ngates = []\n";
+    for into in [b"main".as_slice(), b"release"] {
         let mut driver = setup_files(
             [gated_config(), gated_config()],
             &limits(),
             1,
             into,
-            &[(b".temper/ways.toml", b"offer = ['land']\n"), (b".temper/ways/land.toml", &recipe)],
+            &[(b".temper/ways.toml", b"offer = ['land']\n"), (RECIPE, GOOD)],
             false,
         );
+        let good = driver.root.project_temper_revision(1).expect("authored land recipe").clone();
+        assert!(good.method && good.refused.is_none());
+        let bad = [GOOD, b"questions = 'none'\n"].concat();
+        refuse_recipe(&mut driver, into, RECIPE, &bad, &good);
         let task = open(&mut driver, call());
         let rows = task_rows(&driver);
         let row = rows.iter().find(|row| row.number == task).expect("opening fixture");
@@ -308,13 +312,8 @@ fn a_covering_person_gate_and_configured_question_route_are_kept() {
                 _ => None,
             })
             .expect("resolved change policy");
-        let resolved = temper_protocol_temper_dir::read_change(text).expect("resolved land recipe");
-        let expected = if route == Route::Up {
-            temper_protocol_temper_dir::Questions::Up
-        } else {
-            temper_protocol_temper_dir::Questions::None
-        };
-        assert_eq!(resolved.questions, expected);
+        let resolved = read_change(text).expect("resolved land recipe");
+        assert_eq!(resolved.questions, Questions::Up);
         let panel = driver
             .root
             .forge()
@@ -326,6 +325,35 @@ fn a_covering_person_gate_and_configured_question_route_are_kept() {
             tasks::Parameter::Bytes { name: 3 | 4 | 11, .. } | tasks::Parameter::Number { name: 11, .. }
         )));
     }
+    // The kept format, unlike a newly authored recipe, still accepts `none`.
+    let kept = b"into = 'base'\nquestions = 'none'\ngates = []\nrules = []\nhanded = true\n[landing]\nci = false\nup_to_date = false\napprovals = []\n";
+    assert_eq!(read_change(kept).expect("kept change text").questions, Questions::None);
+}
+
+fn refuse_recipe(driver: &mut Driver, branch: &[u8], path: &[u8], candidate: &[u8], good: &forge::DotTemperRevision) {
+    use skein_forge::api;
+    let tip = driver.forge.as_mut().expect("adopted home").advance_file(2, branch, path, candidate);
+    driver.send(root::Event::Forge(Box::new(forge::Event::Hint {
+        hint: api::Hint {
+            repository: api::Repository { forge: 1, repository: 2 },
+            change: api::Change::Branch(branch.into()),
+            key: None,
+        },
+    })));
+    driver.settle();
+    for _ in 0..200 {
+        if driver.root.project_temper_revision(1).and_then(|row| row.refused.as_ref()).is_some() {
+            break;
+        }
+        let at = driver.env.now.saturating_add(driver.env.limits.forge.client.hinted);
+        driver.fire_at(skein_lib::Duration::from_nanos(at.as_nanos()));
+        driver.settle();
+    }
+    let row = driver.root.project_temper_revision(1).expect("the good home remains");
+    let refusal = row.refused.as_ref().expect("candidate was judged and refused");
+    assert_eq!(refusal.commit, Some(tip));
+    assert_eq!(refusal.words.as_ref(), b".temper/ways/land.toml:9: `questions`: questions always go up");
+    assert_eq!((row.number, row.commit, &row.files), (good.number, good.commit, &good.files));
 }
 
 #[test]

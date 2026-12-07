@@ -157,7 +157,12 @@ fn a_claimed_finding_refuses_triage_that_would_move_it() {
         br#"{"act":"escalate","numbers":[1],"question":"What should change?","choices":["Fix it","Leave it"],"noun":"tests","because":"decision"}"#,
     ] {
         let (mut driver, run) = claimed(FindingKind::Qa);
-        assert_refused(&mut driver, &run, 401, input, "finding 1/1 is claimed: its proof decides it");
+        let expected = if input == br#"{"act":"repair","numbers":[1],"words":"fix the suite"}"# {
+            "repairs are off in project 1"
+        } else {
+            "finding 1/1 is claimed: its proof decides it"
+        };
+        assert_refused(&mut driver, &run, 401, input, expected);
     }
 }
 

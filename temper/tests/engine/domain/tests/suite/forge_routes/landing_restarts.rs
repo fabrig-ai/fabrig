@@ -57,6 +57,16 @@ fn turn_world_with_settings(
     tier: Option<Tier>,
     goals: bool,
 ) -> World {
+    turn_world_with_carrier(gate, landing_gate_latency, tier, goals, false)
+}
+
+fn turn_world_with_carrier(
+    gate: Gate,
+    landing_gate_latency: Option<Duration>,
+    tier: Option<Tier>,
+    goals: bool,
+    turn_carrier: bool,
+) -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -76,8 +86,8 @@ fn turn_world_with_settings(
             slots: Some(SLOTS),
             tasks: Some(16),
             authority_batch: Some(4),
-            spec_bytes: Some(2048),
-            result_bytes: Some(1024),
+            spec_bytes: (!turn_carrier).then_some(2048),
+            result_bytes: (!turn_carrier).then_some(1024),
             inbox_messages: Some(8),
             ..StoryLimits::default()
         },
@@ -1032,12 +1042,16 @@ enum Cut {
     Turn,
 }
 
-fn ready_unmade_pair(tier: Option<Tier>) -> (World, [forge_top::ChangeRow; 2]) {
-    let mut world = turn_world_with_settings(Gate::default(), None, tier, false);
+fn ready_unmade_pair(tier: Option<Tier>, turn_carrier: bool) -> (World, [forge_top::ChangeRow; 2]) {
+    let mut world = turn_world_with_carrier(Gate::default(), None, tier, false, turn_carrier);
     world.drain_cut();
     world.restart_with_batch(2);
     world.send(worker_hello(&world));
     world.until(Until::Ready);
+    if turn_carrier {
+        assert_eq!(world.root.forge().landing_way(1), temper_engine_domain_forge_change::Way::Turn);
+        assert!(world.root.forge().landing_file_in_force(1).is_some());
+    }
     world.root.hold_landings(true);
     let coordinator = change_tool::coordinator(&mut world, 92, 250);
     let (a, producer_a) = pushed_change(&mut world, &coordinator, 95);
@@ -1050,7 +1064,11 @@ fn ready_unmade_pair(tier: Option<Tier>) -> (World, [forge_top::ChangeRow; 2]) {
             break;
         }
     }
-    assert!(batch_waiting(&world, &[a, b]), "two ready changes before the cut");
+    assert!(
+        batch_waiting(&world, &[a, b]),
+        "two ready changes before the cut: {:?}",
+        [world.store.change(a), world.store.change(b)]
+    );
     world.drain_cut();
     let mut changes = [world.store.change(a).expect("first change"), world.store.change(b).expect("second change")];
     changes.sort_by_key(|row| (row.change.ready_since, row.task));
@@ -1063,7 +1081,7 @@ fn seed_unmade(world: &mut World, unmade: Vec<forge_top::Stored>) {
 
 #[test]
 fn an_unmade_landings_members_form_again_and_land_after_restart() {
-    let (mut world, changes) = ready_unmade_pair(None);
+    let (mut world, changes) = ready_unmade_pair(None, false);
     let queue = changes.each_ref().map(|row| row.task);
     let ready = changes.each_ref().map(|row| row.change.ready_since);
     seed_unmade(&mut world, crate::reconcile::unmade_landing(&changes));
@@ -1285,7 +1303,7 @@ fn close_taskless_turn_story(world: &mut World, changes: &[forge_top::ChangeRow;
 
 #[test]
 fn a_taskless_turn_reads_the_candidate_and_hands_each_prefix() {
-    let (mut world, changes) = ready_unmade_pair(Some(Tier::default()));
+    let (mut world, changes) = ready_unmade_pair(Some(Tier::default()), false);
     let prefixes = seed_taskless_turn(&mut world, &changes, ReadbackTip::Candidate);
     pause_taskless_turn_readback(&mut world, changes[0].repository);
     let mut inspection = skein_world::inspect::Inspection::new("engine", temper_engine_inspect::KINDS);
@@ -1301,7 +1319,7 @@ fn a_taskless_turn_reads_the_candidate_and_hands_each_prefix() {
 fn a_taskless_turn_waits_for_its_confirmed_merge_to_show_on_the_train() {
     use forge_top::writes::{Operation, Sender, WriteState, Writes, Written};
 
-    let (mut world, changes) = ready_unmade_pair(Some(Tier::default()));
+    let (mut world, changes) = ready_unmade_pair(Some(Tier::default()), false);
     let prefixes = seed_taskless_turn(&mut world, &changes, ReadbackTip::Base);
     let base = world.fake.branch(b"org/repo", MAIN).expect("main");
     let repository = changes[0].repository;
@@ -1347,7 +1365,7 @@ fn a_taskless_turn_waits_for_its_confirmed_merge_to_show_on_the_train() {
 
 #[test]
 fn a_restart_repeats_a_taskless_turns_unfinished_readback() {
-    let (mut world, changes) = ready_unmade_pair(Some(Tier::default()));
+    let (mut world, changes) = ready_unmade_pair(Some(Tier::default()), false);
     let prefixes = seed_taskless_turn(&mut world, &changes, ReadbackTip::Descendant);
     pause_taskless_turn_readback(&mut world, changes[0].repository);
     // Finish ordinary journal answers while the targeted reads are still held,
@@ -1361,7 +1379,7 @@ fn a_restart_repeats_a_taskless_turns_unfinished_readback() {
 
 #[test]
 fn a_taskless_turn_reading_its_base_ends_without_landing() {
-    let (mut world, changes) = ready_unmade_pair(None);
+    let (mut world, changes) = ready_unmade_pair(None, false);
     seed_taskless_turn(&mut world, &changes, ReadbackTip::Base);
     let repository = changes[0].repository;
     pause_taskless_turn_readback(&mut world, repository);
@@ -1495,7 +1513,7 @@ fn expect_merge_find_out(world: &mut World, pull: u64) {
 }
 
 pub(crate) fn taskless_sent_merge(made: bool) {
-    let (mut world, changes) = ready_unmade_pair(made.then(Tier::default));
+    let (mut world, changes) = ready_unmade_pair(made.then(Tier::default), true);
     let (prefixes, pull) = seed_sent_merge(&mut world, &changes, made);
     let repository = changes[0].repository;
     let entry = Key::Forge(forge_top::Key::Entry(SENT_MERGE));

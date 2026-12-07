@@ -178,12 +178,17 @@ contract = 'change'
             batch: Some(3),
             slots: Some(4),
             tasks: Some(12),
-            spec_bytes: Some(2048),
             inbox_messages: Some(16),
             ..StoryLimits::default()
         },
         Gate::default(),
         FILES,
+    );
+    assert_eq!(
+        world.root.forge().landing_way(1),
+        temper_engine_domain_forge_change::Way::Turn,
+        "turn fixture home: {:?}",
+        world.root.project_temper_revision(1)
     );
     world.manual_prepare_jobs();
     let mut call = starting::call(Some(b"coordinate-main"));
