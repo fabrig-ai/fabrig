@@ -30,17 +30,17 @@ fn a_stock_goal_starts_a_change_that_relays_and_answers() {
 
 #[test]
 fn new_way_records_ignore_the_stored_questions_setting() {
+    use engine::Record;
     use engine::ways::RECIPE_CHANGE;
     use jig_domain_core::test_access::core;
     use jig_domain_tasks::Parameter;
-    use temper_engine_domain_forge::settings::Value;
-    use temper_engine_domain_world::{forge_routes::Until, kinds};
+    use temper_engine_domain_forge::{self as forge, settings};
+    use temper_engine_domain_world::forge_routes::Until;
     use temper_protocol_temper_dir::{Questions, read_change};
 
     const PROJECT: u32 = 1;
     const QUESTIONS_KIND: u32 = 6;
     const QUESTIONS_SETTING: u32 = 1;
-    const SAVE: u8 = 191;
     const START: u8 = 190;
     for (stock, setting) in [true, false]
         .into_iter()
@@ -49,11 +49,20 @@ fn new_way_records_ignore_the_stored_questions_setting() {
         let adopt = if stock { temper_engine_domain_world::starting::adopted } else { goal_branch::method };
         let (mut world, request) = goal_branch::stock_goal_world_at(adopt);
         if let Some(route) = setting {
-            let revision = kinds::revision(&world.store.rows);
-            let item = kinds::item(QUESTIONS_KIND, PROJECT, QUESTIONS_SETTING, &Value::Questions(route));
-            world.send(kinds::change(world.signed_in.expect("owner"), revision, SAVE, Box::new([item])));
+            let key = settings::SettingKey {
+                kind: QUESTIONS_KIND,
+                scope: PROJECT,
+                number: QUESTIONS_SETTING,
+                slot: settings::SettingSlot::Change,
+            };
+            let value = settings::Value::Questions(route);
+            let value = settings::SizedValue { size: temper_engine_smith::kinds::size(&value), value };
+            let row = settings::SettingRow { key, edit: settings::Edit::Set(value.clone()) };
             world.until(Until::Ready);
-            assert_eq!(kinds::revision(&world.store.rows), revision + 1, "{:?}", world.web_replies);
+            world.store.seed(Box::new([Record::Forge { row: Box::new(forge::Stored::Setting(row)) }]), Box::new([]));
+            world.restart_same();
+            world.until(Until::Ready);
+            assert_eq!(world.root.forge().setting(QUESTIONS_KIND, PROJECT, QUESTIONS_SETTING), Some(&value));
         }
         let goal = goal_branch::start_goal(&mut world, START, request);
         let kept = core(world.root.test_engine()).work(goal).expect("goal's way");

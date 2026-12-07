@@ -818,20 +818,21 @@ fn forgetting_erases_replaced_rows_of_older_revisions_only() {
     assert_eq!(d.proposal_settings(2).len(), 3);
 }
 
-fn retired_values() -> [(u32, SizedValue); 3] {
+fn retired_values() -> [(u32, SizedValue); 4] {
     let classes = temper_protocol_reaches::Classes::default();
     let size = temper_protocol_reaches::classes_record(&classes)
         .unwrap()
         .measure(&temper_client_protocol_wire::v1::CEILINGS)
         .expect("within ceilings");
     [
+        (6, SizedValue { value: Value::Questions(temper_engine_domain_forge_change::Route::Up), size: 1 }),
         (7, SizedValue { value: Value::Ways, size: 7 }),
         (8, SizedValue { value: Value::Classes(classes), size }),
         (10, SizedValue { value: Value::ProjectWords, size: 20 }),
     ]
 }
 
-fn project_values() -> [(u32, SizedValue); 3] {
+fn project_values() -> [(u32, SizedValue); 2] {
     [
         (14, SizedValue { value: Value::ProjectAreas(crate::settings::ProjectAreas { areas: Box::new([]) }), size: 4 }),
         (
@@ -843,7 +844,6 @@ fn project_values() -> [(u32, SizedValue); 3] {
                 size: 5,
             },
         ),
-        (6, SizedValue { value: Value::Questions(temper_engine_domain_forge_change::Route::Up), size: 1 }),
     ]
 }
 
@@ -890,26 +890,9 @@ fn a_deleted_project_loses_current_and_retired_settings() {
 }
 
 #[test]
-fn project_questions_reads_none_until_set_then_the_route() {
-    use temper_engine_domain_forge_change::Route;
+fn companion_settings_read_kept_and_default_values() {
     let mut d = stocked();
-    assert_eq!(d.project_questions(1), Route::None);
-    assert_eq!(d.setting(6, 1, 1), None);
-    assert_eq!(d.setting(7, 1, 1), None);
     let mut out = Queue::uncapped();
-    for route in [Route::None, Route::Up] {
-        let value = SizedValue { value: Value::Questions(route), size: 1 };
-        let asked = item(6, 1, 1, Edit::Set(value));
-        d.keep_settings(&env(), 2, None, from_ref(&asked), &mut out);
-        assert_eq!(d.project_questions(1), route);
-        assert_eq!(d.project_questions(2), Route::None);
-        assert_eq!(d.judge_settings(&BOUNDS, from_ref(&asked)).as_ref(), &[Judged::Same]);
-    }
-    for edit in [Edit::Remove, Edit::Reset] {
-        d.keep_settings(&env(), 3, None, &[item(6, 1, 1, edit.clone())], &mut out);
-        assert_eq!(d.project_questions(1), Route::None);
-        assert_eq!(d.judge_settings(&BOUNDS, &[item(6, 1, 1, edit)]).as_ref(), &[Judged::Same]);
-    }
     assert_eq!(d.charter_words(1), None);
     let line = b"charter line".as_slice();
     let charter = item(9, 0, 1, Edit::Set(SizedValue { value: Value::CharterWords(Box::from(line)), size: 20 }));
