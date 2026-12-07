@@ -8,6 +8,7 @@ pub(crate) mod fixtures;
 mod link;
 mod playground;
 mod service;
+mod skill;
 mod way_copy;
 use crate::{directory, limits};
 use skein_io::kernel::{Error, Exit, ServiceSignal};

@@ -7,14 +7,25 @@ use crate::{
 use skein_io::kernel::{Exit, Fd};
 use skein_shell::{Clock, Config, Host, Kernel};
 use std::{ffi::OsString, os::unix::ffi::OsStrExt, path::Path};
+use temper_client_tools::jig::call::Parsed;
+use temper_shell::directories::EnvironmentEntry;
 
-pub fn parse<'a>(words: &[&'a [u8]]) -> Result<(Option<&'a [u8]>, temper_client_tools::jig::call::Parsed), String> {
+pub(crate) mod skill;
+pub use skill::Skill;
+
+#[derive(Debug)]
+pub enum Command<'a> {
+    Tool { directory: Option<&'a [u8]>, parsed: Parsed },
+    Skill(Skill<'a>),
+}
+
+pub fn parse<'a>(words: &[&'a [u8]]) -> Result<Command<'a>, String> {
     parse_with_status(words).map_err(|(_, text)| text)
 }
 
-type Call<'a> = (Option<&'a [u8]>, temper_client_tools::jig::call::Parsed);
-fn parse_with_status<'a>(words: &[&'a [u8]]) -> Result<Call<'a>, (u8, String)> {
+pub(crate) fn parse_with_status<'a>(words: &[&'a [u8]]) -> Result<Command<'a>, (u8, String)> {
     let (directory, words) = match words.split_first() {
+        Some((word, flags)) if *word == b"skill" => return skill::parse(flags).map(Command::Skill),
         Some((word, _)) if *word == b"help" => (None, words),
         Some((directory, words)) => (Some(*directory), words),
         None => return Err((1, String::from_utf8_lossy(temper_client_tools::table::USAGE).into_owned())),
@@ -27,11 +38,11 @@ fn parse_with_status<'a>(words: &[&'a [u8]]) -> Result<Call<'a>, (u8, String)> {
         temper_client_tools::table::refusal(why, words, &mut exact).expect("measured usage");
         (arguments::usage_status(why), String::from_utf8_lossy(&exact.finish()).into_owned())
     })?;
-    Ok((directory, parsed))
+    Ok(Command::Tool { directory, parsed })
 }
 
-fn start((directory, parsed): Call<'_>, clock: &Clock) -> Result<u8, String> {
-    let offline = matches!(&parsed, temper_client_tools::jig::call::Parsed::Call { call, .. } if matches!(arguments::class(call), arguments::Class::Help | arguments::Class::SettingsUpgrade));
+fn start_tool(directory: Option<&[u8]>, parsed: Parsed, clock: &Clock) -> Result<u8, String> {
+    let offline = matches!(&parsed, Parsed::Call { call, .. } if matches!(arguments::class(call), arguments::Class::Help | arguments::Class::SettingsUpgrade));
     let mut owned = Vec::new();
     let result = (|| {
         let (parent, directory) = if let Some(directory) = directory.filter(|_| !offline) {
@@ -59,36 +70,62 @@ fn start((directory, parsed): Call<'_>, clock: &Clock) -> Result<u8, String> {
             owned.push(root);
             text_files.push((index, root));
         }
-        let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
-        let signals = skein_shell::open_termination_signals().map_err(|errno| format!("signals: errno {errno}"))?;
-        owned.push(signals);
-        let mut host = OneShot::with_text_files(
-            Invocation { directory, parsed },
-            Startup {
-                parent,
-                file_parent,
-                stdin: Fd::new(0),
-                stdout: Fd::new(1),
-                stderr: Fd::new(2),
-                signals,
-                user: skein_shell::effective_user(),
-                seed,
-            },
-            text_files,
-        )
-        .map_err(|_| "client limits refused")?;
-        let mut kernel = Kernel::open(Config { operations: host.operations() }).map_err(|why| why.to_string())?;
-        owned.clear();
-        Ok(match skein_shell::drive(&mut kernel, clock, &mut host) {
-            Exit::Code(code) => code,
-            Exit::Signal(_) => 1,
-        })
+        let startup = startup(parent, file_parent, &mut owned)?;
+        let host = OneShot::with_text_files(Invocation { directory, parsed }, startup, text_files)
+            .map_err(|_| "client limits refused")?;
+        drive(host, clock, &mut owned)
     })();
     close(owned);
     result
 }
+fn start_skill(
+    form: Skill<'_>,
+    environment: &[EnvironmentEntry],
+    version: &str,
+    commit: &str,
+    clock: &Clock,
+) -> Result<u8, String> {
+    let install = skill::prepare(form, environment, skill::open_root, skein_shell::close_startup_fd)
+        .map_err(|why| String::from_utf8_lossy(&why).into_owned())?;
+    let (parent, target) = install.map_or((None, None), |install| (Some(install.parent), Some(install.target)));
+    let mut owned: Vec<_> = parent.into_iter().collect();
+    let result = (|| {
+        let startup = startup(None, parent, &mut owned)?;
+        let text = temper_client_tools::skill::text(version, commit);
+        let host = OneShot::skill(startup, target, text).map_err(|_| "client limits refused")?;
+        drive(host, clock, &mut owned)
+    })();
+    close(owned);
+    result
+}
+
+fn startup(parent: Option<Fd>, file_parent: Option<Fd>, owned: &mut Vec<Fd>) -> Result<Startup, String> {
+    let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
+    let signals = skein_shell::open_termination_signals().map_err(|errno| format!("signals: errno {errno}"))?;
+    owned.push(signals);
+    Ok(Startup {
+        parent,
+        file_parent,
+        stdin: Fd::new(0),
+        stdout: Fd::new(1),
+        stderr: Fd::new(2),
+        signals,
+        user: skein_shell::effective_user(),
+        seed,
+    })
+}
+
+fn drive(mut host: OneShot, clock: &Clock, owned: &mut Vec<Fd>) -> Result<u8, String> {
+    let mut kernel = Kernel::open(Config { operations: host.operations() }).map_err(|why| why.to_string())?;
+    owned.clear();
+    Ok(match skein_shell::drive(&mut kernel, clock, &mut host) {
+        Exit::Code(code) => code,
+        Exit::Signal(_) => 1,
+    })
+}
+
 #[must_use]
-pub fn run(arguments: &[OsString], clock: &Clock) -> u8 {
+pub fn run(arguments: &[OsString], environment: &[EnvironmentEntry], version: &str, commit: &str, clock: &Clock) -> u8 {
     let words: Vec<_> = arguments.iter().map(|word| word.as_bytes()).collect();
     let call = match parse_with_status(&words) {
         Ok(call) => call,
@@ -97,7 +134,11 @@ pub fn run(arguments: &[OsString], clock: &Clock) -> u8 {
             return status;
         }
     };
-    match start(call, clock) {
+    let result = match call {
+        Command::Tool { directory, parsed } => start_tool(directory, parsed, clock),
+        Command::Skill(form) => start_skill(form, environment, version, commit, clock),
+    };
+    match result {
         Ok(code) => code,
         Err(why) => {
             eprintln!("temper ctl: {why}");

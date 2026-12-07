@@ -31,6 +31,7 @@ pub mod playground;
 pub mod recovery;
 pub mod service;
 pub mod setup;
+pub mod skill;
 pub mod waits;
 pub use recovery::{dropped, kept_chat, other_party, small_store};
 pub const LINK: &[u8] = b"http://127.0.0.1:4000/jig/v1/sign-in/link?secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
@@ -46,6 +47,19 @@ const USER: u32 = 7;
 pub const TOKEN_BYTES: &[u8] = b"0123456789012345678901234567890123456789";
 pub const PARTIAL: usize = 3; // More than one short write is needed for every host diagnostic.
 pub const FULL_STREAMS: u32 = 2; // A small engine bound shared by the full-stream stories.
+
+fn startup(parent: Option<Fd>, file_parent: Option<Fd>) -> Startup {
+    Startup {
+        parent,
+        file_parent,
+        stdin: Fd::new(2),
+        stdout: Fd::new(4),
+        stderr: STDERR,
+        signals: Fd::new(5),
+        user: USER,
+        seed: 1,
+    }
+}
 #[expect(clippy::struct_excessive_bools, reason = "independent scripted file and network facts")]
 pub struct Frame {
     pub charter: Option<charter::Case>,
@@ -160,7 +174,6 @@ pub struct Frame {
     probe_replies: Vec<(u64, Time, Box<[u8]>)>,
 }
 impl Frame {
-    #[expect(clippy::too_many_lines, reason = "initializes the scripted file and network facts together")]
     pub fn act(words: &[&[u8]]) -> Self {
         let parsed = arguments::parse(words).expect("fixture call");
         let move_mode = matches!(&parsed, temper_client_tools::jig::call::Parsed::Call { call, .. } if call.tool == temper_client_tools::jig::rows::EXPORT_AT || call.tool == temper_client_tools::jig::rows::IMPORT_AT);
@@ -174,19 +187,14 @@ impl Frame {
         let directory = service::GIVEN_DIRECTORY.rsplit(|&byte| byte == b'/').next().expect("directory leaf");
         let host = OneShot::with_text_files(
             Invocation { directory: Some(directory.into()), parsed },
-            Startup {
-                parent: (!offline).then_some(Fd::new(1)),
-                file_parent,
-                stdin: Fd::new(2),
-                stdout: Fd::new(4),
-                stderr: STDERR,
-                signals: Fd::new(5),
-                user: USER,
-                seed: 1,
-            },
+            startup((!offline).then_some(Fd::new(1)), file_parent),
             files,
         )
         .expect("native limits");
+        Self::with_host(host, move_mode, service_mode)
+    }
+    #[expect(clippy::too_many_lines, reason = "initializes the scripted file and network facts together")]
+    fn with_host(host: OneShot, move_mode: bool, service_mode: bool) -> Self {
         Self {
             charter: None,
             asked_answers: VecDeque::new(),

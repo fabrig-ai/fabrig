@@ -20,6 +20,17 @@ pub const HELP: Command = Command {
     notes: "Reads no directory and no configuration, so it works before temper init. A name that is no page, or a search that matches nothing, exits 1. A search prints at most 20 hits, a line each, NAME: HEADING: LINE, then \"and more; narrow the words\" when more matched.",
 };
 
+/// Claude Code's base directory for personal skills (temper/docs/design/client/ctl/command-line.md, 1.1).
+pub const CLAUDE_CONFIG_DIR: skein_shell::Variable = skein_shell::Variable {
+    name: "CLAUDE_CONFIG_DIR",
+    set: Set::Public,
+    form: "DIR",
+    line: "Base directory for Claude Code's personal skills.",
+    absent: "Use $HOME/.claude.",
+    notes: "Only an absolute path is used.",
+    way: skein_shell::Way::Reads,
+};
+
 /// The tests' ctl command, with ctl's own lines (temper/docs/design/cli/README.md, 6).
 pub const CTL: Command = Command {
     reach: Reach::Words(&["ctl"]),
@@ -29,6 +40,7 @@ pub const CTL: Command = Command {
         "DIR me|inbox|sign-in|sign-out|link|pending [ARGUMENT...] [--json]",
         "DIR --call FILE [--json]",
         "help [GROUP [VERB]]",
+        "skill [--for PROGRAM | --out DIR]",
     ],
     line: "Act in a deployment as one party, one call a process: the agents' command line.",
     arguments: &[
@@ -45,11 +57,15 @@ pub const CTL: Command = Command {
             shown: "FILE",
             line: "One call as JSON, {\"tool\": \"GROUP VERB\", \"arguments\": {...}}, or - for stdin.",
         },
+        skein_shell::Argument {
+            shown: "PROGRAM",
+            line: "claude or codex, to write into that program's personal skills folder.",
+        },
     ],
     settings: &[],
     switches: &[],
-    variables: &[],
-    notes: "temper ctl help prints how to work through it, then the groups. A call holds one of the engine's streams while it runs, a wait for its whole span; past the engine's bound a call says so.",
+    variables: &[&CLAUDE_CONFIG_DIR, &skein_shell::HOME],
+    notes: "temper ctl help prints how to work through it, then the groups. A call holds one of the engine's streams while it runs, a wait for its whole span; past the engine's bound a call says so. skill writes the skill on stdout, or into the folder of skills named by --for or --out. It opens no deployment directory.",
 };
 
 /// Help's words: stdout on success, or an exit code and stderr.

@@ -6541,6 +6541,7 @@ dependencies = [
  "jig-client-test-records",
  "jig-domain-core-vocabulary",
  "jig-protocol-engine-clients",
+ "libc",
  "serde_json",
  "skein-forge",
  "skein-http",
@@ -6557,6 +6558,7 @@ dependencies = [
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
  "temper-settings-form",
+ "temper-shell",
 ]
 
 [[package]]
