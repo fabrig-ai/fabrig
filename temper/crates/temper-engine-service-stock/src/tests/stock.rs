@@ -1642,6 +1642,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
                 step: number,
                 code: 3,
                 decision: ProcedureStep {
+                    card: None,
                     ops: Box::new([jig_domain_contract::ops::Op::Create {
                         batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])),
                     }]),

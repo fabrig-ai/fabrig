@@ -17,6 +17,8 @@ use jig_test_domain as root;
 use skein_lib::{Duration, List, Queue, ReplyTo, Token, Wall};
 use smith_channel::Record;
 
+mod procedure;
+
 const CHARTER: u32 = 1;
 const LISTED: [u32; 1] = [CHARTER];
 const UNLISTED: [u32; 1] = [CHARTER + 1];
@@ -243,6 +245,7 @@ fn ask_in_step(mut world: World, conversation: u64, asker: u64) -> Story {
     let (now, at) = world.clocks();
     world.set_clock(now, at);
     let decision = core::ProcedureStep {
+        card: None,
         ops: Box::new([step_question(conversation)]),
         ..core::ProcedureStep::new(core::StepEnd::Wait)
     };
@@ -278,6 +281,7 @@ fn a_refused_step_keeps_no_question() {
     // The question passes its check before admission checks the cancel.
     let cancel = Op::Cancel { task: conversation, reason: b"not my delegate".as_slice().into(), grace: None };
     let decision = core::ProcedureStep {
+        card: None,
         ops: Box::new([step_question(conversation), cancel]),
         ..core::ProcedureStep::new(core::StepEnd::Wait)
     };
@@ -295,7 +299,11 @@ fn a_steps_answer_notice_leaves_the_question_settled() {
     answer_as_person(&mut story);
     let before = live_row(&story.world, conversation).question_lines.clone();
     let notice = core::StepNotice { question: story.question, target: conversation, words: NOTICE.into() };
-    let decision = core::ProcedureStep { notices: Box::new([notice]), ..core::ProcedureStep::new(core::StepEnd::Wait) };
+    let decision = core::ProcedureStep {
+        card: None,
+        notices: Box::new([notice]),
+        ..core::ProcedureStep::new(core::StepEnd::Wait)
+    };
     decide(&mut story.world, asker, decision);
     let row = live_row(&story.world, conversation);
     let delivered = row.inbox.last().expect("answer notice delivered");
@@ -849,8 +857,10 @@ fn ask_from(world: &mut World, asker: u64, target: u64, completion: u32, words: 
     super::passed_messages::sent(world)
 }
 
+const QUESTION_WORDS: &[u8] = b"original question?";
+
 fn questioned(mut world: World, conversation: u64, asker: u64) -> Story {
-    let question = ask_from(&mut world, asker, conversation, 1, b"original question?");
+    let question = ask_from(&mut world, asker, conversation, 1, QUESTION_WORDS);
     let (_, at) = world.clocks();
     Story { world, conversation, asker, question, at }
 }

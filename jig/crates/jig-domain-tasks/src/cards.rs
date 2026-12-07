@@ -1,4 +1,4 @@
-//! A conversation's card and its question share a decision (jig/docs/design/domain/people/cards.md, 3–4).
+//! A card and its question share a decision (jig/docs/design/domain/people/cards.md, 3–4).
 
 use crate::domain::{Domain, record};
 use crate::{
@@ -144,7 +144,7 @@ fn condition_number(domain: &Domain, link: CardLink) -> Option<u64> {
     domain.question_deferral(link.asker, link.question)?.condition
 }
 
-fn member(conversation: &crate::TaskRecord, person: u64, number: u64, words: Box<[u8]>) -> New {
+pub(crate) fn member(parent: &crate::TaskRecord, person: u64, number: u64, words: Box<[u8]>) -> New {
     New {
         charter: None,
         charter_scope: CharterScope::Project,
@@ -152,7 +152,7 @@ fn member(conversation: &crate::TaskRecord, person: u64, number: u64, words: Box
         recipes: None,
         symbols: Box::new([]),
         number,
-        project: conversation.project,
+        project: parent.project,
         executor: Executor::Person(PersonAddress::Person(person)),
         spec: Spec { job: None, words, parameters: Box::new([]), inputs: Box::new([]), asks: false },
         contract: crate::Contract::Report { words: REPORT_WORDS },
@@ -162,11 +162,11 @@ fn member(conversation: &crate::TaskRecord, person: u64, number: u64, words: Box
             models: Models::NONE,
             grants: Box::new([]),
             delegation: Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
-            budget: Budget { spend: 0, deadline: conversation.authority.budget.deadline },
+            budget: Budget { spend: 0, deadline: parent.authority.budget.deadline },
             notes: Scopes(0),
             note_resources: Box::new([]),
         },
-        funder: Funder::Task(conversation.number),
+        funder: Funder::Task(parent.number),
         deadline: Deadline::Named,
         label: 0,
         flags: Flags::PLAIN,
@@ -177,6 +177,36 @@ fn member(conversation: &crate::TaskRecord, person: u64, number: u64, words: Box
         recurring: None,
         cadence: None,
         tracked: None,
+    }
+}
+
+/// A step's operations can settle or link the same question. Link the new card only
+/// after applying them, and leave the person task as made if the holding has changed.
+pub(crate) fn link_step(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    holder: u64,
+    number: u64,
+    link: CardLink,
+    out: &mut Queue<Request>,
+) {
+    if !can_link(domain, holder, link) {
+        return;
+    }
+    crate::domain::task_mut(domain, number).expect("card made in this step").record.card = Some(link);
+    index(domain, number, link);
+    domain.link_question(holder, link.asker, link.question, AskedAbove::Task(number));
+    crate::domain::publish(domain, env, number, out);
+}
+
+fn can_link(domain: &Domain, holder: u64, link: CardLink) -> bool {
+    let Some(credit) = open_credit(domain, link) else { return false };
+    if credit.ticket(link.asker).current_task() != Some(holder) {
+        return false;
+    }
+    match crate::deferrals::current_holding(domain, link.asker, credit) {
+        Some(state) => state.escalated.is_none(),
+        None => true,
     }
 }
 
