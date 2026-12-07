@@ -140,6 +140,7 @@ pub struct Limits {
 impl Limits {
     pub const STOCK_HOOK_TIMEOUT_MAX_MS: u32 = 3_600_000;
     pub const HOOK_TIMEOUT_MAX_MS_RANGE: core::ops::RangeInclusive<u32> = 1_000..=86_400_000;
+    pub const STOCK_LIVE_COPIES_PER_PERSON: u16 = 16;
     pub const LIVE_COPIES_PER_PERSON_RANGE: core::ops::RangeInclusive<u16> = 1..=1_024;
 
     /// The ceiling for worker items and hook job deadlines, rounded up to seconds.

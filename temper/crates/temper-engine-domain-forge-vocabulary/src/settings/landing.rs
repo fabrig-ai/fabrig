@@ -17,6 +17,7 @@ use temper_engine_domain_forge_landing::{Combine, Gate};
 pub const SIGN_OFF_DEFAULT: bool = true;
 pub const COPY_IDLE_ASK_SECONDS_DEFAULT: u32 = 259_200;
 pub const LIVE_COPIES_PER_PERSON_DEFAULT: u16 = 16;
+const HOOK_TIMEOUT_MAX_SECONDS_DEFAULT: u32 = 3_600;
 
 pub const CARRIER: u32 = jig_client_protocol_wire::CEILINGS.application_value_bytes;
 
@@ -57,7 +58,7 @@ impl Default for ProjectLanding {
             combine_main: Combine::Merge,
             combine_other: Combine::Squash,
             landing_attempts: 3,
-            hook_timeout_max_seconds: 3_600,
+            hook_timeout_max_seconds: HOOK_TIMEOUT_MAX_SECONDS_DEFAULT,
             temper_dir_sign_off: SIGN_OFF_DEFAULT,
             flakes: None,
             gate_retries: 2,
@@ -247,8 +248,11 @@ pub fn judge_landing(v: &ProjectLanding, b: &Bounds) -> Result<(), Refusal> {
     if u32::from(v.batch) > b.landing_members {
         return Err(refuse(b"batch", b"passes forge.landing_members"));
     }
-    if !(1..=86_400).contains(&v.hook_timeout_max_seconds) {
-        return Err(refuse(b"hook_timeout_max_seconds", b"must be 1 to 86400"));
+    if v.hook_timeout_max_seconds != HOOK_TIMEOUT_MAX_SECONDS_DEFAULT {
+        return Err(refuse(
+            b"hook_timeout_max_seconds",
+            b"moved to the deployment's limit forge.hook_timeout_max_ms (temper-limits)",
+        ));
     }
     if let Some(Flakes::Rerun(processes)) = v.flakes
         && processes > b.rerun_processes
@@ -262,8 +266,11 @@ pub fn judge_landing(v: &ProjectLanding, b: &Bounds) -> Result<(), Refusal> {
     if !(3_600..=31_536_000).contains(&v.copy_idle_ask_seconds) {
         return Err(refuse(b"copy_idle_ask_seconds", b"must be 3600 to 31536000"));
     }
-    if !(1..=1_024).contains(&v.live_copies_per_person) {
-        return Err(refuse(b"live_copies_per_person", b"must be 1 to 1024"));
+    if v.live_copies_per_person != LIVE_COPIES_PER_PERSON_DEFAULT {
+        return Err(refuse(
+            b"live_copies_per_person",
+            b"moved to the deployment's limit forge.live_copies_per_person (temper-limits)",
+        ));
     }
     if let Some(repairs) = &v.repairs {
         if v.wait != temper_engine_domain_forge_change::Wait::Landed {

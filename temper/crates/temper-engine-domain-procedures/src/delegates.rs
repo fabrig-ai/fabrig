@@ -687,10 +687,7 @@ pub fn change_delegate(
             forge::FINISH_KIND,
             forge::jobs::finish(bound.spec, bound.result, hook, push)?,
             bound.result,
-            skein_lib::Duration::from_secs(u64::from(crate::workspace::hook_timeout_max_seconds(
-                forge,
-                context.project,
-            ))),
+            skein_lib::Duration::from_secs(u64::from(env.limits.forge.hook_ceiling_seconds())),
             close_authority(&context),
         ));
     }
@@ -722,10 +719,7 @@ pub fn change_delegate(
             forge::MERGE_KIND,
             forge::jobs::merge(&repository.name, &head, &base, bound.spec)?,
             bound.result,
-            skein_lib::Duration::from_secs(u64::from(crate::workspace::hook_timeout_max_seconds(
-                forge,
-                repository.project,
-            ))),
+            skein_lib::Duration::from_secs(u64::from(env.limits.forge.hook_ceiling_seconds())),
             authority,
         ));
     }
@@ -736,10 +730,7 @@ pub fn change_delegate(
             forge::CLOSE_KIND,
             forge::jobs::close(&repository.name, row.close.as_deref()?, bound.spec)?,
             bound.result,
-            skein_lib::Duration::from_secs(u64::from(crate::workspace::hook_timeout_max_seconds(
-                forge,
-                repository.project,
-            ))),
+            skein_lib::Duration::from_secs(u64::from(env.limits.forge.hook_ceiling_seconds())),
             authority,
         ));
     }

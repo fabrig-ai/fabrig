@@ -398,16 +398,16 @@ impl Domain {
     pub fn landing_held(&self) -> bool {
         self.landing.held
     }
-    /// The committed kind 4 fields that govern copies live; landing itself still takes its settings at restore.
+    /// The copy's idle time follows committed kind 4 live, unlike landing itself.
     #[must_use]
-    pub fn copy_bounds(&self, project: u32) -> (u32, u16) {
-        use crate::settings::{COPY_IDLE_ASK_SECONDS_DEFAULT, LIVE_COPIES_PER_PERSON_DEFAULT, Value};
+    pub fn copy_idle_ask_seconds(&self, project: u32) -> u32 {
+        use crate::settings::{COPY_IDLE_ASK_SECONDS_DEFAULT, Value};
         if let Some(value) = self.setting(4, project, 1)
             && let Value::Landing(landing) = &value.value
         {
-            return (landing.copy_idle_ask_seconds, landing.live_copies_per_person);
+            return landing.copy_idle_ask_seconds;
         }
-        (COPY_IDLE_ASK_SECONDS_DEFAULT, LIVE_COPIES_PER_PERSON_DEFAULT)
+        COPY_IDLE_ASK_SECONDS_DEFAULT
     }
 
     /// The landing built at restore, never the current proposed or committed setting.

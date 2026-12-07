@@ -152,6 +152,7 @@ mod kind_charters;
 mod opened_panel;
 #[path = "forge_routes/resource_admission.rs"]
 pub(crate) mod resource_admission;
+mod restored_caps;
 
 #[path = "forge_routes/asks_no_one.rs"]
 mod asks_no_one;
