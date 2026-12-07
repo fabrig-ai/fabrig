@@ -27,9 +27,9 @@ own endpoint over HTTP comes later (`README.md`, section 11).
   carries to its next call, and an act's key is what makes a retry the
   same request.
 - **Every act names a key** (section 4).
-- **The answer is ctl's text.** A call that asks for JSON gets ctl's JSON
-  too, from the same run. Next steps print as calls this server takes:
-  `read {...}`, `act {...}` or `help {...}` (section 6).
+- **The answer is ctl's text,** or ctl's JSON in its place when a call
+  asks, as `--json` gives it. Next steps print as calls this server
+  takes: `read {...}`, `act {...}` or `help {...}` (section 6).
 - **Waits are cut at `--wait-most`:** 240 seconds by default, at most
   1,500 (sections 2 and 7).
 - **A cancel ends a call as a signal ends one** (section 8).
@@ -191,8 +191,9 @@ The server lists them in this order, the same always:
   timers and its own tools' root. No call reads standard input or
   writes standard output or error. The server's one reader and one
   writer are the process's only standard streams. A call's result
-  comes back to the server as a value: its status, its text and, when
-  asked, its JSON. ctl's shell runs its one call through the same
+  comes back to the server as a value: its status, and what the shell
+  would print on standard error and standard output, as text or, when
+  asked, as JSON. ctl's shell runs its one call through the same
   calls, and prints the value.
 - **Its kept requests are in its answer.** An act sends again what the
   small store kept for its party (`command-line.md`, 1.2, step 4). Each
@@ -210,20 +211,22 @@ The server lists them in this order, the same always:
 - **Text by default.** `content` is one text block: ctl's text for the
   call, its `kept:` lines and notices first, then its result. This is
   what the shell would print on standard error and standard output.
-- **Both when asked, from one run.** A `read` or `act` call with `json:
-  true` also gets ctl's JSON, the record `--json` prints (`results.md`,
-  2). Its result is rendered both ways from the same result, never by a
-  second run:
-  - At 2025-06-18 and later, modern included, the JSON is the
-    `structuredContent`.
-  - At 2024-11-05 and 2025-03-26, which have no `structuredContent`, it
-    is a second text block.
+- **JSON when asked, in place of the text.** A `read` or `act` call with
+  `json: true` is run as `--json` runs it (`results.md`, 2). Its text
+  block is what `--json` prints: the `kept:` lines' objects, then the
+  record. At 2025-06-18 and later, modern included, the record, or the
+  typed refusal, is also the `structuredContent`, as MCP asks that
+  structured content come as text too. Earlier revisions have no
+  `structuredContent` and carry the text block alone. One run renders
+  one form, the form asked for.
 
   Why text first: Codex 0.174.0 gives its model the serialized
   `structuredContent` in place of the `content` whenever both come. ctl's
   text is written for agents and prints next steps as calls. Its JSON is
   the contract for scripts. A model asks for JSON when it wants a
-  record. This departs from the draft (`../../draft/external-agents.status.md`).
+  record. Rendering both from one run would thread a third form through
+  every tool's rendering, and no program reads both. This departs from
+  the draft (`../../draft/external-agents.status.md`).
 - **ctl's statuses** (`results.md`, 3):
   - 0: a result.
   - 3, a wait's condition not met: a result, not an error. Its text says
@@ -231,8 +234,7 @@ The server lists them in this order, the same always:
     watch ended), with the document and its digest. Its JSON holds
     `met: false`.
   - 1 and 2: a result with `isError`. It holds ctl's line, or the
-    engine's refusal with its alternatives, and with `json` that
-    refusal typed.
+    engine's refusal with its alternatives, typed under `json`.
   - 128 + N does not occur: a cancelled call answers nothing (section 8).
 - **Next steps print as calls this server takes.** The calls a result
   prints include each `acts:` line, a read's follow-up, a `read on`, and
@@ -313,9 +315,11 @@ The server lists them in this order, the same always:
     section 1, `tools.ask_bytes`) and room for the envelope;
   - the requests in flight: the calls in flight, and room to answer a
     refusal at once;
-  - an answer out: the worst answer of each tool. That is ctl's largest
-    text, each byte escaped as JSON may escape it, ctl's largest JSON
-    record (`bounds.md`, section 1), the kept lines and the envelope.
+  - an answer out: the worst answer of each tool, with the kept lines and
+    the envelope. That is the larger of two: ctl's largest text, each
+    byte escaped as JSON may escape it; and ctl's largest JSON record
+    (`bounds.md`, section 1), once as the `structuredContent` and once
+    escaped as the text block.
 
   A step test proves each tool's worst answer within the answer bound,
   so no answer is ever past it.
@@ -364,8 +368,8 @@ The server lists them in this order, the same always:
   - The tools' list, with no shell row in either tool's names, and each
     schema in section 4's form.
   - A message to a call, at each served revision and in both eras.
-  - A result to an answer, at each revision: text alone, both, `isError`
-    for statuses 1 and 2, and status 3 as a result with `met: false`.
+  - A result to an answer, at each revision: text, JSON, `isError` for
+    statuses 1 and 2, and status 3 as a result with `met: false`.
   - Each printed next step, in text and JSON, parsed through the same
     schema and dispatch, sending nothing. Placeholders are replaced as
     the pages' parse test replaces them (`testing.md`, 5).
