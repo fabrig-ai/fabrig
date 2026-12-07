@@ -10,31 +10,6 @@ use temper_charter_set::File;
 const CHAT_FILE: &str = "chat.md";
 
 #[test]
-fn stock_charters_do_not_instruct_agents_to_subscribe_or_wait_for_a_time() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for directory in ["charters", "src/stock"] {
-        for entry in std::fs::read_dir(root.join(directory)).unwrap() {
-            let path = entry.unwrap().path();
-            if path.extension().and_then(std::ffi::OsStr::to_str) != Some("md") {
-                continue;
-            }
-            let text = std::fs::read_to_string(&path).unwrap();
-            // Restored timers can still wake a part, but its instructions must not set one.
-            let words = text
-                .lines()
-                .filter(|line| !line.starts_with("## part, on:"))
-                .flat_map(str::split_whitespace)
-                .collect::<Box<[_]>>()
-                .join(" ")
-                .to_ascii_lowercase();
-            for retired in ["subscrib", "timer", "time at most", "until a time", "until `at`"] {
-                assert!(!words.contains(retired), "{} still names {retired}", path.display());
-            }
-        }
-    }
-}
-
-#[test]
 fn the_stock_directory_holds_seven_files_and_supplies_three_charters() {
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("charters");
     let mut names = alloc::collections::BTreeSet::new();

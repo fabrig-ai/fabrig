@@ -163,7 +163,7 @@ Record each answer, and whether the design changed, in your report note.
 
 - **A close refused for no base:** its checkout holds none of main's last published commits, so g is older than main's recent landings: bring main into g (**Main into g**), then release your closer (`tools/pre-pr/design.md`, 1).
 
-## part, on: news, timer
+## part, on: news
 # A red
 
 When a red of g's tier reaches you as news, triage it: read your notes, the failing tests, the log's end, the tree and the design, and find which change owns the failing files and whether it has landed. A failure in a live change's files is that change's: amend its words to say so. For the rest, make one repair change into g, its words the failing tests, the log's end, and the live changes with the files they own, to leave alone. Other changes keep merging meanwhile. A test marked still failing that a live repair already owns needs nothing more, and a test your notes name as a flake needs no repair: say so with `note`.

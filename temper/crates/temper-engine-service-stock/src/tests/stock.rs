@@ -32,6 +32,25 @@ fn without_projects() -> Box<[u8]> {
     generated()
 }
 
+// temper/docs/design/draft/waits-and-proofs.md, 11.
+#[test]
+fn stock_charters_do_not_instruct_agents_to_subscribe_or_wait_for_a_time() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for directory in ["charters", "src/stock"] {
+        for entry in std::fs::read_dir(root.join(directory)).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(std::ffi::OsStr::to_str) != Some("md") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let words = text.split_whitespace().collect::<Box<[_]>>().join(" ").to_ascii_lowercase();
+            for retired in ["subscri", "timer", "time at most", "until a time", "until `at`"] {
+                assert!(!words.contains(retired), "{} still names {retired}", path.display());
+            }
+        }
+    }
+}
+
 #[test]
 fn stock_counts_match_defaults() {
     let llm = config::Llm { endpoints: Box::new([]), models: Box::new([]), providers: Box::new([]) };
@@ -649,9 +668,8 @@ fn the_standing_role_resumes_in_parts_and_keeps_its_period_budget() {
     assert_eq!(sections[1].0, "part, on: first");
     assert_eq!(charter.policy.instructions.as_ref(), sections[0].1.trim_matches('\n').as_bytes());
     assert_eq!(charter.parts.len(), 2);
-    for ((part, reasons), (_, words)) in
-        charter.parts.iter().zip([Reasons::FIRST, Reasons(Reasons::ALL.0 & !Reasons::FIRST.0)]).zip(&sections[1..])
-    {
+    let work_reasons = Reasons(Reasons::ALL.0 & !(Reasons::FIRST.0 | Reasons::TIMER.0));
+    for ((part, reasons), (_, words)) in charter.parts.iter().zip([Reasons::FIRST, work_reasons]).zip(&sections[1..]) {
         assert_eq!(part.on, reasons);
         assert_eq!(part.instructions.as_ref(), words.trim_matches('\n').as_bytes());
     }
@@ -1071,9 +1089,9 @@ fn the_standing_role_defers_a_question_it_asks_its_person_about() {
     ));
 }
 
-// temper/docs/design/domain/finding-holdings.md, 6 and 7.
+// temper/docs/design/draft/waits-and-proofs.md, 7 and 9.
 #[test]
-fn the_triager_reads_what_it_holds_and_defers_groups() {
+fn the_triager_reads_what_it_holds_and_defers_only_for_answers() {
     let words = include_str!("../stock/triager.md");
     let mut paragraphs = words.strip_prefix("## shared\n\n").unwrap().split("\n\n");
     assert!(paragraphs.next().unwrap().starts_with(
@@ -1081,7 +1099,7 @@ fn the_triager_reads_what_it_holds_and_defers_groups() {
     ));
     assert_eq!(
         paragraphs.next().unwrap(),
-        "Settle each finding you hold with one act, or defer it with the `finding` tool's `defer`: `why` in a line, and `until` an answer you asked for, or your own end or a delegate's. Defer what you mean to act on together rather than leave it, as \"grouping with 2/162 and 2/163\". A finding you heard and left is reminded every 30 minutes until you settle or defer it."
+        "Settle each finding you hold with one act, or defer it with the `finding` tool's `defer` until an answer you asked for, `why` in a line. Findings you mean to act on together go together: route them as one, or put them on the backlog. A finding you heard and left is reminded every 30 minutes until you settle or defer it."
     );
     let (_, first) = words.split_once("## part, on: first\n\n").unwrap();
     let (first, _) = first.split_once("\n\n## part, on:").unwrap();

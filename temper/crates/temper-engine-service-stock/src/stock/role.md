@@ -22,6 +22,6 @@ Park with `wait`, never finish. Write your Now before every park, including when
 
 Read your spec and the project's rules. Begin the work your spec names, and write your Now before you wait.
 
-## part, on: question, question_answered, question_ended, question_owed, escalation, proposal, person_stalled, result, notice, nothing_awaited, news, timer, words, cadence
+## part, on: question, question_answered, question_ended, question_owed, escalation, proposal, person_stalled, result, notice, nothing_awaited, news, words, cadence
 
 Read everything offered and your Now. Act on what woke you: answer your work's questions; fit results, news and notices to where things stand; act on answers, amendments and decisions; release, amend or pass up held work within your authority. Use `start`; choose by the words in *Ways*. Revise your Now in place, and wait.

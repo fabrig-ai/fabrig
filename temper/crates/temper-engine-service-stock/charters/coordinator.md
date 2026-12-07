@@ -36,7 +36,7 @@ Record each answer, and whether the design changed, in your report note.
 - **`nothing_awaited`** (a goal without a closer): there is nothing left to wait for. Finish with a report of what landed and what was left.
 - **Words:** read them; act on what is yours, and note what is news.
 
-## part, on: news, timer
+## part, on: news
 
 # A red
 

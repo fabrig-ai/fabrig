@@ -4,7 +4,6 @@
 
 - **Design lags:**
   - 7: `temper/docs/design/domain/finding-proofs.md`, 4 doesn't refuse a test the change's head doesn't list, its 16 leaving it open.
-  - 9: the stock charters and `.temper/charters/goal.md` include the goal's findings instructions and no longer name `subscribe`, a timer or a time as a wait. The triager's settling by one act and its grouping deferral, and the roles' `on:` lines naming `timer`, wait for chat 36813's landing after the milestone (9).
   - 10: `temper/docs/design/domain/finding-proofs.md` leaves the flake rate, trials and evidence open.
 - **Design departs:**
   - 6: `change` gains no `wake`: no run is offered `change` (`temper/docs/design/domain/agent/tools-start.md`, 1), so a change is marked by `start`'s `wake` (`temper/docs/design/domain/agent/declarations.md`, 4); every act an agent has that makes work can mark it, the draft's intent (goal 36993's designer, 2026-12-06).

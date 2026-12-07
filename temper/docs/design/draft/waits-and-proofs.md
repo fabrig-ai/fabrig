@@ -405,7 +405,9 @@ What changes:
   closer checks it (8).
 - **The coordinator's** (`temper/crates/temper-engine-service-stock/charters/coordinator.md`):
   "If refused, `subscribe` to the dependency" becomes: defer the
-  question until the dependency's end.
+  question until the dependency's end. Its part for reds is `on: news`
+  alone, in the stock's charter and in `.temper/charters/goal.md`, since
+  no agent holds a timer (6).
 - **The designer's** (`temper/crates/temper-engine-service-stock/charters/designer.md`):
   "read the tree for state or `subscribe` to the change" and
   "`subscribe` and go on with independent work" become: mark the
