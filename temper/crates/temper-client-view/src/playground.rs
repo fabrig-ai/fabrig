@@ -227,10 +227,10 @@ impl Frame<'_> {
         } else {
             b.open(Role::Button);
             b.name(&self.words.say(Word::PlaygroundStart, &[Hole::Name(tour.title.clone())]));
-            if self.root.playground_step_pending() {
-                b.state(State::Disabled);
-            } else {
+            if self.root.playground_can_select_tour() {
                 b.bind(self.forge.insert(Meaning::Playground(PlaygroundAct::SelectTour { name: tour.name.clone() })));
+            } else {
+                b.state(State::Disabled);
             }
         }
         b.style(if tour.name.as_ref() == b"milestone" {

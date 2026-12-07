@@ -724,13 +724,38 @@ fn a_visible_question_opens_only_its_needs_detail() {
     assert!(out.is_empty());
     observe(&mut session, NEXT_REACHED, tour(FIRST_NAME, CSV, None), question);
     let out = take(&mut session.root, SECOND_NAME, Some(NEXT_REACHED));
+    let filter = Filter { project: Some(f::PROJECT), ..Filter::ALL };
+    let list = Address::Inbox { filter };
+    shows_once(&out, &list, false);
+    assert!(sent(&out).is_empty(), "the initial press only opens its project's Needs list");
+    let out = go(&mut session.root, list);
+    let mut watch = None;
+    for request in &out {
+        if let Request::Unlinked {
+            request:
+                UnlinkedRequest::Down {
+                    down: Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. },
+                },
+        } = request
+        {
+            watch = Some(*token);
+        }
+    }
+    let watch = watch.expect("ordinary Needs watch");
+    let row = f::inbox_entry(
+        c::ObjectKey::Question { task: QUESTION_TASK, message: MESSAGE },
+        c::InboxGroup::Questions,
+        f::PROJECT,
+        1,
+    );
+    let out = f::inbox_entries(&mut session.root, watch, List::from_boxed(Box::new([row])));
     shows_once(
         &out,
         &Address::InboxDetail {
-            filter: Filter { project: Some(f::PROJECT), ..Filter::ALL },
+            filter,
             detail: InboxDetail::Need(NeedKey::Task { task: QUESTION_TASK, at: Some(TaskNeed::Question(MESSAGE)) }),
         },
-        false,
+        true,
     );
     assert!(sent(&out).is_empty(), "navigation never chooses an answer");
     assert!(take(&mut session.root, SECOND_NAME, Some(NEXT_REACHED)).is_empty());

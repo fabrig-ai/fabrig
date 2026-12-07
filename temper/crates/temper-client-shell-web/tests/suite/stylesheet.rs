@@ -888,6 +888,14 @@ fn playground_phone_bar_and_sheet_keep_the_page_acts_clear() {
     assert_eq!(property_values_in(phone, compact, "inset"), ["auto 8px var(--tour-phone-inset) 8px"]);
     assert_eq!(property_values(compact, "display"), ["none", "block"]);
     assert_eq!(property_values(bar, "display"), ["grid"]);
+    assert_eq!(
+        property_values_in(
+            phone,
+            ":root:has(#app > .temper-playground-compact):not(:has(#app > .temper-session))",
+            "scroll-padding-bottom"
+        ),
+        ["calc(128px + env(safe-area-inset-bottom))"],
+    );
     assert_eq!(property_values_in(phone, "#app > .temper-playground-panel", "display"), ["none"]);
     assert_eq!(
         property_values_in(

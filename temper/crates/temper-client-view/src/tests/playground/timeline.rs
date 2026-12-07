@@ -251,6 +251,35 @@ fn pair_read_projects_send_wait_offer_live_and_landing() {
     in_panel(&view, Role::Quote, b"Add comments to boards");
 }
 
+fn read_standing_question(story: &mut Story, list: Address) -> Queue<Request> {
+    use crate::tests::documents;
+    use jig_client::{Down, UnlinkedRequest, Watchable, contract as c};
+    let opened = step(&mut story.root, Event::Went { place: Place::Address(list) });
+    let watch = opened
+        .iter()
+        .find_map(|request| {
+            if let Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. },
+                    },
+            } = request
+            {
+                Some(*watch)
+            } else {
+                None
+            }
+        })
+        .expect("ordinary Needs watch");
+    let row =
+        documents::entry(c::ObjectKey::Question { task: GOAL, message: QUESTION }, f::PROJECT, 1, Wall::EPOCH, None);
+    let inbox = documents::inbox(List::from_boxed(Box::new([row])), 1, c::Count { value: 0, limited: false }, 0, false);
+    step(
+        &mut story.root,
+        Event::Client { event: jig_client::Event::Up { up: documents::inbox_delivery(watch, inbox) } },
+    )
+}
+
 #[test]
 fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
     let mut story = Story::open(HOME);
@@ -291,28 +320,34 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
     assert_current(&view, 7, look::PLAYGROUND_YOURS, b"A question", b"7 of 8");
     in_panel(&view, Role::Quote, quote);
     assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_TERM)).as_ref(), b"temper: the Needs you tab");
+    let filter = address::Filter { project: Some(f::PROJECT), ..address::Filter::ALL };
+    let list = Address::Inbox { filter };
     let to = Address::InboxDetail {
-        filter: address::Filter { project: Some(f::PROJECT), ..address::Filter::ALL },
+        filter,
         detail: address::InboxDetail::Need(address::NeedKey::Task {
             task: GOAL,
             at: Some(address::TaskNeed::Question(QUESTION)),
         }),
     };
     let out = story.press(&mut view, b"Answer on Needs you");
-    let mut opened = false;
-    for request in &out {
-        if let Request::Show { address, .. } = request {
-            assert_eq!(address, &to);
-            opened = true;
+    let resolved = read_standing_question(&mut story, list.clone());
+    for (out, to) in [(&out, &list), (&resolved, &to)] {
+        let mut opened = false;
+        for request in out {
+            if let Request::Show { address, .. } = request {
+                assert_eq!(address, to);
+                assert!(!opened);
+                opened = true;
+            }
+            if let Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { .. } },
+            } = request
+            {
+                panic!("the panel opens the question; it never answers");
+            }
         }
-        if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { .. } },
-        } = request
-        {
-            panic!("the panel opens the question; it never answers");
-        }
+        assert!(opened);
     }
-    assert!(opened);
     story.go(to);
     story.reach(1, 8, None, Some(CHAT), Some(WORK));
     story.go(HOME);

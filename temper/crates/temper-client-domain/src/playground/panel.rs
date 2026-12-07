@@ -2,7 +2,10 @@
 use super::{Scope, featured, scope};
 use crate::{Address, Domain, Limits, Request, address, forge, owner::Owner, pages, route};
 use alloc::boxed::Box;
-use jig_client::{Key, Link, Outcome, Told};
+use jig_client::{
+    Key, Latest, Link, Outcome, Told,
+    contract::{Delivery, ObjectKey},
+};
 use skein_lib::{Env, List, Queue};
 use temper_client_protocol_wire::v1 as w;
 
@@ -33,6 +36,7 @@ enum Doing {
     StartChat { key: Key },
     ReadOffer { chat: u64, offer: u32 },
     Accept { key: Key, chat: u64 },
+    ReadNeed { filter: address::Filter, task: u64, message: u64 },
     Open { address: Address },
 }
 
@@ -115,6 +119,12 @@ impl Domain {
     #[must_use]
     pub fn playground_step_pending(&self) -> bool {
         if let Some(panel) = panel(self) { panel.flight.is_some() } else { false }
+    }
+
+    /// Whether a tour card can select a tour on the current, verified page.
+    #[must_use]
+    pub fn playground_can_select_tour(&self) -> bool {
+        if let Some(panel) = panel(self) { panel.flight.is_none() && verified_page(self) } else { false }
     }
 
     /// Whether the panel can offer its person's move, including retry of a known refusal.
@@ -239,10 +249,10 @@ fn verified_page(root: &Domain) -> bool {
 }
 
 pub(super) fn select(root: &mut Domain, name: Box<[u8]>) {
-    let Some(panel) = panel(root) else { return };
-    if panel.flight.is_some() || !verified_page(root) {
+    if !root.playground_can_select_tour() {
         return;
     }
+    let Some(panel) = panel(root) else { return };
     let Some(playground) = root.forge.playground() else { return };
     let Some(tour) = named(playground, &name) else { return };
     if tour.started || tour.reached.is_some() || tour.chat.is_some() {
@@ -291,18 +301,18 @@ pub(super) fn take(
                 out.push(Request::Show { address, replace: false });
             }
         }
-        Move::Need { task, message } => open(
-            root,
-            step,
-            Address::InboxDetail {
-                filter: address::Filter { project: Some(scope.project), ..address::Filter::ALL },
-                detail: address::InboxDetail::Need(address::NeedKey::Task {
-                    task,
-                    at: Some(address::TaskNeed::Question(message)),
-                }),
-            },
-            out,
-        ),
+        Move::Need { task, message } => {
+            let filter = address::Filter { project: Some(scope.project), ..address::Filter::ALL };
+            if let Some(address) = need_address(root, filter, task, message) {
+                open(root, step, address, false, out);
+            } else {
+                let address = Address::Inbox { filter };
+                fly(root, step, Doing::ReadNeed { filter, task, message });
+                if root.pages.address() != &address {
+                    out.push(Request::Show { address, replace: false });
+                }
+            }
+        }
     }
 }
 
@@ -323,10 +333,10 @@ fn remember(root: &mut Domain, step: StepAt, result: ResultOfStep) {
     root.playground.changed();
 }
 
-fn open(root: &mut Domain, step: StepAt, address: Address, out: &mut Queue<Request>) {
+fn open(root: &mut Domain, step: StepAt, address: Address, replace: bool, out: &mut Queue<Request>) {
     if root.pages.address() != &address {
         fly(root, step, Doing::Open { address: address.clone() });
-        out.push(Request::Show { address, replace: false });
+        out.push(Request::Show { address, replace });
     }
 }
 
@@ -349,10 +359,71 @@ fn start_chat(root: &mut Domain, env: &Env<Limits>, step: StepAt, out: &mut Queu
     }
 }
 
+// A question held by the bound chat may reach the person as the chat's
+// own card. The ordinary Needs read ties that card back to the question.
+fn need_address(root: &Domain, filter: address::Filter, task: u64, message: u64) -> Option<Address> {
+    let inbox = root.pages.inbox()?;
+    let Latest::Jig(Delivery::Inbox(watched)) = root.client.document(inbox.entries)?.latest? else { return None };
+    let mut through_chat = None;
+    for row in &watched.needs {
+        if row.project != filter.project {
+            continue;
+        }
+        if row.card_key() == (ObjectKey::Question { task, message }) {
+            let at = address::NeedKey::Task { task, at: Some(address::TaskNeed::Question(message)) };
+            return Some(Address::InboxDetail { filter, detail: address::InboxDetail::Need(at) });
+        }
+        if let ObjectKey::PersonTask(number) = row.card_key()
+            && let Some(part) = crate::parts::need(row)
+            && let Some(card) = part.card
+            && card.question == message
+            && let Some(holder) = part.path.as_slice().last()
+            && holder.kind == w::NeedNodeKind::Chat
+            && holder.task == task
+        {
+            let at = address::NeedKey::Task { task: number, at: Some(address::TaskNeed::PersonTask) };
+            through_chat = Some(Address::InboxDetail { filter, detail: address::InboxDetail::Need(at) });
+        }
+    }
+    through_chat
+}
+
+fn progress_need(root: &mut Domain, filter: address::Filter, task: u64, message: u64, out: &mut Queue<Request>) {
+    if root.pages.address() != &(Address::Inbox { filter }) || root.client.link().state != Link::Live {
+        return;
+    }
+    let Some(panel) = panel(root) else { return };
+    let Some(flight) = &panel.flight else { return };
+    if let Some(tour) = displayed(root, &flight.step)
+        && move_at(tour) == Some(Move::Need { task, message })
+    {
+        if let Some(address) = need_address(root, filter, task, message) {
+            let flight = take_flight(root);
+            open(root, flight.step, address, true, out);
+        } else if let Some(inbox) = root.pages.inbox()
+            && inbox.known()
+            && inbox.delivered(&root.client)
+        {
+            let flight = take_flight(root);
+            remember(
+                root,
+                flight.step,
+                ResultOfStep::Retry { armed_here: false, failure: PlaygroundStepFailure::Tour },
+            );
+        }
+    } else {
+        take_flight(root);
+    }
+}
+
 /// Only an explicit press waiting for its exact chat may continue after ordinary page facts arrive.
 pub(super) fn progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let Some(scope) = scope(root) else { return };
     let Some(panel) = panel(root) else { return };
+    if let Some(Flight { doing: Doing::ReadNeed { filter, task, message }, .. }) = &panel.flight {
+        progress_need(root, *filter, *task, *message, out);
+        return;
+    }
     let Some(Flight { step, doing: Doing::ReadOffer { chat, offer }, .. }) = &panel.flight else { return };
     let (chat, offer) = (*chat, *offer);
     if let Some(tour) = displayed(root, step)
@@ -413,6 +484,7 @@ pub(super) fn told(root: &mut Domain, env: &Env<Limits>, told: &Told, out: &mut 
         | Doing::StartChat { .. }
         | Doing::Accept { .. }
         | Doing::ReadOffer { .. }
+        | Doing::ReadNeed { .. }
         | Doing::Open { .. } => return false,
     }
     let flight = take_flight(root);
@@ -424,7 +496,9 @@ pub(super) fn told(root: &mut Domain, env: &Env<Limits>, told: &Told, out: &mut 
         Doing::Arm { .. } => arm_answer(root, env, flight.step, outcome, out),
         Doing::StartChat { .. } => chat_answer(root, env, flight.step, outcome, out),
         Doing::Accept { .. } => accept_answer(root, env, flight.step, outcome),
-        Doing::ReadOffer { .. } | Doing::Open { .. } => unreachable!("offer reads and navigation have no write key"),
+        Doing::ReadOffer { .. } | Doing::ReadNeed { .. } | Doing::Open { .. } => {
+            unreachable!("page reads and navigation have no write key")
+        }
     }
     true
 }
@@ -458,7 +532,13 @@ fn chat_answer(root: &mut Domain, env: &Env<Limits>, step: StepAt, outcome: &Out
                 false
             };
             if follow {
-                open(root, StepAt { name: step.name.clone(), revision: step.revision }, Address::Chat { task }, out);
+                open(
+                    root,
+                    StepAt { name: step.name.clone(), revision: step.revision },
+                    Address::Chat { task },
+                    false,
+                    out,
+                );
             }
             remember(root, step, ResultOfStep::Taken { failure: None });
         }
@@ -525,14 +605,18 @@ pub(super) fn navigating(root: &mut Domain, to: Option<&Address>) {
             return;
         }
         Doing::Open { ref address } if to == Some(address) => return,
+        Doing::ReadNeed { filter, .. } if to == Some(&Address::Inbox { filter }) => return,
         Doing::Arm { .. } | Doing::StartChat { .. } | Doing::Accept { .. } if !same_page && !flight.superseded => {
             flight.superseded = true;
         }
-        Doing::ReadOffer { .. } | Doing::Open { .. } if !same_page => guide.panel.flight = None,
+        Doing::ReadOffer { .. } | Doing::ReadNeed { .. } | Doing::Open { .. } if !same_page => {
+            guide.panel.flight = None;
+        }
         Doing::Arm { .. }
         | Doing::StartChat { .. }
         | Doing::ReadOffer { .. }
         | Doing::Accept { .. }
+        | Doing::ReadNeed { .. }
         | Doing::Open { .. } => return,
     }
     root.playground.changed();
@@ -560,6 +644,7 @@ pub(super) fn will_navigate(root: &mut Domain, next: &Address) {
     let keeps_words = match flight.doing {
         Doing::Open { ref address } => next == address,
         Doing::ReadOffer { chat, .. } => *next == (Address::Chat { task: chat }),
+        Doing::ReadNeed { filter, .. } => *next == (Address::Inbox { filter }),
         Doing::Arm { .. } | Doing::StartChat { .. } | Doing::Accept { .. } => false,
     };
     if keeps_words && let Some((words, beyond)) = root.pages.take_new_chat_words() {

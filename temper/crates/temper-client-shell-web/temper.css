@@ -4302,7 +4302,8 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
 .temper-playground-live > .temper-playground-node::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tour-ink); animation: temper-playground-beat 1.6s ease-in-out infinite; }
 .temper-playground-finished > .temper-playground-node { background: var(--tour-ink); color: var(--tour-on); }
 .temper-playground-done > .temper-playground-node::before,
-.temper-playground-finished > .temper-playground-node::before { content: '✓' / ''; font: 600 12px/1 var(--gf-sans); }
+.temper-playground-finished > .temper-playground-node::before { content: ''; width: 12px; height: 12px; background: currentColor;
+  mask: url(files/tour-check.svg) center / contain no-repeat; }
 @keyframes temper-playground-call { 0% { box-shadow: 0 0 0 0 var(--tour-line); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
 @keyframes temper-playground-beat { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) {
@@ -4394,7 +4395,7 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
   #app:has(> .temper-playground-compact):has(> :is(.temper-agent-page, .temper-session)) {
     padding-bottom: calc(var(--tour-phone-inset) + var(--tour-phone-bar));
   }
-  :root:has(#app > .temper-playground-bar):not(:has(#app > .temper-session)) { scroll-padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  :root:has(#app > .temper-playground-compact):not(:has(#app > .temper-session)) { scroll-padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
   #app > .temper-playground-panel { display: none; }
   #app > .temper-playground-compact {
     display: block; position: fixed; inset: auto 8px var(--tour-phone-inset) 8px; z-index: 19;
