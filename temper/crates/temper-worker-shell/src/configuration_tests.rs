@@ -138,7 +138,8 @@ fn toml_worker_checks_and_maps_its_reach_at_start() {
     assert!(!parent.exists(), "the scratch parent has not been made");
     let rows = [
         ("good", good.clone(), None),
-        ("stock", "[reach]\n".into(), None),
+        ("empty table", "[reach]\n".into(), None),
+        ("opt-in stock", "[reach]\nunconfined = false\n".into(), None),
         ("legacy", String::new(), None),
         ("unconfined", good.replacen("[reach]", "[reach]\nunconfined = true", 1), None),
         ("no such path", missing_path.clone(), Some(missing_words.clone())),
@@ -208,7 +209,7 @@ fn toml_worker_checks_and_maps_its_reach_at_start() {
             assert_eq!(target.variables.as_ref(), [Box::from(b"CARGO_TARGET_DIR".as_slice())]);
             assert!(matches!(&registry.way, Way::ReadOnly(path) if path.as_ref() == machine.as_os_str().as_bytes()));
             assert!(matches!(&shared.way, Way::Shared(path) if path.as_ref() == toolchain.as_os_str().as_bytes()));
-        } else if name == "stock" {
+        } else if name == "opt-in stock" {
             let Confinement::Confined(settings) = part.worker.confinement else { panic!("stock reach") };
             for path in temper_config_shell::reach::MACHINE {
                 if let Ok(target) = Path::new(path).canonicalize() {
@@ -218,6 +219,8 @@ fn toml_worker_checks_and_maps_its_reach_at_start() {
                 }
             }
             assert!(settings.machine.iter().all(|grant| Path::new(OsStr::from_bytes(grant)).exists()));
+        } else if name == "legacy" || name == "empty table" {
+            assert!(matches!(part.worker.confinement, Confinement::Stock), "{name}");
         } else if error.is_none() {
             assert!(matches!(part.worker.confinement, Confinement::Unconfined), "{name}");
         }

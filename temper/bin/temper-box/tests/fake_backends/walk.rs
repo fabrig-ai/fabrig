@@ -64,6 +64,10 @@ impl Walk {
     /// Runs the acts, then `check` while the box still serves, given the configuration
     /// directory and the client root that ctl signed in under.
     fn run_then(&self, acts: Vec<Act>, check: impl FnOnce(&Path, &Path)) -> Seen {
+        self.run_with_flags(&[], acts, check)
+    }
+
+    fn run_with_flags(&self, extra: &[&str], acts: Vec<Act>, check: impl FnOnce(&Path, &Path)) -> Seen {
         let count = acts.iter().filter(|act| !matches!(act, Act::Mark(_))).count();
         let mut steps = vec![Step::Run(Call::sign_in())];
         steps.extend(acts.into_iter().map(|act| match act {
@@ -75,14 +79,12 @@ impl Walk {
                 next(answers)
             })),
         }));
-        let outcome = boxed::run_ctl(
-            self.scratch.path(),
-            super::flags(&self.paths[0], &self.paths[1], &self.paths[2], Some(&self.bundle)),
-            self.scratch.path(),
-            steps,
-            crate::BOX_DEADLINE,
-            |_binary| check(&self.sandbox().join("config"), self.scratch.path()),
-        );
+        let mut flags = super::flags(&self.paths[0], &self.paths[1], &self.paths[2], Some(&self.bundle));
+        flags.extend(extra.iter().map(|flag| (*flag).into()));
+        let outcome =
+            boxed::run_ctl(self.scratch.path(), flags, self.scratch.path(), steps, crate::BOX_DEADLINE, |_binary| {
+                check(&self.sandbox().join("config"), self.scratch.path());
+            });
         let diagnostic = String::from_utf8_lossy(&outcome.stderr);
         assert_first_block(&outcome.stdout, &outcome.stderr);
         assert!(!diagnostic.contains("Logs:"), "the logs notice belongs to box.log");

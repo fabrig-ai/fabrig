@@ -26,7 +26,7 @@ Run the TUI in front of this build's temper-box, fetching it if needed.
 
 - `ARGUMENT...`: Arguments for temper-box, passed on unchanged.
 
-Finds temper-box beside this executable, then in the cache, then at the download site. A checkout build downloads none: build it with cargo build -p temper-box. In a terminal, runs the TUI in front of the box. Without a terminal, or with --echo steps, runs the box in this process's place.
+Finds temper-box beside this executable, then in the cache, then at the download site. A checkout build downloads none: build it with cargo build -p temper-box. In a terminal, runs the TUI in front of the box. Without a terminal, or with --echo steps, runs the box in this process's place. Pass --confine to opt into Linux run confinement for this invocation.
 
 ### temper help
 
@@ -333,7 +333,7 @@ temper on this machine, as one box.
 
 ### temper-box
 
-`temper-box [--config DIR] [--data DIR] [--cache DIR] [--echo none|steps] [--record]`
+`temper-box [--config DIR] [--data DIR] [--cache DIR] [--echo none|steps] [--record] [--confine]`
 
 Run a deployment as one box: the setup steps of each forge it sets up, then temper-box serve, each a child process.
 
@@ -359,7 +359,7 @@ Refused unchanged if the configuration directory holds a current or former confi
 
 ### temper-box serve
 
-`temper-box serve [DIRECTORIES] [--record]`
+`temper-box serve [DIRECTORIES] [--record] [--confine]`
 
 Run the engine and its worker in one process until stopped.
 
@@ -504,7 +504,7 @@ Read one endpoint's model list, on smith's agent configuration. Internal: it may
 
 ### temper-box internal serve
 
-`temper-box internal serve [DIRECTORIES] --box [--record]`
+`temper-box internal serve [DIRECTORIES] --box [--record] [--confine]`
 
 Run temper-box serve as the box's step, on the listeners and the pipe the box gives it. Internal: it may change without notice.
 

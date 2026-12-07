@@ -31,6 +31,11 @@ temper-box
 - **With `--front`,** the box is the child of `temper box`'s TUI, its
   link and its lines on the descriptors its parent hands it, and nothing
   on its terminal (`box-front.md`, 1). It runs no TUI of its own.
+- **With `--confine`,** the serve step receives `--confine` on every
+  start, including restarts; no other step receives it. `temper box`
+  passes it on with or without a terminal, and direct `temper-box serve`
+  takes it too. It opts into worker confinement without changing
+  `temper.toml` (`../configuration/reach.md`, section 3).
 - **A step's start.** On Linux the box spawns each step through `temper-box
   internal forge-child --parent BOX --signal terminate -- temper-box ARGS`, BOX
   its own process id (`owned.md`, 4). That process execs the step, keeping its

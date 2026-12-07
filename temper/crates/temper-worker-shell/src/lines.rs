@@ -175,6 +175,7 @@ fn reach_line(run: u64, attempt: u64, reach: service::SpawnReach) -> String {
     match reach {
         service::SpawnReach::FenceUnavailable => line.push_str("unconfined: the worker cannot confine runs"),
         service::SpawnReach::Unconfined => line.push_str("unconfined, by reach.unconfined"),
+        service::SpawnReach::Stock => line.push_str("unconfined, by default"),
         service::SpawnReach::MacOs => line.push_str("commands are not confined on macOS"),
         service::SpawnReach::Confined { paths, shared } => {
             line.push_str("reach: ");

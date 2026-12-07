@@ -49,8 +49,8 @@ S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys 
 | `programs.directory` | S W | public | an absolute path, no NUL, at most 1048576 bytes | programs in the data directory | the directory holding program source logins |
 | `programs.forgejo` | S | public | an absolute path, no NUL, at most 1048576 bytes | fetched at set-up | the Forgejo executable |
 | `programs.runner` | S | public | an absolute path, no NUL, at most 1048576 bytes | fetched at set-up | the Forgejo runner executable |
-| `[reach]` | S W | public | a table | absent: unconfined | confine runs using the stock reach unless overridden below |
-| `reach.unconfined` | S W | public | a boolean | false with [reach], true without it | let runs reach what the worker's user can |
+| `[reach]` | S W | public | a table | absent or empty: unconfined | custom reach paths opt in unless explicitly overridden |
+| `reach.unconfined` | S W | public | a boolean | true with stock reach, false with custom reach | true lets runs reach what the worker’s user can; false opts in |
 | `reach.scratch` | S W | public | an absolute path, no NUL, at most 4095 bytes | scratch in the worker's root | the parent of each run's own scratch directory |
 | `reach.machine` | S W | public | 1 to 32 paths each taking an absolute path, no NUL, at most 4095 bytes | the stock paths | replaces the whole list of machine paths runs may read and execute |
 | `[[reach.toolchains]]` | S W | public | an array of 0 to 16 tables | none | each toolchain runs may read and execute |

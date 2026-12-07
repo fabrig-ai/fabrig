@@ -7,6 +7,7 @@ enum Start {
     Confined,
     Unavailable(Unenforced),
     Unconfined,
+    Stock,
     NoTable,
     MacOs,
 }
@@ -26,8 +27,8 @@ fn check_with(file: &File, macos: bool, probe: impl FnOnce() -> Result<(), Unenf
     if !file.reach.present {
         return Start::NoTable;
     }
-    if file.reach.unconfined {
-        return Start::Unconfined;
+    if !file.reach.is_confined() {
+        return if file.reach.unconfined == Some(true) { Start::Unconfined } else { Start::Stock };
     }
     let checked = match file.test.restrict {
         Some(Restrict::Absent) => Err(Unenforced::Absent),
@@ -49,6 +50,7 @@ impl Start {
                 format!("reach: cannot confine runs: {reason}; runs with a workspace or a program source are refused")
             }
             Self::Unconfined => "reach: runs are unconfined, by reach.unconfined".into(),
+            Self::Stock => "reach: runs are unconfined, by default".into(),
             Self::NoTable => format!("reach: runs are unconfined: {FILE} has no [reach]"),
             Self::MacOs => "reach: commands are not confined on macOS".into(),
         }
@@ -70,8 +72,10 @@ mod tests {
         };
         assert_eq!(check_with(&file, false, &mut probe).line(), "reach: runs are confined");
         assert_eq!(check_with(&file, true, &mut probe).line(), "reach: commands are not confined on macOS");
-        file.reach.unconfined = true;
+        file.reach.unconfined = Some(true);
         assert_eq!(check_with(&file, false, &mut probe).line(), "reach: runs are unconfined, by reach.unconfined");
+        file.reach = Reach::stock();
+        assert_eq!(check_with(&file, false, &mut probe).line(), "reach: runs are unconfined, by default");
         file.reach = Reach::default();
         assert_eq!(
             check_with(&file, false, &mut probe).line(),
@@ -93,7 +97,7 @@ mod tests {
         for (word, answer) in
             [("absent", Unenforced::Absent), ("disabled", Unenforced::Disabled), ("helper", Unenforced::Helper)]
         {
-            let text = format!("engine = '127.0.0.1:7200'\n[reach]\n[test]\nrestrict = '{word}'\n");
+            let text = format!("engine = '127.0.0.1:7200'\n[reach]\nunconfined = false\n[test]\nrestrict = '{word}'\n");
             let file = temper_config_shell::parse(text.as_bytes(), temper_config_shell::Shape::WorkerAlone, &facts)
                 .expect("test file")
                 .file;

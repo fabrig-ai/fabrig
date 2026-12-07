@@ -41,7 +41,7 @@ does when it can't. The configuration a deployment writes for it is
   spawn and taken by smith over its configured environment.
 - **Checked at start, refused by name** (section 8): a worker that cannot
   restrict a tree refuses the runs that rely on the fence, naming why,
-  unless its configuration says its runs are unconfined.
+  when its configuration or `--confine` asks for the fence.
 - **Told** (section 9): the worker's journal says, at its start, whether
   its runs are confined, and at each run's start, the run's reach or that
   it has none; smith's instructions tell the run what its commands see.
@@ -248,22 +248,22 @@ configuration with its way and its variables
   words (jig's `jig/docs/design/domain/hosts/hub.md`, 3), so the attempt
   ends as a permanent failure whose reason is the words: `this worker
   cannot confine its runs: ` and the `Unenforced`'s words, then `; fix
-  that, or set reach.unconfined = true in its temper.toml`. An assignment
-  with neither runs, its tools bound by smith's own checks.
+  that, or set reach.unconfined = true in its temper.toml and remove any
+  command-line opt-in`. An assignment with neither runs, its tools bound by smith's own checks.
   - **Why a workspace, and not the shell alone:** which tools a charter
     grants is smith's to read, and a run with a workspace and no shell
     costs little to refuse on a machine that can't restrict.
   - **Why a permanent failure, not busy:** a busy refusal waits without
     bound and says nothing; this one reaches the task's reason, where a
     deployment's first try says what is missing.
-- **Unconfined by its word or by an absent table:** `reach.unconfined =
-  true` asks for no check and no reach, and the worker's runs spawn as
-  they did before this step, with no scratch and no variables of its own.
-  A file with no `[reach]` table reads so, as every file written before
-  this step (`../../protocol/configuration/reach.md`, section 3). Since
-  that file says no word, the worker's start line says its runs are
-  unconfined because its file has no `[reach]` table, and each run's
-  start event says the run is unconfined (section 9).
+- **Unconfined by default or by its word:** no `[reach]` or the stock
+  empty `[reach]` asks for no check and no reach, as does
+  `reach.unconfined = true`. Runs have no private scratch or reach
+  variables and reach what the worker account can. Custom paths or
+  `reach.unconfined = false` opt in; `--confine` overrides an opt-out
+  without changing the file (`../../protocol/configuration/reach.md`,
+  section 3). For an invocation with `--confine`, removing the switch
+  restores the file's choice.
 - **Inside a container,** whether its seccomp profile admits Landlock's
   calls is this check's to find, and its words say so.
 
@@ -274,14 +274,15 @@ The worker's journal, where a deployment reads its notes:
 - **At its start,** one line: its runs are confined; or it cannot confine
   them, the `Unenforced`'s words, and that runs with a workspace or a
   program source are refused; or they are unconfined by
-  `reach.unconfined`, or because the file has no `[reach]`; or, on
+  `reach.unconfined`, by default with stock paths, or because the file
+  has no `[reach]`; or, on
   macOS, commands are not confined. And for
   each directory of the agents' `PATH` that no rule grants, one warning
   naming it, so that a first try says which toolchain is missing.
 - **At each run's agent spawn,** one line naming the run and its attempt
   and its reach: each granted path with its rights, its workspace's by
   name and way; or that it is unconfined, by the configuration's word or
-  its absent table; or
+  by default; or
   on macOS that its commands are not confined. Each shared writable cache
   in its reach is named there too, as a cache writable between
   workstreams.

@@ -21,8 +21,9 @@ pub(in crate::worker) fn settings(
     programs: &Programs,
     part: &WorkerPart,
 ) -> Result<Confinement, String> {
-    if !reach.present {
-        return Ok(Confinement::Unconfined);
+    let confined = reach.is_confined();
+    if !confined && reach.unconfined.is_none() {
+        return Ok(Confinement::Stock);
     }
     let data = path(&directories.data);
     // Protect the programs directory's intended location even when it has
@@ -63,7 +64,7 @@ pub(in crate::worker) fn settings(
         resolved.scratch = Some(bytes(&actual));
     }
     command_bound(&resolved, &part.named.root, &part.named.program, &part.named.arguments, None)?;
-    if reach.unconfined { Ok(Confinement::Unconfined) } else { Ok(Confinement::Confined(Box::new(resolved))) }
+    if confined { Ok(Confinement::Confined(Box::new(resolved))) } else { Ok(Confinement::Unconfined) }
 }
 
 type Protected = (&'static str, PathBuf);

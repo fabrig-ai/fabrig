@@ -148,8 +148,10 @@ pub enum Note {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum SpawnReach {
     FenceUnavailable,
-    /// Confinement disabled by the worker's settings.
+    /// Confinement explicitly disabled by the worker's file.
     Unconfined,
+    /// No confinement asked for.
+    Stock,
     /// No confinement is available on macOS.
     MacOs,
     /// The paths granted and the named shared caches among them.

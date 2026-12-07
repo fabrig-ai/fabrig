@@ -227,7 +227,7 @@ mod confined {
         use jig_domain_link::{Form, Grant, SourceName};
         use skein_io::kernel::Unenforced;
         let expected = format!(
-            "this worker cannot confine its runs: Landlock is absent (ENOSYS); run Linux 6.12 or later built with Landlock and let the container's seccomp profile admit Landlock calls; fix that, or set reach.unconfined = true in its {}",
+            "this worker cannot confine its runs: Landlock is absent (ENOSYS); run Linux 6.12 or later built with Landlock and let the container's seccomp profile admit Landlock calls; fix that, or set reach.unconfined = true in its {} and remove any command-line opt-in",
             temper_config_shell::FILE
         );
         let expected = expected.as_bytes();
