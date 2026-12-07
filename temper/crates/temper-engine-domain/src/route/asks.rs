@@ -931,10 +931,8 @@ fn step_made(
             None => false,
         };
         if let Some(delegate) = pending.delegate
-            && child.is_some()
+            && let Some(child) = child
         {
-            // The relay's person precedes the change delegate in the admitted batch.
-            let child = *made.get(usize::from(person_question)).expect("the batch made its change delegate");
             super::forge_event(
                 domain,
                 env,
@@ -955,8 +953,8 @@ fn step_made(
         }
         if let Some(mut relayed) = pending.relayed {
             if person_question {
-                let head = relayed.questions.open.first_mut().expect("the person task relays the open head");
-                head.person = Some(child.expect("the admitted batch made its person task"));
+                let head = relayed.questions.open.first_mut().expect("the card relays the open head");
+                head.person = Some(*made.last().expect("the admitted card follows the batch"));
             }
             let event = match pending.refusal {
                 Some(words) => forge::Event::RelayRefused { task, questions: relayed.questions, words },

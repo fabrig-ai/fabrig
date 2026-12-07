@@ -1,6 +1,7 @@
 //! A person's accept starts an independent work in the chat's tree.
 use super::super::super::work_documents::{edit, save};
 use super::{multiple::deliver_exit, *};
+use crate::forge_routes::questions::person::{assert_card_link, wait_card};
 use forge_top::{CopyOfferState as State, LandRefusal};
 use jig_client::contract as c;
 use temper_engine_domain_world::tier_task_show;
@@ -714,23 +715,12 @@ pub(super) fn close_handover(world: &mut World, chat: u64) {
     assert_eq!(printed.status, 0, "{printed:?}");
 }
 
-fn wait_person_question(world: &mut World, change: u64) -> u64 {
-    for _ in 0..BOUND {
-        for &child in &live_task(world, change).delegates {
-            if let tasks::Executor::Person(_) = live_task(world, child).executor() {
-                return child;
-            }
-        }
-        world.tick();
-    }
-    panic!("no person task for change {change}: {:?}", world.store.change(change));
-}
-
 fn closed_handover_question() -> (World, u64, u64, u64, u64) {
     let (mut world, chat, change, producer) = handover_with_questions_up();
     close_handover(&mut world, chat);
     let number = world.producer_question(&producer, 1, IMPLEMENTATION_QUESTION);
-    let person_task = wait_person_question(&mut world, change);
+    let person_task = wait_card(&mut world, change);
+    assert_card_link(&world, change, producer.task, number, person_task);
     (world, change, producer.task, number, person_task)
 }
 
@@ -810,7 +800,8 @@ fn a_question_queued_before_close_asks_its_person_when_its_turn_comes() {
         ctl_act,
     );
     assert_eq!(printed.status, 0, "{printed:?}");
-    let person_task = wait_person_question(&mut world, change);
+    let person_task = wait_card(&mut world, change);
+    assert_card_link(&world, change, producer.task, queued, person_task);
     assert_eq!(
         live_task(&world, person_task).spec.words.as_ref(),
         format!("Change {change} asks (question {queued}): {QUEUED}").as_bytes(),

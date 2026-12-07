@@ -1,6 +1,6 @@
 //! A change relays its agents' questions (temper/docs/design/domain/forge/change/questions.md, 1).
 #[path = "questions/person.rs"]
-mod person;
+pub(super) mod person;
 
 use super::*;
 use jig_domain_core::test_access;

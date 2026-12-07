@@ -3998,15 +3998,20 @@ impl World {
 
     /// Restore a delegate question with its reserved answer room at a committed cut.
     pub fn restore_delegate_question(&mut self, delegate: u64, words: &[u8]) -> u64 {
-        self.restore_delegate_message(delegate, words, tasks::MessageKind::Question)
+        let question = self.seed_delegate_message(delegate, words, tasks::MessageKind::Question);
+        self.restart(true, true);
+        question
     }
 
     /// Restore a delegate's plain words in its change's inbox at a committed cut.
     pub fn restore_delegate_words(&mut self, delegate: u64, words: &[u8]) -> u64 {
-        self.restore_delegate_message(delegate, words, tasks::MessageKind::Words)
+        let message = self.seed_delegate_message(delegate, words, tasks::MessageKind::Words);
+        self.restart(true, true);
+        message
     }
 
-    fn restore_delegate_message(&mut self, delegate: u64, words: &[u8], kind: tasks::MessageKind) -> u64 {
+    /// Add a delegate's message to the committed store for the next restart.
+    pub fn seed_delegate_message(&mut self, delegate: u64, words: &[u8], kind: tasks::MessageKind) -> u64 {
         self.drain_cut();
         assert!(self.store.pending.is_empty());
         let mut header = self.store.header();
@@ -4077,7 +4082,6 @@ impl World {
         ]);
         self.store.pending.push_back((header.commits, writes));
         self.store.apply();
-        self.restart(true, true);
         question
     }
 
