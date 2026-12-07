@@ -1079,7 +1079,6 @@ fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
     let presence = task(&numbers, PRESENCE);
     driver.sign_in();
     driver.settle();
-    review_goal_changes(&mut driver);
     history::connect_worker(&mut driver, WORKER_SLOTS);
     assert!(!driver.delivered.iter().any(|out| matches!(out, Delivery::Assigned { .. })));
 
@@ -1203,31 +1202,6 @@ pub(super) fn assert_dependent_started_after_goal_ended(driver: &Driver, goal: u
     assert!(ended <= claim, "the first assignment cannot be released before the goal's successful end commits");
     let run = super::arrival::assignment(driver, |a| a.task == dependent);
     assert_eq!(driver.task(dependent).expect("running dependent").attempt, run.attempt);
-}
-
-fn review_goal_changes(driver: &mut Driver) {
-    use forge::settings::{LandingRule, RuleGate, Value};
-    use temper_engine_domain_world::kinds;
-
-    // The stock inner recipe has no reviewer of its own. Give the held branch
-    // a review rule, as a project can, without changing the stock goal way.
-    let rule = LandingRule {
-        sets: Box::new([]),
-        pattern: forge::GatePattern {
-            segments: Box::new([b"branch".as_slice().into(), b"temper".as_slice().into()]),
-            last: forge::GateLast::Open(Box::new([])),
-        },
-        enforce: true,
-        ci: true,
-        up_to_date: false,
-        gates: Box::new([RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Clean }]),
-        approvals: Box::new([]),
-    };
-    let against = kinds::revision(&driver.store.rows);
-    let items = Box::new([kinds::item(2, PROJECT, 2, &Value::Rule(rule))]);
-    driver.send(kinds::change(driver.session(), against, 94, items));
-    driver.settle();
-    assert_eq!(kinds::revision(&driver.store.rows), against + 1, "project review rule");
 }
 
 pub(super) fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::ops::Op) {

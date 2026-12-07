@@ -164,6 +164,7 @@ pub struct World {
     checked_quiet: Option<(u64, Option<Time>, bool)>,
     auto_prepare: bool,
     restart_config: engine::Config,
+    landing_files: BTreeMap<u32, crate::oracle::config::ProjectFiles>,
     /// Delivered forge documents, including updates to a live watch.
     pub oracle_documents: Vec<(Token, forge_top::Document)>,
     /// Ways documents delivered to the same watch as the home's method moves.
@@ -364,6 +365,7 @@ pub struct StoryLimits {
     /// Workers configured before startup; individual hellos still admit them.
     pub worker_settings: Option<Box<[jig_domain_core::settings::WorkerSetting]>>,
     pub close_kind: Option<bool>,
+    pub prepare_job: bool,
     pub head_job: bool,
     pub write_job: bool,
     pub publish_job: bool,
@@ -896,7 +898,8 @@ impl World {
         timing: &StoryLimits,
         stock: Option<(&jig_domain_core::settings::Defaults, &engine::Model, Option<&engine::Limits>)>,
         charter_documents: &[jig_domain_core::Document],
-    ) -> [(engine::Config, engine::Limits); 2] {
+    ) -> ([(engine::Config, engine::Limits); 2], BTreeMap<u32, crate::oracle::config::ProjectFiles>) {
+        let mut files = BTreeMap::<u32, crate::oracle::config::ProjectFiles>::new();
         // Sizes subscription/hold notifications and workspace-resource bookkeeping
         let StoryLimits {
             workflow_dispatch,
@@ -1471,8 +1474,13 @@ impl World {
             if let Some(spec_bytes) = spec_bytes {
                 limits.tasks.spec_bytes = spec_bytes;
             }
-            if turn {
-                limits.tasks.spec_bytes = spec_bytes.unwrap_or(4096);
+            if turn || timing.prepare_job {
+                limits.tasks.spec_bytes = spec_bytes.unwrap_or(16_384);
+                limits.tasks.result_bytes = limits.tasks.result_bytes.max(4_096);
+                limits.tasks.inbox_bytes =
+                    limits.tasks.inbox_bytes.max(limits.tasks.inbox_messages * limits.tasks.result_bytes);
+                limits.forge.client.op_bytes = limits.forge.client.op_bytes.max(limits.tasks.result_bytes);
+                limits.journal.result_bytes = limits.journal.result_bytes.max(4_096);
                 let mut bound = protocol::prepare_bound();
                 bound.spec = bound.spec.min(limits.tasks.spec_bytes);
                 bound.result = bound.result.min(limits.tasks.result_bytes);
@@ -1620,7 +1628,7 @@ impl World {
                 limits.forge.brief_sections.max(limits.brief.briefs * limits.brief.sections * 2);
             config.kinds_stock = engine::landing_stock(
                 &landing_rules.deployment,
-                &landing_rules.projects,
+                &skein_lib::Map::with_capacity(0),
                 if stock.is_some() { 2 } else { forge_charter.unwrap_or(1) },
                 4,
             );
@@ -1660,11 +1668,14 @@ impl World {
             if timing.second_project {
                 second_project(&mut config, &mut limits);
             }
+            for (project, rules) in &landing_rules.projects {
+                files.entry(*project).or_default().rules.clone_from(rules);
+            }
             for (project, landing) in &landings {
-                crate::oracle::config::set_landing(&mut config, *project, landing.clone());
+                files.entry(*project).or_default().set_landing(landing.clone());
             }
             if let Some((project, landing)) = &timing.project_landing {
-                crate::oracle::config::set_landing(&mut config, *project, landing.clone());
+                files.entry(*project).or_default().set_landing(landing.clone());
             }
             if let Some(identity) = &timing.settings_owner {
                 settings_owner(&mut config, &limits, identity);
@@ -1689,7 +1700,7 @@ impl World {
                 configure_goal_closer(&mut config, &mut limits);
             }
             if let Some(bound) = timing.landing_attempts {
-                crate::oracle::config::landing(&mut config, 1).landing_attempts = bound;
+                files.entry(1).or_default().landing.landing_attempts = bound;
             }
             if let Some(entries) = timing.forge_entries {
                 limits.forge.entries = entries;
@@ -1773,10 +1784,43 @@ impl World {
         if let Some(rules) = &timing.landing_deployment {
             configure_landing_deployment(&mut runtime, rules);
         }
-        if timing.close_kind.is_some() {
+        if turn || timing.prepare_job {
+            let members = limits.forge.landing_members;
+            limits.authority.writes = limits.authority.writes.max(members);
+            limits.tasks.holdings = limits.tasks.holdings.max(members);
+            if timing.forge_holds.is_none() {
+                limits.forge.holds = limits.forge.holds.max(limits.forge.landings * members);
+            }
+            if timing.forge_resources_per_task.is_none() {
+                limits.forge.resources_per_task = limits.forge.resources_per_task.max(members + 1);
+                limits.forge.client.resources =
+                    limits.forge.client.resources.max(limits.tasks.tasks * limits.forge.resources_per_task);
+            }
+        }
+        if timing.close_kind.is_some() || turn || timing.prepare_job {
             fit_close_carriers(&mut limits);
         }
-        [(bootstrap, limits), (runtime, limits)]
+        if with_change && (!timing.scripted_ways || timing.goal_closer || turn || tier.is_some()) {
+            let home = files.entry(1).or_default();
+            if home.rules.is_empty() {
+                // The scripted procedure stories give their requirements explicitly.
+                home.rules = Box::new([engine::LandingRule {
+                    connector: 0,
+                    kind: 4,
+                    enforce: false,
+                    pattern: authority::Pattern {
+                        segments: Box::new([b"branch".as_slice().into()]),
+                        last: authority::Last::Exact(b"fixture-uncovered".as_slice().into()),
+                    },
+                    ci: false,
+                    up_to_date: false,
+                    gates: Box::default(),
+                    approvals: Box::default(),
+                    sets: Box::default(),
+                }]);
+            }
+        }
+        ([(bootstrap, limits), (runtime, limits)], files)
     }
 
     fn store_limits(
@@ -1873,7 +1917,7 @@ impl World {
         static LAYOUTS: [[OnceLock<Layout>; 2]; 2] = [const { [const { OnceLock::new() }; 2] }; 2];
         let layout = LAYOUTS[usize::from(with_read)][usize::from(with_change)].get_or_init(|| {
             let timing = StoryLimits::default();
-            let [(_, root), _] =
+            let ([(_, root), _], _) =
                 Self::configurations(with_read, with_change, paths::Gate::default(), None, &timing, None, &[]);
             Layout::admit(&Self::store_limits(&root, &timing, false, None))
         });
@@ -1896,7 +1940,7 @@ impl World {
         stock: Option<(&jig_domain_core::settings::Defaults, &engine::Model, Option<&engine::Limits>)>,
         charter_documents: &[jig_domain_core::Document],
     ) -> Self {
-        let [(mut bootstrap, mut limits), (mut config, _)] =
+        let ([(mut bootstrap, mut limits), (mut config, _)], landing_files) =
             Self::configurations(with_read, with_change, gate, documents, timing, stock, charter_documents);
         let StoryLimits { turn, tier, across, library_gate_latency, tasks, landing_members, slots, .. } = *timing;
         let mut fake_config = forge_world::fake_config();
@@ -1952,6 +1996,35 @@ impl World {
                     fake_config.limits.content_bytes.max(u32::try_from(bytes.len()).expect("goal method file"));
             }
         }
+        let mut tree: Vec<_> = timing
+            .goal_files
+            .iter()
+            .map(|(path, content)| raw::File { path: (*path).into(), content: (*content).into() })
+            .collect();
+        let mut library = tree.clone();
+        for (project, files) in &landing_files {
+            if *project == 1 {
+                tree.push(raw::File {
+                    path: temper_protocol_temper_dir::LANDING_TOML.into(),
+                    content: files.landing_file(),
+                });
+            }
+            for checks in &files.checks {
+                if checks.repository == forge_world::REPO {
+                    fixture_checks(&mut tree, checks);
+                } else if across && checks.repository.repository == 4 {
+                    fixture_checks(&mut library, checks);
+                }
+            }
+        }
+        for tree in [&tree, &library] {
+            let added = u32::try_from(tree.len().saturating_sub(timing.goal_files.len())).expect("fixture file count");
+            fake_config.limits.files += added;
+            for file in tree {
+                fake_config.limits.content_bytes =
+                    fake_config.limits.content_bytes.max(u32::try_from(file.content.len()).expect("fixture bytes"));
+            }
+        }
         let mut fake = fake::Domain::new(&fake_config, timing.scheduling_seed.unwrap_or(71));
         let setup = raw::Setup {
             workflows: crate::tier_runs::workflows(
@@ -1982,11 +2055,7 @@ impl World {
             id: 2,
             name: Box::from(&b"org/repo"[..]),
             default: Box::from(&b"main"[..]),
-            tree: timing
-                .goal_files
-                .iter()
-                .map(|(path, content)| raw::File { path: (*path).into(), content: (*content).into() })
-                .collect(),
+            tree: tree.into_boxed_slice(),
             labels: Box::new([]),
             checks: raw::Checks {
                 sequence: None,
@@ -2022,7 +2091,7 @@ impl World {
             fake::repository(
                 &mut fake,
                 &fake_config,
-                raw::Setup { id: 4, name: b"org/lib".as_slice().into(), ..setup },
+                raw::Setup { id: 4, name: b"org/lib".as_slice().into(), tree: library.into_boxed_slice(), ..setup },
             );
             fake::grant(&mut fake, b"org/lib", 1, raw::Permission::Admin);
             fake::grant(&mut fake, b"org/lib", 2, raw::Permission::Write);
@@ -2089,7 +2158,6 @@ impl World {
                 crate::oracle::config::copy(&config)
             };
         }
-        crate::oracle::config::size_landing_stock(&mut config.kinds_stock);
         let deployment = stock.and_then(|(_, _, deployment)| deployment);
         let store_limits = Self::store_limits(&limits, timing, stock.is_some(), deployment);
         let store = if stock.is_some() {
@@ -2118,6 +2186,7 @@ impl World {
             iteration: 0,
             ends,
             restart_config: crate::oracle::config::copy(&config),
+            landing_files,
             idle_revision: None,
             checked_quiet: None,
             oracle_documents: Vec::new(),
@@ -2304,7 +2373,10 @@ impl World {
     pub fn with_landing_batch(mut self, batch: u16) -> Self {
         assert_eq!(self.env.now, Time::ZERO);
         self.env.limits.forge.landing_members = u32::from(batch);
-        crate::oracle::config::landing(&mut self.restart_config, 1).batch = batch;
+        if self.landing_files.entry(1).or_default().landing.batch != batch {
+            self.landing_files.get_mut(&1).expect("landing fixture").landing.batch = batch;
+            self.write_fixture_landing(1);
+        }
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("initial batch configuration");
         self
@@ -2314,10 +2386,18 @@ impl World {
     #[must_use]
     pub fn with_project_landing(mut self, project: u32, landing: temper_landing_fixtures::ProjectLanding) -> Self {
         assert_eq!(self.env.now, Time::ZERO);
-        crate::oracle::config::set_landing(&mut self.restart_config, project, landing);
+        self.landing_files.entry(project).or_default().set_landing(landing);
+        self.write_fixture_landing(project);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("project verification configuration");
         self
+    }
+
+    /// Give a repair or idle-time story its home file before adoption.
+    pub fn configure_landing_file(&mut self, project: u32, landing: forge_top::settings::ProjectLanding) {
+        assert_eq!(self.env.now, Time::ZERO);
+        self.landing_files.entry(project).or_default().landing = landing;
+        self.write_fixture_landing(project);
     }
 
     /// Let Jig send the deployment's settings facts to the forge before catch-up.
@@ -2737,7 +2817,8 @@ impl World {
     #[must_use]
     pub fn with_flakes(mut self, flakes: forge_top::settings::Flakes) -> Self {
         assert_eq!(self.env.now, Time::ZERO, "flake policy precedes startup");
-        crate::oracle::config::landing(&mut self.restart_config, 1).flakes = Some(flakes);
+        self.landing_files.entry(1).or_default().landing.flakes = Some(flakes);
+        self.write_fixture_landing(1);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid flake policy configuration");
         self
@@ -2770,7 +2851,8 @@ impl World {
     #[must_use]
     pub fn with_landing_attempts(mut self, bound: u8) -> Self {
         assert_eq!(self.env.now, Time::ZERO, "attempt configuration precedes startup");
-        crate::oracle::config::landing(&mut self.restart_config, 1).landing_attempts = bound;
+        self.landing_files.entry(1).or_default().landing.landing_attempts = bound;
+        self.write_fixture_landing(1);
         self.store = crate::fixtures::restored_over(
             self.store.fresh(&self.env.limits),
             forge_bootstrap(&self.restart_config),
@@ -2945,7 +3027,7 @@ impl World {
     pub fn restart_with_charter(&mut self, with_read: bool, with_change: bool, forge_charter: Option<u32>) {
         assert!(self.store.pending.is_empty(), "the chosen cut resolves store uncertainty first");
         assert!(self.pending.is_empty(), "old API terminals are drained at this cut");
-        let [_bootstrap, (mut config, _limits)] = Self::configurations(
+        let ([_bootstrap, (mut config, _limits)], _) = Self::configurations(
             with_read,
             with_change,
             self.gate,
@@ -3003,7 +3085,10 @@ impl World {
         self.env.limits.forge.client.resources = self.env.limits.tasks.tasks * self.env.limits.forge.resources_per_task;
         self.env.limits.authority.writes = self.env.limits.authority.writes.max(u32::from(batch));
         self.env.limits.tasks.holdings = self.env.limits.tasks.holdings.max(u32::from(batch));
-        crate::oracle::config::landing(&mut self.restart_config, 1).batch = batch;
+        if self.landing_files.entry(1).or_default().landing.batch != batch {
+            self.landing_files.get_mut(&1).expect("landing fixture").landing.batch = batch;
+            self.write_fixture_landing(1);
+        }
         self.restart_same();
     }
     /// Restart a staged batch after removing the operator's landing hold.
@@ -3014,14 +3099,102 @@ impl World {
 
     /// Restart with a project's new landing configuration, retaining only durable rows.
     pub fn restart_with_project_landing(&mut self, project: u32, landing: temper_landing_fixtures::ProjectLanding) {
-        crate::oracle::config::set_landing(&mut self.restart_config, project, landing);
+        self.landing_files.entry(project).or_default().set_landing(landing);
+        self.write_fixture_landing(project);
         self.restart_same();
     }
 
-    /// Take kind 4's wait at a new start, keeping its other members and kind 5.
-    pub fn restart_with_change_wait(&mut self, wait: temper_engine_domain_forge_change::Wait) {
-        crate::oracle::config::landing(&mut self.restart_config, 1).wait = wait;
+    /// Legacy rows have no registered wait; they take their restored home's wait.
+    pub fn restart_with_change_wait(&mut self, wait: temper_engine_domain_forge_change::Wait, legacy: &[u64]) {
+        let rows: Vec<_> = legacy
+            .iter()
+            .map(|task| {
+                let mut row = self.store.change(*task).expect("the legacy change");
+                row.landing_wait = None;
+                engine::Record::Forge { row: Box::new(forge_top::Stored::Change(Box::new(row))) }
+            })
+            .collect();
+        self.store.seed(rows.into_boxed_slice(), Box::default());
+        self.landing_files.entry(1).or_default().landing.wait = wait;
+        self.write_fixture_landing(1);
         self.restart_same();
+    }
+
+    pub fn restart_with_landing_file(&mut self, project: u32, body: &[u8]) {
+        self.drain_cut();
+        self.stage_fixture_landing(project, body.into());
+        self.restart_same();
+    }
+
+    fn write_fixture_landing(&mut self, project: u32) {
+        let body = self.landing_files.get(&project).expect("project files").landing_file();
+        self.stage_fixture_landing(project, body);
+    }
+
+    /// Advance the fake base and seed its file read when a story cuts directly to a restart.
+    fn stage_fixture_landing(&mut self, project: u32, body: Box<[u8]>) {
+        let path = temper_protocol_temper_dir::LANDING_TOML;
+        let mut tree = vec![raw::File { path: path.into(), content: body }];
+        if let Some(files) = self.landing_files.get(&project)
+            && let Some(checks) = files.checks.iter().find(|checks| checks.repository == forge_world::REPO)
+        {
+            fixture_checks(&mut tree, checks);
+        }
+        self.fake_env.limits.limits.files += u32::try_from(tree.len()).expect("fixture files");
+        let home = self.root.forge().home(project).cloned();
+        let repo = home.as_ref().map_or_else(|| Box::from(b"org/repo".as_slice()), forge_top::routing::repository_name);
+        let branch = home.as_ref().map_or_else(|| Box::from(b"main".as_slice()), |home| home.landing.clone());
+        for file in &tree {
+            self.fake_env.limits.limits.content_bytes = self
+                .fake_env
+                .limits
+                .limits
+                .content_bytes
+                .max(u32::try_from(file.content.len()).expect("fixture bytes"));
+            let tip = self.fake.branch(&repo, &branch).expect("fixture base");
+            if self.fake.object(tip).expect("fixture tree").tree.get(file.path.as_ref()) != Some(&file.content) {
+                fake::advance(&mut self.fake, &self.fake_env, &repo, &branch, &file.path, &file.content, 1)
+                    .expect("advance fixture base");
+            }
+        }
+        if let Some(home) = home {
+            let tip = translate::commit(self.fake.branch(&repo, &branch).expect("fixture base"));
+            let revision = self.root.project_temper_revision(project);
+            let number = revision.map_or(1, |row| row.number + 1);
+            let mut files = revision.map_or_else(Vec::new, |row| row.files.to_vec());
+            files.retain(|file| file.path.as_ref() != path);
+            files.push(forge_top::DotTemperFile { path: path.into(), bytes: tree[0].content.clone() });
+            let mut rows = vec![engine::Record::Forge {
+                row: Box::new(forge_top::Stored::DotTemperRevision(forge_top::DotTemperRevision {
+                    home: home.provider,
+                    project,
+                    number,
+                    commit: Some(tip),
+                    method: revision.is_some_and(|row| row.method),
+                    delivery_hook: revision.is_some_and(|row| row.delivery_hook),
+                    files: files.into_boxed_slice(),
+                    observed: self.env.wall.as_secs(),
+                    refused: None,
+                })),
+            }];
+            if let Some(ci) = tree.iter().find(|file| file.path.as_ref() == temper_protocol_temper_dir::CI_TOML) {
+                rows.push(engine::Record::Forge {
+                    row: Box::new(forge_top::Stored::RepositoryRevision(forge_top::RepositoryRevision {
+                        repository: home.provider,
+                        project,
+                        number,
+                        commit: Some(tip),
+                        files: Box::new([forge_top::DotTemperFile {
+                            path: ci.path.clone(),
+                            bytes: ci.content.clone(),
+                        }]),
+                        observed: self.env.wall.as_secs(),
+                        refused: None,
+                    })),
+                });
+            }
+            self.store.seed(rows.into_boxed_slice(), Box::default());
+        }
     }
 
     /// The fixture's deployed configuration, for a story that moves its store to a different driver.
@@ -4645,6 +4818,31 @@ impl World {
         self.fake.branch(b"org/repo", b"main").expect("main tip")
     }
 
+    /// Advance the base as an external owner would, and take its file read before the next step.
+    pub fn advance_home_file(&mut self, path: &[u8], body: &[u8]) {
+        let owner = b"org/repo";
+        let branch = b"main";
+        self.fake_env.limits.limits.content_bytes =
+            self.fake_env.limits.limits.content_bytes.max(u32::try_from(body.len()).expect("fixture file"));
+        fake::advance(&mut self.fake, &self.fake_env, owner, branch, path, body, 1)
+            .expect("owner advances the fixture base");
+        let tip = translate::commit(self.main_tip());
+        self.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
+            hint: skein_forge::api::Hint {
+                repository: forge_world::REPO,
+                change: skein_forge::api::Change::Branch(branch.as_slice().into()),
+                key: None,
+            },
+        })));
+        for _ in 0..STEPS {
+            self.tick();
+            if self.root.project_temper_revision(1).is_some_and(|row| row.commit == Some(tip)) {
+                return;
+            }
+        }
+        panic!("the base file read did not settle: {:?}", self.root.project_temper_revision(1));
+    }
+
     pub fn adopt(&mut self) {
         self.adopt_in(1);
     }
@@ -4682,7 +4880,7 @@ impl World {
     pub fn adopt_landing(&mut self, landing: &[u8]) {
         if landing != b"main" {
             assert_eq!(
-                self.external(1, raw::Op::Git(raw::Git::Create { branch: landing.into(), commit: 1 })),
+                self.external(1, raw::Op::Git(raw::Git::Create { branch: landing.into(), commit: self.main_tip() })),
                 raw::Answer::Branch(raw::Created::Created)
             );
         }
@@ -4722,6 +4920,21 @@ impl World {
         }));
         self.until(Until::Adopted);
         assert!(matches!(self.adopted.as_slice(), [forge_top::ApplicationOutcome::Adopted(_)]), "{:?}", self.adopted);
+        // Unlike a setting, a base file supplies policy only after the adopted home is read.
+        if self.landing_files.contains_key(&project)
+            && self
+                .fake
+                .branch(b"org/repo", landing)
+                .and_then(|tip| self.fake.object(tip))
+                .is_some_and(|object| object.tree.get(temper_protocol_temper_dir::LANDING_TOML).is_some())
+        {
+            for _ in 0..STEPS {
+                if self.root.project_temper_revision(project).is_some() {
+                    break;
+                }
+                self.tick();
+            }
+        }
     }
 }
 
@@ -4745,6 +4958,23 @@ fn settings_owner(config: &mut engine::Config, limits: &engine::Limits, identity
         owner.identity = identity.clone();
     }
     declare_forge_settings(config, limits);
+}
+
+fn fixture_checks(tree: &mut Vec<raw::File>, checks: &forge_top::RepositoryGates) {
+    if checks.gates.is_empty() && checks.tiers.is_empty() {
+        return;
+    }
+    tree.push(raw::File {
+        path: temper_protocol_temper_dir::CI_TOML.into(),
+        content: crate::oracle::config::ci_file(checks),
+    });
+    for workflow in checks.gates.iter().map(|gate| &gate.workflow).chain(checks.tiers.iter().map(|tier| &tier.workflow))
+    {
+        let path = skein_lib::bytes::concat(&[b".forgejo/workflows/", workflow]);
+        if !tree.iter().any(|file| file.path == path) {
+            tree.push(raw::File { path, content: b"on: workflow_dispatch\n".as_slice().into() });
+        }
+    }
 }
 
 fn forge_bootstrap(config: &engine::Config) -> engine::Config {

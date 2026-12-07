@@ -94,21 +94,9 @@ fn restore(d: &mut Domain, item: &Asked, slot: SettingSlot) {
     );
 }
 
-fn landing_wait(wait: temper_engine_domain_forge_change::Wait) -> SizedValue {
-    landing_choices(temper_engine_domain_forge_change::Way::Queue, wait)
-}
-
-fn landing_choices(
-    by: temper_engine_domain_forge_change::Way,
-    wait: temper_engine_domain_forge_change::Wait,
-) -> SizedValue {
-    let value = crate::settings::ProjectLanding { by, wait, ..crate::settings::ProjectLanding::default() };
-    SizedValue {
-        size: crate::settings::landing_record(&value)
-            .measure(&temper_client_protocol_wire::v1::CEILINGS)
-            .expect("within ceilings"),
-        value: Value::Landing(value),
-    }
+fn landing_file(by: &str, wait: temper_engine_domain_forge_change::Wait) -> Box<[u8]> {
+    let wait = if wait == temper_engine_domain_forge_change::Wait::Landed { "landed" } else { "cleared" };
+    std::format!("[landing]\nby = '{by}'\nwait = '{wait}'\n").into_bytes().into_boxed_slice()
 }
 
 #[test]
@@ -119,23 +107,15 @@ fn committed_landing_settings_reach_new_changes_but_keep_registered_choices() {
     for (initial, changed) in [(Wait::Cleared, Wait::Landed), (Wait::Landed, Wait::Cleared)] {
         let mut d = domain();
         outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
-        let initial_item = item(4, PROJECT, 1, Edit::Set(landing_choices(Way::Queue, initial)));
-        restore(&mut d, &initial_item, SettingSlot::Change);
+        let initial_file = landing_file("queue", initial);
+        outputs(&mut d, Event::Restore { record: ci_start::project_file::home_file(&initial_file) });
         outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+        outputs(&mut d, Event::CatchUp);
+        fixtures::connect(&mut d);
         assert_eq!(d.after_landing(PROJECT).unwrap().wait, initial);
         let saved = register_with_choices(&mut d, CHANGE, Way::Queue, initial);
-        let value = landing_choices(Way::Turn, changed);
-        let asked = item(4, PROJECT, 1, Edit::Set(value.clone()));
-        assert_eq!(
-            d.judge_settings(&BOUNDS, from_ref(&asked)).as_ref(),
-            &[Judged::Accept { size: value.size, charter: None }]
-        );
-        let mut out = Queue::uncapped();
-        d.keep_settings(&env(), 2, None, from_ref(&asked), &mut out);
-        assert_eq!(out.pop(), Some(save(&initial_item, SettingSlot::Replaced(2))));
-        assert_eq!(out.pop(), Some(save(&asked, SettingSlot::Change)));
-        assert!(out.is_empty());
-        assert_eq!(d.setting(4, PROJECT, 1), Some(&value));
+        let file = landing_file("turn", changed);
+        check_temper_dir::take_landing_file(&mut d, [20; 32], &file);
         assert_eq!(d.after_landing(PROJECT).unwrap().wait, changed, "the running forge takes the new wait");
         check_choices(&d, CHANGE, Way::Queue, initial);
         let next = register_with_choices(&mut d, NEXT, Way::Turn, changed);
@@ -144,9 +124,7 @@ fn committed_landing_settings_reach_new_changes_but_keep_registered_choices() {
         for record in saved.into_iter().chain(next) {
             outputs(&mut restarted, Event::Restore { record });
         }
-        for (key, edit) in &d.setting_rows {
-            restore(&mut restarted, &item(key.kind, key.scope, key.number, edit.clone()), key.slot);
-        }
+        outputs(&mut restarted, Event::Restore { record: ci_start::project_file::home_file(&file) });
         outputs(&mut restarted, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         assert_eq!(restarted.after_landing(PROJECT).unwrap().wait, changed);
         check_choices(&restarted, CHANGE, Way::Queue, initial);
@@ -194,20 +172,20 @@ fn check_choices(
 }
 
 #[test]
-fn copy_idle_time_and_landing_follow_committed_kind_four() {
+fn copy_idle_time_and_landing_follow_the_home_file() {
     use temper_engine_domain_forge_change::Wait;
     let mut d = domain();
     let project = 5;
-    let initial = item(4, project, 1, Edit::Set(landing_wait(Wait::Cleared)));
-    restore(&mut d, &initial, SettingSlot::Change);
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    outputs(&mut d, Event::CatchUp);
+    fixtures::connect(&mut d);
     assert_eq!(d.copy_idle_ask_seconds(project), 259_200);
-    let mut changed = landing_wait(Wait::Landed);
-    let Value::Landing(value) = &mut changed.value else { panic!("kind 4") };
-    value.copy_idle_ask_seconds = 3_600;
-    let kept = item(4, project, 1, Edit::Set(changed));
-    let mut out = Queue::uncapped();
-    d.keep_settings(&env(), 2, None, from_ref(&kept), &mut out);
+    check_temper_dir::take_landing_file(
+        &mut d,
+        [20; 32],
+        b"[landing]\ncopy_idle_ask_seconds = 3600\nwait = 'landed'\n",
+    );
     assert_eq!(d.copy_idle_ask_seconds(project), 3_600);
     assert_eq!(d.copy_idle_ask_seconds(project + 1), 259_200);
     assert_eq!(d.after_landing(project).unwrap().wait, Wait::Landed);
@@ -216,29 +194,29 @@ fn copy_idle_time_and_landing_follow_committed_kind_four() {
 #[test]
 fn a_change_of_rules_is_judged_kept_and_held() {
     let mut d = stocked();
-    let asked = item(2, 1, 1, Edit::Set(rule(false)));
+    let asked = item(1, 0, 2, Edit::Set(rule(false)));
     assert_eq!(d.judge_settings(&BOUNDS, from_ref(&asked)).as_ref(), &[Judged::Accept { size: 32, charter: None }]);
     let mut out = Queue::uncapped();
     d.keep_settings(&env(), 2, None, from_ref(&asked), &mut out);
     assert_eq!(out.pop(), Some(save(&asked, SettingSlot::Change)));
     assert!(out.is_empty());
     let Value::Rule(expected) = rule(false).value else { panic!("rule fixture") };
-    let held = d.landing_rules(1);
+    let held = d.landing_rules(0);
     assert_eq!(held.len(), 2);
     assert_eq!(held.first().expect("deployment rule").scope, 0);
-    assert_eq!(&held[1..], &[Held { scope: 1, number: 1, rule: expected }]);
+    assert_eq!(&held[1..], &[Held { scope: 0, number: 2, rule: expected }]);
     assert_eq!(d.charters(), ForgeCharters { change: 2, review: 4 });
-    assert_eq!(d.setting(2, 1, 1), Some(&rule(false)));
+    assert_eq!(d.setting(1, 0, 2), Some(&rule(false)));
 
     // Number order follows the keys even when the write order differs.
     d.keep_settings(
         &env(),
         2,
         None,
-        &[item(2, 1, 3, Edit::Set(rule(true))), item(2, 1, 2, Edit::Set(rule(false)))],
+        &[item(1, 0, 4, Edit::Set(rule(true))), item(1, 0, 3, Edit::Set(rule(false)))],
         &mut out,
     );
-    for (held, number) in project_rules(&d, 1).iter().zip([1, 2, 3]) {
+    for (held, number) in d.landing_rules(0).iter().zip([1, 2, 3, 4]) {
         assert_eq!(held.number, number);
     }
 }
@@ -253,97 +231,11 @@ fn project_rules(d: &Domain, project: u32) -> Box<[Held]> {
     rules.into_boxed()
 }
 
-fn given_rule() -> SizedValue {
-    SizedValue {
-        value: Value::Rule(LandingRule {
-            sets: Box::new([]),
-            pattern: GatePattern {
-                segments: Box::new([b"branch".as_slice().into()]),
-                last: GateLast::Open(Box::new([])),
-            },
-            enforce: true,
-            ci: true,
-            up_to_date: true,
-            gates: Box::new([crate::settings::RuleGate {
-                number: 1,
-                blocking: true,
-                freshness: JudgeFreshness::Clean,
-            }]),
-            approvals: Box::new([]),
-        }),
-        size: 64,
-    }
-}
-
-fn given_stock() -> Box<[Stock]> {
-    let mut defaults = List::uncapped();
-    for item in stock() {
-        defaults.push(item).expect("bounded stock");
-    }
-    defaults.push(Stock { kind: 2, scope: 0, number: 1, value: given_rule() }).expect("given rule fits stock");
-    defaults.into_boxed()
-}
-
-#[test]
-fn every_project_holds_its_given_rule_until_it_sets_its_own() {
-    for edit in [Edit::Reset, Edit::Remove] {
-        let mut d = domain();
-        let states = d.give_settings_defaults(given_stock());
-        for state in &states {
-            assert_ne!(state.kind, 2, "the given rule is not jig state");
-        }
-        let Value::Rule(given) = given_rule().value else { panic!("given rule") };
-        for project in [1, 2] {
-            assert_eq!(project_rules(&d, project).as_ref(), &[Held { scope: project, number: 1, rule: given.clone() }]);
-        }
-        let mut own = rule(true);
-        let Value::Rule(own_rule) = &mut own.value else { panic!("own rule") };
-        own_rule.up_to_date = false;
-        let mut out = Queue::uncapped();
-        d.keep_settings(&env(), 2, None, &[item(2, 1, 1, Edit::Set(own.clone()))], &mut out);
-        assert_eq!(d.setting(2, 1, 1), Some(&own));
-        let Value::Rule(own_rule) = &own.value else { panic!("own rule") };
-        assert_eq!(
-            project_rules(&d, 1).as_ref(),
-            &[Held { scope: 1, number: 1, rule: own_rule.clone() }],
-            "own rule replaces the given rule"
-        );
-        assert_eq!(d.setting(2, 2, 1), Some(&given_rule()));
-        assert_eq!(project_rules(&d, 2).as_ref(), &[Held { scope: 2, number: 1, rule: given.clone() }]);
-        assert_eq!(
-            d.judge_settings(&BOUNDS, &[item(2, 1, 1, Edit::Reset)]).as_ref(),
-            &[Judged::Accept { size: 64, charter: None }]
-        );
-        d.keep_settings(&env(), 3, None, &[item(2, 1, 1, edit.clone())], &mut out);
-        assert_eq!(d.setting(2, 1, 1), Some(&given_rule()), "{edit:?}");
-        assert_eq!(project_rules(&d, 1).as_ref(), &[Held { scope: 1, number: 1, rule: given.clone() }]);
-        d.keep_settings(&env(), 4, None, &[item(2, 2, 2, Edit::Set(own.clone()))], &mut out);
-        let Value::Rule(own_rule) = own.value else { panic!("own rule") };
-        assert_eq!(
-            project_rules(&d, 2).as_ref(),
-            &[Held { scope: 2, number: 1, rule: given }, Held { scope: 2, number: 2, rule: own_rule },]
-        );
-        d.save_settings_defaults(&mut out);
-        let mut restarted = domain();
-        for (key, edit) in &d.setting_rows {
-            restore(&mut restarted, &item(key.kind, key.scope, key.number, edit.clone()), key.slot);
-        }
-        outputs(&mut restarted, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-        assert_eq!(restarted.landing_rules(1), d.landing_rules(1), "given rule survives restore before stock");
-        assert_eq!(restarted.landing_rules(2), d.landing_rules(2), "own rule survives restore");
-        d.erase_project_settings(2, &mut out);
-        assert!(!d.held_rules.projects.contains_key(&2));
-        for (key, _) in &d.setting_rows {
-            assert!(key.kind != 2 || key.scope != 2);
-        }
-    }
-}
-
 #[test]
 fn items_that_leave_a_setting_as_it_is_are_the_same() {
     let mut d = stocked();
-    let set = item(2, 1, 1, Edit::Set(rule(false)));
-    let removed = item(2, 1, 2, Edit::Remove);
+    let set = item(1, 0, 2, Edit::Set(rule(false)));
+    let removed = item(1, 0, 3, Edit::Remove);
     let mut out = Queue::uncapped();
     d.keep_settings(&env(), 2, None, &[set.clone(), removed.clone()], &mut out);
     let reset = item(1, 0, 1, Edit::Reset);
@@ -351,10 +243,10 @@ fn items_that_leave_a_setting_as_it_is_are_the_same() {
     let mut sized = rule(false);
     sized.size += 1;
     assert_eq!(
-        d.judge_settings(&BOUNDS, &[item(2, 1, 1, Edit::Set(sized))]).as_ref(),
+        d.judge_settings(&BOUNDS, &[item(1, 0, 2, Edit::Set(sized))]).as_ref(),
         &[Judged::Accept { size: 33, charter: None }]
     );
-    assert_eq!(d.setting(2, 1, 2), None);
+    assert_eq!(d.setting(1, 0, 3), None);
 }
 
 #[test]
@@ -399,7 +291,7 @@ fn a_refused_item_names_what_fails() {
 #[test]
 fn an_accepted_proposal_keeps_its_kept_values() {
     let mut d = stocked();
-    let items = [item(2, 1, 1, Edit::Set(rule(false))), item(1, 0, 1, Edit::Remove), item(3, 0, 1, Edit::Reset)];
+    let items = [item(1, 0, 2, Edit::Set(rule(false))), item(1, 0, 1, Edit::Remove), item(3, 0, 1, Edit::Reset)];
     let mut out = Queue::uncapped();
     d.keep_proposal_settings(7, &items, &mut out);
     for item in &items {
@@ -407,12 +299,12 @@ fn an_accepted_proposal_keeps_its_kept_values() {
     }
     assert!(out.is_empty());
     assert_eq!(d.proposal_settings(7).len(), 3);
-    assert_eq!(d.setting(2, 1, 1), None, "a proposal does not change current values");
+    assert_eq!(d.setting(1, 0, 2), None, "a proposal does not change current values");
     let supplied = [
-        item(2, 1, 1, Edit::Set(rule(true))),
+        item(1, 0, 2, Edit::Set(rule(true))),
         item(1, 0, 1, Edit::Set(rule(false))),
         item(3, 0, 1, Edit::Set(charter(6))),
-        item(2, 1, 2, Edit::Set(rule(true))),
+        item(1, 0, 3, Edit::Set(rule(true))),
     ];
     d.keep_settings(&env(), 2, Some(7), &supplied, &mut out);
     assert_eq!(out.pop(), Some(save(&items[0], SettingSlot::Change)));
@@ -429,7 +321,7 @@ fn an_accepted_proposal_keeps_its_kept_values() {
     }
     assert!(out.is_empty());
     assert!(d.proposal_settings(7).is_empty());
-    assert_eq!(d.setting(2, 1, 1), Some(&rule(false)));
+    assert_eq!(d.setting(1, 0, 2), Some(&rule(false)));
     assert_eq!(d.setting(1, 0, 1), None);
     assert_eq!(d.charters().change, 2);
 }
@@ -437,7 +329,7 @@ fn an_accepted_proposal_keeps_its_kept_values() {
 #[test]
 fn a_dropped_proposal_erases_its_items() {
     let mut d = stocked();
-    let asked = item(2, 1, 1, Edit::Reset);
+    let asked = item(1, 0, 2, Edit::Reset);
     let mut out = Queue::uncapped();
     d.keep_proposal_settings(7, from_ref(&asked), &mut out);
     d.keep_proposal_settings(8, from_ref(&asked), &mut out);
@@ -491,36 +383,20 @@ fn defaults_say_which_differ_and_are_saved() {
 #[test]
 fn a_change_of_rules_wakes_the_live_changes_it_covers() {
     let mut d = stocked();
-    d.give_settings_defaults(given_stock());
-    let mut repository = adopted();
-    repository.project = 1;
-    outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
     outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(opening_row())) });
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
     d.offered_change(CHANGE);
     assert_eq!(d.next_wall_deadline(), None);
     let mut out = Queue::uncapped();
-    d.keep_settings(&env(), 2, None, &[item(2, 1, 1, Edit::Set(rule(false)))], &mut out);
-    assert_eq!(d.next_wall_deadline(), Some(env().wall));
-    d.offered_change(CHANGE);
-    d.keep_settings(
-        &env(),
-        2,
-        None,
-        &[item(2, 2, 1, Edit::Set(rule(false))), item(3, 0, 1, Edit::Set(charter(6)))],
-        &mut out,
-    );
-    assert_eq!(d.next_wall_deadline(), None);
-    d.keep_settings(&env(), 2, None, &[item(2, 1, 1, Edit::Set(rule(false)))], &mut out);
-    assert_eq!(d.next_wall_deadline(), None, "unchanged rules do not wake");
-    for edit in [Edit::Reset, Edit::Set(rule(false)), Edit::Remove] {
-        d.keep_settings(&env(), 3, None, &[item(2, 1, 1, edit)], &mut out);
-        assert_eq!(d.next_wall_deadline(), Some(env().wall), "own and given rules wake the project");
+    for edit in [Edit::Set(rule(false)), Edit::Reset, Edit::Set(rule(false)), Edit::Remove] {
+        d.keep_settings(&env(), 2, None, &[item(1, 0, 1, edit.clone())], &mut out);
+        assert_eq!(d.next_wall_deadline(), Some(env().wall), "deployment rule changes wake the project");
         d.offered_change(CHANGE);
+        d.keep_settings(&env(), 3, None, &[item(1, 0, 1, edit)], &mut out);
+        assert_eq!(d.next_wall_deadline(), None, "unchanged rules do not wake");
     }
-    d.keep_settings(&env(), 2, None, &[item(1, 0, 1, Edit::Remove)], &mut out);
-    assert_eq!(d.next_wall_deadline(), Some(env().wall), "deployment rules cover the change");
 }
 
 #[test]
@@ -594,7 +470,7 @@ fn a_released_project_erases_its_rules() {
             project_released(1),
         ]
     );
-    assert!(project_rules(&d, 1).is_empty());
+    assert_eq!(project_rules(&d, 1)[0].rule, crate::settings::stock_project_rule());
     assert!(d.proposal_settings(7).is_empty());
     assert_eq!(d.setting(1, 0, 2), Some(&rule(false)));
     assert_eq!(project_rules(&d, 2).len(), 1);
@@ -611,13 +487,13 @@ fn restored_rows_are_held_at_the_end_of_the_restore() {
     restore(&mut d, &item(3, 0, 1, Edit::Set(charter(6))), SettingSlot::Change);
     restore(&mut d, &item(3, 0, 2, Edit::Set(charter(4))), SettingSlot::Default);
     restore(&mut d, &item(3, 0, 2, Edit::Set(charter(8))), SettingSlot::Proposal(7));
-    assert!(project_rules(&d, 1).is_empty());
+    assert_eq!(project_rules(&d, 1)[0].rule, crate::settings::stock_project_rule());
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     for held in d.landing_rules(1) {
         assert_ne!(held.scope, 0);
     }
     assert_eq!(project_rules(&d, 1).len(), 1);
-    assert_eq!(project_rules(&d, 1)[0].number, 2);
+    assert_eq!(project_rules(&d, 1)[0].number, 1);
     assert_eq!(d.charters(), ForgeCharters { change: 6, review: 4 });
     d.give_settings_defaults(stock());
     assert_eq!(d.charters().change, 6, "stored changes override current stock");
@@ -754,12 +630,12 @@ fn replaced_rows_are_restored_and_change_nothing_held() {
 #[test]
 fn a_restore_keeps_the_replaced_rule_as_the_proposals_item_and_answers_its_size() {
     let mut d = stocked();
-    let previous = item(2, 1, 1, Edit::Set(rule(true)));
-    let current = item(2, 1, 1, Edit::Set(rule(false)));
+    let previous = item(1, 0, 2, Edit::Set(rule(true)));
+    let current = item(1, 0, 2, Edit::Set(rule(false)));
     d.keep_settings(&env(), 2, None, from_ref(&previous), &mut Queue::uncapped());
     d.keep_settings(&env(), 3, None, from_ref(&current), &mut Queue::uncapped());
     let mut out = Queue::uncapped();
-    let restored = Restored { kind: 2, scope: 1, number: 1, edit: RestoredEdit::Set { revision: 3 } };
+    let restored = Restored { kind: 1, scope: 0, number: 2, edit: RestoredEdit::Set { revision: 3 } };
     assert_eq!(
         d.restore_settings(&BOUNDS, 7, from_ref(&restored), &mut out).as_ref(),
         &[Judged::Accept { size: 32, charter: None }]
@@ -767,7 +643,7 @@ fn a_restore_keeps_the_replaced_rule_as_the_proposals_item_and_answers_its_size(
     assert_eq!(out.pop(), Some(save(&previous, SettingSlot::Proposal(7))));
     assert!(out.is_empty());
     assert_eq!(d.proposal_settings(7).as_ref(), &[(key(&previous, SettingSlot::Proposal(7)), previous.edit.clone())]);
-    assert_eq!(d.setting(2, 1, 1), Some(&rule(false)));
+    assert_eq!(d.setting(1, 0, 2), Some(&rule(false)));
     assert_eq!(d.setting_rows.get(&key(&previous, SettingSlot::Replaced(3))), Some(&previous.edit));
 }
 
@@ -797,16 +673,16 @@ fn a_restore_of_the_forges_charter_names_the_charter() {
 #[test]
 fn a_restore_item_with_no_replaced_row_is_refused() {
     let mut d = stocked();
-    let previous = item(2, 1, 1, Edit::Set(rule(true)));
+    let previous = item(1, 0, 1, Edit::Set(rule(true)));
     for slot in [SettingSlot::Default, SettingSlot::Change, SettingSlot::Proposal(3), SettingSlot::Replaced(4)] {
         restore(&mut d, &previous, slot);
     }
     let mut out = Queue::uncapped();
     let items = [
-        Restored { kind: 2, scope: 1, number: 1, edit: RestoredEdit::Set { revision: 3 } },
+        Restored { kind: 1, scope: 0, number: 1, edit: RestoredEdit::Set { revision: 3 } },
         Restored { kind: 1, scope: 1, number: 1, edit: RestoredEdit::Set { revision: 4 } },
-        Restored { kind: 2, scope: 2, number: 1, edit: RestoredEdit::Set { revision: 4 } },
-        Restored { kind: 2, scope: 1, number: 2, edit: RestoredEdit::Set { revision: 4 } },
+        Restored { kind: 9, scope: 0, number: 1, edit: RestoredEdit::Set { revision: 4 } },
+        Restored { kind: 1, scope: 0, number: 2, edit: RestoredEdit::Set { revision: 4 } },
     ];
     assert_eq!(
         d.restore_settings(&BOUNDS, 7, &items, &mut out).as_ref(),
@@ -854,15 +730,15 @@ fn a_restore_keeps_removals_and_resets_and_answers_the_defaults_sizes() {
 #[test]
 fn a_restore_checks_the_kinds_bounds_and_keeps_only_accepted_items_in_order() {
     let mut d = stocked();
-    let previous = item(2, 1, 1, Edit::Set(rule(false)));
+    let previous = item(1, 0, 2, Edit::Set(rule(false)));
     let invalid = item(3, 0, 1, Edit::Set(charter(65)));
     restore(&mut d, &previous, SettingSlot::Replaced(3));
     restore(&mut d, &invalid, SettingSlot::Replaced(3));
     let items = [
         Restored { kind: 3, scope: 0, number: 1, edit: RestoredEdit::Set { revision: 3 } },
-        Restored { kind: 2, scope: 1, number: 1, edit: RestoredEdit::Set { revision: 3 } },
+        Restored { kind: 1, scope: 0, number: 2, edit: RestoredEdit::Set { revision: 3 } },
         Restored { kind: 3, scope: 0, number: 2, edit: RestoredEdit::Remove },
-        Restored { kind: 2, scope: 1, number: BOUNDS.landing_rules + 1, edit: RestoredEdit::Reset },
+        Restored { kind: 1, scope: 0, number: BOUNDS.landing_rules + 1, edit: RestoredEdit::Reset },
     ];
     let mut out = Queue::uncapped();
     assert_eq!(
@@ -888,7 +764,7 @@ fn forgetting_erases_replaced_rows_of_older_revisions_only() {
     let mut d = stocked();
     let items = [
         item(1, 0, 1, Edit::Set(rule(false))),
-        item(2, 1, 1, Edit::Set(rule(true))),
+        item(1, 0, 2, Edit::Set(rule(true))),
         item(3, 0, 1, Edit::Set(charter(6))),
     ];
     let slots = [
@@ -919,17 +795,23 @@ fn forgetting_erases_replaced_rows_of_older_revisions_only() {
     d.forget_replaced(3, &mut out);
     assert!(out.is_empty(), "forgetting twice emits no duplicate erases");
     assert_eq!(d.setting(1, 0, 1), Some(&rule(false)));
-    assert_eq!(d.setting(2, 1, 1), Some(&rule(true)));
+    assert_eq!(d.setting(1, 0, 2), Some(&rule(true)));
     assert_eq!(d.proposal_settings(2).len(), 3);
 }
 
-fn retired_values() -> [(u32, SizedValue); 4] {
+fn retired_values() -> [(u32, SizedValue); 7] {
     let classes = temper_protocol_reaches::Classes::default();
     let size = temper_protocol_reaches::classes_record(&classes)
         .unwrap()
         .measure(&temper_client_protocol_wire::v1::CEILINGS)
         .expect("within ceilings");
     [
+        (2, rule(true)),
+        (4, SizedValue { value: Value::Landing(crate::settings::ProjectLanding::default()), size: 32 }),
+        (
+            5,
+            SizedValue { value: Value::Gates(crate::settings::ProjectGates { repositories: Box::default() }), size: 4 },
+        ),
         (6, SizedValue { value: Value::Questions(temper_engine_domain_forge_change::Route::Up), size: 1 }),
         (7, SizedValue { value: Value::Ways, size: 7 }),
         (8, SizedValue { value: Value::Classes(classes), size }),

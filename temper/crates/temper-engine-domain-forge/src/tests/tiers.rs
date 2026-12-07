@@ -1586,7 +1586,7 @@ fn a_tier_run_keeps_its_checks_revision_across_restart() {
     for (file, expected) in [(Some(RETRY_TIER_FILE), Some(CHECKS)), (None, None)] {
         let mut d = restoring(None);
         if let Some(file) = file {
-            restore_ci(&mut d, file, crate::settings::ProjectLanding::default(), Box::new([]));
+            restore_ci(&mut d, file);
         }
         outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         outputs(&mut d, Event::CatchUp);
@@ -1614,7 +1614,7 @@ const RETRY_TIER_FILE: &[u8] =
 fn a_tier_uses_its_file_retry_limit() {
     use super::ci_start::restore_ci;
     let mut d = restoring(None);
-    restore_ci(&mut d, RETRY_TIER_FILE, crate::settings::ProjectLanding::default(), Box::new([]));
+    restore_ci(&mut d, RETRY_TIER_FILE);
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
     let mut d = dispatching_in(d);

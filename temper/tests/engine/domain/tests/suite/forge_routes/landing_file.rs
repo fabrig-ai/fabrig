@@ -4,7 +4,7 @@ use super::light_rules::{approve_way_review, change_row};
 use super::ways::{landed, produce, produce_head, until};
 use super::*;
 use temper_engine_domain_forge_change::{State, Way};
-use temper_engine_domain_world::{kinds, starting};
+use temper_engine_domain_world::starting;
 use temper_protocol_temper_dir::LANDING_TOML;
 
 const PROJECT: u32 = 1;
@@ -24,11 +24,16 @@ fn with_stock_rule() -> World {
 }
 
 fn with_base(files: &[(&[u8], &[u8])]) -> World {
-    let mut world = temper_dir::before_adoption_as(
+    with_base_for_turn(files, false)
+}
+
+fn with_base_for_turn(files: &[(&[u8], &[u8])], turn: bool) -> World {
+    let mut world = temper_dir::before_adoption_with(
         &forge_top::user_key(1, OWNER),
         forge_top::Mode::Connected,
-        Some(false),
+        None,
         files,
+        StoryLimits { person_executor: true, prepare_job: turn, party_requests: Some(12), ..StoryLimits::default() },
         Way::Queue,
         Some(SIGN_IN_WINDOW),
     );
@@ -36,23 +41,19 @@ fn with_base(files: &[(&[u8], &[u8])]) -> World {
     let mut world = temper_dir::restore_adoption(world);
     let bytes = u32::try_from(HOME_FILE.len()).expect("bounded landing file fixture");
     world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(bytes);
-    if files.is_empty() {
-        let rule = forge_top::settings::Value::Rule(forge_top::settings::stock_project_rule());
-        let item = kinds::item(2, PROJECT, 1, &rule);
-        let revision = kinds::revision(&world.store.rows);
-        world.send(kinds::change(world.signed_in.expect("owner's session"), revision, 94, Box::new([item])));
-        settle(&mut world);
-        assert_eq!(kinds::revision(&world.store.rows), revision + 1, "kind 2 was kept");
-    }
+    attach_worker(&mut world);
+    world
+}
+
+fn attach_worker(world: &mut World) {
     let mut hello = landing::hello_prepare(2);
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
         &mut hello
     else {
         panic!("scripted worker hello")
     };
-    worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
+    worker.bounds.message_bytes = world.env.limits.tasks.message_bytes.max(world.env.limits.tasks.result_bytes);
     world.send(hello);
-    world
 }
 
 fn start(world: &mut World, key: u8, words: &[u8]) -> (u64, engine::Assignment) {
@@ -111,6 +112,8 @@ fn a_landed_rule_holds_live_and_new_changes_until_approved() {
 
     let (live, producer) = start(&mut world, 101, b"Live change");
     let install = edit(&mut world, 102, b"Install the home rule", LANDING_TOML, HOME_FILE);
+    ask_in_force(&mut world, install);
+    world.approve_temper_dir(install);
     landed(&mut world, install);
     wait_for_file(&mut world, Some(HOME_FILE));
 
@@ -125,7 +128,7 @@ fn a_landed_rule_holds_live_and_new_changes_until_approved() {
     post_approval_read(&mut world, new, OWNER);
     landed(&mut world, new);
 
-    let released = edit(&mut world, 104, b"Kind 2 again", EXAMPLE, b"edit");
+    let released = edit(&mut world, 104, b"Back to stock", EXAMPLE, b"edit");
     waits_for_owner(&mut world, released);
     let remove = remove_file(&mut world);
     approve_way_review(&mut world, remove);
@@ -193,5 +196,83 @@ fn turning_sign_off_on_holds_a_change_already_waiting_for_its_producer() {
     produce(&mut world, live, &producer, &temper_dir::METHOD[..1], raw::Check::Passed);
     approve_way_review(&mut world, live);
     ask_in_force(&mut world, live);
+    world.close();
+}
+
+#[test]
+fn retired_landing_rows_leave_stock_in_force_until_the_home_lands_a_file() {
+    use forge_top::settings::{self as s, Value};
+
+    let mut world = with_base_for_turn(&temper_dir::METHOD[1..], true);
+    let values = [
+        (
+            2,
+            Value::Rule(s::LandingRule {
+                ci: false,
+                up_to_date: false,
+                gates: Box::default(),
+                ..s::stock_project_rule()
+            }),
+        ),
+        (
+            4,
+            Value::Landing(s::ProjectLanding {
+                by: Way::Turn,
+                batch: 4,
+                temper_dir_sign_off: false,
+                ..s::ProjectLanding::default()
+            }),
+        ),
+        (
+            5,
+            Value::Gates(s::ProjectGates {
+                repositories: Box::new([forge_top::RepositoryGates {
+                    repository: forge_world::REPO,
+                    gates: Box::new([temper_engine_domain_forge_landing::Gate {
+                        name: b"legacy".as_slice().into(),
+                        workflow: b"legacy.yml".as_slice().into(),
+                        blocking: true,
+                        base: false,
+                        ignored: Box::default(),
+                        report: None,
+                    }]),
+                    tiers: Box::default(),
+                }]),
+            }),
+        ),
+    ];
+    settle(&mut world);
+    let rows = values.map(|(kind, value)| Record::Forge {
+        row: Box::new(forge_top::Stored::Setting(s::SettingRow {
+            key: s::SettingKey { kind, scope: PROJECT, number: 1, slot: s::SettingSlot::Change },
+            edit: s::Edit::Set(s::SizedValue { size: temper_engine_smith::kinds::size(&value), value }),
+        })),
+    });
+    world.store.seed(Box::new(rows), Box::default());
+    world.restart_same();
+    world.until(Until::ForgeReplies);
+    attach_worker(&mut world);
+    assert_eq!(world.root.forge().landing_way(PROJECT), Way::Queue);
+    assert_eq!(world.root.forge().train_batch(forge_world::REPO, b"main"), 1);
+    assert!(world.root.forge().temper_dir_sign_off_in_force(PROJECT));
+    assert_eq!(
+        world.root.forge().landing_rules(PROJECT).iter().find(|r| r.scope == PROJECT).map(|r| &r.rule),
+        Some(&s::stock_project_rule())
+    );
+    assert_eq!(world.root.forge().repository_gates(PROJECT, forge_world::REPO), None);
+
+    let ways = edit(&mut world, 100, b"Offer a way", temper_dir::METHOD[0].0, temper_dir::METHOD[0].1);
+    ask_in_force(&mut world, ways);
+    world.approve_temper_dir(ways);
+    landed(&mut world, ways);
+    assert_eq!(change_row(&world, ways).change.way, Way::Queue);
+
+    let turn = b"[landing]\nby = 'turn'\n";
+    let install = edit(&mut world, 101, b"Land by turn", LANDING_TOML, turn);
+    ask_in_force(&mut world, install);
+    world.approve_temper_dir(install);
+    landed(&mut world, install);
+    wait_for_file(&mut world, Some(turn));
+    assert_eq!(world.root.forge().landing_way(PROJECT), Way::Turn, "{:?}", world.root.forge().temper_in_force(PROJECT));
     world.close();
 }

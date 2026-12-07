@@ -2,6 +2,11 @@
 //!
 //! temper/docs/design/testing/README.md, 5.
 use temper_engine_domain_forge_vocabulary as forge;
+
+mod ci;
+mod landing;
+pub use ci::ci_text;
+pub use landing::rule_text;
 /// A project's landing way and repository checks (protocol/configuration/engine.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProjectLanding {

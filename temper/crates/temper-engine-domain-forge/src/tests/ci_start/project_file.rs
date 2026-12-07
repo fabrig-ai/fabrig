@@ -1,7 +1,6 @@
 //! The home's rules and landing are taken together (temper/docs/design/domain/landing-settings.md, 1.5).
 use super::*;
-use crate::settings::{Asked, Flakes, Held, LandingRule, LandingWait, LandingWay, stock_project_rule};
-use temper_engine_domain_forge_landing::Combine;
+use crate::settings::{Asked, Flakes, Held, LandingRule, LandingWait, LandingWay, ProjectLanding, stock_project_rule};
 use temper_protocol_temper_dir::LANDING_TOML;
 
 // A rule with a different CI requirement from stock, and a landing at LIMITS.landing_members.
@@ -17,24 +16,10 @@ const FILE_BATCH: u16 = 2;
 const FILE_TIMEOUT: Duration = Duration::from_secs(60);
 const FILE_TIER_RETRIES: u8 = 4;
 const FILE_IDLE: u32 = 7200;
-const STORED_IDLE: u32 = 10_800;
 const SOURCE: (u64, api::Commit) = (STAMP, TIP);
 const TURN_REFUSAL: &[u8] = b"by: turn needs prepare job kind 1";
 
-fn kind_four() -> ProjectLanding {
-    ProjectLanding {
-        combine_main: Combine::Squash,
-        combine_other: Combine::Merge,
-        copy_idle_ask_seconds: STORED_IDLE,
-        ..ProjectLanding::default()
-    }
-}
-
-fn kind_two() -> Stored {
-    setting(2, Value::Rule(stock_project_rule()))
-}
-
-fn home_file(body: &[u8]) -> Stored {
+pub(crate) fn home_file(body: &[u8]) -> Stored {
     Stored::DotTemperRevision(DotTemperRevision {
         project: PROJECT,
         number: STAMP,
@@ -55,10 +40,8 @@ fn restored(limits: &Limits, file: Option<&[u8]>, ci: Option<&[u8]>) -> Domain {
 fn restored_with_home(limits: &Limits, home: Option<Stored>, ci: Option<&[u8]>) -> Domain {
     let mut d = stored_config(limits, adopted(), home);
     let clock = env().with(*limits);
-    for record in
-        [kind_two(), setting(4, Value::Landing(kind_four()))].into_iter().chain(ci.map(|ci| revision(Some(ci))))
-    {
-        step(&mut d, &clock, Event::Restore { record }, &mut Queue::uncapped());
+    if let Some(ci) = ci {
+        step(&mut d, &clock, Event::Restore { record: revision(Some(ci)) }, &mut Queue::uncapped());
     }
     d
 }
@@ -68,7 +51,7 @@ fn held_rule(ci: bool) -> Held {
 }
 
 #[test]
-fn start_takes_the_file_with_kind_fours_carried_fields() {
+fn start_takes_the_file_with_stock_for_omitted_fields() {
     let mut d = restored(&LIMITS, Some(HOME_FILE), None);
     start(&mut d, &env());
     let taken = ProjectLanding {
@@ -79,7 +62,7 @@ fn start_takes_the_file_with_kind_fours_carried_fields() {
         tier_retries: FILE_TIER_RETRIES,
         wait: LandingWait::Landed,
         copy_idle_ask_seconds: FILE_IDLE,
-        ..kind_four()
+        ..ProjectLanding::default()
     };
     assert_eq!(d.landing_settings(PROJECT), Some(&taken));
     assert_eq!(d.train_batch(REPO, MAIN), FILE_BATCH);
@@ -95,7 +78,7 @@ fn a_file_past_a_lowered_batch_warns_and_falls_back() {
     let out = start(&mut d, &env().with(ONE_MEMBER));
     assert_eq!(d.landing_file_in_force(PROJECT), None);
     assert_eq!(d.file_landing_rules(PROJECT), None);
-    assert_eq!(d.landing_settings(PROJECT), Some(&kind_four()));
+    assert_eq!(d.landing_settings(PROJECT), Some(&ProjectLanding::default()));
     assert_eq!(d.landing_rules(PROJECT).as_ref(), [held_rule(true)]);
     let fault = b".temper/landing.toml:9: `batch`: 2 is past this deployment's forge.landing_members, 1";
     let InForce::Stock(cause) = d.temper_in_force(PROJECT) else { panic!("the home tree did not read") };
@@ -119,7 +102,7 @@ fn stock_does_not_take_landing_from_a_refused_tree() {
     start(&mut d, &env());
 
     assert_eq!(d.landing_file_in_force(PROJECT), None);
-    assert_eq!(d.landing_settings(PROJECT), Some(&kind_four()));
+    assert_eq!(d.landing_settings(PROJECT), Some(&ProjectLanding::default()));
     assert_eq!(d.landing_rules(PROJECT).as_ref(), [held_rule(true)]);
     assert!(d.temper_dir_sign_off_in_force(PROJECT));
 }
@@ -128,7 +111,7 @@ fn stock_does_not_take_landing_from_a_refused_tree() {
 fn start_without_a_file_has_no_file_in_force() {
     let mut d = restored(&LIMITS, None, None);
     let out = start(&mut d, &env());
-    assert_eq!(d.landing_settings(PROJECT), Some(&kind_four()));
+    assert_eq!(d.landing_settings(PROJECT), Some(&ProjectLanding::default()));
     assert_eq!(d.landing_file_in_force(PROJECT), None);
     let expected: [&[u8]; 0] = [];
     assert_eq!(warnings(&out), expected);
@@ -151,11 +134,7 @@ fn a_home_revision_moves_the_rules_and_sizes_the_next_train() {
     const ONE: &[u8] = b"[landing]\nby = 'turn'\nbatch = 1\n";
     const TWO: &[u8] = b"[landing]\nby = 'turn'\nbatch = 2\n";
     let mut w = World::with_branch(19, vec![file(LANDING_TOML, ONE)], MAIN, env());
-    w.restart_repository_rows(vec![
-        Stored::Repository(adopted_row(REPO, true)),
-        kind_two(),
-        setting(4, Value::Landing(kind_four())),
-    ]);
+    w.restart_repository_rows(vec![Stored::Repository(adopted_row(REPO, true))]);
     w.settle();
     let units = [20, 21].map(|task| {
         let mut row = fixtures::opening_row();
@@ -198,10 +177,12 @@ fn form_two(d: &mut Domain, units: &[WaitingUnit]) {
 }
 
 #[test]
-fn kind_four_supplies_the_next_use_of_landing_policy() {
+fn the_home_file_supplies_the_next_use_of_landing_policy() {
     use crate::settings::RepairSettings;
     let mut d = restored(&LIMITS, None, None);
     start(&mut d, &env());
+    outputs(&mut d, Event::CatchUp);
+    fixtures::connect(&mut d);
     assert!(d.project_checks_can_flake(PROJECT));
     assert!(d.temper_dir_sign_off_in_force(PROJECT));
     assert_eq!(d.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 5");
@@ -210,24 +191,7 @@ fn kind_four_supplies_the_next_use_of_landing_policy() {
     outputs(&mut d, Event::Change { row: before });
     assert!(!d.change_waits_landed(first));
     let repairs = RepairSettings { goals: 2, attempts: 2, deadline_ms: 86_400_000 };
-    let update = ProjectLanding {
-        flakes: Some(Flakes::Never),
-        by: LandingWay::Turn,
-        batch: 2,
-        landing_attempts: 1,
-        temper_dir_sign_off: false,
-        wait: LandingWait::Landed,
-        repairs: Some(repairs),
-        ..ProjectLanding::default()
-    };
-    let Stored::Setting(row) = setting(4, Value::Landing(update)) else { unreachable!("kind 4 fixture") };
-    d.keep_settings(
-        &env(),
-        2,
-        None,
-        &[Asked { kind: 4, scope: PROJECT, number: 1, edit: row.edit }],
-        &mut Queue::uncapped(),
-    );
+    check_temper_dir::take_landing_file(&mut d, [20; 32], b"[landing]\nby = 'turn'\nbatch = 2\nlanding_attempts = 1\nsign_off = false\nflakes = 'none'\nwait = 'landed'\nrepairs = { repair_goals = 2, repair_attempts = 2, repair_deadline_ms = 86400000 }\n");
     assert!(!d.project_checks_can_flake(PROJECT));
     assert_eq!(d.landing_settings(PROJECT).expect("landing attempts in force").landing_attempts, 1);
     assert!(!d.temper_dir_sign_off_in_force(PROJECT));

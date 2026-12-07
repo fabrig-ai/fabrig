@@ -1,20 +1,18 @@
 //! Taking CI and landing files at the start (temper/docs/design/domain/landing-settings.md, 1.4–1.5).
 #![expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "ordinary forge world setup and assertions")]
-mod project_file;
+pub(crate) mod project_file;
 use super::ci_checks::{GATE_A, GATE_B};
 use super::repository_revision::{MAIN, adopted_row};
 use super::temper_revision::{PROJECT, World, file};
 use super::*;
-use crate::settings::{Edit, ProjectGates, ProjectLanding, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
+use crate::settings::{Edit, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
 use skein_forge::api;
-use temper_engine_domain_forge_landing as policy;
 use temper_protocol_temper_dir::CI_TOML;
 
 const STAMP: u64 = 7;
 const TIP: api::Commit = [0xab; 32];
 pub(crate) const CHECKS: ChecksRevision = ChecksRevision { number: STAMP, commit: TIP };
 const ONE_GATE: Limits = Limits { gates: 1, ..LIMITS };
-const STOCK: &[u8] = b"stock";
 const ALPHA: &[u8] = b"alpha";
 const BETA: &[u8] = b"beta";
 const BROWSER: &[u8] = b"browser";
@@ -26,26 +24,6 @@ pub(super) fn setting(kind: u32, value: Value) -> Stored {
         key: SettingKey { kind, scope: PROJECT, number: 1, slot: SettingSlot::Change },
         edit: Edit::Set(SizedValue { value, size: 0 }),
     })
-}
-
-pub(crate) fn stored_gates(tiers: Box<[Tier]>) -> Stored {
-    setting(
-        5,
-        Value::Gates(ProjectGates {
-            repositories: Box::new([RepositoryGates {
-                repository: REPO,
-                gates: Box::new([policy::Gate {
-                    name: STOCK.into(),
-                    workflow: b"stock.yml".as_slice().into(),
-                    ignored: Box::new([]),
-                    blocking: true,
-                    base: false,
-                    report: None,
-                }]),
-                tiers,
-            }]),
-        }),
-    )
 }
 
 pub(crate) fn revision(file: Option<&[u8]>) -> Stored {
@@ -67,20 +45,8 @@ pub(super) fn revision_at(file: Option<&[u8]>, checks: ChecksRevision) -> Stored
     })
 }
 
-pub(super) fn restore_ci(d: &mut Domain, file: &[u8], landing: ProjectLanding, tiers: Box<[Tier]>) {
-    restore_ci_at(d, file, landing, tiers, CHECKS);
-}
-
-pub(super) fn restore_ci_at(
-    d: &mut Domain,
-    file: &[u8],
-    landing: ProjectLanding,
-    tiers: Box<[Tier]>,
-    checks: ChecksRevision,
-) {
-    for record in [setting(4, Value::Landing(landing)), stored_gates(tiers), revision_at(Some(file), checks)] {
-        outputs(d, Event::Restore { record });
-    }
+pub(super) fn restore_ci(d: &mut Domain, file: &[u8]) {
+    outputs(d, Event::Restore { record: revision(Some(file)) });
 }
 
 fn start(d: &mut Domain, clock: &Env<Limits>) -> Box<[Request]> {
@@ -93,7 +59,7 @@ fn stored_config(limits: &Limits, adopted: Repository, stored: Option<Stored>) -
     let mut d = domain_with_limits(limits);
     let clock = env().with(*limits);
     d.restore_begin(clock.wall);
-    for record in [Stored::Repository(adopted), stored_gates(Box::new([]))].into_iter().chain(stored) {
+    for record in [Stored::Repository(adopted)].into_iter().chain(stored) {
         step(&mut d, &clock, Event::Restore { record }, &mut Queue::uncapped());
     }
     d
@@ -123,11 +89,11 @@ fn start_takes_only_the_files_checks_in_order() {
 }
 
 #[test]
-fn absent_or_unread_ci_leaves_kind_five_in_force() {
+fn absent_or_unread_ci_has_no_checks() {
     for stored in [None, Some(revision(None))] {
         let mut d = stored_config(&LIMITS, adopted(), stored);
         start(&mut d, &env());
-        assert_eq!(gates(&d), [STOCK]);
+        assert_eq!(d.repository_gates(PROJECT, REPO), None);
         assert_eq!(d.checks_revision(REPO), None);
     }
 }
@@ -138,7 +104,7 @@ fn a_read_only_repository_does_not_take_its_file() {
     read_only.kinds.push = false;
     let mut d = stored_config(&LIMITS, read_only, Some(revision(Some(EMPTY_CI))));
     start(&mut d, &env());
-    assert_eq!(gates(&d), [STOCK]);
+    assert_eq!(d.repository_gates(PROJECT, REPO), None);
     assert_eq!(d.checks_revision(REPO), None);
 }
 
@@ -147,7 +113,7 @@ fn a_file_past_the_start_bound_warns_once_and_falls_back() {
     let body = [GATE_A, GATE_B].concat();
     let mut d = stored_config(&ONE_GATE, adopted(), Some(revision(Some(body.as_bytes()))));
     let out = start(&mut d, &env().with(ONE_GATE));
-    assert_eq!(gates(&d), [STOCK]);
+    assert_eq!(d.repository_gates(PROJECT, REPO), None);
     assert_eq!(d.checks_revision(REPO), None);
     let fault = b".temper/ci.toml:5: gates: passes forge.gates";
     let line = [b"org/repo: .temper/ci.toml at abababababab is not taken at this start: ".as_slice(), fault].concat();
@@ -177,7 +143,7 @@ fn a_saved_read_takes_the_repository_checks_at_once() {
         MAIN,
         env(),
     );
-    let records = || vec![Stored::Repository(adopted_row(REPO, false)), stored_gates(Box::new([]))];
+    let records = || vec![Stored::Repository(adopted_row(REPO, false))];
     w.restart_rows(&records());
     w.settle();
     let saved = w.saved_repositories.last().expect("read saved").clone();

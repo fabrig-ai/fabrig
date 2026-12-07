@@ -28,21 +28,15 @@ fn positive(value: &Value, name: &'static [u8]) -> Result<u32, Problem> {
 fn retired_selector(setting: &Value) -> Result<Option<run::HostAnswer>, Problem> {
     let Some(kind) = setting.field(b"kind")? else { return Ok(None) };
     let kind = kind.text(b"kind")?;
-    let (number, words) = match kind.as_ref() {
-        b"landing-rule" if setting.field(b"project")?.is_some() => {
-            (2, b"a project's landing is in .temper/landing.toml: change it by a landing".as_slice())
-        }
-        b"project-landing" => (4, b"a project's landing is in .temper/landing.toml: change it by a landing".as_slice()),
-        b"project-gates" => (5, b"gates and tiers are in each repository's .temper/ci.toml".as_slice()),
-        b"project-questions" => (6, b"questions always go up".as_slice()),
+    let number = match kind.as_ref() {
+        b"landing-rule" if setting.field(b"project")?.is_some() => 2,
+        b"project-landing" => 4,
+        b"project-gates" => 5,
+        b"project-questions" => 6,
         _ => return Ok(None),
     };
-    // Use the forge's vocabulary when it declares this kind retired.
-    let words = if let Some(refusal) = temper_engine_domain_forge::settings::retired_refusal(number) {
-        refusal.words()
-    } else {
-        words.into()
-    };
+    let words =
+        temper_engine_domain_forge::settings::retired_refusal(number).expect("retired project selector").words();
     Ok(Some(run::HostAnswer::new(words, true).ok_or(Problem::TooLarge)?))
 }
 

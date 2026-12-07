@@ -60,11 +60,8 @@ impl World {
         let scheduling = streams.seed_of(Stream::Scheduling, "system");
         let draw = (!kinds.is_empty()).then(|| faults::FaultDraw::for_workload(seed, &workload, kinds));
         let park_cell = draw.as_ref().is_some_and(faults::FaultDraw::has_park_cell);
-        let mut config = setup::config(scheduling, &workload, park_cell);
-        if draw.as_ref().is_some_and(|draw| draw.plans(temper_blame::SILENT)) {
-            // Let the real timeout hold the landing within the workload's bound.
-            temper_engine_domain_world::oracle::config::landing(&mut config, 1).gate_timeout_ms = 60_000;
-        }
+        let config = setup::config(scheduling, park_cell);
+        let silent = draw.as_ref().is_some_and(|draw| draw.plans(temper_blame::SILENT));
         let planned_bounds = draw.as_ref().map_or(&[][..], faults::FaultDraw::bounds);
         let world = Self::configured_values(scheduling, scripts::idle(), true, config, |limits| {
             setup::limits(limits, planned_bounds, &workload);
@@ -93,6 +90,7 @@ impl World {
             linked: BTreeSet::new(),
         });
         setup::forge(&mut world);
+        setup::landing_files(&mut world, silent);
         setup::ways(&mut world);
         // Both comparison sides use the same worker hello/admission path.
         world.absence.enabled = true;

@@ -423,7 +423,6 @@ pub enum Refusal {
         field: &'static [u8],
         rule: &'static [u8],
     },
-    LandingCarrier,
     Kind,
     Scope,
     Number,
@@ -435,6 +434,8 @@ pub enum Refusal {
     Value,
     Replaced,
     Retired,
+    RetiredProjectLanding,
+    RetiredProjectGates,
     QuestionsAlwaysUp,
     RetiredWays,
     RetiredProjectWords,
@@ -484,18 +485,6 @@ impl Refusal {
             }
             return words.into_boxed();
         }
-        if let Self::LandingCarrier = self {
-            let number = skein_lib::Decimal::of(u64::from(CARRIER));
-            let mut words = skein_lib::List::uncapped();
-            for part in
-                [b"repositories: encoded bytes pass the settings carrier bound of ".as_slice(), number.as_bytes()]
-            {
-                for &byte in part {
-                    words.push(byte).expect("bounded carrier refusal");
-                }
-            }
-            return words.into_boxed();
-        }
         if let Self::Owner { name, owner } = self {
             let (kind, number) = match owner {
                 AreaOwner::Task(n) => (b"task".as_slice(), *n),
@@ -536,14 +525,12 @@ impl Refusal {
             Self::FollowBranch => b"a branch past forge.name_bytes",
             Self::FollowFixed => b"its source and target are fixed; remove it and add another",
             Self::Words => b"words that are empty, past their bound, not UTF-8 or holding a control character",
+            Self::RetiredProjectLanding => b"a project's landing is in .temper/landing.toml: change it by a landing",
+            Self::RetiredProjectGates => b"gates and tiers are in each repository's .temper/ci.toml",
             Self::QuestionsAlwaysUp => b"questions always go up",
             Self::RetiredWays => b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files",
             Self::RetiredProjectWords => b"kind 10, a project's words, is retired",
-            Self::Landing { .. }
-            | Self::LandingCarrier
-            | Self::Agent { .. }
-            | Self::Area { .. }
-            | Self::Owner { .. } => {
+            Self::Landing { .. } | Self::Agent { .. } | Self::Area { .. } | Self::Owner { .. } => {
                 unreachable!("area refusal rendered above")
             }
             Self::RetiredClasses => {
@@ -558,6 +545,8 @@ impl Refusal {
 #[must_use]
 pub const fn retired_refusal(number: u32) -> Option<Refusal> {
     match number {
+        2 | 4 => Some(Refusal::RetiredProjectLanding),
+        5 => Some(Refusal::RetiredProjectGates),
         6 => Some(Refusal::QuestionsAlwaysUp),
         7 => Some(Refusal::RetiredWays),
         8 => Some(Refusal::RetiredClasses),
@@ -674,55 +663,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 ) => Err(Refusal::Value),
             };
         }
-        Kind::ProjectLanding => {
-            return match &item.value {
-                Some(Value::Landing(v)) => landing::judge_landing(v, bounds),
-                None => Ok(()),
-                Some(
-                    Value::AgentFigures(_)
-                    | Value::Gates(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Questions(_)
-                    | Value::Ways
-                    | Value::Classes(_)
-                    | Value::Limits(_)
-                    | Value::CharterWords(_)
-                    | Value::ProjectWords
-                    | Value::Goal(_)
-                    | Value::Follow(_)
-                    | Value::Dependency(_)
-                    | Value::ProjectAreas(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_),
-                ) => Err(Refusal::Value),
-            };
-        }
-        Kind::ProjectGates => {
-            return match &item.value {
-                Some(Value::Gates(v)) => landing::judge_gates(v, bounds),
-                None => Ok(()),
-                Some(
-                    Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Questions(_)
-                    | Value::Ways
-                    | Value::Classes(_)
-                    | Value::Limits(_)
-                    | Value::CharterWords(_)
-                    | Value::ProjectWords
-                    | Value::Goal(_)
-                    | Value::Follow(_)
-                    | Value::Dependency(_)
-                    | Value::ProjectAreas(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_),
-                ) => Err(Refusal::Value),
-            };
-        }
-        Kind::DeploymentRules | Kind::ProjectRules => match &item.value {
+        Kind::DeploymentRules => match &item.value {
             Some(Value::Rule(rule)) => rule,
             Some(
                 Value::Dependency(_)
@@ -772,9 +713,13 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 ) => Err(Refusal::Value),
             };
         }
-        Kind::ProjectQuestions | Kind::ProjectClasses | Kind::ProjectWays | Kind::ProjectWords => {
-            unreachable!("retired kinds judged above")
-        }
+        Kind::ProjectRules
+        | Kind::ProjectLanding
+        | Kind::ProjectGates
+        | Kind::ProjectQuestions
+        | Kind::ProjectClasses
+        | Kind::ProjectWays
+        | Kind::ProjectWords => unreachable!("retired kinds judged above"),
         Kind::CharterWords => {
             return match &item.value {
                 Some(Value::CharterWords(line)) => {

@@ -1,5 +1,5 @@
 //! The landing kept at restore (temper/docs/design/domain/landing-settings.md, 1.1).
-use super::{Bounds, Refusal};
+use super::Refusal;
 use crate::{
     Follows, RepositoryGates, Tier,
     generated::client_wire::{
@@ -54,26 +54,29 @@ pub struct ProjectLanding {
     pub copy_idle_ask_seconds: u32,
     pub live_copies_per_person: u16,
 }
+impl ProjectLanding {
+    pub const STOCK: Self = Self {
+        by: temper_engine_domain_forge_change::Way::Queue,
+        batch: 1,
+        combine_main: Combine::Merge,
+        combine_other: Combine::Squash,
+        landing_attempts: 3,
+        hook_timeout_max_seconds: HOOK_TIMEOUT_MAX_SECONDS_DEFAULT,
+        temper_dir_sign_off: SIGN_OFF_DEFAULT,
+        flakes: None,
+        gate_retries: 2,
+        gate_timeout_ms: 3_600_000,
+        tier_retries: 2,
+        verification_bound_ms: 7_200_000,
+        wait: temper_engine_domain_forge_change::Wait::Cleared,
+        repairs: None,
+        copy_idle_ask_seconds: COPY_IDLE_ASK_SECONDS_DEFAULT,
+        live_copies_per_person: LIVE_COPIES_PER_PERSON_DEFAULT,
+    };
+}
 impl Default for ProjectLanding {
     fn default() -> Self {
-        Self {
-            by: temper_engine_domain_forge_change::Way::Queue,
-            batch: 1,
-            combine_main: Combine::Merge,
-            combine_other: Combine::Squash,
-            landing_attempts: 3,
-            hook_timeout_max_seconds: HOOK_TIMEOUT_MAX_SECONDS_DEFAULT,
-            temper_dir_sign_off: SIGN_OFF_DEFAULT,
-            flakes: None,
-            gate_retries: 2,
-            gate_timeout_ms: 3_600_000,
-            tier_retries: 2,
-            verification_bound_ms: 7_200_000,
-            wait: temper_engine_domain_forge_change::Wait::Cleared,
-            repairs: None,
-            copy_idle_ask_seconds: COPY_IDLE_ASK_SECONDS_DEFAULT,
-            live_copies_per_person: LIVE_COPIES_PER_PERSON_DEFAULT,
-        }
+        Self::STOCK
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -245,48 +248,6 @@ pub fn gates_bytes(v: &ProjectGates) -> Option<u32> {
 fn refuse(field: &'static [u8], rule: &'static [u8]) -> Refusal {
     Refusal::Landing { field, rule }
 }
-pub fn judge_landing(v: &ProjectLanding, b: &Bounds) -> Result<(), Refusal> {
-    judge_batch(v.batch, b.landing_members)?;
-    if v.hook_timeout_max_seconds != HOOK_TIMEOUT_MAX_SECONDS_DEFAULT {
-        return Err(refuse(
-            b"hook_timeout_max_seconds",
-            b"moved to the deployment's limit forge.hook_timeout_max_ms (temper-limits)",
-        ));
-    }
-    if let Some(Flakes::Rerun(processes)) = v.flakes {
-        judge_reruns(processes, b.rerun_processes)?;
-    }
-    judge_gate_timeout(v.gate_timeout_ms)?;
-    if v.landing_attempts == 0 {
-        return Err(refuse(b"landing_attempts", b"must be 1 to 255"));
-    }
-    if !COPY_IDLE_SECONDS.contains(&v.copy_idle_ask_seconds) {
-        return Err(refuse(b"copy_idle_ask_seconds", b"must be 3600 to 31536000"));
-    }
-    if v.live_copies_per_person != LIVE_COPIES_PER_PERSON_DEFAULT {
-        return Err(refuse(
-            b"live_copies_per_person",
-            b"moved to the deployment's limit forge.live_copies_per_person (temper-limits)",
-        ));
-    }
-    if let Some(repairs) = &v.repairs {
-        if let Some(why) = repair_wait_fault(v.wait) {
-            return Err(refuse(b"repairs", why));
-        }
-        if !super::REPAIR_GOALS.contains(&repairs.goals) {
-            return Err(refuse(b"repairs.repair_goals", b"must be 1 to 16"));
-        }
-        if !super::REPAIR_ATTEMPTS.contains(&repairs.attempts) {
-            return Err(refuse(b"repairs.repair_attempts", b"must be 1 to 8"));
-        }
-        if !super::REPAIR_DEADLINE_MS.contains(&repairs.deadline_ms) {
-            return Err(refuse(b"repairs.repair_deadline_ms", b"must be 3600000 to 604800000"));
-        }
-    }
-    Ok(())
-}
-/// # Errors
-/// The batch is empty or past the deployment's landing member count.
 pub fn judge_batch(batch: u16, landing_members: u32) -> Result<(), Refusal> {
     if batch == 0 {
         return Err(refuse(b"batch", b"must be at least 1"));
@@ -384,42 +345,6 @@ fn report_text(field: &'static [u8], value: Option<&[u8]>) -> Result<(), Refusal
     }
     Ok(())
 }
-pub fn judge_gates(v: &ProjectGates, b: &Bounds) -> Result<(), Refusal> {
-    if match gates_bytes(v) {
-        Some(size) => size > CARRIER,
-        None => true,
-    } {
-        return Err(Refusal::LandingCarrier);
-    }
-    if !super::within(v.repositories.len(), b.repositories) {
-        return Err(refuse(b"repositories", b"passes forge.repositories"));
-    }
-    let repository = RepositoryGateBounds {
-        gates: b.landing_gates,
-        tiers: b.tiers,
-        ignored_paths: b.ignored_paths,
-        name_bytes: b.name_bytes,
-    };
-    for (i, repo) in v.repositories.iter().enumerate() {
-        for previous in v.repositories.iter().take(i) {
-            if previous.repository == repo.repository {
-                return Err(refuse(b"repository", b"given twice in repositories"));
-            }
-        }
-        repository.gate_count(repo.gates.len())?;
-        repository.tier_count(repo.tiers.len())?;
-        for (i, gate) in repo.gates.iter().enumerate() {
-            let previous = repo.gates.get(..i).expect("the row follows the preceding gates");
-            repository.gate(gate, previous, &[])?;
-        }
-        for (i, tier) in repo.tiers.iter().enumerate() {
-            let previous = repo.tiers.get(..i).expect("the row follows the preceding tiers");
-            repository.tier(tier, &repo.gates, previous, !tier.description.is_empty())?;
-        }
-    }
-    Ok(())
-}
-
 impl RepositoryGateBounds {
     /// # Errors
     /// The count exceeds the gate limit.

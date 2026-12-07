@@ -126,11 +126,7 @@ fn train_combine(forge: &forge::Domain, project: u32, main: bool) -> Combine {
     if let Some((_, _, methods)) = file_combine(forge, project) {
         return landing_combine(if main { methods.main } else { methods.other });
     }
-    let (combine_main, combine_other) = match forge.landing_settings(project) {
-        Some(config) => (config.combine_main, config.combine_other),
-        None => (Combine::Merge, Combine::Squash),
-    };
-    if main { combine_main } else { combine_other }
+    if main { Combine::Merge } else { Combine::Squash }
 }
 
 /// Encode the built-in prepare job's bounded spec, with no external command.

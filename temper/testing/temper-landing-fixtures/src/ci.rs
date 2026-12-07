@@ -1,12 +1,11 @@
-use super::{CiBranch, CiFile, CiFormat, CiReport};
-use crate::toml_write::{assignment, field, quoted};
-use alloc::boxed::Box;
-use skein_lib::{Decimal, Overflow, Writer};
+//! Format-1 CI text constructed by test worlds and the reader's generated cases.
+use skein_lib::{Decimal, Overflow, Writer, bytes};
+use temper_protocol_temper_dir::{CiBranch, CiFile, CiFormat, CiReport};
 
 /// Write a format-1 file, omitting defaults. A file within the format's bounds
 /// reads back to the same values, with new table line numbers.
 #[must_use]
-pub fn write_ci(file: &CiFile) -> Box<[u8]> {
+pub fn ci_text(file: &CiFile) -> Box<[u8]> {
     let mut measure = Writer::measure(usize::MAX);
     write(&mut measure, file).expect("the CI file's text fits in memory");
     let mut out = Writer::new(measure.written());
@@ -106,4 +105,33 @@ fn whole(out: &mut Writer, key: &[u8], number: u64) -> Result<(), Overflow> {
     assignment(out, key)?;
     out.put(Decimal::of(number).as_bytes())?;
     out.put(b"\n")
+}
+
+fn assignment(out: &mut Writer, key: &[u8]) -> Result<(), Overflow> {
+    out.put(key)?;
+    out.put(b" = ")
+}
+
+pub(super) fn field(out: &mut Writer, key: &[u8], text: &[u8]) -> Result<(), Overflow> {
+    assignment(out, key)?;
+    quoted(out, text)?;
+    out.put(b"\n")
+}
+
+pub(super) fn quoted(out: &mut Writer, text: &[u8]) -> Result<(), Overflow> {
+    out.put(b"\"")?;
+    for &byte in text {
+        match byte {
+            b'"' => out.put(b"\\\"")?,
+            b'\\' => out.put(b"\\\\")?,
+            b'\n' => out.put(b"\\n")?,
+            b'\r' => out.put(b"\\r")?,
+            b'\t' => out.put(b"\\t")?,
+            0..=31 | 127 => {
+                out.put(&[b'\\', b'u', b'0', b'0', bytes::hex_digit(byte >> 4), bytes::hex_digit(byte & 15)])?;
+            }
+            _ => out.put(&[byte])?,
+        }
+    }
+    out.put(b"\"")
 }

@@ -35,8 +35,6 @@ pub fn gates(forge: &Domain, project: u32, repository: &Repository) -> SeeGates 
         && let Some(revision) = forge.checks_revision(repository.provider)
     {
         SeeChecks::File(revision.commit)
-    } else if let Some(file) = forge.repository_ci(project, repository.provider) {
-        SeeChecks::Settings(file)
     } else {
         SeeChecks::None
     };

@@ -171,7 +171,7 @@ fn a_ways_watch_delivers_the_readers_permission_after_commit() {
         change(
             &mut driver,
             20,
-            Box::new([kinds::item(4, PROJECT, 1, &settings::Value::Landing(settings::ProjectLanding::default()))]),
+            Box::new([kinds::item(9, 0, 1, &settings::Value::CharterWords(b"makes changes".as_slice().into()))]),
         );
         watch(&mut driver, session);
         for _ in 0..HELD_PASSES {
@@ -213,7 +213,9 @@ fn committed_settings_adoptions_and_roles_mark_the_ways_watch() {
     watch(&mut driver, session);
     driver.settle();
     ack(&mut driver);
-    change(&mut driver, 20, Box::new([kinds::item(2, PROJECT, 1, &settings::Value::Rule(rule()))]));
+    let mut floor = rule();
+    floor.pattern.segments = Box::new([b"forge".as_slice().into()]);
+    change(&mut driver, 20, Box::new([kinds::item(1, 0, 1, &settings::Value::Rule(floor))]));
     for _ in 0..HELD_PASSES {
         driver.advance(false);
     }
@@ -337,48 +339,24 @@ fn view_driver() -> (Driver, engine::Assignment) {
     template.executor = people::TemplateExecutor::Charter(1);
     template.resources = Box::new([people::Symbol { connector: 0, symbol: 1 }]);
     config.core.defaults.templates = config.core.defaults.templates.into_vec().into_iter().chain([template]).collect();
-    temper_engine_domain_world::oracle::config::set_landing(
-        &mut config,
-        PROJECT,
-        temper_landing_fixtures::ProjectLanding {
-            gate_retries: 2,
-            batch: 1,
-            combine_main: engine::Combine::Merge,
-            combine_other: engine::Combine::Squash,
-            gate_timeout: skein_lib::Duration::from_millis(3_600_000),
-            landing_attempts: engine::LANDING_ATTEMPTS,
-            by: temper_landing_fixtures::Way::Queue,
-            repositories: Box::new([temper_landing_fixtures::RepositoryChecks {
-                repository: skein_forge::api::Repository { forge: FORGE, repository: 2 },
-                gates: Box::new([]),
-                tiers: Box::new([temper_landing_fixtures::TierCheck {
-                    name: b"focused".as_slice().into(),
-                    workflow: b"checks.yml".as_slice().into(),
-                    ignored: Box::new([]),
-                    artifact: b"result".as_slice().into(),
-                    format: temper_engine_domain_forge_tiers::Format::Junit,
-                    follows: forge::Follows::Branch(b"main".as_slice().into()),
-                    span_ms: 0,
-                    description: Box::default(),
-                }]),
-            }]),
-            tier_retries: 1,
-            verification_bound_ms: 60_000,
-            wait: temper_engine_domain_forge_change::Wait::Cleared,
-        },
-    );
     let mut driver = Driver::cold(Store::with_limits(&limits), config, &limits);
     driver.forge = Some(ForgeStand::new());
     driver.settle();
     driver.sign_in();
     driver.settle();
     let run = view_agent(&mut driver);
-    driver.adopt_way_home(ADOPT_VIEW_HOME, VIEW_WAY_FILES, &[]);
+    let mut files = VIEW_WAY_FILES.to_vec();
+    files.extend([
+        (temper_protocol_temper_dir::LANDING_TOML, b"[landing]\ntier_retries = 1\nverification_bound_ms = 60000\n".as_slice()),
+        (temper_protocol_temper_dir::CI_TOML, b"[[tiers]]\nname = 'focused'\nworkflow = 'checks.yml'\nartifact = 'result'\nformat = 'junit'\nbranch = 'main'\n".as_slice()),
+        (b".forgejo/workflows/checks.yml".as_slice(), b"on: workflow_dispatch\n".as_slice()),
+    ]);
+    driver.adopt_way_home(ADOPT_VIEW_HOME, &files, &[]);
     // A second revision lets @revision 1 exercise the newest-only contract.
     change(
         &mut driver,
         31,
-        Box::new([kinds::item(4, PROJECT, 1, &settings::Value::Landing(settings::ProjectLanding::default()))]),
+        Box::new([kinds::item(9, 0, 1, &settings::Value::CharterWords(b"makes changes".as_slice().into()))]),
     );
     driver.settle();
     (driver, run)
@@ -707,7 +685,6 @@ fn close_view_chat(driver: &mut Driver, run: &engine::Assignment, owner: u64, pr
 }
 
 // The stock paths cross the root's settings, adoption and watch boundaries.
-#[expect(clippy::too_many_lines, reason = "the fixture names the stock, adoption and restored tiers together")]
 fn path_driver(ci_and_tiers: bool) -> Driver {
     let mut limits = kinds::limits();
     limits.tasks.spec_bytes = 512;
@@ -718,44 +695,16 @@ fn path_driver(ci_and_tiers: bool) -> Driver {
     let policy = &mut config.core.seed_projects[0].policy.policy;
     policy.ceiling.tools.0 |= jig_domain_core::ToolFamilies::JIG.ask.0;
     policy.roles[0].authority.tools.0 |= jig_domain_core::ToolFamilies::JIG.ask.0;
-    if ci_and_tiers {
-        let tiers = [(b"slow".as_slice(), forge::Follows::Landing), (b"goal".as_slice(), forge::Follows::Goals)].map(
-            |(name, follows)| temper_landing_fixtures::TierCheck {
-                name: name.into(),
-                workflow: name.into(),
-                ignored: Box::new([]),
-                artifact: b"tests".as_slice().into(),
-                format: temper_engine_domain_forge_tiers::Format::Lines,
-                follows,
-                span_ms: 0,
-                description: Box::default(),
-            },
-        );
-        assert!({
-            temper_engine_domain_world::oracle::config::set_landing(
-                &mut config,
-                PROJECT,
-                temper_landing_fixtures::ProjectLanding {
-                    gate_retries: 2,
-                    batch: 1,
-                    combine_main: engine::Combine::Merge,
-                    combine_other: engine::Combine::Squash,
-                    gate_timeout: skein_lib::Duration::from_millis(3_600_000),
-                    landing_attempts: engine::LANDING_ATTEMPTS,
-                    by: temper_landing_fixtures::Way::Queue,
-                    repositories: Box::new([temper_landing_fixtures::RepositoryChecks {
-                        repository: skein_forge::api::Repository { forge: FORGE, repository: 2 },
-                        gates: Box::new([]),
-                        tiers: Box::new(tiers),
-                    }]),
-                    tier_retries: 0,
-                    verification_bound_ms: 1000,
-                    wait: temper_engine_domain_forge_change::Wait::Cleared,
-                },
-            );
-            true
-        });
-    }
+    let files: &[(u32, &[u8], &[u8])] = if ci_and_tiers {
+        &[
+            (2, temper_protocol_temper_dir::LANDING_TOML, b"[landing]\ntier_retries = 0\nverification_bound_ms = 1000\n"),
+            (2, temper_protocol_temper_dir::CI_TOML, b"[[tiers]]\nname = 'slow'\nworkflow = 'slow'\nartifact = 'tests'\nformat = 'lines'\n[[tiers]]\nname = 'goal'\nworkflow = 'goal'\nartifact = 'tests'\nformat = 'lines'\nbranch = 'goal'\n"),
+            (2, b".forgejo/workflows/slow", b"on: workflow_dispatch\n"),
+            (2, b".forgejo/workflows/goal", b"on: workflow_dispatch\n"),
+        ]
+    } else {
+        &[]
+    };
     let restart = temper_engine_domain_world::oracle::config::copy(&config);
     config.kinds_stock = config.kinds_stock.into_vec().into_iter().filter(|v| v.kind != 4 && v.kind != 5).collect();
     let accounts = fixtures::account_rows(&config.core.settings.llm_providers);
@@ -765,7 +714,7 @@ fn path_driver(ci_and_tiers: bool) -> Driver {
     let mut store = cold.take_store();
     store.seed(accounts, Box::new([]));
     let mut driver = Driver::cold(store, config, &limits);
-    driver.forge = Some(ForgeStand::new());
+    driver.forge = Some(ForgeStand::with_checks_and_files(&[(b"org", b"repo", 2)], &[], files));
     driver.settle();
     driver.sign_in();
     driver.settle();
@@ -803,7 +752,7 @@ fn path_driver(ci_and_tiers: bool) -> Driver {
         store.seed(Box::new([saved]), Box::new([]));
     }
     let mut driver = Driver::cold(store, restart, &limits);
-    driver.forge = Some(ForgeStand::new());
+    driver.forge = Some(ForgeStand::with_checks_and_files(&[(b"org", b"repo", 2)], &[], files));
     driver.settle();
     driver.sign_in();
     driver.settle();
@@ -1017,6 +966,29 @@ fn the_copy_form_refuses_a_goal_without_a_copy() {
     assert_eq!((body.as_ref(), error), (b"read_ways: this task holds no copy".as_slice(), true));
 }
 
+fn replace_home_rule(driver: &mut Driver, rule: settings::LandingRule) {
+    let body = temper_landing_fixtures::rule_text(&[rule]);
+    let path = temper_protocol_temper_dir::LANDING_TOML;
+    let tip = driver.forge.as_mut().expect("adopted home").advance_file(2, b"main", path, &body);
+    driver.send(Event::Forge(Box::new(forge::Event::Hint {
+        hint: skein_forge::api::Hint {
+            repository: skein_forge::api::Repository { forge: FORGE, repository: 2 },
+            change: skein_forge::api::Change::Branch(b"main".as_slice().into()),
+            key: None,
+        },
+    })));
+    driver.settle();
+    for _ in 0..200 {
+        if driver.root.forge().landing_file_in_force(PROJECT).is_some_and(|(_, commit)| commit == tip) {
+            return;
+        }
+        let at = driver.env.now.saturating_add(driver.env.limits.forge.client.hinted);
+        driver.fire_at(skein_lib::Duration::from_nanos(at.as_nanos()));
+        driver.settle();
+    }
+    assert_eq!(driver.root.forge().landing_file_in_force(PROJECT).map(|(_, commit)| commit), Some(tip));
+}
+
 #[test]
 fn see_ways_follows_the_project_path_after_a_rule_changes() {
     const PATH_START: &str = "The way a change goes\n- you ask (a person)\n- produce (an agent)\n";
@@ -1029,7 +1001,7 @@ fn see_ways_follows_the_project_path_after_a_rule_changes() {
     let mut own = rule();
     own.up_to_date = true;
     own.gates = Box::new([settings::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Clean }]);
-    change(&mut driver, 40, Box::new([kinds::item(2, PROJECT, 1, &settings::Value::Rule(own))]));
+    replace_home_rule(&mut driver, own);
     driver.settle();
     let document = documents(&driver).last().copied().expect("changed ways");
     assert!(!document.own.stops.iter().any(|stop| stop.words.as_ref() == b"check"));
@@ -1049,8 +1021,8 @@ fn sign_offs_refresh_when_another_person_becomes_an_owner() {
     let other = member(&mut driver);
     let mut rule = rule();
     rule.approvals = Box::new([settings::RuleApproval { role: 0, people: 1, freshness: forge::JudgeFreshness::Clean }]);
-    change(&mut driver, 20, Box::new([kinds::item(2, PROJECT, 1, &settings::Value::Rule(rule))]));
-    driver.settle();
+    let body = temper_landing_fixtures::rule_text(&[rule]);
+    driver.adopt_way_home(20, &[(temper_protocol_temper_dir::LANDING_TOML, &body)], &[]);
     let session = driver.session();
     watch(&mut driver, session);
     driver.settle();

@@ -183,15 +183,19 @@ fn a_proposal_of_rules_is_kept_then_accepted() {
     assert_eq!(kinds::revision(&driver.store.rows), 2);
 }
 
+fn project_triager(owner: settings::AreaOwner) -> settings::Value {
+    settings::Value::ProjectTriager(settings::ProjectTriager { owner })
+}
+
 #[test]
-fn a_deleted_project_loses_its_rules() {
+fn a_deleted_project_loses_its_settings() {
     let mut driver = kinds::driver();
     apply(
         &mut driver,
         25,
         Box::new([
             kinds::item(1, 0, 2, &settings::Value::Rule(rule())),
-            kinds::item(2, 1, 1, &settings::Value::Rule(rule())),
+            kinds::item(15, 1, 1, &project_triager(settings::AreaOwner::Role(0))),
         ]),
     );
     let deployment: Vec<_> = driver
@@ -209,7 +213,7 @@ fn a_deleted_project_loses_its_rules() {
             }
         })
         .collect();
-    assert!(kept(&driver, 2, 1, 1, settings::SettingSlot::Change).is_some());
+    assert!(kept(&driver, 15, 1, 1, settings::SettingSlot::Change).is_some());
     let chat = driver.chat_ask(1, b"work under the project rules");
     ask(&mut driver, 27, chat);
     ask(
@@ -260,7 +264,7 @@ fn a_restart_holds_the_rules_and_finds_the_stock_unchanged() {
     let mut initial = goal_rule();
     initial.ci = true;
     initial.up_to_date = true;
-    world_change(&mut world, 28, Box::new([kinds::item(2, 1, 1, &settings::Value::Rule(initial))]));
+    world.advance_home_file(temper_protocol_temper_dir::LANDING_TOML, &temper_landing_fixtures::rule_text(&[initial]));
     let (change, producer) = kinds::goal_change(&mut world, &goal);
     kinds::produce(&mut world, change, &producer);
     for _ in 0..200 {
@@ -286,8 +290,9 @@ fn a_restart_holds_the_rules_and_finds_the_stock_unchanged() {
             }
         })
         .collect();
-    let revision = kinds::revision(&world.store.rows) + 1;
-    kinds::restart_after_rule_commit(&mut world, 29, kinds::item(2, 1, 1, &settings::Value::Rule(goal_rule())));
+    let revision = kinds::revision(&world.store.rows);
+    world.restart_with_landing_file(1, &temper_landing_fixtures::rule_text(&[goal_rule()]));
+    assert_eq!(world.merges, 0, "no merge precedes the restart cut");
     for _ in 0..200 {
         world.tick();
         if matches!(kinds::change_row(&world, change).change.state, State::Landed { .. }) {
@@ -338,7 +343,7 @@ fn a_landing_rule_changed_reaches_the_next_merge() {
     let mut initial = goal_rule();
     initial.ci = true;
     initial.up_to_date = true;
-    world_change(&mut world, 29, Box::new([kinds::item(2, 1, 1, &settings::Value::Rule(initial))]));
+    world.advance_home_file(temper_protocol_temper_dir::LANDING_TOML, &temper_landing_fixtures::rule_text(&[initial]));
     let (change, producer) = kinds::goal_change(&mut world, &goal);
     assert_eq!(
         kinds::change_row(&world, change).base.as_ref(),
@@ -377,7 +382,10 @@ fn a_landing_rule_changed_reaches_the_next_merge() {
     for requirement in [5, 6] {
         assert!(rules.requirements.iter().any(|rule| rule.judge.requirement == requirement));
     }
-    world_change(&mut world, 30, Box::new([kinds::item(2, 1, 1, &settings::Value::Rule(goal_rule()))]));
+    world.advance_home_file(
+        temper_protocol_temper_dir::LANDING_TOML,
+        &temper_landing_fixtures::rule_text(&[goal_rule()]),
+    );
     for _ in 0..200 {
         world.tick();
         if matches!(kinds::change_row(&world, change).change.state, State::Landed { .. }) {
@@ -448,7 +456,10 @@ fn the_forges_charter_change_leaves_the_goals_recipe_producer_held() {
     );
     assert_eq!(kinds::revision(&world.store.rows), against);
     assert_eq!(kinds::change_row(&world, change).producing_charter, 2);
-    world_change(&mut world, 33, Box::new([kinds::item(2, 1, 1, &settings::Value::Rule(goal_rule()))]));
+    world.advance_home_file(
+        temper_protocol_temper_dir::LANDING_TOML,
+        &temper_landing_fixtures::rule_text(&[goal_rule()]),
+    );
     kinds::produce(&mut world, change, &producer);
     for _ in 0..200 {
         world.tick();
@@ -630,14 +641,14 @@ fn a_landing_rule_and_the_forges_charter_changed_then_restored() {
 }
 
 #[test]
-fn a_restore_leaves_out_a_deleted_projects_rule() {
+fn a_restore_leaves_out_a_deleted_projects_setting() {
     let mut driver = kinds::driver();
     apply(
         &mut driver,
         44,
         Box::new([
             kinds::item(1, 0, 2, &settings::Value::Rule(rule())),
-            kinds::item(2, 1, 1, &settings::Value::Rule(rule())),
+            kinds::item(15, 1, 1, &project_triager(settings::AreaOwner::Role(0))),
         ]),
     );
     ask(
@@ -653,9 +664,9 @@ fn a_restore_leaves_out_a_deleted_projects_rule() {
     driver.send(kinds::restore(driver.session(), 1, 46));
     driver.settle();
     let (proposal, left_out) = kinds::restored(&driver);
-    assert_eq!(left_out.as_ref(), &[s::Setting::Application { kind: 2, scope: 1, number: 1 }]);
+    assert_eq!(left_out.as_ref(), &[s::Setting::Application { kind: 15, scope: 1, number: 1 }]);
     let key = proposal_key(&driver.store.rows, proposal);
-    assert_eq!(kept(&driver, 2, 1, 1, settings::SettingSlot::Proposal(key)), None);
+    assert_eq!(kept(&driver, 15, 1, 1, settings::SettingSlot::Proposal(key)), None);
     assert!(kept(&driver, 1, 0, 2, settings::SettingSlot::Proposal(key)).is_some());
     ask(&mut driver, 47, decide_restore(proposal));
     assert_eq!(kinds::revision(&driver.store.rows), 3, "{:?}", driver.delivered);
@@ -745,12 +756,12 @@ fn project_member(driver: &mut temper_engine_domain_world::direct::Driver) -> u6
 }
 
 #[test]
-fn a_project_member_reads_its_landing_rule_at_its_revisions() {
+fn a_project_member_reads_its_triager_at_its_revisions() {
     let mut driver = kinds::driver();
-    let earlier = settings::Value::Rule(rule());
-    let later = settings::Value::Rule(settings::LandingRule { ci: true, ..rule() });
+    let earlier = project_triager(settings::AreaOwner::Role(0));
+    let later = project_triager(settings::AreaOwner::Charter(2));
     for (key, value) in [(67, &earlier), (68, &later)] {
-        apply(&mut driver, key, Box::new([kinds::item(2, 1, 1, value)]));
+        apply(&mut driver, key, Box::new([kinds::item(15, 1, 1, value)]));
     }
     let member = project_member(&mut driver);
     for (revision, value) in [(2, earlier), (3, later)] {
@@ -760,7 +771,7 @@ fn a_project_member_reads_its_landing_rule_at_its_revisions() {
             reply: REPLY,
             sign_in: member,
             scope: people::ApplicationScope::Project(1),
-            query: engine::ForgeRead::RevisionSetting { kind: 2, scope: 1, number: 1, revision },
+            query: engine::ForgeRead::RevisionSetting { kind: 15, scope: 1, number: 1, revision },
         }));
         driver.settle();
         assert!(
@@ -822,6 +833,43 @@ fn a_project_owner_cannot_set_retired_ways() {
 }
 
 #[test]
+fn a_project_owner_cannot_set_retired_landing_or_gates_but_can_remove_one() {
+    for (kind, value, why) in [
+        (
+            2,
+            settings::Value::Rule(rule()),
+            b"a project's landing is in .temper/landing.toml: change it by a landing".as_slice(),
+        ),
+        (
+            4,
+            settings::Value::Landing(settings::ProjectLanding::default()),
+            b"a project's landing is in .temper/landing.toml: change it by a landing".as_slice(),
+        ),
+        (
+            5,
+            settings::Value::Gates(settings::ProjectGates { repositories: Box::default() }),
+            b"gates and tiers are in each repository's .temper/ci.toml".as_slice(),
+        ),
+    ] {
+        refused_setting_edit(
+            s::Setting::Application { kind, scope: 1, number: 1 },
+            temper_engine_smith::kinds::encode(&value),
+            why,
+        );
+    }
+    let mut driver = kinds::driver();
+    apply(
+        &mut driver,
+        68,
+        Box::new([s::Item {
+            setting: s::Setting::Application { kind: 4, scope: 1, number: 1 },
+            edit: s::Edit::Removed,
+        }]),
+    );
+    assert_eq!(kept(&driver, 4, 1, 1, settings::SettingSlot::Change), Some(&settings::Edit::Remove));
+}
+
+#[test]
 fn a_project_owner_cannot_set_retired_classes() {
     let value = settings::Value::Classes(temper_protocol_reaches::Classes::stock());
     refused_setting_edit(
@@ -832,16 +880,14 @@ fn a_project_owner_cannot_set_retired_classes() {
 }
 
 #[test]
-fn neither_landing_rule_scope_accepts_a_path_set() {
-    for (kind, scope) in [(1, 0), (2, 1)] {
-        let mut rule = rule();
-        rule.sets = Box::new([1]);
-        refused_setting_edit(
-            s::Setting::Application { kind, scope, number: 2 },
-            temper_engine_smith::kinds::encode(&settings::Value::Rule(rule)),
-            b"a landing rule names no path set: rules by path are written in .temper/ways.toml",
-        );
-    }
+fn a_deployment_landing_rule_does_not_accept_a_path_set() {
+    let mut rule = rule();
+    rule.sets = Box::new([1]);
+    refused_setting_edit(
+        s::Setting::Application { kind: 1, scope: 0, number: 2 },
+        temper_engine_smith::kinds::encode(&settings::Value::Rule(rule)),
+        b"a landing rule names no path set: rules by path are written in .temper/ways.toml",
+    );
 }
 
 fn refused_setting_edit(setting: s::Setting, bytes: Box<[u8]>, why: &[u8]) {
@@ -876,9 +922,14 @@ fn refused_setting_edit(setting: s::Setting, bytes: Box<[u8]>, why: &[u8]) {
 
 #[test]
 fn a_project_restarts_with_retired_settings_but_never_serves_them() {
-    for (kind, value) in
-        [(7, settings::Value::Ways), (8, settings::Value::Classes(temper_protocol_reaches::Classes::stock()))]
-    {
+    for (kind, value) in [
+        (2, settings::Value::Rule(rule())),
+        (4, settings::Value::Landing(settings::ProjectLanding::default())),
+        (5, settings::Value::Gates(settings::ProjectGates { repositories: Box::default() })),
+        (6, settings::Value::Questions(temper_engine_domain_forge_change::Route::Up)),
+        (7, settings::Value::Ways),
+        (8, settings::Value::Classes(temper_protocol_reaches::Classes::stock())),
+    ] {
         restart_with_retired_setting(kind, value);
     }
 }
@@ -892,18 +943,25 @@ fn restart_with_retired_setting(kind: u32, value: settings::Value) {
     let mut store = old.take_store();
     let key = settings::SettingKey { kind, scope: 1, number: 1, slot: settings::SettingSlot::Change };
     let edit = settings::Edit::Set(settings::SizedValue { size: temper_engine_smith::kinds::size(&value), value });
-    store.seed(
-        Box::new([Record::Forge {
-            row: Box::new(forge::Stored::Setting(settings::SettingRow { key, edit: edit.clone() })),
-        }]),
-        Box::new([]),
-    );
+    let mut rows = vec![
+        legacy_row(key, &edit),
+        legacy_row(settings::SettingKey { slot: settings::SettingSlot::Default, ..key }, &edit),
+    ];
+    if kind == 2 {
+        rows.push(legacy_row(settings::SettingKey { scope: 0, slot: settings::SettingSlot::Default, ..key }, &edit));
+    }
+    store.seed(rows.into_boxed_slice(), Box::new([]));
     let limits = kinds::limits();
     let mut driver = Driver::from_store_at(store, kinds::configuration(&limits), &limits, wall);
     driver.settle();
     driver.sign_in();
     driver.settle();
     assert_eq!(kept(&driver, kind, 1, 1, settings::SettingSlot::Change), Some(&edit));
+    assert_eq!(kept(&driver, kind, 1, 1, settings::SettingSlot::Default), Some(&edit));
+    assert_eq!(driver.root.forge().setting(kind, 1, 1), None);
+    if kind == 2 {
+        assert_eq!(kept(&driver, 2, 0, 1, settings::SettingSlot::Default), Some(&edit));
+    }
     let sign_in = driver.session();
     for (number, scope, query) in [
         (63, people::ApplicationScope::Project(1), engine::ForgeRead::Setting { kind, scope: 1, number: 1 }),
@@ -935,4 +993,8 @@ fn restart_with_retired_setting(kind: u32, value: settings::Value) {
         "{:?}",
         driver.delivered
     );
+}
+
+fn legacy_row(key: settings::SettingKey, edit: &settings::Edit) -> Record {
+    Record::Forge { row: Box::new(forge::Stored::Setting(settings::SettingRow { key, edit: edit.clone() })) }
 }

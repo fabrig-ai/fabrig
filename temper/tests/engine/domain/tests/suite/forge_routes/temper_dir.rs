@@ -1,6 +1,7 @@
 //! The root maps owners' reviews for `.temper/` independently of landing rules.
 use super::approval_identity::{
-    adopt_with_identity, box_owner, forge_with_only_temper, post_approval_read, seed_person_link, settle,
+    adopt_with_identity, box_owner, forge_with_only_temper, post_approval_read, seed_person_link, seed_repository,
+    settle,
 };
 use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_path_change_before_result};
 use super::*;
@@ -8,7 +9,6 @@ use jig_domain_core::{AtBound, Bound, WaitKind, WaitObject, reads};
 use skein_forge::api::{Commit, Read};
 use skein_lib::Wall;
 use temper_engine_domain_forge_change::{Repair, State, Way};
-use temper_engine_domain_world::kinds;
 
 const PROJECT: u32 = 1; // The settings owner's project in the forge world.
 
@@ -78,7 +78,7 @@ pub(super) fn before_adoption_sized(
     before_adoption_with(owner, mode, sign_off, files, limits, way, None)
 }
 
-fn before_adoption_with(
+pub(super) fn before_adoption_with(
     owner: &people::IdentityKey,
     mode: forge_top::Mode,
     sign_off: Option<bool>,
@@ -115,22 +115,20 @@ fn before_adoption_with(
         let people = &mut world.env.limits.people;
         people.sign_in_lifetime = people.sign_in_lifetime.saturating_add(figure);
     }
-    let mut world = world.with_settings_owner_configured(owner, |config| {
-        config.forges[0].mode = mode;
-        if let Some(sign_off) = sign_off {
-            let landing = temper_engine_domain_world::oracle::config::landing(config, PROJECT);
-            landing.temper_dir_sign_off = sign_off;
-            landing.by = way;
-            for stock in &mut config.kinds_stock {
-                if stock.kind == 4 && stock.scope == PROJECT {
-                    stock.value.size = temper_engine_smith::kinds::size(&stock.value.value);
-                }
-            }
-        } else {
-            config.kinds_stock = config.kinds_stock.iter().filter(|stock| stock.kind != 4).cloned().collect();
-        }
-    });
+    let mut world = world.with_settings_owner_configured(owner, |config| config.forges[0].mode = mode);
     forge_with_only_temper(&mut world);
+    let landing_path = temper_protocol_temper_dir::LANDING_TOML;
+    if !files.iter().any(|(path, _)| *path == landing_path) && (sign_off == Some(false) || way == Way::Turn) {
+        let by = if way == Way::Turn { "turn" } else { "queue" };
+        let sign_off = sign_off.unwrap_or(true);
+        let body = format!("[landing]\nby = '{by}'\nsign_off = {sign_off}\n");
+        world.fake_env.limits.limits.files += 1;
+        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", landing_path, body.as_bytes(), 1)
+            .expect("seed the home's landing before adoption");
+    }
+    if files.iter().any(|(path, _)| *path == landing_path) {
+        world.fake_env.limits.limits.files += 1;
+    }
     for (path, body) in files {
         let bytes = u32::try_from(body.len()).expect("bounded fixture method file");
         world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(bytes);
@@ -169,6 +167,8 @@ pub(super) fn request_changes(world: &mut World, task: u64) {
     })));
 }
 
+const LIGHT_RULE: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'open', value = '' }\nenforce = true\nci = false\nup_to_date = false\n";
+
 fn assert_probe_and_updated_method(
     world: &World,
     original: skein_forge::api::Commit,
@@ -186,7 +186,8 @@ fn assert_probe_and_updated_method(
             _ => None,
         })
         .collect();
-    assert_eq!(probes, [original, updated], "probe each pair once");
+    // The stock up-to-date rule can supersede the original pair before its probe.
+    assert!(probes == [original, updated] || probes == [updated], "probe each reached pair once: {probes:?}");
     let files: Vec<_> = reads
         .iter()
         .filter_map(|(_, read)| match read {
@@ -236,7 +237,7 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
         }
         let row = change_row(&world, task);
         let updated = row.change.last_head.expect("change head");
-        assert_ne!(updated, translate::commit(original));
+        assert_ne!(updated, translate::commit(original), "{old_review:?}: {:?}", row.change.state);
         assert!(world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Update { .. })));
         if old_review == Some(raw::Verdict::Approve) {
             assert_eq!(world.merges, 1, "the owner's approval survives the update");
@@ -286,8 +287,10 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
         }
         world.close();
     }
+    let no_update =
+        world_with_files(forge_top::Mode::Connected, None, &[(temper_protocol_temper_dir::LANDING_TOML, LIGHT_RULE)]);
     let (mut world, _, _, _) =
-        pushed_path_change_after_adoption(connected(), b"main", &[(b"src/main.rs", b"new")], Some(b"other"));
+        pushed_path_change_after_adoption(no_update, b"main", &[(b"src/main.rs", b"new")], Some(b"other"));
     settle(&mut world);
     assert_eq!(world.merges, 1, "uncovered changes don't need an owner");
     assert!(!world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Update { .. })));
@@ -318,8 +321,13 @@ fn change_with_linked_owner(way: Way, base_edit: Option<&[u8]>, figure: Option<D
     let identity = people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() };
     // A turn's bounded sign-off is not a review wait. Start that story in a
     // project way without the stock way's review, then change the method.
-    let files = if way == Way::Turn { LIGHT_METHOD } else { &[] };
-    let mut fixture = before_adoption_as(&identity, forge_top::Mode::Connected, Some(true), files, way, figure);
+    let turn_file = skein_lib::bytes::concat(&[LIGHT_RULE, b"[landing]\nby = 'turn'\n"]);
+    let mut files = Vec::new();
+    if way == Way::Turn {
+        files.extend_from_slice(LIGHT_METHOD);
+        files.push((temper_protocol_temper_dir::LANDING_TOML, turn_file.as_ref()));
+    }
+    let mut fixture = before_adoption_as(&identity, forge_top::Mode::Connected, Some(true), &files, way, figure);
     seed_person_link(&mut fixture, &identity, 7);
     adopt_with_identity(&mut fixture, identity);
     let (mut world, task, head, _, result) =
@@ -454,14 +462,8 @@ fn default_sign_off_waits_on_every_forge() {
 #[test]
 fn owners_can_turn_off_sign_off_on_every_forge() {
     for mode in FORGE_MODES {
-        let mut world = no_forge_account(mode, &[]);
-        let before = kinds::revision(&world.store.rows);
-        let settings = forge_top::settings::ProjectLanding { temper_dir_sign_off: false, ..Default::default() };
-        let off = kinds::item(4, 1, 1, &forge_top::settings::Value::Landing(settings));
-        world.send(kinds::change(world.signed_in.expect("owner signed in"), before, 94, Box::new([off])));
-        settle(&mut world);
-        assert_eq!(kinds::revision(&world.store.rows), before + 1, "{:?}", world.web_replies);
-        let world = restore_adoption(world);
+        let world =
+            no_forge_account(mode, &[(temper_protocol_temper_dir::LANDING_TOML, b"[landing]\nsign_off = false\n")]);
         let (mut world, task, _, _) = pushed_path_change_after_adoption(world, b"main", METHOD, None);
         settle(&mut world);
         assert_landed(&world, task);
@@ -500,7 +502,43 @@ const HOOK_EDIT: &[(&[u8], &[u8])] = &[(DELIVER, b"#!/bin/sh\nexit 0\n")];
 const SOURCE_EDIT: &[(&[u8], &[u8])] = &[(b"src/main.rs", b"new source\n")];
 
 fn hooks_world(mode: forge_top::Mode, sign_off: Option<bool>) -> World {
-    world_with_files(mode, sign_off, &[(DELIVER, b"#!/bin/sh\n")])
+    if sign_off != Some(false) {
+        return world_with_files(mode, sign_off, &[(DELIVER, b"#!/bin/sh\n")]);
+    }
+    // Keep the change repository methodless while the separate home sets sign-off.
+    let mut world = before_adoption(mode, None, &[(DELIVER, b"#!/bin/sh\n")]);
+    seed_repository(
+        &mut world,
+        4,
+        b"org/home",
+        Box::new([raw::File {
+            path: temper_protocol_temper_dir::LANDING_TOML.into(),
+            content: b"[landing]\nsign_off = false\n".as_slice().into(),
+        }]),
+        Box::new([]),
+    );
+    world.sign_in();
+    for (name, home, key) in [(b"home".as_slice(), true, 94_u8), (b"repo".as_slice(), false, 95)] {
+        world.adopted.clear();
+        world.send(engine::Event::Party(engine::PartyInput::Application {
+            scope: people::ApplicationScope::Project(PROJECT),
+            reply_to: ReplyTo::new(Token::new(u64::from(key))),
+            sign_in: world.signed_in.expect("owner session"),
+            key: [key; 16],
+            digest: [key; 32],
+            carried: None,
+            request: engine::Application::Forge(forge_top::Ask::Adopt(forge_top::Adoption {
+                home,
+                name: name.into(),
+                ..temper_engine_domain_world::fixtures::adoption(1)
+            })),
+        }));
+        world.until(Until::Adopted);
+        assert!(matches!(world.adopted.as_slice(), [forge_top::ApplicationOutcome::Adopted(_)]), "{:?}", world.adopted);
+    }
+    let world = restore_adoption(world);
+    assert!(!world.root.forge().temper_dir_sign_off_in_force(PROJECT));
+    world
 }
 
 fn change_on_main(world: World, edits: &[(&[u8], &[u8])]) -> (World, u64, Commit, Commit) {

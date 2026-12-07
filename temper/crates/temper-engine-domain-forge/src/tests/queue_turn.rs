@@ -1,8 +1,7 @@
 //! A queue's exclusive turn and same-step handoff (temper/docs/design/domain/forge/queues.md).
 use super::*;
-use crate::tests::{adopted, domain, env, fixtures};
+use crate::tests::{adopted, domain, env, fixtures, outputs};
 use skein_lib::Wall;
-use temper_client_protocol_wire::v1::Record;
 
 const OWNER: u64 = fixtures::CHANGE;
 const SECOND: u64 = OWNER + 1;
@@ -114,25 +113,17 @@ fn follower_facts(d: &Domain) -> change::Facts {
 fn change_facts_take_the_projects_held_wait_or_cleared_without_landing() {
     use change::Wait;
     let mut d = changes_setup(first(), SINCE);
-    assert!(d.after_landing(5).is_none());
+    assert_eq!(d.after_landing(5).unwrap().wait, Wait::Cleared);
     assert_eq!(follower_facts(&d).wait, Wait::Cleared);
-    let value = crate::settings::ProjectLanding { wait: Wait::Landed, ..crate::settings::ProjectLanding::default() };
-    d.give_settings_defaults(Box::new([crate::settings::Stock {
-        kind: 4,
-        scope: 5,
-        number: 1,
-        value: crate::settings::SizedValue {
-            size: crate::settings::landing_record(&value)
-                .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                .expect("within ceilings"),
-            value: crate::settings::Value::Landing(value),
-        },
-    }]));
-    d.restore_landing_settings(&mut Queue::uncapped());
+    outputs(
+        &mut d,
+        Event::Restore { record: crate::tests::ci_start::project_file::home_file(b"[landing]\nwait = 'landed'\n") },
+    );
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     assert_eq!(d.after_landing(5).unwrap().wait, Wait::Landed);
     assert_eq!(follower_facts(&d).wait, Wait::Landed);
     d.repositories.get_mut(&fixtures::opening_row().repository).unwrap().project = 6;
-    assert!(d.after_landing(6).is_none());
+    assert_eq!(d.after_landing(6).unwrap().wait, Wait::Cleared);
     assert_eq!(follower_facts(&d).wait, Wait::Cleared);
 }
 

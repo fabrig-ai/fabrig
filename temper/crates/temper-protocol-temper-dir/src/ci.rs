@@ -6,9 +6,7 @@ use skein_toml::{Array, Document, Table, Value, ValueKind};
 use temper_protocol_ways::judgement::{as_table, line, open_toml};
 
 pub(crate) mod tree;
-mod write;
 pub use tree::Workflows;
-pub use write::write_ci;
 
 pub const CI_TOML: &[u8] = b".temper/ci.toml";
 

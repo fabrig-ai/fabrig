@@ -2025,18 +2025,18 @@ fn kinds_are_declared_with_their_bounds() {
 
 #[test]
 fn the_binary_gives_the_forges_stock_at_every_start() {
-    // protocol/configuration/stock.md: every project's rule 1, both forge charters and each charter's words.
-    const ITEMS: usize = 16;
+    // protocol/configuration/stock.md: both forge charters and each charter's words; the project rule is not a setting.
+    const ITEMS: usize = 15;
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();
     let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
     let stock = crate::stock::forge(&limits);
     assert_eq!(stock.len(), ITEMS);
     assert_eq!(stock.last().unwrap().value.value, settings::Value::Limits(Box::new([])));
-    assert_eq!((stock[0].kind, stock[0].scope, stock[0].number), (2, 0, 1));
+    assert!(stock.iter().all(|item| settings::retired_refusal(item.kind).is_none()));
     assert_eq!(
-        stock[0].value.value,
-        settings::Value::Rule(settings::LandingRule {
+        settings::stock_project_rule(),
+        settings::LandingRule {
             sets: Box::new([]),
             pattern: forge::GatePattern {
                 segments: Box::new([b"branch".as_slice().into()]),
@@ -2051,15 +2051,15 @@ fn the_binary_gives_the_forges_stock_at_every_start() {
                 freshness: forge::JudgeFreshness::Clean
             }]),
             approvals: Box::default(),
-        })
+        }
     );
     for (item, kind, number, value) in
-        [(&stock[1], 3, 1, settings::Value::Charter(2)), (&stock[2], 3, 2, settings::Value::Charter(4))]
+        [(&stock[0], 3, 1, settings::Value::Charter(2)), (&stock[1], 3, 2, settings::Value::Charter(4))]
     {
         assert_eq!((item.kind, item.scope, item.number), (kind, 0, number));
         assert_eq!(item.value.value, value);
     }
-    for (item, (number, line)) in stock[3..].iter().zip([
+    for (item, (number, line)) in stock[2..].iter().zip([
         (2, b"makes each change, repairs it and resolves its conflicts".as_slice()),
         (4, b"reviews each change at its head, and holds it until it approves".as_slice()),
         (5, b"designs a goal's draft, cuts it into changes, and answers what they ask".as_slice()),

@@ -1,7 +1,7 @@
 //! Settings and authentic party entrances for workloads (workloads.md, 5).
 use super::{Goal, Party, REMOTE, World, engine, parties, scripts, tasks};
 use skein_lib::{Duration, Map};
-use temper_engine_domain_forge::{self as forge, settings};
+use temper_engine_domain_forge as forge;
 use temper_fake_checkout::git::Remote;
 
 pub(super) const SECOND_REPLY: u64 = 2000;
@@ -22,7 +22,7 @@ pub(super) fn marker(change: &temper_workload::draw::Change) -> String {
     format!(".workload/{}.tests", change.name)
 }
 
-pub(super) fn config(seed: u64, workload: &temper_workload::draw::Workload, park_cell: bool) -> engine::Config {
+pub(super) fn config(seed: u64, park_cell: bool) -> engine::Config {
     let mut config = super::super::agreement::config(seed);
     config.landing_held = true;
     for project in &mut config.core.seed_projects {
@@ -54,55 +54,42 @@ pub(super) fn config(seed: u64, workload: &temper_workload::draw::Workload, park
         approvals: Box::default(),
     };
     config.kinds_stock = engine::landing_stock(&[rule], &Map::with_capacity(0), 2, 4);
-    let landing = temper_engine_domain_world::oracle::config::landing(&mut config, 1);
-    landing.by = temper_engine_domain_forge_change::Way::Turn;
-    landing.batch = 3;
-    landing.wait = temper_engine_domain_forge_change::Wait::Landed;
-    landing.combine_main = engine::Combine::Merge;
-    landing.combine_other = engine::Combine::Merge;
-    let value = settings::Value::Gates(settings::ProjectGates {
-        repositories: Box::new([forge::RepositoryGates {
-            repository: temper_engine_forge_world::REPO,
-            gates: workload
-                .goals
-                .iter()
-                .flat_map(|goal| &goal.changes)
-                .map(|change| temper_landing_fixtures::GateCheck {
-                    name: change.name.replace('.', "_").into_bytes().into(),
-                    workflow: format!("{}.yml", change.name).into_bytes().into(),
-                    ignored: Box::default(),
-                    blocking: true,
-                    base: false,
-                    report: Some(temper_engine_domain_forge_landing::GateReport {
-                        artifact: b"report".as_slice().into(),
-                        format: temper_engine_domain_forge_tiers::Format::Lines,
-                        fuzzy: None,
-                        matched: None,
-                        rest: Some(b"workload".as_slice().into()),
-                    }),
-                })
-                .collect(),
-            tiers: Box::new([forge::Tier {
-                name: b"after".as_slice().into(),
-                workflow: b"after.yml".as_slice().into(),
-                ignored: Box::default(),
-                artifact: b"report".as_slice().into(),
-                format: temper_engine_domain_forge_tiers::Format::Junit,
-                follows: forge::Follows::Landing,
-                span: None,
-                description: Box::default(),
-            }]),
-        }]),
-    });
-    let mut stock = config.kinds_stock.into_vec();
-    stock.push(settings::Stock {
-        kind: 5,
-        scope: 1,
-        number: 1,
-        value: settings::SizedValue { size: temper_engine_smith::kinds::size(&value), value },
-    });
-    config.kinds_stock = stock.into();
     config
+}
+
+fn checks(workload: &temper_workload::draw::Workload) -> forge::RepositoryGates {
+    forge::RepositoryGates {
+        repository: temper_engine_forge_world::REPO,
+        gates: workload
+            .goals
+            .iter()
+            .flat_map(|goal| &goal.changes)
+            .map(|change| temper_landing_fixtures::GateCheck {
+                name: change.name.replace('.', "_").into_bytes().into(),
+                workflow: format!("{}.yml", change.name).into_bytes().into(),
+                ignored: Box::default(),
+                blocking: true,
+                base: false,
+                report: Some(temper_engine_domain_forge_landing::GateReport {
+                    artifact: b"report".as_slice().into(),
+                    format: temper_engine_domain_forge_tiers::Format::Lines,
+                    fuzzy: None,
+                    matched: None,
+                    rest: Some(b"workload".as_slice().into()),
+                }),
+            })
+            .collect(),
+        tiers: Box::new([forge::Tier {
+            name: b"after".as_slice().into(),
+            workflow: b"after.yml".as_slice().into(),
+            ignored: Box::default(),
+            artifact: b"report".as_slice().into(),
+            format: temper_engine_domain_forge_tiers::Format::Junit,
+            follows: forge::Follows::Landing,
+            span: None,
+            description: Box::default(),
+        }]),
+    }
 }
 
 pub(super) fn limits(
@@ -206,13 +193,33 @@ pub(super) fn forge(world: &mut World) {
     world.forge.grant(REMOTE, 8, f::Permission::Read);
 }
 
+pub(super) fn landing_files(world: &mut World, silent: bool) {
+    let mut body = b"[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'fixture-uncovered' }\nenforce = false\nci = false\nup_to_date = false\n[landing]\nby = 'turn'\nbatch = 3\nwait = 'landed'\n".to_vec();
+    if silent {
+        body.extend_from_slice(b"gate_timeout_ms = 60000\n");
+    }
+    let checks = checks(world.workload());
+    let file = temper_engine_domain_world::oracle::config::ci_file(&checks);
+    for workflow in checks.gates.iter().map(|gate| &gate.workflow).chain(checks.tiers.iter().map(|tier| &tier.workflow))
+    {
+        let path = skein_lib::bytes::concat(&[b".forgejo/workflows/", workflow]);
+        world.forge.advance(REMOTE, b"main", &path, b"on: workflow_dispatch\n");
+    }
+    world.forge.advance(REMOTE, b"main", b".temper/landing.toml", &body);
+    world.forge.advance(REMOTE, b"main", b".temper/ci.toml", &file);
+}
+
 pub(super) fn ways(world: &mut World) {
     use super::super::work_start as ways;
     let milestone = ways::stock_way_text(b"milestone");
     let train = ways::stock_way_text(b"goal")
         .replace("into = \"parent\"", "into = \"base\"")
         .replace("producer = \"build\"", "producer = \"build\"\ngates = []");
-    ways::project_ways(world, b"offer = ['train', 'milestone']\n", &[("train", &train), ("milestone", milestone)]);
+    ways::project_ways(
+        world,
+        b"offer = ['train', 'milestone']\n[defaults]\ncombine = { other = 'merge' }\n",
+        &[("train", &train), ("milestone", milestone)],
+    );
 }
 
 pub(super) fn goal(world: &World, goal: &Goal, milestone: Option<u64>) -> engine::Application {

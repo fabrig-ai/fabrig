@@ -1109,7 +1109,6 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
     use temper_engine_domain_forge::settings;
     use temper_engine_smith::kinds::size;
     let values = [
-        (2, 1, settings::Value::Rule(review_rule())),
         (3, 1, settings::Value::Charter(2)),
         (3, 2, settings::Value::Charter(4)),
         // Each stock charter's words (temper/docs/design/protocol/configuration/stock.md).
@@ -1180,11 +1179,6 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
             .expect("counted stock settings");
     }
     stock.into_boxed()
-}
-
-/// Kind 2's stock rule 1, also the Agents review way (protocol/configuration/stock.md and protocol/configuration/settings.md, 8).
-fn review_rule() -> temper_engine_domain_forge::settings::LandingRule {
-    temper_engine_domain_forge::settings::stock_project_rule()
 }
 
 /// Supply the welcome's configured default at each start
