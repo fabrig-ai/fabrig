@@ -60,7 +60,7 @@ pub enum Keyed {
     Optional,
     Required,
 }
-/// What a call can do (temper/docs/design/client/ctl/tools.md, 1).
+/// What a call can do (client/ctl/tools.md, 1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
     Read,

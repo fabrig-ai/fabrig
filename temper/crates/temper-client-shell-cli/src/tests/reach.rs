@@ -8,7 +8,7 @@ use temper_client_tools::{
     jig::{
         call::{Call, Parsed},
         json,
-        table::Reach,
+        table::{Keyed, Kind, Reach, Tool},
     },
     table::TOOLS,
 };
@@ -46,6 +46,63 @@ fn each_rows_reach_sets_its_calls_lock() {
     for (words, class) in classes {
         assert_eq!(arguments::class(&example(words)), *class, "{words:?}");
     }
+}
+
+#[test]
+fn each_rows_reach_agrees_with_its_arguments_and_key() {
+    const SHELL: &[&[u8]] = &[
+        b"sign-in",
+        b"sign-out",
+        b"link",
+        b"charter copy",
+        b"way copy",
+        b"task file",
+        b"task message",
+        b"account export",
+        b"account connect",
+        b"forge connect",
+        b"forge install",
+        b"forge link-client",
+        b"forge link",
+        b"party make",
+        b"party reissue",
+        b"chat attend",
+        b"worker pause",
+        b"worker drain",
+        b"worker resume",
+    ];
+    for name in SHELL {
+        let mut found = false;
+        for row in TOOLS {
+            if row.name == *name {
+                assert_shell(row);
+                found = true;
+            }
+        }
+        assert!(found, "missing shell row {name:?}");
+    }
+    for row in TOOLS {
+        if row.name == b"help" || row.name == b"pending" {
+            assert_eq!(row.reach, Reach::Read);
+        }
+        for form in row.forms {
+            for argument in *form {
+                if argument.kind == Kind::File {
+                    assert_shell(row);
+                }
+            }
+        }
+        match row.keyed {
+            Keyed::Never => assert_ne!(row.reach, Reach::Act, "{row:?}"),
+            Keyed::Optional | Keyed::Required => {
+                assert!(row.reach == Reach::Act || row.reach == (Reach::Shell { lock: true }), "{row:?}");
+            }
+        }
+    }
+}
+
+fn assert_shell(row: &Tool) {
+    let Reach::Shell { .. } = row.reach else { panic!("expected a shell row: {row:?}") };
 }
 
 #[test]
