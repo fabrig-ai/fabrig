@@ -241,9 +241,9 @@ const KINDS: &[SettingWalk] = &[
     SettingWalk { selector: r#"{"kind":"policy","number":1}"#, name: "policy 1", show: &[b"policy", b"1"] },
     SettingWalk { selector: r#"{"kind":"rules"}"#, name: "rules", show: &[b"rules"] },
     SettingWalk {
-        selector: r#"{"kind":"landing-rule","project":1,"number":1}"#,
-        name: "landing-rule 1 --project 1",
-        show: &[b"landing-rule", b"1", b"--project", b"1"],
+        selector: r#"{"kind":"landing-rule","number":1}"#,
+        name: "landing-rule 1",
+        show: &[b"landing-rule", b"1"],
     },
     SettingWalk {
         selector: r#"{"kind":"forge-charter","number":1}"#,
@@ -610,7 +610,7 @@ fn accept_forge_file(world: &mut ClientWorld, agent: ClientId, against: &[u8], k
 
 fn forge_revision_file(charter: u32, ci: bool) -> String {
     format!(
-        r#"{{"items":[{{"setting":{{"kind":"landing-rule","number":1,"project":1}},"set":{{"pattern":{{"segments":["666f726765"],"last":{{"exact":"6d61696e"}}}},"enforce":true,"ci":{ci},"up_to_date":false,"gates":[],"approvals":[]}}}},{{"setting":{{"kind":"forge-charter","number":1}},"set":{charter}}}]}}"#
+        r#"{{"items":[{{"setting":{{"kind":"landing-rule","number":1}},"set":{{"pattern":{{"segments":["666f726765"],"last":{{"exact":"6d61696e"}}}},"enforce":true,"ci":{ci},"up_to_date":false,"gates":[],"approvals":[]}}}},{{"setting":{{"kind":"forge-charter","number":1}},"set":{charter}}}]}}"#
     )
 }
 
@@ -620,11 +620,11 @@ fn a_settings_file_rule_naming_a_path_set_is_refused_toward_ways_toml() {
     let agent = fixtures::agent(&mut world);
     let reads: [&[&[u8]]; 3] = [
         &[b"settings", b"show"],
-        &[b"settings", b"show", b"landing-rule", b"1", b"--project", b"1"],
-        &[b"settings", b"show", b"landing-rule", b"1", b"--project", b"1", b"--json"],
+        &[b"settings", b"show", b"landing-rule", b"1"],
+        &[b"settings", b"show", b"landing-rule", b"1", b"--json"],
     ];
     let before = reads.map(|words| call(&mut world, agent, words));
-    let file = br#"{"items":[{"setting":{"kind":"landing-rule","project":1,"number":1},"set":{"pattern":{"segments":["6272616e6368"],"last":{"exact":"6d61696e"}},"enforce":true,"ci":true,"up_to_date":true,"gates":[],"approvals":[],"sets":[1]}}]}"#;
+    let file = br#"{"items":[{"setting":{"kind":"landing-rule","number":1},"set":{"pattern":{"segments":["666f726765"],"last":{"exact":"6d61696e"}},"enforce":true,"ci":true,"up_to_date":true,"gates":[],"approvals":[],"sets":[1]}}]}"#;
     let number = fixtures::give_with_file(
         &mut world,
         agent,
@@ -635,7 +635,7 @@ fn a_settings_file_rule_naming_a_path_set_is_refused_toward_ways_toml() {
     assert_eq!(refused.status, 2, "{refused:?}");
     assert_eq!(
         refused.stderr.as_ref(),
-        b"settings apply: refused; item 0; landing-rule 1 --project 1: a landing rule names no path set: rules by path are written in .temper/ways.toml\n",
+        b"settings apply: refused; item 0; landing-rule 1: a landing rule names no path set: rules by path are written in .temper/ways.toml\n",
     );
     assert_eq!(reads.map(|words| call(&mut world, agent, words)), before);
 }
@@ -691,19 +691,15 @@ fn revision_show_keeps_temper_values_after_both_settings_are_overwritten() {
         agent,
         b"3",
         b"erase-forge",
-        r#"{"items":[{"setting":{"kind":"landing-rule","number":1,"project":1},"edit":"removed"},{"setting":{"kind":"forge-charter","number":1},"edit":"reset"}]}"#,
+        r#"{"items":[{"setting":{"kind":"landing-rule","number":1},"edit":"removed"},{"setting":{"kind":"forge-charter","number":1},"edit":"reset"}]}"#,
     );
     assert_eq!(forge_revision_outputs(&mut world, agent), first);
     assert_eq!(call(&mut world, agent, &[b"revision", b"show", b"1"]), defaults);
     let erased = call(&mut world, agent, &[b"revision", b"show", b"4"]);
     assert!(erased.contains("removed") && erased.contains("reset"), "{erased}");
-    for (kind, project) in [(b"landing-rule".as_slice(), true), (b"forge-charter".as_slice(), false)] {
-        let mut words = vec![b"settings".as_slice(), b"show", kind, b"1", b"--revision", b"2"];
-        if project {
-            words.extend_from_slice(&[b"--project", b"1"]);
-        }
-        let shown = call(&mut world, agent, &words);
-        assert!(shown.contains(if project { "\"ci\":false" } else { "\n6\n" }), "{shown}");
+    for (kind, expected) in [(b"landing-rule".as_slice(), "\"ci\":false"), (b"forge-charter".as_slice(), "\n6\n")] {
+        let shown = call(&mut world, agent, &[b"settings", b"show", kind, b"1", b"--revision", b"2"]);
+        assert!(shown.contains(expected), "{shown}");
     }
 }
 
@@ -768,8 +764,11 @@ fn settings_apply_refuses_new_project_questions() {
         PROJECT_QUESTIONS_FILE.as_bytes(),
     );
     let refused = fixtures::answered(&mut world, agent, number);
-    assert_eq!(refused.status, 2, "{refused:?}");
-    assert!(std::str::from_utf8(&refused.stderr).unwrap().contains("questions always go up"), "{refused:?}");
+    assert_eq!(refused.status, 1, "{refused:?}");
+    assert!(
+        std::str::from_utf8(&refused.stderr).unwrap().contains("settings file item 1: project: unknown member"),
+        "{refused:?}"
+    );
     assert_eq!(call(&mut world, agent, &[b"settings", b"show"]), before);
 }
 
@@ -840,18 +839,9 @@ fn settings_show_prints_charter_words() {
 }
 
 #[test]
-fn a_settings_file_changes_a_projects_questions_and_a_change_takes_them() {
+fn a_change_relays_questions_without_a_project_setting() {
     let mut world = super::settings::world();
     let agent = fixtures::agent(&mut world);
-    let number = fixtures::give_with_file(
-        &mut world,
-        agent,
-        &[b"settings", b"apply", b"questions.json", b"--against", b"1", b"--key", b"questions"],
-        PROJECT_QUESTIONS_FILE.as_bytes(),
-    );
-    let applied = fixtures::answered(&mut world, agent, number);
-    assert_eq!(applied.status, 0, "{}", String::from_utf8_lossy(&applied.stderr));
-    assert!(call(&mut world, agent, &[b"settings", b"show"]).starts_with("newest revision 2\n"));
     let route = super::settings::start_change(&mut world, agent);
     assert_eq!(route, temper_engine_domain_forge_change::Route::Up);
 }

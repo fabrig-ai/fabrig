@@ -7,16 +7,16 @@ How work runs in a deployment: its charters, templates, policies and rules, whic
 ## What it is
 
 Settings cover charters, templates, policies, rules, landing rules, forge
-charters, charter words, providers, limits, and project questions.
+charters, charter words, providers, limits, and project settings such as areas.
 Name one by kind and number, or project for project settings; rules and limit
 kinds have no number: `charter 2`, `template 2`, `policy 1`, `rules`,
-`landing-rule 1`, `landing-rule 1 --project 2`, `forge-charter 1`,
-`project-questions 2`, `charter-words 2`, `provider 1`.
+`landing-rule 1`, `forge-charter 1`, `project-areas 2`, `charter-words 2`,
+`provider 1`.
 
 - A project's ways are `.temper/` files in its home repository, not settings
   items. `temper help way-file` explains what a way declares.
-- A project's questions give a change's question route when its maker
-  names none: `none` or `up`. The stock uses `none`.
+- When a task starts a change, the change relays its agents' questions
+  to its requester.
 - What reaches you is written in the home repository's `.temper/ways.toml`:
   `[defaults.reaches]` sets the classes by kind, and `reaches` on
   `[[defaults.sets]]` sets a minimum for choices touching those paths.
@@ -26,7 +26,9 @@ kinds have no number: `charter 2`, `template 2`, `policy 1`, `rules`,
 - A charter's words (`charter-words`) are the line How work runs says the
   charter by. A way's headline and line come from its file.
 - A landing rule governs changes landing on matching branches, for the
-  deployment or one project: `temper help landing-rule`.
+  deployment in settings, or one project in its home’s `.temper/landing.toml`.
+  Each repository’s gates and tiers are in its `.temper/ci.toml`. Change
+  either file by a landing. See `temper help landing-rule`.
 - The forge's charter 1 selects the change's charter, and 2 its reviews'.
   Its value is a charter's number.
 - A goal template's work, `template-goal N`, says whether its coordinator
@@ -122,16 +124,14 @@ stored changes still win.
   settings and their value sources, held revisions and pending proposals.
   Given a kind and number, it reads the whole value. `settings apply`
   changes settings; `settings propose` proposes a change.
-  `settings show landing-rule NUMBER` reads a deployment landing rule;
-  add `--project PROJECT` for a project's.
+  `settings show landing-rule NUMBER` reads a deployment landing rule.
   `settings show forge-charter NUMBER` reads one of the forge's charters;
   `settings show template-goal NUMBER` reads a goal template's work.
   Both take `--revision` for an earlier value and `--json` for a settings
   file's `set` form.
-  `settings show project-questions PROJECT` reads by project number or name,
-  marking the stock when none is stored. `settings show charter-words NUMBER`
+  `settings show charter-words NUMBER`
   reads a charter's words, marking the stock's with no stored value, or
-  saying none is kept. Both take `--revision` for an earlier value and
+  saying none is kept. It takes `--revision` for an earlier value and
   print state and value; `--json` gives the settings file's `set` form.
   `proposal show PROPOSAL` includes proposed values, removals and resets, and a project's current
   and proposed policy, each whole. Each verb's help gives its arguments:
@@ -142,10 +142,9 @@ stored changes still win.
   and the asking form of `propose_settings`
   (`temper help charter`). It reads and proposes `charter`, `template`,
   `policy`, `rules`, `landing-rule`, `forge-charter`, `template-goal` and
-  `provider`, `project-policy`, `project-questions` and `charter-words`, in
-  the settings file's form. Project questions require `project` and take
-  no `number`; charter words take the charter's `number` and no `project`.
-  A landing rule names its project, or none for the deployment; a project's
+  `provider`, `project-policy` and `charter-words`, in
+  the settings file's form. Charter words and landing rules take a
+  `number` and no `project`. A project's
   policy names its project and is set alone. The tool reads a named project's policy,
   though the inventory omits it.
 

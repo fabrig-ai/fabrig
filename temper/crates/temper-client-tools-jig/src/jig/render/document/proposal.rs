@@ -679,6 +679,12 @@ fn application_items_text(reading: &Reading, limits: &Limits, out: &mut Text) {
     for item in items {
         let setting = item.setting;
         settings::setting_text(setting, reading.parts, out);
+        if let c::Setting::Application { kind, .. } = setting
+            && settings_form::render::retired_project_kind(kind)
+        {
+            out.put(b" \xc2\xb7 retired\n");
+            continue;
+        }
         out.put(b" \xc2\xb7 ");
         out.put(match &item.edit {
             SettingEdit::Set(_) => b"set",
@@ -713,6 +719,14 @@ fn encode_application_items(reading: &Reading, out: &mut Encoder) {
                 SettingEdit::Removed => b"removed",
                 SettingEdit::Reset => b"reset",
             });
+            if let c::Setting::Application { kind, .. } = setting
+                && settings_form::render::retired_project_kind(kind)
+            {
+                out.key(b"retired");
+                out.boolean(true);
+                out.object_end();
+                continue;
+            }
             if let SettingEdit::Set(value) = &item.edit {
                 out.key(b"value");
                 settings::encode_named_value(setting, &value.value, reading.parts, out);

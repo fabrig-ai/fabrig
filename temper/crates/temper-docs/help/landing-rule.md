@@ -21,14 +21,14 @@ A gate's or an approval's freshness says at which heads a verdict still
 counts: `exact`, the head it was given at; `clean`, every head reached
 from it by updates temper made that merged cleanly.
 
-The rules are settings: kind 1 holds the deployment's rules, kind 2 each
-project's. Rules are numbered from 1 within their scope and add together.
-The forge judges each change to them before it is kept.
+The deployment's rules are settings (kind 1). A project's rules are
+`[[rules]]` in the home repository's `.temper/landing.toml`. Rules are
+numbered from 1 within each scope, and the two sets add together.
 
 A deployment rule's pattern begins at `forge` (hex `666f726765`), then
 the forge's host, repository owner and name, then `branch` and its segments.
-A project's rule may use that form or begin at `branch` (hex `6272616e6368`)
-and its segments alone, covering that branch in each of the project's
+A project's rule may name that full path or begin at `branch` and its
+segments alone, covering that branch in each of the project's
 repositories, including those adopted later.
 
 An enforcing approval rule on a box needs nothing added for your approval:
@@ -61,18 +61,18 @@ out and use agent review alone.
 Membership can change later; only known people with the role at the merge
 count.
 
-Each project's rule 1 is the stock's: every branch of each of its
+When the home file holds no rules, the project uses the stock rule 1: every branch of each of its
 repositories, enforcing CI passed, up to date, and gate 1, an agent's
-review, blocking and fresh at a clean head; no approvals. The project's
-owners may change it; removing or resetting it brings the stock back.
+review, blocking and fresh at a clean head; no approvals. To change it, land a file with rules of your own.
 The deployment has no rule of its own until its owners add one; its rules
 add to every project's.
 
 ## How it changes
 
-Use `temper ctl settings apply` to change the rules. A kept change
-reaches the next merge decision with no restart. To require more, such
-as a person's approval or a second gate, add it to a rule.
+Use `temper ctl settings apply` to change deployment rules. To change
+a project's rules, land `.temper/landing.toml` in its home repository.
+To require more, such as a person's approval or a second gate, add it
+to a rule.
 
 The deployment's rules contain two standing requirements on the forge's
 merge: requirement 5 checks the landing rules, guarded; requirement 6
@@ -98,10 +98,11 @@ read. A failed or incomplete ancestry read cannot permit a merge.
 
 ## Acting on it
 
-- `temper ctl settings show landing-rule` reads a deployment rule;
-  `--project PROJECT` reads a project's rule.
-- `temper ctl settings apply` changes them; `settings propose` offers
-  a change for an owner to decide.
+- `temper ctl settings show landing-rule NUMBER` reads a deployment rule.
+  `settings apply` changes it; `settings propose` offers a change for
+  an owner to decide.
+- Read a project's rules in its home's `.temper/landing.toml`, or ask
+  Temper to `see settings landing-rule NUMBER project PROJECT`.
 - `temper ctl change show` reads a change's way to landing.
 
 ## Limits

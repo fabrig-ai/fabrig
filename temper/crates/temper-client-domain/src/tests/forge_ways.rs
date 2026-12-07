@@ -2,10 +2,7 @@
 use super::fixtures as f;
 use crate::{
     Address, Domain, Event, Place, Request,
-    forge::{
-        self,
-        ways::{self, Route},
-    },
+    forge::{self, ways},
 };
 use jig_client::{Down, Link, Readable, Readout, Told, Up, Watchable, contract as c};
 use skein_lib::{List, Queue, Token};
@@ -116,13 +113,6 @@ fn document(f: &mut Fixture, newest: u32, lines: &[(u32, u32, Option<u32>, c::Se
             }))),
         },
     )
-}
-fn questions_bytes(route: Route) -> Box<[u8]> {
-    let route = match route {
-        Route::None => w::QuestionsRoute::None,
-        Route::Up => w::QuestionsRoute::Up,
-    };
-    w::ProjectQuestions { route }.encode(&w::CEILINGS).unwrap()
 }
 #[test]
 fn the_watch_is_held_for_the_session_and_home_reads_it() {
@@ -297,7 +287,7 @@ fn proposal_cards(key: u64, kind: u32) -> List<crate::pages::inbox::Card> {
     cards
 }
 fn proposal_read(root: &mut Domain, key: u64) -> Queue<forge::Request> {
-    proposal_read_kind(root, key, 6)
+    proposal_read_kind(root, key, 8)
 }
 #[expect(
     clippy::disallowed_methods,
@@ -348,13 +338,13 @@ fn a_proposals_items_are_read_once_and_bounded() {
     let mut f = fixture();
     let handle = proposal_handle(&proposal_read(&mut f.root, PROPOSAL), PROPOSAL);
     assert!(proposal_read(&mut f.root, PROPOSAL).is_empty());
-    proposal_told(&mut f.root, Told::Page { handle, page: proposed_page(6, questions_bytes(Route::Up)) });
+    proposal_told(&mut f.root, Told::Page { handle, page: classes_page() });
     assert_eq!(
         f.root.forge.proposed(PROPOSAL),
-        Some([ways::Proposed::Questions { project: f::PROJECT, route: Route::Up }].as_slice())
+        Some([ways::Proposed::Classes { project: f::PROJECT, classes: Classes::stock() }].as_slice())
     );
     assert!(proposal_read(&mut f.root, PROPOSAL).is_empty());
-    let mut ended = proposal_cards(PROPOSAL, 6);
+    let mut ended = proposal_cards(PROPOSAL, 8);
     let card = ended.get_mut(0).unwrap();
     card.page = Some(c::ReadValue::Ended(Box::new(c::Ended {
         key: card.object,
@@ -383,7 +373,7 @@ fn a_proposals_items_are_read_once_and_bounded() {
     assert!(out.is_empty(), "a decided proposal is not read after reconnection");
     assert_eq!(
         f.root.forge.proposed(PROPOSAL),
-        Some([ways::Proposed::Questions { project: f::PROJECT, route: Route::Up }].as_slice()),
+        Some([ways::Proposed::Classes { project: f::PROJECT, classes: Classes::stock() }].as_slice()),
         "a decided proposal keeps the values it read"
     );
     proposal_handle(&proposal_read(&mut f.root, PROPOSAL), PROPOSAL);
@@ -391,18 +381,30 @@ fn a_proposals_items_are_read_once_and_bounded() {
     for offset in 1..forge::forges::ROWS {
         let key = PROPOSAL.checked_add(u64::from(offset)).unwrap();
         let handle = proposal_handle(&proposal_read(&mut f.root, key), key);
-        proposal_told(&mut f.root, Told::Page { handle, page: proposed_page(6, questions_bytes(Route::Up)) });
+        proposal_told(&mut f.root, Told::Page { handle, page: classes_page() });
     }
     assert!(proposal_read(&mut f.root, PROPOSAL).is_empty(), "oldest remains at the bound");
     let beyond = PROPOSAL.checked_add(u64::from(forge::forges::ROWS)).unwrap();
     proposal_handle(&proposal_read(&mut f.root, beyond), beyond);
     proposal_handle(&proposal_read(&mut f.root, PROPOSAL), PROPOSAL);
-    proposal_told(&mut f.root, Told::Page { handle, page: proposed_page(6, questions_bytes(Route::Up)) });
+    proposal_told(&mut f.root, Told::Page { handle, page: classes_page() });
     assert_eq!(f.root.forge.proposed(PROPOSAL), None, "an evicted read cannot publish into its replacement");
 }
 fn rule_page(owned_approval: bool) -> Readout {
-    edited_page(2, w::SettingEdit::Removed, owned_approval)
+    edited_page(1, w::SettingEdit::Removed, owned_approval)
 }
+fn classes_page() -> Readout {
+    proposed_page(8, temper_protocol_reaches::classes_record(&Classes::stock()).unwrap().encode(&w::CEILINGS).unwrap())
+}
+
+#[test]
+fn a_proposal_with_only_a_retired_project_setting_does_not_read_its_value() {
+    let mut f = fixture();
+    for kind in [2, 4, 5, 6] {
+        assert!(proposal_read_kind(&mut f.root, PROPOSAL, kind).is_empty(), "retired kind {kind}");
+    }
+}
+
 fn edited_page(kind: u32, edit: w::SettingEdit, owned_approval: bool) -> Readout {
     let items = List::from_boxed(Box::new([w::ProposalItem { kind, scope: f::PROJECT, number: 1, edit }]));
     let answer = w::ProposalItemsAnswer { items, owned_approval };
@@ -411,9 +413,8 @@ fn edited_page(kind: u32, edit: w::SettingEdit, owned_approval: bool) -> Readout
 #[test]
 fn proposal_reads_keep_owned_approval_and_refusals() {
     for (kind, page, expected, owned) in [
-        (2, rule_page(true), Some(Box::<[ways::Proposed]>::from([])), true),
-        (2, rule_page(false), Some(Box::<[ways::Proposed]>::from([])), false),
         (1, rule_page(true), Some(Box::<[ways::Proposed]>::from([])), true),
+        (1, rule_page(false), Some(Box::<[ways::Proposed]>::from([])), false),
         (
             8,
             proposed_page(

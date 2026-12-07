@@ -8,6 +8,7 @@ extern crate alloc;
 #[rustfmt::skip]
 mod generated {
     #[expect(clippy::trivially_copy_pass_by_ref, reason = "maps borrow all domain values to write a record, including small Copy values")]
+    #[expect(dead_code, reason = "the retired questions route still has a generated wire map")]
     pub(crate) mod client_wire;
 }
 

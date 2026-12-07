@@ -58,6 +58,12 @@ pub(super) fn read(runner: &Runner, reading: &mut reads::Reading, query: Query, 
         },
     });
 }
+fn retired(setting: c::Setting) -> bool {
+    if let c::Setting::Application { kind, .. } = setting {
+        return settings_form::render::retired_project_kind(kind);
+    }
+    false
+}
 pub(super) fn next(reading: &reads::Reading) -> Option<Query> {
     if reading.called.call.tool == rows::REVISION_AT {
         return next_revision(reading);
@@ -68,7 +74,7 @@ pub(super) fn next(reading: &reads::Reading) -> Option<Query> {
         return Some(Query::ProposalItems { key: proposal });
     };
     for item in items {
-        if !reading.application.current.contains_key(&key(item.setting)) {
+        if !retired(item.setting) && !reading.application.current.contains_key(&key(item.setting)) {
             return Some(Query::Setting(item.setting));
         }
     }
@@ -80,6 +86,9 @@ fn next_revision(reading: &reads::Reading) -> Option<Query> {
     };
     let c::RevisionAnswer::Revision(document) = answer.as_ref() else { return None };
     for item in &document.items {
+        if retired(item.setting) {
+            continue;
+        }
         if let c::Setting::Application { .. } = item.setting
             && let c::RevisionEdit::Application(c::SizedEdit::Set { .. }) = item.edit
         {
@@ -106,6 +115,7 @@ pub(super) fn next_history(reading: &mut reads::Reading) -> Option<c::Read> {
         let c::RevisionAnswer::Revision(document) = answer.as_ref() else { return None };
         for item in &document.items {
             if let c::RevisionReplaced::Application { .. } = item.replaced
+                && !retired(item.setting)
                 && !reading.application.previous.contains_key(&key(item.setting))
             {
                 if let Some(number) = document.head.number.checked_sub(1) {

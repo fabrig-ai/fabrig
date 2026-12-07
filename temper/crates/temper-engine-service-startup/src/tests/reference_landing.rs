@@ -52,29 +52,11 @@ fn the_reference_landing_settings_decode() {
 
 #[test]
 fn the_reference_landing_settings_are_project_kinds() {
-    let items = file::decode(temper_docs::reference::LANDING.as_bytes(), &temper_client_tools::limits::form())
-        .expect("landing settings file");
-    assert_eq!(items.len(), 2);
-    for (item, kind) in items.iter().zip([4, 5]) {
-        assert_eq!(item.setting, Setting::Application { kind, scope: 1, number: 1 });
-        let SettingEdit::Set(set) = &item.edit else { panic!("set") };
-        let SettingValue::Application(bytes) = &set.value else { panic!("application value") };
-        let value = temper_engine_smith::kinds::decode(
-            kind,
-            bytes,
-            &temper_engine_smith::kinds::Bounds { segments: 8, segment_bytes: 64, gates: 4, approvals: 4 },
-        )
-        .expect("landing record");
-        if let settings::Value::Landing(v) = value.value {
-            assert_eq!(v.flakes, Some(settings::Flakes::Never));
-        } else if let settings::Value::Gates(v) = value.value {
-            assert_eq!(v.repositories.len(), 1);
-            assert_eq!(v.repositories[0].tiers.len(), 2);
-            assert_eq!(v.repositories[0].tiers[1].follows, temper_engine_domain_forge::Follows::Goals);
-        } else {
-            panic!("kind 4 or 5");
-        }
-    }
+    // The historical reference file keeps its old selectors, but they no
+    // longer describe a file that can be applied.
+    let why = file::decode(temper_docs::reference::LANDING.as_bytes(), &temper_client_tools::limits::form())
+        .expect_err("retired project selectors");
+    assert_eq!(why.as_ref(), b"settings file item 1: project: unknown member");
 }
 #[test]
 fn application_landing_is_refused_whole_with_its_moved_words() {
@@ -104,6 +86,6 @@ fn application_landing_is_refused_whole_with_its_moved_words() {
                 .is_none()
         );
         let words = lines(&problems);
-        assert!(skein_lib::bytes::find(&words, b"application.landing: moved: a project's landing is settings, project-landing and project-gates; set them with temper ctl settings apply").is_some(), "{words:?}");
+        assert!(skein_lib::bytes::find(&words, b"application.landing: moved: change a project's home .temper/landing.toml and each repository's .temper/ci.toml by a landing").is_some(), "{words:?}");
     }
 }

@@ -635,12 +635,7 @@ pub(crate) fn draw_settings(root: &d::Domain, card: &d::pages::inbox::Card, repl
     assert!(crate::cards::proposal::settings(&mut builder, root, card, &fixtures::words(), &mut bindings, replaced));
     builder.finish()
 }
-pub(crate) fn proposed_values(
-    root: &mut d::Domain,
-    out: &Queue<d::Request>,
-    route: w::QuestionsRoute,
-    owned_approval: bool,
-) {
+pub(crate) fn proposed_values(root: &mut d::Domain, out: &Queue<d::Request>, owned_approval: bool) {
     let mut read = None;
     for request in out {
         if let d::Request::Unlinked {
@@ -654,12 +649,6 @@ pub(crate) fn proposed_values(
             read = Some(*token);
         }
     }
-    let questions = w::ProjectQuestions { route };
-    let mut q = Writer::new(
-        usize::try_from(questions.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-            .unwrap(),
-    );
-    questions.write(&temper_client_protocol_wire::v1::CEILINGS, &mut q).unwrap();
     let mut classes = temper_protocol_reaches::Classes::stock();
     classes.sets = Box::new([
         temper_protocol_reaches::PathSet {
@@ -700,7 +689,7 @@ pub(crate) fn proposed_values(
     );
     record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut classes_value).unwrap();
     let mut items = List::with_capacity(3);
-    for (kind, value) in [(6, q.finish()), (8, classes_value.finish())] {
+    for (kind, value) in [(6, Box::<[u8]>::from([0])), (8, classes_value.finish())] {
         items
             .push(w::ProposalItem {
                 kind,
@@ -751,61 +740,61 @@ fn a_settings_proposal_s_reason_draws_its_markdown() {
     assert_eq!(detail.text.get(0).unwrap().text.as_ref(), b"charter 2");
 }
 #[test]
-fn kinds_six_and_eight_are_named_until_their_values_are_read() {
+fn a_proposal_omits_retired_settings_even_when_it_reads_live_ones() {
     let items = [
+        (c::Setting::Application { kind: 2, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set),
         (c::Setting::Application { kind: 6, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set),
         (c::Setting::Application { kind: 8, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set),
     ];
-    for (route, expected) in [
-        (w::QuestionsRoute::Up, b"Questions: asked of me too".as_slice()),
-        (w::QuestionsRoute::None, b"Questions: not asked"),
-    ] {
-        let (mut root, out) = settings_root(settings_page(&items, true));
-        let before = fixtures::text(&draw_settings(&root, &settings_card(&root), false));
+    let (mut root, out) = settings_root(settings_page(&items, true));
+    let before = fixtures::text(&draw_settings(&root, &settings_card(&root), false));
 
-        assert!(skein_lib::bytes::find(&before, b"project-questions 1").is_some());
-        assert!(skein_lib::bytes::find(&before, b"project-classes 1").is_some());
-        proposed_values(&mut root, &out, route, false);
-        let tree = draw_settings(&root, &settings_card(&root), false);
-        let said = fixtures::text(&tree);
-        for expected in [
-            expected,
-            b"What reaches you:",
-            b"Agents decide, then tell you: wording choices, retries and splits, test-only changes",
-            b"Asks you; a hands-off dial decides: implementation choices, new dependencies, departures from a landed design, starting work on findings",
-            "Asks you, whatever your dial: changes to vsr's protocol core, implementation choices under “inside the wasm crate”, changes to the tests".as_bytes(),
-            b"vsr's protocol core: src/protocol/**, include/vsr.h",
-            b"the tests: tests/**",
-        ] {
-            assert!(skein_lib::bytes::find(&said, expected).is_some(), "{expected:?}");
-        }
-        assert!(skein_lib::bytes::find(&said, b"project-ways").is_none());
-        assert!(skein_lib::bytes::find(&said, b"project-classes").is_none());
-        let mut card = settings_card(&root);
-        card.page = Some(c::ReadValue::Ended(Box::new(c::Ended {
-            key: card.object,
-            at: None,
-            by: None,
-            value: c::EndedValue::Proposal(c::ProposalHistory {
-                number: SETTINGS_KEY.number,
-                proposer: fixtures::chat::DELEGATE,
-                as_holder: true,
-                reason: c::DocumentText::complete(c::Text::new(SETTINGS_REASON.into(), 128).unwrap()),
-                state: c::ProposalHistoryState::Accepted { by: c::Requester::Person(73) },
-                action: c::RetainedAction::Settings(c::RetainedActionSettings {
-                    projects: List::with_capacity(0),
-                    against: 0,
-                    items: List::with_capacity(0),
-                    made: Some(1),
-                }),
-            }),
-        })));
-        let said = fixtures::text(&draw_settings(&root, &card, false));
-        assert!(
-            skein_lib::bytes::find(&said, expected).is_some(),
-            "decided cards retain the application values already read"
-        );
+    for retired in [b"project-questions".as_slice(), b"landing rule"] {
+        assert!(skein_lib::bytes::find(&before, retired).is_none());
     }
+    assert!(skein_lib::bytes::find(&before, b"project-classes 1").is_some());
+    proposed_values(&mut root, &out, false);
+    let tree = draw_settings(&root, &settings_card(&root), false);
+    let said = fixtures::text(&tree);
+    for expected in [
+        b"What reaches you:".as_slice(),
+        b"Agents decide, then tell you: wording choices, retries and splits, test-only changes",
+        b"Asks you; a hands-off dial decides: implementation choices, new dependencies, departures from a landed design, starting work on findings",
+        "Asks you, whatever your dial: changes to vsr's protocol core, implementation choices under “inside the wasm crate”, changes to the tests".as_bytes(),
+        b"vsr's protocol core: src/protocol/**, include/vsr.h",
+        b"the tests: tests/**",
+    ] {
+        assert!(skein_lib::bytes::find(&said, expected).is_some(), "{expected:?}");
+    }
+    assert!(skein_lib::bytes::find(&said, b"project-ways").is_none());
+    for retired in [b"project-questions".as_slice(), b"landing rule", b"Questions:"] {
+        assert!(skein_lib::bytes::find(&said, retired).is_none());
+    }
+    assert!(skein_lib::bytes::find(&said, b"project-classes").is_none());
+    let mut card = settings_card(&root);
+    card.page = Some(c::ReadValue::Ended(Box::new(c::Ended {
+        key: card.object,
+        at: None,
+        by: None,
+        value: c::EndedValue::Proposal(c::ProposalHistory {
+            number: SETTINGS_KEY.number,
+            proposer: fixtures::chat::DELEGATE,
+            as_holder: true,
+            reason: c::DocumentText::complete(c::Text::new(SETTINGS_REASON.into(), 128).unwrap()),
+            state: c::ProposalHistoryState::Accepted { by: c::Requester::Person(73) },
+            action: c::RetainedAction::Settings(c::RetainedActionSettings {
+                projects: List::with_capacity(0),
+                against: 0,
+                items: List::with_capacity(0),
+                made: Some(1),
+            }),
+        }),
+    })));
+    let said = fixtures::text(&draw_settings(&root, &card, false));
+    assert!(
+        skein_lib::bytes::find(&said, b"What reaches you:").is_some(),
+        "decided cards retain the application values already read"
+    );
 }
 
 #[test]
@@ -1081,16 +1070,15 @@ fn an_empty_proposal_has_no_items_list() {
 #[test]
 fn a_review_adds_application_and_policy_rows_without_repeating_jigs_heads() {
     let items = [
-        (c::Setting::Application { kind: 6, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set),
+        (c::Setting::Application { kind: 14, scope: fixtures::PROJECT, number: 1 }, c::RevisionItemEdit::Set),
         (c::Setting::Application { kind: u32::MAX, scope: 7, number: 3 }, c::RevisionItemEdit::Removed),
         (c::Setting::ProjectPolicy { project: 2 }, c::RevisionItemEdit::Reset),
         (c::Setting::Charter(c::SettingNumber { number: 2 }), c::RevisionItemEdit::Set),
     ];
-    let (mut root, out) = settings_root(settings_page(&items, true));
-    proposed_values(&mut root, &out, w::QuestionsRoute::None, false);
+    let (root, _) = settings_root(settings_page(&items, true));
     let tree = draw_settings(&root, &settings_card(&root), false);
     for expected in [
-        b"Questions: not asked".as_slice(),
+        b"project-areas 1".as_slice(),
         b"application kind 4294967295, 7, 3 removed",
         b"project policy 2 reset",
         b"charter 2",

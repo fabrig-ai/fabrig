@@ -452,7 +452,7 @@ Offered where the run's charter names the settings family and its authority hold
 - `setting`: object. One setting's whole value, named as a settings file names it.
   - `kind`: text; required. The setting's kind. (`kind`).
   - `number`: integer [1, 4294967295]. Number; template-goal: its template's. Omit for rules/welcome/agents/limit kinds/unnumbered project settings.
-  - `project`: integer [1, 4294967295]. Project settings: required; landing-rule: optional, absent=deployment; charter-words/template-goal/welcome: none.
+  - `project`: integer [1, 4294967295]. Required for project settings, follow and dependency; absent otherwise.
 - `revision`: integer [1, 4294967295]. Alone, that revision's record: its items and who decided it. With a charter, the charter as that held revision has it.
 - `history`: object. A page of the revisions, the newest first.
   - `before`: integer [1, 4294967295]. The page before this revision; the newest page when absent.
@@ -474,7 +474,7 @@ Offered where the run's charter names the settings family and its authority hold
   - `setting`: object; required. The setting, named as a settings file names it.
     - `kind`: text; required. The setting's kind. (`kind`).
     - `number`: integer >=1. Number; template-goal: its template's. Omit for rules/welcome/agents/limit kinds/unnumbered project settings.
-    - `project`: integer [1, 4294967295]. Project settings: required; landing-rule: optional, absent=deployment; charter-words/template-goal/welcome: none.
+    - `project`: integer [1, 4294967295]. Required for project settings, follow and dependency; absent otherwise.
   - `set`: any value. Its whole new value, as a settings file holds it; forge-charter takes a charter number. Read the setting first.
   - `edit`: one of `reset|removed`. In place of set: reset, to follow its default again, or removed, no longer offered.
   - `remove`: boolean. true instead of set or edit: withdraw the setting.
@@ -674,7 +674,7 @@ Offered to an asking run, where its authority holds the asking family.
 
 ### kind
 
-one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits|landing-rule|forge-charter|template-goal|project-policy|project-questions|charter-words|follow|dependency|project-areas|project-triager|welcome|agents`.
+one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits|landing-rule|forge-charter|template-goal|project-policy|charter-words|follow|dependency|project-areas|project-triager|welcome|agents`.
 
 ### approvals
 
