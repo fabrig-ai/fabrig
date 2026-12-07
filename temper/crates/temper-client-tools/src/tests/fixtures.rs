@@ -470,6 +470,7 @@ impl Harness {
                 | crate::jig::rows::TASK_OUTPUT_AT
                 | crate::table::TASK_FILE_AT
                 | crate::jig::rows::TASK_NOTES_AT
+                | crate::status::AT
                 | crate::jig::rows::DEPLOYMENT_CENSUS_AT
                 | crate::jig::rows::WORKER_LIST_AT..=crate::jig::rows::WORKER_REMOVE_AT
                 | crate::jig::rows::WORKER_PAUSE_AT..=crate::jig::rows::WORKER_RESUME_AT

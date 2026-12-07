@@ -34,6 +34,7 @@ pub mod recovery;
 mod role_grant;
 pub mod root;
 mod settings;
+mod status;
 pub mod table;
 #[cfg(test)]
 mod tests;
