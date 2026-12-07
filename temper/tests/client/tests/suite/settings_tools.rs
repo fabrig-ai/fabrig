@@ -223,10 +223,35 @@ fn restore_world() -> ClientWorld {
     limits.documents.text_bytes = WHOLE_SETTING_BYTES;
     limits.settings.history = 1;
     let forge = front.engine.forge.take();
-    front.engine = Driver::cold(Store::with_limits(&limits), restore_configuration(&limits), &limits);
+    front.engine = Driver::cold(Store::with_limits(&limits), walk_configuration(&limits), &limits);
     front.engine.forge = forge;
     front.engine.settle();
     world
+}
+
+fn walk_configuration(limits: &engine::Limits) -> engine::Config {
+    use temper_engine_domain_forge::{GateLast, GatePattern, settings};
+
+    let mut config = restore_configuration(limits);
+    // The deployment has no stock landing rule. Give the walk a default to change and restore.
+    let value = settings::Value::Rule(settings::LandingRule {
+        sets: Box::new([]),
+        pattern: GatePattern { segments: Box::new([b"forge".as_slice().into()]), last: GateLast::Open(Box::new([])) },
+        enforce: true,
+        ci: true,
+        up_to_date: true,
+        gates: Box::new([]),
+        approvals: Box::new([]),
+    });
+    let mut stock = config.kinds_stock.into_vec();
+    stock.push(settings::Stock {
+        kind: 1,
+        scope: 0,
+        number: 1,
+        value: settings::SizedValue { size: temper_engine_smith::kinds::size(&value), value },
+    });
+    config.kinds_stock = stock.into_boxed_slice();
+    config
 }
 
 struct SettingWalk {
@@ -375,6 +400,11 @@ fn ctl_accept(world: &mut ClientWorld, agent: ClientId, proposal: &str, key: &[u
     );
 }
 
+fn walk_value_json(setting: c::Setting, value: &c::SettingValue) -> String {
+    // The text read puts the whole JSON on one line, before details such as template cadence.
+    value_json(setting, value.clone()).lines().next().expect("whole setting JSON").to_owned()
+}
+
 #[test]
 fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
     let mut world = restore_world();
@@ -385,14 +415,14 @@ fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
     let mut items = Vec::new();
     for (kind, (setting, value)) in KINDS.iter().zip(&mut changed) {
         change_one_member(*setting, value);
-        items.push(format!(r#"{{"setting":{},"set":{}}}"#, kind.selector, value_json(*setting, value.clone())));
+        items.push(format!(r#"{{"setting":{},"set":{}}}"#, kind.selector, walk_value_json(*setting, value)));
     }
     let file = format!(r#"{{"items":[{}]}}"#, items.join(","));
     let proposal = submit_file(&mut world, agent, &file, SCOPED_OWNERS);
     let review = call(&mut world, agent, &[b"proposal", b"show", proposal.as_bytes()]);
     for ((kind, (setting, original)), (_, changed)) in KINDS.iter().zip(&originals).zip(&changed) {
-        let now = format!("{} · set · now {}", kind.name, value_json(*setting, original.clone()));
-        let would_be = format!(" · would be {}", value_json(*setting, changed.clone()));
+        let now = format!("{} · set · now {}", kind.name, walk_value_json(*setting, original));
+        let would_be = format!(" · would be {}", walk_value_json(*setting, changed));
         assert!(
             review.lines().any(|shown| shown.trim_start().starts_with(&now) && shown.ends_with(&would_be)),
             "missing {now} ... {would_be}\n{review}"
@@ -417,7 +447,9 @@ fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
             .unwrap_or_else(|| panic!("missing {}\n{revision}", kind.name));
         // temper/docs/design/client/ctl/tools-reads.md, 1: a set value is printed whole before what it replaced.
         let mut lines = revision.lines().skip(line + 1);
-        assert_eq!(lines.next().expect("set value"), value_json(*setting, changed.clone()), "{revision}");
+        for expected in value_json(*setting, changed.clone()).lines() {
+            assert_eq!(lines.next().expect("set value"), expected, "{revision}");
+        }
         assert!(lines.next().expect("replaced line").trim_start().starts_with("was: "), "{revision}");
     }
     let restored = call(
@@ -437,7 +469,7 @@ fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
         let proposed = if matches!(setting, c::Setting::Application { .. }) {
             "would be default".to_owned()
         } else {
-            format!("would be {}", value_json(*setting, original.clone()))
+            format!("would be {}", walk_value_json(*setting, original))
         };
         assert!(
             review.lines().any(|line| line.trim_start().starts_with(kind.name) && line.ends_with(&proposed)),
