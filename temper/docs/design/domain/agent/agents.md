@@ -219,17 +219,17 @@ otherwise teach.
 A person who wants to agree a plan before anything is changed: rung B0
 of `../../draft/v0.1.0.md`, 2.1.
 
-- **The work that waits asks; a change asks only as it is made to.** A
-  change is decided work, asked for once what to change is agreed. Made
-  with `questions` `"none"` (`tools-change.md`, 1), the default, its agents, the
-  table's first four rows, ask no one: the change procedure delegates
-  each with the Message family taken out of the tool families it passes
-  on, which a child's authority otherwise keeps (jig's
-  `domain/authority.md`, section 3). The change itself takes no
-  questions, answers or words (../forge/change/README.md, 1); its amendments and its
-  cancel reach it as ../forge/README.md says. A plan's maker that wants its
-  changes' producers to ask makes them with `"up"`, and
-  the change relays their questions (`../forge/change/questions.md`, 1).
+- **The work that waits asks; a change relays.** A change is decided
+  work, asked for once what to change is agreed. Every change a task
+  makes relays its producers' questions to its requester
+  (`../forge/change/questions.md`, 1). One routed `none`, one a build
+  before made so or one a person or the deployment requested, keeps its
+  agents, the table's first four rows, from asking: the change procedure
+  delegates each with the Message family taken out of the tool families
+  it passes on, which a child's authority otherwise keeps (jig's
+  `domain/authority.md`, section 3), and the change itself takes no
+  questions, answers or words (../forge/change/README.md, 1); its
+  amendments and its cancel reach it as ../forge/README.md says.
 - **A chat offers work,** naming a way from its exits. Its person accepts
   the offer before anything starts (`../copies/offers.md`, 3). The way's
   recipe says what is made; the chat does not call `goal` or `change`.

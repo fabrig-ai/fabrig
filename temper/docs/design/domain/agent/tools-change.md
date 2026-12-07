@@ -253,14 +253,17 @@ delegate from what it knows:
   naming the family, as it decides the delegate. What each member sets is
   checked as the rest of the batch is: its landing branch by the change's
   grants on the repository, its dependencies by jig's batch.
-- **`questions`:** how the change takes its agents' questions (../forge/change/questions.md,
-  1): `"none"`, a change that asks no one (`agents.md`, 2); `"up"`, each
-  passed straight to the requester; left out, the
-  project's setting (`../../protocol/configuration/settings-kinds.md`, 1, kind 6), whose
-  default is `"none"`. Any other value is refused, naming it, `"foreman"`
-  among them, alone and in a batch's member alike: that route is retired
-  (`../../draft/stock-charters.md`, 3), and the schema offers `"none"` and
-  `"up"` alone.
+- **`questions`:** no member from the contract's version 27
+  (`declarations.md`, 4): every change relays its agents' questions to
+  its requester (../forge/change/questions.md, 1). Until dev.fabrig.ai
+  runs that build, a call naming it, alone or in a batch's member, of
+  any version, is still read: `"up"` is ignored, the answer's line
+  ``Ignored questions: questions always go up.`` following its tasks
+  once, however many members name it, as an ignored LLM choice's line
+  follows them; any other value, `"none"` among
+  them, is refused as the call is decoded, ``questions always go up;
+  host call member refused: questions``. A later build reads it as an
+  unknown member.
 - **`recipe`,** in a way's work, from a run of the build before, since a
   run there is now declared `start` in `change`'s place
   (`tools-start.md`, 1): the change recipe the change is made

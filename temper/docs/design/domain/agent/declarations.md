@@ -209,6 +209,11 @@ smith's `Grants.contract` (smith's `protocol/charter.md`, 2).
   21 declared `read_models`: no earlier version declares it, so no kept
   declaration needs an adapter, and a run under 25 or earlier is never
   declared it.
+- **Version 27 drops `start`'s `questions`** (`tools-start.md`, 7), from
+  26: its decoder still takes the member (`tools-change.md`, 1), so each
+  kept `start` line that differs from 27's takes an identity adapter.
+  `change`'s plan members, a projection the contract doesn't render,
+  drop it in the same build.
 - **A run keeps its contract across a redeploy:** a run started under 1 to
   5 is answered under it. A new attempt, resumed or fresh, is started
   under 6 (`temper/crates/temper-engine-smith/src/start.rs`), and its

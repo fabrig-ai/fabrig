@@ -60,15 +60,18 @@ belongs in each start, not beside batch: way``, as `change`'s `changes`
 | `advisor` | `true`: an advisor, of no recipe (4) | running work's |
 | `agree` | `true`: the agent asks its requester to agree its plan first | an agent's start |
 | `repository` | owner/name | a change's start; a role's, too, where its way's start holds a branch |
-| `name`, `after`, `merge`, `repairs`, `producer`, `llm`, `questions` | as `change`'s same members (`tools-change.md`, 1) | a change's start; `name` any start's |
+| `name`, `after`, `merge`, `repairs`, `producer`, `llm` | as `change`'s same members (`tools-change.md`, 1) | a change's start; `name` any start's |
 
 - **No `landing` and no `branch`:** a way's recipe says where its change
   lands and from what branch (`../ways/README.md`, 6), and neither
   caller holds a branch of its own to hand in.
 - **A plan's members,** `name`, `after`, `merge`, `repairs`,
-  `producer`, `llm` and `questions`, are declared and admitted only where
-  the run's authority holds the control family, as `change`'s
+  `producer` and `llm`, are declared and admitted only where the run's
+  authority holds the control family, as `change`'s
   (`tools-change.md`, 1, *Who may set them*).
+- **`questions`,** no member from version 27 (7), is read as `change`'s
+  (`tools-change.md`, 1), from any caller, on any way or recipe:
+  `"up"` ignored with the answer's line, any other value refused.
 - **A member the start can't take** is refused before anything is made,
   naming the member, the way or recipe, and its executor, in the words
   of the caller's section (3, 4).
@@ -211,6 +214,9 @@ its charter says so. Each section is cut within the brief's room
   (`declarations.md`, 4; `../../protocol/wires.md`, 7); `goal`'s and
   `change`'s lines stay as they are, so a call of either from a run of
   version 21 decodes as before, with no adapter.
+- **Version 27** drops `questions` from `start`'s line
+  (`declarations.md`, 4); a call of an earlier version naming it is
+  read as 2 says.
 - **No store layout and no client wire moves:** a start's task is made
   as the tool before it made it, and its brief's section is text the
   engine writes.
