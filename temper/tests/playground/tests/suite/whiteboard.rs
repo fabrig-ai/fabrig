@@ -2,7 +2,7 @@
 use super::{BOUND, SEED};
 use jig_domain_core::{people::ApplicationScope, tasks::Party, test_access};
 use skein_fake_forge_domain::api;
-use skein_fake_person::{Face, Find, Found, Person, Step, TreeFace};
+use skein_fake_person::{Face, Find, Found, Person, Step, Target, TreeFace};
 use skein_lib::Wall;
 use skein_ui::{Act, Role};
 use skein_ui_web::{bridge, log};
@@ -75,11 +75,24 @@ fn welcome<H: programs::Harness>(page: &mut Page<H>) -> skein_ui::NodeId {
 
 pub(super) fn arrive(page: &mut Page<()>) {
     let try_it = welcome(page);
+    let address = page.address();
     page.act(try_it, Act::Press).expect("try the playground");
     assert!(page.host().playground_start_pending(), "the press sends StartPlayground");
-    page.wait(&Find::exactly_named(Role::Status, b"Starting"), None, BOUND).expect("Starting on the page");
+    assert_eq!(page.address(), address, "the press keeps the welcome address");
+    read_start(page);
     read_home(page);
     assert!(!page.host().playground_start_pending(), "Home follows the running read after the restart");
+}
+
+fn read_start(page: &mut Page<()>) {
+    let starting = Find::exactly_named(Role::Button, "Starting the playground…".as_bytes())
+        .within(Box::new([Target::ExactRole { role: Role::Region, name: b"Try the playground".as_slice().into() }]));
+    let button = page.wait(&starting, None, BOUND).expect("the welcome card shows the playground starting");
+    let address = page.address();
+    assert!(matches!(address.as_ref(), b"/welcome" | b"/welcome?at=welcome"), "starting at {address:?}");
+    let tree = page.tree();
+    assert!(tree.disabled(button), "the starting button is disabled");
+    assert!(tree.find(button).expect("the starting button").states.as_slice().contains(&skein_ui::State::Busy));
 }
 
 fn main_pieces(engine: &Domain) -> Vec<&[u8]> {
@@ -318,7 +331,7 @@ fn start_over_lays_again_on_the_same_disk() {
     }
     press(&mut page, Role::Button, b"Start over");
     // The guide's Start over sends EndPlayground and then starts again on reset.
-    page.wait(&Find::exactly_named(Role::Status, b"Starting"), None, BOUND).expect("Starting again");
+    read_start(&mut page);
     read_home(&mut page);
     let second = assert_arrival(page.world());
     assert_ne!(first.project, second.project, "the renewed arrival is not the previous project");

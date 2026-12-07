@@ -11,6 +11,7 @@ use alloc::{string::String, vec::Vec};
 mod checks;
 mod paging_search;
 mod rules;
+mod skill;
 
 const KINDS: [Kind; 6] = [Kind::Index, Kind::Concept, Kind::Walk, Kind::Recipe, Kind::Way, Kind::Reference];
 

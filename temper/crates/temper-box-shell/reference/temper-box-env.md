@@ -112,14 +112,14 @@ Generated from temper-box's table (`skein/docs/design/runtime/shell-table.md`, 1
 - The held checkpoint's absolute directory, set for checkpoint --hold's child.
 - **Notes:** The checkpoint lock stays held until the child is closed.
 
-### `XDG_CONFIG_HOME`
+### `CLAUDE_CONFIG_DIR`
 
 - **Set:** public
 - **Reads**
 - **Form:** DIR
-- **Absent:** Use $HOME/.config when HOME is absolute.
-- Base for a setting's configuration directory, before the tool's name.
-- **Notes:** Only absolute paths are used.
+- **Absent:** Use $HOME/.claude.
+- Base directory for Claude Code's personal skills.
+- **Notes:** Only an absolute path is used.
 
 ### `HOME`
 
@@ -128,6 +128,15 @@ Generated from temper-box's table (`skein/docs/design/runtime/shell-table.md`, 1
 - **Form:** DIR
 - **Absent:** A directory setting needs an absolute XDG base or an explicit value.
 - Base for a setting's directory when its XDG base is unusable.
+- **Notes:** Only absolute paths are used.
+
+### `XDG_CONFIG_HOME`
+
+- **Set:** public
+- **Reads**
+- **Form:** DIR
+- **Absent:** Use $HOME/.config when HOME is absolute.
+- Base for a setting's configuration directory, before the tool's name.
 - **Notes:** Only absolute paths are used.
 
 ### `XDG_DATA_HOME`

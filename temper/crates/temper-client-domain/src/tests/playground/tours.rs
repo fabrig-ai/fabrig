@@ -125,6 +125,17 @@ fn shows(out: &Queue<Request>) -> List<&Address> {
     shown
 }
 
+fn shows_once(out: &Queue<Request>, expected: &Address, replace: bool) {
+    let mut shown = None;
+    for request in out {
+        if let Request::Show { address, replace } = request {
+            assert!(shown.is_none(), "one address change");
+            shown = Some((address, *replace));
+        }
+    }
+    assert_eq!(shown, Some((expected, replace)));
+}
+
 fn sent(out: &Queue<Request>) -> List<(Token, c::Scope, w::Request)> {
     let mut calls = List::uncapped();
     for r in out {
@@ -334,8 +345,14 @@ fn start_over_sends_one_fresh_start_only_after_reset() {
             panic!("one new start after reset, got {requests:?}");
         };
         assert_ne!(start, attempt);
-        assert_eq!(shows(&reset).as_slice(), [&Address::NewChat]);
+        let welcome = Address::Welcome { step: Step::WelcomeAsked };
+        shows_once(&reset, &welcome, false);
+        go(&mut session.root, welcome);
         assert_eq!(sent(&reply(&mut session.root, *attempt, w::Outcome::Reset)).as_slice(), []);
         assert!(!session.root.playground_guide_open());
+
+        let read = read_in(&reply(&mut session.root, *start, w::Outcome::Running));
+        let arrived = deliver(&mut session.root, read, Some(record(None, None)));
+        shows_once(&arrived, &HOME, true);
     }
 }
