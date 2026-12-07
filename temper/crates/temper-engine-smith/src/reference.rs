@@ -33,8 +33,10 @@ pub(crate) fn render(specs: &[Spec], out: &mut Writer) -> Result<(), Overflow> {
 
 Kind: reference
 
-Tools, effects, offers and whole inputs. Use only your run's list.
-Optional unless required; bounds inclusive. Parentheses name Shared forms.
+Temper's host tools: uses, effects, offers, and whole inputs.
+
+Use only your run's list. Optional unless required; bounds inclusive.
+Parentheses name Shared forms.
 
 File, pull-file, compare cap: min(`core.call_answer_bytes` minus tool name,
 agents' `declared.tool_payload`). Oversize compares refuse. Refusals give bound

@@ -1654,6 +1654,7 @@ fn message(name: Token) -> Message {
         number: name.raw(),
         from: jig_domain_contract::ops::Party::Task(5),
         kind: jig_domain_contract::ops::MessageKind::Words,
+        forced: false,
         words: Box::from(name.raw().to_be_bytes()),
         at: Wall::EPOCH,
         hits: 1,

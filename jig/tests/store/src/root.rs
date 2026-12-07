@@ -357,6 +357,7 @@ pub fn live_task(number: u64) -> core::Record {
     let tasks::ExecutorPart::Agent(agent) = &mut part else { unreachable!("agent fixture") };
     agent.run.run_since = Some(Wall::EPOCH);
     core::Record::Tasks(tasks::Stored::Live(Box::new(tasks::TaskRecord {
+        wake_mark: false,
         name: None,
         work: 0,
         recipe: None,

@@ -1585,6 +1585,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     authority.delegation.tasks = 0;
     authority.delegation.depth = 0;
     let delegate = Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,

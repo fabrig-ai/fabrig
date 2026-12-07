@@ -537,7 +537,7 @@ fn a_replaced_watch_no_longer_meets_anything() {
 }
 
 #[test]
-fn a_replaced_legacy_timer_no_longer_meets_anything() {
+fn a_replaced_restored_timer_no_longer_meets_anything() {
     let mut world = restore_timer_holder();
     world.restart();
     assert_eq!(message(&mut world, Party::Task(ROOT), REQUESTER, ORDINARY, MessageKind::Words), Reply::Done);

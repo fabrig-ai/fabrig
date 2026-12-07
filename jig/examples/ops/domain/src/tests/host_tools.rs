@@ -201,6 +201,7 @@ fn a_tool_mutation_and_its_reply_part_share_one_commit() {
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     authority.tools = tasks::Tools(0);
     let child = core::Delegate {
+        wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
