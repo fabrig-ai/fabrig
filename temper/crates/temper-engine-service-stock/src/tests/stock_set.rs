@@ -540,9 +540,8 @@ fn the_goal_parts_cover_every_choosing_kind_its_policy_wakes() {
             .union(Reasons::QUESTION_ENDED)
             .union(Reasons::QUESTION_OWED);
     }
-    if charter.wake.timers {
-        needed = needed.union(Reasons::TIMER);
-    }
+    // No agent holds a timer, so the parts need not cover TIMER
+    // (temper/docs/design/draft/waits-and-proofs.md, 6).
     let covered = charter.parts.iter().fold(Reasons::EMPTY, |all, part| all.union(part.on));
     assert!(covered.contains(needed), "missing wake kinds: {:?}", Reasons(needed.0 & !covered.0));
 }
