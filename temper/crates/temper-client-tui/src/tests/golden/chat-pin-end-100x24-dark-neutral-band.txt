@@ -18,7 +18,7 @@
 
   The final row is still included in the exported file.
 
-──────────────────────────────────────────────────────────────────────────────────── What landed… ──
+──────────────────────────────────────────────────── What landed… · 8,220 tokens (window unknown) ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                     pane: folded · Ctrl-o opens
@@ -43,16 +43,16 @@ abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddccc
-eeccccccccccccccccccccc.............................................................................
+cccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeccc
+ffccccccccccccccccccccc.............................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-.ffffffcccgggggcccggggggggggggggggg.....................................ggggggggggggggggggggggggggg.
+.ggggggccceeeeeccceeeeeeeeeeeeeeeee.....................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
 --
 a: fore #B1B9F9 back #3A3A3A bold
 b: back #3A3A3A
 c: fore #6A655C
 d: bold
-e: fore #B1B9F9
-f: fore #8FC28F
-g: fore #9A9388
+e: fore #9A9388
+f: fore #B1B9F9
+g: fore #8FC28F
 cursor 21 2
