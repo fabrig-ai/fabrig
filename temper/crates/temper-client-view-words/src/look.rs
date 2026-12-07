@@ -323,7 +323,6 @@ pub const ASK_CONFIGURE: Style = Style { owner: owner(), token: 1047 };
 pub const ASK_ICON: Style = Style { owner: owner(), token: 1048 };
 pub const ASK_Q: Style = Style { owner: owner(), token: 1049 };
 pub const ASK_D: Style = Style { owner: owner(), token: 1050 };
-pub const ASK_BUTTON_LABELS: &[Style] = &[ASK_EXPLAIN, ASK_CONFIGURE];
 
 /// The rail switcher's panel.
 pub const PROJECTS_MENU: Style = Style { owner: owner(), token: 190 };
@@ -2027,6 +2026,18 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-point-moving",
         b"temper-home-point-trouble",
         b"temper-home-point-needs",
+        b"temper-playground-head",
+        b"temper-playground-mark",
+        b"temper-playground-label",
+        b"temper-playground-tours",
+        b"temper-playground-card-pair",
+        b"temper-playground-card-milestone",
+        b"temper-playground-card-icon",
+        b"temper-playground-card-title",
+        b"temper-playground-card-length",
+        b"temper-playground-terminal",
+        b"temper-playground-quiet",
+        b"temper-playground-card-started",
     ],
     regions: &[b"temper-link"],
 };
@@ -2707,6 +2718,21 @@ pub const PLAYGROUND_CLOSE: Style = Style { owner: owner(), token: 1176 };
 pub const PLAYGROUND_LIST: Style = Style { owner: owner(), token: 1177 };
 pub const PLAYGROUND_FOOT: Style = Style { owner: owner(), token: 1178 };
 pub const PLAYGROUND_RING: Style = Style { owner: owner(), token: 1179 };
+pub const PLAYGROUND_HEAD: Style = Style { owner: owner(), token: 1219 };
+pub const PLAYGROUND_MARK: Style = Style { owner: owner(), token: 1220 };
+pub const PLAYGROUND_LABEL: Style = Style { owner: owner(), token: 1221 };
+pub const PLAYGROUND_TOURS: Style = Style { owner: owner(), token: 1222 };
+pub const PLAYGROUND_CARD_PAIR: Style = Style { owner: owner(), token: 1223 };
+pub const PLAYGROUND_CARD_MILESTONE: Style = Style { owner: owner(), token: 1224 };
+pub const PLAYGROUND_CARD_ICON: Style = Style { owner: owner(), token: 1225 };
+pub const PLAYGROUND_CARD_TITLE: Style = Style { owner: owner(), token: 1226 };
+pub const PLAYGROUND_CARD_LENGTH: Style = Style { owner: owner(), token: 1227 };
+pub const PLAYGROUND_TERMINAL: Style = Style { owner: owner(), token: 1228 };
+pub const PLAYGROUND_QUIET: Style = Style { owner: owner(), token: 1229 };
+pub const PLAYGROUND_CARD_STARTED: Style = Style { owner: owner(), token: 1230 };
+
+/// Card buttons show their own text children and keep a separate accessible name.
+pub const BUTTON_LABELS: &[Style] = &[ASK_EXPLAIN, ASK_CONFIGURE, PLAYGROUND_CARD_PAIR, PLAYGROUND_CARD_MILESTONE];
 
 // Choosing ways (temper/docs/design/client/web/look-settings.md, 1).
 pub const CATALOGUE_LAYOUT: Style = Style { owner: owner(), token: 1020 };

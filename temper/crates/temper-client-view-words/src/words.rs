@@ -2852,6 +2852,7 @@ pub enum Word {
     PlaygroundGuide,
     PlaygroundIntro,
     PlaygroundTours,
+    PlaygroundTakeATour,
     PlaygroundStart,
     PlaygroundTerminal,
     PlaygroundStartOver,
@@ -3063,7 +3064,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3664;
+const PHRASES: u32 = 3665;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3103,10 +3104,10 @@ const PHRASES: u32 = 3664;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6828;
+const SEGMENTS: u32 = 6829;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 83212;
-const ALL: [Word; 2865] = [
+const ENGLISH_BYTES: u32 = 83223;
+const ALL: [Word; 2866] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5852,6 +5853,7 @@ const ALL: [Word; 2865] = [
     Word::PlaygroundGuide,
     Word::PlaygroundIntro,
     Word::PlaygroundTours,
+    Word::PlaygroundTakeATour,
     Word::PlaygroundStart,
     Word::PlaygroundTerminal,
     Word::PlaygroundStartOver,
@@ -8766,6 +8768,7 @@ impl Word {
             Self::PlaygroundGuide => 11348,
             Self::PlaygroundIntro => 11349,
             Self::PlaygroundTours => 11350,
+            Self::PlaygroundTakeATour => 12384,
             Self::PlaygroundStart => 11351,
             Self::PlaygroundTerminal => 11352,
             Self::PlaygroundStartOver => 11353,
@@ -8981,7 +8984,7 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if kind == HoleKind::Name && (word == Word::PlaygroundProgress || word == Word::PlaygroundStart) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
     }
-    if kind == HoleKind::Name && word == Word::PlaygroundTerminal {
+    if kind == HoleKind::Reference && word == Word::PlaygroundTerminal {
         return Ok(6); // temper
     }
     if kind == HoleKind::Name && (word == Word::CatalogueCleanNote || word == Word::CatalogueEditedNote) {
@@ -10307,8 +10310,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PlaygroundGuide => (&[b"This is the playground"], &[]),
         Word::PlaygroundIntro => (&[b"A scripted model and an in-memory forge are playing whiteboard. Nothing here is real work."], &[]),
         Word::PlaygroundTours => (&[b"Tours"], &[]),
+        Word::PlaygroundTakeATour => (&[b"Take a tour"], &[]),
         Word::PlaygroundStart => (&[b"Start ", b""], &[Name]),
-        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Name]),
+        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Reference]),
         Word::PlaygroundStartOver => (&[b"Start over"], &[]),
         Word::PlaygroundGotIt => (&[b"Got it"], &[]),
         Word::PlaygroundLookAround => (&[b"Look around"], &[]),
