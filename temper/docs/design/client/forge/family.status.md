@@ -2,10 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [family.md](family.md).
 
-- **Not yet:** 7, *Started when chosen*, *Reset by "Set up temper" or "Start
-  over"* and *What shows*: the start's wait and failure show on `NewChat`,
-  which the start and Start over open, not on the welcome's card
-  (`temper-client-domain`'s `playground.rs`). [in flight: change 38058]
 
 - **Not yet:** 6: the form draws no read-only line on an adopted repository (`temper-client-view/src/forge/page.rs`).
 - **Not yet:** 

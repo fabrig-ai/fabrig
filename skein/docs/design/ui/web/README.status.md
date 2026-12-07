@@ -2,8 +2,6 @@
 
 2026-12-07. Where skein's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 10: a dialog is no programmatic focus target yet: it takes
-  no opening focus of its own (`patches.md`, 1). [in flight: change 38056]
 
 
 `elements.md` and `patches.md`, section 1 have no known gap in a field's options: listbox and

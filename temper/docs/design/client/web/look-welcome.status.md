@@ -2,9 +2,6 @@
 
 2026-12-07. Where the tree's code lags or departs from [look-welcome.md](look-welcome.md).
 
-- **Not yet:** 1: the playground's card while its start is out, its
-  spinner and the held set up act, has no rule in `temper.css`.
-  [in flight: change 38059]
 
 - **Not yet:** 1: the look request `playground-arrival`'s rendered
   comparison follows landing on main, owned by temper/ui
