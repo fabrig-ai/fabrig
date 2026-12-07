@@ -75,6 +75,7 @@ fn goal_closing_follows_the_live_closer_and_marks_only_figure_changes() {
 fn a_goals_land_change_must_be_counted_in_the_home_queue() {
     use temper_client_protocol_wire::v1::GoalClosing::{Closing, Landing, Resolving};
     use temper_engine_domain_forge_change::State::{Checking, Opening, Queued, Resolving as ResolvingChange, Updating};
+    use temper_engine_domain_forge_closer::AcceptanceStands;
     const GOAL_NUMBER: u64 = 7;
     const TASK: u64 = fixtures::CHANGE;
     const MAIN: &[u8] = b"release"; // The adoption, not a branch-name convention, says where main is.
@@ -84,6 +85,8 @@ fn a_goals_land_change_must_be_counted_in_the_home_queue() {
     d.repositories.get_mut(&REPO).unwrap().landing = MAIN.into();
     let mut closer = closer(3, GOAL_NUMBER, false);
     closer.closer.landing = Some(TASK);
+    closer.closer.acceptance.stands = AcceptanceStands::Passed;
+    closer.closer.acceptance.head = Some(fixtures::HEAD);
     outputs(&mut d, Event::Closer { row: closer });
     assert_eq!(d.goal_closing(GOAL_NUMBER), Closing);
     let mut land = fixtures::opening_row();

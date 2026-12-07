@@ -285,7 +285,7 @@ fn finding_text_bounds() {
 fn finding_forms() {
     let schema = crate::json::parse(crate::finding::SPEC.schema).unwrap();
     let properties = schema.required(b"properties").unwrap();
-    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 12);
+    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 13);
     for field in [
         b"kind".as_slice(),
         b"severity",
