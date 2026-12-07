@@ -2679,7 +2679,13 @@ pub const GOAL_PLAN_FILE_BYTES: u32 = 65_536;
 pub const GOAL_PLAN_TOTAL_BYTES: u32 = 262_144;
 
 /// The connector's durable records, wrapped by the root store.
-#[expect(clippy::large_enum_variant, reason = "the durable change row keeps role choices and merge-job state inline")]
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(
+        clippy::large_enum_variant,
+        reason = "the durable tier row stays inline and crosses the variant size threshold on 64-bit targets"
+    )
+)]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Stored {
     /// Identity only: a stored setting the codec refused, never its retired value.
