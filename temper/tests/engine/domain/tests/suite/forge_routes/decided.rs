@@ -779,7 +779,7 @@ fn asking_change_world(agent: bool) -> (World, engine::Assignment) {
 #[test]
 fn a_changes_producer_and_repair_ask_their_requester() {
     let (mut world, requester) = asking_change_world(false);
-    let change = super::questions::make_change(&mut world, &requester, CALL, engine::ChangeQuestions::Up);
+    let change = super::questions::make_change(&mut world, &requester, CALL);
     let producer = super::questions::next_producer(&mut world, change);
     let answer = world.scripted_call(&producer, CALL + 1, tool(Kind::Implementation));
     assert_eq!(last_how(&world), engine::AskHow::Message);
@@ -800,7 +800,7 @@ fn a_changes_producer_and_repair_ask_their_requester() {
 #[test]
 fn a_changes_review_is_not_told_to_ask_with_a_tool_it_lacks() {
     let (mut world, requester) = asking_change_world(true);
-    let change = super::questions::make_change(&mut world, &requester, CALL, engine::ChangeQuestions::Up);
+    let change = super::questions::make_change(&mut world, &requester, CALL);
     let producer = super::questions::next_producer(&mut world, change);
     let assigned = world.assigned.len();
     let branch = super::questions::row(&world, change).branch.clone();
@@ -833,7 +833,7 @@ fn a_changes_review_is_not_told_to_ask_with_a_tool_it_lacks() {
 #[test]
 fn a_replayed_decision_reads_how_from_the_caller_now() {
     let (mut world, requester) = asking_change_world(false);
-    let change = super::questions::make_change(&mut world, &requester, CALL, engine::ChangeQuestions::Up);
+    let change = super::questions::make_change(&mut world, &requester, CALL);
     let producer = super::questions::next_producer(&mut world, change);
     world.scripted_read_inbox(&producer);
     let completion = live_task(&world, producer.task).turn() + 1;

@@ -673,6 +673,7 @@ fn answer_text(answer: &CallAnswer, tool: &[u8], task: Option<u64>, forge: Forge
             | Problem::Range(_)
             | Problem::Beside(_)
             | Problem::BesideStart(_)
+            | Problem::QuestionRoute
             | Problem::ActMember { .. }
             | Problem::UnknownTool,
         ) => HostAnswer::new(bytes::copy_of(b"The recorded answer cannot be rendered as text."), true)

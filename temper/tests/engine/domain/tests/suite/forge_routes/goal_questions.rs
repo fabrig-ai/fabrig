@@ -647,7 +647,7 @@ fn an_answer_that_adds_a_dependency_waits_for_it() {
     let (producer, question, up) = escalate_b(&mut story);
     let mut change = engine::ChangeCall::words(b"Clarify the design".as_slice().into(), None);
     change.landing = Some(engine::ChangeLanding::Goal);
-    change.questions = Some(engine::ChangeQuestions::Up);
+
     let engine::CallAnswer::Delegated(made) =
         story.world.scripted_call(&story.goal, 110, engine::Tool::Change { changes: Box::new([change]) })
     else {
@@ -883,7 +883,7 @@ struct StockQuestion {
 
 fn stock_question() -> StockQuestion {
     let (mut world, goal, _) = super::goal_branch::running_stock_goal();
-    let change = super::questions::make_change(&mut world, &goal, 93, engine::ChangeQuestions::Up);
+    let change = super::questions::make_change(&mut world, &goal, 93);
     let producer = super::questions::next_producer(&mut world, change);
     park(&mut world, &goal);
     world.until(Until::Ready);

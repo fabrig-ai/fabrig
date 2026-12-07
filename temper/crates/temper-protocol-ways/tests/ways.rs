@@ -542,6 +542,8 @@ fn malformed_grants_report_their_line_and_reason() {
             6,
             "`May tighten:` names `llm`, which only `May set:` gives",
         ),
+        ("Ways: a\nMay tighten: questions\n", 2, "`May tighten:` names `questions`, which only `May set:` gives"),
+        ("Ways: a\nMay set: questions, questions\n", 2, "`May set:` names `questions` twice"),
         ("Ways: a\nMay set: ci, ci\n", 2, "`May set:` names `ci` twice"),
         ("Ways: a\nMay set: ci\nMay tighten: ci\n", 3, "`May tighten:` names `ci`, which `May set:` already names"),
         ("May tighten: ci\n\nMay set: ci\nWays: a\n", 3, "`May set:` names `ci`, which `May tighten:` already names"),
@@ -574,13 +576,31 @@ fn grant_lines_in_prose_read_in_their_contract_order() {
             largest.as_bytes(),
             grant(
                 &["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p"],
-                &[Ci, UpToDate, Approvals, Llm, Producer, GrantValue::Questions, Priority, Deadline],
+                &[Ci, UpToDate, Approvals, Llm, Producer, Priority, Deadline],
                 &[],
             ),
         ),
         (longest.as_bytes(), grant(&[LONG_NAME], &[], &[])),
     ] {
         assert_eq!(read_grant(words), Ok(Some(expected)), "{words:?}");
+    }
+}
+
+#[test]
+fn obsolete_question_grants_warn_without_giving_a_value() {
+    use temper_protocol_ways::{ReadGrant, read_grant_with_warnings};
+
+    let questions = Fault {
+        path: Box::default(),
+        line: 3,
+        why: b"`questions`: questions always go up; read and ignored".as_slice().into(),
+    };
+    for (words, warnings) in [
+        (b"Own the work\nWays: change\nMay set: llm, questions\n".as_slice(), Box::<[Fault]>::from([questions])),
+        (b"Own the work\nWays: change\nMay set: llm\n", Box::default()),
+    ] {
+        let expected = ReadGrant { grant: Some(grant(&["change"], &[Llm], &[])), warnings };
+        assert_eq!(read_grant_with_warnings(words), Ok(expected));
     }
 }
 
@@ -648,7 +668,7 @@ mod fuzzy {
                 ways.push(way);
             }
         }
-        let mut values = [Ci, UpToDate, Approvals, Llm, Producer, GrantValue::Questions, Priority, Deadline];
+        let mut values = [Ci, UpToDate, Approvals, Llm, Producer, Priority, Deadline];
         let last = values.len().saturating_sub(1);
         for at in 0..last {
             let next = index(rng, at, last);
@@ -659,7 +679,7 @@ mod fuzzy {
         for value in values {
             let modes = match value {
                 Ci | UpToDate | Approvals => 3,
-                Llm | Producer | GrantValue::Questions | Priority | Deadline => 2,
+                Llm | Producer | Priority | Deadline => 2,
             };
             match rng.below(modes) {
                 0 => (),

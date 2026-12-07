@@ -2,7 +2,7 @@
 #![expect(clippy::disallowed_macros, reason = "schema projection diagnostics carry the nested path")]
 #![expect(clippy::disallowed_methods, reason = "step tests read schema names as UTF-8 diagnostics")]
 
-use super::{ASK_PROPOSE_SETTINGS, PLAN_CHANGE, SPECS, Spec};
+use super::{ASK_PROPOSE_SETTINGS, PLAN_CHANGE, PLAN_CHANGE_WHOLE, SPECS, Spec};
 use crate::json::{self, Value};
 use skein_lib::{Duration, List};
 
@@ -377,5 +377,17 @@ fn start_offers_the_callers_members_and_only_with_control_its_plan() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn current_change_and_start_offers_do_not_name_a_route() {
+    for schema in [
+        PLAN_CHANGE.schema,
+        PLAN_CHANGE_WHOLE,
+        crate::start_schema::START.schema,
+        crate::start_schema::START.whole.expect("the full start form"),
+    ] {
+        assert!(skein_lib::bytes::find(schema, br#""questions""#).is_none());
     }
 }

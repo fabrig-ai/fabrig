@@ -81,7 +81,6 @@ fn a_change_waits_on_another_goal() {
 
     let mut change = engine::ChangeCall::words(b"Wait for the prerequisite goal".as_slice().into(), None);
     change.after = Box::new([engine::ChangeAfter::Task(upstream.task)]);
-    change.questions = Some(engine::ChangeQuestions::None);
     change.recipe = Some(b"change".as_slice().into());
     let answers = world.answers.len();
     questions::call(

@@ -794,7 +794,6 @@ const GRANT_VALUE: &[Row] = &[
     grant(GrantValue::Approvals, b"Grant control of the required approvals."),
     grant(GrantValue::Llm, b"Grant the choice of model, effort and speed."),
     grant(GrantValue::Producer, b"Grant the choice of change producer."),
-    grant(GrantValue::Questions, b"Grant the choice of how a producer's questions travel."),
     grant(GrantValue::Priority, b"Grant the choice of a task's priority."),
     grant(GrantValue::Deadline, b"Grant the choice of a task's deadline."),
 ];

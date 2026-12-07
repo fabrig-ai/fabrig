@@ -467,7 +467,9 @@ fn call_how(caller: &requests::Caller) -> AskHow {
 
 fn change_choice(domain: &Domain, project: u32, changes: &[&crate::ChangeCall]) -> FlightRender {
     let mut producers = List::with_capacity(u32::try_from(changes.len()).expect("admitted change batch"));
+    let mut questions_ignored = false;
     for change in changes {
+        questions_ignored |= change.questions_ignored;
         let charter = change.producer.unwrap_or(domain.forge.charters().change);
         producers.push(charter).expect("one producer per change");
     }
@@ -478,7 +480,11 @@ fn change_choice(domain: &Domain, project: u32, changes: &[&crate::ChangeCall]) 
         },
         project,
         producers: producers.into_boxed(),
-        ignored: Box::new([]),
+        ignored: if questions_ignored {
+            Box::new([b"Ignored questions: questions always go up.".as_slice().into()])
+        } else {
+            Box::new([])
+        },
     }))
 }
 
@@ -487,7 +493,17 @@ pub(super) fn change_ignored(domain: &mut Domain, right: Token, ignored: Box<[Bo
         && let Some(flight) = domain.host_calls.render_mut(&right)
         && let FlightRender::Change(change) = &mut flight.render
     {
-        change.ignored = ignored;
+        if change.ignored.is_empty() {
+            change.ignored = ignored;
+        } else {
+            let mut notices = List::from_boxed(core::mem::replace(&mut change.ignored, Box::new([])));
+            let count = u32::try_from(ignored.len()).expect("bounded change choice notices");
+            notices.raise(notices.len().saturating_add(count));
+            for line in ignored {
+                notices.push(line).expect("room for every ignored choice");
+            }
+            change.ignored = notices.into_boxed();
+        }
     }
 }
 

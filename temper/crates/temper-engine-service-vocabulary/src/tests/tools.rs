@@ -434,6 +434,24 @@ fn jig_reads_decode_with_their_room_and_render_offset() {
 }
 
 #[test]
+fn question_route_refusals_name_the_fixed_route() {
+    for (tool, input) in [
+        (b"change".as_slice(), br#"{"words":"Fix","questions":"none"}"#.as_slice()),
+        (b"start", br#"{"batch":[{"words":"Fix","questions":"foreman"}]}"#),
+    ] {
+        let event = decode(7, current_call(tool, input));
+        let root::CallInput::Answered(answer) = event.decoded else { panic!("refused before expansion") };
+        assert_eq!(
+            answer,
+            core::SettledAnswer::Host {
+                error: true,
+                body: b"questions always go up; host call member refused: questions".as_slice().into(),
+            },
+        );
+    }
+}
+
+#[test]
 fn calls_that_need_the_application_stay_staged() {
     for (tool, input) in [
         (b"see".as_slice(), br#"{"address":"proposal t3/4"}"#.as_slice()),

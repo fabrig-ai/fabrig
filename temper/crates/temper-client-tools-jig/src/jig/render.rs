@@ -352,7 +352,7 @@ pub trait Parts: core::fmt::Debug {
         may_tighten: &[crate::jig::call::Value],
         hears: &[crate::jig::call::Value],
         words_limit: u32,
-    ) -> Result<contract::Text, crate::jig::runner::acts::Failed>;
+    ) -> Result<(contract::Text, Box<[u8]>), crate::jig::runner::acts::Failed>;
     /// An application procedure may refuse a repeat choice before the act is submitted.
     fn release_again_refusal(&self, _task: &contract::Task) -> Option<&'static [u8]> {
         None

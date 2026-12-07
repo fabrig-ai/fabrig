@@ -121,7 +121,6 @@ Offered where the run's charter names the delegate family and its authority hold
 - `repairs`: text. Commit.
 - `producer`: integer >=1. Charter.
 - `llm`: object. Model choices.
-- `questions`: text. none or up. (`questions`).
 
 ## goal
 
@@ -176,9 +175,7 @@ Offered only to runs declared it by a previous build.
   - `producer`: integer >=1. Producer charter; omit: forge default.
   - `llm`: object. producer/review:{main:{model,effort,speed},sub_agents:[{model,effort,speed}]}; speed by name or standard.
   - `repairs`: text. Red landing's 40/64 hex merge commit.
-  - `questions`: text. up, none; omit: project setting. (`questions`).
 - `repairs`: text. Red landing's 40/64 hex merge commit.
-- `questions`: text. up, none; omit: project setting. (`questions`).
 
 ## delegate
 
@@ -697,10 +694,6 @@ one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits
 ### tracked
 
 - `priority`: integer [0, 4294967295]; required.
-
-### questions
-
-one of `none|up`.
 
 ### terminal
 

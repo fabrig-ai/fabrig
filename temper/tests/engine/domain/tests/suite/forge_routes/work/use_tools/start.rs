@@ -151,13 +151,34 @@ executor = { agent = "careful" }
 "#;
 
 #[test]
+fn a_starts_batch_warns_once_after_the_tasks() {
+    let (mut world, run) = nested();
+    let batch = [b"other".as_slice(), b"other"].map(|recipe| {
+        let mut start = start_recipe(Some(recipe));
+        start.call.questions_ignored = true;
+        start
+    });
+    let result = world.scripted_call(&run, 91, Tool::Start { batch: Box::new(batch) });
+    let engine::CallAnswer::Delegated(tasks) = result else { panic!("start batch: {result:?}") };
+    assert_eq!(tasks.len(), 2);
+    assert_eq!(
+        world.call_notices.last().expect("start notice").as_ref(),
+        b"Ignored questions: questions always go up."
+    );
+    for task in tasks {
+        assert_eq!(questions::row(&world, task.task).questions.route, temper_engine_domain_forge_change::Route::Up);
+    }
+    world.oracle_settle();
+}
+
+#[test]
 fn start_resolves_all_held_edges_before_admitting_its_mixed_batch() {
     let (mut world, run) = nested_with(EDGES, None);
     assert!(run.in_work);
     let fix = start_recipe(Some(b"fix"));
     let survey = start_recipe(Some(b"survey"));
     let mut wrong = survey.clone();
-    wrong.call.questions = Some(ChangeQuestions::Up);
+    wrong.call.producer = Some(1);
     let ambiguity = b"in way `nest`, name one of the recipes this task can start: fix, survey";
     for (number, tool, why) in [
         (91, start_one(start_recipe(None)), ambiguity.as_slice()),
@@ -165,7 +186,7 @@ fn start_resolves_all_held_edges_before_admitting_its_mixed_batch() {
         (
             93,
             Tool::Start { batch: Box::new([fix.clone(), wrong]) },
-            b"questions: recipe `survey` is an agent; only a change takes questions",
+            b"producer: recipe `survey` is an agent; only a change takes producer",
         ),
         (
             94,

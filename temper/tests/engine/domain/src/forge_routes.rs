@@ -4957,6 +4957,7 @@ const CHANGE_RECIPE: &str = "[tasks.change]
 executor = 'change'
 into = 'base'
 producer = 'build'
+questions = 'up'
 gates = []
 landing = { ci = false, up_to_date = false }
 [tasks.build]

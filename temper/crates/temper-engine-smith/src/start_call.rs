@@ -25,6 +25,7 @@ const MEMBERS: &[&[u8]] = &[
     b"repairs",
     b"producer",
     b"llm",
+    // The compatibility member is not declared, but keeps its place beside a batch.
     b"questions",
 ];
 

@@ -49,7 +49,7 @@ fn adopt_with_ways(mut world: World) -> World {
     crate::starting::put_files(
         &mut world,
         &[
-            (b".temper/ways.toml", b"offer = ['goal', 'milestone', 'train']\n"),
+            (b".temper/ways.toml", b"offer = ['goal', 'milestone', 'train']\n[defaults]\nquestions = 'up'\n"),
             (b".temper/ways/goal.toml", stock_way(b"goal")),
             (b".temper/ways/milestone.toml", milestone.as_bytes()),
             (b".temper/ways/train.toml", train.as_bytes()),
@@ -845,7 +845,6 @@ impl Driver {
                 let mut change =
                     engine::ChangeCall::words(next.name.as_bytes().into(), self.repository.map(Into::into));
                 change.after = after;
-                change.questions = Some(engine::ChangeQuestions::Up);
                 change.recipe = Some(if goal.train { b"train-member".as_slice() } else { b"change" }.into());
                 let tool = engine::Tool::Start {
                     batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]),

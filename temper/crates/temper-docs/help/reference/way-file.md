@@ -966,13 +966,6 @@ Grant the choice of change producer.
 Form: `May set:` only.
 If omitted: Not granted.
 
-### `questions`
-
-Grant the choice of how a producer's questions travel.
-
-Form: `May set:` only.
-If omitted: Not granted.
-
 ### `priority`
 
 Grant the choice of a task's priority.

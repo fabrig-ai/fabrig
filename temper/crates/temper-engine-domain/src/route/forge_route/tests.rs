@@ -3461,7 +3461,7 @@ fn repairs_without_control_is_refused_as_a_plan_member() {
     else {
         panic!("repairs refused")
     };
-    assert_eq!(words.as_ref(), b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
+    assert_eq!(words.as_ref(), b"change's landing, branch, name, after, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
 }
 
 #[test]
@@ -4268,14 +4268,22 @@ fn a_changes_start_keeps_parameter_elevens_charter_and_role_choices() {
 
 #[test]
 fn a_requesters_branch_and_role_choices_reach_start_together() {
-    use super::{Work, forge};
-    let (domain, mut env, delegation) = change_choice_world();
+    use super::{Work, forge, forge_change};
+    use forge::settings::{Edit, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
+    let (mut domain, mut env, delegation) = change_choice_world();
+    restore_forge(
+        &mut domain,
+        &env,
+        forge::Stored::Setting(SettingRow {
+            key: SettingKey { kind: 6, scope: delegation.project, number: 1, slot: SettingSlot::Change },
+            edit: Edit::Set(SizedValue { size: 1, value: Value::Questions(forge_change::Route::None) }),
+        }),
+    );
     env.limits.tasks.parameters = 7; // Branch, title, role choices and question route beside repository/base.
     let llm = crate::ChangeLlm { producer: Some(choice(1, None)), review: Some(choice(2, None)) };
     let change = crate::ChangeCall {
         branch: Some(crate::ChangeBranch::Mine),
         producer: Some(6),
-        questions: Some(crate::ChangeQuestions::Up),
         llm: llm.clone(),
         ..crate::ChangeCall::words(b"Land the goal\r\nWhole branch".as_slice().into(), None)
     };
@@ -4882,7 +4890,6 @@ fn a_held_branch_change_refuses_each_parameter_past_capacity() {
     context.authority.delegation.depth = 4;
     env.limits.authority.segments = 6; // forge, host, owner, repository, branch and base.
     let mut change = crate::ChangeCall::words(b"Land the goal\r\nIts report".as_slice().into(), None);
-    change.questions = Some(crate::ChangeQuestions::Up);
     change.producer = Some(6);
     change.llm = crate::ChangeLlm { producer: Some(choice(1, None)), review: Some(choice(2, None)) };
     for capacity in 0..=PARAMETERS {
