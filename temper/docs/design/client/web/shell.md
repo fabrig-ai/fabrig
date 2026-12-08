@@ -104,7 +104,7 @@ The browser's shell and its host are split from [the browser overview](README.md
   ignored elsewhere: loopback navigation elsewhere would let a page
   send a person's browser to plaintext services on their own machine,
   the small window is the browser tier's. `internal-record` is
-  honoured everywhere: the recorder adds no node, no style and no
+  honoured on every origin of the ordinary shell, not in the standalone handed-file reader (`handed-preview.md`, 1): the recorder adds no node, no style and no
   request, and a recording leaves the browser only by the person's own
   Alt+Shift+S, or the save before a departure, into their own downloads
   (`journeys-recordings.md`, 1.1), so a link that sets it on someone else's page
@@ -112,7 +112,7 @@ The browser's shell and its host are split from [the browser overview](README.md
   address wherever it is given, honoured or not. A reload is a load
   without them. The shell's limits are given at its host's start, which
   the replay gives the ordinary ones.
-- **The page's `temper-record` meta:** a page made with `<meta
+- **The page's `temper-record` meta:** an ordinary shell page made with `<meta
   name="temper-record" content="on">` (`serving.md`, 1) records as if its address
   had `internal-record=1`, on any origin, at every load: a reload, or a
   return from a departure, starts a new recording (`journeys-recordings.md`, 1.1).

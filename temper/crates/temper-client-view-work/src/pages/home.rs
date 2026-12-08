@@ -694,6 +694,16 @@ fn first_refused(
     first: &temper_client_domain::pages::welcome::First,
     answer: &forge::Answer,
 ) {
+    use temper_client_domain::pages::welcome::FirstSource;
+
+    let selected = match first.source {
+        FirstSource::Selected { .. } => true,
+        FirstSource::Made => false,
+    };
+    if selected && answer == &forge::Answer::ForgeRefused(forge::Reason::PrefixOccupied) {
+        text(b, Role::Alert, &w.say(Word::HomeAdoptionPrefixesOccupied, &[]), None);
+        return;
+    }
     let forge = skein_lib::Decimal::of(u64::from(first.forge));
     crate::forge::page::outcome(b, (&first.owner, &first.name, b"temper/", forge.as_bytes()), answer, w, w.name_bytes);
 }
@@ -884,4 +894,31 @@ fn add_alert(b: &mut Builder, w: &Words, refused: &AddRefused) {
         AddRefused::Unknown => b"no answer; try again",
     };
     text(b, Role::Alert, &w.say(Word::HomeAddRefused, &[Hole::Name(why.into())]), None);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use temper_client_domain::pages::welcome::{First, FirstSource};
+    use temper_client_view_kit as f;
+
+    #[test]
+    fn home_explains_the_github_prefix_collision_and_preserves_the_forgejo_words() {
+        for (source, expected) in [
+            (
+                FirstSource::Selected { installation: 1, repository: 2 },
+                b"The automatic branch prefixes are already in use. Choose an unused prefix in the adoption form."
+                    .as_slice(),
+            ),
+            (
+                FirstSource::Made,
+                b"Branches under temper/ are not this deployment's. Choose an unused branch prefix.".as_slice(),
+            ),
+        ] {
+            let first = First { forge: 1, owner: b"team".as_slice().into(), name: b"widget".as_slice().into(), source };
+            let mut b = Builder::new(&f::tree_limits());
+            first_refused(&mut b, &f::words(), &first, &forge::Answer::ForgeRefused(forge::Reason::PrefixOccupied));
+            assert_eq!(f::text(&b.finish()).as_ref(), expected);
+        }
+    }
 }

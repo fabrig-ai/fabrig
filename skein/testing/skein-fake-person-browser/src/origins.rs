@@ -65,10 +65,19 @@ impl Pages {
         Self::numbered(pages, now, wall, 0)
     }
     pub(crate) fn numbered(pages: Vec<Page>, now: skein_lib::Time, wall: skein_lib::Wall, number: u64) -> Pages {
+        Self::at(pages, now, wall, number, SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+    }
+
+    pub(crate) fn at(
+        pages: Vec<Page>,
+        now: skein_lib::Time,
+        wall: skein_lib::Wall,
+        number: u64,
+        address: SocketAddr,
+    ) -> Pages {
         let owner = Token::new(ORIGINS_FIRST + number * 1_000_000);
         let mut requests = VecDeque::new();
-        requests
-            .push_back(Request::Listen { owner, addr: skein_io::Addr::Ip(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))) });
+        requests.push_back(Request::Listen { owner, addr: skein_io::Addr::Ip(address) });
         Pages {
             addr: None,
             listener: None,

@@ -349,6 +349,7 @@ forge, temper adds:
   - `client/web/shell.md`: the browser shell and host.
   - `client/web/serving.md`: serving the page and bundle.
   - `client/web/addresses.md`: addresses and navigation.
+  - `client/web/handed-preview.md`: the standalone reader of a handed HTML snapshot.
   - `client/web/sign-in.md`: signing in.
   - `client/web/bundle.md`: the bundle in the binary.
   - `client/web/push.md`: push notifications.

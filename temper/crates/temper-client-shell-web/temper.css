@@ -279,6 +279,10 @@ body { margin: 0; background: var(--temper-canvas); color: var(--temper-ink); fo
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
+/* Standalone handed preview: the child owns scrolling and its width-dependent layout. */
+#app > #temper-handed-preview { display: block; position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+#temper-handed-notice { width: min(36rem, 100%); margin: 0 auto; padding: 3rem 1.5rem; }
+#temper-handed-notice a { text-decoration: underline; }
 /* The mockup's .terminal-project when the project list is empty. */
 .temper-project-empty { margin: 0; color: var(--temper-project-empty-ink); white-space: nowrap; }
 /* The wordmark, its star and divider. */
@@ -2065,6 +2069,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session .temper-thread-inner > .temper-chats-more:hover { border-color: var(--gf-control-hover-line); background: var(--gf-hover); color: var(--gf-ink); }
 #app > .temper-session .temper-turn { display: contents; white-space: normal; }
 #app > .temper-session .temper-message { min-width: 0; }
+#app > .temper-session .temper-handed-file { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-block: 8px; padding: 6px 12px; border: 1px solid var(--gf-control-hover-line); border-radius: 8px; font-size: 13px; }
+#app > .temper-session .temper-handed-file > p { margin: 0; overflow-wrap: anywhere; }
 #app > .temper-session .temper-by-person { align-self: flex-end; max-width: 85%; display: flex; flex-direction: column; align-items: flex-end; }
 #app > .temper-session .temper-by-person > .temper-says { padding: 10px 16px; border-radius: 16px 16px 4px 16px; background: #e6ebf4; }
 :root[data-night] #app > .temper-session:where(:not(.temper-terminal)) .temper-by-person > .temper-says { background: #33332f; }

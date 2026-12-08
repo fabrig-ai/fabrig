@@ -8,6 +8,7 @@ mod inbox;
 mod tasks;
 pub use inbox::{InboxDetail, NeedKey, TaskNeed};
 pub use tasks::{TASKS_STATES, TasksView, tasks_kind_cmp, tasks_kind_key, tasks_state_name};
+pub use temper_client_protocol_wire::handed_preview::{parse_handed_preview, print_handed_preview};
 /// Jig's raw authorization query ceiling, shared with its wire codec.
 pub const QUERY_BYTES: u32 = jig_client_protocol_wire::CEILINGS.authorize_query;
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -752,8 +753,10 @@ fn segment(path: &[u8]) -> (&[u8], &[u8]) {
     (first, rest)
 }
 
+const DECIMAL_BYTES: usize = 20;
+
 fn decimal(bytes: &[u8]) -> Option<u64> {
-    if bytes.is_empty() || bytes.len() > 20 || (bytes.len() > 1 && bytes.starts_with(b"0")) {
+    if bytes.is_empty() || bytes.len() > DECIMAL_BYTES || (bytes.len() > 1 && bytes.starts_with(b"0")) {
         return None;
     }
     let mut value = 0_u64;

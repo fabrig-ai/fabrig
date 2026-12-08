@@ -23,7 +23,7 @@ impl Peer {
                 person: Token::new(2),
                 target: Some(Box::from(b"target".as_slice())),
                 session: Some(Box::from(b"session".as_slice())),
-                initial_url: Box::from(b"about:blank".as_slice()),
+                initial_url: Some(b"about:blank".as_slice().into()),
                 requests: false,
                 files: false,
                 chooser: None,

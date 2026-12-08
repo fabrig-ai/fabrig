@@ -672,6 +672,87 @@ fn the_github_rows_external_web_link_has_its_address_and_noopener() {
 }
 
 #[test]
+fn a_handed_row_opens_a_native_tab_or_downloads_the_original_bytes() {
+    use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up};
+    use skein_ui_web::page::Event as Native;
+    use temper_client_protocol_wire::{
+        self as wire,
+        v1::{self as file, Record as _},
+    };
+    use temper_client_view_kit::{chat, chat_helpers::handed as f};
+
+    let mut host = fixture();
+    host.report(Report::Start);
+    host.went(b"/chats/9");
+    let (task, copy, read) = f::opening(&host.out);
+    let listed = f::file(f::FIRST, f::HTML, chat::ATTEMPT, f::BYTES);
+    for up in [f::task(task), f::activity(read), f::copy(copy, core::slice::from_ref(&listed))] {
+        host.client(jig_client::Event::Up { up });
+    }
+    let mut page = page(&host.bounds.tree, Primary::Control);
+    let mut ops = Vec::new();
+    host.draw(&mut page, &mut ops);
+    let arrived = host.report(Report::Start);
+    assert!(arrived.files.is_empty() && arrived.tab.is_empty() && !arrived.departs());
+    assert!(host.root.pages().chat().unwrap().download_in_flight().is_none());
+
+    let html = page.html();
+    let label = html.find("Open preview").expect("preview link label");
+    let start = html[..label].rfind("<a ").expect("native preview anchor");
+    let anchor = html[start..].split_once('>').unwrap().0;
+    let href = anchor.split_once("href=\"").unwrap().1.split_once('"').unwrap().0;
+    let rel = anchor.split_once("rel=\"").unwrap().1.split_once('"').unwrap().0;
+    assert_eq!(root::address::parse_handed_preview(href.as_bytes()), Some((chat::TASK, f::FIRST)));
+    assert!(anchor.contains("target=\"_blank\""), "{anchor}");
+    assert!(rel.split_ascii_whitespace().any(|word| word == "noopener"), "{anchor}");
+    let preview = node(&host, Role::Link, b"Open preview");
+    assert_eq!(page.act(Native::Click { node: preview, modifier: false }, &mut ops), None);
+    assert!(host.tree().address(preview).is_none(), "no chat navigation binding");
+    assert_eq!(host.root.pages().address(), &Address::Chat { task: chat::TASK });
+
+    let download = node(&host, Role::Button, b"Download");
+    let (node, act) = page.act(Native::Click { node: download, modifier: false }, &mut ops).expect("Download action");
+    host.act(node, act);
+    let mut found = None;
+    for request in &host.out {
+        if let Request::Unlinked {
+            request: UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
+        } = request
+            && let Some(file::Reading { read: file::Read::HandedFile(named) }) =
+                wire::decode_reading(&record.bytes, &file::CEILINGS)
+        {
+            assert_eq!(named, file::HandedFileRead { task: chat::TASK, number: f::FIRST, from: 0 });
+            assert!(found.replace(*read).is_none(), "one read for one Download");
+        }
+    }
+    let answer = file::HandedFileAnswer {
+        result: file::HandedFileResult::Piece(file::HandedFilePiece {
+            name: listed.name,
+            size: listed.size,
+            sha256: listed.sha256,
+            from: 0,
+            bytes: f::BYTES.into(),
+        }),
+    };
+    host.client(jig_client::Event::Up {
+        up: Up::ReadDone {
+            read: found.expect("the numbered read"),
+            result: Readout::Family { family: wire::FORGE, record: Some(answer.encode(&file::CEILINGS).unwrap()) },
+        },
+    });
+    let mut saved = Vec::new();
+    let mut reports = Vec::new();
+    let duties = host.report(Report::Start).carry_files(
+        |_| panic!("a Download never picks files"),
+        |name, bytes| saved.push((name.to_vec(), bytes.to_vec())),
+        |report| reports.push(report),
+    );
+    assert_eq!(saved, [(f::HTML.to_vec(), f::BYTES.to_vec())]);
+    assert!(matches!(reports.as_slice(), [files::FileReport::Saved { task: chat::TASK, number: f::FIRST }]));
+    assert!(!duties.departs());
+}
+
+#[test]
 fn the_ordinary_setting_keeps_the_whole_document_bound() {
     let client = limits::client_for(false);
     assert_eq!(client.window_bytes, None);

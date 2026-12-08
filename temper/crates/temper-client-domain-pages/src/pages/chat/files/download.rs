@@ -37,6 +37,25 @@ pub enum DownloadFailure {
     Unavailable,
 }
 
+/// Busy reads retry at the same offset, with a fresh delay after each fitting piece.
+#[derive(Debug)]
+pub struct DownloadBackoff(Duration);
+
+impl Default for DownloadBackoff {
+    fn default() -> Self {
+        Self(crate::pages::activity::READ_FIRST)
+    }
+}
+
+impl DownloadBackoff {
+    #[must_use]
+    pub fn busy(&mut self, now: Time) -> Time {
+        let at = now.saturating_add(self.0);
+        self.0 = self.0.saturating_mul(2).min(crate::pages::activity::READ_MOST);
+        at
+    }
+}
+
 #[derive(Debug)]
 pub(in crate::pages::chat) struct Download {
     state: State,
@@ -57,7 +76,7 @@ struct Reading {
     name: Box<[u8]>,
     size: u32,
     download: files::Download,
-    wait: Duration,
+    wait: DownloadBackoff,
     retry_at: Option<Time>,
 }
 
@@ -103,7 +122,7 @@ impl Download {
             name: file.name.clone(),
             size: file.size,
             download,
-            wait: crate::pages::activity::READ_FIRST,
+            wait: DownloadBackoff::default(),
             retry_at: None,
         };
         *next = next.checked_add(1).expect("chat handles fit");
@@ -147,8 +166,7 @@ impl Download {
         };
         let why = match page {
             Readout::Limit | Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)) => {
-                read.retry_at = Some(env.now.saturating_add(read.wait));
-                read.wait = read.wait.saturating_mul(2).min(crate::pages::activity::READ_MOST);
+                read.retry_at = Some(read.wait.busy(env.now));
                 self.state = State::Reading(read);
                 return;
             }
@@ -159,7 +177,7 @@ impl Download {
                 };
                 match taken {
                     Taken::More => {
-                        read.wait = crate::pages::activity::READ_FIRST;
+                        read.wait = DownloadBackoff::default();
                         read.ask(out);
                         self.state = State::Reading(read);
                         return;

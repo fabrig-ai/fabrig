@@ -30,6 +30,7 @@ pub mod testing {
 }
 mod forgery;
 mod github;
+pub mod handed_previews;
 mod history;
 mod issuer;
 pub mod output_job;

@@ -43,14 +43,14 @@ Serving the browser's page and bundle is split from [the browser overview](READM
   its `</head>` and before its ETag is taken: `temper-sign-in`
   (`../../protocol/sign-in.md`, 7); then, when the command that serves
   was given `--record` (`../../protocol/binaries.md`), `<meta
-  name="temper-record" content="on">`, so that every page the
-  deployment serves records from its load (`shell.md`, 1), in each person's own
+  name="temper-record" content="on">`, so that the ordinary application shell
+  records from its load (`shell.md`, 1), in each person's own
   browser, signed in or not; and the forges' `temper-forge-sign-in`
   metas, made once their records load
   (`../../protocol/openid-provider.md`, 7). Without `--record` the page
   has no `temper-record` meta. Nothing of a recording reaches the
   deployment.
-- **The page's policy,** on every answer temper gives: jig's reference
+- **The page's policy,** on every answer temper gives except the trusted reader below: jig's reference
   policy as it stands (jig's `protocol/browser/serving.md`, 1.1): `default-src 'none';
   script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src
   'self'; font-src 'self'; connect-src 'self'; base-uri 'none';
@@ -64,6 +64,7 @@ Serving the browser's page and bundle is split from [the browser overview](READM
   or sniff. temper adds no origin: no font, picture or script from
   elsewhere. The mockups' optional web font is not used; the look takes
   the system's monospaced font.
+- **The trusted preview reader** (`handed-preview.md`, 1 and 2): only on a valid preview address recognized by the startup route (`addresses.md`, 1), and only when the served bundle declares that reader in its trusted page, admit the sandboxed inline child and its embedded styles and raster data. Make only the necessary frame, style and image policy exceptions; do not extend script, connection or navigation authority. Keep all other headers. This selects the page response and its matching `304` identically, not a file read. An invalid path, ordinary page, unmarked bundle, no-bundle explanation, bundle asset, playground or other answer gets no exception, including on revalidation. Neither the GET nor its headers depend on file existence, name or access.
 - **jig's example guards, as they are** (`../engine.md`): the
   Host allow-list holding the listener's own address; a cookie without
   jig's browser header refused.

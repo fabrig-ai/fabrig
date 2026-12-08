@@ -90,6 +90,8 @@ on a project's [Home](home.md).
        first adoption or change its settings. Otherwise offer the existing
        Forgejo act for a still-eligible first repository, or the adoption
        form. Show a refusal's words also when the form is the recovery.
+       If the automatic GitHub branch prefixes are occupied, say so and
+       direct the person to choose an unused prefix in the adoption form.
        A new act gets a new jig key. A restart with no kept ask and no
        repository offers the ordinary Home recovery; it never completes
        the missing write by guessing which project Ready made.

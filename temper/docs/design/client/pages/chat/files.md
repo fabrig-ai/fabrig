@@ -154,6 +154,10 @@ ctl`.
   wrote them and the page's origin is temper's
   (`../../web/serving.md`, 1, *The page's policy*).
 
+### 4.2 Handed rows
+
+The browser draws each handed file once with the copy line's name and size (`../../../domain/copies/files.md`, 4.2). Place it under the reply from its handing attempt, or at the end of that turn when the attempt ended without reply text. Key by file number, not name. Every kept file offers **Download**, using 3 and 4.1 unchanged. For a name ending in `.html` (ASCII case-insensitive), also offer **Open preview**, a real link to `../../web/handed-preview.md`'s reader by task and file number. It opens a new tab without an opener, can be copied, and never moves the chat. Arrival opens nothing. A confirmed drop marks the row “no longer kept” and removes both actions. A pending copy read does not establish a drop.
+
 ## 5. Bounds
 
 - **The composer's bound:** at most 4 files attached, each at most
@@ -167,8 +171,7 @@ ctl`.
 
 ## 6. Testing
 
-Focused, with fuzzy where it says; temper's browser stories of a chat's
-files wait for the page's drawing (7).
+Focused, with fuzzy where it says; the browser story for handed files is `../../web/handed-preview.md`, 3. Composer stories wait for its drawing (7).
 
 - **The root's,** in `temper-client-domain-pages`'s tests of the copy:
   files given, attached in order, replaced by name, each kind not
@@ -184,16 +187,16 @@ files wait for the page's drawing (7).
   engine admitting it and the chat's turn waking for both; a file the
   chat hands downloaded whole through `Save`.
 
+- **Handed rows:** two same-named handings on different attempts, an attempt with no reply text, the suffix rule, pending and confirmed drops, exact-byte download, and a copyable preview link that leaves the chat where it was.
+
 ## 7. Later
 
 - **What the browser draws** of these files: the composer's files and their notices, Attach and each
-  file's removal, a send under way, the handed files' lines and their
-  Download, and the names never reached. This document is the mechanics
+  file's removal, a send under way, sent files' lines and the names never reached. This document is the mechanics
   beneath them; the terminal's file commands and pane are in
   `../../tui/pages/README.md`, 2, and `../../tui/pages/copy.md`, 10.1.
   Until the browser's own design its page draws
-  none of them, and temper's browser stories of a chat's files wait for
-  that drawing.
+  none of those incoming files; its handed rows are 4.2.
 - **The deployment's figures** for the composer's bound, read from the
   engine, where a deployment raises them past the stock's.
 

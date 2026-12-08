@@ -21,6 +21,7 @@ pub struct View {
     next_change: Option<Wall>,
     draw_revision: u64,
     playground: crate::playground::Display,
+    handed: Option<crate::pages::chat::HandedFiles>,
     revision: Option<u64>,
 }
 impl View {
@@ -62,6 +63,7 @@ impl View {
             next_change: None,
             draw_revision: 0,
             playground: crate::playground::Display::new(),
+            handed: None,
             revision: None,
         }
     }
@@ -139,6 +141,8 @@ impl View {
 #[expect(clippy::too_many_lines, reason = "one ordered dispatch draws each address's page")]
 pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>) {
     let Some((shown, due)) = view.pending(root, wall) else { return };
+    // Only the visible browser chat can carry its handed-file rows into this build.
+    let mut handed = view.handed.take();
     // skein-ui also gates finish by its revision: a clock wake advances it.
     let shown = if due {
         view.draw_revision = view.draw_revision.checked_add(1).expect("view-local revisions fit");
@@ -401,14 +405,23 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     } else if let temper_client_domain::Address::Chat { .. } | temper_client_domain::Address::Talk { .. } =
         root.pages().address()
     {
+        if view.forge_words.shell == crate::words::Shell::Browser
+            && let temper_client_domain::Address::Chat { .. } = root.pages().address()
+            && let Some(chat) = root.pages().chat()
+            && chat.task(root.client()).is_some()
+            && chat.task_refusal(root.client()).is_none()
+        {
+            crate::pages::chat::HandedFiles::sync(&mut handed, chat);
+            view.handed = handed;
+        }
         crate::pages::chat::main(
             &mut builder,
             root,
             &view.forge_words,
             &mut view.pages,
-            view.rows,
-            view.text,
+            (view.rows, view.text),
             &mut times,
+            view.handed.as_ref(),
         );
     } else if let temper_client_domain::Address::Tell { project } = root.pages().address() {
         crate::pages::tell::main(&mut builder, root, &view.forge_words, &mut view.pages, *project);

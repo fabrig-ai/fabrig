@@ -1287,10 +1287,11 @@ fn a_selected_path_substitution_is_refused_before_project_admission() {
 #[test]
 fn selected_first_home_reads_and_keeps_protection_for_the_settings_branch() {
     use skein_forge::api;
-    for (permission, branch, expected_refusal) in [
-        (api::Permission::Write, b"trunk".as_slice(), None),
-        (api::Permission::None, b"trunk".as_slice(), Some(AdoptionRefusal::NoAccess)),
-        (api::Permission::Write, b"bad..branch".as_slice(), Some(AdoptionRefusal::InvalidAnswer)),
+    for (permission, branch, occupied, expected_refusal) in [
+        (api::Permission::Write, b"trunk".as_slice(), false, None),
+        (api::Permission::Write, b"trunk".as_slice(), true, None),
+        (api::Permission::None, b"trunk".as_slice(), false, Some(AdoptionRefusal::NoAccess)),
+        (api::Permission::Write, b"bad..branch".as_slice(), false, Some(AdoptionRefusal::InvalidAnswer)),
     ] {
         let mut d = selected_domain();
         selected_start(&mut d, u64::from(REPO.repository));
@@ -1312,7 +1313,14 @@ fn selected_first_home_reads_and_keeps_protection_for_the_settings_branch() {
         if permission == api::Permission::Write {
             let (call, op) = fixtures::next_call(&mut d);
             assert_eq!(op, api::Op::Read(api::Read::Branches { prefix: b"temper/".as_slice().into() }));
-            fixtures::answer(&mut d, call, Ok(api::Answer::Branches(Box::default())));
+            if occupied {
+                fixtures::answer(&mut d, call, Ok(api::Answer::Branches(Box::new([b"temper/old".as_slice().into()]))));
+                let (call, op) = fixtures::next_call(&mut d);
+                assert_eq!(op, api::Op::Read(api::Read::Branches { prefix: b"temper7/".as_slice().into() }));
+                fixtures::answer(&mut d, call, Ok(api::Answer::Branches(Box::default())));
+            } else {
+                fixtures::answer(&mut d, call, Ok(api::Answer::Branches(Box::default())));
+            }
             let mut settings = adopted().settings;
             settings.default_branch = branch.into();
             out = fixtures::answer_next(&mut d, Ok(api::Answer::Settings(settings)));
@@ -1352,7 +1360,14 @@ fn selected_first_home_reads_and_keeps_protection_for_the_settings_branch() {
         let held = d.home(FIRST_PROJECT).expect("saved home");
         assert_eq!(held.provider, REPO);
         assert_eq!(held.landing.as_ref(), b"trunk");
+        assert_eq!(held.prefix.as_ref(), if occupied { b"temper7/".as_slice() } else { b"temper/" });
         assert_eq!(held.protection, Protection::Rule(rule));
+        let mut saved = false;
+        for request in &out {
+            saved |= matches!(request, Request::Save { record: Stored::Repository(row), .. } if row == held);
+        }
+        assert!(saved, "the chosen prefix is saved with the repository");
+
         outputs(
             &mut d,
             Event::ApplicationAnswered {
@@ -1364,5 +1379,56 @@ fn selected_first_home_reads_and_keeps_protection_for_the_settings_branch() {
             panic!("kept adoption answer")
         };
         assert_eq!(answer.landing.as_ref(), b"trunk");
+    }
+}
+
+#[test]
+fn selected_first_home_refuses_occupied_fallback_and_failed_branch_reads() {
+    use skein_forge::api;
+    for (on_fallback, answer, why) in [
+        (
+            true,
+            Ok(api::Answer::Branches(Box::new([b"temper7/old".as_slice().into()]))),
+            AdoptionRefusal::PrefixOccupied,
+        ),
+        (true, Err(api::Error::Forbidden), AdoptionRefusal::NoAccess),
+        (false, Err(api::Error::Forbidden), AdoptionRefusal::NoAccess),
+    ] {
+        let mut d = selected_domain();
+        selected_start(&mut d, u64::from(REPO.repository));
+        fixtures::answer_next(&mut d, Ok(api::Answer::Located { repository: REPO.repository }));
+        outputs(&mut d, Event::Adopt { request: FIRST_REQUEST });
+        fixtures::answer_next(
+            &mut d,
+            Ok(api::Answer::Permission(api::UserPermission {
+                user: 7,
+                login: b"bot".as_slice().into(),
+                permission: api::Permission::Write,
+            })),
+        );
+        let (call, op) = fixtures::next_call(&mut d);
+        assert_eq!(op, api::Op::Read(api::Read::Branches { prefix: b"temper/".as_slice().into() }));
+        let call = if on_fallback {
+            fixtures::answer(&mut d, call, Ok(api::Answer::Branches(Box::new([b"temper/old".as_slice().into()]))));
+            let (call, op) = fixtures::next_call(&mut d);
+            assert_eq!(op, api::Op::Read(api::Read::Branches { prefix: b"temper7/".as_slice().into() }));
+            call
+        } else {
+            call
+        };
+        let out = fixtures::answer(&mut d, call, answer);
+        let [Request::Adopted { reply_to: FIRST_REQUEST, result: Err(_) }] = out.as_ref() else {
+            panic!("one refusal with no save: {out:?}")
+        };
+        outputs(
+            &mut d,
+            Event::ApplicationAnswered {
+                request: FIRST_REQUEST,
+                outcome: people::Outcome::refused(people::Refusal::Unknown),
+            },
+        );
+        assert_eq!(d.application_outcome(FIRST_ANSWER), Some(&ApplicationOutcome::ForgeRefused(why)));
+        assert!(d.repository(REPO).is_none());
+        assert!(ready(&mut d).is_empty(), "no read after refusing {why:?}");
     }
 }

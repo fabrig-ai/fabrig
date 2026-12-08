@@ -13,6 +13,25 @@ impl Internal {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Start {
+    Handed { task: u64, number: u64 },
+    Public,
+    Application { settings: Internal, record: bool },
+}
+
+/// The standalone places never start the signed-in application's recorder.
+pub(crate) fn start(path: &[u8], settings: Internal, meta: Option<&str>) -> Start {
+    use temper_client_domain::{Place, address};
+    if let Some((task, number)) = address::parse_handed_preview(path) {
+        return Start::Handed { task, number };
+    }
+    if matches!(address::parse(path), Place::Public(_)) {
+        return Start::Public;
+    }
+    Start::Application { settings, record: settings.recording(meta) }
+}
+
 /// Literal query names and values; the last occurrence of each setting wins.
 /// Unrelated parameters and the fragment retain their bytes and order.
 pub(crate) fn internal(host: &str, address: &str) -> (Internal, String) {
