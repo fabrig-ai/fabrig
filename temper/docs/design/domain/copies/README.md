@@ -141,8 +141,9 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   start fetched, its tracked files reset to it and its ordinary
   untracked files removed, as a branch start's are, but its ignored files
   kept, so a build's outputs outlive a turn. Placement prefers the
-  worker that has it, as for any workstream. Its person's own checkout
-  is never touched.
+  worker that has it, as for any workstream. The worker never prepares
+  the copy in the person's own checkout. A later turn assigned confinement
+  still takes the warm workspace, including files an unconfined turn left.
 - **Saved at each turn's end:** as it parks, the host saves the copy,
   the step-7 save of saved work (`../worker/hosted-runs.md`, 1.2): the
   files a `save` takes and no others, committed as saved and pushed
@@ -169,7 +170,9 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   its copy, the read and message host families, smith's `deliver`, with
   its optional `way` (`offers.md`, 2), and `save`, `finish` with a
   report, and `shell` where the deployment grants its implementers
-  `shell`. The worker's confinement bounds both alike. A project's own
+  `shell`. Chat and implementer alike take their project's confinement
+  mode at assignment: an unconfined shell has the worker account's access
+  (`../worker/reach.md`, section 1). A project's own
   charter for the chat, `[chat]`'s or `.temper/charters/chat.md`, runs
   by the settings it names, as any project charter does.
 - **Its words, the `chat` charter's** (`../../draft/one-door.md`, 3.1 and

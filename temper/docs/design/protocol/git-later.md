@@ -3,12 +3,14 @@
 ## 1. Open questions
 
 - **Containment.** No git metadata a run writes in its `.git` reaches an
-  invocation (`git.md`, section 3, `git-operations.md`, section 1.13), but git and agents still run as one user:
-  an agent's command could read a running git's environment, or write the
-  worker's directory or a store directly, beside its workspace. Default:
-  accepted until confinement's fence keeps a run's commands out of both
-  (`../draft/confinement.md`, 5.2 and 6.3); the command-line settings of
-  `git.md`, section 3 and the URL on the command line cover what they name. An
+  invocation (`git.md`, section 3, `git-operations.md`, section 1.13), but git and agents still run as one user.
+  A confined agent may read borrowed objects but cannot write the worker's
+  git directory or store. An unconfined agent has the worker account's access.
+  Turning confinement on for a project does not repair earlier writes or
+  restrict processes already running unconfined. The worker's own git and job
+  hooks are outside the agent's fence (`../domain/worker/reach.md`, sections
+  2, 11 and 13); the command-line settings of `git.md`, section 3 and the URL
+  on the command line cover what they name. An
   agent's program surviving a forced stop also needs containment on one
   person's machine; git's configured helpers stay in its group (`git.md`,
   section 7; setup/README.md, section 9).

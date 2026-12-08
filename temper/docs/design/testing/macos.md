@@ -172,7 +172,7 @@ built by a workflow of its own, which tests nothing (`../release.md`, 5.1).
   | Test | Its reason |
   |---|---|
   | `crates/temper-box-shell/tests/real/tests.rs`: `id_login_agrees_with_the_effective_users_passwd_entry` | Linux supplies the effective user's passwd entry to compare with macOS's command lookup |
-  | `bin/temper-worker/tests/suite/fence.rs`: `a_worker_without_landlock_refuses_a_workspace_and_journals_why` | only Linux's worker can refuse for a missing Landlock fence; macOS deliberately runs without it |
+  | `bin/temper-worker/tests/suite/fence.rs`: `a_worker_without_landlock_refuses_a_workspace_and_journals_why` | the Landlock probe is Linux-only; macOS reports confinement unavailable, refuses every confined assignment before checkout and serves unconfined ones |
   | `bin/temper-box/tests/process.rs`: `a_story_box_and_its_steps_die_when_the_test_process_is_killed` | a parent-death signal is Linux's |
   | `bin/temper-box/tests/suite/support_tests.rs`: `a_fixture_started_on_a_thread_dies_when_that_thread_returns` | Linux sends the parent-death signal at the spawning thread's exit; macOS watches the process |
   | `bin/temper-box/tests/suite/box_lifetime.rs`: `a_killed_box_takes_its_steps_with_it` | a parent-death signal is Linux's |

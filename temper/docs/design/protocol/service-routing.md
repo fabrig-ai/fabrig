@@ -235,18 +235,17 @@ No store; starting, ending and smith's payloads are jig's (jig's
   within a run's reach (`../domain/worker/reach.md`, section 11). Its
   unit is hardened as an engine's is: `NoNewPrivileges=yes`,
   `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, and
-  `ReadWritePaths` its own directories, its data's, its cache's and a
-  scratch's parent named elsewhere. Its toolchains are its account's,
-  in a home outside `/home`, which `ProtectHome` hides
-  (`configuration/reach.md`, section 4). What a run reaches of what the
-  account holds is its reach's (`../domain/worker/reach.md`); what the
-  account holds beyond its worker's own is what no run must reach, so
-  it holds nothing else. This is a deployment's to follow, by its setup,
+  `ReadWritePaths` its own data and cache directories. A confined
+  attempt's private scratch stays under the worker root. A toolchain or
+  cache available to the account is not a grant to a confined run
+  (`configuration/reach.md`, section 4). An unconfined run has the
+  account's access, so the account holds nothing but the worker's own. This is a deployment's to follow, by its setup,
   and no code checks it.
   - **Stops:** privilege, people's homes and keys, other services'
     state, and builds outside the worker sharing its caches.
   - **On a person's own machine,** a box runs as its person, whose
-    account is theirs to give; a run's reach is what bounds it there.
+    account is theirs to give. Only a confined assignment bounds the
+    agent by its reach; an unconfined one runs with the person's access.
 
 ## 3. Open questions
 

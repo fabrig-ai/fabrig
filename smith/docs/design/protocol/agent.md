@@ -147,6 +147,9 @@ and pre-admission buffering to the run entrance (../domain/run-messages.md, sect
 
 ## 3. The view
 
+The full view below belongs to contained trees. A host's reach can restrict
+file access without providing that full view.
+
 - **The directories side by side,** each at the name the LLM calls it,
   under one parent. Relative paths and commands start in the working
   directory, the first (domain/tools.md, section 2).
@@ -159,10 +162,9 @@ and pre-admission buffering to the run entrance (../domain/run-messages.md, sect
   variables, and those its host gave the agent's own process at its
   spawn, each of these over a configured one of the same name, and
   nothing else: what a build needs (a `PATH`, a home, a locale), never a
-  credential. A search sees none. A host gives a run's own places so,
-  since its configuration is the same for every run: a scratch as `HOME`
-  and `TMPDIR`, a cache's directory by its variable
-  (`temper/docs/design/domain/worker/reach.md`, section 7). The names
+  credential. A search sees none. A host can bind `HOME` and `TMPDIR` to
+  an attempt's scratch without changing the shared agent configuration.
+  An environment variable names a path; it does not grant access. The names
   starting `SMITH_`, and those the shell reads for itself, are the
   agent's alone and reach no command. The domain carries no environment,
   and no call sets a variable (domain/tools.md, section 5). Startup
@@ -182,11 +184,11 @@ and pre-admission buffering to the run entrance (../domain/run-messages.md, sect
 - **Process groups.** Each command, check and search leads a process
   group of its own, and a deadline or a stop signals the whole group, so
   what a command started ends with it, not only its shell.
-- **Without contained trees,** none of this view is the kernel's.
-  Commands, checks and searches run as plain children of the agent, in
-  their process groups, with the agent's user's permissions and its file
-  system as it is: nothing makes a git directory read-only, or the rest
-  of the machine, or keeps a command within the writable directories.
+- **Without contained trees,** process groups alone enforce none of this
+  file-system view. Commands, checks and searches inherit any reach the
+  host applied to the agent. Without one they run with the agent user's
+  access: nothing makes a git directory read-only, or the rest of the
+  machine, or keeps a command within the writable directories.
   The tools' own rules still hold for `write` and `edit` (domain/tools.md,
   section 4); a command bypasses them. A process that leaves its group
   outlives its call. The agent says so: in its first line on standard

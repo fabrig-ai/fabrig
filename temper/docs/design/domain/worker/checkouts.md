@@ -102,11 +102,12 @@ Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushi
     gives it a worker's directory made afresh from its store, and its
     `.git` becomes the run's, never read, nothing in it trusted, so
     nothing in it cleaned.
-  - **What the fence closes:** a run's reach grants the run's git the
+  - **What the fence closes:** a confined attempt's reach grants the run's git the
     objects it borrows, read-only, and nothing else of the worker's
     directory or the store (`reach.md`, section 2), so a run's command
-    can write neither. A worker whose runs are unconfined by its
-    configuration leaves both within its commands' reach, as its user's.
+    can write neither. An unconfined attempt has the worker account's
+    access to both. Enabling the fence for new assignments does not
+    undo earlier writes or restrict an unconfined process still alive.
 
 ## 4. Kept packed
 
@@ -330,10 +331,11 @@ Pushing's open questions are in [`checkouts-push.md`](checkouts-push.md), sectio
 - **A workspace kept past its workstream.** The cache is keyed by workstream,
   so a new one starts from an empty directory and every file is new to a
   build, though its history is the store's. Keyed by repository, it could
-  keep a working tree across workstreams and a
-  restart once confinement keeps a run's commands out of the worker's git
-  directory (`../../protocol/git-later.md`, section 1), perhaps with no switch. With that goes
-  which workspace a workstream takes: the departure in `checkouts.status.md`
+  keep a working tree across workstreams and a restart. The default stays
+  per workstream: a confined assignment does not make a reused workspace
+  safe to pass to another workstream whose fetch or push uses another
+  identity (`../../protocol/git-later.md`, section 1). The reuse departure
+  for one trusted person's work in `checkouts.status.md`
   considers only the least recently used, and after a restart only the one a
   first hold takes, since nothing says which workstream held which. So a
   clone another workstream wanted can be made again, wasteful and never wrong.

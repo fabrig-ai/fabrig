@@ -283,10 +283,9 @@ carry a reach (io/processes.md, 6), does more at startup, with the kit:
   reach (io/processes.md, 6) calls `Kernel::can_restrict` once its kernel
   is open, before it serves: it spawns a restricted child (kernel-cgroups.md,
   1) and answers `Ok`, or the `Unenforced` a reach would meet, whose
-  words say what an operator can do. What follows is the service's: a
-  worker refuses the runs that rely on the fence, or runs them
-  unconfined only by its configuration's word
-  (`temper/docs/design/draft/confinement.md`, 6.5). Inside a container,
+  words say what an operator can do. The probe reports capability, not policy. A service that accepts both
+  kinds of work may still start unrestricted children when the probe fails;
+  it must refuse work requiring restriction, never retry it unrestricted. Inside a container,
   whether its seccomp profile admits Landlock's calls is this check's to
   find. Under the simulator, the world gives the service the answer it
   chooses, as it gives its own cgroup.
