@@ -23,7 +23,8 @@ use rustix::{
 pub use source::ManagedSource;
 
 const LIVE: &str = "live";
-const UNAVAILABLE: &str = "no usable live Box publication for the selected data directory";
+/// `Lease::open` has no usable publication, as distinct from a live refusal reason.
+pub const UNAVAILABLE: &str = "no usable live Box publication for the selected data directory";
 const CHANGED: &str = "the selected Box publication is no longer live";
 const UNPUBLISHED: &str = "could not publish the live Box handoff";
 const NO_LINK: &str = "the selected Box has no usable private local link";

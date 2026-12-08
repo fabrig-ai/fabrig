@@ -89,7 +89,7 @@ impl Case {
         }
     }
 
-    pub(super) fn open_startup(&mut self, path: &Path) -> Result<Fd, Error> {
+    pub(crate) fn open_startup(&mut self, path: &Path) -> Result<Fd, Error> {
         const FIRST_STARTUP_FD: i32 = 60;
         let given = path.as_os_str().as_bytes();
         let resolved = if let Some((link, target)) = self.startup_link

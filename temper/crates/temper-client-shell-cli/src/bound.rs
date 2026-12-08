@@ -273,6 +273,19 @@ impl BoundDirectory {
         self.publish_with(authorization, |_| Ok(()))
     }
 
+    /// Recheck the live setup selection after syncing the temporary record,
+    /// just before its rename makes the authorization callable.
+    pub(crate) fn publish_authorization_checked(
+        &self,
+        authorization: &Authorization,
+        mut check: impl FnMut() -> Result<(), String>,
+    ) -> Result<(), String> {
+        self.publish_with(authorization, |stage| match stage {
+            disk::Checkpoint::BeforeRename => check(),
+            disk::Checkpoint::BeforeDirectorySync => Ok(()),
+        })
+    }
+
     fn publish_with(
         &self,
         authorization: &Authorization,

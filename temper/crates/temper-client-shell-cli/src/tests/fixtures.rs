@@ -223,7 +223,7 @@ impl Frame {
         Self::with_host(host, move_mode, service_mode)
     }
     #[expect(clippy::too_many_lines, reason = "initializes the scripted file and network facts together")]
-    fn with_host(host: OneShot, move_mode: bool, service_mode: bool) -> Self {
+    pub(crate) fn with_host(host: OneShot, move_mode: bool, service_mode: bool) -> Self {
         Self {
             charter: None,
             asked_answers: VecDeque::new(),

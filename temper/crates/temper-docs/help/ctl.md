@@ -12,9 +12,10 @@ temper ctl is the command line through which an agent works in a deployment for 
 - **Help:** `temper ctl help` prints this page, then the groups, a
   line each; `temper ctl help GROUP` the group's tools; `temper ctl
   help GROUP VERB` one tool's usage, arguments and result.
-- **`DIR`** is private to its user and holds one deployment's address,
-  one party's sign-in token and unanswered requests. Every call names
-  it; ctl never chooses a deployment.
+- **`DIR`** is private and holds one party's sign-in and unanswered
+  requests. Every call names it. A manual directory saves the engine's
+  address; a Box-bound one finds its own running Box by deployment and
+  data directory, not by saved address.
 - **A read** prints a document: a header and its fields, then, where
   something can follow, `acts:`, the calls ready to copy, and, where a
   wait can follow, a `digest:`.
@@ -27,7 +28,7 @@ temper ctl is the command line through which an agent works in a deployment for 
 
 ## How it changes
 
-**Signed out, then signed in.** `temper box` and `temper-box serve` print
+**Manual sign-in (unbound DIR).** `temper box` and `temper-box serve` print
 a sign-in link. Pass it on stdin; `DIR` then holds the token every
 later call uses:
 
@@ -37,6 +38,13 @@ temper ctl DIR sign-in -
 
 A link signs in once. `sign-out` ends the sign-in and leaves the token
 empty; a call then exits 1 until the next sign-in.
+
+**Box-bound DIR.** Use the directory reported by `temper box connect`
+(temper help box). It signs in a deployment owner, including authority
+for writes. Manual sign-in, asked links and stdio MCP are unbound only.
+`sign-out` ends just the bound sign-in. If it ends or expires, stop and
+ask the person to rerun setup; ctl calls never renew it. In scripts,
+redirect unused stdin from `/dev/null`.
 
 **A request is kept** in `DIR` from the moment an act sends it until
 the engine's answer is durable. A call cut short, by a signal or a
@@ -76,8 +84,9 @@ lists what `DIR` keeps, and sends nothing.
   nothing was made. A call that can wait until TIME waits and goes
   on; one that can't stops at once. Send the same act with the same
   key after TIME.
-- **A wait outlives the engine's restart:** it reconnects, and fails
-  only past the link's deadline.
+- **An unbound wait reconnects across an engine restart,** within
+  the link's deadline. A Box-bound wait ends when its Box restarts:
+  start a new call using the same directory.
 - **A decision names the revision it saw.** When the revision has
   moved, the engine refuses it (exit 2): read again, then decide.
 
@@ -162,7 +171,7 @@ both do. `--until changed` returns at the subject's next change.
 
 ### MCP setup
 
-Sign in a private `DIRECTORY` for each agent as a service with only
+Use unbound directories only. Sign in a private `DIRECTORY` for each agent as a service with only
 the role it needs. Run the line for your program:
 
 ```sh

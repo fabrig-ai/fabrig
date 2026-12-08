@@ -69,23 +69,41 @@ impl BoundInstall {
         .map_err(|why| why.to_string())?;
         let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
         let Prepared { parent, copy, .. } = self.prepared;
-        let startup = CallStartup {
-            parent: None,
-            file_parent: Some(Fd::new(parent.as_raw_fd())),
-            user: skein_shell::effective_user(),
-            seed,
-        };
-        let mut host = OneShot::install_skill(startup, None, copy).map_err(|_| "client limits refused")?;
+        let mut host = bound_install_host(copy, Fd::new(parent.as_raw_fd()), seed)?;
         let _owned_by_host = parent.into_raw_fd();
         let _exit = skein_shell::drive(&mut kernel, clock, &mut host);
-        let result = host.take_value();
-        if result.status == 0 {
-            return Ok(());
-        }
-        let body = result.stderr.strip_prefix(b"temper ctl: ").unwrap_or(&result.stderr);
-        let body = body.strip_suffix(b"\n").unwrap_or(body);
-        Err(diagnostic(body))
+        bound_install_result(&mut host)
     }
+
+    #[cfg(test)]
+    pub(crate) fn install_scripted(
+        self,
+        mut disk: crate::tests::fixtures::charter::Case,
+    ) -> Result<crate::tests::fixtures::charter::Case, String> {
+        self.prepared.recheck_anchor()?;
+        let parent = disk.open_startup(&self.prepared.anchor).map_err(|why| format!("{why:?}"))?;
+        let host = bound_install_host(self.prepared.copy, parent, 0)?;
+        let mut frame = crate::tests::fixtures::Frame::with_host(host, false, false);
+        frame.charter = Some(disk);
+        frame.drain();
+        bound_install_result(&mut frame.host)?;
+        Ok(frame.charter.take().expect("scripted skill destination"))
+    }
+}
+
+fn bound_install_host(copy: FileCopy, parent: Fd, seed: u64) -> Result<OneShot, String> {
+    let startup = CallStartup { parent: None, file_parent: Some(parent), user: skein_shell::effective_user(), seed };
+    OneShot::install_skill(startup, None, copy).map_err(|_| "client limits refused".into())
+}
+
+fn bound_install_result(host: &mut OneShot) -> Result<(), String> {
+    let result = host.take_value();
+    if result.status == 0 {
+        return Ok(());
+    }
+    let body = result.stderr.strip_prefix(b"temper ctl: ").unwrap_or(&result.stderr);
+    let body = body.strip_suffix(b"\n").unwrap_or(body);
+    Err(diagnostic(body))
 }
 
 /// Resolve the program folder and check the skill without making any directory

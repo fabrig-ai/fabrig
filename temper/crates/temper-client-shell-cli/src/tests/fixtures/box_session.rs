@@ -2,7 +2,10 @@
 use super::{Complete, Frame, Op, Queue, Submit, Time, Wall, w};
 use skein_lib::Secret;
 use skein_shell::{Now, Turns, Wait};
-use std::{net::SocketAddr, path::PathBuf};
+use std::{
+    net::SocketAddr,
+    path::{Path, PathBuf},
+};
 use temper_shell::{
     box_connect::{Lease, ManagedSource, Publisher},
     directories, link_file,
@@ -21,8 +24,12 @@ pub struct BoxFiles {
 
 impl BoxFiles {
     pub fn live() -> (Self, Publisher, Lease) {
+        Self::live_at("data")
+    }
+
+    pub fn live_at(name: &str) -> (Self, Publisher, Lease) {
         let scratch = tempfile::Builder::new().prefix("ctl-box-session-").tempdir().expect("fixture scratch");
-        let data = scratch.path().join("data");
+        let data = scratch.path().join(name);
         directories::make_private(&data, skein_shell::effective_user()).expect("private fixture data");
         let runtime = scratch.path().join("runtime");
         let source = ManagedSource::prepare(&data, Some(&runtime)).expect("local link source");
@@ -33,7 +40,7 @@ impl BoxFiles {
         (files, publisher, lease)
     }
 
-    pub fn data(&self) -> &std::path::Path {
+    pub fn data(&self) -> &Path {
         &self.data
     }
 
@@ -42,11 +49,13 @@ impl BoxFiles {
     }
 
     pub fn publish(&self) -> Publisher {
+        // A successor keeps the same deployment and numeric address, but
+        // never the same live inode.
         self.publish_id([3; 16])
     }
 
     pub fn publish_id(&self, deployment: [u8; 16]) -> Publisher {
-        // There is no real socket listener; only the real publication inode and ID.
+        // No real listener is opened by this world.
         Publisher::eligible(&self.data, deployment, Self::address(), &self.source).expect("publish synthetic Box")
     }
 
@@ -98,6 +107,14 @@ impl<'a> Script<'a> {
         frame.deliver = Some(());
         frame.box_me = Some(me);
         Self { frame, connections: 0, sends: 0, dropped_mint: false, change: None, successor: None, turns: 0 }
+    }
+
+    pub fn at_time(&mut self, now: Time) {
+        self.frame.now = now;
+    }
+
+    pub fn name(&mut self, name: &[u8]) {
+        self.frame.box_me.as_mut().expect("fixture me").party.name.bytes = name.into();
     }
 
     pub fn owner(&mut self, kind: w::PartyKind, role: Option<w::HeldRole>) {

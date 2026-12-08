@@ -481,20 +481,29 @@ fn fenced_lines(text: &str) -> Vec<(usize, &str)> {
     lines
 }
 
-// Only whole unquoted shell separator words end a command example.
 fn command_words(line: &str) -> Result<Vec<String>, &'static str> {
+    Ok(shell_example_words(line)?.iter().map(|word| substitute_placeholders(word)).collect())
+}
+
+// Only whole unquoted shell separator words and the literal null redirect end an example.
+fn shell_example_words(line: &str) -> Result<Vec<String>, &'static str> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut started = false;
     let mut quoted = false;
     let mut quote = None;
-    for ch in line.chars() {
+    let mut chars = line.chars();
+    while let Some(ch) = chars.next() {
         if let Some(delimiter) = quote {
             if ch == delimiter {
                 quote = None;
             } else {
                 word.push(ch);
             }
+        } else if ch == '\\' {
+            word.push(chars.next().ok_or("unfinished escape")?);
+            quoted = true;
+            started = true;
         } else if ch == '#' && !started {
             return Ok(words);
         } else if ch == '\'' || ch == '"' {
@@ -506,8 +515,7 @@ fn command_words(line: &str) -> Result<Vec<String>, &'static str> {
                 if !quoted && is_command_cut(&word) {
                     return Ok(words);
                 }
-                words.push(substitute_placeholders(&word));
-                word.clear();
+                words.push(std::mem::take(&mut word));
                 started = false;
                 quoted = false;
             }
@@ -520,13 +528,13 @@ fn command_words(line: &str) -> Result<Vec<String>, &'static str> {
         return Err("unclosed quote");
     }
     if started && (quoted || !is_command_cut(&word)) {
-        words.push(substitute_placeholders(&word));
+        words.push(word);
     }
     Ok(words)
 }
 
 fn is_command_cut(word: &str) -> bool {
-    matches!(word, "|" | "||" | ">" | ">>" | "<" | "&&" | ";") || word.starts_with('#')
+    matches!(word, "|" | "||" | ">" | ">>" | "<" | "</dev/null" | "&&" | ";") || word.starts_with('#')
 }
 
 fn substitute_placeholders(word: &str) -> String {
@@ -643,6 +651,10 @@ fn deployment_page_command(table: &skein_shell::Table, arguments: &[Box<[u8]>]) 
 }
 
 fn page_command(line: &str) -> Result<Option<&'static str>, String> {
+    page_command_with_dir(line, None)
+}
+
+fn page_command_with_dir(line: &str, directory: Option<&str>) -> Result<Option<&'static str>, String> {
     let command = line
         .strip_prefix("claude mcp add --transport stdio --scope user temper -- ")
         .or_else(|| line.strip_prefix("codex mcp add temper -- "))
@@ -654,7 +666,19 @@ fn page_command(line: &str) -> Result<Option<&'static str>, String> {
         return Ok(None);
     }
     let parse = || {
-        let words = command_words(command).map_err(String::from)?;
+        let words = shell_example_words(command).map_err(String::from)?;
+        let words = words
+            .iter()
+            .map(|word| {
+                if word == "$DIR"
+                    && let Some(literal) = directory
+                {
+                    literal.to_owned()
+                } else {
+                    substitute_placeholders(word)
+                }
+            })
+            .collect::<Vec<_>>();
         let words = words.iter().map(String::as_str).collect::<Vec<_>>();
         let environment = [(Box::from(b"HOME".as_slice()), Box::from(b"/home/test".as_slice()))];
         match words.as_slice() {
@@ -668,6 +692,28 @@ fn page_command(line: &str) -> Result<Option<&'static str>, String> {
                     ) => Ok(Some("ctl")),
                     Err(why) => Err(why),
                 }
+            }
+            ["temper", "box", "connect", ..] => {
+                let arguments = words[1..].iter().map(|word| Box::from(word.as_bytes())).collect::<Vec<_>>();
+                let client = &temper_client_shell::CLIENT;
+                match client.reach(b"temper", &arguments) {
+                    skein_shell::Reached::Command(row, rest)
+                        if row.reach == skein_shell::Reach::Words(&["box", "connect"]) =>
+                    {
+                        temper_client_shell::box_connect::parse(rest).map_err(|(_, why)| why)?;
+                    }
+                    skein_shell::Reached::CommandHelp(row)
+                        if row.reach == skein_shell::Reach::Words(&["box", "connect"]) =>
+                    {
+                        ()
+                    }
+                    skein_shell::Reached::Help
+                    | skein_shell::Reached::Version
+                    | skein_shell::Reached::CommandHelp(_)
+                    | skein_shell::Reached::Command(..)
+                    | skein_shell::Reached::Unknown(_) => return Err("not the client's Box connect command".into()),
+                }
+                Ok(Some("connect"))
             }
             ["temper-box", arguments @ ..] | ["temper", "box", arguments @ ..] => {
                 let arguments = arguments.iter().map(|word| Box::from(word.as_bytes())).collect::<Vec<_>>();
@@ -711,7 +757,7 @@ fn every_command_line_in_the_pages_parses() {
         }
     }
     assert!(failures.is_empty(), "{} command lines refused:\n{}", failures.len(), failures.join("\n"));
-    for kind in ["ctl", "box", "front", "engine", "worker"] {
+    for kind in ["ctl", "box", "front", "connect", "engine", "worker"] {
         assert!(counts.get(kind).is_some_and(|count| *count > 0), "no {kind} lines checked: {counts:?}");
     }
     println!("checked command lines: {counts:?}");
@@ -719,16 +765,32 @@ fn every_command_line_in_the_pages_parses() {
 
 #[test]
 fn the_skill_checks_fenced_commands_including_its_head() {
-    let rendered = temper_docs::skill::text("9.9.9", "abc123");
-    let text = std::str::from_utf8(&rendered).expect("skill is UTF-8");
+    const DIR: &str = "/scratch/Box's ctl/$literal`words`";
+    const KEY: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     let page = temper_docs::find(b"ctl").expect("compiled ctl page");
-    let head_lines = text.strip_suffix(page.text).expect("the skill ends with ctl").lines().count();
-    let mut checked_head = false;
-    for (at, line) in fenced_lines(text) {
-        let kind = page_command(line).unwrap_or_else(|why| panic!("skill:{at}: {why}"));
-        checked_head |= at <= head_lines && kind == Some("ctl");
+    for (expected, rendered) in [
+        (None, temper_docs::skill::text("9.9.9", "abc123")),
+        (Some(DIR), temper_docs::skill::bound_text("9.9.9", "abc123", DIR, KEY).expect("bound skill fits")),
+    ] {
+        assert!(rendered.len() <= temper_docs::skill::MAX_BYTES);
+        let text = std::str::from_utf8(&rendered).expect("skill is UTF-8");
+        let head_lines = text.strip_suffix(page.text).expect("the skill ends with ctl").lines().count();
+        let mut directory = None;
+        let mut checked_head = false;
+        for (at, line) in fenced_lines(text) {
+            if at <= head_lines && line.starts_with("DIR=") {
+                let words = shell_example_words(line).expect("literal assignment words");
+                let [assignment] = words.as_slice() else { panic!("one literal assignment") };
+                directory = assignment.strip_prefix("DIR=").map(str::to_owned);
+                assert_eq!(directory.as_deref(), expected, "the bound DIR is literal");
+            }
+            let kind =
+                page_command_with_dir(line, directory.as_deref()).unwrap_or_else(|why| panic!("skill:{at}: {why}"));
+            checked_head |= at <= head_lines && kind == Some("ctl");
+        }
+        assert_eq!(directory.as_deref(), expected);
+        assert!(checked_head, "no fenced ctl command in the skill's head was checked");
     }
-    assert!(checked_head, "no fenced ctl command in the skill's head was checked");
 }
 
 #[test]
@@ -739,6 +801,8 @@ fn page_commands_use_each_binarys_table_and_take_its_arguments() {
         ("codex mcp add temper -- temper ctl DIRECTORY mcp --wait-most 240", Some("ctl")),
         ("temper-box serve --config CONFIG", Some("box")),
         ("temper box --config CONFIG", Some("front")),
+        ("temper box connect codex --data DATA --replace-skill", Some("connect")),
+        ("temper ctl DIR me </dev/null", Some("ctl")),
         ("temper-engine forge fetch --config CONFIG --data DATA --cache CACHE 1", Some("engine")),
         ("temper-worker program-login --config CONFIG claude", Some("worker")),
         ("temper-engine serve --config CONFIG --data DATA --cache CACHE", Some("engine")),
@@ -749,6 +813,8 @@ fn page_commands_use_each_binarys_table_and_take_its_arguments() {
     }
     for line in [
         "codex mcp add temper -- temper ctl DIRECTORY mcp --wait-most 0",
+        "temper box connect claude --config CONFIG",
+        "temper box connect codex --data --replace-skill",
         "temper-worker forge fetch --config CONFIG --data DATA --cache CACHE 1",
         "temper-engine program-login --config CONFIG claude",
         "temper-engine forge fetch --config CONFIG",

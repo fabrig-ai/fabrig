@@ -109,7 +109,18 @@ fn owner_answer(probe: &mut Probe) -> Result<Box<Me>, Error> {
     }
 }
 
-fn exchange(
+#[cfg(test)]
+pub(super) fn verify_with(
+    lease: &Lease,
+    deadline: Time,
+    bearer: &Secret,
+    party: u64,
+    turns: &mut impl Turns,
+) -> Result<Box<Me>, Error> {
+    read_owner(lease, turns, Probe::owner(lease.address(), deadline, bearer, Some(party)))
+}
+
+pub(super) fn exchange(
     lease: &Lease,
     deadline: Time,
     bound_party: Option<u64>,
