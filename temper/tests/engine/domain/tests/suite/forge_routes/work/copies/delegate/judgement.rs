@@ -215,12 +215,16 @@ fn need_read(world: &mut World, project: u32, task: u64) -> Option<Box<temper_cl
         scope: ApplicationScope::Project(project),
         query: engine::ForgeRead::Need { project, task },
     }));
-    world.drain_cut();
+    world.oracle_settle();
     if let Some((reply, part)) = world.need_reads.pop() {
         assert_eq!(reply, REPLY);
         Some(part)
     } else {
-        let at = world.reads.iter().position(|(reply, _)| *reply == REPLY).expect("one terminal");
+        let at = world
+            .reads
+            .iter()
+            .position(|(reply, _)| *reply == REPLY)
+            .unwrap_or_else(|| panic!("no need-read terminal for task {task} in project {project}"));
         assert_eq!(world.reads.remove(at).1, Answer::None(Why::Unknown));
         None
     }

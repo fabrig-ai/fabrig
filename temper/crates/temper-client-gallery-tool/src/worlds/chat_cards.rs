@@ -1,5 +1,5 @@
 //! A copy chat's card and its original question (client/web/gallery-journey-states.md, 1).
-use super::{List, Solo, base_task, c, doc, documents, now, offers};
+use super::{List, Solo, base_task, c, doc, documents, finish_document, now, offers};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
@@ -14,7 +14,11 @@ pub(crate) const PICK: &str = "Use SHA-256";
 pub(crate) const ASKER_TITLE: &str = "Write the checksum manifest";
 
 pub(crate) fn asker() -> c::Task {
-    base_task(CHANGE, ASKER_TITLE)
+    let mut task = base_task(CHANGE, ASKER_TITLE);
+    task.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    task.flags.conversation = false;
+    task.requester = c::Requester::Task(CHAT);
+    finish_document(task)
 }
 const CARD_WORDS: &str = "Which checksum should it use?\n\nThe export needs a checksum in its manifest.\n\nChoice: Use BLAKE3\nChoice: Use SHA-256 (recommended)";
 
