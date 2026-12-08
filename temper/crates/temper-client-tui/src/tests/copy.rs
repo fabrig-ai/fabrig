@@ -524,7 +524,11 @@ pub(super) fn held_answer(exits: &[&str], change: bool) -> Box<w::CopyAnswer> {
         saved: None,
         conflicts: List::with_capacity(0),
         offer: None,
-        change: change.then_some(w::CopyChange { task: 15, state: b"landing".as_slice().into() }),
+        change: change.then_some(w::CopyChange {
+            task: 15,
+            state: b"landing".as_slice().into(),
+            applying_repair: None,
+        }),
         asks: List::with_capacity(0),
         state: w::CopyState::Pairing,
         exits: headlines,
@@ -609,11 +613,24 @@ fn a_copy_changes_quiet_line_begins_with_its_task_and_state() {
 }
 
 #[test]
+fn the_quiet_line_shows_an_applying_repair_without_a_local_accept() {
+    let mut h = CopyChat::new(&c::Input::empty());
+    let mut copy = copy();
+    copy.offer = None;
+    copy.offers = List::with_capacity(0);
+    copy.change = Some(w::CopyChange { task: 15, state: b"landing".as_slice().into(), applying_repair: Some(2) });
+    h.deliver(&copy);
+    let printed = shown(&h.frame(120));
+    assert!(printed.contains("Repair offer 2 accepted — applying repair"), "{printed}");
+    assert!(!printed.contains("Enter accepts"));
+}
+
+#[test]
 fn a_copy_change_precedes_its_offer_hint() {
     const COLUMNS: u16 = 120; // Room for the model and both quiet-line parts.
     let mut h = CopyChat::new(&c::Input::empty());
     let mut copy = copy();
-    copy.change = Some(w::CopyChange { task: 15, state: b"landing".as_slice().into() });
+    copy.change = Some(w::CopyChange { task: 15, state: b"landing".as_slice().into(), applying_repair: None });
     h.deliver(&copy);
     h.tui.step(Told::OffersAside { chat: c::TASK, through: copy.offer.as_ref().unwrap().number, refusal: None });
     let printed = shown(&h.frame(COLUMNS));

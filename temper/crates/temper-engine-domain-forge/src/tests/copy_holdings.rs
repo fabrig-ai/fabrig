@@ -10,8 +10,6 @@ const MOVED: [u8; 32] = [2; 32];
 const REPAIR: [u8; 32] = [3; 32];
 const GENERATION: u64 = 2;
 
-// A fresh acceptance already settles the holding. Restore the later change
-// stages with a live holding to exercise their own settlement independently.
 fn waiting() -> (Domain, ChangeRow) {
     let mut domain = domain();
     let repository = adopted();
@@ -60,19 +58,107 @@ fn holding_the_change_for_the_chat_again_settles_its_repair() {
     assert_settle(&domain, row.task, &out);
 }
 
+fn update() -> CopyUpdate {
+    CopyUpdate { holder: CHAT, number: 2, head: HEAD, commit: REPAIR, base: HEAD, hook: true, readback: false }
+}
+
+#[test]
+fn accepting_a_repair_tells_the_chat_and_replaces_the_accept_action_until_applied() {
+    use crate::{
+        Class, CopyOffer, CopyOfferState, CopyRepair, CopyRepairProgress, FinishHook, News, Subscriber, Topic,
+    };
+    use temper_protocol_worker_wire::v1 as w;
+    use w::Record as _;
+
+    let (mut domain, row) = waiting();
+    let task = row.task;
+    let repository = adopted();
+    let topic = Topic::Copy { holder: CHAT };
+    let copy = domain.copies.get_mut(&CHAT).expect("linked chat");
+    copy.offer = Some(CopyOffer {
+        landing: None,
+        kept_at: env().wall,
+        goals: Box::default(),
+        documents: None,
+        number: 2,
+        commit: REPAIR,
+        base: HEAD,
+        finish: FinishHook::Other,
+        title: b"A repaired gate".as_slice().into(),
+        body: Box::default(),
+        repairs: Some(CopyRepair { change: task, head: HEAD }),
+        state: CopyOfferState::Standing,
+        way: Some(b"land".as_slice().into()),
+        revision: 1,
+        recipe: Box::default(),
+        recipe_digest: None,
+        spend: None,
+        prompt: Box::default(),
+        hook: None,
+    });
+    copy.next_offer = 3;
+    let subscriber = Subscriber {
+        task: CHAT,
+        number: 1,
+        topic: topic.clone(),
+        own_change: None,
+        goal_tasks: None,
+        paths: Box::default(),
+        named: false,
+    };
+    domain.subscriptions.insert((CHAT, topic.clone()), subscriber).unwrap();
+    assert_eq!(domain.offers(1, &[CHAT], env().wall).rows[0].number, 2);
+    assert_eq!(domain.copy_repair_progress(CHAT, task), None);
+
+    let mut out = Queue::uncapped();
+    copy_repair::accept(&mut domain, &env(), task, update(), &mut out);
+    assert_settle(&domain, task, &out);
+    let words = format!("Repair offer 2 accepted; applying repair to change {task}.");
+    let mut heard = false;
+    let mut marked = false;
+    for request in &out {
+        if let Request::News {
+            task: CHAT, topic: kept, news: News::Copy { words: sent, .. }, class: Class::Kept, ..
+        } = request
+        {
+            heard |= kept == &topic && sent.as_ref() == words.as_bytes();
+        }
+        if let Request::Marked { tasks } = request {
+            marked |= tasks.contains(&crate::OFFERS_SUBJECT);
+        }
+    }
+    assert!(heard, "a quiet accepted receipt reaches the chat");
+    assert!(marked, "attention is refreshed at acceptance");
+    assert!(domain.offers(1, &[CHAT], env().wall).rows.is_empty());
+    let read = |domain: &Domain| {
+        domain.copy_view(domain.copy(CHAT).unwrap(), repository.project, CHAT, env().limits.name_bytes).unwrap()
+    };
+    let copy = read(&domain);
+    assert!(copy.offer.is_none(), "the accepted offer is no longer actionable");
+    assert_eq!(copy.change.unwrap().applying_repair, Some(2));
+    let applying = CopyRepairProgress { change: task, offer: 2, applying: true };
+    assert_eq!(domain.copy_repair_progress(CHAT, task), Some(applying));
+    assert_eq!(domain.copy_repair_progress(CHAT, CHAT), Some(applying));
+    assert_eq!(domain.copy_repair_progress(CHAT, task + 2), None);
+
+    let worker = task + 1;
+    domain.changes.get_mut(&task).unwrap().delegate = Some((worker, change::Delegate::Finish));
+    let passed = w::FinishAnswer::Passed(w::Pushed { commit: Some(REPAIR) }).encode(&w::CEILINGS).unwrap();
+    assert!(copy_repair::result(&mut domain, &env(), task, worker, change::Status::Passed, &passed, &mut out));
+    assert_eq!(domain.copy_repair_progress(CHAT, task), Some(CopyRepairProgress { applying: false, ..applying }));
+    let copy = read(&domain);
+    assert!(copy.offer.is_none());
+    let change = copy.change.unwrap();
+    assert_eq!(change.applying_repair, None);
+    assert_eq!(change.state.as_ref(), b"landing", "applying the repair does not land the change");
+}
+
+// Restore later stages with a live holding to exercise their own settlement independently.
 fn finishing() -> (Domain, ChangeRow, u64) {
     let (mut domain, mut row) = waiting();
     let worker = row.task.checked_add(1).expect("separate finish child");
     row.delegate = Some((worker, change::Delegate::Finish));
-    row.copy_update = Some(Box::new(CopyUpdate {
-        holder: CHAT,
-        number: 2,
-        head: HEAD,
-        commit: REPAIR,
-        base: HEAD,
-        hook: true,
-        readback: false,
-    }));
+    row.copy_update = Some(Box::new(update()));
     outputs(&mut domain, Event::Restore { record: Stored::Change(Box::new(row.clone())) });
     (domain, row, worker)
 }

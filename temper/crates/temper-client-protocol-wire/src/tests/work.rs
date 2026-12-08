@@ -300,7 +300,7 @@ pub(super) fn copy_answer() -> w::CopyAnswer {
             prompt: Some(b"Land this? It lands at once.".as_slice().into()),
             way: Some(b"land".as_slice().into()),
         }),
-        change: Some(w::CopyChange { task: 31, state: b"landing".as_slice().into() }),
+        change: Some(w::CopyChange { task: 31, state: b"landing".as_slice().into(), applying_repair: None }),
         asks: List::from_boxed(Box::new([w::CopyAsk {
             task: 31,
             revision: 3,
@@ -336,6 +336,29 @@ fn the_copy_read_and_its_complete_answer_round_trip() {
     assert_eq!(crate::decode_copy_answer(&bytes, limits), Some(answer));
     let trailing = skein_lib::bytes::concat(&[&bytes, b"\0"]);
     assert_eq!(crate::decode_copy_answer(&trailing, limits), None);
+}
+
+#[test]
+fn an_applying_repair_round_trips_and_defaults_for_the_previous_copy_layout() {
+    let prior = CLIENT_SCHEMA.replace(" applying_repair: option u32 = none", "");
+    let old = schema::parse(prior.as_bytes()).expect("client layout before applying repairs");
+    let current = schema::parse(CLIENT_SCHEMA.as_bytes()).expect("current wire");
+    let old_root = old.root(b"CopyAnswer", None).unwrap();
+    let current_root = current.root(b"CopyAnswer", None).unwrap();
+    let write = Plan::between(Mode::Read, &current, current_root, &[], &old, old_root, &[]).unwrap();
+    let read = Plan::between(Mode::Read, &old, old_root, &[], &current, current_root, &[]).unwrap();
+    let mut answer = copy_answer();
+    answer.change.as_mut().unwrap().applying_repair = Some(u32::MAX);
+    let encoded = answer.encode(&w::CEILINGS).unwrap();
+    assert_eq!(crate::decode_copy_answer(&encoded, &w::CEILINGS), Some(answer));
+    let mut workspace = Workspace::new();
+    let mut previous = Buffer::with_capacity(4096);
+    assert!(workspace.fit(&write));
+    write.convert(&encoded, &mut previous, &mut workspace).unwrap();
+    let mut received = Buffer::with_capacity(4096);
+    assert!(workspace.fit(&read));
+    read.convert(previous.as_slice(), &mut received, &mut workspace).unwrap();
+    assert_eq!(crate::decode_copy_answer(received.as_slice(), &w::CEILINGS), Some(copy_answer()));
 }
 
 #[test]

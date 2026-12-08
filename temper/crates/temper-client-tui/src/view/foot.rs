@@ -519,6 +519,9 @@ fn context(chat: &chat::Chat, words: &Words) -> Option<Box<[u8]>> {
 fn own_change(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
     let chat::Copy::Held(copy) = chat?.copy() else { return None };
     let change = copy.change.as_ref()?;
+    if let Some(offer) = change.applying_repair {
+        return Some(words.view().say(Shared::OfferRepairApplying, &[Hole::Number(u64::from(offer))]));
+    }
     Some(concat(&[
         &words.view().say(Shared::Chat, &[Hole::Number(change.task)]),
         &words.say(Word::Separator, &[]),

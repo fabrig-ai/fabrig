@@ -41,7 +41,7 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
             prompt: Some(b"It lands after CI, once up to date.".as_slice().into()),
             way: Some(b"land".as_slice().into()),
         }),
-        change: Some(w::CopyChange { task: CHANGE, state: b"landing".as_slice().into() }),
+        change: Some(w::CopyChange { task: CHANGE, state: b"landing".as_slice().into(), applying_repair: None }),
         asks: List::from_boxed(Box::new([w::CopyAsk { task: CHANGE, revision: REVISION, words: WORDS.into() }])),
         exits: List::from_boxed(Box::new([land_exit()])),
         state: w::CopyState::AsksYou,

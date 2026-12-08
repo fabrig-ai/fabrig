@@ -50,7 +50,7 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
         assert_eq!(kept.way.as_deref(), Some(LAND));
         assert_eq!(kept.recipe.as_ref(), skein_lib::bytes::concat(&[CHANGE_TEXT, text]).as_ref());
         assert_eq!(kept.prompt.as_ref(), waits);
-        assert_eq!(copy.change.expect("copy has a linked change"), forge::CopyChangeView { task: change, state: b"landing".as_slice().into() });
+        assert_eq!(copy.change.expect("copy has a linked change"), forge::CopyChangeView { task: change, state: b"landing".as_slice().into(), applying_repair: None });
         assert_eq!(copy.state, forge::CopyState::AsksYou);
         assert_eq!(copy.asks.len(), 2);
         for (ask, (task, words)) in copy.asks.iter().zip([(holder, IDLE), (change, REPAIR)]) {

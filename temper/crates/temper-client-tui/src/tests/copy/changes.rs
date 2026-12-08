@@ -35,7 +35,7 @@ fn held() -> w::CopyAnswer {
 }
 
 fn in_change(copy: &mut w::CopyAnswer, state: w::CopyState) {
-    copy.change = Some(w::CopyChange { task: CHANGE, state: b"landing".as_slice().into() });
+    copy.change = Some(w::CopyChange { task: CHANGE, state: b"landing".as_slice().into(), applying_repair: None });
     copy.state = state;
 }
 

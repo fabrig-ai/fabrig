@@ -61,7 +61,10 @@ pub enum CallAnswer {
         feedback: Option<temper_engine_domain_forge::DecidedFeedback>,
     },
     /// A fresh task read; it never becomes a durable call part.
-    TaskRead(Box<Result<jig_domain_core::reads::run_task::TaskRead, tasks::Refusal>>),
+    TaskRead(
+        Box<Result<jig_domain_core::reads::run_task::TaskRead, tasks::Refusal>>,
+        Option<temper_engine_domain_forge::CopyRepairProgress>,
+    ),
     ModelRead(Box<jig_domain_core::reads::model_read::Page>),
     /// Settings proposal admission failed before mutation.
     SettingsRefused(people::Refusal),
@@ -369,7 +372,7 @@ impl CallAnswer {
             | Self::Finding(_)
             | Self::Red(_)
             | Self::Decided { .. }
-            | Self::TaskRead(_)
+            | Self::TaskRead(..)
             | Self::ModelRead(_)
             | Self::ForgeEffectRefused(_)
             | Self::ForgeRead(_)
@@ -1136,7 +1139,7 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
             }
         }
         CallAnswer::ModelRead(page) => u64::try_from(size_of_val(page.as_ref())).ok()?.checked_add(page.owned_bytes()?),
-        CallAnswer::TaskRead(result) => {
+        CallAnswer::TaskRead(result, _) => {
             let carrier = u64::try_from(size_of_val(result.as_ref())).ok()?;
             carrier.checked_add(match result.as_ref() {
                 Ok(read) => jig_domain_core::reads::run_task::owned_bytes(read),

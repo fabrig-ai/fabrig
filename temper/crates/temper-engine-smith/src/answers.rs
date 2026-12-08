@@ -354,8 +354,8 @@ fn bounded(
             }
         };
     }
-    if let CallAnswer::TaskRead(read) = answer {
-        return match task_read(read, cap) {
+    if let CallAnswer::TaskRead(read, repair) = answer {
+        return match task_read(read, *repair, cap) {
             Ok(answer) => answer,
             Err(_) => {
                 let why = b"Task metadata exceeds the host answer limit.";
@@ -895,7 +895,7 @@ fn rendered(
             false
         }
         CallAnswer::ModelRead(page) => return model_page(page, HostAnswer::CAPACITY),
-        CallAnswer::TaskRead(read) => return task_read(read, HostAnswer::CAPACITY),
+        CallAnswer::TaskRead(read, repair) => return task_read(read, *repair, HostAnswer::CAPACITY),
         CallAnswer::SettingsRefused(_)
         | CallAnswer::ForgeEffectDenied { .. }
         | CallAnswer::ToolDenied { .. }
@@ -2407,6 +2407,7 @@ fn model_page_words(page: &model_read::Page, out: &mut Writer) -> Result<(), ske
 
 fn task_read(
     read: &Result<jig_domain_core::reads::run_task::TaskRead, tasks::Refusal>,
+    repair: Option<temper_engine_domain_forge::CopyRepairProgress>,
     maximum: usize,
 ) -> Result<HostAnswer, Problem> {
     let mut text = Text::new();
@@ -2426,6 +2427,13 @@ fn task_read(
         }
     };
     task_read_metadata(&mut text, read)?;
+    if let Some(repair) = repair {
+        text.add(b"\nRepair offer ")?;
+        text.number(u64::from(repair.offer))?;
+        text.add(if repair.applying { b" accepted; applying repair to change " } else { b" applied to change " })?;
+        text.number(repair.change)?;
+        text.add(b".")?;
+    }
     if read.result_pending {
         text.add(b"\nResult: none yet; it comes when the task ends. Its specification follows; continue it with field left out.")?;
     }

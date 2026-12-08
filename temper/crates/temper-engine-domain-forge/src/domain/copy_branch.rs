@@ -119,9 +119,10 @@ impl Domain {
     pub fn copy_view(&self, row: &CopyRecord, project: u32, root: u64, name_bytes: u32) -> Option<CopyView> {
         let repository = self.repository_tag(project, row.repository)?;
         let branch = crate::routing::tree_branch(&repository, root, b'p', row.task, None, name_bytes)?;
+        let applying_repair = super::copy_repair::applying(self, row);
         let mut offers = List::with_capacity(COPY_EXIT_LIMIT);
         for entry in &row.offers {
-            if let Some(offer) = offer_view(&entry.offer, entry.saves_after) {
+            if let Some(offer) = offer_view(&entry.offer, entry.saves_after, applying_repair) {
                 offers.push(offer).expect("bounded exits");
             }
         }
@@ -135,7 +136,7 @@ impl Domain {
             },
             conflicts: row.conflicts.clone(),
             offer: match &row.offer {
-                Some(offer) => offer_view(offer, row.saves_after),
+                Some(offer) => offer_view(offer, row.saves_after, applying_repair),
                 None => None,
             },
             offers: offers.into_boxed(),
@@ -143,6 +144,7 @@ impl Domain {
                 Some(change) => Some(CopyChangeView {
                     task: change.task,
                     state: if change.landed { b"landed".as_slice() } else { b"landing" }.into(),
+                    applying_repair,
                 }),
                 None => None,
             },
@@ -196,8 +198,8 @@ pub(super) fn offer_title(offer: &CopyOffer) -> Box<[u8]> {
     bytes::copy_of(title.get(..end).expect("title's character boundary"))
 }
 
-fn offer_view(offer: &CopyOffer, saves_after: u32) -> Option<CopyOfferView> {
-    if offer.state != CopyOfferState::Standing {
+fn offer_view(offer: &CopyOffer, saves_after: u32, applying: Option<u32>) -> Option<CopyOfferView> {
+    if applying == Some(offer.number) || offer.state != CopyOfferState::Standing {
         return None;
     }
     let way = offer.way.as_ref()?;

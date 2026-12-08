@@ -60,6 +60,11 @@ pub fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
         out.put(b", ");
         out.put(&change.state);
         out.put(b"\n");
+        if let Some(offer) = change.applying_repair {
+            out.put(b"repair offer ");
+            out.number(u64::from(offer));
+            out.put(b" accepted; applying repair\n");
+        }
     }
     for ask in &copy.asks {
         out.put(b"asks: task ");
@@ -464,6 +469,10 @@ fn links_json(copy: &w::CopyAnswer, out: &mut Encoder) {
         out.unsigned(change.task);
         out.key(b"state");
         out.string(&change.state);
+        if let Some(offer) = change.applying_repair {
+            out.key(b"applying_repair");
+            out.unsigned(u64::from(offer));
+        }
         out.object_end();
     } else {
         out.null();

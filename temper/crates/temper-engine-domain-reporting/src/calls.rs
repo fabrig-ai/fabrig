@@ -200,7 +200,7 @@ impl DocumentFlight {
             | CallAnswer::Finding(_)
             | CallAnswer::Red(_)
             | CallAnswer::Decided { .. }
-            | CallAnswer::TaskRead(_)
+            | CallAnswer::TaskRead(..)
             | CallAnswer::ModelRead(_)
             | CallAnswer::SettingsRefused(_)
             | CallAnswer::HoldOwner { .. }

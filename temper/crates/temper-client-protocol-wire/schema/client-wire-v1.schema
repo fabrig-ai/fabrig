@@ -484,7 +484,7 @@ record OfferGoal { name: text 32 title: text 120 after: list 16 text 32 budget: 
 record StandingOffer { number: u32 commit: fixed 32 title: text 240 saves_after: u32 prompt was waits: option text 8192 way: option text 32 = none documents: option fixed 32 = none goals: list 16 OfferGoal = [] }
 record StandingOfferRow { chat: u64 number: u32 way: option text 32 = none title: text 240 prompt: option text 8192 = none attended: bool = false }
 versioned record Offers { rows: list 64 StandingOfferRow = [] cut: bool = false }
-record CopyChange { task: u64 state: text 16 }
+record CopyChange { task: u64 state: text 16 applying_repair: option u32 = none }
 record CopyWorkMilestone { goals: u32 landed: u32 }
 record CopyWorkRed { goal: u64 key: bytes 256 }
 record CopyWorkSuggestion { took: bytes 120 why: bytes 400 }

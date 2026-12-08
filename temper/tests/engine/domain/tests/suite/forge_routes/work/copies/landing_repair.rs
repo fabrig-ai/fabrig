@@ -177,6 +177,7 @@ fn a_landing_failure_wakes_its_chat_with_both_failures_and_the_accepted_repair_r
     };
     let accepted = ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change });
     assert_eq!(application(&mut world, 183, 183, Application::AcceptOffer(request)), accepted);
+    read_applying_repair(&mut world, holder, change, request.offer);
     finish_repair(&mut world, red, repaired, false);
     let repaired_head = translate::commit(repaired);
     for _ in 0..BOUND {
@@ -202,6 +203,19 @@ fn a_landing_failure_wakes_its_chat_with_both_failures_and_the_accepted_repair_r
         2
     );
     world.close();
+}
+
+fn read_applying_repair(world: &mut World, holder: u64, change: u64, offer: u32) {
+    let run = say(world, holder, 184);
+    let answer = world.scripted_call(
+        &run,
+        1,
+        engine::Tool::ReadTask { task: change, field: jig_domain_core::reads::TaskTextField::Specification, from: 0 },
+    );
+    let rendered = temper_engine_smith::answer(&answer);
+    let words = std::str::from_utf8(rendered.text()).expect("UTF-8 task read");
+    assert!(words.contains(&format!("Repair offer {offer} accepted; applying repair to change {change}.")), "{words}");
+    reply(world, &run, engine::Parts::none());
 }
 
 #[test]

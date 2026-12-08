@@ -13,7 +13,7 @@ fn task_show_names_live_copy_and_documents_holdings() {
         saved: None,
         conflicts: List::uncapped(),
         offer: None,
-        change: Some(w::CopyChange { task: 41, state: b"Waiting".as_slice().into() }),
+        change: Some(w::CopyChange { task: 41, state: b"Waiting".as_slice().into(), applying_repair: None }),
         asks: List::uncapped(),
         state: w::CopyState::Pairing,
         exits: List::uncapped(),
