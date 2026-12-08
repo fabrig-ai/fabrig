@@ -1,7 +1,8 @@
 //! The authored story, the ordinary playground read and the panel that reads it.
 #![expect(clippy::disallowed_methods, reason = "the fixture inspects semantic descendants and their links")]
 use super::{ARRIVAL, CLOSE, HOME, START_MILESTONE, START_PAIR, button, children, f, look, step, styled, subtree};
-use skein_lib::{List, Queue, Wall};
+use jig_client::{Readout, Up, contract as c};
+use skein_lib::{Duration, Env, List, Queue, Time, Wall};
 use skein_ui::{Act as Press, Role, State, Style};
 use temper_client_domain::{Action, Address, Domain, Event, Place, PlaygroundAct, Request, address, pages::Act};
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -60,6 +61,11 @@ impl Story {
     }
 
     fn reach(&mut self, tour: usize, step: u8, focus: Option<TourFocus>, chat: Option<u64>, work: Option<u64>) {
+        self.set_reached(tour, step, focus, chat, work);
+        self.read();
+    }
+
+    fn set_reached(&mut self, tour: usize, step: u8, focus: Option<TourFocus>, chat: Option<u64>, work: Option<u64>) {
         self.progress[tour] = TourProgress {
             started: true,
             reached: Some(TourReached {
@@ -71,7 +77,6 @@ impl Story {
             chat,
             work,
         };
-        self.read();
     }
 
     fn go(&mut self, address: Address) {
@@ -430,4 +435,48 @@ fn a_folded_playground_keeps_its_live_step_across_pages_and_unfolds_for_setup() 
     story.press(&mut view, b"Set up temper");
     f::build(&mut view, &story.root);
     assert!(!view.playground_folded());
+}
+
+#[test]
+fn a_folded_playground_reaches_done_after_its_refresh_fails() {
+    const PAIR: usize = 0;
+    const WATCHING: u8 = 3;
+    const LANDED: u8 = 4;
+    const LIVE: &[u8] = b"Unfold the playground: Pair on a change, 3 of 4, Watch it go";
+    const DONE: &[u8] = b"Unfold the playground: Pair on a change, Done, Landed";
+    const FIRST_WAIT: Duration = Duration::from_secs(1);
+    const SECOND_WAIT: Duration = Duration::from_secs(2);
+    let mut story = Story::open(HOME);
+    let focus = Some(TourFocus::ChatWork { task: WORK });
+    story.reach(PAIR, WATCHING, focus.clone(), Some(CHAT), Some(WORK));
+    let mut view = f::browser_page_view(&story.root);
+    view.playground_fold(true);
+    story.set_reached(PAIR, LANDED, focus, Some(CHAT), Some(WORK));
+    let limits = f::domain_limits();
+    let revision = story.revision.checked_add(1).unwrap();
+    let mut read = f::playground::invalidate(&mut story.root, &limits, story.forges, revision);
+    let mut now = Time::ZERO;
+    for (failure, wait) in
+        [(Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)), FIRST_WAIT), (Readout::Limit, SECOND_WAIT)]
+    {
+        let event = Event::Client { event: jig_client::Event::Up { up: Up::ReadDone { read, result: failure } } };
+        let mut out = Queue::uncapped();
+        let env = Env { now, wall: f::NOW, limits };
+        temper_client_domain::step(&mut story.root, &env, event, &mut out);
+        f::build(&mut view, &story.root);
+        assert!(f::find(view.tree(), Role::Button, LIVE).is_some());
+        temper_client_domain::fire(&mut story.root, &env, &mut out);
+        assert_eq!(f::playground::read_in(&out), None, "no read before the deadline");
+        now = now.saturating_add(wait);
+        let env = Env { now, ..env };
+        temper_client_domain::fire(&mut story.root, &env, &mut out);
+        read = f::playground::read_in(&out).expect("the failed refresh is retried without another watch update");
+    }
+    let result = Readout::Family { family: wire::FORGE, record: Some(wire::playground_answer(&story.facts())) };
+    let event = Event::Client { event: jig_client::Event::Up { up: Up::ReadDone { read, result } } };
+    let mut out = Queue::uncapped();
+    temper_client_domain::step(&mut story.root, &Env { now, wall: f::NOW, limits }, event, &mut out);
+    assert_eq!(temper_client_domain::forge::playground::next_deadline(story.root.forge()), None);
+    f::build(&mut view, &story.root);
+    assert!(f::find(view.tree(), Role::Button, DONE).is_some());
 }

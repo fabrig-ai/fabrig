@@ -427,15 +427,20 @@ impl Inbox {
     // neither its row nor the watch already supplies it.
     fn configure_provenance(&mut self, source: &Client, out: &mut Queue<Request>) {
         let wanted = self.addressed_person_task();
+        let missing = if let Some((task, project)) = wanted {
+            self.row_part(source, ObjectKey::PersonTask(task), Some(project)).is_none()
+        } else {
+            false
+        };
         if let Some(read) = &self.provenance {
-            if wanted == Some((read.task, read.project)) {
+            if wanted == Some(read.target()) && (missing || read.settled()) {
                 return;
             }
             read.leave(out);
             self.provenance = None;
         }
         if let Some((task, project)) = wanted
-            && self.row_part(source, ObjectKey::PersonTask(task), Some(project)).is_none()
+            && missing
         {
             self.provenance = Some(provenance::Read::new(task, project, self.allocate(), out));
         }
@@ -471,8 +476,9 @@ impl Inbox {
             return Some(part);
         }
         let read = self.provenance.as_ref()?;
-        if ObjectKey::PersonTask(read.task) == object && Some(read.project) == project {
-            return Some(read.part.as_deref()?.clone());
+        let (task, scope) = read.target();
+        if ObjectKey::PersonTask(task) == object && Some(scope) == project {
+            return Some(read.part()?.clone());
         }
         None
     }
@@ -605,9 +611,16 @@ impl Inbox {
             self.pending.insert(self.queries[0]).expect("inbox query reads fit");
             self.needs_asking.fire(now, self.queries[0], out);
         }
+        if let Some(read) = &mut self.provenance {
+            read.fire(now, out);
+        }
     }
     pub(super) const fn next_deadline(&self) -> Option<Time> {
-        self.needs_asking.next_deadline()
+        let provenance = match &self.provenance {
+            Some(read) => read.next_deadline(),
+            None => None,
+        };
+        activity::earliest(self.needs_asking.next_deadline(), provenance)
     }
     fn read_section(&mut self, group: InboxReadGroup, after: Option<contract::Cursor>, out: &mut Queue<Request>) {
         let handle = match group {
@@ -1024,7 +1037,7 @@ impl Inbox {
             }
         }
         if let Some(read) = &mut self.provenance
-            && read.told(&told)
+            && read.told(source, now, &told)
         {
             return true;
         }

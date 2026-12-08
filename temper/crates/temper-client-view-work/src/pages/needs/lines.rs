@@ -322,15 +322,14 @@ impl<'a> ChatSource<'a> {
         let MergedNeed::Existing(need @ needs::Need::Card(row)) = need else { return None };
         let card = needs::chat_card(root, need)?;
         let task = root.pages().inbox()?.card_asker(card.asker, row.project);
-        let mut kind = NeedNodeKind::Task;
-        if let Some(path) = needs::path(root, need) {
-            for node in &path.nodes {
-                if node.task == card.asker {
-                    kind = node.kind.clone();
-                    break;
-                }
-            }
-        }
+        // A bounded relay path can be missing even when the asker is visible.
+        let kind = if let Some(task) = task
+            && let Some(kind) = asker_kind(task)
+        {
+            kind
+        } else {
+            asker_node(root, need, card.asker).unwrap_or(NeedNodeKind::Task)
+        };
         Some(Self { asker: card.asker, task, kind })
     }
 
@@ -375,6 +374,31 @@ impl<'a> ChatSource<'a> {
         }
         b.close();
         b.close();
+    }
+}
+
+fn asker_node(root: &Domain, need: needs::Need<'_>, asker: u64) -> Option<NeedNodeKind> {
+    for node in &needs::path(root, need)?.nodes {
+        if node.task == asker {
+            return Some(node.kind.clone());
+        }
+    }
+    None
+}
+
+fn asker_kind(task: &c::Task) -> Option<NeedNodeKind> {
+    if temper_client_domain::pages::work::is_change(&task.chip) {
+        Some(NeedNodeKind::Change)
+    } else if temper_client_domain::milestones::is(&task.chip) {
+        Some(NeedNodeKind::Milestone)
+    } else if task.flags.conversation
+        && let Requester::Person(_) = task.requester
+    {
+        Some(NeedNodeKind::Chat)
+    } else if task.goal == Some(task.chip.task) {
+        Some(NeedNodeKind::Goal)
+    } else {
+        None
     }
 }
 

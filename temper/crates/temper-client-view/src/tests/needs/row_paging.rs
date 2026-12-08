@@ -2,13 +2,18 @@
 use super::{c, d, f, has, look, main, styled};
 use d::{Address, Event, pages};
 use jig_client::{Down, Readable, Readout, Up, contract::Read};
-use skein_lib::{Env, List, Queue, Time, Token, Wall};
+use skein_lib::{Duration, Env, List, Queue, Time, Token, Wall};
 use skein_ui::{Act, Role};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_fixtures::client_documents as documents;
 
 const TOTAL: u64 = 29;
 const STANDING: u64 = 55;
+const CARD: u64 = 121; // Page three; the watch delivers only page one.
+const ASKED_BY_CHANGE: u64 = 61;
+const ASKED_BY_GOAL: u64 = 62;
+const RETRY_FIRST: Duration = Duration::from_secs(1);
+const RETRY_SECOND: Duration = Duration::from_secs(2);
 const GROUP: &str = "Start a goal for each?\n\nNone blocks a landing.\nGroup: bugs · in temper\nFindings: 1/2 1/8 1/10\nChoice: One goal for all\nChoice: A goal for each (recommended)";
 
 fn limits() -> d::Limits {
@@ -141,6 +146,11 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>, size: u64, total: u
                         document.lineage.clear();
                         document.lineage_chips.clear();
                         document.goal = None;
+                        if task == ASKED_BY_CHANGE {
+                            document.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+                            document.chip.details.details.executor =
+                                c::Executor::Procedure { connector: wire::FORGE, code: 2 };
+                        }
                         c::ReadValue::Task(Box::new(document))
                     }
                     _ => continue,
@@ -324,12 +334,7 @@ fn every_paged_need_has_a_row_and_the_terminal_keeps_its_task_link() {
     );
 }
 
-#[test]
-fn a_paged_chat_card_draws_the_original_asker_without_a_watch_part() {
-    use w::Record;
-    const CARD: u64 = 121; // Page three; the watch delivers only page one.
-    const ASKED_BY: u64 = 61;
-    const CHAT: u64 = STANDING;
+fn open_chat_card() -> (d::Domain, Token, Queue<d::Request>) {
     let (mut root, _) = paged();
     let key = super::NeedKey::Task { task: CARD, at: Some(super::TaskNeed::PersonTask) };
     let address = super::need_address(super::Filter::ALL, key);
@@ -345,16 +350,18 @@ fn a_paged_chat_card_draws_the_original_asker_without_a_watch_part() {
     // outgoing fixtures first so they cannot overwrite the supplied answers.
     out = Queue::uncapped();
     answer(&mut root, card, c::ReadValue::PersonTask(person), &mut out);
+    (root, provenance, out)
+}
+
+fn chat_card_part(asker: u64, path: List<w::NeedNode>) -> Readout {
+    use w::Record;
     let part = w::NeedPart {
         requester: None,
         milestone: None,
         goal: None,
-        path: List::from_boxed(Box::new([
-            w::NeedNode { task: ASKED_BY, kind: w::NeedNodeKind::Goal },
-            w::NeedNode { task: CHAT, kind: w::NeedNodeKind::Chat },
-        ])),
+        path,
         card: Some(w::NeedCard {
-            asker: ASKED_BY,
+            asker,
             question: 3,
             reach: w::Reach {
                 kind: w::ReachKind::Dependency,
@@ -368,53 +375,133 @@ fn a_paged_chat_card_draws_the_original_asker_without_a_watch_part() {
             },
         }),
     };
-    event(
-        &mut root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: Up::ReadDone {
-                    read: provenance,
-                    result: Readout::Family { family: wire::FORGE, record: Some(part.encode(&w::CEILINGS).unwrap()) },
-                },
-            },
-        },
-        &mut out,
-    );
-    settle(&mut root, &mut out, 8, TOTAL);
-    let mut view = view(&root, true);
-    super::detail(&view);
-    assert!(has(&view, b"This goal always asks you"));
-    assert!(has(&view, "The goal asked: “Which checksum belongs in the manifest?”".as_bytes()));
-    assert!(!has(&view, b"Your work asks:"));
-    let asker = f::find(view.tree(), Role::Link, b"Worker").expect("the asking goal's title");
-    super::check_link(&mut view, &root, asker, &Address::Work { task: ASKED_BY });
-    assert!(f::find(view.tree(), Role::Button, b"SHA-256").is_some());
+    Readout::Family { family: wire::FORGE, record: Some(part.encode(&w::CEILINGS).unwrap()) }
 }
 
-#[expect(clippy::wildcard_enum_match_arm, reason = "the fixture extracts only the two reads for the addressed card")]
+fn provenance_answer(root: &mut d::Domain, now: Time, read: Token, result: Readout, out: &mut Queue<d::Request>) {
+    d::step(
+        root,
+        &Env { now, wall: f::NOW, limits: limits() },
+        Event::Client { event: jig_client::Event::Up { up: Up::ReadDone { read, result } } },
+        out,
+    );
+}
+
+#[test]
+fn a_paged_chat_card_draws_the_original_asker_without_a_watch_part() {
+    let goal_path = List::from_boxed(Box::new([
+        w::NeedNode { task: ASKED_BY_GOAL, kind: w::NeedNodeKind::Goal },
+        w::NeedNode { task: STANDING, kind: w::NeedNodeKind::Chat },
+    ]));
+    // A relay longer than four nodes keeps the card facts but has no path.
+    let long_relay_path = List::with_capacity(0);
+    for (asker, path, why, quote) in [
+        (
+            ASKED_BY_GOAL,
+            goal_path,
+            b"This goal always asks you".as_slice(),
+            "The goal asked: “Which checksum belongs in the manifest?”",
+        ),
+        (
+            ASKED_BY_CHANGE,
+            long_relay_path,
+            b"This change always asks you".as_slice(),
+            "The change asked: “Which checksum belongs in the manifest?”",
+        ),
+    ] {
+        let (mut root, provenance, mut out) = open_chat_card();
+        provenance_answer(&mut root, Time::ZERO, provenance, chat_card_part(asker, path), &mut out);
+        settle(&mut root, &mut out, 8, TOTAL);
+        let mut view = view(&root, true);
+        super::detail(&view);
+        assert!(has(&view, why));
+        assert!(has(&view, quote.as_bytes()));
+        assert!(!has(&view, b"Your work asks:"));
+        let link = f::find(view.tree(), Role::Link, b"Worker").expect("the asker's title");
+        super::check_link(&mut view, &root, link, &Address::Work { task: asker });
+        assert!(f::find(view.tree(), Role::Button, b"SHA-256").is_some());
+    }
+}
+
+#[test]
+fn a_paged_chat_card_recovers_provenance_after_busy_and_limit() {
+    let (mut root, mut read, mut out) = open_chat_card();
+    let mut now = Time::ZERO;
+    for (failure, wait) in
+        [(Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)), RETRY_FIRST), (Readout::Limit, RETRY_SECOND)]
+    {
+        provenance_answer(&mut root, now, read, failure, &mut out);
+        assert_eq!(need_read(&out, CARD), None, "no immediate read");
+        let at = now.saturating_add(wait);
+        assert_eq!(pages::next_deadline(root.pages()), Some(at));
+        d::fire(&mut root, &Env { now, wall: f::NOW, limits: limits() }, &mut out);
+        assert_eq!(need_read(&out, CARD), None, "no early read");
+        now = at;
+        d::fire(&mut root, &Env { now, wall: f::NOW, limits: limits() }, &mut out);
+        read = need_read(&out, CARD).expect("retry of the same scoped card");
+        out = Queue::uncapped();
+    }
+    provenance_answer(&mut root, now, read, chat_card_part(ASKED_BY_CHANGE, List::with_capacity(0)), &mut out);
+    settle(&mut root, &mut out, 8, TOTAL);
+    let view = view(&root, true);
+    assert!(has(&view, b"This change always asks you"));
+    assert_eq!(pages::next_deadline(root.pages()), None);
+}
+
+#[test]
+fn an_absent_card_part_is_not_retried() {
+    for unavailable in
+        [Readout::Family { family: wire::FORGE, record: None }, Readout::Jig(c::ReadResult::None(c::ReadNone::Refused))]
+    {
+        let (mut root, read, mut out) = open_chat_card();
+        provenance_answer(&mut root, Time::ZERO, read, unavailable, &mut out);
+        let now = Time::ZERO.saturating_add(RETRY_FIRST);
+        d::fire(&mut root, &Env { now, wall: f::NOW, limits: limits() }, &mut out);
+        assert_eq!(need_read(&out, CARD), None);
+        assert_eq!(pages::next_deadline(root.pages()), None);
+        let view = view(&root, true);
+        super::detail(&view);
+        assert!(f::find(view.tree(), Role::Button, b"SHA-256").is_some());
+    }
+}
+
 fn card_reads(out: &Queue<d::Request>, wanted: u64) -> (Token, Token) {
     let mut card = None;
-    let mut provenance = None;
     for request in out {
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Read { read, what } } } =
             request
         else {
             continue;
         };
-        match what {
-            Readable::Jig(Read::PersonTask { task }) if *task == wanted => assert!(card.replace(*read).is_none()),
-            Readable::Family { scope, window, record }
-                if let Some(w::Reading { read: w::Read::Need(point) }) =
-                    wire::decode_reading(&record.bytes, &w::CEILINGS) =>
-            {
-                assert_eq!((*scope, window), (c::Scope::Project(f::PROJECT), &c::Window { rows: 0, after: None }));
-                assert_eq!((point.project, point.task), (f::PROJECT, wanted));
-                assert!(provenance.replace(*read).is_none());
-            }
-            _ => {}
+        if let Readable::Jig(Read::PersonTask { task }) = what
+            && *task == wanted
+        {
+            assert!(card.replace(*read).is_none());
         }
     }
-    (card.expect("the addressed card read"), provenance.expect("a point read not limited to the watch rows"))
+    (
+        card.expect("the addressed card read"),
+        need_read(out, wanted).expect("a point read not limited to the watch rows"),
+    )
+}
+
+fn need_read(out: &Queue<d::Request>, wanted: u64) -> Option<Token> {
+    let mut provenance = None;
+    for request in out {
+        if let d::Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Read { read, what: Readable::Family { scope, window, record } },
+                },
+        } = request
+            && let Some(w::Reading { read: w::Read::Need(point) }) = wire::decode_reading(&record.bytes, &w::CEILINGS)
+        {
+            assert_eq!((*scope, window), (c::Scope::Project(f::PROJECT), &c::Window { rows: 0, after: None }));
+            assert_eq!((point.project, point.task), (f::PROJECT, wanted));
+            assert!(provenance.replace(*read).is_none());
+        }
+    }
+    provenance
 }
 
 #[test]

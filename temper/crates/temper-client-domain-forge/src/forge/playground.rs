@@ -9,14 +9,17 @@ use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 const READ_RETRY: Duration = Duration::from_secs(1);
+const READ_RETRY_MOST: Duration = Duration::from_secs(30);
 
 #[derive(Debug)]
+#[expect(clippy::partial_pub_fields, reason = "the playground reader owns retry timing")]
 pub(super) struct State {
     pub answer: Option<Playground>,
     pub pending: Option<PendingRead>,
     pub live: bool,
     pub read_status: ReadStatus,
-    pub retry_at: Option<Time>,
+    retry_at: Option<Time>,
+    refresh_wait: Duration,
     pub forges_revision: u32,
     pub start: Option<Starting>,
     pub start_answer: Option<StartAnswer>,
@@ -48,6 +51,7 @@ impl State {
             live: false,
             read_status: ReadStatus::Unread,
             retry_at: None,
+            refresh_wait: READ_RETRY,
             forges_revision: 0,
             start: None,
             start_answer: None,
@@ -55,6 +59,11 @@ impl State {
             leaving: false,
             deployment: None,
         }
+    }
+
+    fn clear_retry(&mut self) {
+        self.retry_at = None;
+        self.refresh_wait = READ_RETRY;
     }
 }
 /// A credential boundary ends pending family reads before telling us the new link state.
@@ -81,7 +90,7 @@ pub fn told(side: &mut Side, told: &Told, now: Time, limits: Limits, out: &mut Q
             } else if *link != Link::Live {
                 side.playground.live = false;
                 side.playground.pending = None;
-                side.playground.retry_at = None;
+                side.playground.clear_retry();
             }
             false
         }
@@ -109,6 +118,7 @@ pub fn told(side: &mut Side, told: &Told, now: Time, limits: Limits, out: &mut Q
                 failed_read(side, now, retried, out);
                 return true;
             }
+            side.playground.clear_retry();
             let status = if empty { ReadStatus::Absent } else { ReadStatus::Answered };
             let changed = side.playground.read_status != status || side.playground.answer != answer;
             let was_leaving = side.playground.leaving;
@@ -175,13 +185,21 @@ fn failed_read(side: &mut Side, now: Time, retried: bool, out: &mut Queue<Reques
     }
     if side.playground.read_status == ReadStatus::Unread {
         side.playground.retry_at = Some(now.saturating_add(READ_RETRY));
-    } else if let Some(previous) = &side.playground.answer
-        && previous.state == PlaygroundState::Resetting
-        && !retried
-    {
-        // A reset may finish without another watch invalidation. Retry
-        // once, then let Start over offer Retry.
-        send_read(side, true, out);
+    } else if let Some(previous) = &side.playground.answer {
+        match previous.state {
+            PlaygroundState::Running => {
+                // The watch may already have reported the last revision.
+                let wait = side.playground.refresh_wait;
+                side.playground.retry_at = Some(now.saturating_add(wait));
+                side.playground.refresh_wait = wait.saturating_mul(2).min(READ_RETRY_MOST);
+            }
+            PlaygroundState::Resetting if !retried => {
+                // A reset may finish without another watch invalidation. Retry
+                // once, then let Start over offer Retry.
+                send_read(side, true, out);
+            }
+            PlaygroundState::Starting | PlaygroundState::Resetting => {}
+        }
     }
 }
 
@@ -216,7 +234,7 @@ fn reset(side: &mut Side, out: &mut Queue<Request>) {
     side.playground.start_answer = None;
     side.playground.answer = None;
     side.playground.pending = None;
-    side.playground.retry_at = None;
+    side.playground.clear_retry();
     side.playground.read_status = ReadStatus::Absent;
     out.push(Request::PlaygroundReset);
 }
@@ -224,7 +242,7 @@ fn reset(side: &mut Side, out: &mut Queue<Request>) {
 pub fn forget(side: &mut Side) {
     side.playground.answer = None;
     side.playground.pending = None;
-    side.playground.retry_at = None;
+    side.playground.clear_retry();
     side.playground.live = false;
     if side.playground.read_status != ReadStatus::Skipped {
         side.playground.read_status = ReadStatus::Unread;
@@ -243,13 +261,13 @@ pub fn read(side: &mut Side, out: &mut Queue<Request>) {
     }
 }
 
-/// The deadline for a new attempt after a failed initial read.
+/// The deadline for a new attempt after an unconfirmed read.
 #[must_use]
 pub const fn next_deadline(side: &Side) -> Option<Time> {
     side.playground.retry_at
 }
 
-/// Retry at a fixed pace while the link has no confirmed playground answer.
+/// Retry at the scheduled pace without replacing the held playground.
 pub fn fire(side: &mut Side, now: Time, out: &mut Queue<Request>) {
     if let Some(at) = side.playground.retry_at
         && now >= at
