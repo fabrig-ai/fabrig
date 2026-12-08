@@ -703,10 +703,7 @@ fn page_command_with_dir(line: &str, directory: Option<&str>) -> Result<Option<&
                         temper_client_shell::box_connect::parse(rest).map_err(|(_, why)| why)?;
                     }
                     skein_shell::Reached::CommandHelp(row)
-                        if row.reach == skein_shell::Reach::Words(&["box", "connect"]) =>
-                    {
-                        ()
-                    }
+                        if row.reach == skein_shell::Reach::Words(&["box", "connect"]) => {}
                     skein_shell::Reached::Help
                     | skein_shell::Reached::Version
                     | skein_shell::Reached::CommandHelp(_)
