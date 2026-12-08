@@ -846,6 +846,7 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
             },
         ),
         w::Request::Adopt(_)
+        | w::Request::AdoptFirst(_)
         | w::Request::SetUp(_)
         | w::Request::Connect(_)
         | w::Request::LinkClient(_)

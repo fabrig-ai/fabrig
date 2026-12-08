@@ -373,8 +373,9 @@ fn page_request(root: &mut Domain, env: &Env<Limits>, request: crate::pages::Req
 fn page_client(root: &mut Domain, env: &Env<Limits>, event: jig_client::Event, out: &mut Queue<Request>) {
     if let jig_client::Event::Watch { handle, subject } = event {
         root.home_watches.remove(&handle);
-        if let Address::Home { .. } = root.pages.address()
-            && !root.pages.launchpad_enabled()
+        let waiting_home =
+            if let Address::Home { .. } = root.pages.address() { !root.pages.launchpad_enabled() } else { false };
+        if (waiting_home || handle == forge::forges::handle())
             && root.client.watch_waits_for_close(&subject)
             && root.home_watches.len() < root.home_watches.capacity()
         {
@@ -596,7 +597,7 @@ fn tell(root: &mut Domain, env: &Env<Limits>, told: jig_client::Told, out: &mut 
         }
     };
     match Owner::of(asker) {
-        Some(Owner::Pages) => {
+        Some(Owner::Pages | Owner::Welcome) => {
             crate::playground::told(root, env, &told, out);
             pages(root, env, crate::pages::Event::Told { told }, out);
         }
@@ -717,15 +718,17 @@ fn forge_forges(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Told, o
     {
         pages(root, env, crate::pages::Event::Told { told: told.clone() }, out);
     }
+    if consumed
+        && let jig_client::Told::Changed { handle } = told
+        && *handle == forge::forges::handle()
+    {
+        crate::pages::first_home::observed(&mut root.pages, &root.client, root.forge.forges());
+    }
     consumed
 }
 
-#[expect(clippy::manual_map, reason = "step code reads the first repository without closures")]
 fn playground_facts(root: &mut Domain) {
-    root.pages.welcome_first = match forge::listed::unadopted_first(root.forges()) {
-        Some((forge, org, name)) => Some(crate::pages::welcome::First { forge, org: org.into(), name: name.into() }),
-        None => None,
-    };
+    root.pages.welcome_first = crate::pages::welcome::first(root.forges());
     let playground = match root.forge.playground() {
         Some(playground) => Some(playground.forge),
         None => None,

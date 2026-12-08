@@ -1385,6 +1385,7 @@ fn lifecycle_answers(words: &[&str], answers: &[(w::Outcome, &[u8], &[u8], u8)])
                     assert_eq!(value.forge, 3);
                 }
                 other @ (w::Request::Adopt(_)
+                | w::Request::AdoptFirst(_)
                 | w::Request::SetUp(_)
                 | w::Request::Replace(_)
                 | w::Request::Connect(_)

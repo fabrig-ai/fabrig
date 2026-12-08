@@ -17,7 +17,7 @@ pub struct File {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Repository {
     Id(NonZeroU64),
-    Path { owner: Box<[u8]>, name: Box<[u8]> },
+    Path { owner: Box<[u8]>, name: Box<[u8]>, expected: Option<NonZeroU64> },
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Plan {

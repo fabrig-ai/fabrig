@@ -401,7 +401,7 @@ fn ready(
     use crate::forge::connect;
     let refused = temper_client_domain::pages::welcome::model_too_large(root).is_some();
     let done = !refused && temper_client_domain::pages::welcome::ready(root);
-    if done {
+    if done || root.pages().default_project().busy() {
         text(b, w, Role::Heading { level: 1 }, Word::WelcomeReadyStep);
         ready_lead(b, root, w);
     } else {
@@ -457,7 +457,7 @@ fn pane(
 }
 fn ready_lead(b: &mut Builder, root: &Domain, w: &Words) {
     let (word, hole) = if let Some(first) = root.pages().welcome_first() {
-        let name = temper_client_domain::forge::words::full_name(&first.org, &first.name);
+        let name = temper_client_domain::forge::words::full_name(&first.owner, &first.name);
         (Word::WelcomeReadyRepositoryLead, Some(Hole::Name(name)))
     } else if let Some(copies) = root.pages().welcome_copies() {
         if copies.addresses.len() > 1 {
@@ -502,7 +502,7 @@ fn first_project(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindi
     b.open(Role::TextField);
     b.name(&label);
     b.value(state.shown(&offered), temper_client_domain::pages::shown(root.pages()));
-    if state.making.is_some() {
+    if state.busy() {
         b.state(State::Disabled);
     } else if done {
         b.state(State::SubmitsOnEnter);
@@ -512,7 +512,11 @@ fn first_project(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindi
     }
     b.bind(bindings.insert(Act::DefaultName { words: Box::default() }));
     b.close();
-    if state.making.is_some() {
+    if let Some(first) = state.adopting() {
+        let target = temper_client_domain::forge::words::full_name(&first.owner, &first.name);
+        let adopting = w.say(Word::WelcomeAdoptingFirst, &[Hole::Name(target)]);
+        flow::control(b, Control::PrimaryDisabled { name: &adopting });
+    } else if state.busy() {
         let making = w.say(Word::WelcomeMakingDefault, &[Hole::Name(state.asked(&offered).into())]);
         flow::control(b, Control::PrimaryDisabled { name: &making });
     } else {

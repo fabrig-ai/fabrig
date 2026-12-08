@@ -1100,7 +1100,7 @@ fn an_adoption_without_admin_repository_scope_refuses_and_names_its_step() {
     let user = setup.find(b"elsewhere-owner").unwrap().id;
     setup.token(user, b"limited", &[b"read:user"], Secret::new(ADMIN.into()));
     let engine = service.engine.as_mut().unwrap();
-    public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into());
+    public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
     let mut refused = false;
     let mut named = false;
     for tick in 20_032..40_000 {
@@ -1148,7 +1148,14 @@ fn a_second_access_is_in_flight_and_can_retry_after_the_first_plan() {
     let (mut service, mut forge) = access_host(false);
     let engine = service.engine.as_mut().unwrap();
     for request in [70, 71] {
-        public::adopt_access(engine, 1, Token::new(request), b"other".as_slice().into(), b"closed".as_slice().into());
+        public::adopt_access(
+            engine,
+            1,
+            Token::new(request),
+            b"other".as_slice().into(),
+            b"closed".as_slice().into(),
+            None,
+        );
     }
     assert!(access_answered(engine, Some(Token::new(71)), domain::AdoptionRefusal::InFlight));
     for tick in 20_032..40_000 {
@@ -1231,7 +1238,7 @@ fn each_access_stop_answers_by_its_step_and_names_adopt() {
     for (step, why, expected) in cases {
         let engine = service.engine.as_mut().unwrap();
         while engine.notes.pop().is_some() {}
-        public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into());
+        public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
         let run = *engine.setup.runs.first().unwrap().0;
         lifecycle::stopped(
             engine,
@@ -1269,7 +1276,7 @@ fn access_local_ends_and_full_entrances_answer_without_leaving_a_caller() {
         (b"forge ended", domain::AdoptionRefusal::Unreachable),
     ] {
         let engine = service.engine.as_mut().unwrap();
-        public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into());
+        public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
         let run = *engine.setup.runs.first().unwrap().0;
         lifecycle::refused(engine, run, 1, reason.into());
         assert!(engine.setup.runs.is_empty() && engine.setup.public.is_empty());
@@ -1292,7 +1299,7 @@ fn access_local_ends_and_full_entrances_answer_without_leaving_a_caller() {
         } else {
             engine.setup.env.limits.runs = 0;
         }
-        public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into());
+        public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
         assert!(access_answered(engine, None, domain::AdoptionRefusal::InFlight));
         while engine.events.pop().is_some() {}
         engine.setup.env.limits.runs = 4;

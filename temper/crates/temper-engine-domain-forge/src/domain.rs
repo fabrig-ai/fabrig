@@ -2586,7 +2586,15 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 }
                 crate::making::admit(d, env, request, token, retention, role, ask, out);
             }
-            crate::Ask::Adopt(adoption) => adoption::start(d, env, request, token, retention, adoption, out),
+            crate::Ask::Adopt(adoption) => {
+                adoption::start(d, env, request, token, retention, adoption, None, out);
+            }
+            crate::Ask::AdoptFirst(first) => {
+                if let Some(value) = carried {
+                    out.push(Request::CarriedUnused { number: value.number });
+                }
+                adoption::start_first(d, env, request, token, retention, first, out);
+            }
             ask @ crate::Ask::SetUp { .. } => make::setup(d, env, request, token, retention, ask, carried, out),
         },
         Event::MakingStarted { key } => crate::making::started(d, key, out),

@@ -64,7 +64,9 @@ fn forgejo_machine(forge: &Forge, given: &Given, plan: Plan, bounds: &Bounds) ->
             Repository::Id(id) => {
                 Adopt::new(given, id.get()).expect("host checks the given and the repository is nonzero")
             }
-            Repository::Path { owner, name } => Adopt::at(given, owner, name).expect("host checks the given"),
+            Repository::Path { owner, name, expected } => {
+                Adopt::at(given, owner, name, expected).expect("host checks the given")
+            }
         }),
         Plan::Reachable { installation, page, .. } => Machine::Reachable(
             Reachable::new(given, installation, page.get()).expect("host checks the given and the page is nonzero"),

@@ -45,6 +45,7 @@ pub mod decided;
 pub use crate::delegation;
 pub mod delete_project;
 pub mod findings;
+pub mod first_home;
 pub mod goal;
 pub mod goals;
 pub mod home;
@@ -176,7 +177,8 @@ pub struct Pages {
     team_open: bool,
     welcome: Option<welcome::Welcome>,
     default_project: welcome::DefaultProject,
-    adopting: Option<welcome::Adopting>,
+    adopting: skein_lib::Map<u32, welcome::Adopting>,
+    refreshing_first_home: bool,
     pub welcome_first: Option<welcome::First>,
     pub welcome_copies: Option<crate::forge::making::Copies>,
     pub welcome_ready: bool,
@@ -582,7 +584,8 @@ impl Pages {
             team_open: false,
             welcome: None,
             default_project: welcome::DefaultProject::new(),
-            adopting: None,
+            adopting: skein_lib::Map::uncapped(),
+            refreshing_first_home: false,
             welcome_first: None,
             welcome_copies: None,
             welcome_ready: false,
@@ -676,15 +679,28 @@ impl Pages {
     }
     #[must_use]
     pub const fn welcome_first(&self) -> Option<&welcome::First> {
-        self.welcome_first.as_ref()
+        match &self.default_project.submitted {
+            Some(welcome::Submitted { target: welcome::Target::First(first), .. }) if self.default_project.busy() => {
+                Some(first)
+            }
+            Some(_) if self.default_project.busy() => None,
+            Some(_) | None => self.welcome_first.as_ref(),
+        }
     }
     #[must_use]
     pub const fn welcome_copies(&self) -> Option<&crate::forge::making::Copies> {
-        self.welcome_copies.as_ref()
+        match &self.default_project.submitted {
+            Some(welcome::Submitted { target: welcome::Target::Copies(copies), .. }) if self.default_project.busy() => {
+                Some(copies)
+            }
+            Some(_) if self.default_project.busy() => None,
+            Some(_) | None => self.welcome_copies.as_ref(),
+        }
     }
     #[must_use]
-    pub const fn adopting(&self) -> Option<&welcome::Adopting> {
-        self.adopting.as_ref()
+    pub fn adopting(&self, project: u32) -> Option<&welcome::Adopting> {
+        let adopting = self.adopting.get(&project)?;
+        if self.party == Some(adopting.party) { Some(adopting) } else { None }
     }
     pub fn decide_welcome(&mut self) {
         if let Some(welcome) = &mut self.welcome {
@@ -1548,7 +1564,7 @@ fn step_inner(
                 | Act::Confirm
                 | Act::Cancel),
         } => confirmation(pages, env, client, act, out),
-        Event::Act { act: Act::MakeDefault } => make_default(pages, out),
+        Event::Act { act: Act::MakeDefault } => first_home::make_default(pages, client, out),
         Event::Act { act: Act::OpenDashboard { project } } => {
             let address = Address::Home { project };
             if unlisted_home(client, &address).is_none() {
@@ -1585,7 +1601,7 @@ fn step_inner(
         Event::Act { act: Act::CloseNewChatSheet } => pages.chat_sheet = None,
         Event::Act { act: Act::AdoptFirst } => {
             if let Address::Home { project } = pages.address {
-                adopt(pages, env, project, out);
+                first_home::retry(pages, env, client, project, out);
             }
         }
         Event::Act { act: Act::AddOpen { start } } => {
@@ -1645,7 +1661,7 @@ fn step_inner(
         }
         Event::Act { act: Act::DefaultName { words } } => {
             let state = &mut pages.default_project;
-            if state.making.is_none()
+            if !state.busy()
                 && let Ok(words) = jig_client::contract::Text::new(words, project_name_bytes())
             {
                 state.written = Some(words.into_bytes());
@@ -1787,7 +1803,7 @@ fn step_inner(
         page.read_environment(&pages.address, link, &mut pages.next, out);
         page.refresh_login(client, &mut pages.serial, out);
     }
-    default_chosen(pages, client, out);
+    first_home::project_chosen(pages, env, client, out);
     switcher_chosen(pages, client, out);
     returned(pages, client, out);
     if let Address::ConnectModel { .. } = pages.address
@@ -2294,7 +2310,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     {
         return true;
     }
-    if default_told(pages, env, client, &told, out) || adoption_told(pages, env, client, &told) {
+    if first_home::told(pages, env, client, &told, out) {
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
     }
@@ -2594,6 +2610,7 @@ fn fire_live_lists(pages: &mut Pages, env: &Env<Limits>, client: &Client, link: 
 
 pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
     collect_page_handles(pages);
+    first_home::fire(pages, env, client, out);
     decided::fire(pages, client, env.wall, out);
     fire_live_lists(pages, env, client, client.link().state, out);
     if let Some(ways) = &mut pages.project_ways {
@@ -2708,7 +2725,7 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
                     },
                 ),
             ),
-            pages.limit_settings.next_deadline(),
+            activity::earliest(pages.limit_settings.next_deadline(), pages.default_project.until),
         ),
         activity::earliest(
             activity::earliest(activity::earliest(task, chat), piece),
@@ -4385,120 +4402,6 @@ fn leave_conversations(
     }
 }
 
-fn make_default(pages: &mut Pages, out: &mut Queue<Request>) {
-    if pages.address != (Address::Welcome { step: crate::Step::Ready })
-        || pages.default_project.making.is_some()
-        || pages.default_project.project.is_some()
-    {
-        return;
-    }
-    if !pages.welcome_ready {
-        return;
-    }
-    let offered = welcome::offered(pages.welcome_first(), pages.welcome_copies());
-    let Ok(asked) = jig_client::contract::Text::new(pages.default_project.asked(&offered).into(), project_name_bytes())
-    else {
-        return;
-    };
-    if asked.bytes().is_empty() {
-        pages.default_project.unnamed = true;
-        return;
-    }
-    pages.serial = pages.serial.checked_add(1).expect("pages keys fit");
-    let key = jig_client::Key { asker: Owner::Pages.asker(), number: pages.serial };
-    let state = &mut pages.default_project;
-    state.unnamed = false;
-    state.attempt = state.attempt.checked_add(1).expect("welcome attempts fit");
-    state.making = Some(key);
-    state.ended = None;
-    state.project = None;
-    let number = skein_lib::Decimal::of(state.attempt);
-    let mut name = skein_lib::Writer::new(16_usize.checked_add(number.as_bytes().len()).expect("welcome name fits"));
-    name.put(b"welcome-default-").expect("measured welcome name");
-    name.put(number.as_bytes()).expect("measured welcome number");
-    let name = name.finish();
-    out.push(Request::Client(jig_client::Event::Send {
-        key,
-        name: Some(crate::key::named(crate::key::TOOLS, &crate::key::Name::new(&name).expect("welcome name fits"))),
-        request: jig_client::Ask::Jig(Box::new(jig_client::contract::Ask::MakeProject { name: asked, policy: 1 })),
-    }));
-}
-fn default_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: &Told, out: &mut Queue<Request>) -> bool {
-    let Some(key) = pages.default_project.making else { return false };
-    let outcome = match told {
-        Told::Answered { key: answered, outcome } if *answered == key => outcome,
-        Told::Pending { key: pending } if *pending == key => {
-            match client.pending(key) {
-                Some(pending) if pending.progress == jig_client::Progress::Unknown => {}
-                Some(_) | None => return true,
-            }
-            &jig_client::Outcome::Unknown
-        }
-        Told::Link { .. }
-        | Told::Pending { .. }
-        | Told::Answered { .. }
-        | Told::Kept { .. }
-        | Told::Dropped { .. }
-        | Told::Changed { .. }
-        | Told::Text { .. }
-        | Told::Ended { .. }
-        | Told::Page { .. } => return false,
-    };
-    let offered = welcome::offered(pages.welcome_first(), pages.welcome_copies());
-    pages.default_project.making = None;
-    match outcome {
-        jig_client::Outcome::Answered(jig_client::Answered::Jig(jig_client::contract::Answer::Done(
-            jig_client::contract::Outcome::Document(jig_client::contract::DocumentOutcome::ProjectMade { project }),
-        ))) => pages.default_project.project = Some(*project),
-        jig_client::Outcome::Answered(jig_client::Answered::Jig(jig_client::contract::Answer::Refused {
-            refusal,
-            ..
-        })) => {
-            if *refusal == jig_client::contract::Refusal::NameTaken
-                && let Some(me) = pages.me(client)
-            {
-                for row in &me.projects {
-                    if row.name.bytes().eq_ignore_ascii_case(pages.default_project.asked(&offered)) {
-                        pages.default_project.project = Some(row.project);
-                        break;
-                    }
-                }
-            }
-            if pages.default_project.project.is_none() {
-                pages.default_project.ended = Some(welcome::Ended::Refused(refusal.clone()));
-            }
-        }
-        jig_client::Outcome::Answered(
-            jig_client::Answered::Family(_) | jig_client::Answered::Jig(jig_client::contract::Answer::Done(_)),
-        )
-        | jig_client::Outcome::NotKept
-        | jig_client::Outcome::Unknown
-        | jig_client::Outcome::Limit
-        | jig_client::Outcome::Unconfirmed
-        | jig_client::Outcome::Held
-        | jig_client::Outcome::Unsent
-        | jig_client::Outcome::Full { .. }
-        | jig_client::Outcome::Lost => pages.default_project.ended = Some(welcome::Ended::Unknown),
-    }
-    if let Some(project) = pages.default_project.project {
-        default_chosen(pages, client, out);
-        adopt(pages, env, project, out);
-        if let Some(copies) = pages.welcome_copies.clone() {
-            copy_all(pages, env, client, project, &copies, out);
-        }
-    }
-    true
-}
-fn default_chosen(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
-    if let Some(project) = pages.default_project.project {
-        choose_project(pages, client, project);
-        if pages.project == Some(project) {
-            pages.default_project.project = None;
-            out.push(Request::Show { address: Address::Home { project } });
-        }
-    }
-}
-
 /// The shared forges watch supplies Ready and Home (client/pages/README.md).
 /// Copy actions use the held rows; `forges_too_large` reports refusals to the parts that draw them.
 fn copy_rows(env: &Env<Limits>, client: &Client) -> crate::forge::forges::State {
@@ -4642,91 +4545,6 @@ fn copy_again(
             return;
         }
     }
-}
-
-/// Ready and Home share the ctl adoption (temper/docs/design/client/pages/README.md).
-fn adopt(pages: &mut Pages, env: &Env<Limits>, project: u32, out: &mut Queue<Request>) {
-    use crate::forge;
-    let Some(first) = pages.welcome_first.clone() else { return };
-    let attempt = if let Some(previous) = &pages.adopting {
-        if previous.out.is_some() {
-            return;
-        }
-        match &previous.ended {
-            Some(welcome::AdoptionEnded::Refused(_)) => previous.attempt.checked_add(1).expect("adoption attempts fit"),
-            Some(welcome::AdoptionEnded::Unknown) | None => previous.attempt,
-        }
-    } else {
-        0
-    };
-    let adoption = forge::Adoption {
-        project,
-        forge: first.forge,
-        owner: first.org.clone(),
-        name: first.name.clone(),
-        prefix: b"temper/".as_slice().into(),
-        role: forge::Role::Owned,
-        home: true,
-        landing: b"main".as_slice().into(),
-        ci: true,
-        checks: Box::default(),
-    };
-    let Some(request) = forge::ask(&adoption, &env.limits.forge) else { return };
-    pages.serial = pages.serial.checked_add(1).expect("pages keys fit");
-    let key = jig_client::Key { asker: Owner::Pages.asker(), number: pages.serial };
-    let name = if attempt == 0 {
-        forge::first_repository_key(first.forge, false)
-    } else {
-        forge::first_repository_again_key(first.forge, attempt)
-    };
-    out.push(Request::Client(jig_client::Event::Send { key, name: Some(name), request }));
-    pages.adopting = Some(welcome::Adopting { project, first, out: Some(key), attempt, ended: None });
-}
-fn adoption_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: &Told) -> bool {
-    use crate::forge;
-    let Some(adopting) = &mut pages.adopting else { return false };
-    let Some(key) = adopting.out else { return false };
-    let outcome = match told {
-        Told::Answered { key: answered, outcome } if *answered == key => outcome,
-        Told::Pending { key: pending } if *pending == key => {
-            match client.pending(key) {
-                Some(pending) if pending.progress == jig_client::Progress::Unknown => {}
-                Some(_) | None => return true,
-            }
-            &jig_client::Outcome::Unknown
-        }
-        Told::Link { .. }
-        | Told::Pending { .. }
-        | Told::Answered { .. }
-        | Told::Kept { .. }
-        | Told::Dropped { .. }
-        | Told::Changed { .. }
-        | Told::Text { .. }
-        | Told::Ended { .. }
-        | Told::Page { .. } => return false,
-    };
-    let answer = match outcome {
-        jig_client::Outcome::Answered(answered) => {
-            forge::answer(&env.limits, answered).unwrap_or(forge::Answer::Unknown)
-        }
-        jig_client::Outcome::Unknown
-        | jig_client::Outcome::Limit
-        | jig_client::Outcome::Held
-        | jig_client::Outcome::NotKept
-        | jig_client::Outcome::Unsent
-        | jig_client::Outcome::Full { .. }
-        | jig_client::Outcome::Lost
-        | jig_client::Outcome::Unconfirmed => forge::Answer::Unknown,
-    };
-    adopting.out = None;
-    adopting.ended = match answer {
-        forge::Answer::Adopted(_) => None,
-        forge::Answer::Unknown => Some(welcome::AdoptionEnded::Unknown),
-        refused @ (forge::Answer::CoreRefused(_)
-        | forge::Answer::ForgeRefused(_)
-        | forge::Answer::EntranceRefused(_)) => Some(welcome::AdoptionEnded::Refused(refused)),
-    };
-    true
 }
 
 /// Settings replaces its connection page with the live row; welcome owns its steps.

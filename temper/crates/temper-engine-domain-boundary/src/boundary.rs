@@ -907,6 +907,7 @@ pub enum Request {
         request: Token,
         owner: Box<[u8]>,
         name: Box<[u8]>,
+        expected: Option<::core::num::NonZeroU64>,
     },
     Reachable {
         forge: u16,

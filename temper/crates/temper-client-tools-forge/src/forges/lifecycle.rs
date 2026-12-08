@@ -97,6 +97,7 @@ pub(super) fn told(
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
                 | w::Request::Adopt(_)
+                | w::Request::AdoptFirst(_)
                 | w::Request::SetUp(_)
                 | w::Request::AddDevice(_)
                 | w::Request::RemoveDevice(_)

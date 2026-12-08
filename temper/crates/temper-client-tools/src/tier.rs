@@ -156,6 +156,7 @@ fn restored(request: &Ask) -> bool {
         | w::Request::AcceptOffer(_)
         | w::Request::FollowAct(_)
         | w::Request::Adopt(_)
+        | w::Request::AdoptFirst(_)
         | w::Request::SetUp(_)
         | w::Request::Connect(_)
         | w::Request::LinkClient(_)

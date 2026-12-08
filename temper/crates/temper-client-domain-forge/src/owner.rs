@@ -10,6 +10,7 @@ pub enum Owner {
     Pages,
     Forge,
     Runner,
+    Welcome,
 }
 /// A wire number as an asker's, as jig's `Owner::opaque` widens it: `u32::from` is not `const`.
 const fn wide(number: u16) -> u32 {
@@ -20,6 +21,8 @@ impl Owner {
     #[must_use]
     pub const fn asker(self) -> jig_client::Asker {
         match self {
+            // Kept MakeProject requests are otherwise indistinguishable from the switcher's.
+            Self::Welcome => jig_client::Asker(4),
             Self::Pages => {
                 jig_client::Asker(wide(temper_client_protocol_wire::number(temper_client_protocol_wire::Owner::Pages)))
             }
@@ -39,6 +42,8 @@ impl Owner {
             Some(Self::Forge)
         } else if asker == Self::Runner.asker() {
             Some(Self::Runner)
+        } else if asker == Self::Welcome.asker() {
+            Some(Self::Welcome)
         } else {
             None
         }

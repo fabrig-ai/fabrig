@@ -694,6 +694,11 @@ pub enum Repository {
         first: welcome::First,
         refused: Option<forge::Answer>,
     },
+    FirstEnded {
+        first: welcome::First,
+        refused: Option<forge::Answer>,
+        recovery: Recovery,
+    },
     GitHub {
         account: Option<Box<[u8]>>,
     },
@@ -701,6 +706,12 @@ pub enum Repository {
         forge: u16,
     },
     None,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Recovery {
+    Checking,
+    First,
+    Form,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CopyLine {
@@ -837,6 +848,7 @@ impl Facts {
             | Repository::CopyOffer { .. }
             | Repository::Adopting(_)
             | Repository::Offer { .. }
+            | Repository::FirstEnded { .. }
             | Repository::GitHub { .. }
             | Repository::Add { .. }
             | Repository::None => true,
@@ -991,6 +1003,7 @@ pub fn chat_repository(root: &dyn Root, project: u32) -> Option<ChatRepository> 
         | Repository::CopyOffer { .. }
         | Repository::Adopting(_)
         | Repository::Offer { .. }
+        | Repository::FirstEnded { .. }
         | Repository::GitHub { .. }
         | Repository::Add { .. }
         | Repository::None => None,
@@ -1000,38 +1013,33 @@ pub fn chat_repository(root: &dyn Root, project: u32) -> Option<ChatRepository> 
 #[must_use]
 pub fn repository(root: &dyn Root, project: u32) -> Repository {
     use forge::listed::Held;
-    if let Some(copies) = copy_repository(root.forges(), forge::connect::playground(root.forge()), project) {
-        return copies;
+    let mut copies = copy_repository(root.forges(), forge::connect::playground(root.forge()), project);
+    if root.pages().adopting(project).is_none()
+        && let Some(repository) = copies.take()
+    {
+        return repository;
     }
-    match forge::listed::held(root.forges(), root.forge().playground(), project) {
+    let held = forge::listed::held(root.forges(), root.forge().playground(), project);
+    match held {
         Held::One { owner, name, .. } | Held::Several { owner, name, .. } => {
             return Repository::In { owner: owner.into(), name: name.into() };
         }
-        Held::Unknown => {
-            return match root.forges() {
-                forge::forges::State::Ended => Repository::None,
-                forge::forges::State::Unknown | forge::forges::State::Rows(_) => Repository::Unknown,
-            };
-        }
-        Held::None => {}
+        Held::None | Held::Unknown => {}
     }
-    if let Some(adopting) = root.pages().adopting()
-        && adopting.project == project
-        && adopting.out.is_some()
-    {
-        return Repository::Adopting(adopting.first.clone());
+    if let Some(first) = first_home(root, project, held == Held::None) {
+        return first;
     }
-    if let Some((forge, org, name)) = forge::listed::unadopted_first(root.forges()) {
-        let first = welcome::First { forge, org: org.into(), name: name.into() };
-        let mut refused = None;
-        if let Some(adopting) = root.pages().adopting()
-            && adopting.project == project
-            && adopting.first == first
-            && let Some(welcome::AdoptionEnded::Refused(answer)) = &adopting.ended
-        {
-            refused = Some(answer.clone());
-        }
-        return Repository::Offer { first, refused };
+    if let Some(copies) = copies {
+        return copies;
+    }
+    if held == Held::Unknown {
+        return match root.forges() {
+            forge::forges::State::Ended => Repository::None,
+            forge::forges::State::Unknown | forge::forges::State::Rows(_) => Repository::Unknown,
+        };
+    }
+    if let Some(first) = welcome::first(root.forges()) {
+        return Repository::Offer { first, refused: None };
     }
     for row in &forge::listed::rows(root.forges(), forge::connect::playground(root.forge())) {
         if row.kind == forge::forges::Kind::GitHub
@@ -1055,9 +1063,34 @@ pub fn repository(root: &dyn Root, project: u32) -> Repository {
     }
 }
 
+fn first_home(root: &dyn Root, project: u32, empty: bool) -> Option<Repository> {
+    let adopting = root.pages().adopting(project)?;
+    let first = &adopting.first;
+    if adopting.out.is_some() {
+        return Some(Repository::Adopting(first.clone()));
+    }
+    let refused = match &adopting.ended {
+        Some(welcome::AdoptionEnded::Adopted) => {
+            return Some(Repository::In { owner: first.owner.clone(), name: first.name.clone() });
+        }
+        Some(welcome::AdoptionEnded::Refused(answer)) => Some(answer.clone()),
+        Some(welcome::AdoptionEnded::Unknown) => None,
+        None => return None,
+    };
+    let recovery = if !adopting.checking && empty && super::first_home::listing_current(root.client()) {
+        if welcome::eligible(first, root.forges()) { Recovery::First } else { Recovery::Form }
+    } else {
+        Recovery::Checking
+    };
+    if refused.is_some() && recovery == Recovery::First {
+        return Some(Repository::Offer { first: first.clone(), refused });
+    }
+    Some(Repository::FirstEnded { first: first.clone(), refused, recovery })
+}
+
 pub(super) fn can_add(state: &forge::forges::State, project: u32) -> bool {
     if forge::listed::held(state, None, project) != forge::listed::Held::None
-        || forge::listed::unadopted_first(state).is_some()
+        || welcome::first(state).is_some()
         || copy_repository(state, None, project).is_some()
     {
         return false;

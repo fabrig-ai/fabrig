@@ -329,6 +329,7 @@ fn replace(state: &mut Forges, env: &Env<Limits>, mut called: Called, out: &mut 
     );
     out.push(Out::Client { event: Event::Carry { key, name, request, value: Some(value) } });
 }
+#[expect(clippy::too_many_lines, reason = "the connection tool distinguishes all unrelated request variants")]
 pub(super) fn told(
     state: &mut Forges,
     env: &Env<Limits>,
@@ -386,6 +387,7 @@ pub(super) fn told(
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
                 | w::Request::Adopt(_)
+                | w::Request::AdoptFirst(_)
                 | w::Request::SetUp(_) => {
                     return false;
                 }

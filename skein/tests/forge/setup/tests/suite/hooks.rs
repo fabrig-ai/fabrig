@@ -392,7 +392,11 @@ fn the_host_adopts_by_path_with_one_hook_at_the_listener_after_two_runs() {
     fixtures::seed_bot_tokens(world.store_mut());
     let plan = Plan::Adopt {
         forge: 1,
-        repository: Repository::Path { owner: b"alice".as_slice().into(), name: b"specimen".as_slice().into() },
+        repository: Repository::Path {
+            owner: b"alice".as_slice().into(),
+            name: b"specimen".as_slice().into(),
+            expected: None,
+        },
     };
     for run in [1, 2] {
         world.run_plan(run, plan.clone());

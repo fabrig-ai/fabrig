@@ -78,6 +78,7 @@ pub(crate) fn start(
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::SetUp { .. }
         | Ask::Install { .. }
         | Ask::LinkClient { .. }
@@ -120,6 +121,7 @@ pub(crate) fn start(
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::SetUp { .. }
         | Ask::RemoveForge { .. }
         | Ask::StartPlayground
@@ -212,6 +214,7 @@ fn resolve(
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::SetUp { .. }
         | Ask::Install { .. }
         | Ask::LinkClient { .. }
@@ -369,6 +372,7 @@ fn send(d: &mut Domain, request: Token, forge: u16, ask: Ask, carried: Option<Ca
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::SetUp { .. }
         | Ask::RemoveForge { .. }
         | Ask::StartPlayground

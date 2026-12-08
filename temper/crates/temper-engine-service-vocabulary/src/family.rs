@@ -337,6 +337,7 @@ pub fn to_root(
                         | w::Request::MoveWork(_)
                         | w::Request::TierAct(_)
                         | w::Request::Adopt(_)
+                        | w::Request::AdoptFirst(_)
                         | w::Request::SetUp(_)
                         | w::Request::FileFinding(_)
                         | w::Request::HandFinding(_)
@@ -610,6 +611,31 @@ pub fn to_root(
                         digest,
                         carried,
                         request: root::Application::TriageFinding(maps::triage_finding_to_domain(value)),
+                    }));
+                }
+                w::Request::AdoptFirst(value) => {
+                    let host = match forges.get(value.forge) {
+                        Some(forge) => host(&forge.git),
+                        None => Box::default(),
+                    };
+                    let source = match value.source {
+                        w::FirstSource::Made => forge::FirstSource::Made,
+                    };
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::Forge(forge::Ask::AdoptFirst(forge::AdoptFirst {
+                            project: value.project,
+                            forge: value.forge,
+                            host,
+                            owner: value.owner,
+                            name: value.name,
+                            source,
+                        })),
                     }));
                 }
                 w::Request::Adopt(value) => value,

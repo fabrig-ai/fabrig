@@ -1118,6 +1118,7 @@ pub enum Word {
     HomeInDetail,
     HomeAdopting,
     HomeAdoptingDetail,
+    HomeAdoptionUnknown,
     HomeOffer,
     HomeGitHub,
     HomeNone,
@@ -1515,6 +1516,7 @@ pub enum Word {
     WelcomeDefaultProject,
     WelcomeDefaultWait,
     WelcomeMakingDefault,
+    WelcomeAdoptingFirst,
     WelcomeDefaultRefused,
     WelcomeDefaultUnknown,
     NoRepositoryYet,
@@ -3089,7 +3091,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
-const PHRASES: u32 = 3687;
+const PHRASES: u32 = 3689;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3130,10 +3132,10 @@ const PHRASES: u32 = 3687;
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
-const SEGMENTS: u32 = 6917;
+const SEGMENTS: u32 = 6925;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84564;
-const ALL: [Word; 2888] = [
+const ENGLISH_BYTES: u32 = 84614;
+const ALL: [Word; 2890] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4181,6 +4183,7 @@ const ALL: [Word; 2888] = [
     Word::HomeInDetail,
     Word::HomeAdopting,
     Word::HomeAdoptingDetail,
+    Word::HomeAdoptionUnknown,
     Word::HomeOffer,
     Word::HomeGitHub,
     Word::HomeNone,
@@ -4571,6 +4574,7 @@ const ALL: [Word; 2888] = [
     Word::WelcomeDefaultProject,
     Word::WelcomeDefaultWait,
     Word::WelcomeMakingDefault,
+    Word::WelcomeAdoptingFirst,
     Word::WelcomeDefaultRefused,
     Word::WelcomeDefaultUnknown,
     Word::NoRepositoryYet,
@@ -7133,6 +7137,7 @@ impl Word {
             Self::HomeInDetail => 3123,
             Self::HomeAdopting => 3124,
             Self::HomeAdoptingDetail => 3125,
+            Self::HomeAdoptionUnknown => 3127,
             Self::HomeOffer => 3126,
             Self::HomeGitHub => 3129,
             Self::HomeNone => 3130,
@@ -7528,6 +7533,7 @@ impl Word {
             Self::WelcomeDefaultProject => 2176,
             Self::WelcomeDefaultWait => 2177,
             Self::WelcomeMakingDefault => 2190,
+            Self::WelcomeAdoptingFirst => 2193,
             Self::WelcomeDefaultRefused => 2191,
             Self::WelcomeDefaultUnknown => 2180,
             Self::NoRepositoryYet => 2182,
@@ -10974,6 +10980,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeInDetail => (&[b"temper can change its code now."], &[]),
         Word::HomeAdopting => (&[b"Adopting ", b"/", b" into ", b"\xe2\x80\xa6"], &[Name, Name, Name]),
         Word::HomeAdoptingDetail => (&[b"temper can change its code once it is in."], &[]),
+        Word::HomeAdoptionUnknown => (&[b"It is not known whether ", b"/", b" was adopted."], &[Name, Name]),
         Word::HomeOffer => (&[b"", b"/", b", made on your Forgejo at set up, is in no project yet."], &[Name, Name]),
         Word::HomeGitHub => (&[b"temper\xe2\x80\x99s App reaches its repositories on ", b"."], &[Name]),
         Word::HomeNone => (&[b"Until one is in, temper talks and plans but changes no code."], &[]),
@@ -11430,6 +11437,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WelcomeDefaultProject => (&[b"Your first project"], &[]),
         Word::WelcomeDefaultWait => (&[b"Your first project can be created once your forge and model are ready."], &[]),
         Word::WelcomeMakingDefault => (&[b"Creating ", b"\xe2\x80\xa6"], &[Name]),
+        Word::WelcomeAdoptingFirst => (&[b"Adopting ", b"\xe2\x80\xa6"], &[Name]),
         Word::WelcomeDefaultRefused => (&[b"Your project was not made: "], &[]),
         Word::WelcomeDefaultUnknown => (&[b"It is not known whether your project was made."], &[]),
         Word::NoRepositoryYet => (&[b"No repository yet"], &[]),

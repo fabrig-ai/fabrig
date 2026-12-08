@@ -214,12 +214,77 @@ pub fn ready(root: &dyn Root) -> bool {
     }
     false
 }
-/// What Ready adopts (temper/docs/design/client/pages/README.md): a first repository made and adopted nowhere.
+/// The first-home target shown by Ready and carried into Home (client/pages/welcome.md, 1.3).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct First {
     pub forge: u16,
-    pub org: Box<[u8]>,
+    pub owner: Box<[u8]>,
     pub name: Box<[u8]>,
+    pub source: FirstSource,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FirstSource {
+    Made,
+}
+
+/// Pick the first eligible setup-made repository, without changing the manual picker's offers.
+#[must_use]
+pub fn first(forges: &Forges) -> Option<First> {
+    let Forges::Rows(rows) = forges else { return None };
+    for row in rows {
+        let Some(made) = made(row) else { continue };
+        if unadopted(row, &made.org, &made.repository) {
+            return Some(First {
+                forge: row.number,
+                owner: made.org.clone(),
+                name: made.repository.clone(),
+                source: FirstSource::Made,
+            });
+        }
+    }
+    None
+}
+
+/// Check the exact submitted target, not whichever repository would be offered now.
+#[must_use]
+pub fn eligible(first: &First, forges: &Forges) -> bool {
+    let Forges::Rows(rows) = forges else { return false };
+    match first.source {
+        FirstSource::Made => {
+            for row in rows {
+                if row.number == first.forge
+                    && let Some(made) = made(row)
+                {
+                    return made.org == first.owner
+                        && made.repository == first.name
+                        && unadopted(row, &first.owner, &first.name);
+                }
+            }
+            false
+        }
+    }
+}
+
+fn made(row: &forges::Row) -> Option<&forges::First> {
+    if row.kind != forges::Kind::Forgejo || row.mode == forges::Mode::Fake || row.ended.is_some() {
+        return None;
+    }
+    let forges::Connection::Connected { .. } = row.connection else { return None };
+    let made = row.first.as_ref()?;
+    let forges::FirstState::Made { id } = made.state else { return None };
+    if id == 0 || made.playground {
+        return None;
+    }
+    Some(made)
+}
+
+fn unadopted(row: &forges::Row, owner: &[u8], name: &[u8]) -> bool {
+    for held in &row.repositories {
+        if held.owner.eq_ignore_ascii_case(owner) && held.name.eq_ignore_ascii_case(name) {
+            return false;
+        }
+    }
+    true
 }
 /// The offered name (temper/docs/design/client/pages/welcome.md, 1).
 #[expect(clippy::disallowed_methods, reason = "the byte cut must be checked as text before jig judges its shape")]
@@ -264,6 +329,10 @@ fn trim_name_ends(mut name: &[u8]) -> &[u8] {
 }
 /// Ready's first project: its written name, request and last ending,
 /// which survive navigation (3.5).
+#[expect(
+    clippy::partial_pub_fields,
+    reason = "the page draws the form while the state machine keeps the submission private"
+)]
 #[derive(Debug)]
 pub struct DefaultProject {
     /// What the person wrote in the field; none until they write.
@@ -271,17 +340,45 @@ pub struct DefaultProject {
     /// Create was pressed with no name written.
     pub unnamed: bool,
     pub making: Option<jig_client::Key>,
-    pub attempt: u64,
     pub ended: Option<Ended>,
     pub project: Option<u32>,
+    pub(super) submitted: Option<Submitted>,
+    pub(super) until: Option<skein_lib::Time>,
+}
+#[derive(Debug)]
+pub(super) struct Submitted {
+    pub party: u64,
+    pub name: Box<[u8]>,
+    pub target: Target,
+}
+#[derive(Debug)]
+pub(super) enum Target {
+    First(First),
+    Copies(forge::making::Copies),
+    None,
 }
 impl DefaultProject {
     pub(crate) fn new() -> Self {
-        Self { written: None, unnamed: false, making: None, attempt: 0, ended: None, project: None }
+        Self { written: None, unnamed: false, making: None, ended: None, project: None, submitted: None, until: None }
     }
-    /// The field's value: what was written, else the offered name.
+    #[must_use]
+    pub const fn busy(&self) -> bool {
+        self.making.is_some() || self.project.is_some()
+    }
+    #[must_use]
+    pub fn adopting(&self) -> Option<&First> {
+        self.until?;
+        let Target::First(first) = &self.submitted.as_ref()?.target else { return None };
+        Some(first)
+    }
+    /// The field's value: the submitted name while busy, else the person's draft or offer.
     #[must_use]
     pub fn shown<'a>(&'a self, offered: &'a [u8]) -> &'a [u8] {
+        if self.busy()
+            && let Some(submitted) = &self.submitted
+        {
+            return &submitted.name;
+        }
         match &self.written {
             Some(written) => written,
             None => offered,
@@ -294,18 +391,20 @@ impl DefaultProject {
     }
 }
 /// Ready's adoption, or Home's again (temper/docs/design/client/pages/README.md).
+#[expect(clippy::partial_pub_fields, reason = "request correlation and reconciliation stay inside the page domain")]
 #[derive(Debug, PartialEq, Eq)]
 pub struct Adopting {
     pub project: u32,
     pub first: First,
     /// The request out, if one is.
     pub out: Option<jig_client::Key>,
-    /// Each attempt after a refusal names a key of its own.
-    pub attempt: u64,
     pub ended: Option<AdoptionEnded>,
+    pub(super) party: u64,
+    pub(super) checking: bool,
 }
 #[derive(Debug, PartialEq, Eq)]
 pub enum AdoptionEnded {
+    Adopted,
     Refused(forge::Answer),
     Unknown,
 }

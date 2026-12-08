@@ -38,9 +38,14 @@ impl Adopt {
         Ok(Self::with_access(given, Access::new(repository, &given.bot_login, Self::url(given))))
     }
     /// Refuses an invalid given; path bytes are bounded by the request's encoding.
-    pub fn at(given: &Given, owner: Box<[u8]>, name: Box<[u8]>) -> Result<Self, Refused> {
+    pub fn at(
+        given: &Given,
+        owner: Box<[u8]>,
+        name: Box<[u8]>,
+        expected: Option<core::num::NonZeroU64>,
+    ) -> Result<Self, Refused> {
         given::check(given)?;
-        Ok(Self::with_access(given, Access::named(Repo { owner, name }, &given.bot_login, Self::url(given))))
+        Ok(Self::with_access(given, Access::named(Repo { owner, name }, expected, &given.bot_login, Self::url(given))))
     }
     fn url(given: &Given) -> Option<Box<[u8]>> {
         match given.listener {

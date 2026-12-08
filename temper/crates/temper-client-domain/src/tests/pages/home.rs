@@ -188,7 +188,12 @@ fn row(number: u16) -> w::ForgeRow {
     }
 }
 fn first() -> First {
-    First { forge: FORGE, org: b"work".as_slice().into(), name: b"hello".as_slice().into() }
+    First {
+        forge: FORGE,
+        owner: b"work".as_slice().into(),
+        name: b"hello".as_slice().into(),
+        source: pages::welcome::FirstSource::Made,
+    }
 }
 fn with_first(mut row: w::ForgeRow) -> w::ForgeRow {
     row.first = Some(w::FirstRepository {
@@ -252,7 +257,7 @@ fn adopting() -> (Domain, Token) {
     (root, forges)
 }
 fn adoption_answer(root: &mut Domain, outcome: jig_client::Outcome) {
-    let key = root.pages().adopting().unwrap().out.unwrap();
+    let key = root.pages().adopting(f::PROJECT).unwrap().out.unwrap();
     crate::route::told(root, &f::env(&f::limits()), Told::Answered { key, outcome }, &mut Queue::uncapped());
 }
 fn refusal() -> jig_client::Outcome {
@@ -701,8 +706,12 @@ fn adoption_out_precedes_an_offer_and_refusal_is_kept() {
     rows(&mut root, forges, Box::new([adopted(with_first(row(FORGE)), OTHER_PROJECT, b"hello")]));
     assert_eq!(
         home::facts(&root, f::PROJECT, Wall::EPOCH).repository,
-        Repository::Add { forge: FORGE },
-        "no stale offer after adoption elsewhere"
+        Repository::FirstEnded {
+            first: first(),
+            refused: Some(forge::Answer::ForgeRefused(forge::Reason::HomeHeld)),
+            recovery: home::Recovery::Form,
+        },
+        "the refusal remains, but the stale offer opens the ordinary form"
     );
 }
 #[test]

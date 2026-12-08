@@ -403,39 +403,65 @@ fn forge_list_encodes_the_repository_resource_host() {
 }
 
 #[test]
-fn an_adopt_reaches_the_root_with_its_forges_host() {
+fn adoptions_reach_the_root_with_the_forges_host_and_their_own_request_kind() {
     let forges = configured(b"https://forge.example:3000/git");
-    let event = family::to_root(
-        &jig_protocol_config::Directories::working(),
-        exchange(wire::FORGE, wire::CLIENT_VERSION, wire::requesting(&requesting())),
-        &fixtures::forge_table(&forges),
-        None,
-        &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
-        None,
-        &w::CEILINGS,
-    )
-    .unwrap();
-    let root::Event::Party(root::PartyInput::Application { reply_to, sign_in, key, digest, request, .. }) = event
-    else {
-        panic!("application request")
+    let table = fixtures::forge_table(&forges);
+    let first = w::AdoptFirst {
+        project: 7,
+        forge: 1,
+        owner: b"acme".as_slice().into(),
+        name: b"shop".as_slice().into(),
+        source: w::FirstSource::Made,
     };
-    assert_eq!((reply_to, sign_in, key, digest), (REPLY, 3, [5; 16], [7; 32]));
-    assert_eq!(
-        request,
-        root::Application::Forge(forge::Ask::Adopt(forge::Adoption {
-            project: 7,
-            home: true,
-            forge: 1,
-            host: b"forge.example:3000".as_slice().into(),
-            owner: b"acme".as_slice().into(),
-            name: b"shop".as_slice().into(),
-            prefix: b"repo".as_slice().into(),
-            role: forge::Role::Adopted,
-            landing: b"main".as_slice().into(),
-            ci: true,
-            checks: Box::new([2, 3]),
-        }))
-    );
+    for (record, expected) in [
+        (
+            requesting(),
+            forge::Ask::Adopt(forge::Adoption {
+                project: 7,
+                home: true,
+                forge: 1,
+                host: b"forge.example:3000".as_slice().into(),
+                owner: b"acme".as_slice().into(),
+                name: b"shop".as_slice().into(),
+                prefix: b"repo".as_slice().into(),
+                role: forge::Role::Adopted,
+                landing: b"main".as_slice().into(),
+                ci: true,
+                checks: Box::new([2, 3]),
+            }),
+        ),
+        (
+            w::Requesting { request: w::Request::AdoptFirst(first) },
+            forge::Ask::AdoptFirst(forge::AdoptFirst {
+                project: 7,
+                forge: 1,
+                host: b"forge.example:3000".as_slice().into(),
+                owner: b"acme".as_slice().into(),
+                name: b"shop".as_slice().into(),
+                source: forge::FirstSource::Made,
+            }),
+        ),
+    ] {
+        let event = family::to_root(
+            &jig_protocol_config::Directories::working(),
+            exchange(wire::FORGE, wire::CLIENT_VERSION, wire::requesting(&record)),
+            &table,
+            None,
+            &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+            None,
+            &w::CEILINGS,
+        )
+        .unwrap();
+        let root::Event::Party(root::PartyInput::Application {
+            reply_to, sign_in, key, digest, request, scope, ..
+        }) = event
+        else {
+            panic!("application request")
+        };
+        assert_eq!((reply_to, sign_in, key, digest), (REPLY, 3, [5; 16], [7; 32]));
+        assert_eq!(scope, people::ApplicationScope::Project(7));
+        assert_eq!(request, root::Application::Forge(expected));
+    }
 }
 #[test]
 fn an_adopt_naming_no_configured_forge_reaches_the_root_with_no_host() {

@@ -5,6 +5,7 @@ use crate::{
     Repository, Request, Role, Stored, reason,
 };
 use alloc::boxed::Box;
+use core::num::NonZeroU64;
 use jig_domain_core_vocabulary::people;
 use skein_forge::api;
 use skein_lib::{Decimal, Duration, Env, List, Map, Queue, Token, Wall, bytes};
@@ -533,6 +534,77 @@ impl Domain {
     }
 }
 
+pub(crate) fn start_first(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    request: Token,
+    token: Token,
+    retention: Duration,
+    first: crate::AdoptFirst,
+    out: &mut Queue<Request>,
+) {
+    let landing = match first.source {
+        crate::FirstSource::Made => b"main".as_slice().into(),
+    };
+    start(
+        d,
+        env,
+        request,
+        token,
+        retention,
+        Adoption {
+            project: first.project,
+            home: true,
+            forge: first.forge,
+            host: first.host,
+            owner: first.owner,
+            name: first.name,
+            prefix: b"temper/".as_slice().into(),
+            role: Role::Owned,
+            landing,
+            ci: true,
+            checks: Box::default(),
+        },
+        Some(first.source),
+        out,
+    );
+}
+
+/// The setup row supplies the ID to match at both admin access and bot locate.
+fn first_made(d: &Domain, adoption: &Adoption) -> Option<NonZeroU64> {
+    let forge = adoption.forge;
+    let config = d.configured.get(&forge)?;
+    let made = d.first.get(&forge)?;
+    if config.kind != crate::Kind::Forgejo
+        || config.mode == crate::Mode::Fake
+        || d.forge_ended(forge)
+        || made.org != adoption.owner
+        || made.repository != adoption.name
+        || made.playground
+    {
+        return None;
+    }
+    let crate::Connection::Connected { .. } = d.connection(forge) else { return None };
+    let crate::FirstState::Made { id } = made.state else { return None };
+    NonZeroU64::new(id)
+}
+
+fn first_refusal(d: &Domain, adoption: &Adoption, expected: NonZeroU64) -> Option<AdoptionRefusal> {
+    if first_made(d, adoption) != Some(expected) {
+        return Some(AdoptionRefusal::NotFound);
+    }
+    for (provider, held) in &d.repositories {
+        if held.project == adoption.project || held.contexts.contains(&adoption.project) {
+            return Some(AdoptionRefusal::HomeHeld);
+        }
+        if provider.forge == adoption.forge && u64::from(provider.repository) == expected.get() {
+            return Some(AdoptionRefusal::AnotherProject);
+        }
+    }
+    None
+}
+
+#[expect(clippy::too_many_arguments, reason = "first-home source stays beside the core-admitted keyed adoption")]
 pub(crate) fn start(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -540,6 +612,7 @@ pub(crate) fn start(
     token: Token,
     retention: Duration,
     adoption: Adoption,
+    first: Option<crate::FirstSource>,
     out: &mut Queue<Request>,
 ) {
     if d.application.pending.len() >= env.limits.adoptions || d.adoptions.len() >= env.limits.adoptions {
@@ -572,11 +645,37 @@ pub(crate) fn start(
             out,
         );
     }
-    assert!(d.application.pending.insert(request, pending).is_ok(), "reserved application flight");
     if invalid_fields(&adoption, &env.limits) {
-        let pending = d.application.pending.remove(&request).expect("admitted application");
         return finish(d, env, request, pending, ApplicationOutcome::ForgeRefused(AdoptionRefusal::TooLarge), out);
     }
+    let expected = match first {
+        None => None,
+        Some(crate::FirstSource::Made) => {
+            let Some(id) = first_made(d, &adoption) else {
+                return finish(
+                    d,
+                    env,
+                    request,
+                    pending,
+                    ApplicationOutcome::ForgeRefused(AdoptionRefusal::NotFound),
+                    out,
+                );
+            };
+            if let Some(why) = first_refusal(d, &adoption, id) {
+                return finish(d, env, request, pending, ApplicationOutcome::ForgeRefused(why), out);
+            }
+            for (_, flight) in &d.adoptions {
+                if flight.request.project == adoption.project
+                    || (flight.repository.forge == adoption.forge
+                        && (u64::from(flight.repository.repository) == id.get() || flight.expected == Some(id)))
+                {
+                    return again(request, people::Again::Busy, out);
+                }
+            }
+            Some(id)
+        }
+    };
+    assert!(d.application.pending.insert(request, pending).is_ok(), "reserved application flight");
     let repository = api::Repository { forge: adoption.forge, repository: 0 };
     let access = match d.configured.get(&adoption.forge) {
         Some(config) => match config.kind {
@@ -594,6 +693,7 @@ pub(crate) fn start(
         request: adoption,
         repository,
         stage: if access { AdoptionStage::Access } else { AdoptionStage::Locate },
+        expected,
         permission: None,
         settings: None,
         protection: Protection::Unknown,
@@ -601,7 +701,7 @@ pub(crate) fn start(
     };
     assert!(d.adoptions.insert(request, pending).is_ok(), "reserved adoption flight");
     if access {
-        out.push(Request::AdoptAccess { forge: repository.forge, request, owner, name });
+        out.push(Request::AdoptAccess { forge: repository.forge, request, owner, name, expected });
     } else {
         let read = api::Read::Locate { owner, name };
         child(d, env, skein_forge_client::Event::Read { owner: request, repository, read }, out);
@@ -807,16 +907,24 @@ pub(crate) struct PendingAdoption {
     request: Adoption,
     pub(crate) repository: api::Repository,
     stage: AdoptionStage,
+    expected: Option<NonZeroU64>,
     permission: Option<api::Permission>,
     settings: Option<api::Settings>,
     protection: Protection,
     collaborators: List<api::Collaborator>,
 }
 
+#[expect(clippy::too_many_lines, reason = "first-home preconditions precede the ordinary adoption admission")]
 pub(crate) fn adopt(d: &mut Domain, env: &Env<Limits>, reply_to: Token, out: &mut Queue<Request>) {
     let Some(mut pending) = d.adoptions.remove(&reply_to) else { return };
     let request = &pending.request;
     let repository = pending.repository;
+    if let Some(expected) = pending.expected
+        && let Some(why) = first_refusal(d, request, expected)
+    {
+        refused(d, out, reply_to, why);
+        return;
+    }
     let invalid = crate::domain::release::contains(d, repository)
         || (!d.repositories.contains_key(&repository)
             && d.repositories.len().saturating_add(crate::domain::release::reserved(d)) >= env.limits.repositories);
@@ -949,18 +1057,7 @@ pub(crate) fn adoption_read(
     let Some(mut pending) = d.adoptions.remove(&owner) else { return };
     let repository = pending.repository;
     match pending.stage {
-        AdoptionStage::Locate => match result {
-            Ok(api::Answer::Located { repository: id }) if id != 0 => {
-                pending.repository.repository = id;
-                pending.stage = AdoptionStage::Part;
-                let repository = pending.repository;
-                let adoption = pending.request.clone();
-                d.adoptions.insert(owner, pending).expect("replaces locate flight");
-                out.push(Request::ApplicationPart { request: owner, adoption, repository });
-            }
-            Err(error) => locate_refused(d, env, owner, reason(error), out),
-            Ok(_) => locate_refused(d, env, owner, AdoptionRefusal::InvalidAnswer, out),
-        },
+        AdoptionStage::Locate => located(d, env, owner, pending, result, out),
         AdoptionStage::Access | AdoptionStage::Part => {
             unreachable!("no read while the adoption waits for access or the core")
         }
@@ -1045,6 +1142,36 @@ pub(crate) fn adoption_read(
             );
         }
         AdoptionStage::Collaborators(page) => adoption_collaborators(d, env, owner, pending, page, result, out),
+    }
+}
+
+fn located(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    mut pending: PendingAdoption,
+    result: Result<api::Answer, api::Error>,
+    out: &mut Queue<Request>,
+) {
+    match result {
+        Ok(api::Answer::Located { repository: id }) if id != 0 => {
+            if let Some(expected) = pending.expected {
+                if u64::from(id) != expected.get() {
+                    return locate_refused(d, env, owner, AdoptionRefusal::NotFound, out);
+                }
+                if let Some(why) = first_refusal(d, &pending.request, expected) {
+                    return locate_refused(d, env, owner, why, out);
+                }
+            }
+            pending.repository.repository = id;
+            pending.stage = AdoptionStage::Part;
+            let repository = pending.repository;
+            let adoption = pending.request.clone();
+            d.adoptions.insert(owner, pending).expect("replaces locate flight");
+            out.push(Request::ApplicationPart { request: owner, adoption, repository });
+        }
+        Err(error) => locate_refused(d, env, owner, reason(error), out),
+        Ok(_) => locate_refused(d, env, owner, AdoptionRefusal::InvalidAnswer, out),
     }
 }
 
@@ -1156,6 +1283,12 @@ fn finish_adoption(
     pending: PendingAdoption,
     out: &mut Queue<Request>,
 ) {
+    if let Some(expected) = pending.expected
+        && let Some(why) = first_refusal(d, &pending.request, expected)
+    {
+        refused(d, out, owner, why);
+        return;
+    }
     let Some(permission) = pending.permission else { unreachable!("permission read before collaborators") };
     let Some(settings) = pending.settings else { unreachable!("settings read before collaborators") };
     let workflows = match d.repositories.get(&pending.repository) {
@@ -1347,6 +1480,7 @@ pub(crate) fn making_asked(
         request: adoption,
         repository,
         stage: AdoptionStage::Part,
+        expected: None,
         permission: None,
         settings: None,
         protection: Protection::Unknown,

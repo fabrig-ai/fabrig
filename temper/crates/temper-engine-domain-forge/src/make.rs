@@ -103,6 +103,7 @@ pub(crate) fn setup(
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::Install { .. }
         | Ask::LinkClient { .. }
         | Ask::Accept { .. }

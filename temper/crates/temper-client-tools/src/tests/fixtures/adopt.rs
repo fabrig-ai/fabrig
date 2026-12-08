@@ -83,6 +83,7 @@ impl Harness {
         match w::Requesting::decode(&limits, &mut skein_lib::Reader::new(&record.bytes)).expect("valid adopt").request {
             w::Request::Adopt(adopt) => adopt,
             w::Request::SetUp(_)
+            | w::Request::AdoptFirst(_)
             | w::Request::RemoveForge(_)
             | w::Request::DismissMaking(_)
             | w::Request::MakeRepository(_)

@@ -684,14 +684,21 @@ fn accept_failure(
 }
 
 /// A person's adoption asks on its path before the bot can locate it (protocol/setup/reconcile.md, 4).
-pub(crate) fn adopt_access(engine: &mut Engine, forge: u16, request: Token, owner: Box<[u8]>, name: Box<[u8]>) {
+pub(crate) fn adopt_access(
+    engine: &mut Engine,
+    forge: u16,
+    request: Token,
+    owner: Box<[u8]>,
+    name: Box<[u8]>,
+    expected: Option<NonZeroU64>,
+) {
     if refusal(engine, super::lifecycle::busy(engine, forge)).is_some() {
         event(engine, domain::Event::AccessAnswered { forge, request, answer: Err(domain::AdoptionRefusal::InFlight) });
         return;
     }
     let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
     engine.setup.public.insert(run, Caller::Access { forge, request }).expect("public room checked");
-    stage(engine, run, host::Plan::Adopt { forge, repository: host::Repository::Path { owner, name } });
+    stage(engine, run, host::Plan::Adopt { forge, repository: host::Repository::Path { owner, name, expected } });
 }
 pub(super) fn accessed(engine: &mut Engine, run: Token, answer: Result<(), domain::AdoptionRefusal>) {
     let Some(Caller::Access { forge, request }) = engine.setup.public.remove(&run) else {

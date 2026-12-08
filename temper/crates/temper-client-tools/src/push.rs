@@ -228,6 +228,7 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 w::Request::RemoveDevice(row) => row.number,
                 w::Request::TryAccount(_)
                 | w::Request::Adopt(_)
+                | w::Request::AdoptFirst(_)
                 | w::Request::SetUp(_)
                 | w::Request::Connect(_)
                 | w::Request::LinkClient(_)

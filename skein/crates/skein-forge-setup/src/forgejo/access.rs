@@ -57,14 +57,25 @@ impl Access {
     pub fn new(id: u64, bot: &[u8], url: Option<Box<[u8]>>) -> Self {
         Self { id: Some(id), bot: bot.into(), path: None, phase: Phase::Repository, url, page: 1 }
     }
-    pub fn named(at: Repo, bot: &[u8], url: Option<Box<[u8]>>) -> Self {
-        Self { id: None, bot: bot.into(), path: Some(at), phase: Phase::Repository, url, page: 1 }
+    #[expect(clippy::manual_map, reason = "access is a step machine without closure helpers")]
+    pub fn named(at: Repo, expected: Option<core::num::NonZeroU64>, bot: &[u8], url: Option<Box<[u8]>>) -> Self {
+        Self {
+            id: match expected {
+                Some(id) => Some(id.get()),
+                None => None,
+            },
+            bot: bot.into(),
+            path: Some(at),
+            phase: Phase::Repository,
+            url,
+            page: 1,
+        }
     }
     /// The first request: the repository by the given id or path.
     pub fn begin(&mut self) -> Request {
-        match self.id {
-            Some(id) => Request::RepositoryById { id },
-            None => Request::Repository { at: self.path.clone().expect("named repository has a path") },
+        match &self.path {
+            Some(at) => Request::Repository { at: at.clone() },
+            None => Request::RepositoryById { id: self.id.expect("unnamed repository has an id") },
         }
     }
     /// Starts at the collaborator when creation already knows the repository path.
@@ -131,7 +142,7 @@ impl Access {
                     if let Some(id) = self.id
                         && repo.id != id
                     {
-                        return Err(Why::Unexpected);
+                        return Err(if self.path.is_some() { Why::Refused(404) } else { Why::Unexpected });
                     }
                     let at = Repo { owner: repo.owner.login, name: repo.name };
                     self.path = Some(at.clone());

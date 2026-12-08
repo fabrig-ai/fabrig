@@ -780,6 +780,7 @@ fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client
         | temper_client_protocol_wire::v1::Request::TierAct(_)
         | temper_client_protocol_wire::v1::Request::FollowAct(_)
         | temper_client_protocol_wire::v1::Request::Adopt(_)
+        | temper_client_protocol_wire::v1::Request::AdoptFirst(_)
         | temper_client_protocol_wire::v1::Request::Replace(_)
         | temper_client_protocol_wire::v1::Request::Connect(_)
         | temper_client_protocol_wire::v1::Request::Accept(_)

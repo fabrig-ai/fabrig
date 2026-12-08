@@ -666,7 +666,7 @@ fn route_owner(
             crate::change::accept::told(&mut root.accepts, &root.client, env, &told, child);
             crate::forge::told(&mut root.adopter, &env.limits, told, child, parts, &context);
         }
-        Some(Owner::Pages) | None => {
+        Some(Owner::Pages | Owner::Welcome) | None => {
             out.push(Request::Fact { fact: temper_client_domain_forge::owner::Fact::UnknownAsker });
         }
     }

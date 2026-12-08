@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xcb, 0x96, 0x75, 0xbe, 0x4f, 0xb3, 0x1f, 0x1b, 0xf4, 0x1d, 0x1e, 0x55, 0x79, 0x86, 0x27, 0x4c, 0x77, 0x52, 0xe3,
-    0x96, 0x33, 0xdb, 0x63, 0x06, 0x6a, 0x46, 0x58, 0xc2, 0x24, 0xa9, 0x98, 0xab,
+    0xa2, 0xcf, 0x44, 0x00, 0x81, 0x54, 0xac, 0x3f, 0xef, 0x3f, 0x4d, 0x06, 0xef, 0x8d, 0x58, 0x0f, 0xe3, 0x68, 0x5b,
+    0x1f, 0xfe, 0x91, 0x4a, 0x84, 0x0e, 0x5d, 0x24, 0x0c, 0x94, 0x63, 0x1e, 0x3f,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -22,6 +22,8 @@ pub struct Limits {
     pub adopt_prefix: u32,
     pub adopt_landing: u32,
     pub adopt_checks: u32,
+    pub adopt_first_owner: u32,
+    pub adopt_first_name: u32,
     pub managed_forge_host: u32,
     pub managed_forge_tls_some: u32,
     pub managed_forge_git: u32,
@@ -557,6 +559,8 @@ pub const CEILINGS: Limits = Limits {
     adopt_prefix: 1_024,
     adopt_landing: 1_024,
     adopt_checks: 64,
+    adopt_first_owner: 1_024,
+    adopt_first_name: 1_024,
     managed_forge_host: 255,
     managed_forge_tls_some: 255,
     managed_forge_git: 2_048,
@@ -1092,6 +1096,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "adopt_prefix",
     "adopt_landing",
     "adopt_checks",
+    "adopt_first_owner",
+    "adopt_first_name",
     "managed_forge_host",
     "managed_forge_tls_some",
     "managed_forge_git",
@@ -1631,6 +1637,8 @@ impl Limits {
             self.adopt_prefix,
             self.adopt_landing,
             self.adopt_checks,
+            self.adopt_first_owner,
+            self.adopt_first_name,
             self.managed_forge_host,
             self.managed_forge_tls_some,
             self.managed_forge_git,
@@ -2171,6 +2179,8 @@ impl Limits {
             adopt_prefix: self.adopt_prefix.min(most),
             adopt_landing: self.adopt_landing.min(most),
             adopt_checks: self.adopt_checks.min(most),
+            adopt_first_owner: self.adopt_first_owner.min(most),
+            adopt_first_name: self.adopt_first_name.min(most),
             managed_forge_host: self.managed_forge_host.min(most),
             managed_forge_tls_some: self.managed_forge_tls_some.min(most),
             managed_forge_git: self.managed_forge_git.min(most),
@@ -2719,6 +2729,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::ADOPT_PREFIX,
     paths::ADOPT_LANDING,
     paths::ADOPT_CHECKS,
+    paths::ADOPT_FIRST_OWNER,
+    paths::ADOPT_FIRST_NAME,
     paths::MANAGED_FORGE_HOST,
     paths::MANAGED_FORGE_TLS,
     paths::MANAGED_FORGE_GIT,
@@ -3272,6 +3284,13 @@ pub mod paths {
     pub const ADOPT_CI: Path = Path::new("Adopt.ci");
     pub const ADOPT_CHECKS: Path = Path::new("Adopt.checks");
     pub const ADOPT_TAIL: Path = Path::new("Adopt (tail)");
+    pub const FIRST_SOURCE_TAG: Path = Path::new("FirstSource (tag)");
+    pub const ADOPT_FIRST_PROJECT: Path = Path::new("AdoptFirst.project");
+    pub const ADOPT_FIRST_FORGE: Path = Path::new("AdoptFirst.forge");
+    pub const ADOPT_FIRST_OWNER: Path = Path::new("AdoptFirst.owner");
+    pub const ADOPT_FIRST_NAME: Path = Path::new("AdoptFirst.name");
+    pub const ADOPT_FIRST_SOURCE: Path = Path::new("AdoptFirst.source");
+    pub const ADOPT_FIRST_TAIL: Path = Path::new("AdoptFirst (tail)");
     pub const KEPT_FORGE: Path = Path::new("Kept.forge");
     pub const KEPT_TAIL: Path = Path::new("Kept (tail)");
     pub const MANAGED_FORGE_HOST: Path = Path::new("ManagedForge.host");
@@ -5761,6 +5780,125 @@ impl Record for Adopt {
             landing: field::read(field::Bytes { limit: limits.adopt_landing.min(CEILINGS.adopt_landing) }, limits, reader, paths::ADOPT_LANDING)?,
             ci: field::read(field::Boolean, limits, reader, paths::ADOPT_CI)?,
             checks: field::read(field::Sequence { limit: limits.adopt_checks.min(CEILINGS.adopt_checks), minimum: 4, item: field::U32 }, limits, reader, paths::ADOPT_CHECKS)?,
+        })
+    }
+}
+
+// Type: FirstSource.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum FirstSource {
+    Made,
+}
+
+// Record: FirstSource.
+impl FirstSource {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for FirstSource {
+    type Limits = Limits;
+    const TAIL: Path = paths::FIRST_SOURCE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FirstSource")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FirstSource")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Made => field::put(out, &[0], paths::FIRST_SOURCE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::FIRST_SOURCE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Made),
+            1..=u8::MAX => Err(Problem { path: paths::FIRST_SOURCE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: AdoptFirst.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct AdoptFirst {
+    pub project: u32,
+    pub forge: u16,
+    pub owner: Box<[u8]>,
+    pub name: Box<[u8]>,
+    pub source: FirstSource,
+}
+
+// Record: AdoptFirst.
+impl AdoptFirst {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, adopt_first_owner) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, adopt_first_name) },
+        skein_codec::bounds::Node::Named("FirstSource"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 15;
+}
+
+impl Record for AdoptFirst {
+    type Limits = Limits;
+    const TAIL: Path = paths::ADOPT_FIRST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AdoptFirst")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AdoptFirst")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::ADOPT_FIRST_PROJECT)?;
+        field::write(field::U16, &self.forge, limits, out, paths::ADOPT_FIRST_FORGE)?;
+        field::write(field::Bytes { limit: limits.adopt_first_owner.min(CEILINGS.adopt_first_owner) }, &self.owner, limits, out, paths::ADOPT_FIRST_OWNER)?;
+        field::write(field::Bytes { limit: limits.adopt_first_name.min(CEILINGS.adopt_first_name) }, &self.name, limits, out, paths::ADOPT_FIRST_NAME)?;
+        field::write(field::Nested, &self.source, limits, out, paths::ADOPT_FIRST_SOURCE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::ADOPT_FIRST_PROJECT)?,
+            forge: field::read(field::U16, limits, reader, paths::ADOPT_FIRST_FORGE)?,
+            owner: field::read(field::Bytes { limit: limits.adopt_first_owner.min(CEILINGS.adopt_first_owner) }, limits, reader, paths::ADOPT_FIRST_OWNER)?,
+            name: field::read(field::Bytes { limit: limits.adopt_first_name.min(CEILINGS.adopt_first_name) }, limits, reader, paths::ADOPT_FIRST_NAME)?,
+            source: field::read(field::Nested, limits, reader, paths::ADOPT_FIRST_SOURCE)?,
         })
     }
 }
@@ -18211,6 +18349,7 @@ pub enum Request {
     SendFile(SendFile),
     FilePiece(FilePiece),
     AnswerFinding(AnswerFinding),
+    AdoptFirst(AdoptFirst),
 }
 
 // Record: Request.
@@ -18254,7 +18393,8 @@ impl Request {
         skein_codec::bounds::Node::Named("SendFile"),
         skein_codec::bounds::Node::Named("FilePiece"),
         skein_codec::bounds::Node::Named("AnswerFinding"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37] },
+        skein_codec::bounds::Node::Named("AdoptFirst"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -18322,6 +18462,7 @@ impl Record for Request {
             Self::SendFile(value) => { field::put(out, &[35], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::FilePiece(value) => { field::put(out, &[36], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::AnswerFinding(value) => { field::put(out, &[37], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::AdoptFirst(value) => { field::put(out, &[38], paths::REQUEST_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -18366,7 +18507,8 @@ impl Record for Request {
             35 => Ok(Self::SendFile(SendFile::read(limits, reader)?)),
             36 => Ok(Self::FilePiece(FilePiece::read(limits, reader)?)),
             37 => Ok(Self::AnswerFinding(AnswerFinding::read(limits, reader)?)),
-            38..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
+            38 => Ok(Self::AdoptFirst(AdoptFirst::read(limits, reader)?)),
+            39..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -49257,6 +49399,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AdminRefused", nodes: AdminRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "AdminStop", nodes: AdminStop::SHAPE },
     skein_codec::bounds::Declaration { name: "Adopt", nodes: Adopt::SHAPE },
+    skein_codec::bounds::Declaration { name: "AdoptFirst", nodes: AdoptFirst::SHAPE },
     skein_codec::bounds::Declaration { name: "Adopted", nodes: Adopted::SHAPE },
     skein_codec::bounds::Declaration { name: "Adoption", nodes: Adoption::SHAPE },
     skein_codec::bounds::Declaration { name: "AgentEndpointLimits", nodes: AgentEndpointLimits::SHAPE },
@@ -49465,6 +49608,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "FirstAsk", nodes: FirstAsk::SHAPE },
     skein_codec::bounds::Declaration { name: "FirstEmpty", nodes: FirstEmpty::SHAPE },
     skein_codec::bounds::Declaration { name: "FirstRepository", nodes: FirstRepository::SHAPE },
+    skein_codec::bounds::Declaration { name: "FirstSource", nodes: FirstSource::SHAPE },
     skein_codec::bounds::Declaration { name: "FirstState", nodes: FirstState::SHAPE },
     skein_codec::bounds::Declaration { name: "FlakeRateRow", nodes: FlakeRateRow::SHAPE },
     skein_codec::bounds::Declaration { name: "FlakeTrialsRow", nodes: FlakeTrialsRow::SHAPE },
@@ -49962,6 +50106,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.adopt_prefix,
     CEILINGS.adopt_landing,
     CEILINGS.adopt_checks,
+    CEILINGS.adopt_first_owner,
+    CEILINGS.adopt_first_name,
     CEILINGS.managed_forge_host,
     CEILINGS.managed_forge_tls_some,
     CEILINGS.managed_forge_git,

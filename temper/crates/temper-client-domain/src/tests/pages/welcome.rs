@@ -101,7 +101,7 @@ fn opened(owner: bool, step: Step) -> (Domain, Token, Token, Option<Token>) {
 fn rows(root: &mut Domain, watch: Token, number: u16) -> Queue<Request> {
     forge_rows(root, watch, Some(number), true)
 }
-fn forge_rows(root: &mut Domain, watch: Token, number: Option<u16>, adopted: bool) -> Queue<Request> {
+pub(super) fn forge_rows(root: &mut Domain, watch: Token, number: Option<u16>, adopted: bool) -> Queue<Request> {
     let mut forges = List::with_capacity(1);
     if let Some(number) = number {
         forges
@@ -781,11 +781,11 @@ pub(super) fn default_answer(root: &mut Domain, outcome: jig_client::Outcome) ->
     out
 }
 #[test]
-fn ready_makes_default_once_per_press_with_its_own_key() {
+fn ready_makes_default_once_per_press_with_a_drawn_key() {
     let (mut root, _) = ready_default();
     let mut out = press_default(&mut root);
     let key = root.pages().default_project().making.unwrap();
-    assert_eq!(key.asker, crate::owner::Owner::Pages.asker());
+    assert_eq!(key.asker, crate::owner::Owner::Welcome.asker());
     let mut sends = 0_u32;
     while let Some(request) = out.pop() {
         if let Request::Unlinked {
@@ -799,7 +799,7 @@ fn ready_makes_default_once_per_press_with_its_own_key() {
                     policy: 1,
                 }))
             );
-            assert_eq!(
+            assert_ne!(
                 name,
                 crate::key::named(crate::key::TOOLS, &crate::key::Name::new(b"welcome-default-1").unwrap())
             );
@@ -814,8 +814,8 @@ fn ready_makes_default_once_per_press_with_its_own_key() {
     assert_eq!(root.pages().default_project().making, Some(key));
 }
 #[test]
-fn default_made_waits_for_its_membership_then_opens_home_once() {
-    let (mut root, me) = ready_default();
+fn default_without_a_target_waits_for_membership_then_opens_home_once() {
+    let (mut root, me) = ready_without_first();
     press_default(&mut root);
     let home = Address::Home { project: 77 };
     assert!(
@@ -860,7 +860,8 @@ fn default_name_taken_opens_only_the_persons_default() {
                 at: None,
             })),
         );
-        assert_eq!(home_moved(out, false), own_default);
+        assert!(!home_moved(out, false));
+        assert_eq!(root.pages().adopting(f::PROJECT).is_some(), own_default);
         assert_eq!(
             root.pages().default_project().ended,
             if own_default { None } else { Some(pages::welcome::Ended::Refused(c::Refusal::NameTaken)) }
@@ -915,7 +916,8 @@ fn ready_makes_the_first_project_as_named() {
             at: None,
         })),
     );
-    assert!(home_moved(out, false));
+    assert!(!home_moved(out, false));
+    assert!(root.pages().adopting(f::PROJECT).is_some());
     assert_eq!(root.pages().default_project().ended, None);
 }
 #[test]
@@ -953,7 +955,6 @@ fn default_refused_or_unknown_offers_a_new_attempt_without_sending_anything() {
         assert!(root.pages().default_project().ended.is_some());
         assert!(root.pages().default_project().making.is_none());
         press_default(&mut root);
-        assert_eq!(root.pages().default_project().attempt, 2);
         assert_ne!(root.pages().default_project().making, Some(key));
         assert!(root.pages().default_project().ended.is_none());
     }
@@ -968,7 +969,6 @@ fn default_is_refused_until_both_forge_and_model_are_done() {
     account(&mut root, accounts, 18, false);
     rows(&mut root, forges.unwrap(), 3);
     assert!(press_default(&mut root).is_empty());
-    assert_eq!(root.pages().default_project().attempt, 0);
 }
 
 #[test]
@@ -990,7 +990,12 @@ fn ready_offers_the_first_repository_name_within_jigs_bound() {
         (over_bound.as_slice(), cut.as_slice()),
         (b"abcdefghijklmnopqrstuvwxyz12345-TAIL".as_slice(), b"abcdefghijklmnopqrstuvwxyz12345".as_slice()),
     ] {
-        let first = pages::welcome::First { forge: 3, org: b"work".as_slice().into(), name: name.into() };
+        let first = pages::welcome::First {
+            forge: 3,
+            owner: b"work".as_slice().into(),
+            name: name.into(),
+            source: pages::welcome::FirstSource::Made,
+        };
         assert_eq!(pages::welcome::offered(Some(&first), None).as_ref(), expected, "{name:?}");
     }
     assert_eq!(pages::welcome::offered(None, None).as_ref(), b"my-project");
@@ -1008,7 +1013,12 @@ fn ready_follows_first_repository_rows_until_the_person_writes() {
     forge_rows(&mut root, forges.unwrap(), Some(3), false);
     assert_eq!(
         root.pages().welcome_first(),
-        Some(&pages::welcome::First { forge: 3, org: b"work".as_slice().into(), name: b"hello".as_slice().into() })
+        Some(&pages::welcome::First {
+            forge: 3,
+            owner: b"work".as_slice().into(),
+            name: b"hello".as_slice().into(),
+            source: pages::welcome::FirstSource::Made
+        })
     );
     assert_eq!(shown_name(&root).as_ref(), b"hello");
     forge_rows(&mut root, forges.unwrap(), Some(3), true);

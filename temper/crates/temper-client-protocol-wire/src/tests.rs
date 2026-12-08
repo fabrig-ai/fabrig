@@ -3183,6 +3183,49 @@ fn approval_people(first: u64) -> List<v1::ApprovalPerson> {
 }
 
 #[test]
+fn first_home_uses_adopts_name_bounds_but_cannot_be_read_as_adopt() {
+    use skein_codec::{
+        layout::{Misconverted, Mode, Plan, Refused, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+    let mut bounds = fixtures::BOUNDS;
+    bounds.field_bytes = 4;
+    let limits = crate::limits(&bounds).unwrap();
+    let first = v1::AdoptFirst {
+        project: 7,
+        forge: 3,
+        owner: b"work".as_slice().into(),
+        name: b"home".as_slice().into(),
+        source: v1::FirstSource::Made,
+    };
+    let request = v1::Requesting { request: v1::Request::AdoptFirst(first.clone()) };
+    let bytes = request.encode(&limits).unwrap();
+    assert_eq!(crate::decode_requesting(&bytes, &limits), Some(request));
+    for value in [
+        v1::AdoptFirst { owner: b"works".as_slice().into(), ..first.clone() },
+        v1::AdoptFirst { name: b"homes".as_slice().into(), ..first },
+    ] {
+        let request = v1::Requesting { request: v1::Request::AdoptFirst(value) };
+        request.encode(&limits).unwrap_err();
+        assert!(crate::decode_requesting(&crate::requesting(&request), &limits).is_none());
+    }
+    let earlier = crate::CLIENT_SCHEMA.replacen(", adopt_first: AdoptFirst", "", 1);
+    let earlier = schema::parse(earlier.as_bytes()).unwrap();
+    let current = schema::parse(crate::CLIENT_SCHEMA.as_bytes()).unwrap();
+    let old = earlier.root(b"Requesting", None).unwrap();
+    let new = current.root(b"Requesting", None).unwrap();
+    let write = Plan::between(Mode::Read, &current, new, &[], &earlier, old, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&write));
+    let mut out = Buffer::with_capacity(64);
+    let Err(Misconverted::Refused(index)) = write.convert(&bytes, &mut out, &mut work) else {
+        panic!("a reader without first-home preconditions cannot adopt it")
+    };
+    assert_eq!(write.refusal(index), Some((Refused::Variant, "Request", "adopt_first")));
+}
+
+#[test]
 fn device_records_use_current_tags_and_refuse_trailing_bytes() {
     // Zero-based positions in client-wire-v1.schema's Request, Outcome and Watch enums.
     const ADD_DEVICE_TAG: u8 = 18;
