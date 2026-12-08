@@ -6,8 +6,6 @@
 
 
 
-- **Not yet:** 1: a capped review cannot yet spend a superseded verdict without authorizing the head [in flight: change 39604].
-- **Not yet:** 3: sharing does not distinguish an implicit fallback from an identical explicit rule [in flight: change 39603].
 - **Not yet:** 1: a follow's check, dispatched by its change with the
   followed source commit [in flight: change 111].
 - **Not yet:** 1, *Valid at a spec revision*: a review's verdict counts

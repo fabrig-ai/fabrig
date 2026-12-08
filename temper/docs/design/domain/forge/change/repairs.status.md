@@ -6,7 +6,6 @@
 
 
 
-- **Not yet:** 1: a capped review's last findings and its repair's post-terminal push proof are not kept [in flight: change 39604].
 
 A stall's gaps are `stalls.status.md`'s.
 
