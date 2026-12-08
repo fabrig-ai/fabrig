@@ -1422,7 +1422,7 @@ fn the_brand_links_by_shell_with_its_accessible_label() {
 }
 
 #[test]
-fn the_terminal_banner_is_one_line_with_its_set_up_link() {
+fn the_terminal_draws_no_playground_tour() {
     use super::fixtures as f;
     use temper_client_domain::{Address, Step};
     for address in [
@@ -1431,63 +1431,32 @@ fn the_terminal_banner_is_one_line_with_its_set_up_link() {
         Address::Welcome { step: Step::Welcome },
         Address::Chats { filter: ChatsFilter::All },
     ] {
-        let chats = address == Address::Chats { filter: ChatsFilter::All };
         let mut root = f::playground_root(Address::Chats { filter: ChatsFilter::All }, f::PROJECT, true);
         f::root_event(
             &mut root,
             temper_client_domain::Event::Went { place: temper_client_domain::Place::Address(address) },
         );
         let view = f::page_view(&root);
-        let mut region = None;
-        for (index, node) in view.tree().nodes().iter().enumerate() {
-            if node.role == Role::Region && node.name.as_deref() == Some(b"Playground") {
-                region = Some(index);
-            }
-        }
-        // While it runs the line ends the chats pane alone (client/view.md, 1).
-        if !chats {
-            assert!(region.is_none());
-            continue;
-        }
-        let region = region.expect("playground banner");
-        let end = region.checked_add(usize::try_from(view.tree().nodes().get(region).unwrap().size).unwrap()).unwrap();
-        let mut paragraphs = 0_u32;
-        let mut links = 0_u32;
-        for node in view.tree().nodes().get(region..end).unwrap() {
-            if node.role == Role::Paragraph {
-                paragraphs = paragraphs.checked_add(1).unwrap();
-            }
-            if node.role == Role::Link {
-                links = links.checked_add(1).unwrap();
-            }
-        }
-        assert_eq!(paragraphs, 1);
-        assert_eq!(links, 1);
-        let text = f::node_text(view.tree(), region);
-        assert_eq!(
-            text.as_ref(),
-            b"This is the playground: a scripted model and in-memory forge. Use the wizard to set up temper"
-        );
+        assert!(f::find(view.tree(), Role::Region, b"Playground").is_none());
     }
 }
 #[test]
-fn the_terminal_banner_link_sends_end_playground_and_shows_leaving() {
+fn the_terminal_keeps_the_tour_hidden_while_leaving() {
     use super::fixtures as f;
     use temper_client_domain::{Address, Event, forge};
     let mut root = f::playground_root(Address::Chats { filter: ChatsFilter::All }, f::PROJECT, true);
     let mut view = f::page_view(&root);
-    let link = f::find(view.tree(), Role::Link, b"set up temper").unwrap();
+    let link = f::find(view.tree(), Role::Link, b"Set up temper").unwrap();
     let action = crate::act(&mut view, link, Act::Press).unwrap();
     assert_eq!(action, Action::Forge(forge::Act::EndPlayground));
     f::root_event(&mut root, Event::Act { action });
-    let view = f::page_view(&root);
     assert!(root.forge().leaving());
-    assert!(skein_lib::bytes::find(&f::text(view.tree()), "Leaving the playground…".as_bytes()).is_some());
-    assert!(f::find(view.tree(), Role::Link, b"set up temper").is_none());
-    // While it is leaving, the line shows on every page (client/view.md, 1).
-    f::root_event(&mut root, Event::Went { place: temper_client_domain::Place::Address(Address::Forges) });
-    let view = f::page_view(&root);
-    assert!(skein_lib::bytes::find(&f::text(view.tree()), "Leaving the playground…".as_bytes()).is_some());
+    for address in [Address::Chats { filter: ChatsFilter::All }, Address::Forges] {
+        f::root_event(&mut root, Event::Went { place: temper_client_domain::Place::Address(address) });
+        let view = f::page_view(&root);
+        assert!(f::find(view.tree(), Role::Region, b"Playground").is_none());
+        assert!(f::find(view.tree(), Role::Link, b"Set up temper").is_none());
+    }
 }
 
 fn switcher_act(root: &mut temper_client_domain::Domain, act: pages::switcher::Act) {

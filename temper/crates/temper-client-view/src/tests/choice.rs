@@ -547,30 +547,16 @@ fn choice_feedback_is_in_the_menu_and_waits_stay_above() {
 }
 
 #[test]
-fn the_model_choice_leaves_the_scripted_provider_out() {
+fn the_running_playground_hides_the_accounts_banner() {
     for address in [Address::ConnectForge { forge: None }, Address::Forges] {
         let (mut root, _) = playground_offers_root(address.clone(), true);
         fixtures::root_event(
             &mut root,
             d::Event::Act { action: d::Action::Pages(d::pages::Act::Project { project: fixtures::SECOND_PROJECT }) },
         );
-        let check = |root: &d::Domain| {
-            let mut view = fixtures::page_view(root);
-            let tree = view.tree();
-            assert!(fixtures::find(tree, Role::Paragraph, b"Agents need an LLM account to run.").is_some());
-            assert!(fixtures::find(tree, Role::Link, b"Use a scripted API key").is_none());
-            let sign_in = fixtures::find(tree, Role::Link, b"Continue with ChatGPT").unwrap();
-            let key = fixtures::find(tree, Role::Link, b"Use an API key").unwrap();
-            for (node, kind) in [(sign_in, d::WayKind::SignIn), (key, d::WayKind::Key)] {
-                assert_eq!(
-                    crate::act(&mut view, node, skein_ui::Act::Press),
-                    Some(d::Action::Pages(d::pages::Act::Go {
-                        address: Address::ConnectModel { way: Some(d::ModelWay { provider: 18, source: None, kind }) }
-                    }))
-                );
-            }
-        };
-        check(&root);
+        let view = fixtures::page_view(&root);
+        assert!(fixtures::find(view.tree(), Role::Region, b"LLM account").is_none());
+
         // A provider named scripted in a configuration without a playground is a legitimate key offer.
         let (root, _) = playground_offers_root(address, false);
         assert!(fixtures::find(fixtures::page_view(&root).tree(), Role::Link, b"Use a scripted API key").is_some());

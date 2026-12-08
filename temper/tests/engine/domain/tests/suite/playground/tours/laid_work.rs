@@ -149,7 +149,7 @@ impl Walk {
                     .forge()
                     .changes()
                     .filter(|(task, _)| d.task(**task).is_some())
-                    .map(|(task, row)| (task, &row.change.state))
+                    .map(|(task, row)| (task, &row.change.state, d.root.forge().change_ci(*task)))
                     .collect();
                 panic!("{what} at {:?}; no later event inside the walk; changes: {changes:?}", d.env.now);
             }
@@ -196,8 +196,9 @@ impl Walk {
         fake::commit_bytes(head)
     }
 
+    #[track_caller]
     fn ci(&mut self, task: u64, head: api::Commit, status: Status) {
-        self.until("CI on the tour's head", |d| {
+        self.until(&format!("CI on the tour's head {task}: {head:?} {status:?}"), |d| {
             (d.root.forge().change_ci(task) == Some(change::Ci { head, status })).then_some(())
         });
     }
@@ -372,14 +373,25 @@ fn pair_work_lands_the_review_fix_from_laid_whiteboard() {
 
     let fixed = walk.patch(&repair, GRID, &[(DRAG, CORNER)]);
     assert_ne!(fixed, first);
-    walk.ci(task, fixed, Status::Passed);
     let second = walk.assignment(task, REVIEWER);
     assert_ne!(second.task, reviewer.task);
+    let row = walk.driver.root.forge().change(task).expect("change under review");
+    let head = row.change.last_head.expect("current review head");
+    // The cursor can land while the fix is checking. Review waits for green
+    // on the head updated against main, not necessarily the worker's push.
+    walk.ci(task, head, Status::Passed);
+    let peer = walk.driver.forge.as_mut().expect("Whiteboard forge");
+    let api::Answer::Checks(checks) = peer.read(walk.repository, api::Read::Checks { commit: fixed }) else {
+        panic!("CI on the worker's repair push");
+    };
+    assert_eq!(checks.len(), 3); // The Whiteboard's lint, unit, and e2e sequence.
+    assert!(checks.iter().all(|check| check.check == api::Check::Passed));
+    walk.file(head, DRAG, CORNER);
     review(&mut walk.driver, &second, 1, b"The shape's corner snaps in board coordinates.");
     let landed = walk.main_landing(task);
     walk.reached(4, Some(client::TourFocus::ChatWork { task }));
     let row = walk.driver.store.change(task).expect("landed change");
-    assert!(row.verdicts.iter().any(|report| report.head == fixed && report.status == Status::Passed));
+    assert!(row.verdicts.iter().any(|report| report.head == head && report.status == Status::Passed));
     walk.file(landed, DRAG, CORNER);
     walk.elapsed("Pair on a change");
     walk.main_landing(walk.cursor);

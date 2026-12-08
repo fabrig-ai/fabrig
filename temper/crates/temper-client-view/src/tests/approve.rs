@@ -429,34 +429,7 @@ fn each_act_decodes_to_its_action() {
 }
 #[test]
 fn the_approval_place_draws_the_banner_alone() {
-    use jig_client::contract as c;
-    use skein_lib::List;
-    let (mut accounts, watch) = f::account_root();
-    f::root_event(
-        &mut accounts,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::Watched {
-                    watch,
-                    event: c::WatchEvent::Delivered(c::Delivery::Accounts(Box::new(c::Accounts {
-                        program_hosts: List::with_capacity(0),
-                        accounts: List::with_capacity(0),
-                        signing: List::with_capacity(0),
-                        lendable: false,
-                        lending: None,
-                        lent_end: None,
-                        last_end: None,
-                        usable: false,
-                        settled: true,
-                        cut: false,
-                        readiness: List::with_capacity(0),
-                        readiness_cut: false,
-                    }))),
-                },
-            },
-        },
-    );
-    f::root_event(&mut accounts, Event::Went { place: Place::Address(temper_client_domain::Address::NewChat) });
+    let (accounts, _) = super::choice::banner(Some(false));
     let playground = f::playground_root(
         temper_client_domain::Address::Chats { filter: temper_client_domain::ChatsFilter::All },
         f::PROJECT,

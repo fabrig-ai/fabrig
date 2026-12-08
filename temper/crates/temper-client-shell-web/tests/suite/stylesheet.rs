@@ -888,13 +888,15 @@ fn playground_desktop_reserves_a_track_and_scrolls_only_the_timeline() {
 #[test]
 fn playground_phone_bar_and_sheet_keep_the_page_acts_clear() {
     let compact = "#app > .temper-playground-compact";
+    let phone_compact = "#app > .temper-playground-compact:not(.temper-playground-desktop)";
     let bar = ".temper-playground-compact > .temper-playground-bar";
     let phone = media_blocks("@media (max-width: 760px)")
         .into_iter()
         .find(|block| property_values_in(block, bar, "display") == ["grid"])
         .expect("the bar appears at phone widths");
-    assert_eq!(property_values_in(phone, compact, "inset"), ["auto 8px var(--tour-phone-inset) 8px"]);
-    assert_eq!(property_values(compact, "display"), ["none", "block"]);
+    assert_eq!(property_values_in(phone, phone_compact, "inset"), ["auto 8px var(--tour-phone-inset) 8px"]);
+    assert_eq!(property_values(compact, "display"), ["none"]);
+    assert_eq!(property_values_in(phone, phone_compact, "display"), ["block"]);
     assert_eq!(property_values(bar, "display"), ["grid"]);
     assert_eq!(
         property_values_in(
