@@ -217,6 +217,7 @@ fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u
         goal_branch_landing: None,
         kept: None,
         copy_update: None,
+        copy_landing_repair: None,
         regate: None,
         ci_recheck: None,
         task_release: None,

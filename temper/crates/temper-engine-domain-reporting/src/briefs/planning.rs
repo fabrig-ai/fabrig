@@ -139,6 +139,7 @@ impl Planning<'_> {
             | forge::BriefSource::Ways { .. }
             | forge::BriefSource::Recipes { .. }
             | forge::BriefSource::Findings { .. }
+            | forge::BriefSource::CopyLandingRepair { .. }
             | forge::BriefSource::Ci { .. }
             | forge::BriefSource::Reviews { .. }
             | forge::BriefSource::Pull { .. }
@@ -173,7 +174,7 @@ impl Planning<'_> {
             ops::Party::Person(_) | ops::Party::Deployment { .. } => None,
         };
         let mut plan =
-            List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(5));
+            List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(6));
         if let ops::Executor::Agent { .. } = context.executor {
             // The copy holder identifies both a chat and a Pair from the previous build.
             if self.forge.copy(context.task).is_some() {
@@ -187,6 +188,10 @@ impl Planning<'_> {
                 };
                 let source =
                     forge::BriefSource::Exits { project: context.project, documents: directory, budgets: self.budgets };
+                if let Some(repair) = self.forge.copy_repair_brief(context.task) {
+                    let ci = forge_brief_budget(&ForgeBriefKind::Ci, &self.limits.brief);
+                    self.plan_forge_section(context.task, repair, None, 1, ci, &mut plan);
+                }
                 self.plan_forge_section(context.task, source, None, 5, limit, &mut plan);
             } else if let Some(source) = start {
                 let limit = forge_brief_budget(&forge_brief_kind(&source), &self.limits.brief);

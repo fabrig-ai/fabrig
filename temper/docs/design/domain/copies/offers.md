@@ -52,8 +52,10 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   first.
 - **Its repairs are the copy's** while the chat is open (5): a red CI or
   a review asking for changes holds the change for the chat, asks the
-  person once, and their yes wakes the agent; its repair's offer,
-  accepted, updates the change at the head the repair started from.
+  person once, and their yes wakes the agent. A landing gate's failure
+  blamed on the change wakes the chat without asking the person. The
+  repair's offer still needs acceptance and updates the change only at
+  the head the repair started from.
 - **After it lands** (6), the copy's work since the landed offer is
   replayed onto the new base at the chat's next turn, and the offers
   made before are retired.
@@ -557,8 +559,9 @@ it (`../worker/jobs.md`):
   naming it.
 - **What it pushes:** for an update (5), on a pass, the offer's commit to
   the change's branch under its lease at the head the repair started
-  from; for an opening, nothing, since the change makes its own branch
-  (3).
+  from. The finish assignment carries that lease instead of asking for
+  ordinary push admission. For an opening it pushes nothing, since the
+  change makes its own branch (3).
 - **Its answer:** passed, with the push's receipt where it pushed;
   refused, with the tail; stale, the change's branch not at the expected
   head; or failed, tried again within its tries, as a job is. A job that
@@ -566,52 +569,49 @@ it (`../worker/jobs.md`):
 
 ## 5. The open change's repairs
 
-- **The copy's while the chat is open:** where the change's procedure would
-  start a repair for a red CI blamed on it or a counted review asking
-  for changes (`../forge/change/repairs.md`, 1), a change linked to a
-  live chat is held instead, its cause the copy, its words what
-  failed and the head it failed at: `2 checks failed at 1a2b3c4: task T
-  repairs it`. Its other holds keep their own release, and its
-  resolutions stay temper's.
-- **The ask:** that hold reaches the person as a hold of a task they
-  made does, one entry per hold (jig's `domain/tasks/proposals.md`, 3):
-  code asks once, while no turn runs.
-- **Told:** the chat hears of its copy through a subscription temper
-  makes for it as its copy is made, a topic of the forge's naming the
-  chat (`../forge/topics.md`): its change held for it, with what
-  failed and the head; the finish job refusing its change; its change
-  landed or ended; a replay's conflict; a save refused, failed or stale
-  (`README.md`, 3); an accept refused for its way, and the offer made
-  again, or for a goal with no budget (3). Each is news kept for its next turn, never waking it, but
-  the yes below.
-- **The yes:** the person's words to the chat wake it, with the news
-  in its inbox; or the person releases the change's hold, and the
-  change waits for the chat's repair, held no more, while temper sends
-  the chat news that wakes it: `Person N asks you to repair change C
-  at HEAD: WHAT`. The release also starts the chat's holding `repair of
-  change C`, settled when its repair's offer is accepted or the change
-  stops waiting for it (`holdings.md`, 2 to 4), so a yes whose news
-  merged away is still heard, reminded and, unheard, signalled again.
-- **A repair's turn:** every turn of the chat that starts while its
-  change waits for its repair, held for it or released to it, starts
-  with the change's head merged into the copy, so that what the queue
-  did to it is there; a conflict leaves the merge in progress for the
-  agent, as a merge start does (smith's `domain/run-delivery.md`, 1.3).
-  Its deliveries are offers for that change, made from that head, for
-  the exit that opened it.
-- **Accepted** (3, step 3), a repair's offer updates the change once its
-  writers have settled and it has left the queue: the finish job runs
-  (4), asked to run the hook where the offer's relation is `other`, and
-  pushes the offer's commit to the change's branch under its lease at
-  the head the repair started from. The change takes the pushed head as
-  a repair's: its stale evidence is dropped, its hold released, and it
-  is gated again. A refusal holds it for the copy again, its words the
-  hook's tail; a stale push holds it so, its words saying the change
-  moved, and the next repair's turn starts from the new head.
-- **Closing the chat** releases a change it holds or waits for to
-  temper's automatic repairs, deciding afresh; the change stays open,
-  its person's. **Closing the change** ends its repairs, and the chat may
-  offer again.
+- **A failed landing gate:** when a landing hands the change an attributed
+  repair (`../landing-proof.md`, 2.3), the live linked chat wakes and the
+  change waits unheld. A runner fault is not an attributed failure.
+  The change keeps the account at handoff, before the receipt can be
+  evicted. The brief names the gate, run and link, failed jobs with log
+  pins, and reported tests within its bounds. The commit actually checked
+  is not the change's repair head. Repeated hands and restart don't start
+  a new holding. The failed landing lets the member go before an accepted
+  repair takes its writer.
+- **Other repairs:** a red CI blamed on the change or a counted review
+  asking for changes (`../forge/change/repairs.md`, 1) holds it for the
+  copy: `2 checks failed at 1a2b3c4: task T repairs it`. The person is asked
+  once per hold, while no turn runs (jig's `domain/tasks/proposals.md`, 3).
+  Other holds and resolutions keep their own rules.
+- **Told:** the copy's topic (`../forge/topics.md`) keeps news for its
+  chat's next turn: its change waiting for repair, held, refused by the
+  finish job, landed or ended; a replay conflict; a refused, failed or
+  stale save (`README.md`, 3); an accept refused for its way or for a goal
+  with no budget (3). News is quiet except for the yes below. The landing
+  repair's holding itself wakes the chat.
+- **The yes:** the person's words wake the chat with the news in its inbox.
+  Or the person releases a held change: it now waits unheld for the chat,
+  with waking news `Person N asks you to repair change C at HEAD: WHAT`.
+  Both that release and an attributed landing failure start a durable
+  `repair of change C` holding (`holdings.md`, 2 to 4), so a repair whose
+  news merged away is still heard, reminded and, unheard, signalled again.
+- **A repair's turn** merges the change's head into the copy, leaving a
+  conflict for the agent as a merge start does (smith's
+  `domain/run-delivery.md`, 1.3). Deliveries offer a repair of that change
+  from that head, for the exit that opened it.
+- **Accepted** (3, step 3), the repair waits for other writers and for the
+  change to leave the queue. The finish job (4) runs the hook for `other`
+  and pushes the offered commit under the lease at the repair's starting
+  head. With a matching push receipt, the change takes the new head,
+  drops stale evidence and is gated again. An unchanged head owes one
+  fresh run of its failed gate (`../landing-regate.md`, 3). A refusal holds it for the
+  copy with the hook's tail; a stale push holds it saying the change
+  moved. The next repair starts at the new head.
+- **Closing the chat** gives a waiting change back to temper. The saved
+  failure remains a repair if a fresh read finds the same head; a moved
+  head is judged afresh. An enrolled finish job settles before another
+  writer starts. **Closing the change** ends its repairs, and the chat
+  may offer again.
 
 ## 6. After it lands
 
@@ -658,7 +658,8 @@ work's states, and whether it is attended, are `following.md`, 6 and
   its successor is an offer of that name, not just the newest number.
 - **The change** an offer opens is an ordinary opened change, its source
   and its link parameters, and its hold an ordinary hold naming the
-  chat, so a build that doesn't know chats reads both as today's.
+  chat. The attributed failure is an optional addition to the change's
+  record, absent on upgrade; an existing hold still takes Release.
 - **Workers:** the finish job is a job kind an older worker doesn't
   declare, a turn that replays or merges the change's head starts in a
   form an older worker's layout can't keep, and a delivery's `way` and
@@ -785,7 +786,10 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   chat, asking once; the yes by words and by release; a repair's turn
   starting from the change's head; its offer updating the change, gated
   again; a refusal and a stale push held again; the chat closed
-  releasing to temper's repair.
+  releasing to temper's repair. A failed landing gate wakes its chat
+  once across repeated hands and restart without holding the change;
+  the brief names both failed tests and the candidate's job pins; the
+  accepted repair pushes under the branch lease and passes fresh gates.
 - **After landing:** offers retired; the next turn replaying onto the
   tip, a squash's and a repair's work not coming back; a conflict
   keeping the old copy, told.

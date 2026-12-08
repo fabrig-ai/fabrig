@@ -1110,7 +1110,6 @@ fn repair_failure_lines(
         return Some(words.into_boxed());
     };
     let prefix = commit_text(&failure.prefix);
-    let run = skein_lib::Decimal::of(failure.run.id);
     let gate = gate_run_line(&failure.run, &prefix, failure.base);
     if skein_lib::len_u64(gate.len()) >= u64::from(words.room()) {
         return None;
@@ -1119,19 +1118,7 @@ fn repair_failure_lines(
     append(&mut words, &gate);
     let mut lines = report_lines(&failure.report);
     for job in &failure.jobs {
-        let line = skein_lib::bytes::concat(&[
-            b"\nFailed job: ",
-            &skein_lib::bytes::utf8_replaced(&job.name),
-            b": read_ci what=job commit=",
-            &prefix,
-            b" run=",
-            run.as_bytes(),
-            b" job=",
-            skein_lib::Decimal::of(job.job).as_bytes(),
-            b" attempt=",
-            skein_lib::Decimal::of(u64::from(job.attempt)).as_bytes(),
-        ]);
-        lines.push(line).expect("receipt tests and jobs bounded");
+        lines.push(repair_job_line(&prefix, failure.run.id, job)).expect("receipt tests and jobs bounded");
     }
     let mut total = 0_u32;
     for line in &lines {
@@ -1157,6 +1144,58 @@ fn repair_failure_lines(
         left = left.checked_sub(1)?;
     }
     Some(words.into_boxed())
+}
+
+fn repair_job_line(prefix: &[u8], run: u64, job: &forge::ReceiptJob) -> Box<[u8]> {
+    skein_lib::bytes::concat(&[
+        b"\nFailed job: ",
+        &skein_lib::bytes::utf8_replaced(&job.name),
+        b": read_ci what=job commit=",
+        prefix,
+        b" run=",
+        skein_lib::Decimal::of(run).as_bytes(),
+        b" job=",
+        skein_lib::Decimal::of(job.job).as_bytes(),
+        b" attempt=",
+        skein_lib::Decimal::of(u64::from(job.attempt)).as_bytes(),
+    ])
+}
+
+/// Bounded landing evidence for the copy, without a delegate's verdict instructions.
+#[must_use]
+pub fn copy_landing_words(
+    failure: &forge::LandingFailure,
+    candidate: skein_forge::api::Commit,
+    bound: u32,
+) -> Box<[u8]> {
+    let prefix = commit_text(&failure.prefix);
+    let mut words = List::with_capacity(bound);
+    let marker = b"\n[Further failure details did not fit; see the gate run.]";
+    append(&mut words, b"Gate: ");
+    append(&mut words, &skein_lib::bytes::utf8_replaced(&failure.gate));
+    append(&mut words, b"\n");
+    append(&mut words, &gate_run_line(&failure.run, &prefix, failure.base));
+    if candidate != failure.prefix {
+        append(&mut words, b"\nGate result reused for landing candidate ");
+        append(&mut words, &commit_text(&candidate));
+        append(&mut words, b".");
+    }
+    for job in &failure.jobs {
+        let line = repair_job_line(&prefix, failure.run.id, job);
+        if line.len().saturating_add(marker.len()) > skein_lib::usize_of(words.room()) {
+            append(&mut words, marker);
+            return words.into_boxed();
+        }
+        append(&mut words, &line);
+    }
+    for line in report_lines(&failure.report).into_boxed() {
+        if line.len().saturating_add(marker.len()) > skein_lib::usize_of(words.room()) {
+            append(&mut words, marker);
+            return words.into_boxed();
+        }
+        append(&mut words, &line);
+    }
+    words.into_boxed()
 }
 
 fn gate_run_line(run: &forge::ReceiptRun, checked: &[u8], base: Option<skein_forge::api::Commit>) -> Box<[u8]> {

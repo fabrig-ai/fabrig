@@ -912,6 +912,17 @@ pub struct CopyUpdate {
     pub readback: bool,
 }
 
+/// The landing's attributed failure and the distinct head the copy must repair
+/// (temper/docs/design/domain/copies/offers.md, 5).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyLandingRepair {
+    pub head: Commit,
+    pub handed: temper_engine_domain_forge_change::Handed,
+    pub run: Option<u64>,
+    pub regate: Option<crate::Regate>,
+    pub words: Box<[u8]>,
+}
+
 /// Start selected for the writer, independent of subsequent changes to `due`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CopyTurn {

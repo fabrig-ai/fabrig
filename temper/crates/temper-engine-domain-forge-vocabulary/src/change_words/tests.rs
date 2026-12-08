@@ -1319,6 +1319,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         goal_branch_landing: None,
         kept: None,
         copy_update: None,
+        copy_landing_repair: None,
         regate: None,
         ci_recheck: None,
         task_release: None,

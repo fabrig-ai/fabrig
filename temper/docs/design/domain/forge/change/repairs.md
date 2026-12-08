@@ -12,9 +12,10 @@ landing repairs (`../../../client/forge/parts.md`, 4).
 - **A handed change's repairs are its copy's** while its copy's holder
   lives (`../../copies/offers.md`, 5): where a red CI blamed on it or a
   counted review asking for changes would start a repair below, it is
-  held instead, its cause the copy, and its repair is the holder's offer,
-  landed by its person; its resolutions and its other holds stay as
-  here. Once the holder ends, it is repaired as here.
+  held instead, its cause the copy. A landing gate's attributed repair
+  wakes the chat and waits without holding the change. The holder's
+  repair is an offer accepted by its person; its resolutions and other
+  holds stay as here. Once the holder ends, it is repaired as here.
 - **A repair** is a task for an agent whose workspace starts from the
   change's branch, its words opening with what it repairs (the failed
   check's context and name, the review that asked, by its lens, or a

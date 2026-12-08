@@ -41,6 +41,8 @@ pub enum BriefSource {
     Document,
     /// Failed checks and their logs on a pinned head.
     Ci { item: BriefItem, head: BriefCommit },
+    /// A copy's landing failure, read only while the matching repair still waits.
+    CopyLandingRepair { holder: u64, change: u64, ask: u32 },
     /// Reviews and remarks on a pinned head.
     Reviews { item: BriefItem, head: BriefCommit },
     /// A person's request at the reviewed head, pinned to the change's head (domain/forge/change/repairs.md).
@@ -1444,6 +1446,7 @@ pub struct ChangeRow {
     /// A taken source commit or the starting commit of a written change’s own branch.
     pub kept: Option<skein_forge::api::Commit>,
     pub copy_update: Option<Box<crate::CopyUpdate>>,
+    pub copy_landing_repair: Option<Box<crate::CopyLandingRepair>>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
     pub task_release: Option<TaskRelease>,
@@ -1640,6 +1643,7 @@ pub struct ChangeHot {
     pub room: Option<u64>,
     pub kept: Option<skein_forge::api::Commit>,
     pub copy_update: Option<Box<crate::CopyUpdate>>,
+    pub copy_landing_repair: Option<Box<crate::CopyLandingRepair>>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
     pub task_release: Option<TaskRelease>,
@@ -1737,6 +1741,7 @@ impl ChangeRow {
             way_policy,
             kept,
             copy_update,
+            copy_landing_repair,
             regate,
             ci_recheck,
             task_release,
@@ -1849,6 +1854,7 @@ impl ChangeRow {
                 room,
                 kept,
                 copy_update,
+                copy_landing_repair,
                 regate,
                 ci_recheck,
                 task_release,
@@ -1944,6 +1950,7 @@ impl ChangeRow {
             room,
             kept,
             copy_update,
+            copy_landing_repair,
             regate,
             ci_recheck,
             task_release,
@@ -2009,6 +2016,7 @@ impl ChangeRow {
             way_policy,
             kept,
             copy_update,
+            copy_landing_repair,
             regate,
             ci_recheck,
             task_release,

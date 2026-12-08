@@ -551,6 +551,10 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
             Some(landing) => Some(map::goal_branch_landing_to_record(landing)),
             None => None,
         },
+        copy_landing_repair: match &value.copy_landing_repair {
+            Some(repair) => Some(map::copy_landing_repair_to_record(repair).expect(FITS)),
+            None => None,
+        },
         copy_update: match &value.copy_update {
             Some(update) => Some(map::copy_update_to_record(update)),
             None => None,
@@ -706,6 +710,10 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
         goal_base_released: value.goal_base_released,
         goal_branch_landing: match value.goal_branch_landing {
             Some(landing) => Some(map::goal_branch_landing_to_domain(landing)),
+            None => None,
+        },
+        copy_landing_repair: match value.copy_landing_repair {
+            Some(repair) => Some(Box::new(map::copy_landing_repair_to_domain(repair))),
             None => None,
         },
         copy_update: match value.copy_update {

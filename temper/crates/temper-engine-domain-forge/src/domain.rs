@@ -2679,6 +2679,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 crate::BriefSource::Ci { .. } => env.limits.client.answer_bytes.min(ci_budget / 5).max(1),
                 crate::BriefSource::Home { .. }
                 | crate::BriefSource::Documents { .. }
+                | crate::BriefSource::CopyLandingRepair { .. }
                 | crate::BriefSource::ChatFiles { .. }
                 | crate::BriefSource::Exits { .. }
                 | crate::BriefSource::Ways { .. }
@@ -5691,7 +5692,7 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
         }
         heard.released = false;
     }
-    if !heard.cancelled && (copy_repair::drive(d, task, &heard, out) || taking::finish_gate(d, env, task, out)) {
+    if !heard.cancelled && (copy_repair::drive(d, env, task, &heard, out) || taking::finish_gate(d, env, task, out)) {
         return;
     }
     let Some(row) = d.changes.get(&task) else {
@@ -8001,6 +8002,19 @@ fn decide_step(
             row.gate_revision = facts.revision;
         }
         if row.change.last_head != effect_prior.last_head {
+            if let Some(repair) = &row.copy_landing_repair
+                && row.change.last_head != Some(repair.head)
+                && d.landing_of(row.task) != Some(repair.handed.landing)
+            {
+                let mut queued = false;
+                for ask in &row.asks {
+                    queued |= ask.number == repair.handed.number;
+                }
+                if !queued {
+                    row.copy_landing_repair = None;
+                    facts.copy_repair = None;
+                }
+            }
             if let Some(crate::RunnerCi::Counting { .. }) = &row.runner_ci {
                 row.runner_ci = None;
             }
@@ -8043,6 +8057,9 @@ fn decide_step(
             } else {
                 crate::recheck::hold_words(&row, measured)
             };
+        }
+        if let Some(change::Took::Taken(number)) = stepped.took {
+            copy_repair::landing_wait(d, env.wall, &row, number, out);
         }
         if let change::Decision::Delegate(change::Delegate::Repair(why)) = &stepped.decision {
             row.temper_dir_fault = if let change::Repair::TemperDir { .. } = why {
@@ -8708,6 +8725,10 @@ fn change_facts(
         // Also used for reports; change policy supplies the current switch before judging.
         budgets: Budgets::On,
         copy_holder: copy_repair::live_holder(d, row),
+        copy_repair: match copy_repair::pin(row) {
+            Some(pin) => Some(Box::new(pin)),
+            None => None,
+        },
         failed_checks: pending.failed.count(),
         release_blocked: d.task_holds.get(&row.task) == Some(&TaskHold::Blocked),
         produced_nothing: if row.change.released.is_some() { produced_nothing(row) } else { None },
@@ -10395,6 +10416,7 @@ fn end_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Requ
     }
     row.room = None;
     row.change.state = ended;
+    row.copy_landing_repair = None;
     row.ending = match &row.change.state {
         change::State::Landed { .. }
         | change::State::Red { .. }

@@ -628,3 +628,35 @@ fn a_preparations_conflict_uses_the_merge_job_before_a_resolution() {
         assert_eq!(next.change.resolutions, 1);
     }
 }
+
+#[test]
+fn a_pinned_copy_landing_repair_waits_unheld_and_surrenders_only_at_its_head() {
+    let candidate = [9; 32];
+    let why = Repair::LandingAt { gate: 0, candidate, below: None, settled: None };
+    let pin = crate::CopyRepairPin { number: 17, head: HEAD, why: why.clone() };
+    let mut f = Facts {
+        copy_holder: Some(41),
+        copy_repair: Some(Box::new(pin)),
+        ask: Some(handed(Ask::Repair { gate: 0, candidate, below: None, settled: None })),
+        ..facts()
+    };
+    let copy = decide(&ready(), &f, &heard());
+    assert_eq!(copy.change.state, State::WaitingCopy { holder: 41, head: HEAD });
+    assert_eq!(copy.took, Some(Took::Taken(17)));
+    assert_eq!(copy.decision, Decision::Wait { until: None });
+    assert_eq!(copy.change.repairs, 0);
+    let repeated = decide(&copy.change, &f, &heard());
+    assert_eq!(repeated.change, copy.change);
+    assert_eq!(repeated.took, None);
+
+    f.ask = None;
+    f.copy_holder = None;
+    let fallback = decide(&copy.change, &f, &heard());
+    assert_eq!(fallback.change.state, State::Repairing { requested: false, why: why.clone() });
+    assert_eq!(decide(&fallback.change, &f, &heard()).decision, Decision::Delegate(Delegate::Repair(why)));
+    f.branch = Some(NEW);
+    let moved = decide(&copy.change, &f, &heard());
+    assert_eq!(moved.change.last_head, Some(NEW));
+    assert_eq!(moved.change.repairs, 0);
+    assert!(!matches!(moved.change.state, State::Repairing { .. }));
+}

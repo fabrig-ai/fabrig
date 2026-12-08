@@ -2104,16 +2104,33 @@ fn a_change_ask_queue_round_trips_and_defaults_at_the_previous_layout() {
         Handed { number: 4, landing: 8, round: 2, ask: Ask::Landed { prefix: [3; 32] } },
     ]);
     row.handed = 4;
+    row.copy_landing_repair = Some(Box::new(forge::CopyLandingRepair {
+        head: [1; 32],
+        handed: Handed {
+            number: 1,
+            landing: 7,
+            round: 1,
+            ask: Ask::Repair { gate: 0, candidate: [4; 32], below: None, settled: None },
+        },
+        run: Some(5),
+        regate: None,
+        words: b"Gate run 5 failed".as_slice().into(),
+    }));
     let stored = fixtures::change_hot(row.clone());
     let mut bytes = records::encode(&stored);
     assert_eq!(records::decode(&bytes, &bounds), Ok(stored));
 
-    // The layout at the base has both legacy fields but not the queue or its count.
+    // This layout keeps both legacy fields but predates the queue and the copy repair pin.
     let current = crate::OWNER_SET.families.first().expect("temper-store family").current;
     let before = current
-        .replace("record LandingHanded { number: u32 landing: u64 round: u16 ask: LandingAsk }\n", "")
-        .replace(" asks: list 16 LandingHanded = [] handed: u32 = 0", "");
-    assert_ne!(current, before);
+        .replace(" copy_landing_repair: option CopyLandingRepair = none", "")
+        .replace(
+            "record CopyLandingRepair { head: fixed 32 handed: LandingHanded run: option u64 regate: option Regate words: bytes 16384 }\n",
+            "",
+        )
+        .replace(" asks: list 16 LandingHanded = [] handed: u32 = 0", "")
+        .replace("record LandingHanded { number: u32 landing: u64 round: u16 ask: LandingAsk }\n", "");
+    assert!(!before.contains("LandingHanded") && !before.contains("CopyLandingRepair"));
     let old = skein_codec::schema::parse(before.as_bytes()).unwrap();
     let new = skein_codec::schema::parse(current.as_bytes()).unwrap();
     for (source, target) in [(&new, &old), (&old, &new)] {
@@ -2134,6 +2151,7 @@ fn a_change_ask_queue_round_trips_and_defaults_at_the_previous_layout() {
     }
     row.asks = Box::new([]);
     row.handed = 0;
+    row.copy_landing_repair = None;
     assert_eq!(records::decode(&bytes, &bounds), Ok(fixtures::change_hot(row)));
 }
 

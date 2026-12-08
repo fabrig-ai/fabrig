@@ -554,12 +554,20 @@ pub enum TemperDir {
 }
 
 /// Fresh forge and queue facts gathered by the top.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyRepairPin {
+    pub number: u32,
+    pub head: [u8; 32],
+    pub why: Repair,
+}
+
 #[expect(clippy::struct_excessive_bools, reason = "independent root-supplied facts")]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Facts {
     pub budgets: jig_domain_contract::settings::Budgets,
     /// The live holder of the copy that handed over this change.
     pub copy_holder: Option<u64>,
+    pub copy_repair: Option<Box<CopyRepairPin>>,
     pub failed_checks: u32,
     /// Jig bars a forge-triggered release, including under a placed hold.
     pub release_blocked: bool,

@@ -80,7 +80,7 @@ pub fn forge_brief_kind(source: &forge::BriefSource) -> ForgeBriefKind {
         forge::BriefSource::Recipes { .. } => ForgeBriefKind::Recipes,
         forge::BriefSource::Findings { .. } => ForgeBriefKind::Findings,
         forge::BriefSource::Documents { .. } | forge::BriefSource::ChatFiles { .. } => ForgeBriefKind::Documents,
-        forge::BriefSource::Ci { .. } => ForgeBriefKind::Ci,
+        forge::BriefSource::Ci { .. } | forge::BriefSource::CopyLandingRepair { .. } => ForgeBriefKind::Ci,
         forge::BriefSource::Reviews { .. } | forge::BriefSource::Request { .. } => ForgeBriefKind::Reviews,
         forge::BriefSource::Pull { .. } => ForgeBriefKind::Pull,
     }
