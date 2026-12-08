@@ -676,6 +676,7 @@ fn forge_playground(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Tol
     };
     let consumed = forge::deployment::told(&mut root.forge, told, env.limits.forge, &mut child)
         || crate::playground::told(root, env, told, out)
+        || forge::playground::cancelled_read(&mut root.forge, told, root.client.link().state)
         || forge::playground::told(&mut root.forge, told, env.now, env.limits.forge, &mut child);
     route_forge(root, env, &mut child, out);
     // A playground answer can arrive after the page and account watch. Way resolution

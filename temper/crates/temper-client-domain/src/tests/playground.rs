@@ -4,7 +4,7 @@ use crate::{
     pages::Act,
 };
 use jig_client::{Handle, Link, Readable, Readout, Told, contract as c};
-use skein_lib::{List, Queue};
+use skein_lib::{Duration, List, Queue, Time};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 const PROVIDER: u32 = 17;
 const CUE: &[u8] = b"Change the title";
@@ -35,7 +35,7 @@ pub(super) fn page_with_state(state: w::PlaygroundState) -> Readout {
 }
 fn read(side: &mut forge::Side) -> Handle {
     let mut out = Queue::with_capacity(1);
-    assert!(!playground::told(side, &Told::Link { link: Link::Live }, f::limits().forge, &mut out));
+    assert!(!playground::told(side, &Told::Link { link: Link::Live }, Time::ZERO, f::limits().forge, &mut out));
     let Some(forge::Request::Client { asked: jig_client::Event::Read { handle, read } }) = out.pop() else {
         panic!("playground read");
     };
@@ -58,7 +58,10 @@ fn the_playground_is_read_once_per_live_link_and_replaced_pages_are_dropped() {
         let mut side = forge::Side::new(&f::limits().forge, f::SEED);
         let first = read(&mut side);
         let mut out = Queue::with_capacity(1);
-        assert!(!playground::told(&mut side, &Told::Link { link: gap }, f::limits().forge, &mut out), "{row}");
+        assert!(
+            !playground::told(&mut side, &Told::Link { link: gap }, Time::ZERO, f::limits().forge, &mut out),
+            "{row}"
+        );
         assert!(out.is_empty(), "{row}");
         if reads {
             let next = read(&mut side);
@@ -66,14 +69,27 @@ fn the_playground_is_read_once_per_live_link_and_replaced_pages_are_dropped() {
             assert!(playground::told(
                 &mut side,
                 &Told::Page { handle: first, page: page() },
+                Time::ZERO,
                 f::limits().forge,
                 &mut out
             ));
             assert!(side.playground().is_none(), "{row}: replaced page dropped");
-            playground::told(&mut side, &Told::Page { handle: next, page: page() }, f::limits().forge, &mut out);
+            playground::told(
+                &mut side,
+                &Told::Page { handle: next, page: page() },
+                Time::ZERO,
+                f::limits().forge,
+                &mut out,
+            );
             assert!(side.playground().is_some(), "{row}");
         } else {
-            assert!(!playground::told(&mut side, &Told::Link { link: Link::Live }, f::limits().forge, &mut out));
+            assert!(!playground::told(
+                &mut side,
+                &Told::Link { link: Link::Live },
+                Time::ZERO,
+                f::limits().forge,
+                &mut out
+            ));
             assert!(out.is_empty(), "{row}");
         }
     }
@@ -99,6 +115,7 @@ fn a_failed_playground_refresh_keeps_the_last_answer() {
         playground::told(
             &mut side,
             &Told::Page { handle: first, page: self::page() },
+            Time::ZERO,
             f::limits().forge,
             &mut Queue::with_capacity(1),
         );
@@ -106,6 +123,7 @@ fn a_failed_playground_refresh_keeps_the_last_answer() {
         playground::told(
             &mut side,
             &Told::Link { link: Link::Offline },
+            Time::ZERO,
             f::limits().forge,
             &mut Queue::with_capacity(1),
         );
@@ -113,7 +131,13 @@ fn a_failed_playground_refresh_keeps_the_last_answer() {
         assert!(side.playground_answered(), "{row}: keep that the read answered across the gap");
         let handle = read(&mut side);
         assert!(
-            playground::told(&mut side, &Told::Page { handle, page }, f::limits().forge, &mut Queue::with_capacity(1)),
+            playground::told(
+                &mut side,
+                &Told::Page { handle, page },
+                Time::ZERO,
+                f::limits().forge,
+                &mut Queue::with_capacity(1)
+            ),
             "{row}"
         );
         assert_eq!(side.playground().is_some(), present, "{row}");
@@ -360,28 +384,41 @@ fn answer_copy_start(root: &mut crate::Domain, key: jig_client::Key) {
 }
 
 #[test]
-fn the_first_playground_read_answer_counts_even_when_it_has_no_record() {
-    for page in [
-        Readout::Family { family: wire::FORGE, record: None },
-        Readout::NotServed { family: Some(wire::FORGE) },
-        Readout::Limit,
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)),
+fn a_failed_first_playground_read_retries_without_confirming_absence() {
+    for (failure, confirmed, absent) in [
+        (Readout::NotServed { family: Some(wire::FORGE) }, page(), false),
+        (Readout::Limit, Readout::Family { family: wire::FORGE, record: None }, true),
+        (Readout::Jig(c::ReadResult::None(c::ReadNone::SignedOut)), page(), false),
+        (Readout::Family { family: wire::FORGE, record: Some(Box::new([255])) }, page(), false),
     ] {
         let mut side = forge::Side::new(&f::limits().forge, f::SEED);
         let handle = read(&mut side);
         let before = forge::shown(&side);
-        playground::told(&mut side, &Told::Page { handle, page }, f::limits().forge, &mut Queue::with_capacity(1));
+        let now = Time::from_nanos(1);
+        let mut out = Queue::with_capacity(1);
+        playground::told(&mut side, &Told::Page { handle, page: failure }, now, f::limits().forge, &mut out);
+        assert!(out.is_empty(), "the failed read cannot spin at the same time");
+        assert!(side.playground_read_waiting());
+        assert!(!side.playground_answered());
+        assert!(!side.playground_absent());
+        assert_eq!(forge::shown(&side), before, "a failure cannot redraw as an absence");
+        let at = now.saturating_add(Duration::from_secs(1));
+        assert_eq!(playground::next_deadline(&side), Some(at));
+        playground::fire(&mut side, now, &mut out);
+        assert!(out.is_empty());
+        playground::fire(&mut side, at, &mut out);
+        let Some(forge::Request::Client { asked: jig_client::Event::Read { handle: retry, read } }) = out.pop() else {
+            panic!("a fresh playground read at the deadline");
+        };
+        assert_ne!(retry, handle);
+        assert_eq!(read, playground::readable());
+        assert_eq!(playground::next_deadline(&side), None);
+        playground::told(&mut side, &Told::Page { handle: retry, page: confirmed }, at, f::limits().forge, &mut out);
         assert!(side.playground_answered());
-        assert!(side.playground().is_none());
-        assert_eq!(side.playground_provider(), None);
-        assert!(forge::shown(&side) > before, "an answered absence redraws the welcome");
-        playground::told(
-            &mut side,
-            &Told::Link { link: Link::Offline },
-            f::limits().forge,
-            &mut Queue::with_capacity(1),
-        );
-        assert!(side.playground_answered());
+        assert_eq!(side.playground_absent(), absent);
+        assert_eq!(side.playground_running(), !absent);
+        assert!(forge::shown(&side) > before);
+        assert_eq!(playground::next_deadline(&side), None);
     }
 }
 
@@ -474,6 +511,7 @@ pub(super) fn deliver_playground_read(root: &mut crate::Domain, page: Readout) -
     playground::told(
         &mut root.forge,
         &Told::Link { link: Link::Offline },
+        Time::ZERO,
         f::limits().forge,
         &mut Queue::with_capacity(1),
     );
@@ -543,10 +581,10 @@ fn sent(out: &mut Queue<forge::Request>, expected: w::Request) -> skein_lib::Tok
     request
 }
 fn refresh(side: &mut forge::Side, page: Readout) -> Queue<forge::Request> {
-    playground::told(side, &Told::Link { link: Link::Offline }, f::limits().forge, &mut Queue::uncapped());
+    playground::told(side, &Told::Link { link: Link::Offline }, Time::ZERO, f::limits().forge, &mut Queue::uncapped());
     let handle = read(side);
     let mut out = Queue::uncapped();
-    assert!(playground::told(side, &Told::Page { handle, page }, f::limits().forge, &mut out));
+    assert!(playground::told(side, &Told::Page { handle, page }, Time::ZERO, f::limits().forge, &mut out));
     out
 }
 fn result(side: &mut forge::Side, request: skein_lib::Token, outcome: w::Outcome) -> Queue<forge::Request> {
@@ -561,6 +599,7 @@ fn result(side: &mut forge::Side, request: skein_lib::Token, outcome: w::Outcome
                 bytes: wire::answer(&w::Answer { outcome }),
             })),
         },
+        Time::ZERO,
         f::limits().forge,
         &mut out
     ));
@@ -614,6 +653,7 @@ fn a_resetting_read_after_a_restart_shows_leaving() {
     playground::told(
         &mut side,
         &Told::Page { handle, page: Readout::Family { family: wire::FORGE, record: None } },
+        Time::ZERO,
         f::limits().forge,
         &mut out,
     );

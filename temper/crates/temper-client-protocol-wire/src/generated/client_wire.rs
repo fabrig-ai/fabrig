@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xdf, 0xde, 0xe9, 0x3e, 0x74, 0x3c, 0x7e, 0xab, 0x65, 0x17, 0x00, 0xa3, 0x47, 0x95, 0xc4, 0xd2, 0xb4, 0x11, 0x42,
-    0x7c, 0xa2, 0xda, 0x84, 0x4f, 0xb9, 0x43, 0xf8, 0x42, 0xd4, 0xd5, 0x6f, 0xdc,
+    0xcf, 0x80, 0x2c, 0x98, 0x80, 0xbf, 0xd1, 0x47, 0xba, 0x3f, 0x56, 0xea, 0xc8, 0xe9, 0x49, 0x5d, 0x8c, 0xf0, 0x08,
+    0xfd, 0x84, 0x8f, 0x9c, 0xd4, 0xcf, 0x25, 0x42, 0xa0, 0x60, 0x5d, 0xf9, 0xac,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4544,6 +4544,9 @@ pub mod paths {
     pub const HANDED_FILE_READ_NUMBER: Path = Path::new("HandedFileRead.number");
     pub const HANDED_FILE_READ_FROM: Path = Path::new("HandedFileRead.from");
     pub const HANDED_FILE_READ_TAIL: Path = Path::new("HandedFileRead (tail)");
+    pub const NEED_READ_PROJECT: Path = Path::new("NeedRead.project");
+    pub const NEED_READ_TASK: Path = Path::new("NeedRead.task");
+    pub const NEED_READ_TAIL: Path = Path::new("NeedRead (tail)");
     pub const READ_TAG: Path = Path::new("Read (tag)");
     pub const READING_READ: Path = Path::new("Reading.read");
     pub const READING_VERSION: Path = Path::new("Reading (version)");
@@ -30612,6 +30615,60 @@ impl Record for HandedFileRead {
     }
 }
 
+// Type: NeedRead.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct NeedRead {
+    pub project: u32,
+    pub task: u64,
+}
+
+// Record: NeedRead.
+impl NeedRead {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for NeedRead {
+    type Limits = Limits;
+    const TAIL: Path = paths::NEED_READ_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NeedRead")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NeedRead")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::NEED_READ_PROJECT)?;
+        field::write(field::U64, &self.task, limits, out, paths::NEED_READ_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::NEED_READ_PROJECT)?,
+            task: field::read(field::U64, limits, reader, paths::NEED_READ_TASK)?,
+        })
+    }
+}
+
 // Type: Read.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Read {
@@ -30636,6 +30693,7 @@ pub enum Read {
     Chats(ChatsRead),
     CopyChanges(CopyChangesRead),
     HandedFile(HandedFileRead),
+    Need(NeedRead),
 }
 
 // Record: Read.
@@ -30662,7 +30720,8 @@ impl Read {
         skein_codec::bounds::Node::Named("ChatsRead"),
         skein_codec::bounds::Node::Named("CopyChangesRead"),
         skein_codec::bounds::Node::Named("HandedFileRead"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] },
+        skein_codec::bounds::Node::Named("NeedRead"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -30713,6 +30772,7 @@ impl Record for Read {
             Self::Chats(value) => { field::put(out, &[18], paths::READ_TAG)?; value.write(limits, out) },
             Self::CopyChanges(value) => { field::put(out, &[19], paths::READ_TAG)?; value.write(limits, out) },
             Self::HandedFile(value) => { field::put(out, &[20], paths::READ_TAG)?; value.write(limits, out) },
+            Self::Need(value) => { field::put(out, &[21], paths::READ_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -30740,7 +30800,8 @@ impl Record for Read {
             18 => Ok(Self::Chats(ChatsRead::read(limits, reader)?)),
             19 => Ok(Self::CopyChanges(CopyChangesRead::read(limits, reader)?)),
             20 => Ok(Self::HandedFile(HandedFileRead::read(limits, reader)?)),
-            21..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
+            21 => Ok(Self::Need(NeedRead::read(limits, reader)?)),
+            22..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -49712,6 +49773,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "NeedNode", nodes: NeedNode::SHAPE },
     skein_codec::bounds::Declaration { name: "NeedNodeKind", nodes: NeedNodeKind::SHAPE },
     skein_codec::bounds::Declaration { name: "NeedPart", nodes: NeedPart::SHAPE },
+    skein_codec::bounds::Declaration { name: "NeedRead", nodes: NeedRead::SHAPE },
     skein_codec::bounds::Declaration { name: "NewForge", nodes: NewForge::SHAPE },
     skein_codec::bounds::Declaration { name: "NotDrawn", nodes: NotDrawn::SHAPE },
     skein_codec::bounds::Declaration { name: "Offer", nodes: Offer::SHAPE },

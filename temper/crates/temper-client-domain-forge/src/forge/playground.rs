@@ -57,6 +57,21 @@ impl State {
         }
     }
 }
+/// A credential boundary ends pending family reads before telling us the new link state.
+/// Its empty terminal does not confirm absence on the deployment.
+#[must_use]
+pub fn cancelled_read(side: &mut Side, told: &Told, link: Link) -> bool {
+    if link != Link::Live
+        && let Told::Page { handle, page: Readout::Family { family: wire::FORGE, record: None } } = told
+        && let Some(pending) = &side.playground.pending
+        && *handle == pending.handle
+    {
+        side.playground.pending = None;
+        return true;
+    }
+    false
+}
+
 pub fn told(side: &mut Side, told: &Told, now: Time, limits: Limits, out: &mut Queue<Request>) -> bool {
     match told {
         Told::Link { link } => {
@@ -91,18 +106,7 @@ pub fn told(side: &mut Side, told: &Told, now: Time, limits: Limits, out: &mut Q
             };
             // Only a record or a confirmed absence can replace the last answer.
             if answer.is_none() && !empty {
-                if side.playground.live {
-                    if side.playground.read_status == ReadStatus::Unread {
-                        side.playground.retry_at = Some(now.saturating_add(READ_RETRY));
-                    } else if let Some(previous) = &side.playground.answer
-                        && previous.state == PlaygroundState::Resetting
-                        && !retried
-                    {
-                        // A reset may finish without another watch invalidation.
-                        // Retry once, then let Start over offer Retry.
-                        send_read(side, true, out);
-                    }
-                }
+                failed_read(side, now, retried, out);
                 return true;
             }
             let status = if empty { ReadStatus::Absent } else { ReadStatus::Answered };
@@ -165,6 +169,22 @@ pub fn told(side: &mut Side, told: &Told, now: Time, limits: Limits, out: &mut Q
         | Told::Dropped { .. } => false,
     }
 }
+fn failed_read(side: &mut Side, now: Time, retried: bool, out: &mut Queue<Request>) {
+    if !side.playground.live {
+        return;
+    }
+    if side.playground.read_status == ReadStatus::Unread {
+        side.playground.retry_at = Some(now.saturating_add(READ_RETRY));
+    } else if let Some(previous) = &side.playground.answer
+        && previous.state == PlaygroundState::Resetting
+        && !retried
+    {
+        // A reset may finish without another watch invalidation. Retry
+        // once, then let Start over offer Retry.
+        send_read(side, true, out);
+    }
+}
+
 fn read_transition(side: &Side) -> bool {
     let Some(answer) = &side.playground.answer else { return false };
     match answer.state {

@@ -450,6 +450,7 @@ NeedCard: ceilings encoded=184 decoded=152; at_most(3) encoded=38 decoded=6
 NeedNode: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 NeedNodeKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 NeedPart: ceilings encoded=1034 decoded=984; at_most(3) encoded=120 decoded=63
+NeedRead: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 NewForge: ceilings encoded=8728 decoded=8702; at_most(3) encoded=41 decoded=15
 NotDrawn: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Offer: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

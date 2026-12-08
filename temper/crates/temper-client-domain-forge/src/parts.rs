@@ -8,7 +8,9 @@ use skein_lib::{List, Reader, Wall};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{
     self as wire,
-    v1::{Attention, ChangePart, ChatPart, GoalPart, MilestoneLiveGoals, MilestoneTotals, NeedPart, WorkPart},
+    v1::{
+        self as w, Attention, ChangePart, ChatPart, GoalPart, MilestoneLiveGoals, MilestoneTotals, NeedPart, WorkPart,
+    },
 };
 
 #[must_use]
@@ -81,6 +83,27 @@ pub fn need_asks() -> List<c::PartAsk> {
 #[must_use]
 pub fn need(entry: &c::InboxEntry) -> Option<NeedPart> {
     wire::decode_need_part(value(&entry.parts, 0)?, &wire::v1::CEILINGS)
+}
+
+/// Provenance for one addressed card when its Inbox row supplies no part.
+#[must_use]
+pub fn read_need(project: u32, task: u64) -> jig_client::Readable {
+    let read = w::Read::Need(w::NeedRead { project, task });
+    jig_client::Readable::Family {
+        scope: c::Scope::Project(project),
+        window: c::Window { rows: 0, after: None },
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::reading(&w::Reading { read }),
+        },
+    }
+}
+
+#[must_use]
+pub fn need_answer(page: &jig_client::Readout) -> Option<NeedPart> {
+    let jig_client::Readout::Family { family: wire::FORGE, record: Some(record) } = page else { return None };
+    wire::decode_need_part(record, &w::CEILINGS)
 }
 
 /// A copy chat's person delegate is its card, not work to move on close

@@ -198,7 +198,32 @@ fn a_card_need_carries_the_askers_path_and_the_chats_reach() {
             w::NeedNode { task: chat.task, kind: w::NeedNodeKind::Chat },
         ]
     );
+    assert_eq!(need_read(&mut world, PROJECT, card).as_deref(), Some(&part), "a point read makes the watch’s part");
+    assert!(need_read(&mut world, PROJECT, u64::MAX).is_none(), "no such card");
+    assert!(need_read(&mut world, PROJECT + 1, card).is_none(), "wrong project");
+    super::super::attention::sign_in_other(&mut world);
+    assert!(need_read(&mut world, PROJECT, card).is_none(), "the card is inaccessible to this person");
     world.close();
+}
+
+fn need_read(world: &mut World, project: u32, task: u64) -> Option<Box<temper_client_protocol_wire::v1::NeedPart>> {
+    use jig_domain_core::reads::{Answer, Why};
+    const REPLY: ReplyTo = ReplyTo::new(Token::new(0x40c));
+    world.send(engine::Event::Party(engine::PartyInput::ForgeRead {
+        reply: REPLY,
+        sign_in: world.signed_in.expect("reader signed in"),
+        scope: ApplicationScope::Project(project),
+        query: engine::ForgeRead::Need { project, task },
+    }));
+    world.drain_cut();
+    if let Some((reply, part)) = world.need_reads.pop() {
+        assert_eq!(reply, REPLY);
+        Some(part)
+    } else {
+        let at = world.reads.iter().position(|(reply, _)| *reply == REPLY).expect("one terminal");
+        assert_eq!(world.reads.remove(at).1, Answer::None(Why::Unknown));
+        None
+    }
 }
 
 fn park_card_chat(world: &mut World, chat: &engine::Assignment) {

@@ -29,8 +29,20 @@ fn answer(root: &mut Domain, present: bool) {
 }
 fn playground_answer(root: &mut Domain, present: bool) {
     let mut out = Queue::with_capacity(1);
-    forge::playground::told(&mut root.forge, &Told::Link { link: Link::Offline }, f::limits().forge, &mut out);
-    forge::playground::told(&mut root.forge, &Told::Link { link: Link::Live }, f::limits().forge, &mut out);
+    forge::playground::told(
+        &mut root.forge,
+        &Told::Link { link: Link::Offline },
+        skein_lib::Time::ZERO,
+        f::limits().forge,
+        &mut out,
+    );
+    forge::playground::told(
+        &mut root.forge,
+        &Told::Link { link: Link::Live },
+        skein_lib::Time::ZERO,
+        f::limits().forge,
+        &mut out,
+    );
     let Some(forge::Request::Client { asked: jig_client::Event::Read { handle, .. } }) = out.pop() else {
         panic!("playground read")
     };

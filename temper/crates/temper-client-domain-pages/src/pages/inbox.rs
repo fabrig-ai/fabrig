@@ -1,5 +1,6 @@
 //! The inbox keeps cards through refreshes (temper/docs/design/client/pages/README.md).
 mod launchpad;
+mod provenance;
 mod tasks;
 pub mod whole;
 use super::{
@@ -269,6 +270,7 @@ pub struct Inbox {
     pub(super) detail: Option<InboxDetail>,
     pub about: Option<About>,
     asker: Option<TaskRead>,
+    provenance: Option<provenance::Read>,
     pub(super) bare_key: Option<NeedKey>,
     needs_current: bool,
     pub entries: Handle,
@@ -330,6 +332,7 @@ impl Inbox {
             detail: None,
             about: None,
             asker: None,
+            provenance: None,
             bare_key: None,
             needs_current: false,
             long_text: limits.client.domain.long_text,
@@ -374,6 +377,9 @@ impl Inbox {
         if let Some(asker) = &self.asker {
             asker.leave(out);
         }
+        if let Some(read) = &self.provenance {
+            read.leave(out);
+        }
         for card in &self.cards {
             release_card(card, out);
         }
@@ -386,7 +392,6 @@ impl Inbox {
         self.next
     }
     pub(super) fn configure(&mut self, client: &Client, limits: &Limits, out: &mut Queue<Request>) {
-        self.configure_asker(client, out);
         if let Some(goal) = &self.goal
             && let Some(task) = &goal.document
             && temper_client_domain_forge::milestones::is(&task.chip)
@@ -399,24 +404,46 @@ impl Inbox {
             milestone.configure_goals(client, limits, out);
         }
     }
-    // Only the addressed card needs an additional read. The watch supplies
-    // its provenance even on a filtered page whose rows have no parts.
-    fn configure_asker(&mut self, client: &Client, out: &mut Queue<Request>) {
-        let Some(InboxDetail::Need(key)) = self.detail else { return };
+    pub(super) fn configure_detail(&mut self, client: &Client, out: &mut Queue<Request>) {
+        self.configure_provenance(client, out);
+        self.configure_asker(client, out);
+    }
+
+    fn addressed_person_task(&self) -> Option<(u64, u32)> {
+        let Some(InboxDetail::Need(key)) = self.detail else { return None };
         let NeedKey::Task { task, at: Some(crate::address::TaskNeed::PersonTask) } = self.bare_key.unwrap_or(key)
         else {
-            return;
+            return None;
         };
-        let object = ObjectKey::PersonTask(task);
-        let mut project = None;
         for card in &self.cards {
-            if card.object == object {
-                project = card.project;
-                break;
+            if card.object == ObjectKey::PersonTask(task) {
+                return Some((task, card.project?));
             }
         }
-        let Some(project) = project else { return };
-        let Some(part) = self.need_part(client, object, Some(project)) else { return };
+        None
+    }
+
+    // Only the addressed card gets an independent part read, and only where
+    // neither its row nor the watch already supplies it.
+    fn configure_provenance(&mut self, source: &Client, out: &mut Queue<Request>) {
+        let wanted = self.addressed_person_task();
+        if let Some(read) = &self.provenance {
+            if wanted == Some((read.task, read.project)) {
+                return;
+            }
+            read.leave(out);
+            self.provenance = None;
+        }
+        if let Some((task, project)) = wanted
+            && self.row_part(source, ObjectKey::PersonTask(task), Some(project)).is_none()
+        {
+            self.provenance = Some(provenance::Read::new(task, project, self.allocate(), out));
+        }
+    }
+
+    fn configure_asker(&mut self, client: &Client, out: &mut Queue<Request>) {
+        let Some((task, project)) = self.addressed_person_task() else { return };
+        let Some(part) = self.need_part(client, ObjectKey::PersonTask(task), Some(project)) else { return };
         let Some(card) = part.card else { return };
         if let Some(asker) = &self.asker {
             if asker.number == card.asker {
@@ -435,6 +462,22 @@ impl Inbox {
     }
 
     pub(super) fn need_part(
+        &self,
+        client: &Client,
+        object: ObjectKey,
+        project: Option<u32>,
+    ) -> Option<temper_client_protocol_wire::v1::NeedPart> {
+        if let Some(part) = self.row_part(client, object, project) {
+            return Some(part);
+        }
+        let read = self.provenance.as_ref()?;
+        if ObjectKey::PersonTask(read.task) == object && Some(read.project) == project {
+            return Some(read.part.as_deref()?.clone());
+        }
+        None
+    }
+
+    fn row_part(
         &self,
         client: &Client,
         object: ObjectKey,
@@ -479,6 +522,9 @@ impl Inbox {
         }
     }
     pub(super) fn detail_at(&mut self, address: &Address, out: &mut Queue<Request>) {
+        if let Some(read) = self.provenance.take() {
+            read.leave(out);
+        }
         if let Some(asker) = self.asker.take() {
             asker.leave(out);
         }
@@ -976,6 +1022,11 @@ impl Inbox {
                 self.about = Some(About::Unavailable);
                 return true;
             }
+        }
+        if let Some(read) = &mut self.provenance
+            && read.told(&told)
+        {
+            return true;
         }
         if let Some(asker) = &mut self.asker
             && asker.told(&told)

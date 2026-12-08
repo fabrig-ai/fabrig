@@ -134,6 +134,8 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>, size: u64, total: u
                     Read::Task { task } => {
                         let mut document = f::task::document();
                         document.chip.task = task;
+                        document.project = f::PROJECT;
+                        document.chip.details.details.project = f::PROJECT;
                         document.chip.title =
                             f::needs::words(if task == STANDING { "Standing triager" } else { "Worker" });
                         document.lineage.clear();
@@ -144,6 +146,14 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>, size: u64, total: u
                     _ => continue,
                 };
                 answer(root, read, value, out);
+            }
+            d::Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
+            } => {
+                if let Some(w::Reading { read: w::Read::Need(_) }) = wire::decode_reading(&record.bytes, &w::CEILINGS) {
+                    f::playground_record(root, read, None);
+                }
             }
             d::Request::Unlinked {
                 request:
@@ -312,6 +322,99 @@ fn every_paged_need_has_a_row_and_the_terminal_keeps_its_task_link() {
         crate::act(&mut terminal, open, Act::Press),
         Some(d::Action::Pages(pages::Act::Go { address: Address::Task { task: 120 } }))
     );
+}
+
+#[test]
+fn a_paged_chat_card_draws_the_original_asker_without_a_watch_part() {
+    use w::Record;
+    const CARD: u64 = 121; // Page three; the watch delivers only page one.
+    const ASKED_BY: u64 = 61;
+    const CHAT: u64 = STANDING;
+    let (mut root, _) = paged();
+    let key = super::NeedKey::Task { task: CARD, at: Some(super::TaskNeed::PersonTask) };
+    let address = super::need_address(super::Filter::ALL, key);
+    let mut out = Queue::uncapped();
+    event(&mut root, Event::Went { place: d::Place::Address(address) }, &mut out);
+    let (card, provenance) = card_reads(&out, CARD);
+    let c::ReadValue::PersonTask(mut person) = person(CARD) else { panic!("person task fixture") };
+    person.address = c::PersonAddress::Party(1);
+    person.spec.specification.words = f::needs::words(
+        "Which checksum should it use?\n\nThe export needs a checksum.\n\nYour work asks: Which checksum belongs in the manifest?\n\nChoice: BLAKE3\nChoice: SHA-256",
+    );
+    // These are the only two reads the detail asks of this card. Consume the
+    // outgoing fixtures first so they cannot overwrite the supplied answers.
+    out = Queue::uncapped();
+    answer(&mut root, card, c::ReadValue::PersonTask(person), &mut out);
+    let part = w::NeedPart {
+        requester: None,
+        milestone: None,
+        goal: None,
+        path: List::from_boxed(Box::new([
+            w::NeedNode { task: ASKED_BY, kind: w::NeedNodeKind::Goal },
+            w::NeedNode { task: CHAT, kind: w::NeedNodeKind::Chat },
+        ])),
+        card: Some(w::NeedCard {
+            asker: ASKED_BY,
+            question: 3,
+            reach: w::Reach {
+                kind: w::ReachKind::Dependency,
+                class: w::ReachClass::Ask,
+                reason: w::ReachReason::Always,
+                under: 0,
+                sets: 0,
+                matched: 0,
+                dial: w::ReachDial::AsSet,
+                words: Box::default(),
+            },
+        }),
+    };
+    event(
+        &mut root,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: Up::ReadDone {
+                    read: provenance,
+                    result: Readout::Family { family: wire::FORGE, record: Some(part.encode(&w::CEILINGS).unwrap()) },
+                },
+            },
+        },
+        &mut out,
+    );
+    settle(&mut root, &mut out, 8, TOTAL);
+    let mut view = view(&root, true);
+    super::detail(&view);
+    assert!(has(&view, b"This goal always asks you"));
+    assert!(has(&view, "The goal asked: “Which checksum belongs in the manifest?”".as_bytes()));
+    assert!(!has(&view, b"Your work asks:"));
+    let asker = f::find(view.tree(), Role::Link, b"Worker").expect("the asking goal's title");
+    super::check_link(&mut view, &root, asker, &Address::Work { task: ASKED_BY });
+    assert!(f::find(view.tree(), Role::Button, b"SHA-256").is_some());
+}
+
+#[expect(clippy::wildcard_enum_match_arm, reason = "the fixture extracts only the two reads for the addressed card")]
+fn card_reads(out: &Queue<d::Request>, wanted: u64) -> (Token, Token) {
+    let mut card = None;
+    let mut provenance = None;
+    for request in out {
+        let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Read { read, what } } } =
+            request
+        else {
+            continue;
+        };
+        match what {
+            Readable::Jig(Read::PersonTask { task }) if *task == wanted => assert!(card.replace(*read).is_none()),
+            Readable::Family { scope, window, record }
+                if let Some(w::Reading { read: w::Read::Need(point) }) =
+                    wire::decode_reading(&record.bytes, &w::CEILINGS) =>
+            {
+                assert_eq!((*scope, window), (c::Scope::Project(f::PROJECT), &c::Window { rows: 0, after: None }));
+                assert_eq!((point.project, point.task), (f::PROJECT, wanted));
+                assert!(provenance.replace(*read).is_none());
+            }
+            _ => {}
+        }
+    }
+    (card.expect("the addressed card read"), provenance.expect("a point read not limited to the watch rows"))
 }
 
 #[test]
