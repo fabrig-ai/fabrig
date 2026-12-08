@@ -152,10 +152,10 @@ The TUI's host and seam are split from [the TUI](README.md).
     the file's path or why not: a name that isn't one path part (empty,
     `.`, `..`, or holding `/` or a NUL), a file of that name already
     there, or the write's error. The host gives the root `Saved { task,
-    number, saved }`, `Written { path }` or `Failed { why }`. The run's
-    download directory is given at its start (`../../draft/chat-files.md`,
-    12, its open question 3): with none, the host answers each `Save` at once,
-    `Failed` with why "no download directory is set", and asks no duty.
+    number, saved }`, `Written { path }` or `Failed { why }`. Startup supplies the directory `temper` started in for downloads
+    as well as relative path reads (`../../draft/chat-files.md`, 7).
+    A host started without a download directory answers `Save` with
+    `Failed` and asks no duty.
 - **The note:** after each report, once the link is live with a party,
   an expiry it names (`link().expires`, jig's `client/domain/client/watches.md`,
   2) that differs from the note's `Until` is a duty to note `Until`
