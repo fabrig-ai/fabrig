@@ -11,3 +11,4 @@
 - **Not yet:** 4: bound rendering and conflict-aware installation. [in flight: change 39286]
 - **Not yet:** 5: the scratch Box integration story. [in flight: change 39292]
 - **Not yet:** 2: compose the private read and client link parser without adding the client wire to the agent binary. [in flight: change 39344]
+- **Not yet:** 5: keep the compiled Box help example check clean under strict linting. [in flight: change 39357]
