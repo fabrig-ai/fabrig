@@ -1,17 +1,26 @@
 //! Debug-only disclosure fixture for the real browser story (skein/docs/design/ui/web/patches.md, 1).
-use skein_lib::{Queue, Token};
-use skein_ui::{Binding, Builder, Owner, Role, Run, Shortcut, State, View};
+use skein_lib::Token;
+use skein_ui::{Binding, Builder, Owner, Role, Run, Shortcut, State};
+
+#[cfg(target_arch = "wasm32")]
+use skein_lib::Queue;
+#[cfg(target_arch = "wasm32")]
+use skein_ui::View;
+#[cfg(target_arch = "wasm32")]
 use skein_ui_web::{
     Look,
     inbox::Inbox,
     mapping::Primary,
     page::{Page, web::Dom},
 };
+#[cfg(target_arch = "wasm32")]
 use std::{cell::RefCell, rc::Rc};
+#[cfg(target_arch = "wasm32")]
 use wasm_bindgen::JsCast;
 
 const OWNER: Owner = Owner { number: 1 };
 
+#[cfg(target_arch = "wasm32")]
 pub(super) fn start(mount: web_sys::Element, primary: Primary) {
     let limits = skein_ui_example_view::limits::limits();
     let page = Rc::new(RefCell::new(Page::new(
@@ -45,7 +54,8 @@ pub(super) fn start(mount: web_sys::Element, primary: Primary) {
     let mut editing = true;
     let mut options_edits = 0_u64;
     let mut revision = 0_u64;
-    build(&mut builder, editing, options_edits, false);
+    let mut focus_options = false;
+    build(&mut builder, editing, options_edits, focus_options);
     let mut patches = Queue::with_capacity(limits.patches);
     view.finish(builder, 0, &mut patches);
     let initial: Vec<_> = std::iter::from_fn(|| patches.pop()).collect();
@@ -72,12 +82,13 @@ pub(super) fn start(mount: web_sys::Element, primary: Primary) {
                             .expect("history")
                             .push_state_with_url(&wasm_bindgen::JsValue::NULL, "", Some("?changed"))
                             .expect("same-origin query");
+                        focus_options = true;
                     }
                     _ => continue,
                 }
                 revision = revision.checked_add(1).expect("fixture revision fits");
                 let mut builder = view.builder();
-                build(&mut builder, editing, options_edits, token == 8);
+                build(&mut builder, editing, options_edits, focus_options);
                 view.finish(builder, revision, &mut patches);
                 let patches: Vec<_> = std::iter::from_fn(|| patches.pop()).collect();
                 let mut ops = Vec::new();
@@ -129,7 +140,9 @@ fn build(builder: &mut Builder, editing: bool, options_edits: u64, focus_options
     builder.close();
     builder.open(Role::Disclosure);
     builder.name(b"Editor");
-    builder.focus(1);
+    if !focus_options {
+        builder.focus(1);
+    }
     if editing {
         builder.open(Role::Form);
         builder.name(b"Edit");
@@ -163,4 +176,23 @@ fn build(builder: &mut Builder, editing: bool, options_edits: u64, focus_options
     builder.close();
     builder.close();
     builder.close();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Builder, build};
+
+    #[test]
+    fn changing_the_query_moves_the_only_focus_request() {
+        const UNEDITED: u64 = 0;
+        let limits = skein_ui_example_view::limits::limits();
+        for (focus_options, expected) in [(false, b"Editor".as_slice()), (true, b"Inside options".as_slice())] {
+            let mut builder = Builder::new(&limits);
+            build(&mut builder, true, UNEDITED, focus_options);
+            let tree = builder.finish();
+            let mut requests = tree.nodes().iter().filter(|node| node.focus.is_some());
+            assert_eq!(requests.next().and_then(|node| node.name.as_deref()), Some(expected));
+            assert!(requests.next().is_none());
+        }
+    }
 }
