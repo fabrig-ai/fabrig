@@ -1,6 +1,6 @@
 # documentation: status
 
-2026-12-07. Where temper's code lags or departs from [documentation.md](documentation.md).
+2026-12-08. Where temper's code lags or departs from [documentation.md](documentation.md).
 
 
 - **Design departs:** 4, 5 and 7, from the request for a budgets switch of
@@ -32,6 +32,8 @@ address with its line and its `Next:` addresses, and `temper-box-shell`'s step t
 gives an unknown address's line and each answer's `see:` line.
 
 ## Gaps and departures
+
+- **Not yet:** 2.4: settings help must explain the owner's initially empty project list, that an unconfined shell has the worker account's access, and that editing the list does not contain an attempt already assigned. [in flight: change 39466]
 
 - **Not yet:** 2.4: the concepts `finding` and `qa`: nothing they describe is built, no finding, mark or QA pass and no ctl group `finding` or `qa` (`../domain/findings.status.md`). Each joins the table with the part that builds it.
 - **Not yet:** 2.4: the help walk `upgrade` is not written. The commands `temper-box upgrade --check` and `--back` and a start's job lines are built (`binaries.md`, 1 and 2).

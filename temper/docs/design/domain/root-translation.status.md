@@ -1,8 +1,8 @@
 # root-translation: status
 
-2026-11-29. Where the tree's code lags or departs from [root-translation.md](root-translation.md).
+2026-12-08. Where the tree's code lags or departs from [root-translation.md](root-translation.md).
 
-
+- **Not yet:** 2.1: fix the attempt's mode from the task's own project when assembling the claim, in decision order with policy edits. Hold the assignment through commit; neither a queued send nor adoption of the same attempt reads the policy again. [in flight: change 39463]
 
 `root-translation.md`, section 2.1 has no known gap in assigning an asking charter no home,
 explicit, saved-work or context repository. Its run therefore has no

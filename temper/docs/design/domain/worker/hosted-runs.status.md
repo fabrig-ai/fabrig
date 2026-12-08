@@ -1,9 +1,8 @@
 # hosted-runs: status
 
-2026-12-02. Where the tree's code lags or departs from [hosted-runs.md](hosted-runs.md).
+2026-12-08. Where the tree's code lags or departs from [hosted-runs.md](hosted-runs.md).
 
-
-
+- **Not yet:** 1.1 and 1.3: enforce the assigned mode even without workspace content. An unavailable fence must cause a permanent invalid start naming the cause before checkout, not a busy reply or an unconfined start. [in flight: change 39466]
 
 - **Not yet:** 1.3, *Each fetch and check out*: the worker logs no fetch or check out [in flight: change 9674].
 - **Not yet:** 1.3, *Each assignment*: serve writes no line as an assignment leaves for a worker [in flight: change 9704].
