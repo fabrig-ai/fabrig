@@ -202,7 +202,9 @@ An offer · Enter accepts it
 - **The chat's own change:** while `CopyAnswer.change` stands, the quiet
   line's right side begins with "TN · STATE", its task and its state as
   the engine words it: "T15 · landing" (`README.md`, 1, *The quiet
-  line*).
+  line*). While the copy's change names an applying repair, it says
+  “Repair offer N accepted — applying repair” instead, even without a
+  local accept. That offer is no longer a choice in the offer list (4).
 
 ## 6. Refused
 

@@ -13290,6 +13290,7 @@ fn save_queue_change(
     out: &mut Queue<Request>,
 ) {
     crate::readiness::reconcile(d, env, &mut row, None, out);
+    copy_repair::mark_update(d.change(row.task), &row, out);
     d.changes.insert(row.task, row.clone()).expect("existing change");
     save_queue_panel(d, env, before, row, out);
 }

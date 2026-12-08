@@ -543,7 +543,7 @@ fn unrelated_task_read(driver: &mut Driver, run: &engine::Assignment, ended: u64
     )));
     let input = format!("{{\"task\":{ended}}}");
     let answer = decoded_task_call(driver, &other, 51, b"read_task", input.as_bytes());
-    assert!(matches!(answer, engine::CallAnswer::TaskRead(read) if *read == Err(tasks::Refusal::Reference)));
+    assert!(matches!(answer, engine::CallAnswer::TaskRead(read, None) if *read == Err(tasks::Refusal::Reference)));
 }
 
 #[test]
@@ -681,7 +681,7 @@ fn task_report_selectors_render_complete_retained_continuations() {
         for call in 20..20 + u64::try_from(report_bytes).expect("bounded report") {
             let input = format!("{{\"task\":{child},\"field\":\"result\",\"from\":{from}}}");
             let answer = decoded_task_call(&mut driver, &run, call, b"read_task", input.as_bytes());
-            let engine::CallAnswer::TaskRead(read) = &answer else { panic!("task read") };
+            let engine::CallAnswer::TaskRead(read, None) = &answer else { panic!("task read") };
             assert_eq!(
                 read.as_ref().as_ref().expect("retained report").words.field,
                 jig_domain_core::reads::TaskTextField::Result
@@ -1797,7 +1797,7 @@ fn read_task_whole(
         let from = words.len();
         let input = format!(r#"{{"task":{child},"field":"{field}","from":{from}}}"#);
         let answer = decoded_task_call(driver, run, 100 + u64::from(calls), b"read_task", input.as_bytes());
-        let engine::CallAnswer::TaskRead(result) = &answer else { panic!("task read") };
+        let engine::CallAnswer::TaskRead(result, None) = &answer else { panic!("task read") };
         let read = result.as_ref().as_ref().expect("successful read through the journal door");
         if calls == 0 {
             first = read.words.bytes.len();
@@ -1955,7 +1955,7 @@ fn a_goal_reads_a_whole_design_result_in_practical_pages() {
         assert_eq!(calls, pages, "result pages use the admitted reply room rather than the client window");
         let input = format!(r#"{{"task":{child},"field":"result","from":{}}}"#, report.len() + 1);
         let answer = decoded_task_call(&mut driver, &run, 199, b"read_task", input.as_bytes());
-        assert!(matches!(&answer, engine::CallAnswer::TaskRead(read) if **read == Err(tasks::Refusal::Unknown)));
+        assert!(matches!(&answer, engine::CallAnswer::TaskRead(read, None) if **read == Err(tasks::Refusal::Unknown)));
         let rendered = temper_engine_smith::answer_bounded(&answer, PRACTICAL_REPLY);
         assert!(rendered.error());
         assert!(String::from_utf8_lossy(rendered.text()).contains("no text at that offset"));

@@ -106,7 +106,9 @@ generation, and the record says settled:
   (`offers.md`, 5, *Accepted*), the chat having acted; or change C no
   longer waiting for that chat's repair: held for it again, its repair
   refused or stale, landed, closed, or released to temper's repairs as
-  the chat closes (`offers.md`, 5, *Closing the chat*);
+  the chat closes (`offers.md`, 5, *Closing the chat*). Acceptance also
+  tells the chat quietly which offer was accepted and starts its applying
+  status in the same decision (7);
 - **unsaved documents,** once heard, by a later save of the work that
   doesn't fail, at a delivery or as a run ends, a commit landed or none
   needed; or, where the work's last save is stale, as it is heard: on
@@ -176,6 +178,12 @@ documents:
 
 ## 7. Read
 
+- **The applying repair:** the copy read's linked change names the
+  accepted offer in `applying_repair` while the change holds its repair
+  update. The copy and Needs you no longer list that offer as standing.
+  The number clears when the finish job applies the repair or the update
+  is abandoned, including after a stale push's readback. The change is
+  not landed until it merges (`offers.md`, 5 and 6).
 - **`temper ctl task show`** on the holder prints, under its copy for a
   chat and under its documents for either work, each repair's or unsaved
   documents' holding that isn't settled: `holding: SUBJECT, generation

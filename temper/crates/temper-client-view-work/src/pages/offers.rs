@@ -4,7 +4,7 @@ use crate::{
     look,
     words::{Word, Words},
 };
-use skein_ui::{Builder, Key, Role, Run, State};
+use skein_ui::{Builder, Key, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Domain,
     forge::words::lossy,
@@ -18,7 +18,11 @@ use temper_client_view_parts::copy_offers;
 pub(super) fn draw(b: &mut Builder, root: &Domain, chat: &Chat, words: &Words, bindings: &mut Bindings) {
     let last = chat.accepts().last();
     let pending = if let Some(last) = last { last.answer == Accepted::Asked } else { false };
+    let mut applying = None;
     if let Copy::Held(copy) = chat.copy() {
+        if let Some(change) = &copy.change {
+            applying = change.applying_repair;
+        }
         let standing = copy_offers::standing(copy);
         if !standing.is_empty() {
             b.open(Role::Region);
@@ -53,12 +57,14 @@ pub(super) fn draw(b: &mut Builder, root: &Domain, chat: &Chat, words: &Words, b
             b.close();
         }
     }
+    if let Some(offer) = applying {
+        status(b, &words.say(Word::OfferRepairApplying, &[Hole::Number(u64::from(offer))]));
+    }
     if let Some(accept) = last {
         if let Some(line) = copy_offers::accepted(accept, words) {
-            b.open(Role::Status);
-            b.name(&line);
-            b.text(Run::Plain, &line);
-            b.close();
+            if applying != Some(accept.offer.number) {
+                status(b, &line);
+            }
         } else if let Some(line) = copy_offers::refusal(root, accept, chat.copy(), words) {
             b.open(Role::Alert);
             b.style(look::REFUSAL);
@@ -67,4 +73,11 @@ pub(super) fn draw(b: &mut Builder, root: &Domain, chat: &Chat, words: &Words, b
             b.close();
         }
     }
+}
+
+fn status(b: &mut Builder, line: &[u8]) {
+    b.open(Role::Status);
+    b.name(line);
+    b.text(Run::Plain, line);
+    b.close();
 }

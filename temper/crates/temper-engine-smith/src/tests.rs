@@ -1764,17 +1764,17 @@ fn each_of_jigs_new_call_answers_renders_its_task_and_value() {
     };
     let answer_cases: &[(engine::CallAnswer, &[u8], bool)] = &[
         (
-            engine::CallAnswer::TaskRead(Box::new(Ok(live))),
+            engine::CallAnswer::TaskRead(Box::new(Ok(live)), None),
             b"Task 7, spec revision 2\nState: active\nDependencies:\nResult: none yet; it comes when the task ends. Its specification follows; continue it with field left out.\nWords from 0:\nhello",
             false,
         ),
         (
-            engine::CallAnswer::TaskRead(Box::new(Err(jig_domain_tasks::Refusal::Unknown))),
+            engine::CallAnswer::TaskRead(Box::new(Err(jig_domain_tasks::Refusal::Unknown)), None),
             b"Task read refused: unknown: no such task, no result yet, or no text at that offset. A task has a result only once it has ended, and its requester hears it then as a result message; while it runs, read its specification (leave out field) for its state, holds and questions.",
             true,
         ),
         (
-            engine::CallAnswer::TaskRead(Box::new(Err(jig_domain_tasks::Refusal::Reference))),
+            engine::CallAnswer::TaskRead(Box::new(Err(jig_domain_tasks::Refusal::Reference)), None),
             b"Task read refused: no reference",
             true,
         ),
@@ -4349,6 +4349,26 @@ fn received_question(task: u64, number: u64, since: u64, bound: jig_domain_core:
 }
 
 #[test]
+fn task_reads_name_an_accepted_repair_without_calling_it_landed() {
+    use jig_domain_core::reads::run_task::TaskState;
+    for (applying, words) in [
+        (true, b"Repair offer 2 accepted; applying repair to change 23.".as_slice()),
+        (false, b"Repair offer 2 applied to change 23.".as_slice()),
+    ] {
+        let mut read = held_task_read();
+        read.state = TaskState::Active(tasks::Active::Due);
+        read.hold = None;
+        let repair = temper_engine_domain_forge::CopyRepairProgress { change: 23, offer: 2, applying };
+        let answer = engine::CallAnswer::TaskRead(Box::new(Ok(read)), Some(repair));
+        let rendered = crate::answer_bounded(&answer, 256);
+        assert!(!rendered.error());
+        assert!(skein_lib::bytes::find(rendered.text(), words).is_some());
+        assert!(skein_lib::bytes::find(rendered.text(), b"next: ").is_some());
+        assert!(skein_lib::bytes::find(rendered.text(), b"landed").is_none());
+    }
+}
+
+#[test]
 fn task_reads_fit_the_host_bound_and_continue_cut_words() {
     const WORDS: &[u8] = b"Words from 0:\n";
     const NEXT: &[u8] = b"\nnext: ";
@@ -4357,7 +4377,7 @@ fn task_reads_fit_the_host_bound_and_continue_cut_words() {
         Box::new([received_question(9, 7, 0, jig_domain_core::Bound::None(jig_domain_core::Unbounded::NoDeadline))]);
     read.received_count = 1;
     read.words.total = skein_lib::len_u64(read.words.bytes.len());
-    let answer = engine::CallAnswer::TaskRead(Box::new(Ok(read.clone())));
+    let answer = engine::CallAnswer::TaskRead(Box::new(Ok(read.clone())), None);
     let first = crate::answer_bounded(&answer, 352);
     assert!(!first.error());
     assert!(first.text().len() <= 352);
@@ -4383,7 +4403,7 @@ fn task_reads_fit_the_host_bound_and_continue_cut_words() {
     assert!(next > 0 && next < read.words.bytes.len());
     read.words.bytes = read.words.bytes.get(next..).expect("continuation offset").into();
     read.words.from = u64::try_from(next).expect("offset");
-    let answer = engine::CallAnswer::TaskRead(Box::new(Ok(read)));
+    let answer = engine::CallAnswer::TaskRead(Box::new(Ok(read)), None);
     assert!(!crate::answer_bounded(&answer, 1024).error());
     for maximum in [0, 1, 64, 256] {
         let answer = crate::answer_bounded(&answer, maximum);
@@ -4428,7 +4448,7 @@ fn task_read_hold_reasons_keep_their_numbers_and_failure_classes() {
     ] {
         let mut read = held_task_read();
         read.hold.as_mut().expect("held task").reason = reason;
-        let answer = crate::answer_bounded(&engine::CallAnswer::TaskRead(Box::new(Ok(read))), 512);
+        let answer = crate::answer_bounded(&engine::CallAnswer::TaskRead(Box::new(Ok(read)), None), 512);
         assert!(!answer.error());
         assert!(answer.text().len() <= 512);
         assert!(skein_lib::bytes::find(answer.text(), expected).is_some());
@@ -4515,7 +4535,7 @@ fn task_reads_name_durable_answer_targets_and_answerers() {
         offer: None,
         passed: None,
     }]);
-    let rendered = answer(&engine::CallAnswer::TaskRead(Box::new(Ok(read))));
+    let rendered = answer(&engine::CallAnswer::TaskRead(Box::new(Ok(read)), None));
     assert!(
         skein_lib::bytes::find(rendered.text(), b"Answer target 23, question 103 answerer task 18, activity 106")
             .is_some()
@@ -4586,7 +4606,7 @@ fn task_reads_name_received_questions_and_their_deferrals() {
     let plain = received_question(9, 7, LATER, Bound::At { at: LATER_BOUND, then: AtBound::PassUp });
     read.received = Box::new([by_answer, plain, by_task, by_time]);
     read.received_count = 6;
-    let rendered = answer(&engine::CallAnswer::TaskRead(Box::new(Ok(read))));
+    let rendered = answer(&engine::CallAnswer::TaskRead(Box::new(Ok(read)), None));
     assert!(!rendered.error());
     let expected = concat!(
         "Answer target 23, question 248962 answerer task 18, activity 106\n",
@@ -4607,7 +4627,7 @@ fn verdict_reads_keep_the_code_when_reason_words_continue() {
     read.words.field = jig_domain_core::reads::TaskTextField::Result;
     read.words.from = 17;
     read.words.total = 497; // Fixture's 480 bytes after offset 17.
-    let answer = engine::CallAnswer::TaskRead(Box::new(Ok(read)));
+    let answer = engine::CallAnswer::TaskRead(Box::new(Ok(read)), None);
     let rendered = crate::answer_bounded(&answer, 256);
     assert!(!rendered.error());
     let text = rendered.text();
@@ -4685,7 +4705,7 @@ fn task_reads_name_the_wait_hold_with_its_words() {
     let hold = read.hold.as_mut().expect("held task fixture");
     hold.reason = tasks::Hold::Waited;
     hold.words = Some(WORDS.into());
-    let result = crate::answer_bounded(&engine::CallAnswer::TaskRead(Box::new(Ok(read))), 1024);
+    let result = crate::answer_bounded(&engine::CallAnswer::TaskRead(Box::new(Ok(read)), None), 1024);
     assert!(!result.error());
     assert!(skein_lib::bytes::find(result.text(), b"Hold revision 9: wait past its bound\n").is_some());
     assert!(skein_lib::bytes::find(result.text(), WORDS).is_some());

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xb5, 0x2d, 0x37, 0x3f, 0x0c, 0x22, 0x87, 0x06, 0x8f, 0x32, 0x24, 0xa9, 0x68, 0x2d, 0xb2, 0xe7, 0xad, 0xc0, 0x37,
-    0x15, 0x48, 0xd2, 0x46, 0xfd, 0xd1, 0x03, 0x5c, 0xd2, 0x0e, 0x7a, 0xdb, 0x98,
+    0x14, 0x72, 0x50, 0x3e, 0xfa, 0x3e, 0x5f, 0xf6, 0x62, 0x4a, 0x86, 0xcd, 0xf1, 0x4e, 0x7f, 0xa5, 0xed, 0xd6, 0x2f,
+    0xb4, 0x5c, 0x8c, 0xcb, 0xf5, 0xc6, 0x6f, 0x41, 0xfe, 0x31, 0xce, 0x0e, 0x1b,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4636,6 +4636,7 @@ pub mod paths {
     pub const OFFERS_TAIL: Path = Path::new("Offers (tail)");
     pub const COPY_CHANGE_TASK: Path = Path::new("CopyChange.task");
     pub const COPY_CHANGE_STATE: Path = Path::new("CopyChange.state");
+    pub const COPY_CHANGE_APPLYING_REPAIR: Path = Path::new("CopyChange.applying_repair");
     pub const COPY_CHANGE_TAIL: Path = Path::new("CopyChange (tail)");
     pub const COPY_WORK_MILESTONE_GOALS: Path = Path::new("CopyWorkMilestone.goals");
     pub const COPY_WORK_MILESTONE_LANDED: Path = Path::new("CopyWorkMilestone.landed");
@@ -31778,6 +31779,7 @@ impl Record for Offers {
 pub struct CopyChange {
     pub task: u64,
     pub state: Box<[u8]>,
+    pub applying_repair: Option<u32>,
 }
 
 // Record: CopyChange.
@@ -31785,11 +31787,13 @@ impl CopyChange {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_change_state) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 12;
+    pub const ENCODED_AT_ZERO: u64 = 17;
 }
 
 impl Record for CopyChange {
@@ -31816,6 +31820,7 @@ impl Record for CopyChange {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.task, limits, out, paths::COPY_CHANGE_TASK)?;
         field::write(field::Text { limit: limits.copy_change_state.min(CEILINGS.copy_change_state) }, &self.state, limits, out, paths::COPY_CHANGE_STATE)?;
+        field::write(field::Optional { item: field::U32 }, &self.applying_repair, limits, out, paths::COPY_CHANGE_APPLYING_REPAIR)?;
         Ok(())
     }
 
@@ -31823,6 +31828,7 @@ impl Record for CopyChange {
         Ok(Self {
             task: field::read(field::U64, limits, reader, paths::COPY_CHANGE_TASK)?,
             state: field::read(field::Text { limit: limits.copy_change_state.min(CEILINGS.copy_change_state) }, limits, reader, paths::COPY_CHANGE_STATE)?,
+            applying_repair: field::read(field::Optional { item: field::U32 }, limits, reader, paths::COPY_CHANGE_APPLYING_REPAIR)?,
         })
     }
 }
@@ -32167,7 +32173,7 @@ impl ChatRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 43;
+    pub const ENCODED_AT_ZERO: u64 = 48;
 }
 
 impl Record for ChatRow {
@@ -32688,7 +32694,7 @@ impl CopyAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 255;
+    pub const ENCODED_AT_ZERO: u64 = 260;
 }
 
 impl Record for CopyAnswer {
@@ -33018,7 +33024,7 @@ impl TaskDetailsAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 346;
+    pub const ENCODED_AT_ZERO: u64 = 351;
 }
 
 impl Record for TaskDetailsAnswer {

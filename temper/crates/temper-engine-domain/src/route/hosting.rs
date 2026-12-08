@@ -53,7 +53,12 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                     let core::reads::Answer::RelatedTaskText(answer) = *answer else {
                         unreachable!("related task read")
                     };
-                    super::host_route::read(domain, to, CallAnswer::TaskRead(answer));
+                    let repair = if let Ok(read) = answer.as_ref() {
+                        domain.forge.copy_repair_progress(key.task, read.task)
+                    } else {
+                        None
+                    };
+                    super::host_route::read(domain, to, CallAnswer::TaskRead(answer, repair));
                 }
                 core::reads::RunReadKind::Models => {
                     let core::reads::Answer::Models(page) = *answer else { unreachable!("model inventory page") };

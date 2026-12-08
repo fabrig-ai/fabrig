@@ -143,7 +143,11 @@
   (`../routing.md`, 2).
   A cut answer prints `next: OFFSET`; pass that byte offset as `from` with the
   same field, and restart specification reads at zero if the spec revision changes.
-  Task reads decide nothing and keep no named-call record. Escalations name
+  A chat reading itself or its linked change sees the repair offer number
+  in the header once accepted: applying while its finish job is pending,
+  or applied once the change takes its head. Neither means the change
+  landed (`../copies/offers.md`, 5). Task reads decide nothing and keep
+  no named-call record. Escalations name
   their task and hold revision and give this recovery call. Read access does
   not grant messages or amendments to ended tasks, or the subscribe family.
 - **A run's models beyond its named ones.** `read_models {from?}` lists

@@ -1,6 +1,8 @@
 //! A copy keeps a handed change's repair until it closes (temper/docs/design/domain/copies/offers.md, 5).
 use super::{ChangeRow, Domain, Env, Limits, PendingStep, Request, change, emit};
-use crate::{Class, CopyDue, CopyUpdate, FinishHook, HandedOffer, LandRefusal, News, Topic};
+use crate::{
+    Class, CopyDue, CopyRecord, CopyRepairProgress, CopyUpdate, FinishHook, HandedOffer, LandRefusal, News, Topic,
+};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::{Decimal, Queue, Wall, bytes};
@@ -74,7 +76,56 @@ pub(super) fn landing_wait(d: &mut Domain, since: Wall, row: &ChangeRow, number:
     news(d, holder, Class::Kept, &line, out);
 }
 
+pub(super) fn applying(d: &Domain, copy: &CopyRecord) -> Option<u32> {
+    let link = copy.change?;
+    if link.landed {
+        return None;
+    }
+    let update = d.change(link.task)?.copy_update.as_ref()?;
+    (update.holder == copy.task).then_some(update.number)
+}
+
+/// Offer and copy watches read the same in-flight update that owns the finish job.
+pub(super) fn mark_update(previous: Option<&ChangeRow>, row: &ChangeRow, out: &mut Queue<Request>) {
+    let old = if let Some(previous) = previous { update_key(previous) } else { None };
+    let new = update_key(row);
+    if old != new {
+        if let Some((holder, _)) = old {
+            super::copy_branch::marked(holder, out);
+        }
+        if let Some((holder, _)) = new {
+            let same_holder = if let Some((previous, _)) = old { previous == holder } else { false };
+            if !same_holder {
+                super::copy_branch::marked(holder, out);
+            }
+        }
+        emit(out, Request::Marked { tasks: Box::new([crate::OFFERS_SUBJECT]) });
+    }
+}
+
+fn update_key(row: &ChangeRow) -> Option<(u64, u32)> {
+    let update = row.copy_update.as_ref()?;
+    Some((update.holder, update.number))
+}
+
 impl Domain {
+    /// A chat reading itself or its linked change can see its own repair's progress.
+    #[must_use]
+    pub fn copy_repair_progress(&self, holder: u64, read: u64) -> Option<CopyRepairProgress> {
+        let copy = self.copy(holder)?;
+        let link = copy.change?;
+        if link.landed || (read != holder && read != link.task) {
+            return None;
+        }
+        if let Some(offer) = applying(self, copy) {
+            return Some(CopyRepairProgress { change: link.task, offer, applying: true });
+        }
+        if copy.due.is_none() && copy.offer(link.offer)?.repairs?.change == link.task {
+            return Some(CopyRepairProgress { change: link.task, offer: link.offer, applying: false });
+        }
+        None
+    }
+
     #[must_use]
     pub fn copy_repair_brief(&self, holder: u64) -> Option<crate::BriefSource> {
         let task = self.copy(holder)?.change?.task;
@@ -187,10 +238,26 @@ pub(crate) fn validate(d: &Domain, offer: &HandedOffer, task: u64) -> Result<Cop
 pub(crate) fn accept(d: &mut Domain, env: &Env<Limits>, task: u64, update: CopyUpdate, out: &mut Queue<Request>) {
     let mut row = d.change(task).expect("validated copy repair").clone();
     let held = super::matches_held(&row.change.state);
-    super::copy_holdings::settle(d, update.holder, crate::CopyHoldingKind::Repair(task), out);
+    let holder = update.holder;
+    let offer = Decimal::of(u64::from(update.number));
+    let number = Decimal::of(task);
+    super::copy_holdings::settle(d, holder, crate::CopyHoldingKind::Repair(task), out);
     row.copy_update = Some(Box::new(update));
     super::fence_release(d, env, &mut row, out);
     super::save_queue_change(d, env, None, row, out);
+    news(
+        d,
+        holder,
+        Class::Kept,
+        &bytes::concat(&[
+            b"Repair offer ",
+            offer.as_bytes(),
+            b" accepted; applying repair to change ",
+            number.as_bytes(),
+            b".",
+        ]),
+        out,
+    );
     if held {
         decision(task, change::Decision::EndHold, out);
     } else {

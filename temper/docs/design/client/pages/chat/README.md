@@ -93,6 +93,10 @@
     drawn again where the engine made it again). The work an accept starts
     is the chat's delegate, drawn as a delegate's card is (`../../view.md`,
     5).
+  - *An accepted repair:* in the same place as the accept's line,
+    “Repair offer N accepted — applying repair” from the copy watch,
+    including when it was accepted on another device. Its Accept button
+    is gone. This is not a landing; the line leaves when the update settles.
   - *Its cards:* each card of the chat's waiting for its person
     (`../../../domain/copies/following.md`, 5), in a region named "Asks
     you" above "Offers", drawn as Needs you draws a person task in words

@@ -327,6 +327,15 @@ pub struct CopyOfferView {
 pub struct CopyChangeView {
     pub task: u64,
     pub state: Box<[u8]>,
+    pub applying_repair: Option<u32>,
+}
+
+/// The copy's accepted repair, before or after its finish job applies it (domain/copies/offers.md, 5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CopyRepairProgress {
+    pub change: u64,
+    pub offer: u32,
+    pub applying: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

@@ -215,6 +215,30 @@ fn no_standing_offers_draw_no_region() {
 }
 
 #[test]
+fn a_repair_accepted_on_another_device_is_status_not_an_accept_button() {
+    const APPLYING: &[u8] = "Repair offer 1 accepted — applying repair".as_bytes();
+    let (mut root, watch) = chat();
+    let mut copy = copy();
+    copy.offer = None;
+    copy.change = Some(w::CopyChange { task: 16, state: b"landing".as_slice().into(), applying_repair: Some(1) });
+    deliver(&mut root, watch, Some(&copy));
+    let mut view = f::browser_page_view(&root);
+    assert!(f::find(view.tree(), Role::Status, APPLYING).is_some());
+    let accept = f::find(view.tree(), Role::Button, b"Accept").unwrap();
+    assert_eq!(crate::act(&mut view, accept, Press::Press), Some(d::Action::Pages(Act::AcceptOffer { offer: 2 })));
+
+    copy.offers = List::with_capacity(0);
+    deliver(&mut root, watch, Some(&copy));
+    let view = f::browser_page_view(&root);
+    assert!(f::find(view.tree(), Role::Button, b"Accept").is_none());
+    assert!(f::find(view.tree(), Role::Status, APPLYING).is_some());
+
+    copy.change.as_mut().unwrap().applying_repair = None;
+    deliver(&mut root, watch, Some(&copy));
+    assert!(f::find(f::browser_page_view(&root).tree(), Role::Status, APPLYING).is_none());
+}
+
+#[test]
 fn a_pending_accept_disables_every_button_then_the_answer_draws_below() {
     let (mut root, watch) = chat();
     deliver(&mut root, watch, Some(&copy()));

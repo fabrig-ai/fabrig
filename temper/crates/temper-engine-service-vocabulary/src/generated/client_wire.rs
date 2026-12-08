@@ -3102,10 +3102,17 @@ pub fn offers_to_record(value: &temper_engine_domain_forge::Offers) -> Result<te
 
 #[must_use]
 pub fn copy_change_to_record(value: &temper_engine_domain_forge::CopyChangeView) -> temper_client_protocol_wire::v1::CopyChange {
-    let temper_engine_domain_forge::CopyChangeView { task: field_000000, state: field_000001 } = value;
+    let temper_engine_domain_forge::CopyChangeView { task: field_000000, state: field_000001, applying_repair: field_000002 } = value;
     temper_client_protocol_wire::v1::CopyChange {
         task: *field_000000,
-        state: field_000001.clone()
+        state: field_000001.clone(),
+        applying_repair: match field_000002 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

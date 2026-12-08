@@ -104,11 +104,12 @@ impl Domain {
         let mut cut = false;
         for chat in chats {
             let Some(copy) = self.copy(*chat) else { continue };
+            let applying = super::copy_repair::applying(self, copy);
             if let Some(offer) = &copy.offer {
-                cut |= select(&mut newest, *chat, offer);
+                cut |= select(&mut newest, *chat, offer, applying);
             }
             for entry in &copy.offers {
-                cut |= select(&mut newest, *chat, &entry.offer);
+                cut |= select(&mut newest, *chat, &entry.offer, applying);
             }
         }
         let mut rows = List::with_capacity(newest.len());
@@ -129,8 +130,8 @@ impl Domain {
     }
 }
 
-fn select(newest: &mut Set<(Wall, u64, u32)>, chat: u64, offer: &crate::CopyOffer) -> bool {
-    if offer.state != CopyOfferState::Standing || offer.way.is_none() {
+fn select(newest: &mut Set<(Wall, u64, u32)>, chat: u64, offer: &crate::CopyOffer, applying: Option<u32>) -> bool {
+    if applying == Some(offer.number) || offer.state != CopyOfferState::Standing || offer.way.is_none() {
         return false;
     }
     let key = (offer.kept_at, chat, offer.number);

@@ -2159,6 +2159,7 @@ pub enum Word {
     NewChatIn,
     NewChatNoRepository,
     OfferLanded,
+    OfferRepairApplying,
     OfferWaits,
     OfferStarted,
     OfferThisWork,
@@ -3099,7 +3100,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
-const PHRASES: u32 = 3697;
+const PHRASES: u32 = 3698;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3140,10 +3141,10 @@ const PHRASES: u32 = 3697;
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
-const SEGMENTS: u32 = 6945;
+const SEGMENTS: u32 = 6948;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84785;
-const ALL: [Word; 2898] = [
+const ENGLISH_BYTES: u32 = 84827;
+const ALL: [Word; 2899] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5210,6 +5211,7 @@ const ALL: [Word; 2898] = [
     Word::NewChatIn,
     Word::NewChatNoRepository,
     Word::OfferLanded,
+    Word::OfferRepairApplying,
     Word::OfferWaits,
     Word::OfferStarted,
     Word::OfferThisWork,
@@ -8247,6 +8249,7 @@ impl Word {
             Self::NewChatIn => 3243,
             Self::NewChatNoRepository => 3244,
             Self::OfferLanded => 10312,
+            Self::OfferRepairApplying => 11624,
             Self::OfferWaits => 10313,
             Self::OfferStarted => 10314,
             Self::OfferThisWork => 10315,
@@ -12624,6 +12627,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NewChatIn => (&[b"Say what you want; the agent works in ", b"/", b"."], &[Name, Name]),
         Word::NewChatNoRepository => (&[b"", b" has no repository yet, so a chat can't start here."], &[Name]),
         Word::OfferLanded => (&[b"You accepted it: change T", b", ", b""], &[Number, Name]),
+        Word::OfferRepairApplying => (&[b"Repair offer ", b" accepted \xe2\x80\x94 applying repair"], &[Number]),
         Word::OfferWaits => (&[b", ", b"."], &[Name]),
         Word::OfferStarted => (&[b"You accepted ", b": T", b", "], &[Name, Number]),
         Word::OfferThisWork => (&[b"", b", is this chat's work"], &[Name]),
