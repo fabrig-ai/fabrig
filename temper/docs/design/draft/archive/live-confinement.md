@@ -18,15 +18,15 @@ Keep the list in one deployment-owned setting in the ordinary versioned
 store. Only people who own the deployment can decide edits. This is the
 deployment's trust policy: it governs the access project code will have on
 the worker, so it is not editable by landing a file in the project
-([project-as-code.md](project-as-code.md), section 2). The engine loads the
+([../project-as-code.md](../project-as-code.md), section 2). The engine loads the
 last committed list before assigning work. The mode isn't pinned to a task's
 charter or settings revision.
 
 The list holds at most 256 distinct nonzero project numbers and is shown in
 number order. Judge IDs using the engine's facts at the decision, not a
 person's memberships. A project becomes closed when deletion is admitted
-(`../../../../jig/docs/design/domain/people/acts.md`, section 2). Its
-number is never reused (`../../../../jig/docs/design/domain/model.md`,
+(`jig/docs/design/domain/people/acts.md`, section 2). Its
+number is never reused (`jig/docs/design/domain/model.md`,
 section 6.1), so its stored entry becomes inactive and does not apply to a
 new project with the same name. The current read marks inactive entries
 from the same snapshot as the stored value. First check the bound, nonzero
@@ -37,8 +37,8 @@ that changes: refuse any closed or unknown project it names, including on
 acceptance of a proposal or a restore.
 
 Use `temper ctl settings show run-confinement` and the existing revision-checked
-`temper ctl settings apply` (`../client/ctl/tools-reads.md`, section 1;
-`../client/ctl/tools-acts.md`, section 1). The setting's `value` is the whole
+`temper ctl settings apply` (`../../client/ctl/tools-reads.md`, section 1;
+`../../client/ctl/tools-acts.md`, section 1). The setting's `value` is the whole
 list. For example, an apply file for project 42 alone:
 
 ```json
@@ -60,7 +60,7 @@ already-assigned attempt.
 ## 2. Carry the choice with the assignment
 
 Resolve the mode when the engine assembles each attempt's assignment, not
-when it encodes or sends it (`../domain/root-translation.md`, section 2.1).
+when it encodes or sends it (`../../domain/root-translation.md`, section 2.1).
 Use the task's own project number in the claim, never a repository named in
 its items or a caller's selection. Delegates use the project they inherit.
 Read the setting at that point in the claim's decision order: a claim before
@@ -69,11 +69,11 @@ The journal holds both output and settings replies through the commits they
 follow. An assignment reflecting an edit cannot leave before the edit is
 durable. If its commit fails, it and the later assignments do not leave;
 restart reads the last durable choice
-(`../../../../jig/docs/design/domain/engine/decisions.md`, sections 1.1–1.2).
+(`jig/docs/design/domain/engine/decisions.md`, sections 1.1–1.2).
 A refused or stale edit does not affect what an assignment takes.
 
 Add a boolean to the application-owned `Items` payload, default `false`
-and not `droppable` (`../protocol/wires.md`, sections 5–6). A confined run
+and not `droppable` (`../../protocol/wires.md`, sections 5–6). A confined run
 needs `Items` even with no workspace; in that case they carry mode alone
 and must not cause checkout, saving, or workspace grants. Retain the mode
 before discarding the empty workspace. An unconfined assignment with no
@@ -85,7 +85,7 @@ worker. Keep the existing wire versions and ordinary layout conversion;
 no upgrade-specific code or migration of confinement policy. A missing
 field decodes as unconfined on the new worker. A worker layout that cannot
 carry `true` cannot take that assignment, with the ordinary *untranslated*
-refusal (`../../../../jig/docs/design/protocol/channel/layouts.md`, section 5.1).
+refusal (`jig/docs/design/protocol/channel/layouts.md`, section 5.1).
 
 An assignment already assembled keeps its mode even if it is still queued
 or preparing at the edit. From acceptance through checkout preparation,
@@ -102,7 +102,7 @@ not contain work already running unconfined.
   caches and scratch. It is not read, emitted by init, or offered in config
   help. Nothing from the old table seeds or overrides the live setting.
   Removing a pre-release key follows the file's normal unknown-key rule
-  (`../protocol/configuration/file-formats.md`, sections 3–4), with no
+  (`../../protocol/configuration/file-formats.md`, sections 3–4), with no
   format change. Remove any use of the retired table or flag from files
   and launchers that used them; a deployment that relies on confinement
   must set its projects before admitting new work. Fault injection belongs
@@ -112,12 +112,12 @@ not contain work already running unconfined.
   and the internal box serve path. Remove parsing, forwarding and restart
   plumbing and the flag's help and generated command references; an old
   invocation using it is invalid. No automatic opt-in at startup, in init,
-  or in setup (`../protocol/setup/box.md`, section 1).
+  or in setup (`../../protocol/setup/box.md`, section 1).
 - **Keep the stock fence.** For a confined attempt, use the existing stock
   machine paths and worker-local private scratch, and the worker's grants
   for the workspace, borrowed objects, pinned agent, program source and
   supplemental files, with the same checks and rights
-  (`../domain/worker/reach.md`, sections 2–5 and 7). No configured toolchain
+  (`../../domain/worker/reach.md`, sections 2–5 and 7). No configured toolchain
   grants, custom cache grants or external scratch. The worker's own
   environment is still separate from what the fence lets a run reach.
   Unconfined agents launch without the reach, private scratch, or its
@@ -144,7 +144,7 @@ account has that account's access even while the worker starts confined
 processes. This setting does not clean those files, revoke that access, or
 isolate two projects from one another. It affects run agents and their
 children, not the worker's own Git or job hooks
-(`../domain/worker/reach.md`, section 13).
+(`../../domain/worker/reach.md`, section 13).
 
 ## 4. How to check it
 
