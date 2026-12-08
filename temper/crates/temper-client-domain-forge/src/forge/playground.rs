@@ -187,23 +187,18 @@ fn failed_read(side: &mut Side, now: Time, retried: bool, out: &mut Queue<Reques
     if !side.playground.live {
         return;
     }
-    if side.playground.read_status == ReadStatus::Unread {
-        side.playground.retry_at = Some(now.saturating_add(READ_RETRY));
-    } else if let Some(previous) = &side.playground.answer {
-        match previous.state {
-            PlaygroundState::Running => {
-                // The watch may already have reported the last revision.
-                let wait = side.playground.refresh_wait;
-                side.playground.retry_at = Some(now.saturating_add(wait));
-                side.playground.refresh_wait = wait.saturating_mul(2).min(READ_RETRY_MOST);
-            }
-            PlaygroundState::Resetting if !retried => {
-                // A reset may finish without another watch invalidation. Retry
-                // once, then let Start over offer Retry.
-                send_read(side, true, out);
-            }
-            PlaygroundState::Starting | PlaygroundState::Resetting => {}
-        }
+    if side.playground.read_status == ReadStatus::Unread || side.playground_running() {
+        // The watch may already have reported the last revision.
+        let wait = side.playground.refresh_wait;
+        side.playground.retry_at = Some(now.saturating_add(wait));
+        side.playground.refresh_wait = wait.saturating_mul(2).min(READ_RETRY_MOST);
+    } else if !retried
+        && let Some(previous) = &side.playground.answer
+        && previous.state == PlaygroundState::Resetting
+    {
+        // A reset may finish without another watch invalidation. Retry
+        // once, then let Start over offer Retry.
+        send_read(side, true, out);
     }
 }
 
@@ -256,6 +251,14 @@ pub fn forget(side: &mut Side) {
     side.playground.end = None;
     side.playground.leaving = false;
     side.changed();
+}
+
+/// A Forges change invalidates a confirmed absence, not a held row.
+pub(super) fn invalidated(side: &mut Side, out: &mut Queue<Request>) {
+    if side.playground.read_status == ReadStatus::Absent {
+        side.playground.read_status = ReadStatus::Unread;
+    }
+    read(side, out);
 }
 
 /// Invalidate the previous read and request the current playground.

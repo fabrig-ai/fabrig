@@ -4268,8 +4268,8 @@ button.temper-work-day-fold { align-self: flex-start; padding: 0; border: 0; bac
   display: grid; place-items: center; background: none; color: var(--gf-muted); cursor: pointer; }
 .temper-playground-fold::before { content: ''; width: 16px; height: 16px; background: currentColor; mask: var(--temper-fold-icon) center / contain no-repeat; }
 .temper-playground-fold:hover { background: var(--gf-hover); color: var(--gf-ink); }
-:root { --temper-fold-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.75' y='2.25' width='12.5' height='11.5' rx='2.25'/%3E%3Cpath d='M9.75 2.5v11'/%3E%3Cpath d='M4.75 6.25 6.5 8l-1.75 1.75'/%3E%3C/svg%3E");
-  --temper-unfold-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.75' y='2.25' width='12.5' height='11.5' rx='2.25'/%3E%3Cpath d='M9.75 2.5v11'/%3E%3Cpath d='M6.5 6.25 4.75 8l1.75 1.75'/%3E%3C/svg%3E"); }
+:root { --temper-fold-icon: url(files/playground-fold.svg);
+  --temper-unfold-icon: url(files/playground-unfold.svg); }
 .temper-playground-panel-head { flex: none; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; align-items: center;
   width: 100%; margin: 0; padding: 13px 42px 12px 16px; border: 0; border-radius: 0; background: none;
   color: inherit; font: inherit; text-align: left; cursor: pointer; }

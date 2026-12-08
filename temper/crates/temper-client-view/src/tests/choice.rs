@@ -67,6 +67,45 @@ fn the_account_banner_waits_for_a_confirmed_playground_answer() {
 }
 
 #[test]
+fn playground_invalidation_retries_after_a_previously_absent_row() {
+    use jig_client::{Readout, Up};
+    use skein_lib::{Duration, Env, Queue, Time};
+    use temper_client_protocol_wire::v1 as w;
+    const NEW_REVISION: u32 = 1;
+    const FIRST_WAIT: Duration = Duration::from_secs(1);
+    const SECOND_WAIT: Duration = Duration::from_secs(2);
+    const ACCOUNT: &[u8] = b"LLM account";
+    let limits = fixtures::domain_limits();
+    let (mut root, _, _, _, _, forges) =
+        fixtures::root_at_with_forges(Address::NewChat, &limits, b"Shop", None, None, Some(List::with_capacity(0)));
+    let mut view = fixtures::browser_page_view(&root);
+    assert!(fixtures::find(view.tree(), Role::Region, ACCOUNT).is_some());
+
+    let mut read = fixtures::playground::invalidate(&mut root, &limits, forges.unwrap(), NEW_REVISION);
+    let mut env = Env { now: Time::ZERO, wall: fixtures::NOW, limits };
+    for (result, wait) in
+        [(Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)), FIRST_WAIT), (Readout::Limit, SECOND_WAIT)]
+    {
+        let event = d::Event::Client { event: jig_client::Event::Up { up: Up::ReadDone { read, result } } };
+        let mut out = Queue::uncapped();
+        d::step(&mut root, &env, event, &mut out);
+        assert!(!root.forge().playground_absent(), "the failed invalidation read cannot confirm absence");
+        assert!(fixtures::find(fixtures::build(&mut view, &root), Role::Region, ACCOUNT).is_none());
+        d::fire(&mut root, &env, &mut out);
+        assert_eq!(fixtures::playground::read_in(&out), None, "no immediate retry");
+        env.now = env.now.saturating_add(wait);
+        assert_eq!(d::forge::playground::next_deadline(root.forge()), Some(env.now));
+        d::fire(&mut root, &env, &mut out);
+        read = fixtures::playground::read_in(&out).expect("retry without a second Forges invalidation");
+    }
+    fixtures::playground_read_answer(&mut root, read, fixtures::PROJECT, w::PlaygroundState::Running);
+    let tree = fixtures::build(&mut view, &root);
+    assert!(fixtures::find(tree, Role::Button, b"Fold the playground into the corner").is_some());
+    assert!(fixtures::find(tree, Role::Region, ACCOUNT).is_none());
+    assert_eq!(d::forge::playground::next_deadline(root.forge()), None);
+}
+
+#[test]
 fn a_credential_boundary_does_not_confirm_playground_absence() {
     for up in [jig_client::Up::SignedOut, jig_client::Up::SignedIn] {
         let (mut root, _, _) = pending_banner(Some(false));
