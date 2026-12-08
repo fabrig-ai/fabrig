@@ -14,7 +14,7 @@ we'll see"). The chat *hands* a file and the person *sends* one;
 neither is an offer, which is a chat's delivered work
 (`../domain/copies/offers.md`).
 
-**Outbound files:** `mockup-preview.md` supersedes this draft wherever it calls for a turn-end handoff, numbered engine retention or a download from that store, including the outbound instructions, bounds, rollout and checks for that behavior. Its workspace read is for all new `to-hand` files, not just HTML. The inbound `received` path below still stands; the old outbound read matters only to numbered files already committed to the engine store before cutover.
+**Outbound files:** if the live workspace read in `mockup-preview.md`, 5, is chosen, that draft supersedes this one wherever it calls for a turn-end handoff, numbered engine retention or a download from that store, including the outbound instructions, bounds, rollout and checks for that behavior. Its workspace read is for all `to-hand` files, not just HTML. The inbound `received` path below still stands.
 
 ## 1. In one page
 
