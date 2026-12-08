@@ -133,6 +133,8 @@ is told from a browser's by its first fact after `clocks`, `screen`.
 | `version` | the build as bytes | the start's `version`, when it is not empty (`host.md`, 1) |
 | `address` | the origin as `Origin::print` prints it, as bytes; a bare `HOST:PORT`, as a recording made before it holds, reads as `http://HOST:PORT` | the start's origin (`README.md`, 1) |
 | `local` | none | when the start has an engine's link file to read (`host.md`, 1, `Start.local`) |
+| `download-directory` | none | when the run has a directory for saving handed files (`host.md`, 1, *A chat's files*) |
+| `working-directory` | the path as bytes | when the start has a directory to show in the file path prompt |
 | `box` | none | when the start is on a box (`directory.md`, 1, *On a box*; `Start.boxed`) |
 | `front` | none | when the TUI is in front of a box (`box.md`, `Start.front`) |
 | `set-up` | none | when the TUI in front is on a box set up before (`box.md`, `Start.set_up`) |
@@ -156,6 +158,8 @@ is told from a browser's by its first fact after `clocks`, `screen`.
 | `kept` | `done` or `failed` | a `Kept` report |
 | `opened` | `done` or `failed` | an `Opened` report |
 | `found` | the file's bytes, or `none` | a `Local` report |
+| `file-read` | the name as bytes, then `whole` and bytes, `past` and the size, or `unread` | the run's answer to `read-file` |
+| `file-written` | task and file numbers, then `done` and the path or `failed` and the reason, as bytes | the run's answer to `write-file` |
 | `handshake` | `untrusted`, `expired`, `not-yet-valid`, `other-name`, `failed` or `none` | a `Handshake` report (`host.md`, 1, *The handshake*) |
 | `listening` | the port, or `none` | a `Listening` report (`pages/sign-in.md`, 4) |
 | `returned` | `get` or `other`, the target as bytes, the `Host` as bytes or `none` | a `Returned` report |
@@ -173,6 +177,8 @@ is told from a browser's by its first fact after `clocks`, `screen`.
 | `signed` | the origin as `address` has it | the duty `address` |
 | `visited` | the project's number | the duty `visited` (`host.md`, 1, *The project visited*) |
 | `read` | none | the duty `local` |
+| `read-file` | the literal path as bytes | the host asks for an attachment read (`host.md`, 1, *A chat's files*) |
+| `write-file` | task number, file number, name and verified bytes | the host asks to save a handed file without replacement |
 | `browse` | the address as bytes | the duty `open` |
 | `listen`, `unlisten` | none | the duties `listen` and `unlisten` |
 | `answer` | `redirect` and the address as bytes, or `not-found` | the duty `answer` |
@@ -208,7 +214,8 @@ is told from a browser's by its first fact after `clocks`, `screen`.
   the box's stop, `lend`, `unlend` and `quit`, each when the duty holds it.
 - **The start's facts** are in the table's order. Optional facts absent
   mean no background answered, a terminal that draws the mark, an empty
-  build, no local link, not boxed or in front, not set up and with no
+  build, no local link or download directory, an empty working-directory
+  path, not boxed or in front, not set up and with no
   box log, no stored records, credential, note or project. The reader also
   accepts `front` before `box`. The writer emits `journey 4`: `project`
   and `visited` move no version, since a recording without them replays

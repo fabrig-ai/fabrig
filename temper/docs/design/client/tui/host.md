@@ -22,6 +22,7 @@ The TUI's host and seam are split from [the TUI](README.md).
       pub scheme: Option<temper_client_tui::Scheme>,  // the terminal's word, or none (6.15)
       pub background: Option<skein_ui_screen::Rgb>,  // the terminal's answer to OSC 11 (6.15)
       pub address: temper_client_tui::Origin,         // the origin (1)
+      pub working: Box<[u8]>,                         // the run's starting directory, shown in the file path prompt
       pub local: bool,                                // an engine's link file to read (6.12)
       pub boxed: bool,                                // on a box (6.12)
       pub kept: Vec<jig_client::Record>,              // the small store's records, `theme` among them (6.15)
