@@ -61,10 +61,6 @@ impl Source {
                 .ok_or_else(|| format!("{FILE}: {key}: expected init's nonzero port"))
         };
         let mut expected = crate::init::configuration(port(listen, "listen")?, port(webhook, "webhooks")?);
-        // Both forms of an untouched init file are supported: no reach table, or an empty one.
-        if !file.reach.present {
-            expected.reach = temper_config_shell::Reach::default();
-        }
         expected.internal.bundle.clone_from(&file.internal.bundle);
         if file != expected {
             let rendered = render(&file, Shape::Standalone);
@@ -77,7 +73,7 @@ impl Source {
                 .collect::<Vec<_>>()
                 .join(", ");
             return Err(format!(
-                "{FILE}: only init's listen, webhooks, empty [reach] and [internal] bundle are supported; source keys: {keys}"
+                "{FILE}: only init's listen, webhooks and [internal] bundle are supported; source keys: {keys}"
             ));
         }
         let checked = crate::setup::check(&read.document, &jig_directories(dirs))?;

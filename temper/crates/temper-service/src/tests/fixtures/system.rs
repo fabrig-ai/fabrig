@@ -44,7 +44,7 @@ pub fn one_process_under_box(under_box: bool) -> SystemStand {
         &limits,
         &super::worker_files(),
         WorkerRuntime {
-            reach: None,
+            reach: Err(b"stock fence not prepared".as_slice().into()),
             root: Fd::new(9),
             path: b"/worker".as_slice().into(),
             agent: super::pinned_agent(settings.jig.agent.as_ref().expect("checked worker agent")),

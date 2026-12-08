@@ -8,33 +8,25 @@ use skein_lib::{Duration, Time};
 use skein_shell::Host;
 use smith_fake_claude::{OBSERVATIONS_FILE, STORY_FILE, Seen, Step, Story, Turn, observations, seen};
 use std::{
-    ffi::OsStr,
     fs,
     net::SocketAddr,
-    os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
 };
 use support::{
     cluster::{Cluster, Members, Root},
     ctl::{self, Call, Calls, Step as Ctl},
 };
-use temper_config_shell::{CacheEntry, CacheWay, Reach, Shape, ToolchainEntry};
+use temper_config_shell::Shape;
 
 const SOURCE: &str = "reach-program";
 const MODEL: &str = "claude-opus-5-5";
 const PROJECT: &str = "widget";
 const REPO: &str = "reach/widget";
 const SUBJECT: &str = "Reach proof";
-const BUILD: &str = r#"set -eu
-mkdir -p reach-proof/src
-cat >reach-proof/Cargo.toml <<'EOF'
-[package]
-name = "reach-proof"
-version = "0.1.0"
-edition = "2024"
-EOF
-printf 'fn main() {}\n' >reach-proof/src/main.rs
-cargo build --offline --manifest-path reach-proof/Cargo.toml
+const WRITE_AND_RUN: &str = r#"set -eu
+printf '#!/bin/sh\nprintf "stock reach\\n"\n' >reach-proof.sh
+chmod 0700 reach-proof.sh
+./reach-proof.sh
 "#;
 
 #[test]
@@ -43,12 +35,8 @@ fn a_runs_reach_holds() {
 }
 
 fn story() -> Result<(), String> {
-    // Cargo also reads .cargo/config.toml in ancestors of its working
-    // directory. Neither the build directory nor TMPDIR need be outside the
-    // caller's home, so put this Linux fixture directly under /tmp.
     let scratch = skein_scratch::Scratch::new_in(Path::new("/tmp"), "cluster-reach");
     let root = scratch.path();
-    let toolchain = Rust::find();
     let forge_scratch = support::Scratch::new("reach-forge");
     // The fake forge's object names aren't Git hashes. Use a throwaway Forgejo
     // without Actions so the worker and the run share real Git objects.
@@ -66,7 +54,7 @@ fn story() -> Result<(), String> {
     let engine = cluster.prepare("engine");
     let llm = cluster.prepare("llm");
     configure_program_route(&engine, addresses[4], &llm.join("root.der"));
-    let files = WorkerFiles::prepare(&cluster.prepare("w1"), &toolchain);
+    let files = WorkerFiles::prepare(&cluster.prepare("w1"));
 
     let within = support::WITHIN;
     let clock = skein_shell::Clock::new();
@@ -93,73 +81,6 @@ fn story() -> Result<(), String> {
     result?;
     forge_scratch.remove();
     Ok(())
-}
-
-struct Rust {
-    rustup: PathBuf,
-    cargo_bin: PathBuf,
-    toolchain_bin: PathBuf,
-}
-
-impl Rust {
-    fn find() -> Self {
-        let environment = temper_test_env::environment();
-        let value = |name: &str| {
-            environment
-                .iter()
-                .find(|(key, value)| key.as_ref() == name.as_bytes() && !value.is_empty())
-                .map(|(_, value)| OsStr::from_bytes(value))
-        };
-        let home = |name, tail| {
-            value(name).map_or_else(
-                || {
-                    Path::new(value("HOME").unwrap_or_else(|| panic!("set {name} or HOME for the Rust fixture")))
-                        .join(tail)
-                },
-                PathBuf::from,
-            )
-        };
-        let rustup = home("RUSTUP_HOME", ".rustup");
-        let cargo = home("CARGO_HOME", ".cargo");
-        let installed = rustup.join("toolchains");
-        let missing = || -> ! {
-            panic!(
-                "no Rust toolchain: looked in {} (RUSTUP_HOME, else HOME/.rustup), with proxies in {} (CARGO_HOME, else HOME/.cargo)",
-                installed.display(),
-                cargo.join("bin").display()
-            )
-        };
-        let mut bins: Vec<_> = fs::read_dir(&installed)
-            .unwrap_or_else(|_| missing())
-            .filter_map(Result::ok)
-            .map(|entry| entry.path().join("bin"))
-            .filter(|bin| bin.join("cargo").is_file() && bin.join("rustc").is_file())
-            .collect();
-        bins.sort_unstable();
-        let bin = value("RUSTUP_TOOLCHAIN")
-            .map(|name| installed.join(name).join("bin"))
-            .filter(|bin| bins.contains(bin))
-            .or_else(|| bins.into_iter().next())
-            .unwrap_or_else(|| missing());
-        let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|why| panic!("{}: {why}", path.display()));
-        Self { rustup: canonical(&rustup), cargo_bin: canonical(&cargo.join("bin")), toolchain_bin: canonical(&bin) }
-    }
-
-    fn reach(&self) -> Reach {
-        Reach {
-            toolchains: vec![
-                ToolchainEntry { path: text(&self.rustup).into(), variables: vec!["RUSTUP_HOME".into()] },
-                ToolchainEntry { path: text(&self.cargo_bin).into(), variables: Vec::new() },
-            ],
-            caches: vec![CacheEntry {
-                name: "cargo".into(),
-                way: CacheWay::Workstream,
-                path: None,
-                variables: vec!["CARGO_HOME".into()],
-            }],
-            ..Reach::confined()
-        }
-    }
 }
 
 fn text(path: &Path) -> &str {
@@ -208,7 +129,7 @@ struct WorkerFiles {
 }
 
 impl WorkerFiles {
-    fn prepare(directory: &Path, toolchain: &Rust) -> Self {
+    fn prepare(directory: &Path) -> Self {
         let toml = directory.join("config").join(temper_config_shell::FILE);
         let mut file = support::read_file(&toml, Shape::WorkerAlone);
         let binary = skein_scratch::paths::built("temper-box", "temper-box");
@@ -216,14 +137,7 @@ impl WorkerFiles {
         assert!(claude.is_file(), "build the fixture with cargo build -p smith-fake-claude --bin fake-claude");
         file.programs.claude = Some(claude);
         file.programs.git = Some("/usr/bin/git".into());
-        file.environment = vec![
-            (
-                "PATH".into(),
-                format!("{}:{}:/usr/bin:/bin", toolchain.toolchain_bin.display(), toolchain.cargo_bin.display()),
-            ),
-            ("LC_ALL".into(), "C".into()),
-        ];
-        file.reach = toolchain.reach();
+        file.environment = vec![("PATH".into(), "/usr/bin:/bin".into()), ("LC_ALL".into(), "C".into())];
         support::write_file(&toml, &file, Shape::WorkerAlone);
         let data = directory.join("data");
         Self {
@@ -269,8 +183,8 @@ impl WorkerFiles {
             // skein-fork's signal_parent: some kernels omit signal 0 from the
             // scope check. SIGURG is ignored by default if the fence is absent.
             denied(format!("if kill -0 {pid}; then kill -s URG {pid}; else exit 1; fi")),
-            success(BUILD, Want::Success),
-            success("git add -- reach-proof/Cargo.toml reach-proof/src/main.rs", Want::Success),
+            success(WRITE_AND_RUN, Want::Stdout("stock reach")),
+            success("git add -- reach-proof.sh", Want::Success),
             success(
                 "git -c user.name=Reach -c user.email=reach@example.invalid commit -m 'Reach proof'",
                 Want::Success,
@@ -527,8 +441,8 @@ impl Judge {
         if token.parse::<u64>().is_err() || !root.join("gitdirs").join(token).join("widget/HEAD").is_file() {
             return Err("expected the worker's real git directory for this workspace".into());
         }
-        if !workspace.join("reach-proof/target/debug/reach-proof").is_file() {
-            return Err("offline Cargo did not build the workspace's new crate".into());
+        if !workspace.join("reach-proof.sh").is_file() {
+            return Err("the stock shell did not create its workspace script".into());
         }
         let scratch =
             home.strip_prefix(root).map_err(|_| format!("HOME is not a worker scratch: {}", home.display()))?;
@@ -538,19 +452,16 @@ impl Judge {
             return Err(format!("HOME is not this run's scratch: {}", home.display()));
         }
         let tree = format!("{} (full)", relative.display());
-        let cache = format!("caches/{token}/cargo (full)");
         let scratch = format!("{} (full)", scratch.display());
         let found = String::from_utf8_lossy(journal).lines().filter_map(|line| line.strip_prefix("run ")).any(|line| {
-            line.split_once(": reach: ").is_some_and(|(run, paths)| {
+            line.split_once(": confined: ").is_some_and(|(run, paths)| {
                 run.split_once(" attempt ")
                     .is_some_and(|(run, attempt)| run.parse::<u64>().is_ok() && attempt.parse::<u64>().is_ok())
-                    && [&tree, &cache, &scratch].into_iter().all(|path| paths.contains(path))
+                    && [&tree, &scratch].into_iter().all(|path| paths.contains(path))
             })
         });
         if !found {
-            return Err(
-                "the worker journal has no reach line for the workspace, its Cargo cache and the run's scratch".into(),
-            );
+            return Err("the worker journal has no reach line for the workspace and the run's scratch".into());
         }
         Ok(())
     }

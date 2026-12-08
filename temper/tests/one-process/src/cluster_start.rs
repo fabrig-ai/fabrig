@@ -77,7 +77,7 @@ impl Taking {
         figures::apply(&mut part, figures)
             .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&startup::lines(&why))));
         let runtime = temper_service::WorkerRuntime {
-            reach: None,
+            reach: Err(b"stock fence not prepared".as_slice().into()),
             root,
             path: part.worker.root.clone(),
             agent: documents::pinned_agent(),

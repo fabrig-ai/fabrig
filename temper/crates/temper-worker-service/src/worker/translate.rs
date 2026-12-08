@@ -40,12 +40,13 @@ pub type Assigned = worker::Workspace;
 
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
-pub(crate) fn items_to_domain(items: v1::Items) -> worker::Workspace {
+pub(crate) fn items_to_domain(items: v1::Items, confined: bool) -> worker::Workspace {
     let mut repositories = List::with_capacity(items.repositories.len());
     for repository in items.repositories.into_boxed() {
         repositories.push(repository_to_domain(repository)).expect("one output per repository");
     }
     worker::Workspace {
+        confined,
         hook_timeout_max_seconds: items.hook_timeout_max_seconds,
         repositories: repositories.into_boxed(),
         rerun: items.rerun,
@@ -127,8 +128,9 @@ pub(crate) fn trial_result_to_record(result: &worker::TrialResult) -> v1::TrialR
 #[must_use]
 pub fn workspace(items: Option<&v1::Items>) -> Assigned {
     match items {
-        Some(items) => items_to_domain(items.clone()),
+        Some(items) => items_to_domain(items.clone(), items.confined),
         None => worker::Workspace {
+            confined: false,
             hook_timeout_max_seconds: temper_service_core::limits::HOOK_TIMEOUT_MAX_DEFAULT,
             rerun: None,
             repositories: Box::new([]),

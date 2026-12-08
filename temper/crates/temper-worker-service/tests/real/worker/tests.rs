@@ -53,7 +53,7 @@ fn a_real_job_has_only_its_environment_and_releases_its_group() {
         &fixtures::worker_limits(),
         &fixtures::worker_files(),
         WorkerRuntime {
-            reach: None,
+            reach: Err(b"stock fence not prepared".as_slice().into()),
             root: Fd::new(root_fd.as_raw_fd()),
             path: scratch.path().as_os_str().as_bytes().into(),
             agent: fixtures::pinned_agent(settings.jig.agent.as_ref().expect("checked worker agent")),

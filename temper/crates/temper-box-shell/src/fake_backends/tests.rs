@@ -175,19 +175,6 @@ fn untouched_box_init_imports_with_and_without_sign_in() {
     }
 }
 
-#[test]
-fn pre_reach_init_imports_without_opting_in() {
-    let mut legacy = init_file(None);
-    legacy.reach = temper_config_shell::Reach::default();
-    let source = fixture_directories();
-    let tree = Tree::new(&source_items(&legacy));
-    let imported = tree.source(&source).expect("pre-reach init imports");
-    let (_, effective) = directories(&source).expect("sandbox directories");
-    let text = imported.rebase(&effective).expect("source file");
-    let read = tree.parse(&source, &text).expect("rebased file");
-    assert_eq!(read.file.reach, legacy.reach);
-}
-
 fn assert_rebased_box_paths(temper: &serde_json::Value, effective: &Directories, sign_in: bool) {
     {
         let (pointer, name) = ("workers/0/secret", "worker.secret");

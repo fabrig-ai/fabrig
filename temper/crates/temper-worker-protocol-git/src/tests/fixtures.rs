@@ -33,7 +33,7 @@ pub const KEPT: skein_io::kernel::Fd = skein_io::kernel::Fd::new(10);
 pub fn make(owner: skein_lib::Token, workspace: skein_lib::Token) -> crate::Request {
     crate::Request::Io {
         owner,
-        op: git::Op::Make { workspace, stores: Box::new([]), trees: true },
+        op: git::Op::Make { workspace, stores: Box::new([]) },
         deadline: DEADLINE,
         identity: None,
     }
@@ -240,9 +240,6 @@ impl Started {
     }
     pub fn complete_ok(&mut self) {
         let result = match &self.file.as_ref().expect("file inspected").kind {
-            skein_io::kernel::Op::Open { path, .. } if path.as_ref() == b"caches" => {
-                return self.complete_err(skein_io::kernel::Error::NotFound);
-            }
             skein_io::kernel::Op::Open { path, .. } => skein_io::kernel::Done::Fd(if &**path == b"trash" {
                 TRASH
             } else if &**path == b"stores" {

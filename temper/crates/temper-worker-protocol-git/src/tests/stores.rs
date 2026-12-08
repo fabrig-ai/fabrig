@@ -363,7 +363,6 @@ fn make_sets_aside_its_references_in_each_store_and_accepts_missing_ones() {
         git::Op::Make {
             workspace: fixtures::WORKSPACE,
             stores: Box::new([Token::new(9), Token::new(10), Token::new(11)]),
-            trees: true,
         },
         false,
     );
@@ -411,11 +410,7 @@ fn store_op(aside: Option<Token>) -> git::Op {
 #[test]
 fn make_skips_occupied_trash_names_when_retiring_a_kept_stores_references() {
     let mut s = Started::new();
-    request(
-        &mut s,
-        git::Op::Make { workspace: fixtures::WORKSPACE, stores: Box::new([Token::new(9)]), trees: true },
-        false,
-    );
+    request(&mut s, git::Op::Make { workspace: fixtures::WORKSPACE, stores: Box::new([Token::new(9)]) }, false);
     s.file_operation();
     s.complete_err(Error::NotFound);
     s.file_operation();

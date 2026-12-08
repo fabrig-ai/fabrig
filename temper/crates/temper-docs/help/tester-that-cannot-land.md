@@ -51,8 +51,10 @@ temper ctl DIR work start --project PROJECT --way tester --as-allowed TEXT --key
   (temper help proposal).
 - **Followed:** the instructions to test, report each test's path and content,
   and fix nothing; whoever reads its result starts another task's change.
-- **Not:** temper does not confine the shell's commands on the worker's host;
-  they run with the worker's permissions. A report contract alone does not
+- **Not:** a report contract does not choose confinement. An unconfined
+  attempt's shell commands have the worker account's access. For projects
+  on the live `run-confinement` list, new assignments require the worker's
+  stock fence. A report contract alone does not
   stop a push.
 
 ## Checking it took

@@ -57,6 +57,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         }
         Event::Link(host::LinkDown::Assign { assignment }) => {
             let items = wire::Workspace {
+                confined: false,
                 files: None,
                 documents: None,
                 hook_timeout_max_seconds: 3600,
@@ -174,18 +175,6 @@ fn assign(
     if domain.host.is_hosting(run, attempt) {
         return;
     }
-    if let Some(detail) = &domain.fence_refusal
-        && crate::assignment::needs_fence(&assignment.assignment)
-    {
-        out.push(Request::FenceRefused { run, attempt, why: detail.clone() });
-        let why = words(detail, env.limits.host.detail_bytes);
-        return refuse(
-            run,
-            attempt,
-            host::Refusal::Invalid(host::Invalid::Start { cause: host::StartCause::Other, why }),
-            out,
-        );
-    }
     let items = match items {
         Ok(items) => items,
         Err(wire::ItemsRefusal::Version(mismatch)) => {
@@ -201,6 +190,18 @@ fn assign(
             );
         }
     };
+    if let Some(detail) = &domain.fence_refusal
+        && items.confined
+    {
+        out.push(Request::FenceRefused { run, attempt, why: detail.clone() });
+        let why = words(detail, env.limits.host.detail_bytes);
+        return refuse(
+            run,
+            attempt,
+            host::Refusal::Invalid(host::Invalid::Start { cause: host::StartCause::Other, why }),
+            out,
+        );
+    }
     let finishing = items.files.is_some();
     let checked = if (!items.repositories.is_empty() || items.documents.is_some() || finishing)
         && assignment.assignment.workspace.is_none()

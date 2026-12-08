@@ -24,10 +24,11 @@ const LIMITS: Limits =
     Limits { chunk: 4096, credential: 65_536, skip: 65_536, output_bytes: 65_536, output_frames: 8, kinds: 128 };
 const RUN: u64 = 7;
 const ATTEMPT: u64 = 2;
-const ABSENT: &str = "Landlock is absent (ENOSYS); run Linux 6.12 or later built with Landlock and let the container's seccomp profile admit Landlock calls";
+const CAN_CONFINE: &str = "reach: can confine assigned attempts";
+const UNAVAILABLE: &str = "reach: cannot confine assigned attempts: ";
 
 #[test]
-fn a_worker_without_landlock_refuses_a_workspace_and_journals_why() {
+fn a_worker_reports_stock_readiness_and_refuses_required_mode_when_unavailable() {
     let scratch = skein_scratch::Scratch::new_in(&skein_scratch::paths::target_tmp(), "worker-fence");
     let root = scratch.path();
     let program = root.join("temper-worker");
@@ -47,7 +48,11 @@ fn a_worker_without_landlock_refuses_a_workspace_and_journals_why() {
     fs::set_permissions(secret, fs::Permissions::from_mode(0o600)).expect("private fixture credential");
     let engine = TcpListener::bind("127.0.0.1:0").expect("scripted engine listener");
     let address = engine.local_addr().expect("scripted engine address");
-    fs::write(config.join(temper_config_shell::FILE), format!("engine = '{address}'\n[programs]\ngit = {git:?}\nclaude = {claude:?}\n[reach]\nunconfined = false\n[test]\nrestrict = 'absent'\n")).expect("confined worker file");
+    fs::write(
+        config.join(temper_config_shell::FILE),
+        format!("engine = '{address}'\n[programs]\ngit = {git:?}\nclaude = {claude:?}\n"),
+    )
+    .expect("worker file");
     let journal = root.join("journal");
     let child = Command::new(program)
         .arg("serve")
@@ -76,24 +81,28 @@ fn a_worker_without_landlock_refuses_a_workspace_and_journals_why() {
     let mut link = accept(&engine, "assignment", seen);
     open(&mut link);
     receive(&mut link, wire::Kind::Hello.number());
-    let sources = wire::v22::Sources { sources: List::with_capacity(0) };
-    send(&mut link, wire::Kind::Sources, &sources.encode(&wire::CEILINGS).expect("no program sources"));
-    send(&mut link, wire::Kind::Assignment, &assignment().encode(&wire::CEILINGS).expect("workspace assignment"));
-    let answer = receive(&mut link, wire::Kind::Answer.number());
-    let answer = wire::Answer::decode(&wire::CEILINGS, &mut Reader::new(&answer)).expect("worker answer");
-    assert_eq!((answer.task, answer.attempt, answer.turns), (RUN, ATTEMPT, 0));
-    let wire::Ending::Refused(wire::RefusalValue {
-        value: wire::Refusal::Invalid(wire::InvalidValue { value: wire::Invalid::Start(start) }),
-    }) = answer.ending
-    else {
-        panic!("expected a permanent invalid start: {:?}; journal: {}", answer.ending, seen());
+    let started = seen();
+    let refusal = if let Some(reason) = started.lines().find_map(|line| line.strip_prefix(UNAVAILABLE)) {
+        let sources = wire::v22::Sources { sources: List::with_capacity(0) };
+        send(&mut link, wire::Kind::Sources, &sources.encode(&wire::CEILINGS).expect("no program sources"));
+        send(&mut link, wire::Kind::Assignment, &assignment().encode(&wire::CEILINGS).expect("mode-only assignment"));
+        let answer = receive(&mut link, wire::Kind::Answer.number());
+        let answer = wire::Answer::decode(&wire::CEILINGS, &mut Reader::new(&answer)).expect("worker answer");
+        assert_eq!((answer.task, answer.attempt, answer.turns), (RUN, ATTEMPT, 0));
+        let wire::Ending::Refused(wire::RefusalValue {
+            value: wire::Refusal::Invalid(wire::InvalidValue { value: wire::Invalid::Start(start) }),
+        }) = answer.ending
+        else {
+            panic!("expected a permanent invalid start: {:?}; journal: {}", answer.ending, seen());
+        };
+        let words = format!("this worker cannot enforce the confinement fence: {reason}");
+        assert_eq!(start.cause, wire::StartCause::Other);
+        assert!(!start.why.is_empty() && words.as_bytes().starts_with(&start.why));
+        Some(format!("temper-worker worker: run {RUN} attempt {ATTEMPT} refused: {words}"))
+    } else {
+        assert!(started.lines().any(|line| line == CAN_CONFINE), "{started}");
+        None
     };
-    let words = format!(
-        "this worker cannot confine its runs: {ABSENT}; fix that, or set reach.unconfined = true in its {} and remove any command-line opt-in",
-        temper_config_shell::FILE
-    );
-    assert_eq!(start.cause, wire::StartCause::Other);
-    assert_eq!(start.why.as_ref(), words.as_bytes());
     let child = guard.child.as_mut().expect("worker process");
     skein_shell::keeper::signal_group(child.id(), Signal::Terminate).expect("drain worker");
     link.shutdown(std::net::Shutdown::Write).expect("the fake engine has no more records");
@@ -102,11 +111,9 @@ fn a_worker_without_landlock_refuses_a_workspace_and_journals_why() {
     let status = child.wait().expect("wait for worker");
     let stderr = seen();
     assert!(status.success(), "{stderr}");
-    let startup =
-        format!("reach: cannot confine runs: {ABSENT}; runs with a workspace or a program source are refused");
-    let refusal = format!("temper-worker worker: run {RUN} attempt {ATTEMPT} refused: {words}");
-    assert!(stderr.lines().any(|line| line == startup), "{stderr}");
-    assert!(stderr.lines().any(|line| line == refusal), "{stderr}");
+    if let Some(refusal) = refusal {
+        assert!(stderr.lines().any(|line| line == refusal), "{stderr}");
+    }
 }
 
 fn executable(path: &Path, script: &str) {
@@ -172,32 +179,16 @@ fn receive(stream: &mut TcpStream, wanted: u16) -> Vec<u8> {
 
 fn assignment() -> wire::Assignment {
     use temper_protocol_worker_wire::{items, v1};
-    let mut repositories = List::with_capacity(1);
-    repositories
-        .push(v1::Repository {
-            copy: false,
-            admit: false,
-            save: None,
-            git: None,
-            tag: 1,
-            name: b"fixture".as_slice().into(),
-            remote: b"https://example.invalid/fixture".as_slice().into(),
-            start: v1::Start::Base(v1::Branch { branch: b"main".as_slice().into() }),
-            access: v1::Access::ReadOnly,
-            identity: 1,
-            account: None,
-        })
-        .expect("one repository");
     let workspace = wire::Workspace {
         workstream: 1,
         items: items(&v1::Items {
-            confined: false,
+            confined: true,
             files: None,
             offer_answers: false,
             check_offer_way: false,
             read_goals: false,
             documents: None,
-            repositories,
+            repositories: List::with_capacity(0),
             rerun: None,
             hook_timeout_max_seconds: 3600,
         }),
@@ -207,7 +198,7 @@ fn assignment() -> wire::Assignment {
         attempt: ATTEMPT,
         identity: [7; 16],
         workspace: Some(workspace),
-        save: false,
+        save: true,
         live: wire::LiveAsk { text: false, reasoning: false, input: false },
         // The fence refuses at the entrance, before asking smith to decode a charter.
         charter: Box::new([]),

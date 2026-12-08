@@ -611,7 +611,6 @@ fn shipped_bounds_fit_the_configured_charters_and_worker() {
     jig.limits = Some(engine.limits);
     jig.agent = Some(temper_playground::documents::pinned_agent());
     let worker = &service::settings::Worker {
-        confinement: temper_worker_service::settings::Confinement::Unconfined,
         jig,
         root: named.worker.expect("standalone worker").root,
         git: Some(b"/usr/bin/git".as_slice().into()),

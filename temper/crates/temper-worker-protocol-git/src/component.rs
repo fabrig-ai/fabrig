@@ -148,12 +148,6 @@ impl Component {
         assert!(self.index.insert(key, id).expect("admitted index fits").is_none(), "unique invocation token");
         id
     }
-    /// Configure checked single-component cache names before startup.
-    pub fn set_workstream_caches(&mut self, names: Box<[Box<[u8]>]>) {
-        assert_eq!(self.start, Start::Idle, "set cache names before start");
-        self.directories.cache_names = names;
-    }
-
     /// Keep workspace and worker git directories across this worker's start.
     pub fn keep_workspaces(&mut self) {
         assert_eq!(self.start, Start::Idle, "set workspace reuse before start");
@@ -587,11 +581,10 @@ impl Component {
                 self.file_start(id, Task::keep(*workspace, mark.as_ref()), out);
             }
             Next::Make => {
-                let Some(git::Op::Make { workspace, stores, trees }) = &self.slots.get(id).expect("live index").op
-                else {
+                let Some(git::Op::Make { workspace, stores }) = &self.slots.get(id).expect("live index").op else {
                     unreachable!("Make sequence")
                 };
-                self.file_start(id, Task::make(*workspace, stores.clone(), *trees), out);
+                self.file_start(id, Task::make(*workspace, stores.clone()), out);
             }
             Next::ChatFiles => {
                 let Some(git::Op::ChatFiles { at, operation }) =
@@ -843,12 +836,6 @@ impl Component {
         }
         self.maintain(again, out);
     }
-    /// Include the private trash beside a worker's external scratch in the same
-    /// bounded sweep. The worker keeps both roots open until we have drained.
-    pub fn sweep_scratch_also(&mut self, root: kernel::Fd, trash: kernel::Fd, path: Box<[u8]>) {
-        self.directories.scratch_trash = Some(crate::files::ScratchTrash { root, trash, path });
-    }
-
     /// Sweep a directory another worker component set aside in the worker's trash.
     pub fn sweep_trash(&mut self, out: &mut Outputs) {
         self.maintain(true, out);
@@ -960,12 +947,6 @@ impl Component {
         self.wake_stores(Time::ZERO, out);
         self.maintain(false, out);
     }
-    /// Whether startup opened a per-workstream cache tree.
-    #[must_use]
-    pub const fn has_workstream_caches(&self) -> bool {
-        self.directories.caches.is_some()
-    }
-
     #[must_use]
     pub fn take_kept(&mut self) -> Box<[git::Kept]> {
         core::mem::replace(&mut self.directories.marks, List::uncapped()).into_boxed()

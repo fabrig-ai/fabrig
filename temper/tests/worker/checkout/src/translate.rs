@@ -245,8 +245,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             }
             Done::Succeeded
         }
-        Op::Make { trees: false, .. } => Done::Succeeded,
-        Op::Make { workspace, stores, trees: true } => {
+        Op::Make { workspace, stores } => {
             // Empty: whatever is there goes first.
             let dir = dir(workspace);
             disk.remove(&dir);

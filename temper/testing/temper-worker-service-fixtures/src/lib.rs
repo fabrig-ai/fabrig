@@ -131,6 +131,7 @@ use temper_worker_domain::wire;
 #[must_use]
 pub fn one_repository() -> wire::Workspace {
     wire::Workspace {
+        confined: false,
         files: None,
         documents: None,
         rerun: None,
@@ -218,7 +219,7 @@ pub fn worker() -> temper_worker_service::Worker {
         &worker_limits(),
         &worker_files(),
         temper_worker_service::WorkerRuntime {
-            reach: None,
+            reach: Err(b"stock fence not prepared".as_slice().into()),
             root: skein_io::kernel::Fd::new(9),
             path: b"/worker".as_slice().into(),
             agent: pinned_agent(worker_settings().jig.agent.as_ref().expect("checked worker agent")),
@@ -281,7 +282,6 @@ pub fn worker_settings() -> temper_worker_service::settings::Worker {
         output_room_bytes: 65_536,
     };
     temper_worker_service::settings::Worker {
-        confinement: temper_worker_service::settings::Confinement::Unconfined,
         jig: config::Worker {
             check_interval: limits.hub.source_interval,
             engine: config::Address::Addr(skein_io::Addr::InProcess(

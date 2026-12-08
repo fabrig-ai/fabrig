@@ -320,7 +320,7 @@ mod tests {
                 &seeds,
                 None,
                 Some(temper_service::WorkerRuntime {
-                    reach: None,
+                    reach: Err(b"stock fence not prepared".as_slice().into()),
                     root: Fd::new(2),
                     path: b"/worker".as_slice().into(),
                     agent: documents::pinned_agent(),

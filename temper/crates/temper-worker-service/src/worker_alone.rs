@@ -9,7 +9,7 @@ use skein_lib::{List, Queue, Time, Token, Wall};
 use temper_service_core::process::Process;
 pub use temper_service_core::{STAGES, Stage};
 
-pub use crate::worker_vocabulary::{End, GrantedPath, Note, SharedCache, SpawnReach, Stop};
+pub use crate::worker_vocabulary::{End, GrantedPath, Note, SpawnReach, Stop};
 
 #[expect(missing_debug_implementations, reason = "the worker owns credential records")]
 pub struct Service {
@@ -80,8 +80,13 @@ impl Service {
             self.worker.drain();
         }
     }
-    pub fn restrict_failed(&mut self, why: skein_io::kernel::Unenforced, config_file: &str) {
-        self.worker.restrict_failed(why, config_file);
+    #[must_use]
+    pub fn reach_prepared(&self) -> bool {
+        self.worker.reach_prepared()
+    }
+
+    pub fn restrict_failed(&mut self, why: skein_io::kernel::Unenforced) {
+        self.worker.restrict_failed(why);
     }
     pub fn notes(&mut self) -> &mut Queue<Note> {
         self.worker.notes()

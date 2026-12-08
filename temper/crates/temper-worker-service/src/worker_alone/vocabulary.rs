@@ -14,6 +14,10 @@ pub enum Stop {
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Note {
+    FenceReady,
+    FenceUnavailable {
+        why: Box<[u8]>,
+    },
     ReachPath {
         path: Box<[u8]>,
     },
@@ -22,7 +26,13 @@ pub enum Note {
         attempt: u64,
         why: Box<[u8]>,
     },
-    /// A run agent's spawn policy (domain/worker/reach.md, 9).
+    FenceSpawnFailed {
+        run: u64,
+        attempt: u64,
+        path: Option<Box<[u8]>>,
+        why: skein_io::kernel::Unenforced,
+    },
+    /// A run agent's spawn mode (domain/worker/reach.md, 9).
     AgentReach {
         run: u64,
         attempt: u64,
@@ -147,18 +157,8 @@ pub enum Note {
 /// The reach asked for at a run agent's spawn.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum SpawnReach {
-    FenceUnavailable,
-    /// Confinement explicitly disabled by the worker's file.
     Unconfined,
-    /// No confinement asked for.
-    Stock,
-    /// No confinement is available on macOS.
-    MacOs,
-    /// The paths granted and the named shared caches among them.
-    Confined {
-        paths: Box<[GrantedPath]>,
-        shared: Box<[SharedCache]>,
-    },
+    Confined { paths: Box<[GrantedPath]> },
 }
 
 /// One granted path as it is named to the operator.
@@ -166,11 +166,4 @@ pub enum SpawnReach {
 pub struct GrantedPath {
     pub path: Box<[u8]>,
     pub rights: skein_io::kernel::Rights,
-}
-
-/// A writable cache that is shared between workstreams.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct SharedCache {
-    pub name: Box<[u8]>,
-    pub path: Box<[u8]>,
 }

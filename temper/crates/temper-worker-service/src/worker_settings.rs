@@ -18,13 +18,13 @@ pub(crate) fn operations(git: &temper_worker_protocol_git::Limits, scratch_slots
     let base = temper_worker_protocol_git::limits::operations(git)?
         .checked_add(5)?
         .checked_add(git.operations.checked_mul(2)?)?;
-    if scratch_slots == 0 { Some(base) } else { base.checked_add(scratch_slots)?.checked_add(1) }
+    base.checked_add(scratch_slots)?.checked_add(1)
 }
 
 /// Operations reserved by the process for the configured git component.
 #[must_use]
-pub fn configured_operations(git: &limits::GitComponent) -> Option<u32> {
-    operations(&git_component(*git), 0)
+pub fn configured_operations(git: &limits::GitComponent, slots: u32) -> Option<u32> {
+    operations(&git_component(*git), slots)
 }
 
 /// The prepared wires and roots for the worker's link (protocol/wires.md, 4).

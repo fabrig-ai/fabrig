@@ -151,7 +151,8 @@ pub fn items(
     if !reader.is_empty() {
         return Err(temper_worker_domain::wire::ItemsRefusal::Invalid);
     }
-    Ok(translate::items_to_domain(items))
+    let confined = items.confined;
+    Ok(translate::items_to_domain(items, confined))
 }
 /// A job's workspace uses the run's items family (temper/docs/design/domain/worker/jobs.md).
 pub fn job_items(
@@ -165,7 +166,7 @@ pub fn job_items(
     let bytes = part(workspace.items, parts).ok_or(temper_worker_domain::wire::Undecodable)?;
     let items = temper_protocol_worker_wire::v1::Items::decode(limits, &mut Reader::new(bytes))
         .or(Err(temper_worker_domain::wire::Undecodable))?;
-    Ok(translate::items_to_domain(items))
+    Ok(translate::items_to_domain(items, false))
 }
 /// Encode the worker's definite publication receipt.
 #[must_use]

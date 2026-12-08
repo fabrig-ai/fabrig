@@ -8,6 +8,7 @@ use skein_lib::{Decimal, Map, Queue, Time, Token, bytes::concat};
 use smith_host_protocol::ProcessEvent;
 
 use super::reach::Plan;
+use crate::worker_alone::GrantedPath;
 
 #[derive(Debug)]
 pub(super) struct Files {
@@ -32,6 +33,7 @@ struct Run {
     agent: Token,
     name: Box<[u8]>,
     phase: Phase,
+    paths: Box<[GrantedPath]>,
 }
 
 #[derive(Debug)]
@@ -81,9 +83,22 @@ impl Files {
     ) -> bool {
         let Some(parent) = self.parent else { return false };
         let kind = mkdir(parent, &name);
-        self.runs.insert(owner, Run { agent, name, phase: Phase::Make(start) }).expect("one directory per hosted slot");
+        self.runs
+            .insert(owner, Run { agent, name, phase: Phase::Make(start), paths: Box::new([]) })
+            .expect("one directory per hosted slot");
         below.push(Submit { op: owner, kind });
         true
+    }
+
+    pub fn rule_path(&self, owner: Token, index: u32) -> Option<&[u8]> {
+        let at = usize::try_from(index).expect("a rule index fits a usize");
+        Some(&self.runs.get(&owner)?.paths.get(at)?.path)
+    }
+
+    pub fn spawned(&mut self, owner: Token) {
+        if let Some(run) = self.runs.get_mut(&owner) {
+            run.paths = Box::new([]);
+        }
     }
 
     pub fn retire(&mut self, agent: Token, event: ProcessEvent, below: &mut Queue<Submit>) -> Option<ProcessEvent> {
@@ -138,7 +153,7 @@ impl Files {
             });
         }
         let Some(mut run) = self.runs.remove(&owner) else { return Err(complete) };
-        let Run { agent, name, phase } = &mut run;
+        let Run { agent, name, phase, paths } = &mut run;
         let (next, kind) = match core::mem::replace(phase, Phase::Running) {
             Phase::Make(start) => match complete.result {
                 Ok(_) => (Phase::Open(start), open(self.parent.expect("held run parent"), name)),
@@ -157,6 +172,7 @@ impl Files {
                 let event = match start {
                     Ok(start) if !stopping && now < start.deadline => {
                         let agent = *agent;
+                        paths.clone_from(&start.plan.paths);
                         self.runs.insert(owner, run).expect("same directory slot");
                         return Ok(Outcome::Spawn { owner, agent, start });
                     }
@@ -227,10 +243,6 @@ impl Files {
 
     pub fn closing(&self) -> bool {
         self.closing.is_some()
-    }
-
-    pub const fn trash(&self) -> Option<Fd> {
-        self.trash
     }
 
     pub fn take_fd(&mut self) -> Option<Fd> {

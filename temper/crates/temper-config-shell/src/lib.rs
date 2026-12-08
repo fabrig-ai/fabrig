@@ -5,7 +5,6 @@ mod machine;
 mod merge;
 mod pages;
 mod parse;
-pub mod reach;
 mod render;
 pub mod rows;
 mod source;
@@ -15,7 +14,6 @@ pub use formats::{Move, MoveKind, MovedOut};
 pub use machine::{facts, read, read_with};
 pub use pages::{help, reference};
 pub use parse::{parse, patch};
-pub use reach::{CacheEntry, CacheWay, Reach, ToolchainEntry};
 pub use render::render;
 pub use source::{Keys, Refusal};
 use std::{
@@ -46,7 +44,6 @@ pub struct File {
     pub push: Option<Push>,
     pub agent_kind_marks: Option<BTreeMap<String, u8>>,
     pub programs: Programs,
-    pub reach: Reach,
     pub environment: Vec<(String, String)>,
     pub internal: Internal,
     pub test: Test,
@@ -109,32 +106,6 @@ pub struct Test {
     pub github: Option<TestGitHub>,
     pub google: Option<TestGoogle>,
     pub push_services: Option<Vec<String>>,
-    pub restrict: Option<Restrict>,
-}
-/// A test worker's simulated failure to restrict a tree.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Restrict {
-    Absent,
-    Disabled,
-    Helper,
-}
-impl Restrict {
-    pub(crate) fn from_word(word: &str) -> Option<Self> {
-        match word {
-            "absent" => Some(Self::Absent),
-            "disabled" => Some(Self::Disabled),
-            "helper" => Some(Self::Helper),
-            _ => None,
-        }
-    }
-
-    pub(crate) const fn word(self) -> &'static str {
-        match self {
-            Self::Absent => "absent",
-            Self::Disabled => "disabled",
-            Self::Helper => "helper",
-        }
-    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TestGitHub {

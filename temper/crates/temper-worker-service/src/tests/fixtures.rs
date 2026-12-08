@@ -14,7 +14,7 @@ pub fn wire_limits() -> temper_protocol_worker_wire::v1::Limits {
 }
 pub fn worker_runtime() -> crate::WorkerRuntime {
     crate::WorkerRuntime {
-        reach: None,
+        reach: Err(b"stock fence not prepared".as_slice().into()),
         root: skein_io::kernel::Fd::new(9),
         path: b"/worker".as_slice().into(),
         agent: pinned_agent(worker_settings().jig.agent.as_ref().expect("checked worker agent")),

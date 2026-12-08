@@ -204,7 +204,6 @@ fn toml_box_claude_wins_then_path_then_fetched_in_pinned_configuration() {
             &mut owned,
             false,
             &programs,
-            &read.file.reach,
         )
         .expect("prepared box");
         let mut service = service;

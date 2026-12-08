@@ -41,7 +41,6 @@ fn format_one_fixtures_round_trip_unchanged() {
         let frozen = parse(text, shape, &facts).expect("frozen format 1");
         assert_eq!(frozen.format, 1);
         assert_eq!(frozen.notices, Vec::<String>::new());
-        assert!(!frozen.file.reach.present && !frozen.file.reach.is_confined(), "{shape:?}: legacy reach");
         let written = [b"format = 1\n", text].concat();
         let explicit = parse(&written, shape, &facts).expect("explicit format 1");
         assert_eq!(explicit.format, 1);

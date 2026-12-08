@@ -133,7 +133,7 @@ pub type Ending<S> = fn(&S, &str, bool, &Directories, &[u8]) -> (String, u8);
 /// The shell owns scheduling and output; these plain functions supply the service's operations and words.
 pub struct Served<S> {
     pub set_local_places: Option<fn(&mut S, u32)>,
-    pub with_kernel: Option<fn(&mut S, &mut Kernel, &temper_config_shell::File)>,
+    pub with_kernel: Option<fn(&mut S, &mut Kernel)>,
     pub stages: &'static [service::Stage],
     pub iterate_stage: fn(&mut S, service::Stage, skein_lib::Time, skein_lib::Wall),
     pub resolve: fn(&mut S),
@@ -242,7 +242,7 @@ fn run_inner<S, B, A>(
         }
     };
     if let Some(with_kernel) = served.with_kernel {
-        with_kernel(&mut service, &mut kernel, &read.file);
+        with_kernel(&mut service, &mut kernel);
     }
     let mut host = Host::with_binary(binary, service, served, directories.clone(), environment);
     host.store = store;

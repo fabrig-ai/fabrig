@@ -241,6 +241,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
             workspace: Some(host::Workspace { workstream: 81, items: Token::new(0) }),
         },
         items: Ok(wire::Workspace {
+            confined: false,
             files: None,
             documents: None,
             rerun: None,
@@ -593,6 +594,7 @@ fn run_stack(seed: u64, case: Case, hooks: Option<HookCase>) -> Result<Report, S
             workspace: Some(host::Workspace { workstream: 81, items: Token::new(0) }),
         },
         items: Ok(wire::Workspace {
+            confined: false,
             files: None,
             documents: None,
             rerun: None,

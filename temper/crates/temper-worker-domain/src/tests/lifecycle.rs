@@ -29,6 +29,30 @@ fn a_run_with_no_repository_starts_smith_with_no_workspace() {
 }
 
 #[test]
+fn a_mode_only_attempt_keeps_its_mode_without_a_checkout_until_acknowledged() {
+    let mut h = Harness::new();
+    let mut required = assignment(true, Box::new([]));
+    required.assignment.save = true;
+    let mut mode = items(&[]);
+    mode.confined = true;
+    let rows = h.run(Event::Assign { assignment: required, items: Ok(mode) });
+    assert_eq!((sent_start(&rows).workspace, sent_start(&rows).directories.len()), (None, 0));
+    assert!(!operated(&rows), "mode alone does not prepare");
+    h.say(agent::Up::Admitted);
+    h.run(Event::Lost);
+    h.run(Event::Ready);
+    // Adoption and a repeated assignment cannot replace the held decision.
+    let retry = Event::Assign { assignment: assignment(true, Box::new([])), items: Ok(items(&[])) };
+    assert!(h.run(retry).is_empty());
+    assert!(h.domain.confined.contains(&(RUN, ATTEMPT)));
+    let gone = h.gone();
+    assert!(!operated(&gone), "mode alone does not save");
+    assert!(h.domain.confined.contains(&(RUN, ATTEMPT)));
+    h.run(Event::Link(host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT }));
+    assert!(!h.domain.confined.contains(&(RUN, ATTEMPT)));
+}
+
+#[test]
 fn only_the_llm_accounts_grants_reach_smith() {
     for (form, expected_form) in [
         (

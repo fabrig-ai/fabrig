@@ -1,8 +1,16 @@
 //! The worker seam in the composition (temper/docs/design/protocol/services.md, 6).
 use alloc::boxed::Box;
 impl crate::Service {
-    pub fn restrict_failed(&mut self, why: skein_io::kernel::Unenforced, config_file: &str) {
-        self.worker.as_mut().expect("only a local worker probes at startup").restrict_failed(why, config_file);
+    #[must_use]
+    pub fn reach_prepared(&self) -> bool {
+        match &self.worker {
+            Some(worker) => worker.reach_prepared(),
+            None => false,
+        }
+    }
+
+    pub fn restrict_failed(&mut self, why: skein_io::kernel::Unenforced) {
+        self.worker.as_mut().expect("only a local worker probes at startup").restrict_failed(why);
     }
 
     /// The worker domain, for a world to inspect before requesting shutdown.

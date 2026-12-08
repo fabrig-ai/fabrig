@@ -161,8 +161,8 @@ fn check_agent(document: &serde_json::Value) {
 }
 
 #[test]
-fn init_renders_stock_reach_listen_and_only_the_needed_webhook_override() {
-    use temper_config_shell::{FILE, FORMER, File, Reach, Shape, render};
+fn init_renders_listen_and_only_the_needed_webhook_override() {
+    use temper_config_shell::{FILE, FORMER, File, Shape, render};
     for (boxed, taken) in [(false, false), (true, false), (true, true)] {
         let row = format!("boxed={boxed}, taken={taken}");
         let port = 7100;
@@ -178,17 +178,15 @@ fn init_renders_stock_reach_listen_and_only_the_needed_webhook_override() {
         let expected = File {
             listen: Some(([127, 0, 0, 1], port).into()),
             webhooks: taken.then(|| ([127, 0, 0, 1], webhooks).into()),
-            reach: Reach::stock(),
             ..File::default()
         };
         let file = Path::new("/fixture/config").join(FILE);
         let bytes = startup.read(&file);
         assert_eq!(bytes, render(&expected, Shape::Standalone).as_ref(), "{row}: exact bytes");
         let text = std::str::from_utf8(&bytes).expect("UTF-8");
-        assert!(text.contains("\n[reach]   # "), "{row}: commented reach table");
+        assert!(!text.contains("[reach]") && !text.contains("restrict"), "{row}: no retired keys");
         let read = startup.read_configuration(&directories(Path::new("/fixture"))).expect("init file rereads");
-        assert!(read.file.reach.present && !read.file.reach.is_confined(), "{row}: stock reach");
-        assert_eq!(read.file.reach.machine, None, "{row}: use stock reach");
+        assert_eq!(read.file, expected, "{row}: ordinary keys round-trip");
         assert_eq!(written.paths.last(), Some(&file), "{row}: configuration last");
         assert_eq!(startup.effects.last(), Some(&Effect::Write(file.clone(), 0o644)), "{row}");
         assert_eq!(startup.kind(&file.with_file_name(FORMER)), None, "{row}");

@@ -1106,8 +1106,11 @@ fn prepare_owned_worker(members: &mut support::cluster::Members) -> Result<(), S
         .map_err(|why| format!("owned worker's engine figures: {why:?}"))?;
     let operations = temper_service_core::process::Process::operations_for(
         &part.worker.jig.limits.as_ref().ok_or("worker limits")?.io,
-        temper_worker_service::worker_settings::configured_operations(&part.limits.git_component)
-            .ok_or("worker git operations")?,
+        temper_worker_service::worker_settings::configured_operations(
+            &part.limits.git_component,
+            part.worker.jig.slots,
+        )
+        .ok_or("worker git operations")?,
     )
     .ok_or("worker operations")?;
     if operations > 32_768 {

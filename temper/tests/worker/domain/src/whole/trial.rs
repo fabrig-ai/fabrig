@@ -108,6 +108,7 @@ fn assign(world: &mut World, pinned: u64, ceiling: u32) -> Result<(), String> {
             workspace: Some(host::Workspace { workstream: 81, items: Token::new(0) }),
         },
         items: Ok(wire::Workspace {
+            confined: false,
             files: None,
             documents: None,
             rerun: None,

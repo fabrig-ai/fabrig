@@ -68,6 +68,13 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
             line.push('\n');
             line
         }
+        service::Note::FenceReady => "reach: can confine assigned attempts\n".into(),
+        service::Note::FenceUnavailable { why } => {
+            let mut line = String::from("reach: cannot confine assigned attempts: ");
+            escape_detail(&mut line, &why);
+            line.push('\n');
+            line
+        }
         service::Note::ReachPath { path } => {
             let mut line = String::from("reach: the agents' PATH names ");
             escape_detail(&mut line, &path);
@@ -77,6 +84,16 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
         service::Note::FenceRefused { run, attempt, why } => {
             let why = String::from_utf8_lossy(&why);
             format!("{binary} worker: run {run} attempt {attempt} refused: {why}\n")
+        }
+        service::Note::FenceSpawnFailed { run, attempt, path, why } => {
+            use std::fmt::Write as _;
+            let mut line = format!("run {run} attempt {attempt}: confined spawn failed");
+            if let Some(path) = path {
+                line.push_str(" at ");
+                escape_detail(&mut line, &path);
+            }
+            writeln!(line, ": {why}").expect("format failure");
+            line
         }
         service::Note::AgentReach { run, attempt, reach } => reach_line(run, attempt, reach),
         service::Note::Paused { state, drain } => pause_line(binary, state, drain),
@@ -173,12 +190,9 @@ fn reach_line(run: u64, attempt: u64, reach: service::SpawnReach) -> String {
 
     let mut line = format!("run {run} attempt {attempt}: ");
     match reach {
-        service::SpawnReach::FenceUnavailable => line.push_str("unconfined: the worker cannot confine runs"),
-        service::SpawnReach::Unconfined => line.push_str("unconfined, by reach.unconfined"),
-        service::SpawnReach::Stock => line.push_str("unconfined, by default"),
-        service::SpawnReach::MacOs => line.push_str("commands are not confined on macOS"),
-        service::SpawnReach::Confined { paths, shared } => {
-            line.push_str("reach: ");
+        service::SpawnReach::Unconfined => line.push_str("unconfined"),
+        service::SpawnReach::Confined { paths } => {
+            line.push_str("confined: ");
             for (index, path) in paths.iter().enumerate() {
                 if index > 0 {
                     line.push_str(", ");
@@ -196,13 +210,6 @@ fn reach_line(run: u64, attempt: u64, reach: service::SpawnReach) -> String {
                     }
                 };
                 write!(line, " ({rights})").expect("format rights");
-            }
-            for cache in &shared {
-                line.push_str("; shared cache ");
-                escape_detail(&mut line, &cache.name);
-                line.push_str(" (");
-                escape_detail(&mut line, &cache.path);
-                line.push_str("): writable between workstreams");
             }
         }
     }

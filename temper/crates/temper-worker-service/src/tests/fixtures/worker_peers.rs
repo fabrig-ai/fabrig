@@ -391,11 +391,7 @@ impl AgentPeer {
         let mut peer = Self::new(agent, owner);
         peer.now = worker.env.now;
         if !rooted {
-            worker.route(root::Request::Process(Box::new(smith_host_domain::process::Request::Spawn {
-                owner,
-                workspace: None,
-                deadline: Time::from_nanos(u64::MAX),
-            })));
+            crate::worker::testing::spawn_fixture(worker, owner);
         }
         let owner = agent_spawn(worker);
         peer.attach(worker, owner);

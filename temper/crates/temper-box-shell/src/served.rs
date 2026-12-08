@@ -9,11 +9,9 @@ mod laying;
 
 pub const SERVED: Served<Service> = Served {
     set_local_places: None,
-    with_kernel: Some(|service, kernel, file| {
-        if service.worker_domain().is_some()
-            && let Some(reason) = temper_worker_shell::worker::check_reach(kernel, file)
-        {
-            service.restrict_failed(reason, temper_config_shell::FILE);
+    with_kernel: Some(|service, kernel| {
+        if let Err(reason) = temper_worker_shell::worker::check_reach(kernel, service.reach_prepared()) {
+            service.restrict_failed(reason);
         }
     }),
     stages: &service::STAGES,

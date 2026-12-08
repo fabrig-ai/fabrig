@@ -86,7 +86,6 @@ pub mod serve {
                 &mut owned,
                 false,
                 &programs,
-                &read.file.reach,
             )
         }) {
             Ok((mut service, store)) => {

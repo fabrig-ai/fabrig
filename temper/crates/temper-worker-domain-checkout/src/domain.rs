@@ -83,11 +83,6 @@ impl Domain {
         self.cache.restore(marks);
     }
 
-    /// There is a per-workstream cache tree to reset even when a clone is reused.
-    pub fn use_workstream_caches(&mut self) {
-        self.cache.workstream_caches = true;
-    }
-
     /// Keep matching clones when an idle workspace is evicted.
     pub fn reuse_workspaces(&mut self) {
         self.cache.reuse_workspaces();

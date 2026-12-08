@@ -9,7 +9,7 @@ pub struct WorkerStand {
     pub worker: Worker,
     pub below: Below,
     pub seed: u64,
-    pub require_reach: bool,
+    pub expect_reach: Option<bool>,
 }
 impl WorkerStand {
     pub fn new() -> Self {
@@ -18,7 +18,7 @@ impl WorkerStand {
         below.out.kernel = skein_lib::Queue::with_capacity(32);
         below.adopt_root(kernel::Fd::new(9));
         below.script.invocations.push_back(Invocation::captured("version"));
-        Self { worker: super::worker(), below, seed: 7, require_reach: false }
+        Self { worker: super::worker(), below, seed: 7, expect_reach: None }
     }
     pub fn turn(&mut self) -> bool {
         self.worker.iterate(self.worker.env.now, self.worker.env.wall);
@@ -39,8 +39,8 @@ impl WorkerStand {
     pub(crate) fn drain_submitted(&mut self) {
         for _ in 0..self.worker.submitted().len() {
             let submit = self.worker.submitted().pop().unwrap();
-            if self.require_reach
-                && let kernel::Op::MakeDirectory { mode, .. } = &submit.kind
+            if let kernel::Op::MakeDirectory { mode, name, .. } = &submit.kind
+                && (name.as_ref() == b"scratch" || name.as_ref() == b"program" || name.starts_with(b"run-"))
             {
                 assert_eq!(*mode, 0o700, "the worker's directories are private");
             }
@@ -49,11 +49,11 @@ impl WorkerStand {
         self.below.drain();
     }
     pub(crate) fn check_spawn(&self, request: &io::Request) {
-        if self.require_reach
+        if let Some(expected) = self.expect_reach
             && let io::Request::Spawn { owner, spawn } = request
             && self.worker.process_owner(*owner).is_some()
         {
-            assert!(spawn.reach.is_some(), "a confined worker's run agent must carry a reach");
+            assert_eq!(spawn.reach.is_some(), expected, "the process must use its attempt’s assigned mode");
         }
     }
 

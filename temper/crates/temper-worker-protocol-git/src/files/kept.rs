@@ -1,5 +1,5 @@
 //! A cut run's private mark and the start's selective sweep (worker/checkouts.md).
-use super::{Action, Directories, caches, count, fd, page, read_buffer};
+use super::{Action, Directories, count, fd, page, read_buffer};
 mod locks;
 use crate::{Settings, invocation, sequence::Next};
 use alloc::boxed::Box;
@@ -306,7 +306,6 @@ enum Read {
     CloseFile,
     Workspace,
     CloseWorkspace,
-    Caches(caches::Create),
     Discard,
     Locks,
     Trees,
@@ -319,7 +318,6 @@ enum Read {
 enum Tree {
     Workspaces,
     Gitdirs,
-    Caches,
 }
 
 impl Layout {
@@ -372,7 +370,6 @@ impl Layout {
                 path: self.name.clone(),
                 how: OpenHow::DirectoryNoFollow,
             },
-            Read::Caches(_) => caches::Create::first(dirs, &self.name),
             Read::Discard => {
                 Op::Remove { dir: dirs.kept.expect("kept open"), name: self.name.clone(), directory: false }
             }
@@ -381,7 +378,6 @@ impl Layout {
                 path: Box::from(match self.tree {
                     Tree::Workspaces => b"workspaces".as_slice(),
                     Tree::Gitdirs => b"gitdirs".as_slice(),
-                    Tree::Caches => invocation::CACHES,
                 }),
                 how: OpenHow::DirectoryNoFollow,
             },
@@ -464,26 +460,7 @@ impl Layout {
                 if let Err(error) = complete.result {
                     return Action::Layout(Err(error));
                 }
-                if dirs.cache_names.is_empty() {
-                    self.keep_mark(dirs);
-                } else {
-                    self.phase = Read::Caches(caches::Create::new(true));
-                }
-            }
-            Read::Caches(ref mut caches) => {
-                match caches.complete(complete.result, dirs, &self.name, &dirs.cache_names, false) {
-                    caches::Step::Run(op) => {
-                        dirs.mark_file = caches.opened();
-                        return Action::Run(op);
-                    }
-                    caches::Step::Finished(result) => {
-                        dirs.mark_file = None;
-                        if let Err(error) = result {
-                            return Action::Layout(Err(error));
-                        }
-                        self.keep_mark(dirs);
-                    }
-                }
+                self.keep_mark(dirs);
             }
             Read::Discard => {
                 if let Err(error) = complete.result
@@ -517,7 +494,7 @@ impl Layout {
                 };
                 self.phase = if self.name.is_empty() {
                     Read::CloseTree
-                } else if (dirs.keep && self.tree != Tree::Caches) || contains(&dirs.marks, &self.name) {
+                } else if dirs.keep || contains(&dirs.marks, &self.name) {
                     Read::ListTree
                 } else {
                     Read::Move
@@ -540,11 +517,7 @@ impl Layout {
                         self.tree = Tree::Gitdirs;
                         Read::Trees
                     }
-                    Tree::Gitdirs if dirs.caches.is_some() => {
-                        self.tree = Tree::Caches;
-                        Read::Trees
-                    }
-                    Tree::Gitdirs | Tree::Caches => Read::End,
+                    Tree::Gitdirs => Read::End,
                 };
             }
             Read::End => unreachable!("terminal layout"),

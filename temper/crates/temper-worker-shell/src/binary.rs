@@ -136,7 +136,6 @@ fn dispatch(command: &Command, arguments: &[Box<[u8]>], captured: &Capture) -> R
                         owned,
                         &captured.environment,
                         programs,
-                        &read.file.reach,
                     )
                     .map(|service| temper_service_shell::Prepared {
                         service,
