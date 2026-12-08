@@ -6658,6 +6658,7 @@ dependencies = [
 name = "temper-client-shell-web"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "jig-client",
  "jig-client-protocol-http",
  "jig-client-protocol-link",
@@ -6666,6 +6667,7 @@ dependencies = [
  "jig-client-test-records",
  "jig-protocol-config",
  "js-sys",
+ "skein-deflate",
  "skein-lib",
  "skein-scratch",
  "skein-ui",

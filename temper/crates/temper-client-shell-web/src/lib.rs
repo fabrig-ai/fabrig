@@ -21,6 +21,9 @@ mod catalogue;
 mod examples;
 #[cfg(target_arch = "wasm32")]
 mod focus;
+// The standalone reader consumes this once it is wired into browser startup.
+#[expect(dead_code, reason = "the handed reader is integrated separately")]
+mod handed_document;
 pub mod host;
 #[cfg(any(target_arch = "wasm32", test))]
 mod internal;
