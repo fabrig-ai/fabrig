@@ -191,6 +191,7 @@ fn assignment() -> wire::Assignment {
     let workspace = wire::Workspace {
         workstream: 1,
         items: items(&v1::Items {
+            confined: false,
             files: None,
             offer_answers: false,
             check_offer_way: false,

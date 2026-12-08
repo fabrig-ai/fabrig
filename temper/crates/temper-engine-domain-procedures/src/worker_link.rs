@@ -191,6 +191,7 @@ pub fn settled_resource(heads: &[(forge::Name, skein_forge::api::Commit, bool)])
 #[derive(Hash, Debug)]
 pub struct AssignmentParts {
     pub in_work: bool,
+    pub confined: bool,
     pub sections: Box<[BriefSection]>,
     pub saved: Box<[u64]>,
     pub workstream: u64,
@@ -218,6 +219,7 @@ pub fn assignment(assignment: core::Assignment, parts: AssignmentParts) -> Assig
         saved: parts.saved,
         workstream: parts.workstream,
         workspace: parts.workspace,
+        confined: parts.confined,
         transcript: assignment.transcript,
         answered: parts.answered,
         parts: assignment.parts,

@@ -336,6 +336,7 @@ fn tester_recipe_copies_a_stock_charter_without_landing_tools() {
     assert_eq!(coding.policy.tools.0, 514, "the recipe keeps coding charter 2's tools");
     assert_eq!(coding.policy.tools.0 & jig_domain_core::ToolFamilies::JIG.delegate.0, 0);
     let assignment = engine::Assignment {
+        confined: false,
         in_work: false,
         task: 1,
         attempt: 1,

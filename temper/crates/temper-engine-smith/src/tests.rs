@@ -27,6 +27,7 @@ fn decided(tool: &[u8], json: &[u8]) -> Result<engine::Call, Problem> {
 
 pub(super) fn assignment() -> engine::Assignment {
     engine::Assignment {
+        confined: false,
         in_work: false,
         task: 23,
         attempt: 7,

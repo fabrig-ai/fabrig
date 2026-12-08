@@ -133,7 +133,7 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     // default on the way back. The payloads use the real temper encoders.
     let mut text = wire::TEXT.replace("account: option u64 save:", "dropped account: option u64 = none save:");
     for end in [
-        "files: option FilesItem = none }",
+        "confined: bool = false }",
         "replayed: list 64 Replayed = [] }",
         "record Guides { guides: list 64 Guide }",
         "unhanded_more: u32 = 0 }",
@@ -167,6 +167,45 @@ fn temper_roots_round_trip_in_their_carried_directions() {
             }
             Carried::JobResult => unreachable!("opaque, not a temper root"),
         }
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the fixture reads the deployed layout")]
+fn a_layout_without_confinement_keeps_false_but_refuses_true() {
+    use jig_protocol_worker_wire::layouts::{Cause, Nested};
+    use skein_codec::schema::parse;
+
+    const BEFORE: &str = include_str!("../../../../tests/codecs/deployed/050b8fe3d20e/temper-worker-wire-v12.schema");
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let worker = parse(BEFORE.as_bytes()).unwrap();
+    let root = Nested::Carried(Carried::Items);
+    let mut downgrade = peer(&worker);
+    assert!(!downgrade.same());
+    let mut old = skein_lib::Buffer::with_capacity(1024);
+    let limits = fixtures::limits();
+    let ordinary = fixtures::items(1);
+    let current = ordinary.encode(&limits).unwrap();
+    downgrade.down(root, &current, &mut old).expect("false may be omitted");
+    assert_ne!(old.as_slice(), current.as_ref());
+
+    let mut upgrade = peer_from(BEFORE, &engine);
+    let mut upgraded = skein_lib::Buffer::with_capacity(1024);
+    upgrade.down(root, old.as_slice(), &mut upgraded).expect("an old sender defaults to false");
+    let mut reader = skein_lib::Reader::new(upgraded.as_slice());
+    assert_eq!(v1::Items::decode(&limits, &mut reader).unwrap(), ordinary);
+    assert!(reader.is_empty());
+
+    for count in [0, 1] {
+        let confined = v1::Items { confined: true, ..fixtures::items(count) };
+        let bytes = confined.encode(&limits).unwrap();
+        let problem = downgrade.down(root, &bytes, &mut old).expect_err("true may not be omitted");
+        assert_eq!(problem.cause, Cause::Field);
+        assert_eq!(
+            problem.kept().as_ref(),
+            b"the worker's layout cannot keep temper-worker-wire Items.confined: field"
+        );
+        assert_eq!(old.as_slice(), []);
     }
 }
 

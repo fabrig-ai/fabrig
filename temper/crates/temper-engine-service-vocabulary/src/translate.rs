@@ -226,17 +226,18 @@ pub fn items(
     tokens: &crate::forge::tokens::Tokens,
     limits: &v1::Limits,
 ) -> Result<Option<v1::Items>, v1::Problem> {
-    workspace_items(&assignment.workspace, assignment.run.policy.resume, forges, tokens, limits)
+    workspace_items(&assignment.workspace, assignment.run.policy.resume, assignment.confined, forges, tokens, limits)
 }
 
 pub(crate) fn workspace_items(
     workspace: &engine::ForgeWorkspace,
     save: bool,
+    confined: bool,
     forges: &crate::forges::Forges,
     tokens: &crate::forge::tokens::Tokens,
     limits: &v1::Limits,
 ) -> Result<Option<v1::Items>, v1::Problem> {
-    if workspace.repositories.is_empty() && workspace.documents.is_none() && workspace.files.is_none() {
+    if !confined && workspace.repositories.is_empty() && workspace.documents.is_none() && workspace.files.is_none() {
         return Ok(None);
     }
     let mut repositories = List::with_capacity(limits.items_repositories);
@@ -248,6 +249,7 @@ pub(crate) fn workspace_items(
         repositories.push(value).or(Err(problem(v1::paths::ITEMS_REPOSITORIES)))?;
     }
     Ok(Some(v1::Items {
+        confined,
         read_goals: has_copy,
         offer_answers: has_copy,
         check_offer_way: has_copy,
@@ -724,7 +726,7 @@ mod tests {
                 repositories: Box::new([first.clone(), second, third]),
                 ..engine::ForgeWorkspace::default()
             };
-            assert_eq!(workspace_items(&workspace, false, &forges, &tokens, &limits), Err(problem(path)));
+            assert_eq!(workspace_items(&workspace, false, false, &forges, &tokens, &limits), Err(problem(path)));
         }
     }
 
@@ -753,7 +755,7 @@ mod tests {
             due: Some(forge::CopyDue::Replay { from: offered, onto }),
         }));
         let workspace = engine::ForgeWorkspace { repositories: Box::new([repo]), ..engine::ForgeWorkspace::default() };
-        let items = workspace_items(&workspace, true, &forges, &tokens, &limits).unwrap().unwrap();
+        let items = workspace_items(&workspace, true, false, &forges, &tokens, &limits).unwrap().unwrap();
         let bytes = items.encode(&limits).unwrap();
         let mut reader = Reader::new(&bytes);
         let items = v1::Items::decode(&limits, &mut reader).unwrap();
@@ -784,7 +786,7 @@ mod tests {
             repositories: Box::new([fixtures::repository(1, b"acme", b"shop")]),
             ..engine::ForgeWorkspace::default()
         };
-        let items = workspace_items(&workspace, false, &forges, &tokens, &limits)
+        let items = workspace_items(&workspace, false, false, &forges, &tokens, &limits)
             .expect("items within bounds")
             .expect("workspace items");
         let bytes = items.encode(&limits).expect("encode items");

@@ -307,6 +307,7 @@ fn largest_writable_items_count_the_own_delivery_head() {
         writable: true,
     };
     let items = v1::Items {
+        confined: false,
         files: Some(fixtures::files_item()),
         offer_answers: false,
         check_offer_way: false,

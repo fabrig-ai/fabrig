@@ -19,7 +19,7 @@ record DocumentsItem { tag: u64 name: bytes 1024 remote: bytes 1024 git: option 
 record WaitingFile { number: u64 name: bytes 128 size: u32 sha256: fixed 32 }
 record HandBounds { file_bytes: u32 files: u32 bytes: u32 }
 record FilesItem { received: bytes 1024 to_hand: bytes 1024 waiting: list 16 WaitingFile hand: HandBounds }
-versioned record Items { repositories: list 64 Repository rerun: option u32 = none hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none read_goals: bool = false offer_answers: bool = false check_offer_way: bool = false files: option FilesItem = none }
+versioned record Items { repositories: list 64 Repository rerun: option u32 = none hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none read_goals: bool = false offer_answers: bool = false check_offer_way: bool = false files: option FilesItem = none confined: bool = false }
 
 # A job's command path and bounded request file (temper/docs/design/protocol/tooling.md, 2 and 6).
 record JobSpec { command: bytes 4096 request: bytes 1048576 refusal: bool = false droppable result: u32 = 512 droppable outdated: bool = false }

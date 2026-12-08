@@ -433,6 +433,7 @@ mod tests {
         let mut repositories = List::with_capacity(1);
         repositories.push(repository).expect("fixture repository");
         v1::Items {
+            confined: false,
             files: None,
             offer_answers: false,
             check_offer_way: false,

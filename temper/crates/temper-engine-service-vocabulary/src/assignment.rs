@@ -189,7 +189,7 @@ pub fn job_down(
 ) -> Option<kit::Event> {
     let items = match workspace {
         Some(workspace) => {
-            crate::translate::workspace_items(workspace, false, forges, &values.tokens, &encoding.limits).ok()?
+            crate::translate::workspace_items(workspace, false, false, forges, &values.tokens, &encoding.limits).ok()?
         }
         None => None,
     };

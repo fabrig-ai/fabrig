@@ -50,6 +50,8 @@ pub struct Assignment {
     pub workstream: u64,
     /// Concrete forge checkouts and their claimed writer branches.
     pub workspace: ForgeWorkspace,
+    /// Confinement selected for the task's project at this attempt's claim.
+    pub confined: bool,
     /// Ordered opaque committed turn bodies of this task, empty for a fresh run.
     pub transcript: Box<[Box<[u8]>]>,
     pub parts: Box<[jig_domain_link::KeptPart]>,

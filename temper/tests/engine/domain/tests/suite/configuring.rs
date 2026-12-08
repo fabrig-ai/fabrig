@@ -3,6 +3,7 @@
 mod asking_forge;
 pub(crate) mod asking_person;
 mod asking_proposal;
+mod confinement;
 #[path = "drafter_notes.rs"]
 mod drafter_notes;
 mod ended_goals;

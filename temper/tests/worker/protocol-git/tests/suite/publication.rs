@@ -79,6 +79,7 @@ fn through_worker_wire(event: temper_worker_domain::Event) -> temper_worker_doma
     let part = jig_protocol_worker_wire::Part {
         token: job.workspace.as_ref().expect("workspace token").items,
         bytes: v1::Items {
+            confined: false,
             files: None,
             repositories,
             rerun: None,

@@ -23,7 +23,7 @@ fn files_items_encode_every_assignment_field() {
     let limits = fixtures::wire_limits();
     let forges = fixtures::forge_table(&fixtures::forges());
     let tokens = crate::forge::tokens::Tokens::empty();
-    let items = translate::workspace_items(&workspace, false, &forges, &tokens, &limits)
+    let items = translate::workspace_items(&workspace, false, false, &forges, &tokens, &limits)
         .unwrap()
         .expect("files are workspace items");
     let bytes = items.encode(&limits).unwrap();
