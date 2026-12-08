@@ -150,8 +150,8 @@ neither is an offer, which is a chat's delivered work
   name, size, SHA-256, when it was sent and the run it reached, the
   newest 64. Its bytes are kept nowhere once a workspace has them.
 - **Words and files in one send:** the composer sends its files first,
-  then its words once every file is admitted. The chat's next turn
-  wakes for both. A refused file sends no words, and the composer says
+  then its words once every file is admitted. Admission can already
+  wake a run; this is send order, not a promise of one turn for both. A refused file sends no words, and the composer says
   why.
 - **A closed chat** erases its waiting files. Its conversation says
   which never reached it.
@@ -215,21 +215,59 @@ build the foundation [...] the engine part and the common client part,
 that only takes care of the mechanics, no actual final user-facing
 TUI/web-UI work yet"): the chat page's state both clients share, for
 attaching, sending and downloading; skein's file picker part; and each
-host's answer to a pick and a save. Nothing is drawn in the terminal or
-the browser until the user designs it. Starting points for that design:
+host's answer to a pick and a save. The terminal's first look follows
+(the user, 2026-12-07); the browser's look waits for its own design.
 
 - **The terminal:**
-  - *sending:* a paste that is one existing file's path, as a terminal
-    pastes a dragged file, stands in the box as a placeholder,
-    `[File shot.png · 212 KB]`, as a long paste stands as one
-    (`../client/tui/pages/paste.md`, 1), or `/send PATH`;
-  - *the pane:* the chat's handed files beside the copy's changes
-    (`../client/tui/pages/copy.md`, 10);
-  - *downloading:* a handed file's line takes Enter. The file is
-    written into the directory `temper` was started in, or into one the
-    person names.
-  - The text shell carries out no effect (skein's `ui/text.md`, 7), so
-    the terminal's host reads and writes the files with its own code.
+  - *Start from the menu:* where the chat takes attachments, `/` and
+    `/help` list `/send — Attach a file to your next message`. Choosing it
+    or entering `/send` opens a path box, not a message. Label it `File
+    path`, with the hint `Type or paste a path · Enter attaches · Esc
+    cancels`. Show the directory relative paths start in (where `temper`
+    started). Take one path literally, spaces included, without quotes or
+    shell expansion or message-paste placeholders. Don't inspect ordinary
+    pastes into the message box. With a message already in the box, Alt-/
+    opens just the file commands over it, leaving the words and caret
+    alone; Esc returns there. Name that key beside `/send` and `/files` in
+    help. These are local commands: when unavailable, a typed shortcut
+    explains why, never reading a file or sending its path as words.
+  - *Read, don't send:* Enter on a nonempty path shows `Reading NAME…`.
+    `/send PATH` skips the path entry and does the same read. Read only
+    one file at a time; another Enter while reading doesn't queue a send.
+    On an error show `Not attached: NAME — WHY` and leave the path editable
+    for retry, including when the read worked but its name, size or the
+    attachment count kept it out. Esc leaves the prompt, not the chat;
+    accept the read only for that attempt on that still-eligible chat.
+    After Esc or leaving the chat it cannot attach, even on coming back.
+  - *Ready to send:* on success return focus to the message box. Above it
+    list each attached name and size; below it say `Add a message or press
+    Enter to send the file`. Say `files` for several. A second `/send`
+    adds another, replacing a file of the same name in place. Prompt and
+    read never send, clear or edit a message draft. The message's Enter
+    with attachments takes precedence over a question or standing offer:
+    it sends the files first, then the words if any (4). Show which file is
+    sending; on refusal show why, leaving the unsent files and words for
+    retry. A sent file is not a permanent document (4).
+  - *A separate files pane:* under the reply that handed a file, say
+    `File from chat: NAME · SIZE — /files to save`, or `no longer kept` if
+    dropped while this page was watching; reopening draws the kept list
+    only, not a history the engine never sent. `/files` opens `Files from chat`.
+    Don't open it on arrival. It shows the kept files newest first, with
+    number, name and size so equal names from two turns stay distinct.
+    Start on the newest; keep the selection by number when another arrives.
+    If the selected file drops, show `No longer kept`; Enter saves nothing
+    until the person moves to a kept one.
+    With none say `No files from this chat yet`. The hint is `↑ ↓ select ·
+    Enter saves · Esc returns to chat`; leaving restores the composer draft.
+    Ctrl-o stays the diff's alone, its keys and scroll unchanged. No file
+    is buried below a diff and no file's contents are drawn.
+  - *Save:* Enter on a kept file downloads that number, one download at a
+    time. Say `Saving NAME…`, then `Saved: PATH` only once checked and
+    written, or `Not saved: NAME — WHY`. Esc returning to the same chat
+    leaves the save running and its result appears there. Wire startup to
+    supply the directory `temper` started in. An existing name is an error,
+    never replaced; a dropped file or failed check writes nothing (5). The text shell carries out no effect
+    (skein's `ui/text.md`, 7); the terminal's host reads and writes files.
 - **The web:**
   - *sending:* a paperclip, a drop and a paste on the composer, through
     skein's file picker part, its first application (skein's
@@ -314,8 +352,16 @@ Focused and fuzzy suites only while it is built.
   Checked by the client world and the focused suites; browser stories
   written and compiled. Nothing drawn.
 - **Later, the clients' drawing:** the terminal's and the web's parts
-  of 7, from the user's design, each with its tier's story sending a
-  file to a chat and downloading the one it hands.
+  of 7, each with its tier's story sending a file to a chat and downloading
+  the one it hands. In the terminal walk choose `/send`, correct an unread
+  path, see the attachment, then send it with words; open `/files` with a
+  long diff present, select and save the older of two handed files, and
+  return to the chat. Focused checks also cover the shortcut, cancelled or
+  late reads, files without words, refusal, dropped files, a name already
+  on disk, Enter with an offer standing, and no loss of draft or diff
+  scroll. Complete a read from one chat after opening another; neither
+  gets it. Give the walk a fixture startup directory and check the
+  saved bytes there, not only the notice.
 
 ## 11. Later
 
@@ -331,13 +377,5 @@ Focused and fuzzy suites only while it is built.
 
 ## 12. Open questions
 
-1. **How long a handed file is kept:** until the chat closes, the newest
-   8 and 8 MiB; until downloaded once; or for some days. Recommended:
-   until the chat closes, within those bounds, so that the terminal and
-   the browser can both download it and a person can come back to it.
-2. **The bounds' figures** (6): 4 files and 4 MiB waiting per chat and
-   handed per turn. Recommended: these, raised once use shows the need.
-3. **Where the terminal writes a download:** the directory `temper` was
-   started in, `~/Downloads`, or asked each time. Recommended: the
-   directory it was started in, its path printed, since the person chose
-   it.
+None. Retention and bounds are in 3 and 6; the terminal's download
+location is in 7.
