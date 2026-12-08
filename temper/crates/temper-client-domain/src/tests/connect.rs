@@ -25,6 +25,7 @@ fn row(number: u16, kind: Kind, mode: Mode, connection: C, offer: Offer) -> Row 
         fetched: None,
         offer,
         first: None,
+        installation_revision: 0,
         installations: Box::new([]),
         ended: None,
         app: None,
@@ -492,6 +493,7 @@ fn deliver_first_record(
 ) -> Queue<Request> {
     let mut rows = List::with_capacity(1);
     rows.push(w::ForgeRow {
+        installation_revision: 0,
         catching_up: None,
         starts_with: w::StartsWith::Repository,
         makings: List::with_capacity(0),
@@ -748,6 +750,7 @@ fn deliver_picker(root: &mut crate::Domain, watch: Token, changed: bool) -> Queu
     }
     let mut rows = List::with_capacity(1);
     rows.push(w::ForgeRow {
+        installation_revision: 0,
         catching_up: None,
         starts_with: w::StartsWith::Repository,
         makings: List::with_capacity(0),
@@ -1168,6 +1171,7 @@ fn go_on_uses_a_kept_github_and_its_recorded_app_way() {
         let (mut root, _, watch) = opened(true);
         let mut rows = List::with_capacity(1);
         rows.push(w::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: w::StartsWith::Repository,
             makings: List::with_capacity(0),

@@ -648,3 +648,44 @@ fn mint_permissions_keep_each_level_and_default_to_none() {
         assert_eq!(decode(Kind::Minted, &body, 1, &limits()).1, Ok(Document::Minted(expected)));
     }
 }
+
+#[test]
+fn welcome_needs_complete_documents_with_explicit_mode_and_cardinality() {
+    use skein_json::tokenizer::{Feed, Limits as JsonLimits, Request as Demand};
+    const ONE: &[u8] = br#"{"total_count":1,"repositories":[{"id":18446744073709551615,"owner":{"id":2,"login":"a"},"name":"r","private":false}]}"#;
+    for (kind, body, proved) in [
+        (Kind::Installation, br#"{"id":7,"account":{"id":2,"login":"a","type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null,"repository_selection":"selected"}"#.as_slice(), true),
+        (Kind::Installation, INSTALLATION, false),
+        (Kind::Installation, br#"{"id":7,"account":{"id":2,"login":"a","type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null,"repository_selection":"future"}"#, false),
+        (Kind::Installation, br#"{"id":7,"account":{"id":2,"login":"a","type":"User"},"created_at":"2026-10-20T08:00:00Z","repository_selection":"selected"}"#, false),
+        (Kind::ReachableRows, ONE, true),
+        (Kind::ReachableRows, br#"{"total_count":0,"repositories":[]}"#, false),
+        (Kind::ReachableRows, br#"{"repositories":[{"id":9,"owner":{"id":2,"login":"a"},"name":"r","private":false}]}"#, false),
+        (Kind::ReachableRows, br#"{"total_count":"1","repositories":[{"id":9,"owner":{"id":2,"login":"a"},"name":"r","private":false}]}"#, false),
+        (Kind::ReachableRows, br#"{"total_count":1.0,"repositories":[{"id":9,"owner":{"id":2,"login":"a"},"name":"r","private":false}]}"#, false),
+        (Kind::ReachableRows, br#"{"total_count":2,"repositories":[{"id":9,"owner":{"id":2,"login":"a"},"name":"r","private":false}]}"#, false),
+        (Kind::ReachableRows, br#"{"total_count":1,"total_count":1,"repositories":[{"id":9,"owner":{"id":2,"login":"a"},"name":"r","private":false}]}"#, false),
+        (Kind::ReachableRows, br#"{"total_count":1,"repositories":[{"id":9,"owner":{"id":2,"login":"a"},"name":"r","private":false},{"id":10,"owner":{"id":2,"login":"a"},"name":"x","private":false}]}"#, false),
+        (Kind::ReachableRows, br#"{"total_count":1,"repositories":[{"id":9,"owner":{"id":2,"login":"a"},"name":"r"}]}"#, false),
+        (Kind::ReachableRows, &ONE[..ONE.len().checked_sub(1).unwrap()], false),
+    ] {
+        let limits = limits();
+        let mut feed = Feed::new(body, &JsonLimits { chunk: 3, ..limits.json });
+        let mut decoder = decode::welcome_decoder(kind, &limits);
+        let mut demand = Demand::Next;
+        let mut ended = false;
+        for _ in 0..=body.len() {
+            let (next, step) = decoder.step(feed.answer(demand));
+            match step {
+                Step::Demand | Step::Row(_) => assert!(!decoder.welcome_proved()),
+                Step::Done(_) | Step::Malformed(_) => {
+                    ended = true;
+                    break;
+                }
+            }
+            demand = next;
+        }
+        assert!(ended);
+        assert_eq!(decoder.welcome_proved(), proved, "{body:?}");
+    }
+}

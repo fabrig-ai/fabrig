@@ -449,7 +449,7 @@ impl Host {
         }
         let forge = configured(&self.settings, run.forge).expect("live runs name held forges");
         let send = run.send.as_ref().expect("ready send");
-        let connection = match open(token, forge, &self.settings.user_agent, send, env) {
+        let connection = match open(token, forge, &self.settings.user_agent, send, run.welcome(), env) {
             Ok(connection) => connection,
             Err(Refused::Unexpected) => {
                 run.halt(Why::Unexpected, &mut self.plan_out);
@@ -469,7 +469,14 @@ impl Host {
         io.push(skein_io::Request::Connect { owner, addr: forge.address });
     }
 }
-fn open(run: Token, forge: &Forge, agent: &[u8], send: &Send, env: &Env<Limits>) -> Result<Connection, Refused> {
+fn open(
+    run: Token,
+    forge: &Forge,
+    agent: &[u8],
+    send: &Send,
+    welcome: bool,
+    env: &Env<Limits>,
+) -> Result<Connection, Refused> {
     // A call's rows stay within the configured page capacity (6.5).
     match (connection::row_bound(&send.call), limits::largest_page(&env.limits, &forge.kind)) {
         (Some(rows), Some(capacity)) if rows <= capacity => {}
@@ -483,7 +490,12 @@ fn open(run: Token, forge: &Forge, agent: &[u8], send: &Send, env: &Env<Limits>)
         }
         Kind::GitHub(_) => match &send.call {
             crate::call::Call::GitHub(_) => {
-                Connection::github(run, forge, agent, &send.call, &send.auth, env.wall, &env.limits)
+                let mut connection =
+                    Connection::github(run, forge, agent, &send.call, &send.auth, env.wall, &env.limits)?;
+                if welcome {
+                    connection.welcome();
+                }
+                Ok(connection)
             }
             crate::call::Call::Forgejo(_) => Err(Refused::Unexpected),
         },

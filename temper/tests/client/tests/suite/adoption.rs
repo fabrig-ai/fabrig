@@ -116,8 +116,10 @@ fn ready_adopts_the_first_repository_with_nothing_typed() {
     let (mut front, mut root, project) = owned_project();
     assert_eq!(root.person().pages().address(), &Address::Home { project });
     assert!(front.engine_adopted(1, 42), "Ready adopts work/hello as owned");
-    assert_eq!(root.person().pages().adopting().expect("Ready's adoption").out, None);
-    assert_eq!(root.person().pages().adopting().expect("Ready's adoption").ended, None);
+    // The delivered repository fact can retire the local handoff there and then.
+    let handoff = root.person().pages().adopting(project);
+    assert_eq!(handoff.and_then(|adoption| adoption.out), None);
+    assert_eq!(handoff.and_then(|adoption| adoption.ended.as_ref()), None);
     accounts::event(&mut front, &mut root, Temper::went(fixtures::chats_page()));
     let chats = super::connect_forge::view(&root);
     assert!(

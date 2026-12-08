@@ -289,7 +289,7 @@ pub(super) fn kind(plan: &host::Plan) -> Kind {
         host::Plan::Paste { .. } => Kind::Paste,
         host::Plan::TakeOver { .. } => Kind::LocalTakeOver,
         host::Plan::Check { .. } => Kind::Check,
-        host::Plan::Reachable { .. } => Kind::Reachable,
+        host::Plan::Reachable { .. } | host::Plan::WelcomeRepository { .. } => Kind::Reachable,
     }
 }
 pub(super) fn busy(engine: &crate::engine::Engine, forge: u16) -> bool {
@@ -426,6 +426,7 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
         | reconcile::Outcome::Manifest { .. }
         | reconcile::Outcome::Install { .. }
         | reconcile::Outcome::Identity { .. }
+        | reconcile::Outcome::WelcomeRepository(_)
         | reconcile::Outcome::Reachable { .. }
         | reconcile::Outcome::Copied { .. }
         | reconcile::Outcome::Created { .. } => None,
@@ -520,6 +521,7 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
             root::SetupOutcome::Done
         }
         reconcile::Outcome::Identity { .. }
+        | reconcile::Outcome::WelcomeRepository(_)
         | reconcile::Outcome::Reachable { .. }
         | reconcile::Outcome::Copied { .. }
         | reconcile::Outcome::Created { .. } => {
@@ -919,7 +921,8 @@ pub(crate) fn installation(
         stray: !accepted(engine, forge).contains(&installation),
         suspended,
     };
-    if previous != Some(&info) {
+    // Repository grants can change with identical account and eligibility fields.
+    if previous != Some(&info) || change == connection::Change::Repositories {
         engine.setup.lifecycle.installations.insert(key, info.clone()).expect("component's installation bound");
         installation_event(engine, forge, installation, Some(info));
     }
@@ -1706,34 +1709,50 @@ fn reachable_failure(why: reconcile::Why) -> domain::ReachableAnswer {
 }
 
 fn reached(engine: &mut crate::engine::Engine, token: Token, outcome: reconcile::Outcome) {
-    let reconcile::Outcome::Reachable { rows, more } = outcome else { unreachable!("Reachable returns a page") };
     engine.setup.runs.remove(&token);
     let bound = usize::try_from(engine.env.limits.forge.name_bytes).expect("name bound");
+    if let reconcile::Outcome::WelcomeRepository(row) = outcome {
+        let row = if let Some(row) = row {
+            let Some(reached) = reached_row(row, bound) else {
+                super::public::reached(
+                    engine,
+                    token,
+                    domain::ReachableAnswer::ForgeRefused(domain::AdoptionRefusal::TooLarge),
+                );
+                return;
+            };
+            Some(reached)
+        } else {
+            None
+        };
+        super::public::welcome_reached(engine, token, row);
+        return;
+    }
+    let reconcile::Outcome::Reachable { rows, more } = outcome else { unreachable!("Reachable returns a page") };
     let mut reached = List::with_capacity(u32::try_from(rows.len()).expect("bounded page"));
     for row in rows {
-        if row.owner.len() > bound || row.name.len() > bound {
+        let Some(row) = reached_row(row, bound) else {
             super::public::reached(
                 engine,
                 token,
                 domain::ReachableAnswer::ForgeRefused(domain::AdoptionRefusal::TooLarge),
             );
             return;
-        }
-        reached
-            .push(domain::Reached {
-                id: row.id,
-                owner_id: row.owner_id,
-                owner: row.owner,
-                name: row.name,
-                private: row.private,
-            })
-            .expect("bounded page");
+        };
+        reached.push(row).expect("bounded page");
     }
     super::public::reached(
         engine,
         token,
         domain::ReachableAnswer::Page(domain::Page { rows: reached.into_boxed(), more }),
     );
+}
+
+fn reached_row(row: skein_forge_setup::reachable::Reached, bound: usize) -> Option<domain::Reached> {
+    if row.owner.len() > bound || row.name.len() > bound {
+        return None;
+    }
+    Some(domain::Reached { id: row.id, owner_id: row.owner_id, owner: row.owner, name: row.name, private: row.private })
 }
 
 fn missing_admin(engine: &mut crate::engine::Engine, forge: u16) {

@@ -254,6 +254,7 @@ fn github_row() -> forge::forges::Row {
         connection: forge::forges::Connection::Connected { id: 9, login: b"my-app[bot]".as_slice().into() },
         offer: forge::forges::Offer::NotOffered,
         first: None,
+        installation_revision: 0,
         installations: Box::new([]),
         ended: None,
         app: None,

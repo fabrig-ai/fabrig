@@ -114,6 +114,7 @@ impl Harness {
             | w::Request::Dismiss(_)
             | w::Request::EndPlayground
             | w::Request::Accept(_)
+            | w::Request::WelcomeRepository(_)
             | w::Request::Reachable(_)
             | w::Request::Replace(_)
             | w::Request::Connect(_)

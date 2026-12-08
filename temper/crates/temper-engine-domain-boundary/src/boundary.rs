@@ -915,6 +915,13 @@ pub enum Request {
         installation: Option<u64>,
         page: u32,
     },
+    WelcomeRepository {
+        forge: u16,
+        request: Token,
+        installation: u64,
+        account: u64,
+        login: Box<[u8]>,
+    },
     Accept {
         forge: u16,
         request: Token,

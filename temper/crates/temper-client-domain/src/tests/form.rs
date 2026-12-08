@@ -118,6 +118,7 @@ fn adopt_sends_one_keyed_request_and_a_second_press_none() {
         | temper_client_protocol_wire::v1::Request::Dismiss(_)
         | temper_client_protocol_wire::v1::Request::Checkpoint
         | temper_client_protocol_wire::v1::Request::EndPlayground
+        | temper_client_protocol_wire::v1::Request::WelcomeRepository(_)
         | temper_client_protocol_wire::v1::Request::Reachable(_)
         | temper_client_protocol_wire::v1::Request::Replace(_)
         | temper_client_protocol_wire::v1::Request::Connect(_)
@@ -259,6 +260,7 @@ fn an_adoption_is_the_forges_family_bytes_under_its_asker() {
         | temper_client_protocol_wire::v1::Request::Dismiss(_)
         | temper_client_protocol_wire::v1::Request::Checkpoint
         | temper_client_protocol_wire::v1::Request::EndPlayground
+        | temper_client_protocol_wire::v1::Request::WelcomeRepository(_)
         | temper_client_protocol_wire::v1::Request::Reachable(_)
         | temper_client_protocol_wire::v1::Request::Replace(_)
         | temper_client_protocol_wire::v1::Request::Connect(_)
@@ -452,6 +454,7 @@ fn first_rows(
     let mut rows = skein_lib::List::with_capacity(3);
     for (number, mode) in [(1, w::Mode::Fake), (2, w::Mode::Owned), (3, w::Mode::Owned)] {
         rows.push(w::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: w::StartsWith::Repository,
             makings: skein_lib::List::with_capacity(0),

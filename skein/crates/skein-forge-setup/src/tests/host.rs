@@ -828,6 +828,7 @@ fn a_second_run_of_any_plan_for_a_forge_with_one_live_stops_busy() {
                 }
                 Plan::TakeOver { .. } => Some(w.connect()),
                 Plan::Reachable { .. }
+                | Plan::WelcomeRepository { .. }
                 | Plan::Manifest { .. }
                 | Plan::Convert { .. }
                 | Plan::Paste { .. }
@@ -868,6 +869,7 @@ fn a_second_run_of_any_plan_for_a_forge_with_one_live_stops_busy() {
                     | Plan::Create { .. }
                     | Plan::Copy { .. } => stop(1, 1, Why::Missing),
                     Plan::Reachable { .. }
+                    | Plan::WelcomeRepository { .. }
                     | Plan::Manifest { .. }
                     | Plan::Convert { .. }
                     | Plan::Paste { .. }

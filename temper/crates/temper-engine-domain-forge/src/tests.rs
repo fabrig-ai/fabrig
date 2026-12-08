@@ -772,6 +772,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Replace { .. }
         | Request::Manifest { .. }
         | Request::AdoptAccess { .. }
+        | Request::WelcomeRepository { .. }
         | Request::Reachable { .. }
         | Request::LinkStart { .. }
         | Request::LinkFinish { .. }
@@ -905,6 +906,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Replace { .. }
         | Request::Manifest { .. }
         | Request::AdoptAccess { .. }
+        | Request::WelcomeRepository { .. }
         | Request::Reachable { .. }
         | Request::LinkStart { .. }
         | Request::LinkFinish { .. }
@@ -1031,6 +1033,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Replace { .. }
         | Request::Manifest { .. }
         | Request::AdoptAccess { .. }
+        | Request::WelcomeRepository { .. }
         | Request::Reachable { .. }
         | Request::LinkStart { .. }
         | Request::LinkFinish { .. }
@@ -2589,6 +2592,7 @@ fn setup_row(number: u16, kind: Kind, connection: Connection, offer: Offer) -> R
         offer,
         first: None,
         installations: Box::new([]),
+        installation_revision: 0,
         ended: None,
         app: None,
         web: None,

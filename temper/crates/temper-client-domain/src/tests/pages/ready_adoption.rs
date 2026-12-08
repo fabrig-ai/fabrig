@@ -666,3 +666,182 @@ fn copies_choose_lowest_real_forge_and_offer_its_first_name() {
     };
     assert_eq!(pages::welcome::offered(Some(&first), Some(&copies)).as_ref(), b"hello");
 }
+
+const INSTALLATION: u64 = 471;
+const GH: u16 = 2;
+const REPOSITORY: u64 = 4_294_967_303;
+fn github_row(revision: u64, installation: u64) -> w::ForgeRow {
+    let mut row = crate::tests::forges::wire_connection_row(
+        GH,
+        w::Kind::Github,
+        w::Mode::Connected,
+        w::Connection::Connected(w::Connected { id: 21, login: b"app[bot]".as_slice().into() }),
+        w::Offer::NotOffered,
+        None,
+    );
+    row.installation_revision = revision;
+    row.installations = List::from_boxed(Box::new([w::Installation {
+        id: installation,
+        account: Some(w::Account { id: 41, login: b"acme".as_slice().into() }),
+        suspended: false,
+        stray: false,
+    }]));
+    row
+}
+fn discovery(out: Queue<Request>, installation: u64) {
+    let sent = sends(out);
+    let Some((_, jig_client::Ask::Family { scope: c::Scope::Deployment, record })) = sent.get(0) else {
+        panic!("one deployment discovery: {sent:?}")
+    };
+    assert_eq!(sent.len(), 1);
+    assert_eq!(
+        wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request,
+        w::Request::WelcomeRepository(w::WelcomeRepository { forge: GH, installation })
+    );
+}
+fn ready_github() -> (Domain, skein_lib::Token, skein_lib::Token, jig_client::Key) {
+    let (mut root, me, watch) = super::welcome::ready_default_with_forges();
+    discovery(publish(&mut root, watch, github_row(1, INSTALLATION)), INSTALLATION);
+    let key = jig_client::Key { asker: crate::owner::Owner::Welcome.asker(), number: root.pages.serial };
+    (root, me, watch, key)
+}
+fn proof(root: &mut Domain, key: jig_client::Key, forge: u16, installation: u64, have: bool) -> Queue<Request> {
+    let outcome = w::Outcome::WelcomeRepository(w::WelcomeReached {
+        forge,
+        installation,
+        row: if have {
+            Some(w::Reached {
+                id: REPOSITORY,
+                owner: w::Account { id: 41, login: b"acme".as_slice().into() },
+                name: b"widget".as_slice().into(),
+                private: true,
+            })
+        } else {
+            None
+        },
+    });
+    let outcome = jig_client::Outcome::Answered(jig_client::Answered::Family(jig_client::Family {
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        bytes: wire::answer(&w::Answer { outcome }),
+    }));
+    let env = f::env(&f::limits());
+    let mut out = Queue::uncapped();
+    crate::route::told(root, &env, Told::Answered { key, outcome }, &mut out);
+    crate::route::playground_progress(root, &env, &mut out);
+    out
+}
+#[test]
+fn ready_submits_the_shown_github_proof_and_waits_for_the_kept_adoption() {
+    let (mut root, me, watch, key) = ready_github();
+    assert!(sends(publish(&mut root, watch, github_row(1, INSTALLATION))).is_empty());
+    proof(&mut root, key, GH, INSTALLATION, true);
+    let first = root.pages().welcome_first().expect("shown proof").clone();
+    assert_eq!(first.name.as_ref(), b"widget");
+    let sent = sends(press_default(&mut root));
+    let Some((_, jig_client::Ask::Jig(ask))) = sent.get(0) else { panic!("MakeProject: {sent:?}") };
+    assert_eq!(
+        ask.as_ref(),
+        &c::Ask::MakeProject { name: c::Text::new(b"widget".as_slice().into(), 64).unwrap(), policy: 1 }
+    );
+    let pending = project_answer(&mut root, made());
+    assert_eq!(home_moves(&pending), 0);
+    assert!(sends(pending).is_empty());
+    let member = numbered_member(&root);
+    let after_me = deliver(&mut root, me, c::Delivery::Me(member));
+    assert_eq!(home_moves(&after_me), 0);
+    let ask = sends(after_me);
+    let Some((_, jig_client::Ask::Family { scope: c::Scope::Project(PROJECT), record })) = ask.get(0) else {
+        panic!("guarded adoption: {ask:?}")
+    };
+    assert_eq!(ask.len(), 1);
+    assert_eq!(
+        wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request,
+        w::Request::AdoptFirst(w::AdoptFirst {
+            project: PROJECT,
+            forge: GH,
+            owner: first.owner,
+            name: first.name,
+            source: w::FirstSource::Selected(w::SelectedFirst { installation: INSTALLATION, repository: REPOSITORY }),
+        })
+    );
+    assert_eq!(
+        home_moves(&tell(
+            &mut root,
+            PROJECT,
+            jig_client::Outcome::Answered(jig_client::Answered::Family(f::adopted_bytes()))
+        )),
+        1
+    );
+    assert_eq!(root.pages().address(), &Address::Home { project: PROJECT });
+}
+
+#[test]
+fn missing_mismatched_and_late_proof_never_change_a_plain_create() {
+    for (forge, installation, have, late) in [
+        (GH, INSTALLATION, false, false),
+        (GH, INSTALLATION, true, true),
+        (GH + 1, INSTALLATION, true, false),
+        (GH, INSTALLATION + 1, true, false),
+    ] {
+        let (mut root, me, watch, key) = ready_github();
+        if !late {
+            proof(&mut root, key, forge, installation, have);
+            assert!(
+                sends(publish(&mut root, watch, github_row(1, INSTALLATION))).is_empty(),
+                "no discovery loop after no proof"
+            );
+        }
+        assert!(root.pages().welcome_first().is_none());
+        assert_eq!(sends(press_default(&mut root)).len(), 1, "discovery never gates Create");
+        if late {
+            assert!(sends(proof(&mut root, key, forge, installation, have)).is_empty());
+            assert!(root.pages().welcome_first().is_none());
+        }
+        let out = made_project(&mut root, me);
+        assert_eq!(home_moves(&out), 1);
+        assert!(sends(out).is_empty(), "no adoption write");
+    }
+}
+
+#[test]
+fn a_changed_github_observation_invalidates_both_proof_and_its_in_flight_request() {
+    for change in 0_u32..7 {
+        let (mut root, me, watch, old) = ready_github();
+        // Both grant changes and reconnects may reach the watch with the same account.
+        proof(&mut root, old, GH, INSTALLATION, true);
+        assert!(root.pages().welcome_first().is_some());
+        press_default(&mut root);
+        let mut row = github_row(2, if change == 4 { INSTALLATION + 1 } else { INSTALLATION });
+        match change {
+            0 | 4 => {}
+            1 => row.installations.get_mut(0).unwrap().suspended = true,
+            2 => {
+                let other = github_row(2, INSTALLATION + 1).installations.get(0).unwrap().clone();
+                row.installations = List::from_boxed(Box::new([row.installations.get(0).unwrap().clone(), other]));
+            }
+            3 => row.installations = List::with_capacity(0),
+            5 => row.connection = w::Connection::NotConnected,
+            6 => row.number = GH + 1,
+            _ => unreachable!(),
+        }
+        assert!(sends(publish(&mut root, watch, row)).is_empty(), "no fresh proof during this submit");
+        if change == 5 {
+            assert!(
+                sends(publish(&mut root, watch, github_row(1, INSTALLATION))).is_empty(),
+                "reconnect during Create does not reuse the disconnected observation"
+            );
+        }
+        let out = made_project(&mut root, me);
+        assert_eq!(home_moves(&out), 1);
+        assert!(sends(out).is_empty(), "the shown old proof cannot authorize a write");
+    }
+    let (mut root, _, watch, obsolete) = ready_github();
+    discovery(publish(&mut root, watch, github_row(2, INSTALLATION)), INSTALLATION);
+    proof(&mut root, obsolete, GH, INSTALLATION, true);
+    assert!(root.pages().welcome_first().is_none(), "never take the old request's answer");
+    let current = jig_client::Key { asker: obsolete.asker, number: root.pages.serial };
+    assert_ne!(obsolete, current);
+    proof(&mut root, current, GH, INSTALLATION, true);
+    assert!(root.pages().welcome_first().is_some());
+}

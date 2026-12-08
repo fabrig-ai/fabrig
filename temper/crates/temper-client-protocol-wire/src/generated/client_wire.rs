@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xa2, 0xcf, 0x44, 0x00, 0x81, 0x54, 0xac, 0x3f, 0xef, 0x3f, 0x4d, 0x06, 0xef, 0x8d, 0x58, 0x0f, 0xe3, 0x68, 0x5b,
-    0x1f, 0xfe, 0x91, 0x4a, 0x84, 0x0e, 0x5d, 0x24, 0x0c, 0x94, 0x63, 0x1e, 0x3f,
+    0x83, 0xf1, 0xff, 0x9d, 0x71, 0x08, 0xc6, 0x7f, 0x5d, 0xe3, 0x8c, 0xfe, 0xf3, 0x03, 0xc2, 0x50, 0x85, 0xfd, 0x17,
+    0x3c, 0xe1, 0x3d, 0x3f, 0xb3, 0x94, 0x5a, 0x40, 0xa6, 0x4f, 0x5b, 0x69, 0xf4,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3284,6 +3284,9 @@ pub mod paths {
     pub const ADOPT_CI: Path = Path::new("Adopt.ci");
     pub const ADOPT_CHECKS: Path = Path::new("Adopt.checks");
     pub const ADOPT_TAIL: Path = Path::new("Adopt (tail)");
+    pub const SELECTED_FIRST_INSTALLATION: Path = Path::new("SelectedFirst.installation");
+    pub const SELECTED_FIRST_REPOSITORY: Path = Path::new("SelectedFirst.repository");
+    pub const SELECTED_FIRST_TAIL: Path = Path::new("SelectedFirst (tail)");
     pub const FIRST_SOURCE_TAG: Path = Path::new("FirstSource (tag)");
     pub const ADOPT_FIRST_PROJECT: Path = Path::new("AdoptFirst.project");
     pub const ADOPT_FIRST_FORGE: Path = Path::new("AdoptFirst.forge");
@@ -3346,6 +3349,9 @@ pub mod paths {
     pub const REACHABLE_INSTALLATION: Path = Path::new("Reachable.installation");
     pub const REACHABLE_PAGE: Path = Path::new("Reachable.page");
     pub const REACHABLE_TAIL: Path = Path::new("Reachable (tail)");
+    pub const WELCOME_REPOSITORY_FORGE: Path = Path::new("WelcomeRepository.forge");
+    pub const WELCOME_REPOSITORY_INSTALLATION: Path = Path::new("WelcomeRepository.installation");
+    pub const WELCOME_REPOSITORY_TAIL: Path = Path::new("WelcomeRepository (tail)");
     pub const ACCEPT_FORGE: Path = Path::new("Accept.forge");
     pub const ACCEPT_INSTALLATION: Path = Path::new("Accept.installation");
     pub const ACCEPT_TAIL: Path = Path::new("Accept (tail)");
@@ -4079,6 +4085,7 @@ pub mod paths {
     pub const FORGE_ROW_READ_ONLY: Path = Path::new("ForgeRow.read_only");
     pub const FORGE_ROW_MAKINGS: Path = Path::new("ForgeRow.makings");
     pub const FORGE_ROW_CATCHING_UP: Path = Path::new("ForgeRow.catching_up");
+    pub const FORGE_ROW_INSTALLATION_REVISION: Path = Path::new("ForgeRow.installation_revision");
     pub const FORGE_ROW_TAIL: Path = Path::new("ForgeRow (tail)");
     pub const FULL_KIND_TAG: Path = Path::new("FullKind (tag)");
     pub const FULL_TABLE_TABLE: Path = Path::new("FullTable.table");
@@ -5367,6 +5374,10 @@ pub mod paths {
     pub const PAGE_ROWS: Path = Path::new("Page.rows");
     pub const PAGE_MORE: Path = Path::new("Page.more");
     pub const PAGE_TAIL: Path = Path::new("Page (tail)");
+    pub const WELCOME_REACHED_FORGE: Path = Path::new("WelcomeReached.forge");
+    pub const WELCOME_REACHED_INSTALLATION: Path = Path::new("WelcomeReached.installation");
+    pub const WELCOME_REACHED_ROW: Path = Path::new("WelcomeReached.row");
+    pub const WELCOME_REACHED_TAIL: Path = Path::new("WelcomeReached (tail)");
     pub const ACCEPTED_INSTALLATION_INSTALLATION: Path = Path::new("AcceptedInstallation.installation");
     pub const ACCEPTED_INSTALLATION_TAIL: Path = Path::new("AcceptedInstallation (tail)");
     pub const END_REFUSAL_TAG: Path = Path::new("EndRefusal (tag)");
@@ -5784,21 +5795,77 @@ impl Record for Adopt {
     }
 }
 
+// Type: SelectedFirst.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SelectedFirst {
+    pub installation: u64,
+    pub repository: u64,
+}
+
+// Record: SelectedFirst.
+impl SelectedFirst {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for SelectedFirst {
+    type Limits = Limits;
+    const TAIL: Path = paths::SELECTED_FIRST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SelectedFirst")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SelectedFirst")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.installation, limits, out, paths::SELECTED_FIRST_INSTALLATION)?;
+        field::write(field::U64, &self.repository, limits, out, paths::SELECTED_FIRST_REPOSITORY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            installation: field::read(field::U64, limits, reader, paths::SELECTED_FIRST_INSTALLATION)?,
+            repository: field::read(field::U64, limits, reader, paths::SELECTED_FIRST_REPOSITORY)?,
+        })
+    }
+}
+
 // Type: FirstSource.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum FirstSource {
     Made,
+    Selected(SelectedFirst),
 }
 
 // Record: FirstSource.
 impl FirstSource {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0] },
+        skein_codec::bounds::Node::Named("SelectedFirst"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 17;
 }
 
 impl Record for FirstSource {
@@ -5822,17 +5889,19 @@ impl Record for FirstSource {
         Ok(value)
     }
 
-    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         match self {
             Self::Made => field::put(out, &[0], paths::FIRST_SOURCE_TAG),
+            Self::Selected(value) => { field::put(out, &[1], paths::FIRST_SOURCE_TAG)?; value.write(limits, out) },
         }
     }
 
-    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         let tag = reader.u8().ok_or(Problem { path: paths::FIRST_SOURCE_TAG, reason: skein_codec::Reason::Short })?;
         match tag {
             0 => Ok(Self::Made),
-            1..=u8::MAX => Err(Problem { path: paths::FIRST_SOURCE_TAG, reason: skein_codec::Reason::Tag }),
+            1 => Ok(Self::Selected(SelectedFirst::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::FIRST_SOURCE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -5859,7 +5928,7 @@ impl AdoptFirst {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 15;
+    pub const ENCODED_AT_ZERO: u64 = 31;
 }
 
 impl Record for AdoptFirst {
@@ -7076,6 +7145,60 @@ impl Record for Reachable {
             forge: field::read(field::U16, limits, reader, paths::REACHABLE_FORGE)?,
             installation: field::read(field::Optional { item: field::U64 }, limits, reader, paths::REACHABLE_INSTALLATION)?,
             page: field::read(field::U32, limits, reader, paths::REACHABLE_PAGE)?,
+        })
+    }
+}
+
+// Type: WelcomeRepository.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WelcomeRepository {
+    pub forge: u16,
+    pub installation: u64,
+}
+
+// Record: WelcomeRepository.
+impl WelcomeRepository {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for WelcomeRepository {
+    type Limits = Limits;
+    const TAIL: Path = paths::WELCOME_REPOSITORY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WelcomeRepository")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WelcomeRepository")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U16, &self.forge, limits, out, paths::WELCOME_REPOSITORY_FORGE)?;
+        field::write(field::U64, &self.installation, limits, out, paths::WELCOME_REPOSITORY_INSTALLATION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            forge: field::read(field::U16, limits, reader, paths::WELCOME_REPOSITORY_FORGE)?,
+            installation: field::read(field::U64, limits, reader, paths::WELCOME_REPOSITORY_INSTALLATION)?,
         })
     }
 }
@@ -18350,6 +18473,7 @@ pub enum Request {
     FilePiece(FilePiece),
     AnswerFinding(AnswerFinding),
     AdoptFirst(AdoptFirst),
+    WelcomeRepository(WelcomeRepository),
 }
 
 // Record: Request.
@@ -18394,7 +18518,8 @@ impl Request {
         skein_codec::bounds::Node::Named("FilePiece"),
         skein_codec::bounds::Node::Named("AnswerFinding"),
         skein_codec::bounds::Node::Named("AdoptFirst"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38] },
+        skein_codec::bounds::Node::Named("WelcomeRepository"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -18463,6 +18588,7 @@ impl Record for Request {
             Self::FilePiece(value) => { field::put(out, &[36], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::AnswerFinding(value) => { field::put(out, &[37], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::AdoptFirst(value) => { field::put(out, &[38], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::WelcomeRepository(value) => { field::put(out, &[39], paths::REQUEST_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -18508,7 +18634,8 @@ impl Record for Request {
             36 => Ok(Self::FilePiece(FilePiece::read(limits, reader)?)),
             37 => Ok(Self::AnswerFinding(AnswerFinding::read(limits, reader)?)),
             38 => Ok(Self::AdoptFirst(AdoptFirst::read(limits, reader)?)),
-            39..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
+            39 => Ok(Self::WelcomeRepository(WelcomeRepository::read(limits, reader)?)),
+            40..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -21170,6 +21297,7 @@ pub struct ForgeRow {
     pub read_only: bool,
     pub makings: List<RepositoryMaking>,
     pub catching_up: Option<CatchingUp>,
+    pub installation_revision: u64,
 }
 
 // Record: ForgeRow.
@@ -21204,11 +21332,12 @@ impl ForgeRow {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, forge_row_makings), item: 25, size: size_of::<RepositoryMaking>() },
         skein_codec::bounds::Node::Named("CatchingUp"),
         skein_codec::bounds::Node::Option { item: 27 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 10, 12, 14, 16, 18, 20, 21, 23, 24, 26, 28] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 10, 12, 14, 16, 18, 20, 21, 23, 24, 26, 28, 29] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 134;
+    pub const ENCODED_AT_ZERO: u64 = 142;
 }
 
 impl Record for ForgeRow {
@@ -21252,6 +21381,7 @@ impl Record for ForgeRow {
         field::write(field::Boolean, &self.read_only, limits, out, paths::FORGE_ROW_READ_ONLY)?;
         field::write(field::Sequence { limit: limits.forge_row_makings.min(CEILINGS.forge_row_makings), minimum: 11, item: field::Nested }, &self.makings, limits, out, paths::FORGE_ROW_MAKINGS)?;
         field::write(field::Optional { item: field::Nested }, &self.catching_up, limits, out, paths::FORGE_ROW_CATCHING_UP)?;
+        field::write(field::U64, &self.installation_revision, limits, out, paths::FORGE_ROW_INSTALLATION_REVISION)?;
         Ok(())
     }
 
@@ -21276,6 +21406,7 @@ impl Record for ForgeRow {
             read_only: field::read(field::Boolean, limits, reader, paths::FORGE_ROW_READ_ONLY)?,
             makings: field::read(field::Sequence { limit: limits.forge_row_makings.min(CEILINGS.forge_row_makings), minimum: 11, item: field::Nested }, limits, reader, paths::FORGE_ROW_MAKINGS)?,
             catching_up: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FORGE_ROW_CATCHING_UP)?,
+            installation_revision: field::read(field::U64, limits, reader, paths::FORGE_ROW_INSTALLATION_REVISION)?,
         })
     }
 }
@@ -21443,7 +21574,7 @@ impl Record for Forges {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::FORGES_VERSION)?;
-        field::write(field::Sequence { limit: limits.forges_forges.min(CEILINGS.forges_forges), minimum: 32, item: field::Nested }, &self.forges, limits, out, paths::FORGES_FORGES)?;
+        field::write(field::Sequence { limit: limits.forges_forges.min(CEILINGS.forges_forges), minimum: 40, item: field::Nested }, &self.forges, limits, out, paths::FORGES_FORGES)?;
         field::write(field::Boolean, &self.linked, limits, out, paths::FORGES_LINKED)?;
         field::write(field::Sequence { limit: limits.forges_full.min(CEILINGS.forges_full), minimum: 13, item: field::Nested }, &self.full, limits, out, paths::FORGES_FULL)?;
         field::write(field::U32, &self.playground_revision, limits, out, paths::FORGES_PLAYGROUND_REVISION)?;
@@ -21453,7 +21584,7 @@ impl Record for Forges {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         field::version(reader, VERSION, paths::FORGES_VERSION)?;
         Ok(Self {
-            forges: field::read(field::Sequence { limit: limits.forges_forges.min(CEILINGS.forges_forges), minimum: 32, item: field::Nested }, limits, reader, paths::FORGES_FORGES)?,
+            forges: field::read(field::Sequence { limit: limits.forges_forges.min(CEILINGS.forges_forges), minimum: 40, item: field::Nested }, limits, reader, paths::FORGES_FORGES)?,
             linked: field::read(field::Boolean, limits, reader, paths::FORGES_LINKED)?,
             full: field::read(field::Sequence { limit: limits.forges_full.min(CEILINGS.forges_full), minimum: 13, item: field::Nested }, limits, reader, paths::FORGES_FULL)?,
             playground_revision: field::read(field::U32, limits, reader, paths::FORGES_PLAYGROUND_REVISION)?,
@@ -44160,6 +44291,65 @@ impl Record for Page {
     }
 }
 
+// Type: WelcomeReached.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WelcomeReached {
+    pub forge: u16,
+    pub installation: u64,
+    pub row: Option<Reached>,
+}
+
+// Record: WelcomeReached.
+impl WelcomeReached {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("Reached"),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 36;
+}
+
+impl Record for WelcomeReached {
+    type Limits = Limits;
+    const TAIL: Path = paths::WELCOME_REACHED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WelcomeReached")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WelcomeReached")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U16, &self.forge, limits, out, paths::WELCOME_REACHED_FORGE)?;
+        field::write(field::U64, &self.installation, limits, out, paths::WELCOME_REACHED_INSTALLATION)?;
+        field::write(field::Optional { item: field::Nested }, &self.row, limits, out, paths::WELCOME_REACHED_ROW)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            forge: field::read(field::U16, limits, reader, paths::WELCOME_REACHED_FORGE)?,
+            installation: field::read(field::U64, limits, reader, paths::WELCOME_REACHED_INSTALLATION)?,
+            row: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WELCOME_REACHED_ROW)?,
+        })
+    }
+}
+
 // Type: AcceptedInstallation.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct AcceptedInstallation {
@@ -45092,6 +45282,7 @@ pub enum Outcome {
     TourRefused,
     FileSent(FileSent),
     FileRefused(FileRefused),
+    WelcomeRepository(WelcomeReached),
 }
 
 // Record: Outcome.
@@ -45154,7 +45345,8 @@ impl Outcome {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("FileSent"),
         skein_codec::bounds::Node::Named("FileRefused"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56] },
+        skein_codec::bounds::Node::Named("WelcomeReached"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -45241,6 +45433,7 @@ impl Record for Outcome {
             Self::TourRefused => field::put(out, &[54], paths::OUTCOME_TAG),
             Self::FileSent(value) => { field::put(out, &[55], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::FileRefused(value) => { field::put(out, &[56], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::WelcomeRepository(value) => { field::put(out, &[57], paths::OUTCOME_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -45304,7 +45497,8 @@ impl Record for Outcome {
             54 => Ok(Self::TourRefused),
             55 => Ok(Self::FileSent(FileSent::read(limits, reader)?)),
             56 => Ok(Self::FileRefused(FileRefused::read(limits, reader)?)),
-            57..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+            57 => Ok(Self::WelcomeRepository(WelcomeReached::read(limits, reader)?)),
+            58..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -49960,6 +50154,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "SearchPass", nodes: SearchPass::SHAPE },
     skein_codec::bounds::Declaration { name: "SearchSelection", nodes: SearchSelection::SHAPE },
     skein_codec::bounds::Declaration { name: "SearchTests", nodes: SearchTests::SHAPE },
+    skein_codec::bounds::Declaration { name: "SelectedFirst", nodes: SelectedFirst::SHAPE },
     skein_codec::bounds::Declaration { name: "SendFile", nodes: SendFile::SHAPE },
     skein_codec::bounds::Declaration { name: "SentFileLine", nodes: SentFileLine::SHAPE },
     skein_codec::bounds::Declaration { name: "SentFileState", nodes: SentFileState::SHAPE },
@@ -50082,6 +50277,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WaysSubject", nodes: WaysSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysWriting", nodes: WaysWriting::SHAPE },
     skein_codec::bounds::Declaration { name: "Welcome", nodes: Welcome::SHAPE },
+    skein_codec::bounds::Declaration { name: "WelcomeReached", nodes: WelcomeReached::SHAPE },
+    skein_codec::bounds::Declaration { name: "WelcomeRepository", nodes: WelcomeRepository::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkApproval", nodes: WorkApproval::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkBudget", nodes: WorkBudget::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkBudgetAllowed", nodes: WorkBudgetAllowed::SHAPE },

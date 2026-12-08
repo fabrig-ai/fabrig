@@ -273,3 +273,124 @@ fn an_account_without_repositories_answers_no_rows_and_no_more() {
     assert!(page.rows.is_empty());
     assert!(!page.more);
 }
+
+use super::lifecycle_tests::github_tests as github;
+use jig_domain_people as people;
+use skein_forge_connection as connection;
+use temper_client_protocol_wire::v1 as w;
+const W_INSTALLATION: u64 = 11;
+const W_SELECTED: &[u8] = br#"{"id":11,"account":{"id":10,"login":"acme","type":"Organization"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null,"repository_selection":"selected"}"#;
+const W_ONE: &[u8] = br#"{"total_count":1,"repositories":[{"id":4294967303,"owner":{"id":10,"login":"acme"},"name":"widget","private":true}]}"#;
+fn welcome_service(role: people::Role, change: connection::Change, other: bool) -> Box<crate::Service> {
+    let mut service = github::app_service_for(role);
+    accepted(&mut service, &[W_INSTALLATION]);
+    let engine = service.engine.as_mut().unwrap();
+    lifecycle::installation(
+        engine,
+        1,
+        W_INSTALLATION,
+        Some(connection::Account { id: 10, login: b"acme".as_slice().into() }),
+        change,
+    );
+    if other {
+        lifecycle::installation(
+            engine,
+            1,
+            42,
+            Some(connection::Account { id: 20, login: b"other".as_slice().into() }),
+            connection::Change::Created,
+        );
+    }
+    github::pump(&mut service);
+    service
+}
+fn read_welcome(service: &mut crate::Service, key: u8, forge: u16, installation: u64) -> Option<w::Outcome> {
+    github::request(
+        service,
+        key,
+        people::ApplicationScope::Deployment,
+        w::Request::WelcomeRepository(w::WelcomeRepository { forge, installation }),
+    )
+}
+#[test]
+fn welcome_uses_owner_eligibility_and_the_same_read_slot_without_a_writer() {
+    for (role, forge, installation, change, ambiguous, expected) in [
+        (people::Role::Member, 1, W_INSTALLATION, connection::Change::Created, false, w::ForgeRefusal::Role),
+        (people::Role::Owner, 2, W_INSTALLATION, connection::Change::Created, false, w::ForgeRefusal::NoSuchForge),
+        (people::Role::Owner, 1, 23, connection::Change::Created, false, w::ForgeRefusal::NotTaken),
+        (people::Role::Owner, 1, W_INSTALLATION, connection::Change::Suspended, false, w::ForgeRefusal::NotTaken),
+        (people::Role::Owner, 1, W_INSTALLATION, connection::Change::Created, true, w::ForgeRefusal::NotTaken),
+    ] {
+        let mut service = welcome_service(role, change, ambiguous);
+        assert_eq!(
+            read_welcome(&mut service, 90, forge, installation),
+            Some(w::Outcome::ConnectRefused(w::ConnectRefused { why: expected }))
+        );
+        assert!(service.engine.as_ref().unwrap().setup.runs.is_empty());
+        assert!(service.engine.as_ref().unwrap().setup.io.is_empty());
+    }
+    let mut service = welcome_service(people::Role::Owner, connection::Change::Created, false);
+    assert_eq!(read_welcome(&mut service, 90, 1, W_INSTALLATION), None);
+    assert_eq!(
+        read_welcome(&mut service, 91, 1, W_INSTALLATION),
+        Some(w::Outcome::ConnectRefused(w::ConnectRefused { why: w::ForgeRefusal::Busy }))
+    );
+    let engine = service.engine.as_ref().unwrap();
+    let (_, run) = engine.setup.runs.first().expect("one setup reader");
+    assert_eq!(run.kind, Kind::Reachable);
+    assert_eq!(engine.setup.runs.len(), 1);
+    let mut face = Face::new();
+    sent(&mut face, &mut service);
+    face.reply_status(&mut service, b"403 Forbidden", b"{}");
+    assert_eq!(
+        github::pump(&mut service),
+        Some(w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::NoAccess }))
+    );
+}
+
+#[test]
+fn welcome_reads_a_full_token_and_encodes_only_the_proved_row_for_its_subject() {
+    for changed in [false, true] {
+        let mut service = welcome_service(people::Role::Owner, connection::Change::Created, false);
+        assert_eq!(read_welcome(&mut service, 90, 1, W_INSTALLATION), None);
+        let mut face = Face::new();
+        sent(&mut face, &mut service);
+        assert!(contains(&face.wire.received, b"GET /app/installations/11 HTTP/1.1"));
+        face.reply(&mut service, W_SELECTED);
+        sent(&mut face, &mut service);
+        assert!(contains(&face.wire.received, b"POST /app/installations/11/access_tokens HTTP/1.1"));
+        assert!(face.wire.received.ends_with(b"\r\n\r\n"), "an unfiltered token mint has no body");
+        face.reply(&mut service, br#"{"token":"fictional-welcome-mint","expires_at":"2099-01-01T00:00:00Z"}"#);
+        sent(&mut face, &mut service);
+        assert!(contains(&face.wire.received, b"GET /installation/repositories?per_page=30&page=1"));
+        if changed {
+            lifecycle::installation(
+                service.engine.as_mut().unwrap(),
+                1,
+                W_INSTALLATION,
+                Some(connection::Account { id: 10, login: b"acme".as_slice().into() }),
+                connection::Change::Repositories,
+            );
+            let _waiting = github::pump(&mut service);
+        }
+        face.reply(&mut service, W_ONE);
+        let outcome = github::pump(&mut service).expect("one result across the family wire");
+        let encoded = temper_client_protocol_wire::answer(&w::Answer { outcome: outcome.clone() });
+        assert!(!contains(&encoded, b"fictional-welcome-mint"));
+        let row = if changed {
+            None
+        } else {
+            Some(w::Reached {
+                id: 4_294_967_303,
+                owner: w::Account { id: 10, login: b"acme".as_slice().into() },
+                name: b"widget".as_slice().into(),
+                private: true,
+            })
+        };
+        assert_eq!(
+            outcome,
+            w::Outcome::WelcomeRepository(w::WelcomeReached { forge: 1, installation: W_INSTALLATION, row })
+        );
+        assert!(service.engine.as_ref().unwrap().setup.runs.is_empty());
+    }
+}

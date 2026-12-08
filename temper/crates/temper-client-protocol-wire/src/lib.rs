@@ -487,6 +487,7 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         }
         v1::Request::Accept(value) if value.installation == 0 => return None,
         v1::Request::Reachable(value) if value.page == 0 => return None,
+        v1::Request::WelcomeRepository(value) if value.installation == 0 => return None,
         v1::Request::FileFinding(value) if value.title.is_empty() => return None,
         v1::Request::HandFinding(value) if value.why.is_empty() => return None,
         v1::Request::TriageFinding(value) => match &value.act {
@@ -518,6 +519,7 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         v1::Request::FileFinding(_)
         | v1::Request::HandFinding(_)
         | v1::Request::AnswerFinding(_)
+        | v1::Request::WelcomeRepository(_)
         | v1::Request::Reachable(_)
         | v1::Request::Accept(_)
         | v1::Request::Install(_)

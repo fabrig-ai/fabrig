@@ -146,6 +146,7 @@ fn a_reply_at_the_page_size_succeeds() {
             | Reply::Status(_)
             | Reply::Down
             | Reply::GitHubDocument(_)
+            | Reply::GitHubWelcome(_)
             | Reply::Unsigned) => panic!("page reply: {other:?}"),
         }
     }

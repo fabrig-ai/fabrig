@@ -11,6 +11,8 @@ pub(super) struct State {
     installation: document::Installation,
     minted: document::Minted,
     reachable: document::Reachable,
+    welcome_fact: bool,
+    reachable_rows: u8,
     viewer: document::Viewer,
     graphql: document::GraphqlRefusal,
     graphql_error: document::GraphqlRefusal,
@@ -52,6 +54,8 @@ impl State {
                 expires: Wall::EPOCH,
             },
             reachable: reachable(),
+            welcome_fact: false,
+            reachable_rows: 0,
             viewer: document::Viewer { id: 0, login: Box::from([]) },
             graphql: document::GraphqlRefusal { kind: Box::from([]), message: Box::from([]) },
             graphql_error: document::GraphqlRefusal { kind: Box::from([]), message: Box::from([]) },
@@ -90,7 +94,13 @@ impl State {
                     return Ok(Some(Row::Installation(core::mem::replace(&mut self.installation, installation()))));
                 }
             }
-            Node::Reachable => return Ok(Some(Row::Reachable(core::mem::replace(&mut self.reachable, reachable())))),
+            Node::Reachable => {
+                let row = core::mem::replace(&mut self.reachable, reachable());
+                // Saturation still distinguishes a singleton from any larger page.
+                let usable = row.id != 0 && row.owner != 0 && !row.login.is_empty() && !row.name.is_empty();
+                self.reachable_rows = self.reachable_rows.saturating_add(if usable { 1 } else { 2 });
+                return Ok(Some(Row::Reachable(row)));
+            }
             Node::IdentityOwner => {
                 if self.owner_id != 0
                     && !self.owner_login.is_empty()
@@ -212,6 +222,11 @@ impl State {
     pub(super) fn graphql(&self) -> Option<&document::GraphqlRefusal> {
         if self.has_graphql { Some(&self.graphql) } else { None }
     }
+    pub(super) fn welcome_proved(&self) -> bool {
+        self.welcome_fact
+            && ((self.kind == Kind::Installation && !self.installation.suspended)
+                || (self.kind == Kind::ReachableRows && self.reachable_rows == 1))
+    }
     pub(super) fn document(&self) -> Result<Document, Malformed> {
         Ok(match self.kind {
             Kind::Installation => Document::Installation(self.installation.clone()),
@@ -288,6 +303,12 @@ impl State {
                 } else {
                     None
                 };
+            }
+            (Node::Installation, b"repository_selection", Token::String(text)) => {
+                self.welcome_fact = text.as_ref() == b"selected";
+            }
+            (Node::ReachableEnvelope, b"total_count", Token::Number(text)) => {
+                self.welcome_fact = text.as_ref() == b"1";
             }
             (Node::Installation, b"id", Token::Number(text)) => self.installation.id = unsigned(&text),
             (Node::Installation, b"created_at", Token::String(text)) => self.installation.created = time(&text, key)?,

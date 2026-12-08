@@ -883,6 +883,7 @@ fn setting(step: Option<w::SetUpStep>) -> w::Connection {
 }
 fn row(kind: w::Kind, connection: w::Connection) -> w::ForgeRow {
     w::ForgeRow {
+        installation_revision: 0,
         catching_up: None,
         number: 2,
         host: b"git.example".as_slice().into(),

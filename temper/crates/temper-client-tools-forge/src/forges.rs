@@ -772,6 +772,7 @@ fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client
         | temper_client_protocol_wire::v1::Request::DismissMaking(_)
         | temper_client_protocol_wire::v1::Request::MakeRepository(_)
         | temper_client_protocol_wire::v1::Request::EndPlayground
+        | temper_client_protocol_wire::v1::Request::WelcomeRepository(_)
         | temper_client_protocol_wire::v1::Request::Reachable(_)
         | temper_client_protocol_wire::v1::Request::Reserved24
         | temper_client_protocol_wire::v1::Request::WriteWays(_)

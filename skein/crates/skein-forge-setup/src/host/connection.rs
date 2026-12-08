@@ -59,10 +59,51 @@ enum Speech {
     },
     GitHub {
         kind: Option<dialect::document::Kind>,
+        welcome: bool,
+        proof_head: bool,
         decoder: Option<dialect::decode::Decoder>,
         document: Option<dialect::document::Document>,
         rows: List<dialect::document::Row>,
     },
+}
+impl Speech {
+    fn reply(&mut self) -> Reply {
+        match self {
+            Speech::Forgejo { document, rows, .. } => match document.take() {
+                Some(Document::Listed { skipped: 0 } | Document::RepoSearch { ok: true }) => {
+                    let rows = core::mem::replace(rows, List::with_capacity(0));
+                    Reply::Rows(rows.into_boxed())
+                }
+                Some(document) => Reply::Document(Box::new(document)),
+                None => Reply::Down,
+            },
+            Speech::GitHub { document, rows, welcome, proof_head, decoder, .. } => match document.take() {
+                Some(dialect::document::Document::Installation(row)) if *welcome => {
+                    let proved = *proof_head && welcome_proved(decoder.as_ref());
+                    Reply::GitHubWelcome(crate::plan::Welcome::Installation(if proved { Some(row) } else { None }))
+                }
+                Some(dialect::document::Document::Rows) if *welcome => {
+                    let proved = *proof_head && welcome_proved(decoder.as_ref());
+                    let row = if proved && rows.len() == 1 {
+                        if let Some(dialect::document::Row::Reachable(row)) = rows.swap_remove(0) {
+                            Some(row)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                    Reply::GitHubWelcome(crate::plan::Welcome::Repository(row))
+                }
+                Some(dialect::document::Document::Rows) => {
+                    let rows = core::mem::replace(rows, List::with_capacity(0));
+                    Reply::GitHubRows(rows.into_boxed())
+                }
+                Some(document) => Reply::GitHubDocument(document),
+                None => Reply::Down,
+            },
+        }
+    }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Refused {
@@ -192,10 +233,27 @@ impl Connection {
             json_up: Queue::uncapped(),
             json_down: Queue::uncapped(),
             json_next: None,
-            speech: Speech::GitHub { kind, decoder: None, document: None, rows: List::with_capacity(capacity) },
+            speech: Speech::GitHub {
+                kind,
+                decoder: None,
+                document: None,
+                rows: List::with_capacity(capacity),
+                welcome: false,
+                proof_head: false,
+            },
             call: Some(http::Call { method, target: encoded.target, headers: headers.into_boxed(), body, close: true }),
             upload: skein_link::Upload::of(encoded.body),
         })
+    }
+    pub(crate) fn welcome(&mut self) {
+        if let Speech::GitHub {
+            kind: Some(dialect::document::Kind::Installation | dialect::document::Kind::ReachableRows),
+            welcome,
+            ..
+        } = &mut self.speech
+        {
+            *welcome = true;
+        }
     }
     fn json_limits(&self, l: &Limits) -> tokenizer::Limits {
         self.document_limits(l).json
@@ -347,9 +405,18 @@ impl Connection {
                                 None => self.finish(Reply::Empty),
                             }
                         }
-                        Speech::GitHub { kind, decoder, .. } => match kind {
+                        Speech::GitHub { kind, decoder, welcome, proof_head, .. } => match kind {
                             Some(kind) => {
-                                *decoder = Some(dialect::decode::decoder(*kind, &limits::github(&env.limits)));
+                                let limits = limits::github(&env.limits);
+                                *decoder = Some(if *welcome {
+                                    // Any Link (including a malformed or non-next link) is contrary evidence.
+                                    *proof_head = response.status == 200
+                                        && (*kind == dialect::document::Kind::Installation
+                                            || response.header(b"Link").is_none());
+                                    dialect::decode::welcome_decoder(*kind, &limits)
+                                } else {
+                                    dialect::decode::decoder(*kind, &limits)
+                                });
                                 self.json_next = Some(tokenizer::Request::Next);
                             }
                             None => self.finish(Reply::Empty),
@@ -387,24 +454,7 @@ impl Connection {
                     self.finish(Reply::Status(status));
                     return;
                 }
-                let reply = match &mut self.speech {
-                    Speech::Forgejo { document, rows, .. } => match document.take() {
-                        Some(Document::Listed { skipped: 0 } | Document::RepoSearch { ok: true }) => {
-                            let rows = core::mem::replace(rows, List::with_capacity(0));
-                            Reply::Rows(rows.into_boxed())
-                        }
-                        Some(document) => Reply::Document(Box::new(document)),
-                        None => Reply::Down,
-                    },
-                    Speech::GitHub { document, rows, .. } => match document.take() {
-                        Some(dialect::document::Document::Rows) => {
-                            let rows = core::mem::replace(rows, List::with_capacity(0));
-                            Reply::GitHubRows(rows.into_boxed())
-                        }
-                        Some(document) => Reply::GitHubDocument(document),
-                        None => Reply::Down,
-                    },
-                };
+                let reply = self.speech.reply();
                 self.finish(reply);
             }
             http::Event::Failed(_) => self.fail(),
@@ -640,6 +690,10 @@ fn tls(forge: &Forge, l: &Limits) -> Option<skein_tls::client::Client> {
         }
     }
 }
+fn welcome_proved(decoder: Option<&dialect::decode::Decoder>) -> bool {
+    if let Some(decoder) = decoder { decoder.welcome_proved() } else { false }
+}
+
 fn field(name: &[u8], value: &[u8]) -> skein_http::Header {
     skein_http::Header { name: bytes::copy_of(name), value: bytes::copy_of(value) }
 }

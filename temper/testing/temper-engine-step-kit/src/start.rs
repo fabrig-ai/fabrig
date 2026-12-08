@@ -333,6 +333,7 @@ macro_rules! start_fixture {
                             | Request::Replace { .. }
                             | Request::Manifest { .. }
                             | Request::AdoptAccess { .. }
+                            | Request::WelcomeRepository { .. }
                             | Request::Reachable { .. }
                             | Request::LinkStart { .. }
                             | Request::LinkFinish { .. }
@@ -586,6 +587,7 @@ macro_rules! start_fixture {
                                 | engine::Request::Replace { .. }
                                 | engine::Request::Manifest { .. }
                                 | engine::Request::AdoptAccess { .. }
+                                | engine::Request::WelcomeRepository { .. }
                                 | engine::Request::Reachable { .. }
                                 | engine::Request::Accept { .. }
                                 | engine::Request::LinkStart { .. }

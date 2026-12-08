@@ -728,13 +728,21 @@ fn forge_forges(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Told, o
 }
 
 fn playground_facts(root: &mut Domain) {
-    root.pages.welcome_first = crate::pages::welcome::first(root.forges());
-    let playground = match root.forge.playground() {
-        Some(playground) => Some(playground.forge),
-        None => None,
-    };
-    root.pages.welcome_copies = forge::making::copies(root.forges(), playground);
-    root.pages.welcome_ready = crate::pages::welcome::ready(root);
+    use crate::pages::welcome;
+    let playground = forge::connect::playground(&root.forge);
+    let shown = forge::connect::personal(root.forge.forges(), playground);
+    let observation = welcome::observing(root, shown);
+    root.pages.welcome_discovery.observe(observation);
+    if let Some(shown) = shown
+        && shown.kind == forge::forges::Kind::GitHub
+    {
+        root.pages.welcome_first = root.pages.welcome_discovery.offer(shown).cloned();
+        root.pages.welcome_copies = None;
+    } else {
+        root.pages.welcome_first = welcome::first(root.forges());
+        root.pages.welcome_copies = forge::making::copies(root.forges(), playground);
+    }
+    root.pages.welcome_ready = welcome::ready(root);
     root.pages.playground_provider = root.forge.playground_provider();
     root.pages.playground_model = match root.forge.playground() {
         Some(playground) => playground.state == forge::PlaygroundState::Running,
@@ -749,6 +757,9 @@ pub(crate) fn playground_progress(root: &mut Domain, env: &Env<Limits>, out: &mu
     forge::model::progress(&mut root.forge, &root.client, page_needs_model, &mut child);
     route_forge(root, env, &mut child, out);
     playground_facts(root);
+    if let Some(request) = crate::pages::first_home::discover(&mut root.pages, env) {
+        page_request(root, env, request, out);
+    }
     crate::playground_restart::progress(root, env, out);
     crate::playground::progress(root, env, out);
 }

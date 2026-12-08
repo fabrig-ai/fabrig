@@ -106,6 +106,7 @@ pub(super) fn forge_rows(root: &mut Domain, watch: Token, number: Option<u16>, a
     if let Some(number) = number {
         forges
             .push(w::ForgeRow {
+                installation_revision: 0,
                 catching_up: None,
                 starts_with: w::StartsWith::Repository,
                 makings: List::with_capacity(0),
@@ -542,6 +543,7 @@ fn strip_forges(root: &mut Domain, watch: Token, connection: Option<w::Connectio
     if let Some(connection) = connection {
         forges
             .push(w::ForgeRow {
+                installation_revision: 0,
                 catching_up: None,
                 starts_with: w::StartsWith::Repository,
                 makings: List::with_capacity(0),

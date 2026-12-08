@@ -92,6 +92,7 @@ fn application_scope(request: &Application, scope: people::ApplicationScope) -> 
             | forge::Ask::Install { .. }
             | forge::Ask::LinkClient { .. }
             | forge::Ask::Accept { .. }
+            | forge::Ask::WelcomeRepository { .. }
             | forge::Ask::Reachable { .. }
             | forge::Ask::MakeRepository { into: None, .. }
             | forge::Ask::DismissMaking { into: None, .. },

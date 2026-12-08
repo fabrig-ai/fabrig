@@ -31,6 +31,7 @@ fn forge_row(number: u16, kind: Kind, mode: Mode) -> Row {
         first: None,
         starts_with: StartsWith::Nothing,
         installations: Box::new([]),
+        installation_revision: 0,
         ended: None,
         app: None,
         web: None,

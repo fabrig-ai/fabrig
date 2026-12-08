@@ -325,6 +325,7 @@ fn end_answer(outcome: &jig_client::Outcome, limits: Limits) -> Option<EndAnswer
         | w::Outcome::Connecting
         | w::Outcome::Link(_)
         | w::Outcome::ConnectRefused(_)
+        | w::Outcome::WelcomeRepository(_)
         | w::Outcome::Page(_)
         | w::Outcome::Accepted(_)
         | w::Outcome::Removed
@@ -465,6 +466,7 @@ pub fn answer(value: &jig_client::Answered, limits: &Limits) -> Option<StartAnsw
         | w::Outcome::Connecting
         | w::Outcome::Link(_)
         | w::Outcome::ConnectRefused(_)
+        | w::Outcome::WelcomeRepository(_)
         | w::Outcome::Page(_)
         | w::Outcome::Accepted(_)
         | w::Outcome::MakeKept

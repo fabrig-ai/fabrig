@@ -71,6 +71,8 @@ impl Frame {
             | f::Request::LinkAccount(_)
             | f::Request::Accept(_)
             | f::Request::MakeRepository(_)
+            | f::Request::WelcomeRepository(_)
+            | f::Request::AdoptFirst(_)
             | f::Request::Reachable(_)
             | f::Request::AddDevice(_)
             | f::Request::RemoveDevice(_)
@@ -104,6 +106,7 @@ impl Frame {
         });
         forges
             .push(f::ForgeRow {
+                installation_revision: 0,
                 catching_up: None,
                 starts_with: f::StartsWith::Repository,
                 makings: skein_lib::List::with_capacity(0),

@@ -1372,6 +1372,7 @@ fn forge_row(
         fetched: None,
         offer,
         first: None,
+        installation_revision: 0,
         installations: Box::new([]),
         ended: None,
         app: None,
@@ -1400,6 +1401,7 @@ fn configured_forge_rows() -> forge::Forges {
                 fetched: None,
                 offer: forge::Offer::Offered,
                 first: None,
+                installation_revision: 0,
                 installations: Box::new([]),
                 ended: None,
                 app: None,
@@ -1511,6 +1513,7 @@ fn expected_forge_row(
     offer: w::Offer,
 ) -> w::ForgeRow {
     w::ForgeRow {
+        installation_revision: 0,
         catching_up: None,
         starts_with: w::StartsWith::Repository,
         makings: List::with_capacity(0),
@@ -1855,6 +1858,7 @@ fn installations_and_the_last_connect_end_encode_unchanged() {
                 fetched: None,
                 offer: forge::Offer::NotOffered,
                 first: None,
+                installation_revision: 0,
                 installations: Box::new([
                     (
                         11,
@@ -1932,6 +1936,7 @@ fn owned_details_fit_their_bounds_and_an_overlong_field_drops_only_the_details()
                 fetched: None,
                 offer: forge::Offer::NotOffered,
                 first: None,
+                installation_revision: 0,
                 installations: Box::new([]),
                 ended: None,
                 app: None,

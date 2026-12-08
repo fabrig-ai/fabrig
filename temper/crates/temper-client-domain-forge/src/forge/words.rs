@@ -1720,6 +1720,7 @@ pub fn sheet_outcome(outcome: &temper_client_protocol_wire::v1::Outcome) -> Box<
         | Outcome::Connecting
         | Outcome::Link(_)
         | Outcome::ConnectRefused(_)
+        | Outcome::WelcomeRepository(_)
         | Outcome::Page(_)
         | Outcome::Accepted(_)
         | Outcome::Removed

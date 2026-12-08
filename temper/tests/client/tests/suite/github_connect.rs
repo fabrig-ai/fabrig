@@ -148,3 +148,57 @@ fn ready_for_an_account_without_repositories_adopts_nothing() {
     assert!(!ready.tree().nodes().iter().any(|n| n.role == Role::Choice));
     assert!(!ready.tree().nodes().iter().any(|n| n.role == Role::Button && n.name.as_deref() == Some(b"More")));
 }
+
+#[test]
+fn ready_creates_one_home_through_the_guarded_github_path_or_leaves_adoption_manual() {
+    use temper_client_protocol_wire::v1 as w;
+    for proved in [true, false] {
+        let (mut front, mut root) = Joint::github_fixture(fixtures::SEED);
+        if proved {
+            front.welcome_proof = Some(w::Reached {
+                id: 8,
+                owner: w::Account { id: 1, login: b"acme".as_slice().into() },
+                name: b"second".as_slice().into(),
+                private: true,
+            });
+        }
+        account_acts::event(
+            &mut front,
+            &mut root,
+            temper_client_world::app::Temper::went(Address::Welcome { step: d::Step::Ready }),
+        );
+        assert_eq!(front.welcome_reads, [(1, 1)]);
+        assert!(front.reachable_reads.is_empty(), "not the manual picker");
+        let first = root.person().pages().welcome_first();
+        if proved {
+            assert_eq!(first.unwrap().name.as_ref(), b"second");
+        } else {
+            assert!(first.is_none());
+        }
+        let mut ready = view(&root);
+        let id = node(&ready, Role::Button, b"Create your project");
+        let action = temper_client_view::act(&mut ready, id, skein_ui::Act::Press).expect("Ready act");
+        let before = front.shows.len();
+        account_acts::event(&mut front, &mut root, d::Event::Act { action }.into());
+        let Address::Home { project } = *root.person().pages().address() else { panic!("Ready reaches Home") };
+        assert_eq!(
+            front.shows[before..].iter().filter(|(address, _)| *address == Address::Home { project }).count(),
+            1
+        );
+        assert!(!front.engine_adopted(1, 7));
+        assert_eq!(front.engine_adopted(1, 8), proved);
+        if !proved {
+            let mut home = view(&root);
+            let id = node(&home, Role::Link, b"Adopt");
+            let action =
+                temper_client_view::act_event(&mut home, id, skein_ui::Act::Press).expect("standard adoption form");
+            account_acts::event(&mut front, &mut root, action.into());
+            assert_eq!(root.person().pages().address(), &Address::Adopt { project });
+            let form = view(&root);
+            assert!(form.tree().nodes().iter().any(|entry| entry.role == Role::Disclosure
+                && entry.name.as_deref() == Some(b"More")
+                && entry.states.as_slice().contains(&skein_ui::State::Expanded)));
+            node(&form, Role::TextField, b"Landing branch");
+        }
+    }
+}

@@ -393,7 +393,7 @@ fn ready_copies_reach_the_engines_making_rows_in_order() {
         assert_eq!((into.project, into.home), (project, home));
         assert_eq!(row.state, forge::MakingState::Waiting);
     }
-    assert!(root.person().pages().adopting().is_none());
+    assert!(root.person().pages().adopting(project).is_none());
 }
 
 #[test]

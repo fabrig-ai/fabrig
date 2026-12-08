@@ -242,7 +242,8 @@ fn print(
             return render::failure(why, structured, 2);
         }
         w::Outcome::Unknown => return render::failure(b"unknown", structured, 1),
-        w::Outcome::Accepted(_)
+        w::Outcome::WelcomeRepository(_)
+        | w::Outcome::Accepted(_)
         | w::Outcome::MakeKept
         | w::Outcome::MakeRefused(_)
         | w::Outcome::Adopted(_)

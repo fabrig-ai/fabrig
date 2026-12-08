@@ -79,6 +79,7 @@ fn answered(record: &Family, limits: Limits) -> Option<Answer> {
         w::Outcome::Looked => Answer::Looked,
         w::Outcome::Unknown => Answer::Unknown,
         w::Outcome::Dismissed
+        | w::Outcome::WelcomeRepository(_)
         | w::Outcome::Page(_)
         | w::Outcome::Accepted(_)
         | w::Outcome::Connecting

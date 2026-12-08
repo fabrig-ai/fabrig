@@ -753,6 +753,7 @@ pub(super) struct Walk {
     want: Want,
     limits: Limits,
     enqueue: bool,
+    pub(super) welcome: bool,
 }
 impl Walk {
     pub(super) fn new(kind: document::Kind, limits: &Limits) -> Self {
@@ -816,7 +817,13 @@ impl Walk {
         Self::root(Role::Payload(Payload::Root(event)), limits)
     }
     fn root(role: Role, limits: &Limits) -> Self {
-        Self { open: Stack::with_capacity(limits.json.depth), want: Want::Start(role), limits: *limits, enqueue: false }
+        Self {
+            open: Stack::with_capacity(limits.json.depth),
+            want: Want::Start(role),
+            limits: *limits,
+            enqueue: false,
+            welcome: false,
+        }
     }
     #[expect(clippy::too_many_lines, reason = "the walker dispatches scalar arrays beside container arrays")]
     pub(super) fn step(&mut self, event: Event) -> Result<Move, Malformed> {
@@ -978,7 +985,7 @@ impl Walk {
                     self.want = Want::AppAccess;
                     return Ok(Move::Scalar(Node::AppPermissions, b"name", Token::String(key)));
                 }
-                for (index, field) in fields(frame.node).iter().enumerate() {
+                for (index, field) in fields(frame.node, self.welcome).iter().enumerate() {
                     if field.key == key.as_ref() {
                         let bit = 1u32.checked_shl(u32::try_from(index).expect("small table")).expect("field bit");
                         if frame.touched & bit != 0 {
@@ -1233,7 +1240,7 @@ impl Walk {
     }
     fn end(&mut self) -> Result<Move, Malformed> {
         let frame = self.open.pop().expect("container end");
-        for (index, field) in fields(frame.node).iter().enumerate() {
+        for (index, field) in fields(frame.node, self.welcome).iter().enumerate() {
             let bit = 1u32.checked_shl(u32::try_from(index).expect("small table")).expect("field bit");
             if field.required && (if field.nullable { frame.touched } else { frame.seen }) & bit == 0 {
                 return Err(Malformed::Missing { field: field.key });
@@ -1262,7 +1269,26 @@ fn scalar(role: Role, key: &'static [u8], token: Token) -> Move {
         Role::Payload(node) => Move::PayloadScalar(node, key, token),
     }
 }
-fn fields(role: Role) -> &'static [Field] {
+fn fields(role: Role, welcome: bool) -> &'static [Field] {
+    if welcome && role == Role::Document(Node::Installation) {
+        return const {
+            &[
+                field(b"id", Read::Number),
+                field(b"account", Read::Container(Role::Document(Node::InstallationAccount))),
+                field(b"created_at", Read::Text),
+                nullable(b"suspended_at", Read::Presence),
+                optional(b"repository_selection", Read::Text),
+            ]
+        };
+    }
+    if welcome && role == Role::Document(Node::ReachableEnvelope) {
+        return const {
+            &[
+                optional(b"total_count", Read::Count),
+                field(b"repositories", Read::Container(Role::Document(Node::ReachableRows))),
+            ]
+        };
+    }
     match role {
         Role::Document(node) => document_fields(node),
         Role::Payload(node) => payload_fields(node),

@@ -348,6 +348,8 @@ pub struct Domain {
     pub(crate) owned_people: Map<u16, Box<[u8]>>,
     pub(crate) connect: crate::connect::State,
     pub(crate) installations: Map<(u16, u64), crate::Installation>,
+    pub(crate) installation_revisions: Map<u16, u64>,
+    installation_serial: u64,
     pub(crate) repositories: Map<skein_forge::api::Repository, Box<Repository>>,
     pub(crate) names: Map<u64, Box<[Name]>>,
     pub(crate) holds: Map<Name, Hold>,
@@ -674,6 +676,7 @@ impl Domain {
                     Some(crate::FirstIntent::Empty(_)) | None => crate::StartsWith::Repository,
                 },
                 installations: self.forge_installations(*forge, config.kind),
+                installation_revision: self.installation_revision(*forge),
                 ended,
                 app: match self.connection(*forge) {
                     crate::Connection::Connected { .. } if config.kind == crate::Kind::GitHub => {
@@ -696,6 +699,17 @@ impl Domain {
             .expect("configured forges");
         }
         crate::Forges { rows: rows.into_boxed(), full: self.full.document() }
+    }
+    pub(crate) fn installation_revision(&self, forge: u16) -> u64 {
+        self.installation_revisions.get(&forge).copied().unwrap_or(0)
+    }
+    fn observe_installations(&mut self, forge: u16) {
+        if let Some(config) = self.configured.get(&forge)
+            && config.kind == crate::Kind::GitHub
+        {
+            self.installation_serial = self.installation_serial.checked_add(1).expect("installation revisions");
+            self.installation_revisions.insert(forge, self.installation_serial).expect("configured forges");
+        }
     }
     fn forge_installations(&self, forge: u16, kind: crate::Kind) -> Box<[(u64, crate::Installation)]> {
         let mut rows = List::with_capacity(self.installations.len());
@@ -1250,6 +1264,8 @@ impl Domain {
             owned_people: Map::with_capacity(l.forges),
             connect: crate::connect::State::new(l.applications),
             installations: Map::with_capacity(l.client.rows),
+            installation_revisions: Map::with_capacity(l.forges),
+            installation_serial: 0,
             repositories: Map::with_capacity(l.repositories),
             names: Map::with_capacity(
                 l.tasks
@@ -2470,6 +2486,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 | crate::Connection::Stopped { .. } => None,
             };
             outage::connection(d, env, forge, &state, was_connected, out);
+            if d.connection(forge) != state {
+                d.observe_installations(forge);
+            }
             d.connections.insert(forge, (state, failed)).expect("configured forge connections");
             match d.connection(forge) {
                 crate::Connection::Connected { .. } => connection_wait::connected(d, env, forge, out),
@@ -2496,6 +2515,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
         }
         Event::Installation { forge, installation, state } => {
+            d.observe_installations(forge);
             match state {
                 Some(state) => {
                     d.installations.insert((forge, installation), state).expect("bounded installations");
@@ -2556,6 +2576,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             | crate::Ask::Replace { .. }
             | crate::Ask::Install { .. }
             | crate::Ask::Accept { .. }
+            | crate::Ask::WelcomeRepository { .. }
             | crate::Ask::Reachable { .. }) => {
                 crate::connect::start(d, request, token, ask, role, carried, out);
             }

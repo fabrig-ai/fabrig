@@ -86,6 +86,8 @@ pub struct Joint {
     pub reachable_reads: Vec<(u16, Option<u64>, u32)>,
     pub reachable_empty: bool,
     pub reachable_pages: bool,
+    pub welcome_proof: Option<temper_client_protocol_wire::v1::Reached>,
+    pub welcome_reads: Vec<(u16, u64)>,
     pub installs: Vec<(u16, Token)>,
     pub playground_outcomes: VecDeque<temper_client_protocol_wire::v1::Outcome>,
     pub answer_runs: bool,
@@ -2120,6 +2122,8 @@ impl Joint {
             reachable_reads: Vec::new(),
             reachable_empty: false,
             reachable_pages: false,
+            welcome_proof: None,
+            welcome_reads: Vec::new(),
             installs: Vec::new(),
             playground_outcomes: VecDeque::new(),
             answer_runs: false,
@@ -2321,6 +2325,20 @@ impl Joint {
             return false;
         }
         let Some(request) = wire::decode_requesting(&record.bytes, &w::CEILINGS) else { return false };
+        if let w::Request::WelcomeRepository(read) = &request.request {
+            self.welcome_reads.push((read.forge, read.installation));
+            let row = if (read.forge, read.installation) == (1, 1) { self.welcome_proof.clone() } else { None };
+            self.repositories_answer(
+                who,
+                *attempt,
+                w::Outcome::WelcomeRepository(w::WelcomeReached {
+                    forge: read.forge,
+                    installation: read.installation,
+                    row,
+                }),
+            );
+            return true;
+        }
         let w::Request::Reachable(read) = &request.request else { return false };
         self.reachable_reads.push((read.forge, read.installation, read.page));
         let mut rows = skein_lib::List::with_capacity(if self.reachable_pages { 10 } else { 2 });
@@ -2350,13 +2368,26 @@ impl Joint {
             })
             .expect("fixed page");
         }
-        let outcome = w::Outcome::Page(w::Page { rows, more: self.reachable_pages && read.page < 3 });
+        self.repositories_answer(
+            who,
+            *attempt,
+            w::Outcome::Page(w::Page { rows, more: self.reachable_pages && read.page < 3 }),
+        );
+        true
+    }
+    fn repositories_answer(
+        &mut self,
+        who: ClientId,
+        attempt: Token,
+        outcome: temper_client_protocol_wire::v1::Outcome,
+    ) {
+        use temper_client_protocol_wire::{self as wire, v1 as w};
         self.callbacks.push((
             who,
             RootEvent::Client {
                 event: jig_client::Event::Up {
                     up: jig_client::Up::Answer {
-                        attempt: *attempt,
+                        attempt,
                         envelope: RequestEnvelope::Final,
                         why: None,
                         answer: Some(jig_client::Answered::Family(jig_client::Family {
@@ -2369,7 +2400,6 @@ impl Joint {
             }
             .into(),
         ));
-        true
     }
     fn start_playground(&mut self, who: ClientId, request: &Request) -> bool {
         // The front scripts the playground lifecycle beside the real engine.
@@ -2813,6 +2843,7 @@ impl Joint {
         };
         forges
             .push(w::ForgeRow {
+                installation_revision: 0,
                 catching_up: None,
                 starts_with: w::StartsWith::Repository,
                 makings: skein_lib::List::with_capacity(0),

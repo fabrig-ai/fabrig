@@ -362,3 +362,78 @@ fn github_picker_refuses_a_given_that_is_refused() {
         );
     }
 }
+
+const OK: &[u8] = b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n";
+const SELECTED: &[u8] = br#"{"id":7,"account":{"id":13,"login":"ada","type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null,"repository_selection":"selected"}"#;
+const ONE: &[u8] = br#"{"total_count":1,"repositories":[{"id":18446744073709551615,"owner":{"id":13,"login":"ada"},"name":"work","private":true}]}"#;
+fn welcome_page(at: u32) -> Reachable {
+    let mut given = fixtures::given();
+    given.limits.reachable = at;
+    let mut machine = Reachable::welcome(&given, INSTALLATION, 13, b"ada".as_slice().into()).unwrap();
+    assert_eq!(go(&mut machine, Event::Begin), Need::Read(Item::Accepted));
+    assert_eq!(go(&mut machine, Event::Read(Some(item::accepted_item(&[INSTALLATION])))), Need::Read(Item::AppId));
+    assert_eq!(go(&mut machine, Event::Read(Some(id_bytes(APP)))), Need::Read(Item::AppKey));
+    assert_eq!(
+        go(&mut machine, Event::Read(Some(key()))),
+        Need::Send {
+            request: Call::GitHub(Request::Installation { id: INSTALLATION }),
+            auth: Auth::App { id: APP, key: key() },
+        }
+    );
+    machine
+}
+fn metadata(machine: &mut Reachable, body: &[u8]) -> Need {
+    let reply = super::github_send::welcome_reply(&Request::Installation { id: INSTALLATION }, OK, body);
+    go(machine, Event::Reply(reply))
+}
+fn listing(machine: &mut Reachable, head: &[u8], body: &[u8], per_page: u32) -> Need {
+    let reply = super::github_send::welcome_reply(&Request::Reachable { page: 1, per_page }, head, body);
+    go(machine, Event::Reply(reply))
+}
+#[test]
+fn only_the_explicit_accepted_selected_installation_can_mint_for_welcome() {
+    for ids in [&[INSTALLATION, 11][..], &[11], &[]] {
+        let mut machine = Reachable::welcome(&fixtures::given(), INSTALLATION, 13, b"ada".as_slice().into()).unwrap();
+        go(&mut machine, Event::Begin);
+        assert_eq!(go(&mut machine, Event::Read(Some(item::accepted_item(ids)))), installation_failure(Why::Missing));
+    }
+    let no = Need::Done(Outcome::WelcomeRepository(None));
+    for document in [
+        br#"{"id":7,"account":{"id":13,"login":"ada","type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null,"repository_selection":"all"}"#.as_slice(),
+        br#"{"id":7,"account":{"id":13,"login":"ada","type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null}"#,
+        br#"{"id":7,"account":{"id":13,"login":"ada","type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null,"repository_selection":"future"}"#,
+        br#"{"id":7,"account":{"id":13,"login":"ada","type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":"2026-10-20T09:00:00Z","repository_selection":"selected"}"#,
+        br#"{"id":11,"account":{"id":13,"login":"ada","type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null,"repository_selection":"selected"}"#,
+        br#"{"id":7,"account":{"id":12,"login":"ada","type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null,"repository_selection":"selected"}"#,
+    ] {
+        assert_eq!(metadata(&mut welcome_page(4), document), no, "{document:?}");
+    }
+}
+#[test]
+fn welcome_requires_one_matching_row_without_any_link_on_the_unfiltered_first_page() {
+    for (per_page, head, body, proved) in [
+        (4, OK, ONE, true),
+        (1, OK, ONE, true),
+        (4, OK, br#"{"total_count":0,"repositories":[]}"#.as_slice(), false),
+        (4, OK, br#"{"total_count":2,"repositories":[{"id":9,"owner":{"id":13,"login":"ada"},"name":"work","private":true}]}"#, false),
+        (4, OK, br#"{"total_count":1,"repositories":[{"id":9,"owner":{"id":13,"login":"ada"},"name":"work","private":true},{"id":10,"owner":{"id":13,"login":"ada"},"name":"other","private":true}]}"#, false),
+        (4, OK, br#"{"total_count":1,"repositories":[{"id":9,"owner":{"id":12,"login":"ada"},"name":"work","private":true}]}"#, false),
+        (4, b"HTTP/1.1 200 OK\r\nLink: <https://forge.invalid/p?page=2>; rel=\"next\"\r\nConnection: close\r\n\r\n", ONE, false),
+        (4, b"HTTP/1.1 200 OK\r\nLINK: malformed\r\nConnection: close\r\n\r\n", ONE, false),
+        (4, b"HTTP/1.1 200 OK\r\nLink: <https://forge.invalid/p?page=1>; rel=\"last\"\r\nConnection: close\r\n\r\n", ONE, false),
+    ] {
+        let mut machine = welcome_page(per_page);
+        assert_eq!(metadata(&mut machine, SELECTED), Need::Send {
+            request: Call::GitHub(Request::Mint { installation: INSTALLATION, scope: Scope::Full }),
+            auth: Auth::App { id: APP, key: key() },
+        });
+        assert_eq!(go(&mut machine, minted()), send_page(1, per_page));
+        let row = if proved {
+            Some(Reached { id: u64::MAX, owner_id: 13, owner: b"ada".as_slice().into(), name: b"work".as_slice().into(), private: true })
+        } else { None };
+        assert_eq!(listing(&mut machine, head, body, per_page), Need::Done(Outcome::WelcomeRepository(row)), "{head:?} {body:?}");
+    }
+    let mut given = fixtures::given();
+    given.limits.reachable = 1;
+    assert_eq!(go(&mut at_given(PAGE, &given, 1), page(1)), outcome(1, true));
+}

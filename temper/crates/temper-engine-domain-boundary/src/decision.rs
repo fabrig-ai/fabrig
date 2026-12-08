@@ -785,6 +785,7 @@ pub fn resume(journal: &mut Journal, out: &mut Queue<Output>) {
             | crate::Output::Replace { .. }
             | crate::Output::Manifest { .. }
             | crate::Output::AdoptAccess { .. }
+            | crate::Output::WelcomeRepository { .. }
             | crate::Output::Reachable { .. }
             | crate::Output::Install { .. }
             | crate::Output::LinkStart { .. }

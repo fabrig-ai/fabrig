@@ -1238,6 +1238,7 @@ pub(crate) fn stage_now(domain: &mut Domain, out: &mut Queue<Request>) {
             | Request::Replace { .. }
             | Request::Manifest { .. }
             | Request::AdoptAccess { .. }
+            | Request::WelcomeRepository { .. }
             | Request::Reachable { .. }
             | Request::LinkStart { .. }
             | Request::LinkFinish { .. }

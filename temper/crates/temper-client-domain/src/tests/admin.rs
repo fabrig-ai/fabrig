@@ -26,6 +26,7 @@ fn row(
     first: Option<w::FirstRepository>,
 ) -> w::ForgeRow {
     w::ForgeRow {
+        installation_revision: 0,
         catching_up: None,
         starts_with: w::StartsWith::Repository,
         makings: List::with_capacity(0),

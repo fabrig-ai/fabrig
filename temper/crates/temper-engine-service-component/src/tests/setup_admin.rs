@@ -1292,7 +1292,7 @@ fn access_local_ends_and_full_entrances_answer_without_leaving_a_caller() {
                     .public
                     .insert(
                         Token::new(u64::from(number)),
-                        public::Caller::Reachable { forge: 1, request: Token::new(0) },
+                        public::Caller::Reachable { forge: 1, request: Token::new(0), welcome: None },
                     )
                     .unwrap();
             }

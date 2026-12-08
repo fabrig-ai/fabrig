@@ -105,6 +105,7 @@ fn forge_row(kind: engine::Kind, mode: engine::Mode) -> engine::Row {
         offer: engine::Offer::NotOffered,
         first: None,
         starts_with: engine::StartsWith::Repository,
+        installation_revision: 0,
         installations: Box::default(),
         makings: Box::default(),
         repositories: Box::default(),
@@ -180,6 +181,7 @@ fn every_shell_reads_a_made_repositorys_whole_default_branch() {
 fn every_shell_reads_a_whole_installation_account_login() {
     let login = words(b'l', w::CEILINGS.account_login);
     let document = forge_document(engine::Row {
+        installation_revision: 0,
         installations: Box::new([(
             INSTALLATION,
             engine::Installation { account: Some((ACCOUNT, login.clone())), stray: true, suspended: false },

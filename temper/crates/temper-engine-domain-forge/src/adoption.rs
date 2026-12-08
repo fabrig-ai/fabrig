@@ -545,6 +545,7 @@ pub(crate) fn start_first(
 ) {
     let landing = match first.source {
         crate::FirstSource::Made => b"main".as_slice().into(),
+        crate::FirstSource::Selected { .. } => Box::default(),
     };
     start(
         d,
@@ -589,8 +590,23 @@ fn first_made(d: &Domain, adoption: &Adoption) -> Option<NonZeroU64> {
     NonZeroU64::new(id)
 }
 
-fn first_refusal(d: &Domain, adoption: &Adoption, expected: NonZeroU64) -> Option<AdoptionRefusal> {
-    if first_made(d, adoption) != Some(expected) {
+fn first_refusal(
+    d: &Domain,
+    adoption: &Adoption,
+    source: crate::FirstSource,
+    expected: NonZeroU64,
+) -> Option<AdoptionRefusal> {
+    let current = match source {
+        crate::FirstSource::Made => first_made(d, adoption) == Some(expected),
+        crate::FirstSource::Selected { installation, .. } => {
+            if let Some((_, login)) = crate::connect::welcome_account(d, adoption.forge, installation) {
+                login.eq_ignore_ascii_case(&adoption.owner)
+            } else {
+                false
+            }
+        }
+    };
+    if !current {
         return Some(AdoptionRefusal::NotFound);
     }
     for (provider, held) in &d.repositories {
@@ -645,13 +661,17 @@ pub(crate) fn start(
             out,
         );
     }
-    if invalid_fields(&adoption, &env.limits) {
+    if invalid_fields(&adoption, &env.limits, default_landing(first)) {
         return finish(d, env, request, pending, ApplicationOutcome::ForgeRefused(AdoptionRefusal::TooLarge), out);
     }
     let expected = match first {
         None => None,
-        Some(crate::FirstSource::Made) => {
-            let Some(id) = first_made(d, &adoption) else {
+        Some(source) => {
+            let id = match source {
+                crate::FirstSource::Made => first_made(d, &adoption),
+                crate::FirstSource::Selected { repository, .. } => NonZeroU64::new(repository),
+            };
+            let Some(id) = id else {
                 return finish(
                     d,
                     env,
@@ -661,7 +681,7 @@ pub(crate) fn start(
                     out,
                 );
             };
-            if let Some(why) = first_refusal(d, &adoption, id) {
+            if let Some(why) = first_refusal(d, &adoption, source, id) {
                 return finish(d, env, request, pending, ApplicationOutcome::ForgeRefused(why), out);
             }
             for (_, flight) in &d.adoptions {
@@ -694,6 +714,7 @@ pub(crate) fn start(
         repository,
         stage: if access { AdoptionStage::Access } else { AdoptionStage::Locate },
         expected,
+        first,
         permission: None,
         settings: None,
         protection: Protection::Unknown,
@@ -908,6 +929,7 @@ pub(crate) struct PendingAdoption {
     pub(crate) repository: api::Repository,
     stage: AdoptionStage,
     expected: Option<NonZeroU64>,
+    first: Option<crate::FirstSource>,
     permission: Option<api::Permission>,
     settings: Option<api::Settings>,
     protection: Protection,
@@ -919,8 +941,8 @@ pub(crate) fn adopt(d: &mut Domain, env: &Env<Limits>, reply_to: Token, out: &mu
     let Some(mut pending) = d.adoptions.remove(&reply_to) else { return };
     let request = &pending.request;
     let repository = pending.repository;
-    if let Some(expected) = pending.expected
-        && let Some(why) = first_refusal(d, request, expected)
+    if let (Some(expected), Some(source)) = (pending.expected, pending.first)
+        && let Some(why) = first_refusal(d, request, source, expected)
     {
         refused(d, out, reply_to, why);
         return;
@@ -1102,6 +1124,14 @@ pub(crate) fn adoption_read(
         },
         AdoptionStage::Settings => match result {
             Ok(api::Answer::Settings(settings)) => {
+                if default_landing(pending.first) {
+                    let branch = &settings.default_branch;
+                    if !valid_default_branch(branch, &env.limits) {
+                        refused(d, out, owner, AdoptionRefusal::InvalidAnswer);
+                        return;
+                    }
+                    pending.request.landing.clone_from(branch);
+                }
                 pending.settings = Some(settings);
                 pending.stage = AdoptionStage::Protection;
                 let branch = pending.request.landing.clone();
@@ -1155,11 +1185,11 @@ fn located(
 ) {
     match result {
         Ok(api::Answer::Located { repository: id }) if id != 0 => {
-            if let Some(expected) = pending.expected {
+            if let (Some(expected), Some(source)) = (pending.expected, pending.first) {
                 if u64::from(id) != expected.get() {
                     return locate_refused(d, env, owner, AdoptionRefusal::NotFound, out);
                 }
-                if let Some(why) = first_refusal(d, &pending.request, expected) {
+                if let Some(why) = first_refusal(d, &pending.request, source, expected) {
                     return locate_refused(d, env, owner, why, out);
                 }
             }
@@ -1283,8 +1313,8 @@ fn finish_adoption(
     pending: PendingAdoption,
     out: &mut Queue<Request>,
 ) {
-    if let Some(expected) = pending.expected
-        && let Some(why) = first_refusal(d, &pending.request, expected)
+    if let (Some(expected), Some(source)) = (pending.expected, pending.first)
+        && let Some(why) = first_refusal(d, &pending.request, source, expected)
     {
         refused(d, out, owner, why);
         return;
@@ -1363,9 +1393,45 @@ pub(crate) fn mark_projects(replaced: Option<u32>, project: u32, out: &mut Queue
     }
 }
 
-fn invalid_fields(request: &Adoption, limits: &Limits) -> bool {
+#[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
+fn default_landing(first: Option<crate::FirstSource>) -> bool {
+    if let Some(crate::FirstSource::Selected { .. }) = first { true } else { false }
+}
+
+fn valid_default_branch(branch: &[u8], limits: &Limits) -> bool {
+    if branch.len() > skein_lib::usize_of(limits.name_bytes)
+        || branch == b"@"
+        || branch.ends_with(b".")
+        || branch.starts_with(b"-")
+        || bytes::find(branch, b"..").is_some()
+        || bytes::find(branch, b"@{").is_some()
+    {
+        return false;
+    }
+    let mut rest = branch;
+    for _ in 0..=branch.len() {
+        let slash = bytes::find(rest, b"/");
+        let part = if let Some(at) = slash { rest.get(..at).expect("slash position") } else { rest };
+        if part.is_empty() || part.starts_with(b".") || part.ends_with(b".lock") {
+            return false;
+        }
+        for byte in part {
+            if byte.is_ascii_control() || b" ~^:?*[\\".contains(byte) {
+                return false;
+            }
+        }
+        let Some(at) = slash else { return true };
+        rest = rest.get(at.checked_add(1).expect("slash position")..).expect("after slash");
+    }
+    false
+}
+
+fn invalid_fields(request: &Adoption, limits: &Limits, default_landing: bool) -> bool {
     let bound = skein_lib::usize_of(limits.name_bytes);
-    for field in [&request.host, &request.owner, &request.name, &request.landing, &request.prefix] {
+    if !default_landing && (request.landing.is_empty() || request.landing.len() > bound) {
+        return true;
+    }
+    for field in [&request.host, &request.owner, &request.name, &request.prefix] {
         if field.is_empty() || field.len() > bound {
             return true;
         }
@@ -1468,7 +1534,7 @@ pub(crate) fn making_asked(
         again(request, people::Again::Busy, out);
         return;
     }
-    if invalid_fields(&adoption, &env.limits) {
+    if invalid_fields(&adoption, &env.limits, false) {
         adopted(d, out, request, Err(api::Error::TooLarge(api::Excess::unnamed())));
         return;
     }
@@ -1481,6 +1547,7 @@ pub(crate) fn making_asked(
         repository,
         stage: AdoptionStage::Part,
         expected: None,
+        first: None,
         permission: None,
         settings: None,
         protection: Protection::Unknown,

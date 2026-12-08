@@ -500,6 +500,7 @@ fn forge(plan: &host::Plan) -> u16 {
         | host::Plan::Paste { forge, .. }
         | host::Plan::Check { forge }
         | host::Plan::TakeOver { forge, .. }
+        | host::Plan::WelcomeRepository { forge, .. }
         | host::Plan::Reachable { forge, .. } => *forge,
     }
 }
@@ -613,6 +614,7 @@ fn is_install(plan: &host::Plan) -> bool {
         | host::Plan::Adopt { .. }
         | host::Plan::Create { .. }
         | host::Plan::Copy { .. }
+        | host::Plan::WelcomeRepository { .. }
         | host::Plan::Reachable { .. } => false,
     }
 }
@@ -628,6 +630,7 @@ fn matches_app_plan(plan: &host::Plan) -> bool {
         | host::Plan::Adopt { .. }
         | host::Plan::Create { .. }
         | host::Plan::Copy { .. }
+        | host::Plan::WelcomeRepository { .. }
         | host::Plan::Reachable { .. } => false,
     }
 }

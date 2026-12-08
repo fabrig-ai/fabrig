@@ -50,12 +50,26 @@ pub(super) fn make_default(pages: &mut Pages, client: &Client, out: &mut Queue<R
     }));
 }
 
+/// Ask once for the current Ready observation; neither an absent proof nor a
+/// kept discovery delays Create.
+pub fn discover(pages: &mut Pages, env: &Env<Limits>) -> Option<Request> {
+    if pages.address != (Address::Welcome { step: Step::Ready }) || pages.default_project.busy() {
+        return None;
+    }
+    let ask = pages.welcome_discovery.ask()?;
+    let request =
+        forge::family::scoped_request(c::Scope::Deployment, w::Request::WelcomeRepository(ask), &env.limits.forge)?;
+    let key = next_key(pages);
+    pages.welcome_discovery.asked(key);
+    Some(Request::Client(jig_client::Event::Send { key, name: None, request }))
+}
+
 fn next_key(pages: &mut Pages) -> Key {
     pages.serial = pages.serial.checked_add(1).expect("pages keys fit");
     Key { asker: Owner::Welcome.asker(), number: pages.serial }
 }
 
-fn live_me(client: &Client) -> Option<&c::Me> {
+pub(super) fn live_me(client: &Client) -> Option<&c::Me> {
     let jig_client::Document {
         state: jig_client::State::Live,
         latest: Some(jig_client::Latest::Jig(c::Delivery::Me(me))),
@@ -100,6 +114,9 @@ pub(super) fn told(
         | Told::Ended { .. }
         | Told::Page { .. } => return false,
     };
+    if pages.welcome_discovery.answered(key, outcome, pages.default_project.busy(), env.limits.forge) {
+        return true;
+    }
     if pages.default_project.making == Some(key) {
         project_answered(pages, env, client, outcome, out);
     } else {
@@ -209,7 +226,12 @@ pub(super) fn project_chosen(pages: &mut Pages, env: &Env<Limits>, client: &Clie
         && listed::without_repository(&rows, None, project) == Some(true)
     {
         match &submitted.target {
-            Target::First(first) if welcome::eligible(first, &rows) => {
+            Target::First(first)
+                if match first.source {
+                    FirstSource::Made => welcome::eligible(first, &rows),
+                    FirstSource::Selected { .. } => pages.welcome_discovery.eligible(first, &rows),
+                } =>
+            {
                 let first = first.clone();
                 if send(pages, env, project, me.party.number, first, out) {
                     pages.default_project.until = Some(env.now.saturating_add(env.limits.client.domain.requests.most));
@@ -330,6 +352,9 @@ fn send(
     }
     let source = match first.source {
         FirstSource::Made => w::FirstSource::Made,
+        FirstSource::Selected { installation, repository } => {
+            w::FirstSource::Selected(w::SelectedFirst { installation, repository })
+        }
     };
     let ask =
         w::AdoptFirst { project, forge: first.forge, owner: first.owner.clone(), name: first.name.clone(), source };
@@ -361,6 +386,9 @@ fn decode(request: &Ask, limits: forge::Limits) -> Option<(u32, First)> {
     }
     let source = match first.source {
         w::FirstSource::Made => FirstSource::Made,
+        w::FirstSource::Selected(row) => {
+            FirstSource::Selected { installation: row.installation, repository: row.repository }
+        }
     };
     Some((first.project, First { forge: first.forge, owner: first.owner, name: first.name, source }))
 }

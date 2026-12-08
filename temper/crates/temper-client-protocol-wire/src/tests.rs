@@ -271,6 +271,8 @@ fn limits_take_each_bound_from_its_source_field() {
             first_empty_repository: 16,
             first_repository_label: 64,
             adopt_owner: 16,
+            adopt_first_owner: 16,
+            adopt_first_name: 16,
             adopt_name: 16,
             adopt_prefix: 16,
             adopt_landing: 16,
@@ -515,6 +517,7 @@ fn forges_rows(numbers: &[u16], connection: &v1::Connection) -> v1::Forges {
     for number in numbers {
         forges
             .push(v1::ForgeRow {
+                installation_revision: 0,
                 catching_up: None,
                 starts_with: v1::StartsWith::Repository,
                 makings: List::with_capacity(0),
@@ -581,6 +584,7 @@ fn each_forge_offer_round_trips() {
     let mut forges = List::with_capacity(3);
     for (number, offer) in [(1, v1::Offer::NotOffered), (2, v1::Offer::NotUnderTheBox), (3, v1::Offer::Offered)] {
         let row = v1::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: v1::StartsWith::Repository,
             makings: List::with_capacity(0),
@@ -683,6 +687,7 @@ fn forge_fields_refuse_one_past_their_bounds_on_construction_and_decode() {
         v1::Connection::Stopped(v1::Stopped { reason: fixtures::field_bytes(17) }),
     ] {
         let row = v1::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: v1::StartsWith::Repository,
             makings: List::with_capacity(0),
@@ -722,6 +727,7 @@ fn forges_refuse_seventeen_rows_unsorted_rows_and_duplicate_numbers() {
         rows.push(row).expect("room");
     }
     rows.push(v1::ForgeRow {
+        installation_revision: 0,
         catching_up: None,
         starts_with: v1::StartsWith::Repository,
         makings: List::with_capacity(0),
@@ -809,6 +815,7 @@ fn forge_login_and_stop_reason_round_trip_at_schema_ceilings() {
                     [v1::Connection::Connected(connected.clone()), v1::Connection::Stopped(stopped.clone())]
                 {
                     let row = v1::ForgeRow {
+                        installation_revision: 0,
                         catching_up: None,
                         starts_with: v1::StartsWith::Repository,
                         makings: List::with_capacity(0),
@@ -975,6 +982,7 @@ fn installation_row(count: u32, why_bytes: usize) -> v1::ForgeRow {
             .unwrap();
     }
     v1::ForgeRow {
+        installation_revision: 0,
         catching_up: None,
         starts_with: v1::StartsWith::Repository,
         makings: List::with_capacity(0),
@@ -1000,8 +1008,8 @@ fn installation_row(count: u32, why_bytes: usize) -> v1::ForgeRow {
 fn installation_row_bytes(parts: v1::ForgeRow, why: &[u8]) -> Box<[u8]> {
     // Number (2), host length (4) and bytes, four enum tags, first tag, starts-with tag, list length (4), end tag, why length (4),
     // app tag, web tag, repositories length (4), owned tag, admin bool, typed stop tag, read-only bool,
-    // makings length (4), catching-up tag.
-    const ROW_FRAMING_BYTES: usize = 36;
+    // makings length (4), catching-up tag and installation revision (8).
+    const ROW_FRAMING_BYTES: usize = 44;
     let mut size = why.len().checked_add(ROW_FRAMING_BYTES).unwrap().checked_add(parts.host.len()).unwrap();
     for installation in &parts.installations {
         size = size
@@ -1032,6 +1040,7 @@ fn installation_row_bytes(parts: v1::ForgeRow, why: &[u8]) -> Box<[u8]> {
     writer.put(&[0, 0, 0]).unwrap(); // admin false, no typed stop, read-only false
     writer.put(&0_u32.to_be_bytes()).unwrap(); // no repository makings
     writer.put(&[0]).unwrap(); // not catching up
+    writer.put(&parts.installation_revision.to_be_bytes()).unwrap();
     writer.finish()
 }
 #[test]

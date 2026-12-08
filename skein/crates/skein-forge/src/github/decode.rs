@@ -59,7 +59,7 @@ pub struct Decoder {
     message: Box<[u8]>,
     errors: List<Box<[u8]>>,
     error: Box<[u8]>,
-    terminal: bool,
+    ended: Option<bool>, // None until completion, then whether the proof was established.
     result: u64,
 }
 /// Starts a decoder; its first tokenizer demand is Next.
@@ -103,9 +103,18 @@ pub fn decoder(kind: Kind, limits: &Limits) -> Decoder {
         message: Box::from([]),
         errors: List::with_capacity(limits.inner),
         error: Box::from([]),
-        terminal: false,
+        ended: None,
         result: 0,
     }
+}
+/// Retains the additional evidence needed from a Welcome installation or repository page.
+/// The caller checks the request scope, account and HTTP pagination separately.
+#[must_use]
+pub fn welcome_decoder(kind: Kind, limits: &Limits) -> Decoder {
+    assert!(kind == Kind::Installation || kind == Kind::ReachableRows, "Welcome documents");
+    let mut result = decoder(kind, limits);
+    result.walk.welcome = true;
+    result
 }
 /// Starts a whole-delivery read using its listed row's bounded event word.
 #[must_use]
@@ -194,9 +203,14 @@ pub fn kind(request: &Request) -> Option<Kind> {
     })
 }
 impl Decoder {
+    /// Whether a complete Welcome document has supplied its part of the proof.
+    #[must_use]
+    pub fn welcome_proved(&self) -> bool {
+        self.ended.unwrap_or(false)
+    }
     /// Consumes one tokenizer event and returns the next demand and progress.
     pub fn step(&mut self, event: tokenizer::Event) -> (tokenizer::Request, Step) {
-        if self.terminal {
+        if self.ended.is_some() {
             return (tokenizer::Request::Close, Step::Malformed(Malformed::Shape { field: b"" }));
         }
         let result = if self.log.active() {
@@ -229,7 +243,7 @@ impl Decoder {
                 } else {
                     error
                 };
-                self.terminal = true;
+                self.ended = Some(false);
                 (tokenizer::Request::Close, Step::Malformed(error))
             }
         }
@@ -408,7 +422,7 @@ impl Decoder {
                 unreachable!("document walker root")
             }
             Move::Done => {
-                self.terminal = true;
+                self.ended = Some(false);
                 let document = match self.kind {
                     Kind::LogDelivery => Document::Delivery(self.log.document()?),
                     Kind::Installation
@@ -466,6 +480,7 @@ impl Decoder {
                         errors: core::mem::replace(&mut self.errors, List::with_capacity(0)).into_boxed(),
                     }),
                 };
+                self.ended = Some(self.walk.welcome && self.app.welcome_proved());
                 return Ok((tokenizer::Request::Close, Step::Done(document)));
             }
         }

@@ -52,6 +52,9 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
         root::Request::AdoptAccess { forge, request, owner, name, expected } => {
             crate::setup::public::adopt_access(engine, forge, request, owner, name, expected);
         }
+        root::Request::WelcomeRepository { forge, request, installation, account, login } => {
+            crate::setup::public::welcome_repository(engine, forge, request, installation, account, login);
+        }
         root::Request::Reachable { forge, request, installation, page } => {
             crate::setup::public::reachable(engine, forge, request, installation, page);
         }

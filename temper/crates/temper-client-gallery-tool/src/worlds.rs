@@ -1480,6 +1480,7 @@ fn forges(world: World, settings: Option<&str>) -> Box<[u8]> {
     let mut rows = List::with_capacity(3);
     if has_playground(world) && world != (FirstRun { step: 7 }) {
         rows.push(w::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: w::StartsWith::Repository,
             makings: List::with_capacity(0),
@@ -1508,6 +1509,7 @@ fn forges(world: World, settings: Option<&str>) -> Box<[u8]> {
             .push(w::Installation { id: 1, account: None, suspended: false, stray: false })
             .expect("installation room");
         rows.push(w::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: w::StartsWith::Repository,
             makings: List::with_capacity(0),
@@ -1583,6 +1585,7 @@ fn forges(world: World, settings: Option<&str>) -> Box<[u8]> {
             _ => w::Connection::NotSetUp,
         };
         rows.push(w::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: w::StartsWith::Repository,
             makings: List::with_capacity(0),

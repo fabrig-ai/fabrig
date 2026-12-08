@@ -2244,6 +2244,12 @@ fn outputs_judging(
                     "adoption access door"
                 );
             }
+            forge::Request::WelcomeRepository { forge, request, installation, account, login } => {
+                assert!(
+                    super::now(domain, Request::WelcomeRepository { forge, request, installation, account, login }),
+                    "welcome repository door"
+                );
+            }
             forge::Request::Reachable { forge, request, installation, page } => {
                 assert!(
                     super::now(domain, Request::Reachable { forge, request, installation, page }),

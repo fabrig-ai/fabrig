@@ -1219,3 +1219,150 @@ fn first_context_only_and_erased_adoptions_still_refuse_an_unowned_prefix() {
         );
     }
 }
+
+const SELECTED_INSTALLATION: u64 = 11;
+fn selected_domain() -> Domain {
+    let mut d = domain();
+    let config = d.configured.get_mut(&1).expect("first forge");
+    config.kind = Kind::GitHub;
+    config.mode = Mode::Connected;
+    outputs(
+        &mut d,
+        Event::Connection { forge: 1, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } },
+    );
+    outputs(
+        &mut d,
+        Event::Installation {
+            forge: 1,
+            installation: SELECTED_INSTALLATION,
+            state: Some(Installation { account: Some((13, b"org".as_slice().into())), stray: false, suspended: false }),
+        },
+    );
+    d
+}
+fn selected_start(d: &mut Domain, expected: u64) {
+    let out = outputs(
+        d,
+        Event::Application {
+            role: None,
+            carried: None,
+            request: FIRST_REQUEST,
+            token: FIRST_ANSWER,
+            retention: Duration::from_secs(60),
+            ask: Ask::AdoptFirst(AdoptFirst {
+                project: FIRST_PROJECT,
+                forge: 1,
+                host: b"forge.example".as_slice().into(),
+                owner: b"org".as_slice().into(),
+                name: b"repo".as_slice().into(),
+                source: FirstSource::Selected { installation: SELECTED_INSTALLATION, repository: expected },
+            }),
+        },
+    );
+    assert!(out.is_empty(), "GitHub does not grant setup access: {out:?}");
+}
+#[test]
+fn a_selected_path_substitution_is_refused_before_project_admission() {
+    use skein_forge::api;
+    let exact = u64::from(REPO.repository);
+    for expected in [exact + 1, exact + (1_u64 << 32_u32)] {
+        let mut d = selected_domain();
+        selected_start(&mut d, expected);
+        let (call, op) = fixtures::next_call(&mut d);
+        assert_eq!(
+            op,
+            api::Op::Read(api::Read::Locate { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() })
+        );
+        let out = fixtures::answer(&mut d, call, Ok(api::Answer::Located { repository: REPO.repository }));
+        assert_eq!(out.len(), 2, "only the kept refusal and completion: {out:?}");
+        assert_eq!(out.last(), Some(&Request::ApplicationDone { request: FIRST_REQUEST, token: FIRST_ANSWER }));
+        assert_eq!(
+            d.application_outcome(FIRST_ANSWER),
+            Some(&ApplicationOutcome::ForgeRefused(AdoptionRefusal::NotFound))
+        );
+        assert!(d.repository(REPO).is_none());
+        assert!(ready(&mut d).is_empty());
+    }
+}
+#[test]
+fn selected_first_home_reads_and_keeps_protection_for_the_settings_branch() {
+    use skein_forge::api;
+    for (permission, branch, expected_refusal) in [
+        (api::Permission::Write, b"trunk".as_slice(), None),
+        (api::Permission::None, b"trunk".as_slice(), Some(AdoptionRefusal::NoAccess)),
+        (api::Permission::Write, b"bad..branch".as_slice(), Some(AdoptionRefusal::InvalidAnswer)),
+    ] {
+        let mut d = selected_domain();
+        selected_start(&mut d, u64::from(REPO.repository));
+        let out = fixtures::answer_next(&mut d, Ok(api::Answer::Located { repository: REPO.repository }));
+        let [Request::ApplicationPart { request: FIRST_REQUEST, adoption, repository: REPO }] = out.as_ref() else {
+            panic!("one normal part: {out:?}")
+        };
+        assert_eq!(
+            (adoption.project, adoption.role, adoption.home, adoption.ci),
+            (FIRST_PROJECT, Role::Owned, true, true)
+        );
+        assert_eq!(adoption.prefix.as_ref(), b"temper/");
+        assert!(adoption.checks.is_empty());
+        outputs(&mut d, Event::Adopt { request: FIRST_REQUEST });
+        let mut out = fixtures::answer_next(
+            &mut d,
+            Ok(api::Answer::Permission(api::UserPermission { user: 7, login: b"bot".as_slice().into(), permission })),
+        );
+        if permission == api::Permission::Write {
+            let (call, op) = fixtures::next_call(&mut d);
+            assert_eq!(op, api::Op::Read(api::Read::Branches { prefix: b"temper/".as_slice().into() }));
+            fixtures::answer(&mut d, call, Ok(api::Answer::Branches(Box::default())));
+            let mut settings = adopted().settings;
+            settings.default_branch = branch.into();
+            out = fixtures::answer_next(&mut d, Ok(api::Answer::Settings(settings)));
+        }
+        if let Some(why) = expected_refusal {
+            assert!(d.repository(REPO).is_none(), "refused before save");
+            let [Request::Adopted { result: Err(_), .. }] = out.as_ref() else { panic!("admission refusal: {out:?}") };
+            outputs(
+                &mut d,
+                Event::ApplicationAnswered {
+                    request: FIRST_REQUEST,
+                    outcome: people::Outcome::refused(people::Refusal::Unknown),
+                },
+            );
+            assert_eq!(d.application_outcome(FIRST_ANSWER), Some(&ApplicationOutcome::ForgeRefused(why)));
+            continue;
+        }
+        let (call, op) = fixtures::next_call(&mut d);
+        assert_eq!(op, api::Op::Read(api::Read::Protection { branch: b"trunk".as_slice().into() }));
+        let rule = api::Protection {
+            queue: false,
+            signatures: false,
+            linear: true,
+            code_owners: true,
+            bypass: api::Bypass::Never,
+            branch: branch.into(),
+            contexts: Box::default(),
+            approvals: 1,
+            dismiss_stale: false,
+        };
+        fixtures::answer(&mut d, call, Ok(api::Answer::Protection(Some(rule.clone()))));
+        let out = fixtures::answer_next(
+            &mut d,
+            Ok(api::Answer::Collaborators { collaborators: Box::default(), more: false }),
+        );
+        let Some(Request::Adopted { result: Ok(_), .. }) = out.last() else { panic!("adopted: {out:?}") };
+        let held = d.home(FIRST_PROJECT).expect("saved home");
+        assert_eq!(held.provider, REPO);
+        assert_eq!(held.landing.as_ref(), b"trunk");
+        assert_eq!(held.protection, Protection::Rule(rule));
+        outputs(
+            &mut d,
+            Event::ApplicationAnswered {
+                request: FIRST_REQUEST,
+                outcome: people::Outcome::Adopted { project: FIRST_PROJECT },
+            },
+        );
+        let Some(ApplicationOutcome::Adopted(answer)) = d.application_outcome(FIRST_ANSWER) else {
+            panic!("kept adoption answer")
+        };
+        assert_eq!(answer.landing.as_ref(), b"trunk");
+    }
+}

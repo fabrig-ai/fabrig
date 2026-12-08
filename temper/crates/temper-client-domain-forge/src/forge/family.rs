@@ -108,6 +108,7 @@ pub fn answer(record: &jig_client::Family, limits: &w::Limits, link: &link::Limi
         w::Outcome::Unknown => forge::Answer::Unknown,
         w::Outcome::MakeKept
         | w::Outcome::MakeRefused(_)
+        | w::Outcome::WelcomeRepository(_)
         | w::Outcome::Page(_)
         | w::Outcome::Accepted(_)
         | w::Outcome::Connecting
@@ -210,6 +211,7 @@ pub fn set_up_answer(record: &jig_client::Family, limits: &w::Limits) -> Option<
         w::Outcome::Unknown => O::Unknown,
         w::Outcome::MakeKept
         | w::Outcome::MakeRefused(_)
+        | w::Outcome::WelcomeRepository(_)
         | w::Outcome::Page(_)
         | w::Outcome::Accepted(_)
         | w::Outcome::Connecting
@@ -307,6 +309,7 @@ pub fn forges_document(bytes: &[u8], limits: &w::Limits) -> Option<forge::forges
             },
             starts_with: maps::starts_with_to_domain(row.starts_with),
             installations: installations_from(row.installations)?,
+            installation_revision: row.installation_revision,
             ended: match row.ended {
                 Some(ended) => Some(ended.why),
                 None => None,

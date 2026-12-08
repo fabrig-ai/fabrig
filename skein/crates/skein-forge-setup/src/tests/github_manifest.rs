@@ -78,6 +78,7 @@ fn form(given: &Given, target: &Target) -> (Box<[u8]>, Box<[u8]>) {
             | Outcome::Copied { .. }
             | Outcome::Identity { .. }
             | Outcome::Reachable { .. }
+            | Outcome::WelcomeRepository(_)
             | Outcome::Lacking { .. }
             | Outcome::Install { .. },
         ) => {

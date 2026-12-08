@@ -7,6 +7,7 @@ AddDevice: ceilings encoded=1173 decoded=1084; at_most(3) encoded=95 decoded=6
 AdminRefused: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
 AdminStop: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Adopt: ceilings encoded=4381 decoded=4352; at_most(3) encoded=53 decoded=24
+AdoptFirst: ceilings encoded=2079 decoded=2048; at_most(3) encoded=37 decoded=6
 Adopted: ceilings encoded=69931 decoded=70656; at_most(3) encoded=76 decoded=69
 Adoption: ceilings encoded=3089 decoded=3072; at_most(3) encoded=26 decoded=9
 AgentEndpointLimits: ceilings encoded=97 decoded=64; at_most(3) encoded=36 decoded=3
@@ -215,6 +216,7 @@ FindingsTriage: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
 FirstAsk: ceilings encoded=2124 decoded=2112; at_most(3) encoded=21 decoded=9
 FirstEmpty: ceilings encoded=2058 decoded=2048; at_most(3) encoded=16 decoded=6
 FirstRepository: ceilings encoded=2135 decoded=2112; at_most(3) encoded=32 decoded=9
+FirstSource: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 FirstState: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 FlakeRateRow: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 FlakeTrialsRow: ceilings encoded=2107 decoded=2048; at_most(3) encoded=62 decoded=3
@@ -252,11 +254,11 @@ ForgeFull: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 ForgeReason: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ForgeRefusal: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 ForgeRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-ForgeRow: ceilings encoded=364365 decoded=369728; at_most(3) encoded=470 decoded=711
+ForgeRow: ceilings encoded=364373 decoded=369728; at_most(3) encoded=478 decoded=711
 ForgeTable: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ForgejoAdmin: ceilings encoded=2125 decoded=2112; at_most(3) encoded=22 decoded=9
 ForgejoTokens: ceilings encoded=0 decoded=0; at_most(3) encoded=0 decoded=0
-Forges: ceilings encoded=5831929 decoded=5923904; at_most(3) encoded=1457 decoded=3355
+Forges: ceilings encoded=5832057 decoded=5924032; at_most(3) encoded=1481 decoded=3379
 FullKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FullTable: ceilings encoded=1037 decoded=1024; at_most(3) encoded=16 decoded=3
 GalleryKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -566,6 +568,7 @@ SearchByTest: ceilings encoded=103896 decoded=105536; at_most(3) encoded=275 dec
 SearchPass: ceilings encoded=80 decoded=32; at_most(3) encoded=51 decoded=3
 SearchSelection: ceilings encoded=12346 decoded=12368; at_most(3) encoded=38 decoded=60
 SearchTests: ceilings encoded=103897 decoded=105536; at_most(3) encoded=276 decoded=549
+SelectedFirst: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 SendFile: ceilings encoded=176 decoded=128; at_most(3) encoded=51 decoded=3
 SentFileLine: ceilings encoded=193 decoded=128; at_most(3) encoded=68 decoded=3
 SentFileState: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -688,6 +691,8 @@ WaysState: ceilings encoded=269 decoded=256; at_most(3) encoded=16 decoded=3
 WaysSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 WaysWriting: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
 Welcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+WelcomeReached: ceilings encoded=2084 decoded=2048; at_most(3) encoded=42 decoded=6
+WelcomeRepository: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 WorkApproval: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 WorkBudget: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 WorkBudgetAllowed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0

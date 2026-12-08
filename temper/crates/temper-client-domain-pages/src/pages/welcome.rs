@@ -225,6 +225,7 @@ pub struct First {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FirstSource {
     Made,
+    Selected { installation: u64, repository: u64 },
 }
 
 /// Pick the first eligible setup-made repository, without changing the manual picker's offers.
@@ -262,6 +263,152 @@ pub fn eligible(first: &First, forges: &Forges) -> bool {
             }
             false
         }
+        // Home's repeat act is for setup-made Forgejo repositories only.
+        FirstSource::Selected { .. } => false,
+    }
+}
+
+/// The exact live observing subject for a Welcome read. A revision distinguishes
+/// repository-grant observations that do not alter the account or eligibility.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Observation {
+    party: u64,
+    forge: u16,
+    installation: u64,
+    account: u64,
+    revision: u64,
+}
+
+#[must_use]
+pub fn observing(root: &dyn Root, shown: Option<&forges::Row>) -> Option<Observation> {
+    if root.client().link().state != jig_client::Link::Live
+        || root.client().document(forges::handle())?.state != State::Live
+    {
+        return None;
+    }
+    let crate::Address::Welcome { .. } = root.pages().address() else { return None };
+    let me = super::first_home::live_me(root.client())?;
+    if me.deployment_role != Some(jig_client::contract::HeldRole::Owner) {
+        return None;
+    }
+    observation(shown?, me.party.number)
+}
+
+fn observation(row: &forges::Row, party: u64) -> Option<Observation> {
+    if row.kind != forges::Kind::GitHub
+        || !forge_connected(row)
+        || row.ended.is_some()
+        || row.installation_revision == 0
+    {
+        return None;
+    }
+    let [installation] = row.installations.as_ref() else { return None };
+    let account = installation.account.as_ref()?;
+    if installation.suspended
+        || installation.stray
+        || installation.id == 0
+        || account.id == 0
+        || account.login.is_empty()
+    {
+        return None;
+    }
+    Some(Observation {
+        party,
+        forge: row.number,
+        installation: installation.id,
+        account: account.id,
+        revision: row.installation_revision,
+    })
+}
+
+#[derive(Debug)]
+enum Evidence {
+    Unasked,
+    Asking(jig_client::Key),
+    Answered(Option<First>),
+}
+
+/// Not restored: a kept discovery request is not a current observation.
+#[derive(Debug)]
+pub struct Discovery {
+    subject: Option<Observation>,
+    evidence: Evidence,
+}
+impl Discovery {
+    pub(super) const fn new() -> Self {
+        Self { subject: None, evidence: Evidence::Unasked }
+    }
+    pub fn observe(&mut self, subject: Option<Observation>) {
+        if self.subject != subject {
+            self.subject = subject;
+            self.evidence = Evidence::Unasked;
+        }
+    }
+    pub(super) fn ask(&self) -> Option<temper_client_protocol_wire::v1::WelcomeRepository> {
+        let Evidence::Unasked = self.evidence else { return None };
+        let subject = self.subject?;
+        Some(temper_client_protocol_wire::v1::WelcomeRepository {
+            forge: subject.forge,
+            installation: subject.installation,
+        })
+    }
+    pub(super) fn asked(&mut self, key: jig_client::Key) {
+        self.evidence = Evidence::Asking(key);
+    }
+    pub(super) fn answered(
+        &mut self,
+        key: jig_client::Key,
+        outcome: &jig_client::Outcome,
+        busy: bool,
+        limits: forge::Limits,
+    ) -> bool {
+        let Evidence::Asking(asked) = self.evidence else { return false };
+        if asked != key {
+            return false;
+        }
+        self.evidence = Evidence::Answered(if busy { None } else { self.proof(outcome, limits) });
+        true
+    }
+    fn proof(&self, outcome: &jig_client::Outcome, limits: forge::Limits) -> Option<First> {
+        use temper_client_protocol_wire::v1 as w;
+        let subject = self.subject?;
+        let w::Outcome::WelcomeRepository(answer) = forge::family::outcome(outcome, limits)? else { return None };
+        if answer.forge != subject.forge || answer.installation != subject.installation {
+            return None;
+        }
+        let row = answer.row?;
+        if row.owner.id != subject.account || row.id == 0 || row.name.is_empty() || row.owner.login.is_empty() {
+            return None;
+        }
+        Some(First {
+            forge: subject.forge,
+            owner: row.owner.login,
+            name: row.name,
+            source: FirstSource::Selected { installation: subject.installation, repository: row.id },
+        })
+    }
+    #[must_use]
+    pub fn offer(&self, row: &forges::Row) -> Option<&First> {
+        let subject = self.subject?;
+        let Evidence::Answered(Some(first)) = &self.evidence else { return None };
+        if observation(row, subject.party) != Some(subject) || !unadopted(row, &first.owner, &first.name) {
+            return None;
+        }
+        let [installation] = row.installations.as_ref() else { return None };
+        let account = installation.account.as_ref()?;
+        if !account.login.eq_ignore_ascii_case(&first.owner) {
+            return None;
+        }
+        Some(first)
+    }
+    pub(super) fn eligible(&self, first: &First, forges: &Forges) -> bool {
+        let Forges::Rows(rows) = forges else { return false };
+        for row in rows {
+            if row.number == first.forge {
+                return self.offer(row) == Some(first);
+            }
+        }
+        false
     }
 }
 

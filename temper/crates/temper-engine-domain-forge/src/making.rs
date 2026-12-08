@@ -84,6 +84,7 @@ pub(crate) fn admit(
         | Ask::Install { .. }
         | Ask::LinkClient { .. }
         | Ask::Accept { .. }
+        | Ask::WelcomeRepository { .. }
         | Ask::Reachable { .. }
         | Ask::Replace { .. } => unreachable!("making dispatcher"),
     };

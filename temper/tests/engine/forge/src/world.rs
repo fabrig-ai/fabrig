@@ -2690,6 +2690,7 @@ impl World {
                 | top::Request::SetUp { .. }
                 | top::Request::Connect { .. }
                 | top::Request::Replace { .. }
+                | top::Request::WelcomeRepository { .. }
                 | top::Request::Reachable { .. }
                 | top::Request::LinkStart { .. }
                 | top::Request::LinkFinish { .. }

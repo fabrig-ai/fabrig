@@ -214,6 +214,7 @@ fn restored(request: &Ask) -> bool {
         | w::Request::LinkClient(_)
         | w::Request::LinkAccount(_)
         | w::Request::Install(_)
+        | w::Request::WelcomeRepository(_)
         | w::Request::Reachable(_)
         | w::Request::Accept(_)
         | w::Request::RemoveForge(_)

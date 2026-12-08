@@ -569,6 +569,7 @@ impl World {
                 | engine::Request::Replace { .. }
                 | engine::Request::Manifest { .. }
                 | engine::Request::AdoptAccess { .. }
+                | engine::Request::WelcomeRepository { .. }
                 | engine::Request::Reachable { .. }
                 | engine::Request::LinkStart { .. }
                 | engine::Request::LinkFinish { .. }

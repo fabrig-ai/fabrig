@@ -204,6 +204,7 @@ fn decode(family: &Family, pending: &Pending, limits: &Limits) -> Option<Answer>
         | w::Outcome::StartRefused(_)
         | w::Outcome::StartFailed(_)
         | w::Outcome::Connecting
+        | w::Outcome::WelcomeRepository(_)
         | w::Outcome::Page(_)
         | w::Outcome::Accepted(_)
         | w::Outcome::Removed
