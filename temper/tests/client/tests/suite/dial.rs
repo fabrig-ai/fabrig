@@ -319,6 +319,7 @@ impl Story {
         self.event(CLIENT, Temper::went(Address::Settings { project: PROJECT }));
         let view = self.view();
         let nodes = Temper::tree(&view).nodes();
+        assert!(nodes.iter().any(|node| node.role == Role::Select && node.name.as_deref() == Some(b"Your dial")));
         let (at, heading) = nodes
             .iter()
             .enumerate()
@@ -335,7 +336,10 @@ impl Story {
         assert_eq!(project.name.as_deref(), Some(format!("on project-{PROJECT}").as_bytes()));
     }
     fn view(&self) -> View {
-        let mut view = if self.browser {
+        self.view_for(self.browser)
+    }
+    fn view_for(&self, browser: bool) -> View {
+        let mut view = if browser {
             let mut words = fixtures::phrasebooks(&self.env.limits);
             words.shell = temper_client_view::words::Shell::Browser;
             let bounds = fixtures::view_bounds(&self.env.limits, &words);
@@ -348,7 +352,9 @@ impl Story {
         view
     }
     fn reaches_lines(&self, group: &[u8]) -> Vec<String> {
-        let view = self.view();
+        // The browser shows the dial alone (client/web/look-ways.md, 1).
+        // Read the same delivered classes through the text shell's columns.
+        let view = self.view_for(false);
         let nodes = Temper::tree(&view).nodes();
         let (at, column) = nodes
             .iter()

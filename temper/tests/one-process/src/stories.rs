@@ -30,6 +30,13 @@ pub(crate) fn copy_chat() -> bool {
     STORY.with(|slot| slot.get().is_copy_chat())
 }
 
+pub(crate) fn copy_chat_words() -> Option<&'static [u8]> {
+    STORY.with(|slot| match slot.get() {
+        Story::CopyChat { words, .. } => Some(words),
+        _ => None,
+    })
+}
+
 pub(crate) fn copy_reads() -> bool {
     STORY.with(|slot| matches!(slot.get(), Story::CopyChat { read_then_wait: true, .. }))
 }
@@ -104,17 +111,7 @@ pub(crate) fn person() -> (Vec<Step<temper_client_domain::Address>>, Option<usiz
     if recovery::merge_granted() || matches!(STORY.with(std::cell::Cell::get), Story::Merge) {
         return landing_person();
     }
-    let mut steps = vec![
-        Step::Go {
-            address: temper_client_domain::Address::Inbox { filter: temper_client_domain::address::Filter::ALL },
-        },
-        see(Find::exactly_named(Role::Link, b"How work runs")),
-        press(Role::Link, b"How work runs"),
-        see(Find::exactly_named(Role::Link, b"Repositories")),
-        press(Role::Link, b"Repositories"),
-        see(Find::named(Role::Link, b"Add repositories")),
-        press(Role::Link, b"Add repositories"),
-    ];
+    let mut steps = adoption_entry();
     let home = if repository_walk() {
         // The first adoption already selects home. Leave that selection intact.
         see(Find::exactly_named(Role::Check, b"Make it the project's home"))
@@ -144,27 +141,10 @@ pub(crate) fn person() -> (Vec<Step<temper_client_domain::Address>>, Option<usiz
     (steps, open_chat_step)
 }
 fn landing_person() -> (Vec<Step<temper_client_domain::Address>>, Option<usize>) {
-    let mut steps = vec![
-        Step::Go {
-            address: temper_client_domain::Address::Inbox { filter: temper_client_domain::address::Filter::ALL },
-        },
-        see(Find::exactly_named(Role::Link, b"How work runs")),
-        press(Role::Link, b"How work runs"),
-        see(Find::exactly_named(Role::Link, b"Repositories")),
-        press(Role::Link, b"Repositories"),
-        see(Find::named(Role::Link, b"Add repositories")),
-        press(Role::Link, b"Add repositories"),
-        see(Find::exactly_named(Role::Heading { level: 2 }, "Repositories · 0".as_bytes())),
-        see(Find::named(Role::TextField, b"Owner")),
-        ty(Role::TextField, b"Owner", b"acme"),
-        Step::Type { find: Find::exactly_named(Role::TextField, b"Name"), words: b"app".as_slice().into() },
-        ty(Role::TextField, b"Landing branch", b"main"),
-        // The first adoption defaults to home; pressing the checkbox would unset it.
-        see(Find::exactly_named(Role::Check, b"Make it the project's home")),
-        see(Find::exactly_named(Role::Button, b"Adopt acme/app")),
-        press(Role::Button, b"Adopt acme/app"),
-        see(Find::text(b"acme/app")),
-    ];
+    let mut steps = adoption_entry();
+    // The first adoption defaults to home; pressing the checkbox would unset it.
+    let home = see(Find::exactly_named(Role::Check, b"Make it the project's home"));
+    steps.extend(adoption_form(false, Some(home)));
     steps.extend([
         Step::Go { address: temper_client_domain::Address::NewChat },
         see(Find::named(Role::TextArea, b"What do you want done?")),
@@ -180,6 +160,15 @@ fn landing_person() -> (Vec<Step<temper_client_domain::Address>>, Option<usize>)
     steps.push(see(Find::named(Role::Status, receipt)));
     (steps, None)
 }
+fn adoption_entry() -> Vec<Step<temper_client_domain::Address>> {
+    let adopt = Find::exactly_named(Role::Link, b"Adopt a repository");
+    vec![
+        Step::Go { address: temper_client_domain::Address::Chats { filter: temper_client_domain::ChatsFilter::All } },
+        see(adopt.clone()),
+        Step::Press { find: adopt },
+    ]
+}
+
 pub(crate) fn adoption_person() -> Vec<Step<temper_client_domain::Address>> {
     adopt(Some(clear_home()))
 }

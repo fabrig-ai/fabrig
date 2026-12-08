@@ -1433,17 +1433,18 @@ fn an_unfinished_gate_past_its_bound_is_found_despite_a_dependency() {
 
 fn producer_wait(turn: bool) -> (World, u64, u64) {
     use super::forge_routes::merge_job::producer;
-    let (world, change, child) = if turn {
+    let (mut world, change, child) = if turn {
         let (world, change, child, _, _) = producer::turn_producer();
         (world, change, child.task)
     } else {
         let (world, change, child, _, _, _) = producer::displaced_producer();
         (world, change, child.task)
     };
-    wait_for_producer(world, change, child, turn)
+    wait_for_producer(&mut world, change, child, turn);
+    (world, change, child)
 }
 
-fn wait_for_producer(mut world: World, change: u64, child: u64, turn: bool) -> (World, u64, u64) {
+fn wait_for_producer(world: &mut World, change: u64, child: u64, turn: bool) {
     for _ in 0..1000 {
         world.tick();
         let row = world.root.forge().change(change).expect("change");
@@ -1468,7 +1469,7 @@ fn wait_for_producer(mut world: World, change: u64, child: u64, turn: bool) -> (
                     .delegates
                     .contains(&child)
             );
-            return (world, change, child);
+            return;
         }
     }
     panic!("change waits for its pushing child");
@@ -1556,10 +1557,16 @@ fn a_conflict_wait_cannot_borrow_another_changes_pushing_child() {
 }
 
 fn conflict_read(room_waiter: Option<u64>) -> (World, u64, Time, Time) {
-    let (mut world, change, child) = match room_waiter {
-        Some(task) => conflict_with_room_waiter(task),
-        None => producer_wait(false),
-    };
+    use super::forge_routes::merge_job::producer;
+
+    // Seed either snapshot in the same world without another by-value producer setup frame.
+    let mut world = producer::displaced_producer_fixture();
+    if let Some(task) = room_waiter {
+        seed_room_waiter(&mut world, task);
+    }
+    let (mut world, change, producer, _, _, _) = producer::displaced_producer_in(world);
+    let child = producer.task;
+    wait_for_producer(&mut world, change, child, false);
     let row = world.root.forge().change(change).expect("change");
     let old_bound = Time::from_nanos(row.change.since.as_nanos())
         .saturating_add(world.root.forge().inspection_limits().change_policy.stall);
@@ -1608,10 +1615,7 @@ fn conflict_read(room_waiter: Option<u64>) -> (World, u64, Time, Time) {
     panic!("a conflict's fresh gather after the producer's terminal");
 }
 
-fn conflict_with_room_waiter(task: u64) -> (World, u64, u64) {
-    use super::forge_routes::merge_job::producer;
-
-    let mut world = producer::displaced_producer_fixture();
+fn seed_room_waiter(world: &mut World, task: u64) {
     super::panel_before_change::seed_change_procedure(&mut world.store, task, 0, None, None);
     let key = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(task)));
     let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
@@ -1626,8 +1630,6 @@ fn conflict_with_room_waiter(task: u64) -> (World, u64, u64) {
     world
         .store
         .seed(Box::new([engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))]), Box::new([]));
-    let (world, change, child, _, _, _) = producer::displaced_producer_in(world);
-    wait_for_producer(world, change, child.task, false)
 }
 
 fn room_read(own_read: bool) -> (World, u64) {

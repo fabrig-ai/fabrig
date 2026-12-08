@@ -32,7 +32,7 @@ use std::{cell::RefCell, rc::Rc};
 mod copy_fixture;
 #[cfg(all(debug_assertions, any(target_arch = "wasm32", test)))]
 mod files_fixture;
-#[cfg(all(target_arch = "wasm32", debug_assertions))]
+#[cfg(all(debug_assertions, any(target_arch = "wasm32", test)))]
 mod folds_fixture;
 #[cfg(target_arch = "wasm32")]
 mod grow;

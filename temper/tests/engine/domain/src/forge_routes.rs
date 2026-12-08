@@ -1569,7 +1569,9 @@ impl World {
                     limits.tasks.result_bytes,
                 );
                 let mut charters = config.core.defaults.charters.into_vec();
-                for mut charter in defaults.charters.into_vec().into_iter().filter(|row| [14, 15].contains(&row.number))
+                // Keep the standing template's default charter (13) as well as the two roles that use it.
+                for mut charter in
+                    defaults.charters.into_vec().into_iter().filter(|row| [13, 14, 15].contains(&row.number))
                 {
                     // Small scripted runs retain the stock instructions, parts and wakes.
                     let scripted = walking::charter();

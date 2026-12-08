@@ -794,9 +794,10 @@ fn a_playground_the_browser_starts_shows_in_the_tuis_header_and_quiet_line() {
     let mut tui = Tui::with_file(&mut world, TUI, None, File::Engine, None);
     tui.run(&mut world, fixtures::WITHIN);
     let before = tui.text();
-    assert!(before.contains(CONNECTED), "the TUI starts on the playground project's launchpad");
-    assert!(!tui.status().contains("playground"));
-    let (_, mut view) = Temper::new(fixtures::SEED);
+    assert!(before.contains(CONNECTED), "the TUI starts on the project's launchpad");
+    let quiet_line = tui.status();
+    assert_eq!(quiet_line, "● Live · project-1 · the default model");
+    let (_, mut view) = fixtures::browser_root(fixtures::SEED);
     let mut patches = Queue::with_capacity(Temper::patch_limit(&view));
     Temper::build(&mut view, &browser, &mut patches);
     let button = Temper::tree(&view)
@@ -810,19 +811,21 @@ fn a_playground_the_browser_starts_shows_in_the_tuis_header_and_quiet_line() {
     account_acts::event(world.front(), &mut browser, client::Event::Act { action }.into());
     tui.run(&mut world, fixtures::WITHIN);
     assert_eq!(world.front().playground_starts.len(), 1, "the browser starts the playground once");
+    assert!(browser.person().forge().playground_running(), "the browser reads the completed start");
     let text = tui.text();
     let mut header = text.lines();
     assert_eq!(header.next().expect("the header's blank row").trim_end(), "");
     assert_eq!(header.next().unwrap().trim_end(), "  ▄█▀▀   temper");
     assert_eq!(header.next().unwrap().trim_end(), " ▄█▄█▄█  127.0.0.1:8367");
-    assert!(tui.status().ends_with("playground"));
-    assert!(!text.contains("This is the playground"), "the banner belongs to the Status tab, not Chats: {text}");
+    // The TUI treats the browser's playground as an ordinary project (client/tui/box.md, 6).
+    assert_eq!(tui.status(), quiet_line);
+    assert!(!text.contains("This is the playground"), "Chats remains an ordinary launchpad: {text}");
 
     tui.press(&mut world, vec![Key::BackTab, Key::BackTab]);
     let text = tui.text();
-    let words = text.lines().map(|line| line.trim_matches(['│', ' '])).collect::<Vec<_>>().join(" ");
-    assert!(words.contains("This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it."), "{text}");
-    assert!(!text.contains("Nothing needs you."), "the playground leaves out Home's headline: {text}");
+    assert!(!text.contains("This is the playground"), "the Status tab has no playground banner: {text}");
+    assert!(text.contains("project-1 is ready."), "the Status tab shows the ordinary project headline: {text}");
+    assert_eq!(tui.status(), quiet_line);
 }
 
 #[test]

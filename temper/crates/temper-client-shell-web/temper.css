@@ -4593,7 +4593,8 @@ html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: 
   max-height: calc(100dvh - 8px - max(8px, env(safe-area-inset-bottom))); padding: 0; border: 0; }
 .temper-playground-sheet::backdrop { background: var(--gf-backdrop); }
 .temper-playground-sheet .temper-playground-panel-head { padding-right: 56px; }
-.temper-playground-sheet .temper-playground-close { position: absolute; inset: 4px 4px auto auto; width: 44px; height: 44px; padding: 0; border: 0;
+/* The close control precedes the positioned header in the dialog. Keep its hit area above the header. */
+.temper-playground-sheet .temper-playground-close { position: absolute; z-index: 1; inset: 4px 4px auto auto; width: 44px; height: 44px; padding: 0; border: 0;
   border-radius: 8px; background: none; color: var(--gf-muted); font: inherit; font-size: 0; cursor: pointer; }
 .temper-playground-sheet .temper-playground-close::before { content: '×' / ''; font-size: 22px; }
 .temper-playground-sheet .temper-playground-close:hover:not(:disabled) { background: var(--gf-hover); color: var(--gf-ink); }
