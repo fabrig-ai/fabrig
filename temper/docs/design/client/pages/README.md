@@ -105,8 +105,8 @@ few seconds; what they find unchanged moves nothing.
   Split, open and closed, and at a phone's chat bar, reload, the three
   night pages, their shadows, and readability
   elsewhere. The night palette is the user's first pass
-  to refine; system preference and the placeholder's night look remain
-  `../web/README.md`, section 3's choices. Default: focused tables, gallery
+  to refine; the placeholder's night look remains a choice in
+  `../web/README.md`, section 3. Default: focused tables, gallery
   states and replayed prints establish no rendered equality or browser
   reload result.
 

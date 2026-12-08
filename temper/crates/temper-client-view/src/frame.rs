@@ -469,7 +469,7 @@ pub(crate) fn night_switch(b: &mut Builder, root: &Domain, w: &crate::words::Wor
         b.open(Role::Button);
         b.style(crate::look::NIGHT_SWITCH);
         b.name(&w.say(Word::NightMode, &[]));
-        if root.pages().look().night {
+        if root.pages().look().night.on() {
             b.state(skein_ui::State::Pressed);
         }
         b.bind(bindings.insert(PageAct::Terminal(temper_client_domain::pages::terminal::Act::Night)));

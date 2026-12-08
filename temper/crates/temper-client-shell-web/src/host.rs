@@ -8,6 +8,7 @@ use skein_ui_web::{Look, mapping::Primary, page::Page};
 use temper_client_domain::{
     self as root, Address, Event, Place, Request,
     address::{Filter, parse, print, project_name},
+    pages::terminal::{Look as PageLook, Night},
 };
 use temper_client_view as view;
 
@@ -60,7 +61,7 @@ pub enum Viewport {
 pub struct Duties {
     pub push: Vec<root::pages::told::Duty>,
     pub screen: Option<bool>,
-    pub keep_look: Option<[u8; 4]>,
+    pub keep_look: Option<Box<[u8]>>,
     pub tab: Vec<TabAct>,
     pub copy: Option<(u32, Box<[u8]>)>,
     pub files: Vec<FileAct>,
@@ -110,7 +111,7 @@ pub struct Host {
     reload: bool,
     show: Option<(Box<[u8]>, bool)>,
     copy: Option<(u32, Box<[u8]>)>,
-    keep_look: Option<[u8; 4]>,
+    keep_look: Option<Box<[u8]>>,
     screen: Option<bool>,
     push: Vec<root::pages::told::Duty>,
 }
@@ -122,6 +123,15 @@ fn tasks_list_project(address: &Address) -> Option<u32> {
 fn tasks_detail_mode(address: &Address) -> Option<(u32, u64, bool)> {
     let Address::Tasks { project, task: Some(task), raw, .. } = address else { return None };
     Some((*project, *task, *raw))
+}
+
+/// Pick the palette once at load from the shell's wall time and zone (temper/docs/design/client/web/look.md, 16).
+fn night_at(wall: Wall, zone_minutes: i32) -> bool {
+    const DAY: i64 = 24 * 60;
+    let utc_minutes = i64::try_from(wall.as_secs().div_euclid(60)).expect("wall minutes fit i64");
+    let local_minutes =
+        utc_minutes.checked_add(i64::from(zone_minutes)).expect("local minutes fit i64").rem_euclid(DAY);
+    !(7 * 60..19 * 60).contains(&local_minutes)
 }
 
 impl Host {
@@ -195,10 +205,10 @@ impl Host {
         }
     }
 
-    /// The kept look's night on every page (client/pages/README.md).
+    /// The effective night palette on every page (temper/docs/design/client/web/look.md, 16).
     #[must_use]
     pub fn night(&self) -> bool {
-        self.root.pages().look().night
+        self.root.pages().look().night.on()
     }
     pub fn forge_sign_in(&mut self, forges: view::forge_sign_in::Forges) {
         self.view.forge_sign_in(forges);
@@ -248,10 +258,11 @@ impl Host {
     pub fn start(&mut self, path: &[u8], records: Vec<skein_ui_web::store::Record>, secret: Option<Box<[u8]>>) {
         let mut kept = List::with_capacity(u32::try_from(records.len()).expect("bounded store"));
         let mut sign_in = None;
+        let default_night = night_at(self.env.wall, self.root.zone_minutes());
         let mut look = None;
         for record in records {
             if record.key.as_ref() == records::LOOK_KEY {
-                look = records::decode_look(&record.value);
+                look = records::decode_look(&record.value, default_night);
             }
             if record.key.as_ref() == records::SIGN_IN_KEY {
                 sign_in = records::decode_sign_in(&record.value);
@@ -260,9 +271,8 @@ impl Host {
                 kept.push(record).expect("counted store");
             }
         }
-        if let Some(look) = look {
-            self.event(Event::LookKept { look });
-        }
+        let look = look.unwrap_or(PageLook { night: Night::Automatic(default_night), ..PageLook::default() });
+        self.event(Event::LookKept { look });
         let place = parse(path);
         if place == Place::AuthorizeMalformed {
             self.event(Event::Went { place: Place::AuthorizeMalformed });

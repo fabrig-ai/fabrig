@@ -3587,7 +3587,7 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
                 look.terminal
                     && look.theme == if light { Theme::Light } else { Theme::Dark }
                     && look.font == Font::DejaVu
-                    && !look.night
+                    && !look.night.on()
             }
             "theme" => {
                 typed(&mut host, b"/theme");

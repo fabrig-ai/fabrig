@@ -373,12 +373,7 @@ fn read_home(
         event(
             &mut root,
             Event::LookKept {
-                look: d::pages::terminal::Look {
-                    terminal: true,
-                    theme: d::pages::terminal::Theme::Dark,
-                    font: d::pages::terminal::Font::DejaVu,
-                    night: false,
-                },
+                look: d::pages::terminal::Look { terminal: true, ..d::pages::terminal::Look::default() },
             },
         );
     }

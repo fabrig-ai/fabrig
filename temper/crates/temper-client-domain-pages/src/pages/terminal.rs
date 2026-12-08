@@ -8,8 +8,24 @@ pub struct Look {
     pub terminal: bool,
     pub theme: Theme,
     pub font: Font,
-    pub night: bool,
+    pub night: Night,
 }
+
+/// The browser palette picked for this load or chosen with the night switch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Night {
+    Automatic(bool),
+    Chosen(bool),
+}
+impl Night {
+    #[must_use]
+    pub const fn on(self) -> bool {
+        match self {
+            Self::Automatic(on) | Self::Chosen(on) => on,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Theme {
     Dark,
@@ -45,7 +61,7 @@ impl Look {
             Act::Run { .. } | Act::ChooseModel { .. } | Act::Dismiss => return,
             Act::Enter => self.terminal = true,
             Act::Leave => self.terminal = false,
-            Act::Night => self.night = !self.night,
+            Act::Night => self.night = Night::Chosen(!self.night.on()),
             Act::Theme => {
                 self.theme = match self.theme {
                     Theme::Dark => Theme::Light,
@@ -109,7 +125,7 @@ pub fn draws(address: &crate::Address) -> bool {
 // The look contract requires Default; the subset forbids deriving it.
 impl Default for Look {
     fn default() -> Self {
-        Self { terminal: false, theme: Theme::Dark, font: Font::DejaVu, night: false }
+        Self { terminal: false, theme: Theme::Dark, font: Font::DejaVu, night: Night::Automatic(false) }
     }
 }
 #[expect(clippy::derivable_impls, reason = "the strict subset forbids deriving Default")]

@@ -149,14 +149,7 @@ fn root_state_with_title(
     );
     let mut looked = f::event(
         &mut root,
-        Event::LookKept {
-            look: d::pages::terminal::Look {
-                terminal: true,
-                theme: d::pages::terminal::Theme::Dark,
-                font: d::pages::terminal::Font::DejaVu,
-                night: false,
-            },
-        },
+        Event::LookKept { look: d::pages::terminal::Look { terminal: true, ..d::pages::terminal::Look::default() } },
     );
     while let Some(request) = looked.pop() {
         out.push(request);

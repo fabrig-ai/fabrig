@@ -1,30 +1,32 @@
 //! The small store’s client records and the kept look (temper/docs/design/client/sign-in.md, 1 and temper/docs/design/client/pages/README.md).
-use temper_client_domain::pages::terminal::{Font, Look, Theme};
+use temper_client_domain::pages::terminal::{Font, Look, Night, Theme};
 
-/// The kept store’s look record (client/pages/README.md): four bytes, `0` or `1`.
+/// The kept store’s look record (client/pages/chat/terminal.md, 1).
 pub const LOOK_KEY: &[u8] = b"look";
 #[must_use]
-pub fn encode_look(look: Look) -> [u8; 4] {
-    [
-        if look.terminal { b'1' } else { b'0' },
-        match look.theme {
-            Theme::Dark => b'0',
-            Theme::Light => b'1',
-        },
-        match look.font {
-            Font::DejaVu => b'0',
-            Font::Plex => b'1',
-        },
-        if look.night { b'1' } else { b'0' },
-    ]
+pub fn encode_look(look: Look) -> Box<[u8]> {
+    let terminal = if look.terminal { b'1' } else { b'0' };
+    let theme = match look.theme {
+        Theme::Dark => b'0',
+        Theme::Light => b'1',
+    };
+    let font = match look.font {
+        Font::DejaVu => b'0',
+        Font::Plex => b'1',
+    };
+    match look.night {
+        Night::Automatic(_) => Box::from([terminal, theme, font]),
+        Night::Chosen(on) => Box::from([terminal, theme, font, if on { b'1' } else { b'0' }]),
+    }
 }
 #[must_use]
-pub fn decode_look(value: &[u8]) -> Option<Look> {
+pub fn decode_look(value: &[u8], default_night: bool) -> Option<Look> {
     let [terminal, theme, font, night @ ..] = value else { return None };
     Some(Look {
         night: match night {
-            [] | [b'0'] => false,
-            [b'1'] => true,
+            [] => Night::Automatic(default_night),
+            [b'0'] => Night::Chosen(false),
+            [b'1'] => Night::Chosen(true),
             _ => return None,
         },
         terminal: match terminal {
