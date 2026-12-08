@@ -16,6 +16,10 @@ landing repairs (`../../../client/forge/parts.md`, 4).
   wakes the chat and waits without holding the change. The holder's
   repair is an offer accepted by its person; its resolutions and other
   holds stay as here. Once the holder ends, it is repaired as here.
+- **The last request of a capped review** keeps its findings across an
+  intervening clean update. It asks for this same repair, under the same
+  allowance, but its discharge needs fresh proof of the successful
+  child's push (`review-rounds.md`, 3).
 - **A repair** is a task for an agent whose workspace starts from the
   change's branch, its words opening with what it repairs (the failed
   check's context and name, the review that asked, by its lens, or a
