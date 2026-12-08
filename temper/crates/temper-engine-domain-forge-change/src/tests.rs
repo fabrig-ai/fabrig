@@ -40,6 +40,7 @@ pub(super) fn change(state: State) -> Change {
         gates: Box::new([]),
         clean: Box::new([]),
         gate_failures: Box::new([]),
+        capped_reviews: Box::new([]),
         released_resolution: false,
         released: None,
         repairs: 0,
@@ -74,6 +75,7 @@ pub(super) fn facts() -> Facts {
         release_blocked: false,
         produced_nothing: None,
         revision: 0,
+        verified_review_repair: None,
         taken: None,
         fault: crate::Fault::Change,
         rerun: false,
@@ -2777,3 +2779,5 @@ fn copy_holds_a_counted_review_without_turning_runner_faults_into_repairs() {
         Decision::Effect(Effect::Rerun { head: HEAD })
     );
 }
+
+mod capped_reviews;

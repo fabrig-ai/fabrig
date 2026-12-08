@@ -278,6 +278,7 @@ fn plain_no_change_proceeds_with_its_receipt_and_account() {
             child: 52,
             ended_at: None,
             status: change::Status::Passed,
+            review_verdict: false,
             no_change: true,
             flake: false,
             no_test: false,

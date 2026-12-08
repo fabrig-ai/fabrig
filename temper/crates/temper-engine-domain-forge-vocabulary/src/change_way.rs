@@ -171,6 +171,9 @@ pub fn delegate_recipe(row: &crate::ChangeRow, kind: &change::Delegate, touched:
     let way = row.way_policy.as_deref()?;
     match kind {
         change::Delegate::Produce => way.producer_recipe.clone(),
+        change::Delegate::Repair(change::Repair::Gate(number)) if row.final_review_head(*number).is_some() => {
+            way.producer_recipe.clone()
+        }
         change::Delegate::Gate { number, .. } => {
             let gate = match way.gate(*number) {
                 Some(gate) => gate,

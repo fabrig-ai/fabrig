@@ -84,6 +84,7 @@ fn advance(world: &mut World, draws: &mut Draws, task: u64, entry: u64) -> bool 
         work(world, branch.as_bytes());
         world.status(branch.as_bytes(), raw::Check::Passed);
         world.event(top::Event::DelegateResult {
+            review_verdict: false,
             ended_at: None,
             task,
             child,

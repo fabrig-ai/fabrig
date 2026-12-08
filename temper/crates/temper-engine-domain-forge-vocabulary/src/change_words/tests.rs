@@ -1351,6 +1351,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
             gates: Box::new([]),
             clean: Box::new([]),
             gate_failures: Box::new([]),
+            capped_reviews: Box::new([]),
             released_resolution: false,
             released: None,
             repairs: 0,

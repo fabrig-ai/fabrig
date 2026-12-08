@@ -388,6 +388,7 @@ fn checking_state(policy: &change_way::ChangeWay, task: u64, head: Commit, since
         gates: gates.into_boxed(),
         clean: Box::new([]),
         gate_failures: Box::new([]),
+        capped_reviews: Box::new([]),
         released: None,
         released_resolution: false,
         repairs: 0,

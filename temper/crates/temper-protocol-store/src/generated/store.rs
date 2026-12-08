@@ -4200,6 +4200,73 @@ pub fn landing_handed_to_domain(record: crate::v25::LandingHanded) -> temper_eng
 }
 
 #[must_use]
+pub fn review_evidence_to_record(value: &temper_engine_domain_forge_change::ReviewEvidence) -> crate::v25::ReviewEvidence {
+    match value {
+        temper_engine_domain_forge_change::ReviewEvidence::None => crate::v25::ReviewEvidence::None,
+        temper_engine_domain_forge_change::ReviewEvidence::Finished { revision: field_000000 } => crate::v25::ReviewEvidence::Finished(crate::v25::ReviewFinished {
+            revision: *field_000000
+        }),
+        temper_engine_domain_forge_change::ReviewEvidence::Repair { revision: field_000000, head: field_000001 } => crate::v25::ReviewEvidence::Repair(crate::v25::ReviewRepair {
+            revision: *field_000000,
+            head: *field_000001
+        }),
+        temper_engine_domain_forge_change::ReviewEvidence::Prepared { revision: field_000000, source: field_000001 } => crate::v25::ReviewEvidence::Prepared(crate::v25::ReviewPrepared {
+            revision: *field_000000,
+            source: *field_000001
+        }),
+    }
+}
+
+#[must_use]
+pub fn review_evidence_to_domain(record: crate::v25::ReviewEvidence) -> temper_engine_domain_forge_change::ReviewEvidence {
+    match record {
+        crate::v25::ReviewEvidence::None => temper_engine_domain_forge_change::ReviewEvidence::None,
+        crate::v25::ReviewEvidence::Finished(held) => {
+            let crate::v25::ReviewFinished { revision: field_000000 } = held;
+            temper_engine_domain_forge_change::ReviewEvidence::Finished {
+                revision: field_000000
+            }
+        },
+        crate::v25::ReviewEvidence::Repair(held) => {
+            let crate::v25::ReviewRepair { revision: field_000000, head: field_000001 } = held;
+            temper_engine_domain_forge_change::ReviewEvidence::Repair {
+                revision: field_000000,
+                head: field_000001
+            }
+        },
+        crate::v25::ReviewEvidence::Prepared(held) => {
+            let crate::v25::ReviewPrepared { revision: field_000000, source: field_000001 } = held;
+            temper_engine_domain_forge_change::ReviewEvidence::Prepared {
+                revision: field_000000,
+                source: field_000001
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn capped_review_to_record(value: &temper_engine_domain_forge_change::CappedReview) -> crate::v25::CappedReview {
+    let temper_engine_domain_forge_change::CappedReview { number: field_000000, max_verdicts: field_000001, spent: field_000002, evidence: field_000003 } = value;
+    crate::v25::CappedReview {
+        number: *field_000000,
+        max_verdicts: *field_000001,
+        spent: *field_000002,
+        evidence: review_evidence_to_record(field_000003)
+    }
+}
+
+#[must_use]
+pub fn capped_review_to_domain(record: crate::v25::CappedReview) -> temper_engine_domain_forge_change::CappedReview {
+    let crate::v25::CappedReview { number: field_000000, max_verdicts: field_000001, spent: field_000002, evidence: field_000003 } = record;
+    temper_engine_domain_forge_change::CappedReview {
+        number: field_000000,
+        max_verdicts: field_000001,
+        spent: field_000002,
+        evidence: review_evidence_to_domain(field_000003)
+    }
+}
+
+#[must_use]
 pub fn change_ci_to_record(value: &temper_engine_domain_forge_change::Ci) -> crate::v25::ChangeCi {
     let temper_engine_domain_forge_change::Ci { head: field_000000, status: field_000001 } = value;
     crate::v25::ChangeCi {

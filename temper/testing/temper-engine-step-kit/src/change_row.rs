@@ -104,6 +104,7 @@ fn producing() -> temper_engine_domain_forge_change::Change {
         state: change::State::Producing { requested: false },
         gates: Box::new([]),
         clean: Box::new([]),
+        capped_reviews: Box::new([]),
         gate_failures: Box::new([]),
         released_resolution: false,
         released: None,

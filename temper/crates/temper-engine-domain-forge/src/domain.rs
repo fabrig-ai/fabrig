@@ -21,6 +21,7 @@ use crate::{
 use crate::{adoption, brief, held, topics, tree_reads};
 
 pub(crate) mod admission;
+mod capped_reviews;
 #[path = "catching_up.rs"]
 mod catching_up;
 mod change_reads;
@@ -158,7 +159,10 @@ pub(crate) struct PendingStep {
     branch: Option<skein_forge::api::Commit>,
     source_tip: Option<skein_forge::api::Commit>,
     branch_fresh: bool,
+    // Present only when this gather was sent after consuming this child's terminal.
+    final_repair: Option<u64>,
     drift: Option<change_reads::Drift>,
+    adopts_drift: bool,
     behind: Option<crate::ReadBehind>,
     base_tip: Option<skein_forge::api::Commit>,
     base_read: Option<skein_forge::api::Commit>,
@@ -2096,8 +2100,9 @@ impl Domain {
             return;
         }
         row.spec_revision = revision;
+        capped_reviews::invalidate_evidence(row);
         let saved = row.clone();
-        let mut reviewing = false;
+        let mut reviewing = !row.change.capped_reviews.is_empty();
         for gate in &row.change.gates {
             reviewing |= gate.kind == change::GateKind::Agent;
         }
@@ -2913,6 +2918,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             child,
             ended_at,
             status,
+            review_verdict,
             no_change,
             flake,
             no_test,
@@ -2922,7 +2928,21 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             words,
         } => {
             delegate_result(
-                d, env, task, child, ended_at, status, no_change, flake, no_test, failed, lost, cancelled, &words, out,
+                d,
+                env,
+                task,
+                child,
+                ended_at,
+                status,
+                review_verdict,
+                no_change,
+                flake,
+                no_test,
+                failed,
+                lost,
+                cancelled,
+                &words,
+                out,
             );
         }
         Event::RetireFailedChangeJob { task, child } => {
@@ -4751,6 +4771,20 @@ fn register_change(d: &mut Domain, env: &Env<Limits>, mut row: ChangeRow, out: &
     }
     let project = d.repositories.get(&row.repository).expect("adopted").project;
     row.change.way = d.landing.way(project);
+    row.project_capped_reviews();
+    if row.change.capped_reviews.len() > skein_lib::usize_of(env.limits.change_policy.gates) {
+        room::refused(
+            out,
+            b"register change",
+            &row,
+            crate::RefusalCause::Limit {
+                member: "forge.change_policy.gates",
+                configured: u64::from(env.limits.change_policy.gates),
+                needed: skein_lib::len_u64(row.change.capped_reviews.len()),
+            },
+        );
+        return;
+    }
     row.landing_wait = Some(d.project_landing_wait(project));
     d.changes.insert(task, row.clone()).expect("change capacity checked");
     if let Some(head) = row.change.last_head {
@@ -4837,6 +4871,10 @@ fn delegated(
     }
     if let change::Delegate::Head { .. } = kind {
         // Preparation saved the source of the still-accepted head here.
+    } else if let change::Delegate::Repair(change::Repair::Gate(number)) = kind
+        && row.final_review_head(number).is_some()
+    {
+        // The deciding step already saved the repair's start, on its writing branch.
     } else {
         row.delegate_head = row.change.last_head;
     }
@@ -5040,6 +5078,7 @@ fn delegate_result(
     child: u64,
     ended_at: Option<skein_lib::Wall>,
     status: change::Status,
+    review_verdict: bool,
     no_change: bool,
     flake: bool,
     no_test: bool,
@@ -5082,8 +5121,10 @@ fn delegate_result(
     d.procedure_wakes.insert(task, true).expect("one pending wake per change");
     let Some((expected, kind)) = &row.delegate else { return };
     let writing = *kind == change::Delegate::Produce && written;
+    let final_repair = capped_reviews::repair(row).is_some();
     if *expected != child
-        || ((crate::change_history::asked(kind).is_some()
+        || ((final_repair
+            || crate::change_history::asked(kind).is_some()
             || merge_delegate(kind)
             || *kind == change::Delegate::Close
             || writing)
@@ -5092,6 +5133,19 @@ fn delegate_result(
         return;
     }
     let kind = kind.clone();
+    let failed = failed
+        || (if let change::Delegate::Gate { number, .. } = kind {
+            row.change.review_capped(number) && !review_verdict && !cancelled
+        } else {
+            false
+        });
+    let status = if failed { change::Status::Failed } else { status };
+    if let change::Delegate::Gate { number, head } = kind
+        && let Err(cause) = record_review(row, env, number, head, (status, failed, cancelled), words)
+    {
+        emit(out, Request::ResourceRefused { task, operation: b"record gate review", resource: None, cause });
+        return;
+    }
     let fresh = row.ending.is_none() && !row.terminal();
     let owned = row.change.owns_turn;
     let empty_repair =
@@ -5124,12 +5178,15 @@ fn delegate_result(
         if let Some(gathering) = gathering {
             d.steps.get_mut(&gathering).expect("found pending step").woken = true;
         }
+        if final_repair && let Some(FreshStep::Gather(pending)) = d.fresh_steps.get_mut(&task) {
+            pending.woken = true;
+        }
     }
     // Keep the merge's identity through the fresh branch read, including after restart.
     // A failed write job stays linked until its hold retires the job.
     match kind {
         change::Delegate::Produce if writing && status == change::Status::Failed => {}
-        change::Delegate::Repair(_) if row.source.is_some() => {}
+        change::Delegate::Repair(_) if final_repair || row.source.is_some() => {}
         change::Delegate::Merge { .. }
         | change::Delegate::Close
         | change::Delegate::Head { .. }
@@ -5153,12 +5210,6 @@ fn delegate_result(
         };
     row.delegate_no_test = no_test && crate::routing::repair_verdict(&kind, crate::REPAIR_NO_TEST);
     match kind {
-        change::Delegate::Gate { number, head } => {
-            if let Err(cause) = record_review(row, env, number, head, (status, failed, cancelled), words) {
-                emit(out, Request::ResourceRefused { task, operation: b"record gate review", resource: None, cause });
-                return;
-            }
-        }
         change::Delegate::Finish => unreachable!("the finish result is handled before other delegates"),
         change::Delegate::Close => {
             crate::close::clear_findings(row);
@@ -5179,7 +5230,7 @@ fn delegate_result(
             }
         }
         change::Delegate::Produce => producer_result(row, no_change, failed, words),
-        change::Delegate::Head { .. } => {}
+        change::Delegate::Gate { .. } | change::Delegate::Head { .. } => {}
         change::Delegate::Merge { .. } => completed_merge(row, status, words, d.merge_kind),
         change::Delegate::Repair(_) if empty_repair && status == change::Status::Passed && !failed && !cancelled => {
             let mut account = crate::ResultText::empty();
@@ -5521,18 +5572,33 @@ fn record_review(
     words: &[u8],
 ) -> Result<(), crate::RefusalCause> {
     let (status, failed, cancelled) = standing;
+    let spend = row.change.review_capped(number) && !failed && !cancelled;
+    let applies = !spend || capped_reviews::applicable(row, number, head);
+    let cancelling = row.change.state == (change::State::CancellingGates { head });
+    if !cancelled && !cancelling && applies {
+        let report = change::GateReport { number, head, status, revision: row.gate_revision };
+        retain_review(row, env, report, failed, words)?;
+    }
+    if spend {
+        capped_reviews::spend(row, number, head, status, applies);
+    }
     let verdict = review_terminal_words(status, failed, cancelled);
     for gate in &row.change.gates {
         if gate.number == number && gate.kind == change::GateKind::Agent {
             row.result.reviewed(&head, verdict, env.limits.client.answer_bytes);
         }
     }
-    // A result racing the CI cancellation is no verdict or review failure.
-    let cancelling = row.change.state == (change::State::CancellingGates { head });
-    if cancelled || cancelling {
-        return Ok(());
-    }
-    let report = change::GateReport { number, head, status, revision: row.gate_revision };
+    Ok(())
+}
+
+fn retain_review(
+    row: &mut ChangeRow,
+    env: &Env<Limits>,
+    report: change::GateReport,
+    failed: bool,
+    words: &[u8],
+) -> Result<(), crate::RefusalCause> {
+    let change::GateReport { number, head, .. } = report;
     let mut stale = false;
     for gate in &row.change.gates {
         if gate.number == number {
@@ -5552,10 +5618,6 @@ fn record_review(
             needed: u64::from(verdicts.len()).saturating_add(1),
         });
     }
-    row.verdicts = verdicts.into_boxed();
-    if failed && !stale {
-        row.change = change::review_failed(&row.change, number, head, env.wall, &env.limits.change_policy);
-    }
     let mut remarks = List::with_capacity(env.limits.change_policy.gates);
     for old in &row.gate_remarks {
         if old.number != number {
@@ -5571,6 +5633,10 @@ fn record_review(
         });
     };
     remarks.push(crate::GateRemark { number, head, words }).expect("gate room checked");
+    row.verdicts = verdicts.into_boxed();
+    if failed && !stale {
+        row.change = change::review_failed(&row.change, number, head, env.wall, &env.limits.change_policy);
+    }
     row.gate_remarks = remarks.into_boxed();
     Ok(())
 }
@@ -5868,7 +5934,13 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
     let branch =
         if selecting { row.opened_source.as_ref().expect("taking source").branch.clone() } else { row.branch.clone() };
     let producer = if row.delegate_status == change::Status::Unknown { heard.delegate } else { row.delegate_status };
+    let final_repair = capped_reviews::ended_repair(row);
+    if final_repair.is_some() {
+        heard.delegate_live = false;
+        heard.delegate_running = false;
+    }
     let read_branch = released
+        || final_repair.is_some()
         || close_unrequested
         || written
         || selecting
@@ -5895,7 +5967,9 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
         branch: None,
         source_tip: None,
         branch_fresh: read_branch,
+        final_repair,
         drift: None,
+        adopts_drift: false,
         behind: None,
         base_tip: None,
         base_read: None,
@@ -6072,7 +6146,9 @@ fn judge_verified(
         branch: d.branch_head(&crate::tiers::name(row.repository, &row.branch)).or(row.change.last_head),
         source_tip: None,
         branch_fresh: false,
+        final_repair: None,
         drift: None,
+        adopts_drift: false,
         behind: None,
         base_tip: Some(merge),
         base_read: Some(merge),
@@ -7770,6 +7846,10 @@ fn decide_step(
     budgets: Budgets,
     out: &mut Queue<Request>,
 ) {
+    if pending.woken {
+        restart_step(d, env, pending, out);
+        return;
+    }
     pending.progress = List::uncapped();
     let Some(mut row) = titled_change(d, env, &pending, out) else { return };
     if !temper_dir::current(d, &row, &pending) {
@@ -7810,6 +7890,10 @@ fn decide_step(
         && let Some(head) = pending.branch
         && takes_released_head(&row.change, head)
     {
+        if pending.adopts_drift && row.change.last_head != Some(head) {
+            capped_reviews::invalidate(&mut row);
+            pending.gates = capped_reviews::without_capped_reports(&row, &pending.gates);
+        }
         accept_released_branch(d, env, &mut row, head, out);
     }
     let touched = step_touched(d, &row, &pending);
@@ -7884,11 +7968,12 @@ fn decide_step(
         None
     };
     facts.regate = regate.is_some();
+    facts.verified_review_repair = capped_reviews::verified_direct_repair(d, env, &row, &pending);
     let live_close = match row.delegate {
         Some((_, change::Delegate::Close)) => pending.heard.delegate_live,
         Some(_) | None => false,
     };
-    if row.delegate_status == change::Status::Passed && !live_close {
+    if row.delegate_status == change::Status::Passed && !live_close && capped_reviews::repair(&row).is_none() {
         row.delegate = None;
     }
     let mut reviewed = false;
@@ -7996,6 +8081,7 @@ fn decide_step(
             crate::close::released(&mut row);
         }
         row.change = stepped.change;
+        capped_reviews::keep_repair_step(&mut row, &effect_prior, &pending, &stepped.decision);
         if let change::Decision::ReplayJudgement(change::Replay::CloseRefused { .. }) = &stepped.decision {
             // A new hold checked both pins, even though no new job was needed.
             row.close_refresh = None;
@@ -8762,6 +8848,7 @@ fn change_facts(
         release_blocked: d.task_holds.get(&row.task) == Some(&TaskHold::Blocked),
         produced_nothing: if row.change.released.is_some() { produced_nothing(row) } else { None },
         revision: row.spec_revision,
+        verified_review_repair: None,
         taken: row.kept,
         fault: if pending.ci == change::Status::Failed {
             pending.failed.fault(pending.branch.unwrap_or([0; 32]), crate::change_ci::baseline(row))
@@ -9563,7 +9650,10 @@ fn accept_released_branch(
 fn retire_failed_delegate(row: &mut ChangeRow) {
     // The close change keeps the last job's account and observation for its own release.
     if row.close.is_some()
-        || (row.delegate_status != change::Status::Failed && !row.delegate_flake && !row.delegate_no_test)
+        || (row.delegate_status != change::Status::Failed
+            && !row.delegate_flake
+            && !row.delegate_no_test
+            && capped_reviews::ended_repair(row).is_none())
     {
         return;
     }
@@ -12607,6 +12697,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
             d.change_hot.insert(row.task, *row).expect("restored hot change room checked");
         }
         Stored::Change(mut row) => {
+            row.project_capped_reviews();
             d.merge_withheld.remove(&row.task);
             if row.frozen() {
                 row.room = None;

@@ -758,6 +758,7 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
                                 child: CHILD,
                                 ended_at: None,
                                 status: c::Status::Passed,
+                                review_verdict: false,
                                 no_change: false,
                                 flake: false,
                                 no_test: false,

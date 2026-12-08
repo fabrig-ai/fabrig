@@ -13,6 +13,7 @@ pub(super) struct Drift {
 
 pub(super) enum Judgement {
     Read,
+    AdoptDrift,
     Owed,
     Behind(ReadBehind),
     Drift(Drift),
@@ -89,9 +90,7 @@ pub(super) fn branch(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, o
     let held_new_head = super::change_requester_writing(d, row);
     let seen = d.observe(&name, pending.branch, actor, env.wall, out);
     match seen {
-        Seen::Current | Seen::Explained { .. } | Seen::Drift { .. } if accept && pending.branch.is_some() => {
-            Judgement::Read
-        }
+        Seen::Drift { .. } if accept => Judgement::AdoptDrift,
         Seen::Current if !d.writes.contains_key(&name) => {
             // Older procedure rows can predate the write record. Their last
             // confirmed head is the baseline until they have a record.
@@ -99,7 +98,13 @@ pub(super) fn branch(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, o
             let moved = pending.branch.is_some()
                 && pending.branch != pin
                 && (actor == Actor::Other || pin.is_some() && pending.branch != legacy && !held_new_head);
-            if missing || moved { drifted_branch(pending.branch, None) } else { Judgement::Read }
+            if moved && accept {
+                Judgement::AdoptDrift
+            } else if missing || moved {
+                drifted_branch(pending.branch, None)
+            } else {
+                Judgement::Read
+            }
         }
         Seen::Current | Seen::Explained { .. } => {
             // No branch yet is normal while producing and during recreation.
@@ -287,7 +292,7 @@ pub(super) fn keep(
     };
     match judgement {
         Judgement::Owed | Judgement::Behind(_) if releasing => {}
-        Judgement::Read | Judgement::Owed | Judgement::Behind(_) | Judgement::Drift(_) => {
+        Judgement::Read | Judgement::AdoptDrift | Judgement::Owed | Judgement::Behind(_) | Judgement::Drift(_) => {
             if pending.drift.is_some() {
                 return true;
             }
@@ -295,6 +300,10 @@ pub(super) fn keep(
     }
     match judgement {
         Judgement::Read => true,
+        Judgement::AdoptDrift => {
+            pending.adopts_drift = true;
+            true
+        }
         Judgement::Drift(drift) => {
             pending.drift = Some(drift);
             true

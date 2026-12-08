@@ -306,6 +306,7 @@ fn report_review(d: &mut Domain, kind: change::Delegate, status: change::Status)
             task: CHANGE,
             child: CHILD,
             status,
+            review_verdict: false,
             no_change: false,
             flake: false,
             no_test: false,

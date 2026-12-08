@@ -393,6 +393,7 @@ fn encode_change(value: &d::Change, previous: Option<&top::PreviousLink>) -> w::
         last_checked,
         last_checked_by,
         gate_failures,
+        capped_reviews,
         released,
         released_resolution,
         way,
@@ -408,7 +409,12 @@ fn encode_change(value: &d::Change, previous: Option<&top::PreviousLink>) -> w::
         ),
         None => (None, None),
     };
+    let mut reviews = List::with_capacity(u32::try_from(capped_reviews.len()).expect(FITS));
+    for review in capped_reviews {
+        reviews.push(map::capped_review_to_record(review)).expect(FITS);
+    }
     w::Change {
+        capped_reviews: reviews,
         early: encode_early(early),
         task: *task,
         state: encode_change_state(state, *ended_held),
@@ -462,6 +468,7 @@ fn decode_change(value: w::Change, close_refused: bool) -> (d::Change, Option<to
         last_checked,
         last_checked_by,
         gate_failures,
+        capped_reviews,
         released,
         released_resolution,
         way,
@@ -478,7 +485,12 @@ fn decode_change(value: w::Change, close_refused: bool) -> (d::Change, Option<to
         };
         Some(top::PreviousLink { landing, ask })
     };
+    let mut reviews = List::with_capacity(capped_reviews.len());
+    for review in capped_reviews.into_boxed() {
+        reviews.push(map::capped_review_to_domain(review)).expect(FITS);
+    }
     let change = d::Change {
+        capped_reviews: reviews.into_boxed(),
         early: decode_early(early),
         task,
         state,

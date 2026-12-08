@@ -168,6 +168,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
             ended_held: None,
             gates: Box::new([]),
             clean: Box::new([]),
+            capped_reviews: Box::new([]),
             gate_failures: Box::new([]),
             released: None,
             released_resolution: false,

@@ -132,7 +132,7 @@ fn gather_run(checks: Box<[Status]>, log: &[u8], budget: u32, run: Option<skein_
     d
 }
 
-fn take(d: &mut Domain) -> Box<[u8]> {
+pub(super) fn take(d: &mut Domain) -> Box<[u8]> {
     d.take_brief(SECTION).expect("retained CI section")
 }
 
@@ -302,7 +302,7 @@ fn text(bytes: &[u8]) -> &str {
     core::str::from_utf8(bytes).expect("UTF-8 CI")
 }
 
-fn planned_read(d: &mut Domain, source: BriefSource, budget: u32) -> Token {
+pub(super) fn planned_read(d: &mut Domain, source: BriefSource, budget: u32) -> Token {
     planned_read_partner(d, source, budget, None)
 }
 

@@ -71,6 +71,7 @@ fn step(world: &mut World, entry: u64) -> change::Decision {
 }
 fn result(world: &mut World, failed: bool, passed: bool) {
     world.event(top::Event::DelegateResult {
+        review_verdict: false,
         ended_at: None,
         task: TASK,
         child: CHILD,

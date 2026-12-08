@@ -85,6 +85,24 @@ pub(super) fn observed_push(
     }
 }
 
+/// At the observed tip, the recorded push itself must belong to this child.
+pub(super) fn confirmed_child_push(d: &Domain, name: &Name, child: u64, commit: Commit) -> bool {
+    let Some(writes) = d.writes.get(name) else { return false };
+    if writes.head != Some(commit) {
+        return false;
+    }
+    for entry in writes.entries.iter().rev() {
+        if entry.state == WriteState::Confirmed
+            && let Operation::Push { before, after } = entry.operation
+            && after == commit
+            && before != Some(after)
+        {
+            return if let Sender::Attempt { task, .. } = entry.sender { task == child } else { false };
+        }
+    }
+    false
+}
+
 pub(super) fn nearest_order(d: &Domain, name: &Name) -> Option<u64> {
     Some(d.writes.get(name)?.entries.last()?.order)
 }

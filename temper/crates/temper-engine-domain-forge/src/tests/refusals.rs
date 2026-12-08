@@ -216,6 +216,7 @@ fn review(words: &[u8]) -> Event {
         task: fixtures::CHANGE,
         child: 52,
         status: change::Status::Passed,
+        review_verdict: false,
         no_change: false,
         flake: false,
         no_test: false,

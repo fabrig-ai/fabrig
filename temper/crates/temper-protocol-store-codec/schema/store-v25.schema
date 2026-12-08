@@ -264,7 +264,12 @@ record LandingPrefix { prefix: fixed 32 }
 record LandingResolve { base: fixed 32 }
 enum LandingAsk { prepare: LandingPrepare, repair: LandingRepairAsk, landed: LandingPrefix, resolve: LandingResolve, judge: Judgement }
 record LandingHanded { number: u32 landing: u64 round: u16 ask: LandingAsk }
-record Change { early: Early task: u64 state: ChangeState gates: list 1024 Gate clean: list 1024 fixed 32 repairs: u32 resolutions: u32 updates: u32 stale: option u64 = none since: u64 clock: option ExecutionClock = none ready_since: option u64 owns_turn: bool last_head: option fixed 32 last_checked: option fixed 32 = none last_checked_by: option u64 = none gate_failures: list 1024 GateFailure released: option ChangeHold released_resolution: bool = false way: Way landing: option u64 landing_ask: option LandingAsk = none }
+record ReviewFinished { revision: u64 }
+record ReviewRepair { revision: u64 head: fixed 32 }
+record ReviewPrepared { revision: u64 source: fixed 32 }
+enum ReviewEvidence { none, finished: ReviewFinished, repair: ReviewRepair, prepared: ReviewPrepared }
+record CappedReview { number: u64 max_verdicts: u32 spent: u32 evidence: ReviewEvidence }
+record Change { early: Early task: u64 state: ChangeState gates: list 1024 Gate clean: list 1024 fixed 32 repairs: u32 resolutions: u32 updates: u32 stale: option u64 = none since: u64 clock: option ExecutionClock = none ready_since: option u64 owns_turn: bool last_head: option fixed 32 last_checked: option fixed 32 = none last_checked_by: option u64 = none gate_failures: list 1024 GateFailure released: option ChangeHold released_resolution: bool = false way: Way landing: option u64 landing_ask: option LandingAsk = none capped_reviews: list 1024 CappedReview = [] }
 record ChangeCi { head: fixed 32 status: ChangeStatus }
 record EffectAccount { entry: u64 words: bytes 512 }
 record ResultText { bytes: bytes 1048576 cut: u64 }

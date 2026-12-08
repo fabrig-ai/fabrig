@@ -512,6 +512,7 @@ fn a_preparations_real_conflict_reaches_the_merge_job_then_a_resolution() {
     world.event(top::Event::Delegated { task: CHANGE, child: 52, kind, close_at: None, recipe: None });
     let words = b"file: both modified; left for resolution";
     world.event(top::Event::DelegateResult {
+        review_verdict: false,
         task: CHANGE,
         child: 52,
         status: change::Status::Passed,

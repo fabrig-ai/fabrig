@@ -74,6 +74,8 @@ fn merged_pull() -> PendingStep {
         pending: Box::new([]),
         branch: Some(HEAD),
         source_tip: None,
+        final_repair: None,
+        adopts_drift: false,
         branch_fresh: false,
         drift: None,
         behind: None,
