@@ -21,6 +21,7 @@ macro_rules! encode {
 }
 pub mod activity;
 mod batch;
+pub mod box_session;
 pub mod changes;
 pub mod charter;
 pub mod chat;
@@ -131,6 +132,9 @@ pub struct Frame {
     pub heartbeat: Duration,
     pub me_retention: Option<Duration>,
     pub me_party: Option<u64>,
+    box_me: Option<w::Me>,
+    box_opening: box_session::Opening,
+    box_exchange_party: Option<u64>,
     store: Option<Box<[u8]>>,
     offers: Option<recovery::Offers>,
     answer_kept: Option<()>,
@@ -279,6 +283,9 @@ impl Frame {
             heartbeat: Duration::from_secs(60),
             me_retention: None,
             me_party: None,
+            box_me: None,
+            box_opening: box_session::Opening::Live,
+            box_exchange_party: None,
             store: None,
             offers: None,
             answer_kept: None,
@@ -864,7 +871,7 @@ impl Frame {
                 } else {
                     w::SignInAnswer::SignedIn(w::SignedIn {
                         token: self.keep_link.is_none().then(|| skein_lib::Secret::new(TOKEN_BYTES.into())),
-                        party: self.me_party.unwrap_or(7),
+                        party: self.box_exchange_party.or(self.me_party).unwrap_or(7),
                         expires: u64::MAX,
                     })
                 };
@@ -995,14 +1002,19 @@ impl Frame {
             None if self.move_mode => recovery::chat_me(),
             None => jig_client_test_records::frame_record(),
         };
+        if let Some(override_me) = &self.box_me {
+            me = override_me.clone();
+        }
         if let Some(retention) = self.me_retention {
             me.retention = retention;
         }
         if let Some(party) = self.me_party {
             me.party.number = party;
         }
-        if let Some(hello) = self.opening.take() {
-            let event = jig_client_test_records::opened_with_layouts(
+        if let Some(hello) = self.opening.take()
+            && self.box_opening != box_session::Opening::Missing
+        {
+            let mut event = jig_client_test_records::opened_with_layouts(
                 hello,
                 me,
                 &[jig_client_test_records::family_layout(
@@ -1010,6 +1022,11 @@ impl Frame {
                     temper_client_protocol_wire::CLIENT_LAYOUT,
                 )],
             );
+            if self.box_opening == box_session::Opening::WrongLayout
+                && let w::StreamEvent::Opened(opened) = &mut event
+            {
+                opened.layouts.get_mut(0).expect("Jig layout").layout[0] ^= 1;
+            }
             self.sockets.get_mut(&self.stream.expect("open stream")).expect("stream socket").reply.extend(sse(&event));
             return;
         }

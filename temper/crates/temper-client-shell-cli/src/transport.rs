@@ -5,6 +5,12 @@ use skein_io::{self as io, Addr};
 use skein_lib::{Queue, Time, Token};
 use std::collections::BTreeSet;
 const OWNER: u64 = 1 << 60;
+
+pub(crate) fn mapping() -> jig_client_protocol_http::Mapping {
+    jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain_forge::sign_in::LINK_PAGE)
+        .expect("temper mapping")
+}
+
 pub(crate) struct Memory {
     transport: Transport,
     pub(crate) events: Queue<client::Event>,
@@ -22,8 +28,7 @@ impl Memory {
                 limits,
                 sockets,
                 OWNER,
-                jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain_forge::sign_in::LINK_PAGE)
-                    .expect("temper mapping"),
+                mapping(),
             ),
             events: Queue::uncapped(),
             requests: Queue::uncapped(),

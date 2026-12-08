@@ -112,12 +112,17 @@ pub struct OneShot {
     told: Queue<io::Event>,
     status: Option<u8>,
     closed: bool,
-    cut: Option<()>,
+    cut: Option<Cut>,
     move_file: Option<Box<[u8]>>,
     exporting: bool,
     file_end: Option<temper_client_tools::jig::FileEnd>,
     recording: Option<u32>,
 }
+enum Cut {
+    Terminated,
+    PublicationChanged,
+}
+
 impl OneShot {
     /// # Errors
     /// Returns unusable client limits; the shipped preset is representable.
@@ -281,7 +286,10 @@ impl OneShot {
         self.root = root::Root::new(&self.root_env.limits, self.startup.seed).expect("fixture root limits");
     }
     pub(crate) fn cancel(&mut self) {
-        self.cut = Some(());
+        self.cut = Some(Cut::Terminated);
+    }
+    pub(crate) fn publication_changed(&mut self) {
+        self.cut = Some(Cut::PublicationChanged);
     }
     pub(crate) fn take_value(&mut self) -> crate::calls::Value {
         assert!(self.is_empty(), "the call has settled");
@@ -966,8 +974,12 @@ impl Host for OneShot {
             io::fire(&mut self.io, &self.env, &mut self.told, &mut self.raw);
         }
         // As with Shutdown, apply the cut after reaping and before progressing the call.
-        if self.cut.take().is_some() {
-            self.finish(limits::TERMINATED, true);
+        match self.cut.take() {
+            Some(Cut::Terminated) => self.finish(limits::TERMINATED, true),
+            // The guard reports the reason after settlement. Keep any warning
+            // about an unanswered act from the normal call teardown.
+            Some(Cut::PublicationChanged) => self.finish(1, false),
+            None => {}
         }
         self.events(now);
         self.prepare_progress();

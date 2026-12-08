@@ -6,6 +6,7 @@ pub mod arguments;
     expect(dead_code, reason = "the setup and bound call entry points use this directory in subsequent changes")
 )]
 pub(crate) mod bound;
+pub mod box_session;
 pub mod calls;
 mod directory;
 pub mod host;
