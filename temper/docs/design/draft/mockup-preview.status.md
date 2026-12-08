@@ -2,5 +2,6 @@
 
 2026-12-08. Where the design lags or departs from [mockup-preview.md](mockup-preview.md).
 
-- **Design lags:** 1: the agent's file notice (`../domain/copies/files.md`, 2) describes handing but not authoring a preview. The browser defers drawing the handed-file row (`../client/pages/chat/files.md`, 7), the terminal's file pane saves only (`../client/tui/pages/copy.md`, 10.1), and the browser has no address for a numbered file (`../client/web/addresses.md`, 1).
-- **Design lags:** 2 and 3: the common read and download check already exist (`../client/forge/files.md`, 3). The separate reader, its isolation and recording policy, and the checks for viewing a file without downloading it are not yet designed in `../client/web/serving.md`, 1, `../client/web/journeys-recordings.md`, 1.1, and `../client/pages/chat/files.md`, 4 and 6.
+- **Design lags:** 1: the workspace has directories for received and handed files, not a local published directory or its link prefix (`../domain/copies/files.md`, 2). Neither `../client/pages/chat/files.md`, 3, nor `../client/tui/pages/copy.md`, 10.1, gives the person an act on a workspace-file link.
+- **Design lags:** 2: `../domain/copies/files.md`, 5.1, reads a kept file from the engine store. There is no separate scoped read from a connected worker's current or warm workspace (`../domain/worker/checkouts.md`, 1).
+- **Design lags:** 2 and 3 and 4: `../client/web/addresses.md`, 1, has no published-file reader. Its rendering and response policies, recording exclusion and checks are not yet designed in `../client/web/serving.md`, 1, `../client/web/journeys-recordings.md`, 1.1, and `../client/pages/chat/files.md`, 4 and 6.
