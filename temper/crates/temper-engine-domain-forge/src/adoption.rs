@@ -534,6 +534,8 @@ impl Domain {
     }
 }
 
+const FIRST_PREFIX: &[u8] = b"temper/";
+
 pub(crate) fn start_first(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -560,7 +562,7 @@ pub(crate) fn start_first(
             host: first.host,
             owner: first.owner,
             name: first.name,
-            prefix: b"temper/".as_slice().into(),
+            prefix: FIRST_PREFIX.into(),
             role: Role::Owned,
             landing,
             ci: true,
@@ -1069,6 +1071,45 @@ fn owns_branch(d: &Domain, repository: api::Repository, branch: &[u8]) -> bool {
     false
 }
 
+fn fallback_prefix(d: &Domain, pending: &PendingAdoption) -> Option<Box<[u8]>> {
+    match pending.first {
+        Some(crate::FirstSource::Selected { .. }) if pending.request.prefix.as_ref() == FIRST_PREFIX => {
+            let &bot = d.writers.get(&pending.repository.forge)?;
+            Some(bytes::concat(&[b"temper", Decimal::of(bot).as_bytes(), b"/"]))
+        }
+        Some(crate::FirstSource::Selected { .. } | crate::FirstSource::Made) | None => None,
+    }
+}
+
+fn adoption_branches(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    mut pending: PendingAdoption,
+    branches: &[Box<[u8]>],
+    out: &mut Queue<Request>,
+) {
+    let repository = pending.repository;
+    let mut read = api::Read::Settings;
+    pending.stage = AdoptionStage::Settings;
+    for branch in branches {
+        if branch.starts_with(&pending.request.prefix) && !owns_branch(d, repository, branch) {
+            let Some(prefix) = fallback_prefix(d, &pending) else {
+                return refused(d, out, owner, AdoptionRefusal::PrefixOccupied);
+            };
+            pending.request.prefix = prefix;
+            if invalid_fields(&pending.request, &env.limits, default_landing(pending.first)) {
+                return refused(d, out, owner, AdoptionRefusal::TooLarge);
+            }
+            pending.stage = AdoptionStage::Branches;
+            read = api::Read::Branches { prefix: pending.request.prefix.clone() };
+            break;
+        }
+    }
+    d.adoptions.insert(owner, pending).expect("replaces read chain");
+    child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
+}
+
 pub(crate) fn adoption_read(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -1108,17 +1149,7 @@ pub(crate) fn adoption_read(
             Err(error) => adopted(d, out, owner, Err(error)),
         },
         AdoptionStage::Branches => match result {
-            Ok(api::Answer::Branches(branches)) => {
-                for branch in branches {
-                    if branch.starts_with(&pending.request.prefix) && !owns_branch(d, repository, &branch) {
-                        refused(d, out, owner, AdoptionRefusal::PrefixOccupied);
-                        return;
-                    }
-                }
-                pending.stage = AdoptionStage::Settings;
-                d.adoptions.insert(owner, pending).expect("replaces read chain");
-                child(d, env, skein_forge_client::Event::Read { owner, repository, read: api::Read::Settings }, out);
-            }
+            Ok(api::Answer::Branches(branches)) => adoption_branches(d, env, owner, pending, &branches, out),
             Ok(_) => adopted(d, out, owner, Err(api::Error::InvalidAnswer)),
             Err(error) => adopted(d, out, owner, Err(error)),
         },

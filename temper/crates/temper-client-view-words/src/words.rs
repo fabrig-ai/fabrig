@@ -1119,6 +1119,7 @@ pub enum Word {
     HomeAdopting,
     HomeAdoptingDetail,
     HomeAdoptionUnknown,
+    HomeAdoptionPrefixesOccupied,
     HomeOffer,
     HomeGitHub,
     HomeNone,
@@ -3103,7 +3104,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
-const PHRASES: u32 = 3701;
+const PHRASES: u32 = 3702;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3144,10 +3145,10 @@ const PHRASES: u32 = 3701;
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
-const SEGMENTS: u32 = 6955;
+const SEGMENTS: u32 = 6956;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84744;
-const ALL: [Word; 2902] = [
+const ENGLISH_BYTES: u32 = 84839;
+const ALL: [Word; 2903] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4196,6 +4197,7 @@ const ALL: [Word; 2902] = [
     Word::HomeAdopting,
     Word::HomeAdoptingDetail,
     Word::HomeAdoptionUnknown,
+    Word::HomeAdoptionPrefixesOccupied,
     Word::HomeOffer,
     Word::HomeGitHub,
     Word::HomeNone,
@@ -7162,6 +7164,7 @@ impl Word {
             Self::HomeAdopting => 3124,
             Self::HomeAdoptingDetail => 3125,
             Self::HomeAdoptionUnknown => 3127,
+            Self::HomeAdoptionPrefixesOccupied => 11623,
             Self::HomeOffer => 3126,
             Self::HomeGitHub => 3129,
             Self::HomeNone => 3130,
@@ -11027,6 +11030,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeAdopting => (&[b"Adopting ", b"/", b" into ", b"\xe2\x80\xa6"], &[Name, Name, Name]),
         Word::HomeAdoptingDetail => (&[b"temper can change its code once it is in."], &[]),
         Word::HomeAdoptionUnknown => (&[b"It is not known whether ", b"/", b" was adopted."], &[Name, Name]),
+        Word::HomeAdoptionPrefixesOccupied => (
+            &[b"The automatic branch prefixes are already in use. Choose an unused prefix in the adoption form."],
+            &[],
+        ),
         Word::HomeOffer => (&[b"", b"/", b", made on your Forgejo at set up, is in no project yet."], &[Name, Name]),
         Word::HomeGitHub => (&[b"temper\xe2\x80\x99s App reaches its repositories on ", b"."], &[Name]),
         Word::HomeNone => (&[b"Until one is in, temper talks and plans but changes no code."], &[]),
