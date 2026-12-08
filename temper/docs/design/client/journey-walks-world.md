@@ -70,7 +70,12 @@ The world that executes a journey's walk is split from [journeys walked in a wor
 - **The TUI starts** at the walk's first `tui` line, not signed in, at
   `journey-walks.md`, 3.3's start: 80 columns by 24 rows, its build `0.0.0
   (000000000000)`, the service's origin, a terminal that answers no
-  scheme. A walk that needs it signed in says `tui approve`.
+  scheme. A walk that needs it signed in says `tui approve`. For local
+  file commands the terminal has a fixture startup directory, apart
+  from the worker's copy. Reads and create-if-absent saves answer the
+  host's ordinary duties against it, never against the machine running
+  the walk. The file story checks the saved bytes in that directory
+  before its world ends (`tui/journeys.md`, 9).
 - **The same bytes every time:** the simulator owns the schedule. The
   browser's first start takes `SEED`; each reload takes the next seed
   from a `skein_lib::Rng` started at `SEED`, as a browser load supplies

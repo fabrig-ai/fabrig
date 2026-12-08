@@ -4,6 +4,7 @@
 
 
 
+- **Not yet:** 1, *A chat's files*: startup supplying its working directory for verified saves [in flight: change 39426].
 - **Not yet:** 1, *A chat's files*: a read tied to its prompt attempt and eligible chat [in flight: change 39424].
 - **Not yet:** 1: the events table's `Act { act }` row: a close done
   going to the launchpad [in flight: change 3609].

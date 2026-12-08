@@ -1,8 +1,9 @@
 # copy: status
 
-2026-12-06. Where the tree's code lags or departs from [copy.md](copy.md).
+2026-12-08. Where the tree's code lags or departs from [copy.md](copy.md).
 
 
+- **Not yet:** 10.1: reply file hints, the separate numbered pane and verified save feedback [in flight: change 39426].
 - **Design departs:** 10, *Each run's* and *A turn's changes in the
   conversation*: the request has every turn that changed files end
   with its row; a chat opened again draws one for its latest ended run
