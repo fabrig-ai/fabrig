@@ -7,6 +7,11 @@ pub fn hosted_output<S>(host: &mut crate::host::Host<S>, store: Box<[u8]>, outpu
     host.output = Box::new(output);
 }
 
+/// Enable serve's native link handling after the hosted service's startup adoption.
+pub fn hosted_serve_links<S>(host: &mut crate::Host<S>, environment: &[crate::EnvironmentEntry]) {
+    host.serve_links(environment);
+}
+
 /// The same ending the shell reports on exit.
 #[must_use]
 pub fn hosted_ending<S>(host: &crate::host::Host<S>) -> (String, u8) {

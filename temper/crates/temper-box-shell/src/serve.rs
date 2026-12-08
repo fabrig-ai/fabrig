@@ -1003,6 +1003,8 @@ fn given_secret(input: &mut impl std::io::Read) -> Result<(Option<Secret>, Optio
 }
 
 #[cfg(test)]
+mod handoff_tests;
+#[cfg(test)]
 mod startup_tests;
 
 #[cfg(test)]

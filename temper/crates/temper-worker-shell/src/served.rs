@@ -26,6 +26,7 @@ pub const SERVED: Served<service::Service> = Served {
     note: lines::worker_note_line,
     link: |_| None,
     local_link: |_| None,
+    box_connect: None,
     check_wait_boundary: service::Service::check_wait_boundary,
     adopt_listener: service::Service::adopt_listener,
     adopt_signals: service::Service::adopt_signals,

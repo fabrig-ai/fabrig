@@ -23,6 +23,7 @@ pub const SERVED: Served<Fetch> = Served {
     note: |service, binary| service.notes().pop().map(|note| crate::lines::note_line(binary, note)),
     link: |_| None,
     local_link: |_| None,
+    box_connect: None,
     check_wait_boundary: Fetch::check_wait_boundary,
     adopt_listener: |_, fd, _| Err(fd),
     adopt_signals: Fetch::adopt_signals,
