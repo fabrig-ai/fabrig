@@ -1,6 +1,8 @@
 # tools-acts: status
 
-2026-12-07. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
+2026-12-08. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
+
+- **Not yet:** 1: the `run-confinement` settings form for whole-list edits and its help warning about the worker account's access [in flight: change 39462].
 
 
 
