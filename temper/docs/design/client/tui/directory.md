@@ -114,7 +114,9 @@ The TUI's directory and the engine's local link are split from [the TUI](README.
   directory, which holds no secret.
   - *Where:* on Linux, `$XDG_RUNTIME_DIR/temper/printed-link-KEY`, where
     `XDG_RUNTIME_DIR` is an absolute path (a tmpfs, never backed up);
-    with none, no file is kept and the TUI reads none. On macOS,
+    with none, the TUI reads none. Standalone serve then keeps no file;
+    supervised serve's private temporary source is for the live Box handoff
+    (`../../protocol/setup/box-connect.md`, 2). On macOS,
     `DATA/printed-link`, in the deployment's data directory. KEY is the
     first 8 bytes of the SHA-256 of the data directory's absolute path,
     as 16 lowercase hex digits. One function, `temper-shell`'s

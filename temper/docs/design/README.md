@@ -296,6 +296,7 @@ forge, temper adds:
   - `protocol/setup/box-supervision.md`: step supervision, restarts, stops and output.
   - `protocol/setup/box-backends.md`: the retained sandbox and fake backends.
   - `protocol/setup/box-front.md`: the box beneath its terminal front.
+  - `protocol/setup/box-connect.md`: local Box selection, bound ctl sign-in and the coding agent's skill.
   - `protocol/setup/owned-repositories.md`: the first repository and later makes or copies.
   - `protocol/setup/owned-sign-in.md`: signing in through temper to an owned forge.
   - `protocol/setup/playground-laying.md`: the playground's arrival laid from its seed and opened by the restart.

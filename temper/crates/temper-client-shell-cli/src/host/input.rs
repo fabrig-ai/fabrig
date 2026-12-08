@@ -91,6 +91,9 @@ impl OneShot {
         if !self.preparing || self.status.is_some() {
             return;
         }
+        if self.box_preparing() && !matches!(self.call, Some(Parsed::File { .. })) {
+            return;
+        }
         if self.file_input() {
             self.directory.progress(self.env.now);
         }
@@ -147,7 +150,9 @@ impl OneShot {
                         self.directory.start(self.class);
                     }
                     self.call = Some(Parsed::Call { call, json });
-                    self.prepare_start();
+                    if !self.box_preparing() {
+                        self.prepare_start();
+                    }
                 }
                 Err(why) => {
                     self.output.push(true, why.stderr);
@@ -238,7 +243,10 @@ impl OneShot {
         }
     }
     pub(super) fn preparation_pending(&self, now: Time) -> bool {
-        self.preparing && self.file_input() && self.directory.pending(now)
+        self.preparing
+            && (!self.box_preparing() || matches!(self.call, Some(Parsed::File { .. })))
+            && self.file_input()
+            && self.directory.pending(now)
     }
     fn file_input(&self) -> bool {
         if self.way.is_some() {

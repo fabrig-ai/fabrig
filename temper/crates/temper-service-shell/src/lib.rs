@@ -17,7 +17,7 @@ pub mod configuration;
 pub mod host;
 pub mod providers;
 mod restart_fault;
-pub use host::Host;
+pub use host::{BoxConnect, Host};
 
 /// jig's form of the three directories (temper/docs/design/protocol/components.md).
 #[must_use]
@@ -151,6 +151,7 @@ pub struct Served<S> {
     pub note: fn(&mut S, &str) -> Option<String>,
     pub link: fn(&mut S) -> Option<Box<[u8]>>,
     pub local_link: fn(&mut S) -> Option<Box<[u8]>>,
+    pub box_connect: Option<fn(&S) -> Option<BoxConnect>>,
     pub check_wait_boundary: fn(&S, skein_lib::Time),
     pub adopt_listener: fn(&mut S, Fd, std::net::SocketAddr) -> Result<(), Fd>,
     pub adopt_signals: fn(&mut S, Fd) -> Result<(), Fd>,
@@ -205,7 +206,6 @@ fn run_inner<S, B, A>(
     adopt: impl FnOnce(&mut S, &mut Vec<Fd>, A) -> Result<(), String>,
 ) -> Result<Exit, String> {
     let disk = if served.set_local_places.is_some() { disk::Budget::read(environment)? } else { None };
-    let link_file = local_link(directories, environment);
     let listeners = skein_shell::inherited_listeners().map_err(listeners_refusal)?;
     let (input, mut read) = read_start(listeners.len(), before, || configuration::read(directories, shape))?;
     configure(&mut read.file);
@@ -250,12 +250,10 @@ fn run_inner<S, B, A>(
     }
     let mut host = Host::with_binary(binary, service, served, directories.clone(), environment);
     host.store = store;
-    host.link_file = link_file;
+    host.serve_links(environment);
     host.disk = disk;
     let exit = skein_shell::drive(&mut kernel, clock, &mut host);
-    if let Some(path) = &host.link_file {
-        link_file::forget(path);
-    }
+    host.finish_links();
     Ok(exit)
 }
 

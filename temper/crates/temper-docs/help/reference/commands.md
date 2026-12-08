@@ -28,6 +28,16 @@ Run the TUI in front of this build's temper-box, fetching it if needed.
 
 Finds temper-box beside this executable, then in the cache, then at the download site. A checkout build downloads none: build it with cargo build -p temper-box. In a terminal, runs the TUI in front of the box. Without a terminal, or with --echo steps, runs the box in this process's place. Pass --confine to opt into Linux run confinement for this invocation.
 
+### temper box connect
+
+`temper box connect PROGRAM [--data DATA] [--replace-skill]`
+
+Sign ctl in to a running Box as a deployment owner and install a personal Temper skill.
+
+- `PROGRAM`: claude or codex.
+
+Run after onboarding in a second terminal and keep the Box running. Select its usual data directory (for fake backends, the reported effective data directory). Connect reads no stdin and launches no agent. This sign-in permits owner writes, not just the skill's examples; use manual ctl sign-in with a separately provisioned role for less authority. Rerun to refresh the skill or renew an expired or signed-out sign-in for the same party. See temper help box.
+
 ### temper help
 
 `temper help [NAME | pages | --search WORDS...]`

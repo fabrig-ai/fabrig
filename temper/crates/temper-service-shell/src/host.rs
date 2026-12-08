@@ -4,13 +4,38 @@
 use crate::Served;
 use skein_io::kernel::{Complete, Exit, Submit};
 use skein_lib::{Queue, Time, Wall};
-use std::io::{self, Write};
-use std::os::unix::ffi::OsStrExt;
+use std::{
+    io::{self, Write},
+    net::SocketAddr,
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
+    path::{Path, PathBuf},
+};
 use temper_service_core::long_pass::{LONG_PASS, LongPass, Part, Watch};
+use temper_shell::box_connect::{ManagedSource, Publisher, Reason};
 use temper_shell::directories::Directories;
 use temper_shell::directories::EnvironmentEntry;
+use temper_shell::link_file;
 
 pub type UpgradeReport<S> = fn(&S, &str, &Directories, &[u8]) -> Option<(String, u8)>;
+
+/// A supervised serve's live handoff (temper/docs/design/protocol/setup/box-connect.md, 2).
+/// `None` from the adapter means it never adopted the supervisor's pipes.
+#[derive(Clone, Copy)]
+pub enum BoxConnect {
+    Waiting,
+    Eligible { deployment: [u8; 16], address: SocketAddr },
+    Ineligible(Reason),
+    Stopping,
+}
+
+struct Handoff {
+    runtime: Option<PathBuf>,
+    source: Option<ManagedSource>,
+    publisher: Option<Publisher>,
+    attempted: bool,
+    // The ordinary native link path can also be used by a successor.
+    kept: Option<(u64, u64)>,
+}
 
 pub struct Host<S> {
     pub service: S,
@@ -19,7 +44,8 @@ pub struct Host<S> {
     binary: String,
     directories: Directories,
     pub(super) store: Box<[u8]>,
-    pub(super) link_file: Option<std::path::PathBuf>,
+    link_file: Option<PathBuf>,
+    handoff: Option<Handoff>,
     pub(super) output: Box<dyn Write>,
     output_failed: bool,
     wait_check: bool,
@@ -51,6 +77,7 @@ impl<S> Host<S> {
             directories,
             store,
             link_file: None,
+            handoff: None,
             output: Box::new(io::stdout()),
             output_failed: false,
             // QA launches sanitized child environments. Test/debug programs
@@ -66,11 +93,102 @@ impl<S> Host<S> {
     pub(super) fn ending(&self) -> (String, u8) {
         (self.served.ending)(&self.service, &self.binary, self.output_failed, &self.directories, &self.store)
     }
-    pub(super) fn keep_link(&self, url: &[u8]) {
-        if let Some(path) = &self.link_file
-            && let Err(why) = super::link_file::keep(path, url, skein_shell::effective_user())
+    pub(super) fn serve_links(&mut self, environment: &[EnvironmentEntry]) {
+        self.link_file = super::local_link(&self.directories, environment);
+        if self.served.box_connect.and_then(|state| state(&self.service)).is_some() {
+            let runtime = temper_shell::environment::XDG_RUNTIME_DIR.value(environment).map(super::path);
+            self.handoff = Some(Handoff {
+                runtime: runtime.map(Path::to_owned),
+                source: None,
+                publisher: None,
+                attempted: false,
+                kept: None,
+            });
+        }
+    }
+
+    fn link_path(&self) -> Option<&Path> {
+        self.handoff
+            .as_ref()
+            .and_then(|handoff| handoff.source.as_ref())
+            .map(ManagedSource::path)
+            .or(self.link_file.as_deref())
+    }
+
+    fn keep_link(&self, url: &[u8], diagnostics: &mut dyn Write) -> bool {
+        let Some(path) = self.link_path() else { return false };
+        match link_file::keep(path, url, skein_shell::effective_user()) {
+            Ok(()) => true,
+            Err(why) => {
+                self.link_warning(diagnostics, &format!("link file {why}"));
+                false
+            }
+        }
+    }
+
+    fn link_warning(&self, diagnostics: &mut dyn Write, why: &str) {
+        // Handoff failures must not stop serve, even if diagnostics are closed.
+        let _ = writeln!(diagnostics, "{} serve: {why}", self.binary);
+    }
+
+    fn prepare_source(&mut self, diagnostics: &mut dyn Write) {
+        if let Some(handoff) = &mut self.handoff
+            && handoff.source.is_none()
         {
-            eprintln!("{} serve: link file {why}", self.binary);
+            let data = super::path(&self.directories.data);
+            match ManagedSource::prepare(data, handoff.runtime.as_deref()) {
+                Ok(source) => handoff.source = Some(source),
+                Err(why) => self.link_warning(diagnostics, &why),
+            }
+        }
+    }
+
+    fn publish_box(&mut self, state: BoxConnect, diagnostics: &mut dyn Write) {
+        let Some(handoff) = &mut self.handoff else { return };
+        if handoff.attempted {
+            return;
+        }
+        let data = super::path(&self.directories.data);
+        let result = match state {
+            BoxConnect::Eligible { deployment, address } => {
+                let Some(source) = &handoff.source else { return };
+                Publisher::eligible(data, deployment, address, source)
+            }
+            BoxConnect::Ineligible(reason) => Publisher::ineligible(data, reason),
+            BoxConnect::Waiting | BoxConnect::Stopping => return,
+        };
+        handoff.attempted = true;
+        match result {
+            Ok(publisher) => handoff.publisher = Some(publisher),
+            Err(why) => self.link_warning(diagnostics, &why),
+        }
+    }
+
+    fn finish_handoff(&mut self, diagnostics: &mut dyn Write) {
+        let kept_path = self.link_path().map(Path::to_owned);
+        let Some(handoff) = &mut self.handoff else { return };
+        if let Some(publisher) = handoff.publisher.take()
+            && let Err(why) = publisher.withdraw()
+        {
+            let _ = writeln!(diagnostics, "{} serve: {why}", self.binary);
+        }
+        if let (Some(path), Some(kept)) = (kept_path, handoff.kept.take())
+            && link_inode(&path) == Some(kept)
+        {
+            link_file::forget(&path);
+        }
+        if let Some(source) = handoff.source.take() {
+            source.finish();
+        }
+        // Do not clean the path again after the kernel has released the store.
+        self.link_file = None;
+    }
+
+    pub(super) fn finish_links(&mut self) {
+        if self.handoff.is_some() {
+            self.finish_handoff(&mut io::stderr());
+        } else if let Some(path) = self.link_file.take() {
+            link_file::forget(&path);
         }
     }
 }
@@ -91,6 +209,11 @@ impl<S> Host<S> {
         host.upgrade = Some(report);
         host
     }
+}
+
+fn link_inode(path: &Path) -> Option<(u64, u64)> {
+    let file = std::fs::symlink_metadata(path).ok()?;
+    file.is_file().then(|| (file.dev(), file.ino()))
 }
 
 pub(crate) fn wait_check(environment: &[EnvironmentEntry], debug: bool) -> bool {
@@ -162,7 +285,7 @@ impl<S> Host<S> {
         Some(Exit::Code(code))
     }
 
-    fn drain_with(&mut self, diagnostics: &mut dyn Write, mut keep: impl FnMut(&Self, &[u8])) {
+    fn drain_with(&mut self, diagnostics: &mut dyn Write, keep: impl FnMut(&Self, &[u8], &mut dyn Write) -> bool) {
         (self.served.handover)(&mut self.service, &self.directories);
         while let Some((lines, clients)) = (self.served.listening)(&mut self.service, &self.binary) {
             diagnostics.write_all(lines.as_bytes()).expect("printing to stderr failed");
@@ -191,15 +314,44 @@ impl<S> Host<S> {
                 (self.served.shutdown)(&mut self.service);
             }
         }
-        while let Some(link) = (self.served.local_link)(&mut self.service) {
-            keep(self, &link);
-        }
+        self.drain_local_links(diagnostics, keep);
         if self.wait_check {
             (self.served.check_wait_boundary)(&self.service, self.now);
         }
         self.watch.ended(Part::Drain, self.clock.now().now);
         if let Some(long) = self.watch.pass_ended() {
             diagnostics.write_all(long_pass_line(&self.binary, long).as_bytes()).expect("printing to stderr failed");
+        }
+    }
+
+    fn drain_local_links(
+        &mut self,
+        diagnostics: &mut dyn Write,
+        mut keep: impl FnMut(&Self, &[u8], &mut dyn Write) -> bool,
+    ) {
+        let state = self.handoff.as_ref().and(self.served.box_connect).and_then(|state| state(&self.service));
+        if let Some(BoxConnect::Stopping) = state {
+            // drive drains before giving the kernel the service's submissions.
+            self.finish_handoff(diagnostics);
+            while (self.served.local_link)(&mut self.service).is_some() {}
+            return;
+        }
+        if let Some(refusal @ BoxConnect::Ineligible(_)) = state {
+            self.publish_box(refusal, diagnostics);
+        }
+        while let Some(link) = (self.served.local_link)(&mut self.service) {
+            if let Some(BoxConnect::Eligible { .. }) = state {
+                self.prepare_source(diagnostics);
+            }
+            if keep(self, &link, diagnostics) && self.handoff.is_some() {
+                let inode = self.link_path().and_then(link_inode);
+                if let Some(handoff) = &mut self.handoff {
+                    handoff.kept = inode;
+                }
+                if let Some(state @ BoxConnect::Eligible { .. }) = state {
+                    self.publish_box(state, diagnostics);
+                }
+            }
         }
     }
 }
@@ -255,6 +407,7 @@ pub(super) mod adapter_tests {
         stages: u32,
         at: Option<Time>,
         stopped: bool,
+        connect: Option<BoxConnect>,
         completions: Queue<Complete>,
         submissions: Queue<Submit>,
         links: Queue<Box<[u8]>>,
@@ -267,6 +420,7 @@ pub(super) mod adapter_tests {
                 stages: 0,
                 at: None,
                 stopped: false,
+                connect: None,
                 completions: Queue::uncapped(),
                 submissions: Queue::uncapped(),
                 links: Queue::uncapped(),
@@ -305,6 +459,9 @@ pub(super) mod adapter_tests {
         note: |service, binary| service.notes.pop().map(|note| format!("{binary} serve: {note}\n")),
         link: |service| service.links.pop(),
         local_link: |service| service.local_links.pop(),
+        box_connect: Some(|service| {
+            service.connect.map(|state| if service.stopped { BoxConnect::Stopping } else { state })
+        }),
         check_wait_boundary: |service, _| assert_eq!(service.stages, 1),
         adopt_listener: |_, _, _| Ok(()),
         adopt_signals: |_, _| Ok(()),
@@ -400,14 +557,207 @@ pub(super) mod adapter_tests {
         host.iterate(Time::ZERO, Wall::EPOCH);
         let mut kept = Vec::new();
         host.service.local_links.push(LOCAL.into());
-        host.drain_with(&mut io::sink(), |_, link| kept.push(Box::<[u8]>::from(link)));
+        host.drain_with(&mut io::sink(), |_, link, _| {
+            kept.push(Box::<[u8]>::from(link));
+            true
+        });
         let expected = [Box::<[u8]>::from(LOCAL)];
         assert_eq!(kept, expected);
 
         host.service.links.push(FRESH.into());
-        host.drain_with(&mut io::sink(), |_, link| kept.push(Box::<[u8]>::from(link)));
+        host.drain_with(&mut io::sink(), |_, link, _| {
+            kept.push(Box::<[u8]>::from(link));
+            true
+        });
         assert_eq!(stdout.0.borrow().as_slice(), b"http://local/fresh\n");
         assert_eq!(kept, expected, "the printed refresh never reaches the local writer");
+    }
+
+    const DEPLOYMENT: [u8; 16] = [41; 16];
+    const LIVE: &str = "box/connect/live";
+
+    fn serving(scratch: &Path, runtime: bool, connect: Option<BoxConnect>) -> Host<OneStage> {
+        let data = scratch.join("data");
+        temper_shell::directories::make_private(&data, skein_shell::effective_user()).expect("private test data");
+        let mut directories = directories();
+        directories.data = data.as_os_str().as_bytes().into();
+        let environment = if runtime {
+            vec![(b"XDG_RUNTIME_DIR".as_slice().into(), scratch.join("run").as_os_str().as_bytes().into())]
+        } else {
+            Vec::new()
+        };
+        let service = OneStage { stages: 1, connect, ..OneStage::new() };
+        let mut host = Host::with_binary("own-service", service, SERVED, directories, &environment);
+        host.serve_links(&environment);
+        host
+    }
+
+    fn eligible(address: SocketAddr) -> BoxConnect {
+        BoxConnect::Eligible { deployment: DEPLOYMENT, address }
+    }
+
+    fn fixture_link(address: SocketAddr, letter: char) -> Box<[u8]> {
+        let secret = letter.to_string().repeat(42);
+        format!("http://{address}/sign-in?secret={secret}A").into_bytes().into_boxed_slice()
+    }
+
+    #[test]
+    fn standalone_keeps_its_native_link_but_never_publishes() {
+        let scratch = skein_scratch::Scratch::new("standalone-link");
+        let mut host = serving(scratch.path(), true, None);
+        let link = fixture_link(([127, 0, 0, 1], 37001).into(), 'A');
+        host.service.local_links.push(link.clone());
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        let path = host.link_path().expect("standalone native path");
+        assert!(link_file::read(path, skein_shell::effective_user()).expect("native link").expose() == link.as_ref());
+        assert!(!scratch.path().join("data").join(LIVE).exists(), "standalone wrote no publication");
+        host.finish_links();
+    }
+
+    #[test]
+    fn a_ready_box_publishes_only_after_keeping_its_own_local_link() {
+        use temper_shell::box_connect::Lease;
+
+        let scratch = skein_scratch::Scratch::new("supervised-link");
+        let mut host = serving(scratch.path(), true, Some(BoxConnect::Waiting));
+        let data = scratch.path().join("data");
+        let address: SocketAddr = "[::1]:37002".parse().expect("assigned fixture address");
+        let browser = fixture_link(address, 'A');
+        let local = fixture_link(address, 'B');
+        let output = RecordedOutput::default();
+        host.output = Box::new(output.clone());
+        host.service.links.push(browser.clone());
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        host.service.connect = Some(eligible(address));
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        assert!(Lease::open(&data).is_err(), "readiness and a printed link are not a keep");
+
+        let path = host.link_path().expect("native path").to_owned();
+        temper_shell::directories::make_private(&path, skein_shell::effective_user())
+            .expect("prevent native link rename");
+        host.service.local_links.push(local.clone());
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        assert!(Lease::open(&data).is_err(), "a failed keep cannot publish");
+        std::fs::remove_dir(&path).expect("allow native link rename");
+        host.service.local_links.push(local.clone());
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        let lease = Lease::open(&data).expect("live handoff after successful keep");
+        assert_eq!(
+            (lease.data(), lease.deployment(), lease.address()),
+            (data.canonicalize().expect("data").as_path(), DEPLOYMENT, address)
+        );
+        assert!(lease.read_link(|_, bytes| Some(bytes == local.as_ref())).expect("reader uses the kept file"));
+        assert!(output.0.borrow().strip_suffix(b"\n") == Some(browser.as_ref()), "only the browser link printed");
+
+        // The stopping service has queued the listener close in this turn.
+        host.service.stopped = true;
+        let listener = skein_io::kernel::Fd::new(77);
+        host.service
+            .submissions
+            .push(Submit { op: skein_lib::Token::new(1), kind: skein_io::kernel::Op::Close { fd: listener } });
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        assert!(lease.check().is_err(), "old lease withdrawn before listener close submission");
+        assert!(!data.join(LIVE).exists());
+        assert!(matches!(host.submissions().pop().expect("close waiting for submission").kind,
+            skein_io::kernel::Op::Close { fd } if fd == listener));
+    }
+
+    #[test]
+    fn a_ready_refusal_needs_no_link_and_leaks_no_address() {
+        use temper_shell::box_connect::Lease;
+
+        let scratch = skein_scratch::Scratch::new("handoff-refusal");
+        let data = scratch.path().join("data");
+        for (reason, words) in [
+            (Reason::PublicOrigin, "the selected Box has a public origin"),
+            (Reason::NonLoopback, "the selected Box does not listen on loopback"),
+            (Reason::LocalSignInDisabled, "local sign-in is disabled in the selected Box"),
+        ] {
+            let mut host = serving(scratch.path(), false, Some(BoxConnect::Waiting));
+            host.drain_with(&mut io::sink(), Host::keep_link);
+            assert!(!data.join(LIVE).exists(), "not ready");
+            host.service.connect = Some(BoxConnect::Ineligible(reason));
+            host.drain_with(&mut io::sink(), Host::keep_link);
+            assert_eq!(Lease::open(&data).err().expect("reason alone, no lease"), words);
+            assert!(host.handoff.as_ref().expect("supervised").source.is_none());
+            host.finish_links();
+        }
+    }
+
+    #[test]
+    fn a_failed_publication_never_stops_the_service_or_its_native_keeps() {
+        use temper_shell::box_connect::Lease;
+
+        let scratch = skein_scratch::Scratch::new("handoff-failure");
+        let address = ([127, 0, 0, 1], 37003).into();
+        let mut host = serving(scratch.path(), true, Some(eligible(address)));
+        let data = scratch.path().join("data");
+        temper_shell::directories::make_private(&data.join(LIVE), skein_shell::effective_user())
+            .expect("a private directory in the live leaf prevents rename");
+        host.service.local_links.push(fixture_link(address, 'A'));
+        let mut diagnostics = Vec::new();
+        host.drain_with(&mut diagnostics, Host::keep_link);
+        assert!(Lease::open(&data).is_err());
+        assert!(String::from_utf8_lossy(&diagnostics).contains("could not publish the live Box handoff"));
+        let next = fixture_link(address, 'B');
+        host.service.local_links.push(next.clone());
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        assert!(!host.service.stopped);
+        let path = host.link_path().expect("ordinary path remains in use");
+        assert!(link_file::read(path, skein_shell::effective_user()).expect("native link").expose() == next.as_ref());
+        host.finish_links();
+    }
+
+    #[test]
+    fn a_stopping_host_leaves_the_successors_publication_and_link() {
+        use temper_shell::box_connect::Lease;
+
+        let scratch = skein_scratch::Scratch::new("handoff-replaced");
+        let address = ([127, 0, 0, 1], 37004).into();
+        let mut host = serving(scratch.path(), true, Some(eligible(address)));
+        let data = scratch.path().join("data");
+        host.service.local_links.push(fixture_link(address, 'A'));
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        let old = Lease::open(&data).expect("first publication");
+
+        let source = ManagedSource::prepare(&data, Some(&scratch.path().join("run"))).expect("successor source");
+        let next = fixture_link(address, 'B');
+        link_file::keep(source.path(), &next, skein_shell::effective_user()).expect("successor link keep");
+        let successor = Publisher::eligible(&data, DEPLOYMENT, address, &source).expect("successor publication");
+        host.service.stopped = true;
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        assert!(old.check().is_err(), "the replaced lease cannot authorize even the same port");
+        let current = Lease::open(&data).expect("old host does not remove a successor");
+        assert!(
+            current
+                .read_link(|_, bytes| Some(bytes == next.as_ref()))
+                .expect("old host does not remove the successor's native link")
+        );
+        successor.withdraw().expect("withdraw successor");
+        link_file::forget(source.path());
+        source.finish();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_private_temporary_source_is_readable_until_stop() {
+        use temper_shell::box_connect::Lease;
+
+        let scratch = skein_scratch::Scratch::new("handoff-temporary");
+        let address = ([127, 0, 0, 1], 37004).into();
+        let mut host = serving(scratch.path(), false, Some(eligible(address)));
+        let local = fixture_link(address, 'A');
+        host.service.local_links.push(local.clone());
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        let lease = Lease::open(&scratch.path().join("data")).expect("Box with no XDG runtime");
+        let root = host.link_path().expect("fallback path").ancestors().nth(2).expect("runtime root").to_owned();
+        assert!(root.starts_with(Path::new("/tmp").canonicalize().expect("system temporary directory")));
+        assert!(!root.starts_with(scratch.path()));
+        assert!(lease.read_link(|_, bytes| Some(bytes == local.as_ref())).expect("private temporary link"));
+        host.service.stopped = true;
+        host.drain_with(&mut io::sink(), Host::keep_link);
+        assert!(lease.check().is_err());
+        assert!(!root.exists(), "stop releases the fresh private runtime");
     }
 
     struct BrokenOutput;

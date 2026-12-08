@@ -41,12 +41,21 @@ pub use push::PUSHES_IN_FLIGHT;
 pub use temper_engine_service_vocabulary::clients::*;
 pub(crate) const PLAYGROUND_STARTS: u32 = 8;
 
+/// Facts about the clients socket after its bind completes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BoundClients {
+    pub address: ::core::net::SocketAddr,
+    pub public_origin: bool,
+    pub local_sign_in: bool,
+}
+
 #[expect(missing_debug_implementations, reason = "clients hold pending OAuth secrets")]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "printed-link use and its pending document mark are independent of client lifecycle"
+    reason = "sign-in settings, printed-link use, and its pending document mark are independent of client lifecycle"
 )]
 pub struct Clients {
+    local_sign_in: bool,
     /// Bound address awaiting the system's note routing.
     pub(crate) listening: Option<::core::net::SocketAddr>,
     pub(crate) address: io::Addr,
@@ -278,6 +287,7 @@ impl Clients {
         }
         let component = kit::Component::new(initial, &env, &mut out).or(Err(config::clients::invalid(What::Bound)))?;
         Ok(Self {
+            local_sign_in: application.link.is_some(),
             listening: None,
             address: *listener,
             public: clients.public.clone(),
@@ -453,6 +463,10 @@ impl Clients {
     #[must_use]
     pub fn opened(&self) -> bool {
         self.server.opened()
+    }
+    pub(crate) fn listener_facts(&self) -> Option<BoundClients> {
+        let address = self.server.listening()?;
+        Some(BoundClients { address, public_origin: self.public.is_some(), local_sign_in: self.local_sign_in })
     }
     pub fn up(&mut self, event: io::Event) -> bool {
         let owner = event_owner(&event);

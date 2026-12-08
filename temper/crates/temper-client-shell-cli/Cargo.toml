@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 libc.workspace = true
+rustix.workspace = true
 temper-client-tools.workspace = true
 temper-docs.workspace = true
 temper-shell.workspace = true
@@ -29,6 +30,7 @@ skein-toml.workspace = true
 temper-protocol-ways.workspace = true
 
 [dev-dependencies]
+tempfile.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true
 temper-fixtures.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }

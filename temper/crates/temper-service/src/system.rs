@@ -425,6 +425,13 @@ impl Service {
         });
         Ok(())
     }
+    /// The engine of a serve that adopted the supervisor's Box pipes.
+    #[must_use]
+    pub fn supervised_engine(&self) -> Option<&temper_engine_service::Engine> {
+        self.box_pipe.as_ref()?;
+        self.engine.as_deref()
+    }
+
     /// Adopt the shell's termination-signal source.
     pub fn adopt_signals(&mut self, descriptor: Fd) -> Result<(), Fd> {
         self.process.adopt_signals(descriptor)

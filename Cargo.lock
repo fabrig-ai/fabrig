@@ -6566,6 +6566,7 @@ dependencies = [
  "jig-domain-core-vocabulary",
  "jig-protocol-engine-clients",
  "libc",
+ "rustix",
  "serde_json",
  "skein-forge",
  "skein-http",
@@ -6587,6 +6588,7 @@ dependencies = [
  "temper-protocol-ways",
  "temper-settings-form",
  "temper-shell",
+ "tempfile",
 ]
 
 [[package]]
@@ -9302,9 +9304,11 @@ dependencies = [
 name = "temper-shell"
 version = "0.1.0"
 dependencies = [
+ "rustix",
  "skein-fake-machine",
  "skein-io",
  "skein-lib",
+ "skein-scratch",
  "skein-shell",
  "temper-docs",
 ]

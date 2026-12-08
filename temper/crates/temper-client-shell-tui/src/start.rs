@@ -78,16 +78,9 @@ pub fn address(argument: &[u8]) -> Result<Origin, Refused> {
 }
 
 pub fn directory(environment: &[EnvironmentEntry]) -> Result<PathBuf, Refused> {
-    let absolute =
-        |variable: &skein_shell::Variable| variable.value(environment).filter(|value| value.starts_with(b"/"));
-    let base = if let Some(state) = absolute(skein_shell::Base::State.variable()) {
-        path(state).to_path_buf()
-    } else if let Some(home) = absolute(&skein_shell::HOME) {
-        path(home).join(".local/state")
-    } else {
-        return Err(Refused::Directory("TUI directory: XDG_STATE_HOME or HOME must be an absolute path".into()));
-    };
-    Ok(base.join("temper/tui"))
+    directories::state_home(environment)
+        .map(|base| base.join("temper/tui"))
+        .ok_or_else(|| Refused::Directory("TUI directory: XDG_STATE_HOME or HOME must be an absolute path".into()))
 }
 
 /// Whether the captured environment requests recording (temper/docs/design/cli/README.md, 8).

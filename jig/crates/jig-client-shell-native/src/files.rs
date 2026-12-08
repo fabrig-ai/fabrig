@@ -29,6 +29,7 @@ pub(crate) struct Files {
     root: Option<Token>,
     private: Option<Token>,
     directory: Box<[u8]>,
+    store_only: Option<Box<[u8]>>,
     stage: Stage,
     records: Records,
     batches: u32,
@@ -53,6 +54,7 @@ impl Files {
             root: None,
             private: None,
             directory,
+            store_only: None,
             stage: Stage::Unopened,
             records: BTreeMap::new(),
             batches: 0,
@@ -70,13 +72,28 @@ impl Files {
         }
     }
     pub(crate) fn adopt(&mut self, fd: Fd, user: u32, seed: u64) {
-        assert!(self.stage == Stage::Unopened, "adopt once");
+        self.adopt_with(fd, user, seed, None);
+    }
+    pub(crate) fn adopt_store(&mut self, fd: Fd, user: u32, seed: u64, name: Box<[u8]>) {
+        self.adopt_with(fd, user, seed, Some(name));
+    }
+    fn adopt_with(&mut self, fd: Fd, user: u32, seed: u64, store_only: Option<Box<[u8]>>) {
+        assert!(self.stage == Stage::Unopened && self.root.is_none(), "adopt once");
+        assert!(store_only.is_none() || self.credential.is_none(), "select the store before keeping credentials");
         self.io = FileIo::with_limits(&self.file_limits).with_effective_user(user);
         self.io.seed_randomness(seed);
-        self.root = Some(self.io.adopt_root(fd).expect("root room"));
+        self.root = Some(if store_only.is_some() {
+            self.io.adopt_checked_private_root(fd).expect("private root room")
+        } else {
+            self.io.adopt_root(fd).expect("root room")
+        });
+        self.store_only = store_only;
     }
     pub(crate) fn use_directory(&mut self, directory: Box<[u8]>) {
-        assert!(self.stage == Stage::Unopened && !self.closing, "choose the directory before loading files");
+        assert!(
+            self.stage == Stage::Unopened && !self.closing && self.store_only.is_none(),
+            "choose the directory before loading files"
+        );
         self.directory = directory;
     }
     pub(crate) fn ready(&self) -> bool {
@@ -117,8 +134,12 @@ impl Files {
             }
         }
     }
-    pub(crate) fn credential(&mut self, bytes: Box<[u8]>) {
-        self.credential = Some(bytes);
+    pub(crate) fn credential(&mut self, credential: Option<Secret>) {
+        if self.store_only.is_some() {
+            self.credential_written = Some(false);
+        } else {
+            self.credential = Some(credential.map_or_else(|| Box::new([]) as Box<[u8]>, Secret::into_exposed));
+        }
     }
     pub(crate) fn close(&mut self) {
         self.closing = true;
@@ -179,29 +200,13 @@ impl Files {
                     self.stage = Stage::Closed;
                 }
             }
+            Stage::Unopened if self.store_only.is_some() => self.load(now, Stage::Small),
             Stage::Unopened if self.root.is_some() => self.request(
                 now,
                 Stage::Opening,
                 file::Request::OpenPrivate { owner: OWNER, root, path: self.directory.clone() },
             ),
-            Stage::Token | Stage::Small => {
-                let (path, max) = if self.stage == Stage::Token {
-                    (b"token".as_slice(), 40)
-                } else {
-                    (b"store".as_slice(), self.file_limits.whole)
-                };
-                self.request(
-                    now,
-                    self.stage,
-                    file::Request::Load {
-                        owner: OWNER,
-                        root: self.private.expect("private root"),
-                        path: path.into(),
-                        max,
-                        no_follow: true,
-                    },
-                );
-            }
+            Stage::Token | Stage::Small => self.load(now, self.stage),
             Stage::Ready if self.credential.is_some() => {
                 let bytes = self.credential.take().expect("credential");
                 self.request(now, Stage::Credential, self.store(b"token", bytes));
@@ -214,7 +219,7 @@ impl Files {
                 }
                 if let Some(bytes) = self.encode() {
                     self.writing = batches;
-                    self.request(now, Stage::Writing, self.store(b"store", bytes));
+                    self.request(now, Stage::Writing, self.store(self.store_name(), bytes));
                 } else {
                     self.failure = Some(());
                     self.written = Some((false, batches));
@@ -237,10 +242,25 @@ impl Files {
             | Stage::Closed => {}
         }
     }
+    fn store_name(&self) -> &[u8] {
+        self.store_only.as_deref().unwrap_or(b"store")
+    }
+    fn files_root(&self) -> Token {
+        if self.store_only.is_some() { self.root } else { self.private }.expect("private files root")
+    }
+    fn load(&mut self, now: Time, stage: Stage) {
+        let (path, max) =
+            if stage == Stage::Token { (b"token".as_slice(), 40) } else { (self.store_name(), self.file_limits.whole) };
+        self.request(
+            now,
+            stage,
+            file::Request::Load { owner: OWNER, root: self.files_root(), path: path.into(), max, no_follow: true },
+        );
+    }
     fn store(&self, path: &[u8], bytes: Box<[u8]>) -> file::Request {
         file::Request::Store {
             owner: OWNER,
-            root: self.private.expect("private root"),
+            root: self.files_root(),
             path: path.into(),
             bytes,
             expected: Expect::Any,
@@ -337,6 +357,12 @@ impl Files {
 pub fn store_record(bytes: &[u8], key: &[u8]) -> Option<jig_client::Record> {
     let mut records = decode_store(bytes)?;
     records.remove(key).map(|bytes| jig_client::Record { key: key.into(), bytes })
+}
+
+/// Read all records with the same checks as startup, without opening a transport.
+#[must_use]
+pub fn store_records(bytes: &[u8]) -> Option<Vec<jig_client::Record>> {
+    Some(decode_store(bytes)?.into_iter().map(|(key, bytes)| jig_client::Record { key, bytes }).collect())
 }
 
 fn decode_store(bytes: &[u8]) -> Option<Records> {

@@ -1,7 +1,11 @@
 //! The binary's three directories (protocol/configuration/directories.md).
 use skein_io::kernel::{Error, Kind, Stat};
 use skein_shell::{self as settings, Base, Fallback, Origin, Setting, Settings};
-use std::{fmt, io, os::unix::fs::DirBuilderExt, path::Path};
+use std::{
+    fmt, io,
+    os::unix::{ffi::OsStrExt, fs::DirBuilderExt},
+    path::{Path, PathBuf},
+};
 
 pub const SETTINGS: Settings = Settings {
     tool: "temper",
@@ -37,6 +41,10 @@ pub const SETTINGS: Settings = Settings {
     ],
 };
 
+/// The data setting alone, for a client that selects an existing deployment.
+pub const DATA: Settings =
+    Settings { tool: SETTINGS.tool, about: "The selected deployment's data directory.", table: &[SETTINGS.table[1]] };
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Directories {
     pub config: Box<[u8]>,
@@ -59,6 +67,18 @@ impl fmt::Display for Refusal {
 }
 pub type Argument = Box<[u8]>;
 pub type EnvironmentEntry = (Argument, Argument);
+
+/// The client state home: an absolute XDG state directory, else an absolute HOME's state directory.
+#[must_use]
+pub fn state_home(environment: &[EnvironmentEntry]) -> Option<PathBuf> {
+    let absolute =
+        |variable: &skein_shell::Variable| variable.value(environment).filter(|value| value.starts_with(b"/"));
+    if let Some(state) = absolute(Base::State.variable()) {
+        Some(PathBuf::from(std::ffi::OsStr::from_bytes(state)))
+    } else {
+        absolute(&skein_shell::HOME).map(|home| Path::new(std::ffi::OsStr::from_bytes(home)).join(".local/state"))
+    }
+}
 #[expect(
     clippy::result_large_err,
     reason = "skein/docs/design/runtime/shell-startup.md, 1.5 preserves the refused setting and its documentation"
@@ -69,21 +89,11 @@ pub fn resolve(
     working: &[u8],
 ) -> Result<(Directories, Box<[Argument]>), Refusal> {
     let resolved = settings::resolve(&SETTINGS, arguments, environment).map_err(Refusal::Settings)?;
-    let mut paths = [Vec::new(), Vec::new(), Vec::new()];
-    for (row, (setting, absolute)) in SETTINGS.table.iter().zip(&mut paths).enumerate() {
-        let value = &resolved.value(row).bytes;
-        if !value.starts_with(b"/") {
-            absolute.extend_from_slice(working);
-            if !absolute.ends_with(b"/") {
-                absolute.push(b'/');
-            }
-        }
-        absolute.extend_from_slice(value);
-        if absolute.len() > 4096 {
-            return Err(Refusal::Bound(setting.name));
-        }
+    let mut paths = [Box::default(), Box::default(), Box::default()];
+    for (row, (setting, path)) in SETTINGS.table.iter().zip(&mut paths).enumerate() {
+        *path = absolute(&resolved.value(row).bytes, working).ok_or(Refusal::Bound(setting.name))?;
     }
-    let [config, data, cache] = paths.map(Vec::into_boxed_slice);
+    let [config, data, cache] = paths;
     Ok((
         Directories {
             config,
@@ -94,6 +104,31 @@ pub fn resolve(
         resolved.rest().into(),
     ))
 }
+/// Resolve the data row from just its setting arguments. Opens no directories.
+#[expect(clippy::result_large_err, reason = "the refusal keeps the setting and its documentation")]
+pub fn resolve_data(
+    arguments: &[Argument],
+    environment: &[EnvironmentEntry],
+    working: &Path,
+) -> Result<PathBuf, Refusal> {
+    let resolved = settings::resolve(&DATA, arguments, environment).map_err(Refusal::Settings)?;
+    let bytes =
+        absolute(&resolved.value(0).bytes, working.as_os_str().as_bytes()).ok_or(Refusal::Bound(DATA.table[0].name))?;
+    Ok(PathBuf::from(std::ffi::OsStr::from_bytes(&bytes)))
+}
+
+fn absolute(value: &[u8], working: &[u8]) -> Option<Box<[u8]>> {
+    let mut path = Vec::new();
+    if !value.starts_with(b"/") {
+        path.extend_from_slice(working);
+        if !path.ends_with(b"/") {
+            path.push(b'/');
+        }
+    }
+    path.extend_from_slice(value);
+    (path.len() <= 4096).then(|| path.into_boxed_slice())
+}
+
 /// The directory paths resolved for any binary.
 pub type Paths = Directories;
 

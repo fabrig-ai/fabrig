@@ -22,7 +22,7 @@ temper box connect codex --data /path/to/box-data
 - **Exactly one selection.** Resolve the same data-directory row as `temper
   box`: `--data`, then `TEMPER_DATA`, then the XDG data default, with the same
   working-directory rule
-  ([directories](../protocol/configuration/directories.md)). Read only that
+  ([directories](../../protocol/configuration/directories.md)). Read only that
   Box's locator. No port guess, search, last-used Box, or fallback to another
   running Box. Two Boxes use different data directories; name the one you want
   with `--data`. The config and cache are not selectors. For a fake-backend
@@ -37,7 +37,7 @@ temper box connect codex --data /path/to/box-data
   unavailable has its own refusal, pointing at ordinary `temper ctl` sign-in
   rather than suggesting printed links for a public deployment. A terminal Box
   still stops when its TUI quits; keep the first terminal running
-  ([front](../protocol/setup/box-front.md), section 1).
+  ([front](../../protocol/setup/box-front.md), section 1).
 - On success print the canonical Box data directory and current loopback
   address, the verified party number and display name, its deployment owner
   role and sign-in expiry in UTC, the absolute ctl directory, the installed
@@ -60,9 +60,9 @@ temper box connect codex --data /path/to/box-data
 The link the Box hands its front is one-time and travels on its parent's pipe;
 it is not another process's sign-in. The browser's printed link is
 independent. Serve already receives jig's separate `LocalLink` and publishes
-it for native clients (the TUI's [directory](../client/tui/directory.md),
+it for native clients (the TUI's [directory](../../client/tui/directory.md),
 section 1); jig draws another when it is spent, and after an expired one is
-tried ([jig sign-in](../../../../jig/docs/design/protocol/client/sign-in.md),
+tried ([jig sign-in](jig/docs/design/protocol/client/sign-in.md),
 section 3). Reuse that capability and existing link exchange. Do not read the
 TUI's token, the printed link or logs; do not make a service, mint a different
 identity, ask a browser to approve or introduce a new public sign-in route.
@@ -76,9 +76,9 @@ identity, ask a browser to approve or introduce a new public sign-in route.
   agent can act with that owner's authority, including writes. The skill is
   guidance, not a permission boundary; use a separately provisioned role and a
   manually signed-in ctl directory when an agent should have less access
-  ([ctl](../client/ctl/README.md), section 7).
+  ([ctl](../../client/ctl/README.md), section 7).
 - **Managed, live, and named.** Only serve started with the supervisor's
-  validated Box pipes ([the box](../protocol/setup/box.md), section 1)
+  validated Box pipes ([the box](../../protocol/setup/box.md), section 1)
   publishes `DATA/box/connect/live`. It is one bounded private record, without
   credentials: the deployment ID after restore, the actual numeric clients
   address from the listener, and the source of the private local link. A
@@ -133,7 +133,7 @@ identity, ask a browser to approve or introduce a new public sign-in route.
 - Make one dedicated directory per Box, shared by the two supported programs,
   under `${XDG_STATE_HOME}/temper/ctl/boxes/`, or
   `$HOME/.local/state/temper/ctl/boxes/` under the same XDG rules as the TUI
-  ([directory](../client/tui/directory.md), section 1). Key it by a digest of
+  ([directory](../../client/tui/directory.md), section 1). Key it by a digest of
   the canonical absolute effective data directory and the restored deployment
   ID, not by port, Box boot or release. The private binding record names both.
   A recreated store at an old path is a new binding, not license to use an old
@@ -147,7 +147,7 @@ identity, ask a browser to approve or introduce a new public sign-in route.
   in ctl's usual way.
 - Check the target skill for conflicts before changing the sign-in. Serialize
   setup and credential writes using ctl's directory lock ([ctl command
-  line](../client/ctl/command-line.md), section 1.3). If a credential is
+  line](../../client/ctl/command-line.md), section 1.3). If a credential is
   already kept, use the same typed read as `temper ctl DIR me` with an empty
   in-memory request store. If its live party is the bound person and is still
   a deployment owner, reuse it unchanged, including its expiry. Only an absent
@@ -195,7 +195,7 @@ identity, ask a browser to approve or introduce a new public sign-in route.
 - Rerun after expiry or revocation; the skill points at the same directory on
   the same Box and tells the agent to stop and ask the person if signed out. A
   Box restart or compatible upgrade does not end a live jig sign-in ([jig
-  people](../../../../jig/docs/design/domain/people/README.md), section 3);
+  people](jig/docs/design/domain/people/README.md), section 3);
   rerun verifies it and refreshes the installed skill for the current release.
   If skill writing fails after verification, tell the person that ctl is
   signed in and to rerun to finish installation. No success until both steps
@@ -205,8 +205,8 @@ identity, ask a browser to approve or introduce a new public sign-in route.
 
 Use `temper ctl skill`'s program-folder resolver, release stamp and atomic
 publication of the Temper skill file ([ctl command
-line](../client/ctl/command-line.md), section 1.1;
-[documentation](../protocol/documentation.md), section 4.1). Claude uses
+line](../../client/ctl/command-line.md), section 1.1;
+[documentation](../../protocol/documentation.md), section 4.1). Claude uses
 `$CLAUDE_CONFIG_DIR/skills` or `$HOME/.claude/skills`; Codex uses
 `$HOME/.agents/skills`. No other files in those folders change. Bound
 rendering changes the generated head only; it retains the two front-matter

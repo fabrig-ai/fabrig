@@ -21,6 +21,8 @@ macro_rules! encode {
 }
 pub mod activity;
 mod batch;
+pub mod box_call;
+pub mod box_session;
 pub mod changes;
 pub mod charter;
 pub mod chat;
@@ -131,7 +133,11 @@ pub struct Frame {
     pub heartbeat: Duration,
     pub me_retention: Option<Duration>,
     pub me_party: Option<u64>,
+    box_me: Option<w::Me>,
+    box_opening: box_session::Opening,
+    box_exchange_party: Option<u64>,
     store: Option<Box<[u8]>>,
+    box_store_root: Option<Fd>,
     offers: Option<recovery::Offers>,
     answer_kept: Option<()>,
     answer_new: Option<()>,
@@ -217,7 +223,7 @@ impl Frame {
         Self::with_host(host, move_mode, service_mode)
     }
     #[expect(clippy::too_many_lines, reason = "initializes the scripted file and network facts together")]
-    fn with_host(host: OneShot, move_mode: bool, service_mode: bool) -> Self {
+    pub(crate) fn with_host(host: OneShot, move_mode: bool, service_mode: bool) -> Self {
         Self {
             charter: None,
             asked_answers: VecDeque::new(),
@@ -279,7 +285,11 @@ impl Frame {
             heartbeat: Duration::from_secs(60),
             me_retention: None,
             me_party: None,
+            box_me: None,
+            box_opening: box_session::Opening::Live,
+            box_exchange_party: None,
             store: None,
+            box_store_root: None,
             offers: None,
             answer_kept: None,
             answer_new: None,
@@ -500,7 +510,9 @@ impl Frame {
             } else {
                 (Kind::File, skein_lib::len_u64(self.contents(fd).len()), 0o600, 1)
             };
-        Done::Stat(Stat { kind, size, mode, owner: USER, links })
+        let owner =
+            if self.box_store_root.is_some() && fd == self.fd(STORE) { skein_shell::effective_user() } else { USER };
+        Done::Stat(Stat { kind, size, mode, owner, links })
     }
     fn party_bytes(&self) -> Option<&[u8]> {
         self.stored(b"party").or(self.party)
@@ -587,7 +599,10 @@ impl Frame {
             self.link_leaf = Some(path.into());
             return Ok(Done::Fd(LINK_FILE));
         }
-        if path == b"store" {
+        if path == b"box-store" {
+            let _ = self.box_store_root.get_or_insert(root);
+        }
+        if matches!(path, b"store" | b"box-store") {
             return self.store.as_ref().map_or(Err(Error::NotFound), |_| Ok(Done::Fd(self.fd(STORE))));
         }
         if path == b"directory" {
@@ -627,13 +642,15 @@ impl Frame {
         self.stored_modes.insert(to.into(), *self.file_modes.get(&fd).expect("created mode"));
         self.stored.insert(to.into(), self.files.get(&fd).expect("temporary contents").clone());
         self.store_history.push(self.files.get(&fd).expect("stored contents").clone());
-        if to == b"store" {
+        if matches!(to, b"store" | b"box-store") {
             self.store_writes += 1;
         }
         Ok(Done::Nothing)
     }
     fn lock_directory(&mut self, fd: Fd) -> Result<Done, Error> {
-        assert_eq!(fd, self.fd(DIRECTORY));
+        if self.charter.as_ref().and_then(|case| case.skill_directory(fd)).is_none() {
+            assert_eq!(fd, self.fd(DIRECTORY));
+        }
         self.locks += 1;
         if self.busy || self.locked.is_some() {
             Err(Error::Busy)
@@ -649,6 +666,20 @@ impl Frame {
         } else {
             Ok(Done::Nothing)
         }
+    }
+    fn sync_file(&mut self, fd: Fd) -> Result<Done, Error> {
+        if Some(fd) == self.record_fd || fd == FILE_PARENT {
+            return self.record_sync(fd);
+        }
+        if let Some(case) = &self.charter
+            && let Some(path) = case.skill_directory(fd)
+        {
+            assert_eq!(self.locked.and_then(|fd| case.skill_directory(fd)), Some(path));
+            if case.fail_skill_directory_sync {
+                return Err(Error::Permission);
+            }
+        }
+        if self.fail_store.is_some() { Err(Error::Permission) } else { Ok(Done::Nothing) }
     }
     fn answer(&mut self, kind: &mut Op) -> Result<Done, Error> {
         self.file_mutations += u32::from(mutates_file(kind));
@@ -696,10 +727,9 @@ impl Frame {
                 self.sockets.insert(fd, Socket::default());
                 Ok(Done::Fd(fd))
             }
-            Op::Sync { fd } if Some(*fd) == self.record_fd || *fd == FILE_PARENT => self.record_sync(*fd),
+            Op::Sync { fd } => self.sync_file(*fd),
             Op::Remove { name, dir, .. } if name.as_ref() == b"record" => self.record_remove(*dir),
             Op::Remove { name, .. } if self.download.is_some() => Ok(self.remove_download_temp(name)),
-            Op::Sync { .. } if self.fail_store.is_some() => Err(Error::Permission),
             Op::Connect { addr, .. } => {
                 self.first_connect = self.first_connect.or(Some(*addr));
                 self.connect()
@@ -713,7 +743,7 @@ impl Frame {
                 self.sockets.get_mut(fd).expect("closing socket").closed = true;
                 Ok(Done::Nothing)
             }
-            Op::Sync { .. } | Op::Remove { .. } | Op::Shutdown { .. } | Op::Close { .. } => Ok(Done::Nothing),
+            Op::Remove { .. } | Op::Shutdown { .. } | Op::Close { .. } => Ok(Done::Nothing),
             Op::Send { fd, bytes, from } => {
                 let start = usize::try_from(*from).expect("send offset");
                 self.sockets.get_mut(fd).expect("socket").request.extend_from_slice(&bytes[start..]);
@@ -849,7 +879,7 @@ impl Frame {
                 } else {
                     w::SignInAnswer::SignedIn(w::SignedIn {
                         token: self.keep_link.is_none().then(|| skein_lib::Secret::new(TOKEN_BYTES.into())),
-                        party: self.me_party.unwrap_or(7),
+                        party: self.box_exchange_party.or(self.me_party).unwrap_or(7),
                         expires: u64::MAX,
                     })
                 };
@@ -980,14 +1010,19 @@ impl Frame {
             None if self.move_mode => recovery::chat_me(),
             None => jig_client_test_records::frame_record(),
         };
+        if let Some(override_me) = &self.box_me {
+            me = override_me.clone();
+        }
         if let Some(retention) = self.me_retention {
             me.retention = retention;
         }
         if let Some(party) = self.me_party {
             me.party.number = party;
         }
-        if let Some(hello) = self.opening.take() {
-            let event = jig_client_test_records::opened_with_layouts(
+        if let Some(hello) = self.opening.take()
+            && self.box_opening != box_session::Opening::Missing
+        {
+            let mut event = jig_client_test_records::opened_with_layouts(
                 hello,
                 me,
                 &[jig_client_test_records::family_layout(
@@ -995,6 +1030,11 @@ impl Frame {
                     temper_client_protocol_wire::CLIENT_LAYOUT,
                 )],
             );
+            if self.box_opening == box_session::Opening::WrongLayout
+                && let w::StreamEvent::Opened(opened) = &mut event
+            {
+                opened.layouts.get_mut(0).expect("Jig layout").layout[0] ^= 1;
+            }
             self.sockets.get_mut(&self.stream.expect("open stream")).expect("stream socket").reply.extend(sse(&event));
             return;
         }

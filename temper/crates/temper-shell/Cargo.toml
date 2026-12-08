@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+rustix.workspace = true
 skein-shell.workspace = true
 skein-io.workspace = true
 skein-lib.workspace = true
@@ -15,6 +16,7 @@ temper-docs.workspace = true
 
 [dev-dependencies]
 skein-fake-machine.workspace = true
+skein-scratch.workspace = true
 
 [lints.rust] # binary: tools/lints/design.md, 2.2
 unsafe_code = "forbid"

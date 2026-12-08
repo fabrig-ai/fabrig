@@ -79,6 +79,25 @@ fn serve_stdin_guard_does_not_exempt_file_locks_or_processes() {
     }
 }
 #[test]
+fn bound_directory_admission_declares_only_its_file_lock() {
+    let disk = Path::new("temper/crates/temper-client-shell-cli/src/bound/disk.rs");
+    let site = "pub(super) fn try_acquire(file: &File) -> Result<bool, String> {\n    match file.try_lock() {";
+    assert!(!forbidden_at(disk, site));
+    assert!(forbidden_at(Path::new("temper/crates/temper-client-shell-cli/src/box_session/call.rs"), site));
+    for other in [
+        "other.try_lock()",
+        "match file.try_lock() {",
+        "file.lock()",
+        "file.lock_shared()",
+        "std::process::Command",
+        "CommandExt",
+        site,
+    ] {
+        assert!(forbidden_at(disk, &format!("{site}\n{other}")), "{other}");
+    }
+}
+
+#[test]
 fn the_scan_catches_each_form_and_passes_other_process_modules() {
     const BOX_LOGIN: &str = "temper-box-shell/src/program_login.rs";
     for (path, source, expected) in [

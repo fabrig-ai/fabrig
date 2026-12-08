@@ -25,7 +25,10 @@ temper ctl skill [--for PROGRAM | --out DIR]
   input and output, each `read` or `act` call one call as `--call` runs
   it (`mcp.md`).
 
-- **DIRECTORY** is the client's private directory, as for `temper-box open`
+- **A Box-bound DIRECTORY** uses the distinct layout, pinned transport and owner check of
+  `../../protocol/setup/box-connect.md`, sections 2 and 3. It refuses MCP,
+  asked links and manual sign-in; the file and recovery rules below are the unbound form.
+- **An unbound DIRECTORY** is the client's private directory, as for `temper-box open`
   (`../line.md`, 1): its credential, `token`, its small store, `store`,
   and the engine's address, `address`, all `jig-client-shell-native`'s
   or beside them, `0o700` and refused unless the user's own. A
@@ -208,7 +211,9 @@ temper ctl skill [--for PROGRAM | --out DIR]
     under the usual one (`skein/docs/design/runtime/io/files.md`, 10),
     through a synced temporary file
     renamed over the one there, if any, so that a program never reads
-    half a file, and touches nothing else in the folder. It prints the
+    half a file, and touches nothing else in the folder. Both installers
+    lock the destination and check the regular leaf against preflight
+    (`../../protocol/setup/box-connect.md`, 4). It prints the
     path it wrote, as fenced above with FOLDER as the table gives it,
     one line, exit 0.
   - **Like `help`,** it opens no DIRECTORY, sends nothing and works

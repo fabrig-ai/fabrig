@@ -6,6 +6,7 @@ use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::PathBuf, process::ExitCode}
 use temper_shell::{directories, directories::EnvironmentEntry, environment, table};
 
 pub mod box_binary;
+pub mod box_connect;
 
 /// The loopback HTTPS origin for a test's fake binary site (temper/docs/design/client/box-binary.md, 3).
 pub const SITE: skein_shell::Variable = skein_shell::Variable {
@@ -25,7 +26,7 @@ pub const CLIENT: Table = Table {
     line: "temper's TUI, on an engine or in front of a box.",
     version: "",
     commit: "",
-    commands: &[TUI, box_binary::BOX, table::HELP, table::CTL, box_binary::FETCH],
+    commands: &[TUI, box_binary::BOX, box_connect::CONNECT, table::HELP, table::CTL, box_binary::FETCH],
     settings: &[],
     variables: &[
         &skein_shell::HOME,
@@ -112,6 +113,7 @@ enum Command<'a> {
     Print(String),
     Tui(Option<&'a [u8]>),
     Box(&'a [Box<[u8]>]),
+    Connect(box_connect::Arguments<'a>),
     FetchBox(&'a [Box<[u8]>]),
     Ctl(&'a [Box<[u8]>]),
 }
@@ -127,6 +129,7 @@ fn configure<'a>(reached: Reached<'a>, line: &str) -> Result<Command<'a>, (u8, S
     match command.reach {
         Reach::Words([]) => tui_argument(arguments).map(Command::Tui),
         Reach::Words(["box"]) => Ok(Command::Box(arguments)),
+        Reach::Words(["box", "connect"]) => box_connect::parse(arguments).map(Command::Connect),
         Reach::Words(["internal", "fetch-box"]) => Ok(Command::FetchBox(arguments)),
         Reach::Words(["ctl"]) => Ok(Command::Ctl(arguments)),
         Reach::Words(["help"]) => table::help(&CLIENT, arguments).map(Command::Print),
@@ -152,6 +155,7 @@ fn run(command: Command<'_>, captured: &Capture) -> Result<u8, (u8, String)> {
             )
         }
         Command::Box(arguments) => box_binary::run(arguments, captured),
+        Command::Connect(arguments) => arguments.run(captured),
         Command::FetchBox(arguments) => box_binary::fetch(arguments, captured),
         Command::Ctl(arguments) => {
             let arguments: Vec<_> = arguments.iter().map(|word| OsStr::from_bytes(word).to_owned()).collect();
