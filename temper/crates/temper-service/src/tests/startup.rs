@@ -930,6 +930,7 @@ fn a_standalone_check_reserve_shortfall_prepares_with_one_warning() {
         Box::new([]),
     )
     .unwrap();
+    fixtures::system::read_unavailable_fence(&mut service);
     assert_eq!(service.notes().pop(), Some(crate::Note::Engine(crate::EngineNote::StartupWarning {
         line: b"engine.charters[0].reserve_time_ms: needs checks within 60000 ms; the agent's profile.policy.check_timeout is 90000 ms; raise charter 2's reserve_time (temper help settings) or lower the timeout".as_slice().into(),
     })));

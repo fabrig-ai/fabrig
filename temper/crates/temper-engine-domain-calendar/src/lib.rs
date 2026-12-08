@@ -32,6 +32,8 @@ pub enum Event {
     Restored { project: u32, period: u64, began: Wall, next: Option<Wall> },
     /// A first period began without a next start.
     Began { project: u32, period: u64, began: Wall },
+    /// Jig no longer has a funding policy for this project.
+    Released { project: u32 },
     /// The deadline fired: every project whose next start has come.
     Due,
 }
@@ -83,6 +85,9 @@ pub fn step(calendar: &mut Calendar, env: &Env<Limits>, event: Event, out: &mut 
             Some(next) if next <= env.wall => open(calendar, env.wall, project, period, env.wall, out),
             Some(_) => keep(calendar, project, Record { period, began, next }),
         },
+        Event::Released { project } => {
+            calendar.projects.remove(&project);
+        }
         Event::Due => {
             // Copy one record before mutating the map; traverse once in project order.
             let mut first = 0;

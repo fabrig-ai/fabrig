@@ -12,66 +12,15 @@ use jig_domain_core::{
     engine::application::{self, Facts, Read, StandingTask},
     people, tasks,
 };
-use skein_forge::api::Commit;
 use skein_lib::{Decimal, Env, List, Map, ReplyTo, Set, Token, Wall, bytes};
+use temper_engine_domain_procedures::role_files::{self, Pending, Revision, act};
+pub use temper_engine_domain_procedures::role_files::{RoleRefusal, State};
 use temper_engine_domain_translate::roles::{
     self, Change, Desired, MAX_ROLES, entry, live_phase, refusal_words, template,
 };
 pub use temper_engine_domain_translate::roles::{followers, has_files, path};
 pub use temper_engine_domain_views::approvals::RoleAct;
 use temper_protocol_temper_dir::RoleFile;
-
-const ROLE_LABEL: u32 = 3;
-
-type RoleKey = (u32, Box<[u8]>);
-
-#[derive(Debug, Hash)]
-pub(crate) struct State {
-    pending: Map<Token, Pending>,
-    refused: Map<RoleKey, RoleRefusal>,
-}
-
-impl State {
-    pub(crate) fn new() -> Self {
-        Self { pending: Map::uncapped(), refused: Map::uncapped() }
-    }
-
-    pub(crate) fn idle(&self) -> bool {
-        self.pending.is_empty()
-    }
-
-    pub(crate) fn awaiting(&self, reply: Token) -> bool {
-        self.pending.contains_key(&reply)
-    }
-
-    pub(crate) fn forget(&mut self, project: u32) {
-        for name in self.refusal_names(project) {
-            self.refused.remove(&(project, name));
-        }
-        // Outstanding replies still have to be consumed. An absent row ignores them.
-    }
-
-    fn refusal_names(&self, project: u32) -> Box<[Box<[u8]>]> {
-        let mut names = List::uncapped();
-        for ((number, name), _) in self.refused.range((project, Box::default())..) {
-            if *number != project {
-                break;
-            }
-            names.push(name.clone()).expect("bounded by saved entries and files");
-        }
-        names.into_boxed()
-    }
-}
-
-#[derive(Debug, Hash)]
-pub struct RoleRefusal {
-    pub name: Box<[u8]>,
-    pub act: RoleAct,
-    pub commit: Commit,
-    pub words: Box<[u8]>,
-    pub revision: u64,
-    pub since: Wall,
-}
 
 impl Domain {
     /// A task's role-file path, if the retained revision holds its entry.
@@ -88,14 +37,7 @@ impl Domain {
     /// In-memory refusals for this project's role files, in name order.
     #[must_use]
     pub fn role_refusals(&self, project: u32) -> List<&RoleRefusal> {
-        let mut refused = List::uncapped();
-        for ((number, _), failure) in self.role_files.refused.range((project, Box::default())..) {
-            if *number != project {
-                break;
-            }
-            refused.push(failure).expect("bounded by saved entries and files");
-        }
-        refused
+        self.role_files.refusals(project)
     }
 }
 
@@ -123,28 +65,6 @@ pub(in crate::route) fn party_refusal(
     None
 }
 
-const fn act(change: Change) -> RoleAct {
-    match change {
-        Change::Start { .. } => RoleAct::Start,
-        Change::Amend { .. } | Change::TakeOver { .. } => RoleAct::Change,
-        Change::Close { .. } => RoleAct::End,
-    }
-}
-
-#[derive(Clone, Copy, Debug, Hash)]
-struct Revision {
-    project: u32,
-    number: u64,
-    commit: Commit,
-}
-
-#[derive(Debug, Hash)]
-struct Pending {
-    revision: Revision,
-    name: Box<[u8]>,
-    change: Change,
-}
-
 pub(crate) fn queue(domain: &mut Domain, project: u32, retry: bool) {
     if domain.opened && !domain.stopping && !domain.engine_settling {
         domain.work.push(Work::ReconcileRoles { project, retry });
@@ -167,41 +87,23 @@ pub(crate) fn compare(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
     }
     let forge::InForce::Revision(row) = domain.forge.temper_in_force(project) else { return };
     let Some(commit) = row.commit else { return };
-    if row.roles.is_empty() && !has_files(row) && domain.role_files.refusal_names(project).is_empty() {
+    if row.roles.is_empty() && !has_files(row) && domain.role_files.refusals(project).is_empty() {
         return;
     }
     let revision = Revision { project, number: row.number, commit };
     let Some(desired) = roles::desired(row) else { return };
     let entries = row.roles.clone();
-    forget_departed(domain, revision, &desired, &entries);
+    for name in domain.role_files.departed(project, &desired, &entries) {
+        clear_refusal(domain, project, name);
+    }
     let Facts::StandingTasks(live) = crate::route::application::facts(domain, env, Read::StandingTasks { project })
     else {
         unreachable!("standing tasks answer their own read")
     };
-    let mut comparison =
-        Comparison { revision, entries, live, retry, reserved: pending_tasks(&domain.role_files, project) };
+    let (reserved, slots) = domain.role_files.reservations(project);
+    let mut comparison = Comparison { revision, entries, live, retry, reserved };
     comparison.remove(domain, env, decision, &desired);
-    comparison.apply(domain, env, &desired);
-}
-
-fn forget_departed(
-    domain: &mut Domain,
-    revision: Revision,
-    desired: &Map<Box<[u8]>, Desired>,
-    entries: &[forge::DotTemperRole],
-) {
-    for name in domain.role_files.refusal_names(revision.project) {
-        let key = (revision.project, name);
-        let failure = domain.role_files.refused.get(&key).expect("the refusal names itself");
-        let holds = desired.contains_key(&key.1);
-        let keep = match failure.act {
-            RoleAct::Start | RoleAct::Change => holds,
-            RoleAct::End => !holds && entry(entries, &key.1).is_some(),
-        };
-        if !keep {
-            clear_refusal(domain, key);
-        }
-    }
+    comparison.apply(domain, env, &desired, slots);
 }
 
 struct Comparison {
@@ -224,18 +126,7 @@ impl Comparison {
     }
 
     fn allowed(&self, domain: &Domain, name: &[u8]) -> bool {
-        for (_, pending) in &domain.role_files.pending {
-            if pending.revision.project == self.revision.project && pending.name.as_ref() == name {
-                return false;
-            }
-        }
-        if !self.retry
-            && let Some(failure) = domain.role_files.refused.get(&(self.revision.project, Box::from(name)))
-            && failure.revision == self.revision.number
-        {
-            return false;
-        }
-        true
+        domain.role_files.allowed(self.revision, name, self.retry)
     }
 
     fn remove(
@@ -265,7 +156,7 @@ impl Comparison {
                     Op::Close { task: role.task, grace: None, reason },
                 );
             } else {
-                clear_refusal(domain, (self.revision.project, role.name.clone()));
+                clear_refusal(domain, self.revision.project, role.name.clone());
             }
         }
         if kept.as_slice() != self.entries.as_ref() {
@@ -274,8 +165,9 @@ impl Comparison {
         }
     }
 
-    fn apply(&mut self, domain: &mut Domain, env: &Env<Limits>, desired: &Map<Box<[u8]>, Desired>) {
-        let mut slots = free_entries(domain, self.revision.project, self.entries.len());
+    fn apply(&mut self, domain: &mut Domain, env: &Env<Limits>, desired: &Map<Box<[u8]>, Desired>, held_slots: u32) {
+        let entries = u32::try_from(self.entries.len()).expect("bounded role entries");
+        let mut slots = MAX_ROLES.saturating_sub(entries).saturating_sub(held_slots);
         for (name, want) in desired {
             if !self.allowed(domain, name) {
                 continue;
@@ -284,14 +176,14 @@ impl Comparison {
             let change = match stored {
                 Some(role) if self.live(role.task, domain, env) => {
                     if role.file == want.digest {
-                        clear_refusal(domain, (self.revision.project, name.clone()));
+                        clear_refusal(domain, self.revision.project, name.clone());
                         continue;
                     }
                     Change::Amend { task: role.task, file: want.digest }
                 }
                 Some(role) => Change::Start { file: want.digest, replacing: Some(role.task) },
                 None if slots == 0 => continue, // Do not make a task with nowhere to write its answer.
-                None => match self.take_over(&want.file.charter) {
+                None => match role_files::takeover(&self.entries, &self.live, &self.reserved, &want.file.charter) {
                     Some(task) => Change::TakeOver { task, file: want.digest },
                     None => Change::Start { file: want.digest, replacing: None },
                 },
@@ -310,44 +202,6 @@ impl Comparison {
             }
         }
     }
-
-    fn take_over(&self, charter: &[u8]) -> Option<u64> {
-        if self.entries.is_empty() {
-            for task in &self.live {
-                if task.label == ROLE_LABEL
-                    && task.charter.as_deref() == Some(charter)
-                    && !self.reserved.contains(&task.task)
-                {
-                    return Some(task.task);
-                }
-            }
-        }
-        None
-    }
-}
-
-fn pending_tasks(state: &State, project: u32) -> Set<u64> {
-    let mut tasks = Set::with_capacity(MAX_ROLES);
-    for (_, wait) in &state.pending {
-        if wait.revision.project == project
-            && let Change::TakeOver { task, .. } = wait.change
-        {
-            tasks.insert(task).expect("one reservation per role file");
-        }
-    }
-    tasks
-}
-
-fn free_entries(domain: &Domain, project: u32, entries: usize) -> u32 {
-    let mut room = MAX_ROLES.saturating_sub(u32::try_from(entries).expect("bounded role entries"));
-    for (_, pending) in &domain.role_files.pending {
-        if pending.revision.project == project
-            && let Change::Start { replacing: None, .. } | Change::TakeOver { .. } = pending.change
-        {
-            room = room.saturating_sub(1);
-        }
-    }
-    room
 }
 
 fn task_context(domain: &mut Domain, env: &Env<Limits>, task: u64) -> Option<Box<tasks::RunContext>> {
@@ -367,7 +221,7 @@ fn task_context(domain: &mut Domain, env: &Env<Limits>, task: u64) -> Option<Box
 fn ask(domain: &mut Domain, revision: Revision, name: Box<[u8]>, change: Change, op: Op) {
     let key = roles::act_key(revision.project, revision.number, &name, change);
     let token = domain.playground_calls.next_reply("internal act reply sequence");
-    domain.role_files.pending.insert(token, Pending { revision, name, change }).expect("one act per role");
+    domain.role_files.ask(token, Pending { revision, name, change });
     domain.work.push(Work::Engine(jig_domain_core::Event::Application(application::In::Act {
         act: Box::new(Act::one(
             Actor::Deployment {
@@ -390,7 +244,7 @@ pub(crate) fn answered(
     reply: Token,
     outcome: people::Outcome,
 ) {
-    let Pending { revision, name, change } = domain.role_files.pending.remove(&reply).expect("pending role act");
+    let Pending { revision, name, change } = domain.role_files.answered(reply);
     let project = revision.project;
     if domain.forge.temper_revision(project).is_none() {
         return;
@@ -398,17 +252,9 @@ pub(crate) fn answered(
     let applied = roles::applied(change, &outcome, &name);
     if let Some(applied) = applied {
         let row = domain.forge.temper_revision(project).expect("revision checked");
-        let mut entries = List::with_capacity(MAX_ROLES);
-        for entry in &row.roles {
-            if entry.name != name {
-                entries.push(entry.clone()).expect("bounded old entries");
-            }
-        }
-        if let Some(entry) = applied {
-            entries.push(entry).expect("an act reserved room for its entry");
-        }
-        save_roles(domain, env, decision, project, entries.into_boxed());
-        clear_refusal(domain, (project, name));
+        let entries = role_files::after_act(&row.roles, &name, applied);
+        save_roles(domain, env, decision, project, entries);
+        clear_refusal(domain, project, name);
     } else {
         refuse(domain, revision, name, act(change), refusal_words(&outcome), env.wall);
     }
@@ -433,23 +279,13 @@ fn save_roles(
 }
 
 fn refuse(domain: &mut Domain, revision: Revision, name: Box<[u8]>, act: RoleAct, words: Box<[u8]>, now: Wall) {
-    let key = (revision.project, name.clone());
-    let since = match domain.role_files.refused.get(&key) {
-        Some(held) if held.act == act => {
-            if held.revision == revision.number && held.commit == revision.commit && held.words == words {
-                return;
-            }
-            held.since
-        }
-        Some(_) | None => now,
-    };
-    let failed = RoleRefusal { name, act, commit: revision.commit, words, revision: revision.number, since };
-    domain.role_files.refused.insert(key, failed).expect("bounded by role entries and files");
-    super::marked(domain, &[crate::APPROVALS_SUBJECT]);
+    if domain.role_files.refuse(revision, name, act, words, now) {
+        super::marked(domain, &[crate::APPROVALS_SUBJECT]);
+    }
 }
 
-fn clear_refusal(domain: &mut Domain, key: RoleKey) {
-    if domain.role_files.refused.remove(&key).is_some() {
+fn clear_refusal(domain: &mut Domain, project: u32, name: Box<[u8]>) {
+    if domain.role_files.clear_refusal(project, name) {
         super::marked(domain, &[crate::APPROVALS_SUBJECT]);
     }
 }

@@ -23,21 +23,37 @@ fn change(driver: &mut Driver, sign_in: u64, against: u32, key: u8, edit: s::Ite
 }
 
 fn refusal(driver: &Driver, key: u8) -> &people::Refusal {
-    let reply = ReplyTo::new(Token::new(u64::from(key)));
-    driver
-        .delivered
-        .iter()
-        .find_map(|delivery| match delivery {
-            Delivery::WebReply {
-                to,
-                reply:
-                    people::Reply::Outcome(people::Outcome::Refused(people::Refused {
-                        why: people::Why::Refusal(why), ..
-                    })),
-            } if *to == reply => Some(why),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("expected a refusal for {key}: {:?}", driver.delivered))
+    let token = ReplyTo::new(Token::new(u64::from(key)));
+    let reply = driver.delivered.iter().find_map(|delivery| match delivery {
+        Delivery::WebReply { to, reply } if *to == token => Some(reply),
+        _ => None,
+    });
+    let Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+        why: people::Why::Refusal(why), ..
+    }))) = reply
+    else {
+        panic!("expected a refusal for {key}, got {reply:?}");
+    };
+    why
+}
+
+// The walking fixture retains four keyed requests. Let its ordinary
+// retention finish between phases; renew the expired owner's sign-in too.
+fn next_request_window(driver: &mut Driver) {
+    let prior = driver.session();
+    let at = driver.env.now.saturating_add(driver.env.limits.people.request_retention);
+    driver.fire_at(Duration::from_nanos(at.as_nanos()));
+    driver.settle();
+    let now = driver.env.wall;
+    // The stand's session reader takes the first retained sign-in reply.
+    driver.delivered.retain(|delivery| {
+        !matches!(delivery, Delivery::WebReply {
+        reply: people::Reply::SignedIn { expires, .. }, ..
+    } if *expires <= now)
+    });
+    driver.sign_in();
+    driver.settle();
+    assert_ne!(driver.session(), prior, "the owner has a fresh sign-in");
 }
 
 fn assert_unchanged(driver: &Driver, key: u8) {
@@ -92,6 +108,8 @@ fn run_confinement_starts_empty_and_only_a_fresh_owner_edit_changes_it() {
     }
     change(&mut driver, member, start, 74, policy(&[A]));
     assert!(matches!(refusal(&driver, 74), people::Refusal::Role { .. }));
+    next_request_window(&mut driver);
+    let owner = driver.session();
     change(&mut driver, owner, start, 75, s::Item { setting: SETTING, edit: s::Edit::Removed });
     assert!(matches!(refusal(&driver, 75), people::Refusal::Judged { setting, why, .. }
         if *setting == SETTING && why.starts_with(b"run-confinement cannot be removed")));
@@ -106,6 +124,7 @@ fn run_confinement_starts_empty_and_only_a_fresh_owner_edit_changes_it() {
     assert_eq!(refusal(&driver, 78), &people::Refusal::Stale { newest: set });
     assert_eq!(read(&mut driver, 79, None), (Value::RunConfinement([A].into()), Some(set), Box::default()));
 
+    next_request_window(&mut driver);
     apply(&mut driver, 80, Box::new([s::Item { setting: SETTING, edit: s::Edit::Reset }]));
     assert!(kept(&driver, KIND, 0, 1, SettingSlot::Change).is_none());
     assert_eq!(read(&mut driver, 81, None).0, Value::RunConfinement([].into()));
@@ -138,7 +157,10 @@ fn run_confinement_closure_marks_the_number_without_editing_the_policy() {
     limits.authority.projects = 2;
     limits.forge.judge_projects = 2;
     let mut config = kinds::configuration(&limits);
-    let configured = config.core.seed_projects[0].policy.clone();
+    let mut configured = config.core.seed_projects[0].policy.clone();
+    // The seeded project's permissions refer to its fixture resources, not
+    // to the deployment template for a new project.
+    configured.permissions = Box::new([]);
     config.core.defaults.policies.insert(1, configured).expect("one policy for creating projects");
     let mut driver = Driver::cold(Store::with_limits(&limits), config, &limits);
     driver.settle();
@@ -149,6 +171,7 @@ fn run_confinement_closure_marks_the_number_without_editing_the_policy() {
     let set = kinds::revision(&driver.store.rows);
     assert_eq!(read(&mut driver, 73, None), (Value::RunConfinement([A, B].into()), Some(set), Box::default()));
     let (proposal, key) = propose_items(&mut driver, 74, Box::new([policy(&[B])]));
+    next_request_window(&mut driver);
     ask(
         &mut driver,
         75,
@@ -167,10 +190,12 @@ fn run_confinement_closure_marks_the_number_without_editing_the_policy() {
     assert_eq!(read(&mut driver, 79, None), (Value::RunConfinement([A, B].into()), Some(set), Box::from([B])));
     assert_eq!(read(&mut driver, 80, Some(set)), (Value::RunConfinement([A, B].into()), Some(set), Box::default()));
 
-    driver.fire_at(Duration::from_secs(5));
+    let at = driver.env.now.saturating_add(Duration::from_secs(5));
+    driver.fire_at(Duration::from_nanos(at.as_nanos()));
     driver.settle();
     make_project(&mut driver, 81, 3);
     assert_eq!(read(&mut driver, 82, None), (Value::RunConfinement([A, B].into()), Some(set), Box::from([B])));
+    next_request_window(&mut driver);
     apply(&mut driver, 83, Box::new([policy(&[A])]));
     driver.send(kinds::restore(driver.session(), set, 84));
     driver.settle();
@@ -219,6 +244,7 @@ fn run_confinement_restore_reviews_an_equal_item_without_editing_it() {
         let key = proposal_key(&driver.store.rows, proposal);
         assert!(matches!(kept(&driver, KIND, 0, 1, SettingSlot::Proposal(key)),
             Some(Edit::Set(value)) if value.value == Value::RunConfinement([A].into()) && value.size == 8));
+        next_request_window(&mut driver);
         ask(&mut driver, 75, decide_restore(proposal));
         assert_eq!(read(&mut driver, 76, None), (Value::RunConfinement([A].into()), Some(current), Box::default()));
         if mixed {

@@ -197,7 +197,9 @@ fn hear(worker: &mut crate::Worker, figures: w::Figures) {
 
 fn stock_service(figures: &w::Figures) -> crate::worker_alone::Service {
     let (part, agent) = stock_worker(figures.clone());
-    startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap()
+    let mut service = startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap();
+    fixtures::read_unavailable_fence(&mut service.worker);
+    service
 }
 
 #[test]
@@ -226,6 +228,7 @@ fn the_names_tables_and_the_workers_takes_agree() {
     agent.host_limits.message_bytes = agent.host_limits.message_bytes.checked_add(1).unwrap();
     let mut worker =
         startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap().worker;
+    fixtures::read_unavailable_fence(&mut worker);
     let jig = config::stock();
     let own = engine::stock();
     for (name, applies, default, known) in

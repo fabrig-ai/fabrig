@@ -168,6 +168,7 @@ fn a_model_missing_from_the_agent_is_named() {
         fixtures::forge_runtime(),
     )
     .expect("a charter model shortfall warns");
+    fixtures::system::read_unavailable_fence(&mut service);
     assert_eq!(
         service.notes().pop(),
         Some(crate::Note::Engine(crate::EngineNote::StartupWarning {

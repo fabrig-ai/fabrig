@@ -89,6 +89,7 @@ impl WorkerStand {
 }
 pub fn started_worker() -> WorkerStand {
     let mut stand = WorkerStand::new();
+    super::read_unavailable_fence(&mut stand.worker);
     for _ in 0_u16..1000 {
         if !stand.turn() {
             assert!(stand.worker.git.ready);

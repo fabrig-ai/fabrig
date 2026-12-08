@@ -171,14 +171,16 @@ fn temper_roots_round_trip_in_their_carried_directions() {
 }
 
 #[test]
-#[expect(clippy::disallowed_macros, reason = "the fixture reads the deployed layout")]
 fn a_layout_without_confinement_keeps_false_but_refuses_true() {
     use jig_protocol_worker_wire::layouts::{Cause, Nested};
     use skein_codec::schema::parse;
 
-    const BEFORE: &str = include_str!("../../../../tests/codecs/deployed/050b8fe3d20e/temper-worker-wire-v12.schema");
+    let field = " confined: bool = false";
+    assert_eq!(wire::TEXT.matches(field).count(), 1);
+    // Opening plans borrow the engine's declared text for the process lifetime.
+    let before: &str = wire::TEXT.replace(field, "").leak();
     let engine = parse(wire::TEXT.as_bytes()).unwrap();
-    let worker = parse(BEFORE.as_bytes()).unwrap();
+    let worker = parse(before.as_bytes()).unwrap();
     let root = Nested::Carried(Carried::Items);
     let mut downgrade = peer(&worker);
     assert!(!downgrade.same());
@@ -189,7 +191,7 @@ fn a_layout_without_confinement_keeps_false_but_refuses_true() {
     downgrade.down(root, &current, &mut old).expect("false may be omitted");
     assert_ne!(old.as_slice(), current.as_ref());
 
-    let mut upgrade = peer_from(BEFORE, &engine);
+    let mut upgrade = peer_from(before, &engine);
     let mut upgraded = skein_lib::Buffer::with_capacity(1024);
     upgrade.down(root, old.as_slice(), &mut upgraded).expect("an old sender defaults to false");
     let mut reader = skein_lib::Reader::new(upgraded.as_slice());

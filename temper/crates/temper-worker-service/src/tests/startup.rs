@@ -42,10 +42,10 @@ fn a_worker_alone_with_the_owned_examples_worker_fits_one_ring() {
         (jig_protocol_worker_wire::sizes::largest_body(&link.sizes, jig_protocol_worker_wire::Kind::Turn).unwrap() + 8)
             .max(temper_service_core::derived::OUTPUT_FLOOR)
     );
+    // Every place reserves a scratch mkdir, even if the startup fence is unavailable.
     let operations = temper_service_core::process::Process::operations_for(
         &part.worker.jig.limits.as_ref().expect("checked worker limits").io,
-        crate::worker_settings::operations(&crate::worker_settings::git_component(part.limits.git_component), 0)
-            .unwrap(),
+        crate::worker_settings::configured_operations(&part.limits.git_component, part.worker.jig.slots).unwrap(),
     )
     .unwrap();
     let mut files = settings::Files { entries: List::with_capacity(2) };

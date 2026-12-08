@@ -733,6 +733,7 @@ pub(crate) fn socket_stand_with_limits(
     let mut stand = fixtures::WorkerStand::new();
     stand.worker =
         crate::Worker::new(settings, agent, own, &fixtures::worker_files(), fixtures::worker_runtime(), 7).unwrap();
+    fixtures::read_unavailable_fence(&mut stand.worker);
     for _ in 0_u16..1000 {
         if !stand.turn() {
             return stand;

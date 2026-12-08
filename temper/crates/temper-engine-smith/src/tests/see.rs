@@ -790,7 +790,7 @@ fn the_address_table_keeps_the_instructions_forms_and_short_lines() {
     let text = out.finish();
     assert_eq!(text.as_ref(), ADDRESSES.as_bytes());
     let instructions = temper_engine_service_stock::stock::ASK_INSTRUCTIONS;
-    let line = instructions.split_once("see reads by address, in your project:\n").unwrap().1.lines().next().unwrap();
+    let line = instructions.split_once("see ADDRESS (your project):\n").unwrap().1.lines().next().unwrap();
     assert_eq!(ADDRESSES, line);
     let mut seen = alloc::collections::BTreeSet::new();
     for group in GROUPS {

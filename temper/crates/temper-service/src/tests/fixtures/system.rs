@@ -30,6 +30,16 @@ pub fn discard_drafter_notes(service: &mut Service) {
     }
 }
 
+/// The fixture simulates an operator reading the fence diagnostic before work.
+pub fn read_unavailable_fence(service: &mut Service) {
+    assert_eq!(
+        service.notes().pop(),
+        Some(crate::Note::Worker(crate::worker_alone::Note::FenceUnavailable {
+            why: b"stock fence not prepared".as_slice().into(),
+        }))
+    );
+}
+
 pub fn one_process() -> SystemStand {
     one_process_under_box(false)
 }
@@ -52,10 +62,9 @@ pub fn one_process_under_box(under_box: bool) -> SystemStand {
         7,
     )
     .unwrap();
-    SystemStand {
-        service: super::start_with_worker(&[(1, 100)], None, Some(worker), under_box, under_box),
-        kernel: Kernel::new(),
-    }
+    let mut service = super::start_with_worker(&[(1, 100)], None, Some(worker), under_box, under_box);
+    read_unavailable_fence(&mut service);
+    SystemStand { service, kernel: Kernel::new() }
 }
 pub fn until_hosting(stand: &mut SystemStand) {
     for _ in 0_u16..256 {

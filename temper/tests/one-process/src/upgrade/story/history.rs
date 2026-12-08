@@ -37,7 +37,7 @@ pub(super) fn history(
             continue;
         }
         if release.remove(key) {
-            allowed.push("the stock charter, charter words, cadence, authority and agent figures release");
+            allowed.push("the named stock settings release (including the empty confinement policy)");
             continue;
         }
         if registry.contains(key) {
@@ -509,9 +509,10 @@ fn release_application(
             own::Kind::CharterWords,
             13,
             own::Value::CharterWords(b"owns its work for the project's life and keeps its status".as_slice().into()),
-            own::Value::CharterWords(b"owns its work for the project's life and keeps its Now".as_slice().into()),
+            Some(own::Value::CharterWords(b"owns its work for the project's life and keeps its Now".as_slice().into())),
         ),
-        (own::Kind::Agents, 1, own::Value::AgentFigures(stock), own::Value::AgentFigures(previous)),
+        (own::Kind::Agents, 1, own::Value::AgentFigures(stock), Some(own::Value::AgentFigures(previous))),
+        (own::Kind::RunConfinement, 1, own::Value::RunConfinement([].into()), None),
     ];
     let bounds = temper_protocol_store::bounds(
         &temper_limits_fixtures::small().forge,
@@ -539,8 +540,8 @@ fn release_application(
         let size = temper_engine_smith::kinds::size(&value);
         let current = own::Edit::Set(own::SizedValue { size, value });
         assert_eq!(read(target, &default), current, "{setting:?} is the released stock default");
-        let before = read(source, &default);
-        if before == current {
+        let before = source.contains(&default).then(|| read(source, &default));
+        if before.as_ref() == Some(&current) {
             continue;
         }
         expected.push(RevisionRecorded {
@@ -550,34 +551,60 @@ fn release_application(
             edit: SizedEdit::Set { size },
             replaced: Replaced::Default,
         });
+        let archive = key(own::SettingSlot::Replaced(u64::from(newest)));
+        let Some(previous) = previous else {
+            assert!(before.is_none(), "the new default did not exist in the source");
+            assert!(!target.contains(&archive), "a new default replaces no stored value");
+            assert_eq!(size, 4, "the stock confinement value is one empty project list");
+            let state = released_application_state(source, target, (kind, number), None, size);
+            changed.extend([default, state]);
+            continue;
+        };
+        let before = before.expect("the named default was already stored");
         let previous_size = temper_engine_smith::kinds::size(&previous);
         assert_eq!(
             before,
             own::Edit::Set(own::SizedValue { size: previous_size, value: previous }),
             "the prior {setting:?} default"
         );
-        let archive = key(own::SettingSlot::Replaced(u64::from(newest)));
         assert_eq!(read(target, &archive), before, "the prior {setting:?} default is kept whole");
         changed.extend([default, archive]);
         if size != previous_size {
-            use jig_domain_core::{CoreKey, settings};
-            use jig_protocol_store::settings_v3 as wire;
-            let setting = settings::Setting::Application { kind, scope: 0, number };
-            let key = keys::encode(&Key::Core(CoreKey::Settings(settings::Key::Changed(setting))), 64)
-                .expect("application state key");
-            let read = |map: &mut MapReader<'_>| {
-                let bytes = map.serving(&key).expect("application state row");
-                wire::ApplicationState::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("application state")
-            };
-            let mut state = read(source);
-            assert_eq!(state.follows, wire::Follows::Default);
-            assert_eq!(state.size, previous_size);
-            state.size = size;
-            assert_eq!(read(target), state, "only the following default's size changes");
-            changed.insert(key.into_vec());
+            changed.insert(released_application_state(source, target, (kind, number), Some(previous_size), size));
         }
     }
     assert_eq!(applications, expected, "only the named application defaults are released");
+}
+
+fn released_application_state(
+    source: &mut MapReader<'_>,
+    target: &mut MapReader<'_>,
+    (kind, number): (u32, u32),
+    previous_size: Option<u32>,
+    size: u32,
+) -> Vec<u8> {
+    use jig_domain_core::{CoreKey, settings};
+    use jig_protocol_store::settings_v3 as wire;
+    let setting = settings::Setting::Application { kind, scope: 0, number };
+    let key = keys::encode(&Key::Core(CoreKey::Settings(settings::Key::Changed(setting))), 64)
+        .expect("application state key");
+    let read = |map: &mut MapReader<'_>| {
+        let bytes = map.serving(&key).expect("application state row");
+        wire::ApplicationState::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("application state")
+    };
+    let found = read(target);
+    assert_eq!(found.follows, wire::Follows::Default);
+    assert_eq!(found.size, size);
+    if let Some(previous_size) = previous_size {
+        let mut previous = read(source);
+        assert_eq!(previous.size, previous_size);
+        previous.size = size;
+        assert_eq!(found, previous, "only the following default's size changes");
+    } else {
+        assert!(!source.contains(&key), "the source does not track the new default");
+        assert!(found.charters.is_empty(), "confinement names projects, not charters");
+    }
+    key.into_vec()
 }
 
 fn project_executors(source: &mut MapReader<'_>, target: &mut MapReader<'_>, key: &[u8]) -> bool {

@@ -14,6 +14,7 @@ use temper_worker_protocol_git_world::io::Invocation;
 fn the_worker_takes_an_unswept_entry_as_a_note() {
     use temper_worker_protocol_git_world::io::Node;
     let mut stand = fixtures::WorkerStand::new();
+    fixtures::read_unavailable_fence(&mut stand.worker);
     stand.below.tree.insert(b"trash/1".as_slice().into(), Node::File(Box::new([])));
     stand.below.remove_failure = Some((b"trash/1".as_slice().into(), kernel::Error::Permission));
     for _ in 0_u16..1000 {

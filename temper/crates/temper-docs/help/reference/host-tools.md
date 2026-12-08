@@ -451,7 +451,7 @@ Offered where the run's charter names the settings family and its authority hold
 
 - `setting`: object. One setting's whole value, named as a settings file names it.
   - `kind`: text; required. The setting's kind. (`kind`).
-  - `number`: integer [1, 4294967295]. Number; template-goal: its template's. Omit for rules/welcome/agents/limit kinds/run-confinement/unnumbered project settings.
+  - `number`: integer [1, 4294967295]. Number (template for template-goal); omit for rules, welcome, agents, limit kinds, run-confinement or unnumbered kinds.
   - `project`: integer [1, 4294967295]. Required for project settings, follow and dependency; absent otherwise.
 - `revision`: integer [1, 4294967295]. Alone, that revision's record: its items and who decided it. With a charter, the charter as that held revision has it.
 - `history`: object. A page of the revisions, the newest first.
@@ -473,7 +473,7 @@ Offered where the run's charter names the settings family and its authority hold
 - `items`: array. The changes, at most one per setting. Supply exactly one of items or note.
   - `setting`: object; required. The setting, named as a settings file names it.
     - `kind`: text; required. The setting's kind. (`kind`).
-    - `number`: integer >=1. Number; template-goal: its template's. Omit for rules/welcome/agents/limit kinds/run-confinement/unnumbered project settings.
+    - `number`: integer >=1. Number (template for template-goal); omit for rules, welcome, agents, limit kinds, run-confinement or unnumbered kinds.
     - `project`: integer [1, 4294967295]. Required for project settings, follow and dependency; absent otherwise.
   - `set`: any value. Its whole new value, as a settings file holds it; forge-charter takes a charter number. Read the setting first.
   - `edit`: one of `reset|removed`. In place of set: reset, to follow its default again, or removed, no longer offered.
