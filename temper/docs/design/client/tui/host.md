@@ -128,23 +128,21 @@ The TUI's host and seam are split from [the TUI](README.md).
   `../../draft/chat-files.md`, 7, *The terminal*): the root's state for
   them is the browser's, one state; the terminal's host gives the root's
   `Files` and answers its `Save` through the run, since the text shell
-  carries out no effect. Nothing of them is drawn until the user's
-  design of the terminal's files; this is what works beneath it.
-  - *Given:* Enter on a chat's box whose words are `/send `, then a
-    path, is no message: the box clears, and the duty `read` names the
-    path as typed, a relative one from the directory `temper` was
-    started in. The run reads it as one regular file, at most the
+  carries out no effect. The terminal's commands and composer are in
+  `pages/README.md`, 2, *File commands*.
+  - *Given:* Enter on a nonempty file path, or `/send PATH`, asks the
+    run to `read` one literal path, relative to the directory `temper`
+    started in unless absolute. The host gives the prompt this starting
+    directory. Path input is separate from the message and its pastes. The run reads it as one regular file, at most the
     composer's bound (`../pages/chat/files.md`, 5) and one byte more,
     and reports `Read`: the path's last part as the file's name, and its
     bytes whole; past the bound, its size; or unread, where it is no
     regular file, can't be opened or read, or its path has no last part.
-    The host gives the root `Files` with that one file and none `more`;
-    the root takes it on a chat in its own copy whose composer stands,
-    and elsewhere nothing changes (`../pages/chat/files.md`, 2.1). A
-    `/send` while a read is out is no message and reads nothing. A
-    leading `~` is the path's own, never the home directory. `/send`
-    joins the command list, and a paste of a file's path stands as a
-    file, with the user's design of the terminal's files.
+    Only a report for the current attempt on the same still-eligible
+    chat gives the root `Files` with that file and none `more`
+    (`../pages/chat/files.md`, 2.1). Esc or leaving the chat abandons
+    the attempt, even if the person returns before the report. One
+    outstanding read at a time; a repeated Enter cannot send.
   - *Sent:* Enter on a chat's box with no words and files attached
     sends them as Send with words does (`../pages/chat/files.md`, 2.2);
     with words, the files go first, then the words.

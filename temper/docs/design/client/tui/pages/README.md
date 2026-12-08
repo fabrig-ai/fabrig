@@ -379,6 +379,23 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   /quit    Close temper
 ```
 
+- **File commands:** `/` and `/help` offer `/send — Attach a file to
+  your next message` where the chat takes attachments. Alt-/ opens the
+  file commands alone over the draft; help names that key. Neither
+  choosing a file command nor Esc edits the draft or moves its caret.
+  The typed file commands are always local, explaining an unavailable
+  action without reading a path or sending it as words.
+  - `/send` opens `File path`, showing the startup directory and `Type
+    or paste a path · Enter attaches · Esc cancels`. One path literally,
+    spaces included; no quoting, expansion or paste placeholder. `/send
+    PATH` skips entry. Show `Reading NAME…` during the read; on failure
+    (`../../pages/chat/files.md`, 2.1), `Not attached: NAME — WHY` and
+    the editable path. Success returns to the composer, with attached
+    names and sizes above and `Add a message or press Enter to send the
+    file` below (`files` for several). A repeated name replaces in place.
+    Only the composer's Enter sends; with attachments it wins over a
+    question or offer. Show the sending name; refusal keeps the unsent
+    files and words for retry and says why (`../host.md`, 1).
 - **Offered** (the user's request of 2026-12-05: a command is offered
   only where pressing it changes what the screen shows, and the
   launchpad's tabs took `/brief`, `/needs` and `/chats`): on the
