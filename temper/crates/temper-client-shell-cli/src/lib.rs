@@ -1,6 +1,11 @@
 //! One-shot command host over the tools' root (client/ctl/README.md, 4).
 #![forbid(unsafe_code)]
 pub mod arguments;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the setup and bound call entry points use this directory in subsequent changes")
+)]
+pub(crate) mod bound;
 pub mod calls;
 mod directory;
 pub mod host;

@@ -1,7 +1,11 @@
 //! The binary's three directories (protocol/configuration/directories.md).
 use skein_io::kernel::{Error, Kind, Stat};
 use skein_shell::{self as settings, Base, Fallback, Origin, Setting, Settings};
-use std::{fmt, io, os::unix::fs::DirBuilderExt, path::Path};
+use std::{
+    fmt, io,
+    os::unix::{ffi::OsStrExt, fs::DirBuilderExt},
+    path::{Path, PathBuf},
+};
 
 pub const SETTINGS: Settings = Settings {
     tool: "temper",
@@ -59,6 +63,18 @@ impl fmt::Display for Refusal {
 }
 pub type Argument = Box<[u8]>;
 pub type EnvironmentEntry = (Argument, Argument);
+
+/// The client state home: an absolute XDG state directory, else an absolute HOME's state directory.
+#[must_use]
+pub fn state_home(environment: &[EnvironmentEntry]) -> Option<PathBuf> {
+    let absolute =
+        |variable: &skein_shell::Variable| variable.value(environment).filter(|value| value.starts_with(b"/"));
+    if let Some(state) = absolute(Base::State.variable()) {
+        Some(PathBuf::from(std::ffi::OsStr::from_bytes(state)))
+    } else {
+        absolute(&skein_shell::HOME).map(|home| Path::new(std::ffi::OsStr::from_bytes(home)).join(".local/state"))
+    }
+}
 #[expect(
     clippy::result_large_err,
     reason = "skein/docs/design/runtime/shell-startup.md, 1.5 preserves the refused setting and its documentation"

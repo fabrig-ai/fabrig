@@ -135,7 +135,19 @@ impl Shell {
     pub fn adopt(&mut self, root: Fd, user: u32, seed: u64) {
         self.files.adopt(root, user, seed);
     }
-    /// Read records once, after the private token and small store have loaded.
+    /// Before startup or keeping any credential, adopt a checked private directory and select its small store.
+    /// `name` is a private leaf chosen by the caller, not an input path. No credential file is read or written.
+    pub fn adopt_store(&mut self, root: Fd, user: u32, seed: u64, name: Box<[u8]>) {
+        assert!(
+            !name.is_empty()
+                && !name.contains(&b'/')
+                && !name.contains(&0)
+                && !matches!(&*name, b"." | b".." | b"token" | b"store"),
+            "choose a distinct store leaf"
+        );
+        self.files.adopt_store(root, user, seed, name);
+    }
+    /// Read records once after storage startup. Store-only startup returns no credential.
     pub fn loaded(&mut self) -> Option<(Option<Secret>, Vec<client::Record>)> {
         let records = self.files.loaded()?;
         Some((self.files.token(), records))
@@ -143,9 +155,9 @@ impl Shell {
     pub fn events(&mut self) -> &mut Queue<client::Event> {
         &mut self.events
     }
-    /// Keep a credential in the private file; `kept` reports its durability.
+    /// Keep a credential in the private file; `kept` reports its durability (false in store-only mode).
     pub fn keep(&mut self, credential: Option<Secret>) {
-        self.files.credential(credential.map_or_else(|| Box::new([]) as Box<[u8]>, |value| value.expose().into()));
+        self.files.credential(credential);
     }
     pub fn kept(&mut self) -> Option<bool> {
         self.files.credential_written.take()

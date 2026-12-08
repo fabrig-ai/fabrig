@@ -6588,6 +6588,7 @@ dependencies = [
  "temper-protocol-ways",
  "temper-settings-form",
  "temper-shell",
+ "tempfile",
 ]
 
 [[package]]
