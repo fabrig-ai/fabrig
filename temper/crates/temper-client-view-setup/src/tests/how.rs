@@ -1,4 +1,4 @@
-//! How work runs' parts in both shells (temper/docs/design/client/pages/settings.md, 2).
+//! How work runs' parts in both shells (temper/docs/design/client/pages/settings-workflow.md, 1).
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
@@ -133,13 +133,31 @@ fn how_hides_only_the_money_line_from_what_reaches_you() {
         let mut me = kit::fixture_me(b"Shop");
         me.budgets = budgets;
         kit::deliver_me(&mut root, watch, me);
-        for words in [f::browser_words(), f::words()] {
-            let tree = super::too_large::shown(&root, &words);
-            let wait = named(tree.nodes(), Role::Group, b"Always waits for you");
-            let items = subtree(&tree, wait);
-            assert_eq!(items.iter().any(|n| n.name.as_deref() == Some(b"money past a budget")), visible);
-            named(items, Role::Item, b"changes to this page");
-        }
+        // The classes are read, but the browser doesn't show their columns.
+        let browser = super::too_large::shown(&root, &f::browser_words());
+        named(browser.nodes(), Role::Heading { level: 2 }, b"What reaches you");
+        assert!(!browser.nodes().iter().any(|n| n.styles.as_slice().contains(&look::HOW_REACHES)));
+        assert!(
+            !browser
+                .nodes()
+                .iter()
+                .any(|n| n.name.as_deref() == Some(b"Written in .temper/ways.toml; a change there changes it."))
+        );
+
+        let terminal = super::too_large::shown(&root, &f::words());
+        let wait = named(terminal.nodes(), Role::Group, b"Always waits for you");
+        let items: Vec<_> = subtree(&terminal, wait)
+            .iter()
+            .filter(|n| n.role == Role::Item)
+            .map(|n| n.name.as_deref().expect("wait item names its subject"))
+            .collect();
+        let always = [
+            b"money past a budget".as_slice(),
+            "what can’t be undone: rewriting history, a force-push, deleting unlanded work".as_bytes(),
+            b"changes to this page",
+            "anything an agent can’t place".as_bytes(),
+        ];
+        assert_eq!(items, if visible { &always[..] } else { &always[1..] });
     }
 }
 

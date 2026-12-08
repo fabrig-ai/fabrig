@@ -1198,6 +1198,19 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 Some(_) => u64::try_from(size_of::<CopyUpdate>()).ok()?,
                 None => 0,
             })?
+            .checked_add(match &row.copy_landing_repair {
+                Some(repair) => u64::try_from(size_of::<CopyLandingRepair>())
+                    .ok()?
+                    .checked_add(bytes(&repair.words))?
+                    .checked_add(asked_settlement_bytes(&repair.handed.ask)?)?
+                    .checked_add(match &repair.regate {
+                        Some(regate) => match &regate.receipt.check {
+                            Check::Gate(name) | Check::Tier(name) => bytes(name),
+                        },
+                        None => 0,
+                    })?,
+                None => 0,
+            })?
             .checked_add(skein_lib::len_u64(row.resolution_tasks.len()).checked_mul(8)?)?
             .checked_add(child_recipe_bytes(&row.child_recipes)?)?
             .checked_add(match &row.ending {

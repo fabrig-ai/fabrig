@@ -44,7 +44,7 @@ fn deletion_act(root: &mut d::Domain, act: pages::Act) -> Queue<d::Request> {
     drive(root, d::Event::Act { action: d::Action::Pages(act) })
 }
 #[test]
-fn how_work_runs_ends_with_a_plain_delete_button_for_owners_only() {
+fn how_work_runs_ends_with_the_delete_project_act_for_owners_only() {
     for role in [c::HeldRole::Owner, c::HeldRole::Member, c::HeldRole::Policy { role: 1 }] {
         let root = deletion_root(role);
         for browser in [false, true] {
@@ -54,7 +54,13 @@ fn how_work_runs_ends_with_a_plain_delete_button_for_owners_only() {
                 .find(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Delete project"));
             assert_eq!(delete.is_some(), role == c::HeldRole::Owner);
             if let Some(delete) = delete {
-                assert!(delete.styles.is_empty());
+                if browser {
+                    assert_eq!(delete.styles.as_slice(), &[look::HOW_DELETE_BUTTON]);
+                    let group = styled(view.tree(), look::HOW_DELETE);
+                    assert!(group.iter().any(|node| node.role == Role::Heading { level: 2 }));
+                } else {
+                    assert!(delete.styles.is_empty());
+                }
                 let id = delete.id;
                 let body = styled(view.tree(), look::SETTINGS_BODY);
                 assert_eq!(body.last().unwrap().id, id);
@@ -208,11 +214,17 @@ fn every_tab_draws_its_head_and_tabs_in_order() {
     ] {
         let how = address == settings() || address == repositories();
         let root = root(address);
-        for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
+        for (browser, mut view) in [(false, f::page_view(&root)), (true, f::browser_page_view(&root))] {
             let tree = view.tree();
             assert_eq!(skein_ui::outline::check(tree), None);
             assert_eq!(main(tree)[0].styles.as_slice(), &[look::MAIN, look::SETTINGS]);
             let col = styled(tree, look::SETTINGS_COL);
+            if how && current == 0 && browser {
+                assert!(f::find(tree, Role::Heading { level: 1 }, b"Say how you work. Agents do the rest.").is_some());
+                assert!(!col.iter().any(|node| node.styles.as_slice().contains(&look::SETTINGS_TABS)));
+                assert!(f::find(tree, Role::Link, b"Repositories").is_none());
+                continue;
+            }
             let nav = styled(tree, look::SETTINGS_TABS);
             let intro_node = col.iter().find(|node| node.styles.as_slice().contains(&look::SETTINGS_INTRO));
             if let Some((heading, lede)) = intro {
@@ -990,6 +1002,11 @@ fn reaches_columns_follow_the_project_table() {
                 "{}",
                 case.name
             );
+            if browser {
+                assert!(!section.iter().any(|n| n.styles.as_slice().contains(&look::HOW_REACHES)));
+                assert!(!section.iter().any(|n| n.role == Role::Group));
+                continue;
+            }
             assert_eq!(
                 section.iter().any(|n| n.styles.as_slice().contains(&look::HOW_REACHES)),
                 case.classes.is_some()
@@ -1537,9 +1554,14 @@ fn what_reaches_you_has_only_the_dial_once_read() {
                 !main(tree).iter().any(|n| n.name.as_deref() == Some(b"Questions a goal can answer from its plan"))
             );
             let row = setting_row(tree, b"Your dial");
+            let detail = if browser {
+                b"Yours alone on vsr. Hands-on asks you first; hands-off decides and tells you; as set follows the project's ways. What can't be undone always waits for you.".as_slice()
+            } else {
+                DETAIL
+            };
             assert!(
                 row.iter()
-                    .any(|n| n.name.as_deref() == Some(DETAIL) && n.styles.as_slice().contains(&look::SETTINGS_DETAIL))
+                    .any(|n| n.name.as_deref() == Some(detail) && n.styles.as_slice().contains(&look::SETTINGS_DETAIL))
             );
             let options: Vec<_> = row.iter().filter(|n| n.role == Role::Option).collect();
             let choices: Vec<_> = options

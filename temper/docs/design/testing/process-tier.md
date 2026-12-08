@@ -481,7 +481,7 @@
   (`account connect 1`, its authorization followed by the fake
   visitor) and reads `account list --until settled`: provider 1, a
   plan, held by the signed-in party, its sign-in source granted and
-  usable. A chat on gpt-6-luna asks for a reply unique to the run, and
+  usable. A chat on gpt-6.1-terra asks for a reply unique to the run, and
   its turn's text is committed (../domain/agent/charter.md, 5). The
   peer observes the plan's bearer on every request, catalogue reads
   included, each answered; the box stops, exit 0, one link on its

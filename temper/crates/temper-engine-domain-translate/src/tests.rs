@@ -1,31 +1,9 @@
-use alloc::boxed::Box;
-use temper_engine_domain_ways::CharterLine;
 mod change;
 mod copy_holdings;
 
 #[test]
 fn the_forge_declares_that_it_follows_settings_revisions() {
     assert!(crate::configuration::forge_declaration(1, 1).settings_revisions);
-}
-
-#[test]
-fn card_lines_read_the_tree_not_the_settings_charter() {
-    const CAREFUL: &[u8] = b".temper/charters/careful.md";
-    const BUILDER: &[u8] = b".temper/charters/builder.md";
-    let files: &[(&[u8], &[u8])] = &[
-        (
-            CAREFUL,
-            b"+++\nsettings = 'reviewer'\nline = 'Reviews changes for safety.'\n+++\nCheck inputs. Then check output.",
-        ),
-        (BUILDER, b"+++\nsettings = 'implementer'\n+++\nMake the change. Then prove it."),
-    ];
-    assert_eq!(
-        crate::project_ways::read_card_lines(files),
-        Box::from([
-            CharterLine { name: b"careful".as_slice().into(), line: b"Reviews changes for safety.".as_slice().into() },
-            CharterLine { name: b"builder".as_slice().into(), line: b"Make the change.".as_slice().into() },
-        ])
-    );
 }
 
 use jig_domain_tasks as tasks;

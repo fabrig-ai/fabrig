@@ -99,8 +99,9 @@ that said "Adopt a repository", go to it; its Cancel and its Escape go to
 - **Adopt:** a Forge field, where there are several (never "Forge number");
   an Account field, GitHub's, one per installation, where there are several,
   "LOGIN · selected repositories" or "LOGIN · suspended" where they are; then
-  the picker of `repositories.md`, 1; "Not listed", folded; "More", folded, its
-  summary saying what it's set to ("More · Owned, it runs CI"), holding the fields
+  the picker of `repositories.md`, 1; "Not listed", folded; "More", open by
+  default but foldable, its summary saying what it's set to ("More · Owned,
+  it runs CI"), holding the fields
   below: "What temper does with it" and its three roles, "Branch prefix",
   "Landing branch", "Checks: gate numbers, separated by spaces or commas",
   "It runs CI" and "Make it the project's home". A chosen new forge or account

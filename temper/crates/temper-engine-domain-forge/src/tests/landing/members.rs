@@ -347,3 +347,57 @@ fn cancelling_a_landing_removes_only_its_prepare_and_judgement() {
     assert_eq!(row.asks.as_ref(), &[change::Handed { number: 1, landing: NEWER, round: ROUND, ask }]);
     assert_eq!(row.handed, 3);
 }
+
+#[test]
+fn a_branchless_landing_keeps_one_handoff_and_releases_the_member_after_posting() {
+    const CHAT: u64 = 8;
+    const GATE: u16 = 0;
+    let mut d = landing_fixture();
+    let row = d.changes.get_mut(&fixtures::CHANGE).expect("member change");
+    row.opened_source = Some(ChangeSource { branch: b"temper/7/o8".as_slice().into(), at: None, finish: None });
+    let mut copy = CopyRecord::new(CHAT, tag(REPO.forge, REPO.repository), fixtures::BASE);
+    copy.change =
+        Some(CopyChange { task: fixtures::CHANGE, offer: 1, landed: false, onto: None, commit: Some(fixtures::HEAD) });
+    outputs(&mut d, Event::Restore { record: Stored::Copy(Box::new(copy)) });
+    let mut row = merge_landing_row(true);
+    row.landing.phase = policy::Phase::Waiting;
+    row.landing.members[0].gates = Box::new([policy::GateProof {
+        proof: policy::Proof::Failed { key: [7; 32] },
+        posted: policy::Posted::Nothing,
+        faults: 0,
+    }]);
+    let ask = landing::repair_ask(&row.landing.members[0], GATE, fixtures::HEAD, None);
+    let mut out = Queue::uncapped();
+    hand(&mut d, &row, 0, ask.clone(), &mut out);
+    let change = d.changes.get_mut(&fixtures::CHANGE).expect("handed member");
+    let number = head(change).expect("repair ask").number;
+    take(change, change::Took::Taken(number), &mut out);
+    change.change.last_head = Some(MOVED);
+    change.change.state = change::State::WaitingCopy { holder: CHAT, head: MOVED };
+    let mut repeated = Queue::uncapped();
+    hand(&mut d, &row, 0, ask, &mut repeated);
+    assert!(repeated.is_empty(), "the same hand neither wakes the procedure nor replaces the pin");
+
+    let mut stepped = policy::Stepped {
+        landing: row.landing,
+        decision: policy::Decision::Wait { until: None, on: policy::Awaited::Ready { member: 0 } },
+    };
+    let facts = policy::Facts {
+        members: Box::new([]),
+        turn_free: true,
+        released: false,
+        opened: None,
+        opening: policy::Status::Unknown,
+        round_pull: policy::RoundPull::Unread,
+        merge_refused: false,
+        closed: policy::Status::Unknown,
+        preparation: policy::Preparation::Idle,
+        train_holder: None,
+    };
+    landing::single_copy_departure(&d, &facts, &mut stepped);
+    assert_eq!(stepped.landing.members[0].left, None, "failure verdict still needs posting");
+    stepped.landing.members[0].gates[0].posted = policy::Posted::Verdict;
+    landing::single_copy_departure(&d, &facts, &mut stepped);
+    assert_eq!(stepped.decision, policy::Decision::Cancel, "the former candidate cannot keep the writer");
+    assert!(stepped.landing.members[0].left.is_some());
+}

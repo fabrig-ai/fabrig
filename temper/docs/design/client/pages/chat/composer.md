@@ -118,16 +118,7 @@
     - "Speed", a group shown only while the chosen model declares speeds (the
       user's request of 2026-12-02): "standard", then the model's speeds by name in
       the offer's order. The current one is pressed: the one the choice names, else
-      the model's default speed in the offer, else standard. A faster speed costs
-      more, so each says, muted, what it costs:
-      - "standard": "the usual price";
-      - a speed: "N× the price", N its output price over the model's own, whole or
-        to one decimal rounded up ("2× the price", "6× the price", "2.5× the
-        price"), or "a higher price" where the model's own is zero; then, for a
-        model of the `anthropic` provider whose account (the choice's, else the
-        model's first) pays as "your subscription", " · from usage credits beyond
-        your plan", since fast mode there is paid from those
-        (`../../../draft/archive/model-speeds.md`, 9).
+      the model's default speed in the offer, else standard. The menu shows only each speed's name.
     - "All models" and how many the menu may hold, where the picker shows fewer.
   - *A chat that has run* (the user, 2026-12-06: carrying a conversation to
     another provider or account, above all past a subscription's limit,

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x8f, 0x56, 0xfc, 0x29, 0x70, 0x68, 0xbf, 0x06, 0x84, 0xcc, 0x6d, 0x3f, 0x68, 0xa4, 0xc9, 0x91, 0xbe, 0x19, 0xc1,
-    0x03, 0xef, 0x68, 0xc8, 0x95, 0x45, 0xd1, 0xc8, 0x5b, 0x73, 0x4a, 0x9b, 0xbe,
+    0x72, 0x86, 0x45, 0x1f, 0xec, 0x36, 0x48, 0x7f, 0x26, 0x20, 0xa7, 0xb2, 0xf6, 0x0b, 0x13, 0xbe, 0x25, 0x60, 0x85,
+    0x82, 0xc5, 0x86, 0xa3, 0x73, 0x19, 0x76, 0x5c, 0x10, 0x03, 0x5e, 0xd3, 0x4c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -441,6 +441,7 @@ pub struct Limits {
     pub runner_hold_words: u32,
     pub runner_baseline_attempts: u32,
     pub child_recipe_name: u32,
+    pub copy_landing_repair_words: u32,
     pub change_hot_signed: u32,
     pub change_hot_repair_tasks: u32,
     pub change_hot_resolution_tasks: u32,
@@ -970,6 +971,7 @@ pub const CEILINGS: Limits = Limits {
     runner_hold_words: 512,
     runner_baseline_attempts: 1_024,
     child_recipe_name: 32,
+    copy_landing_repair_words: 16_384,
     change_hot_signed: 8,
     change_hot_repair_tasks: 1_024,
     change_hot_resolution_tasks: 1_024,
@@ -1499,6 +1501,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "runner_hold_words",
     "runner_baseline_attempts",
     "child_recipe_name",
+    "copy_landing_repair_words",
     "change_hot_signed",
     "change_hot_repair_tasks",
     "change_hot_resolution_tasks",
@@ -2032,6 +2035,7 @@ impl Limits {
             self.runner_hold_words,
             self.runner_baseline_attempts,
             self.child_recipe_name,
+            self.copy_landing_repair_words,
             self.change_hot_signed,
             self.change_hot_repair_tasks,
             self.change_hot_resolution_tasks,
@@ -2566,6 +2570,7 @@ impl Limits {
             runner_hold_words: self.runner_hold_words.min(most),
             runner_baseline_attempts: self.runner_baseline_attempts.min(most),
             child_recipe_name: self.child_recipe_name.min(most),
+            copy_landing_repair_words: self.copy_landing_repair_words.min(most),
             change_hot_signed: self.change_hot_signed.min(most),
             change_hot_repair_tasks: self.change_hot_repair_tasks.min(most),
             change_hot_resolution_tasks: self.change_hot_resolution_tasks.min(most),
@@ -3108,6 +3113,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RUNNER_HOLD_WORDS,
     paths::RUNNER_BASELINE_ATTEMPTS,
     paths::CHILD_RECIPE_NAME,
+    paths::COPY_LANDING_REPAIR_WORDS,
     paths::CHANGE_HOT_SIGNED,
     paths::CHANGE_HOT_REPAIR_TASKS,
     paths::CHANGE_HOT_RESOLUTION_TASKS,
@@ -5546,6 +5552,12 @@ pub mod paths {
     pub const CHILD_RECIPE_TASK: Path = Path::new("ChildRecipe.task");
     pub const CHILD_RECIPE_NAME: Path = Path::new("ChildRecipe.name");
     pub const CHILD_RECIPE_TAIL: Path = Path::new("ChildRecipe (tail)");
+    pub const COPY_LANDING_REPAIR_HEAD: Path = Path::new("CopyLandingRepair.head");
+    pub const COPY_LANDING_REPAIR_HANDED: Path = Path::new("CopyLandingRepair.handed");
+    pub const COPY_LANDING_REPAIR_RUN: Path = Path::new("CopyLandingRepair.run");
+    pub const COPY_LANDING_REPAIR_REGATE: Path = Path::new("CopyLandingRepair.regate");
+    pub const COPY_LANDING_REPAIR_WORDS: Path = Path::new("CopyLandingRepair.words");
+    pub const COPY_LANDING_REPAIR_TAIL: Path = Path::new("CopyLandingRepair (tail)");
     pub const CHANGE_HOT_SOURCE_HEAD: Path = Path::new("ChangeHot.source_head");
     pub const CHANGE_HOT_PREPARED_BASE: Path = Path::new("ChangeHot.prepared_base");
     pub const CHANGE_HOT_BEHIND_WAIT: Path = Path::new("ChangeHot.behind_wait");
@@ -5601,6 +5613,7 @@ pub mod paths {
     pub const CHANGE_HOT_CLOSE_REFRESH: Path = Path::new("ChangeHot.close_refresh");
     pub const CHANGE_HOT_GOAL_BRANCH_LANDING: Path = Path::new("ChangeHot.goal_branch_landing");
     pub const CHANGE_HOT_CHILD_RECIPES: Path = Path::new("ChangeHot.child_recipes");
+    pub const CHANGE_HOT_COPY_LANDING_REPAIR: Path = Path::new("ChangeHot.copy_landing_repair");
     pub const CHANGE_HOT_TAIL: Path = Path::new("ChangeHot (tail)");
     pub const SUBSCRIBER_TASK: Path = Path::new("Subscriber.task");
     pub const SUBSCRIBER_NUMBER: Path = Path::new("Subscriber.number");
@@ -46664,6 +46677,74 @@ impl Record for ChildRecipe {
     }
 }
 
+// Type: CopyLandingRepair.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyLandingRepair {
+    pub head: [u8; 32],
+    pub handed: LandingHanded,
+    pub run: Option<u64>,
+    pub regate: Option<Regate>,
+    pub words: Box<[u8]>,
+}
+
+// Record: CopyLandingRepair.
+impl CopyLandingRepair {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Named("LandingHanded"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Named("Regate"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_landing_repair_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 209;
+}
+
+impl Record for CopyLandingRepair {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_LANDING_REPAIR_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyLandingRepair")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyLandingRepair")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.head, limits, out, paths::COPY_LANDING_REPAIR_HEAD)?;
+        field::write(field::Nested, &self.handed, limits, out, paths::COPY_LANDING_REPAIR_HANDED)?;
+        field::write(field::Optional { item: field::U64 }, &self.run, limits, out, paths::COPY_LANDING_REPAIR_RUN)?;
+        field::write(field::Optional { item: field::Nested }, &self.regate, limits, out, paths::COPY_LANDING_REPAIR_REGATE)?;
+        field::write(field::Bytes { limit: limits.copy_landing_repair_words.min(CEILINGS.copy_landing_repair_words) }, &self.words, limits, out, paths::COPY_LANDING_REPAIR_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            head: field::read(field::Fixed::<32>, limits, reader, paths::COPY_LANDING_REPAIR_HEAD)?,
+            handed: field::read(field::Nested, limits, reader, paths::COPY_LANDING_REPAIR_HANDED)?,
+            run: field::read(field::Optional { item: field::U64 }, limits, reader, paths::COPY_LANDING_REPAIR_RUN)?,
+            regate: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_LANDING_REPAIR_REGATE)?,
+            words: field::read(field::Bytes { limit: limits.copy_landing_repair_words.min(CEILINGS.copy_landing_repair_words) }, limits, reader, paths::COPY_LANDING_REPAIR_WORDS)?,
+        })
+    }
+}
+
 // Type: ChangeHot.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
@@ -46723,6 +46804,7 @@ pub struct ChangeHot {
     pub close_refresh: Option<CloseRefresh>,
     pub goal_branch_landing: Option<GoalBranchLanding>,
     pub child_recipes: List<ChildRecipe>,
+    pub copy_landing_repair: Option<CopyLandingRepair>,
 }
 
 // Record: ChangeHot.
@@ -46823,11 +46905,13 @@ impl ChangeHot {
         skein_codec::bounds::Node::Option { item: 91 },
         skein_codec::bounds::Node::Named("ChildRecipe"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_child_recipes), item: 93, size: size_of::<ChildRecipe>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90, 92, 94] },
+        skein_codec::bounds::Node::Named("CopyLandingRepair"),
+        skein_codec::bounds::Node::Option { item: 95 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90, 92, 94, 96] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2121;
+    pub const ENCODED_AT_ZERO: u64 = 2331;
 }
 
 impl Record for ChangeHot {
@@ -46907,6 +46991,7 @@ impl Record for ChangeHot {
         field::write(field::Optional { item: field::Nested }, &self.close_refresh, limits, out, paths::CHANGE_HOT_CLOSE_REFRESH)?;
         field::write(field::Optional { item: field::Nested }, &self.goal_branch_landing, limits, out, paths::CHANGE_HOT_GOAL_BRANCH_LANDING)?;
         field::write(field::Sequence { limit: limits.change_hot_child_recipes.min(CEILINGS.change_hot_child_recipes), minimum: 12, item: field::Nested }, &self.child_recipes, limits, out, paths::CHANGE_HOT_CHILD_RECIPES)?;
+        field::write(field::Optional { item: field::Nested }, &self.copy_landing_repair, limits, out, paths::CHANGE_HOT_COPY_LANDING_REPAIR)?;
         Ok(())
     }
 
@@ -46967,6 +47052,7 @@ impl Record for ChangeHot {
             close_refresh: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_CLOSE_REFRESH)?,
             goal_branch_landing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_GOAL_BRANCH_LANDING)?,
             child_recipes: field::read(field::Sequence { limit: limits.change_hot_child_recipes.min(CEILINGS.change_hot_child_recipes), minimum: 12, item: field::Nested }, limits, reader, paths::CHANGE_HOT_CHILD_RECIPES)?,
+            copy_landing_repair: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_COPY_LANDING_REPAIR)?,
         })
     }
 }
@@ -54394,7 +54480,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2122;
+    pub const ENCODED_AT_ZERO: u64 = 2332;
 }
 
 impl Record for Value {
@@ -54577,7 +54663,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2124;
+    pub const ENCODED_AT_ZERO: u64 = 2334;
 }
 
 impl Record for Row {
@@ -54748,6 +54834,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CopyHolding", nodes: CopyHolding::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyIntent", nodes: CopyIntent::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyLanding", nodes: CopyLanding::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyLandingRepair", nodes: CopyLandingRepair::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyOffer", nodes: CopyOffer::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyOfferState", nodes: CopyOfferState::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyPushFailure", nodes: CopyPushFailure::SHAPE },
@@ -55812,6 +55899,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.runner_hold_words,
     CEILINGS.runner_baseline_attempts,
     CEILINGS.child_recipe_name,
+    CEILINGS.copy_landing_repair_words,
     CEILINGS.change_hot_signed,
     CEILINGS.change_hot_repair_tasks,
     CEILINGS.change_hot_resolution_tasks,

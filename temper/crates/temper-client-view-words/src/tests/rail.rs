@@ -87,7 +87,7 @@ fn stock_panel() -> temper_client_protocol_wire::v1::WaysPanel {
         by: Way::Turn,
         roles: Box::default(),
         agents: Box::default(),
-        card_charters: ways::CardCharters::empty(),
+        models: Box::default(),
     };
     let defaults = stock_ways_toml();
     let preview = Preview { delivery_hook: false, facts: None };
@@ -174,21 +174,21 @@ fn a_goal_keeps_both_word_rows_and_its_typed_stops() {
     paint(&mut scene, &goal, &w);
     fixed_frame(&scene);
     for (words, x, y, anchor) in [
-        (b"you talk".as_slice(), 12, 35, Anchor::Start),
-        (b"plan", 100, 35, Anchor::Middle),
-        ("build ×n".as_bytes(), 174, 35, Anchor::Middle),
-        (b"catch up", 322, 174, Anchor::Middle),
-        (b"goal branch", 407, 174, Anchor::Middle),
-        (b"verify", 858, 174, Anchor::Middle),
+        (b"you talk".as_slice(), 28, 35, Anchor::Middle),
+        (b"plan", 102, 35, Anchor::Middle),
+        ("build ×n".as_bytes(), 176, 35, Anchor::Middle),
+        (b"catch up", 324, 174, Anchor::Middle),
+        (b"goal branch", 409, 174, Anchor::Middle),
+        (b"verify", 860, 174, Anchor::Middle),
         (b"release/next", 966, 132, Anchor::End),
     ] {
         assert_eq!(label(&scene, words), (point(x, y), anchor));
     }
-    // Half-pixels: 7 px a byte, the first label anchored at its start.
-    let top_clearance = (2 * label(&scene, b"plan").0.x - 4 * 7) - (2 * label(&scene, b"you talk").0.x + 2 * 8 * 7);
+    // Half-pixels: 7 px a byte, the first label also centred.
+    let top_clearance = (2 * label(&scene, b"plan").0.x - 4 * 7) - (2 * label(&scene, b"you talk").0.x + 8 * 7);
     let base_clearance =
         (2 * label(&scene, b"goal branch").0.x - 11 * 7) - (2 * label(&scene, b"catch up").0.x + 8 * 7);
-    assert_eq!([top_clearance, base_clearance], [36, 37]);
+    assert_eq!([top_clearance, base_clearance], [64, 37]);
     assert!(
         styled(&scene, look::WAY_RAIL_WORDS)
             .into_iter()
@@ -197,15 +197,15 @@ fn a_goal_keeps_both_word_rows_and_its_typed_stops() {
     let stops = styled(&scene, look::WAY_RAIL_STOP);
     assert_eq!(styled(&scene, look::WAY_RAIL_MANY), [stops[2]]);
     assert_eq!(styled(&scene, look::WAY_RAIL_JOIN_BUILDS), [stops[3]]);
-    assert_eq!(marks(&scene, look::WAY_RAIL_PERSON), [Mark::Circle { centre: point(12, 54), radius: 8 }]);
+    assert_eq!(marks(&scene, look::WAY_RAIL_PERSON), [Mark::Circle { centre: point(28, 54), radius: 8 }]);
     assert_eq!(
         marks(&scene, look::WAY_RAIL_CODE)[0],
-        Mark::Rectangle { corner: point(242, 144), size: point(12, 12), radius: 2 }
+        Mark::Rectangle { corner: point(244, 144), size: point(12, 12), radius: 2 }
     );
     assert_eq!(
         marks(&scene, look::WAY_RAIL_BAR),
         [
-            Mark::Rectangle { corner: point(406, 139), size: point(2, 22), radius: 1 },
+            Mark::Rectangle { corner: point(408, 139), size: point(2, 22), radius: 1 },
             Mark::Rectangle { corner: point(965, 140), size: point(3, 20), radius: 1 },
         ]
     );
@@ -264,9 +264,9 @@ fn the_build_fan_paints_two_outer_stars_then_the_middle() {
     assert_eq!(
         tips,
         [
-            (point(157, 46), point(165, 54), point(157, 62), point(149, 54)),
-            (point(191, 46), point(199, 54), point(191, 62), point(183, 54)),
-            (point(174, 46), point(182, 54), point(174, 62), point(166, 54)),
+            (point(159, 46), point(167, 54), point(159, 62), point(151, 54)),
+            (point(193, 46), point(201, 54), point(193, 62), point(185, 54)),
+            (point(176, 46), point(184, 54), point(176, 62), point(168, 54)),
         ]
     );
 }
@@ -288,14 +288,14 @@ fn each_road_segment_follows_its_stops_with_fixed_slopes() {
     assert_eq!(road.len(), 4, "one measurable path per gap");
     for (i, expected) in road.into_iter().zip([
         vec![
-            Move(point(12, 54)),
-            Cubic(point(35, 54), point(35, 150), point(58, 150)),
-            Line(point(204, 150)),
-            Cubic(point(227, 150), point(227, 54), point(250, 54)),
+            Move(point(28, 54)),
+            Cubic(point(51, 54), point(51, 150), point(74, 150)),
+            Line(point(216, 150)),
+            Cubic(point(239, 150), point(239, 54), point(262, 54)),
         ],
-        vec![Move(point(250, 54)), Cubic(point(273, 54), point(273, 150), point(296, 150)), Line(point(488, 150))],
-        vec![Move(point(488, 150)), Line(point(680, 150)), Cubic(point(703, 150), point(703, 54), point(726, 54))],
-        vec![Move(point(726, 54)), Cubic(point(749, 54), point(749, 150), point(772, 150)), Line(point(966, 150))],
+        vec![Move(point(262, 54)), Cubic(point(285, 54), point(285, 150), point(308, 150)), Line(point(496, 150))],
+        vec![Move(point(496, 150)), Line(point(684, 150)), Cubic(point(707, 150), point(707, 54), point(730, 54))],
+        vec![Move(point(730, 54)), Cubic(point(753, 54), point(753, 150), point(776, 150)), Line(point(966, 150))],
     ]) {
         assert_eq!(road_commands(&scene, i), expected);
         let fade = scene.mark_fade(i).expect("crosses authority");
@@ -316,27 +316,27 @@ fn a_goal_splits_short_top_gaps_and_keeps_base_gaps_level() {
     assert_eq!(
         road_commands(&scene, road[1]),
         [
-            Move(point(100, 54)),
-            Cubic(point(119, 54), point(119, 150), point(137, 150)),
-            Cubic(point(156, 150), point(156, 54), point(174, 54)),
+            Move(point(102, 54)),
+            Cubic(point(121, 54), point(121, 150), point(139, 150)),
+            Cubic(point(158, 150), point(158, 54), point(176, 54)),
         ]
     );
-    assert_eq!(road_commands(&scene, road[4]), [Move(point(322, 150)), Line(point(407, 150))]);
+    assert_eq!(road_commands(&scene, road[4]), [Move(point(324, 150)), Line(point(409, 150))]);
     assert!(scene.mark_fade(road[4]).is_none());
 
     let drawn_stops = [
-        point(12, 54),
-        point(100, 54),
-        point(174, 54),
-        point(248, 150),
-        point(322, 150),
-        point(407, 150),
-        point(488, 150),
-        point(562, 54),
-        point(636, 150),
-        point(710, 54),
-        point(784, 150),
-        point(858, 150),
+        point(28, 54),
+        point(102, 54),
+        point(176, 54),
+        point(250, 150),
+        point(324, 150),
+        point(409, 150),
+        point(490, 150),
+        point(564, 54),
+        point(638, 150),
+        point(712, 54),
+        point(786, 150),
+        point(860, 150),
         point(966, 150),
     ];
     for (segment, pair) in road.into_iter().zip(drawn_stops.windows(2)) {
@@ -427,10 +427,10 @@ fn the_gathering_reserves_margin_room_in_the_even_share() {
     paint(&mut scene, &way, &w);
     assert_eq!(label(&scene, MECHANICS_WORDS), (point(685, 174), Anchor::Middle));
     // The left edge uses the previous judgement label, even though the
-    // band's first label is on mechanics: (443.5 + 489) / 2 rounds to 466.
+    // band's first label is on mechanics: (460.5 + 489) / 2 rounds to 475.
     assert_eq!(
         marks(&scene, look::WAY_RAIL_BAND),
-        [Mark::Rectangle { corner: point(466, 1), size: point(427, 184), radius: 8 }]
+        [Mark::Rectangle { corner: point(475, 1), size: point(418, 184), radius: 8 }]
     );
 }
 
@@ -463,9 +463,9 @@ fn a_milestone_centres_the_band_and_keeps_its_nested_joins() {
     assert_eq!(styled(&scene, look::WAY_RAIL_JOIN_GOALS), [stops[5]]);
     let caption = styled(&scene, look::WAY_RAIL_BAND_WORDS);
     assert_eq!(scene.data(caption[0]), "BUILD-GOAL ×n · at once".as_bytes());
-    assert_eq!(marks(&scene, look::WAY_RAIL_BAND_WORDS), [Mark::Text { at: point(420, 15), anchor: Anchor::Middle }]);
+    assert_eq!(marks(&scene, look::WAY_RAIL_BAND_WORDS), [Mark::Text { at: point(424, 15), anchor: Anchor::Middle }]);
     assert_eq!(
         marks(&scene, look::WAY_RAIL_BAND),
-        [Mark::Rectangle { corner: point(101, 1), size: point(638, 184), radius: 8 }]
+        [Mark::Rectangle { corner: point(102, 1), size: point(643, 184), radius: 8 }]
     );
 }

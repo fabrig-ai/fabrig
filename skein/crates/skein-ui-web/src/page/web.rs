@@ -179,20 +179,14 @@ impl Dom {
     }
 
     fn apply_with_focus(&self, ops: &[Op], prevent_focus_scroll: bool) {
-        self.document.apply_with_focus(ops, prevent_focus_scroll);
         let location = self.document.document.default_view().expect("mounted document has its window").location();
         let address = format!(
             "{}{}",
             location.pathname().expect("page path is readable"),
             location.search().expect("page query is readable")
         );
-        if self.fold.borrow_mut().moved(address.as_bytes()) {
-            let details = self.document.mount.query_selector_all("details[open]").expect("disclosure selector");
-            for index in 0..details.length() {
-                let detail: Element = details.item(index).expect("selected disclosure exists").unchecked_into();
-                detail.remove_attribute("open").expect("disclosure can be folded");
-            }
-        }
+        let address_moved = self.fold.borrow_mut().moved(address.as_bytes());
+        self.document.apply_with_focus(ops, prevent_focus_scroll, address_moved);
     }
 }
 
@@ -502,10 +496,10 @@ impl Mounted {
         }
     }
     fn apply(&self, ops: &[Op]) {
-        self.apply_with_focus(ops, false);
+        self.apply_with_focus(ops, false, false);
     }
 
-    fn apply_with_focus(&self, ops: &[Op], prevent_focus_scroll: bool) {
+    fn apply_with_focus(&self, ops: &[Op], prevent_focus_scroll: bool, address_moved: bool) {
         let mut trees = Vec::new();
         scroll::replay(ops, |part| match part {
             scroll::Turn::Now(op) => {
@@ -513,6 +507,9 @@ impl Mounted {
                 self.apply_one(op, prevent_focus_scroll);
             }
             scroll::Turn::FinishWrites { requested_focus } => {
+                if address_moved {
+                    self.restore_disclosures();
+                }
                 self.finish_writes(std::mem::take(&mut trees), requested_focus);
             }
             scroll::Turn::Follow(node) => {
@@ -522,6 +519,17 @@ impl Mounted {
             scroll::Turn::Restore(node) => self.put_view(node),
             scroll::Turn::Measure(node) => self.measure(node),
         });
+    }
+
+    fn restore_disclosures(&self) {
+        let details =
+            self.mount.query_selector_all("details[open], details[data-default-open]").expect("disclosure selector");
+        for index in 0..details.length() {
+            let detail: Element = details.item(index).expect("selected disclosure exists").unchecked_into();
+            detail
+                .toggle_attribute_with_force("open", detail.has_attribute("data-default-open"))
+                .expect("disclosure can return to its default");
+        }
     }
 
     fn apply_one(&self, op: &Op, prevent_focus_scroll: bool) {
@@ -1178,6 +1186,13 @@ fn trailing_own(element: &Element) -> Option<Node> {
 }
 
 fn attributes(element: &Element, model: &Model, mount: bool) {
+    let disclosure = model.tag == "details";
+    if disclosure {
+        let default_open = model.attribute("data-default-open").is_some();
+        if default_open != element.has_attribute("data-default-open") {
+            element.toggle_attribute_with_force("open", default_open).expect("disclosure can take its default");
+        }
+    }
     let old = element.get_attribute_names();
     for name in old.iter().filter_map(|n| n.as_string()) {
         let native_open = name == "open" && ["DIALOG", "DETAILS"].contains(&element.tag_name().as_str());
@@ -1186,6 +1201,9 @@ fn attributes(element: &Element, model: &Model, mount: bool) {
         }
     }
     for (name, value) in &model.attributes {
+        if name == "open" && disclosure {
+            continue;
+        }
         if element.get_attribute(name).as_ref() != Some(value) {
             element.set_attribute(name, value).expect("mapped attribute can be set");
         }

@@ -17,7 +17,8 @@ inbox's room, so a later one could replace it unread, and nothing knew.
   line K` and `sent file K`, each with its holder, its line and its
   generation.
 - **Started** (3) in the decision that tells its holder: the person's
-  release of a change's hold for its chat, a save failing as a run ends
+  release of a change's hold or a failed landing gate handed to its
+  chat, a save failing as a run ends
   after one that didn't, a line of the chat's work.
 - **Settled** (4) when the holder acts on it: its repair offer accepted,
   its documents saved again; a work line, and documents only a person
@@ -35,7 +36,7 @@ inbox's room, so a later one could replace it unread, and nothing knew.
 
 | Subject | Holder | Line | Its record |
 |---|---|---|---|
-| `repair of change C` | the chat whose copy change C is linked to (`README.md`, 2) | `Person N asks you to repair it at HEAD: WHAT`, as the yes's news says it (`offers.md`, 5, *The yes*) | the chat's copy |
+| `repair of change C` | the chat whose copy change C is linked to (`README.md`, 2) | `Person N asks you to repair it at HEAD: WHAT` on release; for a landing gate, `Repair landing gate failure on change C at HEAD`, with the gate's account in the brief (`offers.md`, 5) | the chat's copy |
 | `unsaved documents` | the work whose documents' save failed as its run ended, a goal or a chat (`../documents/README.md`, 2) | the failure's news, `Your documents weren't saved as run R ended: WHY. …` (`../documents/README.md`, 4) | the work's documents |
 | `work line K` | the chat hearing its work (`following.md`, 3) | the line's words | the chat's copy, its count of lines alone |
 | `sent file K` | the chat its person sent file K (`files.md`, 3.1) | `Your person sent NAME, SIZE bytes: …` (`files.md`, 3.3) | the chat's waiting file K |
@@ -68,10 +69,11 @@ In the decision that tells its holder, whatever its news does, the root
 sends jig the next generation's `hold`
 (`jig/docs/design/domain/tasks/holdings.md`, 8):
 
-- **a repair,** where the person releases change C's hold for its chat,
-  the change waiting for the chat's repair, as the yes's news is sent
-  (`offers.md`, 5, *The yes*). A repair holding still live at that chat
-  is settled first.
+- **a repair,** where a failed landing gate's repair goes to the chat,
+  or where the person releases change C's hold for it (`offers.md`, 5).
+  The change waits for the chat. A repair holding still live at that
+  chat is settled first; a repeated hand of the same failure starts
+  nothing.
 - **unsaved documents,** where a save as a run ended is refused, stale
   or failed (`../documents/README.md`, 4, *Failures*) and the work's
   record, before it, said its last save was saved or held none. A save

@@ -300,7 +300,7 @@ pub(crate) fn model_document(socket: &[u8], data: &[u8]) -> Result<Box<[u8]>, Re
     ]}"#;
     Ok(read::joined(&[b"{\"listen\":", &address(socket)?, b",\"key\":", &text(&path(data, b"llm.key"))?,
         b",\"added_keys\":[", &text(&path(data, b"signed-in.key"))?,
-        br#"],"tls":null,"models":[{"name":"gpt-6.1-sol","window":1048576,"output":8192},{"name":"gpt-6-luna","window":1048576,"output":8192},{"name":"gpt-6-astra","window":1048576,"output":8192},{"name":"gpt-6.1-terra","window":1048576,"output":8192},{"name":"gpt-6.2-sol","window":1048576,"output":8192}],"cued":["#,
+        br#"],"tls":null,"models":[{"name":"gpt-6.1-sol","window":1048576,"output":8192},{"name":"gpt-6-luna","window":1048576,"output":8192},{"name":"gpt-6-astra","window":1048576,"output":8192},{"name":"gpt-6.1-terra","window":1048576,"output":8192},{"name":"gpt-6.2-sol","window":1048576,"output":8192},{"name":"gpt-6.2-astra","window":1048576,"output":8192}],"cued":["#,
         copy_chat,
         br#",{"cue":"Plan a farewell line for hello.","#,
         farewell,

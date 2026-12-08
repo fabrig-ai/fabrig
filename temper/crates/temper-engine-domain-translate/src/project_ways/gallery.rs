@@ -1,8 +1,8 @@
 //! Draw the gallery over the project (temper/docs/design/protocol/way-gallery.md, 2).
-use super::{Preview, forge, read_card_lines, way_row, ways};
+use super::{Preview, forge, way_row, ways};
 use alloc::boxed::Box;
 use skein_lib::List;
-use temper_protocol_temper_dir::{FloorReviewer, WaysToml, read_way, read_ways_toml};
+use temper_protocol_temper_dir::{FloorReviewer, LANDING_TOML, WaysToml, read_landing_file, read_way, read_ways_toml};
 use temper_protocol_ways::{GalleryEntry, GalleryKind, gallery, stock_ways_toml};
 use ways::work::offers::WAYS_TOML;
 
@@ -38,10 +38,8 @@ pub(super) fn rows(
     preview: Preview<'_>,
 ) -> Box<[ways::GalleryRow]> {
     let mut rows = List::uncapped();
-    let mut inputs = inputs.clone();
-    inputs.card_charters.project = read_card_lines(tree);
     for entry in gallery() {
-        rows.push(row(entry, tree, defaults, reviewer, &inputs, preview)).expect("one row per gallery entry");
+        rows.push(row(entry, tree, defaults, reviewer, inputs, preview)).expect("one row per gallery entry");
     }
     rows.into_boxed()
 }
@@ -71,7 +69,7 @@ pub(super) fn row(
         files.push(file.path.into()).expect("one path per gallery file");
     }
     row.files = files.into_boxed();
-    if entry.kind == GalleryKind::Way {
+    if entry.kind == GalleryKind::Way || entry.kind == GalleryKind::Defaults {
         row.path = path(entry, tree, defaults, reviewer, inputs, preview);
     }
     row
@@ -86,29 +84,51 @@ fn path(
     preview: Preview<'_>,
 ) -> Option<ways::Path> {
     let mut files = List::uncapped();
-    let mut way = None;
     let mut override_defaults = None;
     for file in entry.files {
         files.push((file.path, file.text)).expect("one entry per gallery file");
         if file.path == WAYS_TOML {
             override_defaults = Some(read_ways_toml(file.text).ok()?);
         }
-        if let Some(name) = file.path.strip_prefix(b".temper/ways/")
-            && name.strip_suffix(b".toml") == Some(entry.name)
+    }
+    // Defaults have no single path: show their effect on the first accompanying offer.
+    let name = match entry.kind {
+        GalleryKind::Way => entry.name,
+        GalleryKind::Defaults => override_defaults.as_ref()?.offer.first()?.as_ref(),
+        GalleryKind::Grant | GalleryKind::Floor => return None,
+    };
+    let mut way = None;
+    let mut drawing = inputs.clone();
+    for file in entry.files {
+        if let Some(key) = file.path.strip_prefix(b".temper/ways/")
+            && key.strip_suffix(b".toml") == Some(name)
         {
-            way = Some(read_way(entry.name, file.text).ok()?);
+            way = Some(read_way(name, file.text).ok()?);
+        }
+        if file.path == LANDING_TOML {
+            let landing = read_landing_file(file.text).ok()?;
+            drawing.by = landing.landing.by;
+            let mut rules = List::uncapped();
+            for held in &inputs.rules {
+                if held.scope == 0 {
+                    rules.push(held.clone()).expect("bounded deployment rules");
+                }
+            }
+            for (file, number) in landing.rules.into_iter().zip(1_u32..) {
+                // The example does not install these rules. Its stops only read them.
+                rules.push(forge::settings::Held { scope: 0, number, rule: file.rule }).expect("bounded example rules");
+            }
+            drawing.rules = rules.into_boxed();
         }
     }
     let way = way?;
-    let mut inputs = inputs.clone();
-    inputs.card_charters.gallery = read_card_lines(files.as_slice());
     for &(path, body) in tree {
         if !sets_file(entry, path) {
             files.push((path, body)).expect("one entry per retained file not replaced");
         }
     }
     let charters = forge::project_charters(files.as_slice());
-    way_row(&way, override_defaults.as_ref().unwrap_or(defaults), reviewer, &charters, &inputs, preview).path
+    way_row(&way, override_defaults.as_ref().unwrap_or(defaults), reviewer, &charters, &drawing, preview).path
 }
 
 fn sets_file(entry: &GalleryEntry, path: &[u8]) -> bool {

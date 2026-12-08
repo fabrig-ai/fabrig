@@ -61,7 +61,7 @@ fn forgejo_here_and_a_key_reach_a_first_chat_on_the_fake_box() {
                 "--project",
                 "hello",
                 "--model",
-                "gpt-6-luna",
+                "gpt-6.1-terra",
                 "--key",
                 "walk-chat",
                 "Hello",

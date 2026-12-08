@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::{Decimal, Queue, Wall, bytes};
 
-pub(super) fn live_holder(d: &Domain, row: &ChangeRow) -> Option<u64> {
+pub(crate) fn live_holder(d: &Domain, row: &ChangeRow) -> Option<u64> {
     let holder = super::handed_holder(d, row)?;
     if d.releases.contains_key(&holder) {
         return None;
@@ -39,6 +39,74 @@ pub(super) fn held(d: &mut Domain, row: &ChangeRow, out: &mut Queue<Request>) {
         &bytes::concat(&[b"Change ", Decimal::of(row.task).as_bytes(), b": ", &hold.words]),
         out,
     );
+}
+
+pub(crate) fn pin(row: &ChangeRow) -> Option<change::CopyRepairPin> {
+    let repair = row.copy_landing_repair.as_ref()?;
+    let change::Ask::Repair { gate, candidate, below, ref settled } = repair.handed.ask else { return None };
+    Some(change::CopyRepairPin {
+        number: repair.handed.number,
+        head: repair.head,
+        why: change::Repair::LandingAt { gate, candidate, below, settled: settled.clone() },
+    })
+}
+
+/// The waiting state, evidence and waking holding are committed together.
+pub(super) fn landing_wait(d: &mut Domain, since: Wall, row: &ChangeRow, number: u32, out: &mut Queue<Request>) {
+    let change::State::WaitingCopy { holder, head } = row.change.state else { return };
+    let Some(repair) = &row.copy_landing_repair else { return };
+    if repair.handed.number != number || repair.head != head || live_holder(d, row) != Some(holder) {
+        return;
+    }
+    let number = Decimal::of(row.task);
+    let line = bytes::concat(&[
+        b"Repair landing gate failure on change ",
+        number.as_bytes(),
+        b" at ",
+        &crate::commit_text(&head),
+        b". ",
+        &repair.words,
+    ]);
+    if let Some(copy) = d.copies.get_mut(&holder) {
+        copy.due = Some(CopyDue::Repair { change: row.task, head });
+    }
+    super::copy_holdings::start(d, holder, crate::CopyHoldingKind::Repair(row.task), since, &line, out);
+    news(d, holder, Class::Kept, &line, out);
+}
+
+impl Domain {
+    #[must_use]
+    pub fn copy_repair_brief(&self, holder: u64) -> Option<crate::BriefSource> {
+        let task = self.copy(holder)?.change?.task;
+        let (_, repair) = self.waiting_copy_landing(holder, task)?;
+        Some(crate::BriefSource::CopyLandingRepair { holder, change: task, ask: repair.handed.number })
+    }
+
+    pub(crate) fn copy_repair_words(&self, holder: u64, task: u64, ask: u32) -> Option<Box<[u8]>> {
+        let (head, repair) = self.waiting_copy_landing(holder, task)?;
+        if ask != repair.handed.number {
+            return None;
+        }
+        Some(bytes::concat(&[
+            b"Repair change ",
+            Decimal::of(task).as_bytes(),
+            b" at branch head ",
+            &crate::commit_text(&head),
+            b". Repair the failures below in your copy, then deliver a repair offer for this change.\n",
+            &repair.words,
+        ]))
+    }
+
+    fn waiting_copy_landing(&self, holder: u64, task: u64) -> Option<(Commit, &crate::CopyLandingRepair)> {
+        let row = self.change(task)?;
+        let change::State::WaitingCopy { holder: owner, head } = row.change.state else { return None };
+        let repair = row.copy_landing_repair.as_ref()?;
+        if holder != owner || live_holder(self, row) != Some(holder) || repair.head != head || row.copy_update.is_some()
+        {
+            return None;
+        }
+        Some((head, repair))
+    }
 }
 
 pub(super) fn yes(d: &mut Domain, since: Wall, row: &ChangeRow, out: &mut Queue<Request>) {
@@ -138,13 +206,28 @@ fn decision(task: u64, decision: change::Decision, out: &mut Queue<Request>) {
 }
 
 /// A finish job borrows the change's writer only after its previous writers and turn have settled.
-pub(super) fn drive(d: &mut Domain, task: u64, heard: &change::Heard, out: &mut Queue<Request>) -> bool {
+pub(super) fn drive(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    heard: &change::Heard,
+    out: &mut Queue<Request>,
+) -> bool {
     let Some(row) = d.change(task) else { return false };
     let Some(update) = &row.copy_update else { return false };
     if update.readback || row.frozen() {
         return false;
     }
-    if super::matches_held(&row.change.state) {
+    if live_holder(d, row) != Some(update.holder) && !finish_enrolled(row.delegate.as_ref()) {
+        let mut row = row.clone();
+        row.copy_update = None;
+        super::save_queue_change(d, env, None, row, out);
+        return false;
+    }
+    if let change::State::Held { hold, .. } = &row.change.state {
+        if hold.cause != (change::Cause::Copy { holder: update.holder }) {
+            return false;
+        }
         decision(task, change::Decision::EndHold, out);
         return true;
     }
@@ -198,16 +281,27 @@ pub(super) fn result(
     match answer {
         crate::jobs::Finish::Passed(Some(commit)) if commit == update.commit => {
             row.change = change::take_pushed_head(row.change, commit, env.wall).change;
+            let repair = row.copy_landing_repair.take();
+            row.regate = if commit == update.head {
+                match repair {
+                    Some(repair) => repair.regate,
+                    None => None,
+                }
+            } else {
+                None
+            };
             row.change.last_checked = None;
             row.change.last_checked_by = None;
             row.ci = None;
             row.verdicts = Box::new([]);
             row.gate_remarks = Box::new([]);
             row.ci_recheck = None;
-            row.regate = None;
             row.effect = change::EffectResult::None;
             row.drift = None;
             d.review_requests.remove(&task);
+            // The matching lease receipt is the write record for this push.
+            // No ordinary push admission advanced the watched baseline.
+            super::accept_released_branch(d, env, &mut row, commit, out);
             super::record_change_head(d, env, &row, commit, out);
             super::copy_branch::repaired(d, task, &update, out);
         }
@@ -241,9 +335,19 @@ fn refuse(
     words: &[u8],
     out: &mut Queue<Request>,
 ) {
+    if let Some(repair) = &row.copy_landing_repair
+        && repair.head != head
+    {
+        row.copy_landing_repair = None;
+    }
     if live_holder(d, row) == Some(update.holder) {
         row.change = change::hold_copy(row.change.clone(), update.holder, head, words, env.wall).change;
         held(d, row, out);
+    } else if let Some(repair) = pin(row)
+        && repair.head == head
+    {
+        // Surrender gives the failure back to repair policy after a fresh branch read.
+        row.change.state = change::State::WaitingCopy { holder: update.holder, head };
     } else {
         row.change = change::take_pushed_head(row.change.clone(), head, env.wall).change;
     }

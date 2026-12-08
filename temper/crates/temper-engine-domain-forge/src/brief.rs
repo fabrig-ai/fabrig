@@ -1059,6 +1059,7 @@ pub(crate) fn gather(
         BriefSource::Document
         | BriefSource::Home { .. }
         | BriefSource::Documents { .. }
+        | BriefSource::CopyLandingRepair { .. }
         | BriefSource::ChatFiles { .. }
         | BriefSource::Exits { .. }
         | BriefSource::Ways { .. }
@@ -1103,6 +1104,14 @@ pub(crate) fn gather(
             Ok(bytes) => BriefRead::Got { bytes, left: 0 },
             Err(unread) => BriefRead::Failed(unread),
         }),
+        BriefSource::CopyLandingRepair { holder, change, ask } => Some(if parts == 0 {
+            BriefRead::Failed(bounds())
+        } else if let Some(words) = domain.copy_repair_words(holder, change, ask) {
+            let kept = crate::text::fit(&words, skein_lib::usize_of(bytes), b"");
+            BriefRead::Got { left: skein_lib::len_u64(words.len().saturating_sub(kept.len())), bytes: kept }
+        } else {
+            BriefRead::Got { bytes: Box::new([]), left: 0 }
+        }),
         BriefSource::Ci { item, head } => brief_ci(domain, owner, item, head, parts, bytes, max_job_bytes, out),
         BriefSource::Reviews { item, head } => brief_reviews(domain, owner, item, head, None, parts, bytes, out),
         BriefSource::Request { item, head, reviewed } => {
@@ -1131,6 +1140,7 @@ pub(super) fn require_read(domain: &mut Domain, section: Token, source: &BriefSo
         BriefSource::Pull { .. } | BriefSource::Home { .. } => "item",
         BriefSource::Document => "branch",
         BriefSource::Documents { .. }
+        | BriefSource::CopyLandingRepair { .. }
         | BriefSource::ChatFiles { .. }
         | BriefSource::Exits { .. }
         | BriefSource::Ways { .. }

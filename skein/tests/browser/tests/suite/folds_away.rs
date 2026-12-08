@@ -79,6 +79,30 @@ fn removing_a_focused_form_returns_to_its_disclosures_summary() {
 }
 
 #[test]
+fn a_disclosure_keeps_a_toggle_until_its_default_or_address_changes() {
+    let mut person = arrive([
+        check(b"main > details:nth-of-type(2)[data-default-open][open]"),
+        disclosure(b"Options"),
+        press(b"Patch disclosure"),
+        check(b"main > details:nth-of-type(2)[data-default-open]:not([open])"),
+        disclosure(b"Updated options"),
+        press(b"Patch disclosure"),
+        check(b"main > details:nth-of-type(2):not([open], [data-default-open])"),
+        press(b"Patch disclosure"),
+        check(b"main > details:nth-of-type(2)[data-default-open][open]"),
+        disclosure(b"Updated options"),
+        disclosure(b"Plain"),
+        check(b"form[aria-label=Choices] > details:nth-of-type(2)[open]"),
+        press(b"Change query"),
+        harness::Step::Address(b"/test/folds-away?changed".as_slice().into()),
+        harness::Step::Focused(Find::exactly_named(Role::Button, b"Inside options")),
+        check(b"main > details:nth-of-type(2)[data-default-open][open]"),
+        check(b"form[aria-label=Choices] > details:nth-of-type(2):not([open])"),
+    ]);
+    assert_eq!(harness::Harness::new(setup()).run(&mut [&mut person]), Outcome::Done);
+}
+
+#[test]
 fn a_panel_folds_away_without_taking_the_outside_press_or_a_forms_escape() {
     let mut person = arrive([
         disclosure(b"Panel"),

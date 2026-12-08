@@ -83,9 +83,10 @@ the host tests (`testing.md`).
     join the summary's, the disclosure's accessible name;
   - *states:* disabled is `disabled` where the element takes it, else
     `aria-disabled`; expanded and collapsed `aria-expanded="true"` and
-    `aria-expanded="false"` respectively on a bound control; busy
-    `aria-busy`; current
-    `aria-current`, `page` on a link; invalid `aria-invalid`; pressed
+    `aria-expanded="false"` respectively on a bound control; an expanded
+    native disclosure starts with `open` and marks its default with
+    `data-default-open`; busy `aria-busy`; current `aria-current`, `page` on
+    a link; invalid `aria-invalid`; pressed
     `aria-pressed`, a check's `checked`; selected `aria-selected`, a
     choice's `checked`, an option's `selected`; required `required`
     where the element takes it, else `aria-required`; submits on enter
@@ -156,7 +157,8 @@ the host tests (`testing.md`).
 ## 4. Reserved attributes and event routing
 
 - **What the page part sets, and so reserves:** `data-node`, a node's
-  id, on its element; `data-region`; `data-drawn` on a drawing's figure
+  id, on its element; `data-region`; `data-default-open` on a disclosure;
+  `data-drawn` on a drawing's figure
   while its scene is drawn; `data-act` on a mark that carries an act
   (`svg.md`, section 1); and ids starting `skein-ui-` on its own elements, which
   a description's `aria-describedby` and a menu button's `aria-controls`

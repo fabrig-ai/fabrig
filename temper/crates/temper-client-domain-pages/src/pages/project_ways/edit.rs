@@ -158,6 +158,7 @@ impl Edit {
             }
             Act::Restore { name } => room && set_removed(&mut picks, &name, false),
             Act::Select { .. }
+            | Act::Examples { .. }
             | Act::Describe { .. }
             | Act::Change { .. }
             | Act::Keep

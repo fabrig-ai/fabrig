@@ -16,7 +16,6 @@ pub(crate) fn inputs(way: usize, ci: bool, tiers: bool, by: Way, prove: bool) ->
             name: b"name".as_slice().into(),
             ci,
             checks: Box::default(),
-            contexts: Box::default(),
             workflows: Box::default(),
             gates: if prove { Box::new([b"unit".as_slice().into()]) } else { Box::default() },
             tiers: if tiers {
@@ -49,7 +48,7 @@ pub(crate) fn inputs(way: usize, ci: bool, tiers: bool, by: Way, prove: bool) ->
             Role { number: 0, name: b"owner".as_slice().into(), yours: true, holders: 1 },
             Role { number: 1, name: b"maintainer".as_slice().into(), yours: false, holders: 0 },
         ]),
-        card_charters: CardCharters::empty(),
+        models: Box::default(),
         agents: [1, 2, 5]
             .map(|charter| Agent {
                 charter,
@@ -84,10 +83,10 @@ fn expected(path: &Path, words: &[(Actor, &str)], row: &str) {
 }
 
 #[test]
-fn a_floor_producer_line_is_asked_to_without_quotes() {
+fn a_floor_producer_line_explains_the_step() {
     let path = derive(&inputs(0, true, true, Way::Queue, false));
     let producer = &find(&path, Step::Produce).card;
-    assert_eq!(producer.line.as_deref(), Some(b"Review the change.".as_slice()));
+    assert_eq!(producer.line.as_deref(), Some(b"It writes the change on its own branch.".as_slice()));
 }
 
 #[test]
@@ -110,8 +109,8 @@ fn fixed_lines_are_shared_by_the_same_actor_words() {
         b"You say what you want changed."
     );
     assert_eq!(
-        lines.get("code · holds a change until CI passes".as_bytes()).unwrap().as_ref(),
-        b"CI runs the repository's checks at the change's head."
+        lines.get("code · holds the change until CI passes".as_bytes()).unwrap().as_ref(),
+        b"CI runs the repository's checks on the change."
     );
 }
 
@@ -532,14 +531,9 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
     no_account.agents.get_mut(1).unwrap().effort = None;
     no_account.agents.get_mut(1).unwrap().usable = false;
     let turn = inputs(0, true, false, Way::Turn, true);
-    let mut one_context = deployment.clone();
-    one_context.repository.as_mut().unwrap().contexts = Box::new([b"ci / test".as_slice().into()]);
-    let mut three_contexts = deployment.clone();
-    three_contexts.repository.as_mut().unwrap().contexts =
-        [b"build".as_slice(), b"lint", b"test"].map(Box::from).into();
     let mut deployment_workflows = deployment.clone();
     deployment_workflows.repository.as_mut().unwrap().workflows = Box::new([b"ci.yml".as_slice().into()]);
-    let mut three_workflows = three_contexts.clone();
+    let mut three_workflows = deployment.clone();
     three_workflows.repository.as_mut().unwrap().workflows =
         [b"build.yml".as_slice(), b"lint.yml", b"test.yml"].map(Box::from).into();
     let goal = inputs(2, true, true, Way::Queue, false);
@@ -560,41 +554,23 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
             Opens::Charter(5),
             "an agent · designs the goal, then cuts it into changes",
             "the coordinator",
-            facts(&[
-                ("Model", "Model · high"),
-                ("Can", "read the code and the forge; never merge"),
-                ("Asked to", "“Review the change.”"),
-                (
-                    "Its order",
-                    "the design is delivered first, as a change into the goal's branch; the changes start from it and merge after it",
-                ),
-            ]),
+            facts(&[("Model", "Model · high")]),
         ),
         (
             &designed,
             Step::CloseOut,
             Opens::Charter(5),
-            "an agent · after the landing, brings what the goal leaves up to date",
+            "an agent · brings the goal's records up to date",
             "the coordinator",
-            facts(&[
-                ("Model", "Model · high"),
-                ("Can", "read the code and the forge; never merge"),
-                ("Asked to", "“Review the change.”"),
-                ("Lands", "as one change into main, by main's rules"),
-            ]),
+            facts(&[("Model", "Model · high")]),
         ),
         (
             &release,
             Step::CloseOut,
             Opens::Charter(5),
-            "an agent · after the landing, brings what the goal leaves up to date",
+            "an agent · brings the goal's records up to date",
             "the coordinator",
-            facts(&[
-                ("Model", "Model · high"),
-                ("Can", "read the code and the forge; never merge"),
-                ("Asked to", "“Review the change.”"),
-                ("Lands", "as one change into release, by release's rules"),
-            ]),
+            facts(&[("Model", "Model · high")]),
         ),
         (
             &missing_coordinator,
@@ -602,267 +578,135 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
             Opens::Charter(5),
             "an agent · designs the goal, then cuts it into changes",
             "the coordinator",
-            facts(&[
-                ("Charter", "charter 5"),
-                (
-                    "Its order",
-                    "the design is delivered first, as a change into the goal's branch; the changes start from it and merge after it",
-                ),
-            ]),
+            facts(&[]),
         ),
         (
             &missing_coordinator,
             Step::CloseOut,
             Opens::Charter(5),
-            "an agent · after the landing, brings what the goal leaves up to date",
+            "an agent · brings the goal's records up to date",
             "the coordinator",
-            facts(&[("Charter", "charter 5"), ("Lands", "as one change into main, by main's rules")]),
+            facts(&[]),
         ),
         (
             &goal_conflict,
             Step::Conflict,
             Opens::Queue,
-            "code · temper/0/g0 has moved in a way that clashes with the change",
+            "code · finds a clash with the goal's branch",
             "the queue",
-            facts(&[
-                ("When", "the change reaches the front of the queue: temper/0/g0 is merged into it, never by an agent"),
-                ("Merged cleanly", "it is checked again and lands"),
-                ("A clash", "it leaves the queue and goes to resolve"),
-            ]),
+            facts(&[]),
         ),
-        (
-            &review,
-            Step::Conflict,
-            Opens::Queue,
-            "code · main has moved in a way that clashes with the change",
-            "the queue",
-            facts(&[
-                ("When", "the change reaches the front of the queue: main is merged into it, never by an agent"),
-                ("Merged cleanly", "it is checked again and lands"),
-                ("A clash", "it leaves the queue and goes to resolve"),
-            ]),
-        ),
-        (
-            &other,
-            Step::Conflict,
-            Opens::Queue,
-            "code · release has moved in a way that clashes with the change",
-            "the queue",
-            facts(&[
-                ("When", "the change reaches the front of the queue: release is merged into it, never by an agent"),
-                ("Merged cleanly", "it is checked again and lands"),
-                ("A clash", "it leaves the queue and goes to resolve"),
-            ]),
-        ),
-        (
-            &goal,
-            Step::Conflict,
-            Opens::Queue,
-            "code · main has moved in a way that clashes with the goal's branch",
-            "the queue",
-            facts(&[
-                ("When", "the goal's branch reaches the front of the queue: main is merged into it, never by an agent"),
-                ("Merged cleanly", "it is checked again and lands"),
-                ("A clash", "it leaves the queue and goes to resolve"),
-            ]),
-        ),
-        (
-            &approved,
-            Step::Conflict,
-            Opens::Queue,
-            "code · main has moved in a way that clashes with the change",
-            "the queue",
-            facts(&[
-                ("When", "the change reaches the front of the queue: main is merged into it, never by an agent"),
-                ("Merged cleanly", "it lands"),
-                ("A clash", "it leaves the queue and goes to resolve"),
-            ]),
-        ),
+        (&review, Step::Conflict, Opens::Queue, "code · finds a clash with main", "the queue", facts(&[])),
+        (&other, Step::Conflict, Opens::Queue, "code · finds a clash with release", "the queue", facts(&[])),
+        (&goal, Step::Conflict, Opens::Queue, "code · finds a clash with main", "the queue", facts(&[])),
+        (&approved, Step::Conflict, Opens::Queue, "code · finds a clash with main", "the queue", facts(&[])),
         (
             &goal,
             Step::CatchUp,
             Opens::Nothing,
-            "code · takes main into the goal's branch",
+            "code · brings main into the goal's branch",
             "the merge job",
-            facts(&[
-                ("Does", "merges main's tip into a branch made at the goal's tip, landing as a change into it"),
-                ("When", "the coordinator's call, as main's landings touch the goal's open work"),
-                ("A conflict", "goes to resolve"),
-            ]),
+            facts(&[]),
         ),
-        (
-            &goal,
-            Step::Merge,
-            Opens::Queue,
-            "code · lands each change into the goal's branch",
-            "the queue",
-            facts(&[("Does", "merges exactly the commit its checks saw")]),
-        ),
+        (&goal, Step::Merge, Opens::Queue, "code · lands each change into the goal's branch", "the queue", facts(&[])),
         (
             &review,
             Step::Resolve,
             Opens::Charter(review.producer),
-            "an agent · settles a conflict with its branch, then goes back through the checks",
+            "an agent · fixes a conflict",
             "the coding agent",
-            facts(&[
-                ("Model", "Model · high"),
-                ("Can", "read the code and the forge; never merge"),
-                ("Asked to", "“Review the change.”"),
-            ]),
+            facts(&[("Model", "Model · high")]),
         ),
         (
             &stock_review,
             Step::Review,
             Opens::Gate { number: 1, charter: review.reviewer },
-            "an agent · holds a change until it approves",
+            "an agent · holds the change until it approves",
             "the reviewer",
-            facts(&[
-                ("Model", "Model · high"),
-                ("Can", "read the code and the forge; never merge"),
-                (
-                    "Asked to",
-                    "“Review the change at the named head: read its pull request, the files it changes and its checks, and judge them against what the change was asked to do.”",
-                ),
-            ]),
+            facts(&[("Model", "Model · high")]),
         ),
         (
             &review,
             Step::Review,
             Opens::Gate { number: 1, charter: review.reviewer },
-            "an agent · holds a change until it approves",
+            "an agent · holds the change until it approves",
             "the reviewer",
-            facts(&[
-                ("Model", "Model · high"),
-                ("Can", "read the code and the forge; never merge"),
-                ("Asked to", "“Review the change.”"),
-            ]),
+            facts(&[("Model", "Model · high")]),
         ),
-        (
-            &review,
-            Step::Merge,
-            Opens::Queue,
-            "code · lands the change",
-            "the queue",
-            facts(&[("Does", "merges exactly the commit its checks saw")]),
-        ),
+        (&review, Step::Merge, Opens::Queue, "code · lands the change", "the queue", facts(&[])),
         (
             &approved,
             Step::Approve,
             Opens::Rule { kind: 2, scope: PROJECT, number: 1 },
-            "a person · decides whether it lands",
+            "a person · an owner decides whether it lands",
             "owner",
-            facts(&[
-                ("Role", "owner"),
-                ("Asks", "1 of them"),
-                ("Counts", "code counts the sign-offs at this head; a clean update keeps them"),
-            ]),
+            facts(&[]),
         ),
         (&review, Step::Branch, Opens::Nothing, "a branch · where the change lands", "main", facts(&[])),
         (
             &deployment,
             Step::Check,
             Opens::Rule { kind: 1, scope: 0, number: 1 },
-            "code · holds a change until CI passes",
+            "code · holds the change until CI passes",
             "CI",
-            facts(&[("Checks", "every check the repository's CI workflows report, at the change's head")]),
+            facts(&[]),
         ),
         (
             &deployment_workflows,
             Step::Check,
             Opens::Rule { kind: 1, scope: 0, number: 1 },
-            "code · holds a change until CI passes",
+            "code · holds the change until CI passes",
             "CI",
-            facts(&[
-                ("Workflows", "ci.yml"),
-                ("Checks", "every check the repository's CI workflows report, at the change's head"),
-            ]),
+            facts(&[("Workflows", "ci.yml")]),
         ),
         (
             &three_workflows,
             Step::Check,
             Opens::Rule { kind: 1, scope: 0, number: 1 },
-            "code · holds a change until CI passes",
+            "code · holds the change until CI passes",
             "CI",
-            facts(&[
-                ("Workflows", "build.yml, lint.yml and test.yml"),
-                ("Checks", "the CI workflows' checks build, lint and test, at the change's head"),
-            ]),
-        ),
-        (
-            &one_context,
-            Step::Check,
-            Opens::Rule { kind: 1, scope: 0, number: 1 },
-            "code · holds a change until CI passes",
-            "CI",
-            facts(&[("Checks", "the CI workflows' checks ci / test, at the change's head")]),
-        ),
-        (
-            &three_contexts,
-            Step::Check,
-            Opens::Rule { kind: 1, scope: 0, number: 1 },
-            "code · holds a change until CI passes",
-            "CI",
-            facts(&[("Checks", "the CI workflows' checks build, lint and test, at the change's head")]),
+            facts(&[("Workflows", "build.yml, lint.yml and test.yml")]),
         ),
         (
             &advisory,
             Step::Review,
             Opens::Gate { number: 1, charter: review.reviewer },
-            "an agent · advises; holds nothing",
+            "an agent · advises on the change",
             "the reviewer",
-            facts(&[
-                ("Model", "Model · high"),
-                ("Can", "read the code and the forge; never merge"),
-                ("Asked to", "“Review the change.”"),
-            ]),
+            facts(&[("Model", "Model · high")]),
         ),
         (
             &duplicate,
             Step::Review,
             Opens::Gate { number: 1, charter: review.reviewer },
-            "an agent · holds a change until it approves",
+            "an agent · holds the change until it approves",
             "the reviewer",
-            facts(&[
-                ("Model", "Model · high"),
-                ("Can", "read the code and the forge; never merge"),
-                ("Asked to", "“Review the change.”"),
-            ]),
+            facts(&[("Model", "Model · high")]),
         ),
         (
             &missing,
             Step::Review,
             Opens::Gate { number: 1, charter: review.reviewer },
-            "an agent · holds a change until it approves",
+            "an agent · holds the change until it approves",
             "the reviewer",
-            facts(&[("Charter", "charter 2")]),
+            facts(&[]),
         ),
         (
             &no_account,
             Step::Review,
             Opens::Gate { number: 1, charter: review.reviewer },
-            "an agent · holds a change until it approves",
+            "an agent · holds the change until it approves",
             "the reviewer",
-            facts(&[
-                ("Model", "no model · no account runs it now"),
-                ("Can", "read the code and the forge; never merge"),
-                ("Asked to", "“Review the change.”"),
-            ]),
+            facts(&[("Model", "no model · no account runs it now")]),
         ),
-        (
-            &turn,
-            Step::Prove,
-            Opens::Turn,
-            "code · runs the test gates at the candidate",
-            "the turn",
-            facts(&[("Gates", "unit")]),
-        ),
+        (&turn, Step::Prove, Opens::Turn, "code · runs the test gates", "the turn", facts(&[("Gates", "unit")])),
         (
             &review,
             Step::Verify,
             Opens::Tier(b"slow".as_slice().into()),
             "code · checks what landed",
             "slow",
-            facts(&[("Runs", "the tier slow after each landing")]),
+            facts(&[("Checks", "slow")]),
         ),
         (
             &described,
@@ -870,7 +714,7 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
             Opens::Tier(b"slow".as_slice().into()),
             "code · checks what landed",
             "slow",
-            facts(&[("Runs", "the tier slow after each landing"), ("Checks", "the slow suites")]),
+            facts(&[("Checks", "the slow suites")]),
         ),
         (
             &goal_described,
@@ -878,7 +722,7 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
             Opens::Tier(b"goal".as_slice().into()),
             "code · checks the goal's branch",
             "goal",
-            facts(&[("Runs", "the tier goal on the goal's branch"), ("Checks", "the gate without its slowest suites")]),
+            facts(&[("Checks", "the gate without its slowest suites")]),
         ),
     ];
     for (inputs, step, opens, who, name, facts) in rows {
@@ -897,7 +741,6 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
         let mut inputs = inputs(0, true, true, Way::Queue, false);
         inputs.branch = "é".repeat(length).into_bytes().into();
         inputs.start = Start::Goal { charter: 5, design: true, close_out: true };
-        inputs.repository.as_mut().unwrap().contexts = [(); 3].map(|()| inputs.branch.clone()).into();
         inputs.repository.as_mut().unwrap().workflows = [(); 3].map(|()| inputs.branch.clone()).into();
         for role in &mut inputs.roles {
             role.name = inputs.branch.clone();
@@ -910,8 +753,8 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
         }
         let path = derive(&inputs);
         bounds(&path);
-        assert_eq!(find(&path, Step::Design).card.facts.len(), FACTS);
-        assert_eq!(find(&path, Step::CloseOut).card.facts.len(), FACTS);
+        assert_eq!(find(&path, Step::Design).card.facts.len(), 1);
+        assert_eq!(find(&path, Step::CloseOut).card.facts.len(), 1);
         let rule = &mut inputs.rules.first_mut().unwrap().rule;
         rule.gates =
             (0..40).map(|number| RuleGate { number, blocking: true, freshness: JudgeFreshness::Exact }).collect();
@@ -919,18 +762,9 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
         bounds(&path);
         for stop in &path.stops {
             for fact in &stop.card.facts {
-                if fact.label.as_ref() == b"Asked to" {
-                    assert!(fact.value.len() <= ASKED);
-                    if inputs.branch.len() > ASKED - "“”".len() {
-                        assert!(
-                            fact.value.ends_with("…”".as_bytes()),
-                            "overlong instructions carry an ellipsis inside quotes"
-                        );
-                    }
-                } else if fact.label.as_ref() == b"Workflows" && inputs.branch.len() > VALUE {
+                assert!([b"Model".as_slice(), b"Gates", b"Checks", b"Workflows"].contains(&fact.label.as_ref()));
+                if fact.label.as_ref() == b"Workflows" && inputs.branch.len() > VALUE {
                     assert!(fact.value.ends_with("…".as_bytes()), "overlong workflows carry an ellipsis");
-                } else if fact.label.as_ref() == b"Checks" && inputs.branch.len() > VALUE {
-                    assert!(fact.value.ends_with("…".as_bytes()), "overlong required checks carry an ellipsis");
                 }
             }
         }
@@ -949,14 +783,12 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
     let mut invalid = inputs(1, true, true, Way::Queue, false);
     invalid.branch = [0x80; 400].into();
     invalid.agents.get_mut(1).unwrap().asked = [0x80; 400].into();
-    invalid.repository.as_mut().unwrap().contexts =
-        Box::new([[0x80].as_slice().into(), b"ci / test".as_slice().into()]);
     invalid.repository.as_mut().unwrap().workflows = Box::new([[0x80].as_slice().into(), b"ci.yml".as_slice().into()]);
     let path = derive(&invalid);
     assert_eq!(
         find(&path, Step::Check).card.facts,
-        facts(&[("Workflows", "ci.yml"), ("Checks", "the CI workflows' checks ci / test, at the change's head")]),
-        "invalid UTF-8 workflows and contexts are skipped whole"
+        facts(&[("Workflows", "ci.yml")]),
+        "invalid UTF-8 workflows are skipped whole"
     );
     bounds(&path);
 }
@@ -976,12 +808,9 @@ fn path_rule() -> Inputs {
 }
 
 #[test]
-fn a_path_only_sign_off_names_its_paths_and_counts_at_this_head() {
+fn a_path_only_sign_off_keeps_its_scope_in_the_path_and_rules() {
     for (name, over) in [("protocol core", "if protocol core"), ("vsr's protocol core", "by path")] {
-        for (freshness, counts) in [
-            (JudgeFreshness::Exact, "code counts the sign-offs at this head"),
-            (JudgeFreshness::Clean, "code counts the sign-offs at this head; a clean update keeps them"),
-        ] {
+        for freshness in [JudgeFreshness::Exact, JudgeFreshness::Clean] {
             let mut input = path_rule();
             input.sets.first_mut().unwrap().name = name.as_bytes().into();
             input.rules.first_mut().unwrap().rule.approvals.first_mut().unwrap().freshness = freshness;
@@ -993,17 +822,8 @@ fn a_path_only_sign_off_names_its_paths_and_counts_at_this_head() {
             assert_eq!(stop.words.as_ref(), b"you");
             assert_eq!(stop.over.as_ref(), over.as_bytes());
             assert_eq!(stop.opens, Opens::Rule { kind: 2, scope: PROJECT, number: 1 });
-            let facts: Box<[_]> =
-                stop.card.facts.iter().map(|fact| (fact.label.as_ref(), fact.value.as_ref())).collect();
-            assert_eq!(
-                facts.as_ref(),
-                [
-                    (b"Only for".as_slice(), "protocol/** · src/wire.rs".as_bytes()),
-                    (b"Role", b"owner"),
-                    (b"Asks", b"1 of them"),
-                    (b"Counts", counts.as_bytes()),
-                ]
-            );
+            assert!(stop.card.facts.is_empty());
+            assert_eq!(stop.card.line.as_deref(), Some(b"Nothing lands until an owner approves it.".as_slice()));
         }
     }
     let mut input = path_rule();
@@ -1012,7 +832,7 @@ fn a_path_only_sign_off_names_its_paths_and_counts_at_this_head() {
     let stop = path.stops.iter().find(|stop| stop.step == Step::Approve).unwrap();
     assert_eq!(stop.words.as_ref(), b"you approve");
     assert!(stop.over.is_empty(), "a missing set covers every change");
-    assert_eq!(stop.card.facts.len(), 3);
+    assert!(stop.card.facts.is_empty());
     assert_eq!(rules_by_path(&input), PathRules::empty());
     input.sets = [
         input.sets.first().unwrap().clone(),
@@ -1026,14 +846,11 @@ fn a_path_only_sign_off_names_its_paths_and_counts_at_this_head() {
     let path = derive(&input);
     let stop = path.stops.iter().find(|stop| stop.step == Step::Approve).unwrap();
     assert_eq!(stop.over.as_ref(), b"by path");
-    assert_eq!(stop.card.facts.first().unwrap().value.as_ref(), "protocol/** · src/wire.rs · other/**".as_bytes());
+    assert_eq!(rules_by_path(&input).rows[0].paths.as_ref(), "protocol/** · src/wire.rs · other/**".as_bytes());
     let long: Box<[u8]> = [b'a'; 80].as_slice().into();
     input.sets.first_mut().unwrap().patterns = [long.clone(), long.clone(), long.clone()].into();
     let path = derive(&input);
     bounds(&path);
-    let stop = path.stops.iter().find(|stop| stop.step == Step::Approve).unwrap();
-    let only_for = skein_lib::bytes::concat(&[long.as_ref(), " · …".as_bytes()]);
-    assert_eq!(stop.card.facts.first().unwrap().value, only_for);
     let rules = rules_by_path(&input);
     invariants::rules_bounds(&rules);
     let paths = skein_lib::bytes::concat(&[
@@ -1066,15 +883,7 @@ fn one_role_signs_once_and_path_rules_can_ask_more() {
     assert_eq!(stop.words.as_ref(), b"one of you");
     assert!(stop.over.is_empty());
     assert_eq!(stop.opens, Opens::Rule { kind: 2, scope: PROJECT, number: 1 });
-    let facts: Box<[_]> = stop.card.facts.iter().map(|fact| fact.value.as_ref()).collect();
-    assert_eq!(
-        facts.as_ref(),
-        [
-            b"owner: the three of you".as_slice(),
-            b"1 of you; payments: 2",
-            b"code counts the sign-offs at this head; a clean update keeps them"
-        ]
-    );
+    assert!(stop.card.facts.is_empty());
     input.roles.first_mut().unwrap().yours = false;
     input.rules = Box::new([input.rules.get(1).unwrap().clone()]);
     let path = derive(&input);

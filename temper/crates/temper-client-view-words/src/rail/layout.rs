@@ -2,10 +2,11 @@
 use super::{GATHER, JOIN_BUILDS, JOIN_BUILDS_GATHERED, JOIN_GOALS, MANY, MANY_GATHERED, NEEDED, Stop, labels};
 use crate::{
     look::{
-        WAY_RAIL_AXIS, WAY_RAIL_AXIS_TOP, WAY_RAIL_BAND, WAY_RAIL_BAND_WORDS, WAY_RAIL_BAR, WAY_RAIL_CODE,
-        WAY_RAIL_FADE_BASE, WAY_RAIL_FADE_TOP, WAY_RAIL_FINAL, WAY_RAIL_GATHER, WAY_RAIL_HIT, WAY_RAIL_JOIN_BUILDS,
-        WAY_RAIL_JOIN_BUILDS_GATHERED, WAY_RAIL_JOIN_GOALS, WAY_RAIL_MANY, WAY_RAIL_MANY_GATHERED, WAY_RAIL_MARK,
-        WAY_RAIL_MODEL, WAY_RAIL_NEEDED, WAY_RAIL_OVER, WAY_RAIL_PERSON, WAY_RAIL_ROAD, WAY_RAIL_STOP, WAY_RAIL_WORDS,
+        WAY_RAIL_AXIS, WAY_RAIL_AXIS_TOP, WAY_RAIL_BAND, WAY_RAIL_BAND_WORDS, WAY_RAIL_BANDED, WAY_RAIL_BAR,
+        WAY_RAIL_CODE, WAY_RAIL_FADE_BASE, WAY_RAIL_FADE_TOP, WAY_RAIL_FINAL, WAY_RAIL_GATHER, WAY_RAIL_HIT,
+        WAY_RAIL_JOIN_BUILDS, WAY_RAIL_JOIN_BUILDS_GATHERED, WAY_RAIL_JOIN_GOALS, WAY_RAIL_MANY,
+        WAY_RAIL_MANY_GATHERED, WAY_RAIL_MARK, WAY_RAIL_MODEL, WAY_RAIL_NEEDED, WAY_RAIL_OVER, WAY_RAIL_PERSON,
+        WAY_RAIL_ROAD, WAY_RAIL_STOP, WAY_RAIL_WORDS,
     },
     paths::Mark,
 };
@@ -27,14 +28,8 @@ pub(super) const SLOPE: u16 = 46;
 pub(super) const FAN_OFFSET: u16 = 17;
 pub(super) const FAN_RADIUS: u16 = 8;
 
-pub(super) const fn label_x(x: u16, first: bool, end: bool) -> (u16, Anchor) {
-    if end {
-        (FINAL, Anchor::End)
-    } else if first {
-        (FIRST, Anchor::Start)
-    } else {
-        (x, Anchor::Middle)
-    }
+pub(super) const fn label_x(x: u16, end: bool) -> (u16, Anchor) {
+    if end { (FINAL, Anchor::End) } else { (x, Anchor::Middle) }
 }
 
 pub(super) fn paint(
@@ -74,7 +69,7 @@ pub(super) fn paint(
         previous = Some(at);
     }
     for (index, stop) in stops.iter().enumerate() {
-        stop_mark(stop, index, stops, scene)?;
+        stop_mark(stop, index, stops, [left, right], scene)?;
     }
     let muted = &[WAY_RAIL_WORDS, WAY_RAIL_OVER];
     if !scene.text(Point { x: FINAL, y: JUDGEMENT }, Anchor::End, judgement_words, &[WAY_RAIL_WORDS, WAY_RAIL_AXIS_TOP])
@@ -151,14 +146,18 @@ fn curve(from: Point, to: Point) -> Option<Command> {
     Some(Command::Cubic(Point { x, y: from.y }, Point { x, y: to.y }, to))
 }
 
-fn stop_mark(stop: &Stop<'_>, index: usize, stops: &[Stop<'_>], scene: &mut Scene) -> Option<()> {
+fn stop_mark(stop: &Stop<'_>, index: usize, stops: &[Stop<'_>], band: [u16; 2], scene: &mut Scene) -> Option<()> {
     let at = Point { x: stop.x, y: y(stop.mark) };
     let stars = stop.mark == Mark::Agent && stop.flags & MANY != 0;
     let symbols = if stars { 3_u32 } else { 1_u32 };
     let bar = stop.mark == Mark::Bar;
     let end = bar && index.checked_add(1)? == stops.len();
-    let mut styles = skein_lib::List::with_capacity(5);
+    let mut styles = skein_lib::List::with_capacity(6);
     styles.push(WAY_RAIL_STOP).ok()?;
+    let [left, right] = band;
+    if left <= at.x && at.x <= right {
+        styles.push(WAY_RAIL_BANDED).ok()?;
+    }
     for (flag, style) in [
         (GATHER, WAY_RAIL_GATHER),
         (MANY, WAY_RAIL_MANY),
@@ -188,12 +187,12 @@ fn stop_mark(stop: &Stop<'_>, index: usize, stops: &[Stop<'_>], scene: &mut Scen
     } else {
         MECHANICS
     };
-    let (x, anchor) = label_x(at.x, index == 0, end);
+    let (x, anchor) = label_x(at.x, end);
     scene.text(Point { x, y: row }, anchor, stop.words, &[WAY_RAIL_WORDS]).then_some(())
 }
 
 fn hit(at: Point, index: usize, stops: &[Stop<'_>], scene: &mut Scene) -> Option<()> {
-    let off = if index == 0 { 44 } else { 27 };
+    let off = 27;
     let mut left = at.x.saturating_sub(off);
     let mut right = at.x.checked_add(off)?.min(WIDTH);
     if let Some(before) = index.checked_sub(1)

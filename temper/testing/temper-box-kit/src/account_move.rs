@@ -528,7 +528,7 @@ pub fn run(directory: &Path) {
                     "--project",
                     "1",
                     "--model",
-                    "gpt-6-luna",
+                    "gpt-6.1-terra",
                     "--key",
                     "moved-chat",
                     "Hello",

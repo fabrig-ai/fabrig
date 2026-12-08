@@ -194,10 +194,27 @@ pub fn job_down(
         None => None,
     };
     let parts: Box<[jig_protocol_worker_wire::Part]> = match items {
-        Some(items) => Box::new([jig_protocol_worker_wire::Part {
-            token: job.workspace.as_ref()?.items,
-            bytes: items.encode(&encoding.limits).ok()?,
-        }]),
+        Some(mut items) => {
+            if job.kind.0 == temper_engine_domain_forge::FINISH_KIND {
+                // Finish's workspace writer was taken with the job. A push uses
+                // that lease rather than asking to admit an ordinary checkout push.
+                if items.repositories.len() != 1 {
+                    return None;
+                }
+                let repository = items.repositories.get_mut(0)?;
+                let wire::v1::Access::Writable(access) = &repository.access else { return None };
+                if repository.copy || access.pin.is_none() {
+                    return None;
+                }
+                if access.expected.is_some() {
+                    repository.admit = false;
+                }
+            }
+            Box::new([jig_protocol_worker_wire::Part {
+                token: job.workspace.as_ref()?.items,
+                bytes: items.encode(&encoding.limits).ok()?,
+            }])
+        }
         None => Box::new([]),
     };
     let values = values.grants(&job.grants, now);

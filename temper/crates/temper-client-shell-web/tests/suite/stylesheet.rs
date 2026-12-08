@@ -110,38 +110,30 @@ fn catalogue_tabs_wrap_above_the_pane_at_every_width() {
     let tabs = ".temper-catalogue-tabs";
     assert_eq!(property_values(tabs, "display"), ["flex"]);
     assert_eq!(property_values(tabs, "flex-wrap"), ["wrap"]);
-    assert_eq!(property_values(tabs, "gap"), ["4px"]);
+    assert_eq!(property_values("#app .temper-catalogue-tabs", "gap"), ["2px"]);
+    assert_eq!(property_values("#app .temper-catalogue-tabs", "background"), ["var(--gf-hover)"]);
 }
 
 #[test]
-fn catalogue_names_ellipsize_without_hiding_the_removed_pill() {
+fn catalogue_names_ellipsize_without_cropping_the_switch() {
     let slot = ".temper-catalogue-tabs > *";
     assert_eq!(property_values(slot, "min-width"), ["0"]);
     assert_eq!(property_values(slot, "max-width"), ["100%"]);
-    for (property, value) in [
-        ("display", "block"),
-        ("min-width", "0"),
-        ("padding", "6px 14px"),
-        ("white-space", "nowrap"),
-        ("overflow", "hidden"),
-        ("text-overflow", "ellipsis"),
-        ("font-size", "15px"),
-        ("font-weight", "600"),
-    ] {
+    for (property, value) in
+        [("display", "block"), ("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis")]
+    {
         assert_eq!(property_values(".temper-catalogue-tab", property), [value], "{property}");
     }
-    let removed = ".temper-catalogue-tab:has(> .temper-catalogue-pill)";
-    assert_eq!(property_values(removed, "padding-inline-end"), ["84px"]);
-    let pill = ".temper-catalogue-tab > .temper-catalogue-pill";
-    assert_eq!(property_values(pill, "position"), ["absolute"]);
-    assert_eq!(property_values(pill, "inset-inline-end"), ["12px"]);
 }
 
 #[test]
-fn the_selected_catalogue_tab_and_pane_share_the_hover_fill() {
-    for selector in [".temper-catalogue-tab:hover", ".temper-catalogue-selected", ".temper-catalogue-pane"] {
-        assert_eq!(property_values(selector, "background"), ["var(--gf-hover)"], "{selector}");
-    }
+fn the_selected_catalogue_tab_is_raised_and_the_pane_has_no_ground() {
+    let selected = "#app .temper-catalogue-tab.temper-catalogue-selected";
+    assert_eq!(property_values(selected, "background"), ["var(--gf-surface)"]);
+    assert_eq!(property_values(&format!("html:root[data-night] {selected}"), "background"), ["#3b3b37"]);
+    let pane = "#app .temper-catalogue-pane";
+    assert_eq!(property_values(pane, "background"), ["none"]);
+    assert_eq!(property_values(pane, "padding"), ["12px 0 0"]);
 }
 
 #[test]
@@ -168,19 +160,19 @@ fn ways_rail_has_a_bundled_plex_mono_semibold_face() {
 
 #[test]
 fn a_ways_line_is_cut_at_the_two_lines_its_box_holds() {
-    for selector in [".temper-catalogue-line", ".temper-catalogue-pane-head > .temper-catalogue-removed"] {
-        for (property, value) in [
-            ("display", "-webkit-box"),
-            ("-webkit-box-orient", "vertical"),
-            ("-webkit-line-clamp", "2"),
-            ("overflow", "hidden"),
-            ("max-width", "560px"),
-            ("min-height", "3.1em"),
-            ("line-height", "1.55"),
-        ] {
-            assert_eq!(property_values(selector, property), [value], "{selector} {property}");
-        }
+    for (property, value) in [
+        ("display", "-webkit-box"),
+        ("-webkit-box-orient", "vertical"),
+        ("-webkit-line-clamp", "2"),
+        ("overflow", "hidden"),
+        ("max-width", "560px"),
+        ("min-height", "3.1em"),
+    ] {
+        assert_eq!(property_values(".temper-catalogue-line", property), [value], "{property}");
     }
+    let in_settings = "#app > .temper-settings .temper-catalogue-line";
+    assert_eq!(property_values(in_settings, "line-height"), ["1.6"]);
+    assert_eq!(property_values(in_settings, "font-size"), ["15px"]);
 }
 
 #[test]
@@ -1582,7 +1574,13 @@ fn settings_rail_hides_on_phones_and_leaves_a_whole_trail_without_motion() {
     }));
     assert_eq!(property_values(".temper-way-rail-card", "width"), ["340px"]);
     assert_eq!(property_values(".temper-way-rail-card:popover-open", "position"), ["fixed"]);
-    assert!(CSS.contains("[data-rail-focus]) .temper-way-rail-hit {"));
+    assert_eq!(
+        property_values(
+            ".temper-way-rail-figure[data-drawn] > svg .temper-way-rail-stop[data-rail-focus] .temper-way-rail-hit",
+            "stroke"
+        ),
+        ["var(--gf-composer-focus-line)"]
+    );
     assert_eq!(
         property_values(
             ".temper-way-rail-figure[data-rail-local] .temper-way-rail-hit ~ .temper-way-rail-words",
@@ -1599,11 +1597,14 @@ fn phone_way_views_show_only_the_readable_stop_list() {
         .into_iter()
         .find(|body| body.contains(".temper-way-rail {"))
         .expect("the ways rail phone cut");
-    assert_eq!(property_values_in(phone, ".temper-view .temper-way-rail", "display"), ["block"]);
-    for selector in [".temper-view .temper-way-rail-figure > svg", ".temper-view .temper-way-rail-key"] {
+    assert_eq!(property_values_in(phone, ":is(.temper-view, .temper-gallery) .temper-way-rail", "display"), ["block"]);
+    for selector in [
+        ":is(.temper-view, .temper-gallery) .temper-way-rail-figure > svg",
+        ":is(.temper-view, .temper-gallery) .temper-way-rail-key",
+    ] {
         assert_eq!(property_values_in(phone, selector, "display"), ["none"]);
     }
-    let list = ".temper-view .temper-way-rail-figure[data-drawn] > .temper-way-rail-stops";
+    let list = ":is(.temper-view, .temper-gallery) .temper-way-rail-figure[data-drawn] > .temper-way-rail-stops";
     for (property, value) in [
         ("position", "static"),
         ("width", "auto"),

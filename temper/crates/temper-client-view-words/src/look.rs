@@ -2076,6 +2076,41 @@ pub const NAMES: Names<'static> = Names {
         b"temper-playground-bar",
         b"temper-playground-sheet",
         b"temper-playground-compact",
+        b"temper-how-own",
+        b"temper-how-own-words",
+        b"temper-how-own-more",
+        b"temper-how-gallery-deck",
+        b"temper-how-gallery-card",
+        b"temper-how-gallery-sketch",
+        b"temper-how-gallery-card-words",
+        b"temper-how-gallery-card-title",
+        b"temper-how-gallery-card-detail",
+        b"temper-how-gallery-card-go",
+        b"temper-gallery",
+        b"temper-gallery-head",
+        b"temper-gallery-kicker",
+        b"temper-gallery-head-end",
+        b"temper-gallery-count",
+        b"temper-gallery-close",
+        b"temper-gallery-track",
+        b"temper-gallery-slide",
+        b"temper-gallery-slide-head",
+        b"temper-gallery-name",
+        b"temper-gallery-line",
+        b"temper-gallery-none",
+        b"temper-gallery-foot",
+        b"temper-gallery-hint",
+        b"temper-gallery-nav",
+        b"temper-gallery-prev",
+        b"temper-gallery-dots",
+        b"temper-gallery-next",
+        b"temper-how-delete",
+        b"temper-how-delete-words",
+        b"temper-how-delete-title",
+        b"temper-how-delete-detail",
+        b"temper-how-delete-button",
+        b"temper-way-rail-banded",
+        b"temper-gallery-dot",
         b"temper-playground-goes",
         b"temper-playground-panel-top",
         b"temper-playground-fold",
@@ -2812,18 +2847,18 @@ pub const PLAYGROUND_RESTARTING: Style = Style { owner: owner(), token: 1263 };
 pub const PLAYGROUND_BAR: Style = Style { owner: owner(), token: 1264 };
 pub const PLAYGROUND_SHEET: Style = Style { owner: owner(), token: 1265 };
 pub const PLAYGROUND_COMPACT: Style = Style { owner: owner(), token: 1266 };
-pub const PLAYGROUND_GOES: Style = Style { owner: owner(), token: 1267 };
-pub const PLAYGROUND_PANEL_TOP: Style = Style { owner: owner(), token: 1268 };
-pub const PLAYGROUND_FOLD: Style = Style { owner: owner(), token: 1269 };
-pub const PLAYGROUND_FOLDED: Style = Style { owner: owner(), token: 1270 };
-pub const PLAYGROUND_MINI: Style = Style { owner: owner(), token: 1271 };
-pub const PLAYGROUND_MINI_LIVE: Style = Style { owner: owner(), token: 1272 };
-pub const PLAYGROUND_MINI_YOURS: Style = Style { owner: owner(), token: 1273 };
-pub const PLAYGROUND_MINI_WORKING: Style = Style { owner: owner(), token: 1274 };
-pub const PLAYGROUND_DESKTOP: Style = Style { owner: owner(), token: 1275 };
-pub const NEED_FROM_OF: Style = Style { owner: owner(), token: 1276 };
-pub const NEED_ASKED_AS: Style = Style { owner: owner(), token: 1277 };
-pub const NEED_ASKED_QUOTE: Style = Style { owner: owner(), token: 1278 };
+pub const PLAYGROUND_GOES: Style = Style { owner: owner(), token: 1302 };
+pub const PLAYGROUND_PANEL_TOP: Style = Style { owner: owner(), token: 1303 };
+pub const PLAYGROUND_FOLD: Style = Style { owner: owner(), token: 1304 };
+pub const PLAYGROUND_FOLDED: Style = Style { owner: owner(), token: 1305 };
+pub const PLAYGROUND_MINI: Style = Style { owner: owner(), token: 1306 };
+pub const PLAYGROUND_MINI_LIVE: Style = Style { owner: owner(), token: 1307 };
+pub const PLAYGROUND_MINI_YOURS: Style = Style { owner: owner(), token: 1308 };
+pub const PLAYGROUND_MINI_WORKING: Style = Style { owner: owner(), token: 1309 };
+pub const PLAYGROUND_DESKTOP: Style = Style { owner: owner(), token: 1310 };
+pub const NEED_FROM_OF: Style = Style { owner: owner(), token: 1311 };
+pub const NEED_ASKED_AS: Style = Style { owner: owner(), token: 1312 };
+pub const NEED_ASKED_QUOTE: Style = Style { owner: owner(), token: 1313 };
 
 /// Card buttons show their own text children and keep a separate accessible name.
 pub const BUTTON_LABELS: &[Style] = &[
@@ -2833,6 +2868,11 @@ pub const BUTTON_LABELS: &[Style] = &[
     PLAYGROUND_CARD_MILESTONE,
     PLAYGROUND_PANEL_HEAD,
     PLAYGROUND_BAR,
+    HOW_GALLERY_CARD,
+    GALLERY_CLOSE,
+    GALLERY_PREV,
+    GALLERY_NEXT,
+    GALLERY_DOT,
 ];
 
 // Choosing ways (temper/docs/design/client/web/look-settings.md, 1).
@@ -3000,6 +3040,42 @@ pub const TASKS_OFFERED: Style = Style { owner: owner(), token: 1060 };
 pub const TASKS_OFFERED_TAG: Style = Style { owner: owner(), token: 1061 };
 pub const TASKS_OFFERED_REC: Style = Style { owner: owner(), token: 1062 };
 pub const TASKS_OFFERED_CHOSEN: Style = Style { owner: owner(), token: 1063 };
+
+pub const HOW_OWN: Style = Style { owner: owner(), token: 1267 };
+pub const HOW_OWN_WORDS: Style = Style { owner: owner(), token: 1268 };
+pub const HOW_OWN_MORE: Style = Style { owner: owner(), token: 1269 };
+pub const HOW_GALLERY_DECK: Style = Style { owner: owner(), token: 1270 };
+pub const HOW_GALLERY_CARD: Style = Style { owner: owner(), token: 1271 };
+pub const HOW_GALLERY_SKETCH: Style = Style { owner: owner(), token: 1272 };
+pub const HOW_GALLERY_CARD_WORDS: Style = Style { owner: owner(), token: 1273 };
+pub const HOW_GALLERY_CARD_TITLE: Style = Style { owner: owner(), token: 1274 };
+pub const HOW_GALLERY_CARD_DETAIL: Style = Style { owner: owner(), token: 1275 };
+pub const HOW_GALLERY_CARD_GO: Style = Style { owner: owner(), token: 1276 };
+pub const GALLERY: Style = Style { owner: owner(), token: 1277 };
+pub const GALLERY_HEAD: Style = Style { owner: owner(), token: 1278 };
+pub const GALLERY_KICKER: Style = Style { owner: owner(), token: 1279 };
+pub const GALLERY_HEAD_END: Style = Style { owner: owner(), token: 1280 };
+pub const GALLERY_COUNT: Style = Style { owner: owner(), token: 1281 };
+pub const GALLERY_CLOSE: Style = Style { owner: owner(), token: 1282 };
+pub const GALLERY_TRACK: Style = Style { owner: owner(), token: 1283 };
+pub const GALLERY_SLIDE: Style = Style { owner: owner(), token: 1284 };
+pub const GALLERY_SLIDE_HEAD: Style = Style { owner: owner(), token: 1285 };
+pub const GALLERY_NAME: Style = Style { owner: owner(), token: 1286 };
+pub const GALLERY_LINE: Style = Style { owner: owner(), token: 1287 };
+pub const GALLERY_NONE: Style = Style { owner: owner(), token: 1288 };
+pub const GALLERY_FOOT: Style = Style { owner: owner(), token: 1289 };
+pub const GALLERY_HINT: Style = Style { owner: owner(), token: 1290 };
+pub const GALLERY_NAV: Style = Style { owner: owner(), token: 1291 };
+pub const GALLERY_PREV: Style = Style { owner: owner(), token: 1292 };
+pub const GALLERY_DOTS: Style = Style { owner: owner(), token: 1293 };
+pub const GALLERY_NEXT: Style = Style { owner: owner(), token: 1294 };
+pub const HOW_DELETE: Style = Style { owner: owner(), token: 1295 };
+pub const HOW_DELETE_WORDS: Style = Style { owner: owner(), token: 1296 };
+pub const HOW_DELETE_TITLE: Style = Style { owner: owner(), token: 1297 };
+pub const HOW_DELETE_DETAIL: Style = Style { owner: owner(), token: 1298 };
+pub const HOW_DELETE_BUTTON: Style = Style { owner: owner(), token: 1299 };
+pub const WAY_RAIL_BANDED: Style = Style { owner: owner(), token: 1300 };
+pub const GALLERY_DOT: Style = Style { owner: owner(), token: 1301 };
 
 #[cfg(test)]
 mod tests {

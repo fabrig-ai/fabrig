@@ -47,7 +47,7 @@ fn the_reference_settings_file_decodes() {
     assert_eq!(items.len(), ITEMS);
     let json: serde_json::Value = serde_json::from_slice(source).expect("reference JSON");
     for (number, model, shell) in
-        [(COORDINATOR, b"claude-opus-5-5".as_slice(), false), (CODER, b"gpt-6.1-sol".as_slice(), true)]
+        [(COORDINATOR, b"claude-opus-5-5".as_slice(), false), (CODER, b"gpt-6.2-sol".as_slice(), true)]
     {
         let SettingValue::Overlay(overlay) = value(&items, Setting::Charter(SettingNumber { number })) else {
             panic!("reference overlay")
@@ -291,11 +291,13 @@ fn reference_engine(reference: bool) -> jig_protocol_config::Engine {
     .expect("reference engine");
     let stock = temper_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
     let mut sol =
-        stock.models.into_vec().into_iter().find(|entry| entry.model.name.as_ref() == b"gpt-6.1-sol").expect("Sol");
+        stock.models.into_vec().into_iter().find(|entry| entry.model.name.as_ref() == b"gpt-6.2-sol").expect("Sol");
     sol.number = 1;
     sol.shown = None;
     sol.model.input_price = 1;
     sol.model.cached_price = 1;
+    sol.model.cache_write_price = None;
+    sol.model.speeds = Box::default();
     sol.model.output_price = 1;
     sol.model.price_unit = 1000;
     sol.model.efforts = Box::default();

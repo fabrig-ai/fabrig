@@ -118,6 +118,7 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
     b.style(look::SETTINGS_COL);
     let deployment = deployment(tab);
     if tab == Tab::HowWorkRuns
+        && w.shell == crate::words::Shell::Terminal
         && root.pages().me(root.client()).is_some()
         && crate::common::project_name(root.pages().me(root.client()), project).is_none()
     {
@@ -129,6 +130,12 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
         b.style(look::HOW_WIDE);
     }
     intro(b, root, w, project, tab);
+    if tab == Tab::HowWorkRuns
+        && w.shell == crate::words::Shell::Browser
+        && root.pages().address() == &(Address::Settings { project })
+    {
+        return;
+    }
     b.open(Role::Navigation);
     b.name(&w.say(if deployment { Word::DeploymentTitle } else { Word::SettingsHowTab }, &[]));
     b.style(look::SETTINGS_TABS);
@@ -206,7 +213,9 @@ fn intro(b: &mut Builder, root: &Domain, w: &Words, project: u32, tab: Tab) {
     }
     let (heading, lede) = match tab {
         Tab::HowWorkRuns => {
-            if temper_client_domain::pages::home::project_ways_step(root, project) != Some(false) {
+            if w.shell == crate::words::Shell::Terminal
+                && temper_client_domain::pages::home::project_ways_step(root, project) != Some(false)
+            {
                 return;
             }
             (Word::BeginSettingsHeading, Word::BeginSettingsLede)
@@ -226,7 +235,9 @@ fn intro(b: &mut Builder, root: &Domain, w: &Words, project: u32, tab: Tab) {
         b.style(look::HOW_KICKER);
         let name = project_name(root, w, project);
         text(b, Role::Paragraph, &w.say(Word::BeginSettingsKicker, &[Hole::Name(name)]), look::SETTINGS_KICKER);
-        text(b, Role::Text, &w.say(Word::HomeOptional, &[]), look::HOW_OPTIONAL);
+        if temper_client_domain::pages::home::project_ways_step(root, project) == Some(false) {
+            text(b, Role::Text, &w.say(Word::HomeOptional, &[]), look::HOW_OPTIONAL);
+        }
         b.close();
     } else {
         text(b, Role::Paragraph, &w.say(Word::DeploymentTitle, &[]), look::SETTINGS_KICKER);

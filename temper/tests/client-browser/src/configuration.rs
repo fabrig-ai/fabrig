@@ -605,7 +605,7 @@ mod tests {
         use jig_domain_core_vocabulary::reads::SettingDocument;
         use serde_json::{Value, json};
         // stock.md: stock numbers, with 8 reserved for the fake's demo model.
-        const STOCK_MODELS: [u32; 8] = [1, 2, 3, 4, 5, 6, 7, 9];
+        const STOCK_MODELS: [u32; 10] = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11];
         let limits = temper_client_tools::limits::tools();
         let client = temper_client_tools::limits::client().client;
         let link = jig_client_protocol_link::Limits::new(client.domain, client.exchanges).expect("client limits");

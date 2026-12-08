@@ -17,6 +17,7 @@ use temper_client_domain::{
 };
 use temper_client_protocol_wire::v1 as w;
 
+mod examples;
 mod foot;
 
 struct Row<'a> {
@@ -56,14 +57,50 @@ pub(super) fn draw(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut
         text(b, Role::Paragraph, &line, look::CATALOGUE_MUTED);
     }
     if let Some(catalogue) = catalogue {
-        draw_catalogue(b, root, words, bindings, project, ways, catalogue, &title);
+        if words.shell == Shell::Browser {
+            read_catalogue(b, words, bindings, project, ways, catalogue, &title);
+        } else {
+            draw_catalogue(b, root, words, bindings, project, ways, catalogue, &title);
+        }
     } else if let Some(refused) = ways.too_large(root.client()) {
         crate::common::too_large::part(b, words, &title, refused);
     } else if let ways::State::Ended | ways::State::Shown(_) = ways.state() {
         foot::line(b, &words.say(Word::WaysEnded, &[]));
     }
-    foot::draw(b, root, words, bindings, project, ways, panel, catalogue.is_some());
+    if words.shell == Shell::Terminal {
+        foot::draw(b, root, words, bindings, project, ways, panel, catalogue.is_some());
+    }
     b.close();
+}
+
+fn read_catalogue(
+    b: &mut Builder,
+    words: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    ways: &ProjectWays,
+    panel: &w::WaysPanel,
+    title: &[u8],
+) {
+    if !panel.offered.is_empty() {
+        let selected = ways.selected();
+        b.open(Role::Slot);
+        b.style(look::CATALOGUE_LAYOUT);
+        b.open(Role::Tabs);
+        b.name(title);
+        b.style(look::CATALOGUE_TABS);
+        for row in &panel.offered {
+            tab(b, words, bindings, project, &from_row(row, false, true), selected == Some(row.name.as_ref()));
+        }
+        b.close();
+        if let Some(name) = selected
+            && let Some(row) = find_row(panel.offered.as_slice(), name)
+        {
+            pane(b, words, bindings, project, ways, &from_row(row, false, true), false, false, false);
+        }
+        b.close();
+    }
+    examples::draw(b, words, bindings, project, ways.examples(), panel.gallery.as_slice());
 }
 
 #[expect(clippy::too_many_arguments, reason = "the catalogue shares the frame's bindings and project")]

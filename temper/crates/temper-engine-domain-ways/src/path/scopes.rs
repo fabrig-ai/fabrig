@@ -108,16 +108,6 @@ pub(super) fn patterns(inputs: &Inputs, numbers: &[u8], limit: usize) -> Box<[u8
     pattern_words(patterns.as_slice(), limit)
 }
 
-pub(super) fn join_patterns(patterns: &[Box<[u8]>], limit: usize) -> Box<[u8]> {
-    let mut parts = List::uncapped();
-    for pattern in patterns {
-        if bytes::is_utf8(pattern) {
-            parts.push(pattern.as_ref()).expect("patterns fit memory");
-        }
-    }
-    pattern_words(parts.as_slice(), limit)
-}
-
 fn pattern_words(patterns: &[&[u8]], limit: usize) -> Box<[u8]> {
     let mut whole = Box::from(b"".as_slice());
     for pattern in patterns {

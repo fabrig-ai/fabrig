@@ -18,6 +18,7 @@ use skein_ui_web::{
 use std::{cell::RefCell, rc::Rc};
 #[cfg(any(test, target_arch = "wasm32"))]
 mod catalogue;
+mod examples;
 #[cfg(target_arch = "wasm32")]
 mod focus;
 pub mod host;
@@ -207,6 +208,7 @@ fn start_signed_in(settings: internal::Internal) {
     let record = settings.recording(record_content.as_deref());
     let mount = document.get_element_by_id("app").expect("bundle mount");
     catalogue::install(&document);
+    examples::install(&document);
     let facts = platform::facts();
     let path = window.location().pathname().expect("path") + &window.location().search().expect("query");
     #[cfg(debug_assertions)]
@@ -499,6 +501,7 @@ impl<P: ShellPlatform> Shell<P> {
             self.dom.apply(ops);
         }
         catalogue::patched(&document, had_tab_focus);
+        examples::patched(&document);
         viewport::web::Patched { viewport, ready: plan.ready, reset: plan.reset, correction }
     }
     /// The host's report, or none for the shell's recording marks and saves; the timer told it fired.

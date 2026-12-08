@@ -675,7 +675,7 @@ fn a_persons_plan_is_connected_and_answers_a_chat_with_its_bearer_on_every_reque
             "--project",
             "1",
             "--model",
-            "gpt-6-luna",
+            "gpt-6.1-terra",
             "--key",
             "chat-on-plan",
             &words,
@@ -699,7 +699,7 @@ fn a_persons_plan_is_connected_and_answers_a_chat_with_its_bearer_on_every_reque
     assert_plan_chat_reply(&support::ctl::json(chat), &reply);
 
     let [query] = seen.requests.as_slice() else { panic!("one plan model request") };
-    assert_eq!(query.model.as_ref(), b"gpt-6-luna");
+    assert_eq!(query.model.as_ref(), b"gpt-6.1-terra");
     assert!(support::llm::request_has(query, words.as_bytes()));
     assert_eq!(seen.answers, [Ok(())], "the model request was answered");
     let requests = 1 + seen.lists;

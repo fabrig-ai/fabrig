@@ -1265,6 +1265,11 @@ pub(crate) fn save_row(d: &mut Domain, wall: Wall, mut row: LandingRow, out: &mu
             if member.left.is_none() && !members::holds(&row, member.change) {
                 crate::waits::changed(d, member.change);
                 emit(out, Request::Marked { tasks: Box::new([member.change]) });
+                if let Some(change) = d.changes.get(&member.change)
+                    && change.copy_update.is_some()
+                {
+                    emit(out, Request::WakeProcedure { task: member.change });
+                }
             }
         }
     }
@@ -4025,6 +4030,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         },
         env.wall,
     );
+    single_copy_departure(d, &facts, &mut stepped);
     let mut candidate_fault = None;
     if let policy::Decision::Merge { member, candidate } = stepped.decision {
         let target = temper_dir::Target::new(&row, &p, member, candidate);
@@ -6424,10 +6430,61 @@ impl Domain {
         }
         prefix
     }
+    /// Select the receipt attributed by this landing, not a check on the change branch.
+    fn handed_failure(
+        &self,
+        row: &LandingRow,
+        member: u16,
+        gate: u16,
+    ) -> Option<(crate::LandingFailure, crate::Regate)> {
+        let m = row.landing.members.get(usize::from(member))?;
+        let repo = repository(m);
+        let name = &self.train_gate(row, repo, usize::from(gate))?.name;
+        let (key, receipt) = match m.left {
+            Some(policy::Leave::Failed { gate: failed, run } | policy::Leave::Blamed { gate: failed, run, .. })
+                if gate == failed =>
+            {
+                let mut found = None;
+                for (key, receipt) in &self.landing.receipts {
+                    if key.project == row.landing.project
+                        && key.repository == repo
+                        && key.check == Check::Gate(name.clone())
+                        && receipt.run.number == run
+                        && !receipt.passed
+                    {
+                        found = Some((key.clone(), receipt));
+                        break;
+                    }
+                }
+                found?
+            }
+            None => {
+                let policy::Proof::Failed { key } = m.gates.get(usize::from(gate))?.proof else { return None };
+                let key = gate_key(row, member, gate, name, key);
+                let receipt = self.receipt(&key)?;
+                (key, receipt)
+            }
+            Some(_) => return None,
+        };
+        if receipt.passed {
+            return None;
+        }
+        let regate = crate::Regate { receipt: key, run: receipt.run.id, taken: None };
+        Some((failure_from_receipt(name, receipt), regate))
+    }
+
     /// The CI section uses the same failed receipt as the repair's instructions.
     pub(super) fn landing_repair_ci(&self, change: u64, why: &change::Repair) -> Option<Box<[u8]>> {
         if let Some((_, gate, receipt)) = self.repair_receipt(change, why) {
             return Some(crate::change_words::landing_ci_words(why, gate, receipt));
+        }
+        if let Some(row) = self.change(change)
+            && let Some(repair) = &row.copy_landing_repair
+            && row.change.last_head == Some(repair.head)
+            && let Some(pin) = crate::domain::copy_repair::pin(row)
+            && pin.why == *why
+        {
+            return Some(repair.words.clone());
         }
         if let change::Repair::Landing { gate } = why {
             return self.landing_failure_words(change, *gate);
@@ -6438,14 +6495,7 @@ impl Domain {
     #[must_use]
     pub fn landing_failure(&self, change: u64, why: &change::Repair) -> Option<crate::LandingFailure> {
         let (_, gate, receipt) = self.repair_receipt(change, why)?;
-        Some(crate::LandingFailure {
-            gate: gate.into(),
-            run: receipt.run.clone(),
-            report: receipt.report.clone(),
-            prefix: receipt.candidate,
-            base: receipt.base,
-            jobs: receipt.jobs.clone(),
-        })
+        Some(failure_from_receipt(gate, receipt))
     }
     /// Only a change's current repair reads gate checks at its head or candidate.
     #[must_use]
@@ -7193,6 +7243,17 @@ fn refuse_entry(task: u64, row: &LandingRow, member: u16, out: &mut Queue<Reques
     crate::refusal::read(out, task, b"reserve landing effect", repo, &api::Read::Settings, api::Error::Exists);
 }
 
+fn failure_from_receipt(gate: &[u8], receipt: &Receipt) -> crate::LandingFailure {
+    crate::LandingFailure {
+        gate: gate.into(),
+        run: receipt.run.clone(),
+        report: receipt.report.clone(),
+        prefix: receipt.candidate,
+        base: receipt.base,
+        jobs: receipt.jobs.clone(),
+    }
+}
+
 fn matches_candidate(member: Option<&policy::Member>, candidate: Option<api::Commit>) -> bool {
     match member {
         Some(member) => member.candidate == candidate,
@@ -7596,6 +7657,52 @@ fn failed_run_base(d: &Domain, row: &LandingRow, key: &ReceiptKey, run: &api::Ru
         base = row.landing.members.first().expect("round member").base;
     }
     base
+}
+
+// A branchless landing posts its failed proof before giving up membership.
+// A copy's repair waits outside the landing so its finish update can take the writer.
+pub(crate) fn single_copy_departure(d: &Domain, facts: &policy::Facts, stepped: &mut policy::Stepped) {
+    if !stepped.landing.round.branch.is_empty() {
+        return;
+    }
+    let policy::Decision::Wait { on: policy::Awaited::Ready { member }, .. } = stepped.decision else { return };
+    let Some(m) = stepped.landing.members.get_mut(usize::from(member)) else { return };
+    let Some(change) = d.change(m.change) else { return };
+    let Some(repair) = &change.copy_landing_repair else { return };
+    if Some(repair.head) != m.head
+        || repair.handed.landing != stepped.landing.task
+        || repair.handed.round != stepped.landing.preparation
+    {
+        return;
+    }
+    let change::Ask::Repair { gate, .. } = repair.handed.ask else { return };
+    let Some(proof) = m.gates.get(usize::from(gate)) else { return };
+    if proof.posted != policy::Posted::Verdict {
+        return;
+    }
+    if let Some(member_facts) = facts.members.get(usize::from(member))
+        && let Some(gate_facts) = member_facts.gates.get(usize::from(gate))
+        && gate_facts.posting == policy::Status::Pending
+    {
+        stepped.decision = policy::Decision::Wait { until: None, on: policy::Awaited::Post { member, gate } };
+        return;
+    }
+    let why = if let Some(run) = repair.run {
+        policy::Leave::Failed { gate, run }
+    } else {
+        policy::Leave::Refused { gate: u64::from(gate) }
+    };
+    m.left = Some(why);
+    m.leave_told = true;
+    for m in &stepped.landing.members {
+        if m.left.is_none() && m.landed.is_none() {
+            stepped.landing.phase = policy::Phase::Preparing;
+            stepped.decision = policy::Decision::Leave { member, why };
+            return;
+        }
+    }
+    stepped.landing.phase = policy::Phase::Cancelled;
+    stepped.decision = policy::Decision::Cancel;
 }
 
 fn failed_candidate(d: &Domain, row: &LandingRow, member: u16, gate: u16) -> api::Commit {

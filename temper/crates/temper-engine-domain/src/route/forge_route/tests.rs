@@ -4446,6 +4446,7 @@ fn producer_read() -> super::forge_change::Facts {
     forge_change::Facts {
         budgets: jig_domain_contract::settings::Budgets::On,
         copy_holder: None,
+        copy_repair: None,
         settled_prefix: None,
         failed_checks: 0,
         release_blocked: false,
