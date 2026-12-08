@@ -14,7 +14,7 @@ use probe::{Answer, Probe};
 use skein_io::kernel::Exit;
 use skein_lib::{Duration, Queue, Secret, Time};
 use skein_shell::{Clock, Config, Host, Kernel, Turns, Wait};
-use std::fmt;
+use std::{fmt, net::SocketAddr};
 use temper_shell::box_connect::Lease;
 
 /// Only an engine's definite signed-out answer permits setup to renew a held bearer.
@@ -180,11 +180,16 @@ fn unverified(why: &str) -> Error {
     Error::Other(format!("the new sign-in was not verified: {why}; it may occupy a sign-in slot"))
 }
 
-fn local_link(lease: &Lease) -> Result<Secret, Error> {
-    let bytes = lease.link().map_err(Error::Other)?;
-    jig_client_protocol_http::printed(&transport::mapping(), &bytes)
-        .map(|link| link.secret)
-        .map_err(|_| Error::other("the Box private link could not be used"))
+/// Read the live private link for this exact numeric listener. Only a
+/// successfully parsed and matched secret can be used for an exchange.
+pub fn local_link(lease: &Lease) -> Result<Secret, Error> {
+    lease
+        .read_link(|address, bytes| {
+            let link = jig_client_protocol_http::printed(&transport::mapping(), bytes).ok()?;
+            let printed = std::str::from_utf8(&link.host).ok()?.parse::<SocketAddr>().ok()?;
+            (printed == address).then_some(link.secret)
+        })
+        .map_err(Error::Other)
 }
 
 fn changed_link(lease: &Lease, deadline: Time, turns: &mut impl Turns, old: &Secret) -> Result<Secret, Error> {

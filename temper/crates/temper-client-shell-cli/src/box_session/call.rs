@@ -74,7 +74,7 @@ impl Call {
             if now >= until {
                 return Err("DIRECTORY is busy with another call".into());
             }
-            if !self.directory.as_mut().expect("directory waiting for lock").try_lock()? {
+            if !self.directory.as_mut().expect("directory waiting for lock").admit_writer()? {
                 self.retry = Some(now.saturating_add(limits::LOCK_TRY).min(until));
                 return Ok(None);
             }

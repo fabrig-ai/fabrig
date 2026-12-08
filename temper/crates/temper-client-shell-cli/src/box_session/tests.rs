@@ -128,6 +128,38 @@ fn a_replaced_lease_blocks_native_recovery_after_connect_before_send() {
 }
 
 #[test]
+fn exchange_refuses_a_private_link_that_does_not_match_the_pinned_listener() {
+    let (files, _publication, lease) = BoxFiles::live();
+    let url = |address: SocketAddr| {
+        jig_client_protocol_http::link_url(
+            &transport::mapping(),
+            address.to_string().as_bytes(),
+            &Secret::new(Box::new(LINK_SECRET)),
+        )
+    };
+    let address = lease.address();
+    let different_port = url(SocketAddr::new(address.ip(), address.port() + 1));
+    let different_ip = url(([127, 0, 0, 2], address.port()).into());
+    let printed = url(address);
+    let tls = [b"https://".as_slice(), printed.strip_prefix(b"http://").expect("fixture URL")].concat();
+    let bad_secret = format!("http://{address}/sign-in?secret=SYNTHETIC-NOT-A-LINK");
+    for (row, bytes) in [
+        ("other port", different_port.as_ref()),
+        ("other loopback IP", different_ip.as_ref()),
+        ("public scheme", tls.as_slice()),
+        ("malformed secret", bad_secret.as_bytes()),
+    ] {
+        files.keep_url(bytes);
+        assert!(lease.check().is_ok(), "{row}: the publication is still live");
+        let mut script = Script::new(Frame::act(&[b"help"]));
+        let error = exchange(&lease, budget(), None, &mut script).expect_err(row);
+        assert_eq!(safe(&error), "the selected Box has no usable private local link", "{row}");
+        assert_eq!((script.connections, script.sends, script.frame.requests()), (0, 0, 0), "{row}");
+        assert_private(&script);
+    }
+}
+
+#[test]
 fn an_exchange_must_verify_its_bearer_and_party_before_returning() {
     let (files, _publication, lease) = BoxFiles::live();
     let mut script = Script::new(Frame::act(&[b"help"]));

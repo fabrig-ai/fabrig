@@ -145,10 +145,15 @@ impl Lease {
         check_named(&self.file, &self.data, skein_shell::effective_user()).map_err(|_| CHANGED.into())
     }
 
-    /// Read the native link for this listener, with its final LF removed.
-    pub fn link(&self) -> Result<Box<[u8]>, String> {
+    /// Read the private native link and let ctl validate it for this listener.
+    /// The parser sees bounded bytes without the final LF. Its result is only
+    /// returned if the same publication is still live; refusal carries no input.
+    pub fn read_link<T>(&self, parse: impl FnOnce(SocketAddr, &[u8]) -> Option<T>) -> Result<T, String> {
         self.check()?;
-        let link = self.source.read(self.address, skein_shell::effective_user());
+        let link = self
+            .source
+            .read(skein_shell::effective_user())
+            .and_then(|bytes| parse(self.address, bytes.strip_suffix(b"\n").unwrap_or(&bytes)));
         self.check()?;
         link.ok_or_else(|| NO_LINK.into())
     }

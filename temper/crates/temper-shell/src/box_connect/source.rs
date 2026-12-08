@@ -1,13 +1,11 @@
 //! Serve's native link file, derived without the connector's environment.
 use std::{
     fs,
-    net::SocketAddr,
     os::unix::{ffi::OsStrExt, fs::DirBuilderExt},
     path::{Path, PathBuf},
 };
 
 use rustix::fs::{Mode, open};
-use temper_client_protocol_wire::LINK_PAGE;
 
 use super::{DIRECTORY, check_private_directory, private_file, random_id, read_bounded};
 use crate::link_file;
@@ -116,7 +114,7 @@ impl Link {
         Some(Self { path, fallback })
     }
 
-    pub(super) fn read(&self, address: SocketAddr, user: u32) -> Option<Box<[u8]>> {
+    pub(super) fn read(&self, user: u32) -> Option<Box<[u8]>> {
         let directory = if let Some(root) = &self.fallback {
             let root = open(root, DIRECTORY, Mode::empty()).ok()?;
             check_private_directory(&root, user).ok()?;
@@ -126,8 +124,7 @@ impl Link {
         };
         check_private_directory(&directory, user).ok()?;
         let file = private_file(&directory, Path::new(self.path.file_name()?), user).ok()?;
-        let url = read_bounded(&file, usize::try_from(link_file::MOST).ok()?).ok()?;
-        local_url(&url, address)
+        read_bounded(&file, usize::try_from(link_file::MOST).ok()?).ok()
     }
 }
 
@@ -142,14 +139,4 @@ fn fallback(id: u128, data: &Path) -> Option<PathBuf> {
 
 fn linux_link(spelling: &Path, runtime: &Path) -> Option<PathBuf> {
     link_file::path(spelling.as_os_str().as_bytes(), Some(runtime.as_os_str().as_bytes()), true)
-}
-
-fn local_url(bytes: &[u8], address: SocketAddr) -> Option<Box<[u8]>> {
-    let url = bytes.strip_suffix(b"\n").unwrap_or(bytes);
-    let mapping = jig_client_protocol_http::Mapping::with_page(b"/jig", LINK_PAGE).expect("Temper's local link page");
-    let parsed = jig_client_protocol_http::printed(&mapping, url).ok()?;
-    if std::str::from_utf8(&parsed.host).ok()?.parse::<SocketAddr>().ok()? != address {
-        return None;
-    }
-    Some(url.into())
 }

@@ -67,6 +67,14 @@ pub fn forbidden_at(path: &Path, source: &str) -> bool {
             .replace(",process::Command,", ",")
             .replace("{process::Command}", "{}")
             .replace(",process::Command}", "}")
+    } else if path == Path::new("temper/crates/temper-client-shell-cli/src/bound/disk.rs") {
+        // Bound writers and setup contend on ctl's directory inode (protocol/setup/box-connect.md, 3).
+        // Only this nonblocking acquisition is declared; other file locks and processes stay guarded.
+        source.replacen(
+            "pub(super) fn try_acquire(file: &File) -> Result<bool, String> {\n    match file.try_lock() {",
+            "BoundDirectoryAdmission",
+            1,
+        )
     } else if path.ends_with("temper-engine-shell/src/upgrade/scratch.rs") {
         // Rehearsal scratch uses io's nonblocking exclusive flock (protocol/binaries.md, 2).
         // Blocking locks, shared locks and process operations stay guarded.

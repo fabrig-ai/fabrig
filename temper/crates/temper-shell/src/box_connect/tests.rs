@@ -7,7 +7,6 @@ use std::{
 };
 
 use skein_scratch::Scratch;
-use temper_client_protocol_wire::LINK_PAGE;
 
 use super::{
     CHANGED, LIVE, Lease, ManagedSource, NO_LINK, Publisher, Reason, UNAVAILABLE, publish, publish_as, record,
@@ -17,7 +16,8 @@ use crate::{directories, link_file};
 const DEPLOYMENT: [u8; 16] = *b"first deployment";
 const OTHER_DEPLOYMENT: [u8; 16] = *b"other deployment";
 const CONNECT: &str = "box/connect";
-const URL_SECRET: [u8; 32] = [3; 32];
+const LINK_BYTES: &[u8] = b"synthetic native link";
+const OTHER_LINK_BYTES: &[u8] = b"another synthetic native link";
 const BOUND_V4: &str = "127.0.0.1:0";
 const BOUND_V6: &str = "[::1]:0";
 const TEMPORARY: &str = ".live-fixture.partial";
@@ -42,7 +42,7 @@ impl Store {
     }
 
     fn publish(&self, deployment: [u8; 16], address: SocketAddr) -> Publisher {
-        keep(&self.source, &url(address));
+        keep(&self.source, LINK_BYTES);
         Publisher::eligible(&self.spelling, deployment, address, &self.source).expect("eligible publication")
     }
 
@@ -61,12 +61,6 @@ fn listen(at: &str) -> (TcpListener, SocketAddr) {
     (listener, address)
 }
 
-fn url(address: SocketAddr) -> Box<[u8]> {
-    let mapping = jig_client_protocol_http::Mapping::with_page(b"/jig", LINK_PAGE).expect("link page");
-    let secret = skein_lib::Secret::new(Box::new(URL_SECRET));
-    jig_client_protocol_http::link_url(&mapping, address.to_string().as_bytes(), &secret)
-}
-
 fn keep(source: &ManagedSource, bytes: &[u8]) {
     link_file::keep(source.path(), bytes, skein_shell::effective_user()).expect("keep fixture local link");
 }
@@ -83,15 +77,18 @@ fn assigned_ipv4_and_ipv6_select_the_right_store() {
     let (_v6_listener, v6) = listen(BOUND_V6);
     let _a = first.publish(DEPLOYMENT, v4);
     let _b = other.publish(OTHER_DEPLOYMENT, v6);
+    keep(&other.source, OTHER_LINK_BYTES);
 
-    for (row, selected, store, id, address) in [
-        ("canonical IPv4", &first.data, &first, DEPLOYMENT, v4),
-        ("alias IPv6", &other.spelling, &other, OTHER_DEPLOYMENT, v6),
+    for (row, selected, store, id, address, expected) in [
+        ("canonical IPv4", &first.data, &first, DEPLOYMENT, v4, LINK_BYTES),
+        ("alias IPv6", &other.spelling, &other, OTHER_DEPLOYMENT, v6, OTHER_LINK_BYTES),
     ] {
         let lease = Lease::open(selected).expect("live Box");
-        let expected = url(address);
         assert_eq!((lease.data(), lease.deployment(), lease.address()), (store.data.as_path(), id, address), "{row}");
-        assert!(lease.link().expect("native Box link") == expected, "{row}: serve spelling and runtime's link");
+        assert!(
+            lease.read_link(|pinned, bytes| Some(pinned == address && bytes == expected)).expect("native Box link"),
+            "{row}: serve spelling and runtime's link"
+        );
     }
 }
 
@@ -113,13 +110,12 @@ fn fallback_is_private_fresh_and_removed_on_stop() {
     let (_listener, address) = listen(BOUND_V4);
     let old = ManagedSource::prepare(&store.spelling, None).expect("first fallback");
     // Leave the old link and runtime present as if the first serve died.
-    let expected = url(address);
-    keep(&old, &expected);
+    keep(&old, OTHER_LINK_BYTES);
     let source = ManagedSource::prepare(&store.spelling, None).expect("successor fallback");
-    keep(&source, &expected);
+    keep(&source, LINK_BYTES);
     let publisher = Publisher::eligible(&store.spelling, DEPLOYMENT, address, &source).expect("publish fallback");
     let lease = store.lease();
-    let found = lease.link();
+    let found = lease.read_link(|_, bytes| Some(bytes == LINK_BYTES));
     let [old_root, root] =
         [&old, &source].map(|source| source.path().ancestors().nth(2).expect("temporary runtime").to_owned());
     let mode = fs::metadata(&root).expect("opened runtime").permissions().mode() & 0o777;
@@ -134,7 +130,7 @@ fn fallback_is_private_fresh_and_removed_on_stop() {
     assert!(fresh, "successor did not reuse the existing fallback");
     assert!(!root.starts_with(&store.data), "temporary runtime is outside the store");
     assert_eq!(mode, 0o700);
-    assert!(found.expect("fallback link via lease") == expected, "fallback link read from generated identifier");
+    assert!(found.expect("fallback link via lease"), "fallback link read from generated identifier");
     assert!(stopped, "stop removed the temporary runtime");
 }
 
@@ -277,7 +273,7 @@ fn a_link_requires_its_opened_parent_to_be_private() {
         let lease = store.lease();
         // On macOS replacing DATA also replaces the publication's parent path.
         tamper(store.source.path().parent().expect("link directory"));
-        let link = lease.source.read(address, skein_shell::effective_user());
+        let link = lease.source.read(skein_shell::effective_user());
         assert!(link.is_none(), "{row}: opened link directory was refused");
     }
 }
@@ -290,31 +286,39 @@ fn a_link_requires_its_opened_leaf_to_be_private() {
         let _publisher = store.publish(DEPLOYMENT, address);
         let lease = store.lease();
         tamper(store.source.path());
-        assert_eq!(refused(lease.link()), NO_LINK, "{row}");
+        assert_eq!(
+            refused(lease.read_link::<()>(|_, _| panic!("unsafe bytes must not reach the parser"))),
+            NO_LINK,
+            "{row}"
+        );
     }
 }
 
 #[test]
-fn a_live_link_matches_the_socket_address_without_leaking_bytes() {
+fn an_oversized_link_never_reaches_the_parser() {
     let store = Store::new();
-    let (_listener, address) = listen(BOUND_V4);
-    let (_different, different) = listen(BOUND_V4);
+    let address = ([127, 0, 0, 1], 37001).into();
     let _publisher = store.publish(DEPLOYMENT, address);
     let lease = store.lease();
-    let different_port = url(different);
-    let different_ip = url(SocketAddr::from(([127, 0, 0, 2], address.port())));
-    let printed = url(address);
-    let tls = [b"https://".as_slice(), printed.strip_prefix(b"http://").expect("fixture URL")].concat();
-    let bad_secret = format!("http://{address}/sign-in?secret=SYNTHETIC-NOT-A-LINK");
-    for (row, bytes) in [
-        ("other port", different_port.as_ref()),
-        ("other loopback IP", different_ip.as_ref()),
-        ("public scheme", tls.as_slice()),
-        ("malformed secret", bad_secret.as_bytes()),
-    ] {
-        keep(&store.source, bytes);
-        assert_eq!(refused(lease.link()), NO_LINK, "{row}");
-    }
+    let bytes = vec![b'x'; skein_lib::length::usize_of(link_file::MOST)];
+    fs::write(store.source.path(), &bytes).expect("write at the link bound");
+    assert!(lease.read_link(|_, found| Some(found == bytes)).expect("link at its bound"));
+    fs::write(store.source.path(), [&bytes[..], b"x"].concat()).expect("exceed the link bound");
+    assert_eq!(refused(lease.read_link::<()>(|_, _| panic!("oversized link reached the parser"))), NO_LINK);
+}
+
+#[test]
+fn a_successor_during_validation_invalidates_the_link_read() {
+    let store = Store::new();
+    let address = ([127, 0, 0, 1], 37001).into();
+    let _publisher = store.publish(DEPLOYMENT, address);
+    let lease = store.lease();
+    let read = lease.read_link(|_, bytes| {
+        assert!(bytes == LINK_BYTES);
+        Some(store.publish(DEPLOYMENT, address))
+    });
+    assert_eq!(refused(read), CHANGED);
+    assert_eq!(refused(lease.read_link::<()>(|_, _| panic!("stale lease reached the parser"))), CHANGED);
 }
 
 #[test]

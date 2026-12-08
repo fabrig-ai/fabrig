@@ -33,7 +33,7 @@ impl Scratch {
     }
 
     fn open(&self, path: &Path) -> Result<Option<BoundDirectory>, String> {
-        BoundDirectory::open(path, &self.env, false, &self.clock)
+        BoundDirectory::classify(path, state_home(&self.env))
     }
 }
 

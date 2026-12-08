@@ -568,7 +568,7 @@ fn the_token_is_kept_and_read_back_at_start() {
     assert_eq!(loaded.procs[0].token.as_deref(), Some(TOKEN.as_slice()));
 }
 #[test]
-fn a_selected_store_loads_and_writes_records_without_touching_legacy_files() {
+fn a_selected_store_loads_and_writes_its_own_records() {
     use skein_fake_machine::Item;
     const KEPT: &[u8] = b"\x00\x00\x00\x01\x00\x00\x00\x03old\x00\x00\x00\x04kept";
     let mut machine = skein_fake_machine::Machine::for_user(1000);

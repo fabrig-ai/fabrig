@@ -177,21 +177,8 @@ impl BoundDirectory {
     }
 
     /// `Ok(None)` is manual; an unsafe, mixed or relocated bound directory is never manual.
-    /// Use the same `locked` decision as ctl's call class, except setup always locks.
-    pub(crate) fn open(
-        directory: &Path,
-        environment: &[EnvironmentEntry],
-        locked: bool,
-        clock: &Clock,
-    ) -> Result<Option<Self>, String> {
-        Self::open_inner(directory, state_home(environment), locked.then_some(clock))
-    }
-
+    /// Writer admission follows classification once ctl knows the call's class.
     pub(crate) fn classify(directory: &Path, state: Option<PathBuf>) -> Result<Option<Self>, String> {
-        Self::open_inner(directory, state, None)
-    }
-
-    fn open_inner(directory: &Path, state: Option<PathBuf>, lock: Option<&Clock>) -> Result<Option<Self>, String> {
         let managed = state.as_ref().is_some_and(|state| disk::in_namespace(directory, &state.join(NAMESPACE)));
         let leaf = directory.file_name();
         let file = leaf.and_then(|leaf| disk::open_leaf(directory, leaf).ok());
@@ -207,14 +194,11 @@ impl BoundDirectory {
         let file = file.ok_or(UNSAFE)?;
         let state = state.ok_or(NO_STATE)?;
         disk::private_directory(&file, true)?;
-        if let Some(clock) = lock {
-            disk::lock(&file, clock)?;
-        }
         let binding = Binding::read(&file)?;
         if leaf != Some(OsStr::new(binding.key())) {
             return Err(UNSAFE.into());
         }
-        let bound = Self { file, state, binding, locked: lock.is_some() };
+        let bound = Self { file, state, binding, locked: false };
         bound.check_layout()?;
         Ok(Some(bound))
     }
@@ -225,9 +209,9 @@ impl BoundDirectory {
 
     /// For an ordinary call, acquire the writer lock on the checked open description
     /// once the call's parsed class is known. The shell schedules a contended retry.
-    pub(crate) fn try_lock(&mut self) -> Result<bool, String> {
+    pub(crate) fn admit_writer(&mut self) -> Result<bool, String> {
         if !self.locked {
-            self.locked = disk::try_lock(&self.file)?;
+            self.locked = disk::try_acquire(&self.file)?;
         }
         if self.locked {
             self.check()?;

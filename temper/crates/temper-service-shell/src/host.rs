@@ -646,7 +646,7 @@ pub(super) mod adapter_tests {
             (lease.data(), lease.deployment(), lease.address()),
             (data.canonicalize().expect("data").as_path(), DEPLOYMENT, address)
         );
-        assert!(lease.link().expect("reader uses the kept file") == local);
+        assert!(lease.read_link(|_, bytes| Some(bytes == local.as_ref())).expect("reader uses the kept file"));
         assert!(output.0.borrow().strip_suffix(b"\n") == Some(browser.as_ref()), "only the browser link printed");
 
         // The stopping service has queued the listener close in this turn.
@@ -728,7 +728,11 @@ pub(super) mod adapter_tests {
         host.drain_with(&mut io::sink(), Host::keep_link);
         assert!(old.check().is_err(), "the replaced lease cannot authorize even the same port");
         let current = Lease::open(&data).expect("old host does not remove a successor");
-        assert!(current.link().expect("old host does not remove the successor's native link") == next);
+        assert!(
+            current
+                .read_link(|_, bytes| Some(bytes == next.as_ref()))
+                .expect("old host does not remove the successor's native link")
+        );
         successor.withdraw().expect("withdraw successor");
         link_file::forget(source.path());
         source.finish();
@@ -749,7 +753,7 @@ pub(super) mod adapter_tests {
         let root = host.link_path().expect("fallback path").ancestors().nth(2).expect("runtime root").to_owned();
         assert!(root.starts_with(Path::new("/tmp").canonicalize().expect("system temporary directory")));
         assert!(!root.starts_with(scratch.path()));
-        assert!(lease.link().expect("private temporary link") == local);
+        assert!(lease.read_link(|_, bytes| Some(bytes == local.as_ref())).expect("private temporary link"));
         host.service.stopped = true;
         host.drain_with(&mut io::sink(), Host::keep_link);
         assert!(lease.check().is_err());

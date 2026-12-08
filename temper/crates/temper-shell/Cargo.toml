@@ -8,12 +8,10 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-jig-client-protocol-http.workspace = true
 rustix.workspace = true
 skein-shell.workspace = true
 skein-io.workspace = true
 skein-lib.workspace = true
-temper-client-protocol-wire.workspace = true
 temper-docs.workspace = true
 
 [dev-dependencies]

@@ -61,7 +61,7 @@ impl Fixture {
     }
 
     fn saved(&self) -> Option<Authorization> {
-        BoundDirectory::open(&self.ctl, &self.environment, false, &self.clock)
+        BoundDirectory::classify(&self.ctl, temper_shell::directories::state_home(&self.environment))
             .expect("checked ctl directory")
             .expect("Box directory")
             .authorization()

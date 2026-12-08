@@ -9,6 +9,7 @@ use skein_shell::Host as _;
 use skein_sim::{Config, Handle, Pid, Sim};
 use std::{io, net::SocketAddr, os::unix::ffi::OsStrExt, path::Path};
 use temper_box_kit::configuration::directories;
+use temper_client_shell_cli::box_session::local_link;
 use temper_playground::documents;
 use temper_service::settings::{FirstLink, Seeds};
 use temper_service_shell::testing::{hosted_output, hosted_serve_links};
@@ -227,12 +228,7 @@ fn a_headless_box_publishes_its_assigned_listener_and_restored_identity() {
         assert_eq!(lease.deployment(), DEPLOYMENT, "the second serve uses the restored ID, not its new seed");
         assert_eq!(lease.address().ip(), listener.ip());
         assert_ne!(lease.address().port(), 0, "the socket selected a port");
-        assert!(
-            lease
-                .link()
-                .expect("reader opens the host's local file")
-                .starts_with(format!("http://{}/sign-in?", lease.address()).as_bytes())
-        );
+        local_link(&lease).expect("ctl accepts the kept link for the assigned listener");
         running.stop(&mut disk, &lease);
         assert!(!data.join(LIVE).exists(), "stop removed its publication before the next start");
     }
@@ -264,16 +260,17 @@ fn a_front_spends_the_pipe_link_before_serve_publishes_its_successor() {
     assert!(running.host.service.engine_domain().expect("engine").ready());
     running.turn(&mut disk, None);
     assert!(!data.join(LIVE).exists(), "the given link on the front pipe does not qualify as serve's own keep");
-    let url = |secret: [u8; 32]| temper_service::clients::first_link_url(address, None, &Secret::new(Box::new(secret)));
-    let front = url(FRONT_SECRET);
-    let browser = url(BROWSER_SECRET);
-    let pipe = temper_box_machine::front::Line::Link { url: front.clone() }.bytes();
+    let front = temper_service::clients::first_link_url(address, None, &Secret::new(Box::new(FRONT_SECRET)));
+    let pipe = temper_box_machine::front::Line::Link { url: front }.bytes();
     assert!(
         matches!(running.spend_front_link(&mut disk, &pipe), wire::SignInAnswer::SignedIn(_)),
         "the front signs in using the given link"
     );
     let lease = running.ready(&mut disk, data);
-    let kept = lease.link().expect("successor from the kept file");
-    assert!(kept != front && kept != browser, "the lease never points at the given front or browser link");
+    let kept = local_link(&lease).expect("ctl accepts the successor from the kept file");
+    assert!(
+        kept.expose() != FRONT_SECRET && kept.expose() != BROWSER_SECRET,
+        "the lease never points at the given front or browser link"
+    );
     running.stop(&mut disk, &lease);
 }

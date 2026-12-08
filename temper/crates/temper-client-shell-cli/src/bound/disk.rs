@@ -139,7 +139,7 @@ pub(super) fn lock(file: &File, clock: &Clock) -> Result<(), String> {
         if now >= expires {
             return Err("DIRECTORY is busy with another call".into());
         }
-        if try_lock(file)? {
+        if try_acquire(file)? {
             return Ok(());
         }
         // The same flock, cadence and deadline as Directory's file::Request::Lock.
@@ -151,7 +151,7 @@ pub(super) fn lock(file: &File, clock: &Clock) -> Result<(), String> {
     }
 }
 
-pub(super) fn try_lock(file: &File) -> Result<bool, String> {
+pub(super) fn try_acquire(file: &File) -> Result<bool, String> {
     match file.try_lock() {
         Ok(()) => Ok(true),
         Err(TryLockError::WouldBlock) => Ok(false),

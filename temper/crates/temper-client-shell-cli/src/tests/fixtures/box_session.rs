@@ -65,7 +65,11 @@ impl BoxFiles {
             Self::address().to_string().as_bytes(),
             &Secret::new(secret.into()),
         );
-        link_file::keep(self.source.path(), &url, skein_shell::effective_user()).expect("keep fixture local link");
+        self.keep_url(&url);
+    }
+
+    pub fn keep_url(&self, url: &[u8]) {
+        link_file::keep(self.source.path(), url, skein_shell::effective_user()).expect("keep fixture local link");
     }
 }
 
