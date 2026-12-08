@@ -497,6 +497,7 @@ fn project_rules_add_to_the_deployments() {
     landing(&mut d);
     let mut second = opening_row();
     second.task = 52;
+    second.change.task = 52;
     second.base = Box::from(b"goal".as_slice());
     let mut repository = adopted();
     repository.provider.repository = 3;
@@ -519,6 +520,7 @@ fn project_rules_add_to_the_deployments() {
 
     assert_eq!(d.judge_landing(5, 5, 0, 61, HEAD, &evidence, (&[], None)), Some(JudgeVerdict::Refuse));
     evidence.head = Some([8; 32]);
+    evidence.prior = d.change(52).unwrap().change.clone();
     evidence.ci = change::Status::Failed;
     assert_eq!(
         d.judge_landing(5, 5, 0, 61, [8; 32], &evidence, (&[], None)),
@@ -1384,4 +1386,70 @@ fn a_sign_off_reports_readiness_and_stays_out_of_queue() {
     let row = d.change(CHANGE).expect("waiting change");
     assert_eq!(row.change.state, change::State::Queued { head: HEAD, ready_since: READY });
     assert!(domain::queue_ready(&d, row, &LIMITS).0.is_empty());
+}
+
+#[test]
+fn completed_named_reviews_authorize_queue_merges_at_an_admitted_repair() {
+    use crate::tests::change::{
+        amended_review::{Snapshot, finish_decision},
+        empty_repair::{completed, ordinary_ci_repair},
+    };
+    use change::Status;
+    for approved in [true, false] {
+        let (mut d, reviewed) = completed(approved);
+        let head = ordinary_ci_repair(&mut d, reviewed);
+        keep_home(&mut d, 5, way::STOCK_RULE);
+        let current = |d: &Domain| domain::first_in_queue(d, d.change(CHANGE).unwrap(), env().wall, &LIMITS);
+        assert_eq!(current(&d), Some(CHANGE));
+        fixtures::step_change(&mut d);
+        let (decision, evidence) = finish_decision(&mut d, &Snapshot::green(head));
+        assert!(
+            matches!(decision, change::Decision::Effect(change::Effect::Merge { head: merged, .. }) if merged == head)
+        );
+        let mut evidence = evidence.expect("merge evidence from the queue step");
+        let judge = |d: &Domain, requirement, at, facts: &ChangeEvidence| {
+            d.judge_landing(5, requirement, 0, CHANGE, at, facts, (&[], None))
+        };
+        let report = evidence.gates.first().expect("retained review report");
+        assert_eq!(report.head, if approved { reviewed } else { HEAD });
+        assert_eq!(report.status, if approved { Status::Passed } else { Status::Failed });
+        assert_eq!(judge(&d, 5, head, &evidence), Some(JudgeVerdict::Met));
+        assert_eq!(judge(&d, 6, head, &evidence), Some(JudgeVerdict::Met));
+        assert_eq!(judge(&d, 5, reviewed, &evidence), Some(JudgeVerdict::Wait));
+        evidence.contains_base = Status::Failed;
+        assert_eq!(judge(&d, 6, head, &evidence), Some(JudgeVerdict::Refuse));
+        evidence.ci = Status::Failed;
+        assert_eq!(judge(&d, 5, head, &evidence), Some(JudgeVerdict::Refuse));
+        evidence.ci = Status::Passed;
+        d.refresh_spec_revision(CHANGE, 1, &mut Queue::uncapped());
+        assert_eq!(judge(&d, 5, head, &evidence), Some(JudgeVerdict::Wait));
+        assert_eq!(d.change(CHANGE).unwrap().change.capped_reviews[0].spent, 1);
+    }
+}
+
+#[test]
+fn a_stale_capped_queue_owner_cannot_rank_ahead_of_ready_work() {
+    use crate::tests::change::empty_repair::{completed, ordinary_ci_repair};
+    const OTHER: u64 = 89;
+    let (mut d, reviewed) = completed(false);
+    let head = ordinary_ci_repair(&mut d, reviewed);
+    keep_home(&mut d, 5, way::STOCK_RULE);
+    let mut other = opening_row();
+    other.task = OTHER;
+    other.change.task = OTHER;
+    other.pull = Some(2);
+    other.change.state = change::State::Queued { head: HEAD, ready_since: env().wall };
+    d.changes.insert(OTHER, other).unwrap();
+    let own = d.changes.get_mut(&CHANGE).unwrap();
+    own.change.state = change::State::First { head, ready_since: env().wall };
+    own.change.owns_turn = true;
+    let first = |d: &Domain| domain::first_in_queue(d, d.change(OTHER).unwrap(), env().wall, &LIMITS);
+    assert_eq!(first(&d), Some(CHANGE));
+    let (ready, _) = domain::queue_ready(&d, d.change(OTHER).unwrap(), &LIMITS);
+    assert_eq!(ready.len(), 2);
+    d.refresh_spec_revision(CHANGE, 1, &mut Queue::uncapped());
+    assert_eq!(first(&d), Some(OTHER));
+    let (ready, _) = domain::queue_ready(&d, d.change(OTHER).unwrap(), &LIMITS);
+    assert_eq!(ready.len(), 1);
+    assert_eq!(ready.as_slice()[0].task, OTHER);
 }

@@ -199,14 +199,14 @@ pub(super) fn verdict(child: u64, status: c::Status) -> Event {
     }
 }
 
-pub(super) struct Snapshot {
+pub(in crate::tests) struct Snapshot {
     pub head: [u8; 32],
     pub updated: bool,
     pub ci: bool,
 }
 
 impl Snapshot {
-    pub(super) const fn green(head: [u8; 32]) -> Self {
+    pub(in crate::tests) const fn green(head: [u8; 32]) -> Self {
         Self { head, updated: true, ci: true }
     }
 
@@ -249,11 +249,20 @@ pub(super) fn decide(d: &mut Domain, facts: &Snapshot) -> c::Decision {
 }
 
 pub(super) fn finish_reads(d: &mut Domain, facts: &Snapshot) -> c::Decision {
+    finish_decision(d, facts).0
+}
+
+pub(in crate::tests) fn finish_decision(d: &mut Domain, facts: &Snapshot) -> (c::Decision, Option<ChangeEvidence>) {
+    use skein_forge::api::{Error, Op, Read};
     for _ in 0..SNAPSHOT_READS {
         let (call, op) = fixtures::next_call(d);
-        for request in &fixtures::answer(d, call, Ok(facts.answer(op))) {
-            if let Request::ChangeDecision { task: fixtures::CHANGE, decision, .. } = request {
-                return decision.clone();
+        let answer = match &op {
+            Op::Read(Read::File { path, .. }) if path.as_ref() == b".temper" => Err(Error::Missing),
+            Op::Read(_) | Op::Write(_) => Ok(facts.answer(op)),
+        };
+        for request in fixtures::answer(d, call, answer) {
+            if let Request::ChangeDecision { task: fixtures::CHANGE, decision, evidence, .. } = request {
+                return (decision, evidence);
             }
         }
     }

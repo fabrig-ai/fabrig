@@ -523,7 +523,7 @@ fn the_ways_deployment_reviewer_shares_the_floor_review_but_not_a_check() {
 }
 
 const FLOOR_GATE: u32 = 1;
-const STOCK_RULE: &[u8] = b"[landing]\nwait = 'landed'\n";
+pub(super) const STOCK_RULE: &[u8] = b"[landing]\nwait = 'landed'\n";
 const REVIEW_RECIPE: &[u8] = b"review";
 
 pub(crate) fn recorded_capped_way(reviewer: u32) -> ChangeWay {
@@ -562,24 +562,33 @@ fn a_capped_review_absorbs_only_the_implicit_stock_gate() {
 
     let explicit = temper_landing_fixtures::rule_text(&[stock_project_rule()]);
     let named = way_gate_number(0);
+    let (reviewed, head) = tests::change::empty_repair::completed(false);
+    let reviewed = reviewed.change(CHANGE).unwrap();
     let (_, mut evidence) = fixture();
-    evidence.gates[0].number = named;
+    evidence.head = Some(head);
+    evidence.prior = reviewed.change.clone();
+    evidence.gates = reviewed.verdicts.clone();
+    assert_eq!(evidence.gates[0].status, change::Status::Failed);
+    let judge = |d: &Domain, evidence: &ChangeEvidence| d.judge_landing(5, 5, 0, CHANGE, head, evidence, (&[], None));
     let fallback = Criterion::WayGate { number: named, freshness: JudgeFreshness::Clean };
     let home = Criterion::Gate { number: FLOOR_GATE, freshness: JudgeFreshness::Clean };
     let deployment = Criterion::Gate { number: FLOOR_GATE, freshness: JudgeFreshness::Exact };
     let own = Criterion::WayGate { number: named, freshness: JudgeFreshness::Exact };
     for (file, deploy, checks, floor_kind, shared, expected) in [
         (None, false, false, None, true, &[Criterion::Ci, fallback, own][..]),
-        (Some(STOCK_RULE), false, false, None, true, &[Criterion::Ci, fallback, own][..]),
+        (Some(STOCK_RULE), false, false, None, true, &[Criterion::Ci, fallback][..]),
         (Some(explicit.as_ref()), false, false, Some(Agent), false, &[Criterion::Ci, home, own][..]),
         (None, true, false, Some(Agent), true, &[deployment, Criterion::Ci, fallback, own][..]),
         (None, false, true, Some(Check), false, &[Criterion::Ci, home, own][..]),
     ] {
         let mut d = domain();
         let mut repo = adopted();
-        let mut row = opening_row();
-        row.pull = Some(1);
-        row.way_policy = Some(Box::new(recorded_capped_way(row.review_charter)));
+        let mut row = reviewed.clone();
+        let mut way = recorded_capped_way(row.review_charter);
+        if file == Some(STOCK_RULE) {
+            way.gates[0].blocking = false;
+        }
+        row.way_policy = Some(Box::new(way));
         if checks {
             repo.ci = false;
             repo.checks = Box::new([FLOOR_GATE]);
@@ -600,8 +609,10 @@ fn a_capped_review_absorbs_only_the_implicit_stock_gate() {
         let independent = [(u64::from(FLOOR_GATE), floor_kind.unwrap_or(Agent)), named_agent];
         let wanted = if floor_kind.is_some() { independent.as_slice() } else { core::slice::from_ref(&named_agent) };
         assert_eq!(selected.len(), wanted.len(), "{file:?} {deploy} {checks}");
+        assert_eq!(domain::queue_ready(&d, row, &LIMITS).0.len(), u32::from(floor_kind.is_none()));
         for (gate, expected) in selected.iter().zip(wanted) {
             assert_eq!((gate.number, gate.kind), *expected);
+            assert!(gate.blocking);
         }
         d.changes.get_mut(&CHANGE).unwrap().change.gates = selected;
         let row = d.change(CHANGE).unwrap();
@@ -626,12 +637,19 @@ fn a_capped_review_absorbs_only_the_implicit_stock_gate() {
                 assert_eq!(skein_lib::bytes::find(&words, b"also judges the implicit stock review").is_some(), shared);
             }
         }
-        let mut criteria = d.landing_criteria(row, HEAD, &evidence, false).unwrap();
+        let mut criteria = d.landing_criteria(row, head, &evidence, false).unwrap();
         assert_eq!(criteria.as_ref(), expected, "{file:?} {deploy} {checks}");
-        criteria = d.landing_criteria(row, HEAD, &evidence, true).unwrap();
+        criteria = d.landing_criteria(row, head, &evidence, true).unwrap();
         assert_eq!(criteria.as_ref(), [Criterion::UpToDate]);
+        let expected = if floor_kind.is_some() { JudgeVerdict::Wait } else { JudgeVerdict::Met };
+        assert_eq!(judge(&d, &evidence), Some(expected), "{file:?} {deploy} {checks}");
         if floor_kind.is_some() {
-            assert_eq!(judged(&d, 5, &evidence, &[]), Some(JudgeVerdict::Wait));
+            let mut independent = evidence.clone();
+            independent.gates = Box::new([
+                evidence.gates[0],
+                change::GateReport { revision: 0, head, number: u64::from(FLOOR_GATE), status: change::Status::Passed },
+            ]);
+            assert_eq!(judge(&d, &independent), Some(JudgeVerdict::Met));
         }
     }
 }

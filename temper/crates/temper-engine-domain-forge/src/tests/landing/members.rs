@@ -401,3 +401,36 @@ fn a_branchless_landing_keeps_one_handoff_and_releases_the_member_after_posting(
     assert_eq!(stepped.decision, policy::Decision::Cancel, "the former candidate cannot keep the writer");
     assert!(stepped.landing.members[0].left.is_some());
 }
+
+#[test]
+fn turn_formation_rechecks_capped_ready_members_but_can_admit_unproduced_work() {
+    use crate::tests::change::empty_repair::completed;
+    let (mut d, head) = completed(false);
+    let row = d.changes.get_mut(&fixtures::CHANGE).unwrap();
+    row.change.way = change::Way::Turn;
+    row.change.state = change::State::Ready { head, ready_since: env().wall };
+    let mut other = fixtures::opening_row();
+    other.task = OTHER;
+    other.change.task = OTHER;
+    other.pull = Some(2);
+    other.change.way = change::Way::Turn;
+    other.change.state = change::State::Ready { head: fixtures::HEAD, ready_since: env().wall };
+    d.changes.insert(OTHER, other).unwrap();
+
+    let members = [fixtures::CHANGE, OTHER];
+    assert_eq!(d.waiting_units(REPO, b"main", &[], &[], env().wall).len(), 2);
+    assert_eq!(d.landing_admits(5, &members), Ok(()));
+    d.refresh_spec_revision(fixtures::CHANGE, 1, &mut Queue::uncapped());
+    let units = d.waiting_units(REPO, b"main", &[], &[], env().wall);
+    assert_eq!(units.len(), 1);
+    assert_eq!(units[0].changes.as_ref(), [OTHER]);
+    assert_eq!(d.landing_admits(5, &members), Err(LandingRefusal::Repository));
+
+    // Explicit formation may join a dependency that has not produced anything.
+    let row = d.changes.get_mut(&fixtures::CHANGE).unwrap();
+    row.change.state = change::State::Producing { requested: true };
+    row.change.last_head = None;
+    row.pull = None;
+    assert_eq!(d.landing_admits(5, &members), Ok(()));
+    assert_eq!(d.waiting_units(REPO, b"main", &[], &[], env().wall).len(), 1);
+}

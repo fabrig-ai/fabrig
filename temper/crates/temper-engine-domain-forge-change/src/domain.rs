@@ -3098,16 +3098,27 @@ fn prepared(
     gating(change, head, &[], facts, now, limits)
 }
 
-/// Allow a clean review to carry only when given a conflict-free member's head.
+/// Judge a gate at a bound prefix. The source pair names the admitted member head
+/// and whether clean verdicts can carry across preparation.
 #[must_use]
 pub fn prefix_verdict(
     change: &Change,
     gate: Gate,
     reports: &[crate::GateReport],
-    carry_from: Option<[u8; 32]>,
+    (source, carry_clean): (Option<[u8; 32]>, bool),
     prefix: [u8; 32],
     revision: u64,
 ) -> Status {
+    if change.review_capped(gate.number) {
+        return if let Some(head) = source
+            && change.review_finished(gate.number, revision, head)
+        {
+            Status::Passed
+        } else {
+            Status::Unknown
+        };
+    }
+    let carry_from = if carry_clean { source } else { None };
     let mut result = Status::Unknown;
     for report in reports {
         let clean = gate.kind != GateKind::Check
@@ -3149,13 +3160,29 @@ fn judging(mut change: Change, facts: &Facts, standing: &Heard, now: Wall, limit
             return hold(change.clone(), Cause::Failed, now);
         }
     }
+    // A changed spec or source may have withdrawn a capped review's completion
+    // after formation. Return to the ordinary gate step, never ask at the prefix.
+    if facts.landing == Some(target.landing) {
+        for gate in &change.gates {
+            if gate.blocking
+                && change.review_capped(gate.number)
+                && !change.review_finished(gate.number, facts.revision, head)
+            {
+                if facts.live_gate.is_some() {
+                    return waiting(change, facts, now, limits);
+                }
+                change.state = State::Gating { head, asked: Box::new([]) };
+                return Stepped { took: None, change, decision: Decision::None };
+            }
+        }
+    }
     let mut waiting_gate = false;
-    let carry_from = if facts.settled_prefix == Some(target.prefix) { None } else { Some(head) };
+    let source = (Some(head), facts.settled_prefix != Some(target.prefix));
     for gate in &change.gates.clone() {
-        if !gate.blocking && !stale_review(*gate, &facts.gates, facts.revision) {
+        if change.review_capped(gate.number) || (!gate.blocking && !stale_review(*gate, &facts.gates, facts.revision)) {
             continue;
         }
-        match prefix_verdict(&change, *gate, &facts.gates, carry_from, target.prefix, facts.revision) {
+        match prefix_verdict(&change, *gate, &facts.gates, source, target.prefix, facts.revision) {
             Status::Failed if gate.blocking => {
                 return repair_due(change, Repair::Gate(gate.number), facts, now, limits);
             }

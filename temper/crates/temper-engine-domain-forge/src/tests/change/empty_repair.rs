@@ -845,7 +845,7 @@ fn a_clean_update_and_restart_keep_findings_for_the_producer_recipe() {
     assert!(skein_lib::bytes::find(&brief, rounds::FINDINGS).is_some());
 }
 
-fn completed(approved: bool) -> (Domain, [u8; 32]) {
+pub(in crate::tests) fn completed(approved: bool) -> (Domain, [u8; 32]) {
     use rounds::{FINAL_REPAIR, REPAIRED, REVIEWER, ROUND_ONE, Snapshot};
     if approved {
         let mut d = rounds::capped(ROUND_ONE);
@@ -862,20 +862,24 @@ fn completed(approved: bool) -> (Domain, [u8; 32]) {
     }
 }
 
+pub(in crate::tests) fn ordinary_ci_repair(d: &mut Domain, head: [u8; 32]) -> [u8; 32] {
+    use rounds::Snapshot;
+    let red = Snapshot { ci: false, ..Snapshot::green(head) };
+    let kind = change::Delegate::Repair(change::Repair::Ci);
+    assert_eq!(rounds::decide(d, &red), change::Decision::Delegate(kind.clone()));
+    rounds::admitted(d, OTHER_CHILD, kind);
+    pushed(d, OTHER_CHILD, head, DESCENDANT);
+    outputs(d, repair_terminal(OTHER_CHILD, false, false));
+    assert_eq!(rounds::decide(d, &Snapshot::green(DESCENDANT)), change::Decision::Ready);
+    DESCENDANT
+}
+
 #[test]
 fn ordinary_ci_repairs_keep_both_forms_of_review_completion() {
-    use rounds::Snapshot;
     for (approval, repairs) in [(true, 1), (false, 2)] {
         let (mut d, head) = completed(approval);
-        let red = Snapshot { ci: false, ..Snapshot::green(head) };
-        let kind = change::Delegate::Repair(change::Repair::Ci);
-        assert_eq!(rounds::decide(&mut d, &red), change::Decision::Delegate(kind.clone()));
-        rounds::admitted(&mut d, OTHER_CHILD, kind);
-        pushed(&mut d, OTHER_CHILD, head, DESCENDANT);
-        outputs(&mut d, repair_terminal(OTHER_CHILD, false, false));
-        let choice = rounds::decide(&mut d, &Snapshot::green(DESCENDANT));
-        assert_eq!(choice, change::Decision::Ready);
-        assert!(repair_finished(&d, DESCENDANT));
+        let newer = ordinary_ci_repair(&mut d, head);
+        assert!(repair_finished(&d, newer));
         assert!(!repair_finished(&d, head));
         let row = rounds::saved(&d);
         assert_eq!(row.repair_tasks.last().copied(), Some(OTHER_CHILD));
@@ -890,6 +894,12 @@ fn releasing_onto_an_outside_head_invalidates_both_forms_of_completion() {
         let (mut d, _) = completed(approval);
         let outside = Snapshot::green(DESCENDANT);
         let row = rounds::saved(&d);
+        let mut evidence = standing::fixture().1;
+        evidence.prior = row.change.clone();
+        evidence.head = row.change.last_head;
+        evidence.gates = row.verdicts.clone();
+        let prior = evidence.head.unwrap();
+        assert_eq!(d.judge_landing(5, 5, 0, fixtures::CHANGE, prior, &evidence, (&[], None)), Some(JudgeVerdict::Met));
         let hint = skein_forge::api::Hint {
             repository: row.repository,
             change: skein_forge::api::Change::Branch(row.branch.clone()),
@@ -904,5 +914,12 @@ fn releasing_onto_an_outside_head_invalidates_both_forms_of_completion() {
         assert_eq!(rounds::spent(&d), rounds::ROUND_ONE);
         assert!(!repair_finished(&d, DESCENDANT));
         assert_eq!(row.delegate, None);
+        assert_eq!(d.judge_landing(5, 5, 0, fixtures::CHANGE, prior, &evidence, (&[], None)), Some(JudgeVerdict::Wait));
+        evidence.prior = row.change.clone();
+        evidence.head = Some(DESCENDANT);
+        assert_eq!(
+            d.judge_landing(5, 5, 0, fixtures::CHANGE, DESCENDANT, &evidence, (&[], None)),
+            Some(JudgeVerdict::Wait)
+        );
     }
 }

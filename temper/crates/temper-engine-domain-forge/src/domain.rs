@@ -7181,12 +7181,12 @@ fn step_after_ci(
 pub(crate) fn queue_ready(d: &Domain, row: &ChangeRow, l: &Limits) -> (List<change::Ready>, Option<u64>) {
     let mut base_repair = None;
     let mut ready = List::with_capacity(l.changes);
-    for (_, other) in &d.changes {
+    for (task, saved) in &d.changes {
+        let other = if *task == row.task { row } else { saved };
         if other.repository == row.repository
             && other.base == row.base
             && let Some(candidate) = crate::panel::ready(other)
-            && !d.approval_short(other)
-            && d.acceptance_wait(other, other.change.last_head).is_none()
+            && queue_eligible(d, other, l)
         {
             if other.base_repair && base_repair.is_none() {
                 base_repair = Some(other.task);
@@ -7197,11 +7197,20 @@ pub(crate) fn queue_ready(d: &Domain, row: &ChangeRow, l: &Limits) -> (List<chan
     (ready, base_repair)
 }
 
-fn queue_first(d: &Domain, row: &ChangeRow, now: skein_lib::Wall, l: &Limits) -> bool {
-    if d.approval_short(row) || d.acceptance_wait(row, row.change.last_head).is_some() {
-        return false;
+fn queue_eligible(d: &Domain, row: &ChangeRow, l: &Limits) -> bool {
+    queue_reviews_pass(d, row, l) && !d.approval_short(row) && d.acceptance_wait(row, row.change.last_head).is_none()
+}
+
+fn queue_reviews_pass(d: &Domain, row: &ChangeRow, l: &Limits) -> bool {
+    if let change::State::Queued { head, .. } | change::State::First { head, .. } = row.change.state {
+        d.capped_change_ready(row, head, l)
+    } else {
+        false
     }
-    first_in_queue(d, row, now, l) == Some(row.task)
+}
+
+fn queue_first(d: &Domain, row: &ChangeRow, now: skein_lib::Wall, l: &Limits) -> bool {
+    queue_eligible(d, row, l) && first_in_queue(d, row, now, l) == Some(row.task)
 }
 
 pub(crate) fn first_in_queue(d: &Domain, row: &ChangeRow, now: skein_lib::Wall, l: &Limits) -> Option<u64> {
@@ -7213,7 +7222,7 @@ pub(crate) fn first_in_queue(d: &Domain, row: &ChangeRow, now: skein_lib::Wall, 
         if owner.repository == row.repository
             && owner.base == row.base
             && owns_turn(owner)
-            && (!in_queue(&owner.change.state) || !d.approval_short(owner))
+            && (!in_queue(&owner.change.state) || (!d.approval_short(owner) && queue_reviews_pass(d, owner, l)))
         {
             return Some(owner.task);
         }
@@ -8184,6 +8193,15 @@ fn decide_step(
             };
             row.regate = None;
             row.ci_recheck = None;
+        }
+        // A step can admit a new head (including the verified last review repair)
+        // before the same decision reaches the queue.
+        if !row.change.capped_reviews.is_empty() && !in_queue(&effect_prior.state) && in_queue(&row.change.state) {
+            facts.first = queue_first(d, &row, env.wall, &env.limits);
+            if facts.contains_base == change::Status::Failed && !d.panel_approvals(&row).is_empty() {
+                let heard_head = if let Some(kept) = d.review_facts.get(&row.task) { kept.head } else { None };
+                facts.first &= heard_head == row.change.last_head;
+            }
         }
         facts.recheck = step_recheck(d, &row, &pending, facts.ask.as_ref());
         pending.progress.push((effect_prior.clone(), row.change.clone())).expect("bounded policy transitions");
