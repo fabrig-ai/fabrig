@@ -2860,13 +2860,14 @@ pub const NEED_FROM_OF: Style = Style { owner: owner(), token: 1311 };
 pub const NEED_ASKED_AS: Style = Style { owner: owner(), token: 1312 };
 pub const NEED_ASKED_QUOTE: Style = Style { owner: owner(), token: 1313 };
 
-/// Card buttons show their own text children and keep a separate accessible name.
+/// Buttons whose names are for accessibility, not visible text.
 pub const BUTTON_LABELS: &[Style] = &[
     ASK_EXPLAIN,
     ASK_CONFIGURE,
     PLAYGROUND_CARD_PAIR,
     PLAYGROUND_CARD_MILESTONE,
     PLAYGROUND_PANEL_HEAD,
+    PLAYGROUND_FOLD,
     PLAYGROUND_BAR,
     HOW_GALLERY_CARD,
     GALLERY_CLOSE,

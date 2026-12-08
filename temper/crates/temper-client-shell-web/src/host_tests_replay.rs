@@ -186,6 +186,19 @@ fn mount_playground(host: &mut Host) -> Page<'static> {
 }
 
 #[test]
+fn the_playground_fold_button_has_an_accessible_label_without_visible_text() {
+    let (mut host, _) = opened_playground_chats();
+    let html = mount_playground(&mut host).html();
+    let (attributes, content) = html
+        .split("<button ")
+        .filter_map(|button| button.split_once('>'))
+        .find(|(attributes, _)| attributes.contains("class=\"temper-playground-fold\""))
+        .expect("the fold button");
+    assert!(attributes.contains("aria-label=\"Fold the playground into the corner\""), "{attributes}");
+    assert!(content.starts_with("</button>"), "the icon needs no text inside the button");
+}
+
+#[test]
 fn the_phone_bar_opens_its_own_dialog_and_the_guide_over_it() {
     use skein_ui_web::page::Event as Ui;
     let (mut host, _) = opened_playground_chats();
