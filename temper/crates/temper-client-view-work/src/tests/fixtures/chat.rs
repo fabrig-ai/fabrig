@@ -12,9 +12,9 @@ pub fn chat_header() -> skein_ui::Tree {
         &chat_root(),
         &fixtures::words(),
         &mut bindings,
-        LINES,
-        TEXT,
+        (LINES, TEXT),
         &mut crate::words::Times::new(fixtures::NOW),
+        None,
     );
     b.finish()
 }

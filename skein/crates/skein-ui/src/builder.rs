@@ -498,9 +498,23 @@ impl Builder {
 
     /// Give a Markdown link its checked http or https target.
     pub fn external(&mut self, to: &[u8]) {
-        assert!(self.node().role == Role::Link, "external addresses belong to links");
-        assert!(self.node().link.is_none(), "a link has one address");
         assert!(crate::markdown::safe_url(to), "external target is checked http or https");
+        self.native_link(to);
+    }
+
+    /// Give an application link a root-relative path to open in another tab.
+    /// Like an external link, it is followed by the browser, not a bound act.
+    pub fn new_tab_path(&mut self, to: &[u8]) {
+        assert!(
+            to.starts_with(b"/") && !to.contains(&b'\\') && crate::markdown::safe_image_address(to),
+            "new tab target is a checked same-origin path"
+        );
+        self.native_link(to);
+    }
+
+    fn native_link(&mut self, to: &[u8]) {
+        assert!(self.node().role == Role::Link, "native addresses belong to links");
+        assert!(self.node().link.is_none(), "a link has one address");
         let old = match &self.node().external {
             Some(bytes) => length(bytes),
             None => 0,

@@ -2141,6 +2141,11 @@ pub enum Word {
     ChatSendHint,
     ChatPaused,
     ChatSendResumes,
+    HandedFileByte,
+    HandedFileBytes,
+    HandedFileDownload,
+    HandedFilePreview,
+    HandedFileDropped,
     ChatWorking,
     /// A model writing its answer, on the shared running line (client/tui/pages/README.md).
     RunningWork,
@@ -3098,7 +3103,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
-const PHRASES: u32 = 3696;
+const PHRASES: u32 = 3701;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3139,10 +3144,10 @@ const PHRASES: u32 = 3696;
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
-const SEGMENTS: u32 = 6944;
+const SEGMENTS: u32 = 6955;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84690;
-const ALL: [Word; 2897] = [
+const ENGLISH_BYTES: u32 = 84744;
+const ALL: [Word; 2902] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5192,6 +5197,11 @@ const ALL: [Word; 2897] = [
     Word::ChatSendHint,
     Word::ChatPaused,
     Word::ChatSendResumes,
+    Word::HandedFileByte,
+    Word::HandedFileBytes,
+    Word::HandedFileDownload,
+    Word::HandedFilePreview,
+    Word::HandedFileDropped,
     Word::ChatWorking,
     Word::RunningWork,
     Word::RunningUntooled,
@@ -8228,6 +8238,11 @@ impl Word {
             Self::ChatSendHint => 186,
             Self::ChatPaused => 3870,
             Self::ChatSendResumes => 3871,
+            Self::HandedFileByte => 11673,
+            Self::HandedFileBytes => 11674,
+            Self::HandedFileDownload => 11675,
+            Self::HandedFilePreview => 11676,
+            Self::HandedFileDropped => 11677,
             Self::ChatWorking => 3287,
             Self::RunningWork => 3885,
             Self::RunningUntooled => 4026,
@@ -12591,6 +12606,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ProposalBudget => (&[b"Budget"], &[]),
         Word::ProposalInbox => (&[b"Open in inbox \xe2\x86\x97"], &[]),
         Word::ChatDelegates => (&[b"", b" delegates"], &[Number]),
+        Word::HandedFileByte => (&[b"", b" \xc2\xb7 1 byte"], &[Name]),
+        Word::HandedFileBytes => (&[b"", b" \xc2\xb7 ", b" bytes"], &[Name, Number]),
+        Word::HandedFileDownload => (&[b"Download"], &[]),
+        Word::HandedFilePreview => (&[b"Open preview"], &[]),
+        Word::HandedFileDropped => (&[b"no longer kept"], &[]),
         Word::ChatWorking => (&[b"Writing"], &[]),
         Word::RunningWork => (&[b"Working"], &[]),
         Word::RunningUntooled => (
