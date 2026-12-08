@@ -117,6 +117,7 @@ fn commands_keep_jobserver_and_remove_outer_flags() {
     assert_eq!(commands[2].set.len(), 0);
 }
 
+// The repository test checks the capability declaration in this selected page.
 #[test]
 fn nested_build_uses_the_shipped_page_and_keeps_the_shell_assets() {
     for (profile, output) in [("dev", "debug"), ("web", "web")] {
@@ -162,24 +163,6 @@ fn nested_build_uses_the_shipped_page_and_keeps_the_shell_assets() {
             steps::module_dep_info(Path::new("/target"), output),
             PathBuf::from(format!("/target/bundle/wasm32-unknown-unknown/{output}/temper_client_web_page.d"))
         );
-    }
-}
-
-#[test]
-fn the_external_build_selects_the_reader_page_only_for_the_application() {
-    let (application, playground) = include_str!("../../../scripts/bundle.sh")
-        .split_once("if [ \"$playground\" = false ]; then\n")
-        .expect("application build branch")
-        .1
-        .split_once("\nelse\n")
-        .expect("separate playground branch");
-    assert!(application.contains("--page \"$shell/page.html\""));
-    assert!(!playground.contains("$shell/page.html"));
-    for page in [
-        include_str!("../../temper-playground-page/playground/index.html"),
-        include_str!("../../temper-playground-page/playground/hosted.html"),
-    ] {
-        assert!(!page.contains("temper-handed-preview"));
     }
 }
 

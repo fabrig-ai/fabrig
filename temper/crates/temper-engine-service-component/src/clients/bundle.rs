@@ -6,7 +6,7 @@ use jig_protocol_engine_clients_http::bundle::{self, field, target};
 pub use jig_protocol_engine_clients_http::bundle::{File, compressed_of, kind};
 use skein_http::{Method, server as http};
 use skein_lib::{List, Map, Token, bytes, stream::Up};
-use temper_client_domain_forge::address::parse_handed_preview;
+use temper_client_protocol_wire::handed_preview::parse_handed_preview;
 
 mod preview;
 

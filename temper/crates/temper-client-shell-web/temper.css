@@ -280,9 +280,9 @@ button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 /* Standalone handed preview: the child owns scrolling and its width-dependent layout. */
-#app > .temper-handed-preview { display: block; position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
-.temper-handed-notice { width: min(36rem, 100%); margin: 0 auto; padding: 3rem 1.5rem; }
-.temper-handed-notice a { text-decoration: underline; }
+#app > #temper-handed-preview { display: block; position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+#temper-handed-notice { width: min(36rem, 100%); margin: 0 auto; padding: 3rem 1.5rem; }
+#temper-handed-notice a { text-decoration: underline; }
 /* The mockup's .terminal-project when the project list is empty. */
 .temper-project-empty { margin: 0; color: var(--temper-project-empty-ink); white-space: nowrap; }
 /* The wordmark, its star and divider. */

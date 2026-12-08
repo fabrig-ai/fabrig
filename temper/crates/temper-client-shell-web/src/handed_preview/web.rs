@@ -100,7 +100,7 @@ impl Page {
     fn notice(&mut self, heading: &str, body: Option<&str>) -> Element {
         clear(self);
         let main = self.document.create_element("main").expect("main");
-        main.set_class_name("temper-handed-notice");
+        main.set_id("temper-handed-notice");
         self.text(&main, "h1", heading);
         if let Some(body) = body {
             self.text(&main, "p", body);

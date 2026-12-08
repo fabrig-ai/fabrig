@@ -253,7 +253,7 @@ impl Frame {
         page.clear();
         let mut frame = page.detached_iframe();
         page.attribute(&mut frame, "sandbox", "");
-        page.attribute(&mut frame, "class", "temper-handed-preview");
+        page.attribute(&mut frame, "id", "temper-handed-preview");
         page.attribute(&mut frame, "title", "Static preview");
         page.attribute(&mut frame, "srcdoc", &self.document);
         page.attach(frame);

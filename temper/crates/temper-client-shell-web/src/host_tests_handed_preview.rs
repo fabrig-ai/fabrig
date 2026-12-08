@@ -173,11 +173,11 @@ fn a_whole_current_snapshot_mounts_only_a_sandboxed_projection_and_a_text_title(
     frame.mount(&mut page);
     assert_eq!(page.title, TITLE, "the parent receives only a text title");
     let attributes = page.attached.as_ref().unwrap();
-    let [(sandbox, empty), (class, viewport), (title, label), (srcdoc, document)] = &attributes[..] else {
+    let [(sandbox, empty), (id, viewport), (title, label), (srcdoc, document)] = &attributes[..] else {
         panic!("only frame attributes")
     };
     assert_eq!((sandbox.as_str(), empty.as_str()), ("sandbox", ""));
-    assert_eq!((class.as_str(), viewport.as_str()), ("class", "temper-handed-preview"));
+    assert_eq!((id.as_str(), viewport.as_str()), ("id", "temper-handed-preview"));
     assert_eq!((title.as_str(), label.as_str()), ("title", "Static preview"));
     assert_eq!(srcdoc, "srcdoc");
     assert!(document.starts_with("<!doctype html><html><head>"));
@@ -187,7 +187,7 @@ fn a_whole_current_snapshot_mounts_only_a_sandboxed_projection_and_a_text_title(
     assert!(!document.contains("onclick"));
     assert!(!document.contains(TITLE));
     let viewport_rule = include_str!("../temper.css")
-        .split_once("#app > .temper-handed-preview {")
+        .split_once("#app > #temper-handed-preview {")
         .unwrap()
         .1
         .split_once('}')

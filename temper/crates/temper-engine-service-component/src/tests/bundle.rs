@@ -90,9 +90,9 @@ fn reply(
     (peer, status, headers)
 }
 
-// Bundling substitutes the asset directory and body placeholder, not the declaration in the head.
-#[expect(clippy::disallowed_macros, reason = "the shipped template is the capability fixture")]
-const MARKED_PAGE: &[u8] = include_bytes!("../../../temper-client-shell-web/page.html");
+// The repository test joins this fixture's head to the shipped template's head.
+#[expect(clippy::disallowed_macros, reason = "the marked page is a package-local bundle fixture")]
+const MARKED_PAGE: &[u8] = include_bytes!("fixtures/marked-page.html");
 const REVALIDATE: &[u8] = b"If-None-Match: \"0011223344556677\"\r\n";
 const CSP: &[u8] = b"content-security-policy";
 const READER_CSP: &[u8] = b"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; manifest-src 'self'; frame-src about:";
@@ -196,6 +196,7 @@ fn every_other_reply_keeps_the_ordinary_policy() {
         (Some(WRONG_DECLARATION), b"GET", PREVIEW, [200, 304]),
         (Some(MARKED_PAGE), b"GET", b"/chats/7", [200, 304]),
         (Some(MARKED_PAGE), b"GET", b"/chats/07/files/9/preview", [200, 304]),
+        (Some(MARKED_PAGE), b"GET", b"/chats/7/files/09/preview", [200, 304]),
         (Some(MARKED_PAGE), b"GET", b"/chats/7/files/9/preview//", [200, 304]),
         (Some(MARKED_PAGE), b"GET", b"/bundle/0123456789abcdef/boot.js?/chats/7/files/9/preview", [200, 200]),
         (Some(MARKED_PAGE), b"GET", b"/bundle/0123456789abcdef/missing.js", [404, 404]),
