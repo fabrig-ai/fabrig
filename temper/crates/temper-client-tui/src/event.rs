@@ -11,6 +11,7 @@ pub enum Event {
     Send,
     FileCommands,
     DismissFiles,
+    SelectDownload { number: u64 },
     Command { command: Command },
     Act { act: temper_client_domain::pages::Act },
     Accept { object: jig_client::contract::ObjectKey, revision: Option<jig_client::contract::Revision> },
@@ -119,6 +120,7 @@ pub enum Own {
     Project,
     Waiting,
     Send,
+    Files,
     Web,
     Rename,
     Close,
@@ -126,12 +128,13 @@ pub enum Own {
     Theme,
 }
 impl Own {
-    pub const ALL: [Own; 10] = [
+    pub const ALL: [Own; 11] = [
         Own::Talk,
         Own::Ask,
         Own::Project,
         Own::Waiting,
         Own::Send,
+        Own::Files,
         Own::Web,
         Own::Rename,
         Own::Close,
@@ -142,7 +145,7 @@ impl Own {
     #[must_use]
     pub const fn is_file(self) -> bool {
         match self {
-            Self::Send => true,
+            Self::Send | Self::Files => true,
             Self::Talk
             | Self::Ask
             | Self::Project
@@ -163,6 +166,7 @@ impl Own {
             Self::Project => b"/project",
             Self::Waiting => b"/waiting",
             Self::Send => b"/send",
+            Self::Files => b"/files",
             Self::Web => b"/web",
             Self::Rename => b"/rename",
             Self::Close => b"/close",

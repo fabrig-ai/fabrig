@@ -86,7 +86,7 @@ fn help(root: &Domain, tui: &Tui, words: &Words, lines: &mut List<Box<[u8]>>) {
     }
     let mut files = false;
     for command in commands {
-        files |= command.name.as_ref() == crate::Own::Send.name();
+        files |= command.name.as_ref() == crate::Own::Send.name() || command.name.as_ref() == crate::Own::Files.name();
         help_line(&command.name, &command.words, longest, lines);
     }
     if files {

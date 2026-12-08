@@ -225,6 +225,12 @@ impl Chat {
         self.files.download.progress()
     }
 
+    /// The listed name while a verified download is being read or written.
+    #[must_use]
+    pub fn download_name(&self) -> Option<&[u8]> {
+        self.files.download.name()
+    }
+
     #[must_use]
     pub fn download_notice(&self) -> Option<&DownloadNotice> {
         self.files.download.notice()

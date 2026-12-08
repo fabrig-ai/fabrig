@@ -444,8 +444,27 @@ pub enum Word {
     FileUnavailable,
     FilePathTooLong,
     FileNoName,
+    FilesFromChat,
+    DownloadsUnavailable,
+    DownloadsEmpty,
+    DownloadsHint,
+    DownloadDropped,
+    HandedFile,
+    HandedFileDropped,
+    SentFile,
+    NumberedFile,
+    Downloading,
+    DownloadWritten,
+    DownloadFailed,
+    DownloadPast,
+    DownloadUnknown,
+    DownloadMalformed,
+    DownloadDisagrees,
+    DownloadDigest,
+    DownloadLost,
+    DownloadUnavailable,
 }
-pub(crate) const ALL: [Word; 422] = [
+pub(crate) const ALL: [Word; 441] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -868,6 +887,25 @@ pub(crate) const ALL: [Word; 422] = [
     Word::FileUnavailable,
     Word::FilePathTooLong,
     Word::FileNoName,
+    Word::FilesFromChat,
+    Word::DownloadsUnavailable,
+    Word::DownloadsEmpty,
+    Word::DownloadsHint,
+    Word::DownloadDropped,
+    Word::HandedFile,
+    Word::HandedFileDropped,
+    Word::SentFile,
+    Word::NumberedFile,
+    Word::Downloading,
+    Word::DownloadWritten,
+    Word::DownloadFailed,
+    Word::DownloadPast,
+    Word::DownloadUnknown,
+    Word::DownloadMalformed,
+    Word::DownloadDisagrees,
+    Word::DownloadDigest,
+    Word::DownloadLost,
+    Word::DownloadUnavailable,
 ];
 
 const SEPARATOR: &[u8] = b" \xc2\xb7 ";
@@ -895,6 +933,7 @@ enum Slot {
     CopyName,
     CopyPath,
     FileName,
+    FileLabel,
     LocalName,
     LocalPath,
     FileWhy,
@@ -922,6 +961,7 @@ impl Slot {
             | Self::CopyName
             | Self::CopyPath
             | Self::FileName
+            | Self::FileLabel
             | Self::LocalName
             | Self::LocalPath
             | Self::FileWhy
@@ -955,6 +995,7 @@ impl Slot {
             Self::LocalName => crate::limits::FILE_NAME_DISPLAY,
             Self::LocalPath => crate::limits::FILE_PATH_BYTES,
             Self::FileName => temper_client_protocol_wire::v1::CEILINGS.send_file_name.saturating_mul(3),
+            Self::FileLabel => Self::FileName.bytes(domain).saturating_add(32),
             Self::FileWhy => temper_client_protocol_wire::v1::CEILINGS.file_refused_words.saturating_mul(3),
             Self::Address => 267,
             Self::Code => 9,
@@ -1397,6 +1438,25 @@ impl Word {
             Self::FileUnavailable => 592,
             Self::FilePathTooLong => 593,
             Self::FileNoName => 594,
+            Self::FilesFromChat => 595,
+            Self::DownloadsUnavailable => 596,
+            Self::DownloadsEmpty => 597,
+            Self::DownloadsHint => 598,
+            Self::DownloadDropped => 599,
+            Self::HandedFile => 600,
+            Self::HandedFileDropped => 601,
+            Self::SentFile => 602,
+            Self::NumberedFile => 603,
+            Self::Downloading => 604,
+            Self::DownloadWritten => 605,
+            Self::DownloadFailed => 607,
+            Self::DownloadPast => 608,
+            Self::DownloadUnknown => 609,
+            Self::DownloadMalformed => 610,
+            Self::DownloadDisagrees => 611,
+            Self::DownloadDigest => 612,
+            Self::DownloadLost => 613,
+            Self::DownloadUnavailable => 614,
         }
     }
     const fn id(self) -> PhraseId {
@@ -1827,6 +1887,25 @@ impl Word {
             Self::FileUnavailable => (&[b"/send is only available in an open chat that takes attachments"], &[]),
             Self::FilePathTooLong => (&[b"File path is too long"], &[]),
             Self::FileNoName => (&[b"(no file name)"], &[]),
+            Self::FilesFromChat => (&[b"Files from chat"], &[]),
+            Self::DownloadsUnavailable => (&[b"/files is only available in a chat in its own copy"], &[]),
+            Self::DownloadsEmpty => (&[b"No files from this chat yet"], &[]),
+            Self::DownloadsHint => (&[b"\xe2\x86\x91 \xe2\x86\x93 select \xc2\xb7 Enter saves \xc2\xb7 Esc returns to chat"], &[]),
+            Self::DownloadDropped => (&[b"No longer kept"], &[]),
+            Self::HandedFile => (&[b"File from chat: ", b" \xe2\x80\x94 /files to save"], &[Slot::FileLabel]),
+            Self::HandedFileDropped => (&[b"File from chat: ", b" \xe2\x80\x94 no longer kept"], &[Slot::FileLabel]),
+            Self::SentFile => (&[b"File sent: ", b" \xe2\x80\x94 for this chat to look at; may be lost"], &[Slot::FileLabel]),
+            Self::NumberedFile => (&[b"#", b"  ", b""], &[Slot::Number, Slot::FileLabel]),
+            Self::Downloading => (&[b"Saving ", b"\xe2\x80\xa6"], &[Slot::FileName]),
+            Self::DownloadWritten => (&[b"Saved: ", b""], &[Slot::LocalPath]),
+            Self::DownloadFailed => (&[b"Not saved: ", b" \xe2\x80\x94 ", b""], &[Slot::FileName, Slot::FileWhy]),
+            Self::DownloadPast => (&[b"file exceeds the download size limit"], &[]),
+            Self::DownloadUnknown => (&[b"file not found"], &[]),
+            Self::DownloadMalformed => (&[b"could not read the file"], &[]),
+            Self::DownloadDisagrees => (&[b"file does not match the listed name, size or digest"], &[]),
+            Self::DownloadDigest => (&[b"file failed its SHA-256 check"], &[]),
+            Self::DownloadLost => (&[b"the read was lost"], &[]),
+            Self::DownloadUnavailable => (&[b"the file could not be downloaded"], &[]),
             Self::FileSendRefused => (&[b"Not sent: ", b" \xe2\x80\x94 ", b""], &[Slot::FileName, Slot::FileWhy]),
             Self::SendOverOne => (&[b"Not sent: that's 1 character over what one message holds."], &[]),
             Self::SendOver => (&[b"Not sent: that's ", b" characters over what one message holds."], &[Slot::Span]),
@@ -2032,6 +2111,7 @@ impl Words {
             crate::Notice::NoMessage => self.say(Word::NoMessage, &[]),
             crate::Notice::NoFiles => self.say(Word::NoFiles, &[]),
             crate::Notice::FileUnavailable => self.say(Word::FileUnavailable, &[]),
+            crate::Notice::DownloadsUnavailable => self.say(Word::DownloadsUnavailable, &[]),
             crate::Notice::FilePathTooLong => self.say(Word::FilePathTooLong, &[]),
             crate::Notice::InvalidMessage => self.say(Word::InvalidMessage, &[]),
             crate::Notice::NoReply => self.say(Word::NoReply, &[]),
@@ -2085,6 +2165,7 @@ pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
         | crate::Own::Close
         | crate::Own::SignIn
         | crate::Own::Send
+        | crate::Own::Files
         | crate::Own::Theme => None,
     }
 }

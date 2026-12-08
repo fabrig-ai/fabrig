@@ -204,10 +204,11 @@ pub struct Draft {
     pub pastes: crate::paste::Pastes,
 }
 
-/// The terminal's local file commands and path box (temper/docs/design/client/tui/pages/README.md, 2).
+/// The terminal's local file commands, path box and downloads pane (temper/docs/design/client/tui/pages/README.md, 2).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum FileInput {
     Commands,
+    Downloads { selected: Option<u64> },
     Path { value: Box<[u8]>, phase: PathPhase },
 }
 
@@ -235,6 +236,7 @@ pub enum Notice {
     NoMessage,
     NoFiles,
     FileUnavailable,
+    DownloadsUnavailable,
     FilePathTooLong,
     InvalidMessage,
     NoReply,

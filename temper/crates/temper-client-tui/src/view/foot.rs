@@ -18,7 +18,7 @@ use temper_client_domain::{
 use temper_client_view_parts::shared::{self, TerminalWord};
 use temper_client_view_words::words::Word as Shared;
 
-mod files;
+pub(super) mod files;
 pub(crate) mod lists;
 mod notes;
 pub(crate) use notes::{Notes, draw_link_note, draw_notes, draw_other_notes, read_notes};
@@ -36,6 +36,7 @@ pub(crate) struct Foot {
     pub composer: Option<Composer>,
     pub path_prompt: Option<files::Prompt>,
     pub attachments: Option<files::Attached>,
+    pub download: Option<(Box<[u8]>, Style)>,
     pub working: working::Row,
     pub waiting: Option<waiting::Row>,
     pub waiting_list: Option<waiting::list::Panel>,
@@ -429,6 +430,10 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         },
         path_prompt: files::prompt(tui, chat, words),
         attachments,
+        download: match chat {
+            Some(chat) => conversation::files::status(chat, words),
+            None => None,
+        },
         working: working::Row::Empty,
         waiting: None,
         waiting_list: None,
@@ -816,6 +821,9 @@ pub(crate) fn draw(
     b.open(Role::Region);
     b.region(look::BOX);
     rule(b, part, words);
+    if let Some((line, style)) = &part.download {
+        text(b, Role::Paragraph, line, Some(*style));
+    }
     if let Some((task, refused)) = part.task_refusal {
         too_large(b, words, &words.view().say(Shared::Chat, &[Hole::Number(task)]), refused);
     }

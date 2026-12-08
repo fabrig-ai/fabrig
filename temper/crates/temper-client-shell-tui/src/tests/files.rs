@@ -12,10 +12,11 @@ pub(super) const SIZE: u32 = 5; // CONTENTS' five bytes.
 const WORDS: &[u8] = b"Look at this file";
 const FILE: u64 = 3;
 const SEND: &[u8] = b"/send";
+const FILES: &[u8] = b"/files";
 const TWO_WORDS: &[u8] = b"two words.txt";
 const ALT_SLASH: Key = Key::Alt('/');
 
-fn press(host: &mut Host, key: Key) -> Duties {
+pub(super) fn press(host: &mut Host, key: Key) -> Duties {
     host.frame();
     let duties = host.report(Report::Key(key));
     stored(host, duties)
@@ -85,7 +86,7 @@ fn send_path_clears_the_box_and_only_asks_to_read() {
 }
 
 #[test]
-fn slash_and_help_discover_send_only_where_it_works() {
+fn slash_and_help_discover_file_commands_in_a_copy() {
     let cases: [(fn() -> Host, bool); 2] = [(copy::composing_copy_host, true), (waiting_host, false)];
     for (open, offered) in cases {
         let mut host = open();
@@ -95,7 +96,9 @@ fn slash_and_help_discover_send_only_where_it_works() {
         enter(&mut host);
         let help = text(&mut host);
         assert_eq!(slash.iter().any(|name| name.as_ref() == SEND), offered);
+        assert_eq!(slash.iter().any(|name| name.as_ref() == FILES), offered);
         assert_eq!(help.contains("Attach a file to your next message"), offered, "{help}");
+        assert_eq!(help.contains("Files from chat"), offered, "{help}");
         assert_eq!(help.contains("Alt-/  File commands"), offered, "{help}");
     }
 }
@@ -129,7 +132,7 @@ fn alt_slash_only_lists_files_and_restores_the_caret() {
     let box_id = host.view.box_node();
     press(&mut host, Key::Escape);
     host.frame();
-    assert_eq!(entries, [Box::<[u8]>::from(SEND)]);
+    assert_eq!(entries, [Box::<[u8]>::from(SEND), Box::<[u8]>::from(FILES)]);
     assert_eq!((host.words(), host.focus.caret, host.focus.node), (WORDS, 1, box_id));
     assert_eq!(menu_items(&host), []);
 }
@@ -406,36 +409,155 @@ fn empty_enter_without_attachments_sends_nothing() {
 
 const SAVED_PATH: &[u8] = b"/data/a.txt";
 const WRITE_ERROR: &[u8] = b"the write failed";
+const OLDER: u64 = FILE - 1;
+const NEWER: u64 = FILE + 1;
 
-fn download_answer(directory: bool) -> (Host, Duties) {
-    let sha256 = skein_lib::sha256::digest(CONTENTS);
-    let file = f::HandedFileLine { number: FILE, name: NAME.into(), size: SIZE, sha256, run: 1, at: 0 };
-    let mut host = copy::composing_copy_with_files(&[file]);
-    host.download_directory = directory;
-    host.act(Act::Download { number: FILE });
-    let duties = host.report(Report::Due);
-    let reads = follow::forge_reads(&duties);
-    let [(slot, f::Read::HandedFile(_))] = reads.as_slice() else { panic!("one handed file read") };
-    let answer = f::HandedFileAnswer {
-        result: f::HandedFileResult::Piece(f::HandedFilePiece {
-            name: NAME.into(),
-            size: SIZE,
-            sha256,
-            from: 0,
-            bytes: CONTENTS.into(),
-        }),
-    };
+pub(super) fn handed(number: u64) -> f::HandedFileLine {
+    f::HandedFileLine {
+        number,
+        name: NAME.into(),
+        size: SIZE,
+        sha256: skein_lib::sha256::digest(CONTENTS),
+        run: 1,
+        at: 0,
+    }
+}
+
+fn choose_files(host: &mut Host) {
+    typed(host, FILES);
+    enter(host);
+}
+
+fn numbered_read(duties: &Duties, number: u64) -> ReplySlot {
+    let reads = follow::forge_reads(duties);
+    let [(slot, f::Read::HandedFile(file))] = reads.as_slice() else { panic!("one handed file read") };
+    assert_eq!((file.task, file.number, file.from), (copy::CHAT, number, 0));
+    *slot
+}
+
+fn deliver_file(host: &mut Host, slot: ReplySlot, result: f::HandedFileResult) -> Duties {
+    let answer = f::HandedFileAnswer { result };
     let envelope = w::ReadAnswer::Value(w::Owned {
         owner: w::Owner::Family(w::Family { number: temper_client_protocol_wire::FORGE }),
         version: temper_client_protocol_wire::CLIENT_VERSION,
         record: answer.encode(&f::CEILINGS).expect("handed file answer"),
     });
-    let duties = reply_slot(&mut host, *slot, envelope.encode(&w::CEILINGS).expect("read answer"));
+    reply_slot(host, slot, envelope.encode(&w::CEILINGS).expect("read answer"))
+}
+
+fn piece(bytes: &[u8]) -> f::HandedFileResult {
+    f::HandedFileResult::Piece(f::HandedFilePiece {
+        name: NAME.into(),
+        size: SIZE,
+        sha256: skein_lib::sha256::digest(CONTENTS),
+        from: 0,
+        bytes: bytes.into(),
+    })
+}
+
+fn downloading(directory: bool) -> (Host, ReplySlot) {
+    let mut host = copy::composing_copy_with_files(&[handed(FILE)]);
+    host.download_directory = directory;
+    choose_files(&mut host);
+    let slot = numbered_read(&enter(&mut host), FILE);
+    (host, slot)
+}
+
+fn download_answer(directory: bool) -> (Host, Duties) {
+    let (mut host, slot) = downloading(directory);
+    let duties = deliver_file(&mut host, slot, piece(CONTENTS));
     (host, duties)
 }
 
 fn download_notice(host: &Host) -> Option<&root::pages::chat::files::DownloadNotice> {
     host.root.pages().chat().expect("copy chat").download_notice()
+}
+
+#[test]
+fn a_slash_choice_opens_the_files_pane_when_empty() {
+    let mut host = copy::composing_copy_host();
+    key_words(&mut host, "/fil");
+    let duties = enter(&mut host);
+    let frame = text(&mut host);
+    empty(&duties);
+    assert!(frame.contains("Files from chat") && frame.contains("No files from this chat yet"), "{frame}");
+    assert!(frame.contains("↑ ↓ select · Enter saves · Esc returns to chat"), "{frame}");
+    empty(&enter(&mut host));
+}
+
+#[test]
+fn unavailable_files_commands_never_go_as_words() {
+    for open in [|| signed_host(true).0, waiting_host as fn() -> Host] {
+        let mut host = open();
+        typed(&mut host, b"/files extra");
+        empty(&enter(&mut host));
+        let frame = text(&mut host);
+        assert!(frame.contains("/files is only available in a chat in its own copy"), "{frame}");
+    }
+}
+
+#[test]
+fn files_from_alt_slash_leaves_the_draft_in_place() {
+    let mut host = file_menu_over_draft();
+    press(&mut host, Key::Down);
+    enter(&mut host);
+    assert!(text(&mut host).contains("No files from this chat yet"));
+    empty(&press(&mut host, Key::Escape));
+    host.frame();
+    assert_eq!((host.words(), host.focus.caret, host.focus.node), (WORDS, 1, host.view.box_node()));
+}
+
+fn selected_older() -> (Host, u64) {
+    let (mut host, watch, _) = copy::composing_copy_with_watches(&[handed(FILE), handed(OLDER)]);
+    choose_files(&mut host);
+    press(&mut host, Key::Down);
+    (host, watch)
+}
+
+#[test]
+fn arrival_keeps_the_selected_number_with_equal_names() {
+    let (mut host, watch) = selected_older();
+    copy::copy_delivery(&mut host, watch, &copy::files_answer(&[handed(NEWER), handed(FILE), handed(OLDER)]));
+    let frame = text(&mut host);
+    assert!(frame.contains("❯ #2  a.txt · 5 bytes"), "{frame}");
+    numbered_read(&enter(&mut host), OLDER);
+}
+
+#[test]
+fn a_dropped_selection_requires_moving_before_enter_saves() {
+    let (mut host, watch) = selected_older();
+    copy::copy_delivery(&mut host, watch, &copy::files_answer(&[handed(FILE)]));
+    let frame = text(&mut host);
+    assert!(frame.contains("No longer kept"), "{frame}");
+    empty(&enter(&mut host));
+    press(&mut host, Key::Up);
+    numbered_read(&enter(&mut host), FILE);
+}
+
+#[test]
+fn repeat_enter_does_not_restart_a_download_or_write() {
+    let (mut host, slot) = downloading(true);
+    let reading = text(&mut host);
+    empty(&enter(&mut host));
+    deliver_file(&mut host, slot, piece(CONTENTS));
+    let writing = text(&mut host);
+    empty(&enter(&mut host));
+    for frame in [reading, writing] {
+        assert!(frame.contains("Saving a.txt…") && !frame.contains("Saved:") && !frame.contains("hello"), "{frame}");
+    }
+}
+
+#[test]
+fn dropped_or_corrupt_reads_never_ask_for_a_write() {
+    for (result, why) in
+        [(f::HandedFileResult::Dropped, "No longer kept"), (piece(b"other"), "file failed its SHA-256 check")]
+    {
+        let (mut host, slot) = downloading(true);
+        let duties = deliver_file(&mut host, slot, result);
+        assert!(duties.save.is_none());
+        let frame = text(&mut host);
+        assert!(frame.contains(&format!("Not saved: a.txt — {why}")), "{frame}");
+    }
 }
 
 #[test]
@@ -447,13 +569,18 @@ fn a_checked_download_becomes_a_save_duty() {
 #[test]
 fn written_reports_reach_the_chat_as_saved_notices() {
     use root::{Saved, pages::chat::files::DownloadNotice};
-    for (written, saved) in [
-        (Ok(SAVED_PATH.into()), Saved::Written { path: SAVED_PATH.into() }),
-        (Err(WRITE_ERROR.into()), Saved::Failed { why: WRITE_ERROR.into() }),
+    for (written, saved, line) in [
+        (Ok(SAVED_PATH.into()), Saved::Written { path: SAVED_PATH.into() }, "Saved: /data/a.txt"),
+        (Err(WRITE_ERROR.into()), Saved::Failed { why: WRITE_ERROR.into() }, "Not saved: a.txt — the write failed"),
     ] {
         let (mut host, _) = download_answer(true);
+        empty(&press(&mut host, Key::Escape));
+        let pending = text(&mut host);
+        assert!(!pending.contains("Files from chat") && pending.contains("Saving a.txt…"), "{pending}");
         host.report(Report::Written { task: copy::CHAT, number: FILE, written });
         assert_eq!(download_notice(&host), Some(&DownloadNotice::Saved { name: NAME.into(), saved }));
+        let frame = text(&mut host);
+        assert!(frame.contains(line) && !frame.contains("Saving a.txt…"), "{frame}");
     }
 }
 

@@ -105,6 +105,8 @@ pub struct View {
     opening_seen: Option<chat::OpeningSeen>,
     kept_work: working::KeptRow,
     diff_seen: Option<pane::changes::FirstSeen>,
+    files_seen: Option<chat::files::Watch>,
+    downloads: Option<chat::files::Selection>,
     launchpad_first_shown: launchpad::FirstShown,
     shown: u64,
     binds: Binds,
@@ -144,6 +146,8 @@ impl View {
             opening_seen: None,
             kept_work: working::KeptRow::new(),
             diff_seen: None,
+            files_seen: None,
+            downloads: None,
             launchpad_first_shown: launchpad::FirstShown::new(),
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
@@ -686,6 +690,12 @@ pub fn can_send_file(root: &Domain, tui: &Tui) -> bool {
     chat.task_refusal(root.client()).is_none() && chat.takes_files(root.client())
 }
 
+/// A drawn, own-copy chat can list handed files even if it takes no new messages.
+#[must_use]
+pub fn can_save_file(root: &Domain, tui: &Tui) -> bool {
+    !landing(root) && root.pages().chat_name().is_none() && attended_chat(root, tui).is_some()
+}
+
 /// The sign-in has not landed: the link is signed out, or `me` is not yet read.
 #[must_use]
 pub fn landing(root: &Domain) -> bool {
@@ -708,6 +718,16 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     view.page = page_focus(root, tui);
     view.focus = view.page.clone();
     view.kept_work.clear_build();
+    chat::files::Watch::sync(&mut view.files_seen, root.pages().chat());
+    view.downloads = None;
+    if let Some(crate::FileInput::Downloads { selected }) = tui.file_input()
+        && can_save_file(root, tui)
+        && let Some(chat) = root.pages().chat()
+    {
+        draw_downloads(view, chat, *selected, out);
+        view.built = Some((root_shown, revision));
+        return false;
+    }
     let refused = refused(root, tui);
     let start_ended = if refused || sign_in_drawn(root, tui) {
         view.work_seen = None;
@@ -766,7 +786,13 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             Body::Welcome(welcome::read(root, tui, &view.words, wall))
         } else {
             match root.pages().address() {
-                Address::Chat { .. } | Address::Talk { .. } => Body::Chat(chat::read(root, tui, &view.words, wall)),
+                Address::Chat { .. } | Address::Talk { .. } => Body::Chat(chat::read(
+                    root,
+                    tui,
+                    &view.words,
+                    wall,
+                    chat::files::Watch::dropped(view.files_seen.as_ref()),
+                )),
                 Address::Home { .. }
                 | Address::AllHome
                 | Address::Inbox { .. }
@@ -868,6 +894,32 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     view.built = Some((root_shown, revision));
     start_ended
 }
+fn draw_downloads(
+    view: &mut View,
+    chat: &temper_client_domain::pages::chat::Chat,
+    selected: Option<u64>,
+    out: &mut Queue<Patch>,
+) {
+    let files = chat::files::kept(chat);
+    let selection = chat::files::Selection::read(files, selected);
+    view.shown = view.shown.wrapping_add(1);
+    view.binds.events.clear();
+    view.waiting_keys = None;
+    view.waiting_height = 0;
+    view.projects_open = false;
+    view.list_entry = false;
+    view.pane = None;
+    view.conversation = false;
+    view.escape = Some(Event::DismissFiles);
+    view.tick = None;
+    let mut b = view.render.builder();
+    b.open(Role::Page);
+    chat::files::pane(&mut b, files, &selection, chat, &view.words, &mut view.binds);
+    b.close();
+    view.render.finish(b, view.shown, out);
+    view.downloads = Some(selection);
+}
+
 fn waiting_available(root: &Domain, tui: &Tui, foot: &foot::Foot) -> bool {
     foot.composer.is_some()
         && !foot.renaming
@@ -1268,6 +1320,9 @@ fn turn_tab(keys: &LaunchpadKeys, forward: bool) -> Tab {
 /// The event made by a launchpad or chat list key, or None for the key reader.
 #[must_use]
 pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
+    if let Some(selection) = &view.downloads {
+        return selection.event(arrow);
+    }
     if let Some(keys) = &view.waiting_keys {
         return match arrow {
             Arrow::Up => Some(Event::Waiting {
@@ -1457,6 +1512,9 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         if can_send_file(root, tui) {
             commands.push(Own::Send).expect("chat commands counted");
         }
+        if can_save_file(root, tui) {
+            commands.push(Own::Files).expect("chat commands counted");
+        }
         if conversation_drawn(root, tui) && waiting::list::first(root).is_some() {
             commands.push(Own::Waiting).expect("chat commands counted");
         }
@@ -1479,7 +1537,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
                 Own::Close => picked_closable_chat(root, tui).is_some(),
                 Own::Talk => talk::available(root, project),
                 Own::Project => foot::lists::other_projects(root, tui).is_some(),
-                Own::Theme | Own::Waiting | Own::Send => false,
+                Own::Theme | Own::Waiting | Own::Send | Own::Files => false,
                 Own::SignIn => sign_in,
             };
             if offered {

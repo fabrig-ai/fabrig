@@ -1075,6 +1075,7 @@ impl Host {
             tui::Event::Own { command } => self.own(command, duties),
             tui::Event::FileCommands => self.file_menu(),
             tui::Event::DismissFiles => self.dismiss_file_input(),
+            tui::Event::SelectDownload { number } => self.select_download(number),
             tui::Event::Open { address } => self.open(address, duties),
             tui::Event::WalkFrom { target } => {
                 self.clear_pick();
@@ -1336,6 +1337,7 @@ impl Host {
             tui::Own::Rename => self.rename(),
             tui::Own::Close => self.prepare_row_close(),
             tui::Own::Send => self.choose_send_file(),
+            tui::Own::Files => self.choose_downloads(),
             tui::Own::Web => {
                 if let Some(address) = tui::focus(&self.view) {
                     let address = address.into();
@@ -2508,7 +2510,12 @@ impl Host {
     pub fn frame(&mut self) -> &Frame {
         #[cfg(test)]
         self.laid_for.clear();
-        if self.state.is_some() {
+        if self.state.as_ref().is_some_and(|state| matches!(state.file_input(), Some(tui::FileInput::Downloads { .. })))
+        {
+            // The files pane never lays out the chat or the diff with its own focus.
+            let mut focus = Focus::default();
+            self.lay_frame(&mut focus);
+        } else if self.state.is_some() {
             let draft = self.view.pane_mode() == Some(Mode::Draft);
             let history = self.history_body();
             let conversation = history.and_then(HistoryBody::transcript);

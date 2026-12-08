@@ -25,6 +25,7 @@ use temper_client_view_parts::{
 };
 use temper_client_view_words::words::{TimeForm, Word as Shared};
 
+pub(super) mod files;
 pub(crate) mod read;
 mod run_end;
 
@@ -82,6 +83,7 @@ impl Chat {
                 | Entry::DelegateStarted { .. }
                 | Entry::DelegateEnded { .. }
                 | Entry::Proposal(_)
+                | Entry::Handed
                 | Entry::LiveRefusal(_) => {}
             }
         }
@@ -164,6 +166,7 @@ impl Chat {
                 | Entry::DelegateStarted { .. }
                 | Entry::DelegateEnded { .. }
                 | Entry::Proposal(_)
+                | Entry::Handed
                 | Entry::LiveRefusal(_) => {}
             }
         }
@@ -221,6 +224,7 @@ impl Chat {
                 | Entry::DelegateStarted { .. }
                 | Entry::DelegateEnded { .. }
                 | Entry::Proposal(_)
+                | Entry::Handed
                 | Entry::LiveRefusal(_) => false,
             };
             if blinking {
@@ -236,6 +240,7 @@ impl Chat {
 pub(crate) struct TranscriptEntry {
     pub key: Key,
     pub entry: Entry,
+    pub handed: Box<[files::Marked]>,
 }
 
 #[derive(Debug)]
@@ -255,6 +260,7 @@ pub(crate) enum Entry {
     DelegateEnded { tag: Box<[u8]>, title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
     LiveRefusal(jig_client::TooLarge),
+    Handed,
 }
 #[derive(Debug)]
 pub(crate) enum Piece {
@@ -262,7 +268,13 @@ pub(crate) enum Piece {
     View(Printed),
     Chat(Box<[u8]>),
 }
-pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat {
+pub(crate) fn read(
+    root: &Domain,
+    tui: &Tui,
+    words: &Words,
+    wall: Wall,
+    dropped: &[temper_client_protocol_wire::v1::HandedFileLine],
+) -> Chat {
     let mut part = Chat {
         head: super::talk::read(root, words),
         to_end: 0,
@@ -295,7 +307,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
             Earlier::Failed => Some(hint(&words.say(Word::EarlierTurnsFailed, &[]), columns)),
             Earlier::Start | Earlier::Bounded => None,
         };
-        let (entries, recent_changes) = read::entries(root, chat, tui, words, columns);
+        let (entries, recent_changes) = read::entries(root, chat, tui, words, columns, dropped);
         part.entries = entries;
         part.recent_changes = recent_changes;
         let mut lines = List::uncapped();
@@ -500,7 +512,7 @@ fn entry(
     let mut growing_end = false;
     // A quiet row takes no item's mark, but holds its place like an item.
     b.open(match &item.entry {
-        Entry::Worked { .. } | Entry::Changes(_) | Entry::RunEnd(_) | Entry::Status(_) => Role::Slot,
+        Entry::Worked { .. } | Entry::Changes(_) | Entry::RunEnd(_) | Entry::Status(_) | Entry::Handed => Role::Slot,
         Entry::Said(_)
         | Entry::Delegate { .. }
         | Entry::Agent { .. }
@@ -581,6 +593,7 @@ fn entry(
         Entry::DelegateEnded { tag, title, state } => {
             delegate_line(b, &join(&[b"The ", tag, b" ended: "]), title, Some(state), words);
         }
+        Entry::Handed => {}
         Entry::LiveRefusal(refused) => too_large(b, words, &words.view().say_card(P::ConversationLog, &[]), *refused),
         Entry::Proposal(title) => {
             b.style(look::AGENT);
@@ -591,6 +604,7 @@ fn entry(
             b.close();
         }
     }
+    files::draw_hints(b, &item.handed);
     b.close();
     growing_end
 }

@@ -39,7 +39,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
     }
     match tui.file_input() {
         Some(crate::FileInput::Commands) => return Some(Read::Other(file_commands(root, tui, words))),
-        Some(crate::FileInput::Path { .. }) => return None,
+        Some(crate::FileInput::Path { .. } | crate::FileInput::Downloads { .. }) => return None,
         None => {}
     }
     if tui.talk_list() {
@@ -660,6 +660,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
             Own::Project
             | Own::Waiting
             | Own::Send
+            | Own::Files
             | Own::Web
             | Own::Rename
             | Own::Close
@@ -674,6 +675,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     Own::Project
                     | Own::Waiting
                     | Own::Send
+                    | Own::Files
                     | Own::Web
                     | Own::Rename
                     | Own::Close
@@ -718,6 +720,7 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         Own::Project => words.say(Word::ProjectCommand, &[]),
         Own::Waiting => words.say(Word::WaitingCommand, &[]),
         Own::Send => words.say(Word::FileSendCommand, &[]),
+        Own::Files => words.say(Word::FilesFromChat, &[]),
         Own::Web => words.say(Word::WebCommand, &[]),
         Own::Rename => words.say(Word::RenameCommand, &[]),
         Own::SignIn => words.say(Word::SignInCommand, &[]),

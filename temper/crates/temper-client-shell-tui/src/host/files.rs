@@ -1,4 +1,4 @@
-//! The terminal's local `/send` interaction (temper/docs/design/client/tui/host.md, 1, A chat's files).
+//! The terminal's local file interactions (temper/docs/design/client/tui/host.md, 1, A chat's files).
 use super::{Command, Duties, Event, Focus, Given, Host, Key, List, Told, command, tui};
 use tui::{FileInput, PathPhase};
 
@@ -18,13 +18,14 @@ struct Session {
 
 impl Host {
     pub(super) fn file_menu(&mut self) {
-        if self.begin_file_input() {
+        if let Some(document) = self.menu_chat() {
+            self.begin_file_input(document);
             self.tell(Told::FileInput { input: Some(FileInput::Commands) });
         }
     }
 
     pub(super) fn file_menu_key(&self, key: &Key) -> Option<tui::Event> {
-        if *key == Key::Alt('/') && !self.view.waiting_focused() && self.file_chat().is_some() {
+        if *key == Key::Alt('/') && !self.view.waiting_focused() && self.menu_chat().is_some() {
             Some(tui::Event::FileCommands)
         } else {
             None
@@ -33,6 +34,11 @@ impl Host {
 
     pub(super) fn typed_file_command(&mut self, duties: &mut Duties) -> bool {
         let value = self.words();
+        if value == tui::Own::Files.name() || value.starts_with(b"/files ") {
+            self.consume_file_command();
+            self.choose_downloads();
+            return true;
+        }
         let path = if value == tui::Own::Send.name() {
             b"".as_slice()
         } else if let Some(path) = value.strip_prefix(b"/send ") {
@@ -74,16 +80,33 @@ impl Host {
         self.file_path(Box::default());
     }
 
+    pub(super) fn choose_downloads(&mut self) {
+        let Some(document) = self.download_chat() else {
+            self.notice(tui::Notice::DownloadsUnavailable);
+            return;
+        };
+        if self.files.session.is_none() {
+            self.pressed(tui::Own::Files.name());
+        }
+        self.begin_file_input(document);
+        self.tell(Told::FileInput { input: Some(FileInput::Downloads { selected: None }) });
+    }
+
+    pub(super) fn select_download(&mut self, number: u64) {
+        self.tell(Told::FileInput { input: Some(FileInput::Downloads { selected: Some(number) }) });
+    }
+
     fn consume_file_command(&mut self) {
         self.composer_words(Box::default());
         self.tell(Told::ReplacedBox);
     }
 
     fn file_path(&mut self, value: Box<[u8]>) {
-        if !self.begin_file_input() {
+        let Some(document) = self.file_chat() else {
             self.notice(tui::Notice::FileUnavailable);
             return;
-        }
+        };
+        self.begin_file_input(document);
         self.set_file_path(value, PathPhase::Editing);
         self.tell(Told::ReplacedBox);
     }
@@ -99,8 +122,18 @@ impl Host {
         Some(self.root.pages().chat()?.document)
     }
 
-    fn begin_file_input(&mut self) -> bool {
-        let Some(document) = self.file_chat() else { return false };
+    fn download_chat(&self) -> Option<jig_client::Handle> {
+        if self.closed || self.stopping || !tui::can_save_file(&self.root, self.state()) {
+            return None;
+        }
+        Some(self.root.pages().chat()?.document)
+    }
+
+    fn menu_chat(&self) -> Option<jig_client::Handle> {
+        self.file_chat().or_else(|| self.download_chat())
+    }
+
+    fn begin_file_input(&mut self, document: jig_client::Handle) {
         if self.files.session.is_none() {
             let end = u32::try_from(self.words().len()).expect("box text fits");
             let caret = if self.focus.node.is_some() && self.focus.node == self.view.box_node() {
@@ -111,7 +144,6 @@ impl Host {
             self.files.session = Some(Session { document, caret, deleted: Box::default() });
             self.focus.active = None;
         }
-        true
     }
 
     pub(super) fn dismiss_file_input(&mut self) {
@@ -123,10 +155,21 @@ impl Host {
     }
 
     pub(super) fn sync_file_input(&mut self) {
-        if let Some(session) = &self.files.session
-            && Some(session.document) != self.file_chat()
-        {
+        let Some(session) = &self.files.session else { return };
+        let input = self.state().file_input().expect("file sessions have an input");
+        let document = match input {
+            FileInput::Commands => self.menu_chat(),
+            FileInput::Path { .. } => self.file_chat(),
+            FileInput::Downloads { .. } => self.download_chat(),
+        };
+        if Some(session.document) != document {
             self.dismiss_file_input();
+        } else if let FileInput::Downloads { selected: None } = input
+            && let Some(chat) = self.root.pages().chat()
+            && let super::root::pages::chat::Copy::Held(copy) = chat.copy()
+            && let Some(file) = copy.handed_files.get(0)
+        {
+            self.select_download(file.number);
         }
     }
 
@@ -221,6 +264,21 @@ fn file_key(
     }
     let mut bounds = *bounds;
     match input {
+        FileInput::Downloads { .. } => {
+            let arrow = if matches!(key, Key::Up | Key::Control(b'p')) {
+                tui::Arrow::Up
+            } else if matches!(key, Key::Down | Key::Control(b'n')) {
+                tui::Arrow::Down
+            } else if *key == Key::Enter {
+                tui::Arrow::Open
+            } else {
+                return FileKey::None;
+            };
+            return match tui::arrow(view, arrow) {
+                Some(event) => FileKey::Event(event),
+                None => FileKey::None,
+            };
+        }
         FileInput::Commands => {
             if !matches!(key, Key::Enter | Key::Up | Key::Down | Key::Control(b'p' | b'n')) {
                 return FileKey::None;

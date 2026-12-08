@@ -25,7 +25,7 @@ pub(crate) struct Prompt {
 pub(super) fn prompt(tui: &Tui, chat: Option<&Chat>, words: &Words) -> Option<Prompt> {
     let (value, phase) = match tui.file_input()? {
         FileInput::Path { value, phase } => (value, phase),
-        FileInput::Commands => return None,
+        FileInput::Commands | FileInput::Downloads { .. } => return None,
     };
     let working = tui.working_directory();
     let directory = if working.is_empty() {
@@ -86,7 +86,7 @@ impl Prompt {
     }
 }
 
-fn display(bytes: &[u8], bound: u32) -> Box<[u8]> {
+pub(in crate::view) fn display(bytes: &[u8], bound: u32) -> Box<[u8]> {
     let bound = usize_of(bound);
     let prefix = bytes.get(..bytes.len().min(bound)).expect("prefix of the given bytes");
     let rendered = lossy(prefix);

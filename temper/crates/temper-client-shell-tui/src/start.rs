@@ -427,6 +427,9 @@ fn start(
             }
         })?;
         let in_front = front.is_some();
+        let attachment_root =
+            skein_shell::open_root(Path::new("/")).ok().map(|root| AttachmentRoot { root, working: working.into() });
+        let download_directory = attachment_root.as_ref().map(|root| root.working.clone());
         let settings = Settings {
             record,
             front,
@@ -439,10 +442,8 @@ fn start(
             version: version.into(),
             boxed,
             link_file: link_file.map(|path| path.as_os_str().as_bytes().into()),
-            attachment_root: skein_shell::open_root(Path::new("/"))
-                .ok()
-                .map(|root| AttachmentRoot { root, working: working.into() }),
-            download_directory: None,
+            attachment_root,
+            download_directory,
             note,
             project,
             files: Some(files),
