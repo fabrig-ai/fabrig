@@ -390,23 +390,16 @@ fn a_box_with_no_sign_in_has_no_source_step_in_its_group() {
 }
 
 #[test]
-fn invocation_switches_are_given_only_to_the_serve_step_after_box() {
+fn only_serve_gets_recording_and_no_step_gets_confinement() {
     let dirs = super::configuration::directories(std::path::Path::new("/fixture"));
     let document = super::configuration::init_document();
-    for (record, confine) in [(false, false), (true, false), (false, true), (true, true)] {
-        let (steps, _) =
-            crate::box_command::configuration_steps_recording(&dirs, &document, Box::new([]), record, confine)
-                .expect("box steps");
+    for (record, suffix) in [(false, &[b"--box".as_slice()][..]), (true, &[b"--box".as_slice(), b"--record"][..])] {
+        let (steps, _) = crate::box_command::configuration_steps_recording(&dirs, &document, Box::new([]), record)
+            .expect("box steps");
         let serve = steps.always.iter().find(|step| step.name() == b"serve").expect("serve step");
         let arguments: Vec<_> = serve.arguments().iter().map(std::convert::AsRef::as_ref).collect();
         assert_eq!(arguments.contains(&b"--record".as_slice()), record);
-        assert_eq!(arguments.contains(&b"--confine".as_slice()), confine);
-        let suffix: &[&[u8]] = match (record, confine) {
-            (true, true) => &[b"--box", b"--record", b"--confine"],
-            (true, false) => &[b"--box", b"--record"],
-            (false, true) => &[b"--box", b"--confine"],
-            (false, false) => &[b"--box"],
-        };
+        assert!(!arguments.contains(&b"--confine".as_slice()));
         assert!(arguments.ends_with(suffix));
         for group in &steps.asked {
             for (_, step) in &group.steps {

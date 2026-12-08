@@ -21,7 +21,7 @@ fn child() -> Child {
         },
         arguments: vec![
             Box::from(b"--fake-backends".as_slice()),
-            Box::from(b"--confine".as_slice()),
+            Box::from(b"--record".as_slice()),
             Box::from(b"--data".as_slice()),
             Box::from(b"a data dir".as_slice()),
         ]

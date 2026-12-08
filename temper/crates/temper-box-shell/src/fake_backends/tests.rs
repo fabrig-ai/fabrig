@@ -303,7 +303,7 @@ fn box_only_options_name_the_three_requirements() {
 }
 
 #[test]
-fn fake_box_steps_have_no_removed_start_flag_on_new_and_retained_starts() {
+fn fake_box_steps_omit_retired_flags_on_new_and_retained_starts() {
     let prepared = Effective::new();
     let options = Options { bundle: Some("/bundle".into()), strict: true, ..Options::default() };
     for _ in 0..2 {
@@ -316,7 +316,6 @@ fn fake_box_steps_have_no_removed_start_flag_on_new_and_retained_starts() {
                 &deployment,
                 first.clone(),
                 record,
-                false,
             )
             .expect("ordinary arguments");
             assert_eq!(steps.always.len(), 5, "four peers and serve");
@@ -326,7 +325,14 @@ fn fake_box_steps_have_no_removed_start_flag_on_new_and_retained_starts() {
                 .chain(steps.asked.iter().flat_map(|group| group.steps.iter().map(|(_, step)| step)))
                 .chain(steps.asked.iter().filter_map(|group| group.remover.as_ref()))
             {
-                assert!(!step.arguments().iter().any(|word| word.as_ref() == b"--fixed\x2dstart"), "{:?}", step.name());
+                assert!(
+                    !step
+                        .arguments()
+                        .iter()
+                        .any(|word| [b"--fixed\x2dstart".as_slice(), b"--confine"].contains(&word.as_ref())),
+                    "{:?}",
+                    step.name()
+                );
             }
         }
     }

@@ -20,7 +20,7 @@ fn steps() -> Steps {
     let directories = jig_protocol_config::Directories::given(b"/config", b"/data", b"/cache").unwrap();
     let file = setup_file::chosen(BoxKind::Owned, PORT, b"ada", false, &directories).unwrap();
     let setup_file::SetupFile::Owned(owned) = file else { panic!("owned setup") };
-    kinds(Some(&owned), &[], Box::new([]), true, false, false)
+    kinds(Some(&owned), &[], Box::new([]), true, false)
 }
 
 fn open(mut disk: Machine) -> Harness {

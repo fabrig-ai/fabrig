@@ -82,23 +82,10 @@ pub(super) fn steps() -> Vec<Act> {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn a_fresh_box_opted_into_confinement_answers_its_first_subscription_trial() {
-    use temper_config_shell::Shape;
-
-    let walk = super::Walk::new("walk-confined-subscription");
+fn a_fresh_box_answers_its_first_subscription_trial() {
+    let walk = super::Walk::new("walk-first-subscription");
     // The NativeClient verifies the fake login and sees the newly usable source,
     // which starts the trial. No forge, repository, or other run precedes it.
-    walk.run_with_flags(
-        &["--confine"],
-        vec![Act::Now(declare()), Act::ProgramLogin(NAME)],
-        super::sign_in::subscription_answered,
-    );
-    let sandbox = walk.sandbox();
-    let config = sandbox.join("config").join(temper_config_shell::FILE);
-    let file = crate::support::read_start(&config, Shape::Standalone).file;
-    assert_eq!(file.reach, temper_config_shell::Reach::stock(), "CLI must not edit init's file");
-    let serve = std::fs::read_to_string(sandbox.join("data/box/logs/serve.log")).expect("serve journal");
-    assert!(serve.contains("reach: runs are confined"), "worker probe: {serve}");
-    assert!(serve.contains("run 1 attempt 1: reach:"), "first spawn used its fence: {serve}");
+    walk.run_then(vec![Act::Now(declare()), Act::ProgramLogin(NAME)], super::sign_in::subscription_answered);
     walk.scratch.remove();
 }

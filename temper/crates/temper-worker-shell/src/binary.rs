@@ -129,7 +129,6 @@ fn dispatch(command: &Command, arguments: &[Box<[u8]>], captured: &Capture) -> R
                 crate::served::SERVED,
                 &skein_shell::Clock::new(),
                 |_| Ok(()),
-                |_| {},
                 |read, programs, owned, ()| {
                     crate::worker::alone_with_programs(
                         directories,

@@ -164,8 +164,7 @@ pub struct Prepared<S, A = ()> {
     pub adoption: A,
 }
 /// Run serve on the binary's service. Its hooks check inputs before reading the document,
-/// apply in-memory invocation overrides and prepare the service, then adopt binary-specific
-/// descriptors after the inherited listeners.
+/// prepare the service, then adopt binary-specific descriptors after the inherited listeners.
 #[expect(clippy::too_many_arguments, reason = "serve supplies its loop clock beside its startup hooks")]
 pub fn run<S, B, A>(
     binary: &str,
@@ -175,7 +174,6 @@ pub fn run<S, B, A>(
     served: Served<S>,
     clock: &Clock,
     before: impl FnOnce(usize) -> Result<B, String>,
-    configure: impl FnOnce(&mut temper_config_shell::File),
     prepare: impl FnOnce(
         &configuration::Read,
         &temper_config_shell::Programs,
@@ -184,7 +182,7 @@ pub fn run<S, B, A>(
     ) -> Result<Prepared<S, A>, String>,
     adopt: impl FnOnce(&mut S, &mut Vec<Fd>, A) -> Result<(), String>,
 ) -> Result<Exit, String> {
-    run_inner(binary, directories, shape, environment, served, clock, before, configure, prepare, adopt)
+    run_inner(binary, directories, shape, environment, served, clock, before, prepare, adopt)
         .map_err(|why| serve_error(binary, &why))
 }
 #[expect(clippy::too_many_arguments, reason = "serve supplies its loop clock beside its startup hooks")]
@@ -196,7 +194,6 @@ fn run_inner<S, B, A>(
     served: Served<S>,
     clock: &Clock,
     before: impl FnOnce(usize) -> Result<B, String>,
-    configure: impl FnOnce(&mut temper_config_shell::File),
     prepare: impl FnOnce(
         &configuration::Read,
         &temper_config_shell::Programs,
@@ -207,8 +204,7 @@ fn run_inner<S, B, A>(
 ) -> Result<Exit, String> {
     let disk = if served.set_local_places.is_some() { disk::Budget::read(environment)? } else { None };
     let listeners = skein_shell::inherited_listeners().map_err(listeners_refusal)?;
-    let (input, mut read) = read_start(listeners.len(), before, || configuration::read(directories, shape))?;
-    configure(&mut read.file);
+    let (input, read) = read_start(listeners.len(), before, || configuration::read(directories, shape))?;
     let programs = read.programs()?;
     let mut owned = listeners.iter().map(|(fd, _)| *fd).collect::<Vec<_>>();
     let Prepared { mut service, store, adoption } =

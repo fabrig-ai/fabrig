@@ -436,8 +436,7 @@ fn every_box_pins_the_chosen_scripted_listener_in_its_fixed_provider_and_worker(
     let deployment = crate::setup::check_with(&bytes, &temper_service_shell::jig_directories(&dirs), &given).unwrap();
     let demo = deployment.demo.as_ref().expect("scripted provider");
     assert_eq!(demo.llm().listen(), address);
-    let (steps, _) =
-        crate::box_command::configuration_steps_checked(&dirs, &deployment, Box::new([]), false, false).unwrap();
+    let (steps, _) = crate::box_command::configuration_steps_checked(&dirs, &deployment, Box::new([]), false).unwrap();
     let group = steps.asked.iter().find(|group| group.kind == Some(temper_forge_setup::machine::BoxKind::Fake));
     let [(llm_stage, llm), (prepare_stage, prepare), (forge_stage, forge)] = group.expect("fake group").steps.as_ref()
     else {

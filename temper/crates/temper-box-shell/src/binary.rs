@@ -218,7 +218,7 @@ mod tests {
             let result = if let Command::Serve { directories, boxed: false, record: false, .. } = command {
                 crate::serve::prepare_in_with_read("temper", &[], b"/", &directories, read).map(|_| ())
             } else {
-                let Command::Box { directories, echo, front, record, confine } = command else {
+                let Command::Box { directories, echo, front, record } = command else {
                     panic!("expected ordinary serve or bare box");
                 };
                 crate::box_status(crate::box_command::run_with_configuration(
@@ -226,7 +226,6 @@ mod tests {
                     echo,
                     front,
                     record,
-                    confine,
                     &[],
                     |directories, _| read(directories, Shape::Standalone).map(|read| (read, Vec::new(), None)),
                 ))
