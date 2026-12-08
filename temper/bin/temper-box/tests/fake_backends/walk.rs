@@ -64,10 +64,18 @@ impl Walk {
     /// Runs the acts, then `check` while the box still serves, given the configuration
     /// directory and the client root that ctl signed in under.
     fn run_then(&self, acts: Vec<Act>, check: impl FnOnce(&Path, &Path)) -> Seen {
-        self.run_with_flags(&[], acts, check)
+        self.run_with_flags(&[], acts, |config, client| {
+            check(config, client);
+            Ok(())
+        })
     }
 
-    fn run_with_flags(&self, extra: &[&str], acts: Vec<Act>, check: impl FnOnce(&Path, &Path)) -> Seen {
+    fn run_with_flags(
+        &self,
+        extra: &[&str],
+        acts: Vec<Act>,
+        check: impl FnOnce(&Path, &Path) -> Result<(), String>,
+    ) -> Seen {
         let count = acts.iter().filter(|act| !matches!(act, Act::Mark(_))).count();
         let mut steps = vec![Step::Run(Call::sign_in())];
         steps.extend(acts.into_iter().map(|act| match act {
@@ -83,7 +91,7 @@ impl Walk {
         flags.extend(extra.iter().map(|flag| (*flag).into()));
         let outcome =
             boxed::run_ctl(self.scratch.path(), flags, self.scratch.path(), steps, crate::BOX_DEADLINE, |_binary| {
-                check(&self.sandbox().join("config"), self.scratch.path());
+                check(&self.sandbox().join("config"), self.scratch.path())
             });
         let diagnostic = String::from_utf8_lossy(&outcome.stderr);
         assert_first_block(&outcome.stdout, &outcome.stderr);
@@ -103,8 +111,12 @@ impl Walk {
             );
         }
         assert_eq!(outcome.calls.len(), count + 1, "all welcome acts completed; box: {diagnostic}");
-        assert!(outcome.checked.is_some(), "live checkpoint reached; box: {diagnostic}");
         assert_eq!(outcome.left, Some(Vec::new()), "no child outlives its box: {diagnostic}");
+        // Report the live referee's finding only after the outer world drains the box.
+        outcome
+            .checked
+            .unwrap_or_else(|| panic!("live checkpoint not reached; box: {diagnostic}"))
+            .unwrap_or_else(|why| panic!("{why}; box: {diagnostic}"));
         Seen { answers: outcome.calls.into_iter().skip(1).collect() }
     }
 }

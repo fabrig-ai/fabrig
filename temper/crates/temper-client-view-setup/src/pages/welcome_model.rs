@@ -188,7 +188,7 @@ fn program(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, w
         bindings,
         &w.say(Word::WelcomeClaudeSignedIn, &[]),
         Act::SignedIn { name: root.pages().account_name(), way },
-        page.request.busy(root.client()),
+        domain_accounts::document(root.client()).is_none() || page.request.busy(root.client()),
         true,
     );
     b.close();
