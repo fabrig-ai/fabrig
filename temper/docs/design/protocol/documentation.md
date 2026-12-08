@@ -311,7 +311,9 @@ generated from them, never written apart.
   most 12,288 bytes of UTF-8 and under 500 lines, within the format's
   advice of 500 lines and 5,000 tokens. The page `ctl` grows within
   what that leaves; the skill never cuts it.
-- **The same release writes the same skill:** it reads only the
+- **A Box-bound head** names its literal ctl directory and binds the generated
+  bytes as `setup/box-connect.md`, section 4 specifies. The page and size bound stand.
+- **The same release writes the same standalone skill:** it reads only the
   compiled page and the release, no directory, configuration or
   deployment.
 
