@@ -1,6 +1,23 @@
 //! Idle horizons retain the story's tick grid and every timer boundary.
 use super::*;
 
+#[test]
+fn first_start_accepts_the_scripted_standing_role_template() {
+    let timing = StoryLimits {
+        tier: Some(crate::tier_runs::Tier::default()),
+        standing_roles: true,
+        scripted_ways: true,
+        tasks: Some(12),
+        spec_bytes: Some(4096),
+        ..StoryLimits::default()
+    };
+    let ([(bootstrap, limits), _], _) =
+        World::configurations(true, true, paths::Gate::default(), None, &timing, None, &[]);
+    let store_limits = World::store_limits(&limits, &timing, false, None);
+    // The bootstrap checks that the first-start rows and Wires commit at time zero.
+    let _store = crate::fixtures::first_start_over(Store::with_limits(&store_limits), bootstrap, &limits);
+}
+
 fn tick_reference(world: &mut World) {
     world.changed_tasks.clear();
     world.check_quiet();
