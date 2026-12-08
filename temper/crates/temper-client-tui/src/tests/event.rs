@@ -114,6 +114,8 @@ fn the_own_commands_have_their_names() {
         b"/ask",
         b"/project",
         b"/waiting",
+        b"/send",
+        b"/files",
         b"/web",
         b"/rename",
         b"/close",
