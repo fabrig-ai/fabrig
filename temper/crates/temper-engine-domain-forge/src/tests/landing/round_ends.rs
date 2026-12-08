@@ -1356,6 +1356,7 @@ fn way_prefix(freshness: temper_engine_domain_forge_change::Freshness) {
         blocking: true,
         freshness,
         lens: None,
+        max_verdicts: None,
     }]);
     rule.rules = Box::new([WayPathRule {
         patterns: Box::new([b"docs/**".as_slice().into()]),

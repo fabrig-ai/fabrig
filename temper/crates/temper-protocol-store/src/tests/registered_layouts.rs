@@ -254,6 +254,30 @@ fn a_change_cold_at_the_previous_way_layout_keeps_the_old_gate_and_path_rules() 
 }
 
 #[test]
+fn a_change_cold_keeps_its_review_limit_and_defaults_it_at_the_previous_layout() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::State;
+
+    let current = store_layout();
+    let before = current.replacen(" max_verdicts: option u32 = none", "", 1);
+    assert_ne!(before, current);
+    let mut row = fixtures::change_row(State::Ended);
+    let mut way = fixtures::recorded_way_policy();
+    way.rules = Box::new([]);
+    let gate = &mut way.gates[0];
+    gate.defaults = false;
+    gate.path_only = false;
+    gate.blocking = true;
+    gate.max_verdicts = Some(2);
+    row.way_policy = Some(Box::new(way));
+    let stored = fixtures::change_cold(row.clone());
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(crate::records::decode(&crate::records::encode(&stored), &bounds).unwrap(), stored);
+    row.way_policy.as_mut().unwrap().gates[0].max_verdicts = None;
+    assert_eq!(read_earlier_change_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
+}
+
+#[test]
 fn a_change_cold_at_the_layout_before_shares_defaults_all_three_way_fields_to_none() {
     use super::fixtures;
     use temper_engine_domain_forge_change::State;

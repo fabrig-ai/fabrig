@@ -4,7 +4,7 @@ use crate::way_landing::{
 };
 use crate::way_llm::{self, Later, Outer};
 use crate::way_names::Place;
-use crate::way_recipe::{gate_names, priority};
+use crate::way_recipe::{gate_names, max_verdicts, priority};
 use crate::way_share::{self, Source};
 use crate::way_toml::{File, line, member};
 use crate::{
@@ -88,7 +88,11 @@ fn extract(file: &mut File) -> Option<WayChange> {
         file.keys(table, Place::Landing);
         landing = resolved_landing(file, table, line(raw.line));
     }
-    let gates = if let Some(raw) = file.required(root, b"gates", 0) { read_gates(file, raw) } else { None };
+    let gates = if let Some(raw) = file.required(root, b"gates", 0) {
+        read_gates(file, raw, producer.is_some() && !handed)
+    } else {
+        None
+    };
     let mut rules = None;
     if let Some(raw) = file.required(root, b"rules", 0) {
         rules = read_rules(file, raw, gates.as_deref());
@@ -156,14 +160,14 @@ fn charter(file: &mut File, table: Table, at: u32) -> Option<GateCharter> {
     Some(GateCharter { name: name?, scope: scope? })
 }
 
-fn read_gates(file: &mut File, raw: Value) -> Option<Box<[WayGate]>> {
+fn read_gates(file: &mut File, raw: Value, produced: bool) -> Option<Box<[WayGate]>> {
     let array = file.bounded(raw, b"gates", b"an array of at most 17 gates", 0, GATES, true)?;
     let mut gates = List::with_capacity(file.elements(array).end);
     let mut way = Set::with_capacity(GATES);
     let mut defaults = Set::with_capacity(GATES);
     for index in file.elements(array) {
         let raw = file.element(array, index);
-        let Some(gate) = gate(file, raw) else { continue };
+        let Some(gate) = gate(file, raw, produced) else { continue };
         let names = match gate.from {
             GateFrom::Way => &mut way,
             GateFrom::Defaults => &mut defaults,
@@ -176,12 +180,22 @@ fn read_gates(file: &mut File, raw: Value) -> Option<Box<[WayGate]>> {
     Some(gates.into_boxed())
 }
 
-fn gate(file: &mut File, raw: Value) -> Option<WayGate> {
+fn gate(file: &mut File, raw: Value, produced: bool) -> Option<WayGate> {
     let table = file.table(raw, b"gates", b"a resolved gate table")?;
     let llm = way_llm::fields(
         file,
         table,
-        Outer::Record(&[b"from", b"name", b"charter", b"scope", b"path_only", b"advisory", b"freshness", b"lens"]),
+        Outer::Record(&[
+            b"from",
+            b"name",
+            b"charter",
+            b"scope",
+            b"path_only",
+            b"advisory",
+            b"freshness",
+            b"lens",
+            b"max_verdicts",
+        ]),
         Later::Procedure,
     );
     let at = line(raw.line);
@@ -222,6 +236,13 @@ fn gate(file: &mut File, raw: Value) -> Option<WayGate> {
         let why = bytes::concat(&[b"`path_only` is only for a defaults gate: `", &name, b"`"]);
         file.faults.add(file.at(table, b"path_only"), why);
     }
+    let mut limit = None;
+    if let Some(raw) = file.value(table, b"max_verdicts") {
+        limit = max_verdicts(file, raw);
+        if !produced || from != GateFrom::Way || advisory {
+            file.bad(raw, b"max_verdicts", b"only for a blocking review from the way on an agent-produced change");
+        }
+    }
     Some(WayGate {
         from,
         name,
@@ -230,6 +251,7 @@ fn gate(file: &mut File, raw: Value) -> Option<WayGate> {
         advisory,
         freshness: freshness_value,
         lens: lens_text,
+        max_verdicts: limit,
         llm,
     })
 }
@@ -369,6 +391,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
         text.quoted(b"freshness", freshness_text(gate.freshness));
         if let Some(lens) = &gate.lens {
             text.quoted(b"lens", lens);
+        }
+        if let Some(limit) = gate.max_verdicts {
+            text.whole(b"max_verdicts", u64::from(limit));
         }
         if let Some(llm) = &gate.llm {
             way_llm::write_fields(&mut text, llm, b"\n[[gates.sub_agents]]\n");

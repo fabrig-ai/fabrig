@@ -51,7 +51,7 @@ CallRead: ceilings encoded=1073746014 decoded=1073758384; at_most(3) encoded=153
 Change: ceilings encoded=159590 decoded=167488; at_most(3) encoded=1070 decoded=669
 ChangeCi: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
 ChangeClaim: ceilings encoded=527 decoded=512; at_most(3) encoded=18 decoded=3
-ChangeCold: ceilings encoded=3307301 decoded=3334424; at_most(3) encoded=1331 decoded=2112
+ChangeCold: ceilings encoded=3307386 decoded=3334560; at_most(3) encoded=1346 decoded=2136
 ChangeEnding: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 ChangeFailure: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 ChangeFollows: ceilings encoded=32776 decoded=32768; at_most(3) encoded=104 decoded=96
@@ -68,7 +68,7 @@ ChangeShare: ceilings encoded=587 decoded=768; at_most(3) encoded=32 decoded=57
 ChangeSource: ceilings encoded=4166 decoded=4096; at_most(3) encoded=73 decoded=3
 ChangeState: ceilings encoded=66456 decoded=66432; at_most(3) encoded=347 decoded=252
 ChangeStatus: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-ChangeWay: ceilings encoded=84751 decoded=110040; at_most(3) encoded=627 decoded=1611
+ChangeWay: ceilings encoded=84836 decoded=110176; at_most(3) encoded=642 decoded=1635
 CharterValue: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 CharterWords: ceilings encoded=124 decoded=120; at_most(3) encoded=7 decoded=3
 ChatCard: ceilings encoded=200 decoded=152; at_most(3) encoded=54 decoded=6
@@ -730,7 +730,7 @@ Way: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WayCharter: ceilings encoded=137 decoded=128; at_most(3) encoded=15 decoded=6
 WayComposed: ceilings encoded=136 decoded=128; at_most(3) encoded=14 decoded=6
 WayDeployment: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-WayGate: ceilings encoded=2944 decoded=3928; at_most(3) encoded=88 decoded=96
+WayGate: ceilings encoded=2949 decoded=3928; at_most(3) encoded=93 decoded=96
 WayNotExit: ceilings encoded=2349 decoded=3104; at_most(3) encoded=37 decoded=60
 WayPathRule: ceilings encoded=4231 decoded=4864; at_most(3) encoded=84 decoded=150
 WayProject: ceilings encoded=68 decoded=64; at_most(3) encoded=7 decoded=3

@@ -153,14 +153,14 @@ fn samples(place: Place) -> &'static [Sample] {
                     ),
                     Sample {
                         shape: Shape::Gate,
-                        before: "headline = 'Example'\nstart = 'branch'\n[tasks.branch]\nexecutor = { agent = 'guide' }\nholds = ['branch']\ngates = ['first']\n[tasks.first]\n",
+                        before: "headline = 'Example'\nstart = 'fix'\n[tasks.fix]\nexecutor = 'change'\nproducer = 'build'\ngates = ['first']\n[tasks.first]\n",
                         members: &[
-                            "!executor = { agent = 'reviewer' }\n!contract = 'verdict'\nlens = 'Tests'\nadvisory = true\nfreshness = 'exact'\n",
+                            "!executor = { agent = 'reviewer' }\n!contract = 'verdict'\nlens = 'Tests'\nadvisory = true\nfreshness = 'exact'\nmax_verdicts = 1\n",
                             LIMITS,
                             AGENT_MEMBERS,
                             TRACKING,
                         ],
-                        after: "",
+                        after: PRODUCER,
                     },
                 ]
             }

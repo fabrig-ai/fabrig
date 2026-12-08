@@ -185,6 +185,7 @@ fn way_defaults_add_ci_and_select_path_only_gates_at_the_walked_head() {
             blocking: true,
             freshness: Freshness::Exact,
             lens: None,
+            max_verdicts: None,
         }]);
         way.rules = Box::new([WayPathRule {
             patterns: Box::new([b"docs/**".as_slice().into()]),
@@ -268,6 +269,7 @@ fn review_gate(charter: WayCharter, blocking: bool, freshness: Freshness) -> Way
         blocking,
         freshness,
         lens: None,
+        max_verdicts: None,
         llm: None,
     }
 }
@@ -394,6 +396,7 @@ fn either_review_can_refuse_when_the_floor_and_way_have_different_judges() {
         blocking: true,
         freshness: Freshness::Exact,
         lens: None,
+        max_verdicts: None,
     }]);
     d.changes.get_mut(&CHANGE).unwrap().way_policy = Some(Box::new(way));
     let row = d.change(CHANGE).unwrap();
@@ -494,6 +497,7 @@ fn the_ways_deployment_reviewer_shares_the_floor_review_but_not_a_check() {
         blocking: true,
         freshness: Freshness::Exact,
         lens: None,
+        max_verdicts: None,
     }]);
     row.way_policy = Some(Box::new(way));
     let row = d.change(CHANGE).unwrap();

@@ -710,7 +710,7 @@ record WayProject { name: bytes 64 }
 record WayComposed { way: bytes 64 recipe: bytes 64 }
 enum WayCharter { deployment: WayDeployment, project: WayProject, composed: WayComposed }
 record WayRequirements { ci: bool up_to_date: bool approvals: list 4 RuleApproval }
-record WayGate { llm: option LlmChoice = none name: bytes 64 defaults: bool charter: WayCharter path_only: bool blocking: bool = true freshness: Freshness = exact lens: option bytes 120 = none }
+record WayGate { llm: option LlmChoice = none name: bytes 64 defaults: bool charter: WayCharter path_only: bool blocking: bool = true freshness: Freshness = exact lens: option bytes 120 = none max_verdicts: option u32 = none }
 record WayPathRule { patterns: list 36 bytes 80 landing: WayRequirements gates: list 17 bytes 64 unless_only: bool = false }
 record ChangeShare { alone: bool with: option list 16 bytes 32 at_most: option u16 combine: option LandingCombine }
 record ChangeWay { producer: option WayCharter landing: WayRequirements gates: list 17 WayGate rules: list 8 WayPathRule way: option bytes 32 = none priority: option u32 = none share: option ChangeShare = none producer_recipe: option text 32 = none }

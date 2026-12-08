@@ -202,6 +202,7 @@ conversation = true
             advisory: default_members,
             freshness: if default_members { freshness } else { Freshness::Clean },
             lens: default_members.then(|| format!("Default review {seed}").into_bytes().into()),
+            max_verdicts: None,
         };
         let gates = if replaces_default {
             vec![
@@ -214,6 +215,7 @@ conversation = true
                     advisory: true,
                     freshness,
                     lens: Some(format!("Way review {seed}").into_bytes().into()),
+                    max_verdicts: None,
                 },
                 default,
             ]

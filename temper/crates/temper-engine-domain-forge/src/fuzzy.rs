@@ -608,6 +608,7 @@ fn way_rules_never_weaken_a_floor_wait_or_refusal() {
             blocking: rng.chance(500),
             freshness: if rng.chance(500) { GateFreshness::Exact } else { GateFreshness::Clean },
             lens: if rng.chance(500) { Some(b"data safety".as_slice().into()) } else { None },
+            max_verdicts: None,
         }]);
         if facts.touched.whole {
             let path = if facts.touched.way_rules == 1 { b"docs/a.md".as_slice() } else { b"src/lib.rs" };

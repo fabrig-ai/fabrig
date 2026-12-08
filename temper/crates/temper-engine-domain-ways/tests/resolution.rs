@@ -398,7 +398,7 @@ fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
 }
 
 #[test]
-fn stock_ways_resolve_their_procedures_and_deployment_charters() {
+fn stock_change_resolves_its_procedure_and_capped_reviewer() {
     let room = Room::new();
     let hand = stock(b"change");
     let values = WorkValues { ci: Some(true), approvals: Some(Box::new([])), ..WorkValues::EMPTY };
@@ -435,6 +435,7 @@ name = "review"
 charter = "reviewer"
 scope = "deployment"
 freshness = "clean"
+max_verdicts = 1
 "#,
     );
     assert_eq!(
@@ -456,6 +457,7 @@ freshness = "clean"
                 advisory: false,
                 freshness: Freshness::Clean,
                 lens: None,
+                max_verdicts: Some(1),
             }]),
             rules: Box::default(),
             priority: None,
@@ -469,7 +471,11 @@ freshness = "clean"
     }
     assert_eq!(text(&work.recipes.parameters, WORK_CLASSES), write_classes(&Classes::stock()).as_ref());
     assert_eq!(text(&work.recipes.parameters, WORK_LANDING), b"[landing]\nci = true\napprovals = []\n");
+}
 
+#[test]
+fn stock_milestone_resolves_its_procedures_and_deployment_charters() {
+    let room = Room::new();
     let milestone = stock(b"milestone");
     let work = resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).unwrap();
     assert_eq!(work.recipes.recipes.len(), 4);
@@ -502,6 +508,20 @@ freshness = "clean"
         recipe(&work, b"build").template.executor,
         RecipeExecutor::Agent(RecipeCharter::Deployment(IMPLEMENTER))
     );
+}
+
+#[test]
+fn stock_land_and_goal_resolve_without_review_gates() {
+    let room = Room::new();
+    for (name, landing_recipes) in
+        [(b"land".as_slice(), [b"land".as_slice()].as_slice()), (b"goal", &[b"goal", b"change"])]
+    {
+        let way = stock(name);
+        let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
+        for recipe in landing_recipes {
+            assert!(change(&work, recipe).gates.is_empty(), "{recipe:?}");
+        }
+    }
 }
 
 #[test]

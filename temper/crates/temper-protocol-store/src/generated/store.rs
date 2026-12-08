@@ -11923,7 +11923,7 @@ pub fn way_requirements_to_domain(record: crate::v25::WayRequirements) -> temper
 
 #[must_use]
 pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::WayGate) -> crate::v25::WayGate {
-    let temper_engine_domain_forge_vocabulary::change_way::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007 } = value;
+    let temper_engine_domain_forge_vocabulary::change_way::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007, max_verdicts: field_000008 } = value;
     crate::v25::WayGate {
         llm: match field_000000 {
             Some(item) => {
@@ -11944,13 +11944,20 @@ pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_
                 Some(converted)
             }
             None => None,
+        },
+        max_verdicts: match field_000008 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
         }
     }
 }
 
 #[must_use]
 pub fn way_gate_to_domain(record: crate::v25::WayGate) -> temper_engine_domain_forge_vocabulary::change_way::WayGate {
-    let crate::v25::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007 } = record;
+    let crate::v25::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007, max_verdicts: field_000008 } = record;
     temper_engine_domain_forge_vocabulary::change_way::WayGate {
         llm: match field_000000 {
             Some(item) => {
@@ -11966,6 +11973,13 @@ pub fn way_gate_to_domain(record: crate::v25::WayGate) -> temper_engine_domain_f
         blocking: field_000005,
         freshness: freshness_to_domain(field_000006),
         lens: match field_000007 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        max_verdicts: match field_000008 {
             Some(item) => {
                 let converted = item;
                 Some(converted)

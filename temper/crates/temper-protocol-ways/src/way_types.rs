@@ -152,6 +152,7 @@ pub struct Recipe {
     pub lens: Option<Box<[u8]>>,
     pub advisory: Option<bool>,
     pub freshness: Option<Freshness>,
+    pub max_verdicts: Option<u32>,
     pub gathers: Option<Name>,
     pub into: Option<Into>,
     pub producer: Option<Producer>,
@@ -312,6 +313,7 @@ pub struct WayGate {
     pub advisory: bool,
     pub freshness: Freshness,
     pub lens: Option<Box<[u8]>>,
+    pub max_verdicts: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

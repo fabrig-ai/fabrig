@@ -55,6 +55,7 @@ pub struct WayGate {
     pub blocking: bool,
     pub freshness: change::Freshness,
     pub lens: Option<Box<[u8]>>,
+    pub max_verdicts: Option<u32>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

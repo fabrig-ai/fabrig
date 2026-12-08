@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x8a, 0x75, 0xe2, 0x25, 0x85, 0x5b, 0x78, 0x49, 0xfe, 0x23, 0xa7, 0x41, 0x2b, 0xa6, 0x60, 0x24, 0xd5, 0x73, 0x95,
-    0xa4, 0xc8, 0x84, 0x36, 0x30, 0x51, 0x5b, 0xe9, 0xe7, 0x97, 0x6a, 0xff, 0x64,
+    0xf2, 0xc4, 0x95, 0xcb, 0x48, 0xbf, 0xa4, 0xd4, 0x69, 0x1c, 0x61, 0xa4, 0xdb, 0xf2, 0xb8, 0xd5, 0x74, 0x5a, 0x64,
+    0xb8, 0xc7, 0xd4, 0xe9, 0x05, 0xb1, 0xfb, 0x28, 0x31, 0x83, 0x95, 0xca, 0x38,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5448,6 +5448,7 @@ pub mod paths {
     pub const WAY_GATE_BLOCKING: Path = Path::new("WayGate.blocking");
     pub const WAY_GATE_FRESHNESS: Path = Path::new("WayGate.freshness");
     pub const WAY_GATE_LENS: Path = Path::new("WayGate.lens");
+    pub const WAY_GATE_MAX_VERDICTS: Path = Path::new("WayGate.max_verdicts");
     pub const WAY_GATE_TAIL: Path = Path::new("WayGate (tail)");
     pub const WAY_PATH_RULE_PATTERNS: Path = Path::new("WayPathRule.patterns");
     pub const WAY_PATH_RULE_LANDING: Path = Path::new("WayPathRule.landing");
@@ -45070,6 +45071,7 @@ pub struct WayGate {
     pub blocking: bool,
     pub freshness: Freshness,
     pub lens: Option<Box<[u8]>>,
+    pub max_verdicts: Option<u32>,
 }
 
 // Record: WayGate.
@@ -45085,11 +45087,13 @@ impl WayGate {
         skein_codec::bounds::Node::Named("Freshness"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_gate_lens_some) },
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 7, 9] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 7, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 40;
+    pub const ENCODED_AT_ZERO: u64 = 45;
 }
 
 impl Record for WayGate {
@@ -45122,6 +45126,7 @@ impl Record for WayGate {
         field::write(field::Boolean, &self.blocking, limits, out, paths::WAY_GATE_BLOCKING)?;
         field::write(field::Nested, &self.freshness, limits, out, paths::WAY_GATE_FRESHNESS)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.way_gate_lens_some.min(CEILINGS.way_gate_lens_some) } }, &self.lens, limits, out, paths::WAY_GATE_LENS)?;
+        field::write(field::Optional { item: field::U32 }, &self.max_verdicts, limits, out, paths::WAY_GATE_MAX_VERDICTS)?;
         Ok(())
     }
 
@@ -45135,6 +45140,7 @@ impl Record for WayGate {
             blocking: field::read(field::Boolean, limits, reader, paths::WAY_GATE_BLOCKING)?,
             freshness: field::read(field::Nested, limits, reader, paths::WAY_GATE_FRESHNESS)?,
             lens: field::read(field::Optional { item: field::Bytes { limit: limits.way_gate_lens_some.min(CEILINGS.way_gate_lens_some) } }, limits, reader, paths::WAY_GATE_LENS)?,
+            max_verdicts: field::read(field::Optional { item: field::U32 }, limits, reader, paths::WAY_GATE_MAX_VERDICTS)?,
         })
     }
 }
@@ -45331,7 +45337,7 @@ impl Record for ChangeWay {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Optional { item: field::Nested }, &self.producer, limits, out, paths::CHANGE_WAY_PRODUCER)?;
         field::write(field::Nested, &self.landing, limits, out, paths::CHANGE_WAY_LANDING)?;
-        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 15, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
+        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 16, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
         field::write(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, &self.rules, limits, out, paths::CHANGE_WAY_RULES)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_way_way_some.min(CEILINGS.change_way_way_some) } }, &self.way, limits, out, paths::CHANGE_WAY_WAY)?;
         field::write(field::Optional { item: field::U32 }, &self.priority, limits, out, paths::CHANGE_WAY_PRIORITY)?;
@@ -45344,7 +45350,7 @@ impl Record for ChangeWay {
         Ok(Self {
             producer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_WAY_PRODUCER)?,
             landing: field::read(field::Nested, limits, reader, paths::CHANGE_WAY_LANDING)?,
-            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
+            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 16, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
             rules: field::read(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_RULES)?,
             way: field::read(field::Optional { item: field::Bytes { limit: limits.change_way_way_some.min(CEILINGS.change_way_way_some) } }, limits, reader, paths::CHANGE_WAY_WAY)?,
             priority: field::read(field::Optional { item: field::U32 }, limits, reader, paths::CHANGE_WAY_PRIORITY)?,

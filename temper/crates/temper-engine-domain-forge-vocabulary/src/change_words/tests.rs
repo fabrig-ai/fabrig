@@ -486,6 +486,7 @@ fn lensed_review() -> (super::forge::ChangeRow, u64) {
         blocking: true,
         freshness: Freshness::Exact,
         lens: Some(b"data safety".as_slice().into()),
+        max_verdicts: None,
         llm: None,
     };
     let number = way_gate_number(0);
