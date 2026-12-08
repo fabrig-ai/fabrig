@@ -105,6 +105,7 @@ impl Judge {
         if self.task.is_none() {
             self.task = store.rows.values().find_map(|row| match row {
                 Record::Core(Core::Tasks(Stored::Live(task) | Stored::Ended(task))) if task.executor() == TRIAL => {
+                    assert_eq!(task.project, 0, "the first subscription trial is projectless");
                     Some(task.number)
                 }
                 _ => None,

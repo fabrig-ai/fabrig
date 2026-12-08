@@ -201,7 +201,10 @@ fn agent_configuration() -> smith_agent_service::Config {
     });
     configuration
 }
-fn agent(_: &Spawn, inherited: &Inherited) -> Proc {
+fn agent(spawn: &Spawn, inherited: &Inherited) -> Proc {
+    if model_check::active() {
+        assert!(spawn.reach.is_none(), "the projectless first subscription trial must launch unconfined");
+    }
     let is_programs = |name: &[u8]| name == b"programs";
     let programs = inherited.roots.iter().find(|(name, _)| is_programs(name)).expect("programs root").1;
     let workspace = inherited.roots.iter().filter(|(name, _)| !is_programs(name)).map(|(_, fd)| *fd).collect();
