@@ -1,6 +1,6 @@
 # welcome: status
 
-2026-12-07. Where the tree's code lags or departs from [welcome.md](welcome.md).
+2026-12-08. Where the tree's code lags or departs from [welcome.md](welcome.md).
 
 
 
@@ -18,3 +18,6 @@
   alone deciding;
   `temper-client-domain`'s `pages/welcome.rs` `decision` reads a
   refused `forges` watch as no forge, so a usable model opens Forge.
+
+- **Not yet:** 1.3: freezing the first submit, awaiting membership and the guarded adoption, bounded Home handoff and safe project recovery. [in flight: change 39364].
+- **Not yet:** 1.3: offering only a proved GitHub singleton before submit, never a late or stale result. [in flight: change 39366].
