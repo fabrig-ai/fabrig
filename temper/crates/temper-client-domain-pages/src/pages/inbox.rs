@@ -269,7 +269,7 @@ pub struct Inbox {
     pub filter: Filter,
     pub(super) detail: Option<InboxDetail>,
     pub about: Option<About>,
-    asker: Option<TaskRead>,
+    asker: Option<tasks::Asker>,
     provenance: Option<provenance::Read>,
     pub(super) bare_key: Option<NeedKey>,
     needs_current: bool,
@@ -446,24 +446,31 @@ impl Inbox {
         }
     }
 
+    fn addressed_asker(&self, client: &Client) -> Option<(u32, u64)> {
+        let (task, project) = self.addressed_person_task()?;
+        let part = self.need_part(client, ObjectKey::PersonTask(task), Some(project))?;
+        Some((project, part.card?.asker))
+    }
+
     fn configure_asker(&mut self, client: &Client, out: &mut Queue<Request>) {
-        let Some((task, project)) = self.addressed_person_task() else { return };
-        let Some(part) = self.need_part(client, ObjectKey::PersonTask(task), Some(project)) else { return };
-        let Some(card) = part.card else { return };
+        let wanted = self.addressed_asker(client);
         if let Some(asker) = &self.asker {
-            if asker.number == card.asker {
+            if wanted == Some(asker.target()) {
                 return;
             }
             asker.leave(out);
+            self.asker = None;
         }
-        self.asker = Some(TaskRead::new(card.asker, &mut self.next, out));
+        if let Some((project, task)) = wanted {
+            self.asker = Some(tasks::Asker::new(project, task, self.allocate(), out));
+        }
     }
 
     /// The addressed card's visible asker, read through the ordinary task service.
     #[must_use]
     pub fn card_asker(&self, task: u64, project: Option<u32>) -> Option<&contract::Task> {
-        let asker = self.asker.as_ref()?.document.as_deref()?;
-        (asker.chip.task == task && Some(asker.project) == project).then_some(asker)
+        let asker = self.asker.as_ref()?;
+        if asker.target() == (project?, task) { asker.document() } else { None }
     }
 
     pub(super) fn need_part(
@@ -614,13 +621,20 @@ impl Inbox {
         if let Some(read) = &mut self.provenance {
             read.fire(now, out);
         }
+        if let Some(asker) = &mut self.asker {
+            asker.fire(now, out);
+        }
     }
     pub(super) const fn next_deadline(&self) -> Option<Time> {
         let provenance = match &self.provenance {
             Some(read) => read.next_deadline(),
             None => None,
         };
-        activity::earliest(self.needs_asking.next_deadline(), provenance)
+        let asker = match &self.asker {
+            Some(asker) => asker.next_deadline(),
+            None => None,
+        };
+        activity::earliest(self.needs_asking.next_deadline(), activity::earliest(provenance, asker))
     }
     fn read_section(&mut self, group: InboxReadGroup, after: Option<contract::Cursor>, out: &mut Queue<Request>) {
         let handle = match group {
@@ -1042,7 +1056,7 @@ impl Inbox {
             return true;
         }
         if let Some(asker) = &mut self.asker
-            && asker.told(&told)
+            && asker.told(source, now, &told)
         {
             return true;
         }

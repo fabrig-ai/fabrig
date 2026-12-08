@@ -4,7 +4,7 @@ use crate::{Address, Domain, Limits, Request, address, forge, owner::Owner, page
 use alloc::boxed::Box;
 use jig_client::{
     Key, Latest, Link, Outcome, Told,
-    contract::{Delivery, ObjectKey},
+    contract::{Delivery, ObjectKey, ReadValue, Requester},
 };
 use skein_lib::{Env, List, Queue};
 use temper_client_protocol_wire::v1 as w;
@@ -118,26 +118,9 @@ impl Domain {
     /// Whether the shown Needs you detail is the current tour's question or its chat card.
     #[must_use]
     pub fn playground_question_here(&self) -> bool {
-        let Address::InboxDetail { filter, detail: address::InboxDetail::Need(shown) } = self.pages.address() else {
-            return false;
-        };
         let Some(tour) = self.playground_panel_tour() else { return false };
         let Some(Move::Need { task, message }) = move_at(tour) else { return false };
-        let Some(Address::InboxDetail { detail: address::InboxDetail::Need(wanted), .. }) =
-            need_address(self, *filter, task, message)
-        else {
-            return false;
-        };
-        if *shown == wanted {
-            return true;
-        }
-        if let address::NeedKey::Task { at: None, .. } = shown
-            && let Some(inbox) = self.pages.inbox()
-            && let Some(need) = self.pages.needs().open_all(inbox, self.forge.approvals())
-        {
-            return need.key() == Some(wanted);
-        }
-        false
+        question_here(self, task, message)
     }
 
     /// Disable tour choices and steps while this client awaits the ordinary answer or destination.
@@ -245,6 +228,11 @@ fn offered(root: &Domain, tour: &forge::PlaygroundTour) -> Option<(Move, bool)> 
         return None;
     }
     let action = move_at(tour)?;
+    if let Move::Need { task, message } = action
+        && question_here(root, task, message)
+    {
+        return None;
+    }
     let armed_here = match panel.result(&tour.name, revision(tour)) {
         Some(ResultOfStep::Taken { .. }) => return None,
         Some(ResultOfStep::Retry { armed_here, .. }) => *armed_here,
@@ -384,8 +372,31 @@ fn start_chat(root: &mut Domain, env: &Env<Limits>, step: StepAt, out: &mut Queu
     }
 }
 
-// A question held by the bound chat may reach the person as the chat's
-// own card. The ordinary Needs read ties that card back to the question.
+// Use the opened detail card, not the global watch's window.
+// A relay's bounded path may be omitted; its person task names the holder.
+fn question_here(root: &Domain, task: u64, message: u64) -> bool {
+    let Address::InboxDetail { detail: address::InboxDetail::Need(_), .. } = root.pages.address() else {
+        return false;
+    };
+    let Some(inbox) = root.pages.inbox() else { return false };
+    let Some(need) = root.pages.needs().open_all(inbox, root.forge.approvals()) else { return false };
+    let direct = address::NeedKey::Task { task, at: Some(address::TaskNeed::Question(message)) };
+    if need.key() == Some(direct) {
+        return true;
+    }
+    let pages::findings::Need::Existing(need @ pages::needs::Need::Card(card)) = need else { return false };
+    if let Some(ReadValue::PersonTask(person)) = &card.page
+        && card.object == ObjectKey::PersonTask(person.task.task)
+        && card.project == root.pages.project()
+        && person.requester == Requester::Task(task)
+        && let Some(relay) = pages::needs::chat_card(root, need)
+    {
+        return relay.question == message;
+    }
+    false
+}
+
+// On the way to Needs you, the watch can locate a question or its chat card.
 fn need_address(root: &Domain, filter: address::Filter, task: u64, message: u64) -> Option<Address> {
     let inbox = root.pages.inbox()?;
     let Latest::Jig(Delivery::Inbox(watched)) = root.client.document(inbox.entries)?.latest? else { return None };

@@ -12,6 +12,10 @@ const STANDING: u64 = 55;
 const CARD: u64 = 121; // Page three; the watch delivers only page one.
 const ASKED_BY_CHANGE: u64 = 61;
 const ASKED_BY_GOAL: u64 = 62;
+const MILESTONE: u64 = 63;
+const RELAYED_QUESTION: u64 = 3;
+const GOAL_TITLE: &[u8] = b"Export manifest";
+const MILESTONE_TITLE: &[u8] = b"Ship the export";
 const RETRY_FIRST: Duration = Duration::from_secs(1);
 const RETRY_SECOND: Duration = Duration::from_secs(2);
 const GROUP: &str = "Start a goal for each?\n\nNone blocks a landing.\nGroup: bugs · in temper\nFindings: 1/2 1/8 1/10\nChoice: One goal for all\nChoice: A goal for each (recommended)";
@@ -136,23 +140,7 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>, size: u64, total: u
                     }
                     Read::Question { task, message } => question(task, message),
                     Read::PersonTask { task } => person(task),
-                    Read::Task { task } => {
-                        let mut document = f::task::document();
-                        document.chip.task = task;
-                        document.project = f::PROJECT;
-                        document.chip.details.details.project = f::PROJECT;
-                        document.chip.title =
-                            f::needs::words(if task == STANDING { "Standing triager" } else { "Worker" });
-                        document.lineage.clear();
-                        document.lineage_chips.clear();
-                        document.goal = None;
-                        if task == ASKED_BY_CHANGE {
-                            document.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
-                            document.chip.details.details.executor =
-                                c::Executor::Procedure { connector: wire::FORGE, code: 2 };
-                        }
-                        c::ReadValue::Task(Box::new(document))
-                    }
+                    Read::Task { task } => asker_document(task),
                     _ => continue,
                 };
                 answer(root, read, value, out);
@@ -228,23 +216,60 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>, size: u64, total: u
     }
     pages
 }
+fn asker_document(task: u64) -> c::ReadValue {
+    let mut document = f::task::document();
+    document.chip.task = task;
+    document.project = f::PROJECT;
+    document.chip.details.details.project = f::PROJECT;
+    document.chip.title = f::task::document_words(match task {
+        STANDING => b"Standing triager",
+        ASKED_BY_GOAL => GOAL_TITLE,
+        _ => b"Worker",
+    });
+    document.lineage.clear();
+    document.lineage_chips.clear();
+    document.goal = None;
+    if task == ASKED_BY_CHANGE {
+        document.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+        document.chip.details.details.executor = c::Executor::Procedure { connector: wire::FORGE, code: 2 };
+    } else if task == ASKED_BY_GOAL {
+        document.goal = Some(task);
+        document.requester = c::Requester::Task(MILESTONE);
+        let mut milestone = document.chip.clone();
+        milestone.task = MILESTONE;
+        milestone.title = f::task::document_words(MILESTONE_TITLE);
+        milestone.details.details.executor =
+            c::Executor::Procedure { connector: jig_client::shapes::RECURRING, code: jig_client::shapes::GATHERING };
+        document.lineage_chips = List::from_boxed(Box::new([milestone]));
+    }
+    c::ReadValue::Task(Box::new(document))
+}
+
 fn paged() -> (d::Domain, Token) {
-    let (mut root, _, _, _, _, _, _, standing) = f::root_at_with_values(
+    let (root, watch, _) = paged_with(super::Filter::ALL, None);
+    // The global list has an eight-card window but keeps all the paged rows.
+    let inbox = root.pages().inbox().unwrap();
+    assert_eq!(inbox.cards.len(), 8);
+    assert_eq!(inbox.rows.len(), 29);
+    (root, watch)
+}
+
+fn paged_with(
+    filter: super::Filter,
+    playground: Option<(u32, bool, w::PlaygroundState)>,
+) -> (d::Domain, Token, Option<Token>) {
+    let (mut root, _, _, _, _, forges, _, standing) = f::root_at_with_values(
         Address::Settings { project: f::PROJECT },
         &limits(),
         b"Shop",
-        None,
+        playground,
         None,
         None,
         Some(&[]),
         true,
     );
     let mut out = Queue::uncapped();
-    event(
-        &mut root,
-        Event::Went { place: d::Place::Address(Address::Inbox { filter: d::address::Filter::ALL }) },
-        &mut out,
-    );
+    event(&mut root, Event::Went { place: d::Place::Address(Address::Inbox { filter }) }, &mut out);
     let cards = f::needs::cards_watch(&out).expect("the page opens its card watch");
     let inbox =
         documents::inbox(entries(1, 9), u32::try_from(TOTAL).unwrap(), c::Count { value: 0, limited: false }, 0, true);
@@ -256,10 +281,7 @@ fn paged() -> (d::Domain, Token) {
         );
     }
     assert_eq!(settle(&mut root, &mut out, 8, TOTAL), 4);
-    let inbox = root.pages().inbox().unwrap();
-    assert_eq!(inbox.cards.len(), 8);
-    assert_eq!(inbox.rows.len(), 29);
-    (root, cards)
+    (root, cards, forges)
 }
 fn view(root: &d::Domain, browser: bool) -> crate::View {
     let words = if browser { f::browser_words() } else { f::words() };
@@ -335,9 +357,13 @@ fn every_paged_need_has_a_row_and_the_terminal_keeps_its_task_link() {
 }
 
 fn open_chat_card() -> (d::Domain, Token, Queue<d::Request>) {
-    let (mut root, _) = paged();
+    let (root, _) = paged();
+    open_relay(root)
+}
+
+fn open_relay(mut root: d::Domain) -> (d::Domain, Token, Queue<d::Request>) {
     let key = super::NeedKey::Task { task: CARD, at: Some(super::TaskNeed::PersonTask) };
-    let address = super::need_address(super::Filter::ALL, key);
+    let address = super::need_address(super::filter(&root), key);
     let mut out = Queue::uncapped();
     event(&mut root, Event::Went { place: d::Place::Address(address) }, &mut out);
     let (card, provenance) = card_reads(&out, CARD);
@@ -362,7 +388,7 @@ fn chat_card_part(asker: u64, path: List<w::NeedNode>) -> Readout {
         path,
         card: Some(w::NeedCard {
             asker,
-            question: 3,
+            question: RELAYED_QUESTION,
             reach: w::Reach {
                 kind: w::ReachKind::Dependency,
                 class: w::ReachClass::Ask,
@@ -378,7 +404,7 @@ fn chat_card_part(asker: u64, path: List<w::NeedNode>) -> Readout {
     Readout::Family { family: wire::FORGE, record: Some(part.encode(&w::CEILINGS).unwrap()) }
 }
 
-fn provenance_answer(root: &mut d::Domain, now: Time, read: Token, result: Readout, out: &mut Queue<d::Request>) {
+fn read_result(root: &mut d::Domain, now: Time, read: Token, result: Readout, out: &mut Queue<d::Request>) {
     d::step(
         root,
         &Env { now, wall: f::NOW, limits: limits() },
@@ -395,42 +421,136 @@ fn a_paged_chat_card_draws_the_original_asker_without_a_watch_part() {
     ]));
     // A relay longer than four nodes keeps the card facts but has no path.
     let long_relay_path = List::with_capacity(0);
-    for (asker, path, why, quote) in [
+    for (asker, title, path, why, quote) in [
         (
             ASKED_BY_GOAL,
+            GOAL_TITLE,
             goal_path,
             b"This goal always asks you".as_slice(),
             "The goal asked: “Which checksum belongs in the manifest?”",
         ),
         (
             ASKED_BY_CHANGE,
+            b"Worker".as_slice(),
             long_relay_path,
             b"This change always asks you".as_slice(),
             "The change asked: “Which checksum belongs in the manifest?”",
         ),
     ] {
         let (mut root, provenance, mut out) = open_chat_card();
-        provenance_answer(&mut root, Time::ZERO, provenance, chat_card_part(asker, path), &mut out);
+        read_result(&mut root, Time::ZERO, provenance, chat_card_part(asker, path), &mut out);
         settle(&mut root, &mut out, 8, TOTAL);
         let mut view = view(&root, true);
         super::detail(&view);
         assert!(has(&view, why));
         assert!(has(&view, quote.as_bytes()));
         assert!(!has(&view, b"Your work asks:"));
-        let link = f::find(view.tree(), Role::Link, b"Worker").expect("the asker's title");
+        let link = f::find(view.tree(), Role::Link, title).expect("the asker's title");
         super::check_link(&mut view, &root, link, &Address::Work { task: asker });
         assert!(f::find(view.tree(), Role::Button, b"SHA-256").is_some());
     }
 }
 
 #[test]
+fn a_tour_recognizes_its_question_on_a_paged_chat_card() {
+    let filter = super::Filter { project: Some(f::PROJECT), ..super::Filter::ALL };
+    let (root, _, forges) = paged_with(filter, Some((f::PROJECT, true, w::PlaygroundState::Running)));
+    let (mut root, provenance, mut out) = open_relay(root);
+    // The part names the question even when a long relay omits the path.
+    read_result(&mut root, Time::ZERO, provenance, chat_card_part(ASKED_BY_GOAL, List::with_capacity(0)), &mut out);
+    settle(&mut root, &mut out, 8, TOTAL);
+    let reached = w::TourReached {
+        step: 2,
+        revision: 1,
+        focus: Some(w::TourFocus::Need(w::TourNeed { task: STANDING, message: RELAYED_QUESTION })),
+        since: None,
+    };
+    let mut tour = f::playground::answer(Some(reached), false);
+    let pair = tour.tours.get_mut(0).unwrap();
+    pair.chat = Some(STANDING);
+    pair.steps.get_mut(1).unwrap().when = w::TourWhen::Question;
+    f::playground::refresh(&mut root, &limits(), forges.unwrap(), 1, &tour);
+    let view = f::browser_page_view(&root);
+    let panel = super::styled_nodes(&view, look::PLAYGROUND_PANEL);
+    assert!(skein_lib::bytes::find(&f::nodes_text(panel), b"This page: choose an answer").is_some());
+    assert!(f::find(view.tree(), Role::Button, b"Answer on Needs you").is_none());
+    assert!(f::find(view.tree(), Role::Button, b"SHA-256").is_some());
+}
+
+fn open_relay_with_asker_pending() -> (d::Domain, Token) {
+    let (mut root, provenance, mut out) = open_chat_card();
+    settle(&mut root, &mut out, 8, TOTAL);
+    read_result(&mut root, Time::ZERO, provenance, chat_card_part(ASKED_BY_GOAL, List::with_capacity(0)), &mut out);
+    (root, asker_read(&out).expect("ordinary task read for the original asker"))
+}
+
+#[test]
+fn a_paged_chat_card_recovers_asker_links_after_busy_and_limit() {
+    let (mut root, mut read) = open_relay_with_asker_pending();
+    let mut now = Time::ZERO;
+    let mut out = Queue::uncapped();
+    for (failure, wait) in TRANSIENT_READS {
+        read_result(&mut root, now, read, failure, &mut out);
+        assert_eq!(asker_read(&out), None, "no immediate read");
+        let at = now.saturating_add(wait);
+        assert_eq!(pages::next_deadline(root.pages()), Some(at));
+        d::fire(&mut root, &Env { now, wall: f::NOW, limits: limits() }, &mut out);
+        assert_eq!(asker_read(&out), None, "no early read");
+        now = at;
+        d::fire(&mut root, &Env { now, wall: f::NOW, limits: limits() }, &mut out);
+        read = asker_read(&out).expect("retry of the same asker");
+        out = Queue::uncapped();
+    }
+    let result = Readout::Jig(c::ReadResult::Value(asker_document(ASKED_BY_GOAL)));
+    read_result(&mut root, now, read, result, &mut out);
+    let mut view = view(&root, true);
+    for (title, task) in [(GOAL_TITLE, ASKED_BY_GOAL), (MILESTONE_TITLE, MILESTONE)] {
+        let link = f::find(view.tree(), Role::Link, title).expect("the recovered title");
+        super::check_link(&mut view, &root, link, &Address::Work { task });
+    }
+    assert_eq!(pages::next_deadline(root.pages()), None);
+}
+
+#[test]
+fn a_refused_asker_read_is_not_retried() {
+    let (mut root, read) = open_relay_with_asker_pending();
+    let mut out = Queue::uncapped();
+    let refused = Readout::Jig(c::ReadResult::None(c::ReadNone::Refused));
+    read_result(&mut root, Time::ZERO, read, refused, &mut out);
+    let now = Time::ZERO.saturating_add(RETRY_FIRST);
+    d::fire(&mut root, &Env { now, wall: f::NOW, limits: limits() }, &mut out);
+    assert_eq!(asker_read(&out), None);
+    assert_eq!(pages::next_deadline(root.pages()), None);
+    let view = view(&root, true);
+    assert!(f::find(view.tree(), Role::Link, GOAL_TITLE).is_none());
+    assert!(f::find(view.tree(), Role::Button, b"SHA-256").is_some());
+}
+
+fn asker_read(out: &Queue<d::Request>) -> Option<Token> {
+    let mut asker = None;
+    for request in out {
+        if let d::Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Read { read, what: Readable::Jig(Read::Task { task: ASKED_BY_GOAL }) },
+                },
+        } = request
+        {
+            assert!(asker.replace(*read).is_none());
+        }
+    }
+    asker
+}
+
+const TRANSIENT_READS: [(Readout, Duration); 2] =
+    [(Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)), RETRY_FIRST), (Readout::Limit, RETRY_SECOND)];
+
+#[test]
 fn a_paged_chat_card_recovers_provenance_after_busy_and_limit() {
     let (mut root, mut read, mut out) = open_chat_card();
     let mut now = Time::ZERO;
-    for (failure, wait) in
-        [(Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)), RETRY_FIRST), (Readout::Limit, RETRY_SECOND)]
-    {
-        provenance_answer(&mut root, now, read, failure, &mut out);
+    for (failure, wait) in TRANSIENT_READS {
+        read_result(&mut root, now, read, failure, &mut out);
         assert_eq!(need_read(&out, CARD), None, "no immediate read");
         let at = now.saturating_add(wait);
         assert_eq!(pages::next_deadline(root.pages()), Some(at));
@@ -441,7 +561,7 @@ fn a_paged_chat_card_recovers_provenance_after_busy_and_limit() {
         read = need_read(&out, CARD).expect("retry of the same scoped card");
         out = Queue::uncapped();
     }
-    provenance_answer(&mut root, now, read, chat_card_part(ASKED_BY_CHANGE, List::with_capacity(0)), &mut out);
+    read_result(&mut root, now, read, chat_card_part(ASKED_BY_CHANGE, List::with_capacity(0)), &mut out);
     settle(&mut root, &mut out, 8, TOTAL);
     let view = view(&root, true);
     assert!(has(&view, b"This change always asks you"));
@@ -454,7 +574,7 @@ fn an_absent_card_part_is_not_retried() {
         [Readout::Family { family: wire::FORGE, record: None }, Readout::Jig(c::ReadResult::None(c::ReadNone::Refused))]
     {
         let (mut root, read, mut out) = open_chat_card();
-        provenance_answer(&mut root, Time::ZERO, read, unavailable, &mut out);
+        read_result(&mut root, Time::ZERO, read, unavailable, &mut out);
         let now = Time::ZERO.saturating_add(RETRY_FIRST);
         d::fire(&mut root, &Env { now, wall: f::NOW, limits: limits() }, &mut out);
         assert_eq!(need_read(&out, CARD), None);
