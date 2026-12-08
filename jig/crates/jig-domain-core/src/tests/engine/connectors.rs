@@ -473,34 +473,32 @@ fn held_connector_outputs_reach_the_port_in_order() {
     assert!(out.is_empty());
 }
 
-#[test]
-fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
-    use jig_domain_contract::{
-        ops::{Act, Actor, Op},
-        requests::ApplicationScope,
-    };
-    let env = environment();
+fn close_core(env: &Env<Limits>) -> Core {
     let mut cfg = config(SEED);
     cfg.grants = Box::new([people::ActGrant { connector: DECLARER.0, may: Box::new([people::ActKind::Close]) }]);
-    let setup = || {
-        let mut core = crate::tests::core_with_config(cfg.clone(), &env.limits);
-        crate::tests::make_task(&mut core, &env.limits, TASK);
-        core
-    };
-    let mut core = setup();
-    let mut engine = Engine::from_core(setup());
-    let act = |reply| {
-        Box::new(Act::one(
-            Actor::Deployment { connector: DECLARER, key: KEY, reply },
-            ApplicationScope::Project(1),
-            Op::Close { task: TASK, grace: None, reason: Box::from(b"close".as_slice()) },
-        ))
-    };
+    let mut core = crate::tests::core_with_config(cfg, &env.limits);
+    crate::tests::make_task(&mut core, &env.limits, TASK);
+    core
+}
+
+fn close_act(reply: Option<ReplyTo>, grace: Option<skein_lib::Duration>) -> ops::Act {
+    ops::Act::one(
+        ops::Actor::Deployment { connector: DECLARER, key: KEY, reply },
+        requests::ApplicationScope::Project(PROJECT),
+        ops::Op::Close { task: TASK, grace, reason: Box::from(b"close".as_slice()) },
+    )
+}
+
+#[test]
+fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
+    let env = environment();
+    let mut core = close_core(&env);
+    let mut engine = Engine::from_core(close_core(&env));
     let old = crate::routing::step(
         &mut core,
         &env,
         CoreEvent::Application(application::In::Act {
-            act: act(Some(ReplyTo::new(OWNER))),
+            act: Box::new(close_act(Some(ReplyTo::new(OWNER)), None)),
             carrying: None,
             models: Box::new([]),
         }),
@@ -517,7 +515,7 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     if let people::Outcome::Again(_) | people::Outcome::Refused(_) = expected {
         panic!("act was refused: {expected:?}");
     }
-    let input = Event::Connector(DECLARER, Up::Act { act: act(None), carried: None });
+    let input = Event::Connector(DECLARER, Up::Act { act: Box::new(close_act(None, None)), carried: None });
     assert_eq!(engine::class(&input), Class::New);
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, input, &mut out);
@@ -545,6 +543,35 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     assert_eq!(journal.release(&mut released), JournalRelease::Some);
     assert_eq!(released.pop(), Some((DECLARER, Released::Answered { key: KEY, outcome: expected })));
     assert!(released.is_empty());
+}
+
+#[test]
+fn repeating_an_over_grace_close_writes_no_deployment_header() {
+    use skein_lib::Duration;
+
+    const SENDS: u32 = 2; // The first refusal and one resend under the same key.
+    const CLOSE_POSITION: u32 = 0; // No delegates precede the conversation's cancel.
+    let env = environment();
+    let mut engine = Engine::from_core(close_core(&env));
+    engine::seal(&mut engine, true, &mut Queue::uncapped());
+    let over = env.limits.tasks.grace.saturating_add(Duration::from_nanos(1));
+    let expected =
+        people::Outcome::refused_at(Some(CLOSE_POSITION), people::Refusal::Limit { which: people::LimitKind::Grace });
+    for _ in 0..SENDS {
+        let mut out = Queue::uncapped();
+        engine::step(
+            &mut engine,
+            &env,
+            Event::Connector(DECLARER, Up::Act { act: Box::new(close_act(None, Some(over))), carried: None }),
+            &mut out,
+        );
+        engine::seal(&mut engine, false, &mut out);
+        let Some(Request::Held(Peer::Connector(DECLARER, Released::Answered { key: KEY, outcome }))) = out.pop() else {
+            panic!("expected the keyed grace refusal: {out:?}");
+        };
+        assert_eq!(outcome, expected);
+        assert!(out.is_empty(), "the refused close must not write: {out:?}");
+    }
 }
 
 #[test]

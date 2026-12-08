@@ -35,6 +35,12 @@ pub(crate) enum Work {
         terminal: Box<jig_domain_fleet::Terminal>,
     },
     Tasks(tasks::Event),
+    CloseForPerson {
+        request: Token,
+        task: u64,
+        operations: List<tasks::Operation>,
+        context: tasks::CompoundContext,
+    },
     RecheckBudgetsOff,
     People(people::Event),
     Fleet(fleet::Event),

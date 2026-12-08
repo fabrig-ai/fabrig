@@ -756,6 +756,9 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             run::payloads::route_answer(core, &env.limits, work, run, attempt, *terminal, worker)
         }
         Work::Tasks(event) => dispatch_tasks(core, env, work, event),
+        Work::CloseForPerson { request, task, operations, context } => {
+            party::deployment_acts::apply_close(core, env, work, request, task, operations, context)
+        }
         Work::RecheckBudgetsOff => {
             let mut out = Queue::uncapped();
             for view in core.tasks.view_tasks() {
