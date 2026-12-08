@@ -21,6 +21,7 @@ macro_rules! encode {
 }
 pub mod activity;
 mod batch;
+pub mod box_call;
 pub mod box_session;
 pub mod changes;
 pub mod charter;
@@ -136,6 +137,7 @@ pub struct Frame {
     box_opening: box_session::Opening,
     box_exchange_party: Option<u64>,
     store: Option<Box<[u8]>>,
+    box_store_root: Option<Fd>,
     offers: Option<recovery::Offers>,
     answer_kept: Option<()>,
     answer_new: Option<()>,
@@ -287,6 +289,7 @@ impl Frame {
             box_opening: box_session::Opening::Live,
             box_exchange_party: None,
             store: None,
+            box_store_root: None,
             offers: None,
             answer_kept: None,
             answer_new: None,
@@ -507,7 +510,9 @@ impl Frame {
             } else {
                 (Kind::File, skein_lib::len_u64(self.contents(fd).len()), 0o600, 1)
             };
-        Done::Stat(Stat { kind, size, mode, owner: USER, links })
+        let owner =
+            if self.box_store_root.is_some() && fd == self.fd(STORE) { skein_shell::effective_user() } else { USER };
+        Done::Stat(Stat { kind, size, mode, owner, links })
     }
     fn party_bytes(&self) -> Option<&[u8]> {
         self.stored(b"party").or(self.party)
@@ -594,7 +599,10 @@ impl Frame {
             self.link_leaf = Some(path.into());
             return Ok(Done::Fd(LINK_FILE));
         }
-        if path == b"store" {
+        if path == b"box-store" {
+            let _ = self.box_store_root.get_or_insert(root);
+        }
+        if matches!(path, b"store" | b"box-store") {
             return self.store.as_ref().map_or(Err(Error::NotFound), |_| Ok(Done::Fd(self.fd(STORE))));
         }
         if path == b"directory" {
@@ -634,7 +642,7 @@ impl Frame {
         self.stored_modes.insert(to.into(), *self.file_modes.get(&fd).expect("created mode"));
         self.stored.insert(to.into(), self.files.get(&fd).expect("temporary contents").clone());
         self.store_history.push(self.files.get(&fd).expect("stored contents").clone());
-        if to == b"store" {
+        if matches!(to, b"store" | b"box-store") {
             self.store_writes += 1;
         }
         Ok(Done::Nothing)

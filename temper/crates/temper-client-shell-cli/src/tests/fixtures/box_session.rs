@@ -33,14 +33,21 @@ impl BoxFiles {
         (files, publisher, lease)
     }
 
+    pub fn data(&self) -> &std::path::Path {
+        &self.data
+    }
+
     fn address() -> SocketAddr {
         "127.0.0.1:4000".parse().expect("scripted numeric loopback address")
     }
 
-    fn publish(&self) -> Publisher {
-        // A successor retains the same deployment and numeric address, but
-        // never the same live inode. No real listener is opened by this world.
-        Publisher::eligible(&self.data, [3; 16], Self::address(), &self.source).expect("publish synthetic Box")
+    pub fn publish(&self) -> Publisher {
+        self.publish_id([3; 16])
+    }
+
+    pub fn publish_id(&self, deployment: [u8; 16]) -> Publisher {
+        // There is no real socket listener; only the real publication inode and ID.
+        Publisher::eligible(&self.data, deployment, Self::address(), &self.source).expect("publish synthetic Box")
     }
 
     fn keep(&self, secret: &[u8]) {
@@ -58,6 +65,7 @@ pub enum At {
     Socket,
     Connect(u32),
     MintClosed,
+    WatchSent,
     IdleWait,
 }
 
@@ -141,6 +149,15 @@ impl<'a> Script<'a> {
     }
 
     fn submitted(&mut self, submit: Submit) {
+        if let Op::Close { fd } = submit.kind
+            && Some(fd) == self.frame.box_store_root
+            && submit.op.raw() & (1 << 63) != 0
+        {
+            // A real duplicate of the checked root belongs to the native store.
+            // The rest of the script's file operations are virtual.
+            skein_shell::close_startup_fd(fd);
+            self.frame.box_store_root = None;
+        }
         let mut after = None;
         let mut lose_send = None;
         if matches!(submit.kind, Op::Socket { .. }) {
@@ -159,7 +176,11 @@ impl<'a> Script<'a> {
         {
             after = Some(At::MintClosed);
         }
+        let before = self.frame.requests.len();
         self.frame.submit(submit);
+        if self.frame.requests.get(before).is_some_and(|route| route.as_ref() == b"/jig/v1/watch") {
+            self.change(At::WatchSent);
+        }
         if let Some((fd, before)) = lose_send
             && self.frame.requests.get(before).is_some_and(|route| route.as_ref() == MINT)
         {

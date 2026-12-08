@@ -27,6 +27,23 @@ impl Class {
     pub const fn locks(self) -> bool {
         matches!(self, Self::Act | Self::SignIn | Self::SignOut)
     }
+
+    pub(crate) const fn box_refusal(self) -> Option<&'static str> {
+        match self {
+            Self::SignIn => {
+                Some("manual sign-in is unavailable in a Box ctl directory; use temper box connect PROGRAM")
+            }
+            Self::Link => Some("asked links are unavailable in a Box ctl directory"),
+            Self::Mcp => Some("stdio MCP is unavailable in a Box ctl directory"),
+            Self::Act
+            | Self::Read
+            | Self::Wait
+            | Self::SignOut
+            | Self::Pending
+            | Self::Help
+            | Self::SettingsUpgrade => None,
+        }
+    }
 }
 /// Parse the words after DIRECTORY through the tools' own table.
 /// # Errors

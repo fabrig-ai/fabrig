@@ -1,11 +1,13 @@
 //! Owner verification and explicit setup under a pinned Box publication
 //! (temper/docs/design/protocol/setup/box-connect.md, 2 and 3).
+mod call;
 mod guard;
 mod probe;
 #[cfg(test)]
 mod tests;
 
 use crate::{host::OneShot, signing, transport};
+pub(crate) use call::{Admitted, Call, SIGNED_OUT};
 use jig_client::contract::Me;
 use jig_client_protocol_link::Signing;
 use probe::{Answer, Probe};
@@ -83,12 +85,24 @@ impl<'a> Session<'a> {
     }
 }
 
+pub(crate) fn drive_bound(host: &mut OneShot, kernel: &mut Kernel, clock: &Clock) -> Result<Exit, String> {
+    drive_bound_with(&mut guard::Native { kernel, clock }, host)
+}
+
+pub(crate) fn drive_bound_with(turns: &mut impl Turns, host: &mut OneShot) -> Result<Exit, String> {
+    guard::drive_bound(turns, host)
+}
+
 fn kernel(operations: u32) -> Result<Kernel, Error> {
     Kernel::open(Config { operations }).map_err(|_| Error::other("could not start the Box clients transport"))
 }
 
 fn read_owner(lease: &Lease, turns: &mut impl Turns, mut probe: Probe) -> Result<Box<Me>, Error> {
     guard::drive(lease, turns, guard::Work::Probe(&mut probe)).map_err(Error::Other)?;
+    owner_answer(&mut probe)
+}
+
+fn owner_answer(probe: &mut Probe) -> Result<Box<Me>, Error> {
     match probe.take()? {
         Answer::Owner(me) => Ok(me),
         Answer::Exchange(..) => unreachable!("a typed owner read does not mint"),

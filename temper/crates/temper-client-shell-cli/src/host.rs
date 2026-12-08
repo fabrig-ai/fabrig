@@ -21,6 +21,7 @@ use skein_lib::{
 };
 use skein_shell::Host;
 use temper_client_tools::{jig::call::Parsed, root};
+mod box_call;
 mod chat_files;
 mod input;
 mod link;
@@ -71,6 +72,9 @@ pub struct OneShot {
     directory: Directory,
     call: Option<Parsed>,
     class: Class,
+    bound: Option<Box<crate::box_session::Call>>,
+    box_selection: Option<Box<box_call::Selection>>,
+    box_signing_out: Option<()>,
     waiting: Waiting,
     pub(crate) root: root::Root,
     root_env: Env<root::Limits>,
@@ -235,6 +239,9 @@ impl OneShot {
             ),
             call: parsed,
             class,
+            bound: None,
+            box_selection: None,
+            box_signing_out: None,
             waiting: if class == Class::Wait { Waiting::Condition } else { Waiting::Answer },
             root,
             connections: limits.connections,
@@ -370,7 +377,11 @@ impl OneShot {
     }
 
     fn local_start(&mut self) {
-        if !matches!(self.class, Class::Pending | Class::SignOut) || !self.directory.ready() || self.recovery.loaded {
+        if self.bound.is_some()
+            || !matches!(self.class, Class::Pending | Class::SignOut)
+            || !self.directory.ready()
+            || self.recovery.loaded
+        {
             return;
         }
         if self.signing.is_none() {
@@ -412,7 +423,14 @@ impl OneShot {
         }
     }
     fn sign_out_keep(&mut self) {
-        if self.class != Class::SignOut || !self.recovery.loaded {
+        if self.class != Class::SignOut {
+            return;
+        }
+        if self.bound.is_some() {
+            self.box_sign_out_keep();
+            return;
+        }
+        if !self.recovery.loaded {
             return;
         }
         let signing = self.signing.as_mut().expect("sign-out shell");
@@ -504,7 +522,8 @@ impl OneShot {
             return;
         }
         if self.transport.is_none()
-            && matches!(self.class, Class::Read | Class::Wait | Class::Link)
+            && (matches!(self.class, Class::Read | Class::Wait | Class::Link)
+                || self.class == Class::SignOut && self.bound.is_some())
             && self.directory.ready()
             && let Some(token) = self.directory.token.take()
         {
@@ -514,7 +533,7 @@ impl OneShot {
             self.transport = Some(Memory::new(self.directory.engine.expect("loaded engine"), &connections));
             self.until = Some(self.env.now.saturating_add(limits::DEADLINE));
             self.root_event(jig_client::Event::Start { kept: skein_lib::List::with_capacity(0) });
-            self.root_event(jig_client::Event::SignIn { with: jig_client::With::Held(skein_lib::Secret::new(token)) });
+            self.root_event(jig_client::Event::SignIn { with: jig_client::With::Held(token) });
         }
         self.signing_start();
         self.recovery_start();
@@ -613,9 +632,11 @@ impl OneShot {
         }
         match link {
             jig_client::Link::SignedOut
-                if self.class == Class::SignOut
+                if (self.class == Class::SignOut && (self.bound.is_none() || self.box_signing_out.is_some()))
                     || self.signing.as_ref().is_some_and(|s| s.credential == Credential::New) => {}
-            jig_client::Link::SignedOut => self.fail(b"signed out"),
+            jig_client::Link::SignedOut => {
+                self.fail(if self.bound.is_some() { crate::box_session::SIGNED_OUT.as_bytes() } else { b"signed out" });
+            }
             jig_client::Link::OutOfDate => self.fail(b"client is out of date"),
             jig_client::Link::Starting | jig_client::Link::Live | jig_client::Link::Offline => {}
         }
@@ -670,38 +691,7 @@ impl OneShot {
                         "a linked root asks no unlinked request (jig's client/domain/client/vocabulary.md, 1.4)"
                     )
                 }
-                root::Request::Ready => {
-                    self.recovery.ready = true;
-                    if self.class == Class::Act {
-                        continue;
-                    }
-                    if self.class == Class::Link {
-                        if self.call.take().is_some() {
-                            self.until = Some(self.env.now.saturating_add(limits::DEADLINE));
-                            self.root_event(jig_client::Event::AskLink);
-                        }
-                        continue;
-                    }
-                    if self.class == Class::SignOut {
-                        self.call = None;
-                        self.signing.as_mut().expect("sign-out shell").credential = Credential::New;
-                        self.root_event(jig_client::Event::SignOut);
-                        continue;
-                    }
-                    if self.way.is_some() {
-                        self.way_ready();
-                        continue;
-                    }
-                    if let Some(Parsed::Call { call, json }) = self.call.take() {
-                        self.until = (self.class == Class::Read).then(|| self.env.now.saturating_add(limits::DEADLINE));
-                        root::step(
-                            &mut self.root,
-                            &self.root_env,
-                            root::Event::Call { number: 1, call, json, value: self.value.take() },
-                            &mut self.requests,
-                        );
-                    }
-                }
+                root::Request::Ready => self.ready(),
                 root::Request::Record { number, record } => {
                     self.recording = Some(number);
                     self.directory.write_record(&record);
@@ -741,20 +731,67 @@ impl OneShot {
             }
         }
     }
+    fn ready(&mut self) {
+        self.recovery.ready = true;
+        if self.class == Class::Act {
+            return;
+        }
+        if self.class == Class::Link {
+            if self.call.take().is_some() {
+                self.until = Some(self.env.now.saturating_add(limits::DEADLINE));
+                self.root_event(jig_client::Event::AskLink);
+            }
+            return;
+        }
+        if self.class == Class::SignOut {
+            self.call = None;
+            if self.bound.is_some() {
+                self.box_signing_out = Some(());
+            } else {
+                self.signing.as_mut().expect("sign-out shell").credential = Credential::New;
+            }
+            self.root_event(jig_client::Event::SignOut);
+            return;
+        }
+        if self.way.is_some() {
+            self.way_ready();
+            return;
+        }
+        if let Some(Parsed::Call { call, json }) = self.call.take() {
+            self.until = (self.class == Class::Read).then(|| self.env.now.saturating_add(limits::DEADLINE));
+            root::step(
+                &mut self.root,
+                &self.root_env,
+                root::Event::Call { number: 1, call, json, value: self.value.take() },
+                &mut self.requests,
+            );
+        }
+    }
     fn recovery_start(&mut self) {
         if self.class != Class::Act || !self.directory.ready() || self.recovery.loaded {
             return;
         }
         if self.signing.is_none() {
-            self.signing = Some(Signing::held(
-                self.directory.engine.expect("loaded engine"),
-                self.directory.parent(),
-                self.directory.leaf(),
-                self.startup,
-                &mut self.submit,
-                self.connections,
-                self.env.limits,
-            ));
+            let engine = self.directory.engine.expect("loaded engine");
+            self.signing = if let Some(bound) = &self.bound {
+                match Signing::for_box(engine, bound.directory(), self.startup, self.connections, self.env.limits) {
+                    Ok(signing) => Some(signing),
+                    Err(why) => {
+                        self.fail(why.as_bytes());
+                        return;
+                    }
+                }
+            } else {
+                Some(Signing::held(
+                    engine,
+                    self.directory.parent(),
+                    self.directory.leaf(),
+                    self.startup,
+                    &mut self.submit,
+                    self.connections,
+                    self.env.limits,
+                ))
+            };
             self.until = Some(self.env.now.saturating_add(limits::DEADLINE));
             return;
         }
@@ -764,6 +801,7 @@ impl OneShot {
             return;
         };
         if let Some((token, records)) = shell.loaded() {
+            let token = if self.bound.is_some() { self.directory.token.take() } else { token };
             let Some(token) = token else {
                 self.fail(b"DIRECTORY is not signed in");
                 return;
@@ -915,7 +953,24 @@ impl OneShot {
             }
         }
     }
+    fn admit_and_prepare(&mut self, now: Time, wall: Wall) {
+        // As with Shutdown, apply the cut after reaping and before progressing the call.
+        match self.cut.take() {
+            Some(Cut::Terminated) => self.finish(limits::TERMINATED, true),
+            // The guard reports the reason after settlement. Keep any warning
+            // about an unanswered act from the normal call teardown.
+            Some(Cut::PublicationChanged) => self.finish(1, false),
+            None => {}
+        }
+        self.events(now);
+        self.prepare_progress();
+        self.box_progress(now, wall);
+    }
     fn complete(&mut self, mut complete: Complete) {
+        if box_call::is_probe(&complete) {
+            self.box_complete(complete);
+            return;
+        }
         if complete.op.raw() & (TAG | FILES) == 0 {
             // The native shell owns the act and sign-in sockets (client/ctl/results.md, 3).
             if matches!(complete.kind, Op::Connect { .. }) && complete.result.is_ok() {
@@ -973,16 +1028,7 @@ impl Host for OneShot {
         while self.io.is_due(now) && self.raw.room() >= io::MAX_OUT_FIRE.submissions {
             io::fire(&mut self.io, &self.env, &mut self.told, &mut self.raw);
         }
-        // As with Shutdown, apply the cut after reaping and before progressing the call.
-        match self.cut.take() {
-            Some(Cut::Terminated) => self.finish(limits::TERMINATED, true),
-            // The guard reports the reason after settlement. Keep any warning
-            // about an unanswered act from the normal call teardown.
-            Some(Cut::PublicationChanged) => self.finish(1, false),
-            None => {}
-        }
-        self.events(now);
-        self.prepare_progress();
+        self.admit_and_prepare(now, wall);
         if !self.preparing || self.status.is_some() {
             self.directory.progress(now);
         }
@@ -1048,6 +1094,7 @@ impl Host for OneShot {
             let Some(request) = self.transport.as_mut().and_then(Memory::request) else { break };
             self.request(request);
         }
+        self.box_release_directory();
         for request in self.output.requests() {
             self.request(request);
         }
@@ -1075,6 +1122,7 @@ impl Host for OneShot {
             || self.io.is_ready()
             || self.io.is_due(now)
             || self.preparation_pending(now)
+            || self.box_work_pending(now)
             || (!self.preparing || self.status.is_some()) && self.directory.pending(now)
             || self.transport.as_ref().is_some_and(|memory| memory.pending(now))
             || self.signing.as_ref().and_then(|s| s.shell.as_ref()).is_some_and(|s| s.work_pending(now))
@@ -1089,6 +1137,7 @@ impl Host for OneShot {
         [
             self.io.next_deadline(),
             self.directory.deadline(),
+            self.box_mechanism_deadline(),
             self.transport.as_ref().and_then(Memory::next_deadline),
             self.signing.as_ref().and_then(|s| s.shell.as_ref()).and_then(Shell::next_deadline),
         ]
@@ -1099,6 +1148,7 @@ impl Host for OneShot {
     fn next_policy_deadline(&self) -> Option<Time> {
         [
             self.directory.retry(),
+            self.box_policy_deadline(),
             self.until,
             self.signing.as_ref().and_then(|s| s.retry),
             self.link_file.as_ref().and_then(|s| s.retry),
@@ -1113,6 +1163,7 @@ impl Host for OneShot {
             && self.closed
             && self.io.is_empty()
             && self.directory.is_empty()
+            && self.bound.as_ref().is_none_or(|bound| bound.probe().is_none())
             && self.transport.as_ref().is_none_or(Memory::is_empty)
             && self.signing.as_ref().is_none_or(Signing::is_empty)
             && self.complete.is_empty()

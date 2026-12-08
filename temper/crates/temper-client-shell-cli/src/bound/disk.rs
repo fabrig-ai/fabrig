@@ -139,18 +139,23 @@ pub(super) fn lock(file: &File, clock: &Clock) -> Result<(), String> {
         if now >= expires {
             return Err("DIRECTORY is busy with another call".into());
         }
-        match file.try_lock() {
-            Ok(()) => return Ok(()),
-            Err(TryLockError::WouldBlock) => {
-                // The same flock, cadence and deadline as Directory's file::Request::Lock.
-                let retry = now.saturating_add(crate::limits::LOCK_TRY).min(expires);
-                if let Some(native) = clock.until(Some(retry)) {
-                    let remaining = native.as_nanos().saturating_sub(Clock::new().now().now.as_nanos());
-                    std::thread::sleep(std::time::Duration::from_nanos(remaining));
-                }
-            }
-            Err(TryLockError::Error(_)) => return Err("Box ctl could not lock its directory".into()),
+        if try_lock(file)? {
+            return Ok(());
         }
+        // The same flock, cadence and deadline as Directory's file::Request::Lock.
+        let retry = now.saturating_add(crate::limits::LOCK_TRY).min(expires);
+        if let Some(native) = clock.until(Some(retry)) {
+            let remaining = native.as_nanos().saturating_sub(Clock::new().now().now.as_nanos());
+            std::thread::sleep(std::time::Duration::from_nanos(remaining));
+        }
+    }
+}
+
+pub(super) fn try_lock(file: &File) -> Result<bool, String> {
+    match file.try_lock() {
+        Ok(()) => Ok(true),
+        Err(TryLockError::WouldBlock) => Ok(false),
+        Err(TryLockError::Error(_)) => Err("Box ctl could not lock its directory".into()),
     }
 }
 

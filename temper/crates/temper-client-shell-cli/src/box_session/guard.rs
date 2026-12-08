@@ -26,7 +26,7 @@ impl Work<'_> {
 
     fn admits_network(&self) -> bool {
         match self {
-            Self::Call(_) => true,
+            Self::Call(call) => call.box_running(),
             Self::Probe(probe) => !probe.closing(),
         }
     }
@@ -47,17 +47,27 @@ impl Work<'_> {
 }
 
 pub(super) fn drive(lease: &Lease, turns: &mut impl Turns, work: Work<'_>) -> Result<Exit, String> {
+    run(Some(lease), turns, work)
+}
+
+pub(super) fn drive_bound(turns: &mut impl Turns, call: &mut OneShot) -> Result<Exit, String> {
+    run(None, turns, Work::Call(call))
+}
+
+fn run(lease: Option<&Lease>, turns: &mut impl Turns, work: Work<'_>) -> Result<Exit, String> {
     let mut guarded = Guarded { lease, work, error: None, again: Time::ZERO, now: Time::ZERO };
     let exit = skein_shell::drive_with(turns, &mut guarded);
     if let Some(error) = guarded.error {
         return Err(error);
     }
-    lease.check()?;
+    if let Some(lease) = guarded.lease() {
+        lease.check()?;
+    }
     Ok(exit)
 }
 
 struct Guarded<'a, 'b> {
-    lease: &'a Lease,
+    lease: Option<&'a Lease>,
     work: Work<'b>,
     error: Option<String>,
     again: Time,
@@ -65,6 +75,13 @@ struct Guarded<'a, 'b> {
 }
 
 impl Guarded<'_, '_> {
+    fn lease(&self) -> Option<&Lease> {
+        self.lease.or_else(|| match &self.work {
+            Work::Call(call) => call.box_lease(),
+            Work::Probe(_) => None,
+        })
+    }
+
     fn abort(&mut self, why: String) {
         if self.error.is_none() {
             self.error = Some(why);
@@ -74,7 +91,8 @@ impl Guarded<'_, '_> {
 
     fn check(&mut self) {
         if self.error.is_none()
-            && let Err(why) = self.lease.check()
+            && let Some(lease) = self.lease()
+            && let Err(why) = lease.check()
         {
             self.abort(why);
         }
@@ -85,8 +103,9 @@ fn network(op: &Op) -> bool {
     matches!(op, Op::Socket { .. } | Op::Connect { .. } | Op::Send { .. })
 }
 
-fn validate(lease: &Lease, queue: &Queue<Submit>) -> Result<(), String> {
+fn validate(lease: Option<&Lease>, queue: &Queue<Submit>) -> Result<(), String> {
     for submit in queue.iter().filter(|submit| network(&submit.kind)) {
+        let lease = lease.ok_or("the Box call tried to open a transport without a live publication")?;
         lease.check()?;
         if let Op::Connect { addr, .. } = submit.kind
             && addr != lease.address()
@@ -109,11 +128,21 @@ impl Host for Guarded<'_, '_> {
 
     fn drain(&mut self) {
         self.work.host_mut().drain();
+        if self.lease.is_none() && matches!(&self.work, Work::Call(call) if call.box_manual()) {
+            return;
+        }
         // Validate again on every submission, including a short-send continuation
         // and any records the previous kernel turn had no room for. The phase is
         // after Connect completes and before the first Send reaches the kernel.
         if self.error.is_none() && self.work.admits_network() {
-            match validate(self.lease, self.work.host_mut().submissions()) {
+            let (lease, submissions) = match &mut self.work {
+                Work::Call(call) => {
+                    let (pinned, submissions) = call.box_guard_submission();
+                    (self.lease.or(pinned), submissions)
+                }
+                Work::Probe(probe) => (self.lease, probe.submissions()),
+            };
+            match validate(lease, submissions) {
                 Ok(()) => return,
                 Err(why) => self.abort(why),
             }
@@ -154,7 +183,11 @@ impl Host for Guarded<'_, '_> {
 
     fn next_policy_deadline(&self) -> Option<Time> {
         let host = self.work.host().next_policy_deadline();
-        if self.error.is_none() { Some(host.map_or(self.again, |at| at.min(self.again))) } else { host }
+        if self.error.is_none() && self.lease().is_some() {
+            Some(host.map_or(self.again, |at| at.min(self.again)))
+        } else {
+            host
+        }
     }
 
     fn is_empty(&self) -> bool {

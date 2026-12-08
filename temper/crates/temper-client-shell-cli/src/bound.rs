@@ -184,7 +184,14 @@ impl BoundDirectory {
         locked: bool,
         clock: &Clock,
     ) -> Result<Option<Self>, String> {
-        let state = state_home(environment);
+        Self::open_inner(directory, state_home(environment), locked.then_some(clock))
+    }
+
+    pub(crate) fn classify(directory: &Path, state: Option<PathBuf>) -> Result<Option<Self>, String> {
+        Self::open_inner(directory, state, None)
+    }
+
+    fn open_inner(directory: &Path, state: Option<PathBuf>, lock: Option<&Clock>) -> Result<Option<Self>, String> {
         let managed = state.as_ref().is_some_and(|state| disk::in_namespace(directory, &state.join(NAMESPACE)));
         let leaf = directory.file_name();
         let file = leaf.and_then(|leaf| disk::open_leaf(directory, leaf).ok());
@@ -200,20 +207,32 @@ impl BoundDirectory {
         let file = file.ok_or(UNSAFE)?;
         let state = state.ok_or(NO_STATE)?;
         disk::private_directory(&file, true)?;
-        if locked {
+        if let Some(clock) = lock {
             disk::lock(&file, clock)?;
         }
         let binding = Binding::read(&file)?;
         if leaf != Some(OsStr::new(binding.key())) {
             return Err(UNSAFE.into());
         }
-        let bound = Self { file, state, binding, locked };
+        let bound = Self { file, state, binding, locked: lock.is_some() };
         bound.check_layout()?;
         Ok(Some(bound))
     }
 
     pub(crate) fn binding(&self) -> &Binding {
         &self.binding
+    }
+
+    /// For an ordinary call, acquire the writer lock on the checked open description
+    /// once the call's parsed class is known. The shell schedules a contended retry.
+    pub(crate) fn try_lock(&mut self) -> Result<bool, String> {
+        if !self.locked {
+            self.locked = disk::try_lock(&self.file)?;
+        }
+        if self.locked {
+            self.check()?;
+        }
+        Ok(self.locked)
     }
 
     /// Recheck that the original inode still sits at its key and still holds this binding.

@@ -1,5 +1,6 @@
 use jig_client_protocol_wire::Record as _;
 mod activity;
+mod box_call;
 mod charter;
 mod chat;
 mod chat_files;
