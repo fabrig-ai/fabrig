@@ -1,41 +1,40 @@
 # Live confinement for new runs
 
-A deployment owner can turn run confinement on or off for a project with
-`temper ctl`, without restarting the engine or its workers. An attempt
-already assigned keeps its mode. There is no deployment-wide switch or
-new web or TUI control. This changes who picks the mode and when, not
-what the fence allows (`../domain/worker/reach.md`, sections 2–7).
+A deployment owner can turn run confinement on or off for a project without
+restarting the engine or its workers. An attempt already assigned keeps its
+mode. The live setting is the only control: neither `temper.toml` nor
+`--confine` chooses it. With no setting saved, every project starts
+unconfined. There is no deployment-wide switch or new web or TUI control.
 
 ## 1. Policy by project
 
-`run-confinement` holds a list of project numbers and their explicit modes:
-
-| Entry for the project | What the next attempt asks of its worker |
-|---|---|
-| None | `worker-default`: use the worker's existing choice. Tasks in no project always take this path. |
-| `confined` | Require the worker to spawn with the existing fence. If it cannot, the attempt must not run. |
-| `unconfined` | Use the existing unconfined launch unless the worker invocation requires confinement (section 3). |
+`run-confinement` is the list of projects requiring confinement, initially
+empty. A project on the list requires the worker to enforce the fence; a
+project off it, and any task in no project, runs unconfined. To turn it off
+for a project, remove that project's number from the list. Neither a
+charter nor the worker can override the choice.
 
 Keep the list in one deployment-owned setting in the ordinary versioned
-store, initially empty. Each entry applies only to its named project. Only
-people who own the deployment can decide edits. This is the deployment's
-trust policy: it governs the access project code will have on the worker, so
-it is not editable by landing a file in the project
-([project-as-code.md](project-as-code.md), section 2). Project ownership
-alone, a charter or an agent does not confer that power.
+store. Only people who own the deployment can decide edits. This is the
+deployment's trust policy: it governs the access project code will have on
+the worker, so it is not editable by landing a file in the project
+([project-as-code.md](project-as-code.md), section 2). The engine loads the
+last committed list before assigning work. The mode isn't pinned to a task's
+charter or settings revision.
 
-The list holds at most 256 entries keyed by the engine's project numbers.
-Refuse duplicates, unknown modes, project zero, and numbers that do not
-name open projects, with the offending entry named. Judge open projects
-using the engine's facts at the decision, not a person's memberships. A
-project becomes closed when deletion is admitted
+The list holds at most 256 distinct nonzero project numbers and is shown in
+number order. Judge IDs using the engine's facts at the decision, not a
+person's memberships. A project becomes closed when deletion is admitted
 (`../../../../jig/docs/design/domain/people/acts.md`, section 2). Its
 number is never reused (`../../../../jig/docs/design/domain/model.md`,
-section 6.1); its stored entry is inactive and the next edit to the list
-must omit it. For the current settings read, the engine says which rows
-are inactive in the same snapshot as the stored value. The engine loads
-the last committed list at startup, before assigning work. The mode isn't
-pinned to a task's charter or settings revision.
+section 6.1), so its stored entry becomes inactive and does not apply to a
+new project with the same name. The current read marks inactive entries
+from the same snapshot as the stored value. First check the bound, nonzero
+numbers and uniqueness, then compare the sorted numbers with the effective
+current list (empty when following the default). An unchanged list is a
+no-op even with an inactive entry. Check project liveness only for a list
+that changes: refuse any closed or unknown project it names, including on
+acceptance of a proposal or a restore.
 
 Use `temper ctl settings show run-confinement` and the existing revision-checked
 `temper ctl settings apply` (`../client/ctl/tools-reads.md`, section 1;
@@ -43,26 +42,20 @@ Use `temper ctl settings show run-confinement` and the existing revision-checked
 list. For example, an apply file for project 42 alone:
 
 ```json
-{"items": [{"setting": {"kind": "run-confinement"}, "set": [{"project": 42, "mode": "confined"}]}]}
+{"items": [{"setting": {"kind": "run-confinement"}, "set": [42]}]}
 ```
 
-A new list replaces the old one; keep the other projects' entries when
-changing one, and omit a project's entry to give it its worker's default
-again. Reset is the empty list and removal of the setting is refused.
-JSON keeps `value` in apply's form and reports inactive numbers separately;
-text marks inactive entries. Help warns that unconfined agents have the
-worker account's access; the read shows the policy, not a claim about
-actual or already-running attempts.
-
-This kind is direct-apply only in the first cut. Refuse it in ctl proposals
-and in agent proposals (both inline and from a settings note). At engine
-judgement, refuse it if presented for proposal acceptance. If a history
-restore includes this setting among its items, refuse the whole restore,
-even if the retained list equals the current one. Report that the owner can
-read the retained values with `temper ctl revision show` and reapply them
-through ctl. This leaves no path for an existing generic proposal card to
-accept a policy change it cannot show.
-No web, TUI or agent editing surface is added.
+A new list replaces the old one; preserve the other projects' entries when
+changing one. Reset takes the empty list and removal of the setting is refused.
+JSON keeps `value` in apply's form and reports inactive numbers separately.
+Keep ordinary settings proposals, reviews and history restores, under the
+same authority and validation as any edit. The restore step can retain a
+historical value in the proposal even when it equals the current value;
+accepting that item then makes no change. No ctl-only special case: an
+unchanged round-trip through any existing settings card does not edit the
+policy. No new card or control. Help warns that an unconfined run has the
+worker account's access. The read shows the policy, not the mode of an
+already-assigned attempt.
 
 ## 2. Carry the choice with the assignment
 
@@ -79,129 +72,115 @@ restart reads the last durable choice
 (`../../../../jig/docs/design/domain/engine/decisions.md`, sections 1.1–1.2).
 A refused or stale edit does not affect what an assignment takes.
 
-Encode the choice in the application-owned `Items` payload
-(`../protocol/wires.md`, sections 5–6), with `worker-default` as the field's
-layout default and no `droppable`. An explicit choice needs `Items` even with
-no workspace; those items carry policy alone, and must not cause checkout,
-saving, or workspace grants. Retain the mode before discarding the empty
-workspace. A workspace-less `worker-default` assignment still needs no
-`Items`. Jobs do not set or read this field. Only the mode crosses the wire;
-which paths the worker grants stays the worker's business as before.
+Add a boolean to the application-owned `Items` payload, default `false`
+and not `droppable` (`../protocol/wires.md`, sections 5–6). A confined run
+needs `Items` even with no workspace; in that case they carry mode alone
+and must not cause checkout, saving, or workspace grants. Retain the mode
+before discarding the empty workspace. An unconfined assignment with no
+workspace still needs no `Items`. Jobs do not set or read this field. Only
+the mode crosses the wire, never the reach.
 
-Use the same rule for a worker on a socket and for the box's in-process worker.
-Keep the existing wire versions. An older engine's assignment takes
-`worker-default`; a new engine can send that value as before to an older
-worker. An explicit `confined` or `unconfined` cannot be silently dropped:
-a worker whose layout cannot keep it is skipped through the ordinary
-*untranslated* path, without spending a try there. Update workers before
-using either explicit value if they are needed for placement. Reset does
-not itself clear an older worker's per-task channel exclusion; the normal
-reconnect clears it
-(`../../../../jig/docs/design/protocol/channel/layouts.md`, section 5.1).
+Use the same rule for a worker on a socket and for the box's in-process
+worker. Keep the existing wire versions and ordinary layout conversion;
+no upgrade-specific code or migration of confinement policy. A missing
+field decodes as unconfined on the new worker. A worker layout that cannot
+carry `true` cannot take that assignment, with the ordinary *untranslated*
+refusal (`../../../../jig/docs/design/protocol/channel/layouts.md`, section 5.1).
 
-Do not broadcast a mutable mode separately from the assignment. A worker need
-not acknowledge a settings revision, and an older queued assignment arriving
-after the edit still carries the choice it was sent with. From acceptance through
-checkout preparation, agent spawn, and cleanup, the attempt uses one mode.
-An edit does not stop or restart it, change its environment, or add or remove
-scratch or grants. A retry or resumed task given a new assignment takes the
-choice then; a reconnect that adopts the same running attempt does not. This
-also means a process not yet spawned can still take the old choice if its
-assignment was made before the edit. The setting is not a way to contain work
-already running.
+An assignment already assembled keeps its mode even if it is still queued
+or preparing at the edit. From acceptance through checkout preparation,
+agent spawn, and cleanup, the attempt uses one mode. An edit does not stop
+or restart it, change its environment, or add or remove scratch or grants.
+A retry or resumed task given a new assignment takes the choice then; a
+reconnect that adopts the same running attempt does not. This setting does
+not contain work already running unconfined.
 
 ## 3. What the worker does
 
-- **Keep the local configuration.** `temper.toml` still names the machine's
-  paths, toolchains, caches and scratch; its defaults, validation and file
-  format stay. `worker-default` keeps the choice and behaviour in
-  `../protocol/configuration/reach.md`, section 3, including the existing
-  exceptions when confinement isn't available. An explicit mode for a
-  project overrides the file's choice of mode, never its paths or checks.
-- **Preserve `--confine` as an invocation floor.** It does not write the
-  setting. On an explicit `unconfined` assignment, an invocation started
-  with `--confine` must not spawn unconfined; refuse the conflicting request
-  with words naming both choices. Don't silently run it under a different
-  mode than was set for the project. `worker-default` on that
-  invocation retains today's `--confine` behaviour. Carry the flag separately
-  from the local default, rather than only rewriting `reach.unconfined`.
-- **Be ready even when the default is off.** Prepare the validated reach
-  resources, check Linux's ability to restrict before taking runs, and size
-  the worker to support confined and unconfined attempts side by side up to
-  its existing places. Keep setup and probe results separate from the mode.
-  Anything that would have refused this worker's startup before this change
-  still refuses it. A failure from a newly exercised fence-only check
-  (resolving stock reach or counting its rules, opening fence roots, preparing
-  or sweeping private scratch) marks the fence unavailable instead of newly
-  preventing an otherwise valid unconfined worker from starting. An edit does
-  not reread files, re-resolve paths or replace the probe; missing prerequisites
-  may still require operator action or restart.
-- **Require the fence when asked.** For explicit `confined`, a platform
-  without support (including macOS) or a failed reach setup or probe refuses
-  the attempt before preparing its workspace, with the reason; this includes
-  attempts without a workspace or program source. Use the existing permanent
-  invalid-start refusal, rather than returning busy forever. This first cut
-  does not add fleet capability routing. A later failure to build or apply
-  the fence refuses the start, never retries without a reach.
-  The worker's startup line distinguishes its local default from its ability
-  to restrict. Its run notes say the actual mode and whether the worker's
-  own default or the assignment chose it, or the cause of refusal, retaining
-  existing path and shared-cache notes.
-- **Keep resources owned by their runs and workstreams.** Unconfined
-  launches do not get private scratch or reach variables. A confined attempt
-  needs its configured workstream caches even when its workspace was prepared
-  or held by an unconfined attempt. Ensure missing directories exist before
-  granting them, including on workspace reuse or restore; never reset an
-  existing cache to enable the fence. A cache preparation failure must not
-  result in an unconfined spawn. Keep caches with the workspace under the
-  ordinary retention and cleanup rules. Switching modes does not repurpose
-  a live attempt's files.
+- **No confinement configuration.** Retire the entire `[reach]` table in
+  the box's and worker's `temper.toml`, including custom paths, toolchains,
+  caches and scratch. It is not read, emitted by init, or offered in config
+  help. Nothing from the old table seeds or overrides the live setting.
+  Removing a pre-release key follows the file's normal unknown-key rule
+  (`../protocol/configuration/file-formats.md`, sections 3–4), with no
+  format change. Remove any use of the retired table or flag from files
+  and launchers that used them; a deployment that relies on confinement
+  must set its projects before admitting new work. Fault injection belongs
+  in the worker's test harness, not a confinement option in a configuration
+  file.
+- **No flag.** Remove `--confine` from `temper box`, `temper-box serve`
+  and the internal box serve path. Remove parsing, forwarding and restart
+  plumbing and the flag's help and generated command references; an old
+  invocation using it is invalid. No automatic opt-in at startup, in init,
+  or in setup (`../protocol/setup/box.md`, section 1).
+- **Keep the stock fence.** For a confined attempt, use the existing stock
+  machine paths and worker-local private scratch, and the worker's grants
+  for the workspace, borrowed objects, pinned agent, program source and
+  supplemental files, with the same checks and rights
+  (`../domain/worker/reach.md`, sections 2–5 and 7). No configured toolchain
+  grants, custom cache grants or external scratch. The worker's own
+  environment is still separate from what the fence lets a run reach.
+  Unconfined agents launch without the reach, private scratch, or its
+  environment bindings. Scratch and program files still belong to their
+  attempt, and are cleaned up when it ends.
+- **Separate readiness from policy.** On Linux, resolve and prepare the
+  stock reach and run the existing restriction probe before admitting work.
+  Size the worker for both kinds of attempt up to its existing places. A
+  fence-only preparation or probe failure marks confinement unavailable;
+  it does not prevent unconfined work. Failures of ordinary startup still
+  refuse startup. An edit doesn't re-resolve paths or repeat the probe.
+- **Require the fence.** An attempt requiring confinement refuses before
+  preparing its workspace if the fence is unavailable, including on macOS
+  and for a run with no workspace or program source. Use the existing
+  permanent invalid-start refusal, naming the reason. No fleet capability
+  routing in this change. A later failure building or applying the fence
+  never falls back to an unconfined spawn. The worker's startup line says
+  whether it can confine; each run line says its actual mode (and grants
+  when confined) or the cause of refusal.
 
-A confined run sees the usual workspace and configured caches, which earlier
-unconfined work may have been able to write. An unconfined process still alive
-under the same account has that account's access, even while the worker
-launches new processes with a fence. This setting does not clean those files,
-revoke that access, or provide isolation from an unconfined peer. It affects
-run agents and their descendants, not the worker's own Git or job hooks
+A confined run sees its usual workspace, which earlier unconfined work may
+have been able to write. An unconfined process still alive under the same
+account has that account's access even while the worker starts confined
+processes. This setting does not clean those files, revoke that access, or
+isolate two projects from one another. It affects run agents and their
+children, not the worker's own Git or job hooks
 (`../domain/worker/reach.md`, section 13).
 
 ## 4. How to check it
 
-- **Settings and engine:** an owner changes one project's entry, then removes
-  it to restore that project's default. Other projects and projectless work
-  keep their own modes. Reject non-owner changes (including a project owner
-  with no deployment ownership), invalid, closed or repeated entries, stale
-  revisions, and any proposal acceptance or restore naming the setting.
-  Include a mixed restore with an unchanged confinement list, to show that
-  it refuses the whole restore. A failed commit lets no dependent assignments
-  leave; a restart takes the last durable list. A task made before an edit
-  gets its mode on its next new assignment; an assignment already queued
-  for send keeps the old mode. An older worker
-  layout keeps the default but refuses both explicit modes at conversion.
-  Workspace-less attempts carry explicit values; no job acquires a run policy.
-- **ctl:** show and apply the list in round-trip JSON form, preserving other
-  project entries in the edit. Refuse an invalid mode or a missing project
-  number with the relevant entry named. Show an inactive entry after deletion.
-  Refuse proposals, including each agent input path, without partially
-  applying a mixed edit.
+- **Settings and engine:** an empty list leaves every run unconfined. An
+  owner adds and removes one project without affecting another project or
+  projectless work. Reject lack of deployment ownership, invalid entries,
+  closed projects in an edited list, and stale revisions. Exercise read to
+  apply round-trip, an unchanged list beside a different edit, and the
+  ordinary settings proposal and restore paths. Verify no reuse of a closed
+  project's policy by a new project. A failed commit lets no dependent
+  assignments leave; a restart takes the last durable list. An already
+  queued assignment keeps its mode. A workspace-less confined assignment
+  carries the mode; no job acquires it.
 - **Worker world:** keep one unconfined attempt live across enabling and one
   confined attempt live across disabling. Hold a start in preparation during
   an edit on each side. Check each spawn's reach, environment and files;
   the next attempt in each direction uses the new mode, existing attempts
-  finish with their own resources, and reused and restored workspaces have
-  their caches without losing existing entries. Check default and flag
-  precedence, unavailable restriction (including macOS), and a refused
-  reached spawn with no unconfined fallback.
+  finish with their own resources. Check unavailable restriction (including
+  macOS): refuse a mode-only confined assignment before checkout and start
+  an unconfined one on the same worker. A refused reached spawn has no
+  unconfined fallback. Use world inputs for probe failures, not
+  `[test] restrict`.
+- **Configuration and CLI:** no sample or generated file emits `[reach]`,
+  and no help or command form offers `--confine`. Check the removed key and
+  flag as invalid input, and that box serve and restart carry no opt-in.
 - **Integration:** cover an accepted edit followed by a new assignment on
   the real settings-to-worker route in the box and on the remote channel
-  with fakes. After landing, the process story witnesses both directions on
-  Linux, with no restart. Do not run that story during development.
+  with fakes. Exercise a project run for the confined box path; a first
+  subscription trial in no project stays unconfined. After landing, the
+  process story witnesses both directions on Linux, with no restart.
+  Write and compile it during the goal, don't run it.
 
 ## 5. Later
 
-Web and TUI controls, per-worker policy, and confining job hooks are out of
-scope. Project-level mode selection is not isolation between projects sharing
-a worker account (section 3).
+Web and TUI editing controls, custom reaches, per-worker policy, and
+confining job hooks are outside this work.
 
 ## Open questions
 
