@@ -205,7 +205,7 @@ fn a_change_of_rules_is_judged_kept_and_held() {
     let held = d.landing_rules(0);
     assert_eq!(held.len(), 2);
     assert_eq!(held.first().expect("deployment rule").scope, 0);
-    assert_eq!(&held[1..], &[Held { scope: 0, number: 2, rule: expected }]);
+    assert_eq!(&held[1..], &[Held { scope: 0, number: 2, rule: expected, implicit: false }]);
     assert_eq!(d.charters(), ForgeCharters { change: 2, review: 4 });
     assert_eq!(d.setting(1, 0, 2), Some(&rule(false)));
 
@@ -444,6 +444,52 @@ fn only_a_change_of_home_guards_wakes_the_projects_live_changes() {
         for (task, live_in_project) in [(CHANGE, true), (OTHER_LIVE, true), (ENDED, false), (OTHER_PROJECT, false)] {
             assert_eq!(d.inspection_change_due(task), (changed && live_in_project).then_some(env().wall), "T{task}");
         }
+    }
+}
+
+#[test]
+fn changing_only_the_rule_source_reselects_live_reviews() {
+    use super::{
+        check_temper_dir::take_landing_document,
+        standing::way::{gate_ids, recorded_capped_way},
+    };
+    use crate::{
+        change_way::{delegate_recipe, way_gate_number},
+        settings::stock_project_rule,
+    };
+    use temper_engine_domain_forge_change::Delegate;
+
+    const CHILD: u64 = 52;
+    const FLOOR: u64 = 1;
+    const NO_RULES: &[u8] = b"[landing]\nwait = 'landed'\n";
+    let repo = adopted();
+    let named = way_gate_number(0);
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(repo.clone()) });
+    let mut row = opening_row();
+    row.way_policy = Some(Box::new(recorded_capped_way(row.review_charter)));
+    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    outputs(&mut d, Event::CatchUp);
+    fixtures::connect(&mut d);
+    let kind = Delegate::Gate { number: named, head: fixtures::HEAD };
+    let row = d.change(CHANGE).unwrap();
+    let recipe = delegate_recipe(row, &kind, Touched::UNKNOWN);
+    outputs(&mut d, Event::Delegated { task: CHANGE, child: CHILD, kind: kind.clone(), close_at: None, recipe });
+    let explicit = temper_landing_fixtures::rule_text(&[stock_project_rule()]);
+    for (tip, file, expected, wakes) in [
+        ([20; 32], NO_RULES, &[named][..], false),
+        ([21; 32], explicit.as_ref(), &[FLOOR, named][..], true),
+        ([22; 32], NO_RULES, &[named][..], true),
+    ] {
+        d.offered_change(CHANGE);
+        take_landing_document(&mut d, tip, file);
+        assert_eq!(d.inspection_change_due(CHANGE), wakes.then_some(env().wall));
+        let row = d.change(CHANGE).unwrap();
+        let selected = d.step_gates(&LIMITS, row, &repo, Touched::UNKNOWN).unwrap();
+        assert_eq!(gate_ids(&selected).as_ref(), expected);
+        assert_eq!(row.delegate, Some((CHILD, kind.clone())));
+        assert_eq!(row.child_recipe(CHILD), Some(b"review".as_slice()));
     }
 }
 

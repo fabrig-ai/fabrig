@@ -199,6 +199,7 @@ fn producing_change(task: u64) -> temper_engine_domain_forge_change::Change {
         gates: Box::new([]),
         clean: Box::new([]),
         gate_failures: Box::new([]),
+        capped_reviews: Box::new([]),
         released_resolution: false,
         released: None,
         repairs: 0,

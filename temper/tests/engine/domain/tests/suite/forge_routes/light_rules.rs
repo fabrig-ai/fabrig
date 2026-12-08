@@ -176,14 +176,39 @@ pub(super) fn pushed_path_change_with_key(
 
 /// The stock way adds an agent review to the story's otherwise light floor.
 pub(super) fn approve_way_review(world: &mut World, task: u64) {
+    approve_review(world, task, None);
+}
+
+pub(super) fn approve_review_gate(world: &mut World, task: u64, number: u64) {
+    approve_review(world, task, Some(number));
+}
+
+fn approve_review(world: &mut World, task: u64, expected: Option<u64>) {
     for _ in 0..STEPS {
-        if let Some((reviewer, change_step::Delegate::Gate { .. })) = change_row(world, task).delegate {
+        if let Some((reviewer, change_step::Delegate::Gate { number, head })) = change_row(world, task).delegate {
+            if let Some(expected) = expected {
+                assert_eq!(number, expected, "review gate for T{task}");
+            }
             let run = temper_engine_domain_world::starting::assigned(world, reviewer);
             reviews::finish_review(
                 world,
                 &run,
                 tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
             );
+            if expected.is_some() {
+                super::ways::until(world, "the chosen gate's recorded approval", |w| {
+                    let row = change_row(w, task);
+                    row.verdicts
+                        .iter()
+                        .any(|r| {
+                            r.number == number
+                                && r.head == head
+                                && r.revision == row.spec_revision
+                                && r.status == change_step::Status::Passed
+                        })
+                        .then_some(())
+                });
+            }
             return;
         }
         world.tick();

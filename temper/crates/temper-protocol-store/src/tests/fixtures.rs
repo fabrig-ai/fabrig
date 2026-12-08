@@ -950,6 +950,7 @@ pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
             blocking: false,
             freshness: temper_engine_domain_forge_change::Freshness::Clean,
             lens: Some(b"data safety".as_slice().into()),
+            max_verdicts: None,
             charter: WayCharter::Composed { way: b"test".as_slice().into(), recipe: b"review".as_slice().into() },
         }]),
         rules: Box::new([WayPathRule {
@@ -1018,6 +1019,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
             }]),
             clean: Box::new([[8; 32], [9; 32]]),
             gate_failures: Box::new([temper_engine_domain_forge_change::GateFailure { number: 7, count: 1 }]),
+            capped_reviews: Box::new([]),
             released_resolution: true,
             released: Some(Cause::Failed),
             repairs: 10,

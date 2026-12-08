@@ -23,7 +23,7 @@ impl Peer {
                     person: Token::new(2),
                     target: Some(Box::from(target)),
                     session: Some(Box::from(b"session".as_slice())),
-                    initial_url: Box::from(b"about:blank".as_slice()),
+                    initial_url: Some(b"about:blank".as_slice().into()),
                     requests: false,
                     files: false,
                     chooser: None,
@@ -92,6 +92,48 @@ fn tabs_drop_other_persons_workers_and_every_owned_page() {
     assert!(!tabs.get(1).expect("second").opener, "absent canAccessOpener is false");
     assert!(peer.browser.op(READ).is_none());
 }
+#[test]
+fn adoption_attaches_only_a_unique_unmanaged_tab_at_the_exact_url() {
+    const TAB: Token = Token::new(6);
+    const URL: &[u8] = b"http://127.0.0.1:9/file";
+    for (result, chosen) in [
+        (
+            br#"{"targetInfos":[
+                {"targetId":"wrong-context","type":"page","browserContextId":"other","url":"http://127.0.0.1:9/file"},
+                {"targetId":"owned","type":"page","browserContextId":"context","url":"http://127.0.0.1:9/file"},
+                {"targetId":"other-path","type":"page","browserContextId":"context","url":"http://127.0.0.1:9/file/other"},
+                {"targetId":"chosen","type":"page","browserContextId":"context","url":"http://127.0.0.1:9/file"}
+            ]}"#.as_slice(),
+            true,
+        ),
+        (
+            br#"{"targetInfos":[
+                {"targetId":"one","type":"page","browserContextId":"context","url":"http://127.0.0.1:9/file"},
+                {"targetId":"two","type":"page","browserContextId":"context","url":"http://127.0.0.1:9/file"}
+            ]}"#,
+            false,
+        ),
+    ] {
+        let mut peer = Peer::new();
+        reply(&mut peer, br#"{"targetInfos":[]}"#);
+        let Some(Event::Tabs { .. }) = peer.browser.events.pop_front() else { panic!("initial tab list") };
+        peer.browser.request(&peer.env, Request::AdoptTab { from: PAGE, page: TAB, url: URL.into() });
+        reply(&mut peer, result);
+        if chosen {
+            peer.reply(b"Target.attachToTarget", br#"{"targetId":"chosen","flatten":true}"#, b"result", br#"{"sessionId":"adopted"}"#);
+            let page = peer.browser.page(TAB).expect("attached tab");
+            assert_eq!(page.session.as_deref(), Some(b"adopted".as_slice()));
+            assert_eq!(page.initial_url, None, "no navigation is due for the adopted tab");
+        } else {
+            let Some(Event::Closed { owner: TAB }) = peer.browser.events.pop_front() else {
+                panic!("ambiguous targets close the proposed page")
+            };
+            assert!(peer.browser.outgoing.is_empty(), "ambiguous URLs do not attach");
+        }
+        assert!(peer.browser.page(PAGE).is_some(), "adoption does not replace the first page");
+    }
+}
+
 #[test]
 fn malformed_tabs_finish_protocol() {
     for result in [br"{}".as_slice(), br#"{"targetInfos":{}}"#, br#"{"targetInfos":[{"targetId":"tab","type":"page","browserContextId":"context","title":"Opening"}]}"#, br#"{"targetInfos":[{"targetId":"tab","type":"page","browserContextId":"context","url":"x","title":"Opening","canAccessOpener":1}]}"#] {

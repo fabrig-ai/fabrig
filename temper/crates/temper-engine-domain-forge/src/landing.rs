@@ -754,6 +754,7 @@ impl Domain {
                 || self.landing_of(row.task).is_some()
                 || !row.asks.is_empty()
                 || !member_checked(self, row)
+                || !ready_reviews(self, row)
             {
                 return Err(LandingRefusal::Repository);
             }
@@ -993,10 +994,21 @@ fn member_checked(d: &Domain, row: &crate::ChangeRow) -> bool {
     crate::domain::temper_dir::member_checked(d, row) && d.acceptance_wait(row, row.change.last_head).is_none()
 }
 
+// Explicit admission can join dependencies before they have a head. Only a
+// member claiming readiness needs to prove it here.
+fn ready_reviews(d: &Domain, row: &crate::ChangeRow) -> bool {
+    if let change::State::Ready { head, .. } = row.change.state {
+        d.capped_change_ready(row, head, &d.landing.limits)
+    } else {
+        true
+    }
+}
+
 /// A change with queued asks cannot wait for a new landing (domain/landing-members.md, 3.2).
 pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
     row.change.way == change::Way::Turn
         && ready_state(&row.change.state)
+        && ready_reviews(d, row)
         && row.asks.is_empty()
         && member_checked(d, row)
         && d.landing_of(row.task).is_none()
@@ -3769,26 +3781,40 @@ fn prefix_gate(
     if !gate.blocking {
         return;
     }
-    if !member.judging
-        && (gate.kind == change::GateKind::Check
-            || gate.freshness == change::Freshness::Exact
-            || member.settled.is_some())
-    {
-        fact.judgement = policy::Status::Pending;
-        return;
-    }
-    match change::prefix_verdict(
-        &row.change,
-        gate,
-        &row.verdicts,
-        if member.settled.is_none() { member.head } else { None },
-        prefix,
-        row.spec_revision,
-    ) {
+    match prefix_gate_status(row, member, prefix, gate, member.judging) {
         change::Status::Failed => fact.refused = Some(gate.number),
         change::Status::Unknown | change::Status::Pending => fact.judgement = policy::Status::Pending,
         change::Status::Passed => {}
     }
+}
+
+pub(crate) fn prefix_gate_status(
+    row: &crate::ChangeRow,
+    member: &policy::Member,
+    prefix: api::Commit,
+    gate: change::Gate,
+    judging: bool,
+) -> change::Status {
+    let capped = row.change.review_capped(gate.number);
+    if capped && member.candidate != Some(prefix) {
+        return change::Status::Unknown;
+    }
+    if !judging
+        && !capped
+        && (gate.kind == change::GateKind::Check
+            || gate.freshness == change::Freshness::Exact
+            || member.settled.is_some())
+    {
+        return change::Status::Unknown;
+    }
+    change::prefix_verdict(
+        &row.change,
+        gate,
+        &row.verdicts,
+        (member.head, member.settled.is_none()),
+        prefix,
+        row.spec_revision,
+    )
 }
 
 #[expect(clippy::too_many_lines, reason = "one policy decision and its atomic durable outputs")]
@@ -3999,6 +4025,20 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
     }
     let cleanup = cleanup_ownership(d, &row, &mut p.facts);
     let top = round_top(&row).unwrap_or(0);
+    for (member, fact) in row.landing.members.iter_mut().zip(&p.facts) {
+        // A capped member can return to its source gate step after taking the
+        // earlier ask. When it is ready again, independent prefix gates may
+        // still need a new ask.
+        if member.judging
+            && !fact.asked
+            && fact.judgement == policy::Status::Pending
+            && let Some(change) = d.changes.get(&member.change)
+            && !change.change.capped_reviews.is_empty()
+            && ready_state(&change.change.state)
+        {
+            member.judging = false;
+        }
+    }
     let facts = policy::Facts {
         members: p.facts.clone(),
         turn_free: if row.landing.round.branch.is_empty() { single_turn(d, &row, &p.heard.kept) } else { true },
@@ -4380,6 +4420,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                     for gate in selected.as_deref().unwrap_or(&change.change.gates) {
                         if gate.number == verdict.number
                             && gate.blocking
+                            && !change.change.review_capped(gate.number)
                             && (gate.freshness == change::Freshness::Exact
                                 || gate.kind == change::GateKind::Check
                                 || (m.settled.is_some() && Some(verdict.head) == m.candidate))
@@ -6092,6 +6133,74 @@ pub(crate) fn refresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request
     }
 }
 
+impl Domain {
+    /// A staged write's member, round and exact prefix bind its gathered facts.
+    /// A train merge needs the whole live prefix, not just its top's evidence.
+    #[must_use]
+    pub fn current_landing_evidence(
+        &self,
+        task: u64,
+        entry: u64,
+        head: api::Commit,
+        evidence: &[crate::LandingEvidence],
+    ) -> bool {
+        let Some(row) = self.landing.rows.get(&task) else { return false };
+        let mut item = None;
+        for candidate in &row.entries {
+            if candidate.entry == entry {
+                item = Some(candidate);
+                break;
+            }
+        }
+        let Some(item) = item else { return false };
+        let top = usize::from(item.member);
+        let Some(member) = row.landing.members.get(top) else { return false };
+        if item.preparation != Some(row.landing.preparation) || member.left.is_some() || member.candidate != Some(head)
+        {
+            return false;
+        }
+        if item.operation == Operation::Record
+            || (item.operation == Operation::Merge && row.landing.round.branch.is_empty())
+        {
+            if let [facts] = evidence {
+                return member_evidence(self, member, facts);
+            }
+            return false;
+        }
+        if item.operation != Operation::Merge || member.landed.is_some() {
+            return false;
+        }
+        let mut evidence = evidence.iter();
+        for (position, member) in row.landing.members.iter().enumerate() {
+            if position > top {
+                break;
+            }
+            if member.left.is_none() && member.landed.is_none() {
+                let Some(facts) = evidence.next() else { return false };
+                if !member_evidence(self, member, facts) {
+                    return false;
+                }
+            }
+        }
+        evidence.next().is_none()
+    }
+}
+
+fn member_evidence(d: &Domain, member: &policy::Member, evidence: &crate::LandingEvidence) -> bool {
+    let Some(prefix) = member.candidate else { return false };
+    if evidence.change != member.change
+        || evidence.facts.prior.task != member.change
+        || evidence.facts.head != Some(prefix)
+    {
+        return false;
+    }
+    let Some(change) = d.changes.get(&member.change) else { return false };
+    if change.change.capped_reviews.is_empty() {
+        return true;
+    }
+    member.head.is_some() && member.head == change.change.last_head && member.head == evidence.facts.prior.last_head
+}
+
 pub(crate) fn judge(
     d: &Domain,
     row: &LandingRow,
@@ -6106,7 +6215,7 @@ pub(crate) fn judge(
         }
     }
     for (position, member) in row.landing.members.iter().enumerate() {
-        if member.candidate != Some(head) {
+        if member.change != evidence.prior.task || member.left.is_some() || member.candidate != Some(head) {
             continue;
         }
         let repo = repository(member);
@@ -6135,6 +6244,9 @@ pub(crate) fn judge(
             return Some(crate::JudgeVerdict::Met);
         }
         let change = d.changes.get(&member.change)?;
+        if let Some(verdict) = crate::standing::capped_verdict(change, criterion, evidence, head, member.head) {
+            return Some(verdict);
+        }
         let carry = match criterion {
             crate::Criterion::Gate { .. } | crate::Criterion::WayGate { .. } => member.settled.is_none(),
             crate::Criterion::Ci

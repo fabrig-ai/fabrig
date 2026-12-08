@@ -121,6 +121,7 @@ fn recipe_row(name: Box<[u8]>, executor: Executor, contract: Option<ContractKind
         lens: None,
         advisory: None,
         freshness: None,
+        max_verdicts: None,
         gathers: None,
         into: None,
         producer: None,
@@ -231,8 +232,14 @@ fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
         b"conversation" | b"delegates" | b"wakes" => b"only an agent has this member",
         b"tracked" if agent || person => return true,
         b"tracked" => b"only an agent or a person can set tracking",
-        b"lens" | b"advisory" | b"freshness" if agent && row.contract == Some(ContractKind::Verdict) => return true,
-        b"lens" | b"advisory" | b"freshness" => b"only an agent with `contract = \"verdict\"` can set this member",
+        b"lens" | b"advisory" | b"freshness" | b"max_verdicts"
+            if agent && row.contract == Some(ContractKind::Verdict) =>
+        {
+            return true;
+        }
+        b"lens" | b"advisory" | b"freshness" | b"max_verdicts" => {
+            b"only an agent with `contract = \"verdict\"` can set this member"
+        }
         b"lands" | b"catch_up" if branch => return true,
         b"lands" => b"only a branch holder lands",
         b"catch_up" => b"only a branch holder sets how it catches up",
@@ -267,6 +274,7 @@ fn member_value(file: &mut File, table: Table, row: &mut Recipe, key: &[u8], raw
         b"lens" => row.lens = lens(file, raw),
         b"advisory" => row.advisory = file.boolean(table, key),
         b"freshness" => row.freshness = freshness(file, raw),
+        b"max_verdicts" => row.max_verdicts = max_verdicts(file, raw),
         b"lands" => {
             if file.string(raw) != Some(b"whole") {
                 file.bad(raw, key, b"`whole`");
@@ -296,6 +304,10 @@ pub(crate) fn gate_names(file: &mut File, raw: Value, key: &[u8]) -> Option<Box<
 
 pub(crate) fn priority(file: &mut File, raw: Value) -> Option<u32> {
     file.whole(raw, b"priority", 0, u32::MAX, b"a whole number from 0 to 4,294,967,295")
+}
+
+pub(crate) fn max_verdicts(file: &mut File, raw: Value) -> Option<u32> {
+    file.whole(raw, b"max_verdicts", 1, u32::MAX, b"a whole number from 1 to 4,294,967,295")
 }
 
 fn read_executor(file: &mut File, table: Table, at: u32, default_name: Option<&[u8]>) -> Option<Executor> {

@@ -31,6 +31,10 @@ pub enum Step {
         tabs: Box<[TabSeen]>,
         within: Duration,
     },
+    /// Follow the tab just seen at this path, without opening a new page or reloading it.
+    AdoptTab(Box<[u8]>),
+    /// Close the adopted tab and return to the person's first page.
+    CloseTab,
     Run(super::Command),
     Exited {
         code: i32,
@@ -523,6 +527,14 @@ impl Play for Script {
             Step::Tabs { tabs, within } => {
                 self.tabs = Some(tabs::Awaiting::new(tabs, Bound::new(now, within)));
                 self.tabs_step(face, now);
+            }
+            Step::AdoptTab(path) => {
+                face.adopt_tab(&path);
+                self.at += 1;
+            }
+            Step::CloseTab => {
+                face.close_tab();
+                self.at += 1;
             }
             Step::Run(command) => {
                 face.command(super::CommandAction::Run(command));

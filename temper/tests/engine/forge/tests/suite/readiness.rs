@@ -421,6 +421,7 @@ fn a_no_change_producer_result_records_the_ending_once() {
     row.delegate = Some((91, c::Delegate::Produce));
     world.event(top::Event::Change { row });
     let result = || top::Event::DelegateResult {
+        review_verdict: false,
         ended_at: None,
         task: CHANGE,
         child: 91,

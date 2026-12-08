@@ -197,6 +197,13 @@ For an agent with a verdict named as a gate. Count a verdict at the head it judg
 Form: `exact` or `clean`.
 If omitted: `clean`.
 
+### `max_verdicts`
+
+For an agent with a verdict named as a gate. Limit verdicts for a blocking review used only on agent-produced changes.
+
+Form: Whole number from 1 to 4,294,967,295.
+If omitted: Uncapped.
+
 ### `gathers`
 
 For a gathering. Choose what the gathering starts. If the gathering holds a branch, its child must land into it (`into = "parent"`).

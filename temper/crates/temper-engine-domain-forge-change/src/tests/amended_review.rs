@@ -39,7 +39,7 @@ fn only_agent_verdicts_expire_at_an_amended_spec() {
                     let prefix =
                         if freshness == Freshness::Clean && kind != GateKind::Check { NEW } else { report_head };
                     assert_eq!(
-                        prefix_verdict(&c, gate, &f.gates, Some(HEAD), prefix, revision),
+                        prefix_verdict(&c, gate, &f.gates, (Some(HEAD), true), prefix, revision),
                         if stale { Status::Unknown } else { status }
                     );
                 }

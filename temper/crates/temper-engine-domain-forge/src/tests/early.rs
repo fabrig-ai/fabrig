@@ -183,6 +183,7 @@ fn a_start_conflict_is_kept_only_for_the_live_producing_delegate() {
             task: fixtures::CHANGE,
             child: CHILD,
             status: change::Status::Failed,
+            review_verdict: false,
             no_change: false,
             flake: false,
             no_test: false,

@@ -274,10 +274,7 @@ impl Domain {
                     (Start::Commit(*before), Some(row.branch.clone()), Some(row.task), None, false)
                 }
                 change::Delegate::Repair(_) => (
-                    match row.source {
-                        Some(_) => Start::Commit(row.source_head?),
-                        None => Start::Branch(row.branch.clone()),
-                    },
+                    repair_start(row, kind)?,
                     Some(row.writing_branch().into()),
                     Some(self.change_branch_holder(row)),
                     None,
@@ -487,6 +484,18 @@ impl Domain {
             Some((holder, _)) => holder,
             None => row.task,
         }
+    }
+}
+
+fn repair_start(row: &crate::ChangeRow, kind: &change::Delegate) -> Option<Start> {
+    if let change::Delegate::Repair(change::Repair::Gate(number)) = kind
+        && row.final_review_head(*number).is_some()
+    {
+        return Some(Start::Commit(row.delegate_head?));
+    }
+    match row.source {
+        Some(_) => Some(Start::Commit(row.source_head?)),
+        None => Some(Start::Branch(row.branch.clone())),
     }
 }
 

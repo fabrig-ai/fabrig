@@ -88,14 +88,26 @@ impl Domain {
         branch: &[u8],
         touched: Touched,
     ) -> Option<Box<[change::Gate]>> {
+        Self::floor_gates(limits, repository, branch, touched, &self.landing_rules(repository.project), false)
+    }
+
+    fn floor_gates(
+        limits: &Limits,
+        repository: &Repository,
+        branch: &[u8],
+        touched: Touched,
+        held: &[settings::Held],
+        share_implicit: bool,
+    ) -> Option<Box<[change::Gate]>> {
         branch_resource_name(repository, branch)?;
-        let held = self.landing_rules(repository.project);
         let capacity = limits.landing_rules.checked_mul(limits.change_policy.gates)?.checked_mul(2)?;
         let mut candidates = List::with_capacity(capacity);
         let mut required = List::with_capacity(capacity);
-        for held in &held {
+        for held in held {
             let rule = &held.rule;
-            if !gates::covers(rule, repository, branch, touched) {
+            // Its only gate is selected under the named ID. Do not remove any
+            // other occurrence of the floor number before coalescing.
+            if (held.implicit && share_implicit) || !gates::covers(rule, repository, branch, touched) {
                 continue;
             }
             for gate in &rule.gates {
@@ -139,20 +151,25 @@ impl Domain {
         touched: Touched,
         way: Option<(&ChangeWay, u32)>,
     ) -> Option<Box<[change::Gate]>> {
-        let floor = self.held_gates(limits, repository, branch, touched)?;
-        let Some((way, reviewer)) = way else { return Some(floor) };
-        let mut all = List::with_capacity(limits.change_policy.gates);
-        for gate in floor {
-            all.push(gate).ok()?;
-        }
+        let Some((way, reviewer)) = way else { return self.held_gates(limits, repository, branch, touched) };
         let held = self.landing_rules(repository.project);
         let shared = shared_review(way, reviewer, &held, repository, branch, touched);
+        let mut all = List::from_boxed(Self::floor_gates(
+            limits,
+            repository,
+            branch,
+            touched,
+            &held,
+            if let Some(alias) = shared { alias.implicit } else { false },
+        )?);
+        all.raise(limits.change_policy.gates);
         for (index, gate) in way.gates.iter().enumerate() {
             if !way.covers_gate(gate, touched) {
                 continue;
             }
             if let Some(alias) = shared
                 && index == alias.index
+                && !alias.implicit
             {
                 for prior in all.iter_mut() {
                     if prior.number != alias.number {
@@ -169,10 +186,43 @@ impl Domain {
                     }
                 }
             } else {
-                all.push(way_gate(way_gate_number(index), gate)).ok()?;
+                let mut selected = way_gate(way_gate_number(index), gate);
+                if let Some(alias) = shared
+                    && index == alias.index
+                    && alias.implicit
+                {
+                    selected.blocking |= alias.floor_blocks;
+                    if alias.floor_exact {
+                        selected.freshness = change::Freshness::Exact;
+                    }
+                }
+                all.push(selected).ok()?;
             }
         }
         Some(all.into_boxed())
+    }
+
+    /// Rule coverage used to describe a newly offered review.
+    #[must_use]
+    pub fn review_coverage(&self, row: &ChangeRow) -> crate::change_words::ReviewCoverage {
+        let touched = self.review_touched(row);
+        let fallback = if let Some(way) = &row.way_policy
+            && let Some(repository) = self.repositories.get(&row.repository)
+            && let Some(shared) = shared_review(
+                way,
+                row.review_charter,
+                &self.landing_rules(repository.project),
+                repository,
+                &row.base,
+                touched,
+            )
+            && shared.implicit
+        {
+            Some(shared.number)
+        } else {
+            None
+        };
+        crate::change_words::ReviewCoverage { touched, fallback }
     }
 
     /// Keep the change's own gates beside the rules selected at this head.
@@ -251,6 +301,34 @@ impl Domain {
         Ok(gates.into_boxed())
     }
 
+    /// Queue/turn selectors can see a ready row before its next gate step.
+    /// A capped change must still satisfy the current selection at its own head.
+    pub(crate) fn capped_change_ready(&self, row: &ChangeRow, head: skein_forge::api::Commit, limits: &Limits) -> bool {
+        if row.change.capped_reviews.is_empty() {
+            return true;
+        }
+        if row.frozen() || row.change.last_head != Some(head) {
+            return false;
+        }
+        let Some(repository) = self.repositories.get(&row.repository) else { return false };
+        let Ok(gates) = self.step_gates(limits, row, repository, self.touched_at(row)) else { return false };
+        for gate in &gates {
+            if gate.blocking
+                && change::prefix_verdict(
+                    &row.change,
+                    *gate,
+                    &row.verdicts,
+                    (Some(head), true),
+                    head,
+                    row.spec_revision,
+                ) != change::Status::Passed
+            {
+                return false;
+            }
+        }
+        true
+    }
+
     pub(crate) fn judge_held_landing(
         &self,
         up_to_date: bool,
@@ -302,11 +380,12 @@ impl Domain {
     fn landing_change(
         &self,
         task: u64,
+        change: u64,
         head: skein_forge::api::Commit,
     ) -> Option<(&ChangeRow, Option<skein_forge::api::Commit>)> {
         if let Some(row) = self.landing.rows.get(&task) {
             for member in &row.landing.members {
-                if member.candidate == Some(head) {
+                if member.change == change && member.left.is_none() && member.candidate == Some(head) {
                     return Some((self.changes.get(&member.change)?, member.head));
                 }
             }
@@ -325,7 +404,7 @@ impl Domain {
         evidence: &ChangeEvidence,
         reviews: (&[Reviewer], Option<SignOff>),
     ) -> Box<[SignOff]> {
-        let Some((row, own_head)) = self.landing_change(task, head) else { return Box::new([]) };
+        let Some((row, own_head)) = self.landing_change(task, evidence.prior.task, head) else { return Box::new([]) };
         let Some(criteria) = self.landing_criteria(row, head, evidence, false) else { return Box::new([]) };
         let mut clean = List::uncapped();
         for commit in &row.change.clean {
@@ -351,7 +430,7 @@ impl Domain {
         if needs_owner { Some(Criterion::TemperDirOwner) } else { None }
     }
 
-    fn landing_criteria(
+    pub(crate) fn landing_criteria(
         &self,
         row: &ChangeRow,
         head: skein_forge::api::Commit,
@@ -362,6 +441,11 @@ impl Domain {
         branch_resource_name(repository, &row.base)?;
         let rules = self.landing_rules(repository.project);
         let touched = if evidence.head == Some(head) { evidence.touched } else { Touched::UNKNOWN };
+        let shared = if !up_to_date && let Some(way) = &row.way_policy {
+            shared_review(way, row.review_charter, &rules, repository, &row.base, touched)
+        } else {
+            None
+        };
         let mut criteria = List::uncapped();
         for held in &rules {
             let rule = &held.rule;
@@ -380,7 +464,15 @@ impl Domain {
             }
             for gate in &rule.gates {
                 if gate.blocking {
-                    criteria.push(Criterion::Gate { number: gate.number, freshness: gate.freshness }).ok()?;
+                    let criterion = if held.implicit
+                        && let Some(alias) = shared
+                        && alias.implicit
+                    {
+                        Criterion::WayGate { number: alias.number, freshness: gate.freshness }
+                    } else {
+                        Criterion::Gate { number: gate.number, freshness: gate.freshness }
+                    };
+                    criteria.push(criterion).ok()?;
                 }
             }
             for approval in &rule.approvals {
@@ -400,7 +492,6 @@ impl Domain {
                 }
             }
             if !up_to_date {
-                let shared = shared_review(way, row.review_charter, &rules, repository, &row.base, touched);
                 for (index, gate) in way.gates.iter().enumerate() {
                     if gate.blocking && way.covers_gate(gate, touched) {
                         let number = match shared {
@@ -431,7 +522,7 @@ impl Domain {
         reviews: (&[Reviewer], Option<SignOff>),
     ) -> Option<(JudgeVerdict, Option<Criterion>)> {
         let landing = self.landing.rows.get(&task);
-        let (row, own_head) = self.landing_change(task, head)?;
+        let (row, own_head) = self.landing_change(task, evidence.prior.task, head)?;
         let repository = self.repositories.get(&row.repository)?;
         let criteria = self.landing_criteria(row, head, evidence, up_to_date)?;
         let goal = landing.is_none() && crate::domain::temper_dir::covers_goal(self, row, repository);
@@ -465,7 +556,7 @@ impl Domain {
         // authorizes that merge (gates.md, 1, Valid at a spec revision).
         if !up_to_date {
             for gate in &row.change.gates {
-                if gate.kind != change::GateKind::Agent || !gate.blocking {
+                if gate.kind != change::GateKind::Agent || !gate.blocking || row.change.review_capped(gate.number) {
                     continue;
                 }
                 let mut stale = false;
@@ -479,11 +570,7 @@ impl Domain {
                         &row.change,
                         *gate,
                         &evidence.gates,
-                        if self.settled_prefix(row.task) == Some(head) {
-                            None
-                        } else {
-                            Some(row.change.last_head.unwrap_or(head))
-                        },
+                        (own_head, self.settled_prefix(row.task) != Some(head)),
                         head,
                         row.spec_revision,
                     ) == change::Status::Unknown
@@ -496,15 +583,18 @@ impl Domain {
         for criterion in criteria {
             let verdict = match landing {
                 Some(landing) => landing::judge(self, landing, criterion, head, evidence, reviews)?,
-                None => judge::judge(
-                    criterion,
-                    repository,
-                    head,
-                    &row.change.clean,
-                    evidence,
-                    reviews,
-                    (&row.change.gates, row.spec_revision),
-                ),
+                None => match capped_verdict(row, criterion, evidence, head, Some(head)) {
+                    Some(verdict) => verdict,
+                    None => judge::judge(
+                        criterion,
+                        repository,
+                        head,
+                        &row.change.clean,
+                        evidence,
+                        reviews,
+                        (&row.change.gates, row.spec_revision),
+                    ),
+                },
             };
             match verdict {
                 JudgeVerdict::Refuse => return Some((JudgeVerdict::Refuse, Some(criterion))),
@@ -514,6 +604,33 @@ impl Domain {
         }
         Some((result, None))
     }
+}
+
+/// A named criterion (including the compatible fallback) can use completion,
+/// never a report. Independent criteria still go to the ordinary judge.
+pub(crate) fn capped_verdict(
+    row: &ChangeRow,
+    criterion: Criterion,
+    evidence: &ChangeEvidence,
+    head: skein_forge::api::Commit,
+    source: Option<skein_forge::api::Commit>,
+) -> Option<JudgeVerdict> {
+    let Criterion::WayGate { number, .. } = criterion else { return None };
+    if !row.change.review_capped(number) {
+        return None;
+    }
+    Some(
+        if evidence.prior.task == row.task
+            && evidence.head == Some(head)
+            && let Some(source) = source
+            && evidence.prior.last_head == Some(source)
+            && row.change.review_finished(number, row.spec_revision, source)
+        {
+            JudgeVerdict::Met
+        } else {
+            JudgeVerdict::Wait
+        },
+    )
 }
 
 /// A temper approval never follows the clean history, including under the turn.
@@ -605,11 +722,13 @@ impl Domain {
 struct SharedReview {
     index: usize,
     number: u64,
+    floor_blocks: bool,
     floor_exact: bool,
+    implicit: bool,
 }
 
-// Pick the first scheduled floor agent gate, not a check. Only an enforcing,
-// blocking floor count makes a shared blocking review exact.
+// Uncapped reviews alias the first covering floor agent gate. A capped review
+// can absorb only the implicit stock review, keeping the way gate's identity.
 fn shared_review(
     way: &ChangeWay,
     reviewer: u32,
@@ -619,21 +738,32 @@ fn shared_review(
     touched: Touched,
 ) -> Option<SharedReview> {
     let index = way.shared_gate(reviewer)?;
+    let named = way.gates.get(index)?;
+    if !way.covers_gate(named, touched) {
+        return None;
+    }
+    let implicit = named.max_verdicts.is_some();
     let mut shared: Option<SharedReview> = None;
     for held in held {
-        if !gates::covers(&held.rule, repository, branch, touched) {
+        if (implicit && !held.implicit) || !gates::covers(&held.rule, repository, branch, touched) {
             continue;
         }
         for gate in &held.rule.gates {
             if !repository.ci && repository.checks.contains(&gate.number) {
                 continue;
             }
-            let number = u64::from(gate.number);
-            let exact = held.rule.enforce && gate.blocking && gate.freshness == JudgeFreshness::Exact;
+            let number = if implicit { way_gate_number(index) } else { u64::from(gate.number) };
+            let blocking = held.rule.enforce && gate.blocking;
+            let exact = blocking && gate.freshness == JudgeFreshness::Exact;
             match &mut shared {
-                Some(alias) if alias.number == number => alias.floor_exact |= exact,
+                Some(alias) if alias.number == number => {
+                    alias.floor_blocks |= blocking;
+                    alias.floor_exact |= exact;
+                }
                 Some(_) => {}
-                None => shared = Some(SharedReview { index, number, floor_exact: exact }),
+                None => {
+                    shared = Some(SharedReview { index, number, floor_blocks: blocking, floor_exact: exact, implicit });
+                }
             }
         }
     }

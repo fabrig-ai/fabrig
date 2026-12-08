@@ -21,6 +21,10 @@ mod catalogue;
 mod examples;
 #[cfg(target_arch = "wasm32")]
 mod focus;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod handed_document;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod handed_preview;
 pub mod host;
 #[cfg(any(target_arch = "wasm32", test))]
 mod internal;
@@ -153,7 +157,6 @@ impl ShellPlatform for platform::Browser<Report> {
 }
 #[cfg(target_arch = "wasm32")]
 pub fn start() {
-    push::manifest();
     let window = web_sys::window().expect("window");
     let host = window.location().hostname().expect("host");
     let address = window.location().pathname().expect("path")
@@ -168,14 +171,25 @@ pub fn start() {
             .expect("remove internal settings");
     }
     let path = cleaned.split('#').next().expect("address before fragment");
-    if matches!(temper_client_domain::address::parse(path.as_bytes()), temper_client_domain::Place::Public(_)) {
-        public::web::start(path.as_bytes());
-        return;
+    let document = window.document().expect("document");
+    let meta = document
+        .query_selector("meta[name=\"temper-record\"]")
+        .expect("record selector")
+        .and_then(|meta| meta.get_attribute("content"));
+    match internal::start(path.as_bytes(), settings, meta.as_deref()) {
+        internal::Start::Handed { task, number } => handed_preview::web::start(task, number),
+        internal::Start::Public => {
+            push::manifest();
+            public::web::start(path.as_bytes());
+        }
+        internal::Start::Application { settings, record } => {
+            push::manifest();
+            start_signed_in(settings, record);
+        }
     }
-    start_signed_in(settings);
 }
 #[cfg(target_arch = "wasm32")]
-fn start_signed_in(settings: internal::Internal) {
+fn start_signed_in(settings: internal::Internal, record: bool) {
     if !skein_ui_web::restart::Restart::new(
         3,
         skein_lib::Duration::from_secs(60),
@@ -201,11 +215,6 @@ fn start_signed_in(settings: internal::Internal) {
         .unwrap_or_default();
     let origin = window.location().origin().expect("origin");
     let parsed_ways = temper_client_view::sign_in::Ways::parse(&ways, origin.as_bytes());
-    let record_content = document
-        .query_selector("meta[name=\"temper-record\"]")
-        .expect("record selector")
-        .and_then(|meta| meta.get_attribute("content"));
-    let record = settings.recording(record_content.as_deref());
     let mount = document.get_element_by_id("app").expect("bundle mount");
     catalogue::install(&document);
     examples::install(&document);

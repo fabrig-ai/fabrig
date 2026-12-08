@@ -262,6 +262,7 @@ fn advance(world: &mut World, task: u64, entry: u64) {
             _ => panic!("train member's delegate: {kind:?}"),
         }
         world.event(top::Event::DelegateResult {
+            review_verdict: false,
             ended_at: None,
             task,
             child,

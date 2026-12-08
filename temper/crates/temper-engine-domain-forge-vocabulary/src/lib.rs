@@ -1157,6 +1157,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     .checked_mul(u64::try_from(size_of::<change::Gate>()).ok()?)?,
             )?
             .checked_add(skein_lib::len_u64(row.change.clean.len()).checked_mul(32)?)?
+            .checked_add(u64::try_from(size_of_val(row.change.capped_reviews.as_ref())).ok()?)?
             .checked_add(
                 skein_lib::len_u64(row.change.gate_failures.len())
                     .checked_mul(u64::try_from(size_of::<change::GateFailure>()).ok()?)?,
@@ -1236,6 +1237,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     .checked_mul(u64::try_from(size_of::<change::Gate>()).ok()?)?,
             )?
             .checked_add(skein_lib::len_u64(row.change.clean.len()).checked_mul(32)?)?
+            .checked_add(u64::try_from(size_of_val(row.change.capped_reviews.as_ref())).ok()?)?
             .checked_add(
                 skein_lib::len_u64(row.change.gate_failures.len())
                     .checked_mul(u64::try_from(size_of::<change::GateFailure>()).ok()?)?,

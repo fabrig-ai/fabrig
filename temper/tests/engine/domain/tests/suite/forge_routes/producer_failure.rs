@@ -607,6 +607,7 @@ fn producer_terminal(world: &mut World, task: u64, child: u64) {
     // Replay the committed terminal, including jig's account for an empty declaration.
     let words = reason.clone();
     world.send(engine::Event::Forge(Box::new(forge_top::Event::DelegateResult {
+        review_verdict: false,
         ended_at: None,
         task,
         child,

@@ -63,6 +63,7 @@ fn ended(d: &mut Domain) {
             child: CHILD,
             ended_at: None,
             status: c::Status::Passed,
+            review_verdict: false,
             no_change: false,
             flake: false,
             no_test: false,
@@ -269,4 +270,76 @@ fn a_prepared_pull_merged_during_replacement_records_the_source_it_landed() {
     let row = d.change(CHANGE).unwrap();
     assert!(matches!(row.change.state, c::State::Landed { merge: MERGE, .. } | c::State::Cleared { merge: MERGE }));
     assert_eq!(row.source_head, Some(S));
+}
+
+#[test]
+fn a_prepared_final_repair_finishes_only_at_its_new_prepared_head() {
+    use super::amended_review as rounds;
+    const NEW_PREPARED: Commit = [11; 32];
+    const PULL: u64 = 1;
+    let mut d = open_prepared();
+    standing::without_standing_gate(&mut d, 5);
+    let mut row = rounds::saved(&d).clone();
+    rounds::record_way(&mut row, rounds::ROUND_ONE);
+    row.change.state = c::State::Gating { head: P, asked: Box::new([]) };
+    row.pull = Some(PULL);
+    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
+    let kind = rounds::review_at(P);
+    assert_eq!(step_prepared_review(&mut d, P, S), c::Decision::Delegate(kind.clone()));
+    rounds::admitted(&mut d, rounds::REVIEWER, kind);
+    outputs(&mut d, rounds::verdict(rounds::REVIEWER, c::Status::Failed));
+    let repair = rounds::repair();
+    assert_eq!(step_prepared_review(&mut d, P, S), c::Decision::Delegate(repair.clone()));
+    rounds::admitted(&mut d, rounds::FINAL_REPAIR, repair);
+    assert_eq!(rounds::saved(&d).delegate_head, Some(S));
+    fixtures::admit_push(&mut d, &branch_name(REPO, SOURCE), rounds::FINAL_REPAIR, 1, Some(S), TIP);
+    outputs(&mut d, empty_repair::repair_terminal(rounds::FINAL_REPAIR, false, false));
+    assert_eq!(step_prepared_review(&mut d, P, TIP), c::Decision::Delegate(c::Delegate::Head { before: P }));
+    assert!(!rounds::saved(&d).change.review_finished(rounds::named(), 0, P));
+    delegated(&mut d, c::Delegate::Head { before: P });
+    let name = branch_name(REPO, BRANCH);
+    // Settle the prepared job's own write, as the normal write reader does.
+    fixtures::admit_push(&mut d, &name, CHILD, 1, Some(P), NEW_PREPARED);
+    d.observe(&name, Some(NEW_PREPARED), Actor::Writer, env().wall, &mut Queue::uncapped());
+    ended(&mut d);
+    assert_eq!(step_prepared_review(&mut d, NEW_PREPARED, TIP), c::Decision::Wait { until: Some(env().wall) });
+    let row = rounds::saved(&d);
+    assert_eq!((row.source_head, row.change.last_head), (Some(TIP), Some(NEW_PREPARED)));
+    assert!(row.change.review_finished(rounds::named(), 0, NEW_PREPARED));
+    assert_eq!(rounds::spent(&d), rounds::ROUND_ONE);
+    assert_eq!(row.repair_tasks.as_ref(), &[rounds::FINAL_REPAIR]);
+}
+
+fn step_prepared_review(d: &mut Domain, prepared: Commit, source: Commit) -> c::Decision {
+    use super::amended_review::{SNAPSHOT_READS, Snapshot};
+    step_change(d);
+    let snapshot = Snapshot::green(prepared);
+    for _ in 0..SNAPSHOT_READS {
+        let (call, op) = next_call(d);
+        let result = match op {
+            Op::Read(Read::Branch { branch }) if branch.as_ref() == SOURCE => Answer::Commit(source),
+            Op::Read(Read::Commits { before: P, after, .. }) if prepared != P && after == prepared => Answer::Commits {
+                commits: Box::new([CommitMessage {
+                    time: 0,
+                    id: after,
+                    parents: Box::new([P, source]),
+                    message: Box::new([]),
+                }]),
+                more: false,
+            },
+            Op::Read(Read::Pull { .. }) => {
+                let Answer::Pull(mut pull) = snapshot.answer(op) else { panic!("a pull") };
+                pull.head = BRANCH.into();
+                Answer::Pull(pull)
+            }
+            other @ (Op::Read(_) | Op::Write(_)) => snapshot.answer(other),
+        };
+        let requests = answer(d, call, Ok(result));
+        for request in &requests {
+            if let Request::ChangeDecision { task: CHANGE, decision, .. } = request {
+                return decision.clone();
+            }
+        }
+    }
+    panic!("prepared review decides")
 }

@@ -54,6 +54,7 @@ fn change_row() -> top::ChangeRow {
             state: change::State::Producing { requested: false },
             gates: Box::new([]),
             clean: Box::new([]),
+            capped_reviews: Box::new([]),
             gate_failures: Box::new([]),
             released_resolution: false,
             released: None,
@@ -1320,6 +1321,7 @@ fn a_landing_merges_on_its_own_wakes_before_any_resource_poll() {
                             };
                             world.event(top::Event::Delegated { task: 51, child, kind, close_at: None, recipe: None });
                             world.event(top::Event::DelegateResult {
+                                review_verdict: false,
                                 ended_at: None,
                                 task: 51,
                                 child,

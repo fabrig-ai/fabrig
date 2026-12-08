@@ -33,6 +33,7 @@ fn an_outdated_close_ends_on_its_first_job() {
             child: JOB,
             ended_at: None,
             status: c::Status::Passed,
+            review_verdict: false,
             no_change: false,
             flake: false,
             no_test: false,

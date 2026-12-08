@@ -9,6 +9,29 @@ use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_issues as issues;
 use temper_engine_domain_forge_landing as landing;
 
+fn recorded_reviews(
+    way: Option<&crate::change_way::ChangeWay>,
+    retained: &[change::CappedReview],
+) -> Box<[change::CappedReview]> {
+    let Some(way) = way else { return Box::new([]) };
+    let mut reviews = List::with_capacity(u32::try_from(way.gates.len()).expect("way bounds its named gates"));
+    for (index, gate) in way.gates.iter().enumerate() {
+        let Some(max_verdicts) = gate.max_verdicts else { continue };
+        let number = crate::change_way::way_gate_number(index);
+        let mut progress =
+            change::CappedReview { number, max_verdicts, spent: 0, evidence: change::ReviewEvidence::None };
+        for saved in retained {
+            if saved.number == number {
+                progress.spent = saved.spent.min(max_verdicts);
+                progress.evidence = saved.evidence;
+                break;
+            }
+        }
+        reviews.push(progress).expect("one progress entry per capped named gate");
+    }
+    reviews.into_boxed()
+}
+
 /// A pull request whose context the connector gathers for a run brief.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct BriefItem {
@@ -1986,7 +2009,7 @@ impl ChangeRow {
             result,
             task,
             priority,
-            change,
+            mut change,
             asks,
             handed,
             previous,
@@ -2023,6 +2046,7 @@ impl ChangeRow {
             history,
         } = hot;
         assert_eq!(cold_task, task, "change parts name one task");
+        change.capped_reviews = recorded_reviews(way_policy.as_deref(), &change.capped_reviews);
         Self {
             landing_wait,
             work,
@@ -2113,6 +2137,21 @@ impl ChangeRow {
     }
 }
 impl ChangeRow {
+    /// Use the immutable way's named identities, even if a step has not selected its gates yet.
+    pub fn project_capped_reviews(&mut self) {
+        self.change.capped_reviews = recorded_reviews(self.way_policy.as_deref(), &self.change.capped_reviews);
+    }
+
+    #[must_use]
+    pub fn final_review_head(&self, number: u64) -> Option<skein_forge::api::Commit> {
+        for review in &self.change.capped_reviews {
+            if review.number == number {
+                return review.repair_head(self.spec_revision);
+            }
+        }
+        None
+    }
+
     /// Its facts are frozen from the step that ends it (domain/forge/keeping-up.md, 3).
     #[must_use]
     pub fn frozen(&self) -> bool {
@@ -3739,6 +3778,8 @@ pub enum Event {
         /// The recovered end's stall origin, floored by a later release.
         ended_at: Option<skein_lib::Wall>,
         status: change::Status,
+        /// The gate child returned verdict 1 or 2, not another kind of terminal.
+        review_verdict: bool,
         /// The child explicitly concluded that no change applies.
         no_change: bool,
         /// A repair concluded with the flake verdict.

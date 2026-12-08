@@ -2142,6 +2142,11 @@ pub enum Word {
     ChatSendHint,
     ChatPaused,
     ChatSendResumes,
+    HandedFileByte,
+    HandedFileBytes,
+    HandedFileDownload,
+    HandedFilePreview,
+    HandedFileDropped,
     ChatWorking,
     /// A model writing its answer, on the shared running line (client/tui/pages/README.md).
     RunningWork,
@@ -2823,14 +2828,10 @@ pub enum Word {
     WayRailCode,
     WayRailHint,
     WayRailBand,
-    BeginThreeLeft,
     BeginTwoLeft,
     BeginOneLeft,
     BeginChat,
     BeginChatDetail,
-    BeginWays,
-    BeginWaysDetail,
-    BeginSeeWays,
     BeginChatSheet,
     BeginChatSheetLede,
     BeginChatSheetBox,
@@ -3100,7 +3101,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
-const PHRASES: u32 = 3698;
+// To begin has two steps (client/pages/home-to-begin.md, 1).
+const PHRASES: u32 = 3699;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3141,10 +3143,11 @@ const PHRASES: u32 = 3698;
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
-const SEGMENTS: u32 = 6948;
+// The removed Home step and three-step line used six segments.
+const SEGMENTS: u32 = 6953;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84827;
-const ALL: [Word; 2899] = [
+const ENGLISH_BYTES: u32 = 84674;
+const ALL: [Word; 2900] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5195,6 +5198,11 @@ const ALL: [Word; 2899] = [
     Word::ChatSendHint,
     Word::ChatPaused,
     Word::ChatSendResumes,
+    Word::HandedFileByte,
+    Word::HandedFileBytes,
+    Word::HandedFileDownload,
+    Word::HandedFilePreview,
+    Word::HandedFileDropped,
     Word::ChatWorking,
     Word::RunningWork,
     Word::RunningUntooled,
@@ -5861,14 +5869,10 @@ const ALL: [Word; 2899] = [
     Word::WayRailCode,
     Word::WayRailHint,
     Word::WayRailBand,
-    Word::BeginThreeLeft,
     Word::BeginTwoLeft,
     Word::BeginOneLeft,
     Word::BeginChat,
     Word::BeginChatDetail,
-    Word::BeginWays,
-    Word::BeginWaysDetail,
-    Word::BeginSeeWays,
     Word::BeginChatSheet,
     Word::BeginChatSheetLede,
     Word::BeginChatSheetBox,
@@ -8233,6 +8237,11 @@ impl Word {
             Self::ChatSendHint => 186,
             Self::ChatPaused => 3870,
             Self::ChatSendResumes => 3871,
+            Self::HandedFileByte => 11673,
+            Self::HandedFileBytes => 11674,
+            Self::HandedFileDownload => 11675,
+            Self::HandedFilePreview => 11676,
+            Self::HandedFileDropped => 11677,
             Self::ChatWorking => 3287,
             Self::RunningWork => 3885,
             Self::RunningUntooled => 4026,
@@ -8809,14 +8818,10 @@ impl Word {
             Self::WayRailCode => 4685,
             Self::WayRailHint => 4686,
             Self::WayRailBand => 4687,
-            Self::BeginThreeLeft => 11300,
             Self::BeginTwoLeft => 11301,
             Self::BeginOneLeft => 11302,
             Self::BeginChat => 11303,
             Self::BeginChatDetail => 11304,
-            Self::BeginWays => 11305,
-            Self::BeginWaysDetail => 11306,
-            Self::BeginSeeWays => 11307,
             Self::BeginChatSheet => 11308,
             Self::BeginChatSheetLede => 11309,
             Self::BeginChatSheetBox => 11310,
@@ -9644,12 +9649,7 @@ pub(crate) fn english_declarations() -> [(&'static str, u64, u64); 3] {
         most_text = most_text.max(text);
     }
     [
-        (
-            "// Browser timeline replaces the old launcher and step dialog.
-const PHRASES: u32 = ",
-            u64::from(PHRASES),
-            most_phrases,
-        ),
+        ("const PHRASES: u32 = ", u64::from(PHRASES), most_phrases),
         ("const SEGMENTS: u32 = ", u64::from(SEGMENTS), most_segments),
         ("const ENGLISH_BYTES: u32 = ", u64::from(ENGLISH_BYTES), most_text),
     ]
@@ -10905,14 +10905,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::CatalogueKeepRefused => (&[b"temper couldn't keep that. Try again."], &[]),
         Word::CatalogueLater => (&[b"Later"], &[]),
         Word::CatalogueMove => (&[b"Move earlier"], &[]),
-        Word::BeginThreeLeft => (&[b"Three steps left. Skip them if you like; New chat and How work runs stay in the rail."], &[]),
         Word::BeginTwoLeft => (&[b"Two steps left. Skip them if you like; New chat and How work runs stay in the rail."], &[]),
-        Word::BeginOneLeft => (&[b"One step left. Skip it if you like; it stays in the rail."], &[]),
+        Word::BeginOneLeft => (&[b"One step left. Skip it if you like; New chat and How work runs stay in the rail."], &[]),
         Word::BeginChat => (&[b"Start a chat"], &[]),
         Word::BeginChatDetail => (&[b"One conversation for any size of work: land what you make together, or hand agents a change, a goal or a milestone."], &[]),
-        Word::BeginWays => (&[b"Choose how work runs"], &[]),
-        Word::BeginWaysDetail => (&[b"", b" ways come with temper and run as they are. See them, add more from the gallery, or write your own, now or later."], &[Number]),
-        Word::BeginSeeWays => (&[b"See the ways"], &[]),
         Word::BeginChatSheet => (&[b"Chat in your terminal"], &[]),
         Word::BeginChatSheetLede => (&[b"You work with agents in the terminal. This page shows where things stand and what needs you."], &[]),
         Word::BeginChatSheetBox => (&[b"In the terminal running temper box, go to ", b" with /project, then type at its prompt:"], &[Name]),
@@ -12601,6 +12597,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ProposalBudget => (&[b"Budget"], &[]),
         Word::ProposalInbox => (&[b"Open in inbox \xe2\x86\x97"], &[]),
         Word::ChatDelegates => (&[b"", b" delegates"], &[Number]),
+        Word::HandedFileByte => (&[b"", b" \xc2\xb7 1 byte"], &[Name]),
+        Word::HandedFileBytes => (&[b"", b" \xc2\xb7 ", b" bytes"], &[Name, Number]),
+        Word::HandedFileDownload => (&[b"Download"], &[]),
+        Word::HandedFilePreview => (&[b"Open preview"], &[]),
+        Word::HandedFileDropped => (&[b"no longer kept"], &[]),
         Word::ChatWorking => (&[b"Writing"], &[]),
         Word::RunningWork => (&[b"Working"], &[]),
         Word::RunningUntooled => (

@@ -74,6 +74,7 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
                 advisory: false,
                 freshness: Freshness::Exact,
                 lens: None,
+                max_verdicts: None,
             },
             WayGate {
                 from: GateFrom::Defaults,
@@ -84,6 +85,7 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
                 advisory: false,
                 freshness: Freshness::Exact,
                 lens: None,
+                max_verdicts: None,
             },
         ]),
         rules: Box::new([WayRule {
@@ -118,6 +120,46 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
         ],
     );
     assert_eq!(read_change(&text).unwrap(), value);
+}
+
+const NAMED: &str = "scope = \"project\"\n";
+
+fn cap_recorded_review(limit: &str) -> String {
+    core::str::from_utf8(EXAMPLE).unwrap().replace(NAMED, &format!("{NAMED}max_verdicts = {limit}\n"))
+}
+
+#[test]
+fn a_record_round_trips_the_named_review_limit_or_its_absence() {
+    let mut expected = read_change(EXAMPLE).unwrap();
+    assert!(expected.gates.iter().all(|gate| gate.max_verdicts.is_none()));
+    assert!(!core::str::from_utf8(&write_change(&expected)).unwrap().contains("max_verdicts"));
+    for (spelling, limit) in [("1", 1), ("4294967295", u32::MAX)] {
+        let with_limit = cap_recorded_review(spelling);
+        expected.gates[0].max_verdicts = Some(limit);
+        assert_eq!(read_change(with_limit.as_bytes()).unwrap(), expected);
+        let written = write_change(&expected);
+        assert_eq!(read_change(&written).unwrap(), expected);
+    }
+}
+
+#[test]
+fn a_record_refuses_malformed_or_misplaced_review_limits() {
+    const PRODUCER: &str = "[producer]\ncharter = \"fast-build\"\nscope = \"composed\"\n";
+    const DEFAULT: &str = "path_only = true\n";
+    let capped = cap_recorded_review("2");
+    let legacy = core::str::from_utf8(EXAMPLE).unwrap();
+    let misplaced = [
+        ("advisory", capped.replace(NAMED, &format!("{NAMED}advisory = true\n"))),
+        ("defaults", legacy.replace(DEFAULT, &format!("{DEFAULT}max_verdicts = 2\n"))),
+        ("whole branch", capped.replace(PRODUCER, "")),
+        ("handed", capped.replace(PRODUCER, "handed = true\n").replace("into = \"parent\"", "into = \"base\"")),
+    ];
+    let malformed = ["0", "-1", "4294967296", "'2'", "2.5", "true"].map(|value| (value, cap_recorded_review(value)));
+    for (case, text) in misplaced.into_iter().chain(malformed) {
+        let faults = read_change(text.as_bytes()).expect_err(case);
+        let [fault] = faults.as_ref() else { panic!("{case}: {faults:?}") };
+        assert!(fault.why.starts_with(b"`max_verdicts`:"), "{case}: {faults:?}");
+    }
 }
 
 fn branch_record() -> WayChange {
@@ -492,6 +534,7 @@ mod fuzzy {
                 advisory: rng.chance(500),
                 freshness: pick(rng, &[Freshness::Exact, Freshness::Clean]),
                 lens: rng.chance(500).then(|| format!("{i}: follow \"les données\" in src\\db").into_bytes().into()),
+                max_verdicts: None,
             })
             .collect();
         let rules = (0..rng.below(9))
@@ -586,6 +629,7 @@ mod fuzzy {
                 advisory: true,
                 freshness: Freshness::Clean,
                 lens: Some(vec![b'"'; LENS_BYTES].into_boxed_slice()),
+                max_verdicts: None,
             })
             .collect();
         let approvals: Box<[_]> =

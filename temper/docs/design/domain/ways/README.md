@@ -446,11 +446,10 @@ as well, every time.
   judge judges by it whatever its charter says
   (`../forge/change/gates.md`, 1; `../forge/change/repairs.md`, 1). Only
   a blocking way's gate adds a criterion to the work's rule.
-- **One review for both:** a way's gate with neither a lens nor its own model choice
-  whose judge is a
-  floor gate's, kind 3's reviewer at the deployment's words, is that
-  gate: one review, counted for both, so the stock's `change` in a
-  project without `ways.toml` reviews once. **Its judge is the floor's** where
+- **One review for both:** a way's gate without a lens or model choice
+  may share a floor gate's deployment reviewer. A capped gate shares only
+  the implicit stock review, under the way gate's identity
+  (`../forge/change/review-rounds.md`, 2). **Its judge is the floor's** where
   the gate names the deployment's reviewer, or names a project charter
   whose `settings` name the deployment's reviewer and whose instructions
   and parts, in the work's set (5), are byte for byte the deployment

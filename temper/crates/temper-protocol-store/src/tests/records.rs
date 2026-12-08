@@ -6003,3 +6003,28 @@ fn close_projection_fences_round_trip_in_the_hot_part() {
         close_attempt_round_trips(row);
     }
 }
+
+#[test]
+fn a_hot_change_keeps_capped_progress_and_the_ended_repair_slot() {
+    use temper_engine_domain_forge_change::{CappedReview, Delegate, Repair, ReviewEvidence, State, Status};
+    const CAP: u32 = 1;
+    const REVISION: u64 = 10;
+    const REVIEWED: [u8; 32] = [11; 32];
+    const START: [u8; 32] = [12; 32];
+    const CHILD: u64 = 13;
+    let number = forge::change_way::way_gate_number(0);
+    let why = Repair::Gate(number);
+    let mut row = fixtures::change_row(State::Repairing { requested: true, why: why.clone() });
+    row.spec_revision = REVISION;
+    row.change.last_head = Some(START);
+    row.delegate = Some((CHILD, Delegate::Repair(why)));
+    row.delegate_head = Some(START);
+    row.delegate_status = Status::Passed;
+    row.change.capped_reviews = Box::new([CappedReview {
+        number,
+        max_verdicts: CAP,
+        spent: CAP,
+        evidence: ReviewEvidence::Repair { revision: REVISION, head: REVIEWED },
+    }]);
+    new_family_round_trip(&fixtures::change_hot(row));
+}

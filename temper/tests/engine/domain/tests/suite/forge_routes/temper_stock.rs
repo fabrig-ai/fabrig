@@ -1,11 +1,12 @@
 //! A kept method that cannot be read at a start (temper/docs/design/domain/forge/temper-dir-stock.md, 8).
 use super::approval_identity::{approvals_of, settle};
 use super::light_rules::{
-    approve_way_review, change_row, pushed_path_change_after_adoption, pushed_path_change_with_key,
+    approve_review_gate, change_row, pushed_path_change_before_result, pushed_path_change_with_key,
 };
 use super::temper_dir::{METHOD, before_adoption_sized, restore_adoption, sign_off_wait};
 use super::*;
-use temper_engine_domain_forge_change::{Delegate, State};
+use temper_engine_domain_forge::change_way::way_gate_number;
+use temper_engine_domain_forge_change::{State, Status};
 use temper_engine_domain_world::starting::{call, refused, start, ways};
 
 const PROJECT: u32 = 1;
@@ -45,7 +46,9 @@ fn a_start_with_less_charter_room_uses_stock_until_an_owner_signs_the_fix() {
     let long = [METHOD[2].1, &[b'x'; PROJECT_WORDS]].concat();
     world.fake_env.limits.limits.content_bytes = u32::try_from(long.len()).expect("fixture file fits");
     let files = [METHOD[0], METHOD[1], (CHARTER, &long)];
-    let (mut world, install, _, _) = pushed_path_change_after_adoption(world, b"main", &files, None);
+    let (mut world, install, _, _, result) = pushed_path_change_before_result(world, b"main", &files, None, None);
+    world.send(result);
+    approve_reviews(&mut world, install, 0);
     settle(&mut world);
     world.approve_temper_dir(install);
     settle(&mut world);
@@ -86,16 +89,7 @@ fn a_start_with_less_charter_room_uses_stock_until_an_owner_signs_the_fix() {
 
     let (mut world, fix, _, _, result) = pushed_path_change_with_key(world, 93, b"main", &[METHOD[2]], None, None);
     world.send(result);
-    for _ in 0..400 {
-        if matches!(change_row(&world, fix).delegate, Some((_, Delegate::Gate { .. }))) {
-            break;
-        }
-        world.tick();
-    }
-    let row = change_row(&world, fix);
-    assert!(matches!(row.delegate, Some((_, Delegate::Gate { number: 1, .. }))), "{row:?}");
-    assert_eq!(world.merges, 1, "the stock change waits for rule 1's review");
-    approve_way_review(&mut world, fix);
+    approve_reviews(&mut world, fix, 1);
     settle(&mut world);
     assert_eq!(sign_off_wait(&mut world, fix).wait.task, fix);
     assert_eq!(world.merges, 1, "the review is not the owner's sign-off");
@@ -109,6 +103,19 @@ fn a_start_with_less_charter_room_uses_stock_until_an_owner_signs_the_fix() {
     assert!(ways.stock.is_none(), "{:?}", ways.stock);
     unwatch_notices(&mut world);
     world.close();
+}
+
+fn approve_reviews(world: &mut World, change: u64, merges: u32) {
+    approve_review_gate(world, change, 1);
+    assert_eq!(world.merges, merges, "deployment approval is not the named review");
+    let named = way_gate_number(0);
+    approve_review_gate(world, change, named);
+    settle(world);
+    let row = change_row(world, change);
+    assert_eq!(
+        row.verdicts.iter().map(|r| (r.number, r.status)).collect::<Vec<_>>(),
+        [(1, Status::Passed), (named, Status::Passed)]
+    );
 }
 
 fn watch_notices(world: &mut World) {

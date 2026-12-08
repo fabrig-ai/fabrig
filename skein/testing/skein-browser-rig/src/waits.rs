@@ -113,7 +113,12 @@ impl Rig {
             Request::Attribute { op, .. } => (*op, "Chromium Attribute", answer, None),
             Request::Snapshot { op, .. } => (*op, "Chromium Snapshot", answer, None),
             Request::Screenshot { op, .. } => (*op, "Chromium Screenshot", answer, None),
-            Request::Person { .. } | Request::Page { .. } | Request::Close { .. } | Request::Tabs { .. } => return,
+            // Adoption answers by page owner (Opened or Closed), under the conversation bound like Page.
+            Request::Person { .. }
+            | Request::Page { .. }
+            | Request::AdoptTab { .. }
+            | Request::Close { .. }
+            | Request::Tabs { .. } => return,
         };
         let deadline = self.arm(what, bound);
         let previous = self.operation_waits.insert(op, OperationWait { deadline, subject });

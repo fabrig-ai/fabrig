@@ -5,9 +5,9 @@ A version-2 `walk` after `project-landing` (`../project-landing/README.md`), in
 "How work runs", waits for the dial's words ("Yours alone on hello") and the
 Land way's "you accept", and marks the page.
 
-- `01.html`: How work runs, To begin's last step still open, read-only.
-  - The intro: "hello · how work runs" with "Optional", "Say how you work.
-    Agents do the rest." and its lede. No tabs above it.
+- `01.html`: How work runs, read-only.
+  - The intro: "hello · how work runs", "Say how you work. Agents do the
+    rest." and its lede. The How work runs and Repositories tabs follow.
   - In hello, "the 4 that come with temper": Land, Change, Goal and
     Milestone as a switch, Land chosen; its line, "The change you made
     together, checked by CI, lands in main.", and no acts. Its stops, as

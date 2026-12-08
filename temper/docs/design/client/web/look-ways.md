@@ -48,8 +48,8 @@ see `../pages/settings-workflow.md`, 1, for the current page.
   which stands after the ways' rules under Settings' marker, scoped under
   the project's frame on tokens of its own, `temper-how-*`:
   - *its column and catalogue* follow `look-settings.md`, 1, *Choosing ways*;
-  - *its head* uses Settings' intro styles with no settings tabs; To
-    begin adds only the Optional tag (`../pages/settings-workflow.md`, 1);
+  - *its head* uses Settings' intro styles, followed by the shared project
+    tabs, How work runs and Repositories (`../pages/settings-workflow.md`, 1);
   - *a section's head,* `.shead`: its title and, at its right,
     `temper-how-way`, "the way: NAME", as `.shead span`;
   - *the ways,* the ways rail of `../pages/settings-workflow.md`, 1, in

@@ -99,6 +99,43 @@ fn the_dev_text_equals_the_deployed_layout_guards_copy() {
 }
 
 #[test]
+fn handed_preview_capability_matches_the_bundles_and_service_fixture() {
+    const DECLARATION: &str = "<meta name=\"temper-handed-preview\" content=\"static\">";
+    let tree = snapshot();
+    let temper = Path::new("temper");
+    let shell = "crates/temper-client-shell-web";
+    let playground_crate = "crates/temper-playground-page";
+    let script = tree.text(&temper.join("scripts/bundle.sh")).expect("bundle script");
+    let (setup, builds) =
+        script.split_once("if [ \"$playground\" = false ]; then\n").expect("application build branch");
+    let (application, playground) = builds.split_once("\nelse\n").expect("separate playground branch");
+    let shell_assignment = format!("shell={shell}");
+    let playground_assignment = format!("page={playground_crate}");
+    assert!(setup.lines().any(|line| line == shell_assignment));
+    assert_eq!(application.matches("--page ").count(), 1);
+    assert!(application.contains("--page \"$shell/page.html\""));
+    assert!(!playground.contains("$shell/page.html"));
+    assert_eq!(playground.matches("--page ").count(), 2);
+    assert!(playground.lines().any(|line| line.trim() == playground_assignment));
+    for name in ["index.html", "hosted.html"] {
+        assert!(playground.contains(&format!("--page \"$page/playground/{name}\"")));
+        let path = temper.join(playground_crate).join("playground").join(name);
+        let page = tree.text(&path).expect("playground template");
+        assert!(!page.contains("temper-handed-preview"), "{name} does not advertise the reader");
+    }
+
+    // The nested build selects the same page in temper-client-bundle's command test.
+    let page = tree.text(&temper.join(shell).join("page.html")).expect("application template");
+    let (preamble, _) = page.split_once("</head>").expect("application page head");
+    assert!(preamble.lines().any(|line| line.trim() == DECLARATION), "the shipped head declares the static reader");
+    let fixture = tree
+        .text(&temper.join("crates/temper-engine-service-component/src/tests/fixtures/marked-page.html"))
+        .expect("the service's marked page fixture");
+    let (fixture_preamble, _) = fixture.split_once("</head>").expect("fixture page head");
+    assert_eq!(preamble, fixture_preamble, "the service consumes the shipped declaration in its head context");
+}
+
+#[test]
 fn no_source_of_the_bundle_or_the_servers_pages_names_the_old_mark() {
     let snapshot = snapshot();
     let crates = Path::new("temper/crates");

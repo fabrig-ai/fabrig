@@ -583,3 +583,343 @@ fn a_refused_recheck_write_holds_instead_of_waiting_for_an_attempt() {
     assert_eq!(read_ci(&mut d, fixtures::HEAD, Ci::Passed, &passed, &old), change::Decision::EndHold);
     assert_eq!(read_ci(&mut d, fixtures::HEAD, Ci::Passed, &passed, &old), change::Decision::Ready);
 }
+
+use super::amended_review as rounds;
+
+const OTHER_CHILD: u64 = 84;
+const DESCENDANT: [u8; 32] = [10; 32];
+
+fn final_repair() -> Domain {
+    use rounds::{FINAL_REPAIR, REVIEWER, ROUND_ONE, Snapshot};
+    let mut d = rounds::capped(ROUND_ONE);
+    rounds::start_review(&mut d, fixtures::HEAD, REVIEWER);
+    outputs(&mut d, rounds::verdict(REVIEWER, change::Status::Failed));
+    start_final_repair(&mut d, FINAL_REPAIR, &Snapshot::green(fixtures::HEAD));
+    d
+}
+
+fn start_final_repair(d: &mut Domain, child: u64, facts: &rounds::Snapshot) {
+    let why = rounds::repair();
+    assert_eq!(rounds::decide(d, facts), change::Decision::Delegate(why.clone()));
+    rounds::admitted(d, child, why);
+}
+
+pub(super) fn repair_terminal(child: u64, failed: bool, cancelled: bool) -> Event {
+    Event::DelegateResult {
+        task: fixtures::CHANGE,
+        child,
+        ended_at: None,
+        status: if failed || cancelled { change::Status::Failed } else { change::Status::Passed },
+        review_verdict: false,
+        no_change: false,
+        flake: false,
+        no_test: false,
+        failed,
+        lost: false,
+        cancelled,
+        words: rounds::DELIVERY.into(),
+    }
+}
+
+pub(super) fn pushed(d: &mut Domain, child: u64, before: [u8; 32], after: [u8; 32]) {
+    fixtures::admit_push(d, &run_branch(b"51"), child, 1, Some(before), after);
+}
+
+fn repair_finished(d: &Domain, head: [u8; 32]) -> bool {
+    let row = rounds::saved(d);
+    row.change.review_finished(rounds::named(), row.spec_revision, head)
+}
+
+#[test]
+fn a_restarted_final_repair_waits_for_exact_push_readback() {
+    use rounds::{FINAL_REPAIR, REPAIRED, Snapshot};
+    let mut d = final_repair();
+    pushed(&mut d, FINAL_REPAIR, fixtures::HEAD, REPAIRED);
+    outputs(&mut d, repair_terminal(FINAL_REPAIR, false, false));
+    let mut d = rounds::restart(&d);
+    let row = rounds::saved(&d);
+    assert_eq!(row.delegate, Some((FINAL_REPAIR, rounds::repair())));
+    assert_eq!(row.delegate_head, Some(fixtures::HEAD));
+    assert_eq!(row.delegate_status, change::Status::Passed);
+    assert!(!repair_finished(&d, fixtures::HEAD));
+    outputs(&mut d, repair_terminal(FINAL_REPAIR, false, false));
+    let _next = rounds::decide(&mut d, &Snapshot::green(REPAIRED));
+    let row = rounds::saved(&d);
+    assert_eq!((rounds::spent(&d), row.change.repairs), (rounds::ROUND_ONE, 1));
+    assert_eq!(row.change.last_head, Some(REPAIRED));
+    assert_eq!(row.delegate, None);
+    assert!(repair_finished(&d, REPAIRED));
+    assert_eq!(row.repair_tasks.as_ref(), &[FINAL_REPAIR]);
+    assert_eq!(row.verdicts.first().unwrap().status, change::Status::Failed);
+    assert!(row.result.reviews.bytes.starts_with(b"changes requested at "));
+    assert!(row.result.repairs.bytes.ends_with(rounds::DELIVERY));
+}
+
+#[test]
+fn a_branch_read_in_flight_at_terminal_is_not_repair_proof() {
+    use rounds::{FINAL_REPAIR, REPAIRED, Snapshot};
+    let mut d = final_repair();
+    fixtures::step_change(&mut d);
+    let (call, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Read(Read::Branch { branch: rounds::saved(&d).branch.clone() }));
+    pushed(&mut d, FINAL_REPAIR, fixtures::HEAD, REPAIRED);
+    outputs(&mut d, repair_terminal(FINAL_REPAIR, false, false));
+    fixtures::answer(&mut d, call, Ok(Answer::Commit(REPAIRED)));
+    let (fresh, _) = read_until_second_branch(&mut d, &Snapshot::green(REPAIRED));
+    assert_ne!(fresh, call);
+    assert!(!repair_finished(&d, REPAIRED));
+    fixtures::answer(&mut d, fresh, Ok(Answer::Commit(REPAIRED)));
+    let _next = rounds::finish_reads(&mut d, &Snapshot::green(REPAIRED));
+    assert!(repair_finished(&d, REPAIRED));
+    assert_eq!(rounds::spent(&d), rounds::ROUND_ONE);
+}
+
+fn read_until_second_branch(d: &mut Domain, facts: &rounds::Snapshot) -> (Token, u32) {
+    for reads in 0..rounds::SNAPSHOT_READS {
+        let (call, op) = fixtures::next_call(d);
+        if let Op::Read(Read::Branch { branch }) = &op
+            && branch == &rounds::saved(d).branch
+        {
+            return (call, reads);
+        }
+        fixtures::answer(d, call, Ok(facts.answer(op)));
+    }
+    panic!("a new branch read follows the repair terminal")
+}
+
+fn park_review_snapshot(d: &mut Domain, facts: &rounds::Snapshot) {
+    fixtures::step_change(d);
+    for _ in 0..rounds::SNAPSHOT_READS {
+        let (call, op) = fixtures::next_call(d);
+        let mut gathered = Queue::uncapped();
+        crate::step(
+            d,
+            &env(),
+            Event::Client(skein_forge_client::Event::Answered {
+                call,
+                free: 0,
+                rate: None,
+                cost: 1,
+                result: Ok(facts.answer(op)),
+            }),
+            &mut gathered,
+        );
+        d.reclaim();
+        for request in &gathered {
+            if let Request::JudgeChange { task: fixtures::CHANGE } = request {
+                return;
+            }
+        }
+    }
+    panic!("a gathered snapshot awaits its judge")
+}
+
+#[test]
+fn a_parked_preterminal_snapshot_cannot_finish_the_final_repair() {
+    use rounds::{FINAL_REPAIR, REPAIRED, Snapshot};
+    let mut d = final_repair();
+    pushed(&mut d, FINAL_REPAIR, fixtures::HEAD, REPAIRED);
+    let snapshot = Snapshot::green(REPAIRED);
+    park_review_snapshot(&mut d, &snapshot);
+    outputs(&mut d, repair_terminal(FINAL_REPAIR, false, false));
+    d.judge_change(&env(), fixtures::CHANGE, jig_domain_contract::settings::Budgets::On, &mut Queue::uncapped());
+    assert!(!repair_finished(&d, REPAIRED));
+    let (_, earlier_reads) = read_until_second_branch(&mut d, &snapshot);
+    assert_eq!(earlier_reads, 0, "the already parked gather restarts with a branch read");
+}
+
+#[test]
+fn only_the_successful_final_repair_childs_exact_new_tip_can_finish() {
+    use rounds::{FINAL_REPAIR, REPAIRED, Snapshot};
+    const NO_PUSH: &[(u64, [u8; 32], [u8; 32])] = &[];
+    const CHILD_PUSH: &[(u64, [u8; 32], [u8; 32])] = &[(FINAL_REPAIR, fixtures::HEAD, REPAIRED)];
+    const OTHER_PUSH: &[(u64, [u8; 32], [u8; 32])] = &[(OTHER_CHILD, fixtures::HEAD, REPAIRED)];
+    const DESCENDANT_PUSH: &[(u64, [u8; 32], [u8; 32])] =
+        &[(FINAL_REPAIR, fixtures::HEAD, REPAIRED), (OTHER_CHILD, REPAIRED, DESCENDANT)];
+    for (writes, tip, failed, cancelled) in [
+        (NO_PUSH, fixtures::HEAD, false, false),
+        (OTHER_PUSH, REPAIRED, false, false),
+        (DESCENDANT_PUSH, DESCENDANT, false, false),
+        (CHILD_PUSH, REPAIRED, true, false),
+        (CHILD_PUSH, REPAIRED, false, true),
+    ] {
+        let mut d = final_repair();
+        for (writer, before, after) in writes {
+            pushed(&mut d, *writer, *before, *after);
+        }
+        outputs(&mut d, repair_terminal(FINAL_REPAIR, failed, cancelled));
+        assert_eq!(rounds::decide(&mut d, &Snapshot::green(tip)), change::Decision::Hold(change::Cause::Failed));
+        let row = rounds::saved(&d);
+        assert_eq!(row.delegate, Some((FINAL_REPAIR, rounds::repair())));
+        assert_eq!(row.change.last_head, Some(fixtures::HEAD));
+        assert_eq!(rounds::spent(&d), rounds::ROUND_ONE);
+        assert!(!repair_finished(&d, tip));
+    }
+}
+
+#[test]
+fn releases_retry_only_the_final_repair_until_its_allowance_is_spent() {
+    use rounds::{FINAL_REPAIR, Snapshot};
+    let mut d = final_repair();
+    let snapshot = Snapshot::green(fixtures::HEAD);
+    let bound = env().limits.change_policy.repairs;
+    let mut child = FINAL_REPAIR;
+    for retry in 1..bound {
+        outputs(&mut d, repair_terminal(child, false, false));
+        assert_eq!(rounds::decide(&mut d, &snapshot), change::Decision::Hold(change::Cause::Failed));
+        outputs(&mut d, Event::ReleaseChange { task: fixtures::CHANGE, release: None });
+        child = FINAL_REPAIR + u64::from(retry);
+        start_final_repair(&mut d, child, &snapshot);
+        assert_eq!(rounds::saved(&d).delegate, Some((child, rounds::repair())));
+    }
+    outputs(&mut d, repair_terminal(child, false, false));
+    assert_eq!(rounds::decide(&mut d, &snapshot), change::Decision::Hold(change::Cause::Failed));
+    for _ in 0..rounds::TWO_ROUNDS {
+        outputs(&mut d, Event::ReleaseChange { task: fixtures::CHANGE, release: None });
+        assert_eq!(rounds::decide(&mut d, &snapshot), change::Decision::Hold(change::Cause::Repairs));
+    }
+    let row = rounds::saved(&d);
+    assert_eq!(row.change.repairs, bound);
+    assert_eq!(row.repair_tasks.last().copied(), Some(child));
+    assert_eq!(rounds::spent(&d), rounds::ROUND_ONE);
+}
+
+#[test]
+fn a_final_repair_ending_after_an_amendment_does_not_finish() {
+    use rounds::{FINAL_REPAIR, REPAIRED, Snapshot};
+    let mut d = final_repair();
+    d.refresh_spec_revision(fixtures::CHANGE, 1, &mut Queue::uncapped());
+    pushed(&mut d, FINAL_REPAIR, fixtures::HEAD, REPAIRED);
+    outputs(&mut d, repair_terminal(FINAL_REPAIR, false, false));
+    assert_eq!(rounds::decide(&mut d, &Snapshot::green(REPAIRED)), change::Decision::Hold(change::Cause::Failed));
+    let row = rounds::saved(&d);
+    assert_eq!(row.change.last_head, Some(REPAIRED));
+    assert_eq!(row.repair_tasks.as_ref(), &[FINAL_REPAIR]);
+    assert_eq!(row.delegate, None);
+    assert_eq!(rounds::spent(&d), rounds::ROUND_ONE);
+    assert!(!repair_finished(&d, REPAIRED));
+}
+
+#[test]
+fn a_clean_update_and_restart_keep_findings_for_the_producer_recipe() {
+    use rounds::{FINAL_REPAIR, REPAIRED, REVIEWER, ROUND_ONE, Snapshot};
+    let mut d = rounds::capped(ROUND_ONE);
+    let head = fixtures::HEAD;
+    rounds::start_review(&mut d, head, REVIEWER);
+    outputs(&mut d, rounds::verdict(REVIEWER, change::Status::Failed));
+    let behind = Snapshot { updated: false, ..Snapshot::green(head) };
+    assert_eq!(
+        rounds::decide(&mut d, &behind),
+        change::Decision::Effect(change::Effect::Update { head, base: fixtures::BASE })
+    );
+    let entry = rounds::saved(&d).pending.expect("clean update entry");
+    let update = skein_forge_client::Outcome::Made { made: skein_forge_client::Made::Updated(REPAIRED), found: false };
+    domain::writes::outbox::outcome(&mut d, fixtures::CHANGE, entry, update, &mut Queue::uncapped());
+    domain::change_outcome(&mut d, &env(), entry, update, &mut Queue::uncapped());
+    let mut d = rounds::restart(&d);
+    start_final_repair(&mut d, FINAL_REPAIR, &Snapshot::green(REPAIRED));
+    let row = rounds::saved(&d);
+    assert_eq!(row.change.last_head, Some(REPAIRED));
+    assert_eq!(row.final_review_head(rounds::named()), Some(head));
+    assert_eq!(row.delegate_head, Some(REPAIRED));
+    assert_eq!(row.child_recipe(FINAL_REPAIR), Some(b"implement".as_slice()));
+    assert_eq!((rounds::spent(&d), row.change.repairs, row.change.updates), (ROUND_ONE, 1, 1));
+    let pull = row.pull.expect("repair pull");
+    let owner = ci_brief::planned_read(
+        &mut d,
+        BriefSource::Reviews {
+            item: BriefItem { repository: REPO.repository, number: pull },
+            head: BriefCommit(REPAIRED),
+        },
+        4608,
+    );
+    assert!(brief::brief_answer(
+        &mut d,
+        owner,
+        Ok(Answer::Reviews { reviews: Box::default(), more: false, cut: false }),
+        LIMITS.client.rows,
+        env().now,
+        &mut Queue::uncapped()
+    ));
+    let brief = ci_brief::take(&mut d);
+    assert!(skein_lib::bytes::find(&brief, rounds::FINDINGS).is_some());
+}
+
+pub(in crate::tests) fn completed(approved: bool) -> (Domain, [u8; 32]) {
+    use rounds::{FINAL_REPAIR, REPAIRED, REVIEWER, ROUND_ONE, Snapshot};
+    if approved {
+        let mut d = rounds::capped(ROUND_ONE);
+        let head = fixtures::HEAD;
+        rounds::start_review(&mut d, head, REVIEWER);
+        outputs(&mut d, rounds::verdict(REVIEWER, change::Status::Passed));
+        (d, head)
+    } else {
+        let mut d = final_repair();
+        pushed(&mut d, FINAL_REPAIR, fixtures::HEAD, REPAIRED);
+        outputs(&mut d, repair_terminal(FINAL_REPAIR, false, false));
+        rounds::decide(&mut d, &Snapshot::green(REPAIRED));
+        (d, REPAIRED)
+    }
+}
+
+pub(in crate::tests) fn ordinary_ci_repair(d: &mut Domain, head: [u8; 32]) -> [u8; 32] {
+    use rounds::Snapshot;
+    let red = Snapshot { ci: false, ..Snapshot::green(head) };
+    let kind = change::Delegate::Repair(change::Repair::Ci);
+    assert_eq!(rounds::decide(d, &red), change::Decision::Delegate(kind.clone()));
+    rounds::admitted(d, OTHER_CHILD, kind);
+    pushed(d, OTHER_CHILD, head, DESCENDANT);
+    outputs(d, repair_terminal(OTHER_CHILD, false, false));
+    assert_eq!(rounds::decide(d, &Snapshot::green(DESCENDANT)), change::Decision::Ready);
+    DESCENDANT
+}
+
+#[test]
+fn ordinary_ci_repairs_keep_both_forms_of_review_completion() {
+    for (approval, repairs) in [(true, 1), (false, 2)] {
+        let (mut d, head) = completed(approval);
+        let newer = ordinary_ci_repair(&mut d, head);
+        assert!(repair_finished(&d, newer));
+        assert!(!repair_finished(&d, head));
+        let row = rounds::saved(&d);
+        assert_eq!(row.repair_tasks.last().copied(), Some(OTHER_CHILD));
+        assert_eq!((rounds::spent(&d), row.change.repairs), (rounds::ROUND_ONE, repairs));
+    }
+}
+
+#[test]
+fn releasing_onto_an_outside_head_invalidates_both_forms_of_completion() {
+    use rounds::Snapshot;
+    for approval in [true, false] {
+        let (mut d, _) = completed(approval);
+        let outside = Snapshot::green(DESCENDANT);
+        let row = rounds::saved(&d);
+        let mut evidence = standing::fixture().1;
+        evidence.prior = row.change.clone();
+        evidence.head = row.change.last_head;
+        evidence.gates = row.verdicts.clone();
+        let prior = evidence.head.unwrap();
+        assert_eq!(d.judge_landing(5, 5, 0, fixtures::CHANGE, prior, &evidence, (&[], None)), Some(JudgeVerdict::Met));
+        let hint = skein_forge::api::Hint {
+            repository: row.repository,
+            change: skein_forge::api::Change::Branch(row.branch.clone()),
+            key: None,
+        };
+        outputs(&mut d, Event::Client(skein_forge_client::Event::Hint { hint }));
+        assert_eq!(rounds::decide(&mut d, &outside), change::Decision::Hold(change::Cause::BranchMoved));
+        outputs(&mut d, Event::ReleaseChange { task: fixtures::CHANGE, release: None });
+        assert_eq!(rounds::decide(&mut d, &outside), change::Decision::Hold(change::Cause::Failed));
+        let row = rounds::saved(&d);
+        assert_eq!(row.change.last_head, Some(DESCENDANT));
+        assert_eq!(rounds::spent(&d), rounds::ROUND_ONE);
+        assert!(!repair_finished(&d, DESCENDANT));
+        assert_eq!(row.delegate, None);
+        assert_eq!(d.judge_landing(5, 5, 0, fixtures::CHANGE, prior, &evidence, (&[], None)), Some(JudgeVerdict::Wait));
+        evidence.prior = row.change.clone();
+        evidence.head = Some(DESCENDANT);
+        assert_eq!(
+            d.judge_landing(5, 5, 0, fixtures::CHANGE, DESCENDANT, &evidence, (&[], None)),
+            Some(JudgeVerdict::Wait)
+        );
+    }
+}

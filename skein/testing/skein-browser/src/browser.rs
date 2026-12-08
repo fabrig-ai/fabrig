@@ -63,7 +63,7 @@ struct Page {
     person: Token,
     target: Option<Box<[u8]>>,
     session: Option<Box<[u8]>>,
-    initial_url: Box<[u8]>,
+    initial_url: Option<Box<[u8]>>,
     requests: bool,
     files: bool,
     chooser: Option<crate::upload::Files>,
@@ -165,6 +165,7 @@ enum PendingKind {
     CancelPerson(Token),
     CancelBrowser,
     Target(Token),
+    AdoptTab(Token, Box<[u8]>),
     Attach(Token),
     Enable(Token, u8),
     RequestFrame(Token),
@@ -467,7 +468,7 @@ impl Browser {
         let Ok(bytes) = encode::command(self.next_id, method, session, &params, limit) else {
             return false;
         };
-        let person = if let PendingKind::Target(page) = kind {
+        let person = if let PendingKind::Target(page) | PendingKind::AdoptTab(page, _) = kind {
             match self.page(page) {
                 Some(page) => Some(page.person),
                 None => None,
@@ -636,51 +637,18 @@ impl Browser {
                 }
             }
             Request::Page { person, page, url, requests, files } => {
-                let context = match self.person(person) {
-                    Some(person) if !person.closing => person.context.clone(),
-                    Some(_) | None => None,
-                };
-                let Some(context) = context else {
-                    self.events.push_back(Event::Closed { owner: page });
-                    return;
-                };
-                if self.page(page).is_some() {
-                    self.events.push_back(Event::Closed { owner: page });
-                    return;
-                }
-                let added = self.insert_page(
-                    Page {
-                        token: page,
-                        person,
-                        target: None,
-                        session: None,
-                        initial_url: url,
-                        requests,
-                        files,
-                        chooser: None,
-                        css: render::Css::Disabled,
-                        frame: None,
-                        document: document::Root::Empty,
-                        navigating: false,
-                        opening: true,
-                        load: None,
-                        load_due: None,
-                        closed: false,
-                    },
-                    env.limits.pages,
-                );
-                if !added
-                    || !self.queue_command(
-                        env,
-                        b"Target.createTarget",
-                        None,
-                        &Params::Target { url: b"about:blank", context: &context },
-                        PendingKind::Target(page),
-                    )
-                {
+                let Some(context) = self.start_page(env, person, page, Some(url), requests, files) else { return };
+                if !self.queue_command(
+                    env,
+                    b"Target.createTarget",
+                    None,
+                    &Params::Target { url: b"about:blank", context: &context },
+                    PendingKind::Target(page),
+                ) {
                     self.close_page_local(page);
                 }
             }
+            Request::AdoptTab { from, page, url } => self.adopt_tab(env, from, page, url),
             Request::Go { page, op, to } => {
                 if !self.admit_op(env, page, op, OpKind::Go(to)) {
                     return;
@@ -827,6 +795,49 @@ impl Browser {
             Request::Rect { page, op, node } => self.read_render(env, page, op, render::Read::Rect(node)),
             Request::Close { entity } => self.close(env, entity),
         }
+    }
+
+    fn start_page(
+        &mut self,
+        env: &Env<Limits>,
+        person: Token,
+        page: Token,
+        initial_url: Option<Box<[u8]>>,
+        requests: bool,
+        files: bool,
+    ) -> Option<Box<[u8]>> {
+        let context = match self.person(person) {
+            Some(person) if !person.closing => person.context.clone(),
+            Some(_) | None => None,
+        };
+        if context.is_none()
+            || self.page(page).is_some()
+            || !self.insert_page(
+                Page {
+                    token: page,
+                    person,
+                    target: None,
+                    session: None,
+                    initial_url,
+                    requests,
+                    files,
+                    chooser: None,
+                    css: render::Css::Disabled,
+                    frame: None,
+                    document: document::Root::Empty,
+                    navigating: false,
+                    opening: true,
+                    load: None,
+                    load_due: None,
+                    closed: false,
+                },
+                env.limits.pages,
+            )
+        {
+            self.events.push_back(Event::Closed { owner: page });
+            return None;
+        }
+        context
     }
 
     fn admit_op(&mut self, env: &Env<Limits>, page: Token, token: Token, kind: OpKind) -> bool {
@@ -1442,6 +1453,7 @@ pub fn fire(browser: &mut Browser, env: &Env<Limits>, now: Time, above: &mut Que
             | PendingKind::CancelPerson(person)
             | PendingKind::ClosePerson(person) => browser.close_person_local(person),
             PendingKind::Target(page)
+            | PendingKind::AdoptTab(page, _)
             | PendingKind::Attach(page)
             | PendingKind::RequestFrame(page)
             | PendingKind::Enable(page, _)
@@ -1644,6 +1656,7 @@ impl Browser {
             | PendingKind::CancelPerson(person)
             | PendingKind::ClosePerson(person) => self.close_person_local(person),
             PendingKind::Target(page)
+            | PendingKind::AdoptTab(page, _)
             | PendingKind::Attach(page)
             | PendingKind::RequestFrame(page)
             | PendingKind::Enable(page, _)
@@ -1758,25 +1771,8 @@ impl Browser {
             }
             PendingKind::CancelPerson(person) => self.close_person_downloads(env, person),
             PendingKind::CancelBrowser => self.close_browser_downloads(env),
-            PendingKind::Target(page) => {
-                let target = field_text(result, b"targetId");
-                if let Some(target) = target {
-                    if let Some(page_state) = self.page_mut(page) {
-                        page_state.target = Some(target.clone());
-                    }
-                    if !self.queue_command(
-                        env,
-                        b"Target.attachToTarget",
-                        None,
-                        &Params::AttachTarget(&target),
-                        PendingKind::Attach(page),
-                    ) {
-                        self.close_page_local(page);
-                    }
-                } else {
-                    self.close_page_local(page);
-                }
-            }
+            PendingKind::Target(page) => self.attach_target(env, page, field_text(result, b"targetId")),
+            PendingKind::AdoptTab(page, url) => self.adopt_tab_reply(env, page, &url, result),
             PendingKind::Attach(page) => {
                 let session = field_text(result, b"sessionId");
                 if let Some(session) = session {
@@ -1791,11 +1787,8 @@ impl Browser {
             PendingKind::Enable(page, index) => self.enable(env, page, index.saturating_add(1)),
             PendingKind::RequestFrame(page) => self.request_frame(env, page, result),
             PendingKind::Viewport(page) => {
-                let url = match self.page(page) {
-                    Some(page) => Some(page.initial_url.clone()),
-                    None => None,
-                };
-                if let Some(url) = url {
+                let Some(state) = self.page(page) else { return };
+                if let Some(url) = state.initial_url.clone() {
                     if let Some(page_state) = self.page_mut(page) {
                         page_state.load = Some(Load::Opening);
                         page_state.load_due = Some(env.now.saturating_add(env.limits.answer));
@@ -1803,6 +1796,9 @@ impl Browser {
                     if !self.queue_page(env, page, b"Page.navigate", &Params::Url(&url), PendingKind::Navigate(page)) {
                         self.close_page_local(page);
                     }
+                } else {
+                    // Adoption observes an already-loaded tab without navigating it.
+                    self.opened(page);
                 }
             }
             PendingKind::Navigate(page) => {
@@ -2126,14 +2122,16 @@ impl Browser {
             None => None,
         };
         match load {
-            Some(Load::Opening) => {
-                if let Some(page_state) = self.page_mut(page) {
-                    page_state.opening = false;
-                }
-                self.events.push_back(Event::Opened { page });
-            }
+            Some(Load::Opening) => self.opened(page),
             Some(Load::Go(op)) => self.finish_done(op),
             None => {}
+        }
+    }
+
+    fn opened(&mut self, page: Token) {
+        if let Some(state) = self.page_mut(page) {
+            state.opening = false;
+            self.events.push_back(Event::Opened { page });
         }
     }
 

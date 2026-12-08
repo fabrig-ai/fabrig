@@ -12,7 +12,7 @@ use skein_lib::{Decimal, Duration, List, Wall, bytes::copy_of};
 use crate::{
     Ask, AuthorityHold, AuthorityLack, Cause, Change, CloseOutdated, Decision, Delegate, Early, Effect, EffectResult,
     Facts, Freshness, Gate, GateFailure, GateKind, Handed, Heard, Hold, Judged, Limits, PendingKind, Pull, Recheck,
-    Repair, Replay, StartedFrom, State, Status, Stepped, TemperDir, Took, Verification, Wait, Way,
+    Repair, Replay, ReviewEvidence, StartedFrom, State, Status, Stepped, TemperDir, Took, Verification, Wait, Way,
 };
 
 /// Total review attempts at one head before holding the change.
@@ -46,6 +46,7 @@ fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: 
     } else if change.gates.len() > skein_lib::usize_of(limits.gates)
         || change.clean.len() > skein_lib::usize_of(limits.clean_heads)
         || change.gate_failures.len() > skein_lib::usize_of(limits.gates)
+        || change.capped_reviews.len() > skein_lib::usize_of(limits.gates)
     {
         return hold(next, Cause::Failed, now);
     }
@@ -79,6 +80,7 @@ fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: 
         && !standing.delegate_live
         && !facts.writer_taken
         && facts.drift.is_none()
+        && !finishing_review(&next)
         && head_may_end(&next.state, facts.written)
         && let Some(head) = facts.branch
     {
@@ -214,6 +216,16 @@ fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
 }
 
 /// Only before its turn may a contained head end with no change (domain/forge/change/README.md, 2).
+fn finishing_review(change: &Change) -> bool {
+    if let State::Repairing { why: Repair::Gate(number), .. } = change.state
+        && let Some(review) = capped_review(change, number)
+        && let ReviewEvidence::Repair { .. } = review.evidence
+    {
+        return true;
+    }
+    false
+}
+
 fn head_may_end(state: &State, written: bool) -> bool {
     match state {
         // A written change's branch starts at its base. Only its job can say it's done.
@@ -717,7 +729,11 @@ fn forget_release(next: &mut Change, was: &State, cause: Cause) {
     next.gate_failures = Box::new([]);
     next.clean = Box::new([]);
     match cause {
-        Cause::Repairs => next.repairs = 0,
+        Cause::Repairs => {
+            if !finishing_review(next) {
+                next.repairs = 0;
+            }
+        }
         Cause::Resolutions => next.resolutions = 0,
         Cause::Updates => next.updates = 0,
         Cause::Failed if resolving_state(was) => next.released_resolution = true,
@@ -1655,7 +1671,42 @@ fn valid(gate: Gate, report: crate::GateReport, head: [u8; 32], revision: u64, c
 }
 
 fn verdict(change: &Change, gate: Gate, facts: &Facts, head: [u8; 32]) -> Status {
-    gate_verdict(gate, &facts.gates, head, facts.revision, &change.clean)
+    if change.review_finished(gate.number, facts.revision, head) {
+        return Status::Passed;
+    }
+    let status = gate_verdict(gate, &facts.gates, head, facts.revision, &change.clean);
+    if status == Status::Passed && change.review_capped(gate.number) { Status::Unknown } else { status }
+}
+
+fn held_exhausted_review(change: &Change, facts: &Facts, head: [u8; 32], now: Wall) -> Option<Stepped> {
+    for gate in &change.gates {
+        if let Some(review) = capped_review(change, gate.number)
+            && review.spent >= review.max_verdicts
+            && !change.review_finished(gate.number, facts.revision, head)
+            && review.repair_head(facts.revision).is_none()
+        {
+            let mut stopped = hold(change.clone(), Cause::Failed, now);
+            if let State::Held { hold, .. } = &mut stopped.change.state {
+                hold.words = skein_lib::bytes::concat(&[
+                    b"Named review gate ",
+                    Decimal::of(gate.number).as_bytes(),
+                    b" spent its verdict allowance without valid completion or a current final repair. An amended spec needs a new change.",
+                ]);
+            }
+            return Some(stopped);
+        }
+    }
+    None
+}
+
+#[expect(clippy::manual_find, reason = "step code iterates without closures")]
+fn capped_review(change: &Change, number: u64) -> Option<&crate::CappedReview> {
+    for review in &change.capped_reviews {
+        if review.number == number {
+            return Some(review);
+        }
+    }
+    None
 }
 
 fn gate_verdict(
@@ -1688,6 +1739,13 @@ fn gate_verdict(
     } else {
         Status::Unknown
     }
+}
+
+fn repeat_review(change: &Change, gate: Gate, facts: &Facts, head: [u8; 32]) -> bool {
+    facts.live_gate.is_none()
+        && (stale_review(gate, &facts.gates, facts.revision)
+            || (change.review_capped(gate.number)
+                && gate_verdict(gate, &facts.gates, head, facts.revision, &change.clean) == Status::Passed))
 }
 
 // The queue's update is still serialized by First. The turn checks its own head
@@ -1745,9 +1803,25 @@ fn goal_remake_words(at: [u8; 32]) -> Box<[u8]> {
     words.into_boxed()
 }
 
+fn review_attempts_failed(change: &Change) -> bool {
+    for failure in &change.gate_failures {
+        if failure.count >= REVIEW_ATTEMPTS {
+            for gate in &change.gates {
+                if failure.number == gate.number {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now: Wall, limits: &Limits) -> Stepped {
     if facts.branch.is_none() {
         return waiting(change, facts, now, limits);
+    }
+    if let Some(held) = held_exhausted_review(&change, facts, head, now) {
+        return held;
     }
     if change.way == Way::Queue && facts.ci.head == head && facts.ci.status == Status::Failed {
         if let Some(stepped) = runner_ci(&change, head, facts, now, limits) {
@@ -1761,14 +1835,8 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
         let why = if change.clean.is_empty() { Repair::Ci } else { Repair::Semantic };
         return repair_due(change, why, facts, now, limits);
     }
-    for failure in &change.gate_failures {
-        if failure.count >= REVIEW_ATTEMPTS {
-            for gate in &change.gates {
-                if failure.number == gate.number {
-                    return hold(change, Cause::Failed, now);
-                }
-            }
-        }
+    if review_attempts_failed(&change) {
+        return hold(change, Cause::Failed, now);
     }
     let ci_passed = change.way == Way::Turn || (facts.ci.head == head && facts.ci.status == Status::Passed);
     let mut waiting_gate = false;
@@ -1777,6 +1845,11 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
         if !ci_passed && !gate.eager {
             continue;
         }
+        if let Some(review) = capped_review(&change, gate.number)
+            && review.repair_head(facts.revision).is_some()
+        {
+            return repair_due(change, Repair::Gate(gate.number), facts, now, limits);
+        }
         match verdict(&change, gate, facts, head) {
             Status::Failed if gate.blocking => match gate.kind {
                 GateKind::Person => return hold(change, Cause::Rejected, now),
@@ -1784,10 +1857,7 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
                     return repair_due(change, Repair::Gate(gate.number), facts, now, limits);
                 }
             },
-            Status::Unknown
-                if !asked.contains(&gate.number)
-                    || (facts.live_gate.is_none() && stale_review(gate, &facts.gates, facts.revision)) =>
-            {
+            Status::Unknown if !asked.contains(&gate.number) || repeat_review(&change, gate, facts, head) => {
                 change.owns_turn = false;
                 // The top owns one delegate slot: retain it until that gate ends.
                 if facts.live_gate.is_some() {
@@ -1861,6 +1931,9 @@ fn cancelling_gates(mut change: Change, head: [u8; 32], facts: &Facts, now: Wall
     if facts.live_gate == Some(head) {
         return waiting(change, facts, now, limits);
     }
+    if let Some(held) = held_exhausted_review(&change, facts, head, now) {
+        return held;
+    }
     if let Some(head) = green_head(facts) {
         return take_pushed_head(change, head, now);
     }
@@ -1929,7 +2002,16 @@ fn stale_reviews(change: &Change, facts: &Facts) -> bool {
         if !gate.blocking && facts.live_gate.is_some() {
             continue;
         }
-        if stale_review(*gate, &facts.gates, facts.revision) {
+        if change.review_capped(gate.number) {
+            let current = if let Some(head) = change.last_head {
+                change.review_finished(gate.number, facts.revision, head)
+            } else {
+                false
+            };
+            if !current {
+                return true;
+            }
+        } else if stale_review(*gate, &facts.gates, facts.revision) {
             return true;
         }
     }
@@ -1944,7 +2026,15 @@ pub(crate) fn blocking_gates_pass(change: &Change, facts: &Facts, head: [u8; 32]
 #[must_use]
 pub fn gates_pass(change: &Change, reports: &[crate::GateReport], head: [u8; 32], revision: u64) -> bool {
     for gate in &change.gates {
-        if gate.blocking && gate_verdict(*gate, reports, head, revision, &change.clean) != Status::Passed {
+        if !gate.blocking {
+            continue;
+        }
+        let passed = if change.review_capped(gate.number) {
+            change.review_finished(gate.number, revision, head)
+        } else {
+            gate_verdict(*gate, reports, head, revision, &change.clean) == Status::Passed
+        };
+        if !passed {
             return false;
         }
     }
@@ -2171,6 +2261,15 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
         };
         return hold_copy(change, holder, head, &words, now);
     }
+    if let Repair::Gate(number) = why
+        && let Some(review) = capped_review(&change, number)
+        && review.repair_head(facts.revision).is_some()
+    {
+        // Retry starts at the freshly read, admitted head, which may have moved during
+        // a clean update or an unsuccessful repair. The original findings stay pinned.
+        change.last_head = facts.branch.or(change.last_head);
+        change.state = State::Repairing { requested: false, why: why.clone() };
+    }
     if change.repairs >= limits.repairs {
         return hold(change, Cause::Repairs, now);
     }
@@ -2287,6 +2386,12 @@ fn repairing(
     now: Wall,
     limits: &Limits,
 ) -> Stepped {
+    if let Repair::Gate(number) = why
+        && let Some(review) = capped_review(&change, number)
+        && review.spent >= review.max_verdicts
+    {
+        return capped_repair(change, requested, number, facts, standing, now, limits);
+    }
     if why.ci()
         && let Some(head) = green_head(facts)
     {
@@ -2333,6 +2438,52 @@ fn repairing(
         return red_stands(next, why, facts, now);
     }
     delegated(change, requested, Delegate::Repair(why), facts, standing, now, limits)
+}
+
+fn capped_repair(
+    mut change: Change,
+    requested: bool,
+    number: u64,
+    facts: &Facts,
+    standing: &Heard,
+    now: Wall,
+    limits: &Limits,
+) -> Stepped {
+    if standing.delegate_live {
+        return waiting_on_agent(change, facts, standing, now, limits);
+    }
+    let owed = if let Some(review) = capped_review(&change, number) {
+        review.repair_head(facts.revision).is_some()
+    } else {
+        false
+    };
+    if !owed {
+        // A superseded repair may change the branch, but cannot resolve the amended review.
+        let Some(head) = facts.branch else { return waiting(change, facts, now, limits) };
+        return take_pushed_head(change, head, now);
+    }
+    if !requested {
+        return repair_due(change, Repair::Gate(number), facts, now, limits);
+    }
+    match standing.delegate {
+        Status::Passed if facts.verified_review_repair == Some(number) && facts.branch.is_some() => {
+            for review in &mut change.capped_reviews {
+                if review.number == number {
+                    review.evidence = ReviewEvidence::Finished { revision: facts.revision };
+                }
+            }
+            take_pushed_head(change, facts.branch.expect("verified branch tip"), now)
+        }
+        Status::Passed => {
+            let mut held = hold(change, Cause::Failed, now);
+            if let State::Held { hold, .. } = &mut held.change.state {
+                hold.words = copy_of(b"The final review repair did not leave its own new tip on the branch.");
+            }
+            held
+        }
+        Status::Failed => hold(change, Cause::Failed, now),
+        Status::Pending | Status::Unknown => waiting_on_agent(change, facts, standing, now, limits),
+    }
 }
 
 fn green_head(facts: &Facts) -> Option<[u8; 32]> {
@@ -2947,16 +3098,27 @@ fn prepared(
     gating(change, head, &[], facts, now, limits)
 }
 
-/// Allow a clean review to carry only when given a conflict-free member's head.
+/// Judge a gate at a bound prefix. The source pair names the admitted member head
+/// and whether clean verdicts can carry across preparation.
 #[must_use]
 pub fn prefix_verdict(
     change: &Change,
     gate: Gate,
     reports: &[crate::GateReport],
-    carry_from: Option<[u8; 32]>,
+    (source, carry_clean): (Option<[u8; 32]>, bool),
     prefix: [u8; 32],
     revision: u64,
 ) -> Status {
+    if change.review_capped(gate.number) {
+        return if let Some(head) = source
+            && change.review_finished(gate.number, revision, head)
+        {
+            Status::Passed
+        } else {
+            Status::Unknown
+        };
+    }
+    let carry_from = if carry_clean { source } else { None };
     let mut result = Status::Unknown;
     for report in reports {
         let clean = gate.kind != GateKind::Check
@@ -2998,13 +3160,29 @@ fn judging(mut change: Change, facts: &Facts, standing: &Heard, now: Wall, limit
             return hold(change.clone(), Cause::Failed, now);
         }
     }
+    // A changed spec or source may have withdrawn a capped review's completion
+    // after formation. Return to the ordinary gate step, never ask at the prefix.
+    if facts.landing == Some(target.landing) {
+        for gate in &change.gates {
+            if gate.blocking
+                && change.review_capped(gate.number)
+                && !change.review_finished(gate.number, facts.revision, head)
+            {
+                if facts.live_gate.is_some() {
+                    return waiting(change, facts, now, limits);
+                }
+                change.state = State::Gating { head, asked: Box::new([]) };
+                return Stepped { took: None, change, decision: Decision::None };
+            }
+        }
+    }
     let mut waiting_gate = false;
-    let carry_from = if facts.settled_prefix == Some(target.prefix) { None } else { Some(head) };
+    let source = (Some(head), facts.settled_prefix != Some(target.prefix));
     for gate in &change.gates.clone() {
-        if !gate.blocking && !stale_review(*gate, &facts.gates, facts.revision) {
+        if change.review_capped(gate.number) || (!gate.blocking && !stale_review(*gate, &facts.gates, facts.revision)) {
             continue;
         }
-        match prefix_verdict(&change, *gate, &facts.gates, carry_from, target.prefix, facts.revision) {
+        match prefix_verdict(&change, *gate, &facts.gates, source, target.prefix, facts.revision) {
             Status::Failed if gate.blocking => {
                 return repair_due(change, Repair::Gate(gate.number), facts, now, limits);
             }

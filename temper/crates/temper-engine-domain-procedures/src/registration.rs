@@ -383,6 +383,7 @@ pub fn start(
                     gates,
                     clean: Box::new([]),
                     gate_failures: Box::new([]),
+                    capped_reviews: Box::new([]),
                     released_resolution: false,
                     released: None,
                     repairs: 0,
@@ -702,6 +703,7 @@ pub fn change_results(
                 task,
                 child,
                 status,
+                review_verdict: matches_review_verdict(&word.kind, kind),
                 no_change: word.kind == tasks::MessageKind::Result(tasks::ResultKind::NoChange),
                 flake: if let tasks::MessageKind::Result(tasks::ResultKind::Verdict { code, .. }) = word.kind {
                     code == forge::REPAIR_FLAKE && repair_verdict(kind, code)
@@ -723,6 +725,16 @@ pub fn change_results(
                 },
             }));
         }
+    }
+}
+
+fn matches_review_verdict(kind: &tasks::MessageKind, delegate: &forge_change::Delegate) -> bool {
+    if let forge_change::Delegate::Gate { .. } = delegate
+        && let tasks::MessageKind::Result(tasks::ResultKind::Verdict { code: 1 | 2, .. }) = kind
+    {
+        true
+    } else {
+        false
     }
 }
 

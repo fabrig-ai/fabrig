@@ -365,6 +365,10 @@ fn pair_work_lands_the_review_fix_from_laid_whiteboard() {
     let first = walk.patch(&producer, GRID, &[(DRAG, CENTRE)]);
     walk.ci(task, first, Status::Passed);
     let reviewer = walk.assignment(task, REVIEWER);
+    let named = temper_engine_domain_forge::change_way::way_gate_number(0);
+    let row = walk.driver.root.forge().change(task).expect("change under review");
+    assert_eq!(row.delegate, Some((reviewer.task, change::Delegate::Gate { number: named, head: first })));
+    assert!(row.change.review_capped(named));
     review(&mut walk.driver, &reviewer, 2, REVIEW);
     let repair = walk.assignment(task, PRODUCER);
     let row = walk.driver.root.forge().change(task).expect("rejected change");
@@ -373,25 +377,35 @@ fn pair_work_lands_the_review_fix_from_laid_whiteboard() {
 
     let fixed = walk.patch(&repair, GRID, &[(DRAG, CORNER)]);
     assert_ne!(fixed, first);
-    let second = walk.assignment(task, REVIEWER);
-    assert_ne!(second.task, reviewer.task);
-    let row = walk.driver.root.forge().change(task).expect("change under review");
-    let head = row.change.last_head.expect("current review head");
-    // The cursor can land while the fix is checking. Review waits for green
-    // on the head updated against main, not necessarily the worker's push.
-    walk.ci(task, head, Status::Passed);
+    let landed = walk.main_landing(task);
     let peer = walk.driver.forge.as_mut().expect("Whiteboard forge");
     let api::Answer::Checks(checks) = peer.read(walk.repository, api::Read::Checks { commit: fixed }) else {
         panic!("CI on the worker's repair push");
     };
     assert_eq!(checks.len(), 3); // The Whiteboard's lint, unit, and e2e sequence.
     assert!(checks.iter().all(|check| check.check == api::Check::Passed));
-    walk.file(head, DRAG, CORNER);
-    review(&mut walk.driver, &second, 1, b"The shape's corner snaps in board coordinates.");
-    let landed = walk.main_landing(task);
     walk.reached(4, Some(client::TourFocus::ChatWork { task }));
     let row = walk.driver.store.change(task).expect("landed change");
-    assert!(row.verdicts.iter().any(|report| report.head == head && report.status == Status::Passed));
+    let [verdict] = row.verdicts.as_ref() else { panic!("one real verdict: {:?}", row.verdicts) };
+    assert_eq!((verdict.number, verdict.head, verdict.status), (named, first, Status::Failed));
+    assert!(row.gate_remarks.iter().any(|r| r.number == named && r.head == first && r.words.as_ref() == REVIEW));
+    assert!(row.result.reviews.bytes.starts_with(b"changes requested at "));
+    assert_eq!(
+        row.child_recipes
+            .iter()
+            .filter(|child| child.name.as_ref() == b"review")
+            .map(|child| child.task)
+            .collect::<Vec<_>>(),
+        [reviewer.task]
+    );
+    let source = row.change.last_head.expect("admitted repaired head");
+    assert_eq!(row.ci, Some(change::Ci { head: source, status: Status::Passed }));
+    assert!(row.change.review_finished(named, row.spec_revision, source));
+    assert_eq!(row.repair_tasks.as_ref(), [repair.task]);
+    assert_eq!(row.result.repair_count, 1);
+    let repaired = format!("successful repair task {}: The patch is pushed.", repair.task);
+    assert!(skein_lib::bytes::find(&row.result.repairs.bytes, repaired.as_bytes()).is_some(), "{:?}", row.result);
+    walk.file(source, DRAG, CORNER);
     walk.file(landed, DRAG, CORNER);
     walk.elapsed("Pair on a change");
     walk.main_landing(walk.cursor);

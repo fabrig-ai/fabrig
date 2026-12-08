@@ -168,7 +168,8 @@ fn large_pull_review(seed: u64, bytes: usize) {
     assert_eq!(world.pull_diff_bytes(), bytes);
     let uncut = temper_engine_smith::charter(world.assignment());
     eprintln!("pull_diff_bytes={bytes} gathered_charter_owned={:?}", uncut.owned_bytes());
-    let head = world.reviewed_change().change.last_head.expect("review head");
+    let head = world.review_gate(1);
+    world.assert_review_ci();
     world.until_review_or_terminal(task);
     let agent = world.review_agent(task);
     assert!(!agent.prompts().is_empty(), "large review must reach a model turn: {:?}", agent.answer());
@@ -185,6 +186,16 @@ fn large_pull_review(seed: u64, bytes: usize) {
     assert_eq!(fitted.grants, uncut.grants);
     assert_eq!(fitted.outcome, uncut.outcome);
     assert_eq!(fitted, uncut, "the reviewer's read-family offer leaves room for the whole gathered brief");
+
+    // The deployment's exact-head gate does not satisfy the capped way gate.
+    let named = temper_engine_domain_forge::change_way::way_gate_number(0);
+    assert_eq!(world.review_gate(named), head);
+    let named_task = world.assignment().task;
+    assert!(named_task > task);
+    world.until_review_or_terminal(named_task);
+    let agent = world.review_agent(named_task);
+    assert!(matches!(agent.answer(), run::Answer::Accepted { .. }), "{:?}", agent.answer());
+    assert_forge_reads(agent);
     assert!(
         matches!(world.reviewed_change().change.state, temper_engine_domain_forge_change::State::Landed { .. }),
         "{:?}",
@@ -192,12 +203,16 @@ fn large_pull_review(seed: u64, bytes: usize) {
     );
     assert_eq!(world.reviewed_change().change.last_head, Some(head));
     assert_eq!(world.reviewed_change().change.repairs, 0);
-    assert_eq!(world.reviewed_change().verdicts.len(), 1, "one approval without invalid-result retries");
-    let verdict = &world.reviewed_change().verdicts[0];
-    assert_eq!(verdict.head, head);
-    assert_eq!(verdict.status, temper_engine_domain_forge_change::Status::Passed);
-    assert!(world.reviewed_change().change.gate_failures.is_empty());
-    assert_eq!(world.observed.spawns, 2, "producer and one admitted reviewer");
+    let landed = world.reviewed_change();
+    let [floor, way] = landed.verdicts.as_ref() else { panic!("two approvals: {:?}", landed.verdicts) };
+    assert_eq!([floor.number, way.number], [1, named]);
+    for verdict in [floor, way] {
+        assert_eq!(verdict.head, head);
+        assert_eq!(verdict.status, temper_engine_domain_forge_change::Status::Passed);
+    }
+    assert!(landed.change.review_finished(named, landed.spec_revision, head));
+    assert!(landed.change.gate_failures.is_empty());
+    assert_eq!(world.observed.spawns, 3, "producer and both independent reviewers, with no retries");
 }
 
 fn assert_forge_reads(agent: &smith_agent_world::World<temper_system_world::composed::provider::Provider>) {

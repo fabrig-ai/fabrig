@@ -424,6 +424,47 @@ pub enum Early {
     Spent(Box<[StartedFrom]>),
 }
 
+/// Bounded progress for a named review (temper/docs/design/domain/forge/change/review-rounds.md, 3–4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CappedReview {
+    pub number: u64,
+    pub max_verdicts: u32,
+    pub spent: u32,
+    pub evidence: ReviewEvidence,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ReviewEvidence {
+    None,
+    /// A valid approval or a verified final repair.
+    Finished {
+        revision: u64,
+    },
+    /// Findings at the reviewed head, not necessarily the repair's starting head.
+    Repair {
+        revision: u64,
+        head: Commit,
+    },
+    /// The final repair pushed to the source of a prepared change; its new head is not yet admitted.
+    Prepared {
+        revision: u64,
+        source: Commit,
+    },
+}
+
+impl CappedReview {
+    #[must_use]
+    pub fn repair_head(&self, revision: u64) -> Option<Commit> {
+        if let ReviewEvidence::Repair { revision: reviewed, head } = self.evidence
+            && reviewed == revision
+        {
+            Some(head)
+        } else {
+            None
+        }
+    }
+}
+
 /// The top-owned procedure record for one change task.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Change {
@@ -437,6 +478,7 @@ pub struct Change {
     pub clean: Box<[Commit]>,
     /// One bounded count per gate; cleared when the head changes or the task is released.
     pub gate_failures: Box<[GateFailure]>,
+    pub capped_reviews: Box<[CappedReview]>,
     /// An admitted release awaiting a fresh snapshot; its held step may still owe readback.
     pub released: Option<Cause>,
     /// A failed resolution or merge job was retired; fresh facts decide its replacement (change/repairs.md, A release).
@@ -456,6 +498,31 @@ pub struct Change {
     pub last_checked: Option<Commit>,
     /// The delegate task whose checked report set `last_checked` (questions.md, 1, Who pushed it).
     pub last_checked_by: Option<u64>,
+}
+
+impl Change {
+    #[must_use]
+    pub fn review_capped(&self, number: u64) -> bool {
+        for review in &self.capped_reviews {
+            if review.number == number {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[must_use]
+    pub fn review_finished(&self, number: u64, revision: u64, source: Commit) -> bool {
+        if self.last_head != Some(source) {
+            return false;
+        }
+        for review in &self.capped_reviews {
+            if review.number == number {
+                return review.evidence == (ReviewEvidence::Finished { revision });
+            }
+        }
+        false
+    }
 }
 
 /// Observed state of the change's pull request.
@@ -575,6 +642,8 @@ pub struct Facts {
     pub produced_nothing: Option<Box<[u8]>>,
     /// The change task's current `revisions.spec`, projected by the root.
     pub revision: u64,
+    /// A fresh branch read verified the ended final repair at this named gate.
+    pub verified_review_repair: Option<u64>,
     pub wait: Wait,
     /// The head selected once from the source (temper/docs/design/domain/forge/change/opened.md, 4).
     pub taken: Option<Commit>,

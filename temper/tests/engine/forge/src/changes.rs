@@ -59,6 +59,7 @@ pub fn change_row() -> top::ChangeRow {
             state: change::State::Producing { requested: false },
             gates: Box::new([]),
             clean: Box::new([]),
+            capped_reviews: Box::new([]),
             gate_failures: Box::new([]),
             released_resolution: false,
             released: None,

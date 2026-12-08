@@ -1,6 +1,6 @@
 # landing: status
 
-2026-12-03. Where temper's code lags or departs from [landing.md](landing.md).
+2026-12-08. Where temper's code lags or departs from [landing.md](landing.md).
 
 
 

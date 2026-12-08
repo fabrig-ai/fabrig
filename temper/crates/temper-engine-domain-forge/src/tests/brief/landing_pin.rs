@@ -162,6 +162,7 @@ fn terminal(d: &mut Domain, failed: bool, no_change: bool, flake: bool, cancelle
     outputs(
         d,
         Event::DelegateResult {
+            review_verdict: false,
             task: fixtures::CHANGE,
             child: CHILD,
             ended_at: None,

@@ -55,6 +55,7 @@ pub struct WayGate {
     pub blocking: bool,
     pub freshness: change::Freshness,
     pub lens: Option<Box<[u8]>>,
+    pub max_verdicts: Option<u32>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -153,7 +154,7 @@ impl ChangeWay {
 pub(crate) fn shared_review(row: &crate::ChangeRow, number: u64, touched: Touched) -> Option<&WayGate> {
     let way = row.way_policy.as_deref()?;
     let shared = way.gates.get(way.shared_gate(row.review_charter)?)?;
-    if !way.covers_gate(shared, touched) {
+    if shared.max_verdicts.is_some() || !way.covers_gate(shared, touched) {
         return None;
     }
     for gate in &row.change.gates {
@@ -170,6 +171,9 @@ pub fn delegate_recipe(row: &crate::ChangeRow, kind: &change::Delegate, touched:
     let way = row.way_policy.as_deref()?;
     match kind {
         change::Delegate::Produce => way.producer_recipe.clone(),
+        change::Delegate::Repair(change::Repair::Gate(number)) if row.final_review_head(*number).is_some() => {
+            way.producer_recipe.clone()
+        }
         change::Delegate::Gate { number, .. } => {
             let gate = match way.gate(*number) {
                 Some(gate) => gate,

@@ -895,7 +895,7 @@ pub fn change_delegate(
         questions.unwrap_or(&row.questions),
         failure.as_ref(),
         (parameters.as_slice(), env.limits.tasks.spec_bytes),
-        forge.review_touched(row),
+        forge.review_coverage(row),
     )?;
     Some(Delegate {
         wake_mark: false,
@@ -995,6 +995,13 @@ pub fn recovered_result(
         child,
         ended_at,
         status,
+        review_verdict: if let forge_change::Delegate::Gate { .. } = kind
+            && let tasks::Ending::Done(tasks::TaskResult::Verdict { code: 1 | 2, .. }) = ending
+        {
+            true
+        } else {
+            false
+        },
         no_change,
         flake,
         no_test,
@@ -1104,5 +1111,10 @@ mod recovered_tests {
             terminal(&ending, &forge_change::Delegate::Gate { number: 1, head: [0; 32] }),
             (forge_change::Status::Failed, false, false, false, false, false, b"Needs a repair".as_slice().into())
         );
+        let event = recovered_result(7, 8, &forge_change::Delegate::Gate { number: 1, head: [0; 32] }, &ending, None);
+        let forge::Event::DelegateResult { review_verdict, failed, status, .. } = event else {
+            unreachable!("recovery delivers a terminal")
+        };
+        assert_eq!((review_verdict, failed, status), (true, false, forge_change::Status::Failed));
     }
 }

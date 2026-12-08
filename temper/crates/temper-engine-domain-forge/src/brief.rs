@@ -1253,13 +1253,25 @@ pub(super) fn brief_reviews(
     }
     let repository = row.repository;
     let mut words = BriefWords::with_capacity(bytes, false);
+    let final_review = if let change::State::Repairing { why: change::Repair::Gate(gate), .. } = row.change.state
+        && let Some(head) = row.final_review_head(gate)
+    {
+        Some((gate, head))
+    } else {
+        None
+    };
     for remark in &row.gate_remarks {
         let prefix = if let change::State::Repairing { why: change::Repair::Gate(gate), .. } = row.change.state {
             domain.landing_refused_at(row.task, gate)
         } else {
             None
         };
-        if reviewed.is_none() && (remark.head == head.0 || prefix == Some(remark.head)) {
+        let applies = if let Some((gate, reviewed)) = final_review {
+            remark.number == gate && remark.head == reviewed
+        } else {
+            remark.head == head.0 || prefix == Some(remark.head)
+        };
+        if reviewed.is_none() && applies {
             append(&mut words, b"Gate remarks: ");
             append(&mut words, &remark.words);
             append(&mut words, b"\n");

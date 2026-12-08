@@ -313,6 +313,13 @@ const FRESHNESS: Row = recipe(
     b"`clean`",
     b"Count a verdict at the head it judged, or also across clean updates from the landing branch.",
 );
+const MAX_VERDICTS: Row = recipe(
+    For::Gate,
+    b"max_verdicts",
+    b"Whole number from 1 to 4,294,967,295",
+    b"Uncapped",
+    b"Limit verdicts for a blocking review used only on agent-produced changes.",
+);
 const WAKES: Row = recipe(
     For::Agent,
     b"wakes",
@@ -379,6 +386,7 @@ const RECIPE: &[Row] = &[
     LENS,
     ADVISORY,
     FRESHNESS,
+    MAX_VERDICTS,
     recipe(
         For::Gathering,
         b"gathers",

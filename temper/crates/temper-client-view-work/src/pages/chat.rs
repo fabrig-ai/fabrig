@@ -1,4 +1,7 @@
 //! A bound conversation reads at either edge; Latest returns to its end (client/pages/chat/conversation.md, 2).
+mod handed;
+pub use handed::HandedFiles;
+
 use crate::cards::CardWords as _;
 pub use crate::common::chat::asking;
 use crate::{
@@ -36,9 +39,9 @@ pub fn main(
     root: &Domain,
     words: &Words,
     bindings: &mut Bindings,
-    rows: u32,
-    text_limit: u32,
+    (rows, text_limit): (u32, u32),
     times: &mut Times,
+    handed: Option<&HandedFiles>,
 ) {
     let terminal = super::terminal::shown(root, words);
     b.open(Role::Main);
@@ -155,7 +158,7 @@ pub fn main(
                 words,
                 (rows, text_limit),
                 person,
-                (Drawn::ChatPage { request, root }, Some(times)),
+                (Drawn::ChatPage { request, root, handed }, Some(times)),
                 bindings,
             );
             super::terminal::notes(b, root, words);
@@ -167,7 +170,7 @@ pub fn main(
                 words,
                 (rows, text_limit),
                 person,
-                (Drawn::ChatPage { request, root }, Some(times)),
+                (Drawn::ChatPage { request, root, handed }, Some(times)),
                 bindings,
             );
         }
@@ -870,6 +873,7 @@ pub enum Drawn<'a> {
     ChatPage {
         request: Option<&'a c::SpecificationDocument>,
         root: &'a Domain,
+        handed: Option<&'a HandedFiles>,
     },
     Chat {
         request: Option<&'a c::SpecificationDocument>,
@@ -889,6 +893,7 @@ struct Drawing<'a> {
     request: Option<(&'a [u8], bool)>,
     delegations: Option<(&'a Chat, &'a jig_client::Client)>,
     proposals: Option<&'a Domain>,
+    handed: Option<&'a HandedFiles>,
     model_context: Option<(&'a Domain, u32)>,
     agent_run: bool,
     refused: Option<TooLarge>,
@@ -896,7 +901,7 @@ struct Drawing<'a> {
 }
 fn drawing(drawn: Drawn<'_>) -> Drawing<'_> {
     match drawn {
-        Drawn::ChatPage { request, root } => Drawing {
+        Drawn::ChatPage { request, root, handed } => Drawing {
             projected: true,
             request: match request {
                 Some(_) => root.pages().chat().expect("chat page").request(root.client()),
@@ -904,6 +909,7 @@ fn drawing(drawn: Drawn<'_>) -> Drawing<'_> {
             },
             delegations: Some((root.pages().chat().expect("chat page"), root.client())),
             proposals: Some(root),
+            handed,
             model_context: match root.pages().chat().expect("chat page").task(root.client()) {
                 Some(task) => Some((root, task.project)),
                 None => None,
@@ -922,6 +928,7 @@ fn drawing(drawn: Drawn<'_>) -> Drawing<'_> {
                 request,
                 delegations,
                 proposals: None,
+                handed: None,
                 model_context: None,
                 agent_run: false,
                 refused: None,
@@ -935,6 +942,7 @@ fn drawing(drawn: Drawn<'_>) -> Drawing<'_> {
                 request: None,
                 delegations: None,
                 proposals: None,
+                handed: None,
                 model_context: Some((root, project)),
                 agent_run: run.is_some(),
                 refused,
@@ -946,6 +954,7 @@ fn drawing(drawn: Drawn<'_>) -> Drawing<'_> {
             request: None,
             delegations: None,
             proposals: None,
+            handed: None,
             model_context: None,
             agent_run: false,
             refused: None,
@@ -1067,6 +1076,7 @@ pub(crate) fn conversation_lines(
         request,
         delegations,
         proposals,
+        handed,
         model_context,
         agent_run,
         refused,
@@ -1089,6 +1099,14 @@ pub(crate) fn conversation_lines(
         conversation_head(b, root, words);
     }
     let lines = thread.lines().into_boxed();
+    let handed = if words.shell == Shell::Browser
+        && let Some(root) = proposals
+        && let Some(handed) = handed
+    {
+        Some(handed::Anchors::read(root.pages().chat().expect("chat page"), handed, &lines, rows))
+    } else {
+        None
+    };
     let places = proposal_places(proposals, thread, &lines, rows);
     let mut standing = List::with_capacity(places.capacity());
     if let Some(root) = proposals {
@@ -1157,6 +1175,18 @@ pub(crate) fn conversation_lines(
         }
         start_fact(b, &mut started, Some(&line), words, bindings);
         if hidden_line(&line, projected, delegations, standing.as_slice()) {
+            if let Some(handed) = &handed
+                && let Line::Activity { line: event } = &line
+                && let c::Activity::RunEnded { attempt, .. } = event.source.line
+                && handed.at_end(attempt, event.source.position)
+            {
+                run.flush(b, None, false, words, terminal);
+                b.open(Role::Slot);
+                b.key(key);
+                b.style(look::TURN);
+                handed.draw(b, attempt, words, bindings);
+                b.close();
+            }
             if let Line::Activity { line: event } = &line
                 && let Some(task) = delegation::heard(&event.source.line)
                 && !shown.as_slice().contains(&task)
@@ -1187,6 +1217,13 @@ pub(crate) fn conversation_lines(
                     terminal,
                     requester: speakers.requester,
                     document: document_chat,
+                    handing: if let Some(handed) = &handed
+                        && let Some(block) = handed.reply(name)
+                    {
+                        Some((handed, name.attempt, block))
+                    } else {
+                        None
+                    },
                     handoff,
                 },
                 (&mut tasks, &mut shown),
@@ -1695,6 +1732,7 @@ struct Committed<'a> {
     projected: bool,
     requester: bool,
     document: Option<&'a Chat>,
+    handing: Option<(&'a handed::Anchors<'a>, u64, (usize, usize))>,
     handoff: Option<u32>,
     terminal: bool,
 }
@@ -1828,6 +1866,11 @@ fn committed<'a>(
                         words,
                         bindings,
                     );
+                    if let Some((handed, attempt, block)) = drawing.handing
+                        && (message_at, block_at) == block
+                    {
+                        handed.draw(b, attempt, words, bindings);
+                    }
                     b.close();
                     b.close();
                     b.close();

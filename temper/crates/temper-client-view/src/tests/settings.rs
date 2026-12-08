@@ -219,12 +219,6 @@ fn every_tab_draws_its_head_and_tabs_in_order() {
             assert_eq!(skein_ui::outline::check(tree), None);
             assert_eq!(main(tree)[0].styles.as_slice(), &[look::MAIN, look::SETTINGS]);
             let col = styled(tree, look::SETTINGS_COL);
-            if how && current == 0 && browser {
-                assert!(f::find(tree, Role::Heading { level: 1 }, b"Say how you work. Agents do the rest.").is_some());
-                assert!(!col.iter().any(|node| node.styles.as_slice().contains(&look::SETTINGS_TABS)));
-                assert!(f::find(tree, Role::Link, b"Repositories").is_none());
-                continue;
-            }
             let nav = styled(tree, look::SETTINGS_TABS);
             let intro_node = col.iter().find(|node| node.styles.as_slice().contains(&look::SETTINGS_INTRO));
             if let Some((heading, lede)) = intro {
@@ -233,6 +227,11 @@ fn every_tab_draws_its_head_and_tabs_in_order() {
                 let text = String::from_utf8_lossy(&f::nodes_text(intro)).into_owned();
                 assert_eq!(text, format!("Deployment{heading}{lede}"));
                 assert_eq!(intro.iter().filter(|n| n.role == Role::Heading { level: 1 }).count(), 1);
+            } else if how && current == 0 && browser {
+                let intro = subtree(tree, intro_node.expect("browser reading introduction").id);
+                assert_eq!(col[1].id, intro[0].id);
+                assert!(f::find(tree, Role::Heading { level: 1 }, b"Say how you work. Agents do the rest.").is_some());
+                assert_eq!(col[1 + intro.len()].id, nav[0].id);
             } else {
                 assert!(intro_node.is_none());
                 assert_eq!(col[1].id, nav[0].id);

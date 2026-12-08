@@ -28,10 +28,9 @@ on a project's [Home](home.md).
     `domain/accounts-uses.md`, 1.3).
   - *The card:* a region named "To begin", its head holding the level-2
     heading "To begin", the tag "Optional" and, at its right, the button
-    "Skip"; under them a line by what is left: "Three steps left. Skip
-    them if you like; New chat and How work runs stay in the rail.";
-    "Two steps left. Skip them if you like; New chat and How work runs
-    stay in the rail."; or "One step left. Skip it if you like; it stays
+    "Skip"; under them a line by what is left: "Two steps left. Skip
+    them if you like; New chat and How work runs stay in the rail." or
+    "One step left. Skip it if you like; New chat and How work runs stay
     in the rail.". Then one row a step in this order, a done step
     keeping its place: its number or a green tick (the line client says
     them in words); its level-3 title and line; and, while left, its act.
@@ -125,10 +124,6 @@ on a project's [Home](home.md).
        closed pages until a match or their end, independently of what
        page the person is reading. Before a match or exhaustion the
        answer isn't known; a later chat can make a no into a yes.
-    3. "Choose how work runs", "N ways come with temper and run as they
-       are. See them, add more from the gallery, or write your own, now
-       or later.", N the offered count, with "See the ways", outlined,
-       to How work runs.
   - *The new chat sheet,* from step 2 and "+ New chat" in the rail, is
     page state, not an address. "Chat in your terminal", then "You work
     with agents in the terminal. This page shows where things stand and
@@ -141,22 +136,6 @@ on a project's [Home](home.md).
     foot, "Chat in the browser instead", a quiet link to New, and
     "Done". Escape also closes the sheet. No chat starts by opening
     the sheet or copying the command.
-  - *Its ways step,* done by any of these facts:
-    while the project's `ways` document names a live change written
-    from a batch of ways, `writing`, or says the home holds its own
-    `ways.toml`, `own_ways` (`../forge/records.md`, 13;
-    `../../domain/forge/change/written.md`, 7), or while the person's
-    dismissals name `Ways { project }`, Keep these with no edits pressed on
-    that project's ways on any device (`../forge/records.md`, 8). Otherwise
-    left once a ways panel says neither `writing` nor `own_ways` and the
-    dismissals say nothing done (a refusal or end of the dismissals read
-    also says nothing done). An unopened, unanswered, refused or ended
-    ways watch says unknown, not left. A written change that ended without
-    landing leaves it to do, since nothing was written. A reader-side fact, as the skip is:
-    no flag says the step is done, and each of its sources is the engine's,
-    so a refresh, a restart or another device computes the same;
-    `home::ways_step` computes it from the document and the dismissals'
-    answer for that fact.
   - *The rail and the tab bar,* while the card shows: on Home and Ask
     temper's opening, "Home", "Ask temper", "How work runs" and
     "+ New chat", with "Deployment" at the foot. The phone keeps its
@@ -172,16 +151,15 @@ on a project's [Home](home.md).
     answers it, and nothing is said. A skip is never undone, and nothing
     is lost by it: the repository's act stays on How work runs'
     Repositories tab, and the rail keeps New chat and How work runs.
-  - *Until it is known:* To begin waits for the repository, chat and
-    ways facts and the person's To begin dismissal, so that a project
+  - *Until it is known:* To begin waits for the repository and chat facts
+    and the person's To begin dismissal, so that a project
     skipped or done never flashes it. A repository or chats read refused
     or ended counts as delivered with its step left; a dismissals watch
     refused or ended leaves To begin out, since nothing then says it
     was not skipped. While any step is unknown, Home draws as without To
     begin: its ordinary Brief or Dashboard, in its loading state before
-    the page's facts arrive. The ways step's independent fact can still be
-    read on How work runs.
-  - *The line client* prints the three steps, their lines and their
+    the page's facts arrive. To begin does not read or wait for ways.
+  - *The line client* prints the two steps, their lines and their
     done states; the interactive terminal keeps its own launchpad.
 
 ## 2. Later

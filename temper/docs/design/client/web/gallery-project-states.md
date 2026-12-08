@@ -32,8 +32,8 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `tell-page` | the same project's `Tell` page, the page left its Team, its triager a standing role: "Something off?", the lede, "About PROJECT · the page you were on, Team", "Goes to ROLE, PROJECT's triager, who hands it to its area's owner", "File it" and "It's a question: ask temper instead" (`phone-tell.html` at a phone's width) |
 | `home-try-stopped` | a failed trial below Home's intro: "WHO didn’t answer when tried" and Try again; no change to its counts |
 | `home-decided` | hand-made Home deliveries: two `Decision`s of a chat and a goal: the everyday kicker and headline, "Decided for you · 2" with each row's "Allowed:" line, and "Needs you" |
-| `home-begin-both-left` | hand-made Home deliveries: both steps left, the repository first; first repository offered; the rail's Home, Ask temper, the hairline and How work runs alone, the phone's three tabs; the line "Two steps left. Skip them if you like; they stay in How work runs and Ask temper." |
-| `home-begin-ask-left` | hand-made Home deliveries: repository adopted, "temper can change its code now."; "Tell temper how you work" left, its act staying in Ask temper (the look request `to-begin-two-steps`'s page) |
+| `home-begin-both-left` | hand-made Home deliveries: both steps left, the repository first; first repository offered; the rail's Home, Ask temper, the hairline and How work runs alone, the phone's three tabs; the line "Two steps left. Skip them if you like; New chat and How work runs stay in the rail." |
+| `home-begin-ask-left` | hand-made Home deliveries: repository adopted, "temper can change its code now."; "Start a chat" left, its act opening the New chat sheet |
 | `home-accounts-claude` | hand-made Home deliveries: Claude subscription alone; link offers ChatGPT or another plan |
 | `home-accounts-both` | hand-made Home deliveries: ChatGPT plan and Claude subscription; link offers another account |
 | `home-accounts-key` | hand-made Home deliveries: an API key; link offers another account |
@@ -62,7 +62,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `home-after-skip` | hand-made Home deliveries: To begin skipped with steps left; plain Home with empty Needs you and Chats |
 | `home-skip-refused` | hand-made Home deliveries: Skip refused; the alert under the note and Skip offered again |
 | `home-begin-with-needs` | hand-made Home deliveries: To begin showing, with one question and one chat delivered and neither drawn: no Needs you and no Chats under the card |
-| `home-begin-settings-left` | hand-made Home deliveries: a way of working accepted, the repository alone left; its act stays in How work runs; its Ask temper chat delivered and not drawn: no Chats under the card |
+| `home-begin-settings-left` | hand-made Home deliveries: a chat started, the repository alone left; adoption also available from How work runs' Repositories tab; the chat is not drawn under the card |
 | `night-home` | `home-begin-ask-left` with the night switch pressed: the night look, the switch a sun (the look request `night-mode`'s page 01) |
 | `night-ask` | `ask-first-run` at night: the opening line and two question cards with the night icon colours and no shadow |
 | `night-chat-split` | `ask-chat-document-split` at night: Ask temper beside its document |

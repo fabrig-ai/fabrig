@@ -526,14 +526,7 @@ fn to_begin(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, n
     b.style(look::HOME_BEGIN);
     b.name(&heading);
     begin_head(b, w, bindings);
-    let left = facts.left();
-    let note = if left == 3 {
-        Word::BeginThreeLeft
-    } else if left == 2 {
-        Word::BeginTwoLeft
-    } else {
-        Word::BeginOneLeft
-    };
+    let note = if facts.left() == 2 { Word::BeginTwoLeft } else { Word::BeginOneLeft };
     text(b, Role::Paragraph, &w.say(note, &[]), Some(look::HOME_NOTE));
     if facts.skip_refused {
         text(b, Role::Alert, &w.say(Word::HomeSkipRefused, &[]), None);
@@ -545,20 +538,6 @@ fn to_begin(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, n
     if facts.chat == Some(false) {
         acts(b);
         button(b, bindings, &w.say(Word::NewChat, &[]), Act::OpenNewChatSheet { project }, look::HOME_PRIMARY, false);
-        b.close();
-    }
-    b.close();
-    step(
-        b,
-        w,
-        3,
-        facts.ways == Some(true),
-        &w.say(Word::BeginWays, &[]),
-        &w.say(Word::BeginWaysDetail, &[Hole::Number(u64::from(facts.offered))]),
-    );
-    if facts.ways == Some(false) {
-        acts(b);
-        go(b, bindings, &w.say(Word::BeginSeeWays, &[]), Address::Settings { project }, None);
         b.close();
     }
     b.close();

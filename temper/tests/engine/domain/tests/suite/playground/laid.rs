@@ -418,6 +418,7 @@ fn checking_way() -> forge::change_way::ChangeWay {
             blocking: true,
             freshness: Freshness::Clean,
             lens: None,
+            max_verdicts: None,
         }]),
         rules: Box::new([]),
         way: Some(b"change".as_slice().into()),

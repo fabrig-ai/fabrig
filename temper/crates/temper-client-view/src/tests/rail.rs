@@ -38,7 +38,7 @@ fn the_new_box_is_a_link_to_new_chat() {
             None,
             None,
             None,
-            Some(&[]),
+            Some(&[f::PROJECT]),
             true,
         );
         if ask {

@@ -83,6 +83,8 @@ pub struct Clients {
     pub(crate) query_bytes: u32,
     send: u32,
     pub(super) bundle: Option<bundle::Bundle>,
+    // Set from the trusted bundle once; runtime forge metas do not change the declaration.
+    handed_preview: bool,
     pub(crate) forge_sign_in: forge_sign_in::Entries,
     pending_forge_metas: Option<Box<[u8]>>,
     component_closed: bool,
@@ -320,6 +322,7 @@ impl Clients {
             query_bytes: 2048,
             send: crate::limits::server(&config.limits).http.send,
             bundle: None,
+            handed_preview: false,
             forge_sign_in: forge_sign_in::Entries::new(&[], &[], None, None, 0),
             pending_forge_metas: None,
             component_closed: false,
@@ -359,6 +362,7 @@ impl Clients {
     }
     /// Hold the bundle the binary read at start.
     pub(crate) fn adopt_bundle(&mut self, bundle: bundle::Bundle) {
+        self.handed_preview = bundle.declares_handed_preview();
         self.bundle = Some(bundle);
     }
     fn print_link(&mut self) {

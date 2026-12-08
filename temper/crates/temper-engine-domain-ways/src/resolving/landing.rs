@@ -293,6 +293,7 @@ fn gate(
         advisory: recipe.advisory.unwrap_or(false),
         freshness: recipe.freshness.unwrap_or(Freshness::Clean),
         lens: recipe.lens.clone(),
+        max_verdicts: recipe.max_verdicts,
         llm: models(recipe),
     })
 }

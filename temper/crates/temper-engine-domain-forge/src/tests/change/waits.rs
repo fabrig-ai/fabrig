@@ -431,6 +431,7 @@ fn terminal(child: u64) -> Event {
         child,
         ended_at: Some(env().wall),
         status: Status::Passed,
+        review_verdict: false,
         no_change: false,
         flake: false,
         no_test: false,

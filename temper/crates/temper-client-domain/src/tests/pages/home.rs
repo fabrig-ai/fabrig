@@ -25,7 +25,6 @@ const ONE: u32 = 1;
 // The ordered repository fixture holds three adoptions on its lower forge.
 const REPOSITORIES: u32 = 3;
 // To begin has three independently completed steps (client/pages/home-to-begin.md, 1).
-const THREE_STEPS: u8 = 3;
 const TWO_STEPS: u8 = 2;
 const ONE_STEP: u8 = 1;
 const NO_STEPS: u8 = 0;
@@ -271,25 +270,22 @@ fn refusal() -> jig_client::Outcome {
     }))
 }
 #[test]
-fn the_three_steps_count_only_what_is_left() {
+fn the_two_steps_count_only_what_is_left() {
     let in_project = || Repository::In { owner: b"work".as_slice().into(), name: b"hello".as_slice().into() };
-    for (chat, ways, repository, left) in [
-        (false, false, Repository::None, THREE_STEPS),
-        (false, true, Repository::None, TWO_STEPS),
-        (true, false, in_project(), ONE_STEP),
-        (false, true, in_project(), ONE_STEP),
-        (true, true, in_project(), NO_STEPS),
-        (true, true, Repository::Unknown, ONE_STEP),
-        (true, true, Repository::Add { forge: FORGE }, ONE_STEP),
-        (true, true, Repository::Adopting(first()), ONE_STEP),
-        (true, true, Repository::Offer { first: first(), refused: None }, ONE_STEP),
-        (true, true, Repository::GitHub { account: None }, ONE_STEP),
+    for (chat, repository, left) in [
+        (false, Repository::None, TWO_STEPS),
+        (true, Repository::None, ONE_STEP),
+        (false, in_project(), ONE_STEP),
+        (true, in_project(), NO_STEPS),
+        (true, Repository::Unknown, ONE_STEP),
+        (true, Repository::Add { forge: FORGE }, ONE_STEP),
+        (true, Repository::Adopting(first()), ONE_STEP),
+        (true, Repository::Offer { first: first(), refused: None }, ONE_STEP),
+        (true, Repository::GitHub { account: None }, ONE_STEP),
     ] {
         let facts = Facts {
             decided: None,
             chat: Some(chat),
-            ways: Some(ways),
-            offered: 0,
             repository,
             mode: home::Mode::Brief,
             refreshing_from: None,
@@ -325,47 +321,47 @@ fn shown_ways(project: u32, writing: Option<w::WaysWriting>, own_ways: bool) -> 
 }
 
 #[test]
-fn a_written_change_or_own_ways_completes_the_ways_step() {
+fn a_written_change_or_own_ways_counts_as_configured() {
     const WRITTEN_CHANGE: u64 = 10;
     for (writing, own_ways) in
         [(Some(w::WaysWriting { task: WRITTEN_CHANGE, title: b"Write ways".as_slice().into() }), false), (None, true)]
     {
         let state = shown_ways(f::PROJECT, writing, own_ways);
-        assert_eq!(home::ways_step(f::PROJECT, &state, Some(false)), Some(true), "own_ways={own_ways}");
+        assert_eq!(project_ways::configured_from(f::PROJECT, &state, Some(false)), Some(true), "own_ways={own_ways}");
     }
 }
 
 #[test]
-fn kept_ways_complete_the_step_regardless_of_the_ways_document() {
+fn kept_ways_count_as_configured_regardless_of_the_document() {
     for state in [
         project_ways::State::Loading,
         project_ways::State::Ended,
         shown_ways(f::PROJECT, None, false),
         shown_ways(OTHER_PROJECT, None, false),
     ] {
-        assert_eq!(home::ways_step(f::PROJECT, &state, Some(true)), Some(true));
+        assert_eq!(project_ways::configured_from(f::PROJECT, &state, Some(true)), Some(true));
     }
 }
 
 #[test]
 fn a_document_without_own_ways_waits_for_dismissals_unless_writing() {
     let idle = shown_ways(f::PROJECT, None, false);
-    assert_eq!(home::ways_step(f::PROJECT, &idle, None), None);
-    assert_eq!(home::ways_step(f::PROJECT, &project_ways::State::Ended, None), None);
+    assert_eq!(project_ways::configured_from(f::PROJECT, &idle, None), None);
+    assert_eq!(project_ways::configured_from(f::PROJECT, &project_ways::State::Ended, None), None);
     let writing = w::WaysWriting { task: 10, title: b"Write ways".as_slice().into() };
     let active = shown_ways(f::PROJECT, Some(writing), false);
-    assert_eq!(home::ways_step(f::PROJECT, &active, None), Some(true));
+    assert_eq!(project_ways::configured_from(f::PROJECT, &active, None), Some(true));
 }
 
 #[test]
-fn a_document_with_neither_leaves_the_ways_step() {
+fn stock_ways_with_no_kept_choice_are_not_configured() {
     let state = shown_ways(f::PROJECT, None, false);
-    assert_eq!(home::ways_step(f::PROJECT, &state, Some(false)), Some(false));
+    assert_eq!(project_ways::configured_from(f::PROJECT, &state, Some(false)), Some(false));
 }
 
 #[test]
-fn the_ways_step_waits_for_its_document() {
-    assert_eq!(home::ways_step(f::PROJECT, &project_ways::State::Loading, Some(false)), None);
+fn ways_configuration_waits_for_its_document() {
+    assert_eq!(project_ways::configured_from(f::PROJECT, &project_ways::State::Loading, Some(false)), None);
 }
 
 #[test]
@@ -438,7 +434,7 @@ fn returning_from_a_full_piece_opens_home_after_its_watches_close() {
     f.status = opened(&reopened, &forge::status::watch(f::PROJECT, &limits.forge).unwrap())
         .expect("Home also opens status when there is room");
     status_document(&mut f, &status);
-    assert_eq!(home::project_ways_step(&f.root, f::PROJECT), None, "ways is still opening");
+    assert_eq!(project_ways::configured(&f.root, f::PROJECT), None, "ways is still opening");
     assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).mode, home::Mode::Dashboard);
     assert_everyday_rail(&f.root);
     ways(&mut f, true);
@@ -537,50 +533,53 @@ fn close_watches(root: &mut Domain, out: &Queue<Request>) -> Queue<Request> {
 }
 
 #[test]
-fn an_ended_ways_watch_leaves_home_on_dashboard_and_opens_again() {
+fn onboarding_ignores_loading_and_ended_ways_while_home_can_retry_the_read() {
     let limits = f::limits();
     let subject = project_ways::watch(f::PROJECT, &limits.forge).unwrap();
     for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded, c::WatchEnd::NotServed, c::WatchEnd::Unknown] {
         let mut f = fixture_with_me(asking_me());
         ready(&mut f);
         adopted_repository(&mut f.root, f.forges, f::PROJECT);
-        live_chats(&mut f, chat_rows(), false);
-        ways(&mut f, true);
-        status_document(&mut f, &crate::tests::fixtures::status::document(0, 0, None));
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).mode, home::Mode::Dashboard);
+        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert!(facts.to_begin(), "the loading ways watch does not hide To begin");
+        assert_eq!(facts.left(), ONE_STEP);
         let ended = up(&mut f.root, Up::WatchEnded { watch: f.ways, end });
         assert!(opened(&ended, &subject).is_none());
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
-        assert_eq!(facts.ways, None, "{end:?} does not say how work runs");
-        assert!(!facts.to_begin());
+        assert!(facts.to_begin(), "{end:?} does not hide To begin");
+        assert_eq!(facts.left(), ONE_STEP);
+        live_chats(&mut f, chat_rows(), false);
+        status_document(&mut f, &crate::tests::fixtures::status::document(0, 0, None));
+        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert!(!facts.to_begin(), "the two steps are complete without a ways read");
         assert_eq!(facts.mode, home::Mode::Dashboard);
         let early = fire_at(&mut f.root, Time::ZERO);
         assert!(opened(&early, &subject).is_none());
         let retry = fire_at(&mut f.root, Time::ZERO.saturating_add(limits.client.domain.backoff.first));
         let next = opened(&retry, &subject).expect("still on Home with a fresh ways watch");
         assert_ne!(next, f.ways);
-        assert_eq!(home::project_ways_step(&f.root, f::PROJECT), None);
+        assert_eq!(project_ways::configured(&f.root, f::PROJECT), None);
         f.ways = next;
         ways(&mut f, true);
-        assert_eq!(home::project_ways_step(&f.root, f::PROJECT), Some(true));
+        assert_eq!(project_ways::configured(&f.root, f::PROJECT), Some(true));
     }
 }
 
 #[test]
-fn another_projects_document_does_not_count_for_the_ways_step() {
+fn another_projects_document_does_not_configure_ways() {
     let state = shown_ways(OTHER_PROJECT, None, true);
-    assert_eq!(home::ways_step(f::PROJECT, &state, Some(false)), None);
+    assert_eq!(project_ways::configured_from(f::PROJECT, &state, Some(false)), None);
 }
 
 #[test]
-fn old_settings_revisions_do_not_complete_the_chat_or_ways_step() {
+fn old_settings_revisions_do_not_complete_either_step() {
     let mut f = fixture();
     ready(&mut f);
     for follows in [c::SettingFollows::Default, c::SettingFollows::Change] {
         settings(&mut f, follows);
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
-        assert_eq!((facts.chat, facts.ways), (Some(false), Some(false)));
-        assert_eq!(facts.left(), THREE_STEPS);
+        assert_eq!(facts.chat, Some(false));
+        assert_eq!(facts.left(), TWO_STEPS);
     }
 }
 
@@ -900,7 +899,8 @@ fn home_releases_its_project_needs_without_closing_the_rail() {
 }
 const ASKING: u32 = 5;
 const TWO_TEMPLATES: u32 = 2;
-const FACTS: u32 = 5;
+const FACTS: u32 = 4;
+const DISMISSALS: u32 = 3;
 // Live watch, read page's live rows, read page's ended rows.
 const CHAT_SOURCES: u32 = 3;
 
@@ -964,7 +964,6 @@ fn dismissal_rows(f: &mut Fixture, projects: &[u32]) {
 }
 fn ready(f: &mut Fixture) {
     rows(&mut f.root, f.forges, Box::default());
-    ways(f, false);
     chat_page(f, List::with_capacity(EMPTY), false, None);
     deliver(
         &mut f.root,
@@ -1147,13 +1146,12 @@ fn to_begin_waits_for_every_fact() {
         }
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
         assert!(!facts.to_begin(), "withheld={withheld}");
-        assert!(!facts.delivered);
+        assert_eq!(facts.delivered, withheld == DISMISSALS, "withheld={withheld}");
         deliver_fact(&mut f, withheld);
         assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
     }
     for ended in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
         let mut f = fixture();
-        ways(&mut f, false);
         for watch in [f.live, f.forges] {
             up(&mut f.root, Up::WatchEnded { watch, end: ended });
         }
@@ -1161,7 +1159,7 @@ fn to_begin_waits_for_every_fact() {
         dismissal_rows(&mut f, &[]);
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
         assert!(facts.delivered);
-        assert_eq!(facts.left(), THREE_STEPS);
+        assert_eq!(facts.left(), TWO_STEPS);
         assert!(facts.to_begin());
         up(&mut f.root, Up::WatchEnded { watch: f.dismissed, end: ended });
         assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).skip, Skip::Unknown);
@@ -1175,10 +1173,9 @@ fn to_begin_waits_for_every_fact() {
     assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(false), "ended live read leaves its step");
     let mut facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
     facts.chat = Some(true);
-    facts.ways = Some(true);
     facts.repository = Repository::In { owner: b"work".as_slice().into(), name: b"hello".as_slice().into() };
     assert!(!facts.to_begin(), "nothing left");
-    for (address, skipped, changed, repository_in, beginning) in [
+    for (address, skipped, started, repository_in, beginning) in [
         (Address::Home { project: f::PROJECT }, false, false, false, true),
         (Address::Ask { project: f::PROJECT }, false, false, true, true),
         (Address::Ask { project: f::PROJECT }, true, false, true, false),
@@ -1189,9 +1186,6 @@ fn to_begin_waits_for_every_fact() {
         let mut f = fixture();
         ready(&mut f);
         let mut out = event(&mut f.root, Event::Went { place: Place::Address(address.clone()) });
-        if let Some(watch) = opened(&out, &project_ways::watch(f::PROJECT, &f::limits().forge).unwrap()) {
-            f.ways = watch;
-        }
         while let Some(request) = out.pop() {
             if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
                 match down {
@@ -1225,14 +1219,13 @@ fn to_begin_waits_for_every_fact() {
         if repository_in {
             adopted_repository(&mut f.root, f.forges, f::PROJECT);
         }
-        if changed {
-            ways(&mut f, true);
+        if started {
             live_chats(&mut f, chat_rows(), false);
         }
         assert_eq!(
             home::beginning(&f.root, f::PROJECT, Wall::EPOCH),
             beginning,
-            "{address:?}, skipped={skipped}, changed={changed}"
+            "{address:?}, skipped={skipped}, started={started}"
         );
     }
 }
@@ -1240,9 +1233,6 @@ fn deliver_fact(f: &mut Fixture, fact: u32) {
     match fact {
         0 => rows(&mut f.root, f.forges, Box::default()),
         1 => {
-            ways(f, false);
-        }
-        2 => {
             let out = deliver(
                 &mut f.root,
                 f.live,
@@ -1262,11 +1252,11 @@ fn deliver_fact(f: &mut Fixture, fact: u32) {
                 }
             }
         }
-        3 => {
+        2 => {
             chat_page(f, List::with_capacity(EMPTY), false, None);
         }
-        4 => dismissal_rows(f, &[]),
-        _ => panic!("five facts"),
+        DISMISSALS => dismissal_rows(f, &[]),
+        _ => panic!("four facts"),
     }
 }
 #[test]
@@ -1478,7 +1468,6 @@ fn enter_skipped_with_look() -> (Fixture, Queue<Request>) {
 fn settle_skipped(f: &mut Fixture) -> Queue<Request> {
     dismissal_rows(f, &[f::PROJECT]);
     rows(&mut f.root, f.forges, Box::default());
-    ways(f, false);
     chat_page(f, List::with_capacity(EMPTY), false, None);
     deliver(
         &mut f.root,
@@ -1649,11 +1638,11 @@ fn a_look_goes_once_when_the_facts_are_delivered() {
                 deliver_fact(&mut f, fact);
             }
         }
-        if last != 4 {
+        if last != DISMISSALS {
             dismissal_rows(&mut f, &[f::PROJECT]);
         }
         assert_eq!(f.root.pages().serial, serial, "withheld fact {last}");
-        if last == 4 {
+        if last == DISMISSALS {
             dismissal_rows(&mut f, &[f::PROJECT]);
         } else {
             deliver_fact(&mut f, last);
@@ -1669,7 +1658,7 @@ fn a_look_goes_once_when_the_facts_are_delivered() {
     }
     let mut f = fixture();
     let serial = f.root.pages().serial;
-    for fact in 0..4 {
+    for fact in 0..DISMISSALS {
         deliver_fact(&mut f, fact);
     }
     assert_eq!(f.root.pages().serial, serial);
@@ -1709,13 +1698,15 @@ fn a_last_step_sends_the_look() {
     let serial = f.root.pages().serial;
     ready(&mut f);
     adopted_repository(&mut f.root, f.forges, f::PROJECT);
-    deliver(
+    assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
+    let out = deliver(
         &mut f.root,
         f.live,
         c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows: chat_rows(), more: false })),
     );
-    assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
-    assert_eq!(look_sends(&ways(&mut f, true)), 1);
+    assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
+    assert_eq!(look_sends(&out), 1);
+    assert_eq!(look_sends(&ways(&mut f, true)), 0);
     assert_eq!(f.root.pages().serial, serial + 1);
 }
 #[test]
@@ -2096,7 +2087,7 @@ fn copy_states_follow_the_intent_before_repository_and_forge_key_order() {
         rows(&mut f.root, f.forges, Box::new([row]));
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
         assert_eq!(facts.repository, expected, "{label}");
-        assert_eq!(facts.left(), if label == "all in" { TWO_STEPS } else { THREE_STEPS }, "{label}");
+        assert_eq!(facts.left(), if label == "all in" { ONE_STEP } else { TWO_STEPS }, "{label}");
     }
 }
 #[test]

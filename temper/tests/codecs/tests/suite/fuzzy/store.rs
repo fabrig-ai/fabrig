@@ -695,6 +695,7 @@ fn way_policy(rng: &mut Rng) -> Option<Box<forge::change_way::ChangeWay>> {
             blocking: variant == 0,
             freshness: temper_engine_domain_forge_change::Freshness::Exact,
             lens: None,
+            max_verdicts: None,
         }]),
         rules: Box::new([]),
         way: None,

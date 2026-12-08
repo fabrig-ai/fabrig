@@ -37,6 +37,125 @@ fn reading_thread() -> Thread {
 }
 
 #[test]
+fn browser_handed_rows_follow_attempts_and_only_confirmed_drops() {
+    use fixtures::chat_helpers::handed as f;
+    use jig_client::Up;
+    use temper_client_domain::{Action, Address, Event, Place, pages::Act};
+
+    let inbox = Address::Inbox { filter: temper_client_domain::address::Filter::ALL };
+    let (mut root, _, _) = fixtures::root_at(inbox.clone(), &fixtures::domain_limits());
+    let chat = Address::Chat { task: TASK };
+    let event = |up| Event::Client { event: jig_client::Event::Up { up } };
+    fixtures::root_event(&mut root, event(Up::FamilyServed { family: fixtures::FORGE, served: true }));
+    let mut out = skein_lib::Queue::uncapped();
+    chat_event(&mut root, Event::Went { place: Place::Address(chat.clone()) }, &mut out);
+    let (task, copy, read) = f::opening(&out);
+    let first = f::file(f::FIRST, f::HTML, ATTEMPT, b"1");
+    let second = f::file(f::SECOND, f::HTML, ATTEMPT + 1, b"22");
+    let quiet = f::file(f::QUIET, f::PLAIN, ATTEMPT + 2, b"333");
+    for up in [f::task(task), f::activity(read), f::copy(copy, &[quiet.clone(), second.clone(), first])] {
+        fixtures::root_event(&mut root, event(up));
+    }
+    let mut view = fixtures::browser_page_view(&root);
+    let drawn = view.tree();
+    let mut count = 0_u32;
+    for node in drawn.nodes() {
+        if node.styles.as_slice().contains(&crate::look::HANDED_FILE) {
+            count += 1;
+        }
+    }
+    assert_eq!(count, 3);
+    fixtures::connect_forge::words_in_order(
+        drawn,
+        &[
+            "First reply begins",
+            "First reply ends",
+            "LOOK.HTML · 1 byte",
+            "Second reply",
+            "LOOK.HTML · 2 bytes",
+            "look.html.txt · 3 bytes",
+            "Next request",
+        ],
+    );
+    let labels = ["LOOK.HTML · 1 byte", "LOOK.HTML · 2 bytes", "look.html.txt · 3 bytes"];
+    for (number, label, parent) in [
+        (f::FIRST, labels[0], b"First reply ends".as_slice()),
+        (f::SECOND, labels[1], b"Second reply".as_slice()),
+        (f::QUIET, labels[2], b"".as_slice()),
+    ] {
+        let drawn = view.tree();
+        let (row, at) = handed_row(drawn, label);
+        let mut turn = None;
+        for (index, node) in drawn.nodes()[..at].iter().enumerate().rev() {
+            if node.styles.as_slice().contains(&crate::look::TURN) {
+                turn = Some(index);
+                break;
+            }
+        }
+        let turn = turn.expect("row follows a turn");
+        assert!(subtree(drawn, turn).contains(&drawn.nodes()[at]), "row belongs to the turn");
+        if parent.is_empty() {
+            assert_eq!(drawn.nodes()[turn].key.unwrap().a, 6, "row belongs to the textless RunEnded");
+        } else {
+            assert!(skein_lib::bytes::find(&fixtures::node_text(drawn, turn), parent).is_some());
+        }
+        let download = row[named_position(row, Role::Button, Some(b"Download")).unwrap()].id;
+        let preview = named_position(row, Role::Link, Some(b"Open preview"));
+        if number == f::QUIET {
+            assert!(preview.is_none(), "a non-HTML suffix has only Download");
+        } else {
+            let url = row[preview.expect("HTML preview")].external.as_deref().unwrap();
+            assert_eq!(temper_client_domain::address::parse_handed_preview(url), Some((TASK, number)));
+        }
+        assert_eq!(
+            crate::act(&mut view, download, skein_ui::Act::Press),
+            Some(Action::Pages(Act::Download { number }))
+        );
+    }
+    assert!(style_position(fixtures::page_view(&root).tree().nodes(), crate::look::HANDED_FILE).is_none());
+
+    let pending = Up::Watched { watch: copy, event: c::WatchEvent::Behind };
+    fixtures::root_event(&mut root, event(pending));
+    let (row, _) = handed_row(fixtures::build(&mut view, &root), labels[0]);
+    assert!(named_position(row, Role::Button, Some(b"Download")).is_some());
+    assert!(named_position(row, Role::Link, Some(b"Open preview")).is_some());
+    assert!(named_position(row, Role::Paragraph, Some(b"no longer kept")).is_none());
+
+    fixtures::root_event(&mut root, event(f::copy(copy, &[quiet, second])));
+    let drawn = fixtures::build(&mut view, &root);
+    let (row, _) = handed_row(drawn, labels[0]);
+    assert!(named_position(row, Role::Button, None).is_none());
+    assert!(named_position(row, Role::Link, None).is_none());
+    assert!(named_position(row, Role::Paragraph, Some(b"no longer kept")).is_some());
+    let (row, _) = handed_row(drawn, labels[1]);
+    assert!(named_position(row, Role::Button, Some(b"Download")).is_some());
+    assert!(named_position(row, Role::Link, Some(b"Open preview")).is_some());
+
+    fixtures::root_event(&mut root, Event::Went { place: Place::Address(inbox) });
+    fixtures::build(&mut view, &root);
+    out.clear();
+    chat_event(&mut root, Event::Went { place: Place::Address(chat) }, &mut out);
+    let (task, copy, read) = f::opening(&out);
+    for up in [f::task(task), f::activity(read), f::copy(copy, &[])] {
+        fixtures::root_event(&mut root, event(up));
+    }
+    assert!(fixtures::find(fixtures::build(&mut view, &root), Role::Paragraph, labels[0].as_bytes()).is_none());
+}
+
+fn handed_row<'a>(tree: &'a skein_ui::Tree, label: &str) -> (&'a [skein_ui::Node], usize) {
+    let mut row = None;
+    for (at, node) in tree.nodes().iter().enumerate() {
+        if node.styles.as_slice().contains(&crate::look::HANDED_FILE) {
+            let nodes = subtree(tree, at);
+            if named_position(nodes, Role::Paragraph, Some(label.as_bytes())).is_some() {
+                assert!(row.replace((nodes, at)).is_none(), "duplicate file row for {label}");
+            }
+        }
+    }
+    row.expect(label)
+}
+
+#[test]
 fn no_page_offers_older() {
     let view = fixtures::page_view(&chat_with_history());
     assert!(fixtures::find(view.tree(), Role::Button, b"Older").is_none());
@@ -1617,18 +1736,29 @@ fn work_in_the_rail_but_not_the_tabs(root: &temper_client_domain::Domain) {
 
 #[test]
 fn work_is_in_the_rail_but_not_the_tabs_while_goals_are_offered() {
-    let root = fixtures::root_for(temper_client_domain::Address::Home { project: fixtures::PROJECT });
+    let (root, _) = home_with_to_begin_skipped();
     work_in_the_rail_but_not_the_tabs(&root);
 }
 
 #[test]
 fn work_is_in_the_rail_but_not_the_tabs_while_existing_goals_are_held() {
-    let (mut root, me, _) = fixtures::root_at(
-        temper_client_domain::Address::Home { project: fixtures::PROJECT },
-        &fixtures::domain_limits(),
-    );
+    let (mut root, me) = home_with_to_begin_skipped();
     super::rail::with_goal_fact(&mut root, me, Some(true));
     work_in_the_rail_but_not_the_tabs(&root);
+}
+
+fn home_with_to_begin_skipped() -> (temper_client_domain::Domain, skein_lib::Token) {
+    let (root, me, ..) = fixtures::root_at_with_values(
+        temper_client_domain::Address::Home { project: fixtures::PROJECT },
+        &fixtures::domain_limits(),
+        b"Shop",
+        None,
+        None,
+        None,
+        Some(&[fixtures::PROJECT]),
+        true,
+    );
+    (root, me)
 }
 
 #[test]

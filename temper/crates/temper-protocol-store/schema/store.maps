@@ -284,6 +284,11 @@ record LandingPrefix
 record LandingResolve
 enum LandingAsk = c::Ask { judge tuple }
 record LandingHanded = c::Handed
+record ReviewFinished
+record ReviewRepair
+record ReviewPrepared
+enum ReviewEvidence = c::ReviewEvidence
+record CappedReview = c::CappedReview
 record Change by hand
 record ChangeCi = c::Ci
 record EffectAccount = d::EffectAccount

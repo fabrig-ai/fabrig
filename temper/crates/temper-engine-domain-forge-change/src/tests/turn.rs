@@ -660,3 +660,57 @@ fn a_pinned_copy_landing_repair_waits_unheld_and_surrenders_only_at_its_head() {
     assert_eq!(moved.change.repairs, 0);
     assert!(!matches!(moved.change.state, State::Repairing { .. }));
 }
+
+#[test]
+fn capped_reviews_at_a_turn_prefix_use_completion_or_return_to_the_source() {
+    use crate::{CappedReview, ReviewEvidence};
+    const CAPPED: u64 = 65_536;
+    const REV: u64 = 7;
+    let target = judgement();
+    let mut c = ready();
+    let named = gate(CAPPED, Freshness::Exact);
+    let independent = gate(9, Freshness::Exact);
+    c.gates = Box::new([named, independent]);
+    c.capped_reviews = Box::new([CappedReview {
+        number: CAPPED,
+        max_verdicts: 1,
+        spent: 1,
+        evidence: ReviewEvidence::Finished { revision: REV },
+    }]);
+    let mut f = Facts {
+        ask: Some(handed(Ask::Judge(target.clone()))),
+        landing: Some(target.landing),
+        settled_prefix: Some(target.prefix),
+        revision: REV,
+        gates: Box::new([GateReport { revision: REV, number: CAPPED, head: HEAD, status: Status::Failed }]),
+        ..facts()
+    };
+    let entered = decide(&c, &f, &heard());
+    f.ask = None;
+    let next = decide(&entered.change, &f, &heard());
+    assert_eq!(next.decision, Decision::Delegate(Delegate::Gate { number: independent.number, head: target.prefix }));
+
+    let repair = Ask::Repair { gate: 3, candidate: target.prefix, below: None, settled: None };
+    f.ask = Some(handed(repair));
+    let next = decide(&entered.change, &f, &heard());
+    let why = Repair::LandingAt { gate: 3, candidate: target.prefix, below: None, settled: None };
+    assert_eq!(next.decision, Decision::Delegate(Delegate::Repair(why)));
+    assert!(next.change.review_finished(CAPPED, REV, HEAD));
+    f.ask = None;
+
+    f.revision += 1;
+    let stale = decide(&entered.change, &f, &heard());
+    assert_eq!(stale.change.state, State::Gating { head: HEAD, asked: Box::new([]) });
+    let held = decide(&stale.change, &f, &heard());
+    assert_eq!(held.decision, Decision::Hold(Cause::Failed));
+    assert_eq!(held.change.capped_reviews[0].spent, 1);
+
+    let mut unspent = entered.change;
+    unspent.capped_reviews[0].spent = 0;
+    unspent.capped_reviews[0].evidence = ReviewEvidence::None;
+    let at_source = decide(&unspent, &f, &heard());
+    assert_eq!(
+        decide(&at_source.change, &f, &heard()).decision,
+        Decision::Delegate(Delegate::Gate { number: CAPPED, head: HEAD })
+    );
+}

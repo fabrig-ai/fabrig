@@ -354,8 +354,8 @@ fn asking_gallery_states_list_the_template_and_send_readiness() {
         assert_eq!(root.pages().address(), &temper_client_domain::Address::Ask { project: 1 }, "{name}");
         let facts = temper_client_domain::pages::home::facts(&root, 1, wall);
         assert!(temper_client_domain::pages::home::beginning(&root, 1, wall), "{name}");
-        assert_eq!(facts.left(), 2, "{name}: starting a chat and choosing ways are left");
-        assert_eq!((facts.chat, facts.ways), (Some(false), Some(false)), "{name}");
+        assert_eq!(facts.left(), 1, "{name}: only starting a chat is left");
+        assert_eq!(facts.chat, Some(false), "{name}");
         assert!(matches!(facts.repository, temper_client_domain::pages::home::Repository::In { .. }), "{name}");
         assert!(
             root.pages()

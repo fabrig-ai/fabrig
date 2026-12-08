@@ -169,6 +169,7 @@ fn an_unpushed_changes_branch_is_read_only_when_due() {
                         task: fixtures::CHANGE,
                         child: 71,
                         status: change::Status::Unknown,
+                        review_verdict: false,
                         no_change: false,
                         flake: false,
                         no_test: false,

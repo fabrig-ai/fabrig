@@ -28,11 +28,17 @@ pub(crate) fn inputs(way: usize, ci: bool, tiers: bool, by: Way, prove: bool) ->
             },
         }),
         rules: match way {
-            0 => Box::new([Held { scope: PROJECT, number: 1, rule: approval_rule() }]),
-            1 => Box::new([Held { scope: PROJECT, number: 1, rule: review_rule() }]),
+            0 => Box::new([Held { implicit: false, scope: PROJECT, number: 1, rule: approval_rule() }]),
+            1 => Box::new([Held { implicit: false, scope: PROJECT, number: 1, rule: review_rule() }]),
             2 => Box::new([
-                Held { scope: PROJECT, number: 1, rule: rule(GateLast::Exact(b"main".as_slice().into()), true, true) },
                 Held {
+                    implicit: false,
+                    scope: PROJECT,
+                    number: 1,
+                    rule: rule(GateLast::Exact(b"main".as_slice().into()), true, true),
+                },
+                Held {
+                    implicit: false,
                     scope: PROJECT,
                     number: 2,
                     rule: rule(GateLast::Open(b"temper".as_slice().into()), false, false),
