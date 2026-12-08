@@ -34,7 +34,7 @@ fn deployment() -> settings::LandingRule {
     }
 }
 
-fn values() -> [(u32, settings::Value); 18] {
+fn values() -> [(u32, settings::Value); 19] {
     let mut project = deployment();
     project.pattern.last = GateLast::Open(Box::from(b"topic/".as_slice()));
     project.enforce = false;
@@ -99,6 +99,7 @@ fn values() -> [(u32, settings::Value); 18] {
         (11, settings::Value::Goal(settings::TemplateGoal { design: false, close_out: true })),
         (23, settings::Value::StatusAgent(settings::StatusAgent { on: false })),
         (23, settings::Value::StatusAgent(settings::StatusAgent { on: true })),
+        (24, settings::Value::RunConfinement([17, 1, u32::MAX].into())),
     ]
 }
 
@@ -136,6 +137,7 @@ fn each_kind_round_trips_its_value() {
             settings::Value::Welcome(_) => 20,
             settings::Value::Limits(_) => 22,
             settings::Value::StatusAgent(_) => 23,
+            settings::Value::RunConfinement(_) => 24,
         };
         let bytes = encode(&value);
         assert_eq!(decode(kind, &bytes, &BOUNDS).expect("shaped value").value, value);

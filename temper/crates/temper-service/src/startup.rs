@@ -1149,7 +1149,7 @@ fn checked_start_over(
     engine.kinds_stock = match given.source() {
         crate::stock::Given::Running { .. } => unreachable!("unwrapped source"),
         crate::stock::Given::Stock => crate::stock::forge(&root),
-        crate::stock::Given::Own { forge, .. } => forge.clone(),
+        crate::stock::Given::Own { forge, .. } => crate::stock::with_run_confinement(forge),
     };
     checks::root(core, &engine, seeds, &[], &root, &mut problems);
     if !problems.is_empty() {

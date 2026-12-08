@@ -2,6 +2,8 @@
 //! (temper/docs/design/protocol/configuration/settings-kinds.md, 1, and temper/docs/design/protocol/configuration/settings.md, 3;
 //! temper/docs/design/domain/forge/change/gates.md, 3).
 use alloc::boxed::Box;
+#[expect(clippy::disallowed_types, reason = "the shared policy value carries the project numbers as a Vec")]
+use alloc::vec::Vec;
 use jig_domain_core_vocabulary::settings::{Override, OverrideFault, check_overrides};
 mod limits;
 pub use limits::{limits_from, limits_record};
@@ -9,6 +11,9 @@ pub use limits::{limits_from, limits_record};
 use crate::{GatePattern, JudgeFreshness, Limits, Repository, Requires, Touched, gates::covers};
 
 pub mod rule_checks;
+
+#[expect(clippy::disallowed_types, reason = "the shared policy value carries the project numbers as a Vec")]
+type ProjectNumbers = Vec<u32>;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -37,6 +42,7 @@ pub enum Kind {
     /// Deployment overrides (protocol/configuration/limit-settings.md, 2.3).
     Limits,
     ProjectStatusAgent,
+    RunConfinement,
 }
 
 impl Kind {
@@ -62,6 +68,7 @@ impl Kind {
             Self::Welcome => 20,
             Self::Limits => 22,
             Self::ProjectStatusAgent => 23,
+            Self::RunConfinement => 24,
         }
     }
 
@@ -87,6 +94,7 @@ impl Kind {
             20 => Some(Self::Welcome),
             22 => Some(Self::Limits),
             23 => Some(Self::ProjectStatusAgent),
+            24 => Some(Self::RunConfinement),
             _ => None,
         }
     }
@@ -273,6 +281,7 @@ pub enum Value {
     Gates,
     Welcome(Welcome),
     StatusAgent(StatusAgent),
+    RunConfinement(ProjectNumbers),
     Limits(Box<[Override]>),
     Rule(LandingRule),
     Charter(u32),
@@ -447,6 +456,8 @@ pub enum Refusal {
     RuleSets,
     Charter,
     Value,
+    ConfinementRemove,
+    ConfinementProjects,
     Replaced,
     Retired,
     RetiredProjectLanding,
@@ -531,6 +542,8 @@ impl Refusal {
             Self::RuleSets => b"a landing rule names no path set: rules by path are written in .temper/ways.toml",
             Self::Charter => b"a charter outside 1 to 64, or the forge's charter removed",
             Self::Value => b"a value of another kind",
+            Self::ConfinementRemove => b"run-confinement cannot be removed; reset it to the empty default",
+            Self::ConfinementProjects => b"run-confinement takes at most 256 distinct nonzero project numbers",
             Self::Retired => b"retired stored setting",
             Self::Replaced => b"the replaced value is no longer kept",
             Self::FollowPaths => b"more paths than forge.follow_paths",
@@ -587,6 +600,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
         | Kind::TemplateGoal
         | Kind::Agents
         | Kind::Welcome
+        | Kind::RunConfinement
         | Kind::Limits
             if item.scope != 0 =>
         {
@@ -624,6 +638,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
         | Kind::ProjectStatusAgent
         | Kind::Dependency
         | Kind::Follow
+        | Kind::RunConfinement
         | Kind::Limits
         | Kind::Agents
         | Kind::Welcome => {}
@@ -641,6 +656,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
         | Kind::ProjectTriager
         | Kind::ProjectStatusAgent
         | Kind::ProjectWords
+        | Kind::RunConfinement
         | Kind::Limits
         | Kind::Agents
         | Kind::Welcome => 1,
@@ -665,6 +681,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     Value::AgentFigures(_)
                     | Value::Landing
                     | Value::Gates
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::Rule(_)
@@ -698,6 +715,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 | Value::AgentFigures(_)
                 | Value::Landing
                 | Value::Gates
+                | Value::RunConfinement(_)
                 | Value::StatusAgent(_)
                 | Value::Welcome(_)
                 | Value::ProjectTriager(_)
@@ -727,6 +745,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::AgentFigures(_)
                     | Value::Landing
                     | Value::Gates
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -765,6 +784,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::AgentFigures(_)
                     | Value::Landing
                     | Value::Gates
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -791,6 +811,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::ProjectWords
                     | Value::Landing
                     | Value::Gates
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_),
@@ -805,6 +826,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     Value::Limits(_)
                     | Value::Landing
                     | Value::Gates
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::Rule(_)
@@ -841,6 +863,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Landing
                     | Value::Gates
                     | Value::ProjectAreas(_)
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_),
                 ) => Err(Refusal::Value),
@@ -855,6 +878,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::AgentFigures(_)
                     | Value::Landing
                     | Value::Gates
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -881,6 +905,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::AgentFigures(_)
                     | Value::Landing
                     | Value::Gates
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -917,6 +942,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Landing
                     | Value::Gates
                     | Value::ProjectTriager(_)
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_),
                 ) => Err(Refusal::Value),
             };
@@ -941,7 +967,34 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Landing
                     | Value::Gates
                     | Value::ProjectTriager(_)
-                    | Value::Welcome(_),
+                    | Value::Welcome(_)
+                    | Value::RunConfinement(_),
+                ) => Err(Refusal::Value),
+            };
+        }
+        Kind::RunConfinement => {
+            return match &item.value {
+                Some(Value::RunConfinement(projects)) => check_run_confinement(projects),
+                None => Err(Refusal::ConfinementRemove),
+                Some(
+                    Value::AgentFigures(_)
+                    | Value::Rule(_)
+                    | Value::Charter(_)
+                    | Value::Questions
+                    | Value::Ways
+                    | Value::Classes(_)
+                    | Value::Limits(_)
+                    | Value::CharterWords(_)
+                    | Value::ProjectWords
+                    | Value::Goal(_)
+                    | Value::Follow(_)
+                    | Value::Dependency(_)
+                    | Value::ProjectAreas(_)
+                    | Value::Landing
+                    | Value::Gates
+                    | Value::ProjectTriager(_)
+                    | Value::Welcome(_)
+                    | Value::StatusAgent(_),
                 ) => Err(Refusal::Value),
             };
         }
@@ -962,6 +1015,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::AgentFigures(_)
                     | Value::Landing
                     | Value::Gates
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -1023,14 +1077,30 @@ pub fn requires(held: &[Held], repository: &Repository, branch: &[u8], touched: 
 pub fn rows(l: &Limits) -> Option<u32> {
     let rules = l.judge_projects.checked_add(1)?.checked_mul(l.landing_rules)?;
     let values = rules
-        // Two forge charters, welcome, and agent figures.
-        .checked_add(4)?
+        // Two forge charters, welcome, agent figures, and run confinement.
+        .checked_add(5)?
         .checked_add(l.judge_projects.checked_mul(2)?)?
         // Project landing and project gates, kinds 4 and 5.
         .checked_add(l.judge_projects.checked_mul(2)?)?
         .checked_add(l.judge_projects.checked_mul(l.follows)?)?
         .checked_add(l.judge_projects.checked_mul(l.dependencies)?)?;
     values.checked_mul(2)?.checked_add(l.setting_proposals.checked_add(l.setting_history)?.checked_mul(values)?)
+}
+
+/// Maximum number of projects in the deployment’s run-confinement list.
+pub const RUN_CONFINEMENT_PROJECTS: usize = 256;
+
+pub fn check_run_confinement(projects: &[u32]) -> Result<(), Refusal> {
+    if projects.len() > RUN_CONFINEMENT_PROJECTS {
+        return Err(Refusal::ConfinementProjects);
+    }
+    let mut seen = skein_lib::Set::with_capacity(u32::try_from(projects.len()).expect("bounded project count"));
+    for &project in projects {
+        if project == 0 || !seen.insert(project).expect("bounded project count") {
+            return Err(Refusal::ConfinementProjects);
+        }
+    }
+    Ok(())
 }
 
 fn judge_areas(value: &ProjectAreas) -> Result<(), Refusal> {

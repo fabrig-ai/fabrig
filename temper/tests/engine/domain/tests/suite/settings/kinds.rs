@@ -7,6 +7,9 @@ use temper_engine_domain::{self as engine, Delivery, Record};
 use temper_engine_domain_forge::{self as forge, settings};
 use temper_engine_domain_world::kinds;
 
+#[path = "kinds/confinement.rs"]
+mod confinement;
+
 fn rule() -> settings::LandingRule {
     settings::LandingRule {
         sets: Box::new([]),

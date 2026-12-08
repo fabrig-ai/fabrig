@@ -1810,7 +1810,7 @@ fn ways_panel_round_trips_stock_and_defaults_earlier_stock() {
 }
 
 #[test]
-fn setting_answer_round_trips_stock_and_defaults_earlier_stock() {
+fn setting_answer_round_trips_and_defaults_stock_and_inactive_projects() {
     let limits = v1::CEILINGS;
     let mut answer = v1::SettingAnswer {
         value: Some(Box::new([6, 0, 0, 0])),
@@ -1819,11 +1819,16 @@ fn setting_answer_round_trips_stock_and_defaults_earlier_stock() {
         areas_from: None,
         combine_from: None,
         stock: Some(stock_file_refusal(b'a', b'h')),
+        inactive: List::from_boxed(Box::new([2, 4])),
     };
     let bytes = crate::setting_answer(&answer);
     assert_eq!(crate::decode_setting_answer(&bytes, &limits), Some(answer.clone()));
 
-    let converted = through_layout_before_stock(b"SettingAnswer", &bytes);
+    let converted = through_earlier_layout(b"SettingAnswer", &bytes, " inactive: list 256 u32 = []");
+    answer.inactive = List::with_capacity(0);
+    assert_eq!(crate::decode_setting_answer(&converted, &limits), Some(answer.clone()));
+
+    let converted = through_layout_before_stock(b"SettingAnswer", &crate::setting_answer(&answer));
     answer.stock = None;
     answer.files.get_mut(0).unwrap().not_taken = None;
     assert_eq!(crate::decode_setting_answer(&converted, &limits), Some(answer));
@@ -2571,6 +2576,7 @@ fn settings_reads_and_answers_require_one_complete_bounded_record() {
         revision: None,
         value: Some(Box::new([6, 0, 0, 0])),
         stock: None,
+        inactive: List::with_capacity(0),
     };
     let bytes = wire::setting_answer(&record);
     assert_eq!(wire::decode_setting_answer(&bytes, &w::CEILINGS), Some(record));

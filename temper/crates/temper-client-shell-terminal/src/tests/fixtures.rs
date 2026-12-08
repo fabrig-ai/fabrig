@@ -295,6 +295,7 @@ fn populate_page(
                         revision: None,
                         value: None,
                         stock: None,
+                        inactive: skein_lib::List::with_capacity(0),
                     };
                     client::step(
                         root,

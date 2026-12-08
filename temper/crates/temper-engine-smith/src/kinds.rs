@@ -9,7 +9,7 @@ use crate::generated::client_wire::{
     welcome_to_domain, welcome_to_record,
 };
 use alloc::boxed::Box;
-use skein_lib::Reader;
+use skein_lib::{List, Reader};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1};
 use temper_engine_domain_forge::settings;
@@ -91,6 +91,10 @@ pub fn decode(kind: u32, bytes: &[u8], bounds: &Bounds) -> Option<settings::Size
             let record = v1::StatusAgent::decode(&v1::CEILINGS, &mut reader).ok()?;
             settings::Value::StatusAgent(status_agent_to_domain(record))
         }
+        24 => {
+            let record = v1::RunConfinement::decode(&v1::CEILINGS, &mut reader).ok()?;
+            settings::Value::RunConfinement(record.projects.into_boxed().into())
+        }
         _ => return None,
     };
     if !reader.is_empty() {
@@ -113,6 +117,9 @@ pub fn encode(value: &settings::Value) -> Box<[u8]> {
         settings::Value::Welcome(value) => {
             let record = welcome_to_record(value);
             record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
+        }
+        settings::Value::RunConfinement(projects) => {
+            run_confinement(projects).encode(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
         settings::Value::StatusAgent(value) => {
             let record = status_agent_to_record(value);
@@ -211,6 +218,9 @@ pub fn size(value: &settings::Value) -> u32 {
         settings::Value::Welcome(value) => {
             welcome_to_record(value).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
+        settings::Value::RunConfinement(projects) => {
+            run_confinement(projects).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
+        }
         settings::Value::StatusAgent(value) => {
             status_agent_to_record(value).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
@@ -223,4 +233,8 @@ fn wire_charter(charter: u32) -> v1::ForgeCharter {
 
 fn wire_charter_words(line: &[u8]) -> v1::CharterWords {
     v1::CharterWords { line: Box::from(line) }
+}
+
+fn run_confinement(projects: &[u32]) -> v1::RunConfinement {
+    v1::RunConfinement { projects: List::from_boxed(Box::from(projects)) }
 }

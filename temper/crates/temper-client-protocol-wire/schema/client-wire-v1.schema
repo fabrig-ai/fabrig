@@ -312,7 +312,7 @@ record RepositoryFile { forge: u16 repository: u32 name: text 256 stored: FileSt
 record HeldAreas { home: text 256 revision: FileRevision names: list 16 text 32 }
 enum SettingsCombine { merge, squash }
 record HeldCombine { home: text 256 revision: FileRevision main: SettingsCombine other: SettingsCombine }
-versioned record SettingAnswer { value: option bytes 1048576 revision: option u32 files: list 16 RepositoryFile = [] areas_from: option HeldAreas = none combine_from: option HeldCombine = none stock: option FileRefusal = none }
+versioned record SettingAnswer { value: option bytes 1048576 revision: option u32 files: list 16 RepositoryFile = [] areas_from: option HeldAreas = none combine_from: option HeldCombine = none stock: option FileRefusal = none inactive: list 256 u32 = [] }
 record SettingValue { value: bytes 1048576 }
 enum SettingEdit { set: SettingValue, removed, reset }
 record ProposalItem { kind: u32 scope: u32 number: u32 edit: SettingEdit }
@@ -824,6 +824,7 @@ record ProjectAreas { areas: list 16 Area }
 record ProjectTriager { owner: AreaOwner }
 record Welcome { shown: bool }
 record StatusAgent { on: bool }
+record RunConfinement { projects: list 256 u32 }
 
 record AreaRow { name: text 32 words: text 480 owner: option AreaOwner holder: option Holder }
 record RoleFrom { name: bytes 32 task: u64 charter: bytes 32 address: option bytes 2048 }

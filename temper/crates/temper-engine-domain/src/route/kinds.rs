@@ -340,7 +340,12 @@ fn read_visible(
         crate::ForgeRead::Setting { kind, scope: setting_scope, number } => {
             let setting = jig_domain_core::settings::Setting::Application { kind, scope: setting_scope, number };
             let revision = setting_revision(domain, env, decision, &frame, scope, setting);
-            settings_routes::current_value(&domain.forge, kind, setting_scope, number, revision)
+            let inactive = if (kind, setting_scope, number) == (settings::Kind::RunConfinement.number(), 0, 1) {
+                inactive_projects(domain, env)
+            } else {
+                Box::default()
+            };
+            settings_routes::current_value(&domain.forge, kind, setting_scope, number, revision, inactive)
         }
         query @ crate::ForgeRead::RevisionSetting { .. } => {
             return revision_begin(domain, env, decision, reply, frame.party, scope, query);
@@ -472,6 +477,20 @@ fn read_allowed(
         }
         ApplicationScope::Own => false,
     }
+}
+
+fn inactive_projects(domain: &mut Domain, env: &Env<Limits>) -> Box<[u32]> {
+    use jig_domain_core::engine::application::{Facts, Read};
+    let projects = domain.forge.run_confinement();
+    if projects.is_empty() {
+        return Box::default();
+    }
+    let projects = Box::from(projects);
+    let Facts::InactiveProjects(projects) = super::application::facts(domain, env, Read::InactiveProjects { projects })
+    else {
+        unreachable!("project liveness read has its own facts")
+    };
+    projects
 }
 
 fn setting_revision(
@@ -671,6 +690,7 @@ pub(super) fn revision_answered(
                 revision_value(domain, record, (kind, scope, number), revision, window.oldest)
             }
             RevisionAnswer::Unknown | RevisionAnswer::Forgotten { .. } => crate::ForgeReadAnswer::Setting {
+                inactive: Box::default(),
                 value: None,
                 revision: None,
                 areas_from: None,

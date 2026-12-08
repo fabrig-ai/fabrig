@@ -2376,6 +2376,7 @@ fn forge_setting_page(value: Option<Box<[u8]>>) -> jig_client::Readout {
             revision: None,
             value,
             stock: None,
+            inactive: List::with_capacity(0),
         })),
     }
 }
@@ -2392,6 +2393,7 @@ fn show_setting_with_stock(kind: u32, argv: &[&str], json: bool, value: Box<[u8]
         root.serve(call, forge_inventory(setting, c::ApplicationFollows::Changed { revision: REVISION }));
     }
     let answer = w::SettingAnswer {
+        inactive: List::with_capacity(0),
         value: Some(value),
         revision: Some(REVISION),
         files: list([]),
@@ -2452,6 +2454,7 @@ fn project_areas_show_the_home_file_without_changing_the_apply_value() {
     let page = jig_client::Readout::Family {
         family: wire::FORGE,
         record: Some(wire::setting_answer(&w::SettingAnswer {
+            inactive: List::with_capacity(0),
             value: Some(value.clone()),
             revision: Some(SETTINGS_REVISION),
             files: list([]),

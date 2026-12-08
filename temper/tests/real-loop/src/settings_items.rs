@@ -34,6 +34,11 @@ pub fn forge_items(stock: &[temper_engine_domain_forge::settings::Stock]) -> Vec
                 setting = json!({"kind":"welcome"});
                 json!({"shown":welcome.shown})
             }
+            // The empty fence list is fixed stock, not an edit this fixture needs to send.
+            settings::Value::RunConfinement(projects) => {
+                assert!(projects.is_empty(), "the fixed confinement default is empty");
+                continue;
+            }
             settings::Value::StatusAgent(_)
             | settings::Value::Goal(_)
             | settings::Value::Questions

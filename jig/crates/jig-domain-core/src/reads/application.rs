@@ -57,6 +57,15 @@ pub(crate) fn facts(core: &Core, tree_tasks: u32, now: Time, read: Read) -> Fact
             Facts::CreatingAuthority(authority)
         }
         Read::ProjectFunding { project, person } => Facts::ProjectFunding(project_funding(core, project, person)),
+        Read::InactiveProjects { projects } => {
+            let mut inactive = List::with_capacity(u32::try_from(projects.len()).expect("bounded project query"));
+            for project in projects {
+                if !core.open_project(project) {
+                    inactive.push(project).expect("subset of queried project numbers");
+                }
+            }
+            Facts::InactiveProjects(inactive.into_boxed())
+        }
         Read::StandingTasks { project } => Facts::StandingTasks(standing_tasks(core, project)),
         Read::TaskContext { task } => {
             let context = if core.start_opened() { core.tasks.task_context(task) } else { None };

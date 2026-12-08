@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x8c, 0xee, 0xf5, 0x4a, 0xb9, 0xbc, 0x9e, 0xa4, 0x90, 0xcc, 0x52, 0xbb, 0x88, 0x1f, 0xf0, 0xef, 0xa3, 0xef, 0x9f,
-    0x93, 0xb3, 0x02, 0x13, 0x7f, 0x40, 0xd6, 0x96, 0x97, 0x33, 0x81, 0x38, 0x71,
+    0xb5, 0x2d, 0x37, 0x3f, 0x0c, 0x22, 0x87, 0x06, 0x8f, 0x32, 0x24, 0xa9, 0x68, 0x2d, 0xb2, 0xe7, 0xad, 0xc0, 0x37,
+    0x15, 0x48, 0xd2, 0x46, 0xfd, 0xd1, 0x03, 0x5c, 0xd2, 0x0e, 0x7a, 0xdb, 0x98,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -211,6 +211,7 @@ pub struct Limits {
     pub held_combine_home: u32,
     pub setting_answer_value_some: u32,
     pub setting_answer_files: u32,
+    pub setting_answer_inactive: u32,
     pub setting_value_value: u32,
     pub proposal_items_answer_items: u32,
     pub opens_tier_name: u32,
@@ -537,6 +538,7 @@ pub struct Limits {
     pub area_name: u32,
     pub area_words: u32,
     pub project_areas_areas: u32,
+    pub run_confinement_projects: u32,
     pub area_row_name: u32,
     pub area_row_words: u32,
     pub role_from_name: u32,
@@ -749,6 +751,7 @@ pub const CEILINGS: Limits = Limits {
     held_combine_home: 256,
     setting_answer_value_some: 1_048_576,
     setting_answer_files: 16,
+    setting_answer_inactive: 256,
     setting_value_value: 1_048_576,
     proposal_items_answer_items: 1_024,
     opens_tier_name: 32,
@@ -1075,6 +1078,7 @@ pub const CEILINGS: Limits = Limits {
     area_name: 32,
     area_words: 480,
     project_areas_areas: 16,
+    run_confinement_projects: 256,
     area_row_name: 32,
     area_row_words: 480,
     role_from_name: 32,
@@ -1287,6 +1291,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "held_combine_home",
     "setting_answer_value_some",
     "setting_answer_files",
+    "setting_answer_inactive",
     "setting_value_value",
     "proposal_items_answer_items",
     "opens_tier_name",
@@ -1613,6 +1618,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "area_name",
     "area_words",
     "project_areas_areas",
+    "run_confinement_projects",
     "area_row_name",
     "area_row_words",
     "role_from_name",
@@ -1829,6 +1835,7 @@ impl Limits {
             self.held_combine_home,
             self.setting_answer_value_some,
             self.setting_answer_files,
+            self.setting_answer_inactive,
             self.setting_value_value,
             self.proposal_items_answer_items,
             self.opens_tier_name,
@@ -2155,6 +2162,7 @@ impl Limits {
             self.area_name,
             self.area_words,
             self.project_areas_areas,
+            self.run_confinement_projects,
             self.area_row_name,
             self.area_row_words,
             self.role_from_name,
@@ -2372,6 +2380,7 @@ impl Limits {
             held_combine_home: self.held_combine_home.min(most),
             setting_answer_value_some: self.setting_answer_value_some.min(most),
             setting_answer_files: self.setting_answer_files.min(most),
+            setting_answer_inactive: self.setting_answer_inactive.min(most),
             setting_value_value: self.setting_value_value.min(most),
             proposal_items_answer_items: self.proposal_items_answer_items.min(most),
             opens_tier_name: self.opens_tier_name.min(most),
@@ -2698,6 +2707,7 @@ impl Limits {
             area_name: self.area_name.min(most),
             area_words: self.area_words.min(most),
             project_areas_areas: self.project_areas_areas.min(most),
+            run_confinement_projects: self.run_confinement_projects.min(most),
             area_row_name: self.area_row_name.min(most),
             area_row_words: self.area_row_words.min(most),
             role_from_name: self.role_from_name.min(most),
@@ -2923,6 +2933,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::HELD_COMBINE_HOME,
     paths::SETTING_ANSWER_VALUE,
     paths::SETTING_ANSWER_FILES,
+    paths::SETTING_ANSWER_INACTIVE,
     paths::SETTING_VALUE_VALUE,
     paths::PROPOSAL_ITEMS_ANSWER_ITEMS,
     paths::OPENS_TIER_NAME,
@@ -3249,6 +3260,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AREA_NAME,
     paths::AREA_WORDS,
     paths::PROJECT_AREAS_AREAS,
+    paths::RUN_CONFINEMENT_PROJECTS,
     paths::AREA_ROW_NAME,
     paths::AREA_ROW_WORDS,
     paths::ROLE_FROM_NAME,
@@ -4146,6 +4158,7 @@ pub mod paths {
     pub const SETTING_ANSWER_AREAS_FROM: Path = Path::new("SettingAnswer.areas_from");
     pub const SETTING_ANSWER_COMBINE_FROM: Path = Path::new("SettingAnswer.combine_from");
     pub const SETTING_ANSWER_STOCK: Path = Path::new("SettingAnswer.stock");
+    pub const SETTING_ANSWER_INACTIVE: Path = Path::new("SettingAnswer.inactive");
     pub const SETTING_ANSWER_VERSION: Path = Path::new("SettingAnswer (version)");
     pub const SETTING_ANSWER_TAIL: Path = Path::new("SettingAnswer (tail)");
     pub const SETTING_VALUE_VALUE: Path = Path::new("SettingValue.value");
@@ -5603,6 +5616,8 @@ pub mod paths {
     pub const WELCOME_TAIL: Path = Path::new("Welcome (tail)");
     pub const STATUS_AGENT_ON: Path = Path::new("StatusAgent.on");
     pub const STATUS_AGENT_TAIL: Path = Path::new("StatusAgent (tail)");
+    pub const RUN_CONFINEMENT_PROJECTS: Path = Path::new("RunConfinement.projects");
+    pub const RUN_CONFINEMENT_TAIL: Path = Path::new("RunConfinement (tail)");
     pub const AREA_ROW_NAME: Path = Path::new("AreaRow.name");
     pub const AREA_ROW_WORDS: Path = Path::new("AreaRow.words");
     pub const AREA_ROW_OWNER: Path = Path::new("AreaRow.owner");
@@ -22206,6 +22221,7 @@ pub struct SettingAnswer {
     pub areas_from: Option<HeldAreas>,
     pub combine_from: Option<HeldCombine>,
     pub stock: Option<FileRefusal>,
+    pub inactive: List<u32>,
 }
 
 // Record: SettingAnswer.
@@ -22223,11 +22239,13 @@ impl SettingAnswer {
         skein_codec::bounds::Node::Option { item: 8 },
         skein_codec::bounds::Node::Named("FileRefusal"),
         skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5, 7, 9, 11] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, setting_answer_inactive), item: 12, size: size_of::<u32>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5, 7, 9, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 66;
+    pub const ENCODED_AT_ZERO: u64 = 70;
 }
 
 impl Record for SettingAnswer {
@@ -22259,6 +22277,7 @@ impl Record for SettingAnswer {
         field::write(field::Optional { item: field::Nested }, &self.areas_from, limits, out, paths::SETTING_ANSWER_AREAS_FROM)?;
         field::write(field::Optional { item: field::Nested }, &self.combine_from, limits, out, paths::SETTING_ANSWER_COMBINE_FROM)?;
         field::write(field::Optional { item: field::Nested }, &self.stock, limits, out, paths::SETTING_ANSWER_STOCK)?;
+        field::write(field::Sequence { limit: limits.setting_answer_inactive.min(CEILINGS.setting_answer_inactive), minimum: 4, item: field::U32 }, &self.inactive, limits, out, paths::SETTING_ANSWER_INACTIVE)?;
         Ok(())
     }
 
@@ -22271,6 +22290,7 @@ impl Record for SettingAnswer {
             areas_from: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_ANSWER_AREAS_FROM)?,
             combine_from: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_ANSWER_COMBINE_FROM)?,
             stock: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_ANSWER_STOCK)?,
+            inactive: field::read(field::Sequence { limit: limits.setting_answer_inactive.min(CEILINGS.setting_answer_inactive), minimum: 4, item: field::U32 }, limits, reader, paths::SETTING_ANSWER_INACTIVE)?,
         })
     }
 }
@@ -48980,6 +49000,57 @@ impl Record for StatusAgent {
     }
 }
 
+// Type: RunConfinement.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RunConfinement {
+    pub projects: List<u32>,
+}
+
+// Record: RunConfinement.
+impl RunConfinement {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, run_confinement_projects), item: 0, size: size_of::<u32>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for RunConfinement {
+    type Limits = Limits;
+    const TAIL: Path = paths::RUN_CONFINEMENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunConfinement")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunConfinement")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Sequence { limit: limits.run_confinement_projects.min(CEILINGS.run_confinement_projects), minimum: 4, item: field::U32 }, &self.projects, limits, out, paths::RUN_CONFINEMENT_PROJECTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            projects: field::read(field::Sequence { limit: limits.run_confinement_projects.min(CEILINGS.run_confinement_projects), minimum: 4, item: field::U32 }, limits, reader, paths::RUN_CONFINEMENT_PROJECTS)?,
+        })
+    }
+}
+
 // Type: AreaRow.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct AreaRow {
@@ -50223,6 +50294,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RuleFreshness", nodes: RuleFreshness::SHAPE },
     skein_codec::bounds::Declaration { name: "RuleGate", nodes: RuleGate::SHAPE },
     skein_codec::bounds::Declaration { name: "RuleView", nodes: RuleView::SHAPE },
+    skein_codec::bounds::Declaration { name: "RunConfinement", nodes: RunConfinement::SHAPE },
     skein_codec::bounds::Declaration { name: "SearchBound", nodes: SearchBound::SHAPE },
     skein_codec::bounds::Declaration { name: "SearchByTest", nodes: SearchByTest::SHAPE },
     skein_codec::bounds::Declaration { name: "SearchPass", nodes: SearchPass::SHAPE },
@@ -50566,6 +50638,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.held_combine_home,
     CEILINGS.setting_answer_value_some,
     CEILINGS.setting_answer_files,
+    CEILINGS.setting_answer_inactive,
     CEILINGS.setting_value_value,
     CEILINGS.proposal_items_answer_items,
     CEILINGS.opens_tier_name,
@@ -50892,6 +50965,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.area_name,
     CEILINGS.area_words,
     CEILINGS.project_areas_areas,
+    CEILINGS.run_confinement_projects,
     CEILINGS.area_row_name,
     CEILINGS.area_row_words,
     CEILINGS.role_from_name,

@@ -477,6 +477,7 @@ fn setting_is(edit: &forge::settings::Edit, repository: Repository) -> bool {
             | Value::Goal(_)
             | Value::Dependency(_)
             | Value::StatusAgent(_)
+            | Value::RunConfinement(_)
             | Value::Welcome(_)
             | Value::ProjectAreas(_)
             | Value::AgentFigures(_)

@@ -168,6 +168,8 @@ pub enum Read {
     CreatingAuthority { project: u32, party: u64 },
     /// Kept project ceiling and period funding, with the named person's pool.
     ProjectFunding { project: u32, person: u64 },
+    /// Which of these project numbers do not currently take requests.
+    InactiveProjects { projects: Box<[u32]> },
     /// A project's live, person-requested standing agents, in task number order.
     StandingTasks { project: u32 },
     /// A named task's current context for a trusted application decision, once open.
@@ -184,6 +186,7 @@ pub enum Facts {
     DirectAccountSource(Option<u32>),
     CreatingAuthority(Option<Box<jig_domain_authority::Authority>>),
     ProjectFunding(Option<Box<ProjectFunding>>),
+    InactiveProjects(Box<[u32]>),
     TaskContext(Option<Box<ops::RunContext>>),
     StandingTasks(Box<[StandingTask]>),
     DeploymentCharterBases(Box<[CharterBase]>),

@@ -2027,6 +2027,14 @@ fn kinds_are_declared_with_their_bounds() {
                 per_scope: 1,
                 charters: 0,
             },
+            Kind {
+                number: 24,
+                scope: KindScope::Deployment,
+                connector: CONNECTOR,
+                value_bytes: 4 + 256 * 4,
+                per_scope: 1,
+                charters: 0,
+            },
         ]
     );
     limits.authority.segment_bytes = 6;
@@ -2036,14 +2044,18 @@ fn kinds_are_declared_with_their_bounds() {
 #[test]
 fn the_binary_gives_the_forges_stock_at_every_start() {
     // protocol/configuration/stock.md: both forge charters and each charter's words; the project rule is not a setting.
-    const ITEMS: usize = 15;
+    const ITEMS: usize = 16;
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();
     let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
     let stock = crate::stock::forge(&limits);
     assert_eq!(stock.len(), ITEMS);
     assert!(stock.iter().all(|row| row.kind != 23));
-    assert_eq!(stock.last().unwrap().value.value, settings::Value::Limits(Box::new([])));
+    assert_eq!(stock.iter().find(|row| row.kind == 22).unwrap().value.value, settings::Value::Limits(Box::new([])));
+    assert_eq!(
+        stock.iter().find(|row| row.kind == 24).unwrap().value,
+        settings::SizedValue { value: settings::Value::RunConfinement([].into()), size: 4 }
+    );
     assert!(stock.iter().all(|item| settings::retired_refusal(item.kind).is_none()));
     assert_eq!(
         settings::stock_project_rule(),

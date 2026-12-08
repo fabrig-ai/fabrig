@@ -1927,9 +1927,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             let record = w::ProgramEnvironmentAnswer { environment: program_environment.into() };
             record.encode(limits).ok()
         }
-        root::ForgeReadAnswer::Setting { value, revision, files, areas_from, combine_from, stock } => {
-            setting_answer(value, revision, &files, areas_from, combine_from.as_deref(), stock.as_deref(), limits)
-        }
+        answer @ root::ForgeReadAnswer::Setting { .. } => setting_answer(answer, limits),
         root::ForgeReadAnswer::ProposalItems { items: values, owned_approval } => {
             let mut items = List::with_capacity(limits.proposal_items_answer_items);
             for (key, edit) in values {
@@ -1948,24 +1946,20 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
     }
 }
 
-fn setting_answer(
-    value: Option<Box<forge::settings::SizedValue>>,
-    revision: Option<u32>,
-    files: &[root::ways::RepositoryFile],
-    areas_from: Option<Box<root::HeldAreas>>,
-    combine_from: Option<&root::ways::HeldCombine>,
-    stock: Option<&forge::DotTemperRefusal>,
-    limits: &w::Limits,
-) -> Option<Box<[u8]>> {
+fn setting_answer(answer: root::ForgeReadAnswer, limits: &w::Limits) -> Option<Box<[u8]>> {
+    let root::ForgeReadAnswer::Setting { value, revision, files, areas_from, combine_from, stock, inactive } = answer
+    else {
+        unreachable!("the setting encoder receives only settings")
+    };
     let value = match value {
         Some(value) => Some(temper_engine_smith::kinds::encode(&value.value)),
         None => None,
     };
     let mut rows = List::with_capacity(limits.setting_answer_files);
-    for file in files {
+    for file in &files {
         rows.push(maps::repository_file_to_record(file)).ok()?;
     }
-    let combine_from = match combine_from {
+    let combine_from = match combine_from.as_deref() {
         Some(held) => Some(maps::held_combine_to_record(held)),
         None => None,
     };
@@ -1977,11 +1971,19 @@ fn setting_answer(
         }),
         None => None,
     };
-    let stock = match stock {
+    let stock = match stock.as_deref() {
         Some(cause) => Some(file_refusal_to_record(cause)),
         None => None,
     };
-    let record = w::SettingAnswer { value, revision, files: rows, areas_from, combine_from, stock };
+    let record = w::SettingAnswer {
+        value,
+        revision,
+        files: rows,
+        areas_from,
+        combine_from,
+        stock,
+        inactive: List::from_boxed(inactive),
+    };
     record.encode(limits).ok()
 }
 
