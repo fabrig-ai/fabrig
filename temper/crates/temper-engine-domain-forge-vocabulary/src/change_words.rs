@@ -272,6 +272,13 @@ fn review_failure(row: &forge::ChangeRow, number: u64, head: skein_forge::api::C
     None
 }
 
+/// The floor counts a newly offered review judges at its covered paths.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ReviewCoverage {
+    pub touched: forge::Touched,
+    pub fallback: Option<u64>,
+}
+
 /// domain/forge/change/gates.md, 1: identity precedes the change's words and pull section.
 pub fn review_words(
     row: &forge::ChangeRow,
@@ -279,7 +286,7 @@ pub fn review_words(
     head: &skein_forge::api::Commit,
     parameters: &[tasks::Parameter],
     bound: u32,
-    touched: forge::Touched,
+    coverage: ReviewCoverage,
 ) -> Option<Box<[u8]>> {
     // The spec's byte bound includes its base, branch and named head.
     let mut room = bound;
@@ -321,7 +328,7 @@ pub fn review_words(
         lens,
         lens_end,
     ];
-    for part in identity.into_iter().chain(review_rule_words(row, gate, touched)) {
+    for part in identity.into_iter().chain(review_rule_words(row, gate, coverage)) {
         // The identity and the rule this review judges are required.
         if part.len() > usize::try_from(words.room()).expect("bounded spec room") {
             return None;
@@ -336,7 +343,7 @@ pub fn review_words(
     Some(words.into_boxed())
 }
 
-fn review_rule_words(row: &forge::ChangeRow, number: u64, touched: forge::Touched) -> [&[u8]; 3] {
+fn review_rule_words(row: &forge::ChangeRow, number: u64, coverage: ReviewCoverage) -> [&[u8]; 3] {
     let Some(way) = &row.way_policy else { return [b""; 3] };
     if let Some(gate) = way.gate(number) {
         let reason: &[u8] = if gate.lens.is_some() {
@@ -345,12 +352,14 @@ fn review_rule_words(row: &forge::ChangeRow, number: u64, touched: forge::Touche
             b"` reviews separately because it has its own model choice.\n"
         } else if gate.charter != WayCharter::Deployment(row.review_charter) {
             b"` reviews separately because its charter is not the deployment's reviewer word for word.\n"
+        } else if coverage.fallback == Some(number) {
+            b"` also judges the implicit stock review under the deployment's reviewer.\n"
         } else {
             b"` reviews separately because no floor review judges this gate.\n"
         };
         return [b"Way gate `", &gate.name, reason];
     }
-    match shared_review(row, number, touched) {
+    match shared_review(row, number, coverage.touched) {
         Some(shared) => [
             b"This review also judges way gate `",
             &shared.name,
@@ -649,7 +658,7 @@ pub fn delegate_words(
     questions: &forge_change::Questions,
     failure: Option<&forge::LandingFailure>,
     (parameters, bound): (&[tasks::Parameter], u32),
-    touched: forge::Touched,
+    coverage: ReviewCoverage,
 ) -> Option<Box<[u8]>> {
     use forge_change::Delegate;
     let deployment = match requester {
@@ -664,7 +673,7 @@ pub fn delegate_words(
         u32::try_from(context_fixed_with_opening(row.task, revision, request, questions, false, &opening)).ok()?;
     let required_bound = bound.checked_sub(fixed)?;
     let required = match kind {
-        Delegate::Gate { number, head } => review_words(row, *number, head, parameters, required_bound, touched)?,
+        Delegate::Gate { number, head } => review_words(row, *number, head, parameters, required_bound, coverage)?,
         Delegate::Repair(why) => repair_words_with_lists(row, why, failure, parameters, required_bound, false)?,
         Delegate::Resolve { .. } => resolution_words(None, parameters, required_bound)?,
         Delegate::Produce | Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } | Delegate::Finish => {

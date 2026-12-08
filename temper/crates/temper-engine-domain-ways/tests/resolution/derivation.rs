@@ -37,6 +37,7 @@ pub(super) fn floor() -> Inputs {
             tiers: Box::default(),
         }),
         rules: Box::new([Held {
+            implicit: false,
             scope: PROJECT_NUMBER,
             number: FLOOR_RULE,
             rule: LandingRule {
@@ -110,8 +111,10 @@ fn recorded_stock_ways_follow_the_same_stops_as_templates() {
     ] {
         let stock = stock(way);
         let work = resolve(&room.input(&stock.name, &WorkValues::EMPTY), &stock).expect("stock way resolves");
-        let path = drawn(&work, floor());
-        let template = derive(&Inputs { start, ..floor() });
+        let mut inputs = floor();
+        inputs.rules = Box::new([Held::stock_project(PROJECT_NUMBER)]);
+        let path = drawn(&work, inputs.clone());
+        let template = derive(&Inputs { start, ..inputs });
         assert_eq!(path.stops.len(), template.stops.len(), "{}", str::from_utf8(way).unwrap());
         for (got, template) in path.stops.iter().zip(&template.stops) {
             assert_eq!(drawn_stop(got), drawn_stop(template), "{}", str::from_utf8(way).unwrap());
@@ -120,7 +123,50 @@ fn recorded_stock_ways_follow_the_same_stops_as_templates() {
             assert_eq!(stop(&path, step.clone()).opens, opens(recipe));
         }
         let review_opens = path.stops.iter().filter(|stop| stop.step == Step::Review).map(|stop| &stop.opens);
-        assert_eq!(review_opens.collect::<Box<[_]>>().as_ref(), [&FLOOR_REVIEW, &FLOOR_REVIEW].get(..reviews).unwrap());
+        let named = opens(b"review");
+        let expected = if way == b"change" { [&named, &FLOOR_REVIEW] } else { [&FLOOR_REVIEW, &FLOOR_REVIEW] };
+        assert_eq!(review_opens.collect::<Box<[_]>>().as_ref(), expected.get(..reviews).unwrap());
+    }
+}
+
+#[test]
+fn the_preview_counts_the_stock_review_at_the_named_recipe() {
+    let room = Room::new();
+    let recipe = stock(b"change");
+    let work = resolve(&room.input(&recipe.name, &WorkValues::EMPTY), &recipe).unwrap();
+    for (implicit, deployment, check, expected) in [
+        (true, false, false, &[opens(b"review")][..]),
+        (false, false, false, &[FLOOR_REVIEW, opens(b"review")][..]),
+        (true, true, false, &[FLOOR_REVIEW, opens(b"review")][..]),
+        (true, false, true, &[opens(b"review")][..]),
+    ] {
+        let mut inputs = floor();
+        let home = Held { implicit, ..Held::stock_project(PROJECT_NUMBER) };
+        inputs.rules = if deployment {
+            Box::new([Held { scope: 0, implicit: false, ..home.clone() }, home])
+        } else {
+            Box::new([home])
+        };
+        if check {
+            let repository = inputs.repository.as_mut().unwrap();
+            repository.ci = false;
+            repository.checks = Box::new([FLOOR_GATE]);
+        }
+        let inputs = path_inputs(&work, inputs);
+        let path = derive(&inputs);
+        invariants::bounds_at(&path, STOPS);
+        assert_eq!(stop_count(&inputs), path.stops.len());
+        let reviews: Box<[_]> =
+            path.stops.iter().filter(|stop| stop.step == Step::Review).map(|stop| stop.opens.clone()).collect();
+        assert_eq!(reviews.as_ref(), expected);
+        let checks = path
+            .stops
+            .iter()
+            .filter(|stop| {
+                stop.step == Step::Check && stop.opens == Opens::Gate { number: FLOOR_GATE, charter: IMPLEMENTER }
+            })
+            .count();
+        assert_eq!(checks, usize::from(check));
     }
 }
 

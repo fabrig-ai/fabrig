@@ -4200,6 +4200,73 @@ pub fn landing_handed_to_domain(record: crate::v25::LandingHanded) -> temper_eng
 }
 
 #[must_use]
+pub fn review_evidence_to_record(value: &temper_engine_domain_forge_change::ReviewEvidence) -> crate::v25::ReviewEvidence {
+    match value {
+        temper_engine_domain_forge_change::ReviewEvidence::None => crate::v25::ReviewEvidence::None,
+        temper_engine_domain_forge_change::ReviewEvidence::Finished { revision: field_000000 } => crate::v25::ReviewEvidence::Finished(crate::v25::ReviewFinished {
+            revision: *field_000000
+        }),
+        temper_engine_domain_forge_change::ReviewEvidence::Repair { revision: field_000000, head: field_000001 } => crate::v25::ReviewEvidence::Repair(crate::v25::ReviewRepair {
+            revision: *field_000000,
+            head: *field_000001
+        }),
+        temper_engine_domain_forge_change::ReviewEvidence::Prepared { revision: field_000000, source: field_000001 } => crate::v25::ReviewEvidence::Prepared(crate::v25::ReviewPrepared {
+            revision: *field_000000,
+            source: *field_000001
+        }),
+    }
+}
+
+#[must_use]
+pub fn review_evidence_to_domain(record: crate::v25::ReviewEvidence) -> temper_engine_domain_forge_change::ReviewEvidence {
+    match record {
+        crate::v25::ReviewEvidence::None => temper_engine_domain_forge_change::ReviewEvidence::None,
+        crate::v25::ReviewEvidence::Finished(held) => {
+            let crate::v25::ReviewFinished { revision: field_000000 } = held;
+            temper_engine_domain_forge_change::ReviewEvidence::Finished {
+                revision: field_000000
+            }
+        },
+        crate::v25::ReviewEvidence::Repair(held) => {
+            let crate::v25::ReviewRepair { revision: field_000000, head: field_000001 } = held;
+            temper_engine_domain_forge_change::ReviewEvidence::Repair {
+                revision: field_000000,
+                head: field_000001
+            }
+        },
+        crate::v25::ReviewEvidence::Prepared(held) => {
+            let crate::v25::ReviewPrepared { revision: field_000000, source: field_000001 } = held;
+            temper_engine_domain_forge_change::ReviewEvidence::Prepared {
+                revision: field_000000,
+                source: field_000001
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn capped_review_to_record(value: &temper_engine_domain_forge_change::CappedReview) -> crate::v25::CappedReview {
+    let temper_engine_domain_forge_change::CappedReview { number: field_000000, max_verdicts: field_000001, spent: field_000002, evidence: field_000003 } = value;
+    crate::v25::CappedReview {
+        number: *field_000000,
+        max_verdicts: *field_000001,
+        spent: *field_000002,
+        evidence: review_evidence_to_record(field_000003)
+    }
+}
+
+#[must_use]
+pub fn capped_review_to_domain(record: crate::v25::CappedReview) -> temper_engine_domain_forge_change::CappedReview {
+    let crate::v25::CappedReview { number: field_000000, max_verdicts: field_000001, spent: field_000002, evidence: field_000003 } = record;
+    temper_engine_domain_forge_change::CappedReview {
+        number: field_000000,
+        max_verdicts: field_000001,
+        spent: field_000002,
+        evidence: review_evidence_to_domain(field_000003)
+    }
+}
+
+#[must_use]
 pub fn change_ci_to_record(value: &temper_engine_domain_forge_change::Ci) -> crate::v25::ChangeCi {
     let temper_engine_domain_forge_change::Ci { head: field_000000, status: field_000001 } = value;
     crate::v25::ChangeCi {
@@ -11923,7 +11990,7 @@ pub fn way_requirements_to_domain(record: crate::v25::WayRequirements) -> temper
 
 #[must_use]
 pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::WayGate) -> crate::v25::WayGate {
-    let temper_engine_domain_forge_vocabulary::change_way::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007 } = value;
+    let temper_engine_domain_forge_vocabulary::change_way::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007, max_verdicts: field_000008 } = value;
     crate::v25::WayGate {
         llm: match field_000000 {
             Some(item) => {
@@ -11944,13 +12011,20 @@ pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_
                 Some(converted)
             }
             None => None,
+        },
+        max_verdicts: match field_000008 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
         }
     }
 }
 
 #[must_use]
 pub fn way_gate_to_domain(record: crate::v25::WayGate) -> temper_engine_domain_forge_vocabulary::change_way::WayGate {
-    let crate::v25::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007 } = record;
+    let crate::v25::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007, max_verdicts: field_000008 } = record;
     temper_engine_domain_forge_vocabulary::change_way::WayGate {
         llm: match field_000000 {
             Some(item) => {
@@ -11966,6 +12040,13 @@ pub fn way_gate_to_domain(record: crate::v25::WayGate) -> temper_engine_domain_f
         blocking: field_000005,
         freshness: freshness_to_domain(field_000006),
         lens: match field_000007 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        max_verdicts: match field_000008 {
             Some(item) => {
                 let converted = item;
                 Some(converted)

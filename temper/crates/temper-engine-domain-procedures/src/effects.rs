@@ -510,13 +510,17 @@ pub fn judge_effect(
             };
             (verdict, guarded)
         }
-        Some(EffectFlight::Landing { task, evidence: Some(evidence), description, .. }) => {
+        Some(EffectFlight::Landing { task, entry, evidence: Some(evidence), description }) => {
             let mut verdict = authority::Verdict::Met;
             let mut guarded = true;
-            if evidence.is_empty() {
-                return (authority::Verdict::Refuse, false);
+            if !forge.current_landing_evidence(*task, *entry, state, evidence) {
+                // The exact-head merge remains guarded; only its gathered facts are stale.
+                let guarded = description.effect.kind == 4
+                    && forge.guards_landing(roster.scope, judge.requirement, judge.parameters);
+                return (authority::Verdict::Wait, guarded);
             }
             for evidence in evidence {
+                let head = evidence.facts.head.expect("bound member prefix");
                 let Some(row) = forge.change(evidence.change) else {
                     return (authority::Verdict::Refuse, false);
                 };
@@ -533,7 +537,7 @@ pub fn judge_effect(
                     judge.requirement,
                     judge.parameters,
                     *task,
-                    evidence.facts.head.unwrap_or(state),
+                    head,
                     &evidence.facts,
                     (&reviewers.reviewers, owner_sign_off(row, roster)),
                 ) {

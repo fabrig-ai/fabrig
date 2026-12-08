@@ -99,6 +99,7 @@ fn bare(name: &[u8], executor: Executor) -> Recipe {
         lens: None,
         advisory: None,
         freshness: None,
+        max_verdicts: None,
         gathers: None,
         into: None,
         producer: None,
@@ -334,6 +335,83 @@ fn way_and_default_gates_preserve_written_members_and_omissions() {
     }
 }
 
+const NESTED_REVIEW: &str = "headline = 'Release'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'guide' }
+holds = ['branch']
+delegates = { fix = {} }
+[tasks.fix]
+executor = 'change'
+into = 'parent'
+producer = 'build'
+gates = ['review']
+[tasks.build]
+executor = { agent = 'implementer' }
+contract = 'change'
+[tasks.review]
+executor = { agent = 'reviewer' }
+contract = 'verdict'
+";
+const HANDED_REVIEW: &str = "headline = 'Land'
+start = 'land'
+takes = ['diff']
+[tasks.land]
+executor = 'change'
+into = 'base'
+producer = 'handed'
+gates = ['review']
+[tasks.review]
+executor = { agent = 'reviewer' }
+contract = 'verdict'
+max_verdicts = 1
+";
+
+#[test]
+fn named_review_limit_reads_positive_whole_u32_or_absence() {
+    for (member, expected) in [("", None), ("max_verdicts = 1", Some(1)), ("max_verdicts = 4294967295", Some(u32::MAX))]
+    {
+        let file = format!("{NESTED_REVIEW}{member}\n");
+        let way = read_way(b"release", file.as_bytes()).unwrap();
+        assert_eq!(task(&way.tasks, b"review").max_verdicts, expected);
+    }
+}
+
+#[test]
+fn named_review_limit_rejects_non_whole_and_out_of_range_values() {
+    for value in ["0", "-1", "4294967296", "'1'", "1.5", "true"] {
+        let file = format!("{NESTED_REVIEW}max_verdicts = {value}\n");
+        let faults = read_way(b"release", file.as_bytes()).unwrap_err();
+        let [fault] = faults.as_ref() else { panic!("{value}: {faults:?}") };
+        assert_eq!(fault.why.as_ref(), b"`max_verdicts`: a whole number from 1 to 4,294,967,295", "{value}");
+    }
+}
+
+#[test]
+fn named_review_limit_requires_only_blocking_change_review_uses() {
+    let nested = format!("{NESTED_REVIEW}max_verdicts = 1\n");
+    for (case, file) in [
+        ("unnamed", nested.replace("gates = ['review']", "gates = []")),
+        ("advisory", format!("{nested}advisory = true\n")),
+        ("wrong contract", nested.replace("contract = 'verdict'", "contract = 'report'")),
+        ("also a whole-branch review", nested.replace("holds = ['branch']", "holds = ['branch']\ngates = ['review']")),
+        (
+            "whole-branch review only",
+            nested
+                .replace("gates = ['review']", "gates = []")
+                .replace("holds = ['branch']", "holds = ['branch']\ngates = ['review']"),
+        ),
+        ("also the start", nested.replace("start = 'goal'", "start = 'review'")),
+        ("handed", HANDED_REVIEW.to_owned()),
+    ] {
+        let faults = read_way(b"release", file.as_bytes()).expect_err(case);
+        assert!(faults.iter().any(|fault| fault.why.starts_with(b"`max_verdicts`:")), "{case}: {faults:?}");
+    }
+    let defaults = b"offer = ['release']\n[defaults.gates]\nbase = ['review']\n[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\nmax_verdicts = 1\n";
+    let faults = read_ways_toml(defaults).unwrap_err();
+    assert!(faults.iter().any(|fault| fault.why.starts_with(b"`max_verdicts`:")), "{faults:?}");
+}
+
 #[test]
 fn priority_is_read_for_changes_and_tracked_recipes() {
     for (name, text, expected) in [
@@ -442,7 +520,8 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     change.producer = Some(ChangeProducer::Recipe(b"build".as_slice().into()));
     change.gates = Some(Box::new([b"review".as_slice().into()]));
     change.landing = checked.clone();
-    assert_eq!(change_way.tasks.as_ref(), [change.clone(), build.clone(), review.clone()]);
+    let capped_review = Recipe { max_verdicts: Some(1), ..review.clone() };
+    assert_eq!(change_way.tasks.as_ref(), [change.clone(), build.clone(), capped_review]);
     let mut gathering = bare(b"milestone", Executor::Gathering);
     gathering.gathers = Some(b"goal".as_slice().into());
     let mut goal = bare(b"goal", agent(b"goal"));

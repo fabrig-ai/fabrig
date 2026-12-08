@@ -53,7 +53,13 @@ fn fabrigs_home_ways_start_work_and_offer_chat_exits() {
     let mut request = ways::start_request(BUDGET, b"Fix the example");
     request.way = Some(b"change".as_slice().into());
     let change = start(&mut world, 152, request, b"change");
-    ways::until(&mut world, "the recorded change", |world| world.store.change(change));
+    let row = ways::until(&mut world, "the recorded change", |world| world.store.change(change));
+    let policy = row.way_policy.as_ref().expect("fabrig's recorded Change policy");
+    let [review] = policy.gates.as_ref() else { panic!("one named review") };
+    assert_eq!(
+        (review.name.as_ref(), review.defaults, review.blocking, review.max_verdicts),
+        (b"review".as_slice(), false, true, None)
+    );
 
     let mut request = ways::start_request(2 * BUDGET, b"Build the examples");
     request.way = Some(b"milestone".as_slice().into());

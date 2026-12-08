@@ -76,13 +76,14 @@ fn github_refusal(repository: Option<&crate::Repository>) -> Box<[u8]> {
 
 pub(crate) fn rules(project: u32, rules: Box<[FileRule]>) -> Box<[settings::Held]> {
     if rules.is_empty() {
-        return Box::new([settings::Held { scope: project, number: 1, rule: settings::stock_project_rule() }]);
+        return Box::new([settings::Held::stock_project(project)]);
     }
     let mut held = List::with_capacity(u32::try_from(rules.len()).expect("bounded file rules"));
     let mut number = 0_u32;
     for file in rules {
         number = number.checked_add(1).expect("bounded file rules");
-        held.push(settings::Held { scope: project, number, rule: file.rule }).expect("one held rule per file rule");
+        held.push(settings::Held { scope: project, number, rule: file.rule, implicit: false })
+            .expect("one held rule per file rule");
     }
     held.into_boxed()
 }

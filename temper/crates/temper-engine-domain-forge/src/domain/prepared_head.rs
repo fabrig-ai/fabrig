@@ -170,6 +170,7 @@ fn source(
         }
         writes::accept_head(d, &name, source, out);
         writes::kept::sync_heads(d, env, out);
+        invalidate_capped_reviews(d, env, &mut row, out);
     }
     pending.source_tip = Some(source);
     if row.change.last_head.is_none() && pending.branch.is_none() {
@@ -219,6 +220,10 @@ fn source(
         }
         return;
     }
+    if super::capped_reviews::awaits_final_repair(&row) {
+        final_repair(d, env, owner, row, pending, out);
+        return;
+    }
     if let Some(before) = row.source_head
         && before != source
     {
@@ -230,6 +235,39 @@ fn source(
         return;
     }
     super::prepared_checks(d, env, owner, pending, out);
+}
+
+fn invalidate_capped_reviews(d: &mut Domain, env: &Env<Limits>, row: &mut ChangeRow, out: &mut Queue<Request>) {
+    if !row.change.capped_reviews.is_empty() {
+        super::capped_reviews::invalidate(row);
+        row.history = d.changes.get(&row.task).expect("retained change").history;
+        keep(d, env, row.clone(), out);
+    }
+}
+
+fn final_repair(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    mut row: ChangeRow,
+    pending: PendingStep,
+    out: &mut Queue<Request>,
+) {
+    let source = pending.source_tip.expect("fresh repair source");
+    if let Some(gate) = super::capped_reviews::verified_push(d, env, &row, pending.final_repair, source) {
+        let Some(prepared) = preparation(&row, &pending) else {
+            wait(d, row.task, out);
+            return;
+        };
+        for review in &mut row.change.capped_reviews {
+            if review.number == gate {
+                review.evidence = change::ReviewEvidence::Prepared { revision: row.spec_revision, source };
+            }
+        }
+        prepare(d, env, row, prepared, out);
+    } else {
+        super::prepared_checks(d, env, owner, pending, out);
+    }
 }
 
 fn source_actor(d: &Domain, row: &ChangeRow, observed: Option<Commit>) -> Actor {
@@ -409,15 +447,31 @@ fn branch_words(branch: &[u8], expected: Option<Commit>, found: Option<Commit>) 
 /// Ask for a head at the source and base read in this gather. The goal-plan
 /// check uses this when the base's root entry needs preserving.
 pub(super) fn reprepare(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out: &mut Queue<Request>) {
-    let mut row = d.changes.get(&pending.task).expect("prepared landing").clone();
-    let (Some(before), Some(source), Some(base)) = (pending.branch, pending.source_tip, pending.base_read) else {
-        retry(d, env, pending, out);
-        return;
-    };
+    let row = d.changes.get(&pending.task).expect("prepared landing").clone();
     if pending.heard.delegate_live || row.pending.is_some() || pending.kept {
         wait(d, pending.task, out);
-        return;
+    } else if let Some(prepared) = preparation(&row, pending) {
+        prepare(d, env, row, prepared, out);
+    } else {
+        retry(d, env, pending, out);
     }
+}
+
+fn preparation(row: &ChangeRow, pending: &PendingStep) -> Option<(Commit, Commit, Commit)> {
+    if pending.heard.delegate_live || row.pending.is_some() || pending.kept {
+        return None;
+    }
+    Some((pending.branch?, pending.source_tip?, pending.base_read?))
+}
+
+fn prepare(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    mut row: ChangeRow,
+    (before, source, base): (Commit, Commit, Commit),
+    out: &mut Queue<Request>,
+) {
+    let task = row.task;
     let prior = row.change.clone();
     row.delegate_head = source_at_accepted_head(&row);
     row.source_head = Some(source);
@@ -431,7 +485,7 @@ pub(super) fn reprepare(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep
     row.effect = change::EffectResult::None;
     invalidate(d, env, &mut row, &prior, out);
     keep(d, env, row, out);
-    decide(d, pending.task, change::Decision::Delegate(change::Delegate::Head { before }), out);
+    decide(d, task, change::Decision::Delegate(change::Delegate::Head { before }), out);
 }
 
 fn accept(d: &mut Domain, env: &Env<Limits>, mut row: ChangeRow, head: Commit, out: &mut Queue<Request>) {
@@ -449,6 +503,15 @@ fn accept(d: &mut Domain, env: &Env<Limits>, mut row: ChangeRow, head: Commit, o
         invalidate(d, env, &mut row, &prior, out);
     } else {
         row.change.state = change::prepared_head(row.change.clone(), head, env.wall, row.pull.is_some()).state;
+    }
+    for review in &mut row.change.capped_reviews {
+        if let change::ReviewEvidence::Prepared { revision, source } = review.evidence
+            && row.spec_revision == revision
+            && row.source_head == Some(source)
+            && changed
+        {
+            review.evidence = change::ReviewEvidence::Finished { revision };
+        }
     }
     keep(d, env, row, out);
     decide(d, task, change::Decision::Wait { until: Some(env.wall) }, out);

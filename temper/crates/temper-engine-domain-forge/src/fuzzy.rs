@@ -608,6 +608,7 @@ fn way_rules_never_weaken_a_floor_wait_or_refusal() {
             blocking: rng.chance(500),
             freshness: if rng.chance(500) { GateFreshness::Exact } else { GateFreshness::Clean },
             lens: if rng.chance(500) { Some(b"data safety".as_slice().into()) } else { None },
+            max_verdicts: None,
         }]);
         if facts.touched.whole {
             let path = if facts.touched.way_rules == 1 { b"docs/a.md".as_slice() } else { b"src/lib.rs" };
@@ -757,6 +758,7 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
                                 child: CHILD,
                                 ended_at: None,
                                 status: c::Status::Passed,
+                                review_verdict: false,
                                 no_change: false,
                                 flake: false,
                                 no_test: false,

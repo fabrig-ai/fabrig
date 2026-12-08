@@ -120,6 +120,7 @@ fn resolutions_and_repairs_deliver_their_heads_too() {
         claim(&mut world, 1);
         answer(&mut world, 1, head, true);
         world.event(top::Event::DelegateResult {
+            review_verdict: false,
             ended_at: None,
             task: TASK,
             child: CHILD,

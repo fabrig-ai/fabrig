@@ -76,6 +76,7 @@ fn no_test_terminal(d: &mut Domain, child: u64, words: &[u8]) {
             child,
             ended_at: None,
             status: change::Status::Passed,
+            review_verdict: false,
             no_change: false,
             flake: false,
             no_test: true,

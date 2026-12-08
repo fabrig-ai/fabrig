@@ -148,7 +148,11 @@ producing ─► opening ─► gating ─► ready ─► in its landing ─►
   as its base and the prefix as its head (`forge/change/gates.md`, 1). The landing waits
   for it there. A gate that says no makes the change repair, as
   at its head (`forge/change/repairs.md`), and the member leaves. A
-  prefix rebuilt in a later round asks again.
+  prefix rebuilt in a later round asks again. A capped review is the
+  exception: it is asked only at the change's pushed head. Its completion
+  counts for this member and its prepared prefix, at queue and turn admission,
+  judgement and merge, as `forge/change/review-rounds.md`, 4 says. CI and
+  the other gates keep their own evidence.
 - **Repairing** (`forge/change/repairs.md`): a gate's real failure at the
   candidate, given the failed run's output (`landing-proof.md`, 2.3), or at the red prefix
   its landing's search blamed (`landing-search.md`, 7). The member leaves its

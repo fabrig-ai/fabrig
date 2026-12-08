@@ -87,6 +87,7 @@ fn ask_gate(world: &mut World, prefix: api::Commit, entry: u64) {
 }
 fn verdict(world: &mut World, passed: bool) {
     world.event(top::Event::DelegateResult {
+        review_verdict: true,
         ended_at: None,
         task: CHANGE,
         child: 71,

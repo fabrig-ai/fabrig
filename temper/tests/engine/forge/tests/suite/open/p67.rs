@@ -10,6 +10,7 @@ use temper_engine_forge_world::{
 };
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "keeps the repair and its regate in one story")]
 fn a_no_change_landing_repair_regates_once() {
     let mut world = super::reported_gate(31, &[b"suite.failed"], false);
     for entry in 100..180 {
@@ -39,6 +40,7 @@ fn a_no_change_landing_repair_regates_once() {
     );
     world.event(top::Event::Delegated { task: CHANGE, child: 91, kind, close_at: None, recipe: None });
     world.event(top::Event::DelegateResult {
+        review_verdict: false,
         ended_at: None,
         task: CHANGE,
         child: 91,

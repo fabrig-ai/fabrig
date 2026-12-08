@@ -133,6 +133,9 @@ fn check_procedure(file: &mut File, way: &Way, table: Table, recipe: &Recipe) {
 }
 
 fn check_gate_members(file: &mut File, way: &Way, table: Table, recipe: &Recipe) {
+    if recipe.max_verdicts.is_some() {
+        check_capped_review(file, way, table, recipe);
+    }
     if recipe.lens.is_none() && recipe.advisory.is_none() && recipe.freshness.is_none() {
         return;
     }
@@ -150,6 +153,27 @@ fn check_gate_members(file: &mut File, way: &Way, table: Table, recipe: &Recipe)
                 bytes::concat(&[b"`", key, b"`: `", &recipe.name, b"` is not named in a change's or branch's `gates`"]);
             file.faults.add(file.at(table, key), why);
         }
+    }
+}
+
+fn check_capped_review(file: &mut File, way: &Way, table: Table, recipe: &Recipe) {
+    let mut named = false;
+    let mut only_produced_changes = true;
+    for task in &way.tasks {
+        for gate in task.gates.as_deref().unwrap_or_default() {
+            if gate == &recipe.name {
+                named = true;
+                match &task.producer {
+                    Some(Producer::Recipe(_)) if task.executor == Executor::Change => {}
+                    Some(Producer::Recipe(_) | Producer::Handed) | None => only_produced_changes = false,
+                }
+            }
+        }
+    }
+    if !named || !only_produced_changes || recipe.advisory == Some(true) || recipe.name == way.start {
+        let key = b"max_verdicts";
+        let why = b"only for a blocking review used solely in the `gates` of agent-produced changes";
+        file.faults.add(file.at(table, key), member(key, why));
     }
 }
 

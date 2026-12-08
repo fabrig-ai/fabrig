@@ -101,7 +101,8 @@ hold:
 | `deadline` | every recipe | whole seconds from its start, 60 to 31,536,000 | the layers' |
 | `priority` | a tracked agent or person, a gathering (3.2); a change, its own place in its queue (4.1) | a whole number, 0 to 4,294,967,295 | the layers' |
 | `tracked` | an agent, a person | a boolean | derived (3.2) |
-| `lens` | a gate, an agent with `contract = "verdict"` | what its review judges by: UTF-8, 1 to 120 bytes, no control character | none |
+| `lens` | a gate (agent, `contract = "verdict"`) | UTF-8, 1 to 120 bytes, no control character | none |
+| `max_verdicts` | a named blocking review (`../domain/forge/change/review-rounds.md`, 1) | positive `u32` | uncapped |
 | `advisory` | a gate | a boolean: `true`, its verdict only advises | `false`, blocking |
 | `freshness` | a gate | `"exact"` or `"clean"`, the heads its verdict counts at, as a landing rule's gate's (`../domain/forge/change/gates.md`, 1) | `"clean"` |
 | `lands`, `into`, `landing`, `gates`, `share`, `catch_up` | an agent or a gathering holding a branch | 4.2 | 4.2 |
@@ -504,7 +505,7 @@ back by the same reader to the same values:
     holds `handed = true`, read as false where left out;
   - `landing`, as 4.3, `ci`, `up_to_date` and `approvals` each written;
   - `[[gates]]`, each `{ from, name, charter, scope, path_only,
-    advisory, freshness, lens }`:
+    advisory, freshness, lens, max_verdicts }` (the limit only where set, as section 3):
     `from` `"way"` or `"defaults"`, so a way's gate and a default's of
     one name are two; `name` its recipe's; `charter` the charter's name,
     and `scope` `"project"`, a charter of the work's set, `"deployment"`,
@@ -517,11 +518,9 @@ back by the same reader to the same values:
     `path_only`. `path_only` on a gate from `"way"`, or on one no rule
     names, is a fault;
     `advisory = true`, written only where true and read as false where
-    left out; `freshness`, `"exact"` or `"clean"`, always written, and
-    read as `"exact"` where left out, since every way's gate was judged
-    at its exact head before a recipe could say otherwise; and `lens`,
-    its recipe's, written only where it has one, as a TOML string whose
-    bytes read back the same. Each entry also holds its recipe's `model`,
+    left out; `freshness`, `"exact"` or `"clean"`, always written (absent
+    reads as `"exact"`); `lens`, if set, a TOML string preserving its bytes.
+    Each entry also holds its recipe's `model`,
     `effort`, `speed` and `sub_agents`, as the producer's, where its
     executor names them; `later` in either is a fault;
   - `[[rules]]`, each a default rule with its sets' patterns written in:
@@ -600,7 +599,7 @@ each a whole line from its first byte:
   `wording`, `retry` and `tests` at `"decide"`, the rest at `"ask"`, and
   a narrow item of `findings` at `"decide"`, "routine repairs after
   landing". `change`, headline "Change", is Hand it over renamed: its
-  change takes `gates = ["review"]` and its own `review` recipe. `goal`,
+  change takes `gates = ["review"]` with `max_verdicts = 1`. `goal`,
   headline "Goal" and line "Build one goal on its own branch and land it
   when done.", is fabrig's own `goal.toml` with no model: its start an
   agent of charter `goal` holding a branch that lands whole into `base`,

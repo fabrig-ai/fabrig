@@ -167,6 +167,10 @@
   check count as they did (4). A verdict kept before its revision was
   reads revision 0, so an amended change asks its review again
   (2026-11-17, `../../../draft/archive/delegate-rulings.md`, 2).
+- **A named review with a verdict cap** follows `review-rounds.md`, 3–4:
+  old or superseded verdicts can spend the allowance but cannot finish
+  the review. Re-ask only with a round left; completion satisfies the
+  gate, not a commit status.
 - **Posted, if the project wants:** a gate's verdict as a commit status,
   such as `temper/review/memory-safety`, which protection can require
   independently of temper. On GitHub, temper's App has `statuses: read`
@@ -446,7 +450,9 @@ while jig keeps their states and sizes and never reads them (jig's
 `domain/connectors.md`, section 17). Kind 2, each project's rules, is
 retired: a project's rules are its home's `.temper/landing.toml`'s, or
 the stock's rule 1 (`../../landing-settings.md`, 1.5;
-`../../../protocol/configuration/settings-kinds.md`, 1).
+`../../../protocol/configuration/settings-kinds.md`, 1). Keep the stock
+fallback distinct from an explicit rule, even of identical words, for
+sharing a capped review and waking live work (`review-rounds.md`, 2).
 
 - **It judges them in the change's decision,** from its own state: a
   rule decodes, its pattern is a landing branch's within jig's pattern

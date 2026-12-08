@@ -354,6 +354,7 @@ fn finish_job(world: &mut World) {
 
 fn end_check(world: &mut World, status: change::Status, words: Box<[u8]>) {
     world.event(top::Event::DelegateResult {
+        review_verdict: false,
         task: TASK,
         child: CHECK,
         ended_at: None,

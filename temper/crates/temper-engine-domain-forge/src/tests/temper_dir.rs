@@ -254,6 +254,11 @@ fn revision_read(d: &mut Domain, commit: Commit, name: &[u8], answer: Answer) ->
 }
 
 pub(super) fn take_landing_file(d: &mut Domain, commit: Commit, landing: &[u8]) -> Box<[Request]> {
+    let body = skein_lib::bytes::concat(&[HOME_RULE, landing]);
+    take_landing_document(d, commit, &body)
+}
+
+pub(super) fn take_landing_document(d: &mut Domain, commit: Commit, body: &[u8]) -> Box<[Request]> {
     use temper_protocol_temper_dir::LANDING_TOML;
 
     if !d.temper_revisions.has_pending_read() {
@@ -271,12 +276,11 @@ pub(super) fn take_landing_file(d: &mut Domain, commit: Commit, landing: &[u8]) 
             truncated: false,
         },
     );
-    let body = skein_lib::bytes::concat(&[HOME_RULE, landing]);
     let requests = revision_read(
         d,
         commit,
         LANDING_TOML,
-        Answer::File { head: commit, path: LANDING_TOML.into(), bytes: body, truncated: false },
+        Answer::File { head: commit, path: LANDING_TOML.into(), bytes: body.into(), truncated: false },
     );
     assert!(matches!(d.temper_revision(temper_revision::PROJECT), Some(row) if row.commit == Some(commit)));
     requests

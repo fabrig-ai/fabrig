@@ -340,6 +340,7 @@ fn cancelled_resolutions_and_merge_jobs_keep_bounded_procedure_accounts() {
                     task: 7,
                     child: 9,
                     status: forge_change::Status::Failed,
+                    review_verdict: false,
                     no_change: false,
                     flake: false,
                     no_test: false,

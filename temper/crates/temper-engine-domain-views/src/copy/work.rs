@@ -358,12 +358,12 @@ fn in_review(row: &forge::ChangeRow, settled_prefix: Option<skein_forge::api::Co
         | changes::State::Cleared { .. }
         | changes::State::Uncleared { .. } => return false,
     };
-    let carry_from = if settled_prefix == Some(prefix) { None } else { Some(head) };
+    let source = (Some(head), settled_prefix != Some(prefix));
     for gate in &row.change.gates {
         match gate.kind {
             changes::GateKind::Agent | changes::GateKind::Person if gate.blocking && asked.contains(&gate.number) => {
                 let verdict =
-                    changes::prefix_verdict(&row.change, *gate, &row.verdicts, carry_from, prefix, row.spec_revision);
+                    changes::prefix_verdict(&row.change, *gate, &row.verdicts, source, prefix, row.spec_revision);
                 if verdict == changes::Status::Unknown || verdict == changes::Status::Pending {
                     return true;
                 }

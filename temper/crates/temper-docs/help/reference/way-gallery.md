@@ -64,6 +64,7 @@ contract = "change"
 [tasks.review]
 executor = { agent = "reviewer" }
 contract = "verdict"
+max_verdicts = 1
 
 [reaches]
 wording = "decide"
@@ -423,6 +424,7 @@ contract = "change"
 [tasks.review]
 executor = { agent = "reviewer" }
 contract = "verdict"
+max_verdicts = 1
 
 [reaches]
 wording = "decide"

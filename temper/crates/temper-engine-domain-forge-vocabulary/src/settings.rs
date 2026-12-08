@@ -1044,6 +1044,15 @@ pub struct Held {
     pub scope: u32,
     pub number: u32,
     pub rule: LandingRule,
+    /// No rules were supplied by the project's home; this is stock rule 1.
+    pub implicit: bool,
+}
+
+impl Held {
+    #[must_use]
+    pub fn stock_project(scope: u32) -> Self {
+        Self { scope, number: 1, rule: stock_project_rule(), implicit: true }
+    }
 }
 
 /// Current rules by scope (temper/docs/design/domain/forge/change/gates.md, 3).

@@ -250,7 +250,46 @@ gates = []
         assert_eq!(gate.name.as_ref(), b"qualify");
         let [rule] = way.rules.as_ref() else { panic!("one recorded rule") };
         assert_eq!((gate.blocking, gate.freshness, gate.lens.as_deref(), rule.unless_only), expected);
+        assert_eq!(gate.max_verdicts, None);
     }
+}
+
+#[test]
+fn a_nested_changes_review_limit_survives_resolution_and_reaches_the_forge() {
+    let room = Room::new();
+    let file = PROJECT
+        .replace("producer = \"build\"", "producer = \"build\"\ngates = [\"way-review\"]")
+        .replace("contract = \"verdict\"", "contract = \"verdict\"\nmax_verdicts = 2");
+    let way = read_way(b"release", file.as_bytes()).expect("way with a capped review");
+    let resolved = resolve(
+        &Resolving {
+            stock: false,
+            charters: &project_charters(),
+            composed: &composed(),
+            ..room.input(&way.name, &WorkValues::EMPTY)
+        },
+        &way,
+    )
+    .expect("nested review resolves");
+    assert!(change(&resolved, b"goal").gates.iter().all(|gate| gate.max_verdicts.is_none()));
+    let recipe = recipe(&resolved, b"change");
+    let text = text(&recipe.parameters, RECIPE_CHANGE);
+    let policy = read_change(text).expect("resolved text reads");
+    assert_eq!(policy.into, Into::Parent);
+    let [gate] = policy.gates.as_ref() else { panic!("one named review") };
+    assert_eq!((gate.from, gate.name.as_ref(), gate.max_verdicts), (GateFrom::Way, b"way-review".as_slice(), Some(2)));
+
+    let limits = jig_test_profile::limits().engine;
+    let config = jig_test_profile::config(1).core;
+    let mut context = change_context(&config);
+    let core = jig_test_profile::new_core(config, &limits).expect("core for reading the recorded policy");
+    context.recipes = Some(Box::new(resolved.recipes.clone()));
+    let stored = read_policy(&core, &context, text, REVIEWER).expect("forge policy reads").way;
+    let [gate] = stored.gates.as_ref() else { panic!("one forge review") };
+    assert_eq!(
+        (gate.name.as_ref(), gate.defaults, gate.blocking, gate.max_verdicts),
+        (b"way-review".as_slice(), false, true, Some(2))
+    );
 }
 
 struct Row {

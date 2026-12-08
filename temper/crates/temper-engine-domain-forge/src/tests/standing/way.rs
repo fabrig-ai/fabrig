@@ -185,6 +185,7 @@ fn way_defaults_add_ci_and_select_path_only_gates_at_the_walked_head() {
             blocking: true,
             freshness: Freshness::Exact,
             lens: None,
+            max_verdicts: None,
         }]);
         way.rules = Box::new([WayPathRule {
             patterns: Box::new([b"docs/**".as_slice().into()]),
@@ -268,6 +269,7 @@ fn review_gate(charter: WayCharter, blocking: bool, freshness: Freshness) -> Way
         blocking,
         freshness,
         lens: None,
+        max_verdicts: None,
         llm: None,
     }
 }
@@ -304,6 +306,7 @@ fn report_review(d: &mut Domain, kind: change::Delegate, status: change::Status)
             task: CHANGE,
             child: CHILD,
             status,
+            review_verdict: false,
             no_change: false,
             flake: false,
             no_test: false,
@@ -394,6 +397,7 @@ fn either_review_can_refuse_when_the_floor_and_way_have_different_judges() {
         blocking: true,
         freshness: Freshness::Exact,
         lens: None,
+        max_verdicts: None,
     }]);
     d.changes.get_mut(&CHANGE).unwrap().way_policy = Some(Box::new(way));
     let row = d.change(CHANGE).unwrap();
@@ -494,6 +498,7 @@ fn the_ways_deployment_reviewer_shares_the_floor_review_but_not_a_check() {
         blocking: true,
         freshness: Freshness::Exact,
         lens: None,
+        max_verdicts: None,
     }]);
     row.way_policy = Some(Box::new(way));
     let row = d.change(CHANGE).unwrap();
@@ -515,4 +520,171 @@ fn the_ways_deployment_reviewer_shares_the_floor_review_but_not_a_check() {
     evidence.gates =
         Box::new([evidence.gates[0], change::GateReport { number: way_gate_number(0), ..evidence.gates[0] }]);
     assert_eq!(judged(&d, 5, &evidence, &[]), Some(JudgeVerdict::Met));
+}
+
+const FLOOR_GATE: u32 = 1;
+pub(super) const STOCK_RULE: &[u8] = b"[landing]\nwait = 'landed'\n";
+const REVIEW_RECIPE: &[u8] = b"review";
+
+pub(crate) fn recorded_capped_way(reviewer: u32) -> ChangeWay {
+    // Use the capped gate decoded from a commissioned change's recorded text.
+    let text = br"into = 'base'
+questions = 'none'
+rules = []
+[producer]
+charter = 'implementer'
+scope = 'project'
+[landing]
+ci = false
+up_to_date = false
+approvals = []
+[[gates]]
+from = 'way'
+name = 'review'
+charter = 'reviewer'
+scope = 'deployment'
+max_verdicts = 1
+";
+    let record = temper_protocol_ways::read_change(text).expect("capped change record");
+    let mut way = policy();
+    way.gates = Box::new([WayGate {
+        max_verdicts: record.gates[0].max_verdicts,
+        ..review_gate(WayCharter::Deployment(reviewer), true, Freshness::Exact)
+    }]);
+    way
+}
+
+#[test]
+fn a_capped_review_absorbs_only_the_implicit_stock_gate() {
+    use crate::tests::ci_start::project_file::home_file;
+    use crate::{Criterion, settings::stock_project_rule};
+    use change::GateKind::{Agent, Check};
+
+    let explicit = temper_landing_fixtures::rule_text(&[stock_project_rule()]);
+    let named = way_gate_number(0);
+    let (reviewed, head) = tests::change::empty_repair::completed(false);
+    let reviewed = reviewed.change(CHANGE).unwrap();
+    let (_, mut evidence) = fixture();
+    evidence.head = Some(head);
+    evidence.prior = reviewed.change.clone();
+    evidence.gates = reviewed.verdicts.clone();
+    assert_eq!(evidence.gates[0].status, change::Status::Failed);
+    let judge = |d: &Domain, evidence: &ChangeEvidence| d.judge_landing(5, 5, 0, CHANGE, head, evidence, (&[], None));
+    let fallback = Criterion::WayGate { number: named, freshness: JudgeFreshness::Clean };
+    let home = Criterion::Gate { number: FLOOR_GATE, freshness: JudgeFreshness::Clean };
+    let deployment = Criterion::Gate { number: FLOOR_GATE, freshness: JudgeFreshness::Exact };
+    let own = Criterion::WayGate { number: named, freshness: JudgeFreshness::Exact };
+    for (file, deploy, checks, floor_kind, shared, expected) in [
+        (None, false, false, None, true, &[Criterion::Ci, fallback, own][..]),
+        (Some(STOCK_RULE), false, false, None, true, &[Criterion::Ci, fallback][..]),
+        (Some(explicit.as_ref()), false, false, Some(Agent), false, &[Criterion::Ci, home, own][..]),
+        (None, true, false, Some(Agent), true, &[deployment, Criterion::Ci, fallback, own][..]),
+        (None, false, true, Some(Check), false, &[Criterion::Ci, home, own][..]),
+    ] {
+        let mut d = domain();
+        let mut repo = adopted();
+        let mut row = reviewed.clone();
+        let mut way = recorded_capped_way(row.review_charter);
+        if file == Some(STOCK_RULE) {
+            way.gates[0].blocking = false;
+        }
+        row.way_policy = Some(Box::new(way));
+        if checks {
+            repo.ci = false;
+            repo.checks = Box::new([FLOOR_GATE]);
+        }
+        outputs(&mut d, Event::Restore { record: Stored::Repository(repo.clone()) });
+        if let Some(file) = file {
+            outputs(&mut d, Event::Restore { record: home_file(file) });
+        }
+        outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
+        outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+        outputs(&mut d, Event::CatchUp);
+        if deploy {
+            keep(&mut d, 0, FLOOR_GATE, floor_gate());
+        }
+        let row = d.change(CHANGE).unwrap();
+        let selected = d.step_gates(&LIMITS, row, &repo, Touched::UNKNOWN).unwrap();
+        let named_agent = (named, Agent);
+        let independent = [(u64::from(FLOOR_GATE), floor_kind.unwrap_or(Agent)), named_agent];
+        let wanted = if floor_kind.is_some() { independent.as_slice() } else { core::slice::from_ref(&named_agent) };
+        assert_eq!(selected.len(), wanted.len(), "{file:?} {deploy} {checks}");
+        assert_eq!(domain::queue_ready(&d, row, &LIMITS).0.len(), u32::from(floor_kind.is_none()));
+        for (gate, expected) in selected.iter().zip(wanted) {
+            assert_eq!((gate.number, gate.kind), *expected);
+            assert!(gate.blocking);
+        }
+        d.changes.get_mut(&CHANGE).unwrap().change.gates = selected;
+        let row = d.change(CHANGE).unwrap();
+        let coverage = d.review_coverage(row);
+        assert_eq!(coverage.fallback, shared.then_some(named));
+        for &(number, _) in wanted {
+            let kind = change::Delegate::Gate { number, head: HEAD };
+            assert_eq!(
+                change_way::delegate_recipe(row, &kind, coverage.touched).as_deref(),
+                (number == named).then_some(REVIEW_RECIPE)
+            );
+            if number == named {
+                assert_eq!(
+                    temper_engine_domain_ways::work::change::delegate(row, kind),
+                    Some((
+                        jig_domain_tasks::Executor::Agent { charter: row.review_charter },
+                        jig_domain_tasks::CharterScope::Deployment,
+                        None,
+                    ))
+                );
+                let words = change_words::review_words(row, number, &HEAD, &[], 1024, coverage).unwrap();
+                assert_eq!(skein_lib::bytes::find(&words, b"also judges the implicit stock review").is_some(), shared);
+            }
+        }
+        let mut criteria = d.landing_criteria(row, head, &evidence, false).unwrap();
+        assert_eq!(criteria.as_ref(), expected, "{file:?} {deploy} {checks}");
+        criteria = d.landing_criteria(row, head, &evidence, true).unwrap();
+        assert_eq!(criteria.as_ref(), [Criterion::UpToDate]);
+        let expected = if floor_kind.is_some() { JudgeVerdict::Wait } else { JudgeVerdict::Met };
+        assert_eq!(judge(&d, &evidence), Some(expected), "{file:?} {deploy} {checks}");
+        if floor_kind.is_some() {
+            let mut independent = evidence.clone();
+            independent.gates = Box::new([
+                evidence.gates[0],
+                change::GateReport { revision: 0, head, number: u64::from(FLOOR_GATE), status: change::Status::Passed },
+            ]);
+            assert_eq!(judge(&d, &independent), Some(JudgeVerdict::Met));
+        }
+    }
+}
+
+#[test]
+fn incompatible_capped_reviews_leave_the_fallback_due() {
+    let model = jig_domain_tasks::LlmChoice {
+        main: jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None },
+        subagents: Box::new([]),
+        account: None,
+        later: None,
+    };
+    let (mut d, _) = fixture();
+    keep_home(&mut d, 5, STOCK_RULE);
+    let row = d.change(CHANGE).unwrap();
+    for (charter, lens, llm) in [
+        (WayCharter::Deployment(row.review_charter), Some(b"tests".as_slice().into()), None),
+        (WayCharter::Deployment(row.review_charter), None, Some(model)),
+        (WayCharter::Project(b"reviewer".as_slice().into()), None, None),
+    ] {
+        let mut way = recorded_capped_way(row.review_charter);
+        way.gates[0].charter = charter;
+        way.gates[0].lens = lens;
+        way.gates[0].llm = llm;
+        let selected = d
+            .configured_change_gates(&LIMITS, &adopted(), b"main", Touched::UNKNOWN, Some((&way, row.review_charter)))
+            .unwrap();
+        assert_eq!(gate_ids(&selected).as_ref(), [u64::from(FLOOR_GATE), way_gate_number(0)]);
+    }
+}
+
+pub(crate) fn gate_ids(gates: &[change::Gate]) -> Box<[u64]> {
+    let mut ids = skein_lib::List::with_capacity(u32::try_from(gates.len()).unwrap());
+    for gate in gates {
+        ids.push(gate.number).unwrap();
+    }
+    ids.into_boxed()
 }

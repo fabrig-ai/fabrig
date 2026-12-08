@@ -66,6 +66,7 @@ struct World {
     d: Domain,
     env: Env<Limits>,
     prefixes: [Option<api::Commit>; 4],
+    first_source: api::Commit,
     pull: Option<api::Pull>,
     closed_pull: Option<u64>,
     refuse_cleanup: bool,
@@ -126,6 +127,7 @@ impl World {
             d,
             env: e,
             prefixes: [None; 4],
+            first_source: fixtures::HEAD,
             pull: None,
             closed_pull: None,
             refuse_cleanup: false,
@@ -229,7 +231,13 @@ impl World {
                 };
             }
         }
-        Ok(Answer::Commit(if self.moved && branch == SOURCE_ABOVE { MOVED } else { fixtures::HEAD }))
+        Ok(Answer::Commit(if self.moved && branch == SOURCE_ABOVE {
+            MOVED
+        } else if branch == b"temper/c0" {
+            self.first_source
+        } else {
+            fixtures::HEAD
+        }))
     }
     #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture rejects unrelated forge reads")]
     #[expect(clippy::too_many_lines, reason = "the fixture scripts the complete landing read chain")]
@@ -249,6 +257,9 @@ impl World {
                 }
                 let mut pull = fixtures::open_pull();
                 pull.number = number;
+                if number == 1 {
+                    pull.commit = self.first_source;
+                }
                 if self.closed_pull == Some(number) {
                     pull.state = api::State::Closed;
                 }
@@ -296,7 +307,9 @@ impl World {
             }
             Read::Commits { before, after, .. } => Ok(Answer::Commits {
                 // The outside tip contains neither the source head nor the prepared prefix.
-                commits: if before == self.main && (after == fixtures::HEAD || after == MOVED) {
+                commits: if before == self.main
+                    && (after == fixtures::HEAD || after == MOVED || after == self.first_source)
+                {
                     Box::new([api::CommitMessage { time: 0, id: after, parents: Box::new([]), message: Box::new([]) }])
                 } else {
                     Box::new([])
@@ -1356,6 +1369,7 @@ fn way_prefix(freshness: temper_engine_domain_forge_change::Freshness) {
         blocking: true,
         freshness,
         lens: None,
+        max_verdicts: None,
     }]);
     rule.rules = Box::new([WayPathRule {
         patterns: Box::new([b"docs/**".as_slice().into()]),
@@ -1410,4 +1424,105 @@ fn way_prefix(freshness: temper_engine_domain_forge_change::Freshness) {
     assert_eq!(w.d.landing_sign_offs(TASK, GREEN, &evidence[0].facts, (&approvals, None)).len(), 1);
     w.effect(entry);
     assert_eq!(w.main, RED);
+}
+
+#[test]
+fn a_completed_capped_member_needs_no_review_at_its_settled_prefix() {
+    for approved in [true, false] {
+        completed_capped_member_at_settled_prefix(approved);
+    }
+}
+
+fn completed_capped_member_at_settled_prefix(approved: bool) {
+    use crate::tests::change::empty_repair::{completed, ordinary_ci_repair};
+    use policy::Decision as D;
+    use temper_engine_domain_forge_change as change;
+    let (mut saved, head) = completed(approved);
+    let head = ordinary_ci_repair(&mut saved, head);
+    let completed = saved.change(fixtures::CHANGE).unwrap();
+    let mut w = World::with_gates(2, false, false, 2, Box::new([]));
+    standing::keep_home_at(&mut w.d, 5, fixtures::BASE, b"[landing]\nby = 'turn'\n");
+    let mut approval = standing::rule();
+    approval.approvals = Box::new([standing::way::owner()]);
+    standing::keep(&mut w.d, 0, 1, approval.clone());
+    w.stack_guard = Some(StackGuard { path: b"src/a.rs".as_slice().into(), evidence: None });
+    w.first_source = head;
+    let row = w.d.changes.get_mut(&fixtures::CHANGE).unwrap();
+    row.way_policy = completed.way_policy.clone();
+    row.change.capped_reviews = completed.change.capped_reviews.clone();
+    row.change.gates = completed.change.gates.clone();
+    row.change.last_head = Some(head);
+    row.change.state = change::State::Ready { head, ready_since: w.env.wall };
+    row.verdicts = completed.verdicts.clone();
+    let top = w.d.changes.get_mut(&52).unwrap();
+    top.verdicts =
+        Box::new([change::GateReport { head: fixtures::HEAD, number: 1, status: change::Status::Passed, revision: 0 }]);
+
+    w.decide(D::Prepare { member: 0, head, main: fixtures::BASE });
+    w.prefixes = [Some(GREEN), Some(RED), None, None];
+    w.d.landing.rows.get_mut(&TASK).unwrap().landing.round.failure = br#"{"combined":[{"member":1,"by":"merge","settled":{"with":"branch","count":1,"files":["src/a.rs"],"cut":false}},{"member":2,"by":"merge"}]}"#.as_slice().into();
+    w.decide(D::Open);
+    w.decide(D::None);
+    w.decide(D::Proved);
+    let row = w.d.landing(TASK).unwrap();
+    let member = &row.landing.members[0];
+    assert!(member.settled.is_some());
+    assert_eq!((member.head, member.candidate, member.judging), (Some(head), Some(GREEN), false));
+    let shown = w.d.prefix_judgement(&row.landing, member).unwrap();
+    assert_eq!(shown.verdict, change::Status::Passed);
+    assert!(w.d.change(fixtures::CHANGE).unwrap().asks.is_empty());
+
+    // A member ready again after taking a previous ask may still owe an
+    // independent exact judgement. Reoffer it without erasing its capped report.
+    w.d.landing.rows.get_mut(&TASK).unwrap().landing.members[0].judging = true;
+    let mut exact = approval.clone();
+    exact.gates = Box::new([crate::settings::RuleGate { number: 2, blocking: true, freshness: JudgeFreshness::Exact }]);
+    standing::keep(&mut w.d, 0, 1, exact);
+    w.decide(D::Judge { member: 0 });
+    let row = w.d.changes.get_mut(&fixtures::CHANGE).unwrap();
+    assert_eq!(row.verdicts.as_ref(), completed.verdicts.as_ref());
+    row.asks = Box::new([]);
+    standing::keep(&mut w.d, 0, 1, approval);
+
+    w.decide(D::Merge { member: 1, candidate: RED });
+    let (entry, evidence) = w.stack_guard.as_mut().unwrap().evidence.take().expect("staged merge");
+    assert!(w.d.current_landing_evidence(TASK, entry, RED, &evidence));
+    assert!(!w.d.current_landing_evidence(TASK, entry, RED, &evidence[1..]), "a top alone cannot stand for its prefix");
+    let mut cross_member = evidence.clone();
+    cross_member[0].change = evidence[1].change;
+    assert!(!w.d.current_landing_evidence(TASK, entry, RED, &cross_member));
+    cross_member[0].change = evidence[0].change;
+    cross_member[0].facts = evidence[1].facts.clone();
+    cross_member[0].facts.head = Some(GREEN);
+    assert!(
+        !w.d.current_landing_evidence(TASK, entry, RED, &cross_member),
+        "another member's facts cannot judge this prefix"
+    );
+    assert!(!w.d.current_landing_evidence(TASK, entry, GREEN, &evidence), "the merge's own head must be the top");
+    let judge = |d: &Domain, reviewers: &[Reviewer]| {
+        d.judge_landing(5, 5, 0, TASK, GREEN, &evidence[0].facts, (reviewers, None))
+    };
+    let signed = [Reviewer { at: w.env.wall, person: 7, role: 0, head: GREEN, verdict: api::Verdict::Approve }];
+    assert_eq!(
+        evidence[0].facts.gates[0].status,
+        if approved { change::Status::Passed } else { change::Status::Failed }
+    );
+    assert_eq!(judge(&w.d, &[]), Some(JudgeVerdict::Wait));
+    assert_eq!(judge(&w.d, &signed), Some(JudgeVerdict::Met));
+
+    w.d.landing.rows.get_mut(&TASK).unwrap().landing.members[0].candidate = Some(FRESH);
+    assert!(!w.d.current_landing_evidence(TASK, entry, RED, &evidence), "a rebuilt prefix invalidates staged facts");
+    assert_eq!(judge(&w.d, &signed), None);
+    w.d.landing.rows.get_mut(&TASK).unwrap().landing.members[0].candidate = Some(GREEN);
+    w.d.changes.get_mut(&fixtures::CHANGE).unwrap().change.last_head = Some(MOVED);
+    assert!(
+        !w.d.current_landing_evidence(TASK, entry, RED, &evidence),
+        "the live member's source must still be admitted"
+    );
+    assert_eq!(judge(&w.d, &signed), Some(JudgeVerdict::Wait));
+    let row = w.d.landing(TASK).unwrap();
+    assert_eq!(w.d.prefix_judgement(&row.landing, &row.landing.members[0]).unwrap().verdict, change::Status::Pending);
+    w.d.changes.get_mut(&fixtures::CHANGE).unwrap().change.last_head = Some(head);
+    w.d.refresh_spec_revision(fixtures::CHANGE, 1, &mut Queue::uncapped());
+    assert_eq!(judge(&w.d, &signed), Some(JudgeVerdict::Wait), "a stable top cannot hide a replaced lower review");
 }

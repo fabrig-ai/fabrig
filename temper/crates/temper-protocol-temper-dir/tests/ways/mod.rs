@@ -64,6 +64,7 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     assert_eq!((rule.ci, rule.up_to_date, &rule.approvals), (Some(true), None, &None));
     assert_eq!(rule.gates.as_deref().unwrap(), [Box::from(b"review".as_slice())]);
     assert_eq!(ways.tasks[0].executor, agent(b"reviewer"));
+    assert_eq!(ways.tasks[0].max_verdicts, None);
     for name in &ways.offer {
         // Format 1 names Hand it over; its stock counterpart is Change, with a different headline.
         let stock_name = if name.as_ref() == b"hand-it-over" { b"change".as_slice() } else { name.as_ref() };
@@ -83,6 +84,11 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
             assert_eq!(built.headline.as_ref(), b"Change");
             assert_eq!(frozen.headline.as_ref(), b"Hand it over");
             built.headline.clone_from(&frozen.headline);
+            let review = built.tasks.iter_mut().find(|task| task.name.as_ref() == b"review").expect("stock review");
+            let historical = frozen.tasks.iter().find(|task| task.name.as_ref() == b"review").expect("frozen review");
+            assert_eq!(historical.max_verdicts, None);
+            assert_eq!(review.max_verdicts, Some(1));
+            review.max_verdicts = None;
         }
         assert_eq!(built, frozen);
         tree.replace_file(&format!("{ROOT}/{path}"), stock.text);

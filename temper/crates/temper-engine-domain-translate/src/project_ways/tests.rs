@@ -45,11 +45,11 @@ fn a_waiting_deployment_rule_previews_only_the_branch_it_covers() {
     let mut proposed = stock_project_rule();
     proposed.pattern.last = forge::GateLast::Exact(b"main".as_slice().into());
     proposed.approvals = Box::new([RuleApproval { role: 0, people: 1, freshness: forge::JudgeFreshness::Clean }]);
-    let held = Held { scope: 5, number: 1, rule: stock_project_rule() };
+    let held = Held::stock_project(5);
     let item = ways::Item { kind: 1, scope: 0, number: 2, edit: ways::Edit::Set(Value::Rule(proposed.clone())) };
     project.roles = Box::new([ways::Role { number: 0, name: b"owner".as_slice().into(), holders: 1, yours: true }]);
     project.rules = super::preview_rules(Box::new([held.clone()]), &[item]);
-    assert_eq!(project.rules.as_ref(), &[Held { scope: 0, number: 2, rule: proposed }, held]);
+    assert_eq!(project.rules.as_ref(), &[Held { scope: 0, number: 2, rule: proposed, implicit: false }, held]);
     assert!(ways::derive(&project).stops.iter().any(|stop| stop.words.as_ref() == b"you approve"));
     project.branch = b"other".as_slice().into();
     assert!(!ways::derive(&project).stops.iter().any(|stop| stop.words.as_ref() == b"you approve"));
@@ -330,4 +330,54 @@ fn a_held_gallery_entry_only_lists_what_it_needs() {
     assert_eq!(row.needs.as_deref(), Some(needs.as_slice()));
     assert!(row.files.is_empty());
     assert!(row.path.is_none());
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture counts the review stops in the whole gallery path")]
+fn a_gallery_home_without_rules_keeps_the_implicit_review() {
+    use forge::settings::Held;
+    use temper_protocol_temper_dir::FloorReviewer;
+    use temper_protocol_ways::GalleryFile;
+
+    const PROJECT: u32 = 5;
+    const CHANGE_PATH: &[u8] = b".temper/ways/change.toml";
+    const REVIEWER: &[u8] = b"Review the change.";
+    const CHARTER: &[u8] = b"+++\nformat = 1\nsettings = 'reviewer'\n+++\nReview the change.\n";
+    const LANDING: &[u8] = temper_protocol_temper_dir::LANDING_TOML;
+    const CHANGE: &[u8] = br#"
+headline = "Change"
+start = "change"
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+gates = ["review"]
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+[tasks.review]
+executor = { agent = "reviewer" }
+contract = "verdict"
+max_verdicts = 1
+"#;
+    const FILES: &[GalleryFile] = &[
+        GalleryFile { path: CHANGE_PATH, text: CHANGE },
+        GalleryFile { path: LANDING, text: b"[landing]\nby = 'queue'\n" },
+    ];
+    let mut inputs = inputs();
+    let home = Held::stock_project(PROJECT);
+    // The gallery replaces the entire home file, not just its method.
+    inputs.rules = Box::new([Held { implicit: false, ..home }]);
+    let reviewer = FloorReviewer {
+        name: Some(b"reviewer".as_slice().into()),
+        instructions: REVIEWER.into(),
+        parts: Box::default(),
+    };
+    let entry = GalleryEntry { name: b"change", kind: GalleryKind::Way, line: b"", needs: None, files: FILES };
+    let tree = [(b".temper/charters/reviewer.md".as_slice(), CHARTER)];
+    let path = rows::row(&entry, &tree, &stock_ways_toml(), Some(&reviewer), &inputs, PREVIEW).path.unwrap();
+    let reviews: Box<[_]> = path.stops.iter().filter(|stop| stop.step == ways::Step::Review).collect();
+    let [review] = reviews.as_ref() else { panic!("expected one review: {reviews:?}") };
+    assert_eq!(review.opens, ways::Opens::Recipe(b"review".as_slice().into()));
+    assert_eq!(review.card.name.as_ref(), b"the reviewer");
 }

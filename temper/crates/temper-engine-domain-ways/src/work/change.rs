@@ -94,6 +94,7 @@ pub fn read_for_models(
                     dir::Freshness::Clean => forge_change::Freshness::Clean,
                 },
                 lens: gate.lens,
+                max_verdicts: gate.max_verdicts,
             })
             .ok()?;
     }

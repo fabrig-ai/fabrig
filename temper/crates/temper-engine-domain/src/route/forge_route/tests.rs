@@ -4452,6 +4452,7 @@ fn producer_read() -> super::forge_change::Facts {
         release_blocked: false,
         produced_nothing: None,
         revision: 0,
+        verified_review_repair: None,
         taken: None,
         fault: forge_change::Fault::Change,
         rerun: false,

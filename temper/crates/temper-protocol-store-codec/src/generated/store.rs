@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x8a, 0x75, 0xe2, 0x25, 0x85, 0x5b, 0x78, 0x49, 0xfe, 0x23, 0xa7, 0x41, 0x2b, 0xa6, 0x60, 0x24, 0xd5, 0x73, 0x95,
-    0xa4, 0xc8, 0x84, 0x36, 0x30, 0x51, 0x5b, 0xe9, 0xe7, 0x97, 0x6a, 0xff, 0x64,
+    0x99, 0x9e, 0x5a, 0x7f, 0x5c, 0xeb, 0xc8, 0x08, 0x4c, 0x50, 0xb9, 0x91, 0xe0, 0x19, 0x5e, 0x9a, 0x5f, 0x6c, 0x82,
+    0x33, 0xe0, 0xf5, 0x28, 0xb2, 0x9a, 0xcb, 0x41, 0xf9, 0x40, 0xe5, 0xf3, 0x67,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -165,6 +165,7 @@ pub struct Limits {
     pub change_gates: u32,
     pub change_clean: u32,
     pub change_gate_failures: u32,
+    pub change_capped_reviews: u32,
     pub effect_account_words: u32,
     pub result_text_bytes: u32,
     pub model_effort_speed_some: u32,
@@ -696,6 +697,7 @@ pub const CEILINGS: Limits = Limits {
     change_gates: 1_024,
     change_clean: 1_024,
     change_gate_failures: 1_024,
+    change_capped_reviews: 1_024,
     effect_account_words: 512,
     result_text_bytes: 1_048_576,
     model_effort_speed_some: 32,
@@ -1227,6 +1229,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "change_gates",
     "change_clean",
     "change_gate_failures",
+    "change_capped_reviews",
     "effect_account_words",
     "result_text_bytes",
     "model_effort_speed_some",
@@ -1762,6 +1765,7 @@ impl Limits {
             self.change_gates,
             self.change_clean,
             self.change_gate_failures,
+            self.change_capped_reviews,
             self.effect_account_words,
             self.result_text_bytes,
             self.model_effort_speed_some,
@@ -2298,6 +2302,7 @@ impl Limits {
             change_gates: self.change_gates.min(most),
             change_clean: self.change_clean.min(most),
             change_gate_failures: self.change_gate_failures.min(most),
+            change_capped_reviews: self.change_capped_reviews.min(most),
             effect_account_words: self.effect_account_words.min(most),
             result_text_bytes: self.result_text_bytes.min(most),
             model_effort_speed_some: self.model_effort_speed_some.min(most),
@@ -2842,6 +2847,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGE_GATES,
     paths::CHANGE_CLEAN,
     paths::CHANGE_GATE_FAILURES,
+    paths::CHANGE_CAPPED_REVIEWS,
     paths::EFFECT_ACCOUNT_WORDS,
     paths::RESULT_TEXT_BYTES,
     paths::MODEL_EFFORT_SPEED,
@@ -4091,6 +4097,20 @@ pub mod paths {
     pub const LANDING_HANDED_ROUND: Path = Path::new("LandingHanded.round");
     pub const LANDING_HANDED_ASK: Path = Path::new("LandingHanded.ask");
     pub const LANDING_HANDED_TAIL: Path = Path::new("LandingHanded (tail)");
+    pub const REVIEW_FINISHED_REVISION: Path = Path::new("ReviewFinished.revision");
+    pub const REVIEW_FINISHED_TAIL: Path = Path::new("ReviewFinished (tail)");
+    pub const REVIEW_REPAIR_REVISION: Path = Path::new("ReviewRepair.revision");
+    pub const REVIEW_REPAIR_HEAD: Path = Path::new("ReviewRepair.head");
+    pub const REVIEW_REPAIR_TAIL: Path = Path::new("ReviewRepair (tail)");
+    pub const REVIEW_PREPARED_REVISION: Path = Path::new("ReviewPrepared.revision");
+    pub const REVIEW_PREPARED_SOURCE: Path = Path::new("ReviewPrepared.source");
+    pub const REVIEW_PREPARED_TAIL: Path = Path::new("ReviewPrepared (tail)");
+    pub const REVIEW_EVIDENCE_TAG: Path = Path::new("ReviewEvidence (tag)");
+    pub const CAPPED_REVIEW_NUMBER: Path = Path::new("CappedReview.number");
+    pub const CAPPED_REVIEW_MAX_VERDICTS: Path = Path::new("CappedReview.max_verdicts");
+    pub const CAPPED_REVIEW_SPENT: Path = Path::new("CappedReview.spent");
+    pub const CAPPED_REVIEW_EVIDENCE: Path = Path::new("CappedReview.evidence");
+    pub const CAPPED_REVIEW_TAIL: Path = Path::new("CappedReview (tail)");
     pub const CHANGE_EARLY: Path = Path::new("Change.early");
     pub const CHANGE_TASK: Path = Path::new("Change.task");
     pub const CHANGE_STATE: Path = Path::new("Change.state");
@@ -4113,6 +4133,7 @@ pub mod paths {
     pub const CHANGE_WAY: Path = Path::new("Change.way");
     pub const CHANGE_LANDING: Path = Path::new("Change.landing");
     pub const CHANGE_LANDING_ASK: Path = Path::new("Change.landing_ask");
+    pub const CHANGE_CAPPED_REVIEWS: Path = Path::new("Change.capped_reviews");
     pub const CHANGE_TAIL: Path = Path::new("Change (tail)");
     pub const CHANGE_CI_HEAD: Path = Path::new("ChangeCi.head");
     pub const CHANGE_CI_STATUS: Path = Path::new("ChangeCi.status");
@@ -5448,6 +5469,7 @@ pub mod paths {
     pub const WAY_GATE_BLOCKING: Path = Path::new("WayGate.blocking");
     pub const WAY_GATE_FRESHNESS: Path = Path::new("WayGate.freshness");
     pub const WAY_GATE_LENS: Path = Path::new("WayGate.lens");
+    pub const WAY_GATE_MAX_VERDICTS: Path = Path::new("WayGate.max_verdicts");
     pub const WAY_GATE_TAIL: Path = Path::new("WayGate (tail)");
     pub const WAY_PATH_RULE_PATTERNS: Path = Path::new("WayPathRule.patterns");
     pub const WAY_PATH_RULE_LANDING: Path = Path::new("WayPathRule.landing");
@@ -21079,6 +21101,291 @@ impl Record for LandingHanded {
     }
 }
 
+// Type: ReviewFinished.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ReviewFinished {
+    pub revision: u64,
+}
+
+// Record: ReviewFinished.
+impl ReviewFinished {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for ReviewFinished {
+    type Limits = Limits;
+    const TAIL: Path = paths::REVIEW_FINISHED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReviewFinished")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReviewFinished")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.revision, limits, out, paths::REVIEW_FINISHED_REVISION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            revision: field::read(field::U64, limits, reader, paths::REVIEW_FINISHED_REVISION)?,
+        })
+    }
+}
+
+// Type: ReviewRepair.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ReviewRepair {
+    pub revision: u64,
+    pub head: [u8; 32],
+}
+
+// Record: ReviewRepair.
+impl ReviewRepair {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 40;
+}
+
+impl Record for ReviewRepair {
+    type Limits = Limits;
+    const TAIL: Path = paths::REVIEW_REPAIR_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReviewRepair")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReviewRepair")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.revision, limits, out, paths::REVIEW_REPAIR_REVISION)?;
+        field::write(field::Fixed::<32>, &self.head, limits, out, paths::REVIEW_REPAIR_HEAD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            revision: field::read(field::U64, limits, reader, paths::REVIEW_REPAIR_REVISION)?,
+            head: field::read(field::Fixed::<32>, limits, reader, paths::REVIEW_REPAIR_HEAD)?,
+        })
+    }
+}
+
+// Type: ReviewPrepared.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ReviewPrepared {
+    pub revision: u64,
+    pub source: [u8; 32],
+}
+
+// Record: ReviewPrepared.
+impl ReviewPrepared {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 40;
+}
+
+impl Record for ReviewPrepared {
+    type Limits = Limits;
+    const TAIL: Path = paths::REVIEW_PREPARED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReviewPrepared")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReviewPrepared")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.revision, limits, out, paths::REVIEW_PREPARED_REVISION)?;
+        field::write(field::Fixed::<32>, &self.source, limits, out, paths::REVIEW_PREPARED_SOURCE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            revision: field::read(field::U64, limits, reader, paths::REVIEW_PREPARED_REVISION)?,
+            source: field::read(field::Fixed::<32>, limits, reader, paths::REVIEW_PREPARED_SOURCE)?,
+        })
+    }
+}
+
+// Type: ReviewEvidence.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ReviewEvidence {
+    None,
+    Finished(ReviewFinished),
+    Repair(ReviewRepair),
+    Prepared(ReviewPrepared),
+}
+
+// Record: ReviewEvidence.
+impl ReviewEvidence {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("ReviewFinished"),
+        skein_codec::bounds::Node::Named("ReviewRepair"),
+        skein_codec::bounds::Node::Named("ReviewPrepared"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 41;
+}
+
+impl Record for ReviewEvidence {
+    type Limits = Limits;
+    const TAIL: Path = paths::REVIEW_EVIDENCE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReviewEvidence")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReviewEvidence")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::None => field::put(out, &[0], paths::REVIEW_EVIDENCE_TAG),
+            Self::Finished(value) => { field::put(out, &[1], paths::REVIEW_EVIDENCE_TAG)?; value.write(limits, out) },
+            Self::Repair(value) => { field::put(out, &[2], paths::REVIEW_EVIDENCE_TAG)?; value.write(limits, out) },
+            Self::Prepared(value) => { field::put(out, &[3], paths::REVIEW_EVIDENCE_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::REVIEW_EVIDENCE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::None),
+            1 => Ok(Self::Finished(ReviewFinished::read(limits, reader)?)),
+            2 => Ok(Self::Repair(ReviewRepair::read(limits, reader)?)),
+            3 => Ok(Self::Prepared(ReviewPrepared::read(limits, reader)?)),
+            4..=u8::MAX => Err(Problem { path: paths::REVIEW_EVIDENCE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: CappedReview.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CappedReview {
+    pub number: u64,
+    pub max_verdicts: u32,
+    pub spent: u32,
+    pub evidence: ReviewEvidence,
+}
+
+// Record: CappedReview.
+impl CappedReview {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("ReviewEvidence"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 57;
+}
+
+impl Record for CappedReview {
+    type Limits = Limits;
+    const TAIL: Path = paths::CAPPED_REVIEW_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CappedReview")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CappedReview")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.number, limits, out, paths::CAPPED_REVIEW_NUMBER)?;
+        field::write(field::U32, &self.max_verdicts, limits, out, paths::CAPPED_REVIEW_MAX_VERDICTS)?;
+        field::write(field::U32, &self.spent, limits, out, paths::CAPPED_REVIEW_SPENT)?;
+        field::write(field::Nested, &self.evidence, limits, out, paths::CAPPED_REVIEW_EVIDENCE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            number: field::read(field::U64, limits, reader, paths::CAPPED_REVIEW_NUMBER)?,
+            max_verdicts: field::read(field::U32, limits, reader, paths::CAPPED_REVIEW_MAX_VERDICTS)?,
+            spent: field::read(field::U32, limits, reader, paths::CAPPED_REVIEW_SPENT)?,
+            evidence: field::read(field::Nested, limits, reader, paths::CAPPED_REVIEW_EVIDENCE)?,
+        })
+    }
+}
+
 // Type: Change.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Change {
@@ -21104,6 +21411,7 @@ pub struct Change {
     pub way: Way,
     pub landing: Option<u64>,
     pub landing_ask: Option<LandingAsk>,
+    pub capped_reviews: List<CappedReview>,
 }
 
 // Record: Change.
@@ -21143,11 +21451,13 @@ impl Change {
         skein_codec::bounds::Node::Option { item: 30 },
         skein_codec::bounds::Node::Named("LandingAsk"),
         skein_codec::bounds::Node::Option { item: 32 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 7, 8, 9, 11, 12, 14, 16, 17, 19, 21, 23, 25, 27, 28, 29, 31, 33] },
+        skein_codec::bounds::Node::Named("CappedReview"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_capped_reviews), item: 34, size: size_of::<CappedReview>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 7, 8, 9, 11, 12, 14, 16, 17, 19, 21, 23, 25, 27, 28, 29, 31, 33, 35] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 531;
+    pub const ENCODED_AT_ZERO: u64 = 535;
 }
 
 impl Record for Change {
@@ -21194,6 +21504,7 @@ impl Record for Change {
         field::write(field::Nested, &self.way, limits, out, paths::CHANGE_WAY)?;
         field::write(field::Optional { item: field::U64 }, &self.landing, limits, out, paths::CHANGE_LANDING)?;
         field::write(field::Optional { item: field::Nested }, &self.landing_ask, limits, out, paths::CHANGE_LANDING_ASK)?;
+        field::write(field::Sequence { limit: limits.change_capped_reviews.min(CEILINGS.change_capped_reviews), minimum: 17, item: field::Nested }, &self.capped_reviews, limits, out, paths::CHANGE_CAPPED_REVIEWS)?;
         Ok(())
     }
 
@@ -21221,6 +21532,7 @@ impl Record for Change {
             way: field::read(field::Nested, limits, reader, paths::CHANGE_WAY)?,
             landing: field::read(field::Optional { item: field::U64 }, limits, reader, paths::CHANGE_LANDING)?,
             landing_ask: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_LANDING_ASK)?,
+            capped_reviews: field::read(field::Sequence { limit: limits.change_capped_reviews.min(CEILINGS.change_capped_reviews), minimum: 17, item: field::Nested }, limits, reader, paths::CHANGE_CAPPED_REVIEWS)?,
         })
     }
 }
@@ -45070,6 +45382,7 @@ pub struct WayGate {
     pub blocking: bool,
     pub freshness: Freshness,
     pub lens: Option<Box<[u8]>>,
+    pub max_verdicts: Option<u32>,
 }
 
 // Record: WayGate.
@@ -45085,11 +45398,13 @@ impl WayGate {
         skein_codec::bounds::Node::Named("Freshness"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_gate_lens_some) },
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 7, 9] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 7, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 40;
+    pub const ENCODED_AT_ZERO: u64 = 45;
 }
 
 impl Record for WayGate {
@@ -45122,6 +45437,7 @@ impl Record for WayGate {
         field::write(field::Boolean, &self.blocking, limits, out, paths::WAY_GATE_BLOCKING)?;
         field::write(field::Nested, &self.freshness, limits, out, paths::WAY_GATE_FRESHNESS)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.way_gate_lens_some.min(CEILINGS.way_gate_lens_some) } }, &self.lens, limits, out, paths::WAY_GATE_LENS)?;
+        field::write(field::Optional { item: field::U32 }, &self.max_verdicts, limits, out, paths::WAY_GATE_MAX_VERDICTS)?;
         Ok(())
     }
 
@@ -45135,6 +45451,7 @@ impl Record for WayGate {
             blocking: field::read(field::Boolean, limits, reader, paths::WAY_GATE_BLOCKING)?,
             freshness: field::read(field::Nested, limits, reader, paths::WAY_GATE_FRESHNESS)?,
             lens: field::read(field::Optional { item: field::Bytes { limit: limits.way_gate_lens_some.min(CEILINGS.way_gate_lens_some) } }, limits, reader, paths::WAY_GATE_LENS)?,
+            max_verdicts: field::read(field::Optional { item: field::U32 }, limits, reader, paths::WAY_GATE_MAX_VERDICTS)?,
         })
     }
 }
@@ -45331,7 +45648,7 @@ impl Record for ChangeWay {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Optional { item: field::Nested }, &self.producer, limits, out, paths::CHANGE_WAY_PRODUCER)?;
         field::write(field::Nested, &self.landing, limits, out, paths::CHANGE_WAY_LANDING)?;
-        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 15, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
+        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 16, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
         field::write(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, &self.rules, limits, out, paths::CHANGE_WAY_RULES)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_way_way_some.min(CEILINGS.change_way_way_some) } }, &self.way, limits, out, paths::CHANGE_WAY_WAY)?;
         field::write(field::Optional { item: field::U32 }, &self.priority, limits, out, paths::CHANGE_WAY_PRIORITY)?;
@@ -45344,7 +45661,7 @@ impl Record for ChangeWay {
         Ok(Self {
             producer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_WAY_PRODUCER)?,
             landing: field::read(field::Nested, limits, reader, paths::CHANGE_WAY_LANDING)?,
-            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
+            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 16, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
             rules: field::read(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_RULES)?,
             way: field::read(field::Optional { item: field::Bytes { limit: limits.change_way_way_some.min(CEILINGS.change_way_way_some) } }, limits, reader, paths::CHANGE_WAY_WAY)?,
             priority: field::read(field::Optional { item: field::U32 }, limits, reader, paths::CHANGE_WAY_PRIORITY)?,
@@ -46919,7 +47236,7 @@ impl ChangeHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2331;
+    pub const ENCODED_AT_ZERO: u64 = 2335;
 }
 
 impl Record for ChangeHot {
@@ -54543,7 +54860,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2332;
+    pub const ENCODED_AT_ZERO: u64 = 2336;
 }
 
 impl Record for Value {
@@ -54726,7 +55043,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2334;
+    pub const ENCODED_AT_ZERO: u64 = 2338;
 }
 
 impl Record for Row {
@@ -54816,6 +55133,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CallFollow", nodes: CallFollow::SHAPE },
     skein_codec::bounds::Declaration { name: "CallPayload", nodes: CallPayload::SHAPE },
     skein_codec::bounds::Declaration { name: "CallRead", nodes: CallRead::SHAPE },
+    skein_codec::bounds::Declaration { name: "CappedReview", nodes: CappedReview::SHAPE },
     skein_codec::bounds::Declaration { name: "Change", nodes: Change::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeCi", nodes: ChangeCi::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeClaim", nodes: ChangeClaim::SHAPE },
@@ -55388,6 +55706,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ResultText", nodes: ResultText::SHAPE },
     skein_codec::bounds::Declaration { name: "Retargeted", nodes: Retargeted::SHAPE },
     skein_codec::bounds::Declaration { name: "Review", nodes: Review::SHAPE },
+    skein_codec::bounds::Declaration { name: "ReviewEvidence", nodes: ReviewEvidence::SHAPE },
+    skein_codec::bounds::Declaration { name: "ReviewFinished", nodes: ReviewFinished::SHAPE },
+    skein_codec::bounds::Declaration { name: "ReviewPrepared", nodes: ReviewPrepared::SHAPE },
+    skein_codec::bounds::Declaration { name: "ReviewRepair", nodes: ReviewRepair::SHAPE },
     skein_codec::bounds::Declaration { name: "ReviewsAnswer", nodes: ReviewsAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "Role", nodes: Role::SHAPE },
     skein_codec::bounds::Declaration { name: "Route", nodes: Route::SHAPE },
@@ -55687,6 +56009,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.change_gates,
     CEILINGS.change_clean,
     CEILINGS.change_gate_failures,
+    CEILINGS.change_capped_reviews,
     CEILINGS.effect_account_words,
     CEILINGS.result_text_bytes,
     CEILINGS.model_effort_speed_some,

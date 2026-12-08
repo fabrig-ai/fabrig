@@ -72,7 +72,7 @@ fn with_rule(rule: LandingRule) -> Item {
 }
 
 fn held(scope: u32, number: u32, rule: LandingRule) -> Held {
-    Held { scope, number, rule }
+    Held { scope, number, rule, implicit: false }
 }
 
 fn main_rule() -> LandingRule {

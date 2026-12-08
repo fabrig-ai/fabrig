@@ -58,20 +58,20 @@ pub fn gates_settled(d: &Domain, row: &ChangeRow, returned: Option<(u64, Commit)
     if at != head || !blocking(row, number) {
         return false;
     }
-    let mut settling = List::with_capacity(capacity);
-    for report in &reports {
-        if report.number != number {
-            settling.push(*report).expect("bounded retained gate reports");
+    let mut change = row.change.clone();
+    let mut remaining = List::with_capacity(capacity);
+    for gate in &change.gates {
+        if gate.number == number {
+            if gate.kind == change::GateKind::Agent && row.gate_revision != row.spec_revision {
+                return false;
+            }
+        } else if remaining.push(*gate).is_err() {
+            return false;
         }
     }
-    // A terminal settles this gate for one step, even if the step will reject it.
-    if settling
-        .push(change::GateReport { number, head: at, revision: row.gate_revision, status: change::Status::Passed })
-        .is_err()
-    {
-        return false;
-    }
-    change::gates_pass(&row.change, settling.as_slice(), head, row.spec_revision)
+    // This is only settlement of the owner's wake, not proof this gate passed.
+    change.gates = remaining.into_boxed();
+    change::gates_pass(&change, &reports, head, row.spec_revision)
 }
 
 fn blocking(row: &ChangeRow, number: u64) -> bool {

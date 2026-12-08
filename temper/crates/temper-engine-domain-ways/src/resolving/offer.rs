@@ -311,6 +311,7 @@ mod tests {
             advisory,
             freshness: Freshness::Exact,
             lens: None,
+            max_verdicts: None,
             llm: None,
         }
     }
