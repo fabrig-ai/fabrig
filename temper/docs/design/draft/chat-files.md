@@ -176,7 +176,7 @@ neither is an offer, which is a chat's delivered work
 - **The browser** saves it as the browser's own download. temper's
   page never draws it, since the agent wrote its bytes and the page's
   origin is temper's (`../client/web/serving.md`, 1, *The page's
-  policy*). `mockup-preview.md` gives a handed HTML file a separate,
+  policy*). `archive/mockup-preview.md` gives a handed HTML file a separate,
   isolated reader using the same download. A preview in the conversation
   is later (11).
 - **`temper ctl task file TASK NUMBER [--out PATH]`:** the same read,

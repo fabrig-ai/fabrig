@@ -1,9 +1,9 @@
 # addresses: status
 
-2026-12-05. Where the tree's code lags or departs from [addresses.md](addresses.md).
+2026-12-08. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
 
-
+- **Not yet:** 1: the standalone reader's numbered address. [in flight: change 39562]
 
 - **Design departs:** 1, *A need's address* and *A decision's number*: the
   requested paths are kept, but links include a selector for exact needs
