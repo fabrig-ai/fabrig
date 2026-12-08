@@ -103,8 +103,8 @@ pub fn commands(cargo: &OsStr, root: &Path, target: &Path, out: &Path, profile: 
                 "temper_client_web_page".into(),
                 "--prefix".into(),
                 "/bundle/".into(),
-                "--title".into(),
-                "temper".into(),
+                "--page".into(),
+                shell.join("page.html").into_os_string(),
                 "--placeholder".into(),
                 shell.join("loading.html").into_os_string(),
                 "--placeholder-stylesheet".into(),
@@ -174,7 +174,7 @@ pub fn rerun_paths(workspace: &Path, root: &Path, files: &[PathBuf]) -> BTreeSet
         }
         paths.insert(file);
     }
-    for relative in ["loading.html", "loading.css", "temper.css", "task-pages.css", "files"] {
+    for relative in ["page.html", "loading.html", "loading.css", "temper.css", "task-pages.css", "files"] {
         paths.insert(root.join("crates/temper-client-shell-web").join(relative));
     }
     paths

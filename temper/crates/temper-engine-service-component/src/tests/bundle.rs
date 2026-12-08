@@ -90,7 +90,9 @@ fn reply(
     (peer, status, headers)
 }
 
-const MARKED_PAGE: &[u8] = b"<!doctype html>\n<html lang=\"en\"><head>\n<meta charset=\"utf-8\"><title>t</title>\n<link rel=\"stylesheet\" href=\"/bundle/0123456789abcdef/main.css\">\n<script type=\"module\" src=\"/bundle/0123456789abcdef/boot.js\"></script>\n<meta name=\"temper-handed-preview\" content=\"static\">\n</head><body></body></html>";
+// Bundling substitutes the asset directory and body placeholder, not the declaration in the head.
+#[expect(clippy::disallowed_macros, reason = "the shipped template is the capability fixture")]
+const MARKED_PAGE: &[u8] = include_bytes!("../../../temper-client-shell-web/page.html");
 const REVALIDATE: &[u8] = b"If-None-Match: \"0011223344556677\"\r\n";
 const CSP: &[u8] = b"content-security-policy";
 const READER_CSP: &[u8] = b"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; manifest-src 'self'; frame-src about:";

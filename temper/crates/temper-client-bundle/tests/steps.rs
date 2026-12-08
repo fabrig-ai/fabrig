@@ -146,6 +146,7 @@ fn nested_build_uses_the_shipped_page_and_keeps_the_shell_assets() {
             == ["--module", &format!("/target/bundle/wasm32-unknown-unknown/{output}/temper_client_web_page.wasm")]));
         assert!(bundle.windows(2).any(|pair| pair == ["--name", "temper_client_web_page"]));
         for (option, file) in [
+            ("--page", "page.html"),
             ("--placeholder", "loading.html"),
             ("--placeholder-stylesheet", "loading.css"),
             ("--stylesheet", "temper.css"),
@@ -161,6 +162,24 @@ fn nested_build_uses_the_shipped_page_and_keeps_the_shell_assets() {
             steps::module_dep_info(Path::new("/target"), output),
             PathBuf::from(format!("/target/bundle/wasm32-unknown-unknown/{output}/temper_client_web_page.d"))
         );
+    }
+}
+
+#[test]
+fn the_external_build_selects_the_reader_page_only_for_the_application() {
+    let (application, playground) = include_str!("../../../scripts/bundle.sh")
+        .split_once("if [ \"$playground\" = false ]; then\n")
+        .expect("application build branch")
+        .1
+        .split_once("\nelse\n")
+        .expect("separate playground branch");
+    assert!(application.contains("--page \"$shell/page.html\""));
+    assert!(!playground.contains("$shell/page.html"));
+    for page in [
+        include_str!("../../temper-playground-page/playground/index.html"),
+        include_str!("../../temper-playground-page/playground/hosted.html"),
+    ] {
+        assert!(!page.contains("temper-handed-preview"));
     }
 }
 
@@ -192,6 +211,7 @@ fn reruns_track_the_workspace_nearest_manifests_and_bundle_inputs() {
         "Cargo.lock",
         "temper/package/Cargo.toml",
         "temper/package/src/lib.rs",
+        "temper/crates/temper-client-shell-web/page.html",
         "temper/crates/temper-client-shell-web/loading.html",
         "temper/crates/temper-client-shell-web/loading.css",
         "temper/crates/temper-client-shell-web/temper.css",

@@ -6,7 +6,7 @@ pub(super) use upload::AfterUpload;
 use super::{Chat, Copy, Sending, allowed};
 use crate::{Limits, forge::files, pages::Request};
 use alloc::boxed::Box;
-pub use download::{DownloadFailure, DownloadNotice, DownloadProgress};
+pub use download::{DownloadBackoff, DownloadFailure, DownloadNotice, DownloadProgress};
 use jig_client::{Client, Told, contract as c};
 use skein_lib::{Env, List, Queue, len_u64, sha256};
 use temper_client_protocol_wire::v1 as w;
