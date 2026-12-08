@@ -64,6 +64,7 @@ pub(crate) struct Directory {
     check: Option<Token>,
     leaf: Box<[u8]>,
     class: Class,
+    bound: Option<()>,
     identity: Option<Identity>,
     stage: Stage,
     started: Option<Time>,
@@ -97,7 +98,7 @@ pub(crate) struct Directory {
     pub(crate) party_stored: Option<()>,
     pub(crate) engine: Option<Addr>,
     pub(crate) address: Option<Box<[u8]>>,
-    pub(crate) token: Option<Box<[u8]>>,
+    pub(crate) token: Option<skein_lib::Secret>,
     pub(crate) error: Option<Box<[u8]>>,
     pub(crate) events: Queue<file::Event>,
     pub(crate) submissions: Queue<Submit>,
@@ -146,6 +147,7 @@ impl Directory {
             check: None,
             leaf,
             class,
+            bound: None,
             identity: None,
             stage: Stage::Start,
             started: None,
@@ -363,7 +365,7 @@ impl Directory {
                 self.fail(b"DIRECTORY is not signed in");
             }
             (Stage::Token, file::Event::Loaded { bytes, .. }) => {
-                self.token = Some(bytes);
+                self.token = Some(skein_lib::Secret::new(bytes));
                 self.stage = if self.identity.is_some() { Stage::PartyRead } else { Stage::Ready };
             }
             (Stage::Exists, file::Event::Failed { error: Error::NotFound, .. }) => {
@@ -638,9 +640,13 @@ impl Directory {
     pub(crate) fn leaf(&self) -> Box<[u8]> {
         self.leaf.clone()
     }
+    pub(crate) fn select_box(&mut self) {
+        self.bound = Some(());
+        self.stage = Stage::Ready;
+    }
     pub(crate) fn start(&mut self, class: Class) {
         self.class = class;
-        self.stage = Stage::Start;
+        self.stage = if self.bound.is_some() { Stage::Ready } else { Stage::Start };
     }
     pub(crate) fn load_key(&mut self, path: &[u8], max: u32) {
         if self.file_root.is_none() {

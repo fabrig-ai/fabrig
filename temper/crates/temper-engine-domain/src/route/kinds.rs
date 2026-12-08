@@ -208,6 +208,23 @@ pub(super) fn read(
         crate::ForgeRead::Playground => {
             super::playground::tours::read(domain, env, decision, reply, sign_in);
         }
+        crate::ForgeRead::Need { project, task } => {
+            use jig_domain_core::{
+                people::ApplicationScope,
+                reads::{Answer, Why},
+            };
+            let reader = if scope == ApplicationScope::Project(project) {
+                super::page_reads::frame(domain, env, decision, sign_in)
+            } else {
+                Err(Why::Unknown)
+            };
+            match reader {
+                Ok(frame) => super::page_reads::need(domain, env, decision, frame.party, project, task, reply),
+                Err(why) => {
+                    super::emit(decision, &env.limits, crate::Delivery::Read { reply, answer: Answer::None(why) });
+                }
+            }
+        }
         crate::ForgeRead::Documents { task, query } => {
             let admission = Admission { sign_in, scope, task, query: Query::Documents(query) };
             documents_read::start(domain, env, decision, reply, admission);
@@ -289,6 +306,7 @@ fn read_visible(
     }
     let answer = match query {
         crate::ForgeRead::Playground
+        | crate::ForgeRead::Need { .. }
         | crate::ForgeRead::Copy { .. }
         | crate::ForgeRead::Documents { .. }
         | crate::ForgeRead::CopyChanges { .. }
@@ -401,6 +419,7 @@ fn read_allowed(
     match scope {
         ApplicationScope::Deployment => match query {
             crate::ForgeRead::Playground
+            | crate::ForgeRead::Need { .. }
             | crate::ForgeRead::Copy { .. }
             | crate::ForgeRead::Documents { .. }
             | crate::ForgeRead::CopyChanges { .. }
@@ -426,6 +445,7 @@ fn read_allowed(
         ApplicationScope::Project(project) => {
             let own_kind = match query {
                 crate::ForgeRead::Playground
+                | crate::ForgeRead::Need { .. }
                 | crate::ForgeRead::Copy { .. }
                 | crate::ForgeRead::Documents { .. }
                 | crate::ForgeRead::CopyChanges { .. }

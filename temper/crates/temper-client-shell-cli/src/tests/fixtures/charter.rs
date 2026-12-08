@@ -3,7 +3,11 @@ use super::*;
 use skein_lib::{List, Reader};
 use std::{collections::BTreeSet, ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
 
-use crate::directory::copy::SKILL_LEAF;
+use crate::{
+    directory::copy::SKILL_LEAF,
+    start::skill::{self, InspectError, Policy},
+};
+use skein_io::file::Expect;
 
 pub const NUMBER: u32 = 2;
 pub const NAME: &[u8] = b"implementer";
@@ -42,6 +46,9 @@ pub struct Case {
     pub target: Option<Target>,
     pub linked_directory: Option<&'static [u8]>,
     pub startup_link: Option<(&'static [u8], &'static [u8])>,
+    pub skill_link: Option<&'static [u8]>,
+    pub fail_skill_rename: bool,
+    pub fail_skill_directory_sync: bool,
 }
 #[derive(Clone, Copy)]
 pub enum Target {
@@ -70,6 +77,9 @@ impl Case {
             target: None,
             linked_directory: None,
             startup_link: None,
+            skill_link: None,
+            fail_skill_rename: false,
+            fail_skill_directory_sync: false,
         }
     }
 
@@ -79,7 +89,7 @@ impl Case {
         }
     }
 
-    pub(super) fn open_startup(&mut self, path: &Path) -> Result<Fd, Error> {
+    pub(crate) fn open_startup(&mut self, path: &Path) -> Result<Fd, Error> {
         const FIRST_STARTUP_FD: i32 = 60;
         let given = path.as_os_str().as_bytes();
         let resolved = if let Some((link, target)) = self.startup_link
@@ -105,6 +115,23 @@ impl Case {
 
     pub(super) fn close_startup(&mut self, fd: Fd) {
         self.opens.remove(&fd).expect("owned startup descriptor");
+    }
+
+    pub(super) fn skill_before(&self, parent: Fd, policy: Policy<'_>) -> Result<Expect, InspectError> {
+        let path = child(self.opens.get(&parent).expect("preflight opened the skill folder"), SKILL_LEAF);
+        if self.skill_link == Some(path.as_slice()) {
+            return Err(InspectError::NonRegular(Error::TooManyLinks));
+        }
+        if self.directories.contains(&path) {
+            return Err(InspectError::NonRegular(Error::IsADirectory));
+        }
+        self.tree.get(&path).map_or(Ok(Expect::Absent), |bytes| {
+            skill::inspect_contents(&mut bytes.as_slice(), skein_lib::len_u64(bytes.len()), policy)
+        })
+    }
+
+    pub(super) fn skill_directory(&self, fd: Fd) -> Option<&[u8]> {
+        self.opens.get(&fd).map(Vec::as_slice).filter(|path| path.rsplit(|c| *c == b'/').next() == Some(b"temper"))
     }
 
     pub fn with_charter(mut self, charter: Charter) -> Self {
@@ -230,7 +257,11 @@ impl Frame {
             return Some(Ok(Done::Fd(fd)));
         }
         if how == OpenHow::ReadNoFollow {
-            let Some(bytes) = charter.tree.get(&child(base, path)) else { return Some(Err(Error::NotFound)) };
+            let full = child(base, path);
+            if charter.skill_link == Some(full.as_slice()) {
+                return Some(Err(Error::TooManyLinks));
+            }
+            let Some(bytes) = charter.tree.get(&full) else { return Some(Err(Error::NotFound)) };
             let fd = Fd::new(self.next_socket);
             self.next_socket += 1;
             self.files.insert(fd, bytes.clone());
@@ -255,9 +286,16 @@ impl Frame {
                 return Err(Error::Exists);
             }
             if name == SKILL_LEAF {
-                assert!(!no_replace && from != name, "replace the skill with a temporary file");
+                assert_ne!(from, name, "publish the skill from a temporary file");
+                assert_eq!(self.locked.and_then(|fd| charter.skill_directory(fd)), Some(path.as_slice()));
+                if charter.fail_skill_rename {
+                    return Err(Error::Permission);
+                }
                 if charter.directories.contains(&full) {
                     return Err(Error::IsADirectory);
+                }
+                if no_replace && charter.skill_link == Some(full.as_slice()) {
+                    return Err(Error::Exists);
                 }
             } else if name != b"ways.toml" {
                 assert!(no_replace, "publish a way or charter without replacing a name");

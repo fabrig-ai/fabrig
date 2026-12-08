@@ -420,6 +420,22 @@ fn field_focus_uses_the_composer_box_without_an_outline_or_inner_halo() {
     );
 }
 
+#[test]
+fn narrow_task_and_plan_layouts_apply_only_beside_an_unfolded_playground() {
+    let mut scoped = false;
+    for block in TASK_PAGES_CSS.split('{') {
+        let selector = block.rsplit('}').next().expect("rule prelude").trim();
+        if selector.starts_with("#app:has(> .temper-playground-panel") {
+            assert!(
+                selector.starts_with("#app:has(> .temper-playground-panel:not(.temper-playground-folded))"),
+                "folded pages must not pick up {selector}"
+            );
+            scoped = true;
+        }
+    }
+    assert!(scoped, "the unfolded panel still has narrow task and plan layouts");
+}
+
 // Read each declaration for the selector, including overrides in media queries.
 fn property_values(selector: &str, property: &str) -> Vec<&'static str> {
     property_values_in(CSS, selector, property)
@@ -872,13 +888,15 @@ fn playground_desktop_reserves_a_track_and_scrolls_only_the_timeline() {
 #[test]
 fn playground_phone_bar_and_sheet_keep_the_page_acts_clear() {
     let compact = "#app > .temper-playground-compact";
+    let phone_compact = "#app > .temper-playground-compact:not(.temper-playground-desktop)";
     let bar = ".temper-playground-compact > .temper-playground-bar";
     let phone = media_blocks("@media (max-width: 760px)")
         .into_iter()
         .find(|block| property_values_in(block, bar, "display") == ["grid"])
         .expect("the bar appears at phone widths");
-    assert_eq!(property_values_in(phone, compact, "inset"), ["auto 8px var(--tour-phone-inset) 8px"]);
-    assert_eq!(property_values(compact, "display"), ["none", "block"]);
+    assert_eq!(property_values_in(phone, phone_compact, "inset"), ["auto 8px var(--tour-phone-inset) 8px"]);
+    assert_eq!(property_values(compact, "display"), ["none"]);
+    assert_eq!(property_values_in(phone, phone_compact, "display"), ["block"]);
     assert_eq!(property_values(bar, "display"), ["grid"]);
     assert_eq!(
         property_values_in(

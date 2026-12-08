@@ -833,8 +833,9 @@ fn tour_looks(d: &Document, row: &mut Record, field: &[u8]) -> Result<Box<[TourL
             _ => return Err(row.why(b"at", b"unknown tour place")),
         };
         let words = row.text(d, b"words", 96)?;
+        let label = row.optional(d, b"label", 96)?;
         row.finish(d)?;
-        looks.push(TourLook { at, words }).expect("one look per admitted row");
+        looks.push(TourLook { at, words, label }).expect("one look per admitted row");
     }
     Ok(looks.into_boxed())
 }

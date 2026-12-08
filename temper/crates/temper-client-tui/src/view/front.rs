@@ -1,4 +1,4 @@
-//! The playground, quitting, the box's state and /log (temper/docs/design/client/tui/box.md).
+//! Quitting, the box's state and /log (temper/docs/design/client/tui/box.md).
 use super::foot::{OptionItem, Options};
 use crate::{
     BoxEnd, BoxStage, BoxState, Event, Tui, limits, look,
@@ -91,15 +91,7 @@ pub(crate) fn stopping_note(tui: &Tui, words: &Words) -> Option<StoppingNote> {
         end,
     })
 }
-pub(crate) fn playground(root: &Domain, project: Option<u32>) -> bool {
-    if !root.forge().playground_running() {
-        return false;
-    }
-    match root.forge().playground() {
-        Some(read) => project.is_some() && read.project == project,
-        None => false,
-    }
-}
+
 fn step(bytes: &[u8]) -> Box<[u8]> {
     copy_of(utf8_prefix(&lossy(bytes), usize::try_from(limits::STEP).expect("step limit fits memory")))
 }

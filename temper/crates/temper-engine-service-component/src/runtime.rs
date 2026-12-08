@@ -558,6 +558,18 @@ impl engine::Engine {
     pub fn domain(&self) -> &temper_engine_domain::Domain {
         &self.domain
     }
+    /// The numeric clients listener reported by IO, independently of startup notes.
+    #[must_use]
+    pub fn bound_clients(&self) -> Option<clients::BoundClients> {
+        self.clients.listener_facts()
+    }
+
+    /// Includes the start of a planned restart, before the drain has closed its children.
+    #[must_use]
+    pub fn stopping(&self) -> bool {
+        self.drain.is_some() || self.end.is_some()
+    }
+
     /// The observed live-text position for a numbered party in a world.
     #[must_use]
     pub fn live_text_revision(&mut self, party: u64, task: u64) -> Option<(u64, u64)> {

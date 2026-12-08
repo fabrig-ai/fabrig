@@ -45,6 +45,28 @@ impl Signing {
             op: OPEN,
             kind: Op::Open { root: parent, path: b".".as_slice().into(), how: OpenHow::ReadNoFollow },
         });
+        Self { opening: true, ..Self::transport(engine, leaf, startup, connections, io) }
+    }
+
+    pub(crate) fn for_box(
+        engine: skein_io::Addr,
+        directory: &crate::bound::BoundDirectory,
+        startup: CallStartup,
+        connections: jig_client_shell_native::Limits,
+        io: skein_io::Limits,
+    ) -> Result<Self, String> {
+        let mut signing = Self::transport(engine, Box::new([]), startup, connections, io);
+        directory.adopt_store(signing.shell.as_mut().expect("new native shell"), startup.seed)?;
+        Ok(signing)
+    }
+
+    fn transport(
+        engine: skein_io::Addr,
+        leaf: Box<[u8]>,
+        startup: CallStartup,
+        connections: jig_client_shell_native::Limits,
+        io: skein_io::Limits,
+    ) -> Self {
         Self {
             shell: Some(Shell::new(jig_client_shell_native::Settings {
                 mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", LINK_PAGE).expect("temper mapping"),
@@ -65,7 +87,7 @@ impl Signing {
             printed: None,
             error: false,
             exchange: None,
-            opening: true,
+            opening: false,
             closing: false,
             startup,
         }

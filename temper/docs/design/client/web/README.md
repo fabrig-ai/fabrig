@@ -105,7 +105,10 @@ The documents:
   and section 10): 2.5.
 - **Its pages,** the client's (`../pages/README.md`), each at an address of
   its own (`addresses.md`, 1); and the forge's parts, from `../forge/README.md`, as the forge's
-  side reads them.
+  side reads them. The playground's tours use a foldable side panel
+  on wide pages and a sheet on phones (`../pages/welcome.md`, 2).
+  Needs you gives a question sent through a chat card labelled facts
+  and links to the asking work (`../pages/needs-you.md`, 1).
 - **Signing in:** by the link `temper-box serve` prints (`sign-in.md`, 1). The forge as
   people's sign-in provider is temper's own routes (`../README.md`,
   section 5).
@@ -237,12 +240,9 @@ The documents:
 - **A box still starting:** a link opened before serve is ready gets no
   bytes until it is, so no placeholder either, and that wait stays the
   browser's own (`../../protocol/setup/box.md`, 1). Default: as it is.
-- **Night following the system,** a first visit taking the system's dark
-  preference as `skein-ui.css` does. Default: a browser with no kept look
-  is day, and night is the switch's alone (`look.md`, *Day and night*).
-- **Night before the first paint,** the placeholder drawn at night when the kept
-  look says so, before the shell starts. Default: the placeholder is the day's
-  (`look.md`, *Day and night*).
+- **Night before the first paint,** the placeholder drawn in the palette
+  the shell will use. Default: the placeholder uses day, even when the
+  shell starts in night (`look.md`, *Day and night*).
 - **Other browsers** than Chromium are `skein-browser`'s question
   (skein's `testing/browser.md`).
 - **One shared stream per public document,** fanned out by the server

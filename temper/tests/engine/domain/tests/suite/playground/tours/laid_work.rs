@@ -7,7 +7,7 @@ use crate::playground::{arrival, history, laid, whiteboard};
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_forge::api;
-use skein_lib::{Queue, Time};
+use skein_lib::{Queue, Time, Wall};
 use temper_engine_domain_forge_change::{self as change, Status};
 use temper_protocol_worker_wire::v1 as worker;
 
@@ -47,6 +47,7 @@ struct Walk {
     cursor: u64,
     translations: u64,
     started: Time,
+    sent: Wall,
 }
 
 impl Walk {
@@ -60,6 +61,7 @@ impl Walk {
         let answer = apply(&mut driver, &demo, sign_in, laid::PROJECT, 109, 109, arm(laid::PROJECT, tour));
         assert_eq!(answer, engine::ApplicationAnswer::StartTour(TourStart::Started));
         let armed = driver.root.playground_revision();
+        let sent = driver.env.wall;
         let chat = chat_task(apply(
             &mut driver,
             &demo,
@@ -80,7 +82,7 @@ impl Walk {
         // The forge account remains available across the arrival's serial CI.
         driver.send(engine::Event::Credential { number: 1, generation: 2, valid: Duration::from_secs(3600) });
         driver.settle();
-        let mut walk = Self { driver, demo, chat, tour, armed, repository, cursor, translations, started };
+        let mut walk = Self { driver, demo, chat, tour, armed, repository, cursor, translations, started, sent };
         walk.reached(1, None);
         (walk, screenplay)
     }
@@ -147,7 +149,7 @@ impl Walk {
                     .forge()
                     .changes()
                     .filter(|(task, _)| d.task(**task).is_some())
-                    .map(|(task, row)| (task, &row.change.state))
+                    .map(|(task, row)| (task, &row.change.state, d.root.forge().change_ci(*task)))
                     .collect();
                 panic!("{what} at {:?}; no later event inside the walk; changes: {changes:?}", d.env.now);
             }
@@ -194,8 +196,9 @@ impl Walk {
         fake::commit_bytes(head)
     }
 
+    #[track_caller]
     fn ci(&mut self, task: u64, head: api::Commit, status: Status) {
-        self.until("CI on the tour's head", |d| {
+        self.until(&format!("CI on the tour's head {task}: {head:?} {status:?}"), |d| {
             (d.root.forge().change_ci(task) == Some(change::Ci { head, status })).then_some(())
         });
     }
@@ -370,14 +373,25 @@ fn pair_work_lands_the_review_fix_from_laid_whiteboard() {
 
     let fixed = walk.patch(&repair, GRID, &[(DRAG, CORNER)]);
     assert_ne!(fixed, first);
-    walk.ci(task, fixed, Status::Passed);
     let second = walk.assignment(task, REVIEWER);
     assert_ne!(second.task, reviewer.task);
+    let row = walk.driver.root.forge().change(task).expect("change under review");
+    let head = row.change.last_head.expect("current review head");
+    // The cursor can land while the fix is checking. Review waits for green
+    // on the head updated against main, not necessarily the worker's push.
+    walk.ci(task, head, Status::Passed);
+    let peer = walk.driver.forge.as_mut().expect("Whiteboard forge");
+    let api::Answer::Checks(checks) = peer.read(walk.repository, api::Read::Checks { commit: fixed }) else {
+        panic!("CI on the worker's repair push");
+    };
+    assert_eq!(checks.len(), 3); // The Whiteboard's lint, unit, and e2e sequence.
+    assert!(checks.iter().all(|check| check.check == api::Check::Passed));
+    walk.file(head, DRAG, CORNER);
     review(&mut walk.driver, &second, 1, b"The shape's corner snaps in board coordinates.");
     let landed = walk.main_landing(task);
     walk.reached(4, Some(client::TourFocus::ChatWork { task }));
     let row = walk.driver.store.change(task).expect("landed change");
-    assert!(row.verdicts.iter().any(|report| report.head == fixed && report.status == Status::Passed));
+    assert!(row.verdicts.iter().any(|report| report.head == head && report.status == Status::Passed));
     walk.file(landed, DRAG, CORNER);
     walk.elapsed("Pair on a change");
     walk.main_landing(walk.cursor);
@@ -457,9 +471,32 @@ fn running(d: &Driver, task: u64) -> bool {
     d.task(task).is_some_and(|row| matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { .. })))
 }
 
+fn assert_milestone_pace(walk: &Walk, goals: &[u64]) {
+    const TARGET: Duration = Duration::from_secs(210);
+    const TOLERANCE: Duration = Duration::from_secs(30);
+    let last = walk
+        .driver
+        .root
+        .forge()
+        .landing_log(walk.repository)
+        .expect("Whiteboard landings")
+        .landings
+        .iter()
+        .filter(|row| row.branch.as_ref() == laid::MAIN)
+        .filter(|row| row.changes.iter().any(|change| change.goal.is_some_and(|goal| goals.contains(&goal))))
+        .map(|row| row.at.as_nanos())
+        .max()
+        .expect("milestone goal landing");
+    // The person's choice is delivered without advancing the virtual clock.
+    let elapsed = last.checked_sub(walk.sent.as_nanos()).expect("the final landing follows Send");
+    eprintln!("Milestone Send to last main landing, with no person wait: {elapsed} ns simulated");
+    assert!(elapsed.abs_diff(TARGET.as_nanos()) <= TOLERANCE.as_nanos(), "expected about 210 s; got {elapsed} ns");
+}
+
 #[test]
 fn milestone_work_lands_four_goals_from_laid_whiteboard() {
     let (mut walk, screenplay) = Walk::ask(MILESTONE, COMMENTS);
+    assert_eq!(walk.driver.env.limits.forge.client.poll_max, Duration::from_secs(30), "stock box polling");
     let (milestone, goals) =
         walk.make_and_accept_offer(b"milestone", b"Comments on boards", comments_plan(&screenplay));
     let [threads, pins, mentions, resolve] = *goals else { panic!("four offered goals: {goals:?}") };
@@ -497,7 +534,9 @@ fn milestone_work_lands_four_goals_from_laid_whiteboard() {
     walk.land_goal(pins, change, None);
 
     walk.until("resolve goal starts after pins land", |d| running(d, resolve).then_some(()));
+    let question_at = walk.driver.env.wall;
     let answer = answer_comments(&mut walk, milestone, resolve);
+    assert_eq!(walk.driver.env.wall, question_at, "the person's answer takes no simulated time");
     let change = walk.goal_change(
         mentions,
         1,
@@ -514,6 +553,7 @@ fn milestone_work_lands_four_goals_from_laid_whiteboard() {
     let main = laid::main_tip(&mut walk.driver, walk.repository);
     walk.file(main, PIN_SOURCE, PIN_FIXED);
     walk.file(main, RESOLVE_SOURCE, RESOLVE_PATCH);
+    assert_milestone_pace(&walk, &goals);
     walk.elapsed("Run a milestone");
     walk.main_landing(walk.cursor);
 }

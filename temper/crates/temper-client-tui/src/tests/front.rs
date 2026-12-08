@@ -134,9 +134,6 @@ fn the_front_views_are_their_goldens() {
             &mut Queue::uncapped(),
         );
         views.push(view).unwrap();
-        if *playground {
-            playground_status_tab(&root, &mut tui);
-        }
     }
     let mut checks = List::with_capacity(3);
     for ((name, _, _, want), view) in rows.iter().zip(&views) {
@@ -154,17 +151,6 @@ fn the_front_views_are_their_goldens() {
     }
     goldens::check(checks.as_slice());
     log_follows_end();
-}
-
-fn playground_status_tab(root: &temper_client_domain::Domain, tui: &mut Tui) {
-    tui.step(Told::Tab { tab: crate::Tab::Status });
-    let mut view = f::view();
-    f::build(&mut view, tui, root);
-    f::find(
-        view.tree(),
-        Role::Paragraph,
-        b"This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it.",
-    );
 }
 
 #[test]

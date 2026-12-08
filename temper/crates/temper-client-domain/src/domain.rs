@@ -43,13 +43,22 @@ pub struct Domain {
 }
 #[must_use]
 pub fn new(limits: &Limits, seed: u64) -> Domain {
-    build(limits, seed, false)
+    build(limits, seed, Kind::Linked)
 }
 #[must_use]
 pub fn unlinked(limits: &Limits, seed: u64) -> Domain {
-    build(limits, seed, true)
+    build(limits, seed, Kind::Unlinked)
 }
-fn build(limits: &Limits, seed: u64, unlinked: bool) -> Domain {
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Linked,
+    Unlinked,
+    Terminal,
+}
+
+fn build(limits: &Limits, seed: u64, kind: Kind) -> Domain {
+    let unlinked = kind == Kind::Unlinked;
     assert!(crate::valid(limits), "root capacities are checked");
     let mut rng = Rng::new(seed);
     let client = if unlinked {
@@ -63,7 +72,11 @@ fn build(limits: &Limits, seed: u64, unlinked: bool) -> Domain {
         zone_minutes: 0,
         copy: crate::copy::Copy::new(),
         pages: crate::pages::Pages::seeded(rng.next_u64()),
-        forge: forge::Side::new(&limits.forge, rng.next_u64()),
+        forge: if kind == Kind::Terminal {
+            forge::Side::without_playground(&limits.forge, rng.next_u64())
+        } else {
+            forge::Side::new(&limits.forge, rng.next_u64())
+        },
         playground: crate::playground::State::new(),
         playground_restart: crate::playground_restart::Restart::new(),
         client,
@@ -85,6 +98,12 @@ fn build(limits: &Limits, seed: u64, unlinked: bool) -> Domain {
     }
 }
 impl Domain {
+    /// A native TUI session reads ordinary projects, not the browser's playground tours.
+    #[must_use]
+    pub fn for_terminal(limits: &Limits, seed: u64) -> Self {
+        build(limits, seed, Kind::Terminal)
+    }
+
     #[must_use]
     pub const fn unreleased(&self) -> Unreleased {
         self.unreleased
@@ -214,6 +233,7 @@ pub fn fire(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         route::route_client(root, env, &mut client, out);
     }
     route::fire_pages(root, env, out);
+    route::fire_playground(root, env, out);
     route::welcome_progress(root, env, out);
     route::welcome_model_progress(root, out);
     route::playground_progress(root, env, out);
@@ -256,6 +276,7 @@ pub fn next_deadline(root: &Domain) -> Option<Time> {
         crate::approve::next_deadline(root),
         crate::pages::next_deadline(&root.pages),
         root.client.next_deadline(),
+        forge::playground::next_deadline(&root.forge),
     ]
     .into_iter()
     .flatten()

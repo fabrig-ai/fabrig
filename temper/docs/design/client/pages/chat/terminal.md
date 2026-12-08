@@ -13,23 +13,21 @@
   - *Its look, kept per browser:* `pages::terminal::Look { terminal, theme, font, night }`
     on `Pages`, the same on every chat the browser opens, so that another chat,
     `/chats`, `/new` and Start over open in it. `theme` is `Dark` or `Light`,
-    `font` `DejaVu` or `Plex`; `night` is the night look of every page (`../../view-navigation.md`, 1, the
-    night switch; `../../web/look.md`, *Night*), outside the terminal's own theme.
-    A browser with no record of its own starts
-    `{ terminal: false, theme: Dark, font: DejaVu, night: false }`: a first visit
-    is day, whatever the system's scheme. The shell reads it at start
-    from the kept store's record `look` (skein's `ui/web/effects.md`, 1), four bytes,
-    one for each field, in that order, `0` or `1`, `1` the terminal, `Light`,
-    `Plex` and night; a record of three, the form before `night`, reads with
-    `night` off, and a record of any other form is none. A change writes the record, in
-    the step that made it, through a host duty, and a write refused changes
-    nothing on the page. Another tab reads it at its own start.
-    `terminal::Act::Night`, the night switch's press on any page, turns
-    `night` and keeps the record as `Theme` does; it asks no full screen. The
-    web shell sets the attribute `data-night` on the document's `html` while
-    `night` is on and removes it otherwise, from the record before the first
-    page is drawn and in the step a press turns it; the terminal shells draw no
-    night.
+    `font` `DejaVu` or `Plex`; `night` is the browser palette, either `Automatic`
+    for this load or `Chosen` with the switch (`../../web/look.md`, 16). It is
+    separate from the terminal's own theme. The kept store's `look` record
+    (skein's `ui/web/effects.md`, 1) starts with three bytes, one per terminal
+    setting in that order (`1` for the terminal, `Light` and `Plex`, `0` for
+    their alternatives). A fourth byte keeps the chosen palette: `0` for day
+    and `1` for night. Three bytes keep only the terminal settings; the palette
+    then takes the load's automatic default. An absent or invalid record also
+    uses that default, with the terminal off, `Dark`, and `DejaVu`.
+    The clock's pick is never written, even when a terminal setting is changed.
+    `terminal::Act::Night`, the night switch's press on any page, chooses the
+    opposite of the palette on screen and saves it; it asks no full screen.
+    A setting change writes in the step that made it, through a host duty.
+    A refused write does not undo the current look. Another tab reads the record
+    at its own start; the terminal shells draw no night.
   - *Entered:* for now, by nothing on the page: no bar draws ">_" ("Terminal,
     full screen"), on any chat, `NewChat` or `Ask`, on a phone either, now
     that temper has its own TUI (`../../tui/README.md`); the button needs

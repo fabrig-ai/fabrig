@@ -82,6 +82,26 @@ fn step(root: &mut Domain, limits: &Limits, event: Event) -> Queue<Request> {
 
 /// Deliver a Forges invalidation and answer the ordinary fresh read it gives.
 pub fn refresh(root: &mut Domain, limits: &Limits, watch: Token, revision: u32, answer: &w::PlaygroundAnswer) {
+    let read = invalidate(root, limits, watch, revision);
+    step(
+        root,
+        limits,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: Up::ReadDone {
+                    read,
+                    result: jig_client::Readout::Family {
+                        family: wire::FORGE,
+                        record: Some(wire::playground_answer(answer)),
+                    },
+                },
+            },
+        },
+    );
+}
+
+/// Deliver a Forges invalidation and hold the read for a scripted terminal.
+pub fn invalidate(root: &mut Domain, limits: &Limits, watch: Token, revision: u32) -> Token {
     let bytes = wire::forges(&w::Forges {
         playground_revision: revision,
         forges: List::with_capacity(0),
@@ -102,8 +122,13 @@ pub fn refresh(root: &mut Domain, limits: &Limits, watch: Token, revision: u32, 
             },
         },
     );
+    read_in(&out).expect("playground read after invalidation")
+}
+
+#[must_use]
+pub fn read_in(out: &Queue<Request>) -> Option<Token> {
     let mut asked = None;
-    for request in &out {
+    for request in out {
         if let Request::Unlinked {
             request: UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
         } = request
@@ -112,21 +137,7 @@ pub fn refresh(root: &mut Domain, limits: &Limits, watch: Token, revision: u32, 
             assert!(asked.replace(*read).is_none());
         }
     }
-    step(
-        root,
-        limits,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: Up::ReadDone {
-                    read: asked.expect("playground read after invalidation"),
-                    result: jig_client::Readout::Family {
-                        family: wire::FORGE,
-                        record: Some(wire::playground_answer(answer)),
-                    },
-                },
-            },
-        },
-    );
+    asked
 }
 
 /// Project a reached step and dismiss it without changing its reached revision.

@@ -469,7 +469,7 @@ pub(crate) fn night_switch(b: &mut Builder, root: &Domain, w: &crate::words::Wor
         b.open(Role::Button);
         b.style(crate::look::NIGHT_SWITCH);
         b.name(&w.say(Word::NightMode, &[]));
-        if root.pages().look().night {
+        if root.pages().look().night.on() {
             b.state(skein_ui::State::Pressed);
         }
         b.bind(bindings.insert(PageAct::Terminal(temper_client_domain::pages::terminal::Act::Night)));
@@ -777,38 +777,6 @@ fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bind
     }
     forge_mark(b, root, w, true);
     account_mark(b, root, w, true);
-    b.close();
-}
-
-/// The terminal's playground reset line.
-pub(crate) fn playground_banner(
-    b: &mut Builder,
-    root: &Domain,
-    words: &crate::words::Words,
-    bindings: &mut crate::forge::bindings::Bindings,
-) {
-    use crate::words::Word;
-    if unavailable(root).is_some() || (!root.forge().playground_running() && !root.forge().leaving()) {
-        return;
-    }
-    if !root.forge().leaving() {
-        let (Address::Chats { .. } | Address::NewChat) = root.pages().address() else { return };
-    }
-    b.open(Role::Region);
-    b.style(crate::look::ACCOUNTS);
-    b.name(&words.say(Word::Playground, &[]));
-    b.open(Role::Paragraph);
-    if root.forge().leaving() {
-        words.text(b, Word::PlaygroundLeaving, &[]);
-    } else {
-        words.text(b, Word::PlaygroundBanner, &[]);
-        b.text(Run::Plain, b" ");
-        let name = words.say(Word::PlaygroundSetUp, &[]);
-        crate::link(b, &name, bindings.insert(crate::forge::bindings::Meaning::EndPlayground));
-        b.text(Run::Plain, &name);
-        b.close();
-    }
-    b.close();
     b.close();
 }
 

@@ -81,8 +81,12 @@ fn before_start_with_secrets(local_secret: Option<skein_lib::Secret>) -> crate::
 
 fn before_start_with_client_seeds(seeds: &crate::settings::Seeds) -> crate::Service {
     let mut service = super::fixtures::started();
-    let settings = super::fixtures::engine();
-    *service.engine.as_mut().expect("engine").clients = crate::clients::Clients::new(
+    *service.engine.as_mut().expect("engine").clients = client_component(&super::fixtures::engine(), seeds);
+    service
+}
+
+fn client_component(settings: &crate::settings::Engine, seeds: &crate::settings::Seeds) -> crate::clients::Clients {
+    crate::clients::Clients::new(
         &jig_protocol_config::Directories::working(),
         &settings.jig,
         &settings.clients,
@@ -92,8 +96,7 @@ fn before_start_with_client_seeds(seeds: &crate::settings::Seeds) -> crate::Serv
         None,
         &[],
     )
-    .expect("clients with the startup seeds");
-    service
+    .expect("clients with the startup seeds")
 }
 
 fn link_post(engine: &mut crate::engine::Engine, link: &[u8]) -> peer::Peer {
@@ -263,6 +266,41 @@ fn first_link_url_is_what_serve_prints() {
         assert_eq!(url.as_ref(), expected);
         assert!(url == crate::clients::printed::link_public(address, origin, &secret), "same URL bytes");
         assert!(!url.contains(&b'\n'), "the URL has no line feed");
+    }
+}
+
+#[test]
+fn client_listener_facts_use_the_bind_completion_not_the_requested_port() {
+    use crate::{
+        clients::BoundClients,
+        startup::application::{Origin, Scheme},
+    };
+    use ::core::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+    use skein_io::{Addr, Event, Request};
+
+    for (address, public_origin, local_sign_in) in [
+        (SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 37101), false, true),
+        (SocketAddr::new(IpAddr::V6(Ipv6Addr::LOCALHOST), 37102), true, true),
+        (SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 37103), false, false),
+    ] {
+        let mut settings = super::fixtures::engine();
+        settings.clients.listener = jig_protocol_config::Address::Addr(Addr::Ip((address.ip(), 0).into()));
+        settings.clients.public = public_origin.then_some(Origin {
+            scheme: Scheme::Https,
+            host: b"temper.example.invalid".as_slice().into(),
+            port: None,
+            name: b"temper.example.invalid".as_slice().into(),
+        });
+        settings.jig.clients.link = local_sign_in;
+        let mut service = super::fixtures::started();
+        let engine = service.engine.as_mut().expect("engine");
+        *engine.clients = client_component(&settings, &super::fixtures::seeds());
+        engine.advance_clients(PROCESS_UPTIME, skein_lib::Wall::EPOCH);
+        let Some(Request::Listen { owner, addr }) = engine.client_requests().pop() else { panic!("listen request") };
+        assert_eq!(addr.socket().expect("requested address").port(), 0);
+        assert_eq!(engine.bound_clients(), None, "no bound facts before IO reports listening");
+        assert!(engine.client_event(Event::Listening { owner, listener: LISTENER, addr: Addr::Ip(address) }));
+        assert_eq!(engine.bound_clients(), Some(BoundClients { address, public_origin, local_sign_in }));
     }
 }
 

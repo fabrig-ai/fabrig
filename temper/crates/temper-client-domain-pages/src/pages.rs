@@ -2016,6 +2016,9 @@ fn step_inner(
     if resolve_need {
         needs::reconcile_address(pages, client, approvals, out);
     }
+    if let Some(inbox) = &mut pages.inbox {
+        inbox.configure_detail(client, out);
+    }
     fire_live_lists(pages, env, client, link, out);
     share_page_handles(pages);
     if let Some(chat) = &mut pages.chat {

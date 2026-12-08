@@ -3,6 +3,7 @@
 
 use std::{os::unix::ffi::OsStrExt, path::Path};
 
+pub mod box_connect;
 pub mod commands;
 pub mod directories;
 pub mod environment;

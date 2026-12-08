@@ -202,7 +202,15 @@ enum FileCase {
     DuringWrite,
     RefusedDuringWrite,
     ClientTurn,
+    ScopedSave,
+    ScopedLoad,
 }
+impl FileCase {
+    fn scoped(self) -> bool {
+        matches!(self, Self::ScopedSave | Self::ScopedLoad)
+    }
+}
+const SELECTED_STORE: &[u8] = b"selected-requests";
 #[test]
 fn the_application_mapping_reads_page_links_and_keeps_its_exchange_prefix() {
     const SECRET: &str = "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM";
@@ -243,6 +251,7 @@ struct Disk {
     failures: u32,
     sockets: u32,
     token: Option<Vec<u8>>,
+    records: Vec<client::Record>,
     write_acks: Vec<u32>,
     answers: Vec<bool>,
     client: Option<client::Client>,
@@ -261,7 +270,11 @@ impl Disk {
             limits: bounds,
             io: file_io_limits(),
         });
-        shell.adopt(root, 1000, 7);
+        if case.scoped() {
+            shell.adopt_store(root, 1000, 7, SELECTED_STORE.into());
+        } else {
+            shell.adopt(root, 1000, 7);
+        }
         Self {
             shell,
             case,
@@ -271,6 +284,7 @@ impl Disk {
             failures: 0,
             sockets: 0,
             token: None,
+            records: Vec::new(),
             write_acks: Vec::new(),
             answers: Vec::new(),
             client: None,
@@ -290,8 +304,11 @@ impl Disk {
                     self.shell.down(request);
                 }
             }
-            FileCase::ReloadToken => {
+            FileCase::ReloadToken | FileCase::ScopedLoad => {
                 self.closing = true;
+            }
+            FileCase::ScopedSave => {
+                self.shell.down(save(b"key", b"pending"));
             }
             FileCase::Store | FileCase::SaveAndErase | FileCase::DuringWrite | FileCase::RefusedDuringWrite => {
                 self.shell.down(save(b"key", b"pending"));
@@ -311,8 +328,9 @@ impl skein_shell::Host for Disk {
     fn iterate(&mut self, now: Time, wall: skein_lib::Wall) {
         self.shell.iterate(now, wall);
         if !self.started
-            && let Some((credential, _)) = self.shell.loaded()
+            && let Some((credential, records)) = self.shell.loaded()
         {
+            self.records = records;
             self.token = credential.map(|token| token.expose().to_vec());
             self.start();
         }
@@ -324,6 +342,11 @@ impl skein_shell::Host for Disk {
                 client::Event::Stored => {
                     self.writes += 1;
                     self.answers.push(true);
+                    if matches!(self.case, FileCase::ScopedSave) {
+                        self.shell.keep(Some(Secret::new(Box::new(TOKEN))));
+                        assert_eq!(self.shell.kept(), Some(false), "store-only mode refuses to keep a token");
+                        self.closing = true;
+                    }
                     if let Some(client) = &mut self.client {
                         let mut out = Queue::uncapped();
                         client.step(now, wall, client::Event::Stored, &mut out);
@@ -385,6 +408,14 @@ impl skein_shell::Host for Disk {
             }
         }
         for submit in self.shell.submissions().iter() {
+            if self.case.scoped() {
+                if let skein_io::kernel::Op::Open { path, .. } = &submit.kind {
+                    assert!(!matches!(path.as_ref(), b"token" | b"store"), "only the selected store may be opened");
+                }
+                if let skein_io::kernel::Op::Rename { to, .. } = &submit.kind {
+                    assert_eq!(&**to, SELECTED_STORE, "only the selected store may be replaced");
+                }
+            }
             if matches!(submit.kind, skein_io::kernel::Op::Socket { .. }) {
                 assert!(self.writes > 0, "store durable before connection");
                 self.sockets += 1;
@@ -536,6 +567,35 @@ fn the_token_is_kept_and_read_back_at_start() {
     let loaded = disk_world(machine, root, FileCase::ReloadToken, false);
     assert_eq!(loaded.procs[0].token.as_deref(), Some(TOKEN.as_slice()));
 }
+#[test]
+fn a_selected_store_loads_and_writes_its_own_records() {
+    use skein_fake_machine::Item;
+    const KEPT: &[u8] = b"\x00\x00\x00\x01\x00\x00\x00\x03old\x00\x00\x00\x04kept";
+    let mut machine = skein_fake_machine::Machine::for_user(1000);
+    let root = machine.lay(&[
+        Item::file(b"token", &TOKEN).mode(0o600),
+        Item::file(b"store", b"not a store").mode(0o600),
+        Item::file(SELECTED_STORE, KEPT).mode(0o600),
+    ]);
+    let mut saved = disk_world(machine, root, FileCase::ScopedSave, false);
+    let disk = &saved.procs[0];
+    assert!(disk.token.is_none());
+    assert_eq!(disk.records.len(), 1);
+    assert_eq!(&*disk.records[0].key, b"old");
+    assert_eq!(&*disk.records[0].bytes, b"kept");
+    assert_eq!(disk.writes, 1);
+    let mut machine = std::mem::replace(&mut saved.machine.0, skein_fake_machine::Machine::new());
+    let root = machine.reopen_root(0);
+    let loaded = disk_world(machine, root, FileCase::ScopedLoad, false);
+    let disk = &loaded.procs[0];
+    assert!(disk.token.is_none());
+    assert_eq!(disk.records.len(), 2);
+    assert_eq!(&*disk.records[0].key, b"key");
+    assert_eq!(&*disk.records[0].bytes, b"pending");
+    assert_eq!(&*disk.records[1].key, b"old");
+    assert_eq!(&*disk.records[1].bytes, b"kept");
+}
+
 #[test]
 fn the_small_store_is_written_before_the_step_s_exchanges() {
     let outcome = fresh_disk(FileCase::Store, false);

@@ -143,8 +143,9 @@ The browser's shell and its host are split from [the browser overview](README.md
   client makes no service (`../README.md`, section 5).
 
 The person's zone is one of the shell's inputs: `Date`'s offset, in minutes
-east of universal time, read at start and recorded in a journey's facts, so a
-replay says the same clocks (`../view.md`, 6).
+east of universal time, read at start and recorded in a journey's facts. A
+replay says the same clocks (`../view.md`, 6) and picks the same default
+palette from the start's wall time (`look.md`, 16).
 
 ## 2. Open questions
 

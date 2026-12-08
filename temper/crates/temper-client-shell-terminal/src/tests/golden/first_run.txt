@@ -15,8 +15,6 @@ demo:
   [12] Set up temper
   [13] Deployment
   * Pat
-Playground:
-  This is the playground: a scripted model and in-memory forge. Use the wizard to set up temper
 Where:
   [14] Chats
   [15] Chats

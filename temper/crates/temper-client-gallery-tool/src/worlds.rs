@@ -1102,6 +1102,7 @@ fn world_from(
                             }
                         }
                         v1::Read::Finding(_)
+                        | v1::Read::Need(_)
                         | v1::Read::History(_)
                         | v1::Read::Milestone(_)
                         | v1::Read::RevisionSetting(_)

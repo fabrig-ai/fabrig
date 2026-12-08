@@ -112,9 +112,6 @@ ended work. Illustrative, at 80 columns:
   again, as Home shown again after being hidden. So "since you last
   looked" counts from the person's last sight of the Status tab, or of the web's
   Home.
-- **In front of a box,** the playground's project has no brief and no
-  headline: its banner stands in their place (`../box.md`), and the work
-  lists under it.
 - **Reaching it:** Tab, or `4` from the list (`keys.md`, 2); no
   command opens it, `/brief` gone (`README.md`, 2, *Offered*).
 

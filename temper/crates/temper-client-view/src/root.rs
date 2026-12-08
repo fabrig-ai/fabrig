@@ -103,6 +103,18 @@ impl View {
             self.draw_revision = self.draw_revision.checked_add(1).expect("view-local revisions fit");
         }
     }
+    /// The desktop fold is a browser preference, not an engine act.
+    pub fn playground_fold(&mut self, folded: bool) {
+        if self.playground.folded != folded {
+            self.playground.folded = folded;
+            self.playground.sheet = false;
+            self.draw_revision = self.draw_revision.checked_add(1).expect("view-local revisions fit");
+        }
+    }
+    #[must_use]
+    pub const fn playground_folded(&self) -> bool {
+        self.playground.folded
+    }
     fn pending(&self, root: &Domain, wall: Wall) -> Option<(u64, bool)> {
         let shown = temper_client_domain::shown(root)
             .checked_add(self.accounts.revision())
@@ -145,6 +157,9 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     view.accounts.begin(root.pages().accounts().is_none());
     let mut builder = view.render.builder();
     builder.open(Role::Page);
+    if root.playground_restart_held() || root.forge().leaving() || root.forge().playground_absent() {
+        view.playground.folded = false;
+    }
     if root.playground_restart_held() && view.forge_words.shell == crate::words::Shell::Browser {
         crate::playground::held(
             &mut builder,
@@ -228,9 +243,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
                     crate::choice::banner(&mut builder, root, &view.forge_words, &mut view.pages);
                 }
             }
-        }
-        if view.forge_words.shell == crate::words::Shell::Terminal && !reading && root.approval().is_none() {
-            crate::frame::playground_banner(&mut builder, root, &view.forge_words, &mut view.forge);
         }
     }
     if let Some(page) = root.authorization() {
@@ -493,7 +505,12 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             project,
             offer_setup: view.playground.offer_setup,
         }
-        .draw(&mut builder, previous.then_some(view.render.tree()), view.playground.sheet);
+        .draw(
+            &mut builder,
+            previous.then_some(view.render.tree()),
+            view.playground.sheet,
+            view.playground.folded,
+        );
     }
     builder.close();
     view.next_change = [times.next, view.pages.model_times.next].into_iter().flatten().min();

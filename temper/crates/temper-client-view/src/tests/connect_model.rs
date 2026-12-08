@@ -816,7 +816,8 @@ fn other_sign_in_endings_keep_their_words_and_offer_another_sign_in() {
 }
 #[test]
 fn the_accounts_banner_links_each_way_to_its_address_and_is_hidden_in_the_flow() {
-    let (mut root, watch) = flow_fixture(d::WayKind::Key);
+    // The welcome fixture confirms that no playground is running.
+    let (mut root, watch) = flow_fixture_at(d::WayKind::Key, d::Address::Welcome { step: d::Step::Welcome });
     let mut doc = super::accounts::document(0);
     doc.usable = false;
     super::accounts::deliver(&mut root, watch, doc);

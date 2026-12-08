@@ -29,8 +29,20 @@ fn answer(root: &mut Domain, present: bool) {
 }
 fn playground_answer(root: &mut Domain, present: bool) {
     let mut out = Queue::with_capacity(1);
-    forge::playground::told(&mut root.forge, &Told::Link { link: Link::Offline }, f::limits().forge, &mut out);
-    forge::playground::told(&mut root.forge, &Told::Link { link: Link::Live }, f::limits().forge, &mut out);
+    forge::playground::told(
+        &mut root.forge,
+        &Told::Link { link: Link::Offline },
+        skein_lib::Time::ZERO,
+        f::limits().forge,
+        &mut out,
+    );
+    forge::playground::told(
+        &mut root.forge,
+        &Told::Link { link: Link::Live },
+        skein_lib::Time::ZERO,
+        f::limits().forge,
+        &mut out,
+    );
     let Some(forge::Request::Client { asked: jig_client::Event::Read { handle, .. } }) = out.pop() else {
         panic!("playground read")
     };
@@ -39,7 +51,7 @@ fn playground_answer(root: &mut Domain, present: bool) {
         parts.state = w::PlaygroundState::Starting;
         Readout::Family { family: wire::FORGE, record: Some(wire::playground_answer(&parts)) }
     } else {
-        Readout::NotServed { family: Some(wire::FORGE) }
+        Readout::Family { family: wire::FORGE, record: None }
     };
     crate::route::told(root, &f::env(&f::limits()), Told::Page { handle, page }, &mut Queue::uncapped());
 }

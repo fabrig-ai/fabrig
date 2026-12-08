@@ -12,6 +12,7 @@ use temper_client_domain::{
 pub enum ShellEvent {
     Reload,
     PlaygroundSheet { open: bool },
+    PlaygroundFold { folded: bool },
 }
 
 #[derive(Debug)]
@@ -21,6 +22,7 @@ enum Act {
     Reading { earlier: bool, later: bool },
     Reload,
     PlaygroundSheet { open: bool },
+    PlaygroundFold { folded: bool },
 }
 #[derive(Debug)]
 #[expect(
@@ -86,6 +88,7 @@ impl Bindings {
                 return match meaning {
                     Act::Reload => Some(ShellEvent::Reload),
                     Act::PlaygroundSheet { open } => Some(ShellEvent::PlaygroundSheet { open: *open }),
+                    Act::PlaygroundFold { folded } => Some(ShellEvent::PlaygroundFold { folded: *folded }),
                     Act::Page(_) | Act::Approve(_) | Act::Reading { .. } => None,
                 };
             }
@@ -97,6 +100,9 @@ impl Bindings {
     }
     pub fn playground_sheet(&mut self, open: bool) -> Binding {
         self.meaning(Act::PlaygroundSheet { open })
+    }
+    pub fn playground_fold(&mut self, folded: bool) -> Binding {
+        self.meaning(Act::PlaygroundFold { folded })
     }
     fn meaning(&mut self, act: Act) -> Binding {
         self.next = self.next.checked_add(1).expect("pages binding tokens fit");
@@ -127,7 +133,7 @@ impl Bindings {
                             | skein_ui::Act::Drawing { .. } => None,
                         };
                     }
-                    Act::Reload | Act::PlaygroundSheet { .. } => return None,
+                    Act::Reload | Act::PlaygroundSheet { .. } | Act::PlaygroundFold { .. } => return None,
                     Act::Approve(meaning) => return decode_approve(meaning, act),
                     Act::Page(meaning) => meaning,
                 };

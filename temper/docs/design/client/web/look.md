@@ -346,8 +346,13 @@
 - **Day and night** (the look request `night-mode`, 2026-11-07, a first pass the
   user keeps to refine): the mockups' palette is the day's, and `temper.css` sets
   `color-scheme: light`, where `skein-ui.css` follows the system's dark
-  preference. *Night* is the same pages on `html[data-night]`, which the shell
-  sets from the kept look (`../pages/README.md`, *Its look, kept per browser*):
+  preference. *Night* is the same pages on `html[data-night]`. A browser
+  with no saved palette picks day from 07:00 up to 19:00 local time, night
+  otherwise. The shell uses the browser's clock and zone at load, not the
+  OS colour scheme, and an open page does not change with the clock. A
+  saved day or night takes precedence (`../pages/chat/terminal.md`, 1).
+  The shell sets or removes the attribute before the first app draw and
+  when the switch is pressed:
   - *Tokens first:* every colour of `temper.css` and `task-pages.css` comes from
     a custom property, the day's values exactly as the literals they replace, so
     that a day page is drawn as before. The day `:root` holds the

@@ -15,7 +15,9 @@ ordinary composer.
   temper box paragraph follows their note. "Try the playground" leads
   to `02.html`.
 - The second mark is Demo's Home with the arrival guide open. Widget
-  has no tours, so its panel has no timeline; the guide explains its scripted model and in-memory
+  has no tours, so its panel has no timeline. The desktop panel can
+   fold into a corner button that names the playground and its backends;
+   this walk leaves it open. The guide explains its scripted model and in-memory
   forge and offers Start over and Set up temper.
 
 New chat shows Ready, `playground/widget`, the composer, and the three

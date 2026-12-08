@@ -2121,17 +2121,15 @@ fn documents_question_words_are_bounded_and_answered_questions_end() {
     assert_eq!(make(&core, &limits, 1, &target, &window(), Wall::EPOCH), Err(Missing::Ended));
 }
 
-#[test]
-fn documents_person_task_has_the_current_revision_holder_and_answer_form() {
-    let (mut core, limits) = make_tree();
-    let mut row = new_row(&core, 5, tasks::Funder::Period { project: 1, period: 1 }, None);
+fn taken_person_verdict(core: &mut Core, limits: &Limits) {
+    let mut row = new_row(core, 5, tasks::Funder::Period { project: 1, period: 1 }, None);
     row.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
     row.contract = tasks::Contract::Verdict {
         choices: Box::new([tasks::Verdict { fields: Box::new([]), code: 3, words: 32, followups: 0 }]),
     };
     send_task(
-        &mut core,
-        &limits,
+        core,
+        limits,
         tasks::Event::Make {
             reads_project: false,
             maker: None,
@@ -2141,11 +2139,13 @@ fn documents_person_task_has_the_current_revision_holder_and_answer_form() {
             batch: Box::new([row]),
         },
     );
-    send_task(
-        &mut core,
-        &limits,
-        tasks::Event::TakePerson { reply_to: ReplyTo::new(Token::new(71)), task: 5, person: 1 },
-    );
+    send_task(core, limits, tasks::Event::TakePerson { reply_to: ReplyTo::new(Token::new(71)), task: 5, person: 1 });
+}
+
+#[test]
+fn documents_person_task_has_the_current_revision_holder_and_answer_form() {
+    let (mut core, limits) = make_tree();
+    taken_person_verdict(&mut core, &limits);
     let Document::PersonTask(task) =
         make(&core, &limits, 1, &Subject::PersonTask { task: 5 }, &window(), Wall::EPOCH).unwrap()
     else {
@@ -2161,6 +2161,51 @@ fn documents_person_task_has_the_current_revision_holder_and_answer_form() {
     let ContractLine::Verdict { choices, cut } = task.contract else { panic!() };
     assert!(!cut);
     assert_eq!(choices.get(0).unwrap().code, 3);
+}
+
+#[test]
+fn a_person_task_read_supplies_need_facts_only_to_its_addressed_reader() {
+    use crate::reads::{self, Answer, ApplicationFacts, Reader};
+    const CARD: u64 = 5;
+    const PERSON: u64 = 1;
+    let (mut core, limits) = make_tree();
+    taken_person_verdict(&mut core, &limits);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    for addressed in [true, false] {
+        let entries = if addressed {
+            core.waiting_entries(&env.limits, core.tasks.task(CARD).expect("taken person task"))
+        } else {
+            Box::new([])
+        };
+        people::step(
+            &mut core.people,
+            &Env { now: env.now, wall: env.wall, limits: env.limits.people },
+            people::Event::Waiting { first_questions: 0, source: people::NeedSource::Task(CARD), entries },
+            &mut Queue::uncapped(),
+        );
+        let mut out = reads::start(
+            &mut core,
+            &env,
+            &mut Queue::uncapped(),
+            Reader::Application { reply: ReplyTo::new(Token::new(73)), party: PERSON },
+            reads::Read::PersonTask { task: CARD },
+        );
+        let output = out.pop();
+        let Some(Output::Port(Request::Held(Peer::Application(application::Out::Read { answer, facts, .. })))) = output
+        else {
+            panic!("a live application read: {output:?}")
+        };
+        let Answer::Document(document) = *answer else { panic!("the project reader can read either person task") };
+        let Document::PersonTask(task) = *document else { panic!("a person task") };
+        assert_eq!(task.task.number, CARD);
+        if addressed {
+            let Some(ApplicationFacts::Task(facts)) = facts.as_deref() else { panic!("the addressed need's facts") };
+            assert_eq!(facts.task, CARD);
+        } else {
+            assert!(facts.is_none(), "project visibility alone does not entitle the reader to Inbox facts");
+        }
+        assert!(out.is_empty());
+    }
 }
 
 #[test]

@@ -97,13 +97,8 @@ impl Launchpad {
             None => 0,
         };
         let notes = self.notes.rows(width, words);
-        let tour = match &self.tour {
-            Some(tour) => tour.rows(width),
-            None => 0,
-        };
         self.summary
             .rows(width)
-            .saturating_add(tour)
             .saturating_add(before)
             .saturating_add(after)
             .saturating_add(alert)

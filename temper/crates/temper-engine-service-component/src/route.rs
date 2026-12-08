@@ -283,6 +283,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                         | root::ForgeReadAnswer::HandedFile(_)
                         | root::ForgeReadAnswer::LimitHolds { .. }
                         | root::ForgeReadAnswer::Milestone(_)
+                        | root::ForgeReadAnswer::Need(_)
                         | root::ForgeReadAnswer::Ways(_)
                         | root::ForgeReadAnswer::WaysBatch(_)
                         | root::ForgeReadAnswer::History(_)

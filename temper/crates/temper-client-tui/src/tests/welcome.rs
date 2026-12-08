@@ -1082,6 +1082,7 @@ fn welcome_read_with_watches(
                     | w::Read::Finding(_)
                     | w::Read::History(_)
                     | w::Read::Milestone(_)
+                    | w::Read::Need(_)
                     | w::Read::ProposalItems(_)
                     | w::Read::RevisionSetting(_)
                     | w::Read::ProgramEnvironment

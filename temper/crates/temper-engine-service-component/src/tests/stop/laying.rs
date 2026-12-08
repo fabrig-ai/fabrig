@@ -114,9 +114,11 @@ fn starting(screenplay: &whiteboard::Screenplay, disk: &mut Directory, under_box
         let before = Instant::now();
         drive_start(&mut service, disk);
         let engine = service.engine.as_mut().expect("engine");
-        if let Some(crate::lay_stop::Laying::Reading { .. } | crate::lay_stop::Laying::Offered(_)) =
-            engine.drain.as_ref().and_then(|drain| drain.laying.as_ref())
-        {
+        let laying = engine.drain.as_ref().and_then(|drain| drain.laying.as_ref());
+        if laying.is_some() {
+            assert!(engine.stopping(), "serve sees the planned restart while it is still draining");
+        }
+        if let Some(crate::lay_stop::Laying::Reading { .. } | crate::lay_stop::Laying::Offered(_)) = laying {
             return (service, before);
         }
         if service.end().is_some() {

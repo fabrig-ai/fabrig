@@ -327,6 +327,12 @@ impl FileIo {
         self.insert(root)
     }
 
+    /// Adopts an io-owned root already checked by the shell as private to the configured user
+    /// (runtime/io/files.md, section 11). Loads and stores beneath it use the private-file checks.
+    pub fn adopt_checked_private_root(&mut self, root: Fd) -> Option<Token> {
+        self.insert_private(root, self.effective_user?)
+    }
+
     /// Resolves an open file or root token within io.
     #[must_use]
     pub fn descriptor(&self, file: Token) -> Option<Fd> {

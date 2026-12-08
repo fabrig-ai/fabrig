@@ -16,6 +16,7 @@ mod timeline;
 pub(crate) struct Display {
     scope: Option<Scope>,
     pub(crate) sheet: bool,
+    pub(crate) folded: bool,
     pub(crate) offer_setup: bool,
 }
 
@@ -30,7 +31,7 @@ struct Scope {
 
 impl Display {
     pub(crate) const fn new() -> Self {
-        Self { scope: None, sheet: false, offer_setup: true }
+        Self { scope: None, sheet: false, folded: false, offer_setup: true }
     }
 
     pub(crate) fn scope(&mut self, root: &Domain, rail: Option<u32>, words: &Words) -> Option<(u32, bool)> {
@@ -112,7 +113,7 @@ pub(crate) struct Frame<'a> {
 }
 
 impl Frame<'_> {
-    pub(crate) fn draw(&mut self, b: &mut Builder, previous: Option<&Tree>, sheet: bool) {
+    pub(crate) fn draw(&mut self, b: &mut Builder, previous: Option<&Tree>, sheet: bool, folded: bool) {
         panel_open(b, self.words);
         if self.root.forge().leaving() {
             if let Some(tree) = previous
@@ -120,7 +121,7 @@ impl Frame<'_> {
             {
                 retain_panel_content(b, panel);
             } else {
-                head(b, self.words, None);
+                panel_top(b, self.words, None, None);
             }
             foot(b, self.words, self.forge, Foot::Leaving, self.offer_setup);
             b.close();
@@ -130,15 +131,21 @@ impl Frame<'_> {
             Some(tour) => timeline::At::of(tour),
             None => None,
         };
-        self.panel(b, at.as_ref());
+        if folded {
+            b.style(look::PLAYGROUND_FOLDED);
+        }
+        self.panel(b, at.as_ref(), true);
         b.close();
-        self.bar(b, at.as_ref(), sheet);
+        self.bar(b, at.as_ref(), Bar::Phone { sheet });
+        if folded {
+            self.bar(b, at.as_ref(), Bar::Folded);
+        }
         if sheet {
             b.open(Role::Dialog);
             b.name(&self.words.say(Word::Playground, &[]));
             b.style(look::PLAYGROUND_SHEET);
             dismiss(b, self.words, Word::PlaygroundClosePanel, self.pages.playground_sheet(false));
-            self.panel(b, at.as_ref());
+            self.panel(b, at.as_ref(), false);
             b.close();
         }
         if self.root.playground_guide_open() {
@@ -146,8 +153,10 @@ impl Frame<'_> {
         }
     }
 
-    fn panel(&mut self, b: &mut Builder, at: Option<&timeline::At<'_>>) {
-        head(b, self.words, Some(self.forge.insert(Meaning::Playground(PlaygroundAct::OpenGuide))));
+    fn panel(&mut self, b: &mut Builder, at: Option<&timeline::At<'_>>, can_fold: bool) {
+        let guide = self.forge.insert(Meaning::Playground(PlaygroundAct::OpenGuide));
+        let fold = if can_fold { Some(self.pages.playground_fold(true)) } else { None };
+        panel_top(b, self.words, Some(guide), fold);
         b.open(Role::Slot);
         b.style(look::PLAYGROUND_PANEL_BODY);
         if let Some(at) = at {
@@ -157,32 +166,66 @@ impl Frame<'_> {
         foot(b, self.words, self.forge, Foot::Panel, self.offer_setup);
     }
 
-    fn bar(&mut self, b: &mut Builder, tour: Option<&timeline::At<'_>>, sheet: bool) {
+    fn bar(&mut self, b: &mut Builder, tour: Option<&timeline::At<'_>>, bar: Bar) {
         let w = self.words;
         b.open(Role::Complementary);
         b.name(&w.say(Word::Playground, &[]));
         b.style(look::PLAYGROUND_COMPACT);
+        if bar == Bar::Folded {
+            b.style(look::PLAYGROUND_DESKTOP);
+        }
         b.open(Role::Button);
         b.style(look::PLAYGROUND_BAR);
-        b.bind(self.pages.playground_sheet(true));
-        b.state(if sheet { State::Expanded } else { State::Collapsed });
+        match bar {
+            Bar::Phone { sheet } => {
+                b.bind(self.pages.playground_sheet(true));
+                b.state(if sheet { State::Expanded } else { State::Collapsed });
+            }
+            Bar::Folded => {
+                b.bind(self.pages.playground_fold(false));
+                b.state(State::Collapsed);
+            }
+        }
         if let Some(at) = tour {
             let count = at.count(w);
             let step = at.title();
             b.style(timeline::tint(at.tour));
             b.name(&w.say(
-                Word::PlaygroundPanelForTour,
+                if bar == Bar::Folded { Word::PlaygroundUnfoldTour } else { Word::PlaygroundPanelForTour },
                 &[Hole::Name(at.tour.title.clone()), Hole::Name(count.clone()), Hole::Name(step.into())],
             ));
             icon(b, look::PLAYGROUND_TOUR_ICON);
             card_text(b, look::PLAYGROUND_CARD_TITLE, &at.tour.title);
             card_text(b, look::PLAYGROUND_TOUR_COUNT, &count);
-            card_text(b, look::PLAYGROUND_STEP, step);
+            if bar == Bar::Folded {
+                self.compact_step(b, at);
+            } else {
+                card_text(b, look::PLAYGROUND_STEP, step);
+            }
         } else {
-            b.name(&w.say(Word::PlaygroundOpenPanel, &[]));
+            b.name(&w.say(if bar == Bar::Folded { Word::PlaygroundUnfold } else { Word::PlaygroundOpenPanel }, &[]));
             head_words(b, w);
         }
         b.close();
+        b.close();
+    }
+
+    fn compact_step(&mut self, b: &mut Builder, at: &timeline::At<'_>) {
+        b.open(Role::Text);
+        b.style(look::PLAYGROUND_STEP);
+        if let Some(mini) = at.mini() {
+            b.open(Role::Text);
+            b.style(look::PLAYGROUND_MINI);
+            b.style(mini);
+            b.close();
+        }
+        b.text(Run::Plain, at.title());
+        if let Some(since) = at.since() {
+            b.open(Role::Time);
+            b.style(look::PLAYGROUND_ELAPSED);
+            b.text(Run::Plain, &timeline::elapsed(self.times, self.words, since));
+            b.close();
+        }
         b.close();
     }
 
@@ -248,6 +291,12 @@ impl Frame<'_> {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Bar {
+    Phone { sheet: bool },
+    Folded,
+}
+
 fn taken(tour: &PlaygroundTour) -> bool {
     tour.started || tour.reached.is_some() || tour.chat.is_some()
 }
@@ -266,6 +315,21 @@ fn panel_open(b: &mut Builder, w: &Words) {
     b.open(Role::Complementary);
     b.name(&w.say(Word::Playground, &[]));
     b.style(look::PLAYGROUND_PANEL);
+}
+
+fn panel_top(b: &mut Builder, w: &Words, guide: Option<Binding>, fold: Option<Binding>) {
+    b.open(Role::Slot);
+    b.style(look::PLAYGROUND_PANEL_TOP);
+    head(b, w, guide);
+    if let Some(binding) = fold {
+        b.open(Role::Button);
+        b.style(look::PLAYGROUND_FOLD);
+        b.name(&w.say(Word::PlaygroundFold, &[]));
+        b.state(State::Expanded);
+        b.bind(binding);
+        b.close();
+    }
+    b.close();
 }
 
 fn head(b: &mut Builder, w: &Words, binding: Option<Binding>) {
@@ -406,7 +470,7 @@ pub(crate) fn held(
     if let Some(panel) = part(old, look::PLAYGROUND_PANEL) {
         retain_panel_content(b, panel);
     } else {
-        head(b, w, None);
+        panel_top(b, w, None, None);
     }
     if let Some(why) = root.playground_restart_failure() {
         let repository = if let Some(playground) = root.forge().playground() {
@@ -425,10 +489,18 @@ pub(crate) fn held(
 }
 
 fn retain_panel_content(b: &mut Builder, panel: &[Node]) {
-    for style in [look::PLAYGROUND_PANEL_HEAD, look::PLAYGROUND_PANEL_BODY] {
-        if let Some(subtree) = part(children(panel), style) {
-            b.hold_subtree(subtree);
+    if let Some(top) = part(children(panel), look::PLAYGROUND_PANEL_TOP) {
+        b.open(Role::Slot);
+        b.style(look::PLAYGROUND_PANEL_TOP);
+        if let Some(head) = part(children(top), look::PLAYGROUND_PANEL_HEAD) {
+            b.hold_subtree(head);
         }
+        b.close();
+    } else if let Some(head) = part(children(panel), look::PLAYGROUND_PANEL_HEAD) {
+        b.hold_subtree(head);
+    }
+    if let Some(body) = part(children(panel), look::PLAYGROUND_PANEL_BODY) {
+        b.hold_subtree(body);
     }
 }
 

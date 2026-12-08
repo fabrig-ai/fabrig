@@ -495,9 +495,9 @@ fn the_welcome_can_turn_night_back_to_day_from_its_first_frame_and_each_step() {
                 let action = crate::act(&mut view, id, Act::Press).unwrap();
                 assert_eq!(action, d::Action::Pages(pages::Act::Terminal(pages::terminal::Act::Night)));
                 f::root_event(&mut root, d::Event::Act { action });
-                assert_eq!(root.pages().look().night, !night);
+                assert_eq!(root.pages().look().night.on(), !night);
             }
-            assert!(!root.pages().look().night);
+            assert!(!root.pages().look().night.on());
         }
     }
 }

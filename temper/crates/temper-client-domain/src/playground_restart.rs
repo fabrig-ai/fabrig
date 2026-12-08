@@ -240,8 +240,7 @@ pub(crate) fn progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
             if root.forge.playground_absent() && !root.forge.playground_read_pending() {
                 root.playground_restart.set(intent.at(Stage::ReadyToStart));
                 start(root, env, out);
-            } else if !root.forge.playground_end_pending() && !root.forge.playground_read_pending() && !resetting(root)
-            {
+            } else if !root.forge.playground_end_pending() && !root.forge.playground_read_pending() {
                 root.playground_restart.set(intent.at(Stage::EndFailed));
             }
         }
@@ -265,13 +264,6 @@ pub(crate) fn progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
             }
         }
         Stage::EndFailed | Stage::StartFailed | Stage::SigningIn | Stage::ReplacementFailed => {}
-    }
-}
-
-fn resetting(root: &Domain) -> bool {
-    match root.forge.playground() {
-        Some(answer) => answer.state == forge::PlaygroundState::Resetting,
-        None => false,
     }
 }
 

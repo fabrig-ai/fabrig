@@ -448,6 +448,7 @@ enum BoxStderr {
     Captured,
 }
 pub struct Calls {
+    environment: Box<[Box<[u8]>]>,
     hosted_output: Option<super::hosted::LinkOutput>,
     serve_data: Option<PathBuf>,
     root: Option<Fd>,
@@ -501,6 +502,20 @@ impl Calls {
         self.serve_data = Some(data.into());
         self
     }
+    /// Commands with an isolated environment and no link input. The referee supplies their directories.
+    #[must_use]
+    pub fn unlinked(root: &Path, environment: &[(std::ffi::OsString, std::ffi::OsString)]) -> Self {
+        let root = skein_shell::open_root(root).expect("command root");
+        let mut calls = Self::new(root, Vec::new(), None, None);
+        calls.environment = environment
+            .iter()
+            .map(|(name, value)| {
+                skein_lib::bytes::concat(&[name.as_os_str().as_bytes(), b"=", value.as_os_str().as_bytes()])
+            })
+            .collect();
+        calls
+    }
+
     /// Calls against an already running engine, with its printed link on sign-in's stdin.
     #[must_use]
     pub fn linked(link: &str, client: &Path) -> Self {
@@ -651,6 +666,7 @@ impl Calls {
     }
     pub(super) fn new(root: Fd, steps: Vec<Step>, streams: Option<&Streams>, forgejo: Option<u32>) -> Self {
         let mut calls = Self {
+            environment: Box::default(),
             hosted_output: None,
             serve_data: None,
             root: Some(root),
@@ -717,7 +733,7 @@ impl Calls {
                     reach: None,
                     program,
                     args: args.into_boxed_slice(),
-                    env: Box::new([]),
+                    env: self.environment.clone(),
                     root: self.root.expect("scratch root"),
                     dir: Box::new([]),
                     pipes: [Way::In, Way::Out, Way::Out]

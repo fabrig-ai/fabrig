@@ -291,17 +291,19 @@ setting up temper then opens the welcome's Forge step. The forge's side
 reads it, starts it and resets it; the engine makes and removes it. The
 client removes no account and closes no chat of its own.
 
-- **Read once a link is live.** The forge's side reads `playground`
-  (`records.md`) when the link first becomes live, again each time it becomes
+- **Read once a link is live.** For the browser, the forge's side reads
+  `playground` (`records.md`) when the link first becomes live, again each time it becomes
   live after it was not, again once a start or a reset it sent is
   answered, and again while its answer reads starting or resetting,
   until it reads running or none; and again when the `forges` watch
   (`records.md`) gains or loses the playground's fake row (mode fake) or
   its playground revision changes. The watch carries only the invalidation,
   not the tours' work. It
-  keeps the last answer, and drops
-  the answer of a read it has replaced. None, and no answer yet, both
-  mean no playground is shown. *The playground is read* while its last
+  keeps the last confirmed row through a refused, interrupted or
+  undecodable refresh and ignores a replaced read's delivery. A read
+  confirming no row clears it. The native TUI does not request this row;
+  it follows `me` as for any project (`../tui/box.md`, 6).
+  *The playground is read* while its last
   answer names one, starting, running or resetting; *it runs* while
   that answer reads running.
 - **Started when chosen** (`../../protocol/setup/playground.md`). "Try the
@@ -337,7 +339,7 @@ client removes no account and closes no chat of its own.
   as leaving the same way, until the read answers none.
 - **The scripted model, the playground's alone.** Only the playground's
   project allows it, and no other project does (`../../protocol/setup/playground.md`
-  ; jig's `domain/accounts-uses.md`, 1.2). The client names its LLM
+  ; jig's `domain/accounts-uses.md`, 1.2). The browser names its LLM
   provider from the read and leaves its account out of the accounts'
   lists and counts and its provider out of the ways to connect a model
   (`../pages/README.md`, `../pages/accounts-words.md`, 1). A model is usable for the welcome, Ready and the
@@ -379,7 +381,11 @@ client removes no account and closes no chat of its own.
 The playground read carries the story's tours in order: their names,
 titles, approximate lengths, requests, and steps. Each step names its
 title, words, the kind of target (if any), and the work transition that
-starts it. Beside the terminal's words, the story supplies the browser timeline's words for the step, for waiting for its offer, and for where to look. A destination names a role (the bound chat or work, Home, or the terminal), never a story-written URL or task number. The transition distinguishes send, accept and answer from live work and its ending. The wire is `temper/crates/temper-client-protocol-wire/schema/client-wire-v1.schema`.
+starts it. The story supplies the browser timeline's words for the step,
+for waiting for its offer, and for where to look. Each destination can
+carry a button label as well as its quiet words. A destination names a
+role (the bound chat or work, Home, or the terminal), never a
+story-written URL or task number. The transition distinguishes send, accept and answer from live work and its ending. The wire is `temper/crates/temper-client-protocol-wire/schema/client-wire-v1.schema`.
 The tourless Widget fixture may still carry suggested requests; a story
 with tours offers their requests on the web only through the timeline (`../pages/welcome.md`, 2).
 
@@ -404,7 +410,7 @@ with tours offers their requests on the web only through the timeline (`../pages
   once reached is kept even after the evidence changes. The lifetime is
   that of the running playground; reset retires the binding and step
   and late work from the old playground cannot change the new one.
-- **The read is for all its clients.** It says which tours were started
+- **The browser's read** says which tours were started
   and each latest step reached, with the identity of what that step
   points at when it has one (chat and offer number, chat work, Work's
   milestone or goal tasks, the failed CI on that work, or the Needs you

@@ -32,6 +32,15 @@ pub(super) fn document(
         let row = core.tasks.task(task.chip.number).expect("admitted live task");
         return Some(ApplicationFacts::Task(Box::new(super::parts::facts::task(core, limits, row))));
     }
+    if let (Read::PersonTask { task }, Document::PersonTask(need)) = (read, document)
+        && need.task.number == *task
+        && let Some(row) = core.tasks.task(*task)
+        && row.ended_at.is_none()
+        && row.project == need.task.details.project
+        && core.people.person_task_need(party, row.project, *task)
+    {
+        return Some(ApplicationFacts::Task(Box::new(super::parts::facts::task(core, limits, row))));
+    }
     if let Document::Project(project) = document {
         return project_facts(core, limits, party, project.number);
     }

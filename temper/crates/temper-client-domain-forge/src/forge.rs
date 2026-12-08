@@ -160,6 +160,13 @@ impl Side {
             shown: 0,
         }
     }
+    /// The terminal follows the project named by Me, not the browser's playground row.
+    #[must_use]
+    pub fn without_playground(limits: &Limits, seed: u64) -> Self {
+        let mut side = Self::new(limits, seed);
+        side.playground.read_status = playground::ReadStatus::Skipped;
+        side
+    }
     #[must_use]
     pub const fn address(&self) -> Option<Address> {
         self.address
@@ -185,9 +192,16 @@ impl Side {
         self.playground.answer.as_ref()
     }
     #[must_use]
-    #[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
     pub const fn playground_answered(&self) -> bool {
-        if let playground::ReadStatus::Unread = self.playground.read_status { false } else { true }
+        match self.playground.read_status {
+            playground::ReadStatus::Absent | playground::ReadStatus::Answered => true,
+            playground::ReadStatus::Skipped | playground::ReadStatus::Unread => false,
+        }
+    }
+    /// Whether setup decisions still need the initial playground read.
+    #[must_use]
+    pub fn playground_read_waiting(&self) -> bool {
+        self.playground.read_status == playground::ReadStatus::Unread
     }
     #[must_use]
     pub const fn deployment(&self) -> Option<&deployment::Answer> {

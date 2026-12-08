@@ -195,23 +195,7 @@ fn part(root: &dyn Root, card: &Card) -> Option<NeedPart> {
     {
         return project.parts.get(&origin.cursor()).cloned();
     }
-    if let Some(row) = inbox.need_row(card.object)
-        && row.project == card.project
-        && let Some(part) = temper_client_domain_forge::parts::need(row)
-    {
-        return Some(part);
-    }
-    // Filtered reads do not request parts. Use the same need's row on the
-    // watch, not a row for another question held under the same chat.
-    let Latest::Jig(contract::Delivery::Inbox(watched)) = root.client().document(inbox.entries)?.latest? else {
-        return None;
-    };
-    for row in &watched.needs {
-        if row.card_key() == card.object && row.project == card.project {
-            return temper_client_domain_forge::parts::need(row);
-        }
-    }
-    None
+    inbox.need_part(root.client(), card.object, card.project)
 }
 
 fn chat_asked<'a>(document: &'a Decisions, nodes: &[NeedNode], question: u64) -> Option<&'a Asked> {

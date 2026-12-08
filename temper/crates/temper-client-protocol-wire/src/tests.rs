@@ -2263,9 +2263,9 @@ fn reading_refuses_the_retired_restart_tag() {
 fn guided_playground_answers_bound_tours_steps_panel_and_focus() {
     let limits = v1::CEILINGS;
     let look = List::from_boxed(Box::new([
-        v1::TourLook { at: v1::TourPlace::Chat, words: filled(96) },
-        v1::TourLook { at: v1::TourPlace::Work, words: filled(96) },
-        v1::TourLook { at: v1::TourPlace::Terminal, words: filled(96) },
+        v1::TourLook { at: v1::TourPlace::Chat, words: filled(96), label: Some(filled(96)) },
+        v1::TourLook { at: v1::TourPlace::Work, words: filled(96), label: Some(filled(96)) },
+        v1::TourLook { at: v1::TourPlace::Terminal, words: filled(96), label: Some(filled(96)) },
     ]));
     let step = v1::TourStep {
         title: filled(96),

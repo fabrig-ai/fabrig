@@ -1,21 +1,26 @@
 //! `ctl`'s start, which `temper ctl` and `temper-box ctl` run
 //! (temper/docs/design/client/ctl/command-line.md, 1.1; temper/docs/design/client/README.md, section 2).
 use crate::{
-    arguments,
+    arguments::{self, Class},
+    bound::BoundDirectory,
     host::{Invocation, OneShot, Startup},
     mcp::Stdio,
 };
 use skein_io::kernel::{Exit, Fd};
 use skein_lib::Duration;
 use skein_shell::{Clock, Config, Host, Kernel};
-use std::{ffi::OsString, os::unix::ffi::OsStrExt, path::Path};
+use std::{
+    ffi::OsString,
+    os::unix::ffi::OsStrExt,
+    path::{Path, PathBuf},
+};
 use temper_client_tools::{
     jig::call::{self, Parsed, Value},
     limits::MCP_WAIT_DEFAULT,
 };
-use temper_shell::directories::EnvironmentEntry;
+use temper_shell::directories::{EnvironmentEntry, state_home};
 
-pub(crate) mod skill;
+pub mod skill;
 pub use skill::Skill;
 
 #[derive(Debug)]
@@ -57,11 +62,39 @@ pub(crate) fn parse_with_status<'a>(words: &[&'a [u8]]) -> Result<Command<'a>, (
     Ok(Command::Tool { directory, parsed })
 }
 
-fn start_tool(directory: Option<&[u8]>, parsed: Parsed, clock: &Clock) -> Result<u8, String> {
-    let offline = matches!(&parsed, Parsed::Call { call, .. } if matches!(arguments::class(call), arguments::Class::Help | arguments::Class::SettingsUpgrade));
+pub(crate) fn classify_directory(
+    directory: &Path,
+    state: Option<PathBuf>,
+    class: Option<Class>,
+) -> Result<Option<BoundDirectory>, String> {
+    let bound = BoundDirectory::classify(directory, state)?;
+    if bound.is_some()
+        && let Some(why) = class.and_then(Class::box_refusal)
+    {
+        return Err(why.into());
+    }
+    Ok(bound)
+}
+
+fn start_tool(
+    directory: Option<&[u8]>,
+    parsed: Parsed,
+    environment: &[EnvironmentEntry],
+    clock: &Clock,
+) -> Result<u8, String> {
+    let class = match &parsed {
+        Parsed::Call { call, .. } => Some(arguments::class(call)),
+        Parsed::File { .. } => None,
+    };
+    let selection = directory.filter(|_| class.is_none()).map(path);
+    let bound = match (directory, class) {
+        (Some(directory), Some(class)) => classify_directory(path(directory), state_home(environment), Some(class))?,
+        _ => None,
+    };
+    let offline = matches!(class, Some(Class::Help | Class::SettingsUpgrade));
     let mut owned = Vec::new();
     let result = (|| {
-        let (parent, directory) = if let Some(directory) = directory.filter(|_| !offline) {
+        let (parent, directory) = if let Some(directory) = directory.filter(|_| !offline && bound.is_none()) {
             let (root, leaf) = directory_parent(directory, &mut owned)?;
             (Some(root), Some(leaf))
         } else {
@@ -83,9 +116,21 @@ fn start_tool(directory: Option<&[u8]>, parsed: Parsed, clock: &Clock) -> Result
             text_files.push((index, root));
         }
         let startup = startup(parent, file_parent, &mut owned)?;
-        let mut host = OneShot::with_text_files(Invocation { directory, parsed }, startup, text_files)
-            .map_err(|_| "client limits refused")?;
-        drive(&mut host, clock, &mut owned)
+        let invocation = Invocation { directory, parsed };
+        if let Some(bound) = bound {
+            let mut host =
+                OneShot::for_box(invocation, startup, text_files, bound).map_err(|_| "client limits refused")?;
+            drive_selected(&mut host, clock, &mut owned)
+        } else {
+            let mut host =
+                OneShot::with_text_files(invocation, startup, text_files).map_err(|_| "client limits refused")?;
+            if let Some(path) = selection {
+                host.classify_after_decode(path, state_home(environment));
+                drive_selected(&mut host, clock, &mut owned)
+            } else {
+                drive(&mut host, clock, &mut owned)
+            }
+        }
     })();
     close(owned);
     result
@@ -97,21 +142,36 @@ fn start_skill(
     commit: &str,
     clock: &Clock,
 ) -> Result<u8, String> {
-    let install = skill::prepare(form, environment, skill::open_root, skein_shell::close_startup_fd)
-        .map_err(|why| String::from_utf8_lossy(&why).into_owned())?;
-    let (parent, target) = install.map_or((None, None), |install| (Some(install.parent), Some(install.target)));
-    let mut owned: Vec<_> = parent.into_iter().collect();
+    let text = temper_docs::skill::text(version, commit);
+    let mut owned = Vec::new();
     let result = (|| {
-        let startup = startup(None, parent, &mut owned)?;
-        let text = temper_docs::skill::text(version, commit);
-        let mut host = OneShot::skill(startup, target, text).map_err(|_| "client limits refused")?;
+        let mut host = if matches!(form, Skill::Stdout) {
+            OneShot::skill(startup(None, None, &mut owned)?, text)
+        } else {
+            use std::os::fd::IntoRawFd;
+            let install = skill::prepare(form, environment, text, skill::Policy::Explicit)?
+                .expect("an install form names a destination");
+            install.recheck_anchor()?;
+            let parent = Fd::new(install.parent.into_raw_fd());
+            owned.push(parent);
+            let startup = startup(None, Some(parent), &mut owned)?;
+            OneShot::install_skill(startup.call_startup(), Some(startup), install.copy)
+        }
+        .map_err(|_| "client limits refused")?;
         drive(&mut host, clock, &mut owned)
     })();
     close(owned);
     result
 }
 
-fn start_mcp(directory: &[u8], wait_most: Duration, version: &str, clock: &Clock) -> Result<u8, String> {
+fn start_mcp(
+    directory: &[u8],
+    wait_most: Duration,
+    environment: &[EnvironmentEntry],
+    version: &str,
+    clock: &Clock,
+) -> Result<u8, String> {
+    classify_directory(path(directory), state_home(environment), Some(Class::Mcp))?;
     let mut owned = Vec::new();
     let result = (|| {
         let (parent, leaf) = directory_parent(directory, &mut owned)?;
@@ -152,10 +212,20 @@ fn startup(parent: Option<Fd>, file_parent: Option<Fd>, owned: &mut Vec<Fd>) -> 
 fn drive(host: &mut impl Host, clock: &Clock, owned: &mut Vec<Fd>) -> Result<u8, String> {
     let mut kernel = Kernel::open(Config { operations: host.operations() }).map_err(|why| why.to_string())?;
     owned.clear();
-    Ok(match skein_shell::drive(&mut kernel, clock, host) {
+    Ok(exit_code(skein_shell::drive(&mut kernel, clock, host)))
+}
+
+fn drive_selected(host: &mut OneShot, clock: &Clock, owned: &mut Vec<Fd>) -> Result<u8, String> {
+    let mut kernel = Kernel::open(Config { operations: host.operations() }).map_err(|why| why.to_string())?;
+    owned.clear();
+    crate::box_session::drive_bound(host, &mut kernel, clock).map(exit_code)
+}
+
+fn exit_code(exit: Exit) -> u8 {
+    match exit {
         Exit::Code(code) => code,
         Exit::Signal(_) => 1,
-    })
+    }
 }
 
 #[must_use]
@@ -169,9 +239,9 @@ pub fn run(arguments: &[OsString], environment: &[EnvironmentEntry], version: &s
         }
     };
     let result = match call {
-        Command::Tool { directory, parsed } => start_tool(directory, parsed, clock),
+        Command::Tool { directory, parsed } => start_tool(directory, parsed, environment, clock),
         Command::Skill(form) => start_skill(form, environment, version, commit, clock),
-        Command::Mcp { directory, wait_most } => start_mcp(directory, wait_most, version, clock),
+        Command::Mcp { directory, wait_most } => start_mcp(directory, wait_most, environment, version, clock),
     };
     match result {
         Ok(code) => code,
