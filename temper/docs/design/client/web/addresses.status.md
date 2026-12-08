@@ -3,8 +3,6 @@
 2026-12-08. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
 
-- **Not yet:** 1: the standalone reader's numbered address. [in flight: change 39562]
-- **Not yet:** 1: sharing the preview path helper without the listener taking a client-domain dependency. [in flight: change 39584]
 
 - **Design departs:** 1, *A need's address* and *A decision's number*: the
   requested paths are kept, but links include a selector for exact needs
