@@ -1061,7 +1061,7 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
         match act {
             WaysAct::Keep | WaysAct::Later => {
                 if root.pages().address() != &(Address::Settings { project: *project })
-                    || home::project_ways_step(root, *project) != Some(false)
+                    || project_ways::configured(root, *project) != Some(false)
                 {
                     return;
                 }

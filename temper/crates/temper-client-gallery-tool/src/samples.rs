@@ -2616,7 +2616,6 @@ fn home_domain(name: &str) -> Domain {
                 | "home-ready"
                 | "home-after-skip"
                 | "home-skip-refused"
-                | "home-begin-with-needs"
         );
     deliver(&mut root, Token::new(0), c::Delivery::Me(Box::new(me.clone())), &mut out);
     for _ in 0..256 {

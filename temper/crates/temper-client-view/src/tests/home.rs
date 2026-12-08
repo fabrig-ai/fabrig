@@ -621,7 +621,7 @@ fn home_ready_headline_and_done_steps_hold_in_both_shells() {
             for chat in [false, true] {
                 let (root, _) =
                     home_root(if repository { forge_rows(true) } else { List::with_capacity(0) }, ways, chat);
-                let left = u8::from(!ways) + u8::from(!repository) + u8::from(!chat);
+                let left = u8::from(!repository) + u8::from(!chat);
                 for (browser, mut view) in [(false, f::page_view(&root)), (true, f::browser_page_view(&root))] {
                     if left == 0 {
                         assert_hidden_home_switch(&view, browser);
@@ -630,8 +630,8 @@ fn home_ready_headline_and_done_steps_hold_in_both_shells() {
                     }
                     main_find(view.tree(), Role::Heading { level: 1 }, b"Shop is ready.");
                     let steps = children(subtree(view.tree(), styled(view.tree(), crate::look::HOME_STEPS).id));
-                    assert_eq!(steps.len(), 3);
-                    for (step, done) in steps.iter().zip([repository, chat, ways]) {
+                    assert_eq!(steps.len(), 2);
+                    for (step, done) in steps.iter().zip([repository, chat]) {
                         assert_eq!(step.styles.as_slice().contains(&crate::look::HOME_DONE), done);
                     }
                     if chat {
@@ -644,29 +644,14 @@ fn home_ready_headline_and_done_steps_hold_in_both_shells() {
                             d::pages::Act::OpenNewChatSheet { project: f::PROJECT },
                         );
                     }
-                    if ways {
-                        assert!(
-                            main_nodes(view.tree()).iter().all(|node| node.name.as_deref() != Some(b"See the ways"))
-                        );
-                    } else {
-                        assert_action(
-                            &mut view,
-                            Role::Link,
-                            b"See the ways",
-                            d::pages::Act::Go { address: Address::Settings { project: f::PROJECT } },
-                        );
-                    }
                     let main = f::main_text(view.tree());
                     contains(&main, "Start a chat");
                     contains(
                         &main,
                         "One conversation for any size of work: land what you make together, or hand agents a change, a goal or a milestone.",
                     );
-                    contains(&main, "Choose how work runs");
-                    contains(
-                        &main,
-                        "2 ways come with temper and run as they are. See them, add more from the gallery, or write your own, now or later.",
-                    );
+                    absent(&main, "Choose how work runs");
+                    absent(&main, "See the ways");
                     if repository {
                         contains(&main, "work/hello is in Shop");
                         absent(&main, "CI ran on main and passed");
@@ -677,7 +662,8 @@ fn home_ready_headline_and_done_steps_hold_in_both_shells() {
                 absent(&terminal, "Connected");
                 if left > 0 {
                     assert!(terminal.starts_with(b"== Shop is ready."));
-                    for words in ["To begin", "1. ", "2. ", "3. "] {
+                    absent(&terminal, "3. ");
+                    for words in ["To begin", "1. ", "2. "] {
                         contains(&terminal, words);
                     }
                 } else {
@@ -948,8 +934,8 @@ fn home_outline_matches_the_requested_main_and_terminal_lines_join() {
     assert_eq!(begin[2].role, Role::List);
     assert_eq!(begin[2].styles.as_slice(), &[crate::look::HOME_STEPS]);
     let steps = children(subtree(tree, begin[2].id));
-    assert_eq!(steps.len(), 3);
-    for (step, done) in steps.iter().zip([true, false, false]) {
+    assert_eq!(steps.len(), 2);
+    for (step, done) in steps.iter().zip([true, false]) {
         assert_eq!(step.role, Role::Item);
         assert!(step.styles.as_slice().contains(&crate::look::HOME_STEP));
         assert_eq!(step.styles.as_slice().contains(&crate::look::HOME_DONE), done);
@@ -974,7 +960,7 @@ fn home_outline_matches_the_requested_main_and_terminal_lines_join() {
     contains(&printed, "Optional Skip\n");
     contains(&printed, "2. Start a chat");
     contains(&printed, "1. Done. work/hello is in Shop");
-    contains(&printed, "3. Choose how work runs");
+    absent(&printed, "3. ");
     absent(&printed, "Connected");
     absent(&printed, "Change model");
 }
@@ -993,30 +979,37 @@ fn home_kicker_tracks_the_current_day_and_minute() {
 }
 
 #[test]
-fn home_unknown_and_ended_forges_draw_only_known_facts() {
-    let (mut root, _, _, _, _, watch) =
-        f::root_at_with_forges(Address::Home { project: f::PROJECT }, &f::domain_limits(), b"Shop", None, None, None);
-    // An ended watch cannot claim that the project has no repository.
-    let watch = watch.expect("forges watch");
-    drive(
-        &mut root,
-        d::Event::Client {
-            event: jig_client::Event::Up { up: jig_client::Up::WatchEnded { watch, end: c::WatchEnd::NotAllowed } },
-        },
-    );
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        let text = f::main_text(view.tree());
-        absent(&text, "Until one is in, temper talks and plans but changes no code.");
-        absent(&text, "Shop has no repository yet.");
-        absent(&text, "connected as");
-    }
-    let root = f::root_at(Address::Home { project: f::PROJECT }, &f::domain_limits()).0;
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        let text = f::main_text(view.tree());
-        absent(&text, "Adopt a repository");
-        absent(&text, "Until one is in");
-        absent(&text, "has no repository yet");
-        absent(&text, "To begin");
+fn home_offers_adoption_after_an_empty_or_ended_forges_watch() {
+    for ended in [false, true] {
+        let (mut root, _, _, _, _, watch) = f::root_at_with_forges(
+            Address::Home { project: f::PROJECT },
+            &f::domain_limits(),
+            b"Shop",
+            None,
+            None,
+            None,
+        );
+        if ended {
+            drive(
+                &mut root,
+                d::Event::Client {
+                    event: jig_client::Event::Up {
+                        up: jig_client::Up::WatchEnded {
+                            watch: watch.expect("forges watch"),
+                            end: c::WatchEnd::NotAllowed,
+                        },
+                    },
+                },
+            );
+        }
+        for view in [f::page_view(&root), f::browser_page_view(&root)] {
+            let text = f::main_text(view.tree());
+            contains(&text, "To begin");
+            contains(&text, "Adopt a repository");
+            contains(&text, "Until one is in, temper talks and plans but changes no code.");
+            absent(&text, "Shop has no repository yet.");
+            absent(&text, "connected as");
+        }
     }
 }
 
@@ -1031,7 +1024,7 @@ const QUESTIONS: [c::ObjectKey; 7] = [
     c::ObjectKey::Question { task: f::INBOX_TASK, message: 7 },
 ];
 fn everyday(beginning: bool, objects: &[c::ObjectKey], delivered: bool) -> d::Domain {
-    home_with_needs(forge_rows(true), !beginning, true, Some(NeedsFixture { objects, delivered, decided: true })).0
+    home_with_needs(forge_rows(true), true, !beginning, Some(NeedsFixture { objects, delivered, decided: true })).0
 }
 fn timed_view(root: &d::Domain, browser: bool) -> crate::View {
     let mut view = f::view_of(if browser { f::browser_words() } else { f::words() });
@@ -1144,13 +1137,12 @@ fn ask_line_reads_back_types_and_sends_on_both_homes() {
 
 #[test]
 fn home_notes_name_where_the_remaining_steps_stay() {
-    for (ways, repository, chat, note) in [
-        (false, false, false, "Three steps left. Skip them if you like; New chat and How work runs stay in the rail."),
-        (false, true, false, "Two steps left. Skip them if you like; New chat and How work runs stay in the rail."),
-        (false, true, true, "One step left. Skip it if you like; it stays in the rail."),
-        (true, false, true, "One step left. Skip it if you like; it stays in the rail."),
+    for (repository, chat, note) in [
+        (false, false, "Two steps left. Skip them if you like; New chat and How work runs stay in the rail."),
+        (true, false, "One step left. Skip it if you like; New chat and How work runs stay in the rail."),
+        (false, true, "One step left. Skip it if you like; New chat and How work runs stay in the rail."),
     ] {
-        let (root, _) = home_root(forge_rows(repository), ways, chat);
+        let (root, _) = home_root(forge_rows(repository), false, chat);
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
             let node = styled(view.tree(), crate::look::HOME_NOTE);
             assert_eq!(node.role, Role::Paragraph);
@@ -1160,13 +1152,18 @@ fn home_notes_name_where_the_remaining_steps_stay() {
 }
 
 #[test]
-fn home_waits_for_ways_and_dismissals_before_the_card() {
-    for (dismissed, settings) in [(None, true), (Some(&[][..]), false)] {
-        let (root, _) = home_documents_with_reads(forge_rows(true), false, false, None, None, dismissed, settings);
+fn home_waits_for_dismissals_but_not_ways_before_the_card() {
+    for (dismissed, ways) in [(None, true), (Some(&[][..]), false)] {
+        let (root, _) = home_documents_with_reads(forge_rows(true), false, false, None, None, dismissed, ways);
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
             let text = f::main_text(view.tree());
-            absent(&text, "To begin");
-            absent(&text, "Shop is ready.");
+            if dismissed.is_some() {
+                contains(&text, "To begin");
+                contains(&text, "Shop is ready.");
+            } else {
+                absent(&text, "To begin");
+                absent(&text, "Shop is ready.");
+            }
         }
     }
 }
@@ -1834,7 +1831,7 @@ fn beginning_with_goals() -> d::Domain {
         decisions: None,
     };
     home_documents_with_status(
-        forge_rows(true),
+        forge_rows(false),
         false,
         false,
         Some(NeedsFixture {
@@ -1870,9 +1867,6 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
             drive(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::SkipToBegin) });
         }
         let mut out = drive(&mut root, d::Event::Went { place: d::Place::Address(address.clone()) });
-        if let Some(watch) = f::home::ways_watch(&out) {
-            f::home::deliver_ways(&mut root, watch, &f::home::starter_ways(false));
-        }
         settle_home(&mut root, &mut out, None, Some(&chat_fixture(0, 0, false, false)), None);
         for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
             if address == (Address::Home { project: f::PROJECT }) && !skipped {
@@ -1964,8 +1958,6 @@ fn sheet_entry(owned: bool) -> f::ReadPage {
     f::deliver_deployment(&mut page.root, deployment, false, owned);
     dismissals(&mut page, Box::default());
     page.event(d::Event::Went { place: d::Place::Address(Address::Home { project: f::PROJECT }) });
-    let ways = f::home::ways_watch(&page.out).expect("Home opens ways");
-    f::home::deliver_ways(&mut page.root, ways, &f::home::starter_ways(false));
     settle_home(&mut page.root, &mut page.out, None, Some(&chat_fixture(0, 0, false, false)), None);
     page
 }
@@ -3815,7 +3807,7 @@ fn a_home_chat_names_a_lone_goal_after_its_watch_answers() {
         shown: b"goal".as_slice().into(),
     });
     let (mut root, _) = home_documents(
-        forge_rows(true),
+        forge_rows(false),
         false,
         true,
         Some(NeedsFixture { objects: &[], delivered: true, decided: true }),

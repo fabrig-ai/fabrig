@@ -44,11 +44,13 @@ fn a_large_project_inbox_heals_without_reopening_the_link() {
     let person = world.client_with(fixtures::PARTY, Address::Home { project: PROJECT }, limits, browser);
     walk(&mut world, person, vec![see(Find::exactly_named(Role::Status, LIVE))]);
     let stream = world.front().client_stream(person).expect("Live has an open stream");
-    // The ways panel is also too large. Home goes straight to Dashboard, not To begin.
+    // This project still has steps left. Skip to reach the Dashboard under test.
     walk(
         &mut world,
         person,
         vec![
+            see(Find::exactly_named(Role::Heading { level: 2 }, b"To begin")),
+            Step::Press { find: Find::exactly_named(Role::Button, b"Skip") },
             see(Find::exactly_named(Role::Link, b"Needs you")),
             see(Find::text(b"nothing has landed yet")),
             Step::Gone { find: Find::exactly_named(Role::Navigation, b"Work's filters"), within: fixtures::WITHIN },

@@ -285,25 +285,22 @@ fn settings_intro_and_foot_use_the_ways_dismissal_not_home_or_skip() {
     for (project, kept) in [(OTHER_PROJECT, false), (f::PROJECT, true)] {
         let dismissal = w::PersonFact::Ways(w::WaysKept { project });
         super::home::dismissals(&mut page, Box::new([skip.clone(), dismissal]));
-        assert_eq!(pages::home::project_ways_step(&page.root, f::PROJECT), Some(kept));
+        assert_eq!(pages::project_ways::configured(&page.root, f::PROJECT), Some(kept));
         for browser in [false, true] {
             let view = view(&page.root, browser);
             let tree = view.tree();
             let col = styled(tree, look::SETTINGS_COL);
-            let tabs = styled_opt(tree, look::SETTINGS_TABS);
-            assert_eq!(tabs.is_none(), browser);
+            let tabs = styled(tree, look::SETTINGS_TABS);
             let intro = styled_opt(tree, look::SETTINGS_INTRO);
             assert_eq!(intro.is_none(), !browser && kept);
             assert!(f::find(tree, Role::Link, b"Ask temper to change this").is_none());
             assert_eq!(f::find(tree, Role::Button, b"Later").is_some(), !browser && !kept);
             if let Some(intro) = intro {
                 assert_eq!(col[1].id, intro.id);
-                if let Some(tabs) = tabs {
-                    assert_eq!(col[usize::try_from(intro.size).unwrap() + 1].id, tabs.id);
-                }
+                assert_eq!(col[usize::try_from(intro.size).unwrap() + 1].id, tabs[0].id);
                 let intro = subtree(tree, intro);
                 named(intro, Role::Paragraph, "Shop · how work runs".as_bytes());
-                assert_eq!(intro.iter().any(|node| node.name.as_deref() == Some(b"Optional")), !kept);
+                assert!(!intro.iter().any(|node| node.name.as_deref() == Some(b"Optional")));
                 if browser {
                     named(intro, Role::Heading { level: 1 }, b"Say how you work. Agents do the rest.");
                     named(intro, Role::Paragraph, b"Decide in which ways your agents should work, and what the path to a landed change should be. Any work you task your agents to do will follow one of these ways.");
@@ -312,9 +309,36 @@ fn settings_intro_and_foot_use_the_ways_dismissal_not_home_or_skip() {
                     named(intro, Role::Paragraph, b"Once a chat's work takes shape, it offers one of these ways; you accept, and code runs it. They're plain files you can keep, change or add to, now or any time.");
                 }
             } else {
-                assert_eq!(col[1].id, tabs.unwrap().id);
+                assert_eq!(col[1].id, tabs[0].id);
             }
         }
+    }
+}
+
+#[test]
+fn browser_settings_links_to_repositories_and_back() {
+    let settings = Address::Settings { project: f::PROJECT };
+    let repositories = Address::Repositories { project: f::PROJECT };
+    let (mut root, _, _) = f::root_at(settings.clone(), &f::domain_limits());
+    for (current, other, destination) in [
+        (b"How work runs".as_slice(), b"Repositories".as_slice(), repositories),
+        (b"Repositories".as_slice(), b"How work runs".as_slice(), settings),
+    ] {
+        let mut view = view(&root, true);
+        let tabs = styled(view.tree(), look::SETTINGS_TABS);
+        let links = children(tabs);
+        assert_eq!(
+            links.iter().map(|link| link.name.as_deref()).collect::<Vec<_>>(),
+            [Some(b"How work runs".as_slice()), Some(b"Repositories".as_slice())]
+        );
+        let link = links.into_iter().find(|link| link.name.as_deref() == Some(other)).expect("other tab");
+        for tab in tabs.iter().filter(|tab| tab.role == Role::Link) {
+            assert_eq!(tab.states.as_slice().contains(&State::Current), tab.name.as_deref() == Some(current));
+        }
+        let id = link.id;
+        let action = crate::act(&mut view, id, Act::Press).expect("tab navigates");
+        assert_eq!(action, d::Action::Pages(pages::Act::Go { address: destination.clone() }));
+        event(&mut root, d::Event::Went { place: d::Place::Address(destination) });
     }
 }
 

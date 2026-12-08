@@ -105,7 +105,7 @@ enum Part {
     RailCard { stop: &'static str, heading: &'static str, line: &'static str, terms: &'static [&'static str] },
     Drawing { style: skein_ui::Style, count: usize },
     Folded { name: &'static str },
-    WaysDone { value: bool },
+    StepsLeft { count: u8 },
     Reader { role: jig_client::contract::HeldRole },
     After { first: skein_ui::Style, then: skein_ui::Style },
     Links { style: skein_ui::Style, names: &'static [&'static str] },
@@ -834,7 +834,6 @@ static HOLDS: [Holds; samples::N] = [
                 text: &["model", "person", "code", "Point at a stop to see who does what there."],
             },
             Part::NoRole { role: Role::Table },
-            Part::WaysDone { value: false },
             Part::Absent { role: Role::Button, name: "Keep it" },
             Part::Absent { role: Role::Button, name: "Use this" },
             Part::Absent { role: Role::Heading { level: 2 }, name: "What the project shows" },
@@ -1185,7 +1184,10 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Hello is ready.",
         parts: &[
             Part::Pressed { name: "Night mode" },
-            Part::Named { role: Role::Paragraph, name: "One step left. Skip it if you like; it stays in the rail." },
+            Part::Named {
+                role: Role::Paragraph,
+                name: "One step left. Skip it if you like; New chat and How work runs stay in the rail.",
+            },
             Part::Text { text: "temper can change its code now." },
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
@@ -2628,7 +2630,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Named {
                 role: Role::Paragraph,
-                name: "Three steps left. Skip them if you like; New chat and How work runs stay in the rail.",
+                name: "Two steps left. Skip them if you like; New chat and How work runs stay in the rail.",
             },
             Part::Named { role: Role::Button, name: "Adopt" },
             Part::Named { role: Role::Heading { level: 2 }, name: "To begin" },
@@ -2638,7 +2640,10 @@ static HOLDS: [Holds; samples::N] = [
         name: "home-begin-ask-left",
         heading: "Hello is ready.",
         parts: &[
-            Part::Named { role: Role::Paragraph, name: "One step left. Skip it if you like; it stays in the rail." },
+            Part::Named {
+                role: Role::Paragraph,
+                name: "One step left. Skip it if you like; New chat and How work runs stay in the rail.",
+            },
             Part::Text { text: "temper can change its code now." },
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
@@ -2892,7 +2897,10 @@ static HOLDS: [Holds; samples::N] = [
             Part::StyleCount { style: temper_client_view::look::RAIL_SEP, count: 1 },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Ask temper", "Deployment"] },
             Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
-            Part::Named { role: Role::Paragraph, name: "One step left. Skip it if you like; it stays in the rail." },
+            Part::Named {
+                role: Role::Paragraph,
+                name: "One step left. Skip it if you like; New chat and How work runs stay in the rail.",
+            },
             Part::Absent { role: Role::Button, name: "Start" },
             Part::Named { role: Role::Button, name: "Adopt" },
             Part::Absent { role: Role::Link, name: "New chat" },
@@ -3815,7 +3823,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::List, name: "Suggested questions" },
             Part::Named { role: Role::Button, name: "How does temper work?" },
             Part::Named { role: Role::Button, name: "What can I configure here?" },
-            Part::WaysDone { value: false },
+            Part::StepsLeft { count: 1 },
             Part::Reader { role: jig_client::contract::HeldRole::Owner },
             Part::Value { role: Role::TextArea, name: "Ask temper, or tell it how you work", value: "" },
         ],
@@ -4116,9 +4124,9 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Absent { role: Role::Heading { level: 2 }, name: "Ways of working" },
             Part::Absent { role: Role::Check, name: "Away switch" },
-            Part::NoStyle { style: look::SETTINGS_TABS },
+            Part::Links { style: look::SETTINGS_TABS, names: &["How work runs", "Repositories"] },
             Part::Absent { role: Role::Link, name: "Start" },
-            Part::Absent { role: Role::Navigation, name: "How work runs" },
+            Part::Named { role: Role::Navigation, name: "How work runs" },
         ],
     },
     Holds {
@@ -4983,15 +4991,16 @@ fn catalogue(tree: &skein_ui::Tree, root: &temper_client_domain::Domain, sample:
     let source = if own { "the 1 in .temper/ways.toml" } else { "the 4 that come with temper" };
     find(tree, Role::Text, source, sample.name);
     let nodes = tree.nodes();
-    let optional = matches!(sample.name, "how" | "how-approve" | "how-card" | "night-how");
+    let unconfigured = matches!(sample.name, "how" | "how-approve" | "how-card" | "night-how");
     assert_eq!(
-        temper_client_domain::pages::home::project_ways_step(root, 1),
-        Some(!optional),
-        "{}: ways step",
+        temper_client_domain::pages::project_ways::configured(root, 1),
+        Some(!unconfigured),
+        "{}: ways configured",
         sample.name
     );
-    assert_eq!(nodes.iter().any(|n| n.name.as_deref() == Some(b"Optional")), optional, "{}: intro badge", sample.name);
-    for style in [look::SETTINGS_TABS, look::CATALOGUE_FOOT, look::CATALOGUE_ACTS] {
+    assert!(!nodes.iter().any(|n| n.name.as_deref() == Some(b"Optional")), "{}: no onboarding badge", sample.name);
+    find(tree, Role::Link, "Repositories", sample.name);
+    for style in [look::CATALOGUE_FOOT, look::CATALOGUE_ACTS] {
         assert!(!nodes.iter().any(|n| n.styles.as_slice().contains(&style)), "{}: no {style:?}", sample.name);
     }
     find(tree, Role::Heading { level: 3 }, "Your own", sample.name);
@@ -5460,9 +5469,9 @@ fn states(project_home: bool) {
                         sample.name
                     );
                 }
-                Part::WaysDone { value } => {
+                Part::StepsLeft { count } => {
                     let facts = temper_client_domain::pages::home::facts(&root, 1, sample.now());
-                    assert_eq!(facts.ways == Some(true), *value, "{}: To begin's ways step", sample.name);
+                    assert_eq!(facts.left(), *count, "{}: steps left", sample.name);
                 }
                 Part::Reader { role } => {
                     let me = root.pages().me(root.client()).expect("signed-in reader");

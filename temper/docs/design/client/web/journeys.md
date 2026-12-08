@@ -484,7 +484,7 @@ change, as a test's words change with the control.
 | `welcome-set-up` | its `walk`: welcome marked, Set up temper, Forge choices marked, Run on this machine's sheet marked, Run pressed, then marks at fetching, preparing, starting and connected; the world's box peer plays the box's side | `01.html` welcome; `02.html` Forge choices; `03.html` the sheet; `04.html` to `07.html` Model with the progress and connected Forgejo. Its [README](journeys/welcome-set-up/README.md) describes each mark. |
 | `welcome-playground` | its `walk`: welcome seen and marked, Try the playground pressed, the arrival guide over Home seen and marked | `01.html` welcome; `02.html` Widget's Home and guide. Its [README](journeys/welcome-playground/README.md) describes both marks. |
 | `project-landing` | its `walk`: Forgejo run with the sample, Continue with ChatGPT, Create your project, Home seen, `/projects/1` reloaded, "Hello is ready." seen and marked; the world's tab plays sign-in | `01.html` Home in Hello, with its model plan, forge and To begin. Its [README](journeys/project-landing/README.md) describes the mark. |
-| `how-work-runs-reading` | after `project-landing`, opens How work runs and waits for Your dial and you accept | `01.html` the read-only catalogue with To begin's intro. Its [README](journeys/how-work-runs-reading/README.md) describes the mark. |
+| `how-work-runs-reading` | after `project-landing`, opens How work runs and waits for Your dial and you accept | `01.html` the read-only catalogue with its Repositories tab. Its [README](journeys/how-work-runs-reading/README.md) describes the mark. |
 
 Each row is its directory's `walk` and `README.md`: sources read by the
 world's walker. The pages column

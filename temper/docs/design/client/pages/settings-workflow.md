@@ -23,14 +23,14 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
   whole story's `web/whole-story/how.html` and `pair/how.html`
   (`../web/look.md`, *How work runs' look*). It draws what the engine
   holds (`../../draft/whole-story.execution.md`, section 2).
-  - *Its top* in the browser has no settings tabs: the kicker "PROJECT ·
-    how work runs", "Optional" only while To begin's step is left, the
+  - *Its top* in the browser has the kicker "PROJECT · how work runs", the
     heading "Say how you work. Agents do the rest.", and the lede
     "Decide in which ways your agents should work, and what the path to a
     landed change should be. Any work you task your agents to do will
-    follow one of these ways."
+    follow one of these ways." Below the intro, the project tabs link How
+    work runs and Repositories (`settings.md`, 1).
 
-  Below it, the sections in order, 44 px apart:
+  Below the tabs, the sections in order, 44 px apart:
   - *The project's ways:* "In PROJECT", beside it "the N that come
     with temper" when stock runs, or "the N in .temper/ways.toml" for
     the home's own catalogue, N its offered count. Before the watch
@@ -104,11 +104,16 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
     lands." when clean of edits. When edited, name the changes ("land
     removed; hotfix added.") then "temper writes it as one change to
     REPOSITORY, which you read before it lands.".
-  - *In the line client: The foot's acts:* "Later", while To begin's ways step is left
-    (`home-to-begin.md`, 1), drops the batch and returns Home. With no
-    edits, "Keep these" sends `Dismiss { ways(project) }` and goes Home
+  - *In the line client: The foot's acts:* "Later" drops the batch and
+    returns Home. With no edits, "Keep these" sends
+    `Dismiss { ways(project) }` and goes Home
     on success. A refusal says "temper couldn't keep that. Try again."
-    on this page. With edits, "Review the change" sends the exact last
+    on this page. The line client offers Later and Keep these only once
+    the ways and dismissal reads say there is no own `ways.toml`, no live
+    batch write, and no kept choice for this project. A refusal or end of
+    the dismissals read says there is no kept choice; an unavailable ways
+    watch leaves these acts out. None of these facts affects To begin.
+    With edits, "Review the change" sends the exact last
     drawn batch with `WriteWays`, disabled until that batch answers
     completely and without faults. An older preview or a no-longer
     editable watch cannot authorise the write. Match the answer to the

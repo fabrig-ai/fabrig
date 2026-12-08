@@ -12,6 +12,38 @@ use temper_protocol_reaches::{Classes, classes_from};
 mod edit;
 pub use edit::{Draft, Edit, Pick, Preview, Removal};
 
+/// Whether the line client has ways to keep or change (client/pages/settings-workflow.md, 1).
+#[must_use]
+pub fn configured(root: &dyn super::Root, project: u32) -> Option<bool> {
+    let forge = root.forge();
+    if forge.dismissed(dismissed::PersonFact::Ways { project }) == Some(true) {
+        return Some(true);
+    }
+    let kept = if forge.settled() || forge.dismissed_too_large(root.client()).is_some() { Some(false) } else { None };
+    let ways = root.pages().project_ways()?;
+    if ways.project() != project {
+        return None;
+    }
+    if ways.too_large(root.client()).is_some() {
+        return None;
+    }
+    configured_from(project, ways.state(), kept)
+}
+
+/// A kept choice, a live write or own ways counts as configured. Both reads must be settled to say otherwise.
+/// Pass `Some(false)` for `kept` if the dismissals watch was refused or ended.
+#[must_use]
+pub fn configured_from(project: u32, state: &State, kept: Option<bool>) -> Option<bool> {
+    if kept == Some(true) {
+        return Some(true);
+    }
+    match state {
+        State::Shown(panel) if panel.project == project && (panel.writing.is_some() || panel.own_ways) => Some(true),
+        State::Shown(panel) if panel.project == project => kept,
+        State::Loading | State::Ended | State::Shown(_) => None,
+    }
+}
+
 /// Only built ways can be appended by name.
 #[must_use]
 pub fn gallery_addable(row: &w::GalleryRow) -> bool {

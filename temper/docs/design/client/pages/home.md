@@ -39,7 +39,7 @@
     intro says (`../../domain/trial.md`, 6.3). Running or answered adds no line.
   - *To begin* (`../../draft/to-begin.md`, 2 to 4), while its facts say a step is left
     (`home-to-begin.md`, 1). An unknown step leaves the ordinary Home to draw
-    from its own reads; an unavailable ways watch does not mean there are no ways.
+    from its own reads. The project's ways watch is not an onboarding fact.
   - *The ways watch:* Home, Ask temper, How work runs and a piece's page
     open the project's ways watch when they need it. An ended watch is
     opened again while the page holds it and the project is still listed.
