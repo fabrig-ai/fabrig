@@ -239,7 +239,7 @@ impl Host for Hosted<'_, '_, '_> {
         self.check_run_deadlines(now);
         self.play(now);
         let run = &mut self.runtime;
-        run.capture_or_close(self.opening_page, now);
+        run.capture_or_close(self.opening_page, now, &self.faces);
         self.ending = run.close_window_passed(now) || now >= self.horizon.expect("run deadline armed");
         run.flush(self.stage != Stage::Lending, now, wall);
         while let Some(record) = run.submits.pop() {

@@ -41,6 +41,13 @@ pub enum Request {
         /// Continue only requests to `file://`.
         files: bool,
     },
+    /// Attach to one already-open, unmanaged page at this exact URL in `from`'s context.
+    /// Terminal `Opened` or `Closed` for `page`, just as for `Page`.
+    AdoptTab {
+        from: Token,
+        page: Token,
+        url: Box<[u8]>,
+    },
     Go {
         page: Token,
         op: Token,

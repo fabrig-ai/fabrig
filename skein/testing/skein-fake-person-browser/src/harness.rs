@@ -169,6 +169,7 @@ pub struct Harness {
     downloads: Option<PathBuf>,
     expected: Vec<Box<[u8]>>,
     origins: Vec<Origin>,
+    watched_origin: Option<(std::net::SocketAddr, Box<[u8]>)>,
 }
 impl Harness {
     #[must_use]
@@ -190,6 +191,7 @@ impl Harness {
             downloads: setup.downloads,
             expected: setup.expected,
             origins: setup.origins,
+            watched_origin: None,
         }
     }
     /// Adds query parameters to pages opened from server or command output,
@@ -206,6 +208,15 @@ impl Harness {
         self.page_addresses = page;
         self
     }
+    /// Fail if a browser request reaches this path on an extra loopback origin.
+    /// A fixed port lets another fixture put the URL in its input before this run starts.
+    #[must_use]
+    pub fn without_local_request(mut self, address: std::net::SocketAddr, path: Box<[u8]>) -> Self {
+        assert!(address.ip().is_loopback() && address.port() != 0, "watch a fixed loopback address");
+        self.watched_origin = Some((address, path));
+        self
+    }
+
     /// Keep native scroll keys, without Chromium animating their movement.
     #[must_use]
     pub fn without_smooth_scrolling(mut self) -> Self {
@@ -323,7 +334,7 @@ struct Runtime {
 }
 impl Runtime {
     fn origins(setup: &Harness) -> Vec<crate::origins::Pages> {
-        setup
+        let mut origins: Vec<_> = setup
             .origins
             .iter()
             .enumerate()
@@ -335,7 +346,14 @@ impl Runtime {
                     u64::try_from(i).expect("origin fits"),
                 )
             })
-            .collect()
+            .collect();
+        if let Some((address, path)) = &setup.watched_origin {
+            let index = u64::try_from(origins.len()).expect("origin fits");
+            let mut pages = crate::origins::Pages::at(vec![], Time::ZERO, Wall::EPOCH, index, *address);
+            pages.watch_path(path.clone());
+            origins.push(pages);
+        }
+        origins
     }
     fn browser_spawn(command: browser::command::Command, root: kernel::Fd) -> Spawn {
         Spawn {
@@ -372,7 +390,8 @@ impl Runtime {
         let bl = browser::Limits::default();
         let capacity = capacity::Capacity::new(
             u32::try_from(people.len()).expect("person count fits"),
-            u32::try_from(setup.origins.len()).expect("origin count fits"),
+            u32::try_from(setup.origins.len() + usize::from(setup.watched_origin.is_some()))
+                .expect("origin count fits"),
             setup.output,
             &bl,
         )
@@ -612,6 +631,9 @@ impl Runtime {
             };
             if owner.is_some_and(|owner| pages.owns(owner)) {
                 pages.event(event);
+                if pages.watched_calls() != 0 {
+                    self.fail(0, 0, "unexpected request reached the watched loopback path".into());
+                }
                 return None;
             }
         }
@@ -760,16 +782,15 @@ impl Runtime {
             | io::Event::Shutdown { .. } => {}
         }
     }
-    fn event(&mut self, event: &Event, setup: &Harness, people: &[&mut dyn Play]) {
+    fn event(&mut self, event: &Event, setup: &Harness, people: &[&mut dyn Play], active: Option<usize>) {
         match event {
             Event::Ready { .. } => {
                 self.ready = true;
             }
             Event::Opened { page } => {
                 let index = usize::try_from(page.raw() - 100).expect("page index");
-                if let Some(opened) = self.opened.get_mut(index) {
-                    *opened = true;
-                }
+                let Some(opened) = self.opened.get_mut(index) else { return };
+                *opened = true;
                 self.opening += 1;
                 self.context = false;
                 if self.opening < self.opened.len() {
@@ -780,7 +801,8 @@ impl Runtime {
                 }
             }
             Event::Trouble { page, trouble, text, url } => {
-                let (person, step) = trouble_step(*page, people);
+                let (person, step) =
+                    active.map_or_else(|| trouble_step(*page, people), |index| (index, people[index].at()));
                 if !expected_trouble(&setup.expected, text)
                     && !expected_trouble(self.expected.get(person).map_or(&[], Vec::as_slice), text)
                 {
@@ -1060,7 +1082,12 @@ impl Runtime {
             if let Event::Opened { .. } = event {
                 opened = true;
             }
-            self.event(&event, setup, people);
+            let active = if let Event::Trouble { page, .. } = &event {
+                faces.iter().position(|face| face.page() == *page)
+            } else {
+                None
+            };
+            self.event(&event, setup, people, active);
         }
         opened
     }
@@ -1133,7 +1160,7 @@ impl Runtime {
         }
         self.closing.force(&mut self.requests);
     }
-    fn capture_or_close(&mut self, opening_page: bool, now: Time) {
+    fn capture_or_close(&mut self, opening_page: bool, now: Time, faces: &[BrowserFace<'_>]) {
         if self.closing.active() {
             return;
         }
@@ -1146,7 +1173,7 @@ impl Runtime {
                     self.close();
                 } else if self.capture.is_none() {
                     self.capture = Some(Capture::new(now));
-                    let page = page(index);
+                    let page = faces[index].page();
                     self.ask(Request::Snapshot { page, op: SNAPSHOT });
                     self.ask(Request::Screenshot { page, op: IMAGE });
                 }
