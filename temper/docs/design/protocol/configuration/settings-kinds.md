@@ -4,7 +4,7 @@ This document holds temper's settings kinds, split from [`settings.md`](settings
 
 ## 1. temper's kinds
 
-temper declares ten kinds of its own beside jig's, each owned by the
+temper declares kinds of its own beside jig's, each owned by the
 forge's connector, which judges them (jig's `domain/engine/settings-application.md`, 1):
 
 | Kind | Scope | Numbers | Value | Decided by |
@@ -21,6 +21,12 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
 | 10, a project's words | each project | 1 | retired (below): once How work runs' headline and lede for the project's own way, a `ProjectWords` | that project's owners |
 | 21, the agents' figures | the deployment | 1 | the agents' profile figures and each endpoint's limits, an `AgentFigures` (`figures.md`, section 5), taken at each worker's next start | the deployment's owners |
 | 22, temper's limits, `temper-limits` | the deployment | 1 | a list of overrides of temper's limits, each a name, a value and a reason (`limit-settings.md`, 2.3) | the deployment's owners |
+| 24, `run-confinement` | the deployment (scope 0) | 1 | the project numbers whose new run assignments require confinement | the deployment's owners |
+
+- **Run confinement, kind 24.** The stock value is the empty list. A run in a listed project requires the worker's fence; every other run, including one in no project, is unconfined. The engine loads the last committed policy before assigning work. It uses the task's own project when assembling each assignment, not the task's settings revision. An assignment already made keeps its mode. This is a deployment trust decision: no project file, charter, worker configuration or startup flag overrides it.
+  - **One whole list.** A set replaces it, a reset takes the empty default, and removal is refused. First check that there are at most 256 project numbers, each a nonzero u32, with no repeats. Compare in number order with the effective current list, including the empty default. Equality means *same*, regardless of input order, whether a value was saved explicitly, or whether a listed project has since closed. The ordinary settings judgement makes no change to this item: alone it gives the unchanged-set refusal and no revision; beside a real edit it leaves no item in the new revision and does not change this setting's value, origin or last revision.
+  - **A changed list** must name only live projects. The root checks the engine's project facts in the decision, not the caller's memberships. An unknown number, or one whose deletion has been admitted, refuses the whole edit, even if the old list also named it. Deletion does not edit this deployment setting: its entry becomes inactive, and a new project of the same name never takes its number. The current read marks inactive entries from the same snapshot as the value; inactivity is not stored in the list.
+  - **Proposals and history** use the ordinary settings store, review, revision and authority checks. Only deployment owners decide. Acceptance judges the kept item against the facts then, not when it was proposed. A restore checks shape, effective equality and, for a different list, liveness before offering the historical edit. For an equal list it still retains the historical item with its ordinary size for review, rather than answering *same* to the restore. Acceptance judges it again: if still equal, the item contributes no change. If every item is unchanged, acceptance is refused as unchanged and the proposal stays pending; if another item changes, the proposal finishes without a policy edit. A stale or refused decision leaves the policy alone. The judgement is shared by all settings clients: sending an existing card's value back unchanged never edits the policy. There is no new web or TUI control.
 
 - **Kinds 2, 4, 5, 6, 7, 8 and 10 are retired** (`../../draft/ways-only.md`, 7 and
   9; `../../draft/autonomy-dial.md`, 2; `../../draft/project-as-code.md`,
