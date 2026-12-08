@@ -58,7 +58,7 @@ fn fabrigs_home_ways_start_work_and_offer_chat_exits() {
     let [review] = policy.gates.as_ref() else { panic!("one named review") };
     assert_eq!(
         (review.name.as_ref(), review.defaults, review.blocking, review.max_verdicts),
-        (b"review".as_slice(), false, true, Some(1))
+        (b"review".as_slice(), false, true, None)
     );
 
     let mut request = ways::start_request(2 * BUDGET, b"Build the examples");
