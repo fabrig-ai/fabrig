@@ -1,10 +1,12 @@
 # repairs: status
 
-2026-11-29. Where the tree's code lags or departs from [repairs.md](repairs.md).
+2026-12-08. Where the tree's code lags or departs from [repairs.md](repairs.md).
 
 
 
 
+
+- **Not yet:** 1: a capped review's last findings and its repair's post-terminal push proof are not kept [in flight: change 39604].
 
 A stall's gaps are `stalls.status.md`'s.
 

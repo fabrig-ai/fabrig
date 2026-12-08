@@ -1,6 +1,6 @@
 # landing: status
 
-2026-12-03. Where temper's code lags or departs from [landing.md](landing.md).
+2026-12-08. Where temper's code lags or departs from [landing.md](landing.md).
 
 
 
@@ -11,6 +11,7 @@
 project's `by`, and each repository's gates and tiers with the branch
 each follows, as the forge holds them (`forge/change/branch-path.md`).
 
+- **Not yet:** 3: admission and prefix and merge judgements do not accept a completed named review for the current member [in flight: change 39605].
 - **Not yet:** 4.2 (*Drained*): a landing in a draining hold’s scope
   going on through the turn once proving, idle and held while preparing.
   It waits on jig’s drain and project-scoped placed holds
