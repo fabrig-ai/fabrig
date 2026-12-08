@@ -2,7 +2,6 @@
 
 2026-12-08. Where the tree's code lags or departs from [process-tier.md](process-tier.md).
 
-- **Not yet:** 3: write and compile the Linux story of three attempts in one project on one worker. After adding and then removing the project without restart, the worker's mode lines and the same marker read must agree: readable, denied, readable. The process walk is for after landing. [in flight: change 39467]
 
 - **Not yet:** 1, *A story's chat is in its own copy*: the ported stories are compiled and have not run; their results come with the next after-landing run.
 

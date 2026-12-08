@@ -2,7 +2,6 @@
 
 2026-12-08. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
-- **Not yet:** 1: `settings show run-confinement`, with inactive entries marked in text and listed separately from the apply-ready JSON value [in flight: change 39462].
 
 
 
