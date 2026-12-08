@@ -302,7 +302,7 @@ impl Inputs<'_> {
             questions,
             failure.as_ref(),
             (parameters.as_slice(), self.task_limits.spec_bytes),
-            self.forge.review_touched(row),
+            self.forge.review_coverage(row),
         )?;
         Some(Delegate {
             wake_mark: false,

@@ -34,7 +34,7 @@ fn review_rule() -> LandingRule {
 }
 
 fn held(scope: u32, number: u32, ci: bool) -> Held {
-    Held { scope, number, rule: rule(GateLast::Open(Box::default()), ci, false) }
+    Held { scope, number, implicit: false, rule: rule(GateLast::Open(Box::default()), ci, false) }
 }
 
 fn stop() -> Stop {

@@ -243,11 +243,10 @@ impl Drawing {
         if let Some(opens) = &requires.ci {
             self.ci(inputs, opens.clone(), &requires.coverage);
         }
-        let mut gates = rules::gates(inputs, held.as_slice());
-        let floor_review = rules::share_reviews(&mut gates, landings);
+        let reviews = rules::share_reviews(inputs, held.as_slice(), landings);
         let mut checks = if requires.ci.is_some() { Checks::Ci } else { Checks::None };
         let mut review = false;
-        for gate in gates.as_slice() {
+        for gate in reviews.floor.as_slice() {
             let (charter, step, words, card) = if gate.check {
                 if checks == Checks::None {
                     checks = Checks::Gates;
@@ -265,7 +264,7 @@ impl Drawing {
             drawn.over = gate.coverage.over(inputs);
             self.push(drawn);
         }
-        review |= self.way_gates(inputs, landings, floor_review);
+        review |= self.way_gates(inputs, landings, &reviews);
         if (checks != Checks::None || review)
             && self.repair(inputs, segment, checks, review)
             && let Some(opens) = requires.ci
@@ -383,17 +382,21 @@ impl Drawing {
         }
     }
 
-    fn way_gates(&mut self, inputs: &Inputs, landings: &[Landing], floor_review: bool) -> bool {
+    fn way_gates(&mut self, inputs: &Inputs, landings: &[Landing], reviews: &rules::Reviews) -> bool {
         let mut review = false;
         for landing in landings {
-            let shared = if floor_review { landing.shared_gate } else { None };
+            let capped = if reviews.implicit_review { landing.capped_alias() } else { None };
             for (index, gate) in landing.change.gates.iter().enumerate() {
-                if shared == Some(index) {
+                if reviews.uncapped_alias && gate.max_verdicts.is_none() && landing.shared_gate == Some(index) {
                     continue;
                 }
                 review = true;
                 let (who, line) = review_words(!gate.advisory);
-                let card = way::agent_card(inputs, &gate.charter, gate.llm.as_ref(), who, line);
+                let card = if capped == Some(index) {
+                    agent_card(inputs, inputs.reviewer, who, b"the reviewer", line)
+                } else {
+                    way::agent_card(inputs, &gate.charter, gate.llm.as_ref(), who, line)
+                };
                 let mut drawn = stop(Actor::Agent, Step::Review, b"review", Opens::Recipe(gate.name.clone()), card);
                 if gate.path_only {
                     drawn.over = b"by path".as_slice().into();

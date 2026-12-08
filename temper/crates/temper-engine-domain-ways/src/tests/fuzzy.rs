@@ -99,6 +99,7 @@ fn paths_end_at_a_bar_and_only_code_lands() {
                     _ => GateLast::Open(Box::default()),
                 };
                 Held {
+                    implicit: false,
                     scope: if rng.chance(500) { 0 } else { 9 },
                     number: u32::try_from(number).unwrap(),
                     rule: LandingRule {

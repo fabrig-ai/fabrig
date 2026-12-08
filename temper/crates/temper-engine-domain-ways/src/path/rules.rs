@@ -119,9 +119,12 @@ pub(super) fn requirements(inputs: &Inputs, held: &[Held], landings: &[Landing])
     requires
 }
 
-pub(super) fn gates(inputs: &Inputs, held: &[Held]) -> List<Gate> {
+pub(super) fn gates(inputs: &Inputs, held: &[Held], share_implicit: bool) -> List<Gate> {
     let mut gates: List<Gate> = List::uncapped();
     for held in held {
+        if share_implicit && held.implicit {
+            continue;
+        }
         for gate in &held.rule.gates {
             let mut present = false;
             for prior in gates.iter_mut() {
@@ -170,22 +173,49 @@ pub(super) fn gates(inputs: &Inputs, held: &[Held]) -> List<Gate> {
     gates
 }
 
-/// Share with the same floor gate the forge picks over an unknown comparison.
-/// With no floor agent gate the recorded gate stands on its own.
-pub(super) fn share_reviews(gates: &mut List<Gate>, landings: &[Landing]) -> bool {
-    for gate in gates.iter_mut() {
+pub(super) struct Reviews {
+    pub floor: List<Gate>,
+    pub uncapped_alias: bool,
+    pub implicit_review: bool,
+}
+
+/// The stock review moves to a compatible capped recipe before gate numbers
+/// coalesce. A segment shows its floor review if any landing still needs it.
+pub(super) fn share_reviews(inputs: &Inputs, held: &[Held], landings: &[Landing]) -> Reviews {
+    let mut implicit_review = false;
+    for rule in held {
+        if rule.implicit {
+            for gate in &rule.rule.gates {
+                let check = if let Some(repository) = &inputs.repository {
+                    !repository.ci && repository.checks.contains(&gate.number)
+                } else {
+                    false
+                };
+                implicit_review |= !check;
+            }
+        }
+    }
+    let mut share_implicit = implicit_review && !landings.is_empty();
+    for landing in landings {
+        share_implicit &= landing.capped_alias().is_some();
+    }
+    let mut floor = gates(inputs, held, share_implicit);
+    let mut uncapped_alias = false;
+    for gate in floor.iter_mut() {
         if gate.check {
             continue;
         }
         for landing in landings {
             if let Some(index) = landing.shared_gate
                 && let Some(shared) = landing.change.gates.get(index)
+                && shared.max_verdicts.is_none()
             {
                 gate.blocking |= !shared.advisory;
                 gate.coverage.add_way(shared.path_only);
             }
         }
-        return true;
+        uncapped_alias = true;
+        break;
     }
-    false
+    Reviews { floor, uncapped_alias, implicit_review }
 }

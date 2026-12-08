@@ -154,7 +154,7 @@ impl ChangeWay {
 pub(crate) fn shared_review(row: &crate::ChangeRow, number: u64, touched: Touched) -> Option<&WayGate> {
     let way = row.way_policy.as_deref()?;
     let shared = way.gates.get(way.shared_gate(row.review_charter)?)?;
-    if !way.covers_gate(shared, touched) {
+    if shared.max_verdicts.is_some() || !way.covers_gate(shared, touched) {
         return None;
     }
     for gate in &row.change.gates {

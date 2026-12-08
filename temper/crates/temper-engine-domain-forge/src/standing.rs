@@ -88,14 +88,26 @@ impl Domain {
         branch: &[u8],
         touched: Touched,
     ) -> Option<Box<[change::Gate]>> {
+        Self::floor_gates(limits, repository, branch, touched, &self.landing_rules(repository.project), false)
+    }
+
+    fn floor_gates(
+        limits: &Limits,
+        repository: &Repository,
+        branch: &[u8],
+        touched: Touched,
+        held: &[settings::Held],
+        share_implicit: bool,
+    ) -> Option<Box<[change::Gate]>> {
         branch_resource_name(repository, branch)?;
-        let held = self.landing_rules(repository.project);
         let capacity = limits.landing_rules.checked_mul(limits.change_policy.gates)?.checked_mul(2)?;
         let mut candidates = List::with_capacity(capacity);
         let mut required = List::with_capacity(capacity);
-        for held in &held {
+        for held in held {
             let rule = &held.rule;
-            if !gates::covers(rule, repository, branch, touched) {
+            // Its only gate is selected under the named ID. Do not remove any
+            // other occurrence of the floor number before coalescing.
+            if (held.implicit && share_implicit) || !gates::covers(rule, repository, branch, touched) {
                 continue;
             }
             for gate in &rule.gates {
@@ -139,20 +151,25 @@ impl Domain {
         touched: Touched,
         way: Option<(&ChangeWay, u32)>,
     ) -> Option<Box<[change::Gate]>> {
-        let floor = self.held_gates(limits, repository, branch, touched)?;
-        let Some((way, reviewer)) = way else { return Some(floor) };
-        let mut all = List::with_capacity(limits.change_policy.gates);
-        for gate in floor {
-            all.push(gate).ok()?;
-        }
+        let Some((way, reviewer)) = way else { return self.held_gates(limits, repository, branch, touched) };
         let held = self.landing_rules(repository.project);
         let shared = shared_review(way, reviewer, &held, repository, branch, touched);
+        let mut all = List::from_boxed(Self::floor_gates(
+            limits,
+            repository,
+            branch,
+            touched,
+            &held,
+            if let Some(alias) = shared { alias.implicit } else { false },
+        )?);
+        all.raise(limits.change_policy.gates);
         for (index, gate) in way.gates.iter().enumerate() {
             if !way.covers_gate(gate, touched) {
                 continue;
             }
             if let Some(alias) = shared
                 && index == alias.index
+                && !alias.implicit
             {
                 for prior in all.iter_mut() {
                     if prior.number != alias.number {
@@ -173,6 +190,29 @@ impl Domain {
             }
         }
         Some(all.into_boxed())
+    }
+
+    /// Rule coverage used to describe a newly offered review.
+    #[must_use]
+    pub fn review_coverage(&self, row: &ChangeRow) -> crate::change_words::ReviewCoverage {
+        let touched = self.review_touched(row);
+        let fallback = if let Some(way) = &row.way_policy
+            && let Some(repository) = self.repositories.get(&row.repository)
+            && let Some(shared) = shared_review(
+                way,
+                row.review_charter,
+                &self.landing_rules(repository.project),
+                repository,
+                &row.base,
+                touched,
+            )
+            && shared.implicit
+        {
+            Some(shared.number)
+        } else {
+            None
+        };
+        crate::change_words::ReviewCoverage { touched, fallback }
     }
 
     /// Keep the change's own gates beside the rules selected at this head.
@@ -351,7 +391,7 @@ impl Domain {
         if needs_owner { Some(Criterion::TemperDirOwner) } else { None }
     }
 
-    fn landing_criteria(
+    pub(crate) fn landing_criteria(
         &self,
         row: &ChangeRow,
         head: skein_forge::api::Commit,
@@ -362,6 +402,11 @@ impl Domain {
         branch_resource_name(repository, &row.base)?;
         let rules = self.landing_rules(repository.project);
         let touched = if evidence.head == Some(head) { evidence.touched } else { Touched::UNKNOWN };
+        let shared = if !up_to_date && let Some(way) = &row.way_policy {
+            shared_review(way, row.review_charter, &rules, repository, &row.base, touched)
+        } else {
+            None
+        };
         let mut criteria = List::uncapped();
         for held in &rules {
             let rule = &held.rule;
@@ -380,7 +425,15 @@ impl Domain {
             }
             for gate in &rule.gates {
                 if gate.blocking {
-                    criteria.push(Criterion::Gate { number: gate.number, freshness: gate.freshness }).ok()?;
+                    let criterion = if held.implicit
+                        && let Some(alias) = shared
+                        && alias.implicit
+                    {
+                        Criterion::WayGate { number: alias.number, freshness: gate.freshness }
+                    } else {
+                        Criterion::Gate { number: gate.number, freshness: gate.freshness }
+                    };
+                    criteria.push(criterion).ok()?;
                 }
             }
             for approval in &rule.approvals {
@@ -400,7 +453,6 @@ impl Domain {
                 }
             }
             if !up_to_date {
-                let shared = shared_review(way, row.review_charter, &rules, repository, &row.base, touched);
                 for (index, gate) in way.gates.iter().enumerate() {
                     if gate.blocking && way.covers_gate(gate, touched) {
                         let number = match shared {
@@ -606,10 +658,11 @@ struct SharedReview {
     index: usize,
     number: u64,
     floor_exact: bool,
+    implicit: bool,
 }
 
-// Pick the first scheduled floor agent gate, not a check. Only an enforcing,
-// blocking floor count makes a shared blocking review exact.
+// Uncapped reviews alias the first covering floor agent gate. A capped review
+// can absorb only the implicit stock review, keeping the way gate's identity.
 fn shared_review(
     way: &ChangeWay,
     reviewer: u32,
@@ -619,21 +672,26 @@ fn shared_review(
     touched: Touched,
 ) -> Option<SharedReview> {
     let index = way.shared_gate(reviewer)?;
+    let named = way.gates.get(index)?;
+    if !way.covers_gate(named, touched) {
+        return None;
+    }
+    let implicit = named.max_verdicts.is_some();
     let mut shared: Option<SharedReview> = None;
     for held in held {
-        if !gates::covers(&held.rule, repository, branch, touched) {
+        if (implicit && !held.implicit) || !gates::covers(&held.rule, repository, branch, touched) {
             continue;
         }
         for gate in &held.rule.gates {
             if !repository.ci && repository.checks.contains(&gate.number) {
                 continue;
             }
-            let number = u64::from(gate.number);
+            let number = if implicit { way_gate_number(index) } else { u64::from(gate.number) };
             let exact = held.rule.enforce && gate.blocking && gate.freshness == JudgeFreshness::Exact;
             match &mut shared {
                 Some(alias) if alias.number == number => alias.floor_exact |= exact,
                 Some(_) => {}
-                None => shared = Some(SharedReview { index, number, floor_exact: exact }),
+                None => shared = Some(SharedReview { index, number, floor_exact: exact, implicit }),
             }
         }
     }

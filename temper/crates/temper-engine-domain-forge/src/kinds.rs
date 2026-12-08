@@ -139,6 +139,7 @@ impl Domain {
             Some(rules) => self.held_rules.file_projects.insert(project, rules).expect("one rule list per project"),
             None => self.held_rules.file_projects.remove(&project),
         };
+        // Equal rule text can gain or lose an independent review when its source moves.
         before != self.landing_rules(project)
     }
 
@@ -867,7 +868,7 @@ impl Domain {
                 && let Value::Rule(rule) = &value.value
             {
                 deployment
-                    .push(settings::Held { scope: *scope, number: *number, rule: rule.clone() })
+                    .push(settings::Held { scope: *scope, number: *number, rule: rule.clone(), implicit: false })
                     .expect("bounded deployment rules");
             }
         }
@@ -915,9 +916,7 @@ fn with_file_rules(held: &settings::HeldRules, project: u32, file: Option<&[sett
             result.push(rule.clone()).expect("bounded file rules");
         }
     } else if project != 0 {
-        result
-            .push(settings::Held { scope: project, number: 1, rule: settings::stock_project_rule() })
-            .expect("stock rule 1");
+        result.push(settings::Held::stock_project(project)).expect("stock rule 1");
     }
     result.into_boxed()
 }

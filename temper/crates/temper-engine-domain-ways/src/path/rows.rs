@@ -97,7 +97,7 @@ fn held_order(inputs: &Inputs, every: &[Held], one: &Held) -> List<Held> {
 
 fn row(inputs: &Inputs, held: &[Held], paths: Box<[u8]>) -> PathRule {
     let mut reviews = 0_u32;
-    for gate in &rules::gates(inputs, held) {
+    for gate in &rules::gates(inputs, held, false) {
         if !gate.check {
             reviews = reviews.saturating_add(1);
         }

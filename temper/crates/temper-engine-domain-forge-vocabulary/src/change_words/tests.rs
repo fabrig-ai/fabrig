@@ -1,7 +1,8 @@
 use super::{commit_text, landing_words, news_words};
 use alloc::boxed::Box;
 
-const TOUCHED: super::forge::Touched = super::forge::Touched::UNKNOWN;
+const TOUCHED: super::ReviewCoverage =
+    super::ReviewCoverage { touched: super::forge::Touched::UNKNOWN, fallback: None };
 const SHA1: [u8; 32] = [
     0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
     0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -545,12 +546,13 @@ fn only_the_sharing_floor_review_names_the_way_gate_it_judges() {
         }));
     let line =
         b"\nThis review also judges way gate `review`: its charter is the deployment's reviewer word for word.\n";
-    let covered = super::forge::Touched { way_rules: 1, whole: true, ..TOUCHED };
+    let covered = super::forge::Touched { way_rules: 1, whole: true, ..TOUCHED.touched };
     let uncovered = super::forge::Touched { way_rules: 0, ..covered };
     for (number, touched, applies) in
         [(1, covered, true), (9, covered, false), (2, covered, false), (1, uncovered, false)]
     {
-        let words = super::review_words(&row, number, &SHA1, &[], 512, touched).unwrap();
+        let words =
+            super::review_words(&row, number, &SHA1, &[], 512, super::ReviewCoverage { touched, ..TOUCHED }).unwrap();
         assert_eq!(skein_lib::bytes::find(&words, line).is_some(), applies, "gate {number} at {touched:?}");
         let kind = super::forge_change::Delegate::Gate { number, head: SHA1 };
         let name = super::forge::change_way::delegate_recipe(&row, &kind, touched);

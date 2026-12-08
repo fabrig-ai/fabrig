@@ -48,7 +48,7 @@ fn restored_with_home(limits: &Limits, home: Option<Stored>, ci: Option<&[u8]>) 
 }
 
 fn held_rule(ci: bool) -> Held {
-    Held { scope: PROJECT, number: 1, rule: LandingRule { ci, ..stock_project_rule() } }
+    Held { scope: PROJECT, number: 1, rule: LandingRule { ci, ..stock_project_rule() }, implicit: false }
 }
 
 #[test]
@@ -80,7 +80,7 @@ fn a_file_past_a_lowered_batch_warns_and_falls_back() {
     assert_eq!(d.landing_file_in_force(PROJECT), None);
     assert_eq!(d.file_landing_rules(PROJECT), None);
     assert_eq!(d.landing_settings(PROJECT), Some(&ProjectLanding::default()));
-    assert_eq!(d.landing_rules(PROJECT).as_ref(), [held_rule(true)]);
+    assert_eq!(d.landing_rules(PROJECT).as_ref(), [Held::stock_project(PROJECT)]);
     let fault = b".temper/landing.toml:9: `batch`: 2 is past this deployment's forge.landing_members, 1";
     let InForce::Stock(cause) = d.temper_in_force(PROJECT) else { panic!("the home tree did not read") };
     assert_eq!((cause.commit, cause.words.as_ref()), (TIP, fault.as_slice()));
@@ -104,7 +104,7 @@ fn stock_does_not_take_landing_from_a_refused_tree() {
 
     assert_eq!(d.landing_file_in_force(PROJECT), None);
     assert_eq!(d.landing_settings(PROJECT), Some(&ProjectLanding::default()));
-    assert_eq!(d.landing_rules(PROJECT).as_ref(), [held_rule(true)]);
+    assert_eq!(d.landing_rules(PROJECT).as_ref(), [Held::stock_project(PROJECT)]);
     assert!(d.temper_dir_sign_off_in_force(PROJECT));
 }
 
@@ -243,5 +243,5 @@ fn an_omitted_rule_takes_stock_not_the_stored_override() {
     let mut d = restored(&LIMITS, Some(NO_RULES), None);
     outputs(&mut d, Event::Restore { record: setting(2, Value::Rule(held_rule(false).rule)) });
     start(&mut d, &env());
-    assert_eq!(d.landing_rules(PROJECT).as_ref(), [held_rule(true)]);
+    assert_eq!(d.landing_rules(PROJECT).as_ref(), [Held::stock_project(PROJECT)]);
 }
