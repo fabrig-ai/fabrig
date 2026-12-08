@@ -363,10 +363,12 @@
       existing adoption form after Welcome, not a new picker here.
     - *Its adoption:* once both project facts are in, ask once for the
       frozen target if still eligible, or open Home without a write. The
-      keyed first-home act takes the normal owned/home path, prefix
-      `temper/`, CI and no checks. The setup-made branch is `main`; the
-      proved GitHub repository takes its settings' default branch
-      (`../../domain/forge/adoption.md`, 1 and 12). Stay on Ready until
+      keyed first-home act takes the normal owned/home path, with CI and
+      no checks. It starts with `temper/`; on GitHub alone it can fall
+      back to an App-specific branch prefix if `temper/` is occupied
+      (`../../domain/forge/adoption.md`, 2). The setup-made branch is
+      `main`; the proved GitHub repository takes its settings' default
+      branch (`../../domain/forge/adoption.md`, 1 and 12). Stay on Ready until
       the durable answer, not the forge watch or a CI result. On success
       show that project's Home once; on refusal show the same Home with
       the reason. Bound the foreground adoption wait to one longest client

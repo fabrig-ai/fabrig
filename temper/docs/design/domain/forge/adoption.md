@@ -98,6 +98,13 @@
 - **One deployment's prefix.** Adoption refuses a repository where
   branches under temper's prefix exist that the store records no making
   of: they are another deployment's (jig's `domain/connectors.md`, 12).
+  Welcome's GitHub `Selected` first-home adoption tries `temper/` first.
+  If that read finds such a branch, it checks `temper<ID>/` once, with
+  `ID` the connected App's numeric bot user ID in decimal (not its
+  installation ID). It saves whichever prefix passed the check. If the
+  fallback is also occupied, it refuses `PrefixOccupied`. A failed read
+  does not trigger a fallback. Manual adoption and setup-made Forgejo
+  first homes do not try a fallback.
   A repository this deployment adopts already, as owned, adopted or a
   fork, is not checked again: its prefix has been this deployment's
   since that adoption, and the heads that recorded its branches' making
