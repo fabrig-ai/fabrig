@@ -435,6 +435,7 @@ fn the_browser_panel_is_scoped_to_the_live_playground_project() {
         (HOME, true),
         (Address::Goals { project: f::PROJECT, filter: temper_client_domain::GoalsFilter::All }, true),
         (Address::Forges, true),
+        (Address::Accounts, true),
         (Address::Chats { filter: ChatsFilter::All }, true),
         (Address::Home { project: f::SECOND_PROJECT }, false),
     ] {

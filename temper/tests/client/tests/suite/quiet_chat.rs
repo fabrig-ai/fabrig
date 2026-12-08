@@ -202,7 +202,8 @@ fn a_quiet_tui_chat_streams_only_settings_while_other_work_runs() {
         assert!(setup.documents.iter().any(|record| record.delivery.watch == open.watch), "fixture receives {needed}");
     }
     let status = tui.status();
-    assert!(status.contains("playground"), "the TUI reads the running playground: {status}");
+    // A native chat shows its ordinary project and model, even in a running playground.
+    assert_eq!(status, "● Live · project-1 · scripted");
 
     let start = world.now();
     let end = start.saturating_add(MINUTE);

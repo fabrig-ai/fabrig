@@ -1,13 +1,16 @@
 //! Playground journeys (temper/docs/design/client/testing.md).
 use jig_client_kit::harness::{App, ClientId, Duty, Front};
 use skein_lib::{Duration, Env, Queue, Time, Wall};
-use skein_ui::Role;
+use skein_ui::{Node, Role, Tree};
 use temper_client_domain::{self as d, Address, Place, Step};
 use temper_client_world::{
     app::{Root, Temper},
     fixtures as f,
     front::{Joint, account_acts as accounts},
 };
+
+const PANEL_HEAD: &[u8] = b"Playground: scripted model, in-memory forge. About the playground";
+const SET_UP: &[u8] = b"Set up temper";
 
 fn pump(front: &mut Joint, root: &mut Root, event: d::Event) -> usize {
     let limits = f::domain_limits();
@@ -48,7 +51,8 @@ fn go(front: &mut Joint, root: &mut Root, address: Address) -> usize {
 }
 fn view(root: &Root) -> temper_client_view::View {
     let limits = f::domain_limits();
-    let words = f::phrasebooks(&limits);
+    let mut words = f::phrasebooks(&limits);
+    words.shell = temper_client_view::words::Shell::Browser;
     let bounds = f::view_bounds(&limits, &words);
     let mut view = temper_client_view::View::new(&bounds, &limits, words, f::FORGE);
     temper_client_view::build(&mut view, root.person(), Wall::EPOCH, &mut Queue::with_capacity(bounds.tree.patches));
@@ -57,16 +61,38 @@ fn view(root: &Root) -> temper_client_view::View {
 fn has(root: &Root, role: Role, name: &[u8]) -> bool {
     view(root).tree().nodes().iter().any(|node| node.role == role && node.name.as_deref() == Some(name))
 }
-fn press(front: &mut Joint, root: &mut Root, name: &[u8]) {
-    let mut view = view(root);
-    let id = view
-        .tree()
-        .nodes()
+fn panel_contents(tree: &Tree) -> &[Node] {
+    let nodes = tree.nodes();
+    let panel = nodes
         .iter()
-        .find(|node| node.role == Role::Button && node.name.as_deref() == Some(name))
-        .expect("button")
-        .id;
-    let action = temper_client_view::act(&mut view, id, skein_ui::Act::Press).expect("bound start");
+        .position(|node| {
+            node.role == Role::Complementary
+                && node.name.as_deref() == Some(b"Playground")
+                && node.styles.as_slice().contains(&temper_client_view::look::PLAYGROUND_PANEL)
+        })
+        .expect("the browser's Playground panel");
+    &nodes[panel..panel + usize::try_from(nodes[panel].size).expect("panel subtree size")]
+}
+
+fn assert_panel(root: &Root) {
+    assert!(root.person().forge().playground_running(), "the shared read says running");
+    let rendered = view(root);
+    let contents = panel_contents(rendered.tree());
+    for name in [PANEL_HEAD, SET_UP] {
+        assert!(
+            contents.iter().any(|node| node.role == Role::Button && node.name.as_deref() == Some(name)),
+            "missing panel button {}",
+            String::from_utf8_lossy(name)
+        );
+    }
+}
+
+fn press(front: &mut Joint, root: &mut Root, name: &[u8], in_panel: bool) {
+    let mut view = view(root);
+    let nodes = if in_panel { panel_contents(view.tree()) } else { view.tree().nodes() };
+    let id =
+        nodes.iter().find(|node| node.role == Role::Button && node.name.as_deref() == Some(name)).expect("button").id;
+    let action = temper_client_view::act(&mut view, id, skein_ui::Act::Press).expect("bound button");
     pump(front, root, d::Event::Act { action });
 }
 #[test]
@@ -74,12 +100,14 @@ fn try_run_and_leave_the_playground_through_its_banner() {
     let (mut front, mut root) = accounts::playground_fixture(f::SEED, false);
     assert!(has(&root, Role::Button, b"Try the playground"));
     let reads = front.playground_reads;
-    press(&mut front, &mut root, b"Try the playground");
+    press(&mut front, &mut root, b"Try the playground", false);
     assert_eq!(front.playground_starts.len(), 1);
     assert!(front.playground_reads > reads, "the lost start answer is followed by a read");
     assert_eq!(root.person().pages().project(), Some(1));
+    assert_eq!(root.person().pages().address(), &Address::Home { project: 1 });
+    assert_panel(&root);
     go(&mut front, &mut root, f::chats_page());
-    assert!(has(&root, Role::Region, b"Playground"));
+    assert_panel(&root);
     for address in [Address::Forges, Address::Accounts] {
         go(&mut front, &mut root, address);
         assert!(!has(&root, Role::Button, b"Connect a forge"));
@@ -87,25 +115,10 @@ fn try_run_and_leave_the_playground_through_its_banner() {
     }
     go(&mut front, &mut root, f::chats_page());
     front.hold_playground_end = true;
-    let mut rendered = view(&root);
-    let id = rendered
-        .tree()
-        .nodes()
-        .iter()
-        .find(|node| node.role == Role::Link && node.name.as_deref() == Some(b"set up temper"))
-        .expect("banner reset link")
-        .id;
-    let action = temper_client_view::act(&mut rendered, id, skein_ui::Act::Press).expect("reset action");
-    pump(&mut front, &mut root, d::Event::Act { action });
+    press(&mut front, &mut root, SET_UP, true);
     assert_eq!(front.playground_ends.len(), 1);
-    assert!(
-        view(&root)
-            .tree()
-            .nodes()
-            .iter()
-            .flat_map(|node| &node.text)
-            .any(|run| run.text.as_ref() == "Leaving the playground…".as_bytes())
-    );
+    assert!(has(&root, Role::Status, "Leaving the playground…".as_bytes()));
+    assert!(!has(&root, Role::Button, SET_UP));
     front.finish_playground_reset();
     accounts::settle(&mut front, &mut root);
     assert_eq!(root.person().pages().address(), &Address::Welcome { step: Step::Forge { forge: None } });
@@ -117,21 +130,21 @@ fn try_run_and_leave_the_playground_through_its_banner() {
 fn a_running_playground_read_does_not_start_it_again() {
     let (mut front, mut root) = accounts::playground_fixture(f::SEED, true);
     assert_eq!(front.playground_starts.len(), 0);
-    go(&mut front, &mut root, f::chats_page());
-    go(&mut front, &mut root, f::chats_page());
-    assert!(has(&root, Role::Region, b"Playground"));
-    assert_eq!(front.playground_starts.len(), 0);
+    assert!(front.playground_reads > 0, "the already-running playground was read");
+    for address in [f::chats_page(), Address::Forges, f::chats_page()] {
+        go(&mut front, &mut root, address);
+        assert_panel(&root);
+        assert_eq!(front.playground_starts.len(), 0, "a visit is not a start");
+    }
 }
 
 #[test]
 fn running_playground_pages_list_the_scripted_facts_without_offering_to_add_anything() {
     let (mut front, mut root) = accounts::playground_fixture(f::SEED, true);
     for address in [Address::Forges, Address::Accounts, f::chats_page()] {
-        let chats = address == f::chats_page();
         go(&mut front, &mut root, address);
-        // The line ends the chats pane; elsewhere the frame's "Set up temper" (client/view.md, 1).
-        assert_eq!(has(&root, Role::Region, b"Playground"), chats);
-        assert!(has(&root, Role::Link, b"Set up temper"));
+        assert_panel(&root);
+        assert!(has(&root, Role::Link, SET_UP), "the rail also provides a way out");
         for name in
             [b"Connect a forge".as_slice(), b"+ Connect a forge", b"Connect GitHub", b"Add key", b"Add an account"]
         {
@@ -144,4 +157,5 @@ fn running_playground_pages_list_the_scripted_facts_without_offering_to_add_anyt
     assert!(has(&root, Role::Disclosure, "Scripted model · the playground’s · held by the deployment".as_bytes()));
     go(&mut front, &mut root, Address::Forges);
     assert!(d::forge::listed::playground(root.person().forge()).is_some());
+    assert!(has(&root, Role::Disclosure, b"Playground forge"));
 }

@@ -14,18 +14,18 @@ fn a_browser_tour_leaves_the_terminal_project_and_chat_unchanged() {
     before.tours.clear();
     let after = story::answer(Some(w::TourReached { step: 2, revision: 1, focus: None, since: None }), false);
     for address in [Address::Home { project: PROJECT }, Address::Chat { task: CHAT }] {
-        let plain = launchpad::home_at(None, &[], false, Some(before.clone()), address.clone());
+        let plain = launchpad::home_at(None, &[], false, None, address.clone());
+        let running = launchpad::home_at(None, &[], false, Some(before.clone()), address.clone());
         let toured = launchpad::home_at(None, &[], false, Some(after.clone()), address);
         for tab in [Tab::Chats, Tab::Needs, Tab::Team, Tab::Status, Tab::Config] {
             let mut tui = Tui::new(f::ADDRESS);
             tui.step(Told::Tab { tab });
             let plain = launchpad::build(&plain, &tui);
-            let toured = launchpad::build(&toured, &tui);
-            assert_eq!(
-                temper_client_view_kit::nodes_text(plain.tree().nodes()),
-                temper_client_view_kit::nodes_text(toured.tree().nodes()),
-                "{tab:?}"
-            );
+            let ordinary = temper_client_view_kit::nodes_text(plain.tree().nodes());
+            for (name, root) in [("running", &running), ("tour reached", &toured)] {
+                let view = launchpad::build(root, &tui);
+                assert_eq!(temper_client_view_kit::nodes_text(view.tree().nodes()), ordinary, "{name}: {tab:?}");
+            }
         }
     }
 }
