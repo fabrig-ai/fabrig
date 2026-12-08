@@ -710,7 +710,10 @@ struct Engine {
 }
 impl Engine {
     fn new(sim: &mut Sim) -> Self {
-        let limits = io::Limits { sockets: 4, ..io::Limits::TEST };
+        // Leave room for the chat's batch beside the listener, stream and the
+        // background requests this peer only drains.
+        const SOCKETS: u32 = 8;
+        let limits = io::Limits { sockets: SOCKETS, ..io::Limits::TEST };
         let mut engine = Self {
             pid: sim.spawn_process(),
             io: io::Io::new(&limits),
@@ -1013,6 +1016,7 @@ struct CommittedChat {
     task: jig_client_protocol_wire::Task,
     row: jig_client_protocol_wire::TaskLine,
     activity: jig_client_protocol_wire::ActivityPage,
+    copy: Option<Box<[u8]>>,
 }
 
 fn wire(value: &impl jig_client_protocol_wire::Record<Limits = jig_client_protocol_wire::Limits>) -> Box<[u8]> {
@@ -1058,7 +1062,36 @@ impl CommittedChat {
         let mut activity = records::activity_rows(&[records::turn_line(1, 20, 1, &committed_turn(reply))]);
         activity.cut = false;
         activity.after = None;
-        Self { task, row, activity }
+        Self { task, row, activity, copy: None }
+    }
+
+    fn in_own_copy(mut self) -> Self {
+        use jig_client_protocol_wire as j;
+        use skein_lib::List;
+        use temper_client_protocol_wire::v1::{self as w, Record};
+        self.task.result = None;
+        self.task.acts =
+            piece(&j::Offered { act: j::ActKind::Message, admission: j::Admission::Allowed, effect: None });
+        let copy = w::CopyAnswer {
+            branch: b"copy".as_slice().into(),
+            head: [1; 32],
+            base: [0; 32],
+            saved: None,
+            conflicts: List::with_capacity(0),
+            offer: None,
+            change: None,
+            asks: List::with_capacity(0),
+            state: w::CopyState::Pairing,
+            exits: List::with_capacity(0),
+            offers: List::with_capacity(0),
+            started: List::with_capacity(0),
+            attended: false,
+            repair_holding: None,
+            sent_files: List::with_capacity(0),
+            handed_files: List::with_capacity(0),
+        };
+        self.copy = Some(copy.encode(&w::CEILINGS).expect("copy fixture"));
+        self
     }
 
     fn rows(&self, query: &jig_client_protocol_wire::TaskQuery) -> Box<[u8]> {
@@ -1167,6 +1200,10 @@ impl CommittedChat {
                 attending: skein_lib::List::with_capacity(0),
                 attending_more: 0,
             })
+        } else if let w::Watch::Copy(copy) = &watch.watch
+            && copy.task == LANDING_CHAT
+        {
+            self.copy.clone()?
         } else if let w::Watch::Status(status) = &watch.watch
             && status.project == self.task.project
         {
@@ -2186,7 +2223,8 @@ fn attachment_world(bytes: &[u8]) -> World {
     put_attachment_fixture(&mut world.files, root, b"printed-link", LOCAL_LINK);
     put_attachment_fixture(&mut world.files, root, b"data/a.txt", bytes);
     world.files.close(root);
-    world.engine.as_mut().expect("engine").committed_chat = Some(CommittedChat::landing(LANDING_REPLY.as_bytes()));
+    world.engine.as_mut().expect("engine").committed_chat =
+        Some(CommittedChat::landing(LANDING_REPLY.as_bytes()).in_own_copy());
     world.horizon = world.horizon.saturating_add(LAUNCHPAD_WAIT);
     world.settle();
     world.keys(b"\x1b[B\r");
@@ -2249,15 +2287,61 @@ fn attachment_reads_report_paths_without_regular_files_as_unread() {
     use temper_client_shell_tui::journey::{FileRead, Line};
     let mut world = attachment_world(b"hello");
     let mut expected = Vec::new();
+    world.keys(b"/send\r");
     for (path, name) in
         [(b"/data/missing".as_slice(), b"missing".as_slice()), (b"/data", b"data"), (b"/data/a.txt/", b"")]
     {
-        read_attachment(&mut world, path);
+        world.keys(&[b"\x15", path, b"\r"].concat());
         expected.push(Line::ReadFile(path.into()));
         expected.push(Line::FileRead { name: name.into(), contents: FileRead::Unread });
     }
     let lines = chat_file_records(&mut world);
     assert!(file_records(&lines) == expected.iter().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_recorded_file_prompt_retries_relative_to_startup() {
+    use temper_client_shell_tui::journey::{FileRead, Line};
+    const NAME: &[u8] = b"two words.txt";
+    const TYPO: &[u8] = b"two words.tx";
+    const FILE_PATH: &[u8] = b"data/two words.txt";
+    const CONTENTS: &[u8] = b"hello";
+    let mut world = attachment_world(CONTENTS);
+    let root = world.files.reopen_root(0);
+    put_attachment_fixture(&mut world.files, root, FILE_PATH, CONTENTS);
+    world.files.close(root);
+    world.keys(b"/sen\r");
+    world.keys(&[b"\x1b[200~", TYPO, b"\x1b[201~\r"].concat());
+    world.keys(b"\x1bm");
+    world.keys(b"t\r");
+    world.keys(b"\x1bm");
+    let lines = chat_file_records(&mut world);
+    assert!(lines.contains(&Line::WorkingDirectory(b"/data".as_slice().into())));
+    let marks = lines
+        .iter()
+        .filter_map(|line| {
+            let Line::Mark(Some(frame)) = line else { return None };
+            Some(str::from_utf8(frame).expect("UTF-8 frame mark"))
+        })
+        .map(|frame| frame.split_once("\n--\n").map_or(frame, |(text, _)| text))
+        .collect::<Vec<_>>();
+    assert!(
+        marks.iter().any(|frame| frame.contains("File path")
+            && frame.contains("Relative to: /data")
+            && frame.contains("Type or paste a path · Enter attaches · Esc cancels")),
+        "{marks:?}"
+    );
+    assert!(marks.iter().any(|frame| frame.contains("Not attached: two words.tx — could not read")), "{marks:?}");
+    assert!(marks.iter().any(|frame| frame.contains("two words.txt · 5 bytes")), "{marks:?}");
+    assert!(
+        file_records(&lines)
+            == [
+                &Line::ReadFile(TYPO.into()),
+                &Line::FileRead { name: TYPO.into(), contents: FileRead::Unread },
+                &Line::ReadFile(NAME.into()),
+                &Line::FileRead { name: NAME.into(), contents: FileRead::Whole(CONTENTS.into()) },
+            ]
+    );
 }
 
 const DOWNLOAD_DIRECTORY: &[u8] = b"/data/downloads";

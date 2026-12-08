@@ -156,6 +156,7 @@ impl Terminal {
     pub(crate) fn start(&mut self, connection: &mut Connection) -> Result<bool, Failed> {
         self.report(
             Report::Start(Start {
+                working: Box::default(),
                 size: facts::SIZE,
                 scheme: None,
                 background: None,

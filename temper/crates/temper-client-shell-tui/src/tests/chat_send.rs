@@ -370,8 +370,9 @@ fn a_refused_upload_does_not_send_the_waiting_draft() {
     assert_eq!(copy_start::forge_writes(&arrived), []);
     assert_eq!(host.words(), WORDS);
     let frame = text(&mut host);
+    assert!(frame.contains("a.txt · 5 bytes"), "the refused file is still attached: {frame}");
     let composer = frame.lines().position(|line| line.ends_with(str::from_utf8(WORDS).unwrap())).unwrap();
-    let refusal = frame.lines().position(|line| line.contains(WHY)).unwrap();
+    let refusal = frame.lines().position(|line| line.contains(&format!("Not sent: a.txt — {WHY}"))).unwrap();
     assert!(refusal > composer, "{frame}");
     assert_eq!(host.state().notice(), None);
 }

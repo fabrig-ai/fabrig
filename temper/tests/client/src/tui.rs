@@ -209,6 +209,7 @@ impl Tui {
         tui.report(
             world,
             Report::Start(Start {
+                working: Box::default(),
                 set_up: false,
                 box_log: Box::default(),
                 site: Box::default(),

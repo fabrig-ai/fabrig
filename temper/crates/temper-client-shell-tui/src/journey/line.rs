@@ -19,6 +19,7 @@ pub enum Line {
     Address(Box<[u8]>),
     Local,
     DownloadDirectory,
+    WorkingDirectory(Box<[u8]>),
     Front,
     SetUp,
     BoxLog(Box<[u8]>),
@@ -224,6 +225,7 @@ impl Line {
                 w.number(u64::from(rgb.blue));
             }
             Self::BoxLog(bytes)
+            | Self::WorkingDirectory(bytes)
             | Self::Site(bytes)
             | Self::BoxLine(bytes)
             | Self::BoxStage(bytes)
@@ -359,6 +361,7 @@ impl Line {
             Self::Address(_) => "address",
             Self::Local => "local",
             Self::DownloadDirectory => "download-directory",
+            Self::WorkingDirectory(_) => "working-directory",
             Self::Front => "front",
             Self::SetUp => "set-up",
             Self::BoxLog(_) => "box-log",
@@ -779,6 +782,7 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
         }),
         b"local" => Line::Local,
         b"download-directory" => Line::DownloadDirectory,
+        b"working-directory" => Line::WorkingDirectory(r.bytes()?),
         b"front" => Line::Front,
         b"set-up" => Line::SetUp,
         b"box-log" => Line::BoxLog(r.bytes()?),

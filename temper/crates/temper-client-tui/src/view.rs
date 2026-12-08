@@ -675,6 +675,17 @@ pub fn attended_chat(root: &Domain, tui: &Tui) -> Option<u64> {
     Some(task)
 }
 
+/// The drawn chat composer can take a local attachment (client/tui/host.md, 1).
+#[must_use]
+pub fn can_send_file(root: &Domain, tui: &Tui) -> bool {
+    if landing(root) || !conversation_drawn(root, tui) || root.pages().chat_name().is_some() {
+        return false;
+    }
+    let Address::Chat { .. } = root.pages().address() else { return false };
+    let Some(chat) = root.pages().chat() else { return false };
+    chat.task_refusal(root.client()).is_none() && chat.takes_files(root.client())
+}
+
 /// The sign-in has not landed: the link is signed out, or `me` is not yet read.
 #[must_use]
 pub fn landing(root: &Domain) -> bool {
@@ -934,6 +945,7 @@ fn chat_escape(view: &View, foot: &foot::Foot) -> Option<working::Escape> {
         || foot.list.is_some()
         || !foot.reply.is_empty()
         || foot.renaming
+        || foot.path_prompt()
     {
         return None;
     }
@@ -969,7 +981,10 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
     view.picked = None;
     view.row_event = None;
     view.focus = view.page.clone();
-    view.list_entry = signed.foot.composer.is_some() && signed.foot.list.is_none() && !signed.foot.renaming;
+    view.list_entry = signed.foot.composer.is_some()
+        && signed.foot.list.is_none()
+        && !signed.foot.renaming
+        && !signed.foot.path_prompt();
     let row_keys = launchpad_keys(view, signed, root).or(waiting_keys(view, &signed.foot, root));
     view.reply.clone_from(&signed.foot.reply);
     view.box_words = match &signed.foot.composer {
@@ -1439,6 +1454,9 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         return commands.into_boxed();
     }
     if root.pages().chat().is_some() {
+        if can_send_file(root, tui) {
+            commands.push(Own::Send).expect("chat commands counted");
+        }
         if conversation_drawn(root, tui) && waiting::list::first(root).is_some() {
             commands.push(Own::Waiting).expect("chat commands counted");
         }
@@ -1461,7 +1479,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
                 Own::Close => picked_closable_chat(root, tui).is_some(),
                 Own::Talk => talk::available(root, project),
                 Own::Project => foot::lists::other_projects(root, tui).is_some(),
-                Own::Theme | Own::Waiting => false,
+                Own::Theme | Own::Waiting | Own::Send => false,
                 Own::SignIn => sign_in,
             };
             if offered {

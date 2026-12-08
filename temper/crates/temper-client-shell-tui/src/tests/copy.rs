@@ -23,32 +23,43 @@ pub(super) fn composing_copy_with_files(handed_files: &[f::HandedFileLine]) -> H
 }
 
 pub(super) fn composing_copy_with_task(handed_files: &[f::HandedFileLine]) -> (Host, u64) {
-    let (mut host, watch, task) = copy_host_with_history(&[], close::offers(&[w::ActKind::Message]));
     let answer = f::CopyAnswer { offer: None, handed_files: List::from_boxed(handed_files.into()), ..copy(&[]) };
-    deliver_copy(&mut host, watch, &answer);
+    let (mut host, _, _) = signed_host(true);
+    let task = open_composing_copy(&mut host, CHAT, &answer);
     (host, task)
+}
+
+pub(super) fn open_composing_copy(host: &mut Host, task: u64, answer: &f::CopyAnswer) -> u64 {
+    let (copy, watch) = open_copy(host, task, &[], close::offers(&[w::ActKind::Message]));
+    deliver_copy(host, copy, answer);
+    watch
 }
 
 fn copy_host_with_history(rows: &[w::DecodedActivityLine], acts: Box<[u8]>) -> (Host, u64, u64) {
     let (mut host, _, _) = signed_host(true);
-    let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
-    let duties = admit_watches(&mut host, duties);
-    let copy = copy_watch(&duties, CHAT);
-    let watch = watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT }));
+    let (copy, watch) = open_copy(&mut host, CHAT, rows, acts);
+    (host, copy, watch)
+}
+
+fn open_copy(host: &mut Host, number: u64, rows: &[w::DecodedActivityLine], acts: Box<[u8]>) -> (u64, u64) {
+    let duties = give(host, Event::Act { act: Act::Go { address: Address::Chat { task: number } } });
+    let duties = admit_watches(host, duties);
+    let copy = copy_watch(&duties, number);
+    let watch = watch(&duties, &w::Subject::Task(w::SubjectTask { task: number }));
     let activity = read_exchange(&duties, "activity");
     let mut task = records::task_record();
     task.project = PROJECT;
-    task.chip = chat_chip(CHAT, b"Try both changes");
+    task.chip = chat_chip(number, b"Try both changes");
     task.activity = rows.last().map_or(0, |row| row.source.position);
     task.result = None;
     task.delegates = Box::default();
     task.waits_on = w::WaitsOn::News;
     task.acts = acts;
-    let duties = delivery(&mut host, watch, &w::DeliveryValue::Task(Box::new(task)));
-    admit(&mut host, duties);
-    follow::read_activity(&mut host, activity, rows);
+    let duties = delivery(host, watch, &w::DeliveryValue::Task(Box::new(task)));
+    admit(host, duties);
+    follow::read_activity(host, activity, rows);
     host.report(Report::Resize(Size { columns: 120, rows: 24 }));
-    (host, copy, watch)
+    (copy, watch)
 }
 
 pub(super) fn copy_watch(duties: &Duties, task: u64) -> u64 {

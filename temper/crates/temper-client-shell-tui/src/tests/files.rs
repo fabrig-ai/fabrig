@@ -11,16 +11,57 @@ const CONTENTS: &[u8] = b"hello";
 pub(super) const SIZE: u32 = 5; // CONTENTS' five bytes.
 const WORDS: &[u8] = b"Look at this file";
 const FILE: u64 = 3;
+const SEND: &[u8] = b"/send";
+const TWO_WORDS: &[u8] = b"two words.txt";
+const ALT_SLASH: Key = Key::Alt('/');
 
-fn enter(host: &mut Host) -> Duties {
+fn press(host: &mut Host, key: Key) -> Duties {
     host.frame();
-    let duties = host.report(Report::Key(Key::Enter));
+    let duties = host.report(Report::Key(key));
     stored(host, duties)
 }
 
-fn read(host: &mut Host) -> Duties {
-    typed(host, b"/send /data/a.txt");
+fn enter(host: &mut Host) -> Duties {
+    press(host, Key::Enter)
+}
+
+fn read_path(host: &mut Host, path: &[u8]) -> Duties {
+    typed(host, &[b"/send ", path].concat());
     enter(host)
+}
+
+fn read(host: &mut Host) -> Duties {
+    read_path(host, PATH)
+}
+
+fn whole(name: &[u8]) -> Report {
+    Report::Read(root::Given::Whole { name: name.into(), bytes: CONTENTS.into() })
+}
+
+fn attachments(host: &Host) -> Vec<(&[u8], u32)> {
+    host.root.pages().chat().expect("copy chat").attachments().iter().map(|file| (file.name(), file.size())).collect()
+}
+
+fn path_box(host: &Host) -> Option<&[u8]> {
+    let node = host.tree().find(host.view.box_node()?)?;
+    if node.name.as_deref() != Some(b"File path") {
+        return None;
+    }
+    Some(&node.value.as_ref()?.text)
+}
+
+fn slash_menu(host: &mut Host) -> Vec<Box<[u8]>> {
+    press(host, Key::Char('/'));
+    menu_items(host)
+}
+
+fn menu_items(host: &Host) -> Vec<Box<[u8]>> {
+    host.tree()
+        .nodes()
+        .iter()
+        .filter(|node| node.role == skein_ui::Role::MenuItem)
+        .filter_map(|node| node.name.clone())
+        .collect()
 }
 
 pub(super) fn attached() -> Host {
@@ -30,7 +71,7 @@ pub(super) fn attached() -> Host {
 pub(super) fn attached_with_task() -> (Host, u64) {
     let (mut host, task_watch) = copy::composing_copy_with_task(&[]);
     read(&mut host);
-    host.report(Report::Read(root::Given::Whole { name: NAME.into(), bytes: CONTENTS.into() }));
+    host.report(whole(NAME));
     (host, task_watch)
 }
 
@@ -44,11 +85,98 @@ fn send_path_clears_the_box_and_only_asks_to_read() {
 }
 
 #[test]
+fn slash_and_help_discover_send_only_where_it_works() {
+    let cases: [(fn() -> Host, bool); 2] = [(copy::composing_copy_host, true), (waiting_host, false)];
+    for (open, offered) in cases {
+        let mut host = open();
+        let slash = slash_menu(&mut host);
+        press(&mut host, Key::Escape);
+        typed(&mut host, b"/help");
+        enter(&mut host);
+        let help = text(&mut host);
+        assert_eq!(slash.iter().any(|name| name.as_ref() == SEND), offered);
+        assert_eq!(help.contains("Attach a file to your next message"), offered, "{help}");
+        assert_eq!(help.contains("Alt-/  File commands"), offered, "{help}");
+    }
+}
+
+#[test]
+fn unavailable_send_paths_explain_without_disclosing_the_path() {
+    let composers: [fn() -> Host; 2] = [|| signed_host(true).0, waiting_host];
+    for open in composers {
+        let mut host = open();
+        let duties = read(&mut host);
+        assert!(duties.read.is_none());
+        assert_eq!(sent_ask(&duties), []);
+        assert_eq!(copy_start::forge_writes(&duties), []);
+        assert!(text(&mut host).contains("/send is only available in an open chat that takes attachments"));
+    }
+}
+
+fn file_menu_over_draft() -> Host {
+    let mut host = copy::composing_copy_host();
+    typed(&mut host, WORDS);
+    press(&mut host, Key::Home);
+    press(&mut host, Key::Right);
+    press(&mut host, ALT_SLASH);
+    host
+}
+
+#[test]
+fn alt_slash_only_lists_files_and_restores_the_caret() {
+    let mut host = file_menu_over_draft();
+    let entries = menu_items(&host);
+    let box_id = host.view.box_node();
+    press(&mut host, Key::Escape);
+    host.frame();
+    assert_eq!(entries, [Box::<[u8]>::from(SEND)]);
+    assert_eq!((host.words(), host.focus.caret, host.focus.node), (WORDS, 1, box_id));
+    assert_eq!(menu_items(&host), []);
+}
+
+#[test]
+fn the_path_prompt_returns_to_the_middle_of_the_draft() {
+    for done in [None, Some(whole(TWO_WORDS))] {
+        let mut host = file_menu_over_draft();
+        enter(&mut host);
+        press(&mut host, Key::Paste(TWO_WORDS.into()));
+        let duties = enter(&mut host);
+        let reading = text(&mut host);
+        if let Some(done) = done {
+            empty(&host.report(done));
+        } else {
+            empty(&press(&mut host, Key::Escape));
+        }
+        assert_eq!(duties.read.as_deref(), Some(TWO_WORDS));
+        assert!(sent_ask(&duties).is_empty() && copy_start::forge_writes(&duties).is_empty());
+        assert!(reading.contains("Reading two words.txt…"), "{reading}");
+        assert_eq!((host.words(), host.focus.caret, host.focus.node), (WORDS, 1, host.view.box_node()));
+        assert_eq!(path_box(&host), None);
+    }
+}
+
+#[test]
+fn pasting_a_path_in_the_composer_does_not_read_it() {
+    let mut host = copy::composing_copy_host();
+    let pasted = press(&mut host, Key::Paste(TWO_WORDS.into()));
+    assert!(pasted.read.is_none());
+    assert_eq!(host.words(), TWO_WORDS);
+    assert_eq!(attachments(&host), []);
+}
+
+#[test]
 fn a_whole_read_attaches_its_name_and_size() {
-    let host = attached();
-    let chat = host.root.pages().chat().expect("copy chat");
-    let [file] = chat.attachments() else { panic!("one attached file") };
-    assert_eq!((file.name(), file.size()), (NAME, SIZE));
+    let mut host = attached();
+    let frame = text(&mut host);
+    let lines: Vec<_> = frame.lines().collect();
+    let name = lines.iter().position(|line| line.contains("a.txt · 5 bytes")).expect("attachment name and size");
+    let message = lines.iter().position(|line| line.contains('❯')).expect("message box");
+    let hint = lines
+        .iter()
+        .position(|line| line.contains("Add a message or press Enter to send the file"))
+        .expect("send hint");
+    assert!(name < message && message < hint, "{frame}");
+    assert_eq!(attachments(&host), [(NAME, SIZE)]);
 }
 
 #[test]
@@ -60,6 +188,80 @@ fn a_read_past_the_bound_names_the_unattached_file() {
     let chat = host.root.pages().chat().expect("copy chat");
     assert!(chat.attachments().is_empty());
     assert_eq!(chat.attachment_notices(), [AttachmentNotice::Past { name: NAME.into(), size }]);
+}
+
+const FILLER: [&[u8]; 3] = [b"second.txt", b"third.txt", b"fourth.txt"];
+
+fn full_composer() -> Host {
+    let mut host = attached();
+    for name in FILLER {
+        read_path(&mut host, name);
+        host.report(whole(name));
+    }
+    host
+}
+
+#[test]
+fn each_read_or_admission_failure_leaves_the_path_editable() {
+    let too_large = u64::from(FILE_BYTES) + 1;
+    for (name, file, reason) in [
+        (
+            b"missing.txt".as_slice(),
+            root::Given::Unread { name: b"missing.txt".as_slice().into() },
+            "could not read a regular file",
+        ),
+        (
+            b".hidden".as_slice(),
+            root::Given::Whole { name: b".hidden".as_slice().into(), bytes: CONTENTS.into() },
+            "a file's name is 1 to 128 bytes of UTF-8",
+        ),
+        (
+            b"large.txt".as_slice(),
+            root::Given::Past { name: b"large.txt".as_slice().into(), size: too_large },
+            "1048577 bytes exceeds the attachment size limit",
+        ),
+        (
+            b"fifth.txt".as_slice(),
+            root::Given::Whole { name: b"fifth.txt".as_slice().into(), bytes: CONTENTS.into() },
+            "already attached 4 files",
+        ),
+    ] {
+        let mut host = full_composer();
+        read_path(&mut host, name);
+        host.report(Report::Read(file));
+        let frame = text(&mut host);
+        let failed_value = path_box(&host).map(Box::<[u8]>::from);
+        press(&mut host, Key::Control(b'u'));
+        press(&mut host, Key::Paste(NAME.into()));
+        let retry = enter(&mut host);
+        let replacement = b"!";
+        host.report(Report::Read(root::Given::Whole { name: NAME.into(), bytes: replacement.as_slice().into() }));
+        let prefix = format!("Not attached: {} — ", str::from_utf8(name).unwrap());
+        assert!(frame.contains(&prefix) && frame.contains(reason), "{frame}");
+        assert_eq!(failed_value.as_deref(), Some(name));
+        assert_eq!(retry.read.as_deref(), Some(NAME));
+        assert_eq!(path_box(&host), None);
+        assert_eq!(attachments(&host), [(NAME, 1), (FILLER[0], SIZE), (FILLER[1], SIZE), (FILLER[2], SIZE)]);
+        let ready = text(&mut host);
+        assert!(
+            ready.contains("a.txt · 1 byte") && ready.contains("Add a message or press Enter to send the files"),
+            "{ready}"
+        );
+    }
+}
+
+#[test]
+fn the_path_bound_keeps_a_literal_path_whole() {
+    const BOUND: u32 = temper_client_tui::limits::FILE_PATH_BYTES;
+    for (pasted, read) in [(BOUND, true), (BOUND + 1, false)] {
+        let mut host = copy::composing_copy_host();
+        typed(&mut host, SEND);
+        enter(&mut host);
+        let path = vec![b'x'; skein_lib::usize_of(pasted)];
+        press(&mut host, Key::Paste(path.clone().into()));
+        let duty = enter(&mut host);
+        assert_eq!(duty.read.as_deref(), read.then_some(path.as_slice()));
+    }
 }
 
 pub(super) fn start(duties: &Duties) -> Token {
@@ -97,6 +299,7 @@ fn enter_with_words_sends_them_after_the_file() {
     let mut host = attached();
     typed(&mut host, WORDS);
     let exchange = start(&enter(&mut host));
+    assert!(text(&mut host).contains("Sending a.txt…"));
     let piece = acknowledge(&mut host, exchange, 0, false);
     assert!(sent_ask(&piece).is_empty(), "no words before the piece");
     let writes = copy_start::forge_writes(&piece);
@@ -112,6 +315,36 @@ fn enter_with_words_sends_them_after_the_file() {
     assert_eq!((message.task, message.words.as_ref()), (copy::CHAT, WORDS));
 }
 
+#[test]
+fn enter_sends_files_before_using_a_standing_reply() {
+    const QUESTION_CHAT: u64 = 7; // waiting_at's task.
+    let offer = copy::copy(&[]);
+    let question = f::CopyAnswer { offer: None, ..copy::copy(&[]) };
+    let mut offering = signed_host(true).0;
+    copy::open_composing_copy(&mut offering, copy::CHAT, &offer);
+    let asking = waiting_with_copy(true, Some(&question));
+    let asking_with_words = waiting_with_copy(true, Some(&question));
+    for (mut host, task, prompt, words) in [
+        (Box::new(offering), copy::CHAT, "An offer · Enter accepts it", b"".as_slice()),
+        (Box::new(asking), QUESTION_CHAT, "1. Comma", b""),
+        (Box::new(asking_with_words), QUESTION_CHAT, "1. Comma", b"1"),
+    ] {
+        let standing = text(&mut host);
+        press(&mut host, ALT_SLASH);
+        enter(&mut host);
+        press(&mut host, Key::Paste(NAME.into()));
+        enter(&mut host);
+        host.report(whole(NAME));
+        typed(&mut host, words);
+        let duties = enter(&mut host);
+        let writes = copy_start::forge_writes(&duties);
+        let [(_, _, f::Request::SendFile(file))] = writes.as_slice() else { panic!("one upload: {writes:?}") };
+        assert!(standing.contains(prompt), "{standing}");
+        assert_eq!((file.task, file.name.as_ref()), (task, NAME));
+        assert_eq!(sent_ask(&duties), []);
+    }
+}
+
 fn acknowledge(host: &mut Host, exchange: Token, received: u32, admitted: bool) -> Duties {
     let duties = file_sent(host, exchange, received, admitted);
     stored(host, duties)
@@ -123,12 +356,47 @@ pub(super) fn file_sent(host: &mut Host, exchange: Token, received: u32, admitte
 }
 
 #[test]
-fn a_second_send_path_while_reading_does_nothing() {
+fn enter_while_the_path_is_reading_does_nothing() {
     let mut host = copy::composing_copy_host();
     read(&mut host);
-    typed(&mut host, b"/send x");
     empty(&enter(&mut host));
-    assert_eq!(host.words(), b"");
+    assert_eq!(path_box(&host), Some(PATH));
+}
+
+#[test]
+fn an_abandoned_read_cannot_complete_a_new_prompt() {
+    let mut host = copy::composing_copy_host();
+    read(&mut host);
+    press(&mut host, Key::Escape);
+    let queued = read_path(&mut host, TWO_WORDS);
+    let late = host.report(whole(NAME));
+    let path_after_late = path_box(&host).map(Box::<[u8]>::from);
+    let late_attachments = attachments(&host).len();
+    let retry = enter(&mut host);
+    assert!(queued.read.is_none());
+    empty(&late);
+    assert_eq!(path_after_late.as_deref(), Some(TWO_WORDS));
+    assert_eq!(late_attachments, 0);
+    assert_eq!(retry.read.as_deref(), Some(TWO_WORDS));
+}
+
+#[test]
+fn a_delayed_read_stays_abandoned_across_copy_chats() {
+    const OTHER_CHAT: u64 = 13;
+    let answer = f::CopyAnswer { offer: None, ..copy::copy(&[]) };
+    for path in [&[OTHER_CHAT][..], &[OTHER_CHAT, copy::CHAT][..]] {
+        let mut host = copy::composing_copy_host();
+        read(&mut host);
+        for task in path {
+            copy::open_composing_copy(&mut host, *task, &answer);
+        }
+        let new_path = read_path(&mut host, TWO_WORDS);
+        let late = host.report(whole(NAME));
+        assert!(new_path.read.is_none(), "one read is still outstanding");
+        empty(&late);
+        assert_eq!(path_box(&host), Some(TWO_WORDS));
+        assert!(attachments(&host).is_empty(), "the completion belongs to neither visit");
+    }
 }
 
 #[test]

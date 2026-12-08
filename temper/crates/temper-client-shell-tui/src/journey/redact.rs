@@ -109,6 +109,7 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
         Line::ReadFile(bytes)
         | Line::Lend { name: bytes, .. }
         | Line::BoxLog(bytes)
+        | Line::WorkingDirectory(bytes)
         | Line::Site(bytes)
         | Line::BoxLine(bytes)
         | Line::BoxStage(bytes)
@@ -226,6 +227,7 @@ pub fn originals(lines: &[Line], given: &[Box<[u8]>]) -> Originals {
             | Line::Site(_)
             | Line::Local
             | Line::DownloadDirectory
+            | Line::WorkingDirectory(_)
             | Line::Noted(_)
             | Line::Project(_)
             | Line::Visited(_)

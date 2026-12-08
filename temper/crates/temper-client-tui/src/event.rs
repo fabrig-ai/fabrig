@@ -9,6 +9,8 @@ pub enum Event {
     SignIn,
     TypeCode,
     Send,
+    FileCommands,
+    DismissFiles,
     Command { command: Command },
     Act { act: temper_client_domain::pages::Act },
     Accept { object: jig_client::contract::ObjectKey, revision: Option<jig_client::contract::Revision> },
@@ -116,6 +118,7 @@ pub enum Own {
     Ask,
     Project,
     Waiting,
+    Send,
     Web,
     Rename,
     Close,
@@ -123,8 +126,35 @@ pub enum Own {
     Theme,
 }
 impl Own {
-    pub const ALL: [Own; 9] =
-        [Own::Talk, Own::Ask, Own::Project, Own::Waiting, Own::Web, Own::Rename, Own::Close, Own::SignIn, Own::Theme];
+    pub const ALL: [Own; 10] = [
+        Own::Talk,
+        Own::Ask,
+        Own::Project,
+        Own::Waiting,
+        Own::Send,
+        Own::Web,
+        Own::Rename,
+        Own::Close,
+        Own::SignIn,
+        Own::Theme,
+    ];
+    /// Commands that stand alone over a draft on Alt-/.
+    #[must_use]
+    pub const fn is_file(self) -> bool {
+        match self {
+            Self::Send => true,
+            Self::Talk
+            | Self::Ask
+            | Self::Project
+            | Self::Waiting
+            | Self::Web
+            | Self::Rename
+            | Self::Close
+            | Self::SignIn
+            | Self::Theme => false,
+        }
+    }
+
     #[must_use]
     pub const fn name(self) -> &'static [u8] {
         match self {
@@ -132,6 +162,7 @@ impl Own {
             Self::Ask => b"/ask",
             Self::Project => b"/project",
             Self::Waiting => b"/waiting",
+            Self::Send => b"/send",
             Self::Web => b"/web",
             Self::Rename => b"/rename",
             Self::Close => b"/close",

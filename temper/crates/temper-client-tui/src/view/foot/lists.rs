@@ -37,6 +37,11 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
     if let Some(quit) = front::quit(root, tui, words) {
         return Some(Read::Other(quit));
     }
+    match tui.file_input() {
+        Some(crate::FileInput::Commands) => return Some(Read::Other(file_commands(root, tui, words))),
+        Some(crate::FileInput::Path { .. }) => return None,
+        None => {}
+    }
     if tui.talk_list() {
         return Some(Read::Other(talk(root, words)));
     }
@@ -95,7 +100,8 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
     if tui.place().is_some() || root.pages().chat().is_none() || !value.is_empty() {
         return None;
     }
-    if root.pages().chat()?.talk().is_some() {
+    let chat = root.pages().chat()?;
+    if chat.talk().is_some() || !chat.attachments().is_empty() {
         return None;
     }
     let question = shared::question(root, words.view())?;
@@ -630,6 +636,16 @@ fn command_list(words: &Words, items: Box<[OptionItem]>, escape: Event) -> Optio
         escape,
     }
 }
+fn file_commands(root: &Domain, tui: &Tui, words: &Words) -> Options {
+    let mut items = List::uncapped();
+    for command in crate::offered_own(root, tui) {
+        if command.is_file() {
+            items.push(own_item(command, words)).expect("one item per file command");
+        }
+    }
+    command_list(words, items.into_boxed(), Event::DismissFiles)
+}
+
 // Both the list and /help read this order, including front's /log before /quit.
 pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[OptionItem]> {
     let commands = crate::offered(root, words);
@@ -641,14 +657,28 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
             Own::Talk | Own::Ask => {
                 items.push(own_item(*command, words)).expect("own commands counted");
             }
-            Own::Project | Own::Waiting | Own::Web | Own::Rename | Own::Close | Own::SignIn | Own::Theme => {}
+            Own::Project
+            | Own::Waiting
+            | Own::Send
+            | Own::Web
+            | Own::Rename
+            | Own::Close
+            | Own::SignIn
+            | Own::Theme => {}
         }
     }
     for command in commands {
         if command == Command::Help {
             for command in &own {
                 match command {
-                    Own::Project | Own::Waiting | Own::Web | Own::Rename | Own::Close | Own::SignIn | Own::Theme => {
+                    Own::Project
+                    | Own::Waiting
+                    | Own::Send
+                    | Own::Web
+                    | Own::Rename
+                    | Own::Close
+                    | Own::SignIn
+                    | Own::Theme => {
                         items.push(own_item(*command, words)).expect("own commands counted");
                     }
                     Own::Talk | Own::Ask => {}
@@ -687,6 +717,7 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         Own::Ask => words.say(Word::AskTemper, &[]),
         Own::Project => words.say(Word::ProjectCommand, &[]),
         Own::Waiting => words.say(Word::WaitingCommand, &[]),
+        Own::Send => words.say(Word::FileSendCommand, &[]),
         Own::Web => words.say(Word::WebCommand, &[]),
         Own::Rename => words.say(Word::RenameCommand, &[]),
         Own::SignIn => words.say(Word::SignInCommand, &[]),

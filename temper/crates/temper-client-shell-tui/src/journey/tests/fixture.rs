@@ -23,6 +23,7 @@ pub(in crate::journey) fn facts() -> Facts {
         address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
         front: false,
         local: false,
+        working: Box::default(),
         download_directory: false,
         note: None,
         project: None,

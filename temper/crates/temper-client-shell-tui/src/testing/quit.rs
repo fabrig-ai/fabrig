@@ -26,6 +26,7 @@ impl Hosts {
     pub fn front(&self, seed: u64) -> Host {
         let mut host = Host::with_checked_words(&self.settings, self.words.clone(), seed, Time::ZERO, Wall::EPOCH);
         host.report(Report::Start(Start {
+            working: Box::default(),
             size: self.settings.limits.most,
             scheme: Some(Scheme::Dark),
             background: None,

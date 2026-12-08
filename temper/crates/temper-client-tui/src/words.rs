@@ -425,8 +425,27 @@ pub enum Word {
     InvalidMessage,
     NoReply,
     FileSendRefused,
+    FileSendCommand,
+    FileCommandsKey,
+    FilePath,
+    FilePathHint,
+    FileDirectory,
+    FileDirectoryUnknown,
+    FileReading,
+    FileNotAttached,
+    FileUnread,
+    FileTooLarge,
+    FileFull,
+    FileSending,
+    FileReady,
+    FilesReady,
+    FileSize,
+    FileSizeOne,
+    FileUnavailable,
+    FilePathTooLong,
+    FileNoName,
 }
-pub(crate) const ALL: [Word; 403] = [
+pub(crate) const ALL: [Word; 422] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -830,6 +849,25 @@ pub(crate) const ALL: [Word; 403] = [
     Word::InvalidMessage,
     Word::NoReply,
     Word::FileSendRefused,
+    Word::FileSendCommand,
+    Word::FileCommandsKey,
+    Word::FilePath,
+    Word::FilePathHint,
+    Word::FileDirectory,
+    Word::FileDirectoryUnknown,
+    Word::FileReading,
+    Word::FileNotAttached,
+    Word::FileUnread,
+    Word::FileTooLarge,
+    Word::FileFull,
+    Word::FileSending,
+    Word::FileReady,
+    Word::FilesReady,
+    Word::FileSize,
+    Word::FileSizeOne,
+    Word::FileUnavailable,
+    Word::FilePathTooLong,
+    Word::FileNoName,
 ];
 
 const SEPARATOR: &[u8] = b" \xc2\xb7 ";
@@ -857,6 +895,8 @@ enum Slot {
     CopyName,
     CopyPath,
     FileName,
+    LocalName,
+    LocalPath,
     FileWhy,
     LogLine,
     End,
@@ -882,6 +922,8 @@ impl Slot {
             | Self::CopyName
             | Self::CopyPath
             | Self::FileName
+            | Self::LocalName
+            | Self::LocalPath
             | Self::FileWhy
             | Self::LogLine
             | Self::ContextCount
@@ -910,6 +952,8 @@ impl Slot {
                     .max(forge.copy_changes_diff_cut_some)
                     .saturating_mul(3)
             }
+            Self::LocalName => crate::limits::FILE_NAME_DISPLAY,
+            Self::LocalPath => crate::limits::FILE_PATH_BYTES,
             Self::FileName => temper_client_protocol_wire::v1::CEILINGS.send_file_name.saturating_mul(3),
             Self::FileWhy => temper_client_protocol_wire::v1::CEILINGS.file_refused_words.saturating_mul(3),
             Self::Address => 267,
@@ -1334,6 +1378,25 @@ impl Word {
             Self::InvalidMessage => 556,
             Self::NoReply => 557,
             Self::FileSendRefused => 558,
+            Self::FileSendCommand => 576,
+            Self::FileCommandsKey => 577,
+            Self::FilePath => 578,
+            Self::FilePathHint => 579,
+            Self::FileDirectory => 580,
+            Self::FileDirectoryUnknown => 581,
+            Self::FileReading => 582,
+            Self::FileNotAttached => 583,
+            Self::FileUnread => 584,
+            Self::FileTooLarge => 585,
+            Self::FileFull => 586,
+            Self::FileSending => 587,
+            Self::FileReady => 588,
+            Self::FilesReady => 589,
+            Self::FileSize => 590,
+            Self::FileSizeOne => 591,
+            Self::FileUnavailable => 592,
+            Self::FilePathTooLong => 593,
+            Self::FileNoName => 594,
         }
     }
     const fn id(self) -> PhraseId {
@@ -1745,6 +1808,25 @@ impl Word {
             Self::NoFiles => (&[b"Not sent: this chat doesn't take files."], &[]),
             Self::InvalidMessage => (&[b"Not sent: the message is not valid text."], &[]),
             Self::NoReply => (&[b"Not sent: this question doesn't take that reply."], &[]),
+            Self::FileSendCommand => (&[b"Attach a file to your next message"], &[]),
+            Self::FileCommandsKey => (&[b"Alt-/  File commands"], &[]),
+            Self::FilePath => (&[b"File path"], &[]),
+            Self::FilePathHint => (&[b"Type or paste a path \xc2\xb7 Enter attaches \xc2\xb7 Esc cancels"], &[]),
+            Self::FileDirectory => (&[b"Relative to: ", b""], &[Slot::LocalPath]),
+            Self::FileDirectoryUnknown => (&[b"No startup directory available"], &[]),
+            Self::FileReading => (&[b"Reading ", b"\xe2\x80\xa6"], &[Slot::LocalName]),
+            Self::FileNotAttached => (&[b"Not attached: ", b" \xe2\x80\x94 ", b""], &[Slot::LocalName, Slot::FileWhy]),
+            Self::FileUnread => (&[b"could not read a regular file at that path"], &[]),
+            Self::FileTooLarge => (&[b"", b" bytes exceeds the attachment size limit"], &[Slot::Number]),
+            Self::FileFull => (&[b"already attached ", b" files"], &[Slot::Number]),
+            Self::FileSending => (&[b"Sending ", b"\xe2\x80\xa6"], &[Slot::FileName]),
+            Self::FileReady => (&[b"Add a message or press Enter to send the file"], &[]),
+            Self::FilesReady => (&[b"Add a message or press Enter to send the files"], &[]),
+            Self::FileSize => (&[b"", b" \xc2\xb7 ", b" bytes"], &[Slot::FileName, Slot::Number]),
+            Self::FileSizeOne => (&[b"", b" \xc2\xb7 1 byte"], &[Slot::FileName]),
+            Self::FileUnavailable => (&[b"/send is only available in an open chat that takes attachments"], &[]),
+            Self::FilePathTooLong => (&[b"File path is too long"], &[]),
+            Self::FileNoName => (&[b"(no file name)"], &[]),
             Self::FileSendRefused => (&[b"Not sent: ", b" \xe2\x80\x94 ", b""], &[Slot::FileName, Slot::FileWhy]),
             Self::SendOverOne => (&[b"Not sent: that's 1 character over what one message holds."], &[]),
             Self::SendOver => (&[b"Not sent: that's ", b" characters over what one message holds."], &[Slot::Span]),
@@ -1949,6 +2031,8 @@ impl Words {
             crate::Notice::UnreadChat => self.say(Word::UnreadChat, &[]),
             crate::Notice::NoMessage => self.say(Word::NoMessage, &[]),
             crate::Notice::NoFiles => self.say(Word::NoFiles, &[]),
+            crate::Notice::FileUnavailable => self.say(Word::FileUnavailable, &[]),
+            crate::Notice::FilePathTooLong => self.say(Word::FilePathTooLong, &[]),
             crate::Notice::InvalidMessage => self.say(Word::InvalidMessage, &[]),
             crate::Notice::NoReply => self.say(Word::NoReply, &[]),
             crate::Notice::LoginSignedIn => self.say(Word::LoginSignedIn, &[]),
@@ -2000,6 +2084,7 @@ pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
         | crate::Own::Rename
         | crate::Own::Close
         | crate::Own::SignIn
+        | crate::Own::Send
         | crate::Own::Theme => None,
     }
 }
