@@ -364,12 +364,7 @@ pub(super) fn prepare_with(
             return Err(format!("{} is not a file", bundle.join("index.html").display()));
         }
     }
-    options.scratch = absolute(disk, &options.scratch)?;
-    let metadata =
-        disk.facts(&options.scratch, true).map_err(|error| format!("{}: {error}", options.scratch.display()))?;
-    if !metadata.directory || metadata.owner != disk.effective_user() || metadata.mode & 0o077 != 0 {
-        return Err(format!("{} is not an owned private scratch directory", options.scratch.display()));
-    }
+    options.scratch = private_scratch(disk, &options.scratch)?;
     for script in &mut options.scripts {
         *script = absolute(disk, script)?;
     }
@@ -392,6 +387,26 @@ pub(super) fn prepare_with(
         .map_err(|error| format!("cannot prepare {}/session: {error}", plan.options.scratch.display()))?;
     Ok(plan)
 }
+fn private_scratch(disk: &mut impl PreflightDisk, path: &Path) -> Result<PathBuf, String> {
+    let path = absolute(disk, path)?;
+    let metadata = disk.facts(&path, true).map_err(|error| format!("{}: {error}", path.display()))?;
+    if !metadata.directory || metadata.owner != disk.effective_user() || metadata.mode & 0o077 != 0 {
+        return Err(format!("{} is not an owned private scratch directory", path.display()));
+    }
+    Ok(path)
+}
+
+pub(crate) fn stage_chat_files(scratch: &Path) -> Result<(), String> {
+    use std::io::Write;
+    use temper_client_walk_lines::chat_files;
+
+    // The driver starts temper here; relative paths and saves stay in scratch.
+    let path = private_scratch(&mut Disk, scratch)?.join(chat_files::INPUT_NAME);
+    fs::File::create_new(&path)
+        .and_then(|mut file| file.write_all(chat_files::INPUT_BYTES))
+        .map_err(|why| format!("{}: cannot stage the TUI's input: {why}", path.display()))
+}
+
 pub(super) struct FileFacts {
     pub(super) directory: bool,
     pub(super) file: bool,

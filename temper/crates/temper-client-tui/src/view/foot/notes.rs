@@ -84,8 +84,13 @@ fn help(root: &Domain, tui: &Tui, words: &Words, lines: &mut List<Box<[u8]>>) {
     for command in &commands {
         longest = longest.max(command.name.len());
     }
+    let mut files = false;
     for command in commands {
+        files |= command.name.as_ref() == crate::Own::Send.name() || command.name.as_ref() == crate::Own::Files.name();
         help_line(&command.name, &command.words, longest, lines);
+    }
+    if files {
+        lines.push(words.say(Word::FileCommandsKey, &[])).expect("file shortcut counted");
     }
     let address = root.pages().address();
     let navigation = if let Address::Chat { .. } | Address::Talk { .. } = address {

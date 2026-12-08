@@ -34,16 +34,16 @@ pub use note::Note;
 pub use origin::{Origin, Unaddressed};
 pub use place::place;
 pub use state::{
-    BoxKey, BoxState, Browser, CloseFrom, Closing, Draft, Handshake, Lending, Local, Notice, Refusal, Signing,
-    THINKING_KEY, Told, Tui, Walk,
+    BoxKey, BoxState, Browser, CloseFrom, Closing, Draft, FileInput, Handshake, Lending, Local, Notice, PathPhase,
+    Refusal, Signing, THINKING_KEY, Told, Tui, Walk,
 };
 pub use theme::{Scheme, theme};
 pub use view::copy::sync_offers;
 pub use view::foot::lists::{command_for_input, landing_command, project_choice};
 pub use view::{
-    Arrow, HALVES, View, arrow, attended_chat, back, build, calls_key, escape, event, focus, landing, offered,
-    offered_own, page_drawn, pane_key, picked_closable_chat, refused, rename_target, reply_number, sign_in_drawn,
-    work_runs,
+    Arrow, HALVES, View, arrow, attended_chat, back, build, calls_key, can_save_file, can_send_file, escape, event,
+    focus, landing, offered, offered_own, page_drawn, pane_key, picked_closable_chat, refused, rename_target,
+    reply_number, sign_in_drawn, work_runs,
 };
 
 #[cfg(test)]

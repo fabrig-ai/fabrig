@@ -113,6 +113,7 @@ impl TuiWorld {
             ),
             front: false,
             local,
+            working: Box::default(),
             download_directory: false,
             note: None,
             project: None,

@@ -131,6 +131,7 @@ fn records_have_their_exact_text_and_round_trip() {
         (Line::Plain, b"plain\n"),
         (Line::Version(bytes(b"0.0.0 (b948f40d6df1)")), b"version \"0.0.0 (b948f40d6df1)\"\n"),
         (Line::Local, b"local\n"),
+        (Line::WorkingDirectory(bytes(b"/some files")), b"working-directory \"/some files\"\n"),
         (Line::Front, b"front\n"),
         (Line::BoxLine(bytes(b"log recent")), b"box-line \"log recent\"\n"),
         (Line::BoxStage(bytes(b"fetching 7 -")), b"box-stage \"fetching 7 -\"\n"),

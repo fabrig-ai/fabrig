@@ -633,6 +633,30 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   paging the pane as PgDn does, and the pane's scroll kept as the diff
   arrives and grows.
 
+### 10.1 Files from chat
+
+Handed files aren't changes in the copy. Under the handing reply, each
+has a line `File from chat: NAME · SIZE — /files to save`. These files
+are kept until the chat closes or the oldest drops; a file seen to drop
+on this page says `no longer kept`. A reopened page draws the kept list
+alone. The chat's copy answer identifies both the file and the run that
+handed it (`../../../domain/copies/files.md`, 4.2). A sent file is the
+chat's to look at and may be lost, not a permanent document.
+
+`/files` (`README.md`, 2) opens a separate pane, `Files from chat`;
+arrival alone opens nothing. List kept files newest first by number,
+name and size, never their contents. Start on the newest; arrivals keep
+the selection by number. If that number drops, show `No longer kept`:
+Enter saves nothing until the person moves to a kept one. With none,
+`No files from this chat yet`. The hint is `↑ ↓ select · Enter saves ·
+Esc returns to chat`. The pane owns no part of the diff's keys, state
+or scroll; leaving it restores the composer draft and caret.
+
+Enter downloads the selected number (`../../pages/chat/files.md`, 3),
+one at a time: `Saving NAME…`, then `Saved: PATH` only once verified
+and written, or `Not saved: NAME — WHY`. Esc leaves the pane, not a
+save in progress; its result appears in the chat too (`../host.md`, 1).
+
 ## 11. Open questions
 
 - **The accepted lines** (5) are the page's state, so a chat opened again
@@ -665,10 +689,3 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   terminal can tell what has arrived of a read's answer against a
   total, the engine answering a diff in parts or jig's client telling a
   read's bytes in flight with their length. Default: the time waited.
-- **Files between a chat and its person** (`../../../draft/chat-files.md`,
-  7, *the pane*): the chat's handed files join this pane beside the
-  copy's changes. What 10 gained from the user's request of 2026-12-05
-  is kept small for them: the pane's three states and keys are as
-  before, opened by Ctrl-o alone, and a turn's row names the copy's
-  changed files alone, so handed files take their own place when the
-  milestone designs it.

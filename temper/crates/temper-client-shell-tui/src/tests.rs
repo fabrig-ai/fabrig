@@ -124,6 +124,7 @@ fn start_at(
     project: Option<u32>,
 ) -> Duties {
     host.report(Report::Start(Start {
+        working: Box::default(),
         set_up: false,
         box_log: Box::default(),
         site: Box::default(),
@@ -264,6 +265,7 @@ fn the_fronts_setup_log_path_and_site_reach_the_tui() {
     for front in [false, true] {
         let mut host = host();
         host.report(Report::Start(Start {
+            working: Box::default(),
             set_up: true,
             box_log: b"/data/box/logs/box.log".as_slice().into(),
             site: b"127.0.0.1:8443".as_slice().into(),
@@ -292,6 +294,7 @@ fn box_stages_in_a_live_or_replayed_turn_use_its_wall() {
     use crate::journey::{Facts, Recorder, Replay};
     use temper_client_tui::BoxStage;
     let facts = Facts {
+        working: Box::default(),
         download_directory: false,
         seed: 7,
         now: Time::ZERO,
@@ -349,6 +352,7 @@ fn box_stages_in_a_live_or_replayed_turn_use_its_wall() {
 fn control_t_records_the_frame_before_calls_are_shown() {
     use crate::journey::{Facts, Line, Recorder, lines, prove};
     let facts = Facts {
+        working: Box::default(),
         download_directory: false,
         seed: 7,
         now: Time::ZERO,
@@ -657,6 +661,7 @@ fn approval_addresses_use_only_the_tuis_authority_and_a_valid_code() {
     ] {
         let host = hosts.next();
         let duties = host.report(Report::Start(Start {
+            working: Box::default(),
             set_up: false,
             box_log: Box::default(),
             site: Box::default(),
@@ -1188,6 +1193,7 @@ fn the_engines_link_signs_in_and_falls_back() {
 
 fn start_local(host: &mut Host, front: bool, local: bool, credential: Option<Secret>, note: Option<Note>) -> Duties {
     host.report(Report::Start(Start {
+        working: Box::default(),
         set_up: false,
         box_log: Box::default(),
         site: Box::default(),
@@ -2235,6 +2241,7 @@ fn launchpad_selection_clears_after_command_composition() {
 fn start_with_kept(host: &mut Host, kept: Vec<jig_client::Record>, scheme: Option<Scheme>) {
     host.start(
         Start {
+            working: Box::default(),
             set_up: false,
             box_log: Box::default(),
             site: Box::default(),
@@ -2489,6 +2496,7 @@ fn the_theme_list_takes_keeps_and_notices_a_choice() {
 
     let mut restarted = self::host();
     restarted.report(Report::Start(Start {
+        working: Box::default(),
         set_up: false,
         box_log: Box::default(),
         site: Box::default(),
@@ -3322,6 +3330,7 @@ fn a_box_set_up_before_starts_then_leaves_the_screen_at_me() {
     for projects in [false, true] {
         let mut host = host();
         let start = host.report(Report::Start(Start {
+            working: Box::default(),
             set_up: true,
             box_log: b"/srv/temper/box/logs/box.log".as_slice().into(),
             site: Box::default(),
@@ -3566,6 +3575,7 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
                 let mut host = self::host();
                 let light = row == "light look";
                 host.report(Report::Start(Start {
+                    working: Box::default(),
                     set_up: false,
                     box_log: Box::default(),
                     site: Box::default(),
@@ -4130,6 +4140,10 @@ fn deliver_waiting_inbox(host: &mut Host, watches: &Duties, chat: bool, value: &
 }
 
 fn waiting_at(chat: bool) -> Host {
+    waiting_with_copy(chat, None)
+}
+
+fn waiting_with_copy(chat: bool, copy_answer: Option<&temper_client_protocol_wire::v1::CopyAnswer>) -> Host {
     let (mut host, _, mut watches) = signed_host(true);
     // The fixture supplies the terminal look so event rows isolate event translation.
     host.step(root::Event::LookKept { look: terminal::Look { terminal: true, ..terminal::Look::default() } });
@@ -4221,6 +4235,11 @@ fn waiting_at(chat: bool) -> Host {
     offered.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("offer fits");
     question.acts = pieces(&[writer.finish()]);
     read_reply(&mut host, query, &w::ReadValue::Question(question));
+    if let Some(answer) = copy_answer {
+        let copy = copy::copy_watch(&watches, 7);
+        let arrived = copy::copy_delivery(&mut host, copy, answer);
+        admit(&mut host, arrived);
+    }
     if !chat {
         finish_launchpad_wait(&mut host);
     }
@@ -4601,6 +4620,7 @@ fn front_stages_wait_for_an_asked_end_and_quits_stop_twice() {
         for command in [false, true] {
             let mut host = Host::new(&settings, 7, Time::ZERO, Wall::EPOCH);
             let duties = host.report(Report::Start(Start {
+                working: Box::default(),
                 set_up: true,
                 box_log: Box::default(),
                 site: Box::default(),

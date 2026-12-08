@@ -186,12 +186,12 @@ files wait for the page's drawing (7).
 
 ## 7. Later
 
-- **What the pages draw** of these files, the browser's and the
-  terminal's: the composer's files and their notices, Attach and each
+- **What the browser draws** of these files: the composer's files and their notices, Attach and each
   file's removal, a send under way, the handed files' lines and their
   Download, and the names never reached. This document is the mechanics
-  beneath them; their looks are the user's to design, after this
-  foundation (the user, 2026-12-06). Until then the browser's page draws
+  beneath them; the terminal's file commands and pane are in
+  `../../tui/pages/README.md`, 2, and `../../tui/pages/copy.md`, 10.1.
+  Until the browser's own design its page draws
   none of them, and temper's browser stories of a chat's files wait for
   that drawing.
 - **The deployment's figures** for the composer's bound, read from the

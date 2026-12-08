@@ -352,6 +352,10 @@ impl<H: programs::Harness> Page<H> {
 }
 
 impl Page {
+    pub(crate) fn stage_chat_files(&mut self) {
+        self.held.stage_chat_files();
+    }
+
     pub fn tui(&mut self) -> Option<&mut tui::Terminal> {
         self.terminal.as_mut()
     }

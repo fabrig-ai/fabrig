@@ -72,6 +72,7 @@ fn not_found(duties: &Duties) {
 
 fn start_name(host: &mut Host, credential: Option<Secret>, note: Option<Note>) -> Duties {
     host.report(Report::Start(Start {
+        working: Box::default(),
         set_up: false,
         box_log: Box::default(),
         site: Box::default(),

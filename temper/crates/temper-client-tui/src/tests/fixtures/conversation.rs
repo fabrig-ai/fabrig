@@ -83,7 +83,7 @@ pub(in crate::tests) fn transcript(
     let mut keyed = List::uncapped();
     for (index, entry) in entries.into_iter().enumerate() {
         let key = skein_ui::Key { owner: crate::look::OWNER, kind: 0, a: u64::try_from(index).unwrap(), b: 0 };
-        keyed.push(crate::view::chat::TranscriptEntry { key, entry }).unwrap();
+        keyed.push(crate::view::chat::TranscriptEntry { key, entry, handed: Box::default() }).unwrap();
     }
     keyed.into_boxed()
 }

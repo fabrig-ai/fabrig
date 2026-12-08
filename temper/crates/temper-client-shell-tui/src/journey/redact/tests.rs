@@ -422,6 +422,7 @@ impl World {
             ),
             front,
             local: front,
+            working: Box::default(),
             download_directory: false,
             note: None,
             project: None,

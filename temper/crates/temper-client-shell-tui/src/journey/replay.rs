@@ -123,6 +123,7 @@ impl Replay {
                 | Line::Site(_)
                 | Line::Local
                 | Line::DownloadDirectory
+                | Line::WorkingDirectory(_)
                 | Line::Noted(_)
                 | Line::Project(_)
                 | Line::Address(_)
@@ -283,6 +284,7 @@ impl Replay {
             | Line::Site(_)
             | Line::Local
             | Line::DownloadDirectory
+            | Line::WorkingDirectory(_)
             | Line::Noted(_)
             | Line::Project(_)
             | Line::Address(_)
@@ -393,6 +395,12 @@ pub(super) fn facts(lines: &[Line]) -> Result<(Facts, usize), Unreadable> {
     if download_directory {
         at += 1;
     }
+    let working = if let Some(Line::WorkingDirectory(path)) = lines.get(at) {
+        at += 1;
+        path.clone()
+    } else {
+        Box::default()
+    };
     let mut boxed = lines.get(at) == Some(&Line::Box);
     if boxed {
         at += 1;
@@ -459,6 +467,7 @@ pub(super) fn facts(lines: &[Line]) -> Result<(Facts, usize), Unreadable> {
             address,
             local,
             download_directory,
+            working,
             front,
             set_up,
             box_log,
@@ -603,6 +612,7 @@ fn envelope(lines: &[Line], at: usize) -> Result<(), Unreadable> {
             | Line::Site(_)
             | Line::Local
             | Line::DownloadDirectory
+            | Line::WorkingDirectory(_)
             | Line::Noted(_)
             | Line::Project(_)
             | Line::Address(_)

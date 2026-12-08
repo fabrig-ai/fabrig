@@ -19,6 +19,64 @@ fn a_sample_moved_chain_joins_its_scripts_root_first() {
     );
 }
 
+#[test]
+fn chat_files_uploads_reads_and_saves_the_older_file_without_moving_the_diff() {
+    use std::fs;
+    use temper_client_domain::Given;
+    use temper_client_walk_lines::layout::{TUI, WEB};
+
+    let scratch = skein_scratch::Scratch::new("chat-files-walk");
+    let roots = Roots { web: scratch.path().join(WEB), tui: scratch.path().join(TUI) };
+    // Run the source, not a reconstruction of its key sequence or its model.
+    // There are no generated pages (or writable source paths) in the fixture.
+    let checkout = skein_scratch::paths::workspace();
+    for (root, directory, source) in [
+        (WEB, "project-landing", "walk"),
+        (TUI, chat_files::JOURNEY, "walk"),
+        (TUI, chat_files::JOURNEY, "scripts.json"),
+    ] {
+        let path = std::path::Path::new(root).join(directory);
+        fs::create_dir_all(scratch.path().join(&path)).expect("fixture directory");
+        fs::copy(checkout.join(&path).join(source), scratch.path().join(path).join(source)).expect("fixture source");
+    }
+    let chain = walk::read(&roots, chat_files::JOURNEY).expect("chat-files chain");
+    let (Marks::Tui(marks), mut page) = run(&chain).expect("walk chat files") else { panic!("terminal marks") };
+    let terminal = page.tui().expect("terminal at world end");
+    assert!(matches!(terminal.startup_file(b"orchard-report.txt"), Given::Whole { bytes, .. }
+        if bytes.as_ref() == b"Orchard report\nTicket: violet-73\nCrates: 14\n"));
+    assert!(matches!(terminal.startup_file(b"orchard-summary.txt"), Given::Unread { .. }));
+
+    let texts = marks.iter().map(|mark| String::from_utf8_lossy(&mark.frame.text()).into_owned()).collect::<Vec<_>>();
+    let [_, refused, ready, handed, top, scrolled, files, saved, returned] = texts.as_slice() else {
+        panic!("expected the nine journey marks, got {}", texts.len());
+    };
+    assert!(refused.contains("Relative to: /chat-files") && refused.contains("Not attached: orchard note.tx"));
+    assert!(ready.contains("orchard note.txt · 40 bytes") && ready.contains("Use this note for the report."));
+    assert!(handed.contains("File sent: orchard note.txt") && handed.contains("Report prepared for ticket violet-73."));
+    assert!(files.contains("❯ #2  orchard-summary.txt") && files.contains("#1  orchard-report.txt"), "{files}");
+    assert!(
+        saved.contains("❯ #1  orchard-report.txt") && saved.contains("Saved: /chat-files/orchard-report.txt"),
+        "{saved}"
+    );
+
+    let before = diff_rows(scrolled);
+    assert_ne!(before, diff_rows(top), "the diff was scrolled");
+    assert_eq!(before.first(), Some(&"+ 13: Weigh the plum baskets"));
+    // The save notice takes one row at the foot, not a row at the scroll origin.
+    assert!(returned.contains("Saved: /chat-files/orchard-report.txt"), "{returned}");
+    let shared = before.strip_suffix(&["+ 32: Confirm the truck tally"]).expect("scrolled diff before the notice");
+    assert_eq!(diff_rows(returned), shared, "Esc returns to the same visible diff segment");
+}
+
+fn diff_rows(frame: &str) -> Vec<&str> {
+    frame
+        .lines()
+        .filter_map(|row| row.split_once('│'))
+        .map(|(_, diff)| diff.trim())
+        .filter(|row| row.starts_with("+ "))
+        .collect()
+}
+
 const LIMITS: Limits = Limits { nodes: 8, depth: 2, text_per_node: 32, text_bytes: 128, patches: 48, ..Limits::EMPTY };
 fn tree(revealed: bool) -> View {
     let mut view = View::new(&LIMITS);

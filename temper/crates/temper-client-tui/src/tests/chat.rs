@@ -355,7 +355,7 @@ fn the_chat_draws_each_entry() {
     let mut failures = List::uncapped();
     for row in rows {
         let root = root(&row.input);
-        let part = chat::read(&root, &Tui::new(f::ADDRESS), view.words(), f::NOW);
+        let part = chat::read(&root, &Tui::new(f::ADDRESS), view.words(), f::NOW, &[]);
         draw_into(&mut view, &foot_root, part, None, 80, REQUEST);
         let tree = view.tree();
         if row.name == "delegation lines and proposal card" {
@@ -425,7 +425,7 @@ fn a_closed_chat_keeps_its_model_change_as_status() {
         ..Input::empty()
     });
     let mut view = view();
-    let part = chat::read(&root, &Tui::new(f::ADDRESS), view.words(), f::NOW);
+    let part = chat::read(&root, &Tui::new(f::ADDRESS), view.words(), f::NOW, &[]);
     draw_into(&mut view, &root, part, None, 80, REQUEST);
     let tree = view.tree();
     let status = f::find(tree, Role::Paragraph, LINE);
@@ -532,7 +532,7 @@ fn card_entries() -> Box<[Entry]> {
         delegates: Box::new([delegate(DELEGATE, CARD_TITLE)]),
         ..Input::empty()
     });
-    let read = chat::read(&chat, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
+    let read = chat::read(&chat, &Tui::new(f::ADDRESS), &f::words(), f::NOW, &[]);
     let [_, start] =
         *Box::<[chat::TranscriptEntry; 2]>::try_from(read.entries).expect("the request and a delegate's start");
     let mut page = temper_client_view_kit::cards::batch_proposal();
@@ -1372,7 +1372,7 @@ fn drawings_stay_in_the_conversation_not_the_pane() {
             chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Mode { mode }) });
             let mut tui = Tui::new(f::ADDRESS);
             tui.step(Told::Size { columns: 80 });
-            let mut part = chat::read(&root, &tui, view.words(), f::NOW);
+            let mut part = chat::read(&root, &tui, view.words(), f::NOW, &[]);
             part.entries = f::conversation::transcript(Box::new([Entry::Agent { words: body.into(), growing: false }]));
             draw_into(&mut view, &foot_root, part, None, 80, REQUEST);
             let tree = view.tree();
@@ -1452,7 +1452,7 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
     chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Mode { mode }) });
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns });
-    let mut part = chat::read(&root, &tui, &f::words(), f::NOW);
+    let mut part = chat::read(&root, &tui, &f::words(), f::NOW, &[]);
     part.entries = f::conversation::transcript(Box::new([
         Entry::Said(PANE_REQUEST.into()),
         Entry::Agent { words: PANE_ANSWER.into(), growing: false },
@@ -2209,7 +2209,7 @@ fn a_last_turn_with_reply_words_keeps_its_time() {
             ]),
             ..Input::empty()
         });
-        let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(ENDED_MS));
+        let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(ENDED_MS), &[]);
         let Some(chat::TranscriptEntry { entry: Entry::Worked { .. }, .. }) = part.entries.last() else {
             unreachable!("reply did not keep its time: {:?}", part.entries);
         };
@@ -2235,7 +2235,7 @@ fn a_delivered_offer_keeps_its_time_after_waiting() {
         ]),
         ..Input::empty()
     });
-    let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(ENDED_MS));
+    let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(ENDED_MS), &[]);
     let Some(chat::TranscriptEntry { entry: Entry::Worked { .. }, .. }) = part.entries.last() else {
         unreachable!("offer did not keep its time: {:?}", part.entries);
     };
@@ -2257,7 +2257,7 @@ fn a_silent_delegate_wake_leaves_no_second_end_line() {
         ]),
         ..Input::empty()
     });
-    let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(END));
+    let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(END), &[]);
     let [
         chat::TranscriptEntry { entry: Entry::Said(_), .. },
         chat::TranscriptEntry { entry: Entry::Said(_), .. },
@@ -2318,7 +2318,7 @@ fn a_refusal_streak_updates_in_the_first_ends_place() {
         });
         let mut view = view();
         let shown = run_frame(&mut view, &run_tui(), &root, wall_ms(360_000)).text();
-        let part = chat::read(&root, &run_tui(), view.words(), wall_ms(360_000));
+        let part = chat::read(&root, &run_tui(), view.words(), wall_ms(360_000), &[]);
         let [
             chat::TranscriptEntry { entry: Entry::Said(_), .. },
             chat::TranscriptEntry { entry: Entry::Said(_), .. },
@@ -3447,7 +3447,7 @@ fn an_unread_delegate_call_stays_in_the_run() {
     assert!(chat.delegation(root.client(), NOT_ARRIVED).is_none());
     let mut tui = run_tui();
     tui.step(Told::Calls);
-    let read = chat::read(&root, &tui, &f::words(), RUN_BEGAN);
+    let read = chat::read(&root, &tui, &f::words(), RUN_BEGAN, &[]);
     let [
         chat::TranscriptEntry { entry: Entry::Said(_), .. },
         chat::TranscriptEntry { entry: Entry::Call(call), .. },

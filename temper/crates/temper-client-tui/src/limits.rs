@@ -6,8 +6,11 @@ use temper_client_domain::{Limits as Domain, pages::chat::ACCEPTS};
 
 pub const BOX_LOG: u32 = 50;
 pub const LOG_LINE: u32 = 512;
-// Up to twenty-two commands (including /waiting) and nine keys.
-pub(crate) const HELP_LINES: u32 = 31;
+// Up to twenty-three commands and ten keys (including /send and Alt-/).
+pub(crate) const HELP_LINES: u32 = 33;
+/// One literal path in the terminal's attachment field.
+pub const FILE_PATH_BYTES: u32 = 4096;
+pub(crate) const FILE_NAME_DISPLAY: u32 = 255;
 // One heading, the screenplay's words, and a direction where needed.
 pub const STEP: u32 = 64;
 pub const STARTING: u32 = 4;
@@ -132,8 +135,14 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
     let project_text = projects.checked_mul(project_item)?;
     // A question path adds one line to the walk's prompt.
     let path = temper_client_view_words::words::NEED_PATH_BYTES;
-    // The command menu can include /waiting as well as the other commands.
-    let foot_nodes = 70_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
+    // The attachment band draws one paragraph per file and the send hint; the path
+    // prompt adds the directory and its hint instead.
+    let attached = temper_client_domain::pages::chat::files::COMPOSER_FILES;
+    let foot_nodes = 70_u32
+        .checked_add(attached.checked_add(1)?.checked_mul(2)?)?
+        .checked_add(choices)?
+        .checked_add(offers)?
+        .checked_add(projects)?;
     // Up to eight help notes, and the unknown-command note.
     let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
     // The shelf of brief points is a region and list, with an item and text for each point.
@@ -147,8 +156,11 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
     // /log and the stopping note can each draw the retained log.
     let front_text = BOX_LOG.checked_mul(2)?.checked_mul(LOG_LINE)?.checked_add(most)?.checked_add(4096)?;
     let front_nodes = 192_u32.checked_add(BOX_LOG.checked_mul(2)?)?;
+    let file_field = FILE_PATH_BYTES.checked_add(Word::FilePath.capacity(domain)?)?;
+    let file_lines = attached.checked_add(1)?.max(4);
     let foot_text = field
-        .checked_add(line.checked_mul(16)?)?
+        .max(file_field)
+        .checked_add(line.checked_mul(16_u32.checked_add(file_lines)?)?)?
         .checked_add(offer_text)?
         .checked_add(project_text)?
         .checked_add(path)?;
@@ -160,13 +172,13 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         nodes,
         // Welcome's Forge item can contain two refusal paragraphs with text leaves.
         depth: 10,
-        text_per_node: field.max(line).max(most).max(project_item).max(path),
+        text_per_node: field.max(file_field).max(line).max(most).max(project_item).max(path),
         text_bytes: signing
             .max(launchpad.checked_add(own)?.checked_add(foot_text)?.checked_add(line.checked_mul(note_lines)?)?),
         styles_per_node: 2,
         patches: nodes.checked_mul(4)?,
-        // /waiting adds one command binding; the waiting list itself is unbound.
-        bindings: 15_u32.max(choices).max(projects),
+        // /waiting and /send each add a command binding.
+        bindings: 16_u32.max(choices).max(projects),
         ..skein_ui::Limits::EMPTY
     };
     // A picker marks one of its rows as current.

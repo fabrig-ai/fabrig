@@ -706,6 +706,7 @@ impl Run {
             set_up: self.box_child.as_ref().is_some_and(front::Child::set_up),
             box_log: self.box_child.as_ref().map_or_else(Box::default, front::Child::box_log),
             site: self.box_child.as_ref().map_or_else(Box::default, front::Child::site),
+            working: self.attachment.working_directory().into(),
         };
         if let Some(recording) = &mut self.recording {
             let mut recorder = journey::Recorder::new(&journey::Facts {
@@ -726,6 +727,7 @@ impl Run {
                 site: start.site.clone(),
                 note: start.note,
                 project: start.project,
+                working: start.working.clone(),
                 download_directory: self.attachment.download_directory(),
                 kept: start.kept.clone(),
                 credential: start.credential.clone(),

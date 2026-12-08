@@ -1,5 +1,5 @@
 //! The terminal's conversation walk (temper/docs/design/client/tui/pages/chat.md, 1).
-use super::{Entry, Piece, TranscriptEntry, Words, printed, run_end, shared};
+use super::{Entry, Piece, TranscriptEntry, Words, files, printed, run_end, shared};
 use crate::{
     Tui,
     view::{pane::changes::summary, thinking},
@@ -39,6 +39,13 @@ const PROPOSAL: u16 = 8;
 const REFUSED: u16 = 9;
 const THINKING: u16 = 10;
 const CHANGES: u16 = 11;
+const FILE_SENT: u16 = 13;
+const FILE_HANDED: u16 = 14;
+const FILE_WITHOUT_REPLY: u16 = 15;
+
+pub(super) fn handed_key(number: u64) -> Key {
+    key(FILE_HANDED, number, 0)
+}
 
 fn key(kind: u16, a: u64, b: u64) -> Key {
     Key { owner: crate::look::OWNER, kind, a, b }
@@ -52,6 +59,7 @@ struct Reading<'a> {
     run: shared::Run<'a>,
     calls: List<Key>,
     entries: List<TranscriptEntry>,
+    files: files::Runs,
     recent_changes: bool,
     whole: bool,
     show_thinking: bool,
@@ -75,7 +83,32 @@ enum Reply {
 
 impl Reading<'_> {
     fn push(&mut self, key: Key, entry: Entry) {
-        self.entries.push(TranscriptEntry { key, entry }).expect("conversation entries fit memory");
+        self.entries
+            .push(TranscriptEntry { key, entry, handed: Box::default() })
+            .expect("conversation entries fit memory");
+    }
+    fn begin(&mut self, root: &Domain, chat: &Chat) {
+        if chat.earlier() == Earlier::Start {
+            if chat.talk().is_none()
+                && let Some(task) = chat.task(root.client())
+            {
+                self.started = Some(task.made);
+            }
+            if chat.task_refusal(root.client()).is_none()
+                && let Some((request, _whole)) = chat.request(root.client())
+                && !request.is_empty()
+            {
+                self.person_spoke();
+                self.push(key(REQUEST, chat.task, 0), Entry::Said(request.into()));
+            }
+        }
+    }
+    fn files_sent(&mut self, run: u64) {
+        if let Some(files) = self.files.take_sent(run) {
+            for file in files.into_boxed() {
+                self.push(key(FILE_SENT, file.number, 0), Entry::Status(file.line));
+            }
+        }
     }
     fn flush(&mut self, current: Option<&c::CurrentCall>, status: shared::RunStatus) {
         if let Some(line) = self.run.line(current, status, self.whole, self.words.view()) {
@@ -174,6 +207,10 @@ impl Reading<'_> {
         let at = line.at;
         let end_key = key(ACTIVITY, line.position, 0);
         self.end_run();
+        self.files_sent(attempt);
+        if self.files.ended(attempt, self.entries.len()) {
+            self.push(key(FILE_WITHOUT_REPLY, attempt, 0), Entry::Handed);
+        }
         if summary::read(chat, attempt).is_some() {
             self.push(key(CHANGES, line.position, attempt), Entry::Changes(attempt));
             self.recent_changes = true;
@@ -237,6 +274,7 @@ impl Reading<'_> {
             return;
         }
         if let c::Activity::RunBegan { attempt, .. } = line.line {
+            self.files_sent(attempt);
             self.began = Some((attempt, line.at));
             if let Some(run_end::Line::Refused(streak)) = self.last_end() {
                 streak.began(line.at);
@@ -284,15 +322,22 @@ fn card_call(chat: &Chat, call: &c::Call) -> bool {
     }
     false
 }
+struct TurnSite {
+    name: c::TurnName,
+    position: u64,
+    at: Wall,
+}
+
 fn committed<'a>(
     root: &Domain,
     chat: &Chat,
     turn: &'a c::Turn,
-    position: u64,
-    at: Wall,
+    site: TurnSite,
     mut since: Option<Wall>,
     reading: &mut Reading<'a>,
 ) {
+    let TurnSite { name, position, at } = site;
+    reading.files_sent(name.attempt);
     if reading.show_thinking
         && let Some(summary) = thinking::summary(turn)
     {
@@ -316,6 +361,7 @@ fn committed<'a>(
                     if message.speaker == c::Speaker::Assistant && !text.bytes().is_empty() {
                         reading.turn_replied = Some(true);
                         reading.end_run();
+                        reading.files.reply(name.attempt, reading.entries.len());
                         reading.push(key, agent(text.bytes(), chat));
                     }
                 }
@@ -616,6 +662,7 @@ pub(super) fn entries(
     tui: &Tui,
     words: &Words,
     columns: u32,
+    dropped: &[temper_client_protocol_wire::v1::HandedFileLine],
 ) -> (Box<[TranscriptEntry]>, bool) {
     let whole = tui.calls_shown();
     let active = shared::active(root, words.view());
@@ -625,6 +672,7 @@ pub(super) fn entries(
         run: shared::Run::with_capacity(rows.saturating_mul(rows).saturating_mul(chat.thread.limits.lines)),
         calls: List::uncapped(),
         entries: List::uncapped(),
+        files: files::Runs::read(chat, dropped, words),
         recent_changes: false,
         whole,
         show_thinking: tui.thinking_shown() || whole,
@@ -639,20 +687,7 @@ pub(super) fn entries(
         shown_starts: List::uncapped(),
         shown_ends: List::uncapped(),
     };
-    if chat.earlier() == Earlier::Start {
-        if chat.talk().is_none()
-            && let Some(task) = chat.task(root.client())
-        {
-            reading.started = Some(task.made);
-        }
-        if chat.task_refusal(root.client()).is_none()
-            && let Some((request, _whole)) = chat.request(root.client())
-            && !request.is_empty()
-        {
-            reading.person_spoke();
-            reading.push(key(REQUEST, chat.task, 0), Entry::Said(request.into()));
-        }
-    }
+    reading.begin(root, chat);
     let lines = talk_lines(chat);
     let mut before = None;
     for line in lines.into_boxed() {
@@ -661,7 +696,9 @@ pub(super) fn entries(
             before = Some(at);
         }
         match line {
-            Line::Turn { turn, at, position, .. } => committed(root, chat, turn, position, at, since, &mut reading),
+            Line::Turn { name, turn, at, position } => {
+                committed(root, chat, turn, TurnSite { name, position, at }, since, &mut reading);
+            }
             Line::Words { words: bytes, state, request, .. } => {
                 reading.person_spoke();
                 reading.end_run();
@@ -697,6 +734,7 @@ pub(super) fn entries(
     if let Some(line) = reading.last_end() {
         line.current(status);
     }
+    reading.files.attach(&mut reading.entries);
     if let Some(talk) = chat.talk()
         && talk.open().is_none()
     {

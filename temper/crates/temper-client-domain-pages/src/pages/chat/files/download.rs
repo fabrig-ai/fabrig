@@ -78,6 +78,14 @@ impl Download {
         }
     }
 
+    pub(super) fn name(&self) -> Option<&[u8]> {
+        match &self.state {
+            State::Idle => None,
+            State::Reading(read) => Some(&read.name),
+            State::Saving { name, .. } => Some(name),
+        }
+    }
+
     pub(super) fn notice(&self) -> Option<&DownloadNotice> {
         self.notice.as_ref()
     }

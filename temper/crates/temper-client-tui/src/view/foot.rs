@@ -18,6 +18,7 @@ use temper_client_domain::{
 use temper_client_view_parts::shared::{self, TerminalWord};
 use temper_client_view_words::words::Word as Shared;
 
+pub(super) mod files;
 pub(crate) mod lists;
 mod notes;
 pub(crate) use notes::{Notes, draw_link_note, draw_notes, draw_other_notes, read_notes};
@@ -33,6 +34,9 @@ pub(crate) struct Foot {
     pub state: Box<[u8]>,
     pub style: Style,
     pub composer: Option<Composer>,
+    pub path_prompt: Option<files::Prompt>,
+    pub attachments: Option<files::Attached>,
+    pub download: Option<(Box<[u8]>, Style)>,
     pub working: working::Row,
     pub waiting: Option<waiting::Row>,
     pub waiting_list: Option<waiting::list::Panel>,
@@ -76,10 +80,15 @@ impl Foot {
 
     pub(super) fn carry_on(&mut self, words: &Words) {
         if !self.renaming
+            && self.path_prompt.is_none()
             && let Some(composer) = &mut self.composer
         {
             composer.placeholder = words.say(Word::CarryOnReply, &[]);
         }
+    }
+
+    pub(super) const fn path_prompt(&self) -> bool {
+        self.path_prompt.is_some()
     }
 
     pub(super) const fn projects_open(&self) -> bool {
@@ -260,11 +269,15 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Some(chat) => chat.draft.is_some() || chat.writing,
         None => false,
     };
-    let standing = if rename.is_some() || place.is_some() || signing_in || list.is_some() {
-        None
-    } else {
-        lists::reply(root, tui, words, wall, pane || talking.is_some())
-    };
+    let in_chat = super::conversation_drawn(root, tui);
+    let attachments = if in_chat && !renaming { files::attached(chat, words) } else { None };
+    let file_input = tui.file_input().is_some();
+    let standing =
+        if rename.is_some() || place.is_some() || signing_in || list.is_some() || file_input || attachments.is_some() {
+            None
+        } else {
+            lists::reply(root, tui, words, wall, pane || talking.is_some())
+        };
     let mut reply = List::uncapped();
     if let Some(standing) = standing {
         for item in &standing.items {
@@ -274,11 +287,17 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             list = Some(standing);
         }
     }
-    if rename.is_none() && place.is_none() && list.is_none() && value.is_empty() && !signing_in {
+    if rename.is_none()
+        && place.is_none()
+        && list.is_none()
+        && value.is_empty()
+        && !signing_in
+        && !file_input
+        && attachments.is_none()
+    {
         list = lists::proposal(root, tui, words);
     }
-    let in_chat = super::conversation_drawn(root, tui);
-    if rename.is_none() && list.is_none() && value.is_empty() && in_chat {
+    if rename.is_none() && list.is_none() && value.is_empty() && in_chat && !file_input && attachments.is_none() {
         list = copy::list(root, tui, words);
     }
     let task_refusal = match chat {
@@ -362,6 +381,11 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     } else {
         None
     };
+    let offer_hint = if in_chat && rename.is_none() && !file_input && attachments.is_none() {
+        copy::hint(root, tui, words)
+    } else {
+        None
+    };
     Foot {
         projects_open,
         project_tick,
@@ -404,6 +428,12 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 },
             })
         },
+        path_prompt: files::prompt(tui, chat, words),
+        attachments,
+        download: match chat {
+            Some(chat) => conversation::files::status(chat, words),
+            None => None,
+        },
         working: working::Row::Empty,
         waiting: None,
         waiting_list: None,
@@ -413,7 +443,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             None => None,
         },
         notice_in_list,
-        offer_hint: if in_chat && rename.is_none() { copy::hint(root, tui, words) } else { None },
+        offer_hint,
         offer_refusal: if in_chat && rename.is_none() { copy::refusal(root, tui, words) } else { None },
         box_start: if super::welcome::shown(root, tui)
             && !temper_client_domain::pages::welcome::signed_in(root)
@@ -791,27 +821,46 @@ pub(crate) fn draw(
     b.open(Role::Region);
     b.region(look::BOX);
     rule(b, part, words);
+    if let Some((line, style)) = &part.download {
+        text(b, Role::Paragraph, line, Some(*style));
+    }
     if let Some((task, refused)) = part.task_refusal {
         too_large(b, words, &words.view().say(Shared::Chat, &[Hole::Number(task)]), refused);
+    }
+    if let Some(prompt) = &part.path_prompt {
+        prompt.title(b);
+    } else if let Some(attached) = &part.attachments {
+        attached.before(b);
     }
     b.open(Role::TextArea);
     if row_keys.is_some() {
         b.style(look::HINT);
     }
     b.style(look::FIELD);
-    b.name(&composer.name);
+    let (name, value) = match &part.path_prompt {
+        Some(prompt) => prompt.field(),
+        None => (composer.name.as_ref(), composer.value.as_ref()),
+    };
+    b.name(name);
     b.state(State::SubmitsOnEnter);
-    b.value(&composer.value, composer.written);
+    b.value(value, composer.written);
     if row_keys.is_none() {
         b.focus(composer.focus);
     }
     b.bind(Binding { owner: look::OWNER, token: super::BOX });
-    if part.list.is_none() {
+    if part.list.is_none() && part.path_prompt.is_none() {
         b.placeholder(&composer.placeholder);
     }
     b.close();
-    if let Some(refusal) = &composer.refusal {
-        text(b, Role::Paragraph, refusal, Some(look::REFUSED));
+    if let Some(prompt) = &part.path_prompt {
+        prompt.draw(b);
+    } else {
+        if let Some(attached) = &part.attachments {
+            attached.after(b);
+        }
+        if let Some(refusal) = &composer.refusal {
+            text(b, Role::Paragraph, refusal, Some(look::REFUSED));
+        }
     }
     b.close();
     let escape = if let Some(list) = &part.list {
@@ -832,7 +881,9 @@ pub(crate) fn draw(
         }
         let key_hint = if keys_shown { Some(Word::KeysClose) } else { row_keys };
         quiet(b, part, words, key_hint);
-        if part.waiting_list.is_some() {
+        if part.path_prompt.is_some() {
+            Some(Event::DismissFiles)
+        } else if part.waiting_list.is_some() {
             Some(Event::Waiting { pick: None })
         } else {
             part.renaming.then_some(Event::Act { act: Act::ChatName(chat_name::Act::Cancel) })

@@ -72,6 +72,10 @@ impl Attachment {
         self.saves.push(save);
     }
 
+    pub(super) fn working_directory(&self) -> &[u8] {
+        self.root.as_ref().map_or(b"", |(_, working)| working)
+    }
+
     pub(super) fn download_directory(&self) -> bool {
         self.directory.is_some()
     }

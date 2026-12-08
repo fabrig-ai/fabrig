@@ -928,3 +928,84 @@ fn copy_turn_goldens() {
         }]);
     }
 }
+
+const HANDED_NAME: &[u8] = b"notes.txt";
+const HANDED_NUMBER: u64 = 4;
+const OLDER_HANDED: u64 = HANDED_NUMBER - 1;
+const SENT_NUMBER: u64 = 2;
+
+fn handed(number: u64, size: u32) -> w::HandedFileLine {
+    w::HandedFileLine { number, name: HANDED_NAME.into(), size, sha256: [0; 32], run: c::ATTEMPT, at: 0 }
+}
+
+fn held_with_handed() -> w::CopyAnswer {
+    w::CopyAnswer {
+        handed_files: List::from_boxed(Box::new([handed(HANDED_NUMBER, 8), handed(OLDER_HANDED, 1)])),
+        ..held()
+    }
+}
+
+#[test]
+fn a_reply_labels_each_handed_file_and_seen_evictions() {
+    const LATER_REPLY: &str = "A different run's reply.";
+    const LATER_ATTEMPT: u64 = c::ATTEMPT + 1;
+    const LATER_POSITION: u64 = END_POSITION + 1;
+    let mut later = c::turn(&[j::Block::Text(c::text(LATER_REPLY.as_bytes()))]);
+    later.source.position = LATER_POSITION;
+    later.source.line = j::Activity::Turn { reply: LATER_POSITION, attempt: LATER_ATTEMPT, turn: 1, read: None };
+    later.decoded.as_mut().expect("decoded reply fixture").name.attempt = LATER_ATTEMPT;
+    let mut copy = held_with_handed();
+    let mut chat = finished_chat(copy.clone(), None, j::RunEnd::Finished, Some(later));
+    let mut view = view(&mut chat, WIDE);
+    let initial = shown(&frame(&view, WIDE));
+    copy.handed_files = List::from_boxed(Box::new([handed(HANDED_NUMBER, 8)]));
+    deliver_copy(&mut chat, &copy);
+    crate::build(&mut view, &chat.tui, &chat.root, f::NOW, &mut Queue::uncapped());
+    let evicted = shown(&frame(&view, WIDE));
+    for (drawn, older) in [(initial, "/files to save"), (evicted, "no longer kept")] {
+        super::in_order(
+            &drawn,
+            &[
+                ANSWER,
+                "File from chat: notes.txt · 8 bytes — /files to save",
+                &format!("File from chat: notes.txt · 1 byte — {older}"),
+                LATER_REPLY,
+            ],
+        );
+        assert!(!drawn.contains("Files from chat"), "an arrival must not open the pane: {drawn}");
+    }
+}
+
+#[test]
+fn a_sent_file_is_for_this_chat_not_permanent() {
+    let mut copy = held();
+    copy.sent_files = List::from_boxed(Box::new([w::SentFileLine {
+        number: SENT_NUMBER,
+        name: b"input.txt".as_slice().into(),
+        size: 12,
+        sha256: [0; 32],
+        at: 0,
+        state: w::SentFileState::Sent(w::SentReached { run: c::ATTEMPT }),
+    }]));
+    let mut chat = finished_chat(copy, None, j::RunEnd::Finished, None);
+    let drawn = shown(&frame(&view(&mut chat, WIDE), WIDE));
+    super::in_order(&drawn, &["File sent: input.txt · 12 bytes — for this chat to look at; may be lost", ANSWER]);
+}
+
+#[test]
+fn the_files_pane_lists_equal_names_newest_number_first() {
+    let mut chat = finished_chat(held_with_handed(), None, j::RunEnd::Finished, None);
+    chat.tui.step(Told::FileInput { input: Some(crate::FileInput::Downloads { selected: Some(HANDED_NUMBER) }) });
+    let view = view(&mut chat, WIDE);
+    let drawn = shown(&frame(&view, WIDE));
+    super::in_order(
+        &drawn,
+        &[
+            "Files from chat",
+            "❯ #4  notes.txt · 8 bytes",
+            "#3  notes.txt · 1 byte",
+            "↑ ↓ select · Enter saves · Esc returns to chat",
+        ],
+    );
+    assert!(!drawn.contains(ANSWER) && !drawn.contains("No longer kept"), "{drawn}");
+}

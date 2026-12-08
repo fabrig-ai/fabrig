@@ -12,6 +12,7 @@ use temper_client_domain::{Action, Event as ClientEvent, pages};
 use temper_client_shell_tui::journey;
 use temper_client_tui::Event;
 use temper_client_walk_lines::{
+    chat_files,
     line::{Record, Tui, Web},
     print::{self, Lead, Mark},
     walk::{Client, Numbered, Walk},
@@ -39,6 +40,10 @@ impl std::fmt::Display for Stopped {
 
 /// Execute all lines; a stop returns no marks.
 pub fn walk(walk: &Walk) -> Result<Marks, Stopped> {
+    run(walk).map(|(marks, _)| marks)
+}
+
+fn run(walk: &Walk) -> Result<(Marks, Page), Stopped> {
     let Some(last) = walk.chain.last() else {
         return Err(Stopped { journey: String::new(), line: 0, why: "empty walk".into() });
     };
@@ -47,6 +52,9 @@ pub fn walk(walk: &Walk) -> Result<Marks, Stopped> {
     let start = facts::start(scripts.as_deref()).map_err(|why| stop(format!("the world failed: {why}")))?;
     let mut page = Page::start(start, last.name.as_bytes())
         .map_err(|why| stop(failed(why, "the main region not drawn within 60 s")))?;
+    if chat_files::needed(walk) {
+        page.stage_chat_files();
+    }
     let mut web_marks = Vec::new();
     let mut tui_marks = Vec::new();
     for (index, journey) in walk.chain.iter().enumerate() {
@@ -71,10 +79,11 @@ pub fn walk(walk: &Walk) -> Result<Marks, Stopped> {
             result.map_err(|why| Stopped { journey: journey.name.clone(), line: numbered.number, why })?;
         }
     }
-    Ok(match last.client {
+    let marks = match last.client {
         Client::Web => Marks::Web(web_marks),
         Client::Tui => Marks::Tui(tui_marks),
-    })
+    };
+    Ok((marks, page))
 }
 
 fn joined_scripts(walk: &Walk) -> Result<Option<Box<[u8]>>, Stopped> {

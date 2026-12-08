@@ -23,32 +23,61 @@ pub(super) fn composing_copy_with_files(handed_files: &[f::HandedFileLine]) -> H
 }
 
 pub(super) fn composing_copy_with_task(handed_files: &[f::HandedFileLine]) -> (Host, u64) {
-    let (mut host, watch, task) = copy_host_with_history(&[], close::offers(&[w::ActKind::Message]));
-    let answer = f::CopyAnswer { offer: None, handed_files: List::from_boxed(handed_files.into()), ..copy(&[]) };
-    deliver_copy(&mut host, watch, &answer);
+    let (host, _, task) = composing_copy_with_watches(handed_files);
     (host, task)
+}
+
+pub(super) fn composing_copy_with_watches(handed_files: &[f::HandedFileLine]) -> (Host, u64, u64) {
+    let answer = files_answer(handed_files);
+    let (mut host, _, _) = signed_host(true);
+    let (copy, task) = open_composing_copy(&mut host, CHAT, &answer);
+    (host, copy, task)
+}
+
+pub(super) fn files_answer(handed_files: &[f::HandedFileLine]) -> f::CopyAnswer {
+    f::CopyAnswer { offer: None, handed_files: List::from_boxed(handed_files.into()), ..copy(&[]) }
+}
+
+pub(super) fn open_composing_copy(host: &mut Host, task: u64, answer: &f::CopyAnswer) -> (u64, u64) {
+    let (copy, watch) = open_copy(host, task, &[], close::offers(&[w::ActKind::Message]));
+    deliver_copy(host, copy, answer);
+    (copy, watch)
 }
 
 fn copy_host_with_history(rows: &[w::DecodedActivityLine], acts: Box<[u8]>) -> (Host, u64, u64) {
     let (mut host, _, _) = signed_host(true);
-    let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
-    let duties = admit_watches(&mut host, duties);
-    let copy = copy_watch(&duties, CHAT);
-    let watch = watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT }));
-    let activity = read_exchange(&duties, "activity");
+    let (copy, watch) = open_copy(&mut host, CHAT, rows, acts);
+    (host, copy, watch)
+}
+
+fn open_copy(host: &mut Host, number: u64, rows: &[w::DecodedActivityLine], acts: Box<[u8]>) -> (u64, u64) {
+    let (copy, watch, opened) = open_copy_page(host, number, rows, acts);
+    follow::read_activity(host, read_exchange(&opened, "activity"), rows);
+    (copy, watch)
+}
+
+fn open_copy_page(
+    host: &mut Host,
+    number: u64,
+    rows: &[w::DecodedActivityLine],
+    acts: Box<[u8]>,
+) -> (u64, u64, Duties) {
+    let duties = give(host, Event::Act { act: Act::Go { address: Address::Chat { task: number } } });
+    let opened = admit_watches(host, duties);
+    let copy = copy_watch(&opened, number);
+    let watch = watch(&opened, &w::Subject::Task(w::SubjectTask { task: number }));
     let mut task = records::task_record();
     task.project = PROJECT;
-    task.chip = chat_chip(CHAT, b"Try both changes");
+    task.chip = chat_chip(number, b"Try both changes");
     task.activity = rows.last().map_or(0, |row| row.source.position);
     task.result = None;
     task.delegates = Box::default();
     task.waits_on = w::WaitsOn::News;
     task.acts = acts;
-    let duties = delivery(&mut host, watch, &w::DeliveryValue::Task(Box::new(task)));
-    admit(&mut host, duties);
-    follow::read_activity(&mut host, activity, rows);
+    let duties = delivery(host, watch, &w::DeliveryValue::Task(Box::new(task)));
+    admit(host, duties);
     host.report(Report::Resize(Size { columns: 120, rows: 24 }));
-    (host, copy, watch)
+    (copy, watch, opened)
 }
 
 pub(super) fn copy_watch(duties: &Duties, task: u64) -> u64 {
@@ -633,5 +662,62 @@ fn the_other_window_keys_page_an_ask_temper_draft_at_half() {
         assert_eq!(host.focus, Focus { side_scroll: u32::from(initial.side_rows - 1), ..initial });
         press_pane_page(&mut host, Key::AltPageUp);
         assert_eq!(half_columns(&mut host), draft);
+    }
+}
+
+#[test]
+fn reopening_a_chat_does_not_invent_dropped_file_history() {
+    const OLDER: u64 = 1;
+    const NEWER: u64 = 2;
+    let mut older = super::files::handed(OLDER);
+    older.name = b"older.txt".as_slice().into();
+    let newer = super::files::handed(NEWER);
+    let rows = copy_history();
+    let (mut host, watch, _) = copy_host_with_history(&rows, Box::default());
+    deliver_copy(&mut host, watch, &files_answer(&[newer.clone(), older]));
+    let answer = files_answer(&[newer]);
+    deliver_copy(&mut host, watch, &answer);
+    let before = text(&mut host);
+    typed(&mut host, b"/new");
+    super::files::press(&mut host, Key::Enter);
+    let (watch, _, _) = open_copy_page(&mut host, CHAT, &rows, Box::default());
+    deliver_copy(&mut host, watch, &answer);
+    let after = text(&mut host);
+    assert!(before.contains("older.txt · 5 bytes — no longer kept"), "{before}");
+    assert!(!after.contains("older.txt") && after.contains("a.txt · 5 bytes — /files to save"), "{after}");
+}
+
+#[test]
+fn files_leaves_the_paged_diff_in_either_place() {
+    let (mut host, watch, _) = copy_host_with_history(&copy_history(), Box::default());
+    host.report(Report::Resize(PANE_SIZE));
+    let answer = files_answer(&[]);
+    deliver_copy(&mut host, watch, &answer);
+    host.frame();
+    let duties = host.report(Report::Key(Key::Control(b'o')));
+    let [base, turn] = diff_reads(&admit_watches(&mut host, duties));
+    reply_changes(
+        &mut host,
+        &[(base, diff_answer(&answer, BASE_PATH, PANE_DIFF)), (turn, diff_answer(&answer, TURN_PATH, PANE_DIFF))],
+    );
+    typed(&mut host, b"Keep this draft");
+    for (mode, page) in [(Mode::Split, Key::AltPageDown), (Mode::Draft, Key::PageDown)] {
+        host.frame();
+        host.report(Report::Key(page));
+        let before = text(&mut host);
+        let scrolled = (host.focus.scroll, host.focus.side_scroll);
+        super::files::press(&mut host, Key::Alt('/'));
+        super::files::press(&mut host, Key::Down); // The only file command when no send is offered.
+        super::files::press(&mut host, Key::Enter);
+        let files = text(&mut host);
+        empty(&super::files::press(&mut host, Key::Control(b'o')));
+        empty(&super::files::press(&mut host, Key::AltPageDown));
+        empty(&super::files::press(&mut host, Key::Escape));
+        let after = text(&mut host);
+        assert!(files.contains("No files from this chat yet") && !files.contains("+ a diff line"), "{files}");
+        assert_eq!(host.view.pane_mode(), Some(mode));
+        assert_eq!((host.focus.scroll, host.focus.side_scroll), scrolled);
+        assert_eq!(after, before);
+        host.report(Report::Key(Key::Control(b'o')));
     }
 }

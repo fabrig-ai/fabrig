@@ -267,7 +267,7 @@ fn the_talks_are_their_goldens() {
     for (_, _, size, _) in &rows {
         let mut tui = Tui::new(f::ADDRESS);
         tui.step(Told::Size { columns: size.columns });
-        let part = view::chat::read(&root, &tui, &f::words(), WALL);
+        let part = view::chat::read(&root, &tui, &f::words(), WALL, &[]);
         let mut footer = foot::read(&root, &tui, &f::words(), WALL);
         footer.project = Some(b"vsr-rs".as_slice().into());
         // Use the chat tree's Markdown depth so the numbered list is parsed as one block.

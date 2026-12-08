@@ -1,5 +1,6 @@
 //! Walk lines and page printers (temper/docs/design/client/journey-walks.md, 3.1).
 
+pub mod chat_files;
 pub mod layout;
 pub mod line;
 pub mod print;

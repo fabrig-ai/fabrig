@@ -28,6 +28,7 @@ pub struct Facts {
     pub address: Origin,
     pub local: bool,
     pub download_directory: bool,
+    pub working: Box<[u8]>,
     pub front: bool,
     pub set_up: bool,
     pub box_log: Box<[u8]>,
@@ -67,6 +68,7 @@ impl Facts {
             site: self.site.clone(),
             kept: self.kept.clone(),
             credential: self.credential.clone(),
+            working: self.working.clone(),
         });
         (host, report)
     }
@@ -113,6 +115,9 @@ impl Recorder {
         }
         if facts.download_directory {
             this.keep(&Line::DownloadDirectory);
+        }
+        if !facts.working.is_empty() {
+            this.keep(&Line::WorkingDirectory(facts.working.clone()));
         }
         if facts.boxed {
             this.keep(&Line::Box);
@@ -420,6 +425,7 @@ pub(super) fn duty_order(line: &Line) -> Option<u8> {
         | Line::Lent { .. }
         | Line::Local
         | Line::DownloadDirectory
+        | Line::WorkingDirectory(_)
         | Line::Stored { .. }
         | Line::Credential(_)
         | Line::Noted(_)

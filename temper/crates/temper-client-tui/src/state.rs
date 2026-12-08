@@ -48,6 +48,8 @@ pub struct Tui {
     handshake: Option<Handshake>,
     field: Box<[u8]>,
     command_words: Box<[u8]>,
+    file_directory: Box<[u8]>,
+    file_input: Option<FileInput>,
     bare_word_aside: bool,
     pastes: crate::paste::Pastes,
     kept_words: Lru<BoxKey, Draft>,
@@ -202,6 +204,21 @@ pub struct Draft {
     pub pastes: crate::paste::Pastes,
 }
 
+/// The terminal's local file commands, path box and downloads pane (temper/docs/design/client/tui/pages/README.md, 2).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FileInput {
+    Commands,
+    Downloads { selected: Option<u64> },
+    Path { value: Box<[u8]>, phase: PathPhase },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PathPhase {
+    Editing,
+    Reading,
+    Refused,
+}
+
 /// A one-line notice on the quiet line (temper/docs/design/client/tui/pages/README.md).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Notice {
@@ -218,6 +235,9 @@ pub enum Notice {
     UnreadChat,
     NoMessage,
     NoFiles,
+    FileUnavailable,
+    DownloadsUnavailable,
+    FilePathTooLong,
     InvalidMessage,
     NoReply,
     LoginSignedIn,
@@ -238,6 +258,9 @@ pub enum Notice {
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Told {
+    FileInput {
+        input: Option<FileInput>,
+    },
     Handshake {
         failed: Option<Handshake>,
     },
@@ -431,6 +454,8 @@ impl Tui {
             handshake: None,
             field: copy_of(b""),
             command_words: Box::default(),
+            file_directory: Box::default(),
+            file_input: None,
             bare_word_aside: false,
             pastes: crate::paste::Pastes::empty(),
             kept_words: Lru::with_capacity(limits::KEPT),
@@ -517,6 +542,20 @@ impl Tui {
     #[must_use]
     pub fn command_words(&self) -> &[u8] {
         &self.command_words
+    }
+
+    /// Set before the first frame; the host resolves relative paths from these bytes.
+    pub fn file_directory(&mut self, directory: Box<[u8]>) {
+        self.file_directory = directory;
+    }
+
+    pub(crate) fn working_directory(&self) -> &[u8] {
+        &self.file_directory
+    }
+
+    #[must_use]
+    pub const fn file_input(&self) -> Option<&FileInput> {
+        self.file_input.as_ref()
     }
 
     pub(crate) const fn bare_word_aside(&self) -> bool {
@@ -1319,6 +1358,11 @@ impl Tui {
             Told::ReplyAside { turn } => {
                 let changed = self.reply_aside != Some(turn);
                 self.reply_aside = Some(turn);
+                changed
+            }
+            Told::FileInput { input } => {
+                let changed = self.file_input != input;
+                self.file_input = input;
                 changed
             }
             Told::Notice { notice } => {

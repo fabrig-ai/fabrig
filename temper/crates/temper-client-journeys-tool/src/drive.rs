@@ -17,6 +17,7 @@ use place::{Place, Progress};
 mod tui;
 mod values;
 pub use io::Session;
+pub(crate) use options::stage_chat_files;
 pub use options::{Input, Options, Plan, Program};
 fn is_mark(record: &Record) -> bool {
     matches!(record, Record::Web(Web::Mark) | Record::Tui(Tui::Mark))

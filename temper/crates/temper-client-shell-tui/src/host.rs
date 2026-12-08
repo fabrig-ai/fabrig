@@ -1,5 +1,6 @@
 //! Reports in and duties out (temper/docs/design/client/tui/host.md, 1).
 mod chat_send;
+mod files;
 mod paste;
 mod undo;
 
@@ -107,6 +108,8 @@ pub struct Start {
     pub set_up: bool,
     pub box_log: Box<[u8]>,
     pub site: Box<[u8]>,
+    /// Directory relative paths start in, or empty when unavailable.
+    pub working: Box<[u8]>,
 }
 
 /// The startup files that belong to one engine, not to the front's preview.
@@ -256,7 +259,7 @@ pub struct Host {
     credential: Option<Secret>,
     signing: Set<Token>,
     local: bool,
-    reading: bool,
+    files: files::Files,
     download_directory: bool,
     note: Option<Note>,
     project: Option<u32>,
@@ -342,7 +345,7 @@ impl Host {
             credential: None,
             signing: Set::with_capacity(temper_client_shell_terminal::limits::EXCHANGES),
             local: false,
-            reading: false,
+            files: files::Files::default(),
             download_directory: settings.download_directory,
             note: None,
             project: None,
@@ -412,7 +415,7 @@ impl Host {
         let project = self.root.pages().project();
         let renaming_box = self.root.pages().chat_name().is_some() && self.root.pages().chat().is_some();
         let due = matches!(report, Report::Due);
-        let check_send = matches!(report, Report::Due | Report::Heard(_) | Report::Read(_));
+        let check_send = matches!(report, Report::Due | Report::Heard(_));
         if matches!(&report, Report::Key(_)) && self.state().wanted_chat().is_some() {
             // Even a key with no event keeps the focus where it was drawn.
             self.tell(Told::WantChat { task: None });
@@ -422,11 +425,7 @@ impl Host {
             Report::Returned(returned) => duties.answer = Some(self.returned(&returned)),
             Report::Lent { number, exit } => self.lent(number, exit),
             Report::Local { link } => self.found(link),
-            Report::Read(file) => {
-                if core::mem::take(&mut self.reading) {
-                    self.step(Event::Files { files: List::from_boxed(Box::new([file])), more: 0 });
-                }
-            }
+            Report::Read(file) => self.attachment_read(file),
             Report::Written { task, number, written } => self.written(task, number, written),
             Report::Handshake { failed } => self.tell(Told::Handshake { failed }),
             Report::Front(line) => {
@@ -456,6 +455,8 @@ impl Host {
                 let key = self.page_alias(&key).unwrap_or(key);
                 if matches!(key, Key::AltPageUp | Key::AltPageDown) {
                     self.page_pane(&key);
+                } else if self.state().file_input().is_some() {
+                    self.file_key(&key, &mut duties);
                 } else if let Some(event) = self.key_before_reader(&key) {
                     self.event(event, &mut duties);
                 } else if self.view.waiting_focused() {
@@ -733,6 +734,7 @@ impl Host {
             self.focus.node = None;
         }
         self.waiting_focus();
+        self.restore_file_caret();
     }
 
     fn waiting_focus(&mut self) {
@@ -756,6 +758,7 @@ impl Host {
     }
 
     fn build_view(&mut self) {
+        self.sync_file_input();
         let keys_were_shown = self.view.keys_shown();
         let state = self.state.as_mut().expect("started TUI");
         state.sync_bare_word(&self.root);
@@ -793,6 +796,7 @@ impl Host {
             if start.front { crate::start::selected_address(None, None, None) } else { start.address.clone() };
         let mut state = tui::Tui::new(&preview);
         state.header(start.plain, start.version);
+        state.file_directory(start.working);
         self.state = Some(state);
         if start.front {
             self.tell(Told::Front { set_up: start.set_up, box_log: start.box_log, site: start.site });
@@ -1028,6 +1032,7 @@ impl Host {
             self.status_tab_events.push(*shown);
         }
         root::step(&mut self.root, &self.env, event, &mut self.out);
+        self.sync_file_input();
     }
 
     fn aside_stands(&self, object: jig_client::contract::ObjectKey) -> bool {
@@ -1068,6 +1073,9 @@ impl Host {
         }
         match event {
             tui::Event::Own { command } => self.own(command, duties),
+            tui::Event::FileCommands => self.file_menu(),
+            tui::Event::DismissFiles => self.dismiss_file_input(),
+            tui::Event::SelectDownload { number } => self.select_download(number),
             tui::Event::Open { address } => self.open(address, duties),
             tui::Event::WalkFrom { target } => {
                 self.clear_pick();
@@ -1328,6 +1336,8 @@ impl Host {
             }
             tui::Own::Rename => self.rename(),
             tui::Own::Close => self.prepare_row_close(),
+            tui::Own::Send => self.choose_send_file(),
+            tui::Own::Files => self.choose_downloads(),
             tui::Own::Web => {
                 if let Some(address) = tui::focus(&self.view) {
                     let address = address.into();
@@ -1531,19 +1541,7 @@ impl Host {
             self.act(Act::ChatName(chat_name::Act::Save));
             return;
         }
-        if matches!(self.box_key(), Some(BoxKey::Chat { .. }))
-            && let Some(path) = self.words().strip_prefix(b"/send ").filter(|path| !path.is_empty())
-        {
-            if !self.reading {
-                if self.beyond() != 0 {
-                    self.notice(tui::Notice::NotSent { over: self.beyond() });
-                    return;
-                }
-                duties.read = Some(path.into());
-                self.reading = true;
-            }
-            self.composer_words(Box::default());
-            self.tell(Told::Cleared);
+        if self.typed_file_command(duties) {
             return;
         }
         match self.expanded_words() {
@@ -1606,6 +1604,10 @@ impl Host {
             && core::str::from_utf8(words).is_ok_and(|words| !words.chars().any(char::is_whitespace))
         {
             self.unknown(words);
+            return;
+        }
+        if in_chat && self.root.pages().chat().is_some_and(|chat| !chat.attachments().is_empty()) {
+            self.send_chat(Ok(value));
             return;
         }
         if let Some(object) = self.state().aside().filter(|_| self.state().walk().is_some()) {
@@ -2508,7 +2510,12 @@ impl Host {
     pub fn frame(&mut self) -> &Frame {
         #[cfg(test)]
         self.laid_for.clear();
-        if self.state.is_some() {
+        if self.state.as_ref().is_some_and(|state| matches!(state.file_input(), Some(tui::FileInput::Downloads { .. })))
+        {
+            // The files pane never lays out the chat or the diff with its own focus.
+            let mut focus = Focus::default();
+            self.lay_frame(&mut focus);
+        } else if self.state.is_some() {
             let draft = self.view.pane_mode() == Some(Mode::Draft);
             let history = self.history_body();
             let conversation = history.and_then(HistoryBody::transcript);
@@ -2650,6 +2657,7 @@ impl Host {
 
     #[must_use]
     pub fn event_of(&self, key: &Key) -> Option<tui::Event> {
+        let state = self.state.as_ref()?;
         if self.refused() {
             return None;
         }
@@ -2657,6 +2665,9 @@ impl Host {
         let key = page.as_ref().unwrap_or(key);
         if matches!(key, Key::AltPageUp | Key::AltPageDown) {
             return None;
+        }
+        if state.file_input().is_some() {
+            return self.file_key_event(key);
         }
         if let Some(event) = self.key_before_reader(key) {
             return Some(event);
@@ -2694,6 +2705,9 @@ impl Host {
     }
 
     fn key_before_reader(&self, key: &Key) -> Option<tui::Event> {
+        if let Some(event) = self.file_menu_key(key) {
+            return Some(event);
+        }
         if self.view.waiting_focused() {
             if *key == Key::Escape {
                 return tui::escape(&self.view);

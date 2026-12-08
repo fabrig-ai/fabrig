@@ -212,7 +212,7 @@ impl World {
         let settings = Settings {
             attachment_root: Some(AttachmentRoot {
                 root: sim.root(pid, Handle::new(attachment_root.raw())),
-                working: b"/data".as_slice().into(),
+                working: STARTUP_DIRECTORY.into(),
             }),
             download_directory: download_directory.map(Into::into),
             record: recording,
@@ -685,6 +685,12 @@ enum Outcome {
     Running,
 }
 
+enum Body {
+    Watch,
+    Read,
+    Batch,
+}
+
 struct Engine {
     pid: Pid,
     io: io::Io,
@@ -699,8 +705,7 @@ struct Engine {
     stream: Option<Token>,
     deny_stream: bool,
     denied: usize,
-    bodies: std::collections::BTreeSet<Token>,
-    batch_bodies: std::collections::BTreeSet<Token>,
+    bodies: std::collections::BTreeMap<Token, Body>,
     discarding: std::collections::BTreeSet<Token>,
     link_answer: Option<jig_client_protocol_wire::SignInAnswer>,
     link_sign_ins: usize,
@@ -710,7 +715,10 @@ struct Engine {
 }
 impl Engine {
     fn new(sim: &mut Sim) -> Self {
-        let limits = io::Limits { sockets: 4, ..io::Limits::TEST };
+        // Leave room for the chat's batch beside the listener, stream and the
+        // background requests this peer only drains.
+        const SOCKETS: u32 = 8;
+        let limits = io::Limits { sockets: SOCKETS, ..io::Limits::TEST };
         let mut engine = Self {
             pid: sim.spawn_process(),
             io: io::Io::new(&limits),
@@ -725,8 +733,7 @@ impl Engine {
             stream: None,
             deny_stream: false,
             denied: 0,
-            bodies: std::collections::BTreeSet::new(),
-            batch_bodies: std::collections::BTreeSet::new(),
+            bodies: std::collections::BTreeMap::new(),
             discarding: std::collections::BTreeSet::new(),
             link_answer: None,
             link_sign_ins: 0,
@@ -808,10 +815,17 @@ impl Engine {
                 stream: owner,
                 down: stream::Down::Demand { read: stream::Read::Arrived { max: 1024 }, room: 0 },
             });
-        } else if self.batch_bodies.remove(&owner) {
-            self.batch(owner, bytes);
-        } else if self.bodies.remove(&owner) {
-            self.watch(owner, bytes);
+        } else if let Some(body) = self.bodies.remove(&owner) {
+            match body {
+                Body::Batch => self.batch(owner, bytes),
+                Body::Watch => self.watch(owner, bytes),
+                Body::Read => {
+                    use jig_client_protocol_wire as w;
+                    let read = w::Owned::decode(&w::CEILINGS, &mut skein_lib::Reader::new(bytes)).expect("read body");
+                    let answer = self.read_answer(&read);
+                    self.respond(owner, http_response(&answer));
+                }
+            }
         } else if bytes
             .starts_with(format!("GET /jig/v1/stream?version={}", jig_client_protocol_wire::VERSION).as_bytes())
             && self.deny_stream
@@ -829,7 +843,7 @@ impl Engine {
             }
             response.extend_from_slice(&hello_event(me));
             self.respond(owner, response.into_boxed_slice());
-        } else if bytes.starts_with(b"POST /jig/v1/watch ") || bytes.starts_with(b"POST /jig/v1/batch ") {
+        } else if let Some(body) = Self::request_body(bytes) {
             let header = std::str::from_utf8(bytes).expect("HTTP header");
             let length = header
                 .lines()
@@ -839,11 +853,7 @@ impl Engine {
                         .map(|(_, value)| value.trim().parse::<u32>().expect("body size"))
                 })
                 .expect("content length");
-            if bytes.starts_with(b"POST /jig/v1/batch ") {
-                self.batch_bodies.insert(owner);
-            } else {
-                self.bodies.insert(owner);
-            }
+            assert!(self.bodies.insert(owner, body).is_none());
             self.down(io::Request::Stream {
                 stream: owner,
                 down: stream::Down::Demand { read: stream::Read::Fill(length), room: 0 },
@@ -875,6 +885,28 @@ impl Engine {
                 down: stream::Down::Demand { read: stream::Read::Arrived { max: 1024 }, room: 0 },
             });
         }
+    }
+
+    fn request_body(header: &[u8]) -> Option<Body> {
+        if header.starts_with(b"POST /jig/v1/batch ") {
+            Some(Body::Batch)
+        } else if header.starts_with(b"POST /jig/v1/watch ") {
+            Some(Body::Watch)
+        } else if header.starts_with(b"POST /jig/v1/read ") {
+            Some(Body::Read)
+        } else {
+            None
+        }
+    }
+
+    fn read_answer(&self, read: &jig_client_protocol_wire::Owned) -> Box<[u8]> {
+        use jig_client_protocol_wire as w;
+        let answer = self
+            .committed_chat
+            .as_ref()
+            .and_then(|chat| chat.read(read))
+            .map_or(w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Unknown }), w::ReadAnswer::Value);
+        wire(&answer)
     }
 
     fn watch(&mut self, owner: Token, bytes: &[u8]) {
@@ -946,19 +978,7 @@ impl Engine {
                     answer.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("answer");
                     writer.finish()
                 }
-                w::Member::Read(read) => {
-                    let answer = self.committed_chat.as_ref().and_then(|chat| chat.read(&read)).map_or(
-                        w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Unknown }),
-                        |value| {
-                            w::ReadAnswer::Value(w::Owned {
-                                owner: w::Owner::Jig,
-                                version: w::VERSION,
-                                record: wire(&value),
-                            })
-                        },
-                    );
-                    wire(&answer)
-                }
+                w::Member::Read(read) => self.read_answer(&read),
             };
             let part = w::BatchReply { member: u16::try_from(place).expect("member"), reply: Some(reply) };
             let mut writer = skein_lib::Writer::new(
@@ -1013,6 +1033,7 @@ struct CommittedChat {
     task: jig_client_protocol_wire::Task,
     row: jig_client_protocol_wire::TaskLine,
     activity: jig_client_protocol_wire::ActivityPage,
+    copy: Option<temper_client_protocol_wire::v1::CopyAnswer>,
 }
 
 fn wire(value: &impl jig_client_protocol_wire::Record<Limits = jig_client_protocol_wire::Limits>) -> Box<[u8]> {
@@ -1058,7 +1079,36 @@ impl CommittedChat {
         let mut activity = records::activity_rows(&[records::turn_line(1, 20, 1, &committed_turn(reply))]);
         activity.cut = false;
         activity.after = None;
-        Self { task, row, activity }
+        Self { task, row, activity, copy: None }
+    }
+
+    fn in_own_copy(mut self) -> Self {
+        use jig_client_protocol_wire as j;
+        use skein_lib::List;
+        use temper_client_protocol_wire::v1 as w;
+        self.task.result = None;
+        self.task.acts =
+            piece(&j::Offered { act: j::ActKind::Message, admission: j::Admission::Allowed, effect: None });
+        let copy = w::CopyAnswer {
+            branch: b"copy".as_slice().into(),
+            head: [1; 32],
+            base: [0; 32],
+            saved: None,
+            conflicts: List::with_capacity(0),
+            offer: None,
+            change: None,
+            asks: List::with_capacity(0),
+            state: w::CopyState::Pairing,
+            exits: List::with_capacity(0),
+            offers: List::with_capacity(0),
+            started: List::with_capacity(0),
+            attended: false,
+            repair_holding: None,
+            sent_files: List::with_capacity(0),
+            handed_files: List::with_capacity(0),
+        };
+        self.copy = Some(copy);
+        self
     }
 
     fn rows(&self, query: &jig_client_protocol_wire::TaskQuery) -> Box<[u8]> {
@@ -1167,6 +1217,10 @@ impl CommittedChat {
                 attending: skein_lib::List::with_capacity(0),
                 attending_more: 0,
             })
+        } else if let w::Watch::Copy(copy) = &watch.watch
+            && copy.task == LANDING_CHAT
+        {
+            w::Record::encode(self.copy.as_ref()?, &w::CEILINGS).expect("copy fixture")
         } else if let w::Watch::Status(status) = &watch.watch
             && status.project == self.task.project
         {
@@ -1251,11 +1305,45 @@ impl CommittedChat {
         }
     }
 
-    fn read(&self, owned: &jig_client_protocol_wire::Owned) -> Option<jig_client_protocol_wire::ReadValue> {
+    fn read(&self, owned: &jig_client_protocol_wire::Owned) -> Option<jig_client_protocol_wire::Owned> {
         use jig_client_protocol_wire as w;
         if owned.owner != w::Owner::Jig {
+            return self.read_handed_file(owned);
+        }
+        let value = self.read_jig(owned)?;
+        Some(w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: wire(&value) })
+    }
+
+    fn read_handed_file(&self, owned: &jig_client_protocol_wire::Owned) -> Option<jig_client_protocol_wire::Owned> {
+        use jig_client_protocol_wire as j;
+        use temper_client_protocol_wire::{self as wire, v1 as w};
+        if owned.owner != j::Owner::Family(j::Family { number: wire::FORGE }) {
             return None;
         }
+        let envelope = j::FamilyRecord::decode(&j::CEILINGS, &mut skein_lib::Reader::new(&owned.record))
+            .expect("forge read envelope");
+        let reading = wire::decode_reading(&envelope.record, &w::CEILINGS).expect("forge read");
+        let w::Read::HandedFile(read) = reading.read else { return None };
+        assert_eq!((read.task, read.number, read.from), (LANDING_CHAT, DOWNLOAD_FILE, 0));
+        let listed = self.copy.as_ref()?.handed_files.get(0)?;
+        let answer = w::HandedFileAnswer {
+            result: w::HandedFileResult::Piece(w::HandedFilePiece {
+                name: listed.name.clone(),
+                size: listed.size,
+                sha256: listed.sha256,
+                from: 0,
+                bytes: DOWNLOAD_BYTES.into(),
+            }),
+        };
+        Some(j::Owned {
+            owner: owned.owner.clone(),
+            version: wire::CLIENT_VERSION,
+            record: w::Record::encode(&answer, &w::CEILINGS).expect("handed file answer"),
+        })
+    }
+
+    fn read_jig(&self, owned: &jig_client_protocol_wire::Owned) -> Option<jig_client_protocol_wire::ReadValue> {
+        use jig_client_protocol_wire as w;
         let read = w::Read::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&owned.record)).expect("read request");
         if let w::Read::Task(task) = &read
             && task.task == LANDING_CHAT
@@ -2169,8 +2257,13 @@ fn put_attachment_fixture(files: &mut Machine, root: skein_fake_machine::Opened,
 }
 
 fn attachment_world(bytes: &[u8]) -> World {
+    let chat = CommittedChat::landing(LANDING_REPLY.as_bytes()).in_own_copy();
+    chat_files_world(chat, Some(bytes), None)
+}
+
+fn chat_files_world(chat: CommittedChat, attachment: Option<&[u8]>, download_directory: Option<&[u8]>) -> World {
     const LAUNCHPAD_WAIT: Duration = Duration::from_secs(3); // The TUI's first-live wait.
-    let mut world = World::options(
+    let mut world = World::front_configured(
         false,
         true,
         false,
@@ -2180,13 +2273,20 @@ fn attachment_world(bytes: &[u8]) -> World {
         Some(b"printed-link"),
         false,
         None,
+        false,
+        Config::calm(),
+        None,
+        None,
+        download_directory,
     );
     let root = world.files.reopen_root(0);
     world.files.make_directory(root, b"data", 0o700).expect("startup directory");
     put_attachment_fixture(&mut world.files, root, b"printed-link", LOCAL_LINK);
-    put_attachment_fixture(&mut world.files, root, b"data/a.txt", bytes);
+    if let Some(bytes) = attachment {
+        put_attachment_fixture(&mut world.files, root, b"data/a.txt", bytes);
+    }
     world.files.close(root);
-    world.engine.as_mut().expect("engine").committed_chat = Some(CommittedChat::landing(LANDING_REPLY.as_bytes()));
+    world.engine.as_mut().expect("engine").committed_chat = Some(chat);
     world.horizon = world.horizon.saturating_add(LAUNCHPAD_WAIT);
     world.settle();
     world.keys(b"\x1b[B\r");
@@ -2249,10 +2349,11 @@ fn attachment_reads_report_paths_without_regular_files_as_unread() {
     use temper_client_shell_tui::journey::{FileRead, Line};
     let mut world = attachment_world(b"hello");
     let mut expected = Vec::new();
+    world.keys(b"/send\r");
     for (path, name) in
         [(b"/data/missing".as_slice(), b"missing".as_slice()), (b"/data", b"data"), (b"/data/a.txt/", b"")]
     {
-        read_attachment(&mut world, path);
+        world.keys(&[b"\x15", path, b"\r"].concat());
         expected.push(Line::ReadFile(path.into()));
         expected.push(Line::FileRead { name: name.into(), contents: FileRead::Unread });
     }
@@ -2260,14 +2361,59 @@ fn attachment_reads_report_paths_without_regular_files_as_unread() {
     assert!(file_records(&lines) == expected.iter().collect::<Vec<_>>());
 }
 
-const DOWNLOAD_DIRECTORY: &[u8] = b"/data/downloads";
-const RUN_DOWNLOAD_DIRECTORY: &[u8] = b"data/downloads";
+#[test]
+fn a_recorded_file_prompt_retries_relative_to_startup() {
+    use temper_client_shell_tui::journey::{FileRead, Line};
+    const NAME: &[u8] = b"two words.txt";
+    const TYPO: &[u8] = b"two words.tx";
+    const FILE_PATH: &[u8] = b"data/two words.txt";
+    const CONTENTS: &[u8] = b"hello";
+    let mut world = attachment_world(CONTENTS);
+    let root = world.files.reopen_root(0);
+    put_attachment_fixture(&mut world.files, root, FILE_PATH, CONTENTS);
+    world.files.close(root);
+    world.keys(b"/sen\r");
+    world.keys(&[b"\x1b[200~", TYPO, b"\x1b[201~\r"].concat());
+    world.keys(b"\x1bm");
+    world.keys(b"t\r");
+    world.keys(b"\x1bm");
+    let lines = chat_file_records(&mut world);
+    assert!(lines.contains(&Line::WorkingDirectory(b"/data".as_slice().into())));
+    let marks = lines
+        .iter()
+        .filter_map(|line| {
+            let Line::Mark(Some(frame)) = line else { return None };
+            Some(str::from_utf8(frame).expect("UTF-8 frame mark"))
+        })
+        .map(|frame| frame.split_once("\n--\n").map_or(frame, |(text, _)| text))
+        .collect::<Vec<_>>();
+    assert!(
+        marks.iter().any(|frame| frame.contains("File path")
+            && frame.contains("Relative to: /data")
+            && frame.contains("Type or paste a path · Enter attaches · Esc cancels")),
+        "{marks:?}"
+    );
+    assert!(marks.iter().any(|frame| frame.contains("Not attached: two words.tx — could not read")), "{marks:?}");
+    assert!(marks.iter().any(|frame| frame.contains("two words.txt · 5 bytes")), "{marks:?}");
+    assert!(
+        file_records(&lines)
+            == [
+                &Line::ReadFile(TYPO.into()),
+                &Line::FileRead { name: TYPO.into(), contents: FileRead::Unread },
+                &Line::ReadFile(NAME.into()),
+                &Line::FileRead { name: NAME.into(), contents: FileRead::Whole(CONTENTS.into()) },
+            ]
+    );
+}
+
+const STARTUP_DIRECTORY: &[u8] = b"/data";
+const RUN_STARTUP_DIRECTORY: &[u8] = b"data";
 const DOWNLOAD_NAME: &[u8] = b"b.txt";
-const DOWNLOAD_PATH: &[u8] = b"/data/downloads/b.txt";
-const RUN_DOWNLOAD_PATH: &[u8] = b"data/downloads/b.txt";
+const DOWNLOAD_PATH: &[u8] = b"/data/b.txt";
+const RUN_DOWNLOAD_PATH: &[u8] = b"data/b.txt";
 const DOWNLOAD_BYTES: &[u8] = b"downloaded";
 const FORMER_BYTES: &[u8] = b"already here";
-const DOWNLOAD_TASK: u64 = 12;
+const DOWNLOAD_TASK: u64 = LANDING_CHAT;
 const DOWNLOAD_FILE: u64 = 3;
 
 fn download_world(existing: Option<&[u8]>) -> World {
@@ -2285,13 +2431,10 @@ fn download_world(existing: Option<&[u8]>) -> World {
         Config::calm(),
         None,
         None,
-        Some(DOWNLOAD_DIRECTORY),
+        Some(STARTUP_DIRECTORY),
     );
     let root = world.files.reopen_root(0);
     world.files.make_directory(root, b"data", 0o700).expect("data directory");
-    let data = world.files.open(root, b"data", How::Directory).expect("open data directory");
-    world.files.make_directory(data, b"downloads", 0o700).expect("download directory");
-    world.files.close(data);
     if let Some(bytes) = existing {
         put_attachment_fixture(&mut world.files, root, RUN_DOWNLOAD_PATH, bytes);
     }
@@ -2315,13 +2458,13 @@ fn save_download(world: &mut World, name: &[u8]) {
 
 type WriteResult = Result<Box<[u8]>, Box<[u8]>>;
 
-fn written_records(world: &mut World) -> Vec<WriteResult> {
+fn write_results(lines: &[temper_client_shell_tui::journey::Line]) -> Vec<WriteResult> {
     use temper_client_shell_tui::journey::Line;
-    chat_file_records(world)
-        .into_iter()
+    lines
+        .iter()
         .filter_map(|line| {
             if let Line::FileWritten { task: DOWNLOAD_TASK, number: DOWNLOAD_FILE, written } = line {
-                Some(written)
+                Some(written.clone())
             } else {
                 None
             }
@@ -2330,10 +2473,37 @@ fn written_records(world: &mut World) -> Vec<WriteResult> {
 }
 
 #[test]
-fn a_save_writes_a_new_file_and_reports_its_path() {
-    let mut world = download_world(None);
-    save_download(&mut world, DOWNLOAD_NAME);
-    assert_eq!(written_records(&mut world), [Ok(DOWNLOAD_PATH.into())]);
+fn a_numbered_file_saves_verified_bytes_in_the_startup_directory() {
+    const HANDING_RUN: u64 = 44; // jig-client-test-records' committed turn fixture.
+    const DOWNLOAD_SIZE: u32 = 10; // DOWNLOAD_BYTES.
+    let mut chat = CommittedChat::landing(LANDING_REPLY.as_bytes()).in_own_copy();
+    chat.copy.as_mut().expect("own copy").handed_files =
+        skein_lib::List::from_boxed(Box::new([temper_client_protocol_wire::v1::HandedFileLine {
+            number: DOWNLOAD_FILE,
+            name: DOWNLOAD_NAME.into(),
+            size: DOWNLOAD_SIZE,
+            sha256: skein_lib::sha256::digest(DOWNLOAD_BYTES),
+            run: HANDING_RUN,
+            at: 20,
+        }]));
+    let mut world = chat_files_world(chat, None, Some(STARTUP_DIRECTORY));
+    world.keys(b"/fil\r");
+    world.keys(b"\r");
+    world.keys(b"\x1bm");
+    let lines = chat_file_records(&mut world);
+    assert_eq!(write_results(&lines), [Ok(DOWNLOAD_PATH.into())]);
+    let mark = lines
+        .iter()
+        .rev()
+        .find_map(|line| {
+            if let temper_client_shell_tui::journey::Line::Mark(Some(frame)) = line {
+                Some(str::from_utf8(frame).expect("frame text"))
+            } else {
+                None
+            }
+        })
+        .expect("saved pane frame");
+    assert!(mark.contains("Saved: /data/b.txt") && !mark.contains("downloaded"), "{mark}");
     assert_eq!(world.file(RUN_DOWNLOAD_PATH).map(|(bytes, _)| bytes), Some(DOWNLOAD_BYTES.to_vec()));
 }
 
@@ -2341,7 +2511,10 @@ fn a_save_writes_a_new_file_and_reports_its_path() {
 fn a_save_reports_a_taken_name_without_replacing_it() {
     let mut world = download_world(Some(FORMER_BYTES));
     save_download(&mut world, DOWNLOAD_NAME);
-    assert_eq!(written_records(&mut world), [Err(b"a file with that name already exists".as_slice().into())]);
+    assert_eq!(
+        write_results(&chat_file_records(&mut world)),
+        [Err(b"a file with that name already exists".as_slice().into())]
+    );
     assert_eq!(world.file(RUN_DOWNLOAD_PATH).map(|(bytes, _)| bytes), Some(FORMER_BYTES.to_vec()));
 }
 
@@ -2356,9 +2529,9 @@ fn a_name_that_is_not_one_part_writes_nothing() {
         save_download(&mut world, name);
         expected.push(Err(b"download name must be one path part".as_slice().into()));
     }
-    assert_eq!(written_records(&mut world), expected);
+    assert_eq!(write_results(&chat_file_records(&mut world)), expected);
     let root = world.files.reopen_root(0);
-    let directory = world.files.open(root, RUN_DOWNLOAD_DIRECTORY, How::Directory).expect("download directory");
+    let directory = world.files.open(root, RUN_STARTUP_DIRECTORY, How::Directory).expect("download directory");
     let entries = world.files.list(directory, ONE_ENTRY, NAME_ROOM).expect("list download directory");
     world.files.close(directory);
     world.files.close(root);
