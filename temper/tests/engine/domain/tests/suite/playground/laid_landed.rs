@@ -882,8 +882,8 @@ fn look(driver: &mut Driver, key: u8, act: forge::LookAct) {
 }
 
 #[test]
-fn laid_stock_ways_complete_the_to_begin_step() {
-    use temper_client_domain_pages::pages::{home, project_ways};
+fn laid_stock_ways_are_kept_for_the_person() {
+    use temper_client_domain_pages::pages::project_ways;
 
     let (mut driver, _) = opened(&seed(vec![]));
     let watcher = Token::new(700);
@@ -912,7 +912,7 @@ fn laid_stock_ways_complete_the_to_begin_step() {
         })
         .expect("the person's dismissals document");
     let kept = dismissals.contains(&forge::PersonFact::Ways { project: PROJECT });
-    assert_eq!(home::ways_step(PROJECT, &project_ways::State::Loading, Some(kept)), Some(true));
+    assert_eq!(project_ways::configured_from(PROJECT, &project_ways::State::Loading, Some(kept)), Some(true));
     assert_eq!(dismissals, [forge::PersonFact::Ways { project: PROJECT }]);
 }
 

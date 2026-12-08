@@ -10,7 +10,7 @@ use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
     pages::{
-        Act, home,
+        Act,
         project_ways::{self as ways, Draft, Edit, Keep, Preview, ProjectWays},
     },
 };
@@ -27,7 +27,7 @@ pub(super) fn draw(
     panel: Option<&w::WaysPanel>,
     readable: bool,
 ) {
-    let left = home::project_ways_step(root, project) == Some(false);
+    let left = ways::configured(root, project) == Some(false);
     let writing = if let Some(panel) = panel { panel.writing.as_ref() } else { None };
     if !readable
         && !left

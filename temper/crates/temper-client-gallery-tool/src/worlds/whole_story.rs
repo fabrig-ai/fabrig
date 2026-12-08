@@ -569,7 +569,14 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
                     w::Watch::Follows(key) => follows(name, key.project),
                     w::Watch::Dial => wire::dials(&w::Dials { rows: List::with_capacity(0) }),
                     w::Watch::Approvals => approvals(name),
-                    w::Watch::Dismissed => wire::dismissals(&w::Dismissals { dismissed: List::with_capacity(0) }),
+                    w::Watch::Dismissed => {
+                        let dismissed = if across(name) {
+                            List::with_capacity(0)
+                        } else {
+                            List::from_boxed(Box::new([w::PersonFact::ToBegin(w::ToBegin { project: 1 })]))
+                        };
+                        wire::dismissals(&w::Dismissals { dismissed })
+                    }
                     _ => continue,
                 };
                 family(&mut root, name, watch, bytes, &mut out);

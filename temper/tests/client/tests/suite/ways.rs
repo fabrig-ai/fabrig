@@ -295,7 +295,7 @@ fn an_edit_draws_the_engine_previews_paths_and_faults() {
 }
 
 #[test]
-fn keep_without_edits_returns_home_and_only_completes_the_ways_step() {
+fn keep_without_edits_returns_home_without_changing_onboarding() {
     use temper_engine_domain::Key;
     use temper_engine_domain_forge as forge;
 
@@ -305,11 +305,11 @@ fn keep_without_edits_returns_home_and_only_completes_the_ways_step() {
     act(&mut world, person, Act::Go { address: home_address.clone() });
     let before = home::facts(world.root(person).person(), PROJECT, skein_lib::Wall::EPOCH);
     assert!(before.to_begin());
-    assert_eq!(before.ways, Some(false));
+    assert_eq!(before.left(), 1);
     assert_eq!(before.chat, Some(false));
     assert_eq!(before.skip, home::Skip::NotSkipped);
 
-    press(&mut world, person, Role::Link, b"See the ways");
+    press(&mut world, person, Role::Link, b"How work runs");
     assert_eq!(world.root(person).person().pages().address(), &settings);
     let clean = panel(&world, person).clone();
     assert!(matches!(page(&world, person).edit(), Edit::Clean));
@@ -332,12 +332,12 @@ fn keep_without_edits_returns_home_and_only_completes_the_ways_step() {
     let fresh = ways::person(&mut world, caller, home_address);
     settle(&mut world);
     let after = home::facts(world.root(fresh).person(), PROJECT, skein_lib::Wall::EPOCH);
-    assert_eq!(after.ways, Some(true));
+    assert_eq!(after.left(), before.left());
     assert_eq!(after.chat, before.chat);
     assert_eq!(after.repository, before.repository);
     assert_eq!(after.skip, before.skip);
-    assert!(after.to_begin(), "the other steps are not skipped");
-    assert!(!named(world.tree(fresh).nodes(), Role::Link, b"See the ways"));
+    assert!(after.to_begin(), "keeping ways does not skip the remaining step");
+    assert!(named(world.tree(fresh).nodes(), Role::Link, b"How work runs"));
     assert!(named(world.tree(fresh).nodes(), Role::Button, b"Skip"));
     act(&mut world, fresh, Act::Go { address: settings });
     assert_eq!(panel(&world, fresh), &clean, "Keep writes no ways");

@@ -7,13 +7,13 @@
   Home's (`../web/look.md`, 7, gap 60; 32 on a phone). The How work runs
   tab takes the wide column (`../web/look-settings.md`, 1). *How work runs*, the project's
   process, is a reading page with "How work runs" current in the rail.
-  Repositories keeps its address and frame; the browser's How work runs
-  page has no settings tabs or Repositories link. *Deployment*, the deployment's own, holds Accounts,
+  The project tabs link it and Repositories in both directions.
+  *Deployment*, the deployment's own, holds Accounts,
   Forges, Models, Workers, Members and Limits, "Deployment" current at the
   rail's foot (`../view-navigation.md`, 1). Builders is Workers on the page; its address and the
   code's names stay.
-  - *Its head:* How work runs has an intro, with Optional while To begin's
-    ways step is left (`settings-workflow.md`, 1). Deployment's
+  - *Its head:* How work runs has an intro (`settings-workflow.md`, 1).
+    Deployment's
     kicker is "Deployment", then, by tab, the level-1 heading and the lede:
 
     | Tab | Heading | Lede |

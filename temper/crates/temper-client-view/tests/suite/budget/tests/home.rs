@@ -185,7 +185,7 @@ fn drawn(tree: &Tree, project: &Project) {
         contains(&main, "To begin");
         contains(&main, "Start a chat");
         contains(&main, "One conversation for any size of work");
-        contains(&main, "Choose how work runs");
+        assert!(!has(&main, "Choose how work runs"));
         assert!(!has(&main, "Landing: "));
         assert!(!has(&main, "Dashboard"));
         return;
@@ -362,8 +362,11 @@ fn opening_dashboard_from_goals_moves_to_home_once() {
     open_dashboard(&mut page);
     assert_eq!(page.out.pop(), Some(Request::Show { address: address(), replace: false }));
     let sent = page.take();
+    let (mut look, mut kept) = looked(&sent);
     page.wave(&sent, &project);
-    let (look, kept) = looked(&page.take());
+    let (later_look, later_kept) = looked(&page.take());
+    look.extend(later_look);
+    kept.extend(later_kept);
     assert_eq!(look.len(), 1, "moving to Home still sends the ordinary entry look");
     assert_eq!(kept, Vec::<[u8; 16]>::new());
     page.receive(look);

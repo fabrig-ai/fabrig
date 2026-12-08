@@ -1736,18 +1736,29 @@ fn work_in_the_rail_but_not_the_tabs(root: &temper_client_domain::Domain) {
 
 #[test]
 fn work_is_in_the_rail_but_not_the_tabs_while_goals_are_offered() {
-    let root = fixtures::root_for(temper_client_domain::Address::Home { project: fixtures::PROJECT });
+    let (root, _) = home_with_to_begin_skipped();
     work_in_the_rail_but_not_the_tabs(&root);
 }
 
 #[test]
 fn work_is_in_the_rail_but_not_the_tabs_while_existing_goals_are_held() {
-    let (mut root, me, _) = fixtures::root_at(
-        temper_client_domain::Address::Home { project: fixtures::PROJECT },
-        &fixtures::domain_limits(),
-    );
+    let (mut root, me) = home_with_to_begin_skipped();
     super::rail::with_goal_fact(&mut root, me, Some(true));
     work_in_the_rail_but_not_the_tabs(&root);
+}
+
+fn home_with_to_begin_skipped() -> (temper_client_domain::Domain, skein_lib::Token) {
+    let (root, me, ..) = fixtures::root_at_with_values(
+        temper_client_domain::Address::Home { project: fixtures::PROJECT },
+        &fixtures::domain_limits(),
+        b"Shop",
+        None,
+        None,
+        None,
+        Some(&[fixtures::PROJECT]),
+        true,
+    );
+    (root, me)
 }
 
 #[test]

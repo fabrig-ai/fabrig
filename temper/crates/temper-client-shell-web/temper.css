@@ -4389,8 +4389,6 @@ html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: 
 .temper-new-chat-foot > a:hover { color: var(--gf-ink); }
 .temper-new-chat-foot > button { min-height: 44px; padding: 6px 16px; border: 0; border-radius: 8px; background: var(--gf-primary); color: var(--gf-primary-ink); font: inherit; cursor: pointer; }
 .temper-new-chat-foot > button:hover { background: var(--gf-primary-hover); }
-.temper-settings .temper-how-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.temper-settings .temper-how-optional { padding: 1px 8px; border: 1px solid var(--gf-line-2); border-radius: 999px; font-size: 12px; line-height: 1.5; color: var(--gf-muted); }
 
 /* The playground guide lives above ordinary pages, not in their layout. */
 #app > dialog.temper-playground-guide { box-sizing: border-box; width: min(680px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 28px 28px 20px; border: 0; border-radius: 16px; background: var(--gf-surface); color: var(--gf-ink); box-shadow: 0 24px 64px var(--gf-shadow), 0 0 0 1px var(--gf-line); font: 400 15px/1.55 var(--gf-sans); overflow-wrap: anywhere; }

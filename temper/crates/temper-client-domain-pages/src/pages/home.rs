@@ -650,8 +650,6 @@ pub enum Skip {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Facts {
     pub chat: Option<bool>,
-    pub ways: Option<bool>,
-    pub offered: u32,
     pub repository: Repository,
     pub mode: Mode,
     pub refreshing_from: Option<u64>,
@@ -853,11 +851,7 @@ impl Facts {
             | Repository::Add { .. }
             | Repository::None => true,
         };
-        u8::from(repository)
-            .checked_add(u8::from(self.chat != Some(true)))
-            .expect("two steps fit")
-            .checked_add(u8::from(self.ways != Some(true)))
-            .expect("three steps fit")
+        u8::from(repository).checked_add(u8::from(self.chat != Some(true))).expect("two steps fit")
     }
 }
 pub(super) fn entry(address: &crate::Address) -> Option<u32> {
@@ -900,7 +894,7 @@ fn entry_facts(root: &dyn Root, project: u32) -> Facts {
     let home = if root.pages().address() == &(crate::Address::Home { project }) { root.pages().home() } else { None };
     let me = root.pages().me(root.client());
     let chats = root.pages().chats();
-    let (chat, ways, steps_known) = if root.pages().launchpad {
+    let (chat, steps_known) = if root.pages().launchpad {
         // The interactive launchpad keeps its own readiness rules.
         let (asking, chats_known) = match chats {
             Some(chats) => (chats.chat_counts(root.client(), me, project), chats.delivered(root.client(), project)),
@@ -908,18 +902,13 @@ fn entry_facts(root: &dyn Root, project: u32) -> Facts {
         };
         let known =
             (forge::ways::ended(root.forge()) || delivered(root.client(), forge::ways::handle())) && chats_known;
-        (Some(asking || launchpad_configured(root.client(), project)), Some(true), known)
+        (Some(asking || launchpad_configured(root.client(), project)), known)
     } else {
         let chat = match (me, chats) {
             (Some(me), Some(chats)) => chats.started(root.client(), me, project),
             (Some(_) | None, Some(_) | None) => None,
         };
-        let ways = project_ways_step(root, project);
-        (chat, ways, chat.is_some() && ways.is_some())
-    };
-    let offered = match root.pages().project_ways() {
-        Some(ways) if ways.project() == project => u32::try_from(ways.offered().len()).expect("offered ways fit"),
-        Some(_) | None => 0,
+        (chat, chat.is_some())
     };
     let repository = repository(root, project);
     let delivered = steps_known
@@ -942,8 +931,6 @@ fn entry_facts(root: &dyn Root, project: u32) -> Facts {
     }
     Facts {
         chat,
-        ways,
-        offered,
         repository,
         mode: Mode::Brief,
         refreshing_from: None,
@@ -953,39 +940,6 @@ fn entry_facts(root: &dyn Root, project: u32) -> Facts {
         status: Status::Unknown,
         landing_queue: Ok(None),
         decided: None,
-    }
-}
-
-/// To begin's ways step, independent of whether Home is held or was skipped.
-#[must_use]
-pub fn project_ways_step(root: &dyn Root, project: u32) -> Option<bool> {
-    let forge = root.forge();
-    if forge.dismissed(PersonFact::Ways { project }) == Some(true) {
-        return Some(true);
-    }
-    let kept = if forge.settled() || forge.dismissed_too_large(root.client()).is_some() { Some(false) } else { None };
-    let ways = root.pages().project_ways()?;
-    if ways.project() != project {
-        return None;
-    }
-    if ways.too_large(root.client()).is_some() {
-        return None;
-    }
-    ways_step(project, ways.state(), kept)
-}
-
-/// To begin's ways step: either source can say done; both must be settled to say left.
-/// Pass `Some(false)` for `kept` if the dismissals watch was refused or ended.
-#[must_use]
-pub fn ways_step(project: u32, state: &super::project_ways::State, kept: Option<bool>) -> Option<bool> {
-    use super::project_ways::State;
-    if kept == Some(true) {
-        return Some(true);
-    }
-    match state {
-        State::Shown(panel) if panel.project == project && (panel.writing.is_some() || panel.own_ways) => Some(true),
-        State::Shown(panel) if panel.project == project => kept,
-        State::Loading | State::Ended | State::Shown(_) => None,
     }
 }
 
