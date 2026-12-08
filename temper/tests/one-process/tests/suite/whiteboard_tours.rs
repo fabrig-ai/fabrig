@@ -117,10 +117,15 @@ fn open_chats(page: &mut Page) {
     assert_eq!(page.walk(&mut person, WITHIN), Walked::Done, "navigate to the browser's chat list");
 }
 
+fn in_conversation(words: &[u8]) -> Find {
+    // The timeline quotes the request even before Send creates a chat.
+    Find::text(words).within(Box::new([Target::ExactRole { role: Role::Log, name: b"Conversation".as_slice().into() }]))
+}
+
 fn accept_pair(page: &mut Page, chat: u64) -> u32 {
     let accept = Find::exactly_named(Role::Button, b"Accept the offer")
         .within(Box::new([Target::ExactRole { role: Role::Region, name: PAIR_TITLE.as_bytes().into() }]));
-    page.wait(&Find::text(PAIR.as_bytes()), None, WITHIN).expect("the request in the browser chat");
+    page.wait(&in_conversation(PAIR.as_bytes()), None, WITHIN).expect("the request in the browser chat");
     let region = || Box::new([Target::ExactRole { role: Role::Region, name: b"Offers".as_slice().into() }]);
     page.wait(&Find::text(OFFER).within(region()), None, WITHIN).expect("named change in the Offers region");
     let accept = actionable(page, &accept);
@@ -192,7 +197,7 @@ fn whiteboard_tours_leave_the_terminal_on_the_project_and_start_over() {
     assert_eq!(chat_for(&page, first, PAIR), None, "no pair chat before the separate Send press");
     page.wait_for_playground_ways(WITHIN).expect("the service has read the laid project's ways");
     press(&mut page, b"Send it in a new chat");
-    page.wait(&Find::text(PAIR.as_bytes()), None, WITHIN).expect("the new pair chat");
+    page.wait(&in_conversation(PAIR.as_bytes()), None, WITHIN).expect("the new pair chat");
     let pair = chat_for(&page, first, PAIR).expect("the chat started from the browser");
     let offer = accept_pair(&mut page, pair);
     actionable(&mut page, &Find::exactly_named(Role::Link, b"Open the change"));
@@ -200,7 +205,7 @@ fn whiteboard_tours_leave_the_terminal_on_the_project_and_start_over() {
     assert_terminal_has_no_tour(&mut page);
 
     send_milestone(&mut page);
-    page.wait(&Find::text(MILESTONE.as_bytes()), None, WITHIN).expect("the milestone chat");
+    page.wait(&in_conversation(MILESTONE.as_bytes()), None, WITHIN).expect("the milestone chat");
     assert!(frame(&mut page).contains(LAUNCHPAD_BOX), "the terminal stays on its launchpad");
     assert_terminal_has_no_tour(&mut page);
     let milestone = chat_for(&page, first, MILESTONE).expect("the chat started from the browser");
