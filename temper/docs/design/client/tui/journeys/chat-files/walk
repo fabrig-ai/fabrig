@@ -1,0 +1,57 @@
+walk 2
+after project-landing
+tui see "then press Approve."
+tui approve
+tui see "What do you want to do in "
+tui key paste "Make an orchard report"
+tui key enter
+tui see "Send me the orchard note."
+tui key char "/"
+tui key char "s"
+tui key char "e"
+tui key char "n"
+tui see "Attach a file to your next message"
+tui mark
+tui key enter
+tui see "File path"
+tui see "Relative to:"
+tui key paste "orchard note.tx"
+tui key enter
+tui see "Not attached: orchard note.tx"
+tui mark
+tui key char "t"
+tui key enter
+tui see "orchard note.txt \xc2\xb7 40 bytes"
+tui see "Add a message or press Enter to send the file"
+tui key paste "Use this note for the report."
+tui mark
+tui key enter
+tui see "Report prepared for ticket violet-73."
+tui see "File from chat: orchard-report.txt"
+tui see "File from chat: orchard-summary.txt"
+tui mark
+tui key control "o"
+tui see "orchard-ledger.txt"
+tui see "+ 01: Open the orchard ledger"
+tui mark
+tui key alt-pagedown
+tui see "+ 13: Weigh the plum baskets"
+tui see "+ 26: Update the row register"
+tui mark
+tui key alt "/"
+tui see "/files"
+tui key down
+tui key enter
+tui see "Files from chat"
+tui see "#2  orchard-summary.txt"
+tui see "#1  orchard-report.txt"
+tui mark
+tui key down
+tui key enter
+tui see "Saved:"
+tui see "/orchard-report.txt"
+tui mark
+tui key escape
+tui see "+ 13: Weigh the plum baskets"
+tui see "+ 26: Update the row register"
+tui mark

@@ -5,6 +5,7 @@ use crate::{
 };
 use std::{collections::VecDeque, fs, io::Write, path::Path};
 use temper_client_walk_lines::{
+    chat_files,
     layout::{TUI, WEB},
     walk::{self, Client, Roots},
 };
@@ -124,6 +125,9 @@ fn prepare(roots: &Roots, name: &str, mut options: drive::Options) -> Result<(dr
         }
     }
     check_roots(roots, &options.scratch)?;
+    if chat_files::needed(&chain) {
+        drive::stage_chat_files(&options.scratch)?;
+    }
     options.journey = true;
     options.scripts.clear();
     let mut lines = VecDeque::new();

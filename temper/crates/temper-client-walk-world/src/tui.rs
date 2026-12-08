@@ -1,4 +1,6 @@
 //! The shipped terminal on the walk's world (temper/docs/design/client/journey-walks.md, 3.3).
+mod files;
+
 use crate::{facts, web::Failed};
 use jig_client::{Event, Record, Request};
 use jig_client_shell_native::{Engine, Transport};
@@ -122,13 +124,20 @@ impl skein_shell::Host for Connection {
     }
 }
 
-/// Volatile equivalents of the native shell's private files, lasting for the walk.
+/// The terminal's local state, kept across runs in one walk.
 #[derive(Default)]
 pub(crate) struct Held {
     records: BTreeMap<Box<[u8]>, Box<[u8]>>,
     credential: Option<Secret>,
     note: Option<Note>,
     address: Option<Origin>,
+    files: Option<files::Files>,
+}
+
+impl Held {
+    pub(crate) fn stage_chat_files(&mut self) {
+        self.files = Some(files::Files::new());
+    }
 }
 
 /// A terminal host and the state its run carries, with no terminal or opener.
@@ -145,7 +154,7 @@ impl Terminal {
         let limits = limits::tui();
         let record_bytes = skein_lib::usize_of(limits.native.connections.body_bytes);
         Self {
-            host: Host::new(&Settings { limits, download_directory: false }, seed, now, wall),
+            host: Host::new(&Settings { limits, download_directory: held.files.is_some() }, seed, now, wall),
             at,
             held,
             record_bytes,
@@ -156,7 +165,7 @@ impl Terminal {
     pub(crate) fn start(&mut self, connection: &mut Connection) -> Result<bool, Failed> {
         self.report(
             Report::Start(Start {
-                working: Box::default(),
+                working: if self.held.files.is_some() { files::WORKING.into() } else { Box::default() },
                 size: facts::SIZE,
                 scheme: None,
                 background: None,
@@ -195,6 +204,10 @@ impl Terminal {
     }
     pub(crate) fn held(self) -> Held {
         self.held
+    }
+    #[cfg(test)]
+    pub(crate) fn startup_file(&mut self, name: &[u8]) -> temper_client_domain::Given {
+        files::read(&mut self.held.files, name)
     }
     pub(crate) fn check(&self) -> Result<(), Failed> {
         if self.closed { Err(Failed::Closed) } else { Ok(()) }
@@ -251,6 +264,16 @@ impl Terminal {
             }
             if let Some(address) = duties.address {
                 self.held.address = Some(address);
+            }
+            if let Some(path) = duties.read {
+                reports.push(Report::Read(files::read(&mut self.held.files, &path)));
+            }
+            if let Some(save) = duties.save {
+                let written = self.held.files.as_mut().map_or_else(
+                    || Err(b"cannot open the download directory".as_slice().into()),
+                    |files| files.write(&save.name, &save.bytes),
+                );
+                reports.push(Report::Written { task: save.task, number: save.number, written });
             }
             if let Some(address) = duties.open {
                 self.browsed = Some(address);

@@ -1,0 +1,87 @@
+{
+  "asked": [
+    {
+      "cue": "Use this note for the report.",
+      "turns": [
+        {
+          "lines": [
+            {
+              "call": "read",
+              "arguments": {
+                "path": "/received/orchard note.txt"
+              }
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 32
+        },
+        {
+          "lines": [
+            {
+              "take": "ticket",
+              "before": "1: orchard-ticket=",
+              "after": "\n2: crate-count=14\n"
+            },
+            {
+              "call": "write",
+              "arguments": {
+                "path": "orchard-ledger.txt",
+                "content": "01: Open the orchard ledger\n02: Check the ticket {{ticket}}\n03: Count the spring crates\n04: Sort the field notes\n05: Tag the first delivery\n06: Check the north rows\n07: Check the east rows\n08: Check the south rows\n09: Check the west rows\n10: List the early apples\n11: List the late apples\n12: Count the pear baskets\n13: Weigh the plum baskets\n14: Mark the small crates\n15: Mark the large crates\n16: Sample the first batch\n17: Sample the second batch\n18: Sample the third batch\n19: Record the tray weights\n20: Record the crate weights\n21: Compare the batch totals\n22: Review the morning tally\n23: Review the evening tally\n24: Reconcile the counts\n25: Check the orchard map\n26: Update the row register\n27: Mark the picking dates\n28: Group the harvest notes\n29: Draft the receipt\n30: Draft the short summary\n31: Review the totals again\n32: Confirm the truck tally\n33: Check the crate labels\n34: Check the batch labels\n35: File the row register\n36: File the weigh sheet\n37: Review the final ticket\n38: Close the orchard ledger\n"
+              }
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 32
+        },
+        {
+          "lines": [
+            {
+              "take": "ticket",
+              "before": "1: orchard-ticket=",
+              "after": "\n2: crate-count=14\n"
+            },
+            {
+              "call": "write",
+              "arguments": {
+                "path": "/to-hand/orchard-report.txt",
+                "content": "Orchard report\nTicket: {{ticket}}\nCrates: 14\n"
+              }
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 32
+        },
+        {
+          "lines": [
+            {
+              "call": "write",
+              "arguments": {
+                "path": "/to-hand/orchard-summary.txt",
+                "content": "Orchard summary: 14 crates.\n"
+              }
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 32
+        },
+        {
+          "lines": [
+            {
+              "take": "ticket",
+              "before": "1: orchard-ticket=",
+              "after": "\n2: crate-count=14\n"
+            },
+            {
+              "text": "Report prepared for ticket {{ticket}}."
+            }
+          ],
+          "finish": "stop",
+          "tokens": 32
+        }
+      ]
+    }
+  ],
+  "otherwise": [
+    "Send me the orchard note."
+  ]
+}

@@ -44,6 +44,34 @@ fn scratch_walk(name: &str) -> (skein_scratch::Scratch, Roots, drive::Options) {
     let (_, options) = arguments_for_walk(&arguments).expect("walk options");
     (scratch, roots, options)
 }
+#[test]
+fn chat_files_stages_only_in_the_terminal_scratch_and_never_replaces_input() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (_scratch, roots, options) = scratch_walk(chat_files::JOURNEY);
+    let source = journey(&roots.tui, chat_files::JOURNEY, TERMINAL);
+    let path = options.scratch.join(chat_files::INPUT_NAME);
+    fs::set_permissions(&options.scratch, fs::Permissions::from_mode(0o755)).expect("shared scratch");
+    let Err(why) = prepare(&roots, chat_files::JOURNEY, options.clone()) else {
+        panic!("would write in shared scratch")
+    };
+    assert!(why.contains("not an owned private scratch directory"), "{why}");
+    assert!(!path.exists());
+    fs::set_permissions(&options.scratch, fs::Permissions::from_mode(0o700)).expect("private scratch");
+    let (prepared, _, first) = prepare(&roots, chat_files::JOURNEY, options.clone()).expect("prepared chat-files walk");
+    let Action::Line(first) = first else { panic!("the first terminal line") };
+    let actions = ready(prepared).step(Event::Line(first.bytes), Time::ZERO);
+    let [DriveAction::StartTui { program, .. }] = actions.as_slice() else { panic!("{actions:?}") };
+    assert_eq!(program.directory.join(chat_files::INPUT_NAME), path);
+    assert_eq!(fs::read(&path).expect("staged input"), chat_files::INPUT_BYTES);
+    assert!(!source.join(chat_files::INPUT_NAME).exists());
+
+    fs::write(&path, b"already here").expect("existing input");
+    let Err(why) = prepare(&roots, chat_files::JOURNEY, options) else { panic!("would replace the existing file") };
+    assert!(why.contains("cannot stage the TUI's input"), "{why}");
+    assert_eq!(fs::read(path).expect("existing input"), b"already here");
+}
+
 fn fixture() -> (skein_scratch::Scratch, Roots, drive::Options) {
     let (scratch, roots, options) = scratch_walk("child");
     for (name, lines) in [("parent", PARENT), ("child", CHILD)] {
