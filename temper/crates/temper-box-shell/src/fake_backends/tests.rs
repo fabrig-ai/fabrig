@@ -175,19 +175,6 @@ fn untouched_box_init_imports_with_and_without_sign_in() {
     }
 }
 
-#[test]
-fn pre_reach_init_imports_without_opting_in() {
-    let mut legacy = init_file(None);
-    legacy.reach = temper_config_shell::Reach::default();
-    let source = fixture_directories();
-    let tree = Tree::new(&source_items(&legacy));
-    let imported = tree.source(&source).expect("pre-reach init imports");
-    let (_, effective) = directories(&source).expect("sandbox directories");
-    let text = imported.rebase(&effective).expect("source file");
-    let read = tree.parse(&source, &text).expect("rebased file");
-    assert_eq!(read.file.reach, legacy.reach);
-}
-
 fn assert_rebased_box_paths(temper: &serde_json::Value, effective: &Directories, sign_in: bool) {
     {
         let (pointer, name) = ("workers/0/secret", "worker.secret");
@@ -303,7 +290,7 @@ fn box_only_options_name_the_three_requirements() {
 }
 
 #[test]
-fn fake_box_steps_have_no_removed_start_flag_on_new_and_retained_starts() {
+fn fake_box_steps_omit_retired_flags_on_new_and_retained_starts() {
     let prepared = Effective::new();
     let options = Options { bundle: Some("/bundle".into()), strict: true, ..Options::default() };
     for _ in 0..2 {
@@ -316,7 +303,6 @@ fn fake_box_steps_have_no_removed_start_flag_on_new_and_retained_starts() {
                 &deployment,
                 first.clone(),
                 record,
-                false,
             )
             .expect("ordinary arguments");
             assert_eq!(steps.always.len(), 5, "four peers and serve");
@@ -326,7 +312,14 @@ fn fake_box_steps_have_no_removed_start_flag_on_new_and_retained_starts() {
                 .chain(steps.asked.iter().flat_map(|group| group.steps.iter().map(|(_, step)| step)))
                 .chain(steps.asked.iter().filter_map(|group| group.remover.as_ref()))
             {
-                assert!(!step.arguments().iter().any(|word| word.as_ref() == b"--fixed\x2dstart"), "{:?}", step.name());
+                assert!(
+                    !step
+                        .arguments()
+                        .iter()
+                        .any(|word| [b"--fixed\x2dstart".as_slice(), b"--confine"].contains(&word.as_ref())),
+                    "{:?}",
+                    step.name()
+                );
             }
         }
     }

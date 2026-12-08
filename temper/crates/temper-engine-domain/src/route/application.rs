@@ -138,7 +138,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Out::CaughtUp { connector } => {
             domain.caught_up.insert(connector).expect("one catch-up per configured connector");
         }
-        Out::FundingPolicy { project, period_spend } => keep_policy(domain, project, period_spend),
+        Out::FundingPolicy { project, period_spend } => keep_policy(domain, env, project, period_spend),
         Out::FundingPeriod { project, period } => funding_period(domain, env, project, period),
         Out::Status { .. } => unreachable!("status is taken by the synchronous exchange"),
         Out::Start { phase } => {
@@ -235,7 +235,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
 
 pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, report: Out) {
     match report {
-        Out::FundingPolicy { project, period_spend } => keep_policy(domain, project, period_spend),
+        Out::FundingPolicy { project, period_spend } => keep_policy(domain, env, project, period_spend),
         Out::ProjectMade { project, period } => {
             keep_period(domain, project, period);
             emit(decision, &env.limits, Delivery::ProjectMade { project });
@@ -379,7 +379,7 @@ fn funding_period(domain: &mut Domain, env: &Env<Limits>, project: u32, period: 
     }
 }
 
-fn keep_policy(domain: &mut Domain, project: u32, period_spend: Option<u64>) {
+fn keep_policy(domain: &mut Domain, env: &Env<Limits>, project: u32, period_spend: Option<u64>) {
     match period_spend {
         Some(spend) => {
             domain.period_spend.insert(project, spend).expect("one policy per project");
@@ -387,6 +387,7 @@ fn keep_policy(domain: &mut Domain, project: u32, period_spend: Option<u64>) {
         None => {
             let _policy = domain.period_spend.remove(&project);
             let _period = domain.funding_periods.remove(&project);
+            super::calendar::route(domain, env, calendar::Event::Released { project }, None);
         }
     }
 }

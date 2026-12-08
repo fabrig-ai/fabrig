@@ -1,7 +1,6 @@
 # root-translation: status
 
-2026-11-29. Where the tree's code lags or departs from [root-translation.md](root-translation.md).
-
+2026-12-08. Where the tree's code lags or departs from [root-translation.md](root-translation.md).
 
 
 `root-translation.md`, section 2.1 has no known gap in assigning an asking charter no home,

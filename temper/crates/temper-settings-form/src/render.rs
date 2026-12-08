@@ -47,6 +47,7 @@ pub fn setting_text(setting: c::Setting, out: &mut Text) {
             out.put(b"temper-limits");
             return;
         }
+        c::Setting::Application { kind: 24, .. } => (b"run-confinement".as_slice(), None),
         c::Setting::Application { kind: 21, .. } => {
             out.put(b"agents");
             return;
@@ -98,7 +99,7 @@ pub fn setting_text(setting: c::Setting, out: &mut Text) {
 /// Mark a project's fallback value when its inventory has no explicit change.
 pub fn stock_text(value: &c::ReadValue, out: &mut Text) {
     if let c::ReadValue::Setting(document) = value
-        && let c::Setting::Application { kind: 7 | 8 | 20 | 21 | 22, .. } = document.setting
+        && let c::Setting::Application { kind: 7 | 8 | 20 | 21 | 22 | 24, .. } = document.setting
     {
         let stock = match &document.application {
             None => true,
@@ -142,6 +143,7 @@ pub fn encode_setting(setting: c::Setting, out: &mut Encoder) {
                 20 => out.string(b"welcome"),
                 21 => out.string(b"agents"),
                 22 => out.string(b"temper-limits"),
+                24 => out.string(b"run-confinement"),
                 _ => out.unsigned(u64::from(kind)),
             }
             if kind == 4
@@ -159,7 +161,15 @@ pub fn encode_setting(setting: c::Setting, out: &mut Encoder) {
             {
                 out.key(b"project");
                 out.unsigned(u64::from(scope));
-            } else if kind != 1 && kind != 3 && kind != 9 && kind != 11 && kind != 20 && kind != 21 && kind != 22 {
+            } else if kind != 1
+                && kind != 3
+                && kind != 9
+                && kind != 11
+                && kind != 20
+                && kind != 21
+                && kind != 22
+                && kind != 24
+            {
                 out.key(b"scope");
                 out.unsigned(u64::from(scope));
             }
@@ -175,6 +185,7 @@ pub fn encode_setting(setting: c::Setting, out: &mut Encoder) {
                 && kind != 21
                 && kind != 22
                 && kind != 23
+                && kind != 24
             {
                 out.key(b"number");
                 out.unsigned(u64::from(number));

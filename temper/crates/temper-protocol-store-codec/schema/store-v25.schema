@@ -791,6 +791,7 @@ record ProjectAreas { areas: list 16 Area }
 record ProjectTriager { owner: AreaOwner }
 record Welcome { shown: bool }
 record StatusAgent { on: bool }
+record RunConfinement { projects: list 256 u32 }
 
 record LimitOverride { name: bytes 64 value: u64 reason: text 120 }
 record LimitOverrides was TemperLimits { overrides: list 256 LimitOverride }
@@ -800,7 +801,7 @@ record AgentLimits { window: u32 output: u32 reasoning_item: u32 head_ms: u64 id
 record AgentEndpointLimits { endpoint: text 64 limits: AgentLimits }
 record AgentFigures { profile: list 128 AgentFigure endpoints: list 64 AgentEndpointLimits fallback: AgentLimits }
 
-enum SettingValue { rule: LandingRule, charter: CharterValue, questions: ProjectQuestions, ways: ProjectWays, goal: TemplateGoal, line: CharterWords, words: ProjectWords, classes: ProjectClasses, follow: Follow, dependency: Dependency, areas: ProjectAreas, triager: ProjectTriager, welcome: Welcome, project_landing: ProjectLanding, project_gates: ProjectGates, agents: AgentFigures, limits: LimitOverrides, status_agent: StatusAgent }
+enum SettingValue { rule: LandingRule, charter: CharterValue, questions: ProjectQuestions, ways: ProjectWays, goal: TemplateGoal, line: CharterWords, words: ProjectWords, classes: ProjectClasses, follow: Follow, dependency: Dependency, areas: ProjectAreas, triager: ProjectTriager, welcome: Welcome, project_landing: ProjectLanding, project_gates: ProjectGates, agents: AgentFigures, limits: LimitOverrides, status_agent: StatusAgent, run_confinement: RunConfinement }
 record SizedValue { value: SettingValue size: u32 }
 enum SettingEdit { set: boxed SizedValue, remove, reset }
 record SettingRow { kind: u32 scope: u32 number: u32 slot: SettingSlot edit: SettingEdit }

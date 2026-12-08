@@ -1193,6 +1193,7 @@ fn assignment(first: u64, run: Token, workstream: u64, start: wire::Start) -> Ev
         },
     };
     let items = wire::Workspace {
+        confined: false,
         files: None,
         documents: None,
         hook_timeout_max_seconds: 3600,

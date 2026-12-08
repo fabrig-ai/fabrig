@@ -139,6 +139,23 @@ last turn; jig's `domain/engine/executors.md`, 1) and the forge's (the
 workspace, the brief's forge sections), put together while the task is
 preparing, held until its claim commits:
 
+- **Confinement:** when assembling the assignment for the claim, the root
+  tests the task's own project number against the effective `run-confinement`
+  list (`../protocol/configuration/settings-kinds.md`, 1). A delegate uses
+  its inherited project; a task in no project is unconfined. Neither a
+  repository in the items nor the caller's selection supplies the project.
+  A claim before an accepted edit takes the old mode; one after it takes
+  the new mode. A stale or refused edit changes neither. The journal holds
+  the settings reply for the edit's commit and the assignment for the
+  claim's commit: an assignment using the edit cannot leave before the
+  edit is durable. A failed commit releases neither its outputs nor later
+  ones; restart loads the last durable list before assigning work (jig's
+  `domain/engine/decisions.md`, sections 1.1–1.2).
+  The assembled mode is not looked up again at encoding or send. It stays
+  with the attempt while queued, through checkout, spawn and cleanup, and
+  across a reconnect that adopts that attempt. An edit does not stop or
+  restart it or change its environment, scratch or grants. A retry or
+  resume with a new assignment takes the policy at its new claim.
 - **The repositories:** for a change's delegate, the change's
   repository; for a run whose charter is an asking one, naming the asking family
   and no family but settings beside it, none, as

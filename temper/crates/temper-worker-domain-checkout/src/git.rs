@@ -94,12 +94,10 @@ pub enum Op {
         at: Place,
         action: Reds,
     },
-    /// Make the workspace's caches empty, and when `trees` is set also make
-    /// its work and git trees empty and retire its old store references.
+    /// Make the workspace's work and Git directories empty and retire its old store references.
     Make {
         workspace: Token,
         stores: Box<[Token]>,
-        trees: bool,
     },
     /// Make a bare object store whole before moving it into place (protocol/git-operations.md, 1.11).
     Store {

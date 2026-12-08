@@ -526,6 +526,12 @@ fn serve_checks_the_owned_agents_admission_at_each_bound() {
                 let mut service = result.expect("charter shortfalls warn");
                 assert_eq!(
                     service.notes().pop(),
+                    Some(temper_service::Note::Worker(temper_service::worker_alone::Note::FenceUnavailable {
+                        why: b"stock fence not prepared".as_slice().into(),
+                    }))
+                );
+                assert_eq!(
+                    service.notes().pop(),
                     Some(temper_service::Note::Engine(temper_service::EngineNote::StartupWarning {
                         line: line.trim_end().as_bytes().into()
                     })),
@@ -611,7 +617,6 @@ fn shipped_bounds_fit_the_configured_charters_and_worker() {
     jig.limits = Some(engine.limits);
     jig.agent = Some(temper_playground::documents::pinned_agent());
     let worker = &service::settings::Worker {
-        confinement: temper_worker_service::settings::Confinement::Unconfined,
         jig,
         root: named.worker.expect("standalone worker").root,
         git: Some(b"/usr/bin/git".as_slice().into()),

@@ -31,6 +31,7 @@ pub fn approval_rule(asked: &settings::Asked) -> Option<&settings::LandingRule> 
         | settings::Value::Landing
         | settings::Value::Gates
         | settings::Value::Limits(_)
+        | settings::Value::RunConfinement(_)
         | settings::Value::StatusAgent(_)
         | settings::Value::Welcome(_)
         | settings::Value::ProjectTriager(_)
@@ -350,13 +351,15 @@ pub fn restore(
                 continue;
             }
             let asked = settings::Asked { kind: key.kind, scope: key.scope, number: key.number, edit: edit.clone() };
-            let why = project_refusal(connector, facts, &asked).or(owner_refusal_words(
-                facts,
-                connector,
-                &settings::Bounds { roles: owner_roles, ..*bounds },
-                &asked,
-                false,
-            ));
+            let why = restored_confinement_refusal(connector, facts, &asked)
+                .or(project_refusal(connector, facts, &asked))
+                .or(owner_refusal_words(
+                    facts,
+                    connector,
+                    &settings::Bounds { roles: owner_roles, ..*bounds },
+                    &asked,
+                    false,
+                ));
             if let Some(why) = why {
                 answer = application::Judged::Refuse { why };
                 refused = true;
@@ -423,21 +426,71 @@ pub fn judge(
             application::Judged::Refuse { why: follow_words(asked.number, &[&why.words()]) }
         }
         settings::Judged::Refuse(_) => judgement(answer),
+        settings::Judged::Same if asked.kind == settings::Kind::RunConfinement.number() => judgement(answer),
         settings::Judged::Accept { .. } | settings::Judged::Same => {
-            match project_refusal(connector, facts, &asked).or(approval_refusal(connector, facts, &asked)).or(
-                owner_refusal_words(
+            match confinement_refusal(facts, &asked)
+                .or(project_refusal(connector, facts, &asked))
+                .or(approval_refusal(connector, facts, &asked))
+                .or(owner_refusal_words(
                     facts,
                     connector,
                     &settings::Bounds { roles: owner_roles, ..*bounds },
                     &asked,
                     true,
-                ),
-            ) {
+                )) {
                 Some(why) => application::Judged::Refuse { why },
                 None => judgement(answer),
             }
         }
     }
+}
+
+/// A restore retains an equal historical edit for review. Only a different list
+/// needs live projects, but acceptance will judge it again with fresh facts.
+fn restored_confinement_refusal(
+    connector: &forge::Domain,
+    facts: &Facts,
+    asked: &settings::Asked,
+) -> Option<Box<[u8]>> {
+    let projects = confinement_projects(asked)?;
+    // The connector has already checked the shape and kept this list in number order.
+    if projects == connector.run_confinement() { None } else { inactive_refusal(facts, projects) }
+}
+
+fn confinement_projects(asked: &settings::Asked) -> Option<&[u32]> {
+    let settings::Edit::Set(settings::SizedValue { value: settings::Value::RunConfinement(projects), .. }) =
+        &asked.edit
+    else {
+        return None;
+    };
+    Some(projects)
+}
+
+fn confinement_refusal(facts: &Facts, asked: &settings::Asked) -> Option<Box<[u8]>> {
+    inactive_refusal(facts, confinement_projects(asked)?)
+}
+
+fn inactive_refusal(facts: &Facts, projects: &[u32]) -> Option<Box<[u8]>> {
+    for &number in projects {
+        let mut open = false;
+        for project in &facts.projects {
+            if project.number == number {
+                open = project.open;
+                break;
+            }
+        }
+        if !open {
+            let number = Decimal::of(u64::from(number));
+            let mut words = List::uncapped();
+            for part in [b"run-confinement: project ".as_slice(), number.as_bytes(), b" is unknown or closed"] {
+                for &byte in part {
+                    words.push(byte).expect("bounded project refusal");
+                }
+            }
+            return Some(words.into_boxed());
+        }
+    }
+    None
 }
 
 fn project_refusal(connector: &forge::Domain, facts: &Facts, asked: &settings::Asked) -> Option<Box<[u8]>> {
@@ -556,6 +609,7 @@ pub fn current_value(
     setting_scope: u32,
     number: u32,
     revision: Option<u32>,
+    inactive: Box<[u32]>,
 ) -> ForgeReadAnswer {
     ForgeReadAnswer::Setting {
         value: match forge.setting(kind, setting_scope, number) {
@@ -563,6 +617,7 @@ pub fn current_value(
             None => None,
         },
         revision,
+        inactive,
         stock: if kind == 14 && setting_scope != 0 {
             match temper_engine_domain_translate::project_ways::stock_refusal(forge, setting_scope) {
                 Some(stock) => Some(Box::new(stock)),
@@ -593,6 +648,7 @@ pub fn revision_value(
             areas_from: None,
             combine_from: None,
             stock: None,
+            inactive: Box::default(),
         };
     }
     let mut value = None;
@@ -613,5 +669,6 @@ pub fn revision_value(
         areas_from: None,
         combine_from: None,
         stock: None,
+        inactive: Box::default(),
     }
 }

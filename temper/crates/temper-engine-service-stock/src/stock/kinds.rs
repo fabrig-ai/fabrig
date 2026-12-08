@@ -250,6 +250,14 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
             per_scope: 1,
             charters: 0,
         },
+        Kind {
+            number: settings::Kind::RunConfinement.number(),
+            scope: KindScope::Deployment,
+            connector,
+            value_bytes: size(&settings::Value::RunConfinement([u32::MAX; settings::RUN_CONFINEMENT_PROJECTS].into())),
+            per_scope: 1,
+            charters: 0,
+        },
     ])
 }
 

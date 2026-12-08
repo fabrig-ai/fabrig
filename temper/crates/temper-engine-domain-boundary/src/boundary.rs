@@ -50,6 +50,8 @@ pub struct Assignment {
     pub workstream: u64,
     /// Concrete forge checkouts and their claimed writer branches.
     pub workspace: ForgeWorkspace,
+    /// Confinement selected for the task's project at this attempt's claim.
+    pub confined: bool,
     /// Ordered opaque committed turn bodies of this task, empty for a fresh run.
     pub transcript: Box<[Box<[u8]>]>,
     pub parts: Box<[jig_domain_link::KeptPart]>,
@@ -718,6 +720,7 @@ pub enum ForgeReadAnswer {
         areas_from: Option<Box<HeldAreas>>,
         combine_from: Option<Box<temper_engine_domain_ways::HeldCombine>>,
         stock: Option<Box<forge::DotTemperRefusal>>,
+        inactive: Box<[u32]>,
     },
     /// The proposal's items and whether an enforcing approval covers an owned Forgejo (domain/forge/change/questions.md, 2).
     ProposalItems {

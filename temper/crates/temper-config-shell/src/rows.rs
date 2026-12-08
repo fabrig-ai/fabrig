@@ -1,5 +1,5 @@
 //! The one key table (temper/docs/design/protocol/configuration/file.md, 3–5).
-use crate::{CacheWay, Shape, reach};
+use crate::Shape;
 use Shape::{EngineAlone as E, Standalone as S, WorkerAlone as W};
 use jig_domain_core_vocabulary::documents::summary::AGENT_KIND_MARKS;
 
@@ -15,7 +15,6 @@ pub enum Form {
     Table,
     Members,
     Records(Option<usize>),
-    Boolean,
     Socket,
     Origin,
     Address,
@@ -23,12 +22,6 @@ pub enum Form {
     Visible(usize),
     DataPath,
     AbsolutePath(usize),
-    ReachMachine,
-    ReachVariables,
-    ReachVariable,
-    CacheName,
-    CacheWay,
-    Restrict,
     ConfigPath,
     Login,
     Forge,
@@ -48,16 +41,6 @@ impl Form {
         matches!(self, Self::Members | Self::Records(_))
     }
 
-    pub(crate) fn list_item(self) -> Option<Self> {
-        if self == Self::ReachMachine {
-            Some(Self::AbsolutePath(reach::PATH_BYTES))
-        } else if self == Self::ReachVariables {
-            Some(Self::ReachVariable)
-        } else {
-            None
-        }
-    }
-
     #[must_use]
     pub fn words(self) -> String {
         match self {
@@ -66,7 +49,6 @@ impl Form {
             Self::Members => "an array of 1 to 64 member tables".into(),
             Self::Records(None) => "an array of tables".into(),
             Self::Records(Some(max)) => format!("an array of 0 to {max} tables"),
-            Self::Boolean => "a boolean".into(),
             Self::Socket => "a socket address on loopback, such as \"127.0.0.1:7100\"".into(),
             Self::Origin => "an origin within 267 bytes; the start checks its form".into(),
             Self::Address => "an address of 3 to 254 visible ASCII bytes with one @".into(),
@@ -77,20 +59,6 @@ impl Form {
                 "a nonempty configuration path, no NUL or relative .. component, at most 4096 bytes".into()
             }
             Self::AbsolutePath(max) => format!("an absolute path, no NUL, at most {max} bytes"),
-            Self::ReachMachine => format!(
-                "1 to {} paths each taking {}",
-                reach::MACHINE_PATHS,
-                Self::AbsolutePath(reach::PATH_BYTES).words()
-            ),
-            Self::ReachVariables => {
-                format!("0 to {} variable names; {}", reach::VARIABLES, Self::ReachVariable.words())
-            }
-            Self::ReachVariable => {
-                "a nonempty name without = or NUL, not HOME or TMPDIR or starting with SMITH_".into()
-            }
-            Self::CacheName => format!("1 to {} bytes of ASCII letters, digits, - and _", reach::CACHE_NAME_BYTES),
-            Self::CacheWay => CacheWay::words(),
-            Self::Restrict => "\"absent\", \"disabled\" or \"helper\"".into(),
             Self::Login => {
                 "a login of 1 to 40 ASCII letters, digits, -, _ or ., starting and ending alphanumeric".into()
             }
@@ -474,108 +442,6 @@ pub static ROWS: &[Row] = &[
         No
     ),
     row!(
-        "reach",
-        Public,
-        &[S, W],
-        Table,
-        "absent or empty: unconfined",
-        "custom reach paths opt in unless explicitly overridden",
-        &[],
-        No
-    ),
-    row!(
-        "reach.unconfined",
-        Public,
-        &[S, W],
-        Form::Boolean,
-        "true with stock reach, false with custom reach",
-        "true lets runs reach what the worker’s user can; false opts in",
-        &[],
-        No
-    ),
-    row!(
-        "reach.scratch",
-        Public,
-        &[S, W],
-        AbsolutePath(reach::PATH_BYTES),
-        "scratch in the worker's root",
-        "the parent of each run's own scratch directory",
-        &[],
-        No
-    ),
-    row!(
-        "reach.machine",
-        Public,
-        &[S, W],
-        Form::ReachMachine,
-        "the stock paths",
-        "replaces the whole list of machine paths runs may read and execute",
-        &[],
-        No
-    ),
-    row!(
-        "reach.toolchains",
-        Public,
-        &[S, W],
-        Records(Some(reach::ENTRIES)),
-        "none",
-        "each toolchain runs may read and execute",
-        &[],
-        No
-    ),
-    row!(
-        "reach.toolchains[].path",
-        Public,
-        &[S, W],
-        AbsolutePath(reach::PATH_BYTES),
-        "required",
-        "the toolchain's path",
-        &[],
-        Parent
-    ),
-    row!(
-        "reach.toolchains[].variables",
-        Public,
-        &[S, W],
-        Form::ReachVariables,
-        "none",
-        "variables naming this path; unique across reach",
-        &[],
-        No
-    ),
-    row!("reach.caches", Public, &[S, W], Records(Some(reach::ENTRIES)), "none", "each cache runs may use", &[], No),
-    row!("reach.caches[].name", Public, &[S, W], Form::CacheName, "required", "the cache's unique name", &[], Parent),
-    row!(
-        "reach.caches[].way",
-        Public,
-        &[S, W],
-        Form::CacheWay,
-        "required",
-        "whether the cache is read-only, writable per workstream, or writable and shared",
-        &[],
-        Parent
-    ),
-    row!(
-        "reach.caches[].path",
-        Public,
-        &[S, W],
-        AbsolutePath(reach::PATH_BYTES),
-        "required for read-only and shared",
-        "the cache's path; not allowed for workstream caches",
-        &[],
-        No
-    ),
-    row!(
-        "reach.caches[].variables",
-        Public,
-        &[S, W],
-        Form::ReachVariables,
-        "none",
-        "variables naming the run's cache path; unique across reach",
-        &[],
-        No
-    ),
-    row!(
         "environment",
         Public,
         &[S, W],
@@ -597,16 +463,6 @@ pub static ROWS: &[Row] = &[
         No
     ),
     row!("test", Test, &[S, E, W], Table, "the real services", "test services", &[], No),
-    row!(
-        "test.restrict",
-        Test,
-        &[S, W],
-        Form::Restrict,
-        "the kernel's answer",
-        "a fake startup check failure",
-        &[],
-        No
-    ),
     row!("test.github", Test, &[S, E], Table, "github.com's", "a fake GitHub", &["application.test.github"], No),
     row!(
         "test.github.api",

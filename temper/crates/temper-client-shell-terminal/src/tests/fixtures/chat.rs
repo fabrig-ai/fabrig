@@ -325,6 +325,7 @@ fn first_run_words(
                                 revision: None,
                                 value: None,
                                 stock: None,
+                                inactive: List::with_capacity(0),
                             })),
                         },
                     })

@@ -2818,6 +2818,7 @@ fn the_setting_wire_carries_file_combine_beside_an_empty_value() {
     const REVISION: u64 = 3;
     let record = family::forge_read(
         root::ForgeReadAnswer::Setting {
+            inactive: Box::default(),
             files: Box::default(),
             value: None,
             revision: None,
@@ -2856,6 +2857,7 @@ fn the_setting_wire_carries_the_home_areas_in_file_order() {
     let names = [b"store".as_slice().into(), b"ci".as_slice().into()];
     let record = family::forge_read(
         root::ForgeReadAnswer::Setting {
+            inactive: Box::default(),
             files: Box::default(),
             value: None,
             revision: None,
@@ -2884,6 +2886,35 @@ fn the_setting_wire_carries_the_home_areas_in_file_order() {
 }
 
 #[test]
+fn run_confinement_marks_inactive_projects_outside_the_value() {
+    let record = family::forge_read(
+        root::ForgeReadAnswer::Setting {
+            areas_from: None,
+            combine_from: None,
+            stock: None,
+            inactive: Box::new([3]),
+            files: Box::default(),
+            value: Some(Box::new(forge::settings::SizedValue {
+                size: 12,
+                value: forge::settings::Value::RunConfinement([1, 3].into()),
+            })),
+            revision: Some(4),
+        },
+        &[],
+        &w::CEILINGS,
+    )
+    .unwrap();
+    let answer = wire::decode_setting_answer(&record, &w::CEILINGS).unwrap();
+    assert_eq!(answer.revision, Some(4));
+    assert_eq!(answer.inactive.as_slice(), &[3]);
+    let bytes = answer.value.unwrap();
+    let mut reader = Reader::new(&bytes);
+    let value = w::RunConfinement::decode(&w::CEILINGS, &mut reader).unwrap();
+    assert_eq!(value.projects.as_slice(), &[1, 3]);
+    assert!(reader.is_empty());
+}
+
+#[test]
 fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     use forge::settings::{Edit, SettingKey, SettingSlot, SizedValue, Value};
     let value = SizedValue { size: 4, value: Value::Charter(6) };
@@ -2892,6 +2923,7 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
             areas_from: None,
             combine_from: None,
             stock: None,
+            inactive: Box::default(),
             files: Box::default(),
             value: Some(Box::new(value.clone())),
             revision: Some(4),
@@ -2911,6 +2943,7 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
                 areas_from: None,
                 combine_from: None,
                 stock: None,
+                inactive: Box::default(),
                 files: Box::default(),
                 value: None,
                 revision,
@@ -3671,6 +3704,7 @@ fn stock_notices_and_start_refusals_keep_their_faults_on_the_wire() {
         areas_from: None,
         combine_from: None,
         stock: Some(Box::new(notice)),
+        inactive: Box::default(),
     };
     let bytes = family::ways_panel(panel, &w::CEILINGS).expect("encode ways panel");
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).expect("decode ways panel");

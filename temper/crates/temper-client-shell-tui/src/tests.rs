@@ -4343,6 +4343,7 @@ fn background_single_with(request: &Request, projects: bool) -> Option<Report> {
             revision: None,
             value: None,
             stock: None,
+            inactive: List::with_capacity(0),
         });
         w::ReadAnswer::Value(w::Owned { owner: owned.owner.clone(), version: wire::CLIENT_VERSION, record })
     } else {

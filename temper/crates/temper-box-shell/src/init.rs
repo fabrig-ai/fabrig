@@ -475,7 +475,6 @@ pub(crate) fn configuration(clients: NonZeroU16, webhooks: NonZeroU16) -> temper
         listen: Some(listen),
         webhooks: (clients.get().checked_add(1) != Some(webhooks.get()))
             .then(|| ([127, 0, 0, 1], webhooks.get()).into()),
-        reach: temper_config_shell::Reach::stock(),
         ..temper_config_shell::File::default()
     }
 }

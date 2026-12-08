@@ -251,7 +251,7 @@ pub(super) fn restart_box_with_second_owner(world: &mut World) {
     world.driver.settle();
 }
 
-fn worker_hello() -> Event {
+pub(super) fn worker_hello() -> Event {
     let mut greeting = protocol::hello_slots(CHANNEL, SLOTS, Box::new([]));
     let Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut greeting else {
         panic!("hello")
@@ -498,6 +498,11 @@ impl World {
         self.owner = self.driver.session();
     }
     pub fn ask(&mut self, session: u64, key: u8, ask: jig_domain_people::PartyIntent) {
+        self.send_ask(session, key, ask);
+        self.driver.settle();
+    }
+
+    pub(super) fn send_ask(&mut self, session: u64, key: u8, ask: jig_domain_people::PartyIntent) {
         self.driver.send(Event::Party(PartyInput::Act {
             act: Box::new({
                 let intent = ask;
@@ -516,7 +521,6 @@ impl World {
             models: Box::new([]),
             kinds: Box::new([]),
         }));
-        self.driver.settle();
     }
     pub fn reply(&self, key: u8) -> &people::Reply {
         self.driver
@@ -590,6 +594,21 @@ impl World {
 
     /// Start a stock chat with the person's opening words.
     pub fn chat_words(&mut self, template: u32, session: u64, key: u8, words: &[u8]) -> engine::Assignment {
+        self.send_chat(template, session, key, words);
+        self.driver.settle();
+        self.driver
+            .delivered
+            .iter()
+            .rev()
+            .find_map(|delivery| {
+                if let Delivery::Assigned { assignment, .. } = delivery { Some(assignment.clone()) } else { None }
+            })
+            .unwrap_or_else(|| {
+                panic!("chat not assigned: {:?}; task: {:?}", self.driver.delivered, self.driver.task(1))
+            })
+    }
+
+    pub(super) fn send_chat(&mut self, template: u32, session: u64, key: u8, words: &[u8]) {
         let template = self.template(template);
         let mut ask = self.driver.chat_ask(PROJECT, words);
         let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
@@ -619,17 +638,7 @@ impl World {
         batch[0].llm = None;
         batch[0].budget = people::Budget::AsAllowed { cap: Some(CHAT_BUDGET) };
         batch[0].wake = None;
-        self.ask(session, key, ask);
-        self.driver
-            .delivered
-            .iter()
-            .rev()
-            .find_map(|delivery| {
-                if let Delivery::Assigned { assignment, .. } = delivery { Some(assignment.clone()) } else { None }
-            })
-            .unwrap_or_else(|| {
-                panic!("chat not assigned: {:?}; task: {:?}", self.driver.delivered, self.driver.task(1))
-            })
+        self.send_ask(session, key, ask);
     }
     pub fn head(&self) -> &s::Head {
         self.driver

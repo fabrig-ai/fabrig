@@ -87,6 +87,7 @@ fn assign(request: &str, expected: u64) -> Event {
             workspace: Some(host::Workspace { workstream: 81, items: Token::new(0) }),
         },
         items: Ok(wire::Workspace {
+            confined: false,
             files: None,
             documents: None,
             hook_timeout_max_seconds: 3600,

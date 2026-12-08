@@ -309,6 +309,91 @@ fn a_judge_ask_is_answered_in_the_same_step() {
 }
 
 #[test]
+fn run_confinement_judges_current_project_facts_only_for_a_changed_list() {
+    const KIND: u32 = 24;
+    const OTHER: u32 = 42;
+    let (mut domain, env) = root();
+    let forge_env = crate::translate::environment_forge(&env);
+    let kept = settings::SizedValue { value: settings::Value::RunConfinement([PROJECT, OTHER].into()), size: 12 };
+    let kept = settings::Asked { kind: KIND, scope: 0, number: 1, edit: settings::Edit::Set(kept) };
+    domain.forge.keep_settings(&forge_env, 2, None, &[kept], &mut Queue::uncapped());
+
+    let mut closed = facts(&domain);
+    let project = closed.projects.first_mut().expect("fixture project");
+    assert_eq!(project.number, PROJECT);
+    project.open = false;
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    for (projects, size, expected) in [
+        ([OTHER, PROJECT].as_slice(), 12, connector::Judged::Same),
+        (
+            [PROJECT].as_slice(),
+            8,
+            connector::Judged::Refuse { why: b"run-confinement: project 1 is unknown or closed".as_slice().into() },
+        ),
+        (
+            [OTHER].as_slice(),
+            8,
+            connector::Judged::Refuse { why: b"run-confinement: project 42 is unknown or closed".as_slice().into() },
+        ),
+    ] {
+        let value = settings::SizedValue { value: settings::Value::RunConfinement(projects.into()), size };
+        domain.kinds = Box::new([KindValue { kind: KIND, scope: 0, number: 1, value }]);
+        let items = Box::new([application::Item {
+            kind: KIND,
+            scope: 0,
+            number: 1,
+            edit: application::Edit::Set(Box::default()),
+        }]);
+        ask(
+            &mut domain,
+            &env,
+            &mut decision,
+            jig_domain_contract::settings::Ask::Judge {
+                owner: OWNER,
+                revision: 3,
+                proposal: None,
+                items,
+                facts: closed.clone(),
+            },
+        );
+        assert_eq!(answer(&mut domain).as_ref(), &[expected]);
+    }
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+    assert_eq!(domain.forge.run_confinement(), &[PROJECT, OTHER]);
+}
+
+#[test]
+fn run_confinement_restore_keeps_an_equal_historical_list_for_review() {
+    const KIND: u32 = 24;
+    const RETIRED_PROJECT: u32 = 42;
+    let (mut domain, env) = root();
+    let forge_env = crate::translate::environment_forge(&env);
+    let historical = settings::SizedValue { value: settings::Value::RunConfinement([RETIRED_PROJECT].into()), size: 8 };
+    let empty = settings::SizedValue { value: settings::Value::RunConfinement([].into()), size: 4 };
+    let old = settings::Asked { kind: KIND, scope: 0, number: 1, edit: settings::Edit::Set(historical.clone()) };
+    let other = settings::Asked { edit: settings::Edit::Set(empty), ..old.clone() };
+    for (revision, row) in [(2, old.clone()), (3, other), (4, old)] {
+        domain.forge.keep_settings(&forge_env, revision, None, &[row], &mut Queue::uncapped());
+    }
+
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    restore_proposal(
+        &mut domain,
+        &env,
+        &mut decision,
+        RESTORE_OWNER,
+        Box::new([restored(KIND, 0, 1, application::RestoredEdit::Set { revision: 3 })]),
+    );
+    assert_eq!(
+        restored_answer(&mut domain, RESTORE_OWNER).as_ref(),
+        &[connector::Judged::Accept { size: 8, charters: Box::default() }]
+    );
+    let key = settings::SettingKey { kind: KIND, scope: 0, number: 1, slot: settings::SettingSlot::Proposal(PROPOSAL) };
+    assert_eq!(domain.forge.proposal_settings(PROPOSAL).as_ref(), &[(key, settings::Edit::Set(historical))]);
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+}
+
+#[test]
 fn a_refusal_carries_the_forges_words() {
     let (mut domain, env) = root();
     domain.kinds = Box::new([KindValue { kind: 3, scope: 0, number: 1, value: charter(0) }]);
@@ -1029,6 +1114,7 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
                         areas_from: None,
                         combine_from: None,
                         stock: None,
+                        inactive: Box::default(),
                         files: Box::default(),
                         value: expected,
                         revision: None
@@ -1050,6 +1136,7 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
                     areas_from: None,
                     combine_from: None,
                     stock: None,
+                    inactive: Box::default(),
                     files: Box::default(),
                     value: None,
                     revision: None
@@ -1103,6 +1190,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
                     areas_from: None,
                     combine_from: None,
                     stock: None,
+                    inactive: Box::default(),
                     files: Box::default(),
                     value: if has_value { Some(Box::new(dependency_setting())) } else { None },
                     revision: Some(revision),
@@ -1163,6 +1251,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
                     areas_from: None,
                     combine_from: None,
                     stock: None,
+                    inactive: Box::default(),
                     files: Box::default(),
                     value: expected,
                     revision
@@ -1404,6 +1493,7 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
                 areas_from: None,
                 combine_from: None,
                 stock: None,
+                inactive: Box::default(),
                 files: Box::default(),
                 value: Some(Box::new(rule(false))),
                 revision: None
@@ -1519,6 +1609,7 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
                             areas_from: None,
                             combine_from: None,
                             stock: None,
+                            inactive: Box::default(),
                             files: Box::default(),
                             value: read_value,
                             revision,
@@ -2028,6 +2119,7 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
                         areas_from: None,
                         combine_from: None,
                         stock: None,
+                        inactive: Box::default(),
                         files: Box::default(),
                         value: Some(Box::new(value)),
                         revision: None

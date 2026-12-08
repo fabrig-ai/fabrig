@@ -180,6 +180,7 @@ fn following(line: &[u8], answer: &SeeAnswer) -> &'static [u8] {
                     21 => "settings agents",
                     20 => "settings welcome",
                     22 => "settings temper-limits",
+                    24 => "settings run-confinement",
                     11 => "settings template-goal N",
                     12 => "settings follow N",
                     13 => "settings dependency N",

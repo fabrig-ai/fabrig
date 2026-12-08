@@ -197,7 +197,10 @@ them.
 - **What the worker's layout cannot keep is refused at the engine,** as
   *untranslated*, before anything is sent: an assignment or a job whose
   records or payloads hold what the worker's layouts lack, which waits
-  for another worker (jig's `protocol/channel/layouts.md`, 5.1).
+  for another worker (jig's `protocol/channel/layouts.md`, 5.1). This
+  includes an assignment whose `Items.confined` is true when the worker's
+  layout lacks it, even when the items carry no workspace content. The
+  engine never sends that assignment as unconfined.
 - **The engine's log names either,** in place of `Invalid(Start(Other)):
   charter`: `task T run R attempt A refused: REASON`, REASON the
   refusal's words: `version mismatch: WIRE N, the worker reads V`, or
@@ -227,6 +230,11 @@ them.
   decoder of it name; a focused test holds the table against them. The
   engine derives each root's plan in its direction alone (jig's
   `protocol/channel/layouts.md`, 2.1).
+- **`Items.confined`** is a boolean with default `false`, not `droppable`.
+  Ordinary layout conversion supplies false from a layout missing the field
+  and can omit false when sending to such a layout; it cannot omit true
+  (section 5). Neither the version nor the conversion mechanism changes;
+  there is no upgrade-specific converter or migration of confinement policy.
 - **`application` checks its limits** with `v1::check_limits` before
   computing its `Spoken` from the text where each service builds its
   wires (4).

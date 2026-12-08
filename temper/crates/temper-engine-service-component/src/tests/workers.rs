@@ -130,7 +130,8 @@ fn assignment_with_identity() -> temper_engine_domain::Assignment {
 fn an_assignment_carries_its_items_encoded_charter_and_identity_value() {
     let settings = fixtures::engine();
     let encoding = fixtures::encoding(&settings);
-    let assignment = assignment_with_identity();
+    let mut assignment = assignment_with_identity();
+    assignment.confined = true;
     let values = fixtures::values_with_identity(1, b"forge-token-1234");
     let event = crate::assignment::down(
         assignment,
@@ -164,6 +165,7 @@ fn an_assignment_carries_its_items_encoded_charter_and_identity_value() {
     let items =
         temper_protocol_worker_wire::v1::Items::decode(&encoding.limits, &mut skein_lib::Reader::new(&parts[0].bytes))
             .unwrap();
+    assert!(items.confined);
     assert_eq!(items.repositories.get(0).unwrap().remote.as_ref(), b"https://forge.example/acme/shop.git");
     let charter = decoded_charter(&assignment.assignment.charter);
     assert!(charter.resume);
@@ -983,6 +985,7 @@ fn a_jobs_forge_workspace_becomes_worker_items() {
         temper_engine_domain::ForgeStart::Merge { branch: b"temper/change".as_slice().into(), base: [4; 32] };
     repository.push = Some(b"temper/change".as_slice().into());
     let items = job_items(repository, JobKind(3));
+    assert!(!items.confined);
     assert_eq!(items.repositories.len(), 1);
     let item = items.repositories.get(0).unwrap();
     assert_eq!(item.remote.as_ref(), b"https://forge.example/acme/shop.git");

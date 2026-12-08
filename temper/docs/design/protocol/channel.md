@@ -59,7 +59,7 @@ tested. What is open is listed in section 10.
 ## 2. Where temper's parts cross
 
 ```
-engine's root      Assignment { workspace: ForgeWorkspace, … }          Link::Up { up, parts: Parts }
+engine's root      Assignment { workspace: ForgeWorkspace, confined, … }          Link::Up { up, parts: Parts }
   ▲                                                                       ▲
 engine's routing   encodes Items; makes each remote                       decodes Left, Saved, Preparation into Parts
   ▲ jig's Part { token, bytes }                                           ▲
@@ -72,7 +72,7 @@ worker's root      Event::Assign { assignment, items }                  Request:
 
 | Part | In jig's record (jig's `protocol/channel/records.md`) | Way | temper's record | The engine's side | The worker's side |
 |---|---|---|---|---|---|
-| the workspace items | the assignment's `workspace.items` | down | `Items` | `Assignment.workspace`, with per-repository save destinations selected by `run.policy.resume` | `wire::Workspace`, with each repository's `save` |
+| the run's mode and workspace items | the assignment's `workspace.items` | down | `Items` | the mode fixed at the claim and `Assignment.workspace`, with per-repository save destinations selected by `run.policy.resume` | the attempt's mode and, for workspace content, `wire::Workspace` with each repository's `save` |
 | what a run left | an answer's `work.left` | up | `Left` | `Parts.pushed` | `wire::Work.landed` |
 | what it saved | an answer's `work.saved` | up | `Saved` | `Parts.saved` | `wire::Work.saved` |
 | a failed preparation | a failed answer's `unprepared`, `permanent`'s `resource` | up | `Preparation` | `Parts.preparation` | `wire::Preparation` |
@@ -111,16 +111,19 @@ worker's root      Event::Assign { assignment, items }                  Request:
 
 ## 4. Down: the workspace items
 
-The assignment's `workspace` (jig's: the workstream and the items) is
-present exactly when the run has a repository; its items are one
-`Items` record. A run with none, a chat for one, has no workspace and no
-part (`../domain/worker/hosted-runs.md`, 1.1).
+The assignment's `workspace` (jig's: the workstream and the items)
+carries one `Items` record when the run has workspace content or requires
+confinement. With no workspace content a confined run takes mode-only
+`Items`: `confined` is true, the repositories are empty and there are no
+other workspace items. An unconfined run with no content needs no part.
+Only the mode crosses the wire, never the reach. Jobs neither set nor read
+this field.
 
 In the schema's terms (each byte field and list has its limit, section
 8; enums are numbered in this order):
 
 ```
-record Items       { repositories: list Repository }
+record Items       { repositories: list Repository  …  confined: bool = false }
 record Repository  { tag: u64  name: bytes  remote: bytes  git: option bytes  start: Start  access: Access  identity: u32  account: option u64  save: option bytes  admit: bool }
 enum   Start       { merge: Merge, base: Branch, branch: Branch, commit: Commit, saved: Branch }
 record Merge       { branch: bytes  base: fixed 32 }
@@ -200,9 +203,8 @@ record Writable    { push: bytes  expected: option fixed 32  landing: option byt
   least one writable repository has a destination. Merge starts keep their
   destinations: saving commits both merge parents and refuses unresolved
   conflict markers. Read-only repositories save nothing
-  (`../domain/worker/hosted-runs.md`, 1.2). `Items` carries only
-  repositories, in `worker-wire-v1.schema`, whose family's version is
-  frozen (section 3).
+  (`../domain/worker/hosted-runs.md`, 1.2). Mode-only `Items` request no
+  saving.
 - **The remote and the git** are the fields the routing makes rather
   than copies; everything a worker needs to reach the forge, but the
   credential, is in them. The credential is the grant's (section 6).
@@ -359,14 +361,18 @@ the routing in the step that routes the record:
 
 | Side | Function | From | To |
 |---|---|---|---|
-| engine | items | the root's `Assignment` (its workspace's per-repository save destinations and `run.policy.resume`), and the kept forges' `git` bases and git programs | `Items`, or none for an empty workspace |
+| engine | items | the root's `Assignment` (its assembled mode, per-repository save destinations and `run.policy.resume`), and the kept forges' `git` bases and git programs | `Items`, or none for an unconfined run without workspace content |
 | engine | parts | `Left`, `Saved`, `Preparation`, each if present | `Parts` |
 | engine | identity | the forge's records (Forgejo) or the GitHub forge's minted installation tokens (in memory), with its login and author: on Forgejo its record's bot's, on GitHub the App's (forge/engine.md, 5) | `Identity`'s bytes |
-| worker | workspace | `Items`, or none | `wire::Workspace`, with per-repository `save` options |
+| worker | workspace | `Items`, or none | the attempt's mode (unconfined without `Items`) and, for workspace content, `wire::Workspace` with per-repository `save` options |
 | worker | work | `wire::Work`, with each repository's tag and start | `Left`, `Saved` |
 | worker | preparation | `wire::Preparation`, with the repository's tag | `Preparation`, or none for a transient one |
 | worker | value | a grant's value | an identity for the worker's identities' table |
 
+- **The same hand-off on a socket and in the box:** the sender copies the
+  mode fixed at assembly (`../domain/root-translation.md`, 2.1). The
+  worker retains it on the attempt before discarding an empty workspace;
+  mode alone causes no checkout, saving or workspace grants.
 - **Total and exhaustive both ways:** each matches every variant of what
   it reads, with no wildcard, so a variant added on either side fails to
   build until it is translated. No function reads io, keeps state or

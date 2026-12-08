@@ -203,7 +203,6 @@ fn startup_pins_composed_default_file_and_fallback_figures() {
             &[],
             None,
             &temper_config_shell::Programs::default(),
-            &temper_config_shell::Reach::default(),
             temper_fake::demo::Playground::Whiteboard,
         )
         .map(|(service, _, _)| service.operations());
@@ -328,7 +327,6 @@ fn local_copy_builds_the_next_start_at_its_places_and_bad_bytes_log_once() {
                 &[],
                 None,
                 &temper_config_shell::Programs::default(),
-                &temper_config_shell::Reach::default(),
                 temper_fake::demo::Playground::Whiteboard,
             )
             .map(|(service, _, _)| service.operations());
@@ -436,8 +434,7 @@ fn every_box_pins_the_chosen_scripted_listener_in_its_fixed_provider_and_worker(
     let deployment = crate::setup::check_with(&bytes, &temper_service_shell::jig_directories(&dirs), &given).unwrap();
     let demo = deployment.demo.as_ref().expect("scripted provider");
     assert_eq!(demo.llm().listen(), address);
-    let (steps, _) =
-        crate::box_command::configuration_steps_checked(&dirs, &deployment, Box::new([]), false, false).unwrap();
+    let (steps, _) = crate::box_command::configuration_steps_checked(&dirs, &deployment, Box::new([]), false).unwrap();
     let group = steps.asked.iter().find(|group| group.kind == Some(temper_forge_setup::machine::BoxKind::Fake));
     let [(llm_stage, llm), (prepare_stage, prepare), (forge_stage, forge)] = group.expect("fake group").steps.as_ref()
     else {

@@ -227,7 +227,7 @@ forge, temper adds:
   - `domain/worker/README.md`: the worker's root, assignments, runs and world.
   - `domain/worker/hosted-runs.md`: assignments, lifecycle and failures.
   - `domain/worker/agent-processes.md`: the worker's agent processes and their bounds.
-  - `domain/worker/reach.md`: what a run's agent and its commands may reach, and the runs a worker refuses.
+  - `domain/worker/reach.md`: the stock fence a worker builds for a confined attempt, its readiness check and the attempts it refuses.
   - `domain/worker/checkouts.md`: workspaces, their stores and holds, a workspace kept for its run, and the checkout's open questions.
   - `domain/worker/checkouts-prepare.md`: checkout preparation, starting points and failure diagnostics.
   - `domain/worker/checkouts-push.md`: delivery, saving and their open questions.
@@ -287,7 +287,7 @@ forge, temper adds:
   - `protocol/configuration/settings-kinds.md`: the settings kinds and their values.
   - `protocol/configuration/settings-output.md`: output-derived bounds for larger models.
   - `protocol/configuration/worker.md`: the worker and agent configuration.
-  - `protocol/configuration/reach.md`: what a worker's runs reach, its `[reach]` table, and a worked example.
+  - `protocol/configuration/reach.md`: why confinement is not a file input; the live project setting chooses the mode and the worker builds the reach locally.
   - `protocol/configuration/startup.md`: configuration at the first and later starts.
   - `protocol/configuration/limits-startup.md`: cross-limit startup checks.
   - `protocol/configuration/limits-client.md`: engine and client bounds and watch rooms.

@@ -16,7 +16,7 @@ const CHARTER_PART_REASONS: ([Word; REASON_NAMES.len()], Bound) = {
     (words, Bound::Most(count))
 };
 
-pub static FORMS: [Form; 88] = [
+pub static FORMS: [Form; 90] = [
     Form { shape: Shape::File, name: b"file", choice: Choice::Every, line: b"`settings apply`/`settings propose` file." },
     Form { shape: Shape::Item, name: b"item", choice: Choice::Every, line: b"`setting` plus exactly one `set`/`edit`/`overlay`/`remove`/`reset`." },
     Form { shape: Shape::Setting, name: b"setting", choice: Choice::Every, line: b"Kind and number; project for project settings." },
@@ -134,6 +134,8 @@ pub static FORMS: [Form; 88] = [
     Form { shape: Shape::AgentLimits, name: b"agent-limits", choice: Choice::Every, line: b"Endpoint limits; all integers >0." },
     Form { shape: Shape::Limits, name: b"limits", choice: Choice::List { item: Shape::LimitOverride, bound: Bound::Most(256) }, line: b"Core limits: whole list; default=[]; no number/project." },
     Form { shape: Shape::TemperLimits, name: b"temper-limits", choice: Choice::List { item: Shape::LimitOverride, bound: Bound::Most(256) }, line: b"Application kind 22; as limits." },
+    Form { shape: Shape::RunConfinement, name: b"run-confinement", choice: Choice::List { item: Shape::ProjectNumber, bound: Bound::Most(temper_client_protocol_wire::v1::CEILINGS.run_confinement_projects) }, line: b"Whole list for new assignments; default/reset: []; cannot be removed. No number/project. An unconfined run has the worker account's access; changing this policy does not contain an attempt already assigned." },
+    Form { shape: Shape::ProjectNumber, name: b"project-number", choice: Choice::Number, line: b"Distinct project number (1 to 4,294,967,295); a changed list takes only live projects." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
 pub static FIELDS: [Field; 328] = [
@@ -198,6 +200,7 @@ pub static FIELDS: [Field; 328] = [
             Word { word: b"welcome", line: b"" },
             Word { word: b"limits", line: b"" },
             Word { word: b"temper-limits", line: b"" },
+            Word { word: b"run-confinement", line: b"" },
         ]),
         list: None,
         null: false,
@@ -209,7 +212,7 @@ pub static FIELDS: [Field; 328] = [
         value: Value::Integer(Width::U32),
         list: None,
         null: false,
-        line: b">=1; omit for rules/welcome/limit kinds and unnumbered project settings.",
+        line: b">=1; omit for rules/welcome/agents/limit kinds/run-confinement and unnumbered project settings.",
     },
     Field { shape: Shape::Setting, name: b"project", value: Value::Integer(Width::U32), list: None, null: false, line: b"Required for project settings, follow and dependency; absent otherwise." },
     Field { shape: Shape::Charter, name: b"rest", value: Value::Boolean, list: None, null: false, line: b"Offer remaining catalogue models after named choices; default false." },

@@ -391,11 +391,7 @@ impl AgentPeer {
         let mut peer = Self::new(agent, owner);
         peer.now = worker.env.now;
         if !rooted {
-            worker.route(root::Request::Process(Box::new(smith_host_domain::process::Request::Spawn {
-                owner,
-                workspace: None,
-                deadline: Time::from_nanos(u64::MAX),
-            })));
+            crate::worker::testing::spawn_fixture(worker, owner);
         }
         let owner = agent_spawn(worker);
         peer.attach(worker, owner);
@@ -737,6 +733,7 @@ pub(crate) fn socket_stand_with_limits(
     let mut stand = fixtures::WorkerStand::new();
     stand.worker =
         crate::Worker::new(settings, agent, own, &fixtures::worker_files(), fixtures::worker_runtime(), 7).unwrap();
+    fixtures::read_unavailable_fence(&mut stand.worker);
     for _ in 0_u16..1000 {
         if !stand.turn() {
             return stand;

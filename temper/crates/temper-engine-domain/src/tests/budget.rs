@@ -165,7 +165,17 @@ fn host_resume(out: Queue<core::Request>) -> core::engine::Resume {
 
 fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
     let crate::Assignment {
-        task, sections, saved, workstream, workspace, transcript, parts, answered, in_work, ..
+        task,
+        sections,
+        saved,
+        workstream,
+        workspace,
+        transcript,
+        parts,
+        answered,
+        in_work,
+        confined,
+        ..
     } = assignment;
     let transcript_bytes = crate::budget::transcript_bytes(&transcript, &parts);
     domain
@@ -174,6 +184,7 @@ fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
             task,
             crate::boundary::AssignmentParts {
                 in_work,
+                confined,
                 sections,
                 saved,
                 workstream,

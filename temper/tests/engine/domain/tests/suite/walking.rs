@@ -205,6 +205,7 @@ fn walking_referee_rejects_wrong_task_or_uncommitted_or_duplicate_assignment() {
     let mut world = settled();
     let task = ended(&world);
     let mut assignment = Assignment {
+        confined: false,
         in_work: false,
         task: task.number,
         attempt: task.attempt,

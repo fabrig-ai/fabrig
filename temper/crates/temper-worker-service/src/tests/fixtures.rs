@@ -14,12 +14,21 @@ pub fn wire_limits() -> temper_protocol_worker_wire::v1::Limits {
 }
 pub fn worker_runtime() -> crate::WorkerRuntime {
     crate::WorkerRuntime {
-        reach: None,
+        reach: Err(b"stock fence not prepared".as_slice().into()),
         root: skein_io::kernel::Fd::new(9),
         path: b"/worker".as_slice().into(),
         agent: pinned_agent(worker_settings().jig.agent.as_ref().expect("checked worker agent")),
     }
 }
+// Ordinary worker fixtures do not prepare a stock fence. Read that diagnostic
+// before testing a later note; leave every later note in the queue.
+pub(crate) fn read_unavailable_fence(worker: &mut crate::Worker) {
+    assert_eq!(
+        worker.notes().pop(),
+        Some(crate::worker_alone::Note::FenceUnavailable { why: b"stock fence not prepared".as_slice().into() })
+    );
+}
+
 pub fn answer(ending: jig_domain_host::Ending) -> jig_domain_host::LinkUp {
     jig_domain_host::LinkUp::Answer {
         run: skein_lib::Token::new(7),

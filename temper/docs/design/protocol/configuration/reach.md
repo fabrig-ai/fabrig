@@ -1,177 +1,23 @@
-# The reach's configuration
+# Run confinement is not a configuration input
 
-The `[reach]` table of `temper.toml` (`file.md`), in the shapes whose
-process hosts a worker, the box's and a worker alone's: the facts of a
-deployment that a run's reach is built from, the machine's paths, the
-toolchains, the caches with their ways and variables, and the scratch's
-parent, or the word that its runs are unconfined
-(`../../draft/confinement.md`, 4 and 6). What the worker builds from
-them, and why, is `../../domain/worker/reach.md`.
+A deployment owner chooses which projects require confinement with the live `run-confinement` setting (`settings-kinds.md`, section 1). The engine puts the choice on the assignment. The worker, whether in a box or on a socket, builds the reach locally; the engine sends the mode, not the reach.
 
-## 1. Its keys
+## 1. No file keys
 
-| Key | Form and bound | Default | What it says |
-|---|---|---|---|
-| `reach.unconfined` | a boolean | `true` with stock reach, `false` with custom reach (section 3) | `false` opts in; `true` spawns runs with no reach, no scratch and no variables of their own: they reach what the worker’s account can |
-| `reach.scratch` | an absolute path | `scratch` in the worker's root (`../git.md`, section 2) | the scratch's parent: each run's own directory is made beneath it (`../../domain/worker/reach.md`, section 5) |
-| `reach.machine` | a list of 1 to 32 absolute paths | the stock paths (below) | the machine's programs, libraries and files every run reads and executes |
-| `[[reach.toolchains]]` `path`, `variables` | 0 to 16 entries: `path` an absolute path; `variables` 0 to 8 names | none | each toolchain, read and executed, and the variables that name its path |
-| `[[reach.caches]]` `name`, `way`, `path`, `variables` | 0 to 16 entries: `name` 1 to 64 bytes of letters, digits, `-` and `_`, unique; `way` `"read-only"`, `"workstream"` or `"shared"`; `path` an absolute path, required for `read-only` and `shared` and refused for `workstream`; `variables` 0 to 8 names | none | each cache, by its way (`../../domain/worker/reach.md`, section 6), and the variables that name its path |
+Neither box nor worker `temper.toml` takes a `[reach]` table, even an empty one. There is no machine-path list, toolchain, cache, external scratch parent or worker-wide opt-in or opt-out. `init` and configuration help emit none of them. The file's ordinary unknown-key refusal applies to retired pre-release keys, with no format change or seeding of policy (`file-formats.md`, sections 3–4).
 
-- **A path** is at most 4,095 bytes with no NUL, as a reach's rule's
-  (skein's `skein/docs/design/runtime/io/processes.md`, 6).
-- **A variable's name** is not empty and holds no `=` or NUL, as
-  `[environment]`'s; across the table each is named once, and none is
-  `HOME` or `TMPDIR`, which name the scratch, or starts `SMITH_`, which
-  is smith's. A variable named here takes, for each run, its entry's
-  path, a workstream cache's the run's own directory of it, over an
-  `[environment]` entry of the same name.
-- **The stock machine paths** are the draft's
-  (`../../draft/confinement.md`, 6.2): `/usr` whole; `/bin`, `/sbin`,
-  `/lib`, `/lib32`, `/lib64` and `/libx32`; and in `/etc` the
-  certificates (`/etc/ssl`, `/etc/ca-certificates`, `/etc/pki`), the
-  resolver (`/etc/resolv.conf`, `/etc/hosts`, `/etc/host.conf`,
-  `/etc/gai.conf`), the name service (`/etc/nsswitch.conf`,
-  `/etc/passwd`, `/etc/group`), the locale (`/etc/locale.alias`), the
-  time zone (`/etc/localtime`, `/etc/timezone`), the loader
-  (`/etc/ld.so.cache`, `/etc/ld.so.conf`, `/etc/ld.so.conf.d`) and the
-  alternatives (`/etc/alternatives`). A stock path the machine lacks is
-  left out; one the file names is not. A list the file gives replaces the
-  stock one whole, so help prints the stock list to start from.
-- **`/opt` and a toolchain are named, never stock:** `/opt` holds what
-  someone installed, and a home holds keys beside its toolchains.
-- **The devices, `/proc`, the run's own directories and the agent's
-  files** are the worker's to grant, never the file's
-  (`../../domain/worker/reach.md`, section 2).
+## 2. Readiness is local
 
-## 2. Checked at the start
-
-Each refusal names the key and what it found, as every start's refusal
-does (`file.md`, section 6), and the binary does not start:
-
-- **By the table,** as the file is read: a form or bound broken, a
-  workstream cache with a path, a read-only or shared one without, a
-  name or a variable named twice.
-- **Against the machine,** once the three directories are known
-  (`directories.md`):
-  - **each path the file names exists,** and is resolved to the path it
-    leads to, links and all (`../../domain/worker/reach.md`, section 3):
-    `temper.toml: reach.machine[3]: /opt/tools: no such file or
-    directory`;
-  - **none is, holds or lies beneath** the configuration directory, the
-    data directory or the programs directory:
-    `temper.toml: reach.toolchains[0].path: /var/lib/temper holds the
-    data directory /var/lib/temper/.local/share/temper`;
-  - **the scratch's parent,** where the file names one, is checked so
-    too, and made private (0o700) if absent; an existing one must be the
-    process's user's, private, and not reached through a link at its
-    name, as the worker's root is (`worker.md`, section 1). It must not
-    overlap a configured machine, toolchain or cache path: such a rule
-    could grant another run's files;
-  - **within skein's bounds:** the rules a run can need, and its spawn's
-    environment, as `../../domain/worker/reach.md`, section 4 counts
-    them: `temper.toml: reach: a run may need 71 rules, past skein's 64;
-    name fewer paths`.
-- **With `reach.unconfined = true`** the rest is still checked, so a
-  configuration that turns confinement on again is known to be good.
+The stock machine paths, their resolution, protected-directory and size checks, and worker-local scratch are the worker's (`../../domain/worker/reach.md`, sections 2–5). Linux startup prepares and probes that fence before admitting work; a fence-only failure leaves the worker available for unconfined assignments. `[test] restrict` is not a file key: a worker world supplies a probe failure directly. An edit does not rerun it.
 
 ## 3. Which starts are confined
 
-- **The two `temper.toml` shapes that host runs**, standalone and worker
-  alone, default to unconfined with no `[reach]` or the stock empty
-  `[reach]` written by `init`. These runs reach what the worker account
-  can. A standalone engine hosts no runs and takes no `[reach]`.
-- **A custom reach** opts into confinement: a `machine` list, a
-  `scratch` parent, a toolchain or a cache. An explicit
-  `reach.unconfined = true` overrides that choice; `false` confines even
-  with stock paths. Rendering preserves both explicit booleans.
-- **`temper box --confine` and `temper-box serve --confine`** take
-  precedence over either the default or an explicit opt-out. They use
-  the same paths and checks and make no change to the file. On macOS
-  commands remain unconfined (`../../domain/worker/reach.md`, section 10).
-- **No file migration or format change:** `init` still writes an empty
-  `[reach]`, the frozen fixtures still read (file-formats.md, section 7),
-  and the worker's existing start line says which choice it took
-  (`../../domain/worker/reach.md`, section 9).
+Only an assignment for a project on the live list requires the fence. The default list is empty; tasks in no project are unconfined. Neither box startup, setup nor a serve flag selects the mode. An old `--confine` invocation is invalid. A deployment that needs confinement removes the retired inputs from its files and launchers and sets its projects **before admitting new work**. Changing the list does not contain work already assigned.
 
-## 4. A worked example
+## 4. The worker account and its environment
 
-A Linux box serves as a worker alone, under an account of its own,
-`temper` (`../service-routing.md`, section 2), whose home is
-`/var/lib/temper`; its three directories are their defaults beneath that
-home: the configuration `/var/lib/temper/.config/temper`, the data
-`/var/lib/temper/.local/share/temper` and the cache
-`/var/lib/temper/.cache/temper` (`directories.md`). Its operator installed,
-as that account, rustup and Cargo (`~/.rustup`, and `~/.cargo/bin` for
-their proxies and installed tools), Claude Code per user
-(`~/.local/bin/claude`, a link into `~/.local/share/claude/versions/`),
-and a compile-cache wrapper, sccache, in `~/.cargo/bin`, with its cache
-in `~/.cache/sccache`:
+An unconfined agent has the worker account's access. For a confined agent, the worker's own environment can point to an installed tool without granting access to it. Only the stock paths and the attempt's own grants determine access (`../../domain/worker/reach.md`, sections 2 and 7); a home install or a shared build cache gains no grant by being named on `PATH` or in another variable.
 
-```toml
-# temper's worker. `temper-worker help config` says what each line does.
+## 5. Later
 
-engine = "127.0.0.1:8369"
-name   = "w1"
-
-[programs]
-claude = "/var/lib/temper/.local/bin/claude"
-
-[environment]
-PATH                = "/var/lib/temper/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
-LANG                = "C.UTF-8"
-RUSTC_WRAPPER       = "sccache"
-DISABLE_AUTOUPDATER = "1"
-
-[reach]                       # the stock machine paths
-
-[[reach.toolchains]]          # rustup's toolchains, read where HOME isn't
-path      = "/var/lib/temper/.rustup"
-variables = ["RUSTUP_HOME"]
-
-[[reach.toolchains]]          # rustup's proxies, sccache: on PATH
-path = "/var/lib/temper/.cargo/bin"
-
-[[reach.caches]]              # Cargo's downloads, a workstream's own
-name      = "cargo"
-way       = "workstream"
-variables = ["CARGO_HOME"]
-
-[[reach.caches]]              # compiled crates, shared: a gap, said at each run
-name      = "sccache"
-way       = "shared"
-path      = "/var/lib/temper/.cache/sccache"
-variables = ["SCCACHE_DIR"]
-```
-
-- **Read-only:** the stock machine paths; `~/.rustup`, whose
-  `RUSTUP_HOME` lets rustup find its toolchains though `HOME` is the
-  run's scratch; `~/.cargo/bin`, on the commands' `PATH`. Not `~/.cargo`
-  whole: a registry's token may sit in its `credentials.toml`. A
-  repository's pinned toolchain (`rust-toolchain.toml`) is installed
-  beforehand, since a run cannot write `RUSTUP_HOME`.
-- **The coding program** is no toolchain: `[programs]` names it, and a
-  run on a program source is granted its executable, through its link
-  into `~/.local/share/claude/versions/`, by the worker
-  (`../../domain/worker/reach.md`, section 2). A run cannot write that
-  install, so its updater is off.
-- **Writable per workstream:** Cargo's home, `CARGO_HOME`, so a change's
-  runs share their downloads and no other workstream reads them. Each new
-  workstream fetches its crates again; a deployment that would rather not
-  names a read-only registry it fills itself, or a shared one, the gap
-  said.
-- **Writable and shared:** the compile cache, `SCCACHE_DIR`, whose worth
-  is sharing; each run's start event names it as writable between
-  workstreams. A wrapper that keeps a server between commands serves
-  later runs from the reach of the run that started it, so it is set to
-  keep one per run, or none.
-- **The scratch:** `HOME` and `TMPDIR`, beneath `scratch` in the
-  worker's root, made at each run's start and removed at its end.
-- **Never reached:** `/var/lib/temper` itself, which holds the
-  configuration and the data (naming it is refused), `~/.ssh`,
-  `~/.config/temper`, `~/.local/share/temper` but each run's own
-  directories there, and every other home.
-- **A first start says what is missing:** a directory of `PATH` outside
-  the reach, `~/.local/bin` had it been named there, is warned of in the
-  worker's journal, and a command that reaches past its reach reads
-  *permission denied*.
+Custom reaches and per-worker policy are outside the live project setting.

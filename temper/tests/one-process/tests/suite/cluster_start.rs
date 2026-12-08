@@ -11,3 +11,13 @@ fn standalone_workers_take_figures_then_link_once_and_drain() {
     assert_eq!(outcome.workers, [Some(worker_alone::End::Drained), Some(worker_alone::End::Drained)]);
     assert!(outcome.settled, "no host left pending");
 }
+
+#[test]
+fn a_box_worker_uses_both_confinement_edits_for_new_attempts() {
+    cluster_start::in_process_confinement();
+}
+
+#[test]
+fn a_socket_worker_uses_both_confinement_edits_for_new_attempts() {
+    cluster_start::socket_confinement();
+}

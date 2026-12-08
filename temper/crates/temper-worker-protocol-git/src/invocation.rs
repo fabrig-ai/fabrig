@@ -1125,14 +1125,6 @@ pub fn store_dir(store: Token) -> Box<[u8]> {
     joined(&[b"stores/", Decimal::of(store.raw()).as_bytes()])
 }
 
-pub(crate) const CACHES: &[u8] = b"caches";
-
-/// One workstream cache beneath the worker root (domain/worker/reach.md, 6).
-#[must_use]
-pub fn workstream_cache(workspace: Token, cache: &[u8]) -> Box<[u8]> {
-    joined(&[CACHES, b"/", Decimal::of(workspace.raw()).as_bytes(), b"/", cache])
-}
-
 /// The local destination of a fetch (temper/docs/design/protocol/git-operations.md, 1.3).
 pub(crate) const fn reference(into: git::Into) -> &'static [u8] {
     match into {

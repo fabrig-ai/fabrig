@@ -338,7 +338,10 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
     // Init runs the Standard profile; also prove the stricter product question.
     assert_eq!(limits.policy_bytes, 16_384);
     assert!(config.core.seed_projects.is_empty());
-    assert_eq!(config.kinds_stock.len(), 15);
+    assert_eq!(config.kinds_stock.len(), 16);
+    assert!(config.kinds_stock.iter().any(|row| (row.kind, row.scope, row.number) == (24, 0, 1)
+        && row.value.value == forge::settings::Value::RunConfinement([].into())
+        && row.value.size == 4));
     assert!(config.kinds_stock.iter().all(|row| ![2, 4, 5, 6].contains(&row.kind)));
     assert!(config.kinds_stock.iter().any(|row| (row.kind, row.scope, row.number) == (9, 0, 17)));
     let stock = config.core.defaults.policies.get(&1).expect("stock policy 1");

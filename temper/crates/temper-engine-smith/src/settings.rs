@@ -102,6 +102,7 @@ pub(crate) fn read(value: &Value, bytes: &[u8]) -> Result<Result<engine::Tool, r
             || kind.as_ref() == b"welcome"
             || kind.as_ref() == b"limits"
             || kind.as_ref() == b"temper-limits"
+            || kind.as_ref() == b"run-confinement"
             || kind.as_ref() == b"agents"
             || by_project.is_some()
         {

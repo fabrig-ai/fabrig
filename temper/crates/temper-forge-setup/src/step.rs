@@ -165,9 +165,9 @@ impl Step {
         &self.arguments
     }
 }
-fn serve(flags: &[Box<[u8]>], listeners: Box<[core::net::SocketAddr]>, record: bool, confine: bool) -> Step {
+fn serve(flags: &[Box<[u8]>], listeners: Box<[core::net::SocketAddr]>, record: bool) -> Step {
     let mut arguments = List::with_capacity(
-        u32::try_from(flags.len()).expect("bounded flags").checked_add(5).expect("bounded arguments"),
+        u32::try_from(flags.len()).expect("bounded flags").checked_add(4).expect("bounded arguments"),
     );
     arguments.push(bytes::copy_of(b"internal")).expect("command");
     arguments.push(bytes::copy_of(b"serve")).expect("command");
@@ -177,9 +177,6 @@ fn serve(flags: &[Box<[u8]>], listeners: Box<[core::net::SocketAddr]>, record: b
     arguments.push(bytes::copy_of(b"--box")).expect("box flag");
     if record {
         arguments.push(bytes::copy_of(b"--record")).expect("record flag");
-    }
-    if confine {
-        arguments.push(bytes::copy_of(b"--confine")).expect("confine flag");
     }
     Step::new(bytes::copy_of(b"serve"), arguments.into_boxed(), Kind::Long).listening(listeners)
 }
@@ -195,9 +192,8 @@ pub fn kinds(
     listeners: Box<[core::net::SocketAddr]>,
     forgejo_listens: bool,
     record: bool,
-    confine: bool,
 ) -> Steps {
-    let mut result = Steps { always: Box::new([serve(flags, listeners, record, confine)]), asked: Box::new([]) };
+    let mut result = Steps { always: Box::new([serve(flags, listeners, record)]), asked: Box::new([]) };
     if let Some(owned) = owned {
         let mut group = List::with_capacity(5);
         if owned.fetch.forgejo || owned.fetch.runner {

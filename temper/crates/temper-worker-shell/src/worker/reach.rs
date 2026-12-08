@@ -8,26 +8,44 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use skein_io::kernel::{Fd, Rights};
-use temper_worker_service::{
-    ProgramReach, ReachRuntime, ScratchReach, WorkerRuntime, settings::Confinement, startup::WorkerPart,
-    worker_alone::GrantedPath,
-};
+use skein_io::kernel::{Fd, Reach, Rights, Unenforced};
+use temper_shell::directories::{Directories, make_private};
+use temper_worker_service::{ProgramReach, ReachRuntime, WorkerRuntime, worker_alone::GrantedPath};
 
 use super::{agent, path};
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "preflight checks both worker roots and the agent’s pinned launch inputs"
+)]
 pub(super) fn prepare(
-    part: &WorkerPart,
+    repositories: u32,
     runtime: &WorkerRuntime,
     agent: &agent::Prepared,
+    directories: &Directories,
+    programs: &Path,
     dump: Option<&[u8]>,
     ripgrep: Option<&Path>,
     owned: &mut Vec<Fd>,
-) -> Result<Option<ReachRuntime>, String> {
-    let Confinement::Confined(settings) = &part.worker.confinement else { return Ok(None) };
-    configuration::command_bound(settings, &runtime.path, &runtime.agent.program, &runtime.agent.arguments, dump)?;
+) -> Result<ReachRuntime, String> {
     if cfg!(target_os = "macos") {
-        return configuration::rule_bound(settings, part.limits.checkout.repositories, &[]).map(|()| None);
+        return Err(Unenforced::Unsupported.to_string());
+    }
+    let worker = path(&runtime.path);
+    let paths = configuration::machine(path(&directories.config), path(&directories.data), programs, worker)?;
+    let source = agent.agent.programs.first();
+    configuration::command_bound(
+        &runtime.path,
+        &runtime.agent.program,
+        &runtime.agent.arguments,
+        dump,
+        source.is_some(),
+    )?;
+    for pinned in [&runtime.agent.program, &runtime.agent.configuration] {
+        let at = path(pinned);
+        let relative =
+            at.strip_prefix(worker).map_err(|_| format!("{}: pinned file outside worker root", at.display()))?;
+        check_length(relative, at)?;
     }
     let document = agent::decoded_bytes(&agent.bytes)?;
     let (trust, trace) = document.file_paths();
@@ -39,65 +57,40 @@ pub(super) fn prepare(
         prepare_trace(trace)?;
         extra.push(grant(&resolved(trace)?, Rights::READ_WRITE_FILE));
     }
-    if let Some(dump) = dump {
-        let directory = path(dump);
-        make_directory(directory)?;
-        extra.push(grant(&resolved(directory)?, Rights::FULL_BUT_EXECUTE));
-    }
     if let Some(directory) = ripgrep {
         // The fetch can still be in flight. Its version directory must exist
         // for even a run that doesn't need rg to admit the rule.
         make_directory(directory)?;
         extra.push(grant(&resolved(directory)?, Rights::READ_EXECUTE));
     }
-    let program = agent
-        .agent
-        .programs
-        .first()
+    let program = source
         .map(|program| {
             let executable = resolved(path(&program.path))?;
-            let directory = path(&program.directory);
-            let root = skein_shell::make_root(directory, 0o700)
-                .map_err(|why| format!("programs directory {}: errno {why}", directory.display()))?;
-            owned.push(root);
-            Ok::<_, String>(ProgramReach {
-                root,
-                directory: bytes(&resolved(directory)?),
-                executable: bytes(&executable),
-            })
+            let directory = path(&program.directory)
+                .canonicalize()
+                .map_err(|why| format!("programs directory {}: {why}", path(&program.directory).display()))?;
+            Ok::<_, String>((executable, directory))
         })
         .transpose()?;
+    configuration::rule_bound(&paths, repositories, &extra, program.as_ref().map(|(exe, _)| exe.as_path()))?;
+    let outside_path = configuration::outside_path(&paths, &extra, &agent.environment);
+    make_private(&worker.join("scratch"), skein_shell::effective_user())?;
     let machine = skein_shell::open_root(Path::new("/")).map_err(|why| format!("reach: open /: errno {why}"))?;
+    let program = if let Some((executable, directory)) = program {
+        let root = match skein_shell::open_root(&directory) {
+            Ok(root) => root,
+            Err(why) => {
+                skein_shell::close_startup_fd(machine);
+                return Err(format!("programs directory {}: errno {why}", directory.display()));
+            }
+        };
+        owned.push(root);
+        Some(ProgramReach { root, directory: bytes(&directory), executable: bytes(&executable) })
+    } else {
+        None
+    };
     owned.push(machine);
-    configuration::rule_bound(settings, part.limits.checkout.repositories, &extra)?;
-    let outside_path = configuration::outside_path(settings, &extra, &agent.environment);
-    let scratch =
-        settings.scratch.as_deref().map(|directory| external(path(directory), &runtime.path, owned)).transpose()?;
-    Ok(Some(ReachRuntime { machine, program, scratch, extra: extra.into_boxed_slice(), outside_path }))
-}
-
-const SCRATCH_PREFIX: &str = ".temper-worker-";
-const SCRATCH_NAME_BYTES: usize = SCRATCH_PREFIX.len() + 64;
-
-fn external(parent: &Path, worker: &[u8], owned: &mut Vec<Fd>) -> Result<ScratchReach, String> {
-    use std::fmt::Write as _;
-    use temper_shell::directories::make_private;
-    let user = skein_shell::effective_user();
-    // Put layout and trash on the same filesystem, in this worker's own
-    // directory. A sweep must not inspect other workers' or the user's files.
-    let worker = resolved(path(worker))?;
-    let mut name = SCRATCH_PREFIX.to_owned();
-    for byte in skein_lib::sha256::digest(worker.as_os_str().as_bytes()) {
-        write!(name, "{byte:02x}").expect("scratch directory name");
-    }
-    let directory = parent.join(name);
-    let named = |why| format!("{}: reach.scratch: {why}", temper_config_shell::FILE);
-    make_private(&directory, user).map_err(named)?;
-    make_private(&directory.join("trash"), user).map_err(named)?;
-    let root =
-        skein_shell::open_root(&directory).map_err(|why| named(format!("{}: errno {why}", directory.display())))?;
-    owned.push(root);
-    Ok(ScratchReach { root, path: bytes(&directory) })
+    Ok(ReachRuntime { machine, paths, program, extra: extra.into_boxed_slice(), outside_path })
 }
 
 fn prepare_trace(trace: &Path) -> Result<(), String> {
@@ -123,14 +116,21 @@ fn make_directory(directory: &Path) -> Result<(), String> {
 
 fn resolved(path: &Path) -> Result<PathBuf, String> {
     let resolved = path.canonicalize().map_err(|why| format!("reach: {}: {why}", path.display()))?;
-    if resolved.as_os_str().as_bytes().len() > skein_io::kernel::Reach::PATH {
+    check_length(resolved.strip_prefix("/").expect("canonical absolute path"), &resolved)?;
+    Ok(resolved)
+}
+
+fn check_length(rule: &Path, named: &Path) -> Result<(), String> {
+    let path = rule.as_os_str().as_bytes();
+    if path.len() > Reach::PATH || path.contains(&0) {
         return Err(format!(
-            "reach: {}: resolved path exceeds skein's {} bytes",
-            path.display(),
-            skein_io::kernel::Reach::PATH
+            "reach: {}: rule path must have no NUL and fit {} bytes (got {})",
+            named.display(),
+            Reach::PATH,
+            path.len()
         ));
     }
-    Ok(resolved)
+    Ok(())
 }
 
 fn grant(path: &Path, rights: Rights) -> GrantedPath {

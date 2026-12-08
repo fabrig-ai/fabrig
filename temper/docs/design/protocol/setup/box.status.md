@@ -1,6 +1,7 @@
 # box: status
 
-2026-12-06. Where the tree's code lags or departs from [box.md](box.md).
+2026-12-08. Where the tree's code lags or departs from [box.md](box.md).
+
 
 - **Not yet:**
   - 1, *The first link's secret*: serve has no `--no-first-link`, and the box spawns serve after a planned restart with no such argument `[in flight: change 36843]`.

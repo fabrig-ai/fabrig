@@ -122,6 +122,9 @@ fn encode_value(value: &d::Value) -> w::SettingValue {
             w::SettingValue::Agents(crate::generated::store::agent_figures_to_record(value))
         }
         d::Value::Welcome(value) => w::SettingValue::Welcome(crate::generated::store::welcome_to_record(value)),
+        d::Value::RunConfinement(projects) => w::SettingValue::RunConfinement(w::RunConfinement {
+            projects: List::from_boxed(Box::from(projects.as_slice())),
+        }),
         d::Value::StatusAgent(value) => {
             w::SettingValue::StatusAgent(crate::generated::store::status_agent_to_record(value))
         }
@@ -159,6 +162,12 @@ fn decode_value(value: w::SettingValue, bounds: &Bounds) -> Result<d::Value, Und
             d::Value::AgentFigures(crate::generated::store::agent_figures_to_domain(value))
         }
         w::SettingValue::Welcome(value) => d::Value::Welcome(crate::generated::store::welcome_to_domain(value)),
+        w::SettingValue::RunConfinement(value) => {
+            let mut projects = value.projects.into_boxed();
+            d::check_run_confinement(&projects).or(Err(Undecodable::Malformed))?;
+            projects.sort_unstable();
+            d::Value::RunConfinement(projects.into())
+        }
         w::SettingValue::StatusAgent(value) => {
             d::Value::StatusAgent(crate::generated::store::status_agent_to_domain(value))
         }

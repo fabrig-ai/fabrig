@@ -172,6 +172,7 @@ pub fn items(names: &[&[u8]]) -> wire::Workspace {
         repositories.push(repository).expect("room for each name");
     }
     wire::Workspace {
+        confined: false,
         files: None,
         documents: None,
         hook_timeout_max_seconds: 3600,

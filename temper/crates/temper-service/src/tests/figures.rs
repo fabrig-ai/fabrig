@@ -270,6 +270,7 @@ fn the_box_worker_takes_live_figures_and_waits_for_its_next_start_for_places() {
         Box::default(),
     )
     .unwrap();
+    fixtures::system::read_unavailable_fence(&mut service);
     let worker = service.worker.as_mut().unwrap();
     worker.link(fixtures::NOW, jig_protocol_worker_link::Request::Figures { figures: opening.clone() });
     assert_eq!(worker.notes().pop(), None);

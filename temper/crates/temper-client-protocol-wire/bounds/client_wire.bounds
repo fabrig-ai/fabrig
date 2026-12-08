@@ -564,6 +564,7 @@ RuleApproval: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 RuleFreshness: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 RuleGate: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 RuleView: ceilings encoded=1297 decoded=1368; at_most(3) encoded=76 decoded=123
+RunConfinement: ceilings encoded=1028 decoded=1024; at_most(3) encoded=16 decoded=12
 SearchBound: ceilings encoded=34 decoded=0; at_most(3) encoded=34 decoded=0
 SearchByTest: ceilings encoded=103896 decoded=105536; at_most(3) encoded=275 decoded=549
 SearchPass: ceilings encoded=80 decoded=32; at_most(3) encoded=51 decoded=3
@@ -584,7 +585,7 @@ SetUpFirst: ceilings encoded=8261 decoded=8448; at_most(3) encoded=26 decoded=57
 SetUpRefusal: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 SetUpRefused: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 SetUpStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-SettingAnswer: ceilings encoded=1092802 decoded=1094336; at_most(3) encoded=339 decoded=573
+SettingAnswer: ceilings encoded=1093830 decoded=1095360; at_most(3) encoded=355 decoded=585
 SettingEdit: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 SettingRead: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 SettingUp: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0

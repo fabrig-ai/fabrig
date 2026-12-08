@@ -269,6 +269,7 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["settings", "show", "welcome"],
     &["settings", "show", "limits"],
     &["settings", "show", "temper-limits"],
+    &["settings", "show", "run-confinement"],
     &["settings", "show", "dependency", "1", "--project", "3"],
     &["settings", "show", "agents"],
     &["settings", "show", "charter-words", "12", "--revision", "5"],

@@ -1,4 +1,7 @@
 //! Engine alone and two workers alone on one simulated kernel (temper/docs/design/testing/tiers.md, 1.5).
+mod confinement;
+pub use confinement::{in_process_confinement, socket_confinement};
+
 use crate::testing::{Disk, USER};
 use jig_domain_core::{CoreRecord, Record, settings};
 use jig_protocol_config::{Directories, Files};
@@ -41,7 +44,7 @@ struct Taking {
 struct WorkerStart {
     part: startup::WorkerPart,
     files: Files,
-    root: Fd,
+    runtime: temper_service::WorkerRuntime,
     seed: u64,
 }
 
@@ -60,7 +63,13 @@ impl Taking {
         entries.push((part.worker.jig.secret.clone(), Secret::new(fixture_secret(name)))).expect("one worker's file");
         let files = Files { entries };
         let fetch = Fetch::new(&part.worker, &files, seed).expect("a figures opening");
-        Self { fetch, startup: Some(WorkerStart { part, files, root, seed }) }
+        let runtime = temper_service::WorkerRuntime {
+            reach: Err(b"stock fence not prepared".as_slice().into()),
+            root,
+            path: part.worker.root.clone(),
+            agent: documents::pinned_agent(),
+        };
+        Self { fetch, startup: Some(WorkerStart { part, files, runtime, seed }) }
     }
 
     fn iterate(&mut self, now: Time, wall: Wall) -> Option<Worker> {
@@ -73,15 +82,9 @@ impl Taking {
         }
         let figures = self.fetch.take().expect("figures completed before the connection closed");
         let places = figures.places;
-        let WorkerStart { mut part, files, root, seed } = self.startup.take().expect("start the worker once");
+        let WorkerStart { mut part, files, runtime, seed } = self.startup.take().expect("start the worker once");
         figures::apply(&mut part, figures)
             .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&startup::lines(&why))));
-        let runtime = temper_service::WorkerRuntime {
-            reach: None,
-            root,
-            path: part.worker.root.clone(),
-            agent: documents::pinned_agent(),
-        };
         let service = temper_service::startup::worker_alone(part, &files, &documents::agent(), runtime, seed)
             .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&why))));
         Some(Worker { service, places, linked: 0 })
@@ -266,16 +269,7 @@ fn engine(disk: &mut Disk, seed: u64) -> temper_service::Service {
     document.jig_over("fleet.workers", WORKERS.len());
     document.jig_over("fleet.attempts", WORKERS.len());
     let mut given = documents::given(&document);
-    let temper_service::stock::Given::Own { forge, .. } = &mut given else { panic!("the world's typed settings") };
-    let limits = temper_service::limits::engine(&document.jig, &document.limits).expect("engine limits");
-    let agents = temper_service::stock::forge(&limits)
-        .into_vec()
-        .into_iter()
-        .find(|setting| setting.kind == AGENTS_KIND)
-        .expect("the stock agents setting");
-    let mut settings = std::mem::take(forge).into_vec();
-    settings.push(agents);
-    *forge = settings.into_boxed_slice();
+    add_agents_setting(&document, &mut given);
     document.as_object_mut().expect("deployment").remove("world_settings");
     let bytes = serde_json::to_vec(&document.document).expect("engine alone document");
     let seeds = documents::seeds(seed).service();
@@ -294,13 +288,32 @@ fn engine(disk: &mut Disk, seed: u64) -> temper_service::Service {
         &document.limits,
     )
     .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&why))));
-    seed_workers(disk, checked.engine_mut(), &seeds);
+    seed_workers(disk, checked.engine_mut(), &seeds, &WORKERS);
     temper_service::startup::from_checked(checked, &files, None, &seeds, None, None, None, None, Box::new([]))
         .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&why))))
 }
 
+// A standalone worker takes its agent figures from the persisted stock setting.
+fn add_agents_setting(document: &documents::Configuration, given: &mut temper_service::stock::Given) {
+    let temper_service::stock::Given::Own { forge, .. } = given else { panic!("the world's typed settings") };
+    let limits = temper_service::limits::engine(&document.jig, &document.limits).expect("engine limits");
+    let agents = temper_service::stock::forge(&limits)
+        .into_vec()
+        .into_iter()
+        .find(|setting| setting.kind == AGENTS_KIND)
+        .expect("the stock agents setting");
+    let mut settings = std::mem::take(forge).into_vec();
+    settings.push(agents);
+    *forge = settings.into_boxed_slice();
+}
+
 /// The engine alone restores operator-owned worker settings, not worker defaults.
-fn seed_workers(disk: &mut Disk, settings: &temper_service::settings::Engine, seeds: &temper_service::settings::Seeds) {
+fn seed_workers(
+    disk: &mut Disk,
+    settings: &temper_service::settings::Engine,
+    seeds: &temper_service::settings::Seeds,
+    workers: &[(u32, &str)],
+) {
     let limits = temper_service::limits::engine(&settings.jig.limits, &settings.limits).expect("engine limits");
     let application =
         temper_protocol_store::application(&limits.forge, limits.tasks.spec_bytes).expect("store application");
@@ -324,7 +337,7 @@ fn seed_workers(disk: &mut Disk, settings: &temper_service::settings::Engine, se
     let mut header =
         jig_domain_core::Counters::bootstrap(seeds.deployment, jig_domain_core::settings::Budgets::On).deployment();
     let mut writes = Vec::new();
-    for (position, name) in WORKERS {
+    for &(position, name) in workers {
         let number = position + 1;
         let worker = settings::WorkerSetting {
             number,

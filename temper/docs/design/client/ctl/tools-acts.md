@@ -133,6 +133,7 @@ agent must name.
   temper's settings with jig's, by the names above, and no project's
   policy, which is no setting (`project show` prints its roles and
   spends).
+- **`run-confinement`** takes `{"setting":{"kind":"run-confinement"},"set":[42]}` to require confinement for project 42 alone. The list replaces the whole policy: to add or drop one project, read the current value, retain the other live entries and apply against the revision read. `reset` returns to `[]`; `removed` is refused. The form takes neither `project` nor `number`. Apply, propose and restore use the ordinary settings decisions (`../../protocol/configuration/settings-kinds.md`, 1). Help warns that an unconfined run has the worker account's access; changing this policy does not contain an attempt already assigned.
 - **A settings file's format** (`../../protocol/configuration/file-formats.md`):
   `"format": N` beside `items`, absent 1; this client reads format 1
   alone. A newer format is refused before anything else in the file is

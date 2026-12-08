@@ -19,7 +19,6 @@ pub(crate) struct SetAside {
 )]
 pub(crate) struct Sweep {
     phase: Phase,
-    scratch: bool,
     trash: Option<Fd>,
     directory: Option<Fd>,
     parent: Box<[u8]>,
@@ -126,7 +125,6 @@ impl Sweep {
     pub(super) fn new() -> Sweep {
         Sweep {
             phase: Phase::OpenTrash,
-            scratch: false,
             trash: None,
             directory: None,
             parent: Box::default(),
@@ -145,18 +143,11 @@ impl Sweep {
         self.stuck = true;
         self.set_aside = Some(SetAside { path, error, report });
     }
-    fn trash_path<'a>(&self, dirs: &'a Directories) -> &'a [u8] {
-        if self.scratch { &dirs.scratch_trash.as_ref().expect("external trash").path } else { b"trash" }
+    fn trash_dir(dirs: &Directories) -> Fd {
+        dirs.trash.expect("layout")
     }
-    fn trash_dir(&self, dirs: &Directories) -> Fd {
-        if self.scratch {
-            dirs.scratch_trash.as_ref().expect("external trash").trash
-        } else {
-            dirs.trash.expect("layout")
-        }
-    }
-    fn parent_stuck(&mut self, dirs: &Directories, error: Error) {
-        let path = invocation::joined(&[self.trash_path(dirs), b"/", &self.parent]);
+    fn parent_stuck(&mut self, error: Error) {
+        let path = invocation::joined(&[b"trash", b"/", &self.parent]);
         self.record(path, error, !self.child_stuck);
     }
     fn list_trash(&mut self, limits: &Limits) -> Action {
@@ -176,7 +167,7 @@ impl Sweep {
         close(self.directory.take().expect("parent cursor open"))
     }
     fn remove_entry(&self, dirs: &Directories, directory: bool) -> Action {
-        Action::Run(Op::Remove { dir: self.trash_dir(dirs), name: self.parent.clone(), directory })
+        Action::Run(Op::Remove { dir: Self::trash_dir(dirs), name: self.parent.clone(), directory })
     }
     fn stop(&mut self, result: Result<kernel::Done, Error>) -> Action {
         // An Open already in flight can still give us a descriptor to close.
@@ -235,29 +226,24 @@ impl Sweep {
                     self.list_trash(limits)
                 }
                 Err(error) => {
-                    self.record(Box::from(self.trash_path(dirs)), error, true);
-                    self.end(dirs)
+                    self.record(Box::from(b"trash".as_slice()), error, true);
+                    self.end()
                 }
             },
             Phase::ListTrash => self.listed_trash(complete, dirs),
             Phase::CloseTrash { eof } => {
                 if eof && let Err(error) = complete.result {
-                    self.record(Box::from(self.trash_path(dirs)), error, true);
+                    self.record(Box::from(b"trash".as_slice()), error, true);
                 }
-                self.end(dirs)
+                self.end()
             }
             Phase::RemoveEntry => {
                 if complete.result == Err(Error::IsADirectory) {
                     self.phase = Phase::OpenParent;
-                    let root = if self.scratch {
-                        dirs.scratch_trash.as_ref().expect("external trash").root
-                    } else {
-                        settings.root
-                    };
                     let path = invocation::joined(&[b"trash/", &self.parent]);
-                    return Action::Run(open(root, path, OpenHow::DirectoryNoFollow));
+                    return Action::Run(open(settings.root, path, OpenHow::DirectoryNoFollow));
                 }
-                self.removed_entry(complete.result, dirs, limits, false)
+                self.removed_entry(complete.result, limits, false)
             }
             Phase::OpenParent => match fd(complete.result) {
                 Ok(fd) => {
@@ -265,11 +251,11 @@ impl Sweep {
                     self.list_parent(limits)
                 }
                 Err(error) => {
-                    self.parent_stuck(dirs, error);
+                    self.parent_stuck(error);
                     self.list_trash(limits)
                 }
             },
-            Phase::ListParent => self.listed_parent(complete, dirs, limits),
+            Phase::ListParent => self.listed_parent(complete, limits),
             Phase::CloseParent { eof } => {
                 if eof {
                     match complete.result {
@@ -277,34 +263,27 @@ impl Sweep {
                             self.phase = Phase::RemoveParent;
                             return self.remove_entry(dirs, true);
                         }
-                        Err(error) => self.parent_stuck(dirs, error),
+                        Err(error) => self.parent_stuck(error),
                     }
                 }
                 self.list_trash(limits)
             }
-            Phase::RemoveParent => self.removed_entry(complete.result, dirs, limits, true),
+            Phase::RemoveParent => self.removed_entry(complete.result, limits, true),
             Phase::RemoveChild => {
                 if complete.result == Err(Error::IsADirectory) {
                     self.phase = Phase::MoveChild;
                     return Action::Run(dirs.rename_to(
                         self.directory.expect("parent open"),
                         Box::from(self.current_child()),
-                        self.trash_dir(dirs),
+                        Self::trash_dir(dirs),
                     ));
                 }
-                self.after_child(complete.result, dirs, limits)
+                self.after_child(complete.result, limits)
             }
-            Phase::MoveChild => self.after_child(complete.result, dirs, limits),
+            Phase::MoveChild => self.after_child(complete.result, limits),
         }
     }
-    fn end(&mut self, dirs: &Directories) -> Action {
-        if !self.scratch
-            && let Some(scratch) = &dirs.scratch_trash
-        {
-            self.scratch = true;
-            self.phase = Phase::OpenTrash;
-            return Action::Run(open(scratch.root, Box::from(b"trash".as_slice()), OpenHow::DirectoryNoFollow));
-        }
+    fn end(&self) -> Action {
         Action::Swept { changed: self.changed, set_aside: self.stuck, refused_removal: self.refused_removal }
     }
     fn listed_trash(&mut self, complete: kernel::Complete, dirs: &Directories) -> Action {
@@ -319,26 +298,20 @@ impl Sweep {
                 self.remove_entry(dirs, false)
             }
             Err(error) => {
-                self.record(Box::from(self.trash_path(dirs)), error, true);
+                self.record(Box::from(b"trash".as_slice()), error, true);
                 self.close_trash(false)
             }
         }
     }
-    fn removed_entry(
-        &mut self,
-        result: Result<kernel::Done, Error>,
-        dirs: &Directories,
-        limits: &Limits,
-        directory: bool,
-    ) -> Action {
+    fn removed_entry(&mut self, result: Result<kernel::Done, Error>, limits: &Limits, directory: bool) -> Action {
         match result {
             Ok(_) => self.changed = true,
             Err(Error::NotFound) if !directory => {}
-            Err(error) => self.parent_stuck(dirs, error),
+            Err(error) => self.parent_stuck(error),
         }
         self.list_trash(limits)
     }
-    fn listed_parent(&mut self, complete: kernel::Complete, dirs: &Directories, limits: &Limits) -> Action {
+    fn listed_parent(&mut self, complete: kernel::Complete, limits: &Limits) -> Action {
         match Page::read(complete) {
             Ok(page) if page.count == 0 => self.close_parent(true),
             Ok(page) => {
@@ -346,7 +319,7 @@ impl Sweep {
                 self.next_child(limits)
             }
             Err(error) => {
-                self.parent_stuck(dirs, error);
+                self.parent_stuck(error);
                 self.close_parent(false)
             }
         }
@@ -362,13 +335,13 @@ impl Sweep {
     fn current_child(&self) -> &[u8] {
         self.page.as_ref().expect("child page").current()
     }
-    fn after_child(&mut self, result: Result<kernel::Done, Error>, dirs: &Directories, limits: &Limits) -> Action {
+    fn after_child(&mut self, result: Result<kernel::Done, Error>, limits: &Limits) -> Action {
         match result {
             Ok(_) => self.changed = true,
             Err(Error::NotFound) => {}
             Err(error) => {
                 self.child_stuck = true;
-                let path = invocation::joined(&[self.trash_path(dirs), b"/", &self.parent, b"/", self.current_child()]);
+                let path = invocation::joined(&[b"trash", b"/", &self.parent, b"/", self.current_child()]);
                 self.record(path, error, true);
             }
         }

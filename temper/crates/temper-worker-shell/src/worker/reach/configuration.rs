@@ -1,5 +1,5 @@
-//! File paths and bounds checked before the worker takes its reach
-//! (temper/docs/design/protocol/configuration/reach.md, 2).
+//! Stock paths and bounds checked before the worker takes its reach
+//! (temper/docs/design/domain/worker/reach.md, 3–4).
 use super::{bytes, path};
 use skein_io::kernel::{Reach, Rights};
 use std::{
@@ -7,64 +7,46 @@ use std::{
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
 };
-use temper_config_shell::{self as file, CacheWay, Programs};
-use temper_shell::directories::{Directories, make_private};
-use temper_worker_service::{
-    settings::{Cache, Confinement, ReachSettings, Toolchain, Way},
-    startup::WorkerPart,
-    worker_alone::GrantedPath,
-};
+use temper_worker_service::{ReachRuntime, worker_alone::GrantedPath};
 
-pub(in crate::worker) fn settings(
-    reach: &file::Reach,
-    directories: &Directories,
-    programs: &Programs,
-    part: &WorkerPart,
-) -> Result<Confinement, String> {
-    let confined = reach.is_confined();
-    if !confined && reach.unconfined.is_none() {
-        return Ok(Confinement::Stock);
-    }
-    let data = path(&directories.data);
-    // Protect the programs directory's intended location even when it has
-    // not yet been created.
-    let protected = [
-        ("data", data.to_path_buf()),
-        ("configuration", path(&directories.config).to_path_buf()),
-        ("programs", programs.directory_in(data)),
-    ]
-    .map(|(name, path)| protected_path(name, &path));
+/// The stock machine paths; the worker leaves out stock paths its machine lacks.
+const MACHINE: &[&str] = &[
+    "/usr",
+    "/bin",
+    "/sbin",
+    "/lib",
+    "/lib32",
+    "/lib64",
+    "/libx32",
+    "/etc/ssl",
+    "/etc/ca-certificates",
+    "/etc/pki",
+    "/etc/resolv.conf",
+    "/etc/hosts",
+    "/etc/host.conf",
+    "/etc/gai.conf",
+    "/etc/nsswitch.conf",
+    "/etc/passwd",
+    "/etc/group",
+    "/etc/locale.alias",
+    "/etc/localtime",
+    "/etc/timezone",
+    "/etc/ld.so.cache",
+    "/etc/ld.so.conf",
+    "/etc/ld.so.conf.d",
+    "/etc/alternatives",
+];
+
+pub(super) fn machine(
+    configuration: &Path,
+    data: &Path,
+    programs: &Path,
+    worker: &Path,
+) -> Result<Box<[Box<[u8]>]>, String> {
+    let protected = [("configuration", configuration), ("data", data), ("programs", programs), ("worker root", worker)]
+        .map(|(name, path)| protected_path(name, path));
     let protected = protected.into_iter().collect::<Result<Vec<_>, _>>()?;
-    let mut resolved = ReachSettings {
-        machine: machine(reach.machine.as_deref(), &protected)?,
-        toolchains: toolchains(&reach.toolchains, &protected)?,
-        caches: caches(&reach.caches, &protected)?,
-        scratch: None,
-    };
-    rule_bound(&resolved, part.limits.checkout.repositories, &[])?;
-    if let Some(scratch) = reach.scratch.as_deref() {
-        const KEY: &str = "reach.scratch";
-        let written: PathBuf = Path::new(scratch).components().collect();
-        let target = uncreated(&written).map_err(|why| path_error(KEY, &written, &why))?;
-        check_path(KEY, &target, &protected)?;
-        for (grant, _) in configured(&resolved) {
-            // No run may get another run's scratch through a deployment grant.
-            if target.starts_with(grant) || grant.starts_with(&target) {
-                return Err(problem(
-                    KEY,
-                    &format!("{} overlaps the configured grant {}", target.display(), grant.display()),
-                ));
-            }
-        }
-        make_private(&written, skein_shell::effective_user()).map_err(|why| problem(KEY, &why))?;
-        let actual = resolve(KEY, &written, &protected)?;
-        if actual != target {
-            return Err(problem(KEY, "the scratch parent changed while preparing it"));
-        }
-        resolved.scratch = Some(bytes(&actual));
-    }
-    command_bound(&resolved, &part.named.root, &part.named.program, &part.named.arguments, None)?;
-    if confined { Ok(Confinement::Confined(Box::new(resolved))) } else { Ok(Confinement::Unconfined) }
+    machine_with(&protected, Path::canonicalize)
 }
 
 type Protected = (&'static str, PathBuf);
@@ -102,21 +84,19 @@ fn uncreated(path: &Path) -> io::Result<PathBuf> {
     }
 }
 
-fn machine(written: Option<&[String]>, protected: &[Protected]) -> Result<Box<[Box<[u8]>]>, String> {
-    let stock = written.is_none();
-    let names = match written {
-        Some(paths) => paths.iter().map(String::as_str).collect::<Vec<_>>(),
-        None => file::reach::MACHINE.to_vec(),
-    };
+fn machine_with(
+    protected: &[Protected],
+    mut resolve: impl FnMut(&Path) -> io::Result<PathBuf>,
+) -> Result<Box<[Box<[u8]>]>, String> {
     let mut grants: Vec<PathBuf> = Vec::new();
-    for (index, name) in names.into_iter().enumerate() {
-        let key = format!("reach.machine[{index}]");
-        let path = Path::new(name);
-        let target = match path.canonicalize() {
+    for name in MACHINE {
+        let written = Path::new(name);
+        let target = match resolve(written) {
             Ok(target) => target,
-            Err(why) if stock && why.kind() == io::ErrorKind::NotFound => continue,
-            Err(why) => return Err(path_error(&key, path, &why)),
+            Err(why) if why.kind() == io::ErrorKind::NotFound => continue,
+            Err(why) => return Err(path_error("stock fence", written, &why)),
         };
+        let key = format!("stock fence {name}");
         check_path(&key, &target, protected)?;
         if !grants.iter().any(|parent| target.starts_with(parent)) {
             grants.retain(|child| !child.starts_with(&target));
@@ -124,59 +104,6 @@ fn machine(written: Option<&[String]>, protected: &[Protected]) -> Result<Box<[B
         }
     }
     Ok(grants.iter().map(|path| bytes(path)).collect())
-}
-
-fn toolchains(entries: &[file::ToolchainEntry], protected: &[Protected]) -> Result<Box<[Toolchain]>, String> {
-    entries
-        .iter()
-        .enumerate()
-        .map(|(index, entry)| {
-            let key = format!("reach.toolchains[{index}]");
-            let path = resolve(&format!("{key}.path"), Path::new(&entry.path), protected)?;
-            Ok(Toolchain { path: bytes(&path), variables: variables(&entry.variables), key: key.into_bytes().into() })
-        })
-        .collect()
-}
-
-fn caches(entries: &[file::CacheEntry], protected: &[Protected]) -> Result<Box<[Cache]>, String> {
-    entries
-        .iter()
-        .enumerate()
-        .map(|(index, entry)| {
-            let key = format!("reach.caches[{index}]");
-            let way = match entry.way {
-                CacheWay::Workstream => Way::Workstream,
-                CacheWay::ReadOnly | CacheWay::Shared => {
-                    let path = resolve(
-                        &format!("{key}.path"),
-                        Path::new(entry.path.as_deref().expect("checked cache path")),
-                        protected,
-                    )?;
-                    if entry.way == CacheWay::ReadOnly {
-                        Way::ReadOnly(bytes(&path))
-                    } else {
-                        Way::Shared(bytes(&path))
-                    }
-                }
-            };
-            Ok(Cache {
-                name: entry.name.as_bytes().into(),
-                way,
-                variables: variables(&entry.variables),
-                key: key.into_bytes().into(),
-            })
-        })
-        .collect()
-}
-
-fn variables(names: &[String]) -> Box<[Box<[u8]>]> {
-    names.iter().map(|name| name.as_bytes().into()).collect()
-}
-
-fn resolve(key: &str, path: &Path, protected: &[Protected]) -> Result<PathBuf, String> {
-    let target = path.canonicalize().map_err(|why| path_error(key, path, &why))?;
-    check_path(key, &target, protected)?;
-    Ok(target)
 }
 
 fn check_path(key: &str, target: &Path, protected: &[Protected]) -> Result<(), String> {
@@ -195,7 +122,7 @@ fn check_path(key: &str, target: &Path, protected: &[Protected]) -> Result<(), S
             &format!("{} {relation} the {name} directory {}", target.display(), directory.display()),
         ));
     }
-    if target.as_os_str().as_bytes().len() > Reach::PATH {
+    if target.as_os_str().as_bytes().len().saturating_sub(1) > Reach::PATH {
         return Err(problem(
             key,
             &format!("{}: resolved path exceeds skein's {} bytes", target.display(), Reach::PATH),
@@ -211,120 +138,84 @@ fn path_error(key: &str, at: &Path, why: &io::Error) -> String {
 }
 
 fn problem(key: &str, words: &str) -> String {
-    format!("{}: {key}: {words}", file::FILE)
+    format!("{key}: {words}")
 }
 
-fn configured(settings: &ReachSettings) -> impl Iterator<Item = (&Path, Rights)> {
-    settings
-        .machine
-        .iter()
-        .map(|entry| (path(entry), Rights::READ_EXECUTE))
-        .chain(settings.toolchains.iter().map(|entry| (path(&entry.path), Rights::READ_EXECUTE)))
-        .chain(settings.caches.iter().filter_map(|entry| match &entry.way {
-            Way::ReadOnly(at) => Some((path(at), Rights::READ_EXECUTE)),
-            Way::Shared(at) => Some((path(at), Rights::FULL)),
-            Way::Workstream => None,
-        }))
+fn machine_grants(machine: &[Box<[u8]>]) -> impl Iterator<Item = (&Path, Rights)> {
+    machine.iter().map(|entry| (path(entry), Rights::READ_EXECUTE))
 }
 
-pub(super) fn rule_bound(settings: &ReachSettings, repositories: u32, extra: &[GrantedPath]) -> Result<(), String> {
+pub(super) fn rule_bound(
+    machine: &[Box<[u8]>],
+    repositories: u32,
+    extra: &[GrantedPath],
+    program: Option<&Path>,
+) -> Result<(), String> {
     let mut grants: Vec<(&Path, Rights)> = Vec::new();
-    let devices =
-        temper_worker_service::settings::REACH_DEVICES.iter().map(|device| (path(device), Rights::READ_WRITE_FILE));
-    for (at, rights) in configured(settings)
+    let devices = ReachRuntime::DEVICES.iter().map(|device| (path(device), Rights::READ_WRITE_FILE));
+    for (at, rights) in machine_grants(machine)
         .chain(devices)
         .chain([(Path::new("/proc"), Rights::READ)])
         .chain(extra.iter().map(|entry| (path(&entry.path), entry.rights)))
+        .chain(program.map(|executable| (executable, Rights::READ_EXECUTE)))
     {
         if !grants.iter().any(|(parent, more)| more.contains(rights) && at.starts_with(parent)) {
             grants.retain(|(child, less)| !(rights.contains(*less) && child.starts_with(at)));
             grants.push((at, rights));
         }
     }
-    let workstream = settings.caches.iter().filter(|entry| matches!(entry.way, Way::Workstream)).count();
-    // Two pinned agent files, scratch, three program-source rules and documents,
-    // plus the tree and its two borrowed object stores for every repository.
-    let count = grants.len() + 7 + usize::try_from(repositories).expect("repository bound") * 3 + workstream;
+    // Two pinned files, scratch, documents, and for a program the source and
+    // private program directories. Each repository also needs its tree and two object stores.
+    let directories = if program.is_some() { 6 } else { 4 };
+    let count = grants.len() + directories + usize::try_from(repositories).expect("repository bound") * 3;
     if count > Reach::RULES {
-        return Err(problem(
-            "reach",
-            &format!("a run may need {count} rules, past skein's {}; name fewer paths", Reach::RULES),
-        ));
+        return Err(problem("reach", &format!("a run may need {count} rules, past skein's {}", Reach::RULES)));
     }
     Ok(())
 }
 
 pub(super) fn command_bound(
-    settings: &ReachSettings,
     root: &[u8],
     program: &[u8],
     arguments: &[Box<[u8]>],
     dump: Option<&[u8]>,
+    program_source: bool,
 ) -> Result<(), String> {
-    // Four framing bytes per string and per pipe. Both scratch paths include
-    // slash, run- and a 20-digit token plus the final directory component.
+    // Include each string's and each pipe's four framing bytes, as skein does.
+    // The pinned document supplies the ordinary command environment, not this spawn.
     const RUN_SUFFIX: usize = b"/scratch/run-18446744073709551615/scratch".len();
-    let scratch_root =
-        settings.scratch.as_deref().map_or(root.len(), |parent| parent.len() + 1 + super::SCRATCH_NAME_BYTES);
-    let scratch = scratch_root + RUN_SUFFIX;
+    let scratch = root.len() + RUN_SUFFIX;
     let bytes = |name: &[u8], value: usize| name.len() + 1 + value + 4;
     let mut count = program.len() + 4 + 3 * 4 + arguments.iter().map(|arg| arg.len() + 4).sum::<usize>();
     count += bytes(b"HOME", scratch) + bytes(b"TMPDIR", scratch) + bytes(b"SMITH_REACH", 1);
-    count += bytes(b"SMITH_PROGRAM_FILES", scratch);
+    if program_source {
+        count += bytes(b"SMITH_PROGRAM_FILES", scratch);
+    }
     if let Some(dump) = dump {
         count += bytes(b"TEMPER_INTERNAL_DUMP_LLM", dump.len());
-    }
-    for toolchain in &settings.toolchains {
-        count += toolchain.variables.iter().map(|name| bytes(name, toolchain.path.len())).sum::<usize>();
-    }
-    for cache in &settings.caches {
-        let length = match &cache.way {
-            Way::ReadOnly(path) | Way::Shared(path) => path.len(),
-            Way::Workstream => Reach::PATH,
-        };
-        count += cache.variables.iter().map(|name| bytes(name, length)).sum::<usize>();
     }
     if count > Reach::COMMAND {
         return Err(problem(
             "reach",
-            &format!(
-                "a run may need {count} command bytes, past skein's {}; name fewer paths or variables",
-                Reach::COMMAND
-            ),
+            &format!("a run may need {count} command bytes, past skein's {}", Reach::COMMAND),
         ));
     }
     Ok(())
 }
 
 pub(super) fn outside_path(
-    settings: &ReachSettings,
+    machine: &[Box<[u8]>],
     extra: &[GrantedPath],
     environment: &[Box<[u8]>],
 ) -> Box<[Box<[u8]>]> {
-    let configured_path = settings
-        .toolchains
-        .iter()
-        .find(|entry| entry.variables.iter().any(|name| name.as_ref() == b"PATH"))
-        .map(|entry| entry.path.as_ref())
-        .or_else(|| {
-            settings.caches.iter().find_map(|entry| {
-                if !entry.variables.iter().any(|name| name.as_ref() == b"PATH") {
-                    return None;
-                }
-                match &entry.way {
-                    Way::ReadOnly(path) | Way::Shared(path) => Some(path.as_ref()),
-                    Way::Workstream => None,
-                }
-            })
-        });
-    let value = configured_path.or_else(|| environment.iter().find_map(|entry| entry.strip_prefix(b"PATH=")));
+    let value = environment.iter().find_map(|entry| entry.strip_prefix(b"PATH="));
     let mut outside = Vec::new();
     for written in value.into_iter().flat_map(|value| std::env::split_paths(std::ffi::OsStr::from_bytes(value))) {
         if written.as_os_str().is_empty() {
             continue;
         }
         let resolved = written.canonicalize().unwrap_or_else(|_| written.clone());
-        let granted = configured(settings)
+        let granted = machine_grants(machine)
             .chain(extra.iter().map(|entry| (path(&entry.path), entry.rights)))
             .any(|(parent, rights)| rights.contains(Rights::READ_EXECUTE) && resolved.starts_with(parent));
         let name = bytes(&written);
@@ -340,47 +231,61 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reach_warns_once_for_each_ungranted_agents_path() {
-        let settings = ReachSettings {
-            machine: Box::new([b"/usr".as_slice().into()]),
-            toolchains: Box::new([]),
-            caches: Box::new([]),
-            scratch: None,
+    fn stock_paths_follow_links_omit_absent_paths_and_reject_protected_overlap() {
+        let resolve = |written: &Path| match written.to_str().unwrap() {
+            "/usr" => Ok("/usr".into()),
+            "/bin" => Ok("/usr/bin".into()),
+            "/etc/resolv.conf" => Ok("/run/resolver.conf".into()),
+            _ => Err(io::Error::from(io::ErrorKind::NotFound)),
         };
-        let extra = [GrantedPath { path: b"/fetched/rg".as_slice().into(), rights: Rights::READ_EXECUTE }];
-        let environment = [b"PATH=/usr/bin:/x/bin:/fetched/rg:/y/bin:/x/bin".as_slice().into()];
-        let lines = outside_path(&settings, &extra, &environment)
-            .into_vec()
-            .into_iter()
-            .map(|path| {
-                crate::lines::note_line("temper-worker", temper_worker_service::worker_alone::Note::ReachPath { path })
-            })
-            .collect::<Vec<_>>();
+        let protected = [("data", "/deployment/data".into()), ("configuration", "/deployment/config".into())];
         assert_eq!(
-            lines,
-            [
-                "reach: the agents' PATH names /x/bin, outside the reach\n",
-                "reach: the agents' PATH names /y/bin, outside the reach\n",
-            ]
+            machine_with(&protected, resolve).unwrap().as_ref(),
+            [Box::from(b"/usr".as_slice()), Box::from(b"/run/resolver.conf".as_slice()),]
         );
+        for (directory, relation) in [("/run", "lies beneath"), ("/usr/data", "holds"), ("/usr", "is")] {
+            let error = machine_with(&[("programs", directory.into())], resolve).unwrap_err();
+            assert!(error.contains(&format!(" {relation} the programs directory {directory}")), "{error}");
+        }
+        let at_bound = PathBuf::from(format!("/{}", "p".repeat(Reach::PATH)));
+        let too_long = PathBuf::from(format!("{}p", at_bound.display()));
+        assert!(check_path("stock fence", &at_bound, &protected).is_ok());
+        assert!(check_path("stock fence", &too_long, &protected).unwrap_err().contains("4095 bytes"));
     }
 
     #[test]
-    fn the_agent_command_bound_includes_variable_names_and_framing() {
-        let mut toolchain = Toolchain {
-            path: b"/toolchain".as_slice().into(),
-            variables: Box::new([Box::new([])]),
-            key: b"reach.toolchains[0]".as_slice().into(),
-        };
-        let mut settings =
-            ReachSettings { machine: Box::new([]), toolchains: Box::new([]), caches: Box::new([]), scratch: None };
-        let estimate =
-            |settings: &ReachSettings| command_bound(settings, b"/worker", b"/worker/agent/temper", &[], None);
-        assert_eq!(estimate(&settings), Ok(()));
-        toolchain.variables = Box::new([vec![b'X'; Reach::COMMAND].into_boxed_slice()]);
-        settings.toolchains = Box::new([toolchain]);
-        let problem = estimate(&settings).expect_err("oversized command");
-        assert!(problem.starts_with(&format!("{}: reach: a run may need ", file::FILE)), "{problem}");
-        assert!(problem.ends_with(" command bytes, past skein's 61440; name fewer paths or variables"), "{problem}");
+    fn preflight_counts_maximum_rules_after_resolution_and_the_reached_command() {
+        let machine = [Box::from(b"/usr".as_slice())];
+        let entry = GrantedPath { path: b"/usr/share/ca.der".as_slice().into(), rights: Rights::READ };
+        let extra = [entry];
+        let program = Some(Path::new("/usr/bin/claude"));
+        // 1 machine, 5 devices, /proc, 6 local or workspace rules, 3 per repo.
+        assert_eq!(rule_bound(&machine, 17, &extra, program), Ok(()));
+        assert_eq!(
+            rule_bound(&machine, 18, &extra, program).unwrap_err(),
+            "reach: a run may need 67 rules, past skein's 64"
+        );
+        // The extra command byte includes framing, the environment bindings,
+        // conditional program files and the worker's existing diagnostic entry.
+        let root = b"/w";
+        let executable = b"/w/agent/temper";
+        let dump = b"/diagnostics";
+        let prep = |length| command_bound(root, executable, &[vec![b'a'; length].into_boxed_slice()], Some(dump), true);
+        let at_bound = Reach::COMMAND - 266;
+        assert!(prep(at_bound).is_ok());
+        assert_eq!(prep(at_bound + 1).unwrap_err(), "reach: a run may need 61441 command bytes, past skein's 61440");
+        let program_specific = [vec![b'a'; at_bound + 1].into_boxed_slice()];
+        assert_eq!(command_bound(root, executable, &program_specific, Some(dump), false), Ok(()));
+    }
+
+    #[test]
+    fn the_path_warning_does_not_turn_path_entries_into_grants() {
+        let machine = [b"/usr".as_slice().into()];
+        let extra = [GrantedPath { path: b"/fetched/rg".as_slice().into(), rights: Rights::READ_EXECUTE }];
+        let environment = [b"PATH=/usr/bin:/x/bin:/fetched/rg:/y/bin:/x/bin".as_slice().into()];
+        assert_eq!(
+            outside_path(&machine, &extra, &environment).as_ref(),
+            [Box::from(b"/x/bin".as_slice()), Box::from(b"/y/bin".as_slice()),]
+        );
     }
 }

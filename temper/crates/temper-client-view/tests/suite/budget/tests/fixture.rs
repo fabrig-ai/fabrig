@@ -679,6 +679,7 @@ impl Project {
                 value: None,
                 revision: None,
                 stock: None,
+                inactive: List::with_capacity(0),
             }),
             other => panic!("unexpected family read: {other:?}"),
         }

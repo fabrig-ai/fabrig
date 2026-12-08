@@ -715,6 +715,9 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             settings::Edit::Set(settings::SizedValue { value: settings::Value::CharterWords(line), .. }) => {
                 Some(bytes(line))
             }
+            settings::Edit::Set(settings::SizedValue { value: settings::Value::RunConfinement(projects), .. }) => {
+                skein_lib::len_u64(projects.capacity()).checked_mul(4)
+            }
             settings::Edit::Set(settings::SizedValue { value: settings::Value::ProjectTriager(value), .. }) => {
                 Some(skein_lib::len_u64(value.owner.owned_bytes()))
             }

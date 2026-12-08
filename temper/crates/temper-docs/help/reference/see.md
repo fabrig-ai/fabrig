@@ -160,6 +160,12 @@ Deployment overrides of application limits: name, value and reason, one line per
 
 Next: settings limits · help settings-fields
 
+## settings run-confinement
+
+Deployment project numbers requiring confinement for new assignments; empty by default.
+
+Next: settings · revisions · help settings-fields
+
 ## settings rules
 
 The rules whole, at the newest revision.

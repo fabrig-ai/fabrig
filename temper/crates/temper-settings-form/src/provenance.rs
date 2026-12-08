@@ -1,4 +1,4 @@
-//! File provenance on settings reads (temper/docs/design/client/ctl/tools-reads.md, 1).
+//! Snapshot details on settings reads (temper/docs/design/client/ctl/tools-reads.md, 1).
 use crate::Text;
 use skein_lib::Reader;
 use temper_client_protocol_wire::v1::{self as w, Record};
@@ -15,6 +15,16 @@ pub fn stock_text(name: &[u8], refusal: &w::FileRefusal, out: &mut Text) {
 }
 
 pub fn details_text(kind: u32, answer: &w::SettingAnswer, out: &mut Text) {
+    if kind == 24 && !answer.inactive.is_empty() {
+        out.put(b"inactive projects: ");
+        for (at, number) in answer.inactive.iter().enumerate() {
+            if at != 0 {
+                out.put(b", ");
+            }
+            out.number(u64::from(*number));
+        }
+        out.put(b"\n");
+    }
     if kind == 14
         && let Some(held) = &answer.areas_from
     {
@@ -70,6 +80,10 @@ fn revision_text(revision: &w::FileRevision, out: &mut Text) {
 }
 
 pub fn details_json(kind: u32, answer: &w::SettingAnswer, out: &mut skein_json::writer::Encoder) {
+    if kind == 24 {
+        out.key(b"inactive");
+        crate::kinds::project_numbers_json(answer.inactive.as_slice(), out);
+    }
     if let Some(stock) = &answer.stock {
         out.key(b"stock");
         refusal_json(stock, out);

@@ -220,6 +220,7 @@ fn assign(world: &mut World, head: u64, base: u64, program: &[u8]) -> Result<(),
             workspace: Some(host::Workspace { workstream: 81, items: Token::new(0) }),
         },
         items: Ok(wire::Workspace {
+            confined: false,
             files: None,
             documents: None,
             rerun: None,

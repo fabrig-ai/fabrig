@@ -229,6 +229,10 @@ impl<'a> MapReader<'a> {
         Self { rows, prepared: Prepared::default() }
     }
 
+    pub(crate) fn contains(&self, key: &[u8]) -> bool {
+        self.rows.contains_key(key)
+    }
+
     pub(crate) fn serving(&mut self, key: &[u8]) -> Result<Box<[u8]>, String> {
         let value = self.rows.get(key).ok_or("stored row present")?;
         self.prepared.serving(key, value.as_slice().into(), |key| self.rows.get(key).map(Vec::as_slice))

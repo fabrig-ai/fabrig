@@ -32,9 +32,17 @@ impl Domain {
             let answer = match checked {
                 Err(refusal) => settings::Judged::Refuse(refusal),
                 Ok(()) => {
-                    let same = match &item.edit {
-                        Edit::Set(_) | Edit::Remove => self.setting_rows.get(&key) == Some(&item.edit),
-                        Edit::Reset => !self.setting_rows.contains_key(&key),
+                    let same = if let Some(settings::SizedValue { value: Value::RunConfinement(projects), .. }) = value
+                        && item.kind == settings::Kind::RunConfinement.number()
+                    {
+                        let mut proposed = projects.clone();
+                        proposed.sort_unstable();
+                        proposed.as_slice() == self.run_confinement()
+                    } else {
+                        match &item.edit {
+                            Edit::Set(_) | Edit::Remove => self.setting_rows.get(&key) == Some(&item.edit),
+                            Edit::Reset => !self.setting_rows.contains_key(&key),
+                        }
                     };
                     if same {
                         settings::Judged::Same
@@ -497,6 +505,7 @@ impl Domain {
                     | Value::ProjectTriager(_)
                     | Value::Landing
                     | Value::Gates
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_),
                 ..
             }) => unreachable!("welcome setting type"),
@@ -527,7 +536,8 @@ impl Domain {
                     | Value::ProjectTriager(_)
                     | Value::Landing
                     | Value::Gates
-                    | Value::Welcome(_),
+                    | Value::Welcome(_)
+                    | Value::RunConfinement(_),
                 ..
             }) => unreachable!("status agent setting type"),
         }
@@ -583,6 +593,7 @@ impl Domain {
                     | Value::Landing
                     | Value::Gates
                     | Value::Limits(_)
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -614,6 +625,7 @@ impl Domain {
                     | Value::Landing
                     | Value::Gates
                     | Value::Limits(_)
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -719,6 +731,14 @@ impl Domain {
         }
     }
 
+    /// The effective project list, in project-number order.
+    #[must_use]
+    pub fn run_confinement(&self) -> &[u32] {
+        let Some(value) = self.setting(settings::Kind::RunConfinement.number(), 0, 1) else { return &[] };
+        let Value::RunConfinement(projects) = &value.value else { unreachable!("run-confinement setting judged") };
+        projects
+    }
+
     /// The current agents figures, or the stock installed at startup
     /// (temper/docs/design/protocol/configuration/figures.md, 5).
     #[must_use]
@@ -809,7 +829,10 @@ impl Domain {
         }
     }
 
-    fn save_setting(&mut self, key: SettingKey, edit: Edit, out: &mut Queue<Request>) {
+    fn save_setting(&mut self, key: SettingKey, mut edit: Edit, out: &mut Queue<Request>) {
+        if let Edit::Set(settings::SizedValue { value: Value::RunConfinement(projects), .. }) = &mut edit {
+            projects.sort_unstable();
+        }
         self.refused_settings.remove(&key);
         self.setting_rows.insert(key, edit.clone()).expect("settings checked by jig fit the forge's rows");
         out.push(Request::Save { record: Stored::Setting(SettingRow { key, edit }), release: None, read_afresh: None });
@@ -870,6 +893,7 @@ impl Domain {
                     | Value::Landing
                     | Value::Gates
                     | Value::Limits(_)
+                    | Value::RunConfinement(_)
                     | Value::StatusAgent(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
@@ -916,6 +940,7 @@ fn value_state(value: Option<&settings::SizedValue>) -> (u32, Option<u32>) {
                 | Value::Landing
                 | Value::Gates
                 | Value::Limits(_)
+                | Value::RunConfinement(_)
                 | Value::StatusAgent(_)
                 | Value::Welcome(_)
                 | Value::ProjectTriager(_)

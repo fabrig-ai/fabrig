@@ -152,7 +152,7 @@ with the part that makes it true of `main`.
 | qa | `qa` | `qa` | QA after landing: the marks of what a user can now do, the chooser, the passes on the newest cleared `main` |
 | inbox | `inbox` | `inbox` | what waits on the party: questions, proposals, escalations; updates |
 | proposal | `proposal` | `proposal` | proposals of every kind, deciding, withdrawing |
-| settings | `settings` | `settings` | the settings and their kinds, applying, proposing, running work |
+| settings | `settings` | `settings` | the settings and their kinds, applying, proposing, running work; `run-confinement` as the deployment owner's list of projects requiring a fence on new assignments, empty by default |
 | revision | `revision` | `revision` | revisions, the history, restoring, moving running work to the newest |
 | charter | `charter` | (settings) | a charter's fields and defaults; the forge's charter |
 | template | `template` | (settings) | a template's fields and defaults |
@@ -175,8 +175,10 @@ with the part that makes it true of `main`.
     family and a template of that charter with a report contract and no
     goal branch: its runs are offered no `change`, `goal`, `delegate`
     or `deliver`, and what they find reaches the repository through
-    another task's change. Its shell runs on the worker's host, which
-    temper does not confine.
+    another task's change. Removing delivery tools does not restrict host
+    access. Only a confined assignment fences the tester's shell; an
+    unconfined one has the worker account's access. An edit does not
+    contain a tester already assigned (`../domain/worker/reach.md`, section 1).
   - `weekly-budget`: a project's period spend, renewed each week.
 - **Reference pages:** `ctl-GROUP` for each group, `commands` for the
   binary's, `host-tools`, `settings-fields`, `configuration` (its

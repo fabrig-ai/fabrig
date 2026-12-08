@@ -133,7 +133,7 @@ Documents:
 - `settings-kinds.md`: the settings kinds and their values.
 - `settings-output.md`: output-derived bounds for larger models.
 - `worker.md`: the worker and agent configuration.
-- `reach.md`: what a worker's runs reach, its `[reach]` table, and a worked example.
+- `reach.md`: why confinement is not a file input; the live project setting chooses the mode and the worker builds the reach locally.
 - `startup.md`: configuration at the first and later starts.
 - `limits.md`: the limits catalogue, stock and sizing.
 - `limits-startup.md`: cross-limit startup checks.

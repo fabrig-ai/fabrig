@@ -132,6 +132,7 @@ fn an_engine_s_items_reach_the_worker_s_workspace_field_for_field() {
     assert_eq!(
         translate::workspace(None),
         wire::Workspace {
+            confined: false,
             files: None,
             documents: None,
             hook_timeout_max_seconds: 3600,

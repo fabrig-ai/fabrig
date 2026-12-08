@@ -148,7 +148,6 @@ pub fn worker_settings(mut limits: jig_protocol_config::Limits) -> settings::Wor
         output_room_bytes: 65_536,
     };
     settings::Worker {
-        confinement: settings::Confinement::Unconfined,
         jig: config::Worker {
             check_interval: limits.hub.source_interval,
             engine: config::Address::Addr(skein_io::Addr::InProcess(skein_io::Name::new(b"workers").unwrap())),

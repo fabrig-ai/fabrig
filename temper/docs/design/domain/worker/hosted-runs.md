@@ -8,11 +8,20 @@ This document holds the worker's hosted runs, split from [`README.md`](README.md
 
 What the engine gives the worker for one run is jig's assignment (jig's
 `domain/hosts/README.md`, section 2; jig's `domain/engine/executors.md`, 1), with
-temper's workspace items beside it:
+temper's mode and workspace items beside it:
 
 - **Run and attempt.** The engine's names for the run (its task's number
   and the run's) and for this attempt at it; every message about the run
   carries both.
+- **Mode.** The engine fixes confinement from the task's project when it
+  assembles this attempt's assignment (`../root-translation.md`, section 2.1).
+  The worker keeps that mode through preparation, spawn and cleanup. An
+  adopted attempt keeps it; a retry with a new assignment takes a new choice.
+  Box and socket workers alike retain the mode from `Items` before
+  discarding an empty workspace. A confined attempt without workspace
+  content carries mode alone, which calls for no checkout, saving or
+  workspace grants. Without `Items` the attempt is unconfined
+  (`../../protocol/channel.md`, sections 4 and 7).
 - **Workspace.** A workstream, which names the checkout so later runs of
   the same work find it cached: the number of the task that holds what is
   written (jig's `domain/engine/executors.md`, 1), by which the checkout keys its
@@ -124,9 +133,9 @@ temper's workspace items beside it:
 Its sizes and names are checked at the entrance against the worker's
 limits, and so is a repository named twice: what is beyond them is
 refused as an invalid start that names it (jig's `domain/hosts/hub.md`, 3).
-A run with no repository needs no workspace: the worker prepares nothing
-and starts smith with none (jig's `domain/hosts/README.md`, section 6). A chat
-that names no repository runs so.
+With no workspace content the worker prepares no checkout and starts smith
+with no workspace (jig's `domain/hosts/README.md`, section 6). That does not
+exempt the attempt from its assigned fence.
 
 ### 1.2 Lifecycle
 
@@ -176,7 +185,10 @@ wall time, and the grace of cancel, then kill.
 jig's types (jig's `domain/hosts/hub.md`, 3), with temper's detail:
 
 - **Refused** at the entrance: busy, or invalid, saying what is beyond
-  the limits or which item the workspace cannot take. Once prepared, a
+  the limits or which item the workspace cannot take. If the assigned mode
+  requires an unavailable fence, the worker permanently refuses the start
+  here, before checkout, naming the cause even for mode-only `Items`
+  (`reach.md`, section 8). Once prepared, a
   start smith refuses, or whose charter, transcript, call names or
   delivery evidence do not decode or agree, is refused as invalid too,
   which the engine counts as permanent (jig's `domain/tasks/lifecycle-holds.md`, 1). A

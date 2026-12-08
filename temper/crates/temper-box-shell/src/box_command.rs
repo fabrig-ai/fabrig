@@ -59,10 +59,9 @@ pub fn run(
     echo: Echo,
     fronted: bool,
     record: bool,
-    confine: bool,
     environment: &[super::EnvironmentEntry],
 ) -> Result<Exit, String> {
-    run_with_configuration(directories, echo, fronted, record, confine, environment, configuration_read)
+    run_with_configuration(directories, echo, fronted, record, environment, configuration_read)
 }
 
 pub(crate) fn run_with_configuration(
@@ -70,12 +69,11 @@ pub(crate) fn run_with_configuration(
     echo: Echo,
     fronted: bool,
     record: bool,
-    confine: bool,
     environment: &[super::EnvironmentEntry],
     configuration: impl FnOnce(&super::Directories, &[super::EnvironmentEntry]) -> Result<ConfigurationRead, String>,
 ) -> Result<Exit, String> {
     run_with(configuration(directories, environment), |bytes, held, opening| {
-        run_configuration(directories, bytes, held, Box::new([]), echo, fronted, record, confine, opening, environment)
+        run_configuration(directories, bytes, held, Box::new([]), echo, fronted, record, opening, environment)
     })
 }
 
@@ -107,7 +105,6 @@ pub(crate) fn run_configuration(
     echo: Echo,
     fronted: bool,
     record: bool,
-    confine: bool,
     opening: Opening,
     environment: &[super::EnvironmentEntry],
 ) -> Result<Exit, String> {
@@ -146,7 +143,7 @@ pub(crate) fn run_configuration(
             .and_then(|agents| {
                 crate::ripgrep::settings(&agents, directories, smith_agent_document::config::find_agent_rg)
             });
-        let (steps, limits) = configuration_steps_checked(directories, &deployment, first, record, confine)?;
+        let (steps, limits) = configuration_steps_checked(directories, &deployment, first, record)?;
         let named = &deployment.named;
         let listeners = open_listeners(directories, &steps, held, &inherited, &mut owned)?;
         let mut first_link = first_link(named, &steps)?;
@@ -394,17 +391,16 @@ pub fn configuration_steps(
     bytes: &[u8],
     first: Box<[temper_forge_setup::Step]>,
 ) -> Result<(temper_forge_setup::Steps, temper_box_machine::limits::Limits), String> {
-    configuration_steps_recording(directories, bytes, first, false, false)
+    configuration_steps_recording(directories, bytes, first, false)
 }
 pub(crate) fn configuration_steps_recording(
     directories: &super::Directories,
     bytes: &[u8],
     first: Box<[temper_forge_setup::Step]>,
     record: bool,
-    confine: bool,
 ) -> Result<(temper_forge_setup::Steps, temper_box_machine::limits::Limits), String> {
     let deployment = super::setup::check(bytes, &jig_directories(directories))?;
-    configuration_steps_checked(directories, &deployment, first, record, confine)
+    configuration_steps_checked(directories, &deployment, first, record)
 }
 /// Builds steps from the admission already performed for these effective directories.
 pub(crate) fn configuration_steps_checked(
@@ -412,7 +408,6 @@ pub(crate) fn configuration_steps_checked(
     deployment: &super::setup::Deployment,
     first: Box<[temper_forge_setup::Step]>,
     record: bool,
-    confine: bool,
 ) -> Result<(temper_forge_setup::Steps, temper_box_machine::limits::Limits), String> {
     let super::setup::Deployment { named, demo, limits, .. } = deployment;
     let mut serve = vec![super::address(&named.clients)?];
@@ -437,7 +432,6 @@ pub(crate) fn configuration_steps_checked(
             serve.into_boxed_slice(),
             cfg!(target_os = "linux"),
             record,
-            confine,
         );
         if let Some(demo) = &demo {
             let mut asked = steps.asked.into_vec();

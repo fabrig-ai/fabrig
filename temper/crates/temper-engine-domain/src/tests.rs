@@ -504,6 +504,32 @@ fn claim_requests(claim: core::Claimed) -> Queue<core::Request> {
 }
 
 #[test]
+fn confinement_uses_the_claims_project_even_for_a_delegate() {
+    use temper_engine_domain_forge::settings::{Asked, Edit, Kind, SizedValue, Value};
+
+    for (project, confined) in [(1, true), (2, false), (0, false)] {
+        let (mut domain, env) = resume_fixture::root();
+        let edit = Asked {
+            kind: Kind::RunConfinement.number(),
+            scope: 0,
+            number: 1,
+            edit: Edit::Set(SizedValue { value: Value::RunConfinement([1].into()), size: 8 }),
+        };
+        let forge_env = crate::translate::environment_forge(&env);
+        domain.forge.keep_settings(&forge_env, 2, None, &[edit], &mut Queue::uncapped());
+
+        let mut claim = agent_claim(agent_assignment(1), Box::new([]), Box::new([]));
+        claim.project = project;
+        claim.requester = jig_domain_tasks::Party::Task(57);
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        route_requests_for_test(&mut domain, &env, &mut decision, claim_requests(claim));
+        accept_step(&mut domain, &env, decision);
+        let assignment = prepared_assignment(&mut domain, &env.limits.journal);
+        assert_eq!(crate::link::assignment(&mut domain, *assignment).confined, confined, "project {project}");
+    }
+}
+
+#[test]
 fn a_conversations_prepared_text_ask_reaches_its_assignment() {
     let (mut domain, env) = resume_fixture::root();
     let mut assignment = agent_assignment(1);

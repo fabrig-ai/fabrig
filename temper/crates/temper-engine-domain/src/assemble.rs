@@ -45,6 +45,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
             let application_parts = crate::boundary::AssignmentParts {
                 // A chat's copy recipe is not a way of work.
                 in_work: in_work && domain.forge.copy(task).is_none(),
+                confined: project != 0 && domain.forge.run_confinement().contains(&project),
                 sections: take_sections(domain, task, brief, dropped_design),
                 saved: forge_route::saved_tags(&saved, domain.config.forge_connector)
                     .expect("task saved names were admitted by the root"),

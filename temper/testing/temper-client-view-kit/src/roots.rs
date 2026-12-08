@@ -574,6 +574,7 @@ fn root_at_with_documents(
                         revision: None,
                         value: None,
                         stock: None,
+                        inactive: skein_lib::List::with_capacity(0),
                     };
                     temper_client_domain::step(
                         &mut root,

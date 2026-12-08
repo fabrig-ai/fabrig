@@ -49,23 +49,10 @@ S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys 
 | `programs.directory` | S W | public | an absolute path, no NUL, at most 1048576 bytes | programs in the data directory | the directory holding program source logins |
 | `programs.forgejo` | S | public | an absolute path, no NUL, at most 1048576 bytes | fetched at set-up | the Forgejo executable |
 | `programs.runner` | S | public | an absolute path, no NUL, at most 1048576 bytes | fetched at set-up | the Forgejo runner executable |
-| `[reach]` | S W | public | a table | absent or empty: unconfined | custom reach paths opt in unless explicitly overridden |
-| `reach.unconfined` | S W | public | a boolean | true with stock reach, false with custom reach | true lets runs reach what the worker’s user can; false opts in |
-| `reach.scratch` | S W | public | an absolute path, no NUL, at most 4095 bytes | scratch in the worker's root | the parent of each run's own scratch directory |
-| `reach.machine` | S W | public | 1 to 32 paths each taking an absolute path, no NUL, at most 4095 bytes | the stock paths | replaces the whole list of machine paths runs may read and execute |
-| `[[reach.toolchains]]` | S W | public | an array of 0 to 16 tables | none | each toolchain runs may read and execute |
-| `reach.toolchains[].path` | S W | public | an absolute path, no NUL, at most 4095 bytes | required | the toolchain's path |
-| `reach.toolchains[].variables` | S W | public | 0 to 8 variable names; a nonempty name without = or NUL, not HOME or TMPDIR or starting with SMITH_ | none | variables naming this path; unique across reach |
-| `[[reach.caches]]` | S W | public | an array of 0 to 16 tables | none | each cache runs may use |
-| `reach.caches[].name` | S W | public | 1 to 64 bytes of ASCII letters, digits, - and _ | required | the cache's unique name |
-| `reach.caches[].way` | S W | public | "read-only", "workstream" or "shared" | required | whether the cache is read-only, writable per workstream, or writable and shared |
-| `reach.caches[].path` | S W | public | an absolute path, no NUL, at most 4095 bytes | required for read-only and shared | the cache's path; not allowed for workstream caches |
-| `reach.caches[].variables` | S W | public | 0 to 8 variable names; a nonempty name without = or NUL, not HOME or TMPDIR or starting with SMITH_ | none | variables naming the run's cache path; unique across reach |
 | `[environment]` | S W | public | a table of strings; names nonempty without = or NUL, values without NUL | PATH and HOME appended where absent | one line for each variable |
 | `[internal]` | S E | internal | a table | the binary's own | internal build inputs |
 | `internal.bundle` | S E | internal | an absolute path, no NUL, at most 1048576 bytes | the binary's own bundle | a client bundle of another build |
 | `[test]` | S E W | test | a table | the real services | test services |
-| `test.restrict` | S W | test | "absent", "disabled" or "helper" | the kernel's answer | a fake startup check failure |
 | `[test.github]` | S E | test | a table | github.com's | a fake GitHub |
 | `test.github.api` | S E | test | a socket address or HOST:PORT | required | the fake GitHub's API |
 | `test.github.transport` | S E | test | "plaintext" on loopback, or { server_name = "...", trust = "..." } | required | the fake GitHub's transport |

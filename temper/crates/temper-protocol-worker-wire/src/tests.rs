@@ -243,9 +243,9 @@ fn largest_parts_are_the_generated_encoded_bounds() {
     let largest = v1::Items::encoded_bound(&v1::CEILINGS).expect("ceiling bound");
     // At ceilings: 64 * 15,435-byte repositories (including the copy flag), a four-byte list length, the two-byte version,
     // the five-byte optional rerun bound (a one-byte tag and a four-byte value), and the
-    // four-byte hook_timeout_max_seconds ceiling and three one-byte capability flags.
+    // four-byte hook_timeout_max_seconds ceiling and four one-byte flags, including confinement.
     // Documents and files each add a tag and the whole item's ceiling.
-    assert_eq!(largest, 996_129 + v1::FilesItem::encoded_bound(&v1::CEILINGS).unwrap());
+    assert_eq!(largest, 996_130 + v1::FilesItem::encoded_bound(&v1::CEILINGS).unwrap());
     assert!(largest <= 1_048_576);
     let one_more =
         largest + u64::from(v1::CEILINGS.items_repositories) * (4 + u64::from(v1::CEILINGS.prefixes_branches_item));
@@ -307,6 +307,7 @@ fn largest_writable_items_count_the_own_delivery_head() {
         writable: true,
     };
     let items = v1::Items {
+        confined: false,
         files: Some(fixtures::files_item()),
         offer_answers: false,
         check_offer_way: false,

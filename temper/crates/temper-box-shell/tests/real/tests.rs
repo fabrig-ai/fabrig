@@ -123,7 +123,6 @@ fn the_standalone_operations_check_retains_no_descriptors() {
         &[],
         Some((&config.jig, &config.limits)),
         &temper_config_shell::Programs::default(),
-        &temper_config_shell::Reach::default(),
         temper_fake::demo::Playground::Whiteboard,
     )
     .expect("same standalone preparation");

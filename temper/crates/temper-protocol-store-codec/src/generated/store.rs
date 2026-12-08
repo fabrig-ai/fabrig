@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x72, 0x86, 0x45, 0x1f, 0xec, 0x36, 0x48, 0x7f, 0x26, 0x20, 0xa7, 0xb2, 0xf6, 0x0b, 0x13, 0xbe, 0x25, 0x60, 0x85,
-    0x82, 0xc5, 0x86, 0xa3, 0x73, 0x19, 0x76, 0x5c, 0x10, 0x03, 0x5e, 0xd3, 0x4c,
+    0x8a, 0x75, 0xe2, 0x25, 0x85, 0x5b, 0x78, 0x49, 0xfe, 0x23, 0xa7, 0x41, 0x2b, 0xa6, 0x60, 0x24, 0xd5, 0x73, 0x95,
+    0xa4, 0xc8, 0x84, 0x36, 0x30, 0x51, 0x5b, 0xe9, 0xe7, 0x97, 0x6a, 0xff, 0x64,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -472,6 +472,7 @@ pub struct Limits {
     pub area_name: u32,
     pub area_words: u32,
     pub project_areas_areas: u32,
+    pub run_confinement_projects: u32,
     pub limit_override_name: u32,
     pub limit_override_reason: u32,
     pub limit_overrides_overrides: u32,
@@ -1002,6 +1003,7 @@ pub const CEILINGS: Limits = Limits {
     area_name: 32,
     area_words: 480,
     project_areas_areas: 16,
+    run_confinement_projects: 256,
     limit_override_name: 64,
     limit_override_reason: 120,
     limit_overrides_overrides: 256,
@@ -1532,6 +1534,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "area_name",
     "area_words",
     "project_areas_areas",
+    "run_confinement_projects",
     "limit_override_name",
     "limit_override_reason",
     "limit_overrides_overrides",
@@ -2066,6 +2069,7 @@ impl Limits {
             self.area_name,
             self.area_words,
             self.project_areas_areas,
+            self.run_confinement_projects,
             self.limit_override_name,
             self.limit_override_reason,
             self.limit_overrides_overrides,
@@ -2601,6 +2605,7 @@ impl Limits {
             area_name: self.area_name.min(most),
             area_words: self.area_words.min(most),
             project_areas_areas: self.project_areas_areas.min(most),
+            run_confinement_projects: self.run_confinement_projects.min(most),
             limit_override_name: self.limit_override_name.min(most),
             limit_override_reason: self.limit_override_reason.min(most),
             limit_overrides_overrides: self.limit_overrides_overrides.min(most),
@@ -3144,6 +3149,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AREA_NAME,
     paths::AREA_WORDS,
     paths::PROJECT_AREAS_AREAS,
+    paths::RUN_CONFINEMENT_PROJECTS,
     paths::LIMIT_OVERRIDE_NAME,
     paths::LIMIT_OVERRIDE_REASON,
     paths::LIMIT_OVERRIDES_OVERRIDES,
@@ -5702,6 +5708,8 @@ pub mod paths {
     pub const WELCOME_TAIL: Path = Path::new("Welcome (tail)");
     pub const STATUS_AGENT_ON: Path = Path::new("StatusAgent.on");
     pub const STATUS_AGENT_TAIL: Path = Path::new("StatusAgent (tail)");
+    pub const RUN_CONFINEMENT_PROJECTS: Path = Path::new("RunConfinement.projects");
+    pub const RUN_CONFINEMENT_TAIL: Path = Path::new("RunConfinement (tail)");
     pub const LIMIT_OVERRIDE_NAME: Path = Path::new("LimitOverride.name");
     pub const LIMIT_OVERRIDE_VALUE: Path = Path::new("LimitOverride.value");
     pub const LIMIT_OVERRIDE_REASON: Path = Path::new("LimitOverride.reason");
@@ -49038,6 +49046,57 @@ impl Record for StatusAgent {
     }
 }
 
+// Type: RunConfinement.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RunConfinement {
+    pub projects: List<u32>,
+}
+
+// Record: RunConfinement.
+impl RunConfinement {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, run_confinement_projects), item: 0, size: size_of::<u32>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for RunConfinement {
+    type Limits = Limits;
+    const TAIL: Path = paths::RUN_CONFINEMENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunConfinement")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunConfinement")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Sequence { limit: limits.run_confinement_projects.min(CEILINGS.run_confinement_projects), minimum: 4, item: field::U32 }, &self.projects, limits, out, paths::RUN_CONFINEMENT_PROJECTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            projects: field::read(field::Sequence { limit: limits.run_confinement_projects.min(CEILINGS.run_confinement_projects), minimum: 4, item: field::U32 }, limits, reader, paths::RUN_CONFINEMENT_PROJECTS)?,
+        })
+    }
+}
+
 // Type: LimitOverride.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LimitOverride {
@@ -49463,6 +49522,7 @@ pub enum SettingValue {
     Agents(AgentFigures),
     Limits(LimitOverrides),
     StatusAgent(StatusAgent),
+    RunConfinement(RunConfinement),
 }
 
 // Record: SettingValue.
@@ -49486,7 +49546,8 @@ impl SettingValue {
         skein_codec::bounds::Node::Named("AgentFigures"),
         skein_codec::bounds::Node::Named("LimitOverrides"),
         skein_codec::bounds::Node::Named("StatusAgent"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] },
+        skein_codec::bounds::Node::Named("RunConfinement"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -49534,6 +49595,7 @@ impl Record for SettingValue {
             Self::Agents(value) => { field::put(out, &[15], paths::SETTING_VALUE_TAG)?; value.write(limits, out) },
             Self::Limits(value) => { field::put(out, &[16], paths::SETTING_VALUE_TAG)?; value.write(limits, out) },
             Self::StatusAgent(value) => { field::put(out, &[17], paths::SETTING_VALUE_TAG)?; value.write(limits, out) },
+            Self::RunConfinement(value) => { field::put(out, &[18], paths::SETTING_VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -49558,7 +49620,8 @@ impl Record for SettingValue {
             15 => Ok(Self::Agents(AgentFigures::read(limits, reader)?)),
             16 => Ok(Self::Limits(LimitOverrides::read(limits, reader)?)),
             17 => Ok(Self::StatusAgent(StatusAgent::read(limits, reader)?)),
-            18..=u8::MAX => Err(Problem { path: paths::SETTING_VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            18 => Ok(Self::RunConfinement(RunConfinement::read(limits, reader)?)),
+            19..=u8::MAX => Err(Problem { path: paths::SETTING_VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -55332,6 +55395,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RuleApproval", nodes: RuleApproval::SHAPE },
     skein_codec::bounds::Declaration { name: "RuleGate", nodes: RuleGate::SHAPE },
     skein_codec::bounds::Declaration { name: "RulePattern", nodes: RulePattern::SHAPE },
+    skein_codec::bounds::Declaration { name: "RunConfinement", nodes: RunConfinement::SHAPE },
     skein_codec::bounds::Declaration { name: "RunWriter", nodes: RunWriter::SHAPE },
     skein_codec::bounds::Declaration { name: "RunnerBaseline", nodes: RunnerBaseline::SHAPE },
     skein_codec::bounds::Declaration { name: "RunnerCi", nodes: RunnerCi::SHAPE },
@@ -55930,6 +55994,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.area_name,
     CEILINGS.area_words,
     CEILINGS.project_areas_areas,
+    CEILINGS.run_confinement_projects,
     CEILINGS.limit_override_name,
     CEILINGS.limit_override_reason,
     CEILINGS.limit_overrides_overrides,

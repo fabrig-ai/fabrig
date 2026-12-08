@@ -1224,13 +1224,44 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
         (21, 1, settings::Value::AgentFigures(agents())),
         (22, 1, settings::Value::Limits(Box::new([]))),
     ];
-    let mut stock = List::with_capacity(u32::try_from(values.len()).expect("stock default count"));
+    let count = u32::try_from(values.len()).expect("stock default count");
+    let mut stock = List::with_capacity(count.checked_add(1).expect("fixed confinement default"));
     for (kind, number, value) in values {
         stock
             .push(settings::Stock { kind, scope: 0, number, value: settings::SizedValue { size: size(&value), value } })
             .expect("counted stock settings");
     }
+    stock.push(run_confinement_default()).expect("fixed confinement default");
     stock.into_boxed()
+}
+
+/// The deployment's confinement default is fixed, even with custom defaults.
+#[must_use]
+pub fn with_run_confinement(
+    stock: &[temper_engine_domain_forge::settings::Stock],
+) -> Box<[temper_engine_domain_forge::settings::Stock]> {
+    use temper_engine_domain_forge::settings;
+    let kind = settings::Kind::RunConfinement.number();
+    let mut defaults = List::uncapped();
+    for row in stock {
+        if row.kind != kind {
+            defaults.push(row.clone()).expect("stock defaults");
+        }
+    }
+    defaults.push(run_confinement_default()).expect("fixed confinement default");
+    defaults.into_boxed()
+}
+
+fn run_confinement_default() -> temper_engine_domain_forge::settings::Stock {
+    use temper_engine_domain_forge::settings;
+    let value = settings::Value::RunConfinement([].into());
+    let size = temper_engine_smith::kinds::size(&value);
+    settings::Stock {
+        kind: settings::Kind::RunConfinement.number(),
+        scope: 0,
+        number: 1,
+        value: settings::SizedValue { value, size },
+    }
 }
 
 /// Supply the welcome's configured default at each start

@@ -222,7 +222,7 @@ fn spawned_commands_answer_only_under_internal() {
         (vec!["agent-list", "X"], "temper-box: no command agent-list; temper-box --help lists them\n"),
         (
             vec!["serve", "--box"],
-            "temper-box serve: invalid arguments\nusage: temper-box serve [DIRECTORIES] [--record] [--confine]\n",
+            "temper-box serve: invalid arguments\nusage: temper-box serve [DIRECTORIES] [--record]\n",
         ),
         (vec!["forge", "child"], "temper-box: no command forge child; temper-box --help lists them\n"),
     ] {
@@ -416,29 +416,24 @@ fn shared_rows_are_the_deployment_binaries_constants() {
 }
 
 #[test]
-fn every_box_form_carries_invocation_switches_and_refuses_them_repeated() {
+fn every_box_form_carries_recording_and_refuses_it_repeated() {
     for form in [&[][..], &["--fake-backends"][..], &["--front"][..], &["--fake-backends", "--front"][..]] {
-        for (record, confine) in [(false, false), (true, false), (true, true), (false, true)] {
+        for record in [false, true] {
             let mut words = form.to_vec();
             if record {
                 words.push("--record");
             }
-            if confine {
-                words.push("--confine");
-            }
-            let command = configured(&words).expect("box invocation switches");
-            let (Command::Box { record: found_record, confine: found_confine, .. }
-            | Command::BoxFakeBackends { record: found_record, confine: found_confine, .. }) = command
+            let command = configured(&words).expect("box invocation");
+            let (Command::Box { record: found_record, .. } | Command::BoxFakeBackends { record: found_record, .. }) =
+                command
             else {
                 panic!("box form");
             };
-            assert_eq!((found_record, found_confine), (record, confine), "{words:?}");
+            assert_eq!(found_record, record, "{words:?}");
         }
-        for flag in ["--record", "--confine"] {
-            let mut words = form.to_vec();
-            words.extend([flag, flag]);
-            assert!(configured(&words).is_err(), "repeated switch: {words:?}");
-        }
+        let mut words = form.to_vec();
+        words.extend(["--record", "--record"]);
+        assert!(configured(&words).is_err(), "repeated switch: {words:?}");
     }
     for reach in [&[][..], &["serve"][..], &["internal", "serve"][..]] {
         let row = TABLE.commands.iter().find(|row| row.reach == Reach::Words(reach)).expect("command row");

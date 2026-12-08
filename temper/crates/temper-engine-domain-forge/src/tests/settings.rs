@@ -620,6 +620,44 @@ fn status_agent(edit: crate::settings::Edit) -> crate::settings::Asked {
 }
 
 #[test]
+fn run_confinement_judges_shape_before_comparing_values() {
+    use crate::settings::{Asked, Edit, Judged, SizedValue};
+    let mut forge = super::domain();
+    let empty = SizedValue { value: Value::RunConfinement([].into()), size: 4 };
+    forge.give_settings_defaults(Box::new([crate::settings::Stock {
+        kind: 24,
+        scope: 0,
+        number: 1,
+        value: empty.clone(),
+    }]));
+    let projects = |count| {
+        let mut projects = List::with_capacity(count);
+        for number in 1..=count {
+            projects.push(number).expect("bounded fixture");
+        }
+        Value::RunConfinement(projects.into_boxed().into())
+    };
+    let at = Asked { kind: 24, scope: 0, number: 1, edit: Edit::Set(empty) };
+    let set = |value| Asked { edit: Edit::Set(SizedValue { value, size: 4 }), ..at.clone() };
+    assert_eq!(Kind::of(24), Some(Kind::RunConfinement));
+    assert_eq!(Kind::RunConfinement.number(), 24);
+    for (ask, answer) in [
+        (at.clone(), Judged::Same),
+        (Asked { edit: Edit::Reset, ..at.clone() }, Judged::Same),
+        (Asked { edit: Edit::Remove, ..at.clone() }, Judged::Refuse(Refusal::ConfinementRemove)),
+        (Asked { scope: 1, ..at.clone() }, Judged::Refuse(Refusal::Scope)),
+        (Asked { number: 2, ..at.clone() }, Judged::Refuse(Refusal::Number)),
+        (set(Value::Charter(1)), Judged::Refuse(Refusal::Value)),
+        (set(Value::RunConfinement([4, 4].into())), Judged::Refuse(Refusal::ConfinementProjects)),
+        (set(Value::RunConfinement([0].into())), Judged::Refuse(Refusal::ConfinementProjects)),
+        (set(projects(256)), Judged::Accept { size: 4, charter: None }),
+        (set(projects(257)), Judged::Refuse(Refusal::ConfinementProjects)),
+    ] {
+        assert_eq!(forge.judge_settings(&BOUNDS, &[ask]).as_ref(), &[answer]);
+    }
+}
+
+#[test]
 fn status_agent_judges_scope_number_and_value() {
     use crate::settings::{Edit, Judged, SizedValue, StatusAgent, Welcome};
     let forge = super::domain();

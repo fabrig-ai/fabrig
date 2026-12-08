@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x64, 0x5e, 0x34, 0xd3, 0x35, 0xee, 0x31, 0xc6, 0x40, 0x40, 0xa2, 0x01, 0x56, 0xb8, 0x7f, 0x81, 0xa5, 0xe9, 0x33,
-    0xcf, 0x24, 0x9d, 0xe1, 0x46, 0x2a, 0x7a, 0x5b, 0x6b, 0xbb, 0xb8, 0x81, 0x74,
+    0x9c, 0xe4, 0x01, 0x9c, 0xe9, 0x85, 0xf6, 0xb2, 0x15, 0x69, 0xe9, 0x1f, 0xbc, 0x0e, 0x07, 0x83, 0x09, 0x2e, 0x59,
+    0x81, 0x59, 0xff, 0x70, 0xf8, 0xe4, 0xfd, 0x3e, 0x7a, 0xea, 0x3b, 0x50, 0x8b,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -709,6 +709,7 @@ pub mod paths {
     pub const ITEMS_OFFER_ANSWERS: Path = Path::new("Items.offer_answers");
     pub const ITEMS_CHECK_OFFER_WAY: Path = Path::new("Items.check_offer_way");
     pub const ITEMS_FILES: Path = Path::new("Items.files");
+    pub const ITEMS_CONFINED: Path = Path::new("Items.confined");
     pub const ITEMS_VERSION: Path = Path::new("Items (version)");
     pub const ITEMS_TAIL: Path = Path::new("Items (tail)");
     pub const JOB_SPEC_COMMAND: Path = Path::new("JobSpec.command");
@@ -1882,6 +1883,7 @@ impl Record for FilesItem {
 
 // Type: Items.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
 pub struct Items {
     pub repositories: List<Repository>,
     pub rerun: Option<u32>,
@@ -1891,6 +1893,7 @@ pub struct Items {
     pub offer_answers: bool,
     pub check_offer_way: bool,
     pub files: Option<FilesItem>,
+    pub confined: bool,
 }
 
 // Record: Items.
@@ -1908,11 +1911,12 @@ impl Items {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("FilesItem"),
         skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6, 7, 8, 9, 11] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6, 7, 8, 9, 11, 12] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 121;
+    pub const ENCODED_AT_ZERO: u64 = 122;
 }
 
 impl Record for Items {
@@ -1946,6 +1950,7 @@ impl Record for Items {
         field::write(field::Boolean, &self.offer_answers, limits, out, paths::ITEMS_OFFER_ANSWERS)?;
         field::write(field::Boolean, &self.check_offer_way, limits, out, paths::ITEMS_CHECK_OFFER_WAY)?;
         field::write(field::Optional { item: field::Nested }, &self.files, limits, out, paths::ITEMS_FILES)?;
+        field::write(field::Boolean, &self.confined, limits, out, paths::ITEMS_CONFINED)?;
         Ok(())
     }
 
@@ -1960,6 +1965,7 @@ impl Record for Items {
             offer_answers: field::read(field::Boolean, limits, reader, paths::ITEMS_OFFER_ANSWERS)?,
             check_offer_way: field::read(field::Boolean, limits, reader, paths::ITEMS_CHECK_OFFER_WAY)?,
             files: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ITEMS_FILES)?,
+            confined: field::read(field::Boolean, limits, reader, paths::ITEMS_CONFINED)?,
         })
     }
 }

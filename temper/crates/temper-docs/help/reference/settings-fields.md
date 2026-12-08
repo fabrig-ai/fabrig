@@ -22,8 +22,8 @@ Settings files and `settings show`: JSON types, bounds, effects.
 
 ## setting
 Kind and number; project for project settings.
-- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|charter-words|project-areas|project-triager|project-status-agent|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
-- number:u32;>=1; omit for rules/welcome/limit kinds and unnumbered project settings.
+- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|charter-words|project-areas|project-triager|project-status-agent|agents|welcome|limits|temper-limits|run-confinement`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
+- number:u32;>=1; omit for rules/welcome/agents/limit kinds/run-confinement and unnumbered project settings.
 - project:u32;! for project settings, follow and dependency; absent otherwise.
 
 ## charter
@@ -606,6 +606,13 @@ Value: list[256] limit-override.
 ## temper-limits
 Application kind 22; as limits.
 Value: list[256] limit-override.
+
+## run-confinement
+Whole list for new assignments; default/reset: []; cannot be removed. No number/project. An unconfined run has the worker account's access; changing this policy does not contain an attempt already assigned.
+Value: list[256] project-number.
+
+## project-number
+Distinct project number (1 to 4,294,967,295); a changed list takes only live projects.
 
 ## limit-override
 Reasoned override.

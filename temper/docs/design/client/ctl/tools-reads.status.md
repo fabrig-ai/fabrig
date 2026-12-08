@@ -1,6 +1,7 @@
 # tools-reads: status
 
-2026-12-07. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+2026-12-08. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+
 
 
 

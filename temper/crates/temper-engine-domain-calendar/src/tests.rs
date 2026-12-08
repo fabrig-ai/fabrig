@@ -101,3 +101,20 @@ fn wall_arithmetic_saturates() {
     );
     record(&c, 1, 1, u64::MAX - 5, u64::MAX);
 }
+
+#[test]
+fn a_released_project_frees_its_slot_and_never_renews() {
+    let mut c = calendar();
+    for (project, began) in [(1, 0), (2, 1), (3, 2)] {
+        drop(decide(&mut c, began, Event::Began { project, period: 1, began: wall(began) }));
+    }
+    assert_eq!(c.next_start(), Some(wall(10)));
+    assert!(decide(&mut c, 3, Event::Released { project: 1 }).is_empty());
+    assert_eq!(c.next_start(), Some(wall(11)), "release removes the old project's deadline");
+    request(
+        &mut decide(&mut c, 3, Event::Began { project: 4, period: 1, began: wall(3) }),
+        Request::Next { project: 4, period: 1, next: wall(13) },
+    );
+    assert!(decide(&mut c, 10, Event::Due).is_empty());
+    request(&mut decide(&mut c, 11, Event::Due), Request::Open { project: 2, period: 2, next: wall(21) });
+}

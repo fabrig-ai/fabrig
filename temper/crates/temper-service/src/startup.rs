@@ -690,8 +690,8 @@ fn operations_over(
 ) -> Result<u32, Problems> {
     if shape_with(document, directories, given)? == Shape::WorkerAlone {
         let part = worker_part(document, directories, None, &[])?;
-        let worker =
-            crate::worker_settings::configured_operations(&part.limits.git_component).ok_or(operations_bound())?;
+        let worker = crate::worker_settings::configured_operations(&part.limits.git_component, part.worker.jig.slots)
+            .ok_or(operations_bound())?;
         return temper_service_core::process::Process::operations_for(
             &part.worker.jig.limits.as_ref().expect("worker limits").io,
             worker,
@@ -710,15 +710,17 @@ fn operations_over(
     };
     let io = checks::process_io(&parsed.engine.limits.io, worker_io).ok_or(operations_bound())?;
     let worker = match part {
-        Some(part) => {
-            crate::worker_settings::configured_operations(&part.limits.git_component).ok_or(operations_bound())?
-        }
+        Some(part) => crate::worker_settings::configured_operations(&part.limits.git_component, part.worker.jig.slots)
+            .ok_or(operations_bound())?,
         None => {
             if parsed.workers.is_empty() {
                 0
             } else {
-                crate::worker_settings::configured_operations(&parsed.application.limits.git_component)
-                    .ok_or(operations_bound())?
+                crate::worker_settings::configured_operations(
+                    &parsed.application.limits.git_component,
+                    parsed.workers.first().expect("worker").slots,
+                )
+                .ok_or(operations_bound())?
             }
         }
     };
@@ -1012,12 +1014,12 @@ fn checked_start_over(
     if let Some(agent) = &declaration {
         parsed.compose(agent)?;
     }
-    let (applied_limits, confinement) = match part {
+    let applied_limits = match part {
         Some(part) => {
             parsed.workers = Box::new([part.worker.jig]);
-            (Some(part.limits), part.worker.confinement)
+            Some(part.limits)
         }
-        None => (None, temper_worker_service::settings::Confinement::Stock),
+        None => None,
     };
     check_files(&parsed, files)?;
     let mut problems = Problems::empty();
@@ -1093,8 +1095,7 @@ fn checked_start_over(
     }
     let not_set_up = List::with_capacity(0);
 
-    let worker =
-        checked_worker(parsed.workers, parsed.application.workers, &parsed.engine, &shared, agent, confinement)?;
+    let worker = checked_worker(parsed.workers, parsed.application.workers, &parsed.engine, &shared, agent)?;
 
     let store_limits = match envelope {
         Some(store) => *store,
@@ -1149,7 +1150,7 @@ fn checked_start_over(
     engine.kinds_stock = match given.source() {
         crate::stock::Given::Running { .. } => unreachable!("unwrapped source"),
         crate::stock::Given::Stock => crate::stock::forge(&root),
-        crate::stock::Given::Own { forge, .. } => forge.clone(),
+        crate::stock::Given::Own { forge, .. } => crate::stock::with_run_confinement(forge),
     };
     checks::root(core, &engine, seeds, &[], &root, &mut problems);
     if !problems.is_empty() {
@@ -1443,13 +1444,12 @@ fn checked_worker(
     engine: &config::Engine,
     limits: &crate::worker_settings::Limits,
     agent: Option<&settings::Agent>,
-    confinement: temper_worker_service::settings::Confinement,
 ) -> Result<Option<(settings::Worker, crate::worker_settings::Prepared)>, Problems> {
     let mut problems = Problems::empty();
     if let Some(agent) = agent {
         let worker = workers.into_iter().next().expect("one worker checked");
         let own = own.into_iter().next().expect("one application worker checked");
-        let mut worker = settings::Worker { jig: worker, root: own.root, git: own.git, confinement };
+        let mut worker = settings::Worker { jig: worker, root: own.root, git: own.git };
         worker.jig.limits.as_mut().expect("checked worker limits").hub.source_interval = worker.jig.check_interval;
         checks::worker(&crate::worker_settings::root_limits(&worker, agent, limits), &mut problems);
         checks::grants(engine, worker.jig.limits.as_ref().expect("checked worker limits"), agent, &mut problems);

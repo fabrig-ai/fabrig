@@ -37,6 +37,8 @@ use crate::workspace::{Items, Workspace};
 pub struct Domain {
     pub(crate) host: host::Hub,
     pub(crate) fence_refusal: Option<Box<[u8]>>,
+    /// Confined assignments, including those without a checkout, until their answers settle.
+    pub(crate) confined: Set<(Token, Token)>,
     pub(crate) checkout: checkout::Domain,
     pub(crate) push_admits: crate::push_admission::Admits,
     pub(crate) agent: agent::Domain,
@@ -113,11 +115,12 @@ impl Domain {
         self.fence_refusal.is_some()
     }
 
-    /// The hosted attempt and the start smith holds until its agent opens.
+    /// The hosted attempt, its assigned confinement and the start smith holds until the agent opens.
     #[must_use]
-    pub fn spawning(&self, owner: Token) -> Option<(Hosting, &agent::Start)> {
+    pub fn spawning(&self, owner: Token) -> Option<(Hosting, bool, &agent::Start)> {
         let (client, start) = self.agent.spawning(owner)?;
-        Some((self.host.hosting(client)?, start))
+        let hosting = self.host.hosting(client)?;
+        Some((hosting, self.confined.contains(&(hosting.run, hosting.attempt)), start))
     }
 
     /// The store borrowed by a prepared run's repository in the start's directory order.
@@ -248,6 +251,7 @@ impl Domain {
         Domain {
             host: host::Hub::new(&limits.host),
             fence_refusal: None,
+            confined: Set::with_capacity(slots.saturating_add(1)),
             checkout: checkout::Domain::new(&limits.checkout),
             push_admits: crate::push_admission::Admits::new(slots),
             agent: agent::Domain::new(&limits.agent),
@@ -305,11 +309,6 @@ impl Domain {
     /// Restore the workspaces the protocol start kept for their runs.
     pub fn restore_workspaces(&mut self, marks: Box<[checkout::git::Kept]>) {
         self.checkout.restore_workspaces(marks);
-    }
-
-    /// The checkout has a private cache tree even when it takes up existing clones.
-    pub fn use_workstream_caches(&mut self) {
-        self.checkout.use_workstream_caches();
     }
 
     /// Keep matching clones when an idle checkout workspace is evicted.

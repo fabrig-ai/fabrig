@@ -5,7 +5,7 @@ use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::List;
 
 // T1 names every decoder shape, including the alternative-only objects.
-const SHAPES: [Shape; 88] = [
+const SHAPES: [Shape; 90] = [
     Shape::File,
     Shape::Item,
     Shape::Setting,
@@ -93,6 +93,8 @@ const SHAPES: [Shape; 88] = [
     Shape::AgentLimits,
     Shape::Limits,
     Shape::TemperLimits,
+    Shape::RunConfinement,
+    Shape::ProjectNumber,
     Shape::LimitOverride,
 ];
 fn kinds() -> &'static [Word] {
@@ -369,6 +371,7 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                             b"welcome",
                             b"limits",
                             b"temper-limits",
+                            b"run-confinement",
                             b"project-policy",
                             b"project-areas",
                             b"project-triager",

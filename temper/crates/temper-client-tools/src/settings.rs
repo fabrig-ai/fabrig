@@ -81,6 +81,7 @@ fn valid(kind: u32, bytes: &[u8]) -> bool {
         22 => w::LimitOverrides::decode(&w::CEILINGS, &mut reader).is_ok(),
         20 => w::Welcome::decode(&w::CEILINGS, &mut reader).is_ok(),
         23 => w::StatusAgent::decode(&w::CEILINGS, &mut reader).is_ok(),
+        24 => w::RunConfinement::decode(&w::CEILINGS, &mut reader).is_ok(),
         _ => false,
     };
     decoded && reader.is_empty()
@@ -116,7 +117,7 @@ fn project_name(scope: u32, me: Option<&c::Me>) -> Option<&[u8]> {
 }
 
 pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
-    if kind == 14
+    if (kind == 14 || kind == 24)
         && let Some(answer) = setting_answer(page)
     {
         settings_form::provenance::details_text(kind, &answer, out);
@@ -124,7 +125,7 @@ pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
 }
 
 pub(crate) fn details_json(kind: u32, page: &Readout, out: &mut skein_json::writer::Encoder) {
-    if kind == 14
+    if (kind == 14 || kind == 24)
         && let Some(answer) = setting_answer(page)
     {
         settings_form::provenance::details_json(kind, &answer, out);
@@ -184,6 +185,9 @@ pub(crate) fn name_kind(call: &Call) -> Option<crate::jig::names::Kind> {
 }
 
 pub(crate) fn selector(call: &Call) -> Option<c::Setting> {
+    if call.form == 15 {
+        return Some(c::Setting::Application { kind: 24, scope: 0, number: 1 });
+    }
     if call.form == 11 {
         return Some(c::Setting::Limits);
     }
@@ -380,6 +384,15 @@ pub const SETTING: Tool = Tool {
         ],
         rows::SETTING.forms[2],
         rows::CHARTER_PREVIEW,
+        &[
+            positional(
+                b"kind",
+                b"run-confinement",
+                Kind::Word { set: &[b"run-confinement"] },
+                Required,
+                b"Projects requiring confinement for new assignments. An unconfined run has the worker account's access; this setting does not contain already assigned attempts",
+            ),
+        ],
     ],
     reach: crate::jig::table::Reach::Read,
     ..rows::SETTING
@@ -389,6 +402,10 @@ pub(crate) fn name(setting: c::Setting, out: &mut Text) -> bool {
     let c::Setting::Application { kind, scope, number } = setting else { return false };
     if !wire::settings_kind(kind) {
         return false;
+    }
+    if kind == 24 {
+        out.put(b"run-confinement");
+        return true;
     }
     if kind == 22 {
         out.put(b"temper-limits");
@@ -427,7 +444,9 @@ mod value;
 pub(crate) fn render(kind: u32, bytes: &[u8], out: &mut skein_json::writer::Encoder) -> bool {
     let mut reader = Reader::new(bytes);
     match kind {
-        2 | 4 | 5 | 6 | 12 | 13 | 20 | 21 | 22 => return settings_form::render::application_value(kind, bytes, out),
+        2 | 4 | 5 | 6 | 12 | 13 | 20 | 21 | 22 | 24 => {
+            return settings_form::render::application_value(kind, bytes, out);
+        }
         9 => {
             let Ok(value) = w::CharterWords::decode(&w::CEILINGS, &mut reader) else { return false };
             if !reader.is_empty() {

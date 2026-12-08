@@ -11,19 +11,6 @@ use temper_worker_domain_checkout as checkout;
 use crate::Limits;
 use crate::wire::{Access, Repository, Start, Workspace};
 
-/// Only workspace and program-source runs rely on the kernel fence.
-pub(crate) fn needs_fence(assignment: &jig_domain_link::RunAssignment) -> bool {
-    if assignment.workspace.is_some() {
-        return true;
-    }
-    for grant in &assignment.grants {
-        if let jig_domain_link::Form::Program(_) = grant.form {
-            return true;
-        }
-    }
-    false
-}
-
 /// Whether the workspace `items` and each saved-work branch fit
 /// `limits`, and the words for what does not.
 pub(crate) fn check(items: &Workspace, limits: &Limits) -> Result<(), &'static [u8]> {

@@ -742,7 +742,7 @@ impl Domain {
             page_tasks: crate::route::page_reads::Tasks::new(limits.loads.loads),
             adoption_restore: Map::with_capacity(limits.forge.adoptions),
             making_replies: Map::with_capacity(limits.forge.makings),
-            role_files: forge_route::role_files::State::new(),
+            role_files: forge_route::role_files::State::default(),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
             next_subscription_request: 1,
             forge_reading: Map::with_capacity(limits.fleet.calls),

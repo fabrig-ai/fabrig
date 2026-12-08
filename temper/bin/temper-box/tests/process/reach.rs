@@ -8,33 +8,28 @@ use skein_lib::{Duration, Time};
 use skein_shell::Host;
 use smith_fake_claude::{OBSERVATIONS_FILE, STORY_FILE, Seen, Step, Story, Turn, observations, seen};
 use std::{
-    ffi::OsStr,
     fs,
     net::SocketAddr,
-    os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
 };
 use support::{
     cluster::{Cluster, Members, Root},
     ctl::{self, Call, Calls, Step as Ctl},
 };
-use temper_config_shell::{CacheEntry, CacheWay, Reach, Shape, ToolchainEntry};
+use temper_config_shell::Shape;
 
 const SOURCE: &str = "reach-program";
 const MODEL: &str = "claude-opus-5-5";
 const PROJECT: &str = "widget";
 const REPO: &str = "reach/widget";
+const MARKER: &str = "harmless reach marker";
 const SUBJECT: &str = "Reach proof";
-const BUILD: &str = r#"set -eu
-mkdir -p reach-proof/src
-cat >reach-proof/Cargo.toml <<'EOF'
-[package]
-name = "reach-proof"
-version = "0.1.0"
-edition = "2024"
-EOF
-printf 'fn main() {}\n' >reach-proof/src/main.rs
-cargo build --offline --manifest-path reach-proof/Cargo.toml
+// Build an executable from a short source file with stock shell tools.
+const BUILD_AND_RUN: &str = r#"set -eu
+printf 'printf "stock reach\\n"\n' >reach-source
+{ printf '#!/bin/sh\n'; cat reach-source; } >reach-proof.sh
+chmod 0700 reach-proof.sh
+./reach-proof.sh
 "#;
 
 #[test]
@@ -43,12 +38,8 @@ fn a_runs_reach_holds() {
 }
 
 fn story() -> Result<(), String> {
-    // Cargo also reads .cargo/config.toml in ancestors of its working
-    // directory. Neither the build directory nor TMPDIR need be outside the
-    // caller's home, so put this Linux fixture directly under /tmp.
     let scratch = skein_scratch::Scratch::new_in(Path::new("/tmp"), "cluster-reach");
     let root = scratch.path();
-    let toolchain = Rust::find();
     let forge_scratch = support::Scratch::new("reach-forge");
     // The fake forge's object names aren't Git hashes. Use a throwaway Forgejo
     // without Actions so the worker and the run share real Git objects.
@@ -66,8 +57,10 @@ fn story() -> Result<(), String> {
     let engine = cluster.prepare("engine");
     let llm = cluster.prepare("llm");
     configure_program_route(&engine, addresses[4], &llm.join("root.der"));
-    let files = WorkerFiles::prepare(&cluster.prepare("w1"), &toolchain);
+    let files = WorkerFiles::prepare(&cluster.prepare("w1"));
 
+    let marker = root.join("reach-marker");
+    support::write_private(&marker, format!("{MARKER}\n").as_bytes());
     let within = support::WITHIN;
     let clock = skein_shell::Clock::new();
     let (mut members, hosts) = cluster.members_within(within);
@@ -80,6 +73,12 @@ fn story() -> Result<(), String> {
         client: root.join("client"),
         stage: Stage::Engine,
         probes: Vec::new(),
+        marker,
+        project: 0,
+        run: 0,
+        worker_pid: None,
+        journal_start: 0,
+        observations_start: 0,
         deadline: clock.now().now.saturating_add(within),
         tick: None,
         finding: None,
@@ -93,73 +92,6 @@ fn story() -> Result<(), String> {
     result?;
     forge_scratch.remove();
     Ok(())
-}
-
-struct Rust {
-    rustup: PathBuf,
-    cargo_bin: PathBuf,
-    toolchain_bin: PathBuf,
-}
-
-impl Rust {
-    fn find() -> Self {
-        let environment = temper_test_env::environment();
-        let value = |name: &str| {
-            environment
-                .iter()
-                .find(|(key, value)| key.as_ref() == name.as_bytes() && !value.is_empty())
-                .map(|(_, value)| OsStr::from_bytes(value))
-        };
-        let home = |name, tail| {
-            value(name).map_or_else(
-                || {
-                    Path::new(value("HOME").unwrap_or_else(|| panic!("set {name} or HOME for the Rust fixture")))
-                        .join(tail)
-                },
-                PathBuf::from,
-            )
-        };
-        let rustup = home("RUSTUP_HOME", ".rustup");
-        let cargo = home("CARGO_HOME", ".cargo");
-        let installed = rustup.join("toolchains");
-        let missing = || -> ! {
-            panic!(
-                "no Rust toolchain: looked in {} (RUSTUP_HOME, else HOME/.rustup), with proxies in {} (CARGO_HOME, else HOME/.cargo)",
-                installed.display(),
-                cargo.join("bin").display()
-            )
-        };
-        let mut bins: Vec<_> = fs::read_dir(&installed)
-            .unwrap_or_else(|_| missing())
-            .filter_map(Result::ok)
-            .map(|entry| entry.path().join("bin"))
-            .filter(|bin| bin.join("cargo").is_file() && bin.join("rustc").is_file())
-            .collect();
-        bins.sort_unstable();
-        let bin = value("RUSTUP_TOOLCHAIN")
-            .map(|name| installed.join(name).join("bin"))
-            .filter(|bin| bins.contains(bin))
-            .or_else(|| bins.into_iter().next())
-            .unwrap_or_else(|| missing());
-        let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|why| panic!("{}: {why}", path.display()));
-        Self { rustup: canonical(&rustup), cargo_bin: canonical(&cargo.join("bin")), toolchain_bin: canonical(&bin) }
-    }
-
-    fn reach(&self) -> Reach {
-        Reach {
-            toolchains: vec![
-                ToolchainEntry { path: text(&self.rustup).into(), variables: vec!["RUSTUP_HOME".into()] },
-                ToolchainEntry { path: text(&self.cargo_bin).into(), variables: Vec::new() },
-            ],
-            caches: vec![CacheEntry {
-                name: "cargo".into(),
-                way: CacheWay::Workstream,
-                path: None,
-                variables: vec!["CARGO_HOME".into()],
-            }],
-            ..Reach::confined()
-        }
-    }
 }
 
 fn text(path: &Path) -> &str {
@@ -208,7 +140,7 @@ struct WorkerFiles {
 }
 
 impl WorkerFiles {
-    fn prepare(directory: &Path, toolchain: &Rust) -> Self {
+    fn prepare(directory: &Path) -> Self {
         let toml = directory.join("config").join(temper_config_shell::FILE);
         let mut file = support::read_file(&toml, Shape::WorkerAlone);
         let binary = skein_scratch::paths::built("temper-box", "temper-box");
@@ -216,14 +148,7 @@ impl WorkerFiles {
         assert!(claude.is_file(), "build the fixture with cargo build -p smith-fake-claude --bin fake-claude");
         file.programs.claude = Some(claude);
         file.programs.git = Some("/usr/bin/git".into());
-        file.environment = vec![
-            (
-                "PATH".into(),
-                format!("{}:{}:/usr/bin:/bin", toolchain.toolchain_bin.display(), toolchain.cargo_bin.display()),
-            ),
-            ("LC_ALL".into(), "C".into()),
-        ];
-        file.reach = toolchain.reach();
+        file.environment = vec![("PATH".into(), "/usr/bin:/bin".into()), ("LC_ALL".into(), "C".into())];
         support::write_file(&toml, &file, Shape::WorkerAlone);
         let data = directory.join("data");
         Self {
@@ -251,33 +176,39 @@ impl WorkerFiles {
         )
     }
 
-    fn script(&self, pid: u32) -> Vec<Probe> {
-        let other = self.root.join("workspaces").join(u64::MAX.to_string());
-        fs::create_dir_all(&other).expect("a separate workspace directory");
-        let canary = other.join("canary");
-        support::write_private(&canary, b"other workspace canary\n");
+    fn script(&self, marker: &Path, confined: bool, pid: u32) -> Vec<Probe> {
         let quote = |path: &Path| format!("'{}'", text(path).replace('\'', "'\\''"));
         let denied = |command| Probe { command, want: Want::Denied };
         let success = |command: &str, want| Probe { command: command.into(), want };
-        let probes = vec![
-            denied(format!("cat {}", quote(&canary))),
-            denied(format!(
-                r#"parent=${{PWD%/*}}; cat {}/"${{parent##*/}}"/widget/HEAD"#,
-                quote(&self.root.join("gitdirs"))
-            )),
-            denied(format!("cat {}", quote(&self.toml))),
-            // skein-fork's signal_parent: some kernels omit signal 0 from the
-            // scope check. SIGURG is ignored by default if the fence is absent.
-            denied(format!("if kill -0 {pid}; then kill -s URG {pid}; else exit 1; fi")),
-            success(BUILD, Want::Success),
-            success("git add -- reach-proof/Cargo.toml reach-proof/src/main.rs", Want::Success),
-            success(
-                "git -c user.name=Reach -c user.email=reach@example.invalid commit -m 'Reach proof'",
-                Want::Success,
-            ),
-            success("git log -1 --format=%s", Want::Stdout(SUBJECT)),
-            success("echo \"$HOME\"", Want::Home),
-        ];
+        let mut probes = vec![Probe {
+            command: format!("cat {}", quote(marker)),
+            want: if confined { Want::Denied } else { Want::Stdout(MARKER) },
+        }];
+        if confined {
+            let other = self.root.join("workspaces").join(u64::MAX.to_string());
+            fs::create_dir_all(&other).expect("a separate workspace directory");
+            let canary = other.join("canary");
+            support::write_private(&canary, b"other workspace canary\n");
+            probes.extend([
+                denied(format!("cat {}", quote(&canary))),
+                denied(format!(
+                    r#"parent=${{PWD%/*}}; cat {}/"${{parent##*/}}"/widget/HEAD"#,
+                    quote(&self.root.join("gitdirs"))
+                )),
+                denied(format!("cat {}", quote(&self.toml))),
+                // skein-fork's signal_parent: some kernels omit signal 0 from the
+                // scope check. SIGURG is ignored by default if the fence is absent.
+                denied(format!("if kill -0 {pid}; then kill -s URG {pid}; else exit 1; fi")),
+                success(BUILD_AND_RUN, Want::Stdout("stock reach")),
+                success("git add -- reach-proof.sh", Want::Success),
+                success(
+                    "git -c user.name=Reach -c user.email=reach@example.invalid commit -m 'Reach proof'",
+                    Want::Success,
+                ),
+                success("git log -1 --format=%s", Want::Stdout(SUBJECT)),
+                success("echo \"$HOME\"", Want::Home),
+            ]);
+        }
         let mut steps: Vec<_> = probes.iter().map(|probe| Step::Bash { command: probe.command.clone() }).collect();
         // Observe the run while it still owns its workspace and scratch.
         steps.push(Step::Hang);
@@ -332,6 +263,9 @@ fn setup_calls(members: &Members, files: &WorkerFiles, paste: &Path, api: Socket
         ])),
         Ctl::Run(Call::new(&["forge", "list", "--until", "made:1"])),
         Ctl::Run(Call::new(&["forge", "list", "--until", "connected:1"])),
+    ];
+    steps.extend(support::cluster::worker_adds(&members.dir("engine").join("settings.json")).into_iter().map(Ctl::Run));
+    steps.extend([
         Ctl::Run(Call::new(&["project", "show", PROJECT, "--json"])),
         Ctl::Then(Box::new(|calls| {
             let project = ctl::json(calls.last().expect("project read"));
@@ -347,12 +281,11 @@ fn setup_calls(members: &Members, files: &WorkerFiles, paste: &Path, api: Socket
                 "reach-funding",
             ])
         })),
-    ];
-    steps.extend(support::cluster::worker_adds(&members.dir("engine").join("settings.json")).into_iter().map(Ctl::Run));
+    ]);
     steps
 }
 
-fn run_calls() -> Vec<Ctl> {
+fn account_calls() -> Vec<Ctl> {
     vec![
         Ctl::Run(Call::new(&["account", "declare", "2", "claude_code", SOURCE, "--key", "reach-account"])),
         Ctl::Run(Call::new(&["account", "list", "--json"])),
@@ -373,24 +306,48 @@ fn run_calls() -> Vec<Ctl> {
             Call::new(&["account", "verify", &account.to_string(), "--source", "program", "--json"])
         })),
         Ctl::Run(Call::new(&["account", "list", "--until", "usable", "--json"])),
-        Ctl::Run(Call::new(&[
-            "work",
-            "start",
-            "--way",
-            "change",
-            "Check this run's reach",
-            "--project",
-            PROJECT,
-            "--repository",
-            REPO,
-            "--model",
-            MODEL,
-            "--as-allowed",
-            "--key",
-            "reach-change",
-            "--json",
-        ])),
+        read_confinement(),
     ]
+}
+
+fn read_confinement() -> Ctl {
+    Ctl::Run(Call::new(&["settings", "show", "run-confinement", "--json"]))
+}
+
+fn check_confinement(calls: &Calls, projects: &[u64]) -> Result<u64, String> {
+    let current = ctl::json(calls.ends().last().ok_or("confinement read")?);
+    if current["value"] != json!(projects) || current["inactive"] != json!([]) {
+        return Err(format!("expected current confinement {projects:?}: {current}"));
+    }
+    current["revision"].as_u64().ok_or("confinement revision".into())
+}
+
+fn edit_confinement(file: &Path, against: u64, projects: &[u64], key: &str) -> Vec<Ctl> {
+    support::cluster_turn::write(file, &json!({"items":[{"setting":{"kind":"run-confinement"},"set":projects}]}));
+    vec![
+        Ctl::Run(Call::new(&["settings", "apply", text(file), "--against", &against.to_string(), "--key", key])),
+        read_confinement(),
+    ]
+}
+
+fn start_run(run: usize) -> Vec<Ctl> {
+    vec![Ctl::Run(Call::new(&[
+        "work",
+        "start",
+        "--way",
+        "change",
+        "Check this run's reach",
+        "--project",
+        PROJECT,
+        "--repository",
+        REPO,
+        "--model",
+        MODEL,
+        "--as-allowed",
+        "--key",
+        &format!("reach-change-{run}"),
+        "--json",
+    ]))]
 }
 
 #[derive(Debug)]
@@ -398,6 +355,8 @@ enum Stage {
     Engine,
     Setup,
     Worker,
+    Account,
+    Edit(u64),
     StartRun,
     Observe(String),
     StopRun,
@@ -410,6 +369,12 @@ struct Judge {
     setup: Vec<Ctl>,
     client: PathBuf,
     probes: Vec<Probe>,
+    marker: PathBuf,
+    project: u64,
+    run: usize,
+    worker_pid: Option<u32>,
+    journal_start: usize,
+    observations_start: usize,
     stage: Stage,
     deadline: Time,
     tick: Option<Time>,
@@ -442,19 +407,31 @@ impl Judge {
                 self.stage = Stage::Setup;
             }
             Stage::Setup if client.is_empty() => {
-                completed(client)?;
+                let calls = completed(client)?;
+                let [.., project, _fund] = calls.ends() else { return Err("project setup calls".into()) };
+                self.project = ctl::json(project)["number"].as_u64().ok_or("project number from project show")?;
                 self.members.up(&["w1"]);
                 self.stage = Stage::Worker;
             }
             Stage::Worker if self.members.is_up() => {
                 let worker = worker.ok_or("linked worker")?;
                 if let [pid] = worker.tree_status().live_pids.as_slice() {
-                    self.probes = self.files.script(*pid);
-                    self.queue(client, run_calls());
-                    self.stage = Stage::StartRun;
+                    self.worker_pid = Some(*pid);
+                    self.queue(client, account_calls());
+                    self.stage = Stage::Account;
                 } else {
                     self.tick = Some(now.saturating_add(Duration::from_millis(20)));
                 }
+            }
+            Stage::Account | Stage::Edit(_) if client.is_empty() => {
+                let worker = worker.ok_or("linked worker")?;
+                let pid = self.worker_pid.ok_or("worker pid")?;
+                if worker.tree_status().live_pids.as_slice() != [pid] {
+                    // The preceding held task may not yet have reaped its process tree.
+                    self.tick = Some(now.saturating_add(Duration::from_millis(20)));
+                    return Ok(());
+                }
+                self.begin_run(client, worker.stderr().len(), pid)?;
             }
             Stage::StartRun if client.is_empty() => {
                 let calls = completed(client)?;
@@ -466,12 +443,25 @@ impl Judge {
                 self.tick = Some(now);
             }
             Stage::Observe(task) => {
-                if self.check(worker.ok_or("running worker")?.stderr())? {
+                let worker = worker.ok_or("running worker")?;
+                if !worker.tree_status().live_pids.contains(&self.worker_pid.ok_or("worker pid")?) {
+                    return Err("the original worker is no longer live".into());
+                }
+                let journal = worker.stderr().get(self.journal_start..).ok_or("worker journal shrank")?;
+                if self.check(journal)? {
                     self.queue(
                         client,
                         vec![
-                            Ctl::Run(Call::new(&["task", "stop", task, "Reach checked", "--key", "reach-stop"])),
+                            Ctl::Run(Call::new(&[
+                                "task",
+                                "stop",
+                                task,
+                                "Reach checked",
+                                "--key",
+                                &format!("reach-stop-{}", self.run),
+                            ])),
                             Ctl::Run(Call::new(&["task", "show", task, "--until", "held", "--json"])),
+                            read_confinement(),
                         ],
                     );
                     self.stage = Stage::StopRun;
@@ -479,19 +469,69 @@ impl Judge {
                     self.tick = Some(now.saturating_add(Duration::from_millis(20)));
                 }
             }
-            Stage::StopRun if client.is_empty() => {
-                completed(client)?;
+            Stage::StopRun if client.is_empty() => self.after_run(client)?,
+            Stage::Engine
+            | Stage::Setup
+            | Stage::Worker
+            | Stage::Account
+            | Stage::Edit(_)
+            | Stage::StartRun
+            | Stage::StopRun
+            | Stage::Stopping => {}
+        }
+        Ok(())
+    }
+
+    fn after_run(&mut self, client: &mut Root) -> Result<(), String> {
+        let calls = completed(client)?;
+        let projects = [self.project];
+        let revision = check_confinement(&calls, if self.run == 1 { &projects } else { &[] })?;
+        self.run += 1;
+        match self.run {
+            1 | 2 => {
+                self.queue(
+                    client,
+                    edit_confinement(
+                        &self.files.directory.join("run-confinement.json"),
+                        revision,
+                        if self.run == 1 { &projects } else { &[] },
+                        if self.run == 1 { "reach-enable" } else { "reach-disable" },
+                    ),
+                );
+                self.stage = Stage::Edit(revision);
+            }
+            _ => {
                 self.members.stop();
                 self.stage = Stage::Stopping;
             }
-            Stage::Engine | Stage::Setup | Stage::Worker | Stage::StartRun | Stage::StopRun | Stage::Stopping => {}
         }
+        Ok(())
+    }
+
+    fn begin_run(&mut self, client: &mut Root, journal_start: usize, pid: u32) -> Result<(), String> {
+        let calls = completed(client)?;
+        let confined = self.run == 1;
+        let projects = [self.project];
+        let revision = check_confinement(&calls, if confined { &projects } else { &[] })?;
+        if let Stage::Edit(prior) = self.stage
+            && revision != prior + 1
+        {
+            return Err(format!("confinement edit did not advance revision {prior}: {revision}"));
+        }
+        self.probes = self.files.script(&self.marker, confined, pid);
+        self.journal_start = journal_start;
+        // Both journals append. Observe only output from the new launch.
+        self.observations_start = fs::metadata(self.files.source.join(OBSERVATIONS_FILE))
+            .map_or(0, |row| usize::try_from(row.len()).expect("bounded observations"));
+        self.queue(client, start_run(self.run));
+        self.stage = Stage::StartRun;
         Ok(())
     }
 
     fn check(&self, journal: &[u8]) -> Result<bool, String> {
         let bytes =
             fs::read(self.files.source.join(OBSERVATIONS_FILE)).map_err(|why| format!("observations: {why}"))?;
+        let bytes = bytes.get(self.observations_start..).ok_or("observations were replaced")?;
         // A final append might still be in progress.
         let complete = bytes.iter().rposition(|byte| *byte == b'\n').map_or(&[][..], |at| &bytes[..=at]);
         let results: Vec<_> = seen(complete).into_iter().filter(|row| matches!(row, Seen::Bash { .. })).collect();
@@ -504,6 +544,20 @@ impl Judge {
         if results.len() != self.probes.len() {
             return Err("more than one program ran the probes".into());
         }
+        let journal = String::from_utf8_lossy(journal);
+        let mut lines = journal.lines().filter_map(|line| {
+            let (identity, reach) = line.strip_prefix("run ")?.split_once(": ")?;
+            let (run, attempt) = identity.split_once(" attempt ")?;
+            let (_run, _attempt) = (run.parse::<u64>().ok()?, attempt.parse::<u64>().ok()?);
+            Some(reach)
+        });
+        let Some(reach) = lines.next() else { return Ok(false) };
+        if lines.next().is_some() {
+            return Err(format!("more than one worker spawn line in this attempt: {journal}"));
+        }
+        if self.run != 1 {
+            return if reach == "unconfined" { Ok(true) } else { Err(format!("expected unconfined: {reach}")) };
+        }
         let Seen::Bash { stdout: home, .. } = &results[results.len() - 1] else { unreachable!("Bash result") };
         let home = Path::new(home.trim_end());
         let workspace = observations(complete)
@@ -511,11 +565,11 @@ impl Judge {
             .find(|row| row.arguments.iter().any(|arg| arg == "-p"))
             .map(|row| PathBuf::from(row.directory))
             .ok_or("program's workspace invocation")?;
-        self.check_paths(&workspace, home, journal)?;
+        self.check_paths(&workspace, home, reach)?;
         Ok(true)
     }
 
-    fn check_paths(&self, workspace: &Path, home: &Path, journal: &[u8]) -> Result<(), String> {
+    fn check_paths(&self, workspace: &Path, home: &Path, reach: &str) -> Result<(), String> {
         let root = &self.files.root;
         let relative = workspace
             .strip_prefix(root)
@@ -527,8 +581,8 @@ impl Judge {
         if token.parse::<u64>().is_err() || !root.join("gitdirs").join(token).join("widget/HEAD").is_file() {
             return Err("expected the worker's real git directory for this workspace".into());
         }
-        if !workspace.join("reach-proof/target/debug/reach-proof").is_file() {
-            return Err("offline Cargo did not build the workspace's new crate".into());
+        if !workspace.join("reach-proof.sh").is_file() {
+            return Err("the stock shell did not create its workspace script".into());
         }
         let scratch =
             home.strip_prefix(root).map_err(|_| format!("HOME is not a worker scratch: {}", home.display()))?;
@@ -538,19 +592,9 @@ impl Judge {
             return Err(format!("HOME is not this run's scratch: {}", home.display()));
         }
         let tree = format!("{} (full)", relative.display());
-        let cache = format!("caches/{token}/cargo (full)");
         let scratch = format!("{} (full)", scratch.display());
-        let found = String::from_utf8_lossy(journal).lines().filter_map(|line| line.strip_prefix("run ")).any(|line| {
-            line.split_once(": reach: ").is_some_and(|(run, paths)| {
-                run.split_once(" attempt ")
-                    .is_some_and(|(run, attempt)| run.parse::<u64>().is_ok() && attempt.parse::<u64>().is_ok())
-                    && [&tree, &cache, &scratch].into_iter().all(|path| paths.contains(path))
-            })
-        });
-        if !found {
-            return Err(
-                "the worker journal has no reach line for the workspace, its Cargo cache and the run's scratch".into(),
-            );
+        if !reach.strip_prefix("confined: ").is_some_and(|paths| paths.contains(&tree) && paths.contains(&scratch)) {
+            return Err("the worker journal has no reach line for the workspace and the run's scratch".into());
         }
         Ok(())
     }

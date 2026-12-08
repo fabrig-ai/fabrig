@@ -59,6 +59,7 @@ fn help(text: &str) -> bool {
                 "restore",
             ]
         && text.contains("temper-box [--config DIR]")
+        && !text.contains("--confine")
         && text.contains("upgrade --workers")
         && text
             .split_whitespace()
@@ -82,6 +83,16 @@ fn config_page(text: &str) -> bool {
 
 fn commands_page(text: &str) -> bool {
     text == temper_shell::table::commands_page(&TABLE)
+}
+
+fn serve_help(text: &str) -> bool {
+    text.contains("temper-box serve [DIRECTORIES] [--record]") && !text.contains("--confine")
+}
+
+fn internal_serve_help(text: &str) -> bool {
+    internal_help(text)
+        && text.contains("temper-box internal serve [DIRECTORIES] --box [--record]")
+        && !text.contains("--confine")
 }
 
 fn internal_help(text: &str) -> bool {
@@ -114,6 +125,8 @@ const ROWS: &[Case] = &[
     (&["--help"], 0, help, ""),
     (&["help"], 0, help, ""),
     (&["init", "--help"], 0, init_help, ""),
+    (&["serve", "--help"], 0, serve_help, ""),
+    (&["internal", "serve", "--help"], 0, internal_serve_help, ""),
     (&["fake", "llm", "--help"], 0, internal_help, ""),
     (&["forge", "fetch", "--help"], 0, internal_help, ""),
     (&["internal", "fetch-ripgrep", "--help"], 0, internal_help, ""),
@@ -131,13 +144,13 @@ const ROWS: &[Case] = &[
         &["--front", "--echo", "steps"],
         2,
         empty,
-        "temper-box: --front cannot be used with --echo steps\nusage: temper-box [--config DIR] [--data DIR] [--cache DIR] [--echo none|steps] [--record] [--confine]\n",
+        "temper-box: --front cannot be used with --echo steps\nusage: temper-box [--config DIR] [--data DIR] [--cache DIR] [--echo none|steps] [--record]\n",
     ),
     (
         &["--no-tui"],
         2,
         empty,
-        "temper-box: unknown flag --no-tui\nusage: temper-box [--config DIR] [--data DIR] [--cache DIR] [--echo none|steps] [--record] [--confine]\n",
+        "temper-box: unknown flag --no-tui\nusage: temper-box [--config DIR] [--data DIR] [--cache DIR] [--echo none|steps] [--record]\n",
     ),
     (&["internal", "tui"], 2, empty, "temper-box: no command internal tui; temper-box --help lists them\n"),
     (&["frobnicate"], 2, empty, "temper-box: no command frobnicate; temper-box --help lists them\n"),
@@ -308,6 +321,25 @@ fn argv_rows_keep_their_replies() {
         assert_eq!(exit, ExitCode::from(*code), "{words:?}: {stderr}");
         assert!(expected_stdout(&stdout), "{words:?}: unexpected stdout {stdout:?}");
         assert_eq!(stderr, *expected_stderr, "{words:?}");
+    }
+}
+
+#[test]
+fn old_confinement_flag_is_refused_before_any_start() {
+    for (words, error) in [
+        (&["--confine"][..], "temper-box: unknown flag --confine"),
+        (&["--fake-backends", "--confine"][..], "temper-box: unknown flag --confine"),
+        (&["--front", "--confine"][..], "temper-box: unknown flag --confine"),
+        (&["--front", "--fake-backends", "--confine"][..], "temper-box: unknown flag --confine"),
+        (&["serve", "--confine"][..], "temper-box serve: invalid arguments"),
+        (&["internal", "serve", "--box", "--confine"][..], "temper-box internal serve: invalid arguments"),
+    ] {
+        let (exit, stdout, stderr) = reply(words);
+        assert_eq!(exit, ExitCode::from(2), "{words:?}: {stderr}");
+        assert!(stdout.is_empty(), "{words:?}: {stdout}");
+        let (why, usage) = stderr.split_once('\n').expect("refusal and usage");
+        assert_eq!(why, error, "{words:?}");
+        assert!(!usage.contains("--confine"), "{words:?}: {usage}");
     }
 }
 

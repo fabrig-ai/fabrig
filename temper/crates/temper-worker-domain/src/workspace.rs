@@ -104,26 +104,35 @@ pub(crate) fn stage(
     mut items: wire::Workspace,
 ) -> Option<host::Assignment> {
     let run = &mut assignment.assignment;
+    let identity = (run.run, run.attempt);
+    // Mode belongs to the attempt, not to the checkout which may be elided.
+    let confined = items.confined;
+    if confined && domain.confined.len() == domain.confined.capacity() {
+        return None;
+    }
     if items.repositories.is_empty() && items.documents.is_none() && items.files.is_none() {
         run.workspace = None;
         run.save = false;
-        return Some(assignment);
-    }
-    let workstream = run.workspace.expect("the root checked the items come with a workstream").workstream;
-    let mut saving = if let Some(item) = &items.documents { item.writable } else { false };
-    for repository in &mut items.repositories {
-        let writable = match repository.access {
-            wire::Access::Writable { .. } | wire::Access::Prefixes { .. } => true,
-            wire::Access::ReadOnly | wire::Access::CreateOnly { .. } => false,
-        };
-        if !run.save || !writable {
-            repository.save = None;
+    } else {
+        let workstream = run.workspace.expect("the root checked the items come with a workstream").workstream;
+        let mut saving = if let Some(item) = &items.documents { item.writable } else { false };
+        for repository in &mut items.repositories {
+            let writable = match repository.access {
+                wire::Access::Writable { .. } | wire::Access::Prefixes { .. } => true,
+                wire::Access::ReadOnly | wire::Access::CreateOnly { .. } => false,
+            };
+            if !run.save || !writable {
+                repository.save = None;
+            }
+            saving |= repository.save.is_some();
         }
-        saving |= repository.save.is_some();
+        let token = stage_items(domain, run.run, run.attempt, workstream, items)?;
+        run.workspace = Some(host::Workspace { workstream, items: token });
+        run.save = saving;
     }
-    let token = stage_items(domain, run.run, run.attempt, workstream, items)?;
-    run.workspace = Some(host::Workspace { workstream, items: token });
-    run.save = saving;
+    if confined {
+        domain.confined.insert(identity).expect("room for the entering attempt");
+    }
     Some(assignment)
 }
 
@@ -311,6 +320,7 @@ fn work_parts(
 /// The engine is done with the answer of the run `run`'s attempt `attempt`,
 /// or the answer was a refusal, which nothing acknowledges: its items go.
 pub(crate) fn forget(domain: &mut Domain, run: Token, attempt: Token) {
+    domain.confined.remove(&(run, attempt));
     if let Some(token) = domain.items_by_run.remove(&(run, attempt)) {
         domain.items.remove(&token);
     }

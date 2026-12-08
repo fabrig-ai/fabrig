@@ -627,6 +627,7 @@ Row: ceilings encoded=3226538176 decoded=3226665536; at_most(3) encoded=4976 dec
 RuleApproval: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 RuleGate: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 RulePattern: ceilings encoded=69641 decoded=69632; at_most(3) encoded=15 decoded=6
+RunConfinement: ceilings encoded=1028 decoded=1024; at_most(3) encoded=16 decoded=12
 RunWriter: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 RunnerBaseline: ceilings encoded=53252 decoded=57344; at_most(3) encoded=160 decoded=168
 RunnerCi: ceilings encoded=53253 decoded=57344; at_most(3) encoded=161 decoded=168

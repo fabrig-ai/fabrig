@@ -408,7 +408,7 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
         &seeds,
         issuer::runtime(&typed_document),
         Some(temper_service::WorkerRuntime {
-            reach: None,
+            reach: Err(b"stock fence not prepared".as_slice().into()),
             root: worker,
             path: b"/worker".as_slice().into(),
             agent: documents::pinned_agent(),

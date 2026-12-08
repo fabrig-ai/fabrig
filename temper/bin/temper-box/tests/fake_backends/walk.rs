@@ -64,18 +64,13 @@ impl Walk {
     /// Runs the acts, then `check` while the box still serves, given the configuration
     /// directory and the client root that ctl signed in under.
     fn run_then(&self, acts: Vec<Act>, check: impl FnOnce(&Path, &Path)) -> Seen {
-        self.run_with_flags(&[], acts, |config, client| {
+        self.run_checked(acts, |config, client| {
             check(config, client);
             Ok(())
         })
     }
 
-    fn run_with_flags(
-        &self,
-        extra: &[&str],
-        acts: Vec<Act>,
-        check: impl FnOnce(&Path, &Path) -> Result<(), String>,
-    ) -> Seen {
+    fn run_checked(&self, acts: Vec<Act>, check: impl FnOnce(&Path, &Path) -> Result<(), String>) -> Seen {
         let count = acts.iter().filter(|act| !matches!(act, Act::Mark(_))).count();
         let mut steps = vec![Step::Run(Call::sign_in())];
         steps.extend(acts.into_iter().map(|act| match act {
@@ -87,8 +82,7 @@ impl Walk {
                 next(answers)
             })),
         }));
-        let mut flags = super::flags(&self.paths[0], &self.paths[1], &self.paths[2], Some(&self.bundle));
-        flags.extend(extra.iter().map(|flag| (*flag).into()));
+        let flags = super::flags(&self.paths[0], &self.paths[1], &self.paths[2], Some(&self.bundle));
         let outcome =
             boxed::run_ctl(self.scratch.path(), flags, self.scratch.path(), steps, crate::BOX_DEADLINE, |_binary| {
                 check(&self.sandbox().join("config"), self.scratch.path())

@@ -256,6 +256,8 @@ pub use temper_worker_domain_checkout::files::{Unhand, Unhanded};
 /// that holds them is keyed by jig's workstream, the holding task's number.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Workspace {
+    /// A run’s assigned mode; jobs ignore it.
+    pub confined: bool,
     pub rerun: Option<u32>,
     pub hook_timeout_max_seconds: u32,
     pub repositories: Box<[Repository]>,

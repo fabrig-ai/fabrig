@@ -1069,6 +1069,7 @@ fn world_from(
                                 revision: None,
                                 value: None,
                                 stock: None,
+                                inactive: List::with_capacity(0),
                             };
                             family_page(&mut root, read, wire::setting_answer(&value), &mut out);
                         }

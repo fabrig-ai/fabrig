@@ -532,6 +532,7 @@ fn a_files_item_reaches_the_workers_assignment() {
         hand: v1::HandBounds { file_bytes: 1_048_576, files: 4, bytes: 4_194_304 },
     };
     let items = v1::Items {
+        confined: false,
         repositories: skein_lib::List::with_capacity(0),
         rerun: None,
         hook_timeout_max_seconds: 3600,

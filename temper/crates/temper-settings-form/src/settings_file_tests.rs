@@ -273,6 +273,7 @@ fn temper_kinds_round_trip_from_file_to_shown_json() {
             c::Setting::Application { kind: 15, scope: 3, number: 1 },
         ),
         (TEMPLATE_GOAL, GOAL, c::Setting::Application { kind: 11, scope: 0, number: 4 }),
+        (RUN_CONFINEMENT, b"[42]", c::Setting::Application { kind: 24, scope: 0, number: 1 }),
     ] {
         let items = file::decode(&kind_file(setting, json), &Limits::standard()).expect("temper kind file");
         let item = items.get(0).expect("one item");
@@ -290,6 +291,22 @@ fn temper_kinds_round_trip_from_file_to_shown_json() {
         assert_eq!(shown(&document), joined(&[br#"{"setting":"#, setting, br#","revision":1,"value":"#, json, b"}"]));
     }
 }
+const RUN_CONFINEMENT: &[u8] = br#"{"kind":"run-confinement"}"#;
+
+#[test]
+fn run_confinement_form_requires_an_unadorned_numeric_array() {
+    for (selector, value, why) in [
+        (RUN_CONFINEMENT, br#"{"projects":[42],"inactive":[]}"#.as_slice(), b"expected array".as_slice()),
+        (RUN_CONFINEMENT, br#"["42"]"#, b"expected unsigned integer"),
+        (RUN_CONFINEMENT, b"[4294967296]", b"u32 bound"),
+        (br#"{"kind":"run-confinement","number":1}"#, b"[42]", b"run-confinement has no number"),
+        (br#"{"kind":"run-confinement","project":42}"#, b"[42]", b"run-confinement has no project"),
+    ] {
+        let error = file::decode(&kind_file(selector, value), &Limits::standard()).expect_err("not the setter form");
+        assert!(skein_lib::bytes::find(&error, why).is_some(), "{error:?}");
+    }
+}
+
 #[test]
 fn a_templates_model_speeds_round_trip_through_jigs_client_wire() {
     use jig_client_protocol_wire as jig;

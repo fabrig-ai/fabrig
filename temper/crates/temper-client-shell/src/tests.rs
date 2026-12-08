@@ -64,6 +64,7 @@ fn command_help_prints_its_page_and_internal_notice() {
         let page = printed(words);
         assert_eq!(page, CLIENT.command_help(row), "{words:?}");
         assert!(page.contains(usage), "{words:?}");
+        assert!(!page.contains("--confine"), "{words:?}");
         assert_eq!(page.starts_with("internal:"), internal, "{words:?}");
     }
 }

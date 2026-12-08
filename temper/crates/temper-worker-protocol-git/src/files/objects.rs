@@ -1,5 +1,7 @@
 //! Shared objects and private workspace references (protocol/git-operations.md, 1.1–1.3 and 1.11).
-use super::{Action, Directories, caches, close, fd, mkdir, open};
+#[cfg(test)]
+mod tests;
+use super::{Action, Directories, close, fd, mkdir, open};
 use crate::{
     Settings,
     invocation::{self, Command},
@@ -19,7 +21,6 @@ fn name(token: Token) -> Box<[u8]> {
 pub(crate) struct Make {
     workspace: Box<[u8]>,
     stores: Box<[Token]>,
-    trees: bool,
     index: usize,
     phase: MakePhase,
     fd: Option<Fd>,
@@ -29,41 +30,18 @@ pub(crate) struct Make {
 enum MakePhase {
     Aside,
     AsideGitdirs,
-    AsideCaches,
     Create,
     CreateGitdirs,
-    Caches(caches::Create),
     Open,
     Move,
     Close,
 }
 impl Make {
-    pub fn new(workspace: Token, stores: Box<[Token]>, trees: bool) -> Self {
-        let phase = if trees { MakePhase::Aside } else { MakePhase::AsideCaches };
-        Self { workspace: name(workspace), stores, trees, index: 0, phase, fd: None, failed: false }
+    pub fn new(workspace: Token, stores: Box<[Token]>) -> Self {
+        Self { workspace: name(workspace), stores, index: 0, phase: MakePhase::Aside, fd: None, failed: false }
     }
     pub fn first(&self, dirs: &mut Directories) -> Action {
-        if self.trees {
-            Action::Run(dirs.rename(dirs.workspaces.expect("layout"), self.workspace.clone()))
-        } else if let Some(caches) = dirs.caches {
-            Action::Run(dirs.rename(caches, self.workspace.clone()))
-        } else {
-            Action::Operation(Next::End(git::Done::Succeeded))
-        }
-    }
-    fn create_trees(&mut self, dirs: &Directories) -> Action {
-        self.phase = MakePhase::Create;
-        Action::Run(mkdir(dirs.workspaces.expect("layout"), &self.workspace))
-    }
-    fn create_caches(&mut self, dirs: &Directories, settings: &Settings, stop: bool) -> Action {
-        if dirs.cache_names.is_empty() {
-            return self.next(settings, stop);
-        }
-        if stop {
-            return broken();
-        }
-        self.phase = MakePhase::Caches(caches::Create::new(false));
-        Action::Run(caches::Create::first(dirs, &self.workspace))
+        Action::Run(dirs.rename(dirs.workspaces.expect("layout"), self.workspace.clone()))
     }
     fn next(&mut self, settings: &Settings, stop: bool) -> Action {
         if self.failed {
@@ -104,18 +82,8 @@ impl Make {
                 if (result.is_err() && result != Err(Error::NotFound)) || stop {
                     return broken();
                 }
-                if let Some(caches) = dirs.caches {
-                    self.phase = MakePhase::AsideCaches;
-                    Action::Run(dirs.rename(caches, self.workspace.clone()))
-                } else {
-                    self.create_trees(dirs)
-                }
-            }
-            MakePhase::AsideCaches => {
-                if (result.is_err() && result != Err(Error::NotFound)) || stop {
-                    return broken();
-                }
-                if self.trees { self.create_trees(dirs) } else { self.create_caches(dirs, settings, stop) }
+                self.phase = MakePhase::Create;
+                Action::Run(mkdir(dirs.workspaces.expect("layout"), &self.workspace))
             }
             MakePhase::Create => {
                 if result.is_err() || stop {
@@ -128,14 +96,7 @@ impl Make {
                 if result.is_err() {
                     return broken();
                 }
-                self.create_caches(dirs, settings, stop)
-            }
-            MakePhase::Caches(ref mut making) => {
-                match making.complete(result, dirs, &self.workspace, &dirs.cache_names, stop) {
-                    caches::Step::Run(op) => Action::Run(op),
-                    caches::Step::Finished(Ok(())) => self.next(settings, stop),
-                    caches::Step::Finished(Err(_)) => broken(),
-                }
+                self.next(settings, stop)
             }
             MakePhase::Open => {
                 if result == Err(Error::NotFound) {

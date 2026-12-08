@@ -348,6 +348,7 @@ fn a_repositorys_account_reaches_the_workers_domain() {
     let repository = original.repositories.get(0).unwrap().clone();
     repositories.push(wire::Repository { account: Some(19), ..repository }).unwrap();
     let items = wire::Items {
+        confined: original.confined,
         files: None,
         offer_answers: false,
         check_offer_way: false,

@@ -118,6 +118,7 @@ default-filter = """
       | test(=playground::whiteboard_continues::whiteboard_ask_temper_answers_a_fresh_opening)
       | test(=playground::whiteboard_continues::whiteboard_triager_revises_its_now_on_new_words)
       | test(/^configuring::drafter_notes::/)
+      | test(/^configuring::confinement::/)
       | test(=configuring::ended_goals::ended_goals_start_on_the_first_page_in_see_and_ctl)
       | test(=forge_routes::fabrig_ways::fabrigs_home_ways_start_work_and_offer_chat_exits)
       | test(=forge_routes::owner_ask::a_live_landing_keeps_alpha_while_the_next_takes_beta)

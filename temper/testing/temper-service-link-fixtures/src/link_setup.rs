@@ -296,6 +296,7 @@ pub fn assignment_with_settings(
 ) -> temper_engine_domain::Assignment {
     let task = task_record(7);
     temper_engine_domain::Assignment {
+        confined: false,
         in_work: false,
         charter: 1,
         task: 7,
@@ -367,7 +368,7 @@ pub fn encoding(settings: &settings::Engine) -> crate::assignment::Encoding {
 #[must_use]
 pub fn worker_runtime() -> crate::WorkerRuntime {
     crate::WorkerRuntime {
-        reach: None,
+        reach: Err(b"stock fence not prepared".as_slice().into()),
         root: skein_io::kernel::Fd::new(9),
         path: b"/worker".as_slice().into(),
         agent: super::pinned_agent(super::worker_settings().jig.agent.as_ref().expect("checked worker agent")),

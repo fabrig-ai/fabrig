@@ -77,6 +77,11 @@ fn every_settings_read_form_and_offset_decodes() {
             SettingsRead::Setting { setting: s::Setting::Application { kind: 11, scope: 0, number: 4 }, revision: 0 },
             0,
         ),
+        (
+            br#"{"setting":{"kind":"run-confinement"}}"#,
+            SettingsRead::Setting { setting: s::Setting::Application { kind: 24, scope: 0, number: 1 }, revision: 0 },
+            0,
+        ),
         (br#"{"revision":4,"from":9}"#, SettingsRead::Revision { number: 4 }, 9),
         (br#"{"history":{},"from":10}"#, SettingsRead::Revisions { before: None }, 10),
         (br#"{"history":{"before":4},"from":11}"#, SettingsRead::Revisions { before: Some(4) }, 11),
@@ -88,7 +93,7 @@ fn every_settings_read_form_and_offset_decodes() {
 fn settings_bad_fields_are_refused_by_name() {
     for spec in &crate::calls::SPECS {
         if [b"settings".as_slice(), b"propose_settings"].contains(&spec.name) {
-            assert!(skein_lib::bytes::find(spec.whole(), br#""description":"Number; template-goal: its template's. Omit for rules/welcome/agents/limit kinds/unnumbered project settings.""#).is_some());
+            assert!(skein_lib::bytes::find(spec.whole(), br#""description":"Number (template for template-goal); omit for rules, welcome, agents, limit kinds, run-confinement or unnumbered kinds.""#).is_some());
             let schema = crate::json::parse(spec.whole()).unwrap();
             let properties = schema.required(b"properties").unwrap();
             let setting = if spec.name == b"settings" {
@@ -1269,6 +1274,26 @@ fn ask_reads_and_proposes_both_limit_kinds() {
             number: 1,
             value: f::SizedValue { size: crate::kinds::size(&temper), value: temper }
         }]
+    );
+}
+
+#[test]
+fn a_run_confinement_agent_proposal_carries_the_typed_list() {
+    use temper_engine_domain_forge::settings as f;
+    let body = decided(
+        b"propose_settings",
+        br#"{"against":1,"reason":"Confine new work","items":[{"setting":{"kind":"run-confinement"},"set":[42]}]}"#,
+    )
+    .expect("ordinary proposal");
+    let engine::Tool::ProposeSettings { kinds, .. } = body.tool else { panic!("settings proposal") };
+    assert_eq!(
+        kinds.as_ref(),
+        &[engine::KindValue {
+            kind: 24,
+            scope: 0,
+            number: 1,
+            value: f::SizedValue { size: 8, value: f::Value::RunConfinement([42].into()) },
+        }],
     );
 }
 
