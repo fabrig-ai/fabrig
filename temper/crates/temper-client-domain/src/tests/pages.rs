@@ -551,7 +551,7 @@ fn routed_requests_reach_the_root_before_returning() {
         terminal: true,
         theme: pages::terminal::Theme::Light,
         font: pages::terminal::Font::Plex,
-        night: true,
+        night: pages::terminal::Night::Chosen(true),
     };
     crate::route::Routed { root: &mut root, out: &mut out }.request(&env, Request::KeepLook { look });
     assert_eq!(out.pop(), Some(crate::Request::KeepLook { look }));

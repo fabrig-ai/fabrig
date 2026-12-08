@@ -82,7 +82,7 @@ fn the_top_bar_switch_is_available_in_every_outside_state() {
             assert_eq!(action, Action::Pages(pages::Act::Terminal(pages::terminal::Act::Night)));
             fixtures::root_event(&mut root, Event::Act { action });
         }
-        assert!(!root.pages().look().night);
+        assert!(!root.pages().look().night.on());
     }
     let mut root = fixtures::signed_out();
     for night in [false, true] {
@@ -98,7 +98,7 @@ fn the_top_bar_switch_is_available_in_every_outside_state() {
         assert_eq!(action, Action::Pages(pages::Act::Terminal(pages::terminal::Act::Night)));
         fixtures::root_event(&mut root, Event::Act { action });
     }
-    assert!(!root.pages().look().night);
+    assert!(!root.pages().look().night.on());
 }
 
 #[test]

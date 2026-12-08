@@ -602,7 +602,7 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
         f::root_event(&mut root, Event::Act { action });
         views.recover(view);
     }
-    assert!(!root.pages().look().night);
+    assert!(!root.pages().look().night.on());
     let (mut root, watch, _, inbox) =
         f::root_at_with_needs(Address::Inbox { filter: d::address::Filter::ALL }, &f::domain_limits());
     for (inbox_count, cut, approval) in [(0, false, false), (3, false, false), (3, true, false), (2, false, true)] {

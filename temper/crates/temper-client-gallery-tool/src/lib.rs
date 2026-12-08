@@ -192,7 +192,7 @@ fn page_with(
     inputs: ViewInputs,
 ) -> (String, temper_client_view::View) {
     let root = samples::domain(sample);
-    let night = if root.pages().look().night { " data-night" } else { "" };
+    let night = if root.pages().look().night.on() { " data-night" } else { "" };
     let (mut view, bounds, collected) = built_root(sample, inputs, &root);
     let mut page = Page::new(
         Look {

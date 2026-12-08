@@ -877,7 +877,7 @@ impl Host {
                     tui::Scheme::Light => terminal::Theme::Light,
                 },
                 font: Font::DejaVu,
-                night: false,
+                ..Look::default()
             },
         });
     }

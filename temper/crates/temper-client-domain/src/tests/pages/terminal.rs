@@ -1,7 +1,7 @@
 use super::*;
 use crate::pages::{
     chat::document::Mode,
-    terminal::{self, Command, Font, Listing, Look, Note, Theme},
+    terminal::{self, Command, Font, Listing, Look, Night, Note, Theme},
 };
 
 #[test]
@@ -12,8 +12,7 @@ use crate::pages::{
 fn the_look_moves_by_its_acts() {
     let limits = fixtures::limits();
     let dark = Look::default();
-    let light = Look { terminal: true, theme: Theme::Light, font: Font::Plex, night: true };
-    assert!(!dark.night, "a first visit is day");
+    let light = Look { terminal: true, theme: Theme::Light, font: Font::Plex, night: Night::Chosen(true) };
     let mut stale_acts = Queue::uncapped();
     let mut stale_restores = Queue::uncapped();
     let mut stale_departures = Queue::uncapped();
@@ -77,7 +76,7 @@ fn the_look_moves_by_its_acts() {
     let mut out = Queue::uncapped();
     crate::step(&mut domain, &env, crate::Event::Went { place: crate::Place::Address(home.clone()) }, &mut out);
     out.clear();
-    for night in [true, false] {
+    for night in [Night::Chosen(true), Night::Chosen(false)] {
         let shown = crate::shown(&domain);
         crate::step(
             &mut domain,

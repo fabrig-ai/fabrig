@@ -729,11 +729,72 @@ fn a_stream_refused_full_reaches_the_client_link() {
 #[path = "host_tests_copy.rs"]
 mod copy;
 
+fn wall_at(utc_minutes: u64) -> Wall {
+    Wall::from_nanos(utc_minutes * 60_000_000_000)
+}
+
+#[test]
+fn automatic_night_uses_the_local_load_time_and_stays_for_the_open_page() {
+    for (utc_minutes, offset, night) in [
+        (6 * 60 + 59, 0, true),
+        (7 * 60, 0, false),
+        (18 * 60 + 59, 0, false),
+        (19 * 60, 0, true),
+        (60 + 15, 5 * 60 + 45, false), // 07:00 local, a fractional-hour zone
+        (21 * 60, -3 * 60, false),     // 18:00 local, not 21:00 UTC
+        (23 * 60, 8 * 60, false),      // 07:00 the next local day
+        (0, -6 * 60, false),           // 18:00 the previous local day
+    ] {
+        let mut host =
+            Host::new(crate::limits::client(), 11, Time::ZERO, wall_at(utc_minutes), offset, view::sign_in::Ways::NONE);
+        host.start(b"/chats/new", Vec::new(), None);
+        assert_eq!(host.night(), night, "UTC minute {utc_minutes}, offset {offset}");
+        assert_eq!(host.report(Report::Start).keep_look, None);
+        host.clocks(Time::ZERO, wall_at(utc_minutes + 12 * 60));
+        assert_eq!(host.report(Report::Due).keep_look, None);
+        assert_eq!(host.night(), night, "a later clock turn leaves the palette alone");
+    }
+}
+
+#[test]
+fn a_terminal_setting_does_not_save_the_automatic_palette() {
+    use root::pages::terminal::{Act as TerminalAct, Font, Night};
+    for (first_hour, next_hour, first_night) in [(23, 12, true), (12, 23, false)] {
+        let start = |hour: u64, value: Box<[u8]>| {
+            let mut host =
+                Host::new(crate::limits::client(), 11, Time::ZERO, wall_at(hour * 60), 0, view::sign_in::Ways::NONE);
+            host.start(b"/chats/new", vec![skein_ui_web::store::Record { key: records::LOOK_KEY.into(), value }], None);
+            assert_eq!(host.report(Report::Start).keep_look, None);
+            host
+        };
+        let act = |host: &mut Host, act| {
+            host.event(Event::Act { action: root::Action::Pages(root::pages::Act::Terminal(act)) });
+            host.report(Report::Due).keep_look.expect("save changed look")
+        };
+        let mut first = start(first_hour, Box::from(b"000".as_slice()));
+        assert_eq!(first.root.pages().look().night, Night::Automatic(first_night));
+        let font = act(&mut first, TerminalAct::Font);
+        assert_eq!(font.as_ref(), b"001", "the font write leaves the palette unset");
+        let next = start(next_hour, font);
+        assert_eq!(next.root.pages().look().font, Font::Plex);
+        assert_eq!(next.root.pages().look().night, Night::Automatic(!first_night));
+
+        let chosen = act(&mut first, TerminalAct::Night);
+        assert_eq!(chosen.as_ref(), if first_night { b"0010" } else { b"0011" });
+        let mut reloaded = start(first_hour, chosen);
+        assert_eq!(reloaded.root.pages().look().night, Night::Chosen(!first_night), "saved choice beats the clock");
+        let font = act(&mut reloaded, TerminalAct::Font);
+        assert_eq!(font.as_ref(), if first_night { b"0000" } else { b"0001" }, "the font write preserves a choice");
+    }
+}
+
 #[test]
 fn the_look_is_kept_and_full_screen_carried() {
-    use root::pages::terminal::{Font, Look, Theme};
-    let terminal = Look { terminal: true, theme: Theme::Dark, font: Font::DejaVu, night: false };
-    let light = Look { terminal: false, theme: Theme::Light, font: Font::Plex, night: false };
+    use root::pages::terminal::{Font, Look, Night, Theme};
+    let terminal = Look { terminal: true, ..Look::default() };
+    let light = Look { theme: Theme::Light, font: Font::Plex, ..Look::default() };
+    let day = Night::Chosen(false);
+    let night = Night::Chosen(true);
     for (value, decoded) in [
         (Some(b"100".as_slice()), Some(terminal)),
         (Some(b"011".as_slice()), Some(light)),
@@ -741,12 +802,12 @@ fn the_look_is_kept_and_full_screen_carried() {
         (Some(b"111".as_slice()), Some(Look { terminal: true, ..light })),
         (Some(b"1".as_slice()), None),
         (Some(b"abc".as_slice()), None),
-        (Some(b"1000".as_slice()), Some(terminal)),
-        (Some(b"0110".as_slice()), Some(light)),
-        (Some(b"1001".as_slice()), Some(Look { night: true, ..terminal })),
-        (Some(b"0111".as_slice()), Some(Look { night: true, ..light })),
-        (Some(b"0000".as_slice()), Some(Look::default())),
-        (Some(b"1111".as_slice()), Some(Look { terminal: true, night: true, ..light })),
+        (Some(b"1000".as_slice()), Some(Look { night: day, ..terminal })),
+        (Some(b"0110".as_slice()), Some(Look { night: day, ..light })),
+        (Some(b"1001".as_slice()), Some(Look { night, ..terminal })),
+        (Some(b"0111".as_slice()), Some(Look { night, ..light })),
+        (Some(b"0000".as_slice()), Some(Look { night: day, ..Look::default() })),
+        (Some(b"1111".as_slice()), Some(Look { terminal: true, night, ..light })),
         (Some(b"10000".as_slice()), None),
         (Some(b"1002".as_slice()), None),
         (Some(b"000x".as_slice()), None),
@@ -758,34 +819,35 @@ fn the_look_is_kept_and_full_screen_carried() {
         (Some(b"002".as_slice()), None),
         (None, None),
     ] {
-        assert_eq!(value.and_then(records::decode_look), decoded, "{value:?}");
-        let mut host = Host::new(crate::limits::client(), 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE);
+        assert_eq!(value.and_then(|value| records::decode_look(value, false)), decoded, "{value:?}");
+        let mut host =
+            Host::new(crate::limits::client(), 11, Time::ZERO, wall_at(12 * 60), 0, view::sign_in::Ways::NONE);
         let stored = value
             .map(|value| skein_ui_web::store::Record { key: records::LOOK_KEY.into(), value: value.into() })
             .into_iter()
             .collect();
         host.start(b"/chats/new", stored, None);
         assert_eq!(host.root.pages().look(), decoded.unwrap_or_default(), "{value:?}");
-        assert_eq!(host.night(), decoded.unwrap_or_default().night, "night restored before any report: {value:?}");
+        assert_eq!(host.night(), decoded.unwrap_or_default().night.on(), "night restored before any report: {value:?}");
         let duties = host.report(Report::Start);
         assert_eq!(duties.keep_look, None, "start never writes a look");
         assert_eq!(duties.screen, None, "a reload never asks for full screen");
     }
     for (before, look, bytes) in [
-        (terminal, Look { night: true, ..terminal }, *b"1001"),
-        (Look { night: true, ..terminal }, terminal, *b"1000"),
-        (light, Look { night: true, ..light }, *b"0111"),
-        (Look { night: true, ..light }, light, *b"0110"),
+        (terminal, Look { night, ..terminal }, *b"1001"),
+        (Look { night, ..terminal }, Look { night: day, ..terminal }, *b"1000"),
+        (light, Look { night, ..light }, *b"0111"),
+        (Look { night, ..light }, Look { night: day, ..light }, *b"0110"),
     ] {
-        assert_eq!(records::encode_look(look), bytes);
+        assert_eq!(records::encode_look(look).as_ref(), &bytes);
         let mut host = Host::new(crate::limits::client(), 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE);
         host.event(Event::LookKept { look: before });
         host.event(Event::Act {
             action: root::Action::Pages(root::pages::Act::Terminal(root::pages::terminal::Act::Night)),
         });
         let duties = host.report(Report::Start);
-        assert_eq!(host.night(), look.night);
-        assert_eq!(duties.keep_look, Some(bytes));
+        assert_eq!(host.night(), look.night.on());
+        assert_eq!(duties.keep_look.as_deref(), Some(bytes.as_slice()));
         assert_eq!(duties.screen, None, "night asks no full screen");
         assert!(duties.asked.is_empty(), "the transport carries no kept write");
         assert_eq!(duties.writes, 0);

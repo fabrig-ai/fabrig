@@ -56,12 +56,12 @@ Ask temper keeps its three phone tabs and room for the composer above
 them. The browser's night switch remains at the folded rail's foot and
 at a phone chat bar's right, including when the folded rail is open.
 No known implementation gap remains in these rules.
-The four-byte look record restores night, accepts the old
-three-byte record as day, and drives `html[data-night]` before drawing.
-A first visit is day; the terminal shells have no night switch.
-Domain, view and host tables cover these paths. The browser reload row
-is written and compiled, with no supplied runtime result; render checks
-and refinement remain `../README.md`, section 5's after-landing work.
+The look record restores either saved palette; without a saved palette
+it takes the local load time, including with a three-byte terminal-only
+record. The shell sets `html[data-night]` before drawing, and the terminal
+shells have no night switch. Domain, view and host tables cover these paths.
+The browser reload row and render checks remain `../README.md`, section 5's
+after-landing work.
 
 The document and `../view-navigation.md`, section 1 have Ask temper at `/projects/<project>/ask`,
 in the rail after Work and as Ask in the phone tabs, returning to the

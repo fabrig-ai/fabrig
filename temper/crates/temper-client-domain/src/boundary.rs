@@ -72,7 +72,7 @@ pub enum Event {
     Visibility {
         shown: bool,
     },
-    /// At start, the kept store’s look (client/pages/README.md).
+    /// The shell's resolved look, from a kept setting or its default (temper/docs/design/client/pages/chat/terminal.md, 1).
     LookKept {
         look: crate::pages::terminal::Look,
     },

@@ -150,6 +150,7 @@ fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
     let mut harness = temper_client_browser_world::harness(tier.held_widget_setup());
     stories.assert_done(harness.run(&mut [&mut owner, &mut script]));
     phone_ask_geometry(&harness);
+    night_survives_reload(&harness);
     let lines: Vec<_> = harness.kept().iter().filter(|kept| kept.name.as_ref() == b"call-line").collect();
     let [before, after] = lines.as_slice() else {
         panic!("call line: the open call line is kept before and after the reply")
@@ -206,9 +207,25 @@ fn night_steps() -> impl Iterator<Item = Step> {
     let owner = Find::exactly_named(Role::Button, b"Owner");
     // The signed-in person's menu marks the settled rail beside Night mode.
     go_in_playground(b"/chats")
-        .chain([see(owner.clone()), press(Role::Button, NIGHT), pressed(NIGHT)])
+        .chain([see(owner.clone()), keep_palette(b"before"), press(Role::Button, NIGHT), keep_palette(b"chosen")])
         .chain(go_in_playground(b"/chats"))
-        .chain([pressed(NIGHT), see(owner), press(Role::Button, NIGHT)])
+        .chain([see(owner), keep_palette(b"reloaded"), press(Role::Button, NIGHT)])
+}
+
+fn keep_palette(when: &[u8]) -> Step {
+    // Read one of two distinct classes, requiring the switch and page to agree in either palette.
+    let selector = b"html[data-night] .temper-night-switch[aria-pressed=true], \
+        html:not([data-night]) .temper-rail:has(> .temper-night-switch:not([aria-pressed=true]))";
+    Step::Keep { selector: selector.as_slice().into(), attribute: Some(b"class".as_slice().into()), name: when.into() }
+}
+
+fn night_survives_reload(harness: &Harness) {
+    let palette = |when: &[u8]| {
+        let row = harness.kept().iter().find(|row| row.name.as_ref() == when).expect("kept palette");
+        row.value.split(|byte| *byte == b' ').any(|class| class == b"temper-night-switch")
+    };
+    assert_ne!(palette(b"chosen"), palette(b"before"), "the switch turns the palette over");
+    assert_eq!(palette(b"reloaded"), palette(b"chosen"), "reload keeps the choice whichever way the switch turned");
 }
 
 fn home_replaces(script: &mut PlaygroundHistory, path: &[u8], previous: &[u8]) {
