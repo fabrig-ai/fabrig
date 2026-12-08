@@ -2,6 +2,7 @@
 #![expect(clippy::disallowed_methods, reason = "the fixture inspects semantic descendants and their links")]
 use super::{ARRIVAL, CLOSE, HOME, START_MILESTONE, START_PAIR, button, children, f, look, step, styled, subtree};
 use jig_client::{Readout, Up, contract as c};
+use skein_fake_person::{Face, Find, Found, Target, TreeFace};
 use skein_lib::{Duration, Env, List, Queue, Time, Wall};
 use skein_ui::{Act as Press, Role, State, Style};
 use temper_client_domain::{Action, Address, Domain, Event, Place, PlaygroundAct, Request, address, pages::Act};
@@ -202,6 +203,12 @@ fn pair_read_projects_send_wait_offer_live_and_landing() {
     assert!(f::find(view.tree(), Role::Dialog, ARRIVAL).is_none());
     assert_eq!(story.root.pages().address(), &HOME);
     assert!(!story.root.playground_panel_tour().unwrap().started);
+    let mut face = TreeFace::new(view.tree());
+    let request = Find::text(b"Snap shapes to a grid while dragging");
+    let Found::Node(_) = face.find(&request) else { panic!("the request is already in the timeline") };
+    let in_conversation =
+        request.within(Box::new([Target::ExactRole { role: Role::Log, name: b"Conversation".as_slice().into() }]));
+    assert_eq!(face.find(&in_conversation), Found::Absent, "the preview is not a sent message");
     send_pair(&mut story, &mut view);
 
     story.reach(0, 1, None, Some(CHAT), None);

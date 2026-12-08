@@ -48,7 +48,9 @@ impl Referee<NativeClient> for Judge {
                     }
                 }
                 Page::VerifyProgram => {
-                    if let Some(button) = named(client, Role::Button, "I’ve signed in".as_bytes()) {
+                    if let Some(button) = named(client, Role::Button, "I’ve signed in".as_bytes())
+                        && !button.states.as_slice().contains(&State::Disabled)
+                    {
                         if !client.act(button.id, skein_ui::Act::Press) {
                             return Err("the Model step refused verification".into());
                         }
@@ -107,7 +109,8 @@ fn ready_can_create(config: &Path, client: &Path) {
         let create = named(client, Role::Button, b"Create your project")
             .is_some_and(|node| !node.states.as_slice().contains(&State::Disabled));
         model && create
-    });
+    })
+    .unwrap_or_else(|why| panic!("{why}"));
 }
 
 fn model_line(client: &NativeClient, prefix: &[u8], check: impl Fn(&[u8]) -> bool) -> bool {
@@ -117,13 +120,14 @@ fn model_line(client: &NativeClient, prefix: &[u8], check: impl Fn(&[u8]) -> boo
 }
 
 #[cfg(target_os = "linux")]
-pub(super) fn subscription_answered(config: &Path, client: &Path) {
+pub(super) fn subscription_answered(config: &Path, client: &Path) -> Result<(), String> {
     ready(config, client, true, |client| {
-        model_line(client, b"Claude subscription", |line| skein_lib::bytes::find(line, b"answered in").is_some())
-    });
+        *client.address() == (Address::Welcome { step: Step::Ready })
+            && model_line(client, b"Claude subscription", |line| skein_lib::bytes::find(line, b"answered in").is_some())
+    })
 }
 
-fn ready(config: &Path, client: &Path, subscription: bool, check: fn(&NativeClient) -> bool) {
+fn ready(config: &Path, client: &Path, subscription: bool, check: fn(&NativeClient) -> bool) -> Result<(), String> {
     let document: serde_json::Value = serde_json::from_slice(
         &crate::support::read_start(&config.join(temper_config_shell::FILE), temper_config_shell::Shape::Standalone)
             .document,
@@ -158,8 +162,11 @@ fn ready(config: &Path, client: &Path, subscription: bool, check: fn(&NativeClie
         )
         .expect("browser-bounded native client")
     });
-    let ended = world.run(&clock, WITHIN);
-    assert!(ended.procs.iter().all(Host::is_empty), "Ready's model check drained");
+    let ended = world.try_run(&clock, WITHIN)?;
+    if !ended.procs.iter().all(Host::is_empty) {
+        return Err("Ready's model check did not drain".into());
+    }
+    Ok(())
 }
 
 #[test]

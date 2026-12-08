@@ -2724,6 +2724,27 @@ fn model_paste_refusals_and_endings_keep_their_words() {
 }
 
 #[test]
+fn welcome_claude_verification_waits_for_the_accounts_document() {
+    let (offered, _) = model_with_forge(d::WayKind::Program);
+    let (mut root, me, _, _, accounts) = f::root_at_full(Address::Accounts, &f::limits(), b"Shop");
+    f::deliver_me(&mut root, me, pages::accounts::current_me(offered.client()).unwrap().clone());
+    f::root_event(&mut root, d::Event::Went { place: d::Place::Address(model_address(d::WayKind::Program)) });
+    assert!(pages::accounts::document(root.client()).is_none());
+    for waiting in [true, false] {
+        if !waiting {
+            let doc = pages::accounts::document(offered.client()).unwrap().clone();
+            super::accounts::deliver(&mut root, accounts.unwrap(), doc);
+        }
+        for view in [f::page_view(&root), f::browser_page_view(&root)] {
+            let tree = view.tree();
+            let id = node(tree, Role::Button, "I’ve signed in");
+            let button = tree.nodes().iter().find(|node| node.id == id).unwrap();
+            assert_eq!(button.states.as_slice().contains(&State::Disabled), waiting);
+        }
+    }
+}
+
+#[test]
 #[expect(clippy::too_many_lines, reason = "one sequence checks Claude’s four frames and standalone in both shells")]
 fn welcome_claude_states_keep_the_command_and_check_in_both_shells() {
     use jig_client::contract as c;

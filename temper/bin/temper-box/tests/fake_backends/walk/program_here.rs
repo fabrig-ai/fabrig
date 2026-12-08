@@ -86,6 +86,6 @@ fn a_fresh_box_answers_its_first_subscription_trial() {
     let walk = super::Walk::new("walk-first-subscription");
     // The NativeClient verifies the fake login and sees the newly usable source,
     // which starts the trial. No forge, repository, or other run precedes it.
-    walk.run_then(vec![Act::Now(declare()), Act::ProgramLogin(NAME)], super::sign_in::subscription_answered);
+    walk.run_checked(vec![Act::Now(declare()), Act::ProgramLogin(NAME)], super::sign_in::subscription_answered);
     walk.scratch.remove();
 }

@@ -365,6 +365,37 @@ fn a_handed_preview_names_the_chat_and_only_includes_a_listed_delivery_check() {
 }
 
 #[test]
+fn a_project_chat_names_its_charter_but_only_shows_its_model_as_a_fact() {
+    let way = read_way(b"land", temper_protocol_ways::STOCK_LAND.text).unwrap();
+    let defaults = read_ways_toml(
+        br"offer = ['land']
+[chat]
+executor = { agent = 'planner' }
+contract = 'report'
+holds = ['copy']
+conversation = true
+",
+    )
+    .unwrap();
+    let start = candidate_start(&way, &defaults, None, &[]).expect("Land starts a change");
+    let inputs = Inputs { start: Start::Way(Box::new(start)), ..floor() };
+    let chat = Agent {
+        charter: GOAL,
+        model: Some(name(b"chat model")),
+        effort: Some(name(b"high")),
+        usable: true,
+        can: name(b"works in the chat's copy"),
+        asked: name(b"Work together in the chat's copy."),
+    };
+    let path = derive_offered(&inputs, Offer { chat: Some(&chat), project_chat: Some(&defaults.chat), ..offer(&way) });
+    let makes = &path.stops[1];
+    assert_eq!(makes.opens, Opens::Charter(GOAL));
+    assert_eq!(makes.card.name.as_ref(), b"planner");
+    let [model] = makes.card.facts.as_ref() else { panic!("the model is the only fact on this stop") };
+    assert_eq!((model.label.as_ref(), model.value.as_ref()), (b"Model".as_slice(), "chat model · high".as_bytes()));
+}
+
+#[test]
 fn the_preview_renames_ci_but_not_its_review_repair_or_tiers() {
     use temper_engine_domain_forge_vocabulary::Follows;
     let way = stock(b"goal");

@@ -149,7 +149,7 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
     world.oracle_settle();
     let initial = watch_ways(&mut world);
     let [milestone, hand, land] = initial.offered.as_ref() else { panic!("three ways, not a row for chat") };
-    assert_eq!((milestone.name.as_ref(), hand.name.as_ref()), (MILESTONE, HAND));
+    assert_eq!((milestone.name.as_ref(), hand.name.as_ref(), land.name.as_ref()), (MILESTONE, HAND, LAND));
     let path = milestone.path.as_ref().expect("milestone has a path");
     let end = path
         .stops
@@ -172,13 +172,11 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
     assert_eq!(delegated.stops[1].words.as_ref(), b"build");
     let before = land.path.as_ref().unwrap();
     assert_eq!(before.stops[2].words.as_ref(), b"you accept");
-    let made = &before.stops[1].card;
-    assert_eq!(made.name.as_ref(), b"goal");
-    let [charter] = made.facts.as_ref() else { panic!("the chat names the project's charter") };
-    assert_eq!(
-        (charter.label.as_ref(), charter.value.as_ref()),
-        (b"Charter".as_slice(), b"goal, the project's".as_slice())
-    );
+    let made = &before.stops[1];
+    // The stop names the project's chat charter; its only fact is the effective model.
+    assert_eq!(made.card.name.as_ref(), b"goal");
+    let [model] = made.card.facts.as_ref() else { panic!("only the chat's model is shown") };
+    assert_eq!((model.label.as_ref(), model.value.as_ref()), (b"Model".as_slice(), "gpt-6.1-sol · high".as_bytes()));
 
     // A landing made directly on the forge is seen by the home's method poll.
     // There is no CI file and thus no repository-file poll to mark this watch.
@@ -229,10 +227,8 @@ fn assert_handed_preview(world: &mut World, before: &engine::ways::Path, documen
         path.stops[..4].iter().map(|stop| stop.words.as_ref()).collect::<Vec<_>>(),
         [b"you talk".as_slice(), b"it makes", b"check", b"you accept"]
     );
-    assert_eq!(
-        path.stops[1].card.line.as_deref(),
-        Some(b"The chat makes the change in its copy, with you.".as_slice())
-    );
+    assert_eq!(path.stops[1].card.line.as_deref(), Some(b"The agent makes the change in its own copy.".as_slice()));
+    assert_eq!(&before.stops[..2], &path.stops[..2]);
     assert_eq!(&before.stops[2..], &path.stops[3..]);
     assert_eq!(
         document.gallery.iter().find(|row| row.name.as_ref() == LAND).and_then(|row| row.path.as_ref()),

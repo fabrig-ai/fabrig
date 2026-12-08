@@ -488,6 +488,23 @@ fn the_repository_context_links_into_its_project() {
 }
 
 #[test]
+fn browser_chats_links_to_the_adoption_sheet_for_a_project_without_a_repository() {
+    use temper_client_domain as d;
+    let root = fixtures::forge_root(d::Address::Chats { filter: ChatsFilter::All }, List::with_capacity(0));
+    let mut view = fixtures::browser_page_view(&root);
+    let link =
+        fixtures::find(view.tree(), Role::Link, b"Adopt a repository").expect("Chats offers repository adoption");
+    assert_eq!(
+        crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+        Some(b"/Shop/adopt".as_slice())
+    );
+    assert_eq!(
+        crate::act(&mut view, link, skein_ui::Act::Press),
+        Some(d::Action::Pages(d::pages::Act::Go { address: d::Address::Adopt { project: fixtures::PROJECT } }))
+    );
+}
+
+#[test]
 fn an_ended_or_refused_forges_watch_says_nothing_about_a_repository() {
     use temper_client_domain as d;
     for end in [WatchEnd::NotAllowed, WatchEnd::SubjectEnded] {

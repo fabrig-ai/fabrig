@@ -397,23 +397,8 @@ fn close(
     operations
         .push(tasks::Operation::Cancel(tasks::Cancel { task, grace, message: None, reason }))
         .expect("conversation after delegates");
-    let mut first_message = 0;
-    for at in 0..operations.len() {
-        let operation = operations.get_mut(at).expect("bounded operation position");
-        let number = crate::fresh(&mut core.counters, crate::Family::Message)
-            .ok_or(people::Refusal::Limit { which: people::LimitKind::Arithmetic })?;
-        if first_message == 0 {
-            first_message = number;
-        }
-        if let tasks::Operation::Cancel(tasks::Cancel { grace: Some(_), message, .. }) = operation {
-            *message = Some(number);
-        }
-    }
-    let request = core
-        .flights
-        .fly_person_task(request, PersonTaskRoute::Compound { project, operations: operations.len(), first_message });
-    work.push(Work::Tasks(tasks::Event::CloseForPerson {
-        reply_to: ReplyTo::new(request),
+    work.push(Work::CloseForPerson {
+        request,
         task,
         operations,
         context: tasks::CompoundContext {
@@ -423,6 +408,57 @@ fn close(
             pool_budget: core.pool_budget(project, person),
             period_budget: core.period_budget(project),
         },
-    }));
+    });
     Ok(())
+}
+
+pub(crate) fn apply_close(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    request: Token,
+    task: u64,
+    mut operations: List<tasks::Operation>,
+    context: tasks::CompoundContext,
+) -> Queue<Output> {
+    let count = operations.len();
+    let previous = core.counters.deployment().messages;
+    if core.counters.loading() || previous.checked_add(u64::from(count)).is_none() {
+        let mut out = Queue::uncapped();
+        super::super::children::append_people(
+            core,
+            env,
+            people::Event::Decided {
+                request,
+                outcome: people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic }),
+            },
+            &mut out,
+        );
+        return out;
+    }
+    let first_message = previous.checked_add(1).expect("the close includes its own cancel");
+    for at in 0..count {
+        let operation = operations.get_mut(at).expect("bounded operation position");
+        if let tasks::Operation::Cancel(tasks::Cancel { grace: Some(_), message, .. }) = operation {
+            *message = Some(first_message.checked_add(u64::from(at)).expect("close message numbers preflighted"));
+        }
+    }
+    let request = core.flights.fly_person_task(
+        request,
+        PersonTaskRoute::Compound { project: context.project, operations: count, first_message },
+    );
+    let event = tasks::Event::CloseForPerson { reply_to: ReplyTo::new(request), task, operations, context };
+    let mut child = Queue::uncapped();
+    super::super::step::step_tasks(core, env, event, &mut child);
+    // The compound applies all operations before Done, or none on refusal.
+    // Keep its numbers before routing outputs that can allocate more.
+    if let Some(tasks::Request::Done { .. }) = child.iter().next_back() {
+        for _ in 0..count {
+            let _number = crate::fresh(&mut core.counters, crate::Family::Message).expect("close messages preflighted");
+        }
+    }
+    crate::effects::resources::resume(core, work);
+    let mut out = super::super::task::tag_task_outputs(core, env, child);
+    crate::admission::deletion::advance(core, env, &mut out);
+    out
 }
