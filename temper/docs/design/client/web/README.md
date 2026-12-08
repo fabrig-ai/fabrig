@@ -78,6 +78,7 @@ The documents:
 - [`shell.md`](shell.md): the browser shell and host.
 - [`serving.md`](serving.md): serving the page and bundle.
 - [`addresses.md`](addresses.md): addresses and navigation.
+- [`handed-preview.md`](handed-preview.md): the standalone reader of a handed HTML snapshot.
 - [`sign-in.md`](sign-in.md): signing in.
 - [`bundle.md`](bundle.md): the bundle in the binary.
 - [`push.md`](push.md): push notifications.
