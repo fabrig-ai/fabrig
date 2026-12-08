@@ -90,7 +90,13 @@ pub(crate) fn world_document() -> documents::Configuration {
         ("clients_http.calls", 9),
         ("clients.exchanges", 9),
     ]);
-    if !crate::stories::uses_stock() && !crate::stories::playground() {
+    if let Some(words) = crate::stories::copy_chat_words() {
+        let authority = jig_domain_people::authority_bytes(&copy_chat_authority(&value)).expect("stock authority");
+        // The copy's opening member carries its home repository and its copy holding.
+        let owned = words.len() + size_of::<jig_domain_people::Parameter>() + size_of::<jig_domain_people::Symbol>();
+        let needed = authority + skein_lib::len_u64(owned);
+        value.jig_over("people.amendment_bytes", needed.max(value.jig_value("people.amendment_bytes")));
+    } else if !crate::stories::uses_stock() && !crate::stories::playground() {
         // A delegate offer's accepted member carries the resolved recipes and its documents pin.
         value.jig_over("people.amendment_bytes", 4096);
     }
@@ -109,6 +115,55 @@ pub(crate) fn world_document() -> documents::Configuration {
     }
     value
 }
+fn copy_chat_authority(document: &documents::Configuration) -> jig_domain_people::Authority {
+    let llm = jig_protocol_config::Llm { endpoints: Box::new([]), models: Box::new([]), providers: Box::new([]) };
+    let result_bytes = u32::try_from(document.jig_value("tasks.result_bytes")).expect("result bytes");
+    let defaults = temper_service::stock::defaults(&llm, result_bytes);
+    let policy = &defaults.policies.get(&1).expect("stock policy").policy;
+    let owner = policy.roles.iter().find(|role| role.number == jig_domain_people::Role::Owner.number()).expect("owner");
+    let mut authority = jig_domain_core::authority_to_people(&owner.authority).expect("stock owner authority");
+    authority.models = None;
+    authority
+}
+
+#[test]
+fn copy_chat_fixture_fits_the_opening_member_at_its_bound() {
+    use jig_domain_people as people;
+    const WORDS: &[u8] = b"Hello";
+    crate::stories::set(crate::world::Story::CopyChat { words: WORDS, read_then_wait: false });
+    let document = world_document();
+    let member = people::Member {
+        charter: None,
+        recipe: None,
+        recipes: None,
+        executor: people::TaskExecutor::Agent { charter: u32::from(documents::CHARTER_NUMBER) },
+        words: WORDS.into(),
+        parameters: Box::new([people::Parameter::Resource {
+            name: 1,
+            connector: FORGE_CONNECTOR,
+            resource: temper_engine_domain_forge::tag(1, REPOSITORY),
+        }]),
+        inputs: Box::default(),
+        contract: people::Contract::Report { words: 128 },
+        authority: copy_chat_authority(&document),
+        budget: people::Budget::Named,
+        deadline: people::Deadline::Named,
+        wake: None,
+        dependencies: Box::default(),
+        named: Box::default(),
+        symbols: Box::new([people::Symbol {
+            connector: FORGE_CONNECTOR,
+            symbol: temper_engine_domain_forge::COPY_SYMBOL,
+        }]),
+        tracked: None,
+        label: 0,
+        flags: people::Flags::PLAIN,
+        llm: None,
+        cadence: None,
+    };
+    assert_eq!(document.jig_value("people.amendment_bytes"), people::member_bytes(&member).expect("copy chat payload"));
+}
+
 /// Attach the fixture's repository as a home before starting a named way.
 pub(crate) fn adopt_home() -> [crate::ctl::Command; 3] {
     use crate::ctl::Command;
