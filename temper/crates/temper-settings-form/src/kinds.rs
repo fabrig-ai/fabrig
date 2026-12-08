@@ -52,6 +52,15 @@ pub(super) fn setting(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c
     }
 }
 fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Setting, Error> {
+    if kind == b"run-confinement" {
+        if optional(fields, b"number").is_some() {
+            return Err(error(b"number", b"run-confinement has no number"));
+        }
+        if optional(fields, b"project").is_some() {
+            return Err(error(b"project", b"run-confinement has no project"));
+        }
+        return Ok(c::Setting::Application { kind: 24, scope: 0, number: 1 });
+    }
     if kind == b"temper-limits" {
         if optional(fields, b"number").is_some() {
             return Err(error(b"number", b"temper-limits has no number"));
@@ -126,6 +135,9 @@ fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Set
     Ok(c::Setting::Application { kind, scope: 0, number })
 }
 pub(super) fn value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Error> {
+    if kind == 24 {
+        return run_confinement(d, at);
+    }
     if kind == 22 {
         return limits::value(d, at);
     }
@@ -187,6 +199,19 @@ pub(super) fn value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Er
         return Ok(out.finish());
     }
     remaining_value(d, at, kind)
+}
+fn run_confinement(d: &Decoder<'_>, at: u32) -> Result<Box<[u8]>, Error> {
+    let name = b"run-confinement";
+    let positions = d.array(at, d.kinds.run_confinement_projects.min(w::CEILINGS.run_confinement_projects), name)?;
+    let mut projects = List::with_capacity(positions.len());
+    for position in &positions {
+        let number = match d.number(*position) {
+            Ok(value) => u32::try_from(value).or(Err(error(name, b"u32 bound")))?,
+            Err(why) => return Err(why.at(name)),
+        };
+        projects.push(number).expect("counted project numbers");
+    }
+    w::RunConfinement { projects }.encode(&d.kinds).or(Err(error(name, b"wire value bound")))
 }
 fn remaining_value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Error> {
     if kind == 11 {
@@ -460,6 +485,13 @@ pub(super) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
     let mut reader = Reader::new(bytes);
     match kind {
         22 => return limits::render(bytes, out),
+        24 => {
+            let Ok(value) = w::RunConfinement::decode(&w::CEILINGS, &mut reader) else { return false };
+            if !reader.is_empty() {
+                return false;
+            }
+            project_numbers_json(value.projects.as_slice(), out);
+        }
         20 => {
             let Ok(value) = w::Welcome::decode(&w::CEILINGS, &mut reader) else { return false };
             if !reader.is_empty() {
@@ -565,6 +597,13 @@ pub(super) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
         _ => return false,
     }
     true
+}
+pub(super) fn project_numbers_json(numbers: &[u32], out: &mut Encoder) {
+    out.array_start();
+    for number in numbers {
+        out.unsigned(u64::from(*number));
+    }
+    out.array_end();
 }
 fn render_freshness(value: &w::RuleFreshness, out: &mut Encoder) {
     out.string(match value {

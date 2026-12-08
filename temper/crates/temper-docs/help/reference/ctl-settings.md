@@ -73,6 +73,8 @@ settings show charter NUMBER [--reason REASON] --project PROJECT
   NUMBER (number): a name or number from 0 to 4294967295; required. The charter's name or number
   --reason REASON: one of first, question, question_answered, question_ended, question_owed, escalation, proposal, person_stalled, result, notice, nothing_awaited, news, timer, words or cadence; optional. Only parts read on this reason; every part when absent
   --project PROJECT: a project's name or number; required. Preview for this project, at the newest revision
+settings show run-confinement
+  run-confinement (kind): one of run-confinement; required. Projects requiring confinement for new assignments. An unconfined run has the worker account's access; this setting does not contain already assigned attempts
 Read one setting's value whole
 Prints: `KIND N, revision R`, or `rules, revision R`, then the whole value; temper's settings also show their state
 --json: the record setting.

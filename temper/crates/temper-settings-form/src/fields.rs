@@ -97,6 +97,8 @@ pub enum Shape {
     AgentLimits,
     Limits,
     TemperLimits,
+    RunConfinement,
+    ProjectNumber,
     LimitOverride,
 }
 /// A shape's own row.
@@ -341,6 +343,7 @@ pub fn shape_of_kind(kind: &[u8]) -> Option<Shape> {
         b"welcome" => Some(Shape::Welcome),
         b"limits" => Some(Shape::Limits),
         b"temper-limits" => Some(Shape::TemperLimits),
+        b"run-confinement" => Some(Shape::RunConfinement),
         b"template-goal" => Some(Shape::TemplateGoal),
         b"follow" => Some(Shape::Follow),
         b"dependency" => Some(Shape::Dependency),

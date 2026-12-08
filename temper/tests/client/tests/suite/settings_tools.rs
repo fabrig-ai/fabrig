@@ -8,6 +8,7 @@ use temper_client_protocol_wire::v1::Record;
 use temper_client_world::{app::Temper, fixtures, front::Joint};
 use temper_engine_domain as engine;
 use temper_engine_domain_world::{direct::Driver, store::Store, walking};
+mod confinement;
 
 type ClientWorld = World<Temper, Joint>;
 const PROJECT: u32 = 1;
