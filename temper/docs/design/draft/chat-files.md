@@ -14,8 +14,6 @@ we'll see"). The chat *hands* a file and the person *sends* one;
 neither is an offer, which is a chat's delivered work
 (`../domain/copies/offers.md`).
 
-**Outbound files:** if the live workspace read in `mockup-preview.md`, 5, is chosen, that draft supersedes this one wherever it calls for a turn-end handoff, numbered engine retention or a download from that store, including the outbound instructions, bounds, rollout and checks for that behavior. Its workspace read is for all `to-hand` files, not just HTML. The inbound `received` path below still stands.
-
 ## 1. In one page
 
 - **Two directories of the workspace** (2), beside the chat's
@@ -178,7 +176,9 @@ neither is an offer, which is a chat's delivered work
 - **The browser** saves it as the browser's own download. temper's
   page never draws it, since the agent wrote its bytes and the page's
   origin is temper's (`../client/web/serving.md`, 1, *The page's
-  policy*). A preview, an image's first, is later (11).
+  policy*). `mockup-preview.md` gives a handed HTML file a separate,
+  isolated reader using the same download. A preview in the conversation
+  is later (11).
 - **`temper ctl task file TASK NUMBER [--out PATH]`:** the same read,
   its bytes on stdout or into PATH.
 
