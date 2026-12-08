@@ -261,10 +261,7 @@ fn the_live_tree_applies_each_patch_in_place() {
 fn a_disclosure_keeps_focus_when_its_summary_name_changes() {
     const MAIN_NODE: &str = "2"; // Page, main in the live fixture.
     let mut story = TreeStory::new("summary");
-    story.steps(vec![
-        harness::Step::Person(Step::Press { find: Find::named(Role::Disclosure, b"Project") }),
-        harness::Step::Person(Step::Press { find: Find::exactly_named(Role::Button, b"Save") }),
-    ]);
+    story.steps(vec![harness::Step::Person(Step::Press { find: Find::exactly_named(Role::Button, b"Save") })]);
     story.revision(2);
     story.steps(vec![harness::Step::Focused(Find::named(Role::Disclosure, b"Renamed project"))]);
     story.dom("main:not(:has(form))".into(), "data-node", MAIN_NODE);

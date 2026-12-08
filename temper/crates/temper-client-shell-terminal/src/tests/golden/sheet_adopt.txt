@@ -28,7 +28,7 @@ Add repositories to First:
   Not listed:
     [17] Owner: (empty)
     [18] Name: (empty)
-  More: · Owned, it runs CI
+  More: · Owned, it runs CI (expanded)
     What temper does with it
     Role:
       [19] (*) Owned

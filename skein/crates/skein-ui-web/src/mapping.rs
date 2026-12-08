@@ -372,6 +372,10 @@ fn state_attribute(e: &mut Element, role: Role, bound: bool, state: State) {
         State::FoldsAway if role == Role::Dialog => e.set("closedby", "any"),
         State::FoldsAway => e.set("data-folds-away", ""),
         State::ToLogEnd => e.set("data-to-log-end", ""),
+        State::Expanded if role == Role::Disclosure && e.tag == "details" => {
+            e.set("open", "");
+            e.set("data-default-open", "");
+        }
         State::Expanded => e.set("aria-expanded", "true"),
         State::Collapsed if role == Role::Button && bound => e.set("aria-expanded", "false"),
         State::Busy => e.set("aria-busy", "true"),

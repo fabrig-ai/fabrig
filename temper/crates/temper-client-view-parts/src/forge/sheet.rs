@@ -413,7 +413,10 @@ fn not_listed(
 ) {
     b.open(Role::Disclosure);
     b.name(&words::say(w, Word::NotListed, &[]));
-    if !sheet.more && !sheet.find.text.is_empty() && sheet::shown(sheet, sheet.project, root.forges()).is_empty() {
+    if !sheet.more
+        && !sheet.find.text.trim_ascii().is_empty()
+        && sheet::shown(sheet, sheet.project, root.forges()).is_empty()
+    {
         b.state(State::Expanded);
     }
     b.open(Role::Slot);
@@ -487,6 +490,7 @@ fn more(b: &mut Builder, sheet: &sheet::Sheet, form: &forge::Form, w: &Words, bi
     b.open(Role::Disclosure);
     b.name(&words::say(w, Word::More, &[]));
     b.description(&summary);
+    b.state(State::Expanded);
     b.open(Role::Slot);
     b.open(Role::Paragraph);
     b.style(look::CONNECT_TITLE);

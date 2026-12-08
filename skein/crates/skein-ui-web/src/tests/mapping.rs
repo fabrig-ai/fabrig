@@ -239,6 +239,11 @@ const PROPERTIES: &[(Role, Property, &str)] = &[
     (Role::Button, Property::State(State::Disabled), r#"<button data-node="1" type="button" disabled=""></button>"#),
     (Role::Region, Property::State(State::Disabled), r#"<section data-node="1" aria-disabled="true"></section>"#),
     (Role::Region, Property::State(State::Expanded), r#"<section data-node="1" aria-expanded="true"></section>"#),
+    (
+        Role::Disclosure,
+        Property::State(State::Expanded),
+        r#"<details data-node="1" open="" data-default-open=""><summary></summary></details>"#,
+    ),
     (Role::Region, Property::State(State::Busy), r#"<section data-node="1" aria-busy="true"></section>"#),
     (Role::Region, Property::State(State::Current), r#"<section data-node="1" aria-current="true"></section>"#),
     (Role::Link, Property::State(State::Current), r#"<a data-node="1" aria-current="page" href=""></a>"#),
