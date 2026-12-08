@@ -45,8 +45,8 @@ fn a_listing_past_the_configured_page_is_refused_at_open() {
         auth: crate::call::Auth::Token(fixtures::secret(fixtures::ADMIN)),
     };
     let inner = env.limits.inner;
-    open(Token::new(1), &forge, b"kit", &send(inner), &env).expect("a page at inner fits");
-    assert_eq!(open(Token::new(1), &forge, b"kit", &send(inner + 1), &env).err(), Some(Refused::Unexpected));
+    open(Token::new(1), &forge, b"kit", &send(inner), false, &env).expect("a page at inner fits");
+    assert_eq!(open(Token::new(1), &forge, b"kit", &send(inner + 1), false, &env).err(), Some(Refused::Unexpected));
 }
 
 #[test]

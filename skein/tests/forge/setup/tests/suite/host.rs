@@ -206,7 +206,11 @@ fn repository_adoption_accepts_either_supported_repository_identifier_form() {
             ("the_host_adopts_a_repository_and_hands_up_nothing", Repository::Id(NonZeroU64::new(1).unwrap())),
             (
                 "the_host_adopts_a_repository_by_its_path_and_hands_up_nothing",
-                Repository::Path { owner: b"alice".as_slice().into(), name: b"specimen".as_slice().into() },
+                Repository::Path {
+                    owner: b"alice".as_slice().into(),
+                    name: b"specimen".as_slice().into(),
+                    expected: None,
+                },
             ),
         ],
         |repository| {
@@ -231,7 +235,11 @@ fn missing_adoption_targets_report_their_supplied_repository_identifier() {
             (
                 "an_adopt_by_a_path_the_forge_lacks_stops_missing_naming_the_path",
                 (
-                    Repository::Path { owner: b"alice".as_slice().into(), name: b"absent".as_slice().into() },
+                    Repository::Path {
+                        owner: b"alice".as_slice().into(),
+                        name: b"absent".as_slice().into(),
+                        expected: None,
+                    },
                     b"alice/absent".as_slice(),
                 ),
             ),

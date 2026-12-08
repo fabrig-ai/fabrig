@@ -18,75 +18,12 @@ pub(super) struct Admission {
     pub(super) carried: Option<core::Carried>,
 }
 
-pub(super) fn start_client(
-    domain: &mut Domain,
-    _env: &Env<Limits>,
-    admission: Admission,
-    request: Application,
-    _out: &mut Queue<Request>,
-) {
-    start(domain, admission, request);
-}
-
 pub(super) fn start(domain: &mut Domain, admission: Admission, request: Application) {
     assert!(domain.application.is_none(), "one application admission value");
     let owner = Token::new(domain.next_application_owner);
     domain.next_application_owner = domain.next_application_owner.checked_add(1).expect("application owner counter");
     let Admission { reply_to, sign_in, key, digest, scope, carried } = admission;
-    let scope = match &request {
-        Application::Forge(
-            forge::Ask::SetUp { .. }
-            | forge::Ask::RemoveForge { .. }
-            | forge::Ask::StartPlayground
-            | forge::Ask::EndPlayground
-            | forge::Ask::Connect { .. }
-            | forge::Ask::Replace { .. }
-            | forge::Ask::Install { .. }
-            | forge::Ask::LinkClient { .. }
-            | forge::Ask::Accept { .. }
-            | forge::Ask::Reachable { .. }
-            | forge::Ask::MakeRepository { into: None, .. }
-            | forge::Ask::DismissMaking { into: None, .. },
-        ) => people::ApplicationScope::Deployment,
-        Application::Forge(forge::Ask::MakeRepository { into: Some(into), .. }) => {
-            people::ApplicationScope::Project(into.project)
-        }
-        Application::WriteWays(batch) => people::ApplicationScope::Project(batch.project),
-        Application::AcceptOffer(call) => people::ApplicationScope::Project(call.project),
-        Application::StartWork(call) => people::ApplicationScope::Project(call.project),
-        Application::StartChat(call) => people::ApplicationScope::Project(call.project),
-        Application::Forge(forge::Ask::Adopt(_)) => scope,
-        // These acts check their own scope after authenticating the party. A retired project
-        // must get the same tour refusal as an unavailable tour.
-        Application::StartTour { .. }
-        | Application::Checkpoint
-        | Application::MoveWork { .. }
-        | Application::Tier(_)
-        | Application::Try { .. }
-        | Application::AddDevice(_)
-        | Application::LinkAccount(_)
-        | Application::RemoveDevice { .. }
-        | Application::Attend(_)
-        | Application::Forge(forge::Ask::SendFile(_) | forge::Ask::FilePiece(_)) => people::ApplicationScope::Own,
-        Application::Dismiss {
-            what:
-                forge::PersonFact::ToBegin { project }
-                | forge::PersonFact::GoalFrom { project, .. }
-                | forge::PersonFact::KeepAsking { project, .. }
-                | forge::PersonFact::Ways { project },
-        }
-        | Application::Forge(forge::Ask::DismissMaking { into: Some(project), .. })
-        | Application::Follow { project, .. }
-        | Application::Looked { project, .. }
-        | Application::SetDial { project, .. }
-        | Application::Overturn { project, .. }
-        | Application::FileFinding(forge::FileFinding { project, .. })
-        | Application::HandFinding(forge::HandFinding { project, .. })
-        | Application::AnswerFinding(forge::AnswerFinding { project, .. })
-        | Application::TriageFinding(forge::TriageFinding { project, .. }) => {
-            people::ApplicationScope::Project(*project)
-        }
-    };
+    let scope = application_scope(&request, scope);
     let carried = match &request {
         Application::Try { .. } | Application::Attend(_) | Application::StartTour { .. } => {
             return_unused(domain, carried);
@@ -131,6 +68,65 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         carrying: Some(core::Carrying::Application { owner, carried, named_tasks }),
         models: Box::new([]),
     })));
+}
+
+fn application_scope(request: &Application, scope: people::ApplicationScope) -> people::ApplicationScope {
+    match request {
+        Application::Forge(
+            forge::Ask::SetUp { .. }
+            | forge::Ask::RemoveForge { .. }
+            | forge::Ask::StartPlayground
+            | forge::Ask::EndPlayground
+            | forge::Ask::Connect { .. }
+            | forge::Ask::Replace { .. }
+            | forge::Ask::Install { .. }
+            | forge::Ask::LinkClient { .. }
+            | forge::Ask::Accept { .. }
+            | forge::Ask::WelcomeRepository { .. }
+            | forge::Ask::Reachable { .. }
+            | forge::Ask::MakeRepository { into: None, .. }
+            | forge::Ask::DismissMaking { into: None, .. },
+        ) => people::ApplicationScope::Deployment,
+        Application::WriteWays(batch) => people::ApplicationScope::Project(batch.project),
+        Application::AcceptOffer(call) => people::ApplicationScope::Project(call.project),
+        Application::StartWork(call) => people::ApplicationScope::Project(call.project),
+        Application::StartChat(call) => people::ApplicationScope::Project(call.project),
+        Application::Forge(forge::Ask::Adopt(_)) => scope,
+        // These acts check their own scope after authenticating the party. A retired project
+        // must get the same tour refusal as an unavailable tour.
+        Application::StartTour { .. }
+        | Application::Checkpoint
+        | Application::MoveWork { .. }
+        | Application::Tier(_)
+        | Application::Try { .. }
+        | Application::AddDevice(_)
+        | Application::LinkAccount(_)
+        | Application::RemoveDevice { .. }
+        | Application::Attend(_)
+        | Application::Forge(forge::Ask::SendFile(_) | forge::Ask::FilePiece(_)) => people::ApplicationScope::Own,
+        Application::Dismiss {
+            what:
+                forge::PersonFact::ToBegin { project }
+                | forge::PersonFact::GoalFrom { project, .. }
+                | forge::PersonFact::KeepAsking { project, .. }
+                | forge::PersonFact::Ways { project },
+        }
+        | Application::Forge(
+            forge::Ask::AdoptFirst(forge::boundary::AdoptFirst { project, .. })
+            | forge::Ask::MakeRepository { into: Some(forge::MakeInto { project, .. }), .. }
+            | forge::Ask::DismissMaking { into: Some(project), .. },
+        )
+        | Application::Follow { project, .. }
+        | Application::Looked { project, .. }
+        | Application::SetDial { project, .. }
+        | Application::Overturn { project, .. }
+        | Application::FileFinding(forge::FileFinding { project, .. })
+        | Application::HandFinding(forge::HandFinding { project, .. })
+        | Application::AnswerFinding(forge::AnswerFinding { project, .. })
+        | Application::TriageFinding(forge::TriageFinding { project, .. }) => {
+            people::ApplicationScope::Project(*project)
+        }
+    }
 }
 
 fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
@@ -185,6 +181,7 @@ pub(super) fn admitted(
     let (held, ask) = domain.application.take().expect("one admitted application value");
     assert_eq!(held, owner, "the core admits the application's owner");
     let carried = domain.application_carried.take();
+    let admission = super::work::Admission { request, token, retention };
     match ask {
         Application::Checkpoint => {
             return_unused(domain, carried);
@@ -192,7 +189,6 @@ pub(super) fn admitted(
         }
         Application::WriteWays(batch) => {
             return_unused(domain, carried);
-            let admission = super::work::Admission { request, token, retention };
             super::written::admitted(domain, env, decision, admission, person, *batch, &facts);
         }
         Application::AcceptOffer(call) => {
@@ -201,7 +197,7 @@ pub(super) fn admitted(
                 domain,
                 env,
                 decision,
-                super::work::Admission { request, token, retention },
+                admission,
                 caller,
                 person,
                 call,
@@ -210,11 +206,9 @@ pub(super) fn admitted(
             );
         }
         Application::StartWork(call) => {
-            let admission = super::work::Admission { request, token, retention };
             super::work::admitted(domain, env, decision, admission, person, *call, &facts, named_tasks);
         }
         Application::StartChat(call) => {
-            let admission = super::work::Admission { request, token, retention };
             super::work::chat_admitted(domain, env, decision, admission, person, *call, &facts);
         }
         Application::StartTour { project, name } => {
@@ -227,7 +221,6 @@ pub(super) fn admitted(
             answer_application(domain, env, decision, request, token, forge::Answered::StartTour(answer));
         }
         Application::MoveWork { task } => {
-            let admission = super::work::Admission { request, token, retention };
             super::work::move_admitted(
                 domain,
                 env,
@@ -347,7 +340,6 @@ pub(super) fn admitted(
         }
         Application::Forge(forge::Ask::SendFile(call)) => {
             return_unused(domain, carried);
-            let admission = super::work::Admission { request, token, retention };
             super::sent_files::start(
                 domain,
                 env,
@@ -360,7 +352,6 @@ pub(super) fn admitted(
         }
         Application::Forge(forge::Ask::FilePiece(call)) => {
             return_unused(domain, carried);
-            let admission = super::work::Admission { request, token, retention };
             super::sent_files::start(
                 domain,
                 env,

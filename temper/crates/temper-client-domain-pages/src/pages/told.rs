@@ -421,6 +421,7 @@ fn answer(outcome: &Outcome, limits: Limits) -> Option<Answer> {
         })),
         w::Outcome::Unknown => Some(Answer::Unknown),
         w::Outcome::Looked
+        | w::Outcome::WelcomeRepository(_)
         | w::Outcome::Page(_)
         | w::Outcome::Accepted(_)
         | w::Outcome::Connecting

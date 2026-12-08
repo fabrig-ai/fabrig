@@ -632,7 +632,7 @@ fn repository_step(
                 false,
                 &w.say(
                     Word::HomeAdopting,
-                    &[Hole::Name(first.org.clone()), Hole::Name(first.name.clone()), Hole::Name(name.into())],
+                    &[Hole::Name(first.owner.clone()), Hole::Name(first.name.clone()), Hole::Name(name.into())],
                 ),
                 &w.say(Word::HomeAdoptingDetail, &[]),
             );
@@ -644,21 +644,50 @@ fn repository_step(
                 1,
                 false,
                 &adoption,
-                &w.say(Word::HomeOffer, &[Hole::Name(first.org.clone()), Hole::Name(first.name.clone())]),
+                &w.say(Word::HomeOffer, &[Hole::Name(first.owner.clone()), Hole::Name(first.name.clone())]),
             );
             if let Some(answer) = refused {
-                let forge = skein_lib::Decimal::of(u64::from(first.forge));
-                crate::forge::page::outcome(
-                    b,
-                    (&first.org, &first.name, b"temper/", forge.as_bytes()),
-                    answer,
-                    w,
-                    w.name_bytes,
-                );
+                first_refused(b, w, first, answer);
             }
             acts(b);
             button(b, bindings, &w.say(Word::HomeAdoptLink, &[]), Act::AdoptFirst, look::HOME_PRIMARY, false);
             b.close();
+        }
+        Repository::FirstEnded { first, refused, recovery } => {
+            use temper_client_domain::pages::home::Recovery;
+            let detail = match recovery {
+                Recovery::Checking => Box::default(),
+                Recovery::First => {
+                    w.say(Word::HomeOffer, &[Hole::Name(first.owner.clone()), Hole::Name(first.name.clone())])
+                }
+                Recovery::Form => w.say(Word::HomeNone, &[]),
+            };
+            step(b, w, 1, false, &adoption, &detail);
+            if let Some(answer) = refused {
+                first_refused(b, w, first, answer);
+            } else {
+                let holes = &[Hole::Name(first.owner.clone()), Hole::Name(first.name.clone())];
+                text(b, Role::Alert, &w.say(Word::HomeAdoptionUnknown, holes), None);
+            }
+            match recovery {
+                Recovery::Checking => {}
+                Recovery::First => {
+                    acts(b);
+                    button(b, bindings, &w.say(Word::HomeAdoptLink, &[]), Act::AdoptFirst, look::HOME_PRIMARY, false);
+                    b.close();
+                }
+                Recovery::Form => {
+                    acts(b);
+                    go(
+                        b,
+                        bindings,
+                        &w.say(Word::HomeAdoptLink, &[]),
+                        Address::Adopt { project },
+                        Some(look::HOME_PRIMARY),
+                    );
+                    b.close();
+                }
+            }
         }
         Repository::GitHub { account } => {
             let detail = match account {
@@ -679,6 +708,15 @@ fn repository_step(
         }
     }
     b.close();
+}
+fn first_refused(
+    b: &mut Builder,
+    w: &Words,
+    first: &temper_client_domain::pages::welcome::First,
+    answer: &forge::Answer,
+) {
+    let forge = skein_lib::Decimal::of(u64::from(first.forge));
+    crate::forge::page::outcome(b, (&first.owner, &first.name, b"temper/", forge.as_bytes()), answer, w, w.name_bytes);
 }
 fn add_step(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32) {
     step(b, w, 1, false, &w.say(Word::HomeAddTitle, &[]), &w.say(Word::HomeAddDetail, &[]));

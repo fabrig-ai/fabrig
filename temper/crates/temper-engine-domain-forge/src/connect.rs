@@ -20,8 +20,17 @@ pub(crate) struct State {
     pending: Map<Token, Token>,
     pub(crate) links: Map<Token, crate::link_account::Pending>,
     running: Map<u16, (Token, Option<Carried>, RunKind)>,
-    reading: Map<u16, Token>,
+    reading: Map<u16, Reading>,
     previous: Map<u16, (Connection, Option<crate::FailedStep>)>,
+}
+#[derive(Hash, Debug)]
+struct Reading {
+    request: Token,
+    welcome: Option<(u64, u64)>, // installation, observation revision
+}
+enum Read {
+    Picker { installation: Option<u64>, page: u32 },
+    Welcome { installation: u64 },
 }
 impl State {
     pub(crate) fn new(bound: u32) -> Self {
@@ -78,10 +87,12 @@ pub(crate) fn start(
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::SetUp { .. }
         | Ask::Install { .. }
         | Ask::LinkClient { .. }
         | Ask::Accept { .. }
+        | Ask::WelcomeRepository { .. }
         | Ask::Reachable { .. } => None,
     };
     if let Some(answer) = answer {
@@ -89,7 +100,11 @@ pub(crate) fn start(
         return;
     }
     if let Ask::Reachable { forge, installation, page } = ask {
-        reachable(d, request, token, forge, installation, page, role, carried, out);
+        reachable(d, request, token, forge, Read::Picker { installation, page }, role, carried, out);
+        return;
+    }
+    if let Ask::WelcomeRepository { forge, installation } = ask {
+        reachable(d, request, token, forge, Read::Welcome { installation }, role, carried, out);
         return;
     }
     if let Ask::Connect { forge: crate::Making::Kept(forge), how: how @ crate::How::ForgejoAdmin { .. } } = ask {
@@ -115,11 +130,13 @@ pub(crate) fn start(
         Ask::Install { forge, .. } | Ask::Accept { forge, .. } => (*forge, true, false),
         Ask::Connect { forge: crate::Making::New(_), .. }
         | Ask::Connect { how: crate::How::ForgejoAdmin { .. }, .. }
+        | Ask::WelcomeRepository { .. }
         | Ask::Reachable { .. }
         | Ask::LinkClient { .. }
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::SetUp { .. }
         | Ask::RemoveForge { .. }
         | Ask::StartPlayground
@@ -212,10 +229,12 @@ fn resolve(
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::SetUp { .. }
         | Ask::Install { .. }
         | Ask::LinkClient { .. }
         | Ask::Accept { .. }
+        | Ask::WelcomeRepository { .. }
         | Ask::Reachable { .. }
         | Ask::Replace { .. }) => Ok(ask),
     }
@@ -364,11 +383,13 @@ fn send(d: &mut Domain, request: Token, forge: u16, ask: Ask, carried: Option<Ca
             out.push(Request::Install { forge, request, back });
         }
         Ask::Connect { how: crate::How::ForgejoAdmin { .. }, .. }
+        | Ask::WelcomeRepository { .. }
         | Ask::Reachable { .. }
         | Ask::LinkClient { .. }
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::SetUp { .. }
         | Ask::RemoveForge { .. }
         | Ask::StartPlayground
@@ -721,8 +742,7 @@ fn reachable(
     request: Token,
     token: Token,
     forge: u16,
-    installation: Option<u64>,
-    page: u32,
+    read: Read,
     role: Option<Role>,
     carried: Option<Carried>,
     out: &mut Queue<Request>,
@@ -731,9 +751,15 @@ fn reachable(
         out.push(Request::CarriedUnused { number: value.number });
     }
     let config = d.configured.get(&forge);
-    let mut selected = installation;
-    let mut accepted = false;
-    if let Some(config) = config {
+    let (mut selected, page, welcome) = match read {
+        Read::Picker { installation, page } => (installation, page, None),
+        Read::Welcome { installation } => (Some(installation), 1, Some(installation)),
+    };
+    let account = if let Some(installation) = welcome { welcome_account(d, forge, installation) } else { None };
+    let mut accepted = account.is_some();
+    if welcome.is_none()
+        && let Some(config) = config
+    {
         match config.kind {
             crate::Kind::GitHub => {
                 for ((owner, id), state) in &d.installations {
@@ -748,7 +774,7 @@ fn reachable(
                     }
                 }
             }
-            crate::Kind::Forgejo => accepted = installation.is_none(),
+            crate::Kind::Forgejo => accepted = selected.is_none(),
         }
     }
     let connected = match d.connection(forge) {
@@ -782,9 +808,20 @@ fn reachable(
         d.connect.answer(request, token, Answered::Reachable(crate::ReachableAnswer::Refused(why)), out);
         return;
     }
+    let revision = d.installation_revision(forge);
+    let call = match (welcome, account) {
+        (Some(installation), Some((account, login))) => {
+            Request::WelcomeRepository { forge, request, installation, account: *account, login: login.clone() }
+        }
+        (None, _) => Request::Reachable { forge, request, installation: selected, page },
+        (Some(_), None) => unreachable!("admission has checked the installation"),
+    };
     d.connect.pending.insert(request, token).expect("room checked");
-    d.connect.reading.insert(forge, request).expect("room checked");
-    out.push(Request::Reachable { forge, request, installation: selected, page });
+    d.connect
+        .reading
+        .insert(forge, Reading { request, welcome: if let Some(id) = welcome { Some((id, revision)) } else { None } })
+        .expect("room checked");
+    out.push(call);
 }
 pub(crate) fn reached(
     d: &mut Domain,
@@ -793,11 +830,45 @@ pub(crate) fn reached(
     answer: crate::ReachableAnswer,
     out: &mut Queue<Request>,
 ) {
-    if d.connect.reading.get(&forge) != Some(&request) {
+    let Some(reading) = d.connect.reading.get(&forge) else { return };
+    if reading.request != request {
         return;
     }
-    d.connect.reading.remove(&forge);
+    let reading = d.connect.reading.remove(&forge).expect("admitted read");
+    let answer = match (reading.welcome, answer) {
+        (Some((installation, revision)), answer) => {
+            if d.installation_revision(forge) != revision || welcome_account(d, forge, installation).is_none() {
+                crate::ReachableAnswer::WelcomeRepository { forge, installation, row: None }
+            } else {
+                answer
+            }
+        }
+        (None, answer) => answer,
+    };
     if let Some(token) = d.connect.pending.remove(&request) {
         d.connect.answer(request, token, Answered::Reachable(answer), out);
     }
+}
+
+/// The explicitly named installation must be the forge's sole observed, accepted row.
+pub(crate) fn welcome_account(d: &Domain, forge: u16, installation: u64) -> Option<&(u64, Box<[u8]>)> {
+    let config = d.configured.get(&forge)?;
+    if config.kind != crate::Kind::GitHub || config.mode == crate::Mode::Fake || d.forge_ended(forge) {
+        return None;
+    }
+    let Connection::Connected { .. } = d.connection(forge) else { return None };
+    let mut account = None;
+    for ((number, id), row) in &d.installations {
+        if *number == forge {
+            if *id != installation || *id == 0 || row.stray || row.suspended || account.is_some() {
+                return None;
+            }
+            let heard = row.account.as_ref()?;
+            if heard.0 == 0 || heard.1.is_empty() {
+                return None;
+            }
+            account = Some(heard);
+        }
+    }
+    account
 }

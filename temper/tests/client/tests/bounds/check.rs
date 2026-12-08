@@ -116,6 +116,8 @@ fn forge_source(member: &str) -> Option<Source> {
     Some(match member {
         "adopt_owner"
         | "adopt_name"
+        | "adopt_first_owner"
+        | "adopt_first_name"
         | "adopt_prefix"
         | "adopt_landing"
         | "adopt_checks"

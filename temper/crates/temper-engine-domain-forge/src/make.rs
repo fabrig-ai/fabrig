@@ -103,9 +103,11 @@ pub(crate) fn setup(
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::Install { .. }
         | Ask::LinkClient { .. }
         | Ask::Accept { .. }
+        | Ask::WelcomeRepository { .. }
         | Ask::Reachable { .. } => unreachable!("setup routing"),
     };
     if let Some(value) = carried {

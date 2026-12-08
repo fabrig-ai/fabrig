@@ -17,7 +17,7 @@ pub struct File {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Repository {
     Id(NonZeroU64),
-    Path { owner: Box<[u8]>, name: Box<[u8]> },
+    Path { owner: Box<[u8]>, name: Box<[u8]>, expected: Option<NonZeroU64> },
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Plan {
@@ -48,6 +48,8 @@ pub enum Plan {
     /// One picker page, from 1 (4.8). Forgejo takes no installation.
     /// Reads only: the host forwards no Write for it.
     Reachable { forge: u16, installation: Option<u64>, page: NonZeroU32 },
+    /// The observed account of Welcome's explicitly named installation, read only.
+    WelcomeRepository { forge: u16, installation: u64, account: u64, login: Box<[u8]> },
 }
 impl Plan {
     pub(super) fn forge(&self) -> u16 {
@@ -59,6 +61,7 @@ impl Plan {
             | Self::Create { forge, .. }
             | Self::Copy { forge, .. }
             | Self::Reachable { forge, .. }
+            | Self::WelcomeRepository { forge, .. }
             | Self::Manifest { forge, .. }
             | Self::Convert { forge, .. }
             | Self::Paste { forge, .. }
@@ -80,7 +83,7 @@ impl Plan {
             | Self::Paste { .. }
             | Self::Install { .. }
             | Self::Accept { .. } => true,
-            Self::Reachable { .. } => false,
+            Self::Reachable { .. } | Self::WelcomeRepository { .. } => false,
         }
     }
     /// The plan's name, used in a failure the host reports at a GitHub App.
@@ -98,6 +101,7 @@ impl Plan {
             Self::Create { .. } => b"create",
             Self::Copy { .. } => b"copy",
             Self::Reachable { .. } => b"reachable",
+            Self::WelcomeRepository { .. } => b"welcome-repository",
         }
     }
     /// The dialects the plan is for.
@@ -107,7 +111,8 @@ impl Plan {
             | Self::Convert { .. }
             | Self::Paste { .. }
             | Self::Install { .. }
-            | Self::Accept { .. } => Dialect::GitHub,
+            | Self::Accept { .. }
+            | Self::WelcomeRepository { .. } => Dialect::GitHub,
             Self::Reconcile { .. } | Self::Reachable { .. } => Dialect::Both,
             Self::Check { .. }
             | Self::TakeOver { .. }

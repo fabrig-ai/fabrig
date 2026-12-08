@@ -28,6 +28,7 @@ fn row(number: u16, repositories: Box<[Adoption]>) -> Row {
         offer: Offer::Offered,
         first: None,
         installations: Box::default(),
+        installation_revision: 0,
         ended: None,
         app: None,
         web: None,

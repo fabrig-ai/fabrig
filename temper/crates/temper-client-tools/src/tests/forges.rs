@@ -24,6 +24,7 @@ pub(super) fn row(connection: C) -> Row {
         fetched: None,
         offer: Offer::Offered,
         first: None,
+        installation_revision: 0,
         installations: Box::new([]),
         ended: None,
         app: None,
@@ -54,6 +55,7 @@ fn record_first_on(number: u16, connection: w::Connection, first: Option<w::Firs
     let mut forges = List::with_capacity(1);
     forges
         .push(w::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: w::StartsWith::Repository,
             makings: List::with_capacity(0),
@@ -850,6 +852,7 @@ fn settled_wait_with_installations(count: u32) {
     let mut forges = List::with_capacity(1);
     forges
         .push(w::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: w::StartsWith::Repository,
             makings: List::with_capacity(0),
@@ -999,6 +1002,7 @@ fn human_forges_bounds_the_wire_maximum_installations_with_longest_logins() {
         }
         let mut rows = List::with_capacity(1);
         rows.push(w::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: w::StartsWith::Repository,
             makings: List::with_capacity(0),
@@ -1385,12 +1389,14 @@ fn lifecycle_answers(words: &[&str], answers: &[(w::Outcome, &[u8], &[u8], u8)])
                     assert_eq!(value.forge, 3);
                 }
                 other @ (w::Request::Adopt(_)
+                | w::Request::AdoptFirst(_)
                 | w::Request::SetUp(_)
                 | w::Request::Replace(_)
                 | w::Request::Connect(_)
                 | w::Request::LinkClient(_)
                 | w::Request::LinkAccount(_)
                 | w::Request::Install(_)
+                | w::Request::WelcomeRepository(_)
                 | w::Request::Reachable(_)
                 | w::Request::Accept(_)
                 | w::Request::DismissMaking(_)

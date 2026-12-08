@@ -97,6 +97,7 @@ pub(crate) fn print(answer: w::Outcome, json: bool, limits: &crate::Limits) -> j
         | w::Outcome::Connecting
         | w::Outcome::Link(_)
         | w::Outcome::ConnectRefused(_)
+        | w::Outcome::WelcomeRepository(_)
         | w::Outcome::Page(_)
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)

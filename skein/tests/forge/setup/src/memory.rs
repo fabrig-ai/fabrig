@@ -159,6 +159,7 @@ fn request_bytes(request: &Request) -> usize {
             | Plan::Install { .. }
             | Plan::Check { .. }
             | Plan::Adopt { .. }
+            | Plan::WelcomeRepository { .. }
             | Plan::Reachable { .. } => 0,
         },
         Request::Add(_) => panic!("runtime forge settings are not metered by this world"),

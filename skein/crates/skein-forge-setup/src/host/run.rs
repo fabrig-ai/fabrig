@@ -64,8 +64,11 @@ fn forgejo_machine(forge: &Forge, given: &Given, plan: Plan, bounds: &Bounds) ->
             Repository::Id(id) => {
                 Adopt::new(given, id.get()).expect("host checks the given and the repository is nonzero")
             }
-            Repository::Path { owner, name } => Adopt::at(given, owner, name).expect("host checks the given"),
+            Repository::Path { owner, name, expected } => {
+                Adopt::at(given, owner, name, expected).expect("host checks the given")
+            }
         }),
+        Plan::WelcomeRepository { .. } => return Err(super::about(forge, &plan, Why::Unexpected)),
         Plan::Reachable { installation, page, .. } => Machine::Reachable(
             Reachable::new(given, installation, page.get()).expect("host checks the given and the page is nonzero"),
         ),
@@ -254,6 +257,12 @@ impl Run {
                         Err(_) => return Err(super::about(forge, &plan, Why::Unexpected)),
                     }
                 }
+                Plan::WelcomeRepository { installation, account, ref login, .. } => {
+                    match github_reachable::Reachable::welcome(given, installation, account, login.clone()) {
+                        Ok(machine) => Machine::GitHubReachable(machine),
+                        Err(_) => return Err(super::about(forge, &plan, Why::Unexpected)),
+                    }
+                }
                 Plan::Reconcile { ref adopted, .. } => {
                     if !adopted.is_empty() {
                         return Err(super::about(forge, &plan, Why::Unexpected));
@@ -292,6 +301,9 @@ impl Run {
         };
         run.step(Event::Begin, out);
         Ok(run)
+    }
+    pub fn welcome(&self) -> bool {
+        if let Machine::GitHubReachable(machine) = &self.machine { machine.proves_welcome() } else { false }
     }
     pub fn need_pending(&self) -> bool {
         self.pending.is_some()
@@ -341,6 +353,7 @@ impl Run {
             | Reply::Empty
             | Reply::GitHubDocument(_)
             | Reply::GitHubRows(_)
+            | Reply::GitHubWelcome(_)
             | Reply::Unsigned => false,
         };
         if !self.answered && retry {
@@ -382,7 +395,8 @@ pub(crate) fn deadline_why(plan: &Plan) -> Why {
         | Plan::TakeOver { .. }
         | Plan::Adopt { .. }
         | Plan::Create { .. }
-        | Plan::Reachable { .. } => Why::Down,
+        | Plan::Reachable { .. }
+        | Plan::WelcomeRepository { .. } => Why::Down,
     }
 }
 
@@ -401,7 +415,8 @@ pub(crate) fn deadline(forge: &Forge, plan: &Plan, now: Time) -> Time {
         | Plan::TakeOver { .. }
         | Plan::Adopt { .. }
         | Plan::Create { .. }
-        | Plan::Reachable { .. } => times.deadline,
+        | Plan::Reachable { .. }
+        | Plan::WelcomeRepository { .. } => times.deadline,
     };
     now.saturating_add(duration)
 }

@@ -696,28 +696,6 @@ pub fn first_repository_key(forge: u16, additional: bool) -> skein_lib::RequestK
     crate::key::named(crate::key::TOOLS, &crate::key::Name::new(&text.finish()).expect("first repository key fits"))
 }
 
-/// Each refusal gives Home's next adoption a new name (temper/docs/design/client/pages/README.md).
-#[must_use]
-pub fn first_repository_again_key(forge: u16, attempt: u64) -> skein_lib::RequestKey {
-    let prefix = b"first-repository-again-";
-    let forge = skein_lib::Decimal::of(u64::from(forge));
-    let attempt = skein_lib::Decimal::of(attempt);
-    let length = prefix
-        .len()
-        .checked_add(forge.as_bytes().len())
-        .expect("forge fits")
-        .checked_add(1)
-        .expect("separator fits")
-        .checked_add(attempt.as_bytes().len())
-        .expect("key fits");
-    let mut text = skein_lib::Writer::new(length);
-    text.put(prefix).expect("prefix fits");
-    text.put(forge.as_bytes()).expect("forge fits");
-    text.put(b"-").expect("separator fits");
-    text.put(attempt.as_bytes()).expect("attempt fits");
-    crate::key::named(crate::key::TOOLS, &crate::key::Name::new(&text.finish()).expect("adoption key fits"))
-}
-
 /// Project creation has its own dedup name; a refused attempt needs a new one.
 #[must_use]
 pub fn start_project_key(forge: u16, attempt: u64) -> skein_lib::RequestKey {

@@ -2238,10 +2238,16 @@ fn outputs_judging(
             forge::Request::Manifest { forge, request, back } => {
                 assert!(super::now(domain, Request::Manifest { forge, request, back }), "manifest door");
             }
-            forge::Request::AdoptAccess { forge, request, owner, name } => {
+            forge::Request::AdoptAccess { forge, request, owner, name, expected } => {
                 assert!(
-                    super::now(domain, Request::AdoptAccess { forge, request, owner, name }),
+                    super::now(domain, Request::AdoptAccess { forge, request, owner, name, expected }),
                     "adoption access door"
+                );
+            }
+            forge::Request::WelcomeRepository { forge, request, installation, account, login } => {
+                assert!(
+                    super::now(domain, Request::WelcomeRepository { forge, request, installation, account, login }),
+                    "welcome repository door"
                 );
             }
             forge::Request::Reachable { forge, request, installation, page } => {

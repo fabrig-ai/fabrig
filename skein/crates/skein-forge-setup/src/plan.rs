@@ -48,6 +48,8 @@ pub enum Outcome {
     Identity { id: u64, login: Box<[u8]> },
     /// One page of repositories for the picker (4.8).
     Reachable { rows: Box<[crate::reachable::Reached]>, more: bool },
+    /// A proved selected singleton for Welcome (forge/setup/github.md, 1.9).
+    WelcomeRepository(Option<crate::reachable::Reached>),
 }
 /// The outcome of the outstanding need.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -69,8 +71,15 @@ pub enum Reply {
     Down,
     GitHubDocument(skein_forge::github::document::Document),
     GitHubRows(Box<[skein_forge::github::document::Row]>),
+    GitHubWelcome(Welcome),
     /// The host could not sign the App's JWT: the request was not sent.
     Unsigned,
+}
+/// Document and header evidence from a Welcome read, before account matching.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Welcome {
+    Installation(Option<skein_forge::github::document::Installation>),
+    Repository(Option<skein_forge::github::document::Reachable>),
 }
 /// Names the stopped step, never its credentials.
 #[derive(Clone, PartialEq, Eq, Debug)]

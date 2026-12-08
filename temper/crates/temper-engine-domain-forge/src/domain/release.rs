@@ -317,6 +317,7 @@ fn outputs(
             | Request::LinkFinish { .. }
             | Request::Install { .. }
             | Request::AdoptAccess { .. }
+            | Request::WelcomeRepository { .. }
             | Request::Reachable { .. }
             | Request::CarriedUnused { .. }
             | Request::EraseCarried { .. }

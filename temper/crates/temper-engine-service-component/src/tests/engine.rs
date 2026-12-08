@@ -679,6 +679,7 @@ fn startup_locate(engine: &mut crate::engine::Engine) -> (skein_forge::api::Repo
                 | root::Request::Replace { .. }
                 | root::Request::Manifest { .. }
                 | root::Request::AdoptAccess { .. }
+                | root::Request::WelcomeRepository { .. }
                 | root::Request::Reachable { .. }
                 | root::Request::Accept { .. }
                 | root::Request::LinkStart { .. }

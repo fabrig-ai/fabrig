@@ -63,6 +63,17 @@
   installation's token, every page: each `id`, `owner.id`,
   `owner.login`, `name` and `private` (`github::Reachable`), which
   temper's picker shows.
+- **Proof of one selected repository** uses two distinct documents. The
+  App-authenticated `GET /app/installations/<id>` must explicitly say
+  `repository_selection: "selected"`, return the requested installation
+  and account, and show it unsuspended. A missing, unknown or `"all"`
+  selection is not selected. The first, unfiltered `/installation/repositories`
+  page on a **full** token minted for that installation must give integer
+  `total_count: 1` and exactly one complete, usable repository row for
+  that account. A filtered token, a row count alone, an incomplete or
+  malformed document, or evidence of pagination cannot prove cardinality.
+  For this proof require no `Link` header; an unreadable link cannot be
+  treated as an absent next page. Ordinary picker rows need no such proof.
 - **The App's uninstall** is `DELETE /app/installations/<id>`, on the
   JSON Web Token, `204` (section 2).
 

@@ -550,6 +550,7 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
                 | Request::Replace { .. }
                 | Request::Manifest { .. }
                 | Request::AdoptAccess { .. }
+                | Request::WelcomeRepository { .. }
                 | Request::Reachable { .. }
                 | Request::LinkStart { .. }
                 | Request::LinkFinish { .. }

@@ -216,6 +216,31 @@ fn adopt_by_path_reads_each_encoded_segment_with_the_admins_token() {
     assert_eq!(authorization, Some(b"token site-admin-token".as_slice()));
 }
 #[test]
+fn guarded_path_checks_the_repository_id_before_granting_access() {
+    let expected = 7;
+    for id in [expected, expected + (1_u64 << 32_u32)] {
+        let machine = Adopt::at(
+            &fixtures::given(),
+            b"acme".as_slice().into(),
+            b"specimen".as_slice().into(),
+            core::num::NonZeroU64::new(expected),
+        )
+        .unwrap();
+        let mut run = AdoptRun { machine };
+        run.step(Event::Begin);
+        run.step(Event::Read(Some(secret(fixtures::ADMIN))));
+        assert_eq!(run.step(fixtures::user_event(fixtures::admin())), fixtures::send(Request::Repository { at: at() }));
+        let need = run.step(fixtures::repository(id, b"acme", b"specimen"));
+        if id == expected {
+            assert_eq!(need, fixtures::send(permission_read()));
+            assert_eq!(run.step(fixtures::permission(Permission::None)), fixtures::send(add()));
+        } else {
+            assert_eq!(need, fixtures::named_failure(Stage::Repository, b"acme/specimen", Why::Missing));
+        }
+    }
+}
+
+#[test]
 fn a_refused_path_lookup_names_the_given_path() {
     let mut run = named_request();
     run.step(fixtures::user_event(fixtures::admin()));

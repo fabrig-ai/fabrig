@@ -168,6 +168,27 @@ listener's (`../../client/forge/README.md`, the browser's steps).
   setup route's accept adds it. Its refusals, before any run, are
   `Install`'s; the setup route's own accept still requires a state.
 
+- **A first repository for Welcome:** `WelcomeRepository { forge, installation }`
+  is a keyed, deployment-scoped, read-only discovery, admitted like the picker
+  but never choosing its first installation. The connected GitHub forge must
+  be the one Welcome shows, with exactly one installation row, accepted and
+  unsuspended, and the explicit id must match. The setup host checks its
+  accepted set and reads the installation and its repositories (skein's
+  `forge/setup/github.md`, 1.9). Ordinary picker pages are not proof.
+  The answer offers at most one `Reached` row, only with the host's proof;
+  the request binds it to this forge and installation. An absent row, a
+  refusal or missing answer is no offer. No secret leaves the host.
+- **Fresh only for that observation:** discovery runs once for an eligible
+  observation; repeated watch deliveries and a missing proof do not poll.
+  An observed change of installation, including a change to its repository
+  grants with the same account and id, invalidates the offer and any read
+  in flight. The forge watch distinguishes such observations; a lost link,
+  a cold client or a changed Welcome forge has no proof. Only a read
+  matching the current observation can offer a repository. The press
+  takes what is proved then or takes none; losing proof before the
+  adoption ask does not authorize a different repository. This is not a
+  lasting selection, a grant of write access or a project in setup state.
+
 ## 5. Its reconcile
 
 - **`Reconcile { forge }`** (skein's `forge/setup/github.md`, 1.6) runs after

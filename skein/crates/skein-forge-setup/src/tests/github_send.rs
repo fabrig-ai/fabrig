@@ -479,3 +479,10 @@ fn a_github_request_head_must_fit_the_hosts_output() {
         assert_eq!(crate::host::Host::new(&l, settings(), crypto()).err(), expected);
     }
 }
+
+pub(super) fn welcome_reply(request: &Request, head: &[u8], body: &[u8]) -> Reply {
+    let auth = if let Request::Installation { .. } = request { app() } else { bearer() };
+    let mut conn = connection(request, &auth);
+    conn.welcome();
+    answering(conn, head, body).result.expect("Welcome answer")
+}

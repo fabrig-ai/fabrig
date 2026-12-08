@@ -67,6 +67,7 @@ fn intro(b: &mut Builder, root: &Domain, words: &Words) {
             | Repository::Add { .. }
             | Repository::Adopting(_)
             | Repository::Offer { .. }
+            | Repository::FirstEnded { .. }
             | Repository::GitHub { .. }
             | Repository::None,
         )

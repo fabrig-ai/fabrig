@@ -1,6 +1,6 @@
 # welcome: status
 
-2026-12-07. Where the tree's code lags or departs from [welcome.md](welcome.md).
+2026-12-08. Where the tree's code lags or departs from [welcome.md](welcome.md).
 
 
 
@@ -18,3 +18,4 @@
   alone deciding;
   `temper-client-domain`'s `pages/welcome.rs` `decision` reads a
   refused `forges` watch as no forge, so a usable model opens Forge.
+

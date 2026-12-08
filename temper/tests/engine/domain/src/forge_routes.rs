@@ -3998,6 +3998,7 @@ impl World {
                 | engine::Request::Connect { .. }
                 | engine::Request::Replace { .. }
                 | engine::Request::Manifest { .. }
+                | engine::Request::WelcomeRepository { .. }
                 | engine::Request::Reachable { .. }
                 | engine::Request::Install { .. }
                 | engine::Request::Accept { .. }

@@ -850,6 +850,7 @@ impl Protocol {
                 | top::Request::Replace { .. }
                 | top::Request::Manifest { .. }
                 | top::Request::AdoptAccess { .. }
+                | top::Request::WelcomeRepository { .. }
                 | top::Request::Reachable { .. }
                 | top::Request::LinkStart { .. }
                 | top::Request::LinkFinish { .. }

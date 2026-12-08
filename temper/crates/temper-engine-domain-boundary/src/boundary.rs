@@ -912,12 +912,20 @@ pub enum Request {
         request: Token,
         owner: Box<[u8]>,
         name: Box<[u8]>,
+        expected: Option<::core::num::NonZeroU64>,
     },
     Reachable {
         forge: u16,
         request: Token,
         installation: Option<u64>,
         page: u32,
+    },
+    WelcomeRepository {
+        forge: u16,
+        request: Token,
+        installation: u64,
+        account: u64,
+        login: Box<[u8]>,
     },
     Accept {
         forge: u16,

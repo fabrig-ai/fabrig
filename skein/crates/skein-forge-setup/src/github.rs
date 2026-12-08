@@ -41,7 +41,7 @@ pub(crate) fn reply(event: Event) -> Result<Reply, Why> {
             plan::Reply::Status(status) => Ok(Reply::Status(status)),
             plan::Reply::Down => Ok(Reply::Down),
             plan::Reply::Unsigned => Ok(Reply::Unsigned),
-            plan::Reply::Document(_) | plan::Reply::Rows(_) => Err(Why::Unexpected),
+            plan::Reply::Document(_) | plan::Reply::Rows(_) | plan::Reply::GitHubWelcome(_) => Err(Why::Unexpected),
         },
         Event::Begin | Event::Read(_) | Event::Written | Event::Drawn(_) => Err(Why::Unexpected),
     }

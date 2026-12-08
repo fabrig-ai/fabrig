@@ -160,6 +160,7 @@ pub(super) fn wire_connection_row(
         })
         .unwrap();
     w::ForgeRow {
+        installation_revision: 0,
         catching_up: None,
         starts_with: w::StartsWith::Repository,
         host: b"git.example:3000".as_slice().into(),
@@ -220,6 +221,7 @@ fn every_connection_decodes_into_the_forges_words() {
             fetched: None,
             offer: o,
             first: None,
+            installation_revision: 0,
             installations: Box::new([]),
             ended: None,
             app: None,
@@ -296,6 +298,7 @@ fn the_offer_drives_the_manual_words_and_setup_actions() {
         fetched: None,
         offer: Offer::Offered,
         first: None,
+        installation_revision: 0,
         installations: Box::new([]),
         ended: None,
         app: None,
@@ -478,6 +481,7 @@ fn an_out_of_order_document_is_refused() {
     for number in [3, 1] {
         forges
             .push(w::ForgeRow {
+                installation_revision: 0,
                 catching_up: None,
                 starts_with: w::StartsWith::Repository,
                 makings: List::with_capacity(0),
@@ -552,6 +556,7 @@ fn first_repository_decodes_each_state_and_creation_step() {
         let mut forges = List::with_capacity(1);
         forges
             .push(w::ForgeRow {
+                installation_revision: 0,
                 catching_up: None,
                 starts_with: w::StartsWith::Repository,
                 makings: List::with_capacity(0),
@@ -626,6 +631,7 @@ fn installation_accounts_flags_and_connect_ends_survive_client_decode() {
     let mut forges = List::with_capacity(1);
     forges
         .push(w::ForgeRow {
+            installation_revision: 0,
             catching_up: None,
             starts_with: w::StartsWith::Repository,
             makings: List::with_capacity(0),
@@ -683,6 +689,7 @@ fn admin_form_and_typed_stops_survive_client_decode() {
             let mut forges = List::with_capacity(1);
             forges
                 .push(w::ForgeRow {
+                    installation_revision: 0,
                     catching_up: None,
                     starts_with: w::StartsWith::Repository,
                     makings: List::with_capacity(0),

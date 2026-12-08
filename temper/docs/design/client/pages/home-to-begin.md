@@ -8,9 +8,9 @@ on a project's [Home](home.md).
   **To begin,** on a project's Home while a step is left and the person
   has not skipped it on that project, a project the welcome made or any
   other, the playground's as any: nothing records which project the
-  welcome made, and every fact below is read, none kept but the skip, so
-  a refresh, a restart of the engine or another device computes the
-  same. While it shows:
+  welcome made. The skip belongs to the project. Its repository step
+  reads the current rows, the client's kept requests and, during this visit,
+  the outcome Ready brought to Home. While it shows:
   - *The intro:* the kicker; the headline "PROJECT is ready.", never a
     count, since nothing in To begin is owed; the lede, "Your agents run
     on your ACCOUNT, and Forgejo on this machine." (ACCOUNT the kind of
@@ -79,9 +79,21 @@ on a project's [Home](home.md).
        code.", with "Adopt", the same. Its lines say "temper", lowercase at a
        sentence's start as everywhere, since Chats is not in the rail while
        the card shows (below). The adoption being out is the
-       session's fact: after a reload it reads as a first repository to
-       adopt until the rows say it is in, and a first "Adopt" names
-       Ready's key, so that the engine answers the one adoption.
+       kept request's fact: after a reload jig replays that key and payload,
+       not a Home press. Pending is not a refusal and has no retry. A
+       confirmed first adoption shows the named repository in this project
+       even before the forge watch catches up; it never exposes “none yet”
+       or “Adopt” in that interval. Once the rows catch up they supply
+       the fact. Neither source says that CI passed. An unknown says “It
+       is not known whether ORG/NAME was adopted.” Before offering a new
+       attempt reconcile with a fresh project repository listing and any
+       kept ask. If the project has a repository, never submit another
+       first adoption or change its settings. Otherwise offer the existing
+       Forgejo act for a still-eligible first repository, or the adoption
+       form. Show a refusal's words also when the form is the recovery.
+       A new act gets a new jig key. A restart with no kept ask and no
+       repository offers the ordinary Home recovery; it never completes
+       the missing write by guessing which project Ready made.
        *The sheet of "Make an empty one" and "Copy a public one"* is the
        page's state, not an address: a modal sheet with the look of
        Forgejo's on the welcome (`welcome.md`, 1, *Forge*), "Add a repository to

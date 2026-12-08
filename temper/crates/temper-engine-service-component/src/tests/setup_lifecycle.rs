@@ -447,9 +447,13 @@ fn a_first_listing_deletion_suspension_and_stray_are_idempotent() {
     assert!(service.engine.as_ref().expect("engine").setup.lifecycle.installations.get(&(1, 22)).unwrap().suspended);
     assert!(service.engine.as_ref().expect("engine").setup.lifecycle.installations.get(&(1, 33)).unwrap().stray);
     installation(&mut service, 22, Change::Repositories);
-    assert_eq!(service.engine.as_ref().expect("engine").events.len(), 3, "same repositories data is silent");
+    assert_eq!(
+        service.engine.as_ref().expect("engine").events.len(),
+        4,
+        "a grant observation is distinct even with the same account"
+    );
     assert!(service.engine.as_ref().expect("engine").setup.lifecycle.installations.get(&(1, 22)).unwrap().suspended);
-    for _ in 0_u32..3 {
+    for _ in 0_u32..4 {
         let _discard = service.engine.as_mut().expect("engine").events.pop().unwrap();
     }
     let mut updated =
@@ -464,12 +468,14 @@ fn a_first_listing_deletion_suspension_and_stray_are_idempotent() {
         });
         crate::engine::forge_pass(service.engine.as_mut().expect("engine"));
     }
-    assert_eq!(service.engine.as_ref().expect("engine").events.len(), 1, "changed account is emitted once");
+    assert_eq!(service.engine.as_ref().expect("engine").events.len(), 2, "both grant observations reach the watch");
     let event = domain::Event::Installation { forge: 1, installation: 22, state: Some(updated) };
-    let root::Event::Forge(emitted) = service.engine.as_mut().expect("engine").events.pop().unwrap() else {
-        panic!("installation event")
-    };
-    assert_eq!(*emitted, event);
+    for _ in 0_u32..2 {
+        let root::Event::Forge(emitted) = service.engine.as_mut().expect("engine").events.pop().unwrap() else {
+            panic!("installation event")
+        };
+        assert_eq!(*emitted, event);
+    }
     advance(service.engine.as_mut().expect("engine"));
     assert_eq!(service.engine.as_ref().expect("engine").setup.writes.len(), 1);
     keep_next(&mut service, Item::Accepted);

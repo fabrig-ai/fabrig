@@ -329,6 +329,7 @@ fn replace(state: &mut Forges, env: &Env<Limits>, mut called: Called, out: &mut 
     );
     out.push(Out::Client { event: Event::Carry { key, name, request, value: Some(value) } });
 }
+#[expect(clippy::too_many_lines, reason = "the connection tool distinguishes all unrelated request variants")]
 pub(super) fn told(
     state: &mut Forges,
     env: &Env<Limits>,
@@ -360,6 +361,7 @@ pub(super) fn told(
                 | w::Request::RemoveForge(_)
                 | w::Request::EndPlayground
                 | w::Request::StartPlayground
+                | w::Request::WelcomeRepository(_)
                 | w::Request::Reachable(_)
                 | w::Request::AddDevice(_)
                 | w::Request::RemoveDevice(_)
@@ -386,6 +388,7 @@ pub(super) fn told(
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
                 | w::Request::Adopt(_)
+                | w::Request::AdoptFirst(_)
                 | w::Request::SetUp(_) => {
                     return false;
                 }
@@ -472,7 +475,8 @@ fn answer(value: &Answered, limits: &Limits) -> Option<Answer> {
         w::Outcome::Link(value) => Some(Answer::Link(value.address)),
         w::Outcome::ConnectRefused(value) => Some(Answer::Refused(value.why)),
         w::Outcome::Unknown => Some(Answer::Unknown),
-        w::Outcome::Page(_)
+        w::Outcome::WelcomeRepository(_)
+        | w::Outcome::Page(_)
         | w::Outcome::MakeKept
         | w::Outcome::MakeRefused(_)
         | w::Outcome::Adopted(_)

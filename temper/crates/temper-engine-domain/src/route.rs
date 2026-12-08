@@ -252,7 +252,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         }
         Event::Party(crate::PartyInput::Application { reply_to, sign_in, key, digest, scope, request, carried }) => {
             let admission = applications::Admission { reply_to, sign_in, key, digest, scope, carried };
-            applications::start_client(domain, env, admission, request, out);
+            applications::start(domain, admission, request);
         }
         Event::Party(crate::PartyInput::ForgeRead { reply, sign_in, scope, query }) => {
             domain.work.push(Work::ForgeRead { reply, sign_in, scope, query });

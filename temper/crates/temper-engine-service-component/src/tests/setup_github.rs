@@ -26,6 +26,10 @@ fn boxed_owner(config: fixtures::ConfiguredEngine, store: crate::store::Store) -
     Box::new(local_service(config, store))
 }
 fn owner_service() -> Box<crate::Service> {
+    service_for(people::Role::Owner)
+}
+
+fn service_for(role: people::Role) -> Box<crate::Service> {
     let mut store = fixtures::completed_store();
     let Some(root::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(mut header)))) =
         fixtures::load(&mut store, root::Range::Core(root::CoreRange::Deployment)).into_iter().next()
@@ -42,7 +46,7 @@ fn owner_service() -> Box<crate::Service> {
                 ))),
                 root::Write::Save(root::Record::Core(jig_domain_core::Record::People(people::Stored::Roles {
                     project: 0,
-                    holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+                    holdings: Box::new([people::Holding { person: 1, role }]),
                 }))),
             ]),
         })
@@ -68,7 +72,7 @@ fn owner_service() -> Box<crate::Service> {
     service
 }
 
-fn pump(service: &mut crate::Service) -> Option<w::Outcome> {
+pub(crate) fn pump(service: &mut crate::Service) -> Option<w::Outcome> {
     let engine = service.engine.as_mut().unwrap();
     let mut answer = None;
     for _ in 0..PASSES {
@@ -118,6 +122,7 @@ fn pump(service: &mut crate::Service) -> Option<w::Outcome> {
                 | root::Request::Replace { .. }
                 | root::Request::Manifest { .. }
                 | root::Request::AdoptAccess { .. }
+                | root::Request::WelcomeRepository { .. }
                 | root::Request::Reachable { .. }
                 | root::Request::Accept { .. }
                 | root::Request::LinkStart { .. }
@@ -197,7 +202,11 @@ fn install(service: &mut crate::Service, key: u8) -> w::Outcome {
 }
 
 fn app_service() -> Box<crate::Service> {
-    let mut service = owner_service();
+    app_service_for(people::Role::Owner)
+}
+
+pub(crate) fn app_service_for(role: people::Role) -> Box<crate::Service> {
+    let mut service = service_for(role);
     app(&mut service);
     show_connected(&mut service);
     service

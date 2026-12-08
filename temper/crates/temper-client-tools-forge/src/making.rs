@@ -522,6 +522,7 @@ fn answer(
             | w::Outcome::Connecting
             | w::Outcome::Link(_)
             | w::Outcome::ConnectRefused(_)
+            | w::Outcome::WelcomeRepository(_)
             | w::Outcome::Page(_)
             | w::Outcome::Accepted(_)
             | w::Outcome::Removed

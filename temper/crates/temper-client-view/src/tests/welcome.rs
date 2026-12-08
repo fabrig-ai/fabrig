@@ -2185,6 +2185,70 @@ fn ready_names_its_first_project_in_a_form() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the fixture finds the project's keyed attempt and inspects form bindings"
+)]
+fn ready_uses_the_same_disabled_form_while_waiting_for_first_home() {
+    use jig_client::contract as c;
+    use skein_lib::Token;
+    let mut root = ready_root(forge::first_rows(forge::connected(), forge::made()));
+    let mut view = f::page_view(&root);
+    let create = node(view.tree(), Role::Button, "Create your project");
+    let action = crate::act(&mut view, create, Act::Press).unwrap();
+    let out = super::home::drive(&mut root, d::Event::Act { action });
+    let attempt = out
+        .iter()
+        .find_map(|request| {
+            if let d::Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down: jig_client::Down::Send { attempt, request: jig_client::Ask::Jig(_), .. },
+                    },
+            } = request
+            {
+                Some(*attempt)
+            } else {
+                None
+            }
+        })
+        .expect("MakeProject attempt");
+    let mut me = root.pages().me(root.client()).unwrap().clone();
+    me.projects.get_mut(0).unwrap().project = 77;
+    f::deliver_me(&mut root, Token::new(0), me);
+    let out = super::home::drive(
+        &mut root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Final,
+                    why: None,
+                    answer: Some(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(
+                        c::DocumentOutcome::ProjectMade { project: 77 },
+                    )))),
+                },
+            },
+        },
+    );
+    for request in &out {
+        if let d::Request::Show { .. } = request {
+            panic!("Ready must not navigate before the first-home answer");
+        }
+    }
+    for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
+        node(view.tree(), Role::Form, "Your first project");
+        let field = node(view.tree(), Role::TextField, "Your first project");
+        let adopting = node(view.tree(), Role::Button, "Adopting work/hello…");
+        assert!(view.tree().disabled(field));
+        assert!(view.tree().disabled(adopting));
+        assert_eq!(crate::act(&mut view, field, Act::Submit), None);
+        assert_eq!(crate::act(&mut view, adopting, Act::Press), None);
+        assert!(f::find(view.tree(), Role::Button, b"Create your project").is_none());
+    }
+}
+
+#[test]
 fn forge_step_draws_its_status_in_the_column_and_continues() {
     let address = Address::Welcome { step: Step::Forge { forge: Some(d::Choice::Forge(HERE)) } };
     let mut github = forge::github_rows(true);

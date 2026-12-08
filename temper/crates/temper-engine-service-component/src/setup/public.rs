@@ -19,7 +19,7 @@ pub(super) enum Caller {
     AcceptAsked { forge: u16, request: Token, installation: u64, stop: domain::AdoptionRefusal },
     Accept { forge: u16, call: Token, back: Option<Box<[u8]>>, held: Option<Box<[u8]>> },
     Access { forge: u16, request: Token },
-    Reachable { forge: u16, request: Token },
+    Reachable { forge: u16, request: Token, welcome: Option<u64> },
 }
 #[derive(Debug)]
 pub(super) enum Pasted {
@@ -479,7 +479,7 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full:
             };
             event(engine, domain::Event::AccessAnswered { forge, request, answer: Err(why) });
         }
-        Caller::Reachable { forge, request } => {
+        Caller::Reachable { forge, request, .. } => {
             let answer = match end {
                 root::SetupEnd::Stopped { .. } if let Some(full) = full => {
                     domain::ReachableAnswer::Refused(domain::ForgeRefusal::Full(full))
@@ -576,6 +576,30 @@ pub(super) fn take_back(engine: &mut Engine, forge: u16, state: &[u8]) -> Option
 }
 
 pub(crate) fn reachable(engine: &mut Engine, forge: u16, request: Token, installation: Option<u64>, page: u32) {
+    let plan = host::Plan::Reachable {
+        forge,
+        installation,
+        page: core::num::NonZeroU32::new(page).expect("admitted nonzero page"),
+    };
+    read_repositories(engine, forge, request, None, plan);
+}
+pub(crate) fn welcome_repository(
+    engine: &mut Engine,
+    forge: u16,
+    request: Token,
+    installation: u64,
+    account: u64,
+    login: Box<[u8]>,
+) {
+    read_repositories(
+        engine,
+        forge,
+        request,
+        Some(installation),
+        host::Plan::WelcomeRepository { forge, installation, account, login },
+    );
+}
+fn read_repositories(engine: &mut Engine, forge: u16, request: Token, welcome: Option<u64>, plan: host::Plan) {
     if let Some(why) = refusal(engine, engine.setup.reading(forge)) {
         event(
             engine,
@@ -584,19 +608,21 @@ pub(crate) fn reachable(engine: &mut Engine, forge: u16, request: Token, install
         return;
     }
     let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
-    engine.setup.public.insert(run, Caller::Reachable { forge, request }).expect("public room checked");
-    stage(
+    engine.setup.public.insert(run, Caller::Reachable { forge, request, welcome }).expect("public room checked");
+    stage(engine, run, plan);
+}
+pub(super) fn welcome_reached(engine: &mut Engine, run: Token, row: Option<domain::Reached>) {
+    let Some(Caller::Reachable { forge, welcome: Some(installation), .. }) = engine.setup.public.get(&run) else {
+        unreachable!("Welcome discovery has its public caller")
+    };
+    reached(
         engine,
         run,
-        host::Plan::Reachable {
-            forge,
-            installation,
-            page: core::num::NonZeroU32::new(page).expect("admitted nonzero page"),
-        },
+        domain::ReachableAnswer::WelcomeRepository { forge: *forge, installation: *installation, row },
     );
 }
 pub(super) fn reached(engine: &mut Engine, run: Token, answer: domain::ReachableAnswer) {
-    let Some(Caller::Reachable { forge, request }) = engine.setup.public.remove(&run) else {
+    let Some(Caller::Reachable { forge, request, .. }) = engine.setup.public.remove(&run) else {
         unreachable!("Reachable has its public caller")
     };
     event(engine, domain::Event::ReachableAnswered { forge, request, answer });
@@ -684,14 +710,21 @@ fn accept_failure(
 }
 
 /// A person's adoption asks on its path before the bot can locate it (protocol/setup/reconcile.md, 4).
-pub(crate) fn adopt_access(engine: &mut Engine, forge: u16, request: Token, owner: Box<[u8]>, name: Box<[u8]>) {
+pub(crate) fn adopt_access(
+    engine: &mut Engine,
+    forge: u16,
+    request: Token,
+    owner: Box<[u8]>,
+    name: Box<[u8]>,
+    expected: Option<NonZeroU64>,
+) {
     if refusal(engine, super::lifecycle::busy(engine, forge)).is_some() {
         event(engine, domain::Event::AccessAnswered { forge, request, answer: Err(domain::AdoptionRefusal::InFlight) });
         return;
     }
     let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
     engine.setup.public.insert(run, Caller::Access { forge, request }).expect("public room checked");
-    stage(engine, run, host::Plan::Adopt { forge, repository: host::Repository::Path { owner, name } });
+    stage(engine, run, host::Plan::Adopt { forge, repository: host::Repository::Path { owner, name, expected } });
 }
 pub(super) fn accessed(engine: &mut Engine, run: Token, answer: Result<(), domain::AdoptionRefusal>) {
     let Some(Caller::Access { forge, request }) = engine.setup.public.remove(&run) else {

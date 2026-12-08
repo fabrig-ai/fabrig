@@ -8,6 +8,11 @@ enum Role { owned, adopted, fork, context }
 # Bounds.field_bytes; checks Bounds.checks.
 record Adopt { project: u32 home: bool forge: u16 owner: bytes 1024 name: bytes 1024 prefix: bytes 1024 role: Role landing: bytes 1024 ci: bool checks: list 64 u32 }
 
+# Welcome's guarded project-scoped first-home request (domain/forge/adoption.md, 1).
+record SelectedFirst { installation: u64 repository: u64 }
+enum FirstSource { made, selected: SelectedFirst }
+record AdoptFirst { project: u32 forge: u16 owner: bytes 1024 name: bytes 1024 source: FirstSource }
+
 # The family's keyed requests and setup outcome (client/forge/records.md).
 # temper/docs/design/client/forge/records.md: kept and new forges.
 record Kept { forge: u16 }
@@ -31,6 +36,7 @@ record Install { forge: u16 back: option bytes 512 }
 record LinkClient { forge: u16 client: option bytes 2048 }
 record LinkAccount { forge: u16 code: option bytes 255 }
 record Reachable { forge: u16 installation: option u64 page: u32 }
+record WelcomeRepository { forge: u16 installation: u64 }
 record Accept { forge: u16 installation: u64 }
 
 # A model's trial (temper/docs/design/domain/trial.md, 6).
@@ -239,7 +245,7 @@ record StartTour { project: u32 name: bytes 64 }
 # The reserved request tag carries no act. Keep the following request bytes stable for keyed replay.
 record SendFile { task: u64 name: bytes 128 size: u32 sha256: fixed 32 }
 record FilePiece { task: u64 number: u64 offset: u32 bytes: bytes 65536 }
-enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat, start_tour: StartTour, send_file: SendFile, file_piece: FilePiece, answer_finding: AnswerFinding }
+enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_dial was set_away: SetDial, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat, start_tour: StartTour, send_file: SendFile, file_piece: FilePiece, answer_finding: AnswerFinding, adopt_first: AdoptFirst, welcome_repository: WelcomeRepository }
 versioned record Requesting { request: Request }
 enum ForgeTable { forges, setup_runs }
 record ForgeFull { table: ForgeTable figure: u32 }
@@ -289,7 +295,7 @@ enum MakingState { waiting, making, made: MakingMade, adopting: MakingMade, fail
 record RepositoryMaking { org: bytes 1024 name: bytes 1024 from: MakeFrom into: option MakeInto state: MakingState }
 enum StartsWith { repository, copies: CopyAddresses, nothing }
 record CatchingUp { fresh: u32 gathers: u32 ci: u32 goal_files: u32 lost_writers: u32 goal_branches: u32 uncertain: u32 }
-record ForgeRow { number: u16 host: bytes 2048 kind: Kind mode: Mode connection: Connection offer: Offer first: option FirstRepository starts_with: StartsWith installations: list 64 Installation ended: option ConnectStopped app: option AppWay web: option bytes 2048 repositories: list 16 Adoption owned: option OwnedForge admin: bool ended_stop: option AdminStop read_only: bool makings: list 64 RepositoryMaking catching_up: option CatchingUp }
+record ForgeRow { number: u16 host: bytes 2048 kind: Kind mode: Mode connection: Connection offer: Offer first: option FirstRepository starts_with: StartsWith installations: list 64 Installation ended: option ConnectStopped app: option AppWay web: option bytes 2048 repositories: list 16 Adoption owned: option OwnedForge admin: bool ended_stop: option AdminStop read_only: bool makings: list 64 RepositoryMaking catching_up: option CatchingUp installation_revision: u64 = 0 }
 enum FullKind { outbox, read_admission }
 record FullTable { table: FullKind since: u64 words: bytes 1024 }
 versioned record Forges { forges: list 16 ForgeRow linked: bool full: list 2 FullTable playground_revision: u32 = 0 }
@@ -702,6 +708,7 @@ enum LinkRefusal { not_a_person, not_offered, invalid_client, no_client, no_web,
 record LinkRefused { why: LinkRefusal }
 record Reached { id: u64 owner: Account name: bytes 1024 private: bool }
 record Page { rows: list 100 Reached more: bool }
+record WelcomeReached { forge: u16 installation: u64 row: option Reached }
 # unknown: the outcome's retention ended (02.2's Delivery::Application
 # outcome None; client/forge/family.md, 6, "unknown past the retention").
 record AcceptedInstallation { installation: u64 }
@@ -723,7 +730,7 @@ record WaysPushed { branch: bytes 1024 commit: fixed 32 }
 record WaysRefused { faults: list 16 text 1024 past: u32 }
 record FileSent { task: u64 number: u64 received: u32 admitted: bool }
 record FileRefused { words: bytes 1024 }
-enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, dial was away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused, ways_pushed: WaysPushed, tour_started, tour_refused, file_sent: FileSent, file_refused: FileRefused }
+enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, dial was away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused, ways_pushed: WaysPushed, tour_started, tour_refused, file_sent: FileSent, file_refused: FileRefused, welcome_repository: WelcomeReached }
 versioned record Answer { outcome: Outcome }
 
 # Values of temper's settings kinds (temper/docs/design/domain/routing.md, 6;

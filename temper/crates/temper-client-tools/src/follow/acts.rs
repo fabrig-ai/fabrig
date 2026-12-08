@@ -208,11 +208,13 @@ fn restored(request: &Ask) -> bool {
     match request.request {
         w::Request::FollowAct(_) => true,
         w::Request::Adopt(_)
+        | w::Request::AdoptFirst(_)
         | w::Request::SetUp(_)
         | w::Request::Connect(_)
         | w::Request::LinkClient(_)
         | w::Request::LinkAccount(_)
         | w::Request::Install(_)
+        | w::Request::WelcomeRepository(_)
         | w::Request::Reachable(_)
         | w::Request::Accept(_)
         | w::Request::RemoveForge(_)

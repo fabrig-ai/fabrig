@@ -1,5 +1,6 @@
 # github: status
 
-2026-11-11. Where the tree's code lags or departs from [github.md](github.md).
+2026-12-08. Where the tree's code lags or departs from [github.md](github.md).
 
 - **Not yet:** 2: the `GET /app` observation remains `../github.status.md`, 13.
+

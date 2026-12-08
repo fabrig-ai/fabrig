@@ -772,6 +772,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Replace { .. }
         | Request::Manifest { .. }
         | Request::AdoptAccess { .. }
+        | Request::WelcomeRepository { .. }
         | Request::Reachable { .. }
         | Request::LinkStart { .. }
         | Request::LinkFinish { .. }
@@ -905,6 +906,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Replace { .. }
         | Request::Manifest { .. }
         | Request::AdoptAccess { .. }
+        | Request::WelcomeRepository { .. }
         | Request::Reachable { .. }
         | Request::LinkStart { .. }
         | Request::LinkFinish { .. }
@@ -1031,6 +1033,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Replace { .. }
         | Request::Manifest { .. }
         | Request::AdoptAccess { .. }
+        | Request::WelcomeRepository { .. }
         | Request::Reachable { .. }
         | Request::LinkStart { .. }
         | Request::LinkFinish { .. }
@@ -2400,8 +2403,8 @@ fn a_fetched_line_is_on_the_row_while_the_step_is_fetch() {
         let expected = Forges {
             full: Box::new([]),
             rows: Box::new([
-                Row { fetched: Some(fetched), ..setup_row(1, Kind::Forgejo, connection.clone(), Offer::Offered) },
-                setup_row(2, Kind::GitHub, Connection::NotSetUp, Offer::Offered),
+                Row { fetched: Some(fetched), ..setup_row(1, Kind::Forgejo, connection.clone(), Offer::Offered, 0) },
+                setup_row(2, Kind::GitHub, Connection::NotSetUp, Offer::Offered, 1),
             ]),
         };
         assert_eq!(d.forges(), expected);
@@ -2492,9 +2495,10 @@ fn a_closed_pipe_drops_it() {
                     Kind::Forgejo,
                     Connection::SetUpFailed { why: b"the box closed the pipe".as_slice().into() },
                     Offer::NotUnderTheBox,
+                    0,
                 )
             },
-            setup_row(2, Kind::GitHub, Connection::NotSetUp, Offer::NotUnderTheBox),
+            setup_row(2, Kind::GitHub, Connection::NotSetUp, Offer::NotUnderTheBox, 1),
         ]
     );
     assert!(outputs(&mut d, Event::Fetched { forge: 1, fetched }).is_empty());
@@ -2575,7 +2579,7 @@ fn a_configured_git_base_is_bounded_by_its_priced_pull_address_bytes() {
     }
 }
 
-fn setup_row(number: u16, kind: Kind, connection: Connection, offer: Offer) -> Row {
+fn setup_row(number: u16, kind: Kind, connection: Connection, offer: Offer, installation_revision: u64) -> Row {
     Row {
         catching_up: None,
         starts_with: StartsWith::Repository,
@@ -2589,6 +2593,7 @@ fn setup_row(number: u16, kind: Kind, connection: Connection, offer: Offer) -> R
         offer,
         first: None,
         installations: Box::new([]),
+        installation_revision,
         ended: None,
         app: None,
         web: None,
@@ -2622,7 +2627,7 @@ fn setup_rows_and_answers_agree_in_every_connection_state() {
         for (under_box, (offer, refusal)) in [true, false].into_iter().zip(expected) {
             let mut d = setup_domain(&configured()[..1], under_box);
             outputs(&mut d, Event::Connection { forge: 1, state: state.clone() });
-            assert_eq!(d.forges().rows.as_ref(), [setup_row(1, Kind::Forgejo, state.clone(), offer)]);
+            assert_eq!(d.forges().rows.as_ref(), [setup_row(1, Kind::Forgejo, state.clone(), offer, 0)]);
             let request = Token::new(91);
             let token = Token::new(92);
             let emitted = outputs(&mut d, setup_application(1, request, token));
@@ -2706,10 +2711,11 @@ fn closing_the_box_fails_setup_and_marks_every_offer_unavailable() {
                     1,
                     Kind::Forgejo,
                     Connection::SetUpFailed { why: b"the box closed the pipe".as_slice().into() },
-                    Offer::NotUnderTheBox
+                    Offer::NotUnderTheBox,
+                    0,
                 )
             },
-            setup_row(2, Kind::GitHub, Connection::NotSetUp, Offer::NotUnderTheBox),
+            setup_row(2, Kind::GitHub, Connection::NotSetUp, Offer::NotUnderTheBox, 1),
         ]
     );
     let token = Token::new(91);
@@ -2947,22 +2953,25 @@ fn unconfigured_forges_keep_each_refusal_beside_the_configured_forges() {
 fn the_forges_document_orders_connections_and_every_connection_marks_it() {
     let mut d = setup_domain(&[configured()[1].clone(), configured()[0].clone()], true);
     d.connection_limits(2, 1);
-    for (forge, state) in [(2, Connection::NotSetUp), (1, Connection::Connecting), (2, Connection::NotSetUp)] {
+    let expected = [
+        setup_row(1, Kind::Forgejo, Connection::Connecting, Offer::NotOffered, 0),
+        setup_row(2, Kind::GitHub, Connection::NotSetUp, Offer::Offered, 1),
+    ];
+    for (forge, state) in [(2, Connection::NotSetUp), (1, Connection::Connecting)] {
         assert_eq!(outputs(&mut d, Event::Connection { forge, state }).as_ref(), [Request::MarkedForges]);
     }
+    assert_eq!(d.forges().rows.as_ref(), expected);
     assert_eq!(
-        d.forges().rows.as_ref(),
-        [
-            setup_row(1, Kind::Forgejo, Connection::Connecting, Offer::NotOffered),
-            setup_row(2, Kind::GitHub, Connection::NotSetUp, Offer::Offered)
-        ]
+        outputs(&mut d, Event::Connection { forge: 2, state: Connection::NotSetUp }).as_ref(),
+        [Request::MarkedForges]
     );
+    assert_eq!(d.forges().rows.as_ref(), expected, "the same connection marks the document without a new revision");
 }
 
 #[test]
 fn a_configured_forge_without_routing_input_reads_not_connected() {
     let d = setup_domain(&configured()[..1], true);
-    assert_eq!(d.forges().rows.as_ref(), [setup_row(1, Kind::Forgejo, Connection::NotConnected, Offer::NotOffered)]);
+    assert_eq!(d.forges().rows.as_ref(), [setup_row(1, Kind::Forgejo, Connection::NotConnected, Offer::NotOffered, 0)]);
 }
 
 #[test]

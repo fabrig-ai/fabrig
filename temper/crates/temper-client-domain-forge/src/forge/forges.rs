@@ -158,6 +158,7 @@ pub struct Row {
     pub first: Option<First>,
     pub starts_with: StartsWith,
     pub installations: Box<[Installation]>,
+    pub installation_revision: u64,
     pub ended: Option<Box<[u8]>>,
     pub app: Option<AppWay>,
     pub web: Option<Box<[u8]>>,

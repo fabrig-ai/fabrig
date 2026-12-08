@@ -269,6 +269,22 @@ pub struct Adoption {
     pub ci: bool,
     pub checks: Box<[u32]>,
 }
+/// The source of a guarded first-home adoption (domain/forge/adoption.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum FirstSource {
+    Made,
+    Selected { installation: u64, repository: u64 },
+}
+/// A project-scoped first-home request. The service supplies the forge host.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AdoptFirst {
+    pub project: u32,
+    pub forge: u16,
+    pub host: Box<[u8]>,
+    pub owner: Box<[u8]>,
+    pub name: Box<[u8]>,
+    pub source: FirstSource,
+}
 /// A FORGE request admitted by the core (client/engine.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
@@ -286,6 +302,7 @@ pub enum Ask {
         into: Option<crate::MakeInto>,
     },
     Adopt(Adoption),
+    AdoptFirst(AdoptFirst),
     SetUp {
         forge: Making,
         first: SetUpFirst,
@@ -317,6 +334,10 @@ pub enum Ask {
         forge: u16,
         installation: Option<u64>,
         page: u32,
+    },
+    WelcomeRepository {
+        forge: u16,
+        installation: u64,
     },
     /// A GitHub App's new key or a connected Forgejo's new tokens, carried (client/forge/records.md).
     Replace {
@@ -508,6 +529,7 @@ pub enum AcceptAnswer {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ReachableAnswer {
     Page(Page),
+    WelcomeRepository { forge: u16, installation: u64, row: Option<Reached> },
     Refused(ForgeRefusal),
     ForgeRefused(AdoptionRefusal),
 }
@@ -891,6 +913,7 @@ pub struct Row {
     pub first: Option<First>,
     pub starts_with: StartsWith,
     pub installations: Box<[(u64, Installation)]>,
+    pub installation_revision: u64,
     pub ended: Option<Box<[u8]>>,
     pub app: Option<AppWay>,
     pub web: Option<Box<[u8]>>,
@@ -4210,12 +4233,20 @@ pub enum Request {
         request: Token,
         owner: Box<[u8]>,
         name: Box<[u8]>,
+        expected: Option<core::num::NonZeroU64>,
     },
     Reachable {
         forge: u16,
         request: Token,
         installation: Option<u64>,
         page: u32,
+    },
+    WelcomeRepository {
+        forge: u16,
+        request: Token,
+        installation: u64,
+        account: u64,
+        login: Box<[u8]>,
     },
     CarriedUnused {
         number: u64,

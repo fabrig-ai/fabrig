@@ -202,6 +202,7 @@ pub fn forges(mut document: temper_engine_domain_forge::Forges) -> temper_engine
         row.offer = temper_engine_domain_forge::Offer::NotOffered;
         row.first = None;
         row.installations = Box::new([]);
+        row.installation_revision = 0;
     }
     document
 }

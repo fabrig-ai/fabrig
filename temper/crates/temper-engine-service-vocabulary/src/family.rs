@@ -323,6 +323,7 @@ pub fn to_root(
                         }
                         w::Request::DismissMaking(_)
                         | w::Request::MakeRepository(_)
+                        | w::Request::WelcomeRepository(_)
                         | w::Request::Reachable(_)
                         | w::Request::Reserved24
                         | w::Request::FollowAct(_)
@@ -337,6 +338,7 @@ pub fn to_root(
                         | w::Request::MoveWork(_)
                         | w::Request::TierAct(_)
                         | w::Request::Adopt(_)
+                        | w::Request::AdoptFirst(_)
                         | w::Request::SetUp(_)
                         | w::Request::FileFinding(_)
                         | w::Request::HandFinding(_)
@@ -398,6 +400,20 @@ pub fn to_root(
                         digest,
                         carried,
                         request: root::Application::Forge(forge::Ask::EndPlayground),
+                    }));
+                }
+                w::Request::WelcomeRepository(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::Forge(forge::Ask::WelcomeRepository {
+                            forge: value.forge,
+                            installation: value.installation,
+                        }),
                     }));
                 }
                 w::Request::Reachable(value) => {
@@ -610,6 +626,34 @@ pub fn to_root(
                         digest,
                         carried,
                         request: root::Application::TriageFinding(maps::triage_finding_to_domain(value)),
+                    }));
+                }
+                w::Request::AdoptFirst(value) => {
+                    let host = match forges.get(value.forge) {
+                        Some(forge) => host(&forge.git),
+                        None => Box::default(),
+                    };
+                    let source = match value.source {
+                        w::FirstSource::Made => forge::FirstSource::Made,
+                        w::FirstSource::Selected(row) => {
+                            forge::FirstSource::Selected { installation: row.installation, repository: row.repository }
+                        }
+                    };
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::Forge(forge::Ask::AdoptFirst(forge::AdoptFirst {
+                            project: value.project,
+                            forge: value.forge,
+                            host,
+                            owner: value.owner,
+                            name: value.name,
+                            source,
+                        })),
                     }));
                 }
                 w::Request::Adopt(value) => value,
@@ -1057,6 +1101,18 @@ pub fn answer(
             root::ApplicationAnswer::Work(value)
             | root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Work(value)),
         ) => work::answer(value, limits)?,
+        Some(root::ApplicationAnswer::Reachable(forge::ReachableAnswer::WelcomeRepository {
+            forge,
+            installation,
+            row,
+        })) => w::Outcome::WelcomeRepository(w::WelcomeReached {
+            forge,
+            installation,
+            row: match &row {
+                Some(row) => Some(reached_to_record(row)),
+                None => None,
+            },
+        }),
         Some(root::ApplicationAnswer::Reachable(forge::ReachableAnswer::Page(page))) => {
             if page.rows.len() > skein_lib::usize_of(limits.page_rows) {
                 return None;
@@ -1339,6 +1395,7 @@ fn forge_row(row: forge::Row, limits: &w::Limits) -> Option<w::ForgeRow> {
             },
             starts_with: starts_with(&row.starts_with, limits)?,
             installations: forge_installations(row.installations, limits)?,
+            installation_revision: row.installation_revision,
             ended,
             app: match &row.app {
                 Some(value) => Some(maps::app_way_to_record(value)),

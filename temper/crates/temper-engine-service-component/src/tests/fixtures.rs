@@ -429,6 +429,7 @@ pub(super) fn completed_store_for(settings: settings::Engine) -> crate::store::S
                 | root::Request::Replace { .. }
                 | root::Request::Manifest { .. }
                 | root::Request::AdoptAccess { .. }
+                | root::Request::WelcomeRepository { .. }
                 | root::Request::Reachable { .. }
                 | root::Request::Accept { .. }
                 | root::Request::LinkStart { .. }
@@ -1167,6 +1168,7 @@ pub fn settle_root_with_party(
                 | root::Request::Replace { .. }
                 | root::Request::Manifest { .. }
                 | root::Request::AdoptAccess { .. }
+                | root::Request::WelcomeRepository { .. }
                 | root::Request::Reachable { .. }
                 | root::Request::LinkStart { .. }
                 | root::Request::LinkFinish { .. }

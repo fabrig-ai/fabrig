@@ -77,6 +77,7 @@ fn deliver(root: &mut f::Harness, states: &[w::MakingState], listed: bool) {
     if listed {
         forges
             .push(w::ForgeRow {
+                installation_revision: 0,
                 catching_up: None,
                 starts_with: w::StartsWith::Repository,
                 number: 3,

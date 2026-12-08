@@ -225,6 +225,18 @@ picker.
   handed out. The next page mints again: one mint per page, accepted,
   since a picker is rare.
 - **Paged and bounded** as `forgejo.md`, 1.8 says, from page 1, by `reachable`.
+- **A selected singleton, distinct from a picker page:** on the setup
+  host, for the explicit forge and installation, read the accepted set
+  (the requested id alone), then the App's installation document. Only
+  with explicit selected, matching id/account and no suspension, mint a
+  full token for that installation and read its first repository page
+  unfiltered. Require the singleton evidence of `../github-app.md`, 1.3.
+  One bounded metadata read, one mint and one page suffice: never follow
+  a link or keep enumerating to find a candidate. Use the existing page,
+  body, read-slot and plan bounds. Return only the proved row, otherwise
+  no candidate (or the normal refusal). No repository, installation or
+  credential-store write; drop the token as above. The picker's ordinary
+  page read needs no extra metadata call and its `more` is not proof.
 - **Live,** no plan of this section runs (`README.md`, section 5): the dialect's
   conformance reads an installation's repositories on the probe App
   (`github.md`, section 2), and revokes each token it mints.

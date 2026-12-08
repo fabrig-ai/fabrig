@@ -181,13 +181,20 @@ This document holds an owned forge's repositories, split from [`owned.md`](owned
   record, making `ORG/NAME`, until `Create` answers again.
 - **Adopted by a client's act, never by the set up.** The welcome's
   Ready, its last act, adopts it into the project that act makes
-  (`../../client/pages/README.md`), as ctl's call does, below, and the
-  project opens without waiting for it; `ConnectForge` adopts nothing:
+  (`../../client/pages/welcome.md`, 1.3), after the project answer and
+  membership. The project-scoped `AdoptFirst` request names the project,
+  forge, owner, name and source (here `Made`). It does not configure an
+  existing adoption: the connector requires the made first repository to
+  match and remain unadopted, and the project to have no repository. It
+  uses normal owned/home adoption as ctl does, below, and its durable
+  answer, not the progress of the starter workflow, opens Home. The
+  bounded foreground wait is the client's alone. `ConnectForge` adopts nothing:
   there the made repository waits, unadopted, for the person to adopt
   it into a project of theirs from the adoption form
   (`../../client/forge/family.md`, 4), one choice away. A repository the
-  person's Ready left refused or unanswered waits the same way, Home
-  offering it again.
+  person's Ready left refused or unconfirmed stays the same project's to
+  recover on Home (`../../client/pages/home-to-begin.md`, 1); a kept ask
+  runs on. Neither setup nor the engine remembers a Welcome workflow.
   `temper ctl forge setup` and `forge connect … --first` hold their
   `--project` in their own run (`../../client/ctl/areas.md`): once the
   row says made, the call sends, under the same party, jig's

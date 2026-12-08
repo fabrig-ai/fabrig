@@ -73,6 +73,7 @@ pub(crate) fn admit(
         Ask::MakeRepository { forge, org, name, from, into } => (forge, org, name, from, into),
         Ask::DismissMaking { .. }
         | Ask::Adopt(_)
+        | Ask::AdoptFirst(_)
         | Ask::SetUp { .. }
         | Ask::RemoveForge { .. }
         | Ask::StartPlayground
@@ -83,6 +84,7 @@ pub(crate) fn admit(
         | Ask::Install { .. }
         | Ask::LinkClient { .. }
         | Ask::Accept { .. }
+        | Ask::WelcomeRepository { .. }
         | Ask::Reachable { .. }
         | Ask::Replace { .. } => unreachable!("making dispatcher"),
     };

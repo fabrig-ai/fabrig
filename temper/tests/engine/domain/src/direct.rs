@@ -494,6 +494,7 @@ impl Driver {
                 | engine::Request::Connect { .. }
                 | engine::Request::Replace { .. }
                 | engine::Request::Manifest { .. }
+                | engine::Request::WelcomeRepository { .. }
                 | engine::Request::Reachable { .. }
                 | engine::Request::LinkStart { .. }
                 | engine::Request::LinkFinish { .. }

@@ -228,11 +228,13 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 w::Request::RemoveDevice(row) => row.number,
                 w::Request::TryAccount(_)
                 | w::Request::Adopt(_)
+                | w::Request::AdoptFirst(_)
                 | w::Request::SetUp(_)
                 | w::Request::Connect(_)
                 | w::Request::LinkClient(_)
                 | w::Request::LinkAccount(_)
                 | w::Request::Install(_)
+                | w::Request::WelcomeRepository(_)
                 | w::Request::Reachable(_)
                 | w::Request::Accept(_)
                 | w::Request::RemoveForge(_)
@@ -383,6 +385,7 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | w::Outcome::Connecting
         | w::Outcome::Link(_)
         | w::Outcome::ConnectRefused(_)
+        | w::Outcome::WelcomeRepository(_)
         | w::Outcome::Page(_)
         | w::Outcome::Accepted(_)
         | w::Outcome::Removed

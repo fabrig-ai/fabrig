@@ -97,6 +97,7 @@ pub(super) fn told(
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
                 | w::Request::Adopt(_)
+                | w::Request::AdoptFirst(_)
                 | w::Request::SetUp(_)
                 | w::Request::AddDevice(_)
                 | w::Request::RemoveDevice(_)
@@ -114,6 +115,7 @@ pub(super) fn told(
                 | w::Request::LinkClient(_)
                 | w::Request::LinkAccount(_)
                 | w::Request::Install(_)
+                | w::Request::WelcomeRepository(_)
                 | w::Request::Reachable(_)
                 | w::Request::Accept(_)
                 | w::Request::StartPlayground => return false,
@@ -342,6 +344,7 @@ fn answer_words(answer: w::Outcome, end: bool) -> Option<AnswerWords> {
         | w::Outcome::Connecting
         | w::Outcome::Link(_)
         | w::Outcome::ConnectRefused(_)
+        | w::Outcome::WelcomeRepository(_)
         | w::Outcome::Page(_)
         | w::Outcome::Accepted(_) => return None,
     })

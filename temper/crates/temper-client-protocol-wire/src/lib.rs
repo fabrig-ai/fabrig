@@ -281,6 +281,8 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         first_empty_repository: bounds.field_bytes,
         adopt_owner: bounds.field_bytes,
         adopt_name: bounds.field_bytes,
+        adopt_first_owner: bounds.field_bytes,
+        adopt_first_name: bounds.field_bytes,
         adopt_prefix: bounds.field_bytes,
         adopt_landing: bounds.field_bytes,
         adopted_owner: bounds.field_bytes,
@@ -445,6 +447,7 @@ pub fn decode_change_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Chan
 }
 
 /// Decode one complete requesting (client/forge/records.md).
+#[expect(clippy::too_many_lines, reason = "the request entrance checks each wire variant explicitly")]
 #[must_use]
 pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Requesting> {
     let mut reader = Reader::new(bytes);
@@ -484,6 +487,7 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         }
         v1::Request::Accept(value) if value.installation == 0 => return None,
         v1::Request::Reachable(value) if value.page == 0 => return None,
+        v1::Request::WelcomeRepository(value) if value.installation == 0 => return None,
         v1::Request::FileFinding(value) if value.title.is_empty() => return None,
         v1::Request::HandFinding(value) if value.why.is_empty() => return None,
         v1::Request::TriageFinding(value) => match &value.act {
@@ -515,6 +519,7 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         v1::Request::FileFinding(_)
         | v1::Request::HandFinding(_)
         | v1::Request::AnswerFinding(_)
+        | v1::Request::WelcomeRepository(_)
         | v1::Request::Reachable(_)
         | v1::Request::Accept(_)
         | v1::Request::Install(_)
@@ -523,6 +528,7 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         | v1::Request::DismissMaking(_)
         | v1::Request::MakeRepository(_)
         | v1::Request::Adopt(_)
+        | v1::Request::AdoptFirst(_)
         | v1::Request::AddDevice(_)
         | v1::Request::RemoveDevice(_)
         | v1::Request::FollowAct(_)

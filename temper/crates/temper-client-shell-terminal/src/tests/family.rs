@@ -18,7 +18,9 @@ fn an_adoption_round_trips_through_the_family_record() {
             .request
         {
             w::Request::Adopt(adopt) => adopt,
-            w::Request::Reachable(_)
+            w::Request::WelcomeRepository(_)
+            | w::Request::Reachable(_)
+            | w::Request::AdoptFirst(_)
             | w::Request::Replace(_)
             | w::Request::Connect(_)
             | w::Request::Accept(_)

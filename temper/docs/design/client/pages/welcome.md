@@ -319,9 +319,10 @@
     whenever you like.". While no real forge is connected or no model
     is usable, the act is disabled and the field's Enter makes
     nothing; once both are, the act, or Enter, makes the project as
-    named, without its outer blanks, adopts the first repository into
-    it and opens it, not waiting for the adoption, so that nothing is
-    half made. With no name written, it makes nothing and says "A name
+    named, without its outer blanks. The press fixes that name and exactly
+    what the lead offered: the named first repository, the copy addresses
+    in order, or no repository. No later read substitutes another.
+    With no name written, it makes nothing and says "A name
     for it: NAME, or one of yours.", NAME the offered name:
     - *The offered name:* the first repository's (below) or the first
       copy's as it is, "hello" for `work/hello`, "widget" for
@@ -330,55 +331,68 @@
       can't stand at its ends dropped, cut to jig's 32 bytes, then its
       ends dropped again, "github" for `.github`
       (`../../draft/project-addresses.md`, 4); "my-project" when the
-      rows name neither (GitHub, "Nothing for now"), or what is left is
+      facts name neither (including GitHub without proof, or "Nothing for now"), or what is left is
       empty, out of jig's shape (jig's `domain/model.md`, 6.1) or a word
       temper reserves (`../web/addresses.md`, 1). It follows the
-      `forges` watch until the person writes in the field; what they
+      forge facts, including the GitHub proof below, until the person writes in the field; what they
       wrote, even emptied, is theirs from then on.
     - *Its request:* jig's `MakeProject`, named as written, on policy 1,
       the stock policy (`../../protocol/configuration/stock.md`), in the
       deployment's scope (jig's `domain/people/acts.md`, 1), one keyed
-      request (`../root.md`, 1.6) under a key of the welcome's own, named
-      `welcome-default` and the attempt's number, one attempt per
-      press, never the forge's set up keys. While it is out, the field
-      and the act are disabled, the act reading "Creating NAME…".
-    - *Made,* `ProjectMade { project }`: the welcome opens that
-      project as a project's button does (`../view-navigation.md`, 1), choosing it once `me`
-      lists it, and shows its Home, `/projects/<project>`, then adopts
-      (below).
-    - *The name taken:* jig's refusal of a name another project holds
-      opens the person's project of that name, as `me` lists it, as
-      Made does, adopts into it, and makes no other name. With no such
-      project of the person's in `me`, it is refused as below.
-    - *Its adoption:* the first repository is the one the adoption
-      form opens filled for (`../forge/family.md`, 4): made, adopted nowhere, on the real
-      forge numbered lowest, as the rows read when the project is made.
-      With one, the act sends, once and in the project's scope, the
-      forge's family's `Adopt`, the one `temper ctl forge setup
-      --project` sends (`../../protocol/setup/owned-repositories.md`, 1), under the same
-      key's name: owned, the project's home, its prefix `temper/`,
-      landing on `main`, with CI and no checks. With none, nothing is
-      sent. It is out until its answer, and Home says it (`home-to-begin.md`, 1);
-      the page and the welcome wait for none of it. Refused or
-      unanswered, the project stays made with no repository (`home.md`, 1, *A project
-      with no repository*), and the adoption is offered again
-      from Home, never from Ready, with the refusal's words. Once a
-      refusal has answered, each attempt names a key of its own, since
-      the engine answers a named request's repeat with its first
-      answer.
+      request (`../root.md`, 1.6). Project and first-home attempts each use
+      a freshly drawn jig engine key; only a kept request repeats, under
+      its original key and with its original payload. From submit until the
+      decision to open Home, neither a press nor Enter submits again. The
+      field and act stay disabled; the act says “Creating NAME…” and then
+      “Adopting ORG/NAME…”. These are the same controls, not another step.
+    - *Made,* `ProjectMade { project }`: only when `me` lists that number
+      may Ready adopt or open its Home. Membership by itself is not a
+      project answer. A delayed membership never offers Create again.
+    - *The name taken:* use only the person's `me` project whose name
+      matches the submitted name ignoring ASCII case. With no match it is
+      refused as below; never make a different name. Open a project that
+      already has a repository unchanged. Only a project known empty takes
+      the offered first repository or copies; missing facts are not emptiness.
+    - *Its first repository:* an unadopted first repository made during
+      setup on a connected Forgejo (`../forge/family.md`, 4); or, for the
+      GitHub forge shown by Welcome, the proved repository of its sole
+      installation (`../../protocol/setup/github.md`, 4). An outstanding
+      discovery does not gate Create. Ignore a late result for this submit;
+      discard a proof on a changed installation or observing link. Never
+      label a GitHub repository as made by setup. No proof means the
+      existing adoption form after Welcome, not a new picker here.
+    - *Its adoption:* once both project facts are in, ask once for the
+      frozen target if still eligible, or open Home without a write. The
+      keyed first-home act takes the normal owned/home path, prefix
+      `temper/`, CI and no checks. The setup-made branch is `main`; the
+      proved GitHub repository takes its settings' default branch
+      (`../../domain/forge/adoption.md`, 1 and 12). Stay on Ready until
+      the durable answer, not the forge watch or a CI result. On success
+      show that project's Home once; on refusal show the same Home with
+      the reason. Bound the foreground adoption wait to one longest client
+      request retry span from send, measured on the page's clock, never
+      extended by progress. At its end open the same Home, pending if
+      kept, unknown if the outcome is lost. No request is cancelled,
+      dropped or sent again by that deadline. A later answer updates Home
+      without navigating. Recovery is Home's (`home-to-begin.md`, 1).
+      If the client closed after the project commit but before the
+      adoption request was kept, no replay invents the missing request;
+      the project and Home's existing offer suffice.
     - *Its copies:* with a row whose `starts_with` names copies, the act
       sends, in the project's scope, one `MakeRepository` (`../forge/records.md`;
       `forge/making.rs`) per address in the order given, its org and name
       the source's, `into { project, home }`, `home` true for the first,
       each under a key of its own, `welcome-copy-N`, N the address's place.
       All are sent at once, not waiting for the project's page: the
-      engine's rows queue them. A taken name's project takes them the same
-      way. Home says how they run (`home-to-begin.md`, 1).
+      engine's rows queue them. Home opens without waiting for copies; with
+      “Nothing for now” it opens without a repository write. Home says how they run (`home-to-begin.md`, 1).
     - *Any other refusal, or no answer* (unknown past the retention):
-      nothing is made; under the act, "Your project was not made: WHY",
+      under the act, "Your project was not made: WHY",
       WHY jig's words for its refusal, or "It is not known whether your
-      project was made.", and the act is offered again, a new attempt
-      under a new key.
+      project was made.". After an unknown, reconcile the submitted name
+      against current `me` and requests first: recover a project found
+      through Home, don’t guess a follow-up write. Only a new attempt
+      draws a new key.
 
     Under the form, while a forge is under way and not ready, "Forgejo is
     still setting up; this page moves on by itself."; then the pane; then the foot, "‹
@@ -508,8 +522,8 @@ repository, and the tours are copied from its read (`../forge/family.md`, 7.1):
   the forge's line names no project, "FORGE · ORG/NAME · CONNECTION"
   and "✓ FORGE · connected as LOGIN · ORG/NAME made, in no project
   yet"; Ready's pane has no "Project PROJECT,
-  with ORG/NAME" line, and its act opens the project without waiting
-  for the adoption, in place of "ORG/NAME is ready", "It opens once
+  with ORG/NAME" line, and its act finishes the first adoption as in
+  section 1.3, in place of "ORG/NAME is ready", "It opens once
   ORG/NAME is made." and "Adopt a repository"; and the chats page of a
   project with no repository says "No repository yet", with "Adopt a
   repository" (`README.md`).

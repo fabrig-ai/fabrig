@@ -373,8 +373,9 @@ fn page_request(root: &mut Domain, env: &Env<Limits>, request: crate::pages::Req
 fn page_client(root: &mut Domain, env: &Env<Limits>, event: jig_client::Event, out: &mut Queue<Request>) {
     if let jig_client::Event::Watch { handle, subject } = event {
         root.home_watches.remove(&handle);
-        if let Address::Home { .. } = root.pages.address()
-            && !root.pages.launchpad_enabled()
+        let waiting_home =
+            if let Address::Home { .. } = root.pages.address() { !root.pages.launchpad_enabled() } else { false };
+        if (waiting_home || handle == forge::forges::handle())
             && root.client.watch_waits_for_close(&subject)
             && root.home_watches.len() < root.home_watches.capacity()
         {
@@ -596,7 +597,7 @@ fn tell(root: &mut Domain, env: &Env<Limits>, told: jig_client::Told, out: &mut 
         }
     };
     match Owner::of(asker) {
-        Some(Owner::Pages) => {
+        Some(Owner::Pages | Owner::Welcome) => {
             crate::playground::told(root, env, &told, out);
             pages(root, env, crate::pages::Event::Told { told }, out);
         }
@@ -724,21 +725,31 @@ fn forge_forges(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Told, o
     {
         pages(root, env, crate::pages::Event::Told { told: told.clone() }, out);
     }
+    if consumed
+        && let jig_client::Told::Changed { handle } = told
+        && *handle == forge::forges::handle()
+    {
+        crate::pages::first_home::observed(&mut root.pages, &root.client, root.forge.forges());
+    }
     consumed
 }
 
-#[expect(clippy::manual_map, reason = "step code reads the first repository without closures")]
 fn playground_facts(root: &mut Domain) {
-    root.pages.welcome_first = match forge::listed::unadopted_first(root.forges()) {
-        Some((forge, org, name)) => Some(crate::pages::welcome::First { forge, org: org.into(), name: name.into() }),
-        None => None,
-    };
-    let playground = match root.forge.playground() {
-        Some(playground) => Some(playground.forge),
-        None => None,
-    };
-    root.pages.welcome_copies = forge::making::copies(root.forges(), playground);
-    root.pages.welcome_ready = crate::pages::welcome::ready(root);
+    use crate::pages::welcome;
+    let playground = forge::connect::playground(&root.forge);
+    let shown = forge::connect::personal(root.forge.forges(), playground);
+    let observation = welcome::observing(root, shown);
+    root.pages.welcome_discovery.observe(observation);
+    if let Some(shown) = shown
+        && shown.kind == forge::forges::Kind::GitHub
+    {
+        root.pages.welcome_first = root.pages.welcome_discovery.offer(shown).cloned();
+        root.pages.welcome_copies = None;
+    } else {
+        root.pages.welcome_first = welcome::first(root.forges());
+        root.pages.welcome_copies = forge::making::copies(root.forges(), playground);
+    }
+    root.pages.welcome_ready = welcome::ready(root);
     root.pages.playground_provider = root.forge.playground_provider();
     root.pages.playground_model = match root.forge.playground() {
         Some(playground) => playground.state == forge::PlaygroundState::Running,
@@ -753,6 +764,9 @@ pub(crate) fn playground_progress(root: &mut Domain, env: &Env<Limits>, out: &mu
     forge::model::progress(&mut root.forge, &root.client, page_needs_model, &mut child);
     route_forge(root, env, &mut child, out);
     playground_facts(root);
+    if let Some(request) = crate::pages::first_home::discover(&mut root.pages, env) {
+        page_request(root, env, request, out);
+    }
     crate::playground_restart::progress(root, env, out);
     crate::playground::progress(root, env, out);
 }

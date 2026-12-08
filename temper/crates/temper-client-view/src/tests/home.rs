@@ -688,57 +688,102 @@ fn home_ready_headline_and_done_steps_hold_in_both_shells() {
     }
 }
 
-#[expect(clippy::disallowed_methods, reason = "the fixture finds the adoption attempt")]
 fn adopting(root: &mut d::Domain, refused: Option<w::ForgeReason>) {
+    let attempt = adoption_attempt(root);
+    if let Some(reason) = refused {
+        adoption_reply(root, attempt, w::Outcome::ForgeRefused(w::ForgeRefused { reason }));
+    }
+}
+
+#[expect(clippy::disallowed_methods, reason = "the fixture finds the adoption attempt")]
+fn adoption_attempt(root: &mut d::Domain) -> Token {
     let mut out = drive(root, d::Event::Act { action: d::Action::Pages(d::pages::Act::AdoptFirst) });
     let mut stored = drive(root, d::Event::Client { event: jig_client::Event::Stored });
     while let Some(request) = stored.pop() {
         out.push(request);
     }
-    if let Some(reason) = refused {
-        let attempt = out
-            .iter()
-            .find_map(|request| match request {
-                d::Request::Unlinked {
-                    request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { attempt, .. } },
-                } => Some(*attempt),
-                d::Request::Client { .. }
-                | d::Request::Unlinked { .. }
-                | d::Request::Show { .. }
-                | d::Request::Leave { .. }
-                | d::Request::SignOut
-                | d::Request::Dropped { .. }
-                | d::Request::Screen { .. }
-                | d::Request::KeepLook { .. }
-                | d::Request::Pick { .. }
-                | d::Request::Save { .. }
-                | d::Request::KeepSignIn { .. }
-                | d::Request::Tab { .. }
-                | d::Request::Copy { .. }
-                | d::Request::Push(_)
-                | d::Request::Fact { .. } => None,
-            })
-            .expect("adoption request");
-        let answer = w::Answer { outcome: w::Outcome::ForgeRefused(w::ForgeRefused { reason }) };
-        drive(
-            root,
-            d::Event::Client {
-                event: jig_client::Event::Up {
-                    up: jig_client::Up::Answer {
-                        attempt,
-                        envelope: skein_lib::RequestEnvelope::Final,
-                        why: None,
-                        answer: Some(jig_client::Answered::Family(jig_client::Family {
-                            family: wire::FORGE,
-                            version: wire::CLIENT_VERSION,
-                            bytes: wire::answer(&answer),
-                        })),
-                    },
+    out.iter()
+        .find_map(|request| {
+            if let d::Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { attempt, .. } },
+            } = request
+            {
+                Some(*attempt)
+            } else {
+                None
+            }
+        })
+        .expect("adoption request")
+}
+
+fn adoption_reply(root: &mut d::Domain, attempt: Token, outcome: w::Outcome) {
+    drive(
+        root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Final,
+                    why: None,
+                    answer: Some(jig_client::Answered::Family(jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::answer(&w::Answer { outcome }),
+                    })),
                 },
             },
-        );
+        },
+    );
+}
+
+#[test]
+fn home_draws_confirmed_and_unknown_from_the_answer_before_a_fresh_listing() {
+    for confirmed in [false, true] {
+        let (mut root, _) = home_root(forge_rows(false), false, false);
+        let attempt = adoption_attempt(&mut root);
+        let outcome = if confirmed {
+            w::Outcome::Adopted(w::Adopted {
+                forge: 3,
+                repository: 1,
+                owner: b"work".as_slice().into(),
+                name: b"hello".as_slice().into(),
+                landing: b"main".as_slice().into(),
+                role: w::Role::Owned,
+                home: true,
+                protection: w::Protection::Absent,
+                kinds: w::Kinds {
+                    read: true,
+                    push: true,
+                    open: true,
+                    land: true,
+                    review: true,
+                    status: true,
+                    comment: true,
+                    issue: true,
+                    branch: true,
+                },
+            })
+        } else {
+            w::Outcome::Unknown
+        };
+        adoption_reply(&mut root, attempt, outcome);
+        for view in [f::page_view(&root), f::browser_page_view(&root)] {
+            let words = f::main_text(view.tree());
+            if confirmed {
+                contains(&words, "work/hello is in Shop");
+                contains(&words, "temper can change its code now.");
+                absent(&words, "CI passed");
+            } else {
+                contains(&words, "It is not known whether work/hello was adopted.");
+                absent(&words, "is in no project yet");
+            }
+            for role in [Role::Button, Role::Link] {
+                assert!(f::find(view.tree(), role, b"Adopt").is_none());
+            }
+        }
     }
 }
+
 #[test]
 #[expect(clippy::disallowed_methods, reason = "test assertions inspect semantic nodes and their event bindings")]
 #[expect(clippy::too_many_lines, reason = "the repository state matrix also checks every shared forge refusal")]
