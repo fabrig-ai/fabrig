@@ -33,6 +33,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | `Members` | `/deployment/members` |
   | `Limits` | `/deployment/limits` |
   | `Chat { task }` | `/chats/<task>` |
+  | Standalone handed HTML reader | `/chats/<task>/files/<number>/preview` (`handed-preview.md`, 1) |
   | `Task { task }` | `/tasks/<task>` |
   | `Work { task }` | `/work/<task>` (`../pages/piece.md`, 1) |
   | `Adopt { project }` | `/<project>/adopt` |
@@ -48,6 +49,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   with it, in this shape (`/<project>/board`); a later page at a new
   first segment adds its word to temper's reserved names (below). The
   public pages' paths, under `/public`, are `public.md`'s.
+- **A preview's address** names the chat and its handed-file number, never a name, worker, credential or grant. Print both as decimal; read the codec's bounded ASCII decimal with no leading zeroes except `0`, rejecting overflow. The page listener and reader startup recognize the same exact segments, ignoring the query and accepting a single trailing slash as the codec does. A valid address selects a reader, not evidence that the file exists.
 - **A project's address is its name** (`../../draft/project-addresses.md`,
   5): every page of a project is under its name, `/fabrig`,
   `/fabrig/changes`, `/fabrig/tasks/12`, `/fabrig/needs`, never its number.

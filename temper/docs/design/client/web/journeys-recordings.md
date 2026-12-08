@@ -12,7 +12,7 @@ Recording and replaying journeys are split from [the browser's journeys](journey
   the recorder (`shell.md`, 1, and `serving.md`, 1); without either, the same
   bundle records nothing and installs no key. The recorder needs no
   other setting. It adds nothing to the page: no node, no style, no request. The public
-  pages (`public.md`) start no shell, and record nothing.
+  pages (`public.md`) start no shell, and record nothing. The standalone handed-file reader (`handed-preview.md`, 1) is selected before recording setup and never records, whatever the setting or meta: its transport replies contain file bytes.
 - **What it hears:** in `Shell::turn`, beside the host, the start's
   facts once, then the recorded turns' clocks, reports given to
   `Host::report` and the duties it returned, and each turn's deadline.
