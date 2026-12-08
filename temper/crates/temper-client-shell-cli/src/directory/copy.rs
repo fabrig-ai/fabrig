@@ -112,6 +112,18 @@ impl Target {
         Self { kind: Kind::Skill, components, leaf: SKILL_LEAF.into(), relative: Box::default(), path }
     }
 
+    pub(crate) fn path(&self) -> &[u8] {
+        &self.path
+    }
+
+    pub(crate) fn missing_folders(&self) -> usize {
+        self.components.len()
+    }
+
+    pub(crate) fn complete_parent(&self) -> bool {
+        self.components.is_empty()
+    }
+
     pub(crate) fn conflict(&self) -> Vec<u8> {
         match self.kind {
             Kind::Charter => [
@@ -125,12 +137,15 @@ impl Target {
                 [b".temper/ways/".as_slice(), &self.leaf, b" exists; way copy never writes over a way's file"].concat()
             }
             Kind::Offer => [self.path.as_ref(), b" changed during way copy; check it before retrying"].concat(),
-            Kind::Skill => unreachable!("an unconditional store has no conflict"),
+            Kind::Skill => [self.path.as_ref(), b" changed after skill preflight; check it before retrying"].concat(),
         }
     }
     pub(crate) fn failed(&self, event: &file::Event) -> Vec<u8> {
-        let error = super::answer_words(event);
+        let mut error = super::answer_words(event);
         if matches!(self.kind, Kind::Skill) {
+            if let file::Event::Failed { committed: true, .. } = event {
+                error.push_str(" (renamed; durability is unknown)");
+            }
             if self.components.is_empty() {
                 return [self.path.as_ref(), b" could not be written: ", error.as_bytes()].concat();
             }
@@ -160,6 +175,7 @@ enum Step {
     Make,
     Reopen,
     CloseParent,
+    Lock,
     Store,
     CloseLast,
 }
@@ -224,17 +240,13 @@ impl Directory {
         self.write_copy(Copy { target, bytes: copy.bytes, expected: file::Expect::Absent }, copy.json);
     }
 
-    pub(crate) fn write_skill(&mut self, target: Target, bytes: Box<[u8]>) {
-        self.write_copy(Copy { target, bytes, expected: file::Expect::Any }, false);
-    }
-
     pub(crate) fn write_copy(&mut self, copy: Copy, json: bool) {
         if self.file_root.is_none() {
             self.fail(&[copy.target.kind.command(), b": destination has no directory root"].concat());
             return;
         }
         let len = skein_lib::len_u64(copy.bytes.len());
-        let step = if copy.target.components.is_empty() { Step::Store } else { Step::Open };
+        let step = copy.target.next();
         self.copy = Some(Writing { file: copy, current: None, previous: None, step, len, json });
         self.stage = Stage::Copy;
     }
@@ -272,6 +284,7 @@ impl Directory {
             Step::CloseLast => {
                 file::Request::Close { owner: OWNER, file: writing.current.take().expect("last directory") }
             }
+            Step::Lock => file::Request::Lock { owner: OWNER, root },
             Step::Store => file::Request::Store {
                 owner: OWNER,
                 root,
@@ -288,14 +301,19 @@ impl Directory {
         if let file::Event::Opened { file, .. } = event {
             writing.previous = writing.current.replace(file);
             writing.file.target.components.pop();
-            writing.step = if writing.previous.is_some() { Step::CloseParent } else { writing.next() };
+            writing.step = if writing.previous.is_some() { Step::CloseParent } else { writing.file.target.next() };
         } else if !self.closing {
             match (writing.step, event) {
                 (Step::Open, file::Event::Failed { error: Error::NotFound, .. }) => writing.step = Step::Make,
                 (Step::Make, file::Event::Made { .. } | file::Event::Failed { error: Error::Exists, .. }) => {
                     writing.step = Step::Reopen;
                 }
-                (Step::CloseParent, file::Event::Closed { .. }) => writing.step = writing.next(),
+                (Step::CloseParent, file::Event::Closed { .. }) => writing.step = writing.file.target.next(),
+                (Step::Lock, file::Event::Locked { .. }) => writing.step = Step::Store,
+                (Step::Lock, file::Event::Busy { .. }) => {
+                    let words = [writing.file.target.path(), b" could not be written: Busy"].concat();
+                    self.fail(&words);
+                }
                 (Step::Store, file::Event::Stored { .. }) if writing.current.is_some() => {
                     writing.step = Step::CloseLast;
                 }
@@ -330,8 +348,14 @@ impl Directory {
         self.stage == Stage::Copy
     }
 }
-impl Writing {
+impl Target {
     fn next(&self) -> Step {
-        if self.file.target.components.is_empty() { Step::Store } else { Step::Open }
+        if !self.complete_parent() {
+            Step::Open
+        } else if matches!(self.kind, Kind::Skill) {
+            Step::Lock
+        } else {
+            Step::Store
+        }
     }
 }

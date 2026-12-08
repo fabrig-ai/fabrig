@@ -2,7 +2,7 @@
 use crate::{
     arguments::{self, Class},
     calls::Pin,
-    directory::{Directory, Identity, copy::Target},
+    directory::{Directory, Identity, copy::Copy as FileCopy},
     limits,
     output::{self, Output},
     recovery::Recovery,
@@ -44,7 +44,7 @@ pub struct Startup {
     pub seed: u64,
 }
 impl Startup {
-    fn call_startup(self) -> CallStartup {
+    pub(crate) fn call_startup(self) -> CallStartup {
         CallStartup { parent: self.parent, file_parent: self.file_parent, user: self.user, seed: self.seed }
     }
 }
@@ -137,18 +137,20 @@ impl OneShot {
         Ok(host)
     }
 
-    pub(crate) fn skill(
-        startup: Startup,
-        target: Option<Target>,
-        text: Box<[u8]>,
-    ) -> Result<Self, jig_client::Unusable> {
+    pub(crate) fn skill(startup: Startup, text: Box<[u8]>) -> Result<Self, jig_client::Unusable> {
         let mut host = Self::build(None, startup.call_startup(), Some(startup), Vec::new(), root::CallStyle::Shell)?;
-        if let Some(target) = target {
-            host.directory.write_skill(target, text);
-        } else {
-            host.output.push(false, text);
-            host.finish(0, false);
-        }
+        host.output.push(false, text);
+        host.finish(0, false);
+        Ok(host)
+    }
+
+    pub(crate) fn install_skill(
+        startup: CallStartup,
+        process: Option<Startup>,
+        copy: FileCopy,
+    ) -> Result<Self, jig_client::Unusable> {
+        let mut host = Self::build(None, startup, process, Vec::new(), root::CallStyle::Shell)?;
+        host.directory.write_copy(copy, false);
         Ok(host)
     }
 

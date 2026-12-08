@@ -1,8 +1,28 @@
-//! Offline skill arguments and startup root (temper/docs/design/client/ctl/command-line.md, 1.1).
+//! Skill preflight and installation (temper/docs/design/client/ctl/command-line.md, 1.1;
+//! temper/docs/design/protocol/setup/box-connect.md, 4).
 use super::path;
-use crate::directory::copy::{SKILL_LEAF, Target, folder_failed};
-use skein_io::kernel::{Error, Fd};
-use std::{os::unix::ffi::OsStrExt, path::Path};
+use crate::{
+    directory::copy::{Copy as FileCopy, SKILL_LEAF, Target, folder_failed},
+    host::{CallStartup, OneShot},
+};
+use rustix::fs::{self, AtFlags, FileType, Mode, OFlags};
+use skein_io::{
+    digest::Digest,
+    file::Expect,
+    kernel::{Error, Fd},
+};
+use skein_lib::sha256::Sha256;
+use skein_shell::Clock;
+use std::{
+    fs::File,
+    io::{self, Read},
+    os::{
+        fd::{AsRawFd, IntoRawFd, OwnedFd},
+        unix::ffi::OsStrExt,
+    },
+    path::{Path, PathBuf},
+};
+use temper_docs::skill::{BoundRefusal, MAX_BYTES};
 use temper_shell::{directories::EnvironmentEntry, table::CLAUDE_CONFIG_DIR};
 
 const USAGE: &str = "usage: temper ctl skill [--for claude|codex | --out DIR]";
@@ -26,17 +46,132 @@ pub(super) fn parse<'a>(words: &[&'a [u8]]) -> Result<Skill<'a>, (u8, String)> {
     }
 }
 
-pub(crate) struct Install {
-    pub(crate) parent: Fd,
-    pub(crate) target: Target,
+/// A rendered bound skill and its preflight expectation. Holds the checked
+/// ancestor open, but holds no skill lock while the caller signs in.
+#[must_use]
+pub struct BoundInstall {
+    prepared: Prepared,
 }
 
-pub(crate) fn prepare(
+impl BoundInstall {
+    /// Where the installed skill will be visible, in the program's spelling.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        path(self.prepared.copy.target.path())
+    }
+
+    /// Check the destination again under its lock, then publish. Prints nothing.
+    pub fn install(self, clock: &Clock) -> Result<(), String> {
+        self.prepared.recheck_anchor()?;
+        let mut kernel = skein_shell::Kernel::open(skein_shell::Config {
+            operations: crate::host::operations(&crate::limits::native().io),
+        })
+        .map_err(|why| why.to_string())?;
+        let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
+        let Prepared { parent, copy, .. } = self.prepared;
+        let startup = CallStartup {
+            parent: None,
+            file_parent: Some(Fd::new(parent.as_raw_fd())),
+            user: skein_shell::effective_user(),
+            seed,
+        };
+        let mut host = OneShot::install_skill(startup, None, copy).map_err(|_| "client limits refused")?;
+        let _owned_by_host = parent.into_raw_fd();
+        let _exit = skein_shell::drive(&mut kernel, clock, &mut host);
+        let result = host.take_value();
+        if result.status == 0 {
+            return Ok(());
+        }
+        let body = result.stderr.strip_prefix(b"temper ctl: ").unwrap_or(&result.stderr);
+        let body = body.strip_suffix(b"\n").unwrap_or(body);
+        Err(diagnostic(body))
+    }
+}
+
+/// Resolve the program folder and check the skill without making any directory
+/// or replacing any file. The caller must pass the prospective bound directory.
+pub fn preflight_bound(
+    program: &[u8],
+    environment: &[EnvironmentEntry],
+    version: &str,
+    commit: &str,
+    directory: &Path,
+    key: &str,
+    replace: bool,
+) -> Result<BoundInstall, String> {
+    let bytes = bound_text(version, commit, directory, key)?;
+    let policy = Policy::bound(key, replace);
+    let prepared = prepare(Skill::For(program), environment, bytes, policy)?.expect("a program has a destination");
+    Ok(BoundInstall { prepared })
+}
+
+pub(crate) fn bound_text(version: &str, commit: &str, directory: &Path, key: &str) -> Result<Box<[u8]>, String> {
+    let directory = directory.to_str().ok_or("skill: the Box ctl directory cannot be represented safely")?;
+    temper_docs::skill::bound_text(version, commit, directory, key).map_err(|why| {
+        match why {
+            BoundRefusal::Path => "skill: the Box ctl directory cannot be represented safely",
+            BoundRefusal::Key => "skill: invalid Box binding key",
+            BoundRefusal::Size => "skill: the Box ctl directory does not fit the skill",
+        }
+        .into()
+    })
+}
+
+pub(super) struct Prepared {
+    pub(super) parent: OwnedFd,
+    pub(super) copy: FileCopy,
+    anchor: PathBuf,
+}
+
+impl Prepared {
+    pub(super) fn recheck_anchor(&self) -> Result<(), String> {
+        let held = fs::fstat(&self.parent).ok();
+        let visible = fs::stat(&self.anchor).ok();
+        if let (Some(held), Some(visible)) = (held, visible)
+            && (held.st_dev, held.st_ino) == (visible.st_dev, visible.st_ino)
+        {
+            return Ok(());
+        }
+        Err(diagnostic(&self.copy.target.conflict()))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Policy<'a> {
+    Explicit,
+    SameBinding(&'a str),
+}
+
+impl<'a> Policy<'a> {
+    pub(crate) fn bound(key: &'a str, replace: bool) -> Self {
+        if replace { Self::Explicit } else { Self::SameBinding(key) }
+    }
+}
+
+pub(super) fn prepare(
+    form: Skill<'_>,
+    environment: &[EnvironmentEntry],
+    bytes: Box<[u8]>,
+    policy: Policy<'_>,
+) -> Result<Option<Prepared>, String> {
+    let Some((parent, target)) = resolve(form, environment, open_root, drop).map_err(|why| diagnostic(&why))? else {
+        return Ok(None);
+    };
+    let anchor = path(target.path())
+        .ancestors()
+        .nth(target.missing_folders().saturating_add(1))
+        .expect("an anchor precedes the remaining folders and file");
+    let anchor = if anchor.as_os_str().is_empty() { Path::new(".") } else { anchor }.to_owned();
+    let copy = checked(target, bytes, || inspect(&parent, policy)).map_err(|why| diagnostic(&why))?;
+    Ok(Some(Prepared { parent, copy, anchor }))
+}
+
+pub(crate) fn resolve<T>(
     skill: Skill<'_>,
     environment: &[EnvironmentEntry],
-    mut open: impl FnMut(&Path) -> Result<Fd, Error>,
-    mut close: impl FnMut(Fd),
-) -> Result<Option<Install>, Box<[u8]>> {
+    mut open: impl FnMut(&Path) -> Result<T, Error>,
+    mut close: impl FnMut(T),
+) -> Result<Option<(T, Target)>, Box<[u8]>> {
     let folder = match skill {
         Skill::Stdout => return Ok(None),
         Skill::Out(folder) => Box::from(folder),
@@ -77,7 +212,128 @@ pub(crate) fn prepare(
         })
         .collect();
     let target = Target::skill(destination, components);
-    Ok(Some(Install { parent: parent.expect("startup anchor was opened"), target }))
+    Ok(Some((parent.expect("startup anchor was opened"), target)))
+}
+
+pub(crate) enum InspectError {
+    Conflict,
+    NonRegular(Error),
+    Kernel(io::Error),
+}
+
+pub(crate) fn checked(
+    target: Target,
+    bytes: Box<[u8]>,
+    inspect: impl FnOnce() -> Result<Expect, InspectError>,
+) -> Result<FileCopy, Box<[u8]>> {
+    let expected =
+        if target.complete_parent() { inspect().map_err(|why| inspect_failed(&target, why))? } else { Expect::Absent };
+    Ok(FileCopy { target, bytes, expected })
+}
+
+fn inspect_failed(target: &Target, why: InspectError) -> Box<[u8]> {
+    let detail = match why {
+        InspectError::Conflict => {
+            return [
+                target.path(),
+                b" conflicts with this Box's skill; --replace-skill replaces this program's one Temper skill without changing either Box or signing out the other directory",
+            ]
+            .concat()
+            .into_boxed_slice();
+        }
+        InspectError::NonRegular(error) => format!("{error:?}"),
+        InspectError::Kernel(error) => {
+            error.raw_os_error().map_or_else(|| error.to_string(), |errno| format!("{:?}", open_error(errno)))
+        }
+    };
+    [target.path(), b" could not be written: ", detail.as_bytes()].concat().into_boxed_slice()
+}
+
+fn diagnostic(why: &[u8]) -> String {
+    let mut line = String::new();
+    for c in String::from_utf8_lossy(why).chars() {
+        if c.is_control() {
+            line.extend(c.escape_default());
+        } else {
+            line.push(c);
+        }
+    }
+    line
+}
+
+fn inspect(parent: &OwnedFd, policy: Policy<'_>) -> Result<Expect, InspectError> {
+    let leaf = std::ffi::OsStr::from_bytes(SKILL_LEAF);
+    match fs::statat(parent, leaf, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(stat) => match FileType::from_raw_mode(stat.st_mode) {
+            FileType::RegularFile => {}
+            FileType::Directory => return Err(InspectError::NonRegular(Error::IsADirectory)),
+            FileType::Symlink => return Err(InspectError::NonRegular(Error::TooManyLinks)),
+            FileType::Fifo
+            | FileType::Socket
+            | FileType::CharacterDevice
+            | FileType::BlockDevice
+            | FileType::Unknown => {
+                return Err(InspectError::NonRegular(Error::InvalidArgument));
+            }
+        },
+        Err(rustix::io::Errno::NOENT) => return Ok(Expect::Absent),
+        Err(error) => return Err(InspectError::Kernel(error.into())),
+    }
+    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY;
+    let mut file =
+        File::from(fs::openat(parent, leaf, flags, Mode::empty()).map_err(|e| InspectError::Kernel(e.into()))?);
+    let stat = file.metadata().map_err(InspectError::Kernel)?;
+    if !stat.is_file() {
+        return Err(InspectError::NonRegular(Error::InvalidArgument));
+    }
+    inspect_contents(&mut file, stat.len(), policy)
+}
+
+pub(crate) fn inspect_contents(input: &mut impl Read, len: u64, policy: Policy<'_>) -> Result<Expect, InspectError> {
+    match policy {
+        Policy::Explicit => {
+            // Hash the preflight bytes without allocating the size of an unknown file.
+            // Read no more than its observed size, plus a byte to notice growth.
+            if len > u64::MAX / 8 {
+                return Err(InspectError::Kernel(io::Error::other("too large to check the previous skill")));
+            }
+            let mut input = input.take(len.saturating_add(1));
+            let mut sha = Sha256::new();
+            let mut count = 0_u64;
+            let mut block = [0; 4096];
+            loop {
+                let size = input.read(&mut block).map_err(InspectError::Kernel)?;
+                if size == 0 {
+                    break;
+                }
+                count = count.saturating_add(skein_lib::len_u64(size));
+                if count > len {
+                    return Err(InspectError::Kernel(io::Error::other("size changed during skill preflight")));
+                }
+                sha.update(&block[..size]);
+            }
+            if count != len {
+                return Err(InspectError::Kernel(io::Error::other("size changed during skill preflight")));
+            }
+            let mut words = [0; 4];
+            for (word, bytes) in words.iter_mut().zip(sha.finish().as_chunks::<8>().0) {
+                *word = u64::from_be_bytes(*bytes);
+            }
+            Ok(Expect::Digest(Digest(words)))
+        }
+        Policy::SameBinding(key) => {
+            let cap = skein_lib::len_u64(MAX_BYTES);
+            if len > cap {
+                return Err(InspectError::Conflict);
+            }
+            let mut bytes = Vec::new();
+            let _count = input.take(cap.saturating_add(1)).read_to_end(&mut bytes).map_err(InspectError::Kernel)?;
+            if !temper_docs::skill::is_bound_to(&bytes, key) {
+                return Err(InspectError::Conflict);
+            }
+            Ok(Expect::Digest(skein_io::digest::digest(&bytes)))
+        }
+    }
 }
 
 /// The named program's folder of skills. An empty variable is unset.
@@ -116,10 +372,16 @@ fn required_home(home: Option<&[u8]>) -> Result<&[u8], Box<[u8]>> {
     }
 }
 
-pub(super) fn open_root(path: &Path) -> Result<Fd, Error> {
-    skein_shell::open_root(path).map_err(|errno| match errno {
+fn open_root(path: &Path) -> Result<OwnedFd, Error> {
+    fs::open(path, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())
+        .map_err(|error| open_error(error.raw_os_error()))
+}
+
+fn open_error(errno: i32) -> Error {
+    match errno {
         libc::ENOENT => Error::NotFound,
         libc::ENOTDIR => Error::NotADirectory,
+        libc::EISDIR => Error::IsADirectory,
         libc::EACCES | libc::EPERM => Error::Permission,
         libc::ELOOP => Error::TooManyLinks,
         libc::ENAMETOOLONG => Error::NameTooLong,
@@ -127,5 +389,5 @@ pub(super) fn open_root(path: &Path) -> Result<Fd, Error> {
         libc::EINVAL => Error::InvalidArgument,
         libc::ENOBUFS | libc::ENOMEM => Error::NoBufferSpace,
         other => Error::Other(other),
-    })
+    }
 }

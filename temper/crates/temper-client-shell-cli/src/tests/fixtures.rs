@@ -633,7 +633,9 @@ impl Frame {
         Ok(Done::Nothing)
     }
     fn lock_directory(&mut self, fd: Fd) -> Result<Done, Error> {
-        assert_eq!(fd, self.fd(DIRECTORY));
+        if self.charter.as_ref().and_then(|case| case.skill_directory(fd)).is_none() {
+            assert_eq!(fd, self.fd(DIRECTORY));
+        }
         self.locks += 1;
         if self.busy || self.locked.is_some() {
             Err(Error::Busy)
@@ -649,6 +651,20 @@ impl Frame {
         } else {
             Ok(Done::Nothing)
         }
+    }
+    fn sync_file(&mut self, fd: Fd) -> Result<Done, Error> {
+        if Some(fd) == self.record_fd || fd == FILE_PARENT {
+            return self.record_sync(fd);
+        }
+        if let Some(case) = &self.charter
+            && let Some(path) = case.skill_directory(fd)
+        {
+            assert_eq!(self.locked.and_then(|fd| case.skill_directory(fd)), Some(path));
+            if case.fail_skill_directory_sync {
+                return Err(Error::Permission);
+            }
+        }
+        if self.fail_store.is_some() { Err(Error::Permission) } else { Ok(Done::Nothing) }
     }
     fn answer(&mut self, kind: &mut Op) -> Result<Done, Error> {
         self.file_mutations += u32::from(mutates_file(kind));
@@ -696,10 +712,9 @@ impl Frame {
                 self.sockets.insert(fd, Socket::default());
                 Ok(Done::Fd(fd))
             }
-            Op::Sync { fd } if Some(*fd) == self.record_fd || *fd == FILE_PARENT => self.record_sync(*fd),
+            Op::Sync { fd } => self.sync_file(*fd),
             Op::Remove { name, dir, .. } if name.as_ref() == b"record" => self.record_remove(*dir),
             Op::Remove { name, .. } if self.download.is_some() => Ok(self.remove_download_temp(name)),
-            Op::Sync { .. } if self.fail_store.is_some() => Err(Error::Permission),
             Op::Connect { addr, .. } => {
                 self.first_connect = self.first_connect.or(Some(*addr));
                 self.connect()
@@ -713,7 +728,7 @@ impl Frame {
                 self.sockets.get_mut(fd).expect("closing socket").closed = true;
                 Ok(Done::Nothing)
             }
-            Op::Sync { .. } | Op::Remove { .. } | Op::Shutdown { .. } | Op::Close { .. } => Ok(Done::Nothing),
+            Op::Remove { .. } | Op::Shutdown { .. } | Op::Close { .. } => Ok(Done::Nothing),
             Op::Send { fd, bytes, from } => {
                 let start = usize::try_from(*from).expect("send offset");
                 self.sockets.get_mut(fd).expect("socket").request.extend_from_slice(&bytes[start..]);

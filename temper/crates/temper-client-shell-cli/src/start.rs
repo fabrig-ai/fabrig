@@ -15,7 +15,7 @@ use temper_client_tools::{
 };
 use temper_shell::directories::EnvironmentEntry;
 
-pub(crate) mod skill;
+pub mod skill;
 pub use skill::Skill;
 
 #[derive(Debug)]
@@ -97,14 +97,22 @@ fn start_skill(
     commit: &str,
     clock: &Clock,
 ) -> Result<u8, String> {
-    let install = skill::prepare(form, environment, skill::open_root, skein_shell::close_startup_fd)
-        .map_err(|why| String::from_utf8_lossy(&why).into_owned())?;
-    let (parent, target) = install.map_or((None, None), |install| (Some(install.parent), Some(install.target)));
-    let mut owned: Vec<_> = parent.into_iter().collect();
+    let text = temper_docs::skill::text(version, commit);
+    let mut owned = Vec::new();
     let result = (|| {
-        let startup = startup(None, parent, &mut owned)?;
-        let text = temper_docs::skill::text(version, commit);
-        let mut host = OneShot::skill(startup, target, text).map_err(|_| "client limits refused")?;
+        let mut host = if matches!(form, Skill::Stdout) {
+            OneShot::skill(startup(None, None, &mut owned)?, text)
+        } else {
+            use std::os::fd::IntoRawFd;
+            let install = skill::prepare(form, environment, text, skill::Policy::Explicit)?
+                .expect("an install form names a destination");
+            install.recheck_anchor()?;
+            let parent = Fd::new(install.parent.into_raw_fd());
+            owned.push(parent);
+            let startup = startup(None, Some(parent), &mut owned)?;
+            OneShot::install_skill(startup.call_startup(), Some(startup), install.copy)
+        }
+        .map_err(|_| "client limits refused")?;
         drive(&mut host, clock, &mut owned)
     })();
     close(owned);
