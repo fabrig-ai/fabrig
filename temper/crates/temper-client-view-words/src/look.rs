@@ -2111,6 +2111,18 @@ pub const NAMES: Names<'static> = Names {
         b"temper-how-delete-button",
         b"temper-way-rail-banded",
         b"temper-gallery-dot",
+        b"temper-playground-goes",
+        b"temper-playground-panel-top",
+        b"temper-playground-fold",
+        b"temper-playground-folded",
+        b"temper-playground-mini",
+        b"temper-playground-mini-live",
+        b"temper-playground-mini-yours",
+        b"temper-playground-mini-working",
+        b"temper-playground-desktop",
+        b"temper-need-from-of",
+        b"temper-need-asked-as",
+        b"temper-need-asked-quote",
     ],
     regions: &[b"temper-link"],
 };
@@ -2835,6 +2847,18 @@ pub const PLAYGROUND_RESTARTING: Style = Style { owner: owner(), token: 1263 };
 pub const PLAYGROUND_BAR: Style = Style { owner: owner(), token: 1264 };
 pub const PLAYGROUND_SHEET: Style = Style { owner: owner(), token: 1265 };
 pub const PLAYGROUND_COMPACT: Style = Style { owner: owner(), token: 1266 };
+pub const PLAYGROUND_GOES: Style = Style { owner: owner(), token: 1302 };
+pub const PLAYGROUND_PANEL_TOP: Style = Style { owner: owner(), token: 1303 };
+pub const PLAYGROUND_FOLD: Style = Style { owner: owner(), token: 1304 };
+pub const PLAYGROUND_FOLDED: Style = Style { owner: owner(), token: 1305 };
+pub const PLAYGROUND_MINI: Style = Style { owner: owner(), token: 1306 };
+pub const PLAYGROUND_MINI_LIVE: Style = Style { owner: owner(), token: 1307 };
+pub const PLAYGROUND_MINI_YOURS: Style = Style { owner: owner(), token: 1308 };
+pub const PLAYGROUND_MINI_WORKING: Style = Style { owner: owner(), token: 1309 };
+pub const PLAYGROUND_DESKTOP: Style = Style { owner: owner(), token: 1310 };
+pub const NEED_FROM_OF: Style = Style { owner: owner(), token: 1311 };
+pub const NEED_ASKED_AS: Style = Style { owner: owner(), token: 1312 };
+pub const NEED_ASKED_QUOTE: Style = Style { owner: owner(), token: 1313 };
 
 /// Card buttons show their own text children and keep a separate accessible name.
 pub const BUTTON_LABELS: &[Style] = &[

@@ -125,6 +125,7 @@ pub(crate) struct Tasks {
 enum TaskFlight {
     Document { party: u64, task: u64, subjects: List<Token> },
     Milestone { project: u32, task: u64, reply: Token },
+    Need { project: u32, task: u64, reply: Token },
     Finding { party: u64, project: u32, number: u32, reply: Token },
 }
 
@@ -236,6 +237,30 @@ pub(super) fn milestone(
     }
 }
 
+pub(super) fn need(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    party: u64,
+    project: u32,
+    task: u64,
+    reply: ReplyTo,
+) {
+    let token = domain.fresh_part();
+    let reply = reply.into_token();
+    if domain.page_tasks.pending.insert(token, TaskFlight::Need { project, task, reply }).is_err() {
+        super::emit(
+            decision,
+            &env.limits,
+            crate::Delivery::Read { reply: ReplyTo::new(reply), answer: Answer::None(Why::Busy) },
+        );
+        return;
+    }
+    if let Some(terminal) = read(domain, env, decision, token, party, Read::PersonTask { task }) {
+        answered(domain, env, decision, token, terminal);
+    }
+}
+
 pub(super) fn finding_funds(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -296,6 +321,33 @@ pub(super) fn answered(
             let by = super::forge::Filer::Party(party);
             let finding = super::findings::read_by(domain, env, project, number, by, roster.as_ref(), None, available);
             super::kinds::finding_reply(env, decision, ReplyTo::new(reply), finding);
+        }
+        TaskFlight::Need { project, task, reply } => {
+            let reply = ReplyTo::new(reply);
+            let part = if let Answer::Document(document) = &answer
+                && let documents::Document::PersonTask(row) = document.as_ref()
+                && row.task.number == task
+                && row.task.details.project == project
+                && let Some(ApplicationFacts::Task(facts)) = facts.as_deref()
+            {
+                let path = super::parts::card_path(domain, env, project, task, row.requester);
+                temper_engine_domain_views::parts::need_part(
+                    &domain.forge,
+                    &row.task,
+                    row.requester,
+                    facts,
+                    path.as_ref(),
+                )
+            } else {
+                None
+            };
+            let delivery = if let Some(part) = part {
+                crate::Delivery::ForgeRead { reply, answer: crate::ForgeReadAnswer::Need(Box::new(part)) }
+            } else {
+                let why = if let Answer::None(why) = answer { why } else { Why::Unknown };
+                crate::Delivery::Read { reply, answer: Answer::None(why) }
+            };
+            super::emit(decision, &env.limits, delivery);
         }
         TaskFlight::Milestone { project, task, reply } => {
             let totals = if let Some(row) = TaskRow::from_answer(answer)

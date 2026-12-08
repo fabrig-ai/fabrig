@@ -34,17 +34,31 @@ fn card_paths(domain: &mut Domain, env: &Env<Limits>, ask: &core::PartsAsk) -> M
         return paths;
     }
     for row in &ask.rows {
-        if let tasks::Party::Task(chat) = row.requester
-            && let Some(card) = domain.forge.chat_card(chat, row.chip.number)
-            && let Facts::TaskContext(Some(source)) =
-                super::application::facts(domain, env, FactRead::TaskContext { task: card.asker })
-            && source.project == row.project
-            && let Some(path) = view::card_path(&domain.forge, chat, &source)
-        {
+        if let Some(path) = card_path(domain, env, row.project, row.chip.number, row.requester) {
             paths.insert(row.chip.number, path).expect("one path per card row");
         }
     }
     paths
+}
+
+pub(super) fn card_path(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    project: u32,
+    task: u64,
+    requester: tasks::Party,
+) -> Option<List<NeedNode>> {
+    let tasks::Party::Task(chat) = requester else { return None };
+    let asker = domain.forge.chat_card(chat, task)?.asker;
+    let Facts::TaskContext(Some(source)) =
+        super::application::facts(domain, env, FactRead::TaskContext { task: asker })
+    else {
+        return None;
+    };
+    if source.project != project {
+        return None;
+    }
+    view::card_path(&domain.forge, chat, &source)
 }
 
 fn asks_need_part(kinds: &List<parts::PartAsk>) -> bool {

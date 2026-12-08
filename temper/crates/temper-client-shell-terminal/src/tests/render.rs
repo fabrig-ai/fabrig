@@ -143,11 +143,12 @@ fn account_sign_in_links_print_the_target() {
 }
 
 #[test]
-fn the_first_run_prints_settings_and_the_playground_banner() {
+fn the_first_run_prints_the_project_without_a_tour() {
     let print = fixtures::print(&fixtures::chat::first_run());
     let text = String::from_utf8_lossy(print.text.as_slice());
     assert!(text.contains("] Deployment\n"));
-    assert!(text.contains("Use the wizard to set up temper"));
+    assert!(text.contains("] demo · playground/widget (pressed)"));
+    assert!(!text.contains("Playground:"));
 }
 
 #[test]

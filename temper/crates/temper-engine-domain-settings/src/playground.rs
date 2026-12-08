@@ -1,6 +1,7 @@
 //! In-process playground start and reset act continuations.
 pub mod laying;
 pub mod person;
+pub mod site;
 pub mod tours;
 
 const BRANCH_PREFIX: &[u8] = b"temper/";

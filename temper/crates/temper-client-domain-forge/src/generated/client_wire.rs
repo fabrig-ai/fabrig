@@ -660,10 +660,17 @@ pub fn tour_place_to_domain(record: temper_client_protocol_wire::v1::TourPlace) 
 
 #[must_use]
 pub fn tour_look_to_domain(record: temper_client_protocol_wire::v1::TourLook) -> crate::forge::TourLook {
-    let temper_client_protocol_wire::v1::TourLook { at: field_000000, words: field_000001 } = record;
+    let temper_client_protocol_wire::v1::TourLook { at: field_000000, words: field_000001, label: field_000002 } = record;
     crate::forge::TourLook {
         at: tour_place_to_domain(field_000000),
-        words: field_000001
+        words: field_000001,
+        label: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

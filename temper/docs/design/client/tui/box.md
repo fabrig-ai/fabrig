@@ -152,8 +152,7 @@ start and stop are this section's own.
   TUI has read `me` (`box-startup.md`, 2); the welcome while
   `me` names no project, its link's place holding the box's row
   (`box-startup.md`, 1) until the box's first `link` line; then the
-  launchpad and a chat as `pages/README.md` draws them, with the playground's
-  words where the project is the playground's. The sign-in screen only
+  launchpad and a chat as `pages/README.md` draws them. The sign-in screen only
   where the handed link's sign-in fell back.
 - **Its exit,** once the TUI has left the terminal (`README.md`, 4):
   - 0, the box stopped at the person's quit and exited 0, printing
@@ -172,63 +171,16 @@ start and stop are this section's own.
 
 ## 6. The playground
 
-```
+The terminal treats the playground's project as an ordinary project.
+There is no tour command, note, Status banner or mark in the quiet
+line, and the native TUI does not request the browser's playground row
+(`../forge/family.md`, 7). The browser alone guides tours.
 
-  ▄█▀▀   temper 0.0.0 (b948f40d6df1)
- ▄█▄█▄█  temper box · a whole deployment on this machine
-
- This is the playground: whiteboard, on a scripted model and an
- in-memory forge. Try a tour: /tour pair, /tour milestone.
-...
-────────────────────────────────────────────────────────────────────────────────
-❯ Ask temper
-────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · Scripted model                                     playground
-```
-
-- **Where:** wherever the TUI's project, the launchpad's or the open
-  chat's, is the running playground's (`../forge/family.md`, 7: its read's `project` while
-  it runs), in front of a box or not. The TUI works in it as in any
-  project.
-- **The Status tab** (`pages/status.md`, 1) shows the line above in place of
-  Home's brief and headline while Whiteboard runs. A playground without
-  tours describes the scripted model and in-memory forge and points to
-  setting up in the browser, without listing tour commands. Other tabs,
-  work in flight, Connecting, out of date and a sign-in not kept are
-  drawn as on any launchpad. The header names no playground
-  (`pages/header.md`): the quiet line does.
-- **`/tour NAME`** is sent from the launchpad box in the running
-  playground's project. It uses the same keyed `StartTour` as the
-  browser (`../forge/family.md`, 7.1). On success, the still-current
-  launchpad box takes the request from the read, typed but not sent;
-  Enter sends it as ordinary launchpad words. A late answer does not
-  navigate or replace newer input. A missing, unknown, already started
-  or refused tour, or the command on an unavailable screen, never
-  sends a chat; the terminal says why no tour started.
-- **The tour note** below the launchpad's tabs (`pages/launchpad.md`, 7)
-  and in its chat shows the latest reached step of the running project's
-  tours, as the browser reads it: "Pair on a change, 2 of 4: Accept the
-  offer", followed by the step's words and where to act or look.
-  Send the request and follow the chat in the terminal; use its
-  **Needs you** tab to answer the question (`pages/launchpad.md`, 5).
-  Accept the offer in the browser, and use it for Work's lines, a
-  milestone's goals and checks. The directions follow the kind of step,
-  not its title. The question's directions name the tab, not `/needs`.
-  Before a step is reached there is no note; a later step replaces it.
-- **The quiet line,** on the launchpad and a chat: " · " and
-  "playground" (`tui-hint`) after the box's state, if any, and before
-  the needs' count (`pages/README.md`, 1, *The quiet line*). A chat's top line is as on
-  any chat.
-- **Read again:** the forge's side reads the playground on a change
-  of its fake row or tour revision in `forges` (`../forge/family.md`, 7).
-  A step reached after a start on another client appears the same way
-  as one reached after `/tour`; reading it never fills the box. When
-  another client starts the playground, `me` names its project and the
-  host goes to its launchpad (`host.md`, 1, *Its pages*). Reset from the
-  browser removes the old project's tour note and unsent tour request;
-  when `me` no longer names that project, the host goes back to the
-  start's address, and in front the welcome stands again, at its step.
-  Start over creates a fresh playground with no reached step.
+When the browser starts a playground, `me` names its project and the
+host goes to its launchpad (`host.md`, 1, *Its pages*). When `me` no
+longer names that project, the host goes back to the start's address;
+in front of a box the welcome stands again if there is no project.
+Start over brings in the replacement through `me` as well.
 
 ## 7. Quitting
 

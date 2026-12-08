@@ -22,7 +22,7 @@ The gallery's journey and interaction states are split from [the gallery](galler
 | `needs-decided` | the unfiltered *Needs you*: a question, then the region "Decided for you · 2" with no act at its head's right and compact decision links from two projects |
 | `needs-decided-project` | *Needs you* filtered by one project: a question, then the region "Decided for you · N" with "What reaches you" at its head's right, each decision link with time, question and choice (`../pages/home-decisions.md`, 1) |
 | `needs-why` | a question whose asked row says why: the "Why you" fact names the implementation choice and the dial |
-| `needs-path` | a chat's card for its work's question: its choices with the chat's pick recommended, its path ending "asks you (dependency)" with no "suggests", and the reached reason in "Why you" |
+| `needs-path` | a chat's card for a change's question: From links to the change's Work page, Asked and Why you label the time and dependency reason, the original question is a quote, and the chat's pick is recommended |
 | `chat-view-card` | a chat in its own copy, its card in the region "Asks you" above "Offers", its recommended choice first |
 | `chat-view-card-answered` | the same after its card is answered inline: the region gone |
 | `needs-sign-off-part` | a sign-off's detail for a member, its rule by path asking two members, one signed: "This project's landing rule 1 asks for 2 approvals by members.", "Signs off changes to payments.", "1 of 2 signed: Sam; you or Kit can give the second." and "Sign off on Forgejo ↗" first (`../forge/README.md`, 4.1, *Its context*; `whole-story/team/needs.html`) |

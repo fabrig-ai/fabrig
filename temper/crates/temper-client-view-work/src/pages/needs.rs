@@ -367,7 +367,8 @@ fn detail_page(
         let line = lines::Line::read(root, need, w, times);
         b.open(Role::Slot);
         b.style(look::NEED_HEAD);
-        let kind = line.kind_with_task(w);
+        let source = lines::ChatSource::read(root, need);
+        let kind = line.kind_with_task(w, source.as_ref());
         ask::text(b, Role::Text, &kind, look::NEED_KIND);
         let open = session.all(inbox, approvals);
         if let Some(position) = position(&open, need) {
@@ -378,12 +379,14 @@ fn detail_page(
         b.close();
         let text = if ready { &line.question } else { &line.pending_title };
         ask::text(b, Role::Heading { level: 1 }, text, look::FLOW_Q);
-        line.facts(b, root, w, bindings, times, filter);
+        line.facts(b, root, w, bindings, times, filter, source.as_ref());
         if ready {
             b.open(Role::Slot);
             b.style(look::NEED_BODY);
             match need {
-                MergedNeed::Existing(needs::Need::Card(card)) => card_body(b, root, w, bindings, times, card, rows),
+                MergedNeed::Existing(needs::Need::Card(card)) => {
+                    card_body(b, root, w, bindings, times, card, rows, source.as_ref());
+                }
                 MergedNeed::Existing(needs::Need::Approval(row)) => approval(b, root, row, w, bindings, sign_in),
                 MergedNeed::Existing(needs::Need::Follow { row, .. }) => {
                     follow_need::context(b, row, w);
@@ -470,6 +473,7 @@ fn step(b: &mut Builder, bindings: &mut Bindings, name: &[u8], shortcut: Shortcu
     b.close();
 }
 
+#[expect(clippy::too_many_arguments, reason = "the detail passes on the card, its source and the page bounds")]
 fn card_body(
     b: &mut Builder,
     root: &Domain,
@@ -478,6 +482,7 @@ fn card_body(
     times: &mut Times,
     card: &temper_client_domain::pages::inbox::Card,
     rows: u32,
+    source: Option<&lines::ChatSource<'_>>,
 ) {
     let session = root.pages().needs();
     let mut asked = ask::read(card, w, crate::shared::budgets(root));
@@ -493,7 +498,27 @@ fn card_body(
         super::findings::group_refused(b, root, w, need);
     }
     context(b, root, &asked, w, rows);
+    let quote = if let Some(parsed) = &mut asked.parsed
+        && source.is_some()
+        && let Some((reason, quote)) = chat_context(&parsed.context)
+    {
+        let quote: Box<[u8]> = quote.into();
+        parsed.context = reason.into();
+        Some(quote)
+    } else {
+        None
+    };
     ask::whole_parts(b, &asked, w, bindings);
+    if let (Some(source), Some(quote)) = (source, quote) {
+        b.open(Role::Paragraph);
+        b.style(look::NEED_ASKED_AS);
+        w.text(b, Word::NeedAskerQuote, &[Hole::Name(w.say(source.kind(), &[]))]);
+        b.open(Role::Text);
+        b.style(look::NEED_ASKED_QUOTE);
+        b.text(Run::Plain, &skein_lib::bytes::concat(&["“".as_bytes(), &quote, "”".as_bytes()]));
+        b.close();
+        b.close();
+    }
     limit_hold(b, root, w, bindings, card);
     if let Some(outcome) = session.refused(card.object) {
         crate::confirm::answer_refusal(b, w, outcome);
@@ -504,6 +529,20 @@ fn card_body(
         card_acts(b, root, &asked, w, bindings);
     }
     ask::held_output(b, card, w, bindings);
+}
+
+// The card's last context line is written by the chat, not supplied by
+// the maker of the reason (temper-engine-domain-forge/src/away.rs).
+fn chat_context(context: &[u8]) -> Option<(&[u8], &[u8])> {
+    let mut start = 0;
+    for (at, &byte) in context.iter().enumerate().rev() {
+        if byte == b'\n' {
+            start = at.saturating_add(1);
+            break;
+        }
+    }
+    let quote = context.get(start..)?.strip_prefix(b"Your work asks: ")?;
+    Some((context.get(..start)?.trim_ascii_end(), quote))
 }
 
 fn card_acts(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, bindings: &mut Bindings) {

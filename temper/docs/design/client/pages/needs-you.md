@@ -67,7 +67,8 @@ its findings provide context, not additional needs
     0 10px 28px rgba(0,0,0,.07)`; at night `0 10px 28px rgba(0,0,0,.28)`.
     - *The card:* in the box, a Tasks-style head with the kind's signal
       dot and muted 12 px mono "question · Task N", omitting the task
-      reference when there isn't one. At its right "‹ 2 of 5 ›", muted
+      reference when there isn't one or the need came through a chat card.
+      At its right "‹ 2 of 5 ›", muted
       13 px, with 16 px arrows in `--gf-ink-2`, dimmed to `--gf-line-2`
       and inert at the ends. "Previous need" and "Next need" go in list
       order, never wrapping; ← and → do the same outside a field. Place
@@ -87,9 +88,18 @@ its findings provide context, not additional needs
       "Overdue" in signal as on the row. "Why you" gives the reason
       (*Why it reached you*, below) without "Reached you because" or a
       coloured box, e.g. "asked of you directly".
+    - *A chat card’s facts* (`playground-tour-fold`): “From” links the
+      asker's title to its Work page for a goal, change or milestone.
+      A goal in a milestone adds “a goal in MILESTONE” under that link
+      in muted 13 px, linking the milestone to Work as well. “Asked”
+      uses the same time and “Why you” names the reach, e.g. “This goal
+      always asks you”. The facts have no bare path or question link.
     - After a `--gf-line` rule, the card's words as before at 15 px in
       `--gf-ink-2`, and its closed "What the agent saw" disclosure where
-      present. Then its choices, the recommended one primary (first
+      present. A chat card’s “Your work asks:” context line becomes a
+      separate quote after the reason: “The goal asked: ‘…’” (the
+      asker’s kind), 14 px muted with its quoted words in `--gf-ink-2`
+      and a 2 px rule at the left. Then its choices, the recommended one primary (first
       where none is marked) and "recommended" where the question shows
       it, the others quiet. Use 15 px, at least 42 px tall and an 8 px
       radius. Other kinds, including a group's card, use the same head
@@ -405,8 +415,10 @@ its findings provide context, not additional needs
   - *Its path* (`../../draft/autonomy-dial.md`, 5.2 and 6): a question
     card whose need part holds a path (`../forge/parts.md`, 3, `NeedPart`)
     has a Through fact on the need's page only when the chat did not
-    judge it. A chat's card's page links the question it asks about,
-    its asker's, read only. The path line remains on Home's cards, in `temper-path`,
+    judge it. A chat card’s page shows the labelled facts above, not a
+    link to the original question. Its existing direct About address
+    still reads the original question without answer controls. The
+    path line remains on Home's cards, in `temper-path`,
     from one domain function every shell calls (`pages::needs::path`),
     its words the view's shared ones, so that the TUI's walk says it too.
     Its nodes in order, joined by " → ": `build`, `repair` and

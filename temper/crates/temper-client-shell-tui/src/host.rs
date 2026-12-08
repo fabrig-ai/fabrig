@@ -1,7 +1,6 @@
 //! Reports in and duties out (temper/docs/design/client/tui/host.md, 1).
 mod chat_send;
 mod paste;
-mod tour;
 mod undo;
 
 use crate::limits::{self, Limits};
@@ -264,8 +263,6 @@ pub struct Host {
     need: Option<Need>,
     notice_end: Option<Time>,
     send_wait: Option<chat_send::Waiting>,
-    pending_tour: bool,
-    tour_draft: Option<u32>,
     rename_noticed: bool,
     attending: Option<Attendance>,
     local_signing: bool,
@@ -301,7 +298,7 @@ impl Host {
         let limits = &settings.limits;
         // The terminal measures its own opening and lead (tui/pages/chat.md, 1, Reading back).
         let client = root::Limits { opening: root::limits::Opening::Tail, ..limits.native.client };
-        let mut root = root::new(&client, seed);
+        let mut root = root::Domain::for_terminal(&client, seed);
         root.enable_chat_thinking();
         Host {
             #[cfg(test)]
@@ -352,8 +349,6 @@ impl Host {
             need: None,
             notice_end: None,
             send_wait: None,
-            pending_tour: false,
-            tour_draft: None,
             rename_noticed: false,
             attending: None,
             local_signing: false,
@@ -602,7 +597,6 @@ impl Host {
             self.end_local();
         }
 
-        self.tour_progress();
         self.dial_notice();
         self.status_agent_notice();
         self.keep_row_rename();
@@ -1370,13 +1364,6 @@ impl Host {
     }
 
     fn write_composer_words(&mut self, words: Box<[u8]>) {
-        if (self.pending_tour || self.tour_draft.is_some())
-            && self.box_key() == Some(BoxKey::Launchpad)
-            && self.words() != words.as_ref()
-        {
-            self.pending_tour = false;
-            self.tour_draft = None;
-        }
         if self.root.pages().chat().is_some() {
             self.act(Act::MessageWords { words });
         } else if self.root.pages().chats().is_some() {
@@ -1478,15 +1465,6 @@ impl Host {
 
     fn enter_box(&mut self, left: Option<(BoxKey, Box<[u8]>)>, prefilled: bool) {
         let entering = self.box_key();
-        let tour = self.tour_on_entry(entering);
-        let left = left.map(|(key, words)| {
-            // A launchpad draft belongs to this project, even in a shared box.
-            if key == BoxKey::Launchpad && entering == Some(key) && self.tour_draft.is_some() && tour.is_none() {
-                (key, Box::default())
-            } else {
-                (key, words)
-            }
-        });
         let state = self.state.as_mut().expect("started TUI");
         // Take the returning box first, so it cannot be evicted by the one left.
         if let Some((key, _)) = &left
@@ -1494,7 +1472,6 @@ impl Host {
         {
             if prefilled {
                 *state.pastes_mut() = tui::paste::Pastes::empty();
-                self.tour_draft = None;
                 return;
             }
             // The launchpad can change its root address without changing boxes.
@@ -1503,7 +1480,6 @@ impl Host {
             if self.words() != words.as_ref() {
                 self.composer_words(words);
             }
-            self.tour_draft = tour;
             return;
         }
         let words = {
@@ -1513,10 +1489,7 @@ impl Host {
                 pastes.retain(&words);
                 state.keep_words(key, tui::Draft { words, pastes });
             }
-            if !prefilled
-                && let Some(draft) = returning
-                && (entering != Some(BoxKey::Launchpad) || self.tour_draft.is_none() || tour.is_some())
-            {
+            if let Some(draft) = returning.filter(|_| !prefilled) {
                 *state.pastes_mut() = draft.pastes;
                 draft.words
             } else {
@@ -1524,20 +1497,14 @@ impl Host {
             }
         };
         if prefilled {
-            self.tour_draft = None;
             return;
         }
-        let restored_tour = (!words.is_empty()).then_some(tour).flatten();
         if self.words() != words.as_ref() {
             self.composer_words(words);
-        }
-        if entering == Some(BoxKey::Launchpad) {
-            self.tour_draft = restored_tour;
         }
     }
 
     fn change_place(&mut self, command: Option<tui::Own>) {
-        self.pending_tour = false;
         if command.is_some() {
             self.keep_launchpad_pick();
             self.step(Event::Visibility { shown: false });
@@ -1598,10 +1565,6 @@ impl Host {
         if self.state().front() && (value.as_ref() == b"/quit" || value.as_ref() == tui::EXIT) {
             self.tell(Told::Cleared);
             self.quit(duties);
-            return;
-        }
-        if let Some(name) = tour::name(&value) {
-            self.start_tour(name);
             return;
         }
         let in_chat = matches!(self.root.pages().address(), Address::Chat { .. });
@@ -2046,7 +2009,6 @@ impl Host {
     /// A start may pass through `NewChat` or `Home` without ending the TUI place.
     fn start_at(&mut self, address: Address) {
         self.send_wait = None;
-        self.pending_tour = false;
         self.keep_launchpad_pick();
         let start = address == (Address::Inbox { filter: Filter::ALL });
         self.step(Event::Went { place: Place::Address(address) });

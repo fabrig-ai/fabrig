@@ -80,6 +80,19 @@ impl<'a> At<'a> {
         title(self.tour.steps.get(self.index).expect("the displayed step exists"))
     }
 
+    pub(super) fn mini(&self) -> Option<Style> {
+        match self.kind {
+            Kind::Send | Kind::Accept | Kind::Answer => Some(look::PLAYGROUND_MINI_YOURS),
+            Kind::Waiting => Some(look::PLAYGROUND_MINI_WORKING),
+            Kind::Live => Some(look::PLAYGROUND_MINI_LIVE),
+            Kind::Finished => None,
+        }
+    }
+
+    pub(super) fn since(&self) -> Option<u64> {
+        if self.kind == Kind::Finished { None } else { self.tour.reached.as_ref()?.since }
+    }
+
     fn reach_visible(&self) -> bool {
         if let Some(reached) = &self.tour.reached
             && let Some(TourFocus::Need { .. }) = &reached.focus
@@ -158,12 +171,12 @@ impl Frame<'_> {
         b.open(Role::Slot);
         b.style(look::PLAYGROUND_STEP);
         b.open(Role::Heading { level: 3 });
-        if index < at.index
+        b.name(title(step));
+        if (index < at.index || (index == at.index && at.kind == Kind::Finished))
             && let Some(address) = passed(at.tour, step.when)
         {
             self.link(b, &address, title(step), Some(look::PLAYGROUND_WAS));
         } else {
-            b.name(title(step));
             b.text(Run::Plain, title(step));
         }
         if index == at.index
@@ -215,7 +228,10 @@ impl Frame<'_> {
             }
             Kind::Waiting | Kind::Live | Kind::Finished => None,
         };
-        if let Some(act) = act {
+        let question_here = at.kind == Kind::Answer && self.root.playground_question_here();
+        if let Some(act) = act
+            && !question_here
+        {
             b.open(Role::Button);
             b.name(&w.say(act, &[]));
             b.style(look::PLAYGROUND_GO);
@@ -239,7 +255,7 @@ impl Frame<'_> {
             }
         }
         if at.kind != Kind::Answer || at.reach_visible() {
-            self.where_to_look(b, at.tour, looks);
+            self.where_to_look(b, at.tour, looks, question_here);
         }
     }
 
@@ -252,52 +268,62 @@ impl Frame<'_> {
         b.close();
     }
 
-    fn where_to_look(&mut self, b: &mut Builder, tour: &PlaygroundTour, looks: &[TourLook]) {
-        let mut opened = false;
+    fn where_to_look(&mut self, b: &mut Builder, tour: &PlaygroundTour, looks: &[TourLook], question_here: bool) {
         let w = self.words;
-        for outside in looks {
-            let (destination, there, here) = match outside.at {
-                TourPlace::Chat => (chat(tour), Word::PlaygroundChat, Word::PlaygroundHereChat),
-                TourPlace::Work => {
-                    let address = work(tour);
-                    if let Some(Address::Work { .. }) = address {
-                        (address, Word::RailWork, Word::RailWork)
-                    } else {
-                        (address, Word::PlaygroundChange, Word::PlaygroundHereChange)
-                    }
+        let here = self.root.pages().address();
+        let mut opened = false;
+        for place in looks {
+            if let Some((address, fallback)) = self.destination(tour, place.at)
+                && &address != here
+            {
+                if !opened {
+                    opened = true;
+                    b.open(Role::Group);
+                    b.name(&w.say(Word::PlaygroundWhere, &[]));
+                    b.style(look::PLAYGROUND_GOES);
                 }
-                TourPlace::Home => (Some(Address::Home { project: self.project }), Word::RailHome, Word::RailHome),
-                TourPlace::Terminal => (None, Word::Brand, Word::Brand),
-            };
-            if destination.is_none() && outside.at != TourPlace::Terminal {
-                continue;
+                let fallback = w.say(fallback, &[]);
+                self.link(b, &address, place.label.as_deref().unwrap_or(&fallback), Some(look::PLAYGROUND_GO));
             }
-            if !opened {
-                opened = true;
-                b.open(Role::List);
-                b.name(&w.say(Word::PlaygroundWhere, &[]));
-                b.style(look::PLAYGROUND_LOOK);
-            }
-            b.open(Role::Item);
-            b.open(Role::Slot);
-            if let Some(address) = destination {
-                if self.root.pages().address() == &address {
-                    card_text(b, look::PLAYGROUND_HERE, &w.say(here, &[]));
-                } else {
-                    self.link(b, &address, &w.say(there, &[]), None);
-                }
-            } else {
-                b.text(Run::Code, &w.say(Word::Brand, &[]));
-            }
-            w.text(b, Word::PlaygroundLookDetail, &[Hole::Name(outside.words.clone())]);
-            b.close();
-            if outside.at == TourPlace::Terminal {
-                b.style(look::PLAYGROUND_TERM);
-            }
-            b.close();
         }
         if opened {
             b.close();
+        }
+        opened = false;
+        if question_here {
+            quiet_list(b, w);
+            opened = true;
+            quiet(b, w, Some(Word::PlaygroundHerePage), &w.say(Word::PlaygroundChooseAnswer, &[]));
+        }
+        for place in looks {
+            let heading = match place.at {
+                TourPlace::Terminal => None,
+                TourPlace::Chat => Some(Word::PlaygroundHereChat),
+                TourPlace::Home | TourPlace::Work => Some(Word::PlaygroundHerePage),
+            };
+            if heading.is_some() {
+                let Some((address, _)) = self.destination(tour, place.at) else { continue };
+                if &address != here {
+                    continue;
+                }
+            }
+            if !opened {
+                quiet_list(b, w);
+                opened = true;
+            }
+            quiet(b, w, heading, &place.words);
+        }
+        if opened {
+            b.close();
+        }
+    }
+
+    fn destination(&self, tour: &PlaygroundTour, at: TourPlace) -> Option<(Address, Word)> {
+        match at {
+            TourPlace::Chat => Some((chat(tour)?, Word::PlaygroundChat)),
+            TourPlace::Work => Some((work(tour)?, Word::RailWork)),
+            TourPlace::Home => Some((Address::Home { project: self.project }, Word::RailHome)),
+            TourPlace::Terminal => None,
         }
     }
 
@@ -321,18 +347,34 @@ impl Frame<'_> {
     }
 }
 
+fn quiet_list(b: &mut Builder, w: &Words) {
+    b.open(Role::List);
+    b.name(&w.say(Word::PlaygroundHereAndTerminal, &[]));
+    b.style(look::PLAYGROUND_LOOK);
+}
+
+fn quiet(b: &mut Builder, w: &Words, here: Option<Word>, detail: &[u8]) {
+    b.open(Role::Item);
+    if here.is_none() {
+        b.style(look::PLAYGROUND_TERM);
+    }
+    b.open(Role::Slot);
+    if let Some(here) = here {
+        card_text(b, look::PLAYGROUND_HERE, &w.say(here, &[]));
+    } else {
+        b.text(Run::Code, &w.say(Word::Brand, &[]));
+    }
+    w.text(b, Word::PlaygroundLookDetail, &[Hole::Name(detail.into())]);
+    b.close();
+    b.close();
+}
+
 fn chat(tour: &PlaygroundTour) -> Option<Address> {
     Some(Address::Chat { task: tour.chat? })
 }
 
 fn work(tour: &PlaygroundTour) -> Option<Address> {
-    let task = tour.work?;
-    for step in &tour.steps {
-        if step.when == TourWhen::MilestoneEnded {
-            return Some(Address::Work { task });
-        }
-    }
-    Some(Address::Task { task })
+    Some(Address::Work { task: tour.work? })
 }
 
 fn passed(tour: &PlaygroundTour, when: TourWhen) -> Option<Address> {
@@ -370,7 +412,7 @@ fn refusal(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
     }
 }
 
-fn elapsed(times: &mut Times, w: &Words, since: u64) -> Box<[u8]> {
+pub(super) fn elapsed(times: &mut Times, w: &Words, since: u64) -> Box<[u8]> {
     const SECOND: u64 = 1_000_000_000;
     let now = times.now.as_nanos();
     let elapsed = now.saturating_sub(since);

@@ -89,11 +89,7 @@ pub(super) fn read(
     words: &Words,
     since: Wall,
 ) {
-    if root.playground_project() == Some(project)
-        && let Some(playground) = root.forge().playground()
-    {
-        push(&mut part.before, Role::Paragraph, &crate::view::playground::banner(playground, words), None);
-    } else if !status(part, root, project, needs, words, since) {
+    if !status(part, root, project, needs, words, since) {
         return;
     }
     let Some(reads) = root.pages().launchpad_status_tab() else { return };

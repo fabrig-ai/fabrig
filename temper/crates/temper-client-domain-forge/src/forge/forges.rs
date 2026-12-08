@@ -1058,7 +1058,7 @@ fn delivered(
     if let Some(after) = fake_row(&side.forges)
         && (revision_changed || before.unwrap_or(false) != after)
     {
-        super::playground::read(side, out);
+        super::playground::invalidated(side, out);
     }
     if let State::Ended = side.forges {
         end(side, out);

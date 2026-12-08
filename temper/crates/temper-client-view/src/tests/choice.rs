@@ -10,8 +10,7 @@ pub(super) use super::fixtures::choice::{
     playground_offers_root, provider_byline_root, provider_offer, source, wait_pointers,
 };
 use jig_client::contract as c;
-use skein_lib::List;
-use skein_lib::Token;
+use skein_lib::{List, Token};
 use skein_ui::{Builder, Role};
 use temper_client_domain::{self as d, Address};
 
@@ -33,6 +32,89 @@ fn the_accounts_banner_precedes_main() {
     assert!(nodes.iter().position(|n| n.role == Role::Navigation).unwrap() < banner);
     assert!(banner < nodes.iter().position(|n| n.role == Role::Main).unwrap());
 }
+#[test]
+fn the_account_banner_waits_for_a_confirmed_playground_answer() {
+    use jig_client::{Readout, Up};
+    use skein_lib::{Env, Queue, Time};
+    use temper_client_protocol_wire::v1 as w;
+    for running in [true, false] {
+        let (mut root, _, first) = pending_banner(Some(false));
+        let showing = |root: &d::Domain| {
+            let view = fixtures::browser_page_view(root);
+            fixtures::find(view.tree(), Role::Region, b"LLM account").is_some()
+        };
+        assert!(!showing(&root), "the accounts can arrive first");
+        fixtures::root_event(
+            &mut root,
+            d::Event::Client {
+                event: jig_client::Event::Up { up: Up::ReadDone { read: first, result: Readout::Limit } },
+            },
+        );
+        assert!(!showing(&root), "a read failure still leaves the playground unknown");
+        let mut out = Queue::uncapped();
+        let at = Time::from_nanos(1_000_000_000);
+        assert_eq!(d::next_deadline(&root), Some(at));
+        d::fire(&mut root, &Env { now: at, wall: fixtures::NOW, limits: fixtures::domain_limits() }, &mut out);
+        let retry = playground_read(&out);
+        assert_ne!(retry, first);
+        if running {
+            fixtures::playground_read_answer(&mut root, retry, fixtures::PROJECT, w::PlaygroundState::Running);
+        } else {
+            fixtures::deliver_no_playground(&mut root, retry);
+        }
+        assert_eq!(showing(&root), !running);
+    }
+}
+
+#[test]
+fn playground_invalidation_retries_after_a_previously_absent_row() {
+    use jig_client::{Readout, Up};
+    use skein_lib::{Duration, Env, Queue, Time};
+    use temper_client_protocol_wire::v1 as w;
+    const NEW_REVISION: u32 = 1;
+    const FIRST_WAIT: Duration = Duration::from_secs(1);
+    const SECOND_WAIT: Duration = Duration::from_secs(2);
+    const ACCOUNT: &[u8] = b"LLM account";
+    let limits = fixtures::domain_limits();
+    let (mut root, _, _, _, _, forges) =
+        fixtures::root_at_with_forges(Address::NewChat, &limits, b"Shop", None, None, Some(List::with_capacity(0)));
+    let mut view = fixtures::browser_page_view(&root);
+    assert!(fixtures::find(view.tree(), Role::Region, ACCOUNT).is_some());
+
+    let mut read = fixtures::playground::invalidate(&mut root, &limits, forges.unwrap(), NEW_REVISION);
+    let mut env = Env { now: Time::ZERO, wall: fixtures::NOW, limits };
+    for (result, wait) in
+        [(Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)), FIRST_WAIT), (Readout::Limit, SECOND_WAIT)]
+    {
+        let event = d::Event::Client { event: jig_client::Event::Up { up: Up::ReadDone { read, result } } };
+        let mut out = Queue::uncapped();
+        d::step(&mut root, &env, event, &mut out);
+        assert!(!root.forge().playground_absent(), "the failed invalidation read cannot confirm absence");
+        assert!(fixtures::find(fixtures::build(&mut view, &root), Role::Region, ACCOUNT).is_none());
+        d::fire(&mut root, &env, &mut out);
+        assert_eq!(fixtures::playground::read_in(&out), None, "no immediate retry");
+        env.now = env.now.saturating_add(wait);
+        assert_eq!(d::forge::playground::next_deadline(root.forge()), Some(env.now));
+        d::fire(&mut root, &env, &mut out);
+        read = fixtures::playground::read_in(&out).expect("retry without a second Forges invalidation");
+    }
+    fixtures::playground_read_answer(&mut root, read, fixtures::PROJECT, w::PlaygroundState::Running);
+    let tree = fixtures::build(&mut view, &root);
+    assert!(fixtures::find(tree, Role::Button, b"Fold the playground into the corner").is_some());
+    assert!(fixtures::find(tree, Role::Region, ACCOUNT).is_none());
+    assert_eq!(d::forge::playground::next_deadline(root.forge()), None);
+}
+
+#[test]
+fn a_credential_boundary_does_not_confirm_playground_absence() {
+    for up in [jig_client::Up::SignedOut, jig_client::Up::SignedIn] {
+        let (mut root, _, _) = pending_banner(Some(false));
+        fixtures::root_event(&mut root, d::Event::Client { event: jig_client::Event::Up { up } });
+        assert!(root.forge().playground_read_waiting());
+        assert!(!root.forge().playground_absent());
+    }
+}
+
 #[test]
 fn usable_accounts_remove_the_banner() {
     assert!(!text(&banner(Some(true)).0).contains("Agents need"));
@@ -465,30 +547,16 @@ fn choice_feedback_is_in_the_menu_and_waits_stay_above() {
 }
 
 #[test]
-fn the_model_choice_leaves_the_scripted_provider_out() {
+fn the_running_playground_hides_the_accounts_banner() {
     for address in [Address::ConnectForge { forge: None }, Address::Forges] {
         let (mut root, _) = playground_offers_root(address.clone(), true);
         fixtures::root_event(
             &mut root,
             d::Event::Act { action: d::Action::Pages(d::pages::Act::Project { project: fixtures::SECOND_PROJECT }) },
         );
-        let check = |root: &d::Domain| {
-            let mut view = fixtures::page_view(root);
-            let tree = view.tree();
-            assert!(fixtures::find(tree, Role::Paragraph, b"Agents need an LLM account to run.").is_some());
-            assert!(fixtures::find(tree, Role::Link, b"Use a scripted API key").is_none());
-            let sign_in = fixtures::find(tree, Role::Link, b"Continue with ChatGPT").unwrap();
-            let key = fixtures::find(tree, Role::Link, b"Use an API key").unwrap();
-            for (node, kind) in [(sign_in, d::WayKind::SignIn), (key, d::WayKind::Key)] {
-                assert_eq!(
-                    crate::act(&mut view, node, skein_ui::Act::Press),
-                    Some(d::Action::Pages(d::pages::Act::Go {
-                        address: Address::ConnectModel { way: Some(d::ModelWay { provider: 18, source: None, kind }) }
-                    }))
-                );
-            }
-        };
-        check(&root);
+        let view = fixtures::page_view(&root);
+        assert!(fixtures::find(view.tree(), Role::Region, b"LLM account").is_none());
+
         // A provider named scripted in a configuration without a playground is a legitimate key offer.
         let (root, _) = playground_offers_root(address, false);
         assert!(fixtures::find(fixtures::page_view(&root).tree(), Role::Link, b"Use a scripted API key").is_some());
@@ -1348,7 +1416,50 @@ fn the_playground_model_uses_its_words_over_a_shown_name() {
 
 use super::fixtures::choice::{accounts, line_facts};
 pub(crate) fn banner(usable: Option<bool>) -> (d::Domain, Token) {
-    let (mut root, watch) = fixtures::account_root();
+    let (mut root, watch, read) = pending_banner(usable);
+    fixtures::deliver_no_playground(&mut root, read);
+    (root, watch)
+}
+
+fn pending_banner(usable: Option<bool>) -> (d::Domain, Token, Token) {
+    use jig_client::{Down, Event, UnlinkedRequest, Up, Watchable, With};
+    use skein_lib::{Env, Queue, Time};
+    let limits = fixtures::domain_limits();
+    let env = Env { now: Time::ZERO, wall: fixtures::NOW, limits };
+    let mut root = d::unlinked(&limits, fixtures::SEED);
+    let mut out = Queue::uncapped();
+    for event in [
+        d::Event::Client { event: Event::StartUnlinked { kept: List::with_capacity(0) } },
+        d::Event::Start { address: Address::NewChat, kept: List::with_capacity(0), with: Some(With::Transport) },
+        d::Event::Client { event: Event::Up { up: Up::Served { served: true } } },
+        d::Event::Client {
+            event: Event::Up {
+                up: Up::Watched {
+                    watch: Token::new(0),
+                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(fixtures::fixture_me(b"Shop")))),
+                },
+            },
+        },
+    ] {
+        d::step(&mut root, &env, event, &mut out);
+    }
+    let read = playground_read(&out);
+    let watch =
+        out.iter()
+            .find_map(|request| {
+                if let d::Request::Unlinked {
+                    request:
+                        UnlinkedRequest::Down {
+                            down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Accounts), .. },
+                        },
+                } = request
+                {
+                    Some(*watch)
+                } else {
+                    None
+                }
+            })
+            .expect("accounts watch");
     if let Some(usable) = usable {
         delivered(
             &mut root,
@@ -1369,8 +1480,25 @@ pub(crate) fn banner(usable: Option<bool>) -> (d::Domain, Token) {
             })),
         );
     }
-    fixtures::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat) });
-    (root, watch)
+    (root, watch, read)
+}
+
+fn playground_read(out: &skein_lib::Queue<d::Request>) -> Token {
+    let expected = d::forge::playground::readable();
+    out.iter()
+        .filter_map(|request| {
+            if let d::Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Read { read, what } },
+            } = request
+                && *what == expected
+            {
+                Some(*read)
+            } else {
+                None
+            }
+        })
+        .next_back()
+        .expect("playground read")
 }
 
 pub(crate) fn task_root() -> d::Domain {

@@ -6,7 +6,7 @@ use jig_domain_core::{
 };
 use skein_fake_forge_domain::{api, commit_count};
 use skein_fake_person::{Face, Find, Found, Target, TreeFace};
-use skein_lib::{Duration, Time};
+use skein_lib::{Duration, Time, Wall};
 use skein_ui::{Act, NodeId, Role, State};
 use temper_client_domain::{
     Action, Address, Event, PlaygroundAct,
@@ -60,9 +60,11 @@ const SEND: &[u8] = b"Send it in a new chat";
 const PROJECT: u32 = 1; // First project in this fresh deployment.
 
 const HOME: Address = Address::Home { project: PROJECT };
-// The two arrival changes can each hold the main queue during three serial CI
-// jobs of up to 60 s on their updated head, alongside a seven-minute tour.
+// The walk's timeout includes the arrival changes, navigation and the
+// milestone's completion report. The timing check stops at the last landing.
 const COMMENTS_WALK: Duration = Duration::from_secs(2 * 3 * 60 + 7 * 60);
+const COMMENTS_TARGET: Duration = Duration::from_secs(210);
+const COMMENTS_TOLERANCE: Duration = Duration::from_secs(30);
 
 struct Tour {
     name: &'static [u8],
@@ -133,12 +135,14 @@ fn timeline_until(page: &mut Page<()>, tour: &Tour, number: usize, style: skein_
     assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::Dialog, GUIDE)), Found::Absent);
 }
 
-fn take(page: &mut Page<()>, tour: &Tour, name: &[u8]) {
+fn take(page: &mut Page<()>, tour: &Tour, name: &[u8]) -> Wall {
     let node = find(page, &within(Find::exactly_named(Role::Button, name), Role::Region, tour.title.as_bytes()));
     assert!(matches!(page.host().event_of(node, Act::Press), Some(Event::Act {
         action: Action::Playground(PlaygroundAct::TakeTourStep { name: shown, revision }),
     }) if shown.as_ref() == tour.name && revision.is_some() == (name != SEND)));
+    let at = page.world().wall();
     page.act(node, Act::Press).expect("take the shown tour step");
+    at
 }
 
 fn destination(page: &mut Page<()>, tour: &Tour, label: &[u8], to: &Address) {
@@ -149,7 +153,7 @@ fn destination(page: &mut Page<()>, tour: &Tour, label: &[u8], to: &Address) {
     }) if &address == to),
         "the timeline links to the bound destination {to:?}"
     );
-    page.act(node, Act::Press).expect("follow the timeline's link");
+    page.act(node, Act::Press).expect("follow the timeline's navigation button");
 }
 
 fn copy_offer(domain: &Domain, chat: u64, tour: &Tour) -> CopyOffer {
@@ -164,7 +168,13 @@ fn copy_offer(domain: &Domain, chat: u64, tour: &Tour) -> CopyOffer {
     offer.clone()
 }
 
-fn start(page: &mut Page<()>, tour: &Tour) -> u64 {
+#[derive(Clone, Copy)]
+struct Started {
+    work: u64,
+    sent: Wall,
+}
+
+fn start(page: &mut Page<()>, tour: &Tour) -> Started {
     let selection = Find::exactly_named(Role::Button, format!("Start {}", tour.title).as_bytes());
     let scope = if matches!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::Dialog, GUIDE)), Found::Node(_))
     {
@@ -186,7 +196,7 @@ fn start(page: &mut Page<()>, tour: &Tour) -> u64 {
         "selection sends nothing"
     );
     page.wait_for_playground_ways(BOUND).expect("the service has read the laid project's ways");
-    take(page, tour, SEND);
+    let sent = take(page, tour, SEND);
     timeline(page, tour, 2, look::PLAYGROUND_WORKING);
     let chat = task(engine(page.world()), tour.request);
     page.wait(&within(Find::text(tour.request), Role::Log, b"Conversation"), None, BOUND)
@@ -202,11 +212,11 @@ fn start(page: &mut Page<()>, tour: &Tour) -> u64 {
         .expect("acceptance stays on the offer’s chat");
     let accepted = copy_offer(engine(page.world()), chat, tour);
     assert_eq!(accepted.number, offer.number);
-    accepted.state.started().expect("accepted work's task number")
+    Started { work: accepted.state.started().expect("accepted work's task number"), sent }
 }
 
 #[expect(clippy::disallowed_types, reason = "report native monotonic time separately from the world clock")]
-fn timed(page: &mut Page<()>, tour: &Tour, walk: impl FnOnce(&mut Page<()>, u64)) -> u64 {
+fn timed(page: &mut Page<()>, tour: &Tour, walk: impl FnOnce(&mut Page<()>, Started)) -> u64 {
     let native = std::time::Instant::now();
     let simulated = page.now();
     let work = start(page, tour);
@@ -217,11 +227,11 @@ fn timed(page: &mut Page<()>, tour: &Tour, walk: impl FnOnce(&mut Page<()>, u64)
         page.now().saturating_since(simulated).as_nanos(),
         native.elapsed()
     );
-    work
+    work.work
 }
 
 pub fn pair(page: &mut Page<()>) {
-    timed(page, &PAIR, |page, change| {
+    timed(page, &PAIR, |page, Started { work: change, .. }| {
         timeline(page, &PAIR, 4, look::PLAYGROUND_FINISHED);
         let domain = engine(page.world());
         let home = domain.project_home(PROJECT).expect("project home");
@@ -239,7 +249,7 @@ pub fn pair(page: &mut Page<()>) {
             "main has the reviewer's corner-snapping repair"
         );
         drop(forge);
-        destination(page, &PAIR, b"The change", &Address::Task { task: change });
+        destination(page, &PAIR, b"Open the change", &Address::Work { task: change });
     });
 }
 
@@ -250,7 +260,7 @@ fn running(domain: &Domain, id: u64) -> bool {
 
 pub fn milestone(page: &mut Page<()>) -> u64 {
     let deadline = page.now().saturating_add(COMMENTS_WALK);
-    timed(page, &COMMENTS, |page, milestone| comments(page, milestone, deadline))
+    timed(page, &COMMENTS, |page, started| comments(page, started, deadline))
 }
 
 fn expand_milestone(page: &mut Page<()>, milestone: u64) {
@@ -269,7 +279,7 @@ fn expand_milestone(page: &mut Page<()>, milestone: u64) {
     page.act(toggle, Act::Press).expect("expand that milestone on Dashboard");
 }
 
-fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
+fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, deadline: Time) {
     let goals = GOALS.map(|title| task(engine(page.world()), title));
     let [_, pins, mentions, resolve] = goals;
     let domain = engine(page.world());
@@ -278,10 +288,10 @@ fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
         assert_eq!(tasks.task(id).expect("admitted goal").requester, Party::Task(milestone));
     }
     let repository = domain.project_home(PROJECT).expect("project home").provider;
-    destination(page, &COMMENTS, b"Work", &Address::Work { task: milestone });
+    destination(page, &COMMENTS, "See the milestone’s goals".as_bytes(), &Address::Work { task: milestone });
     see(page, COMMENTS.offer);
     see(page, GOALS[0]);
-    destination(page, &COMMENTS, b"Home", &HOME);
+    destination(page, &COMMENTS, b"Follow it on Home", &HOME);
     expand_milestone(page, milestone);
     page.until(page.now().saturating_add(BOUND), |page| {
         let domain = engine(page.world());
@@ -291,14 +301,15 @@ fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
     timeline(page, &COMMENTS, 4, look::PLAYGROUND_LIVE);
     see(page, GOALS[1]);
     see(page, GOALS[2]);
-    destination(page, &COMMENTS, b"Work", &Address::Work { task: milestone });
+    destination(page, &COMMENTS, "See the milestone’s goals".as_bytes(), &Address::Work { task: milestone });
     pins_repair(page, pins, milestone);
     pins_home(page, pins, deadline);
     let chat = task(engine(page.world()), COMMENTS.request);
     timeline(page, &COMMENTS, 7, look::PLAYGROUND_YOURS);
+    let waiting = page.world().wall();
     page.wait(&within(Find::text(COMMENTS_QUESTION), Role::Region, COMMENTS.title.as_bytes()), None, BOUND)
         .expect("the visible question is quoted on the timeline");
-    answer_comments(page, chat, resolve);
+    let answered = answer_comments(page, chat, resolve, milestone);
     page.until(deadline, |page| {
         let forge = engine(page.world()).forge();
         Ok(forge.milestone(milestone).is_some_and(|row| row.ended.is_some()).then_some(()))
@@ -314,14 +325,35 @@ fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
         domain.forge().milestone(milestone).and_then(|row| row.ended.as_ref()).expect("completed milestone record");
     assert_eq!((ended.outcome, ended.done, ended.failed, ended.closed), (MilestoneOutcome::Complete, 4, 0, 0));
     let main = domain.forge().landing_log(repository).expect("Whiteboard landings");
-    for id in goals {
-        assert!(
-            main.landings
-                .iter()
-                .any(|row| row.branch.as_ref() == b"main" && row.changes.iter().any(|change| change.goal == Some(id))),
-            "goal T{id} has a home landing"
-        );
-    }
+    let landed = goals.map(|id| {
+        main.landings
+            .iter()
+            .filter(|row| row.branch.as_ref() == b"main" && row.changes.iter().any(|change| change.goal == Some(id)))
+            .map(|row| row.at.as_nanos().checked_sub(sent.as_nanos()).expect("each landing follows Send"))
+            .max()
+            .unwrap_or_else(|| panic!("goal T{id} has no home landing"))
+    });
+    let last = landed.into_iter().max().expect("four goal landings");
+    let answer_time = answered.as_nanos().checked_sub(waiting.as_nanos()).expect("answer follows the question");
+    let elapsed = last.checked_sub(answer_time).expect("the final landing follows the answer");
+    eprintln!(
+        "Milestone Send to last landing, excluding time to answer: {elapsed} ns; \
+         per-goal landing offsets from Send: {landed:?} ns; answer wait: {answer_time} ns"
+    );
+    assert!(
+        elapsed.abs_diff(COMMENTS_TARGET.as_nanos()) <= COMMENTS_TOLERANCE.as_nanos(),
+        "milestone runs about 210 s from Send to the last landing, excluding time to answer: {elapsed} ns; \
+         question at {} ns; landings since Send: {:?}",
+        waiting.as_nanos().checked_sub(sent.as_nanos()).expect("question follows Send"),
+        main.landings
+            .iter()
+            .filter_map(|row| row.at.as_nanos().checked_sub(sent.as_nanos()).map(|offset| (
+                offset,
+                String::from_utf8_lossy(&row.branch),
+                row.changes.iter().map(|change| String::from_utf8_lossy(&change.title)).collect::<Vec<_>>(),
+            )))
+            .collect::<Vec<_>>()
+    );
     let transport = story::parameters(page.world()).forge;
     let forge = transport.forge.borrow();
     let api::Answer::Commit(head) = forge
@@ -344,7 +376,7 @@ fn comments(page: &mut Page<()>, milestone: u64, deadline: Time) {
     );
 }
 
-fn answer_comments(page: &mut Page<()>, chat: u64, resolve: u64) {
+fn answer_comments(page: &mut Page<()>, chat: u64, resolve: u64, milestone: u64) -> Wall {
     use jig_client::contract::ObjectKey;
     let tasks = &test_access::core(engine(page.world()).test_engine()).tasks;
     let [credit] = tasks.task(resolve).expect("asking goal").questions.as_ref() else {
@@ -353,6 +385,20 @@ fn answer_comments(page: &mut Page<()>, chat: u64, resolve: u64) {
     assert_eq!(credit.asked, Party::Task(chat));
     let question = credit.number;
     take(page, &COMMENTS, b"Answer on Needs you");
+    see(page, b"This goal always asks you");
+    for (name, expected) in [(GOALS[3], resolve), (COMMENTS.offer, milestone)] {
+        let link = find(
+            page,
+            &Find::exactly_named(Role::Link, name)
+                .within(Box::new([Target::Role { role: Role::Main, name: Box::default() }])),
+        );
+        assert!(
+            matches!(page.host().event_of(link, Act::Press), Some(Event::Act {
+            action: Action::Pages(pages::Act::Go { address: Address::Work { task } }),
+        }) if task == expected),
+            "the From fact leads to T{expected}'s Work page"
+        );
+    }
     let choice = find(page, &Find::exactly_named(Role::Button, RESOLVE));
     let Some(Event::Act { action: Action::Pages(pages::Act::Needs(needs::Act::Choose { object, words })) }) =
         page.host().event_of(choice, Act::Press)
@@ -380,7 +426,9 @@ fn answer_comments(page: &mut Page<()>, chat: u64, resolve: u64) {
     assert_eq!(card.requester, Party::Task(chat));
     let ExecutorPart::Person(person) = &card.part else { panic!("a person's Needs you card") };
     assert_eq!(person.address, PersonAddress::Person(OWNER));
+    let at = page.world().wall();
     page.act(choice, Act::Press).expect("answer the comments question from Needs you");
+    at
 }
 
 fn pins_repair(page: &mut Page<()>, pins: u64, milestone: u64) {
@@ -413,7 +461,7 @@ fn pins_repair(page: &mut Page<()>, pins: u64, milestone: u64) {
     })
     .unwrap_or_else(|why| panic!("pins change T{change} never passed at a repaired head: {why:?}"));
     timeline(page, &COMMENTS, 6, look::PLAYGROUND_LIVE);
-    destination(page, &COMMENTS, b"Work", &Address::Work { task: milestone });
+    destination(page, &COMMENTS, "See the milestone’s goals".as_bytes(), &Address::Work { task: milestone });
 }
 
 fn pins_home(page: &mut Page<()>, pins: u64, deadline: Time) {
@@ -463,11 +511,33 @@ pub fn read_fresh_panel(page: &mut Page<()>) {
 }
 
 pub fn read_complete(page: &mut Page<()>, arrival: &Arrived, milestone: u64) {
+    find(page, &Find::exactly_named(Role::Button, GUIDE_HEAD));
     assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::List, b"Next")), Found::Absent);
+    go(page, Address::NewChat);
+    page.until(page.now().saturating_add(BOUND), |page| {
+        Ok(page
+            .tree()
+            .nodes()
+            .iter()
+            .any(|node| {
+                node.role == Role::Disclosure
+                    && node.name.as_deref() == Some(b"Model")
+                    && node.description.as_deref() == Some(b"Scripted model")
+            })
+            .then_some(()))
+    })
+    .expect("the composer still offers the scripted model after both tours");
+    find(page, &Find::exactly_named(Role::Button, GUIDE_HEAD));
+    assert_eq!(
+        TreeFace::new(page.tree()).find(&Find::text(b"Agents need an LLM account to run.")),
+        Found::Absent,
+        "the scripted account still serves new chats after both tours"
+    );
     open_arrival_card(page, arrival.project, arrival.card);
     see(page, QUESTION);
     assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::Button, RESOLVE)), Found::Absent);
     go(page, Address::Home { project: PROJECT });
+    find(page, &Find::exactly_named(Role::Link, b"Set up temper"));
     let landed = Target::Role { role: Role::Region, name: "Landed, last 24 h · ".as_bytes().into() };
     let link = find(page, &Find::exactly_named(Role::Link, COMMENTS.offer).within(Box::new([landed])));
     assert!(

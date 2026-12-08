@@ -560,6 +560,10 @@ pub const TRIALS_SUBJECT: u64 = temper_engine_domain_trials::TRIALS_SUBJECT;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeRead {
     Playground,
+    Need {
+        project: u32,
+        task: u64,
+    },
     Chats {
         project: Option<u32>,
     },
@@ -698,6 +702,7 @@ pub enum ForgeReadAnswer {
         next: Option<u64>,
     },
     Milestone(Option<forge::MilestoneTotals>),
+    Need(Box<temper_engine_domain_views::parts::NeedPart>),
     Ways(Box<WorkWays>),
     WaysBatch(Box<WaysBatchAnswer>),
     History(forge::history::Reply),

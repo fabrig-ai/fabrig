@@ -314,7 +314,18 @@ impl Deliveries<'_> {
                     read,
                     what: jig_client::Readable::Jig(c::Read::PersonTask { task: chat_cards::CARD }),
                 } => {
-                    driver::answer(root, read, c::ReadValue::PersonTask(Box::new(chat_cards::person(self.party))), out);
+                    driver::answer(
+                        root,
+                        read,
+                        c::ReadValue::PersonTask(Box::new(chat_cards::need_person(self.party))),
+                        out,
+                    );
+                }
+                jig_client::Down::Read {
+                    read,
+                    what: jig_client::Readable::Jig(c::Read::Task { task: chat_cards::CHANGE }),
+                } if name == "needs-path" => {
+                    driver::answer(root, read, c::ReadValue::Task(Box::new(chat_cards::asker())), out);
                 }
                 jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, .. }) } => {
                     let mut q = prototype.clone();
@@ -550,42 +561,37 @@ fn approval_people(people: &[(u64, &[u8])]) -> List<temper_client_protocol_wire:
 }
 
 #[test]
-fn a_chat_card_links_to_its_askers_question_without_answer_controls() {
+fn the_direct_about_route_shows_the_askers_question_without_answer_controls() {
     let sample = crate::samples::samples().into_iter().find(|sample| sample.name == "needs-path").unwrap();
     let mut root = domain(&sample);
     let mut out = Queue::uncapped();
-    control(&mut root, &sample, skein_ui::Role::Link, b"Question 7 from task 811", skein_ui::Act::Press, &mut out);
-    let Request::Show { address, .. } = out.pop().expect("link goes to the question") else {
-        panic!("a question link")
+    let address = Address::InboxDetail {
+        filter: PROJECT,
+        detail: InboxDetail::About { asker: chat_cards::CHANGE, question: chat_cards::QUESTION },
     };
-    assert_eq!(
-        address,
-        Address::InboxDetail { filter: PROJECT, detail: InboxDetail::About { asker: 811, question: 7 } }
-    );
     driver::step(&mut root, Event::Went { place: temper_client_domain::Place::Address(address) }, &mut out);
     let mut read = None;
     while let Some(request) = out.pop() {
         if let Some(jig_client::Down::Read {
             read: key,
-            what: jig_client::Readable::Jig(c::Read::Question { task: 811, message: 7 }),
+            what:
+                jig_client::Readable::Jig(c::Read::Question { task: chat_cards::CHANGE, message: chat_cards::QUESTION }),
         }) = driver::down(request)
         {
             read = Some(key);
         }
     }
-    let person = chat_cards::person(1);
-    let mut task = person.task;
-    task.task = 811;
+    let task = chat_cards::asker().chip;
     driver::answer(
         &mut root,
-        read.expect("read the linked question"),
+        read.expect("read the addressed question"),
         c::ReadValue::Question(Box::new(c::Question {
             task,
-            message: 7,
+            message: chat_cards::QUESTION,
             from: None,
             words: text("Which checksum belongs in the manifest?"),
             since: Wall::EPOCH,
-            acts: person.acts,
+            acts: chat_cards::person(1).acts,
             ending: None,
         })),
         &mut out,

@@ -105,7 +105,10 @@ The documents:
   and section 10): 2.5.
 - **Its pages,** the client's (`../pages/README.md`), each at an address of
   its own (`addresses.md`, 1); and the forge's parts, from `../forge/README.md`, as the forge's
-  side reads them.
+  side reads them. The playground's tours use a foldable side panel
+  on wide pages and a sheet on phones (`../pages/welcome.md`, 2).
+  Needs you gives a question sent through a chat card labelled facts
+  and links to the asking work (`../pages/needs-you.md`, 1).
 - **Signing in:** by the link `temper-box serve` prints (`sign-in.md`, 1). The forge as
   people's sign-in provider is temper's own routes (`../README.md`,
   section 5).

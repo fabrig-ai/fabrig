@@ -50,7 +50,6 @@ pub(crate) struct Foot {
     pub offer_refusal: Option<Box<[u8]>>,
     pub box_start: Option<Box<[u8]>>,
     pub box_state: Option<(Box<[u8]>, Style)>,
-    pub playground: bool,
     pub closed: Option<Box<[u8]>>,
     pub columns: u16,
     pub pane: Option<chat::document::Mode>,
@@ -426,7 +425,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             None
         },
         box_state: front::box_state(tui, words),
-        playground: front::playground(root, project),
         project: project_name,
         own_change: own_change(chat, words),
         paused,
@@ -638,9 +636,6 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
         }
         if let Some((state, style)) = &part.box_state {
             right.push((copy_of(state), *style, QuietPart::Keep)).expect("quiet line parts fit");
-        }
-        if part.playground {
-            right.push((words.say(Word::Playground, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
         }
         if part.paused {
             right

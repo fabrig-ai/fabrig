@@ -10,20 +10,35 @@ use temper_engine_domain_forge_change as change;
 
 const PATH_NODES: u32 = 4;
 
-#[expect(clippy::manual_map, reason = "step code matches the card record without callbacks")]
 pub(super) fn of(
     forge: &forge::Domain,
     line: &TaskLine,
     facts: &TaskFacts,
     card_path: Option<&List<NeedNode>>,
 ) -> Option<NeedPart> {
-    if line.ended_at.is_some() || facts.root.is_none() {
+    if line.ended_at.is_some() {
+        return None;
+    }
+    make(forge, &line.chip, line.requester, facts, card_path)
+}
+
+/// The same part as an Inbox row, from a live person task already admitted as a need.
+#[must_use]
+#[expect(clippy::manual_map, reason = "step code matches the card record without callbacks")]
+pub fn make(
+    forge: &forge::Domain,
+    chip: &jig_domain_contract::parts::Chip,
+    asked_by: tasks::Party,
+    facts: &TaskFacts,
+    card_path: Option<&List<NeedNode>>,
+) -> Option<NeedPart> {
+    if facts.root.is_none() || facts.task != chip.number {
         return None;
     }
     let mut requester = None;
     let mut milestone = None;
     let mut goal = None;
-    let mut child = ChangeFrom { task: line.chip.number, title: title(&line.chip.title.bytes) };
+    let mut child = ChangeFrom { task: chip.number, title: title(&chip.title.bytes) };
     for parent in &facts.requester_chain {
         if parent.ended_at.is_some() {
             break;
@@ -38,8 +53,7 @@ pub(super) fn of(
         }
         child = named;
     }
-    let record =
-        if let tasks::Party::Task(chat) = line.requester { forge.chat_card(chat, line.chip.number) } else { None };
+    let record = if let tasks::Party::Task(chat) = asked_by { forge.chat_card(chat, chip.number) } else { None };
     let card = match record {
         Some(row) => Some(forge::parts::need_card(row)),
         None => None,

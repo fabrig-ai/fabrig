@@ -524,6 +524,12 @@ is a source for main's pages (section 7).
   (`../pages/welcome.md`, 2): no journey prints either state, since
   `welcome-playground`'s Widget has no tours and the start lasts about
   a second. They are references, not walk sources or render pairs.
+- `playground-tour-fold`'s eight hand-edited Whiteboard pages at the
+  request commit show the tour's navigation, the folded panel by day
+  and at night, and the labelled Needs you question
+  (`../pages/welcome.md`, 2; `../pages/needs-you.md`, 1). No walk was
+  added and there are no render pairs for these pages. The existing
+  `welcome-playground` walk still shows Widget's tourless arrival.
 - `even-rows`' nine hand-made pages at its request commit show the ruled
   lists of Home, Changes, a Work page, Work, Waits, How work runs, Team
   and a milestone's page, each starting at its head's line (`look.md`,

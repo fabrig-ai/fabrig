@@ -4,15 +4,22 @@ pub use super::{Playground, PlaygroundState};
 use crate::generated::client_wire as maps;
 use alloc::boxed::Box;
 use jig_client::{Handle, Link, Readable, Readout, Told, contract as c};
-use skein_lib::{Queue, Token};
+use skein_lib::{Duration, Queue, Time, Token};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
+
+const READ_RETRY: Duration = Duration::from_secs(1);
+const READ_RETRY_MOST: Duration = Duration::from_secs(30);
+
 #[derive(Debug)]
+#[expect(clippy::partial_pub_fields, reason = "the playground reader owns retry timing")]
 pub(super) struct State {
     pub answer: Option<Playground>,
-    pub pending: Option<Handle>,
+    pub pending: Option<PendingRead>,
     pub live: bool,
     pub read_status: ReadStatus,
+    retry_at: Option<Time>,
+    refresh_wait: Duration,
     pub forges_revision: u32,
     pub start: Option<Starting>,
     pub start_answer: Option<StartAnswer>,
@@ -20,8 +27,14 @@ pub(super) struct State {
     pub leaving: bool,
     pub deployment: Option<(Handle, u32)>,
 }
+#[derive(Debug)]
+pub(super) struct PendingRead {
+    handle: Handle,
+    retried: bool,
+}
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum ReadStatus {
+    Skipped,
     Unread,
     Absent,
     Answered,
@@ -37,6 +50,8 @@ impl State {
             pending: None,
             live: false,
             read_status: ReadStatus::Unread,
+            retry_at: None,
+            refresh_wait: READ_RETRY,
             forges_revision: 0,
             start: None,
             start_answer: None,
@@ -45,8 +60,28 @@ impl State {
             deployment: None,
         }
     }
+
+    fn clear_retry(&mut self) {
+        self.retry_at = None;
+        self.refresh_wait = READ_RETRY;
+    }
 }
-pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Request>) -> bool {
+/// A credential boundary ends pending family reads before telling us the new link state.
+/// Its empty terminal does not confirm absence on the deployment.
+#[must_use]
+pub fn cancelled_read(side: &mut Side, told: &Told, link: Link) -> bool {
+    if link != Link::Live
+        && let Told::Page { handle, page: Readout::Family { family: wire::FORGE, record: None } } = told
+        && let Some(pending) = &side.playground.pending
+        && *handle == pending.handle
+    {
+        side.playground.pending = None;
+        return true;
+    }
+    false
+}
+
+pub fn told(side: &mut Side, told: &Told, now: Time, limits: Limits, out: &mut Queue<Request>) -> bool {
     match told {
         Told::Link { link } => {
             if *link == Link::Live && !side.playground.live {
@@ -54,20 +89,23 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
                 read(side, out);
             } else if *link != Link::Live {
                 side.playground.live = false;
+                side.playground.pending = None;
+                side.playground.clear_retry();
             }
             false
         }
-        Told::Page { handle, page } if Some(*handle) == side.playground.pending => {
+        Told::Page { handle, page }
+            if let Some(pending) = &side.playground.pending
+                && pending.handle == *handle =>
+        {
+            let retried = pending.retried;
             side.playground.pending = None;
             let answer = match page {
                 Readout::Family { family: number, record: Some(record) } if *number == wire::FORGE => {
-                    family::playground(
-                        record,
-                        &match wire_limits(&limits) {
-                            Some(limits) => limits,
-                            None => return true,
-                        },
-                    )
+                    match wire_limits(&limits) {
+                        Some(bounds) => family::playground(record, &bounds),
+                        None => None,
+                    }
                 }
                 Readout::Family { .. } | Readout::NotServed { .. } | Readout::Limit | Readout::Jig(_) => None,
             };
@@ -75,16 +113,26 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
                 Readout::Family { family, record: None } => *family == wire::FORGE,
                 Readout::Family { .. } | Readout::NotServed { .. } | Readout::Limit | Readout::Jig(_) => false,
             };
+            // Only a record or a confirmed absence can replace the last answer.
+            if answer.is_none() && !empty {
+                failed_read(side, now, retried, out);
+                return true;
+            }
+            side.playground.clear_retry();
             let status = if empty { ReadStatus::Absent } else { ReadStatus::Answered };
             let changed = side.playground.read_status != status || side.playground.answer != answer;
             let was_leaving = side.playground.leaving;
             if empty && side.playground.leaving {
                 reset(side, out);
             }
-            if let Some(answer) = &answer
-                && answer.state == PlaygroundState::Resetting
-            {
-                side.playground.leaving = true;
+            if let Some(answer) = &answer {
+                match answer.state {
+                    PlaygroundState::Resetting => side.playground.leaving = true,
+                    // A terminal without Reset leaves the result to this read.
+                    // Do not reopen setup while the end request is still in flight.
+                    PlaygroundState::Running if side.playground.end.is_none() => side.playground.leaving = false,
+                    PlaygroundState::Running | PlaygroundState::Starting => {}
+                }
             }
             side.playground.answer = answer;
             side.playground.read_status = status;
@@ -135,6 +183,25 @@ pub fn told(side: &mut Side, told: &Told, limits: Limits, out: &mut Queue<Reques
         | Told::Dropped { .. } => false,
     }
 }
+fn failed_read(side: &mut Side, now: Time, retried: bool, out: &mut Queue<Request>) {
+    if !side.playground.live {
+        return;
+    }
+    if side.playground.read_status == ReadStatus::Unread || side.playground_running() {
+        // The watch may already have reported the last revision.
+        let wait = side.playground.refresh_wait;
+        side.playground.retry_at = Some(now.saturating_add(wait));
+        side.playground.refresh_wait = wait.saturating_mul(2).min(READ_RETRY_MOST);
+    } else if !retried
+        && let Some(previous) = &side.playground.answer
+        && previous.state == PlaygroundState::Resetting
+    {
+        // A reset may finish without another watch invalidation. Retry
+        // once, then let Start over offer Retry.
+        send_read(side, true, out);
+    }
+}
+
 fn read_transition(side: &Side) -> bool {
     let Some(answer) = &side.playground.answer else { return false };
     match answer.state {
@@ -166,6 +233,7 @@ fn reset(side: &mut Side, out: &mut Queue<Request>) {
     side.playground.start_answer = None;
     side.playground.answer = None;
     side.playground.pending = None;
+    side.playground.clear_retry();
     side.playground.read_status = ReadStatus::Absent;
     out.push(Request::PlaygroundReset);
 }
@@ -173,8 +241,11 @@ fn reset(side: &mut Side, out: &mut Queue<Request>) {
 pub fn forget(side: &mut Side) {
     side.playground.answer = None;
     side.playground.pending = None;
+    side.playground.clear_retry();
     side.playground.live = false;
-    side.playground.read_status = ReadStatus::Unread;
+    if side.playground.read_status != ReadStatus::Skipped {
+        side.playground.read_status = ReadStatus::Unread;
+    }
     side.playground.start = None;
     side.playground.start_answer = None;
     side.playground.end = None;
@@ -182,11 +253,41 @@ pub fn forget(side: &mut Side) {
     side.changed();
 }
 
+/// A Forges change invalidates a confirmed absence, not a held row.
+pub(super) fn invalidated(side: &mut Side, out: &mut Queue<Request>) {
+    if side.playground.read_status == ReadStatus::Absent {
+        side.playground.read_status = ReadStatus::Unread;
+    }
+    read(side, out);
+}
+
 /// Invalidate the previous read and request the current playground.
 pub fn read(side: &mut Side, out: &mut Queue<Request>) {
+    if side.playground.read_status != ReadStatus::Skipped {
+        send_read(side, false, out);
+    }
+}
+
+/// The deadline for a new attempt after an unconfirmed read.
+#[must_use]
+pub const fn next_deadline(side: &Side) -> Option<Time> {
+    side.playground.retry_at
+}
+
+/// Retry at the scheduled pace without replacing the held playground.
+pub fn fire(side: &mut Side, now: Time, out: &mut Queue<Request>) {
+    if let Some(at) = side.playground.retry_at
+        && now >= at
+    {
+        read(side, out);
+    }
+}
+
+fn send_read(side: &mut Side, retried: bool, out: &mut Queue<Request>) {
+    side.playground.retry_at = None;
     side.serial = side.serial.checked_add(1).expect("forge handles fit");
     let handle = Handle { asker: crate::owner::Owner::Forge.asker(), number: side.serial };
-    side.playground.pending = Some(handle);
+    side.playground.pending = Some(PendingRead { handle, retried });
     out.push(Request::Client { asked: jig_client::Event::Read { handle, read: readable() } });
 }
 /// The deployment's playground row (temper/docs/design/client/engine.md, 6).

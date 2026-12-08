@@ -1,5 +1,5 @@
 //! A copy chat's card and its original question (client/web/gallery-journey-states.md, 1).
-use super::{List, Solo, base_task, c, doc, documents, now, offers};
+use super::{List, Solo, base_task, c, doc, documents, finish_document, now, offers};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
@@ -11,6 +11,15 @@ pub(crate) const CARD: u64 = 815;
 pub(crate) const TITLE: &str = "Export checksums";
 pub(crate) const HEAD: &str = "Which checksum should it use?";
 pub(crate) const PICK: &str = "Use SHA-256";
+pub(crate) const ASKER_TITLE: &str = "Write the checksum manifest";
+
+pub(crate) fn asker() -> c::Task {
+    let mut task = base_task(CHANGE, ASKER_TITLE);
+    task.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    task.flags.conversation = false;
+    task.requester = c::Requester::Task(CHAT);
+    finish_document(task)
+}
 const CARD_WORDS: &str = "Which checksum should it use?\n\nThe export needs a checksum in its manifest.\n\nChoice: Use BLAKE3\nChoice: Use SHA-256 (recommended)";
 
 pub(crate) fn sample(name: Option<&str>) -> bool {
@@ -41,6 +50,16 @@ pub(crate) fn person(party: u64) -> c::PersonTask {
         cut: false,
         acts: offers(&[c::ActKind::Answer]),
     }
+}
+
+pub(crate) fn need_person(party: u64) -> c::PersonTask {
+    let mut card = person(party);
+    card.spec.specification.words = doc(concat!(
+        "Which checksum should it use?\n\nThe export needs a checksum in its manifest.\n\n",
+        "Your work asks: Which checksum belongs in the manifest?\n\n",
+        "Choice: Use BLAKE3\nChoice: Use SHA-256 (recommended)",
+    ));
+    card
 }
 
 pub(crate) fn entry(party: u64) -> c::InboxEntry {

@@ -178,6 +178,7 @@ pub struct World {
     pub documents: Vec<(Token, jig_domain_core::documents::Document)>,
     /// Answers to milestone totals reads at the party boundary.
     pub milestone_reads: Vec<Option<forge_top::MilestoneTotals>>,
+    pub need_reads: Vec<(ReplyTo, Box<temper_client_protocol_wire::v1::NeedPart>)>,
     pub finding_reads: Vec<Option<Box<forge_top::FindingAnswer>>>,
     copy_reads: Vec<(ReplyTo, Option<Box<forge_top::CopyView>>)>,
     pub chats_reads: Vec<(ReplyTo, forge_top::Chats)>,
@@ -2198,6 +2199,7 @@ impl World {
             forges_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
+            need_reads: Vec::new(),
             finding_reads: Vec::new(),
             copy_reads: Vec::new(),
             chats_reads: Vec::new(),
@@ -3852,6 +3854,9 @@ impl World {
                     } => self.documents_reads.push((reply, answer)),
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Finding(finding), .. } => {
                         self.finding_reads.push(finding);
+                    }
+                    Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Need(part) } => {
+                        self.need_reads.push((reply, part));
                     }
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Milestone(totals), .. } => {
                         self.milestone_reads.push(totals);

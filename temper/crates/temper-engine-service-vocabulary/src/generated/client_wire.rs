@@ -3589,10 +3589,17 @@ pub fn tour_place_to_record(value: &temper_engine_domain_forge::playground_story
 
 #[must_use]
 pub fn tour_look_to_record(value: &temper_engine_domain_forge::playground_story::TourLook) -> temper_client_protocol_wire::v1::TourLook {
-    let temper_engine_domain_forge::playground_story::TourLook { at: field_000000, words: field_000001 } = value;
+    let temper_engine_domain_forge::playground_story::TourLook { at: field_000000, words: field_000001, label: field_000002 } = value;
     temper_client_protocol_wire::v1::TourLook {
         at: tour_place_to_record(field_000000),
-        words: field_000001.clone()
+        words: field_000001.clone(),
+        label: match field_000002 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

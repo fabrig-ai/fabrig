@@ -970,17 +970,15 @@ fn notice_states() {
     let words = f::words();
     let notice = crate::Notice::Unknown { words: b"/qiut".as_slice().into() };
     let phrase = "Unknown command /qiut · /help lists them";
-    for (name, chat, state, box_state, playground, count, columns, left, right) in [
-        ("box", false, TaskState::Idle, true, false, 0, 110, "● Live · Demo · model · high", phrase),
-        ("playground", false, TaskState::Idle, false, true, 0, 110, "● Live · Demo · model · high", phrase),
-        ("paused", true, TaskState::Paused, false, false, 0, 110, "● Live · Demo · model · high", phrase),
-        ("needs and walk", false, TaskState::Idle, false, false, 1, 110, "● Live · Demo · model · high", phrase),
-        ("fits exactly", false, TaskState::Idle, false, false, 0, 72, "● Live · Demo · model · high", phrase),
+    for (name, chat, state, box_state, count, columns, left, right) in [
+        ("box", false, TaskState::Idle, true, 0, 110, "● Live · Demo · model · high", phrase),
+        ("paused", true, TaskState::Paused, false, 0, 110, "● Live · Demo · model · high", phrase),
+        ("needs and walk", false, TaskState::Idle, false, 1, 110, "● Live · Demo · model · high", phrase),
+        ("fits exactly", false, TaskState::Idle, false, 0, 72, "● Live · Demo · model · high", phrase),
         (
             "one short",
             false,
             TaskState::Idle,
-            false,
             false,
             0,
             71,
@@ -991,7 +989,6 @@ fn notice_states() {
             "narrow",
             false,
             TaskState::Idle,
-            true,
             true,
             1,
             40,
@@ -1007,7 +1004,6 @@ fn notice_states() {
             tui.step(Told::BoxLine { line: crate::BoxLine::Restarting { step: b"forgejo-3".as_slice().into() } });
         }
         let mut part = foot::read(&root, &tui, &words, f::NOW);
-        part.playground = playground;
         part.needs = d::pages::needs::Count { count, cut: false };
         part.columns = columns;
         assert_eq!(part.notice.as_deref(), Some(phrase.as_bytes()), "{name}");
@@ -2617,11 +2613,11 @@ fn front_quiet(root: &Domain, words: &crate::words::Words) {
     for (name, step, playground, count, columns, expected, closed) in [
         ("restarting", Some(false), false, 0, 0, "forgejo-3 restarting", true),
         ("gave up", Some(true), false, 0, 0, "forgejo-3 gave up", true),
-        ("playground", None, true, 0, 0, "playground", true),
+        ("playground", None, true, 0, 0, "", true),
         ("restarting with needs", Some(false), false, 1, 0, "forgejo-3 restarting · 1 needs you · Tab", true),
         ("gave up with needs", Some(true), false, 1, 0, "forgejo-3 gave up · 1 needs you · Tab", true),
-        ("playground with needs", None, true, 1, 0, "playground · 1 needs you · Tab", true),
-        ("all in order", Some(false), true, 1, 0, "forgejo-3 restarting · playground · 1 needs you · Tab", true),
+        ("playground with needs", None, true, 1, 0, "1 needs you · Tab", true),
+        ("all in order", Some(false), true, 1, 0, "forgejo-3 restarting · 1 needs you · Tab", true),
         ("narrow with state", Some(false), false, 0, 60, "forgejo-3 restarting", false),
     ] {
         let root = super::launchpad::home_read(

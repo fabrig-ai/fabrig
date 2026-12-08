@@ -1,7 +1,8 @@
 //! The authored story, the ordinary playground read and the panel that reads it.
 #![expect(clippy::disallowed_methods, reason = "the fixture inspects semantic descendants and their links")]
 use super::{ARRIVAL, CLOSE, HOME, START_MILESTONE, START_PAIR, button, children, f, look, step, styled, subtree};
-use skein_lib::{List, Queue, Wall};
+use jig_client::{Readout, Up, contract as c};
+use skein_lib::{Duration, Env, List, Queue, Time, Wall};
 use skein_ui::{Act as Press, Role, State, Style};
 use temper_client_domain::{Action, Address, Domain, Event, Place, PlaygroundAct, Request, address, pages::Act};
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -60,6 +61,11 @@ impl Story {
     }
 
     fn reach(&mut self, tour: usize, step: u8, focus: Option<TourFocus>, chat: Option<u64>, work: Option<u64>) {
+        self.set_reached(tour, step, focus, chat, work);
+        self.read();
+    }
+
+    fn set_reached(&mut self, tour: usize, step: u8, focus: Option<TourFocus>, chat: Option<u64>, work: Option<u64>) {
         self.progress[tour] = TourProgress {
             started: true,
             reached: Some(TourReached {
@@ -71,7 +77,6 @@ impl Story {
             chat,
             work,
         };
-        self.read();
     }
 
     fn go(&mut self, address: Address) {
@@ -229,7 +234,7 @@ fn pair_read_projects_send_wait_offer_live_and_landing() {
     assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_ELAPSED)).as_ref(), b"40 s");
     assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_HERE)).as_ref(), b"This chat");
     assert!(f::find(view.tree(), Role::Link, b"This chat").is_none());
-    link(&mut view, b"Home", HOME);
+    link(&mut view, b"Follow it on Home", HOME);
     assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_TERM)).as_ref(), b"temper: the Status tab");
     let next = Wall::from_nanos(SINCE + 41_000_000_000);
     assert_eq!(view.next_change(), Some(next));
@@ -242,8 +247,8 @@ fn pair_read_projects_send_wait_offer_live_and_landing() {
     story.go(HOME);
     f::build(&mut view, &story.root);
     assert_current(&view, 4, look::PLAYGROUND_FINISHED, b"Landed", b"Done");
-    link(&mut view, b"Watch it go", Address::Task { task: WORK });
-    link(&mut view, b"The change", Address::Task { task: WORK });
+    link(&mut view, b"Watch it go", Address::Work { task: WORK });
+    link(&mut view, b"Open the change", Address::Work { task: WORK });
     assert!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_NEXT)).starts_with(b"Next"));
     story.press(&mut view, START_MILESTONE);
     f::build(&mut view, &story.root);
@@ -302,8 +307,8 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
         story.reach(1, n, Some(focus), Some(CHAT), Some(WORK));
         f::build(&mut view, &story.root);
         assert_current(&view, usize::from(n), look::PLAYGROUND_LIVE, title, count);
-        link(&mut view, b"Work", Address::Work { task: WORK });
-        assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_HERE)).as_ref(), b"Home");
+        link(&mut view, "See the milestone’s goals".as_bytes(), Address::Work { task: WORK });
+        assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_HERE)).as_ref(), b"This page");
         assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_ELAPSED)).as_ref(), b"0 s");
     }
     let quote = b"Resolved comments: hide them for everyone, or only for whoever resolved them?";
@@ -353,7 +358,7 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
     story.go(HOME);
     f::build(&mut view, &story.root);
     assert_current(&view, 8, look::PLAYGROUND_FINISHED, b"Landed", b"Done");
-    link(&mut view, b"Work", Address::Work { task: WORK });
+    link(&mut view, b"See the four landed goals", Address::Work { task: WORK });
     story.press(&mut view, START_PAIR);
     story.reach(0, 4, None, Some(CHAT + 1), Some(WORK + 1));
     f::build(&mut view, &story.root);
@@ -391,4 +396,141 @@ fn whiteboard_new_chat_has_just_the_timeline_while_widget_still_has_cues() {
         assert!(super::panel_node(terminal.tree()).is_none());
         assert!(f::find(terminal.tree(), Role::Button, CLOSE).is_none());
     }
+}
+
+#[test]
+fn a_folded_playground_keeps_its_live_step_across_pages_and_unfolds_for_setup() {
+    let mut story = Story::open(HOME);
+    story.reach(0, 3, Some(TourFocus::ChatWork { task: WORK }), Some(CHAT), Some(WORK));
+    let mut view = f::browser_page_view(&story.root);
+    let fold = in_panel(&view, Role::Button, b"Fold the playground into the corner");
+    assert_eq!(
+        crate::shell_event(&view, fold, &Press::Press),
+        Some(crate::ShellEvent::PlaygroundFold { folded: true })
+    );
+    view.playground_fold(true);
+    for address in [HOME, Address::Chat { task: CHAT }] {
+        story.go(address);
+        f::build(&mut view, &story.root);
+        assert_eq!(styled(view.tree(), look::PLAYGROUND_FOLDED)[0].role, Role::Complementary);
+        let bar = styled(view.tree(), look::PLAYGROUND_DESKTOP);
+        let button = bar.iter().find(|node| node.role == Role::Button).unwrap();
+        assert_eq!(
+            button.name.as_deref(),
+            Some(b"Unfold the playground: Pair on a change, 3 of 4, Watch it go".as_slice())
+        );
+        assert!(bar.iter().any(|node| node.styles.as_slice().contains(&look::PLAYGROUND_MINI_LIVE)));
+        assert_eq!(
+            crate::shell_event(&view, button.id, &Press::Press),
+            Some(crate::ShellEvent::PlaygroundFold { folded: false })
+        );
+    }
+    story.reach(0, 4, Some(TourFocus::ChatWork { task: WORK }), Some(CHAT), Some(WORK));
+    f::build(&mut view, &story.root);
+    let bar = styled(view.tree(), look::PLAYGROUND_DESKTOP);
+    assert!(
+        bar.iter().any(|node| node.name.as_deref() == Some(b"Unfold the playground: Pair on a change, Done, Landed"))
+    );
+    assert!(!bar.iter().any(|node| node.styles.as_slice().contains(&look::PLAYGROUND_MINI)));
+    story.press(&mut view, b"Set up temper");
+    f::build(&mut view, &story.root);
+    assert!(!view.playground_folded());
+}
+
+#[test]
+fn a_folded_playground_can_retry_setup_after_an_end_limit() {
+    const SETUP: &[u8] = b"Set up temper";
+    const LEAVING: &[u8] = "Leaving the playground…".as_bytes();
+    let mut story = Story::open(HOME);
+    let mut view = f::browser_page_view(&story.root);
+    story.press(&mut view, CLOSE);
+    view.playground_fold(true);
+    f::build(&mut view, &story.root);
+    assert!(view.playground_folded());
+    let rail = f::find(view.tree(), Role::Link, SETUP).expect("setup in the rail while the panel is folded");
+    let action = crate::act(&mut view, rail, Press::Press).expect("the rail can leave the playground");
+    let sent = step(&mut story.root, Event::Act { action });
+    let (end, w::Request::EndPlayground) = write_in(&sent).expect("first setup request") else {
+        panic!("setup requests the end of the playground")
+    };
+    f::build(&mut view, &story.root);
+    assert!(!view.playground_folded());
+    assert!(f::find(view.tree(), Role::Status, LEAVING).is_some());
+    assert!(f::find(view.tree(), Role::Button, SETUP).is_none());
+    assert!(f::find(view.tree(), Role::Link, SETUP).is_none());
+
+    // A watch can still report Running while the request is in flight.
+    story.read();
+    f::build(&mut view, &story.root);
+    assert!(f::find(view.tree(), Role::Status, LEAVING).is_some());
+    let out = super::up(
+        &mut story.root,
+        Up::Answer {
+            attempt: end,
+            envelope: skein_lib::RequestEnvelope::Final,
+            why: None,
+            answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
+                refusal: c::Refusal::Limit { which: c::Limit::Requests },
+                at: None,
+            })),
+        },
+    );
+    let read = f::playground::read_in(&out).expect("check whether the playground ended");
+    f::build(&mut view, &story.root);
+    assert!(f::find(view.tree(), Role::Status, LEAVING).is_some());
+    let result = Readout::Family { family: wire::FORGE, record: Some(wire::playground_answer(&story.facts())) };
+    super::up(&mut story.root, Up::ReadDone { read, result });
+    f::build(&mut view, &story.root);
+    assert!(f::find(view.tree(), Role::Status, LEAVING).is_none(), "confirmed Running ends the wait for setup");
+    assert!(!view.playground_folded());
+    assert_eq!(story.root.pages().address(), &HOME);
+    assert!(f::find(view.tree(), Role::Link, SETUP).is_some());
+    let retry = story.press(&mut view, SETUP);
+    let (next, request) = write_in(&retry).expect("setup can send a new request");
+    assert_ne!(next, end);
+    assert_eq!(request, w::Request::EndPlayground);
+}
+
+#[test]
+fn a_folded_playground_reaches_done_after_its_refresh_fails() {
+    const PAIR: usize = 0;
+    const WATCHING: u8 = 3;
+    const LANDED: u8 = 4;
+    const LIVE: &[u8] = b"Unfold the playground: Pair on a change, 3 of 4, Watch it go";
+    const DONE: &[u8] = b"Unfold the playground: Pair on a change, Done, Landed";
+    const FIRST_WAIT: Duration = Duration::from_secs(1);
+    const SECOND_WAIT: Duration = Duration::from_secs(2);
+    let mut story = Story::open(HOME);
+    let focus = Some(TourFocus::ChatWork { task: WORK });
+    story.reach(PAIR, WATCHING, focus.clone(), Some(CHAT), Some(WORK));
+    let mut view = f::browser_page_view(&story.root);
+    view.playground_fold(true);
+    story.set_reached(PAIR, LANDED, focus, Some(CHAT), Some(WORK));
+    let limits = f::domain_limits();
+    let revision = story.revision.checked_add(1).unwrap();
+    let mut read = f::playground::invalidate(&mut story.root, &limits, story.forges, revision);
+    let mut now = Time::ZERO;
+    for (failure, wait) in
+        [(Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)), FIRST_WAIT), (Readout::Limit, SECOND_WAIT)]
+    {
+        let event = Event::Client { event: jig_client::Event::Up { up: Up::ReadDone { read, result: failure } } };
+        let mut out = Queue::uncapped();
+        let env = Env { now, wall: f::NOW, limits };
+        temper_client_domain::step(&mut story.root, &env, event, &mut out);
+        f::build(&mut view, &story.root);
+        assert!(f::find(view.tree(), Role::Button, LIVE).is_some());
+        temper_client_domain::fire(&mut story.root, &env, &mut out);
+        assert_eq!(f::playground::read_in(&out), None, "no read before the deadline");
+        now = now.saturating_add(wait);
+        let env = Env { now, ..env };
+        temper_client_domain::fire(&mut story.root, &env, &mut out);
+        read = f::playground::read_in(&out).expect("the failed refresh is retried without another watch update");
+    }
+    let result = Readout::Family { family: wire::FORGE, record: Some(wire::playground_answer(&story.facts())) };
+    let event = Event::Client { event: jig_client::Event::Up { up: Up::ReadDone { read, result } } };
+    let mut out = Queue::uncapped();
+    temper_client_domain::step(&mut story.root, &Env { now, wall: f::NOW, limits }, event, &mut out);
+    assert_eq!(temper_client_domain::forge::playground::next_deadline(story.root.forge()), None);
+    f::build(&mut view, &story.root);
+    assert!(f::find(view.tree(), Role::Button, DONE).is_some());
 }

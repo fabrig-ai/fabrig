@@ -231,12 +231,31 @@ fn a_family_read_none_stays_under_its_owner() {
     assert_eq!(h.read_answered(), Some(&Readout::Family { family: 19, record: None }));
 }
 #[test]
+fn failed_family_reads_do_not_report_an_absent_document() {
+    for (wire, expected) in [
+        (w::ReadNone::Malformed, c::ReadNone::Malformed),
+        (w::ReadNone::Refused, c::ReadNone::Refused),
+        (w::ReadNone::TooLarge(w::TurnTooLarge { bytes: 8192 }), c::ReadNone::TooLarge { bytes: 8192 }),
+        (w::ReadNone::TooLinked(w::ReadTooLinked { joins: 4 }), c::ReadNone::TooLinked { joins: 4 }),
+        (w::ReadNone::Gone, c::ReadNone::Gone),
+        (w::ReadNone::SignedOut, c::ReadNone::SignedOut),
+        (w::ReadNone::Busy, c::ReadNone::Busy),
+    ] {
+        let (mut h, exchange) = fixtures::Harness::reading_family();
+        h.answer(exchange, &fixtures::read_none_answer(wire));
+        h.answer(exchange, &fixtures::read_none_answer(w::ReadNone::Unknown));
+        assert_eq!(h.read_answered(), Some(&Readout::Jig(c::ReadResult::None(expected))));
+        assert_eq!(h.read_terminals(), 1);
+    }
+}
+#[test]
 fn a_read_value_from_another_owner_or_version_is_reported() {
     for (owner, version) in [(20, 23), (19, 24)] {
         let (mut h, exchange) = fixtures::Harness::reading_family();
         h.answer(exchange, &fixtures::family_read_answer(owner, version));
-        assert_eq!(h.read_answered(), Some(&Readout::Family { family: 19, record: None }));
+        h.read_malformed();
         assert!(h.has(&Request::Fact { fact: Fact::UndecodableDocument }));
+        assert_eq!(h.read_terminals(), 1);
     }
 }
 #[test]

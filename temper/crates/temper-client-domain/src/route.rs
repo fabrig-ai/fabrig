@@ -651,6 +651,12 @@ fn forge_configure(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request
     route_forge(root, env, &mut child, out);
 }
 
+pub(crate) fn fire_playground(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    let mut child = Queue::uncapped();
+    forge::playground::fire(&mut root.forge, env.now, &mut child);
+    route_forge(root, env, &mut child, out);
+}
+
 fn forge_playground(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Told, out: &mut Queue<Request>) -> bool {
     let mut child = Queue::uncapped();
     let unknown = if let jig_client::Told::Pending { key } = told {
@@ -670,7 +676,8 @@ fn forge_playground(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Tol
     };
     let consumed = forge::deployment::told(&mut root.forge, told, env.limits.forge, &mut child)
         || crate::playground::told(root, env, told, out)
-        || forge::playground::told(&mut root.forge, told, env.limits.forge, &mut child);
+        || forge::playground::cancelled_read(&mut root.forge, told, root.client.link().state)
+        || forge::playground::told(&mut root.forge, told, env.now, env.limits.forge, &mut child);
     route_forge(root, env, &mut child, out);
     // A playground answer can arrive after the page and account watch. Way resolution
     // must exclude its provider on that same rebuild.

@@ -230,6 +230,22 @@ impl Domain {
         false
     }
 
+    /// Whether this exact person task is an addressed live need for the reader.
+    #[must_use]
+    pub fn person_task_need(&self, person: u64, project: u32, task: u64) -> bool {
+        let Some(entries) = self.needs.get(&NeedSource::Task(task)) else { return false };
+        for &entry in entries {
+            if entry.task == task
+                && entry.project == project
+                && entry.kind == EntryKind::PersonTask
+                && self.shows_need(person, entry)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Whether this need kind already has a live route from this source.
     #[must_use]
     pub fn projected_need(&self, source: NeedSource, kind: EntryKind) -> bool {

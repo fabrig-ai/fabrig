@@ -20,7 +20,8 @@ mod work;
 pub use attention::{change_erased, change_saved, restored};
 pub use load::{failed, loaded};
 use milestones::milestone;
-pub use need::card_path;
+pub use need::{card_path, make as need_part};
+pub use temper_client_protocol_wire::v1::NeedPart;
 
 const KEPT: u32 = 4096;
 

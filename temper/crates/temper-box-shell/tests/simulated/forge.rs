@@ -273,6 +273,8 @@ fn whiteboard_issues(run: &mut Running, auth: &str) {
 
 fn whiteboard_checks(run: &mut Running, auth: &str) {
     const REPO: &str = "/api/v1/repos/playground/whiteboard";
+    // The Japanese labels head takes 3–5 s per job.
+    const JOB_MAX_MS: u64 = 5_000;
     let pushed = run.now();
     run.request(
         "POST",
@@ -285,9 +287,8 @@ fn whiteboard_checks(run: &mut Running, auth: &str) {
     branch.status(200);
     let branch = branch.json();
     let head = branch["commit"]["id"].as_str().expect("the edited head");
-    // Each job on this tree takes 52–60 s. At multiples of the upper bound,
-    // the next job cannot already have completed even at the lower bound.
-    for (elapsed, passed) in [(0, 0), (60_000, 1), (120_000, 2), (180_000, 3)] {
+    // On this seed the upper bound for each job shows one more serial completion.
+    for (elapsed, passed) in [(0, 0), (JOB_MAX_MS, 1), (2 * JOB_MAX_MS, 2), (3 * JOB_MAX_MS, 3)] {
         run.advance_to(pushed.saturating_add(Duration::from_millis(elapsed)));
         let reply = run.request("GET", &format!("{REPO}/commits/{head}/status"), auth, b"");
         reply.status(200);

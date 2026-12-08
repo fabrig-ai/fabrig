@@ -9,7 +9,6 @@ pub const LOG_LINE: u32 = 512;
 // Up to twenty-two commands (including /waiting) and nine keys.
 pub(crate) const HELP_LINES: u32 = 31;
 // One heading, the screenplay's words, and a direction where needed.
-pub(crate) const TOUR_NOTE_LINES: u32 = 3;
 pub const STEP: u32 = 64;
 pub const STARTING: u32 = 4;
 pub const WALK: u32 = 64;
@@ -96,13 +95,9 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         .max(domain.forge.field_bytes)
         .checked_add(domain.client.domain.long_text.max(domain.forge.field_bytes))?
         .checked_add(256)?;
-    let tour_heading = Word::TourPosition
-        .capacity(domain)?
-        .checked_add(forge.playground_tour_title)?
-        .checked_add(forge.tour_step_title)?;
     // A role-file notice adds the short commit and the words around the refusal.
     let role_notice = forge.role_file_need_path.checked_add(forge.role_file_need_words)?.checked_add(96)?;
-    line = line.max(point).max(need).max(other_needs).max(tour_heading).max(forge.tour_step_words).max(role_notice);
+    line = line.max(point).max(need).max(other_needs).max(role_notice);
     let tasks = domain.client.domain.rows;
     let needs = tasks
         .checked_add(forge.approvals_rows)?
@@ -139,8 +134,8 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
     let path = temper_client_view_words::words::NEED_PATH_BYTES;
     // The command menu can include /waiting as well as the other commands.
     let foot_nodes = 70_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
-    // Up to eight help notes, the unknown-command note and one reached tour step.
-    let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?.checked_add(TOUR_NOTE_LINES)?;
+    // Up to eight help notes, and the unknown-command note.
+    let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
     // The shelf of brief points is a region and list, with an item and text for each point.
     let point_nodes = forge.status_brief_points.checked_mul(2)?.checked_add(2)?;
     let nodes = foot_nodes

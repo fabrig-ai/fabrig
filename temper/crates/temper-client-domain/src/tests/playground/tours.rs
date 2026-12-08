@@ -883,6 +883,40 @@ fn an_unconfirmed_end_retries_only_the_end() {
 }
 
 #[test]
+fn an_interrupted_resetting_read_retries_once_then_offers_to_retry_the_end() {
+    let Session { mut root, .. } = with_tours(HOME);
+    let end = one_send(&control(&mut root, PlaygroundAct::StartOver), w::Request::EndPlayground);
+    let read = read_in(&reply(&mut root, end, w::Outcome::Unknown));
+    let resetting = super::page_with_state(w::PlaygroundState::Resetting);
+    let poll = read_in(&up(&mut root, Up::ReadDone { read, result: resetting }));
+
+    let lost = Readout::Jig(c::ReadResult::None(c::ReadNone::Unreachable));
+    let recovering = up(&mut root, Up::ReadDone { read: poll, result: lost });
+    let retry = read_in(&recovering);
+    assert!(sent(&recovering).is_empty());
+    assert!(shows(&recovering).is_empty());
+    held(&root, false);
+    assert!(sent(&deliver(&mut root, poll, None)).is_empty(), "the replaced read cannot confirm reset");
+
+    let malformed = Readout::Jig(c::ReadResult::None(c::ReadNone::Malformed));
+    let stopped = up(&mut root, Up::ReadDone { read: retry, result: malformed });
+    assert!(reads(&stopped, &w::Read::Playground).is_empty(), "the failed read cannot spin");
+    assert!(sent(&stopped).is_empty(), "read failures do not confirm reset");
+    assert!(shows(&stopped).is_empty());
+    assert!(root.forge().leaving());
+    held(&root, true);
+
+    let choosing = control(&mut root, PlaygroundAct::StartOver);
+    let new_end = one_send(&choosing, w::Request::EndPlayground);
+    assert_ne!(new_end, end);
+    assert!(shows(&choosing).is_empty());
+    let reset = reply(&mut root, new_end, w::Outcome::Reset);
+    one_send(&reset, w::Request::StartPlayground);
+    assert!(shows(&reset).is_empty());
+    held(&root, false);
+}
+
+#[test]
 fn a_link_gap_defers_the_restart_to_the_same_reader() {
     let mut session = with_tours(HOME);
     let me = session.root.pages().me(session.root.client()).unwrap().clone();

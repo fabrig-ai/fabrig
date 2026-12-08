@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xcb, 0x96, 0x75, 0xbe, 0x4f, 0xb3, 0x1f, 0x1b, 0xf4, 0x1d, 0x1e, 0x55, 0x79, 0x86, 0x27, 0x4c, 0x77, 0x52, 0xe3,
-    0x96, 0x33, 0xdb, 0x63, 0x06, 0x6a, 0x46, 0x58, 0xc2, 0x24, 0xa9, 0x98, 0xab,
+    0xcf, 0x80, 0x2c, 0x98, 0x80, 0xbf, 0xd1, 0x47, 0xba, 0x3f, 0x56, 0xea, 0xc8, 0xe9, 0x49, 0x5d, 0x8c, 0xf0, 0x08,
+    0xfd, 0x84, 0x8f, 0x9c, 0xd4, 0xcf, 0x25, 0x42, 0xa0, 0x60, 0x5d, 0xf9, 0xac,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -356,6 +356,7 @@ pub struct Limits {
     pub copy_changes_diff_cut_some: u32,
     pub copy_changes_refusal_words: u32,
     pub tour_look_words: u32,
+    pub tour_look_label_some: u32,
     pub tour_panel_title_some: u32,
     pub tour_panel_words: u32,
     pub tour_panel_waiting_some: u32,
@@ -891,6 +892,7 @@ pub const CEILINGS: Limits = Limits {
     copy_changes_diff_cut_some: 4_096,
     copy_changes_refusal_words: 1_024,
     tour_look_words: 96,
+    tour_look_label_some: 96,
     tour_panel_title_some: 96,
     tour_panel_words: 512,
     tour_panel_waiting_some: 256,
@@ -1426,6 +1428,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_changes_diff_cut_some",
     "copy_changes_refusal_words",
     "tour_look_words",
+    "tour_look_label_some",
     "tour_panel_title_some",
     "tour_panel_words",
     "tour_panel_waiting_some",
@@ -1965,6 +1968,7 @@ impl Limits {
             self.copy_changes_diff_cut_some,
             self.copy_changes_refusal_words,
             self.tour_look_words,
+            self.tour_look_label_some,
             self.tour_panel_title_some,
             self.tour_panel_words,
             self.tour_panel_waiting_some,
@@ -2505,6 +2509,7 @@ impl Limits {
             copy_changes_diff_cut_some: self.copy_changes_diff_cut_some.min(most),
             copy_changes_refusal_words: self.copy_changes_refusal_words.min(most),
             tour_look_words: self.tour_look_words.min(most),
+            tour_look_label_some: self.tour_look_label_some.min(most),
             tour_panel_title_some: self.tour_panel_title_some.min(most),
             tour_panel_words: self.tour_panel_words.min(most),
             tour_panel_waiting_some: self.tour_panel_waiting_some.min(most),
@@ -3053,6 +3058,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_CHANGES_DIFF_CUT,
     paths::COPY_CHANGES_REFUSAL_WORDS,
     paths::TOUR_LOOK_WORDS,
+    paths::TOUR_LOOK_LABEL,
     paths::TOUR_PANEL_TITLE,
     paths::TOUR_PANEL_WORDS,
     paths::TOUR_PANEL_WAITING,
@@ -4538,6 +4544,9 @@ pub mod paths {
     pub const HANDED_FILE_READ_NUMBER: Path = Path::new("HandedFileRead.number");
     pub const HANDED_FILE_READ_FROM: Path = Path::new("HandedFileRead.from");
     pub const HANDED_FILE_READ_TAIL: Path = Path::new("HandedFileRead (tail)");
+    pub const NEED_READ_PROJECT: Path = Path::new("NeedRead.project");
+    pub const NEED_READ_TASK: Path = Path::new("NeedRead.task");
+    pub const NEED_READ_TAIL: Path = Path::new("NeedRead (tail)");
     pub const READ_TAG: Path = Path::new("Read (tag)");
     pub const READING_READ: Path = Path::new("Reading.read");
     pub const READING_VERSION: Path = Path::new("Reading (version)");
@@ -4741,6 +4750,7 @@ pub mod paths {
     pub const TOUR_PLACE_TAG: Path = Path::new("TourPlace (tag)");
     pub const TOUR_LOOK_AT: Path = Path::new("TourLook.at");
     pub const TOUR_LOOK_WORDS: Path = Path::new("TourLook.words");
+    pub const TOUR_LOOK_LABEL: Path = Path::new("TourLook.label");
     pub const TOUR_LOOK_TAIL: Path = Path::new("TourLook (tail)");
     pub const TOUR_PANEL_TITLE: Path = Path::new("TourPanel.title");
     pub const TOUR_PANEL_WORDS: Path = Path::new("TourPanel.words");
@@ -30605,6 +30615,60 @@ impl Record for HandedFileRead {
     }
 }
 
+// Type: NeedRead.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct NeedRead {
+    pub project: u32,
+    pub task: u64,
+}
+
+// Record: NeedRead.
+impl NeedRead {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for NeedRead {
+    type Limits = Limits;
+    const TAIL: Path = paths::NEED_READ_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NeedRead")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NeedRead")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::NEED_READ_PROJECT)?;
+        field::write(field::U64, &self.task, limits, out, paths::NEED_READ_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::NEED_READ_PROJECT)?,
+            task: field::read(field::U64, limits, reader, paths::NEED_READ_TASK)?,
+        })
+    }
+}
+
 // Type: Read.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Read {
@@ -30629,6 +30693,7 @@ pub enum Read {
     Chats(ChatsRead),
     CopyChanges(CopyChangesRead),
     HandedFile(HandedFileRead),
+    Need(NeedRead),
 }
 
 // Record: Read.
@@ -30655,7 +30720,8 @@ impl Read {
         skein_codec::bounds::Node::Named("ChatsRead"),
         skein_codec::bounds::Node::Named("CopyChangesRead"),
         skein_codec::bounds::Node::Named("HandedFileRead"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] },
+        skein_codec::bounds::Node::Named("NeedRead"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -30706,6 +30772,7 @@ impl Record for Read {
             Self::Chats(value) => { field::put(out, &[18], paths::READ_TAG)?; value.write(limits, out) },
             Self::CopyChanges(value) => { field::put(out, &[19], paths::READ_TAG)?; value.write(limits, out) },
             Self::HandedFile(value) => { field::put(out, &[20], paths::READ_TAG)?; value.write(limits, out) },
+            Self::Need(value) => { field::put(out, &[21], paths::READ_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -30733,7 +30800,8 @@ impl Record for Read {
             18 => Ok(Self::Chats(ChatsRead::read(limits, reader)?)),
             19 => Ok(Self::CopyChanges(CopyChangesRead::read(limits, reader)?)),
             20 => Ok(Self::HandedFile(HandedFileRead::read(limits, reader)?)),
-            21..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
+            21 => Ok(Self::Need(NeedRead::read(limits, reader)?)),
+            22..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -34000,6 +34068,7 @@ impl Record for TourPlace {
 pub struct TourLook {
     pub at: TourPlace,
     pub words: Box<[u8]>,
+    pub label: Option<Box<[u8]>>,
 }
 
 // Record: TourLook.
@@ -34007,11 +34076,13 @@ impl TourLook {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("TourPlace"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tour_look_words) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tour_look_label_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 5;
+    pub const ENCODED_AT_ZERO: u64 = 10;
 }
 
 impl Record for TourLook {
@@ -34038,6 +34109,7 @@ impl Record for TourLook {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.at, limits, out, paths::TOUR_LOOK_AT)?;
         field::write(field::Text { limit: limits.tour_look_words.min(CEILINGS.tour_look_words) }, &self.words, limits, out, paths::TOUR_LOOK_WORDS)?;
+        field::write(field::Optional { item: field::Text { limit: limits.tour_look_label_some.min(CEILINGS.tour_look_label_some) } }, &self.label, limits, out, paths::TOUR_LOOK_LABEL)?;
         Ok(())
     }
 
@@ -34045,6 +34117,7 @@ impl Record for TourLook {
         Ok(Self {
             at: field::read(field::Nested, limits, reader, paths::TOUR_LOOK_AT)?,
             words: field::read(field::Text { limit: limits.tour_look_words.min(CEILINGS.tour_look_words) }, limits, reader, paths::TOUR_LOOK_WORDS)?,
+            label: field::read(field::Optional { item: field::Text { limit: limits.tour_look_label_some.min(CEILINGS.tour_look_label_some) } }, limits, reader, paths::TOUR_LOOK_LABEL)?,
         })
     }
 }
@@ -34107,8 +34180,8 @@ impl Record for TourPanel {
         field::write(field::Text { limit: limits.tour_panel_words.min(CEILINGS.tour_panel_words) }, &self.words, limits, out, paths::TOUR_PANEL_WORDS)?;
         field::write(field::Optional { item: field::Text { limit: limits.tour_panel_waiting_some.min(CEILINGS.tour_panel_waiting_some) } }, &self.waiting, limits, out, paths::TOUR_PANEL_WAITING)?;
         field::write(field::Optional { item: field::Text { limit: limits.tour_panel_quote_some.min(CEILINGS.tour_panel_quote_some) } }, &self.quote, limits, out, paths::TOUR_PANEL_QUOTE)?;
-        field::write(field::Sequence { limit: limits.tour_panel_look.min(CEILINGS.tour_panel_look), minimum: 5, item: field::Nested }, &self.look, limits, out, paths::TOUR_PANEL_LOOK)?;
-        field::write(field::Sequence { limit: limits.tour_panel_waiting_look.min(CEILINGS.tour_panel_waiting_look), minimum: 5, item: field::Nested }, &self.waiting_look, limits, out, paths::TOUR_PANEL_WAITING_LOOK)?;
+        field::write(field::Sequence { limit: limits.tour_panel_look.min(CEILINGS.tour_panel_look), minimum: 6, item: field::Nested }, &self.look, limits, out, paths::TOUR_PANEL_LOOK)?;
+        field::write(field::Sequence { limit: limits.tour_panel_waiting_look.min(CEILINGS.tour_panel_waiting_look), minimum: 6, item: field::Nested }, &self.waiting_look, limits, out, paths::TOUR_PANEL_WAITING_LOOK)?;
         Ok(())
     }
 
@@ -34118,8 +34191,8 @@ impl Record for TourPanel {
             words: field::read(field::Text { limit: limits.tour_panel_words.min(CEILINGS.tour_panel_words) }, limits, reader, paths::TOUR_PANEL_WORDS)?,
             waiting: field::read(field::Optional { item: field::Text { limit: limits.tour_panel_waiting_some.min(CEILINGS.tour_panel_waiting_some) } }, limits, reader, paths::TOUR_PANEL_WAITING)?,
             quote: field::read(field::Optional { item: field::Text { limit: limits.tour_panel_quote_some.min(CEILINGS.tour_panel_quote_some) } }, limits, reader, paths::TOUR_PANEL_QUOTE)?,
-            look: field::read(field::Sequence { limit: limits.tour_panel_look.min(CEILINGS.tour_panel_look), minimum: 5, item: field::Nested }, limits, reader, paths::TOUR_PANEL_LOOK)?,
-            waiting_look: field::read(field::Sequence { limit: limits.tour_panel_waiting_look.min(CEILINGS.tour_panel_waiting_look), minimum: 5, item: field::Nested }, limits, reader, paths::TOUR_PANEL_WAITING_LOOK)?,
+            look: field::read(field::Sequence { limit: limits.tour_panel_look.min(CEILINGS.tour_panel_look), minimum: 6, item: field::Nested }, limits, reader, paths::TOUR_PANEL_LOOK)?,
+            waiting_look: field::read(field::Sequence { limit: limits.tour_panel_waiting_look.min(CEILINGS.tour_panel_waiting_look), minimum: 6, item: field::Nested }, limits, reader, paths::TOUR_PANEL_WAITING_LOOK)?,
         })
     }
 }
@@ -49700,6 +49773,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "NeedNode", nodes: NeedNode::SHAPE },
     skein_codec::bounds::Declaration { name: "NeedNodeKind", nodes: NeedNodeKind::SHAPE },
     skein_codec::bounds::Declaration { name: "NeedPart", nodes: NeedPart::SHAPE },
+    skein_codec::bounds::Declaration { name: "NeedRead", nodes: NeedRead::SHAPE },
     skein_codec::bounds::Declaration { name: "NewForge", nodes: NewForge::SHAPE },
     skein_codec::bounds::Declaration { name: "NotDrawn", nodes: NotDrawn::SHAPE },
     skein_codec::bounds::Declaration { name: "Offer", nodes: Offer::SHAPE },
@@ -50296,6 +50370,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_changes_diff_cut_some,
     CEILINGS.copy_changes_refusal_words,
     CEILINGS.tour_look_words,
+    CEILINGS.tour_look_label_some,
     CEILINGS.tour_panel_title_some,
     CEILINGS.tour_panel_words,
     CEILINGS.tour_panel_waiting_some,

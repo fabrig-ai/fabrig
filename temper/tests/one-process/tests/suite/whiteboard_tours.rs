@@ -1,4 +1,4 @@
-//! The terminal and browser share Whiteboard's tours (temper/docs/design/playground.md, 9).
+//! Whiteboard's web tours leave the terminal on the ordinary project (temper/docs/design/playground.md, 9).
 use jig_domain_core::test_access;
 use skein_fake_forge_domain::commit_count;
 use skein_fake_person::{Face, Find, Found, Person, Step, Target, TreeFace};
@@ -15,7 +15,6 @@ use temper_engine_domain_forge::{CopyOffer, CopyOfferState};
 use temper_playground::{programs::Process, story};
 
 const WITHIN: Duration = Duration::from_secs(120);
-const TOURS: &str = "Try a tour: /tour pair, /tour milestone.";
 const LAUNCHPAD_BOX: &str = "❯ What do you want to do in whiteboard?";
 const PAIR: &str = "Snap shapes to a grid while dragging";
 const MILESTONE: &str = "Add comments to boards";
@@ -50,12 +49,7 @@ fn status(page: &mut Page) {
             .expect("the launchpad can switch tabs");
         page.tui_key(Key::BackTab).expect("previous launchpad tab");
         if matches!(next, Event::Tab { tab: Tab::Status }) {
-            page.until(page.now().saturating_add(WITHIN), |page| {
-                let text = frame(page);
-                let words = text.lines().map(|line| line.trim_matches(['│', ' '])).collect::<Vec<_>>().join(" ");
-                Ok(words.contains(TOURS).then_some(()))
-            })
-            .expect("the terminal reads both tour commands in Status");
+            assert_terminal_has_no_tour(page);
             return;
         }
     }
@@ -68,6 +62,13 @@ fn see_tui(page: &mut Page, words: &str) {
 
 fn frame(page: &mut Page) -> String {
     String::from_utf8(page.tui().expect("original terminal").frame().text().into_vec()).expect("UTF-8 frame")
+}
+
+fn assert_terminal_has_no_tour(page: &mut Page) {
+    let contents = frame(page);
+    for forbidden in ["This is the playground", "/tour", PAIR_TITLE, MILESTONE_TITLE] {
+        assert!(!contents.contains(forbidden), "the terminal does not advertise {forbidden:?}");
+    }
 }
 
 fn engine(page: &Page) -> &Domain {
@@ -117,17 +118,9 @@ fn open_chats(page: &mut Page) {
 }
 
 fn accept_pair(page: &mut Page, chat: u64) -> u32 {
-    press(page, b"Close playground guide");
     let accept = Find::exactly_named(Role::Button, b"Accept the offer")
         .within(Box::new([Target::ExactRole { role: Role::Region, name: PAIR_TITLE.as_bytes().into() }]));
-    actionable(page, &accept);
-    open_chats(page);
-    let link = actionable(page, &Find::exactly_named(Role::Link, format!("T{chat}").as_bytes()));
-    assert!(matches!(page.host().event_of(link, Act::Press),
-        Some(Event::Act { action: Action::Pages(pages::Act::Go { address: Address::Chat { task } }) }) if task == chat
-    ));
-    page.act(link, Act::Press).expect("open the terminal's chat");
-    page.wait(&Find::text(PAIR.as_bytes()), None, WITHIN).expect("terminal's request in the browser chat");
+    page.wait(&Find::text(PAIR.as_bytes()), None, WITHIN).expect("the request in the browser chat");
     let region = || Box::new([Target::ExactRole { role: Role::Region, name: b"Offers".as_slice().into() }]);
     page.wait(&Find::text(OFFER).within(region()), None, WITHIN).expect("named change in the Offers region");
     let accept = actionable(page, &accept);
@@ -185,7 +178,7 @@ fn terminal_connection(page: &Page) -> (usize, u64) {
 }
 
 #[test]
-fn whiteboard_tours_cross_clients_and_start_over() {
+fn whiteboard_tours_leave_the_terminal_on_the_project_and_start_over() {
     let mut page = Page::start(facts::whiteboard(), b"whiteboard").expect("hosted Whiteboard");
     page.tui_start().expect("native terminal starts");
     see_tui(&mut page, "then press Approve.");
@@ -195,31 +188,23 @@ fn whiteboard_tours_cross_clients_and_start_over() {
     status(&mut page);
     let terminal = terminal_connection(&page);
 
-    for ch in "/tour pair".chars() {
-        page.tui_key(Key::Char(ch)).expect("type the command");
-    }
-    page.tui_key(Key::Enter).expect("start the tour, without sending a chat");
-    let request = format!("❯ {PAIR}");
-    see_tui(&mut page, &request);
-    assert!(frame(&mut page).lines().any(|line| line.trim() == request), "the exact request is in the box");
-    assert_eq!(chat_for(&page, first, PAIR), None, "no pair chat before the separate Enter");
+    press(&mut page, START_PAIR);
+    assert_eq!(chat_for(&page, first, PAIR), None, "no pair chat before the separate Send press");
     page.wait_for_playground_ways(WITHIN).expect("the service has read the laid project's ways");
-    page.tui_key(Key::Enter).expect("send the prefilled pair request");
-    see_tui(&mut page, "Pair on a change, 2 of 4: Accept the offer");
-    see_tui(&mut page, "Accept the offer in the browser.");
-    let pair = chat_for(&page, first, PAIR).expect("the chat started from the TUI");
+    press(&mut page, b"Send it in a new chat");
+    page.wait(&Find::text(PAIR.as_bytes()), None, WITHIN).expect("the new pair chat");
+    let pair = chat_for(&page, first, PAIR).expect("the chat started from the browser");
     let offer = accept_pair(&mut page, pair);
-    see_tui(&mut page, "Pair on a change, 4 of 4: Landed");
+    actionable(&mut page, &Find::exactly_named(Role::Link, b"Open the change"));
     assert_pair_landed(&page, first, pair, offer);
+    assert_terminal_has_no_tour(&mut page);
 
     send_milestone(&mut page);
-    see_tui(&mut page, "Run a milestone, 1 of 8: Ask for it");
-    let before_reset = frame(&mut page);
-    assert!(!before_reset.contains(PAIR_TITLE), "the milestone step replaces the pair step");
-    assert!(before_reset.contains("❯ Reply, or ← to leave."), "reading the browser's step leaves the chat box empty");
-    assert!(!before_reset.contains(MILESTONE), "reading the browser's step doesn't prefill the terminal");
+    page.wait(&Find::text(MILESTONE.as_bytes()), None, WITHIN).expect("the milestone chat");
+    assert!(frame(&mut page).contains(LAUNCHPAD_BOX), "the terminal stays on its launchpad");
+    assert_terminal_has_no_tour(&mut page);
     let milestone = chat_for(&page, first, MILESTONE).expect("the chat started from the browser");
-    assert_eq!(terminal_connection(&page), terminal, "the original native stream read the milestone step");
+    assert_eq!(terminal_connection(&page), terminal, "the original native stream stayed open during the tours");
 
     press(&mut page, b"Start over");
     let fresh = project(&mut page);
