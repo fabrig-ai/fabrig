@@ -48,6 +48,22 @@
   for a newer request (section 13; jig's `domain/connectors-facts.md`, 1.5;
   `../../protocol/store.md`, section 2).
 
+- **First home, not re-adoption:** Welcome's project-scoped `AdoptFirst`
+  names the project, forge, owner, name and a source: `Made` for a
+  setup-made first repository (`../../protocol/setup/owned-repositories.md`, 1),
+  or `Selected { installation, repository }` for a GitHub repository
+  proved by the setup host (`../../protocol/setup/github.md`, 4). Keeping
+  the guarded request distinct from ordinary `Adopt` means it cannot be
+  read as an unguarded adoption by an older reader. The located repository
+  must be the one asked for: compare the full expected numeric ID for
+  `Selected` before project admission, grant or save. Refuse a different
+  ID as not found; never truncate an ID to fit the resource tag. Check
+  eligibility for the named source, and refuse rather than replace an
+  adoption or add to a project already holding a repository. Subject to
+  these preconditions this is the same admission, role, access, prefix,
+  home, settings and protection path and the same kept adoption outcome
+  as ordinary adoption, not a second way to configure repositories.
+
 ## 2. Forge address and permissions
 
 - **The forge's host** in a repository's resource path, and in what a
@@ -443,6 +459,13 @@ adoption names the default branch; a deployment that lands into
 `staging` on a repository whose default branch is `main` keeps them
 apart.
 
+- **Landing on the default at adoption:** a GitHub `Selected` first home
+  means the branch the authenticated settings read names, not `main` and
+  not a branch guessed from the listing. Validate that name, then read
+  protection on that branch and keep it as landing on success. A missing
+  or unusable branch cannot skip those checks. This intent lasts for
+  this adoption alone; ordinary explicit landings and later refreshes
+  do not change meaning.
 - **The record keeps it.** The repository's record (`Repository`, in
   `temper-engine-domain-forge-vocabulary`'s `boundary.rs`) holds
   `landing: Box<[u8]>`, the adoption's landing branch: the form's
