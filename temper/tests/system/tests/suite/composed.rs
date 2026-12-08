@@ -529,24 +529,41 @@ fn assert_plan_reads(world: &World) {
 
 #[test]
 fn an_unfinished_review_is_retried_at_the_same_head() {
-    let mut world = World::review_change(923, vec![unfinished_review(), approve_review()]);
+    use temper_engine_domain_forge_change::{ReviewEvidence, Status};
+
+    let mut world = World::review_change(923, vec![approve_review(), unfinished_review(), approve_review()]);
     world.until_review_or_terminal(0);
-    let first = world.assignment().task;
-    let head = review_started(&mut world);
-    world.until_review_or_terminal(first);
-    assert!(world.assignment().task > first, "a failed review needs a fresh task");
+    let floor = world.assignment().task;
+    let head = world.review_gate(1);
     assert_eq!(review_started(&mut world), head);
+    world.until_review_or_terminal(floor);
+    let named = temper_engine_domain_forge::change_way::way_gate_number(0);
+    let first = world.assignment().task;
+    assert!(first > floor);
+    assert_eq!(world.review_gate(named), head);
+    world.until_review_or_terminal(first);
+    let retry = world.assignment().task;
+    assert!(retry > first, "a failed review needs a fresh task");
+    assert_eq!(world.review_gate(named), head);
+    world.assert_review_ci();
+    let row = world.reviewed_change();
+    let [approval] = row.verdicts.as_ref() else { panic!("only the floor has a verdict: {:?}", row.verdicts) };
+    assert_eq!((approval.number, approval.head, approval.status), (1, head, Status::Passed));
+    let [cap] = row.change.capped_reviews.as_ref() else { panic!("one capped review") };
+    assert_eq!((cap.number, cap.spent, cap.evidence), (named, 0, ReviewEvidence::None));
     assert_retry_brief(&world, b"without a verdict");
     assert_no_person_escalation(&world);
     assert_review_failed(&world, first);
     assert_unfinished_reads(world.review_agent(first));
-    world.until_review_or_terminal(world.assignment().task);
-    assert!(
-        matches!(world.reviewed_change().change.state, temper_engine_domain_forge_change::State::Landed { .. }),
-        "{:?}",
-        world.reviewed_change()
-    );
-    assert_eq!(world.reviewed_change().change.repairs, 0);
+    world.until_review_or_terminal(retry);
+    let landed = world.reviewed_change();
+    assert!(matches!(landed.change.state, temper_engine_domain_forge_change::State::Landed { .. }), "{landed:?}");
+    let [floor_approval, named_approval] = landed.verdicts.as_ref() else { panic!("two approvals") };
+    assert_eq!((floor_approval.number, floor_approval.head, floor_approval.status), (1, head, Status::Passed));
+    assert_eq!((named_approval.number, named_approval.head, named_approval.status), (named, head, Status::Passed));
+    assert!(landed.change.review_finished(named, landed.spec_revision, head));
+    assert_eq!(landed.change.capped_reviews[0].spent, 1);
+    assert_eq!(landed.change.repairs, 0);
 }
 
 #[test]
@@ -647,7 +664,7 @@ fn unfinished_review() -> skein_fake_llm_domain::api::Script {
     });
     skein_fake_llm_domain::api::Script {
         pace: None,
-        cue: b"Review the change".as_slice().into(),
+        cue: b"Way gate `review` reviews separately".as_slice().into(),
         turns: turns.into_boxed_slice(),
     }
 }

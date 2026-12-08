@@ -123,6 +123,16 @@ impl World {
         }
     }
 
+    /// Identify the current review child and its own-branch head, not just its charter.
+    #[must_use]
+    pub fn review_gate(&self, number: u64) -> [u8; 32] {
+        let row = self.reviewed_change();
+        let head = row.change.last_head.expect("review head");
+        assert_eq!(row.delegate, Some((self.assignment().task, change::Delegate::Gate { number, head })));
+        assert!(matches!(self.assignment().run.contract, tasks::Contract::Verdict { .. }));
+        head
+    }
+
     /// Verify the fake CI passed at the head before the reviewer starts.
     pub fn assert_review_ci(&mut self) {
         let number = self.reviewed_change().pull.expect("pull opened before review");

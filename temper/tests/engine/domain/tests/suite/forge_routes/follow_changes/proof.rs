@@ -97,14 +97,23 @@ pub(crate) fn delegate(world: &mut World, change: u64, previous: u64) -> engine:
     next_delegate(world, change, previous)
 }
 pub(crate) fn landed(world: &mut World, change: u64) {
-    pass_review(world, change);
+    let named = forge_top::change_way::way_gate_number(0);
+    let row = questions::row(world, change);
+    // The failed follow check can come after the capped review has approved
+    // the port. The CI repair does not owe a new verdict at its own head.
+    if !row.change.last_head.is_some_and(|head| row.change.review_finished(named, row.spec_revision, head)) {
+        pass_review(world, change);
+    }
     for _ in 0..temper_engine_domain_world::tier_runs::RUN_TICKS {
         world.tick();
         if world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(change)))) {
             world.drain_cut();
+            let row = questions::row(world, change);
+            let head = row.change.last_head.expect("admitted port head");
+            assert!(row.change.review_finished(named, row.spec_revision, head));
             assert!(
                 matches!(
-                    questions::row(world, change).change.state,
+                    row.change.state,
                     temper_engine_domain_forge_change::State::Landed { .. }
                         | temper_engine_domain_forge_change::State::Cleared { .. }
                 ),

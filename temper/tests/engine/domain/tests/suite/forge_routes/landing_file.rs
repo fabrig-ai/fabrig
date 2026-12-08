@@ -1,9 +1,10 @@
 //! Guards from the home's revision, without a restart (temper/docs/design/domain/forge/guards.md, 7).
 use super::approval_identity::{post_approval_read, settle};
-use super::light_rules::{approve_way_review, change_row};
+use super::light_rules::{approve_review_gate, change_row};
 use super::ways::{landed, produce, produce_head, until};
 use super::*;
-use temper_engine_domain_forge_change::{State, Way};
+use temper_engine_domain_forge::change_way::way_gate_number;
+use temper_engine_domain_forge_change::{State, Status, Way};
 use temper_engine_domain_world::starting;
 use temper_protocol_temper_dir::LANDING_TOML;
 
@@ -65,10 +66,20 @@ fn start(world: &mut World, key: u8, words: &[u8]) -> (u64, engine::Assignment) 
     (change, producer)
 }
 
-fn edit(world: &mut World, key: u8, words: &[u8], path: &[u8], contents: &[u8]) -> u64 {
+fn approve_stock_change(world: &mut World, change: u64, explicit_floor: bool) {
+    if explicit_floor {
+        approve_review_gate(world, change, 1);
+    }
+    let named = way_gate_number(0);
+    approve_review_gate(world, change, named);
+    let row = change_row(world, change);
+    assert_eq!(row.verdicts.iter().any(|r| r.number == 1 && r.status == Status::Passed), explicit_floor);
+}
+
+fn edit(world: &mut World, key: u8, words: &[u8], path: &[u8], contents: &[u8], explicit_floor: bool) -> u64 {
     let (change, producer) = start(world, key, words);
     produce(world, change, &producer, &[(path, contents)], raw::Check::Passed);
-    approve_way_review(world, change);
+    approve_stock_change(world, change, explicit_floor);
     change
 }
 
@@ -107,31 +118,31 @@ fn remove_file(world: &mut World) -> u64 {
 #[test]
 fn a_landed_rule_holds_live_and_new_changes_until_approved() {
     let mut world = with_stock_rule();
-    let ordinary = edit(&mut world, 100, b"Ordinary change", EXAMPLE, b"green");
+    let ordinary = edit(&mut world, 100, b"Ordinary change", EXAMPLE, b"green", false);
     landed(&mut world, ordinary);
 
     let (live, producer) = start(&mut world, 101, b"Live change");
-    let install = edit(&mut world, 102, b"Install the home rule", LANDING_TOML, HOME_FILE);
+    let install = edit(&mut world, 102, b"Install the home rule", LANDING_TOML, HOME_FILE, false);
     ask_in_force(&mut world, install);
     world.approve_temper_dir(install);
     landed(&mut world, install);
     wait_for_file(&mut world, Some(HOME_FILE));
 
     produce(&mut world, live, &producer, &[(b"live", b"edit")], raw::Check::Passed);
-    approve_way_review(&mut world, live);
+    approve_stock_change(&mut world, live, true);
     waits_for_owner(&mut world, live);
     post_approval_read(&mut world, live, OWNER);
     landed(&mut world, live);
 
-    let new = edit(&mut world, 103, b"New change", b"new", b"edit");
+    let new = edit(&mut world, 103, b"New change", b"new", b"edit", true);
     waits_for_owner(&mut world, new);
     post_approval_read(&mut world, new, OWNER);
     landed(&mut world, new);
 
-    let released = edit(&mut world, 104, b"Back to stock", EXAMPLE, b"edit");
+    let released = edit(&mut world, 104, b"Back to stock", EXAMPLE, b"edit", true);
     waits_for_owner(&mut world, released);
     let remove = remove_file(&mut world);
-    approve_way_review(&mut world, remove);
+    approve_stock_change(&mut world, remove, true);
     waits_for_owner(&mut world, remove);
     post_approval_read(&mut world, remove, OWNER);
     landed(&mut world, remove);
@@ -167,14 +178,14 @@ fn turning_sign_off_off_requires_an_owner_but_the_next_ways_edit_does_not() {
     let on = home_sign_off(true);
     let off = home_sign_off(false);
     let mut world = sign_off_base(&on);
-    let disable = edit(&mut world, 100, b"Turn sign-off off", LANDING_TOML, &off);
+    let disable = edit(&mut world, 100, b"Turn sign-off off", LANDING_TOML, &off, true);
     ask_in_force(&mut world, disable);
     world.approve_temper_dir(disable);
     landed(&mut world, disable);
     wait_for_file(&mut world, Some(&off));
 
     let (path, contents) = temper_dir::METHOD[0];
-    let ways = edit(&mut world, 101, b"Offer a way", path, contents);
+    let ways = edit(&mut world, 101, b"Offer a way", path, contents, true);
     landed(&mut world, ways);
     let row = change_row(&world, ways);
     assert!(row.owner_ask.is_none());
@@ -188,13 +199,13 @@ fn turning_sign_off_on_holds_a_change_already_waiting_for_its_producer() {
     let off = home_sign_off(false);
     let mut world = sign_off_base(&off);
     let (live, producer) = start(&mut world, 100, b"Offer a way");
-    let enable = edit(&mut world, 101, b"Turn sign-off on", LANDING_TOML, &on);
+    let enable = edit(&mut world, 101, b"Turn sign-off on", LANDING_TOML, &on, true);
     landed(&mut world, enable);
     assert!(change_row(&world, enable).signed.is_empty());
     wait_for_file(&mut world, Some(&on));
 
     produce(&mut world, live, &producer, &temper_dir::METHOD[..1], raw::Check::Passed);
-    approve_way_review(&mut world, live);
+    approve_stock_change(&mut world, live, true);
     ask_in_force(&mut world, live);
     world.close();
 }
@@ -237,14 +248,14 @@ fn retired_landing_rows_leave_stock_in_force_until_the_home_lands_a_file() {
     );
     assert_eq!(world.root.forge().repository_gates(PROJECT, forge_world::REPO), None);
 
-    let ways = edit(&mut world, 100, b"Offer a way", temper_dir::METHOD[0].0, temper_dir::METHOD[0].1);
+    let ways = edit(&mut world, 100, b"Offer a way", temper_dir::METHOD[0].0, temper_dir::METHOD[0].1, false);
     ask_in_force(&mut world, ways);
     world.approve_temper_dir(ways);
     landed(&mut world, ways);
     assert_eq!(change_row(&world, ways).change.way, Way::Queue);
 
     let turn = b"[landing]\nby = 'turn'\n";
-    let install = edit(&mut world, 101, b"Land by turn", LANDING_TOML, turn);
+    let install = edit(&mut world, 101, b"Land by turn", LANDING_TOML, turn, false);
     ask_in_force(&mut world, install);
     world.approve_temper_dir(install);
     landed(&mut world, install);

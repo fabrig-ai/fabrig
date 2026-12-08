@@ -5140,6 +5140,8 @@ fn delegate_result(
             false
         });
     let status = if failed { change::Status::Failed } else { status };
+    // Recording a failed review can itself drop queue ownership.
+    let owned = row.change.owns_turn;
     if let change::Delegate::Gate { number, head } = kind
         && let Err(cause) = record_review(row, env, number, head, (status, failed, cancelled), words)
     {
@@ -5147,7 +5149,6 @@ fn delegate_result(
         return;
     }
     let fresh = row.ending.is_none() && !row.terminal();
-    let owned = row.change.owns_turn;
     let empty_repair =
         if let change::Delegate::Repair(why) = &kind { why.ci() || crate::recheck::landing(why) } else { false };
     let agent = match kind {

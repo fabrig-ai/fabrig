@@ -344,8 +344,22 @@ fn a_gallery_home_without_rules_keeps_the_implicit_review() {
     const REVIEWER: &[u8] = b"Review the change.";
     const CHARTER: &[u8] = b"+++\nformat = 1\nsettings = 'reviewer'\n+++\nReview the change.\n";
     const LANDING: &[u8] = temper_protocol_temper_dir::LANDING_TOML;
-    #[expect(clippy::disallowed_macros, reason = "use the shipped capped Change verbatim in the gallery example")]
-    const CHANGE: &[u8] = include_bytes!("../../../temper-protocol-ways/src/stock/change.toml");
+    const CHANGE: &[u8] = br#"
+headline = "Change"
+start = "change"
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+gates = ["review"]
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+[tasks.review]
+executor = { agent = "reviewer" }
+contract = "verdict"
+max_verdicts = 1
+"#;
     const FILES: &[GalleryFile] = &[
         GalleryFile { path: CHANGE_PATH, text: CHANGE },
         GalleryFile { path: LANDING, text: b"[landing]\nby = 'queue'\n" },
