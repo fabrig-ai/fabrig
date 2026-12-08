@@ -6,6 +6,9 @@ use jig_protocol_engine_clients_http::bundle::{self, field, target};
 pub use jig_protocol_engine_clients_http::bundle::{File, compressed_of, kind};
 use skein_http::{Method, server as http};
 use skein_lib::{List, Map, Token, bytes, stream::Up};
+use temper_client_protocol_wire::handed_preview::parse_handed_preview;
+
+mod preview;
 
 /// Temper's fixed explanation when configuration names no browser bundle (client/web/serving.md, 1).
 #[expect(clippy::disallowed_macros, reason = "a fixed page compiled in, not data read at run time")]
@@ -50,6 +53,10 @@ pub(crate) struct Reply {
     offset: usize,
 }
 impl Bundle {
+    pub(super) fn declares_handed_preview(&self) -> bool {
+        preview::declared(&self.page) == Some(true)
+    }
+
     fn file(&self, path: &[u8]) -> Option<&File> {
         bundle::file(&self.files, &self.digest, path)
     }
@@ -185,6 +192,13 @@ impl Clients {
                 field(&mut headers, b"Cache-Control", policy::PAGE_CACHE);
             }
             Answer::NotFound | Answer::NotAllowed | Answer::Busy => {}
+        }
+        if (answer == Answer::Page || answer == Answer::NotModified)
+            && self.handed_preview
+            && parse_handed_preview(&reply.path).is_some()
+        {
+            let (name, value) = policy::HANDED_PREVIEW;
+            field(&mut headers, name, value);
         }
         let response = http::Response {
             status,

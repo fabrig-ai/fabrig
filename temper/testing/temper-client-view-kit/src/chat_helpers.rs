@@ -1,3 +1,5 @@
+pub mod handed;
+
 use super as fixtures;
 use super::chat::*;
 use jig_client::{contract as c, thread::Thread};

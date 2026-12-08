@@ -28,7 +28,7 @@ fn an_ended_browser_fails_the_story_with_its_ending_and_detail() {
         skein_browser::up(browser, &run.benv, input, &mut run.events, &mut run.down);
     }
     let event = run.events.pop().expect("kit ending");
-    run.event(&event, &setup, &[]);
+    run.event(&event, &setup, &[], None);
 
     let (outcome, _, _) = run.report();
     let Outcome::Failed { report, .. } = outcome else { panic!("browser ending must fail the story") };

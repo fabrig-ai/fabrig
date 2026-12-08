@@ -1,10 +1,73 @@
-//! Other tabs read without attaching or evaluating (skein/docs/design/testing/browser-operations.md, 1).
-use super::{Browser, field_array, field_text, protocol_detail};
+//! List tabs as in skein/docs/design/testing/browser-operations.md, 1, or adopt one explicitly.
+use super::{Browser, Params, PendingKind, field_array, field_text, protocol_detail};
 use crate::boundary::{Event, Refusal, Tab};
 use crate::{Limits, wire::decode::Value};
+use alloc::boxed::Box;
 use skein_lib::{Env, List, Token};
 
 impl Browser {
+    pub(super) fn adopt_tab(&mut self, env: &Env<Limits>, from: Token, page: Token, url: Box<[u8]>) {
+        let Some(state) = self.page(from) else {
+            self.events.push_back(Event::Closed { owner: page });
+            return;
+        };
+        let person = state.person;
+        if state.opening || url.len() > usize::try_from(env.limits.text).expect("text fits usize") {
+            self.events.push_back(Event::Closed { owner: page });
+            return;
+        }
+        if self.start_page(env, person, page, None, false, false).is_some()
+            && !self.queue_command(env, b"Target.getTargets", None, &Params::Empty, PendingKind::AdoptTab(page, url))
+        {
+            self.close_page_local(page);
+        }
+    }
+
+    pub(super) fn adopt_tab_reply(&mut self, env: &Env<Limits>, page: Token, url: &[u8], result: Value<'_>) {
+        let target = self.tab_at_url(page, url, result);
+        self.attach_target(env, page, target);
+    }
+
+    fn tab_at_url(&self, page: Token, url: &[u8], result: Value<'_>) -> Option<Box<[u8]>> {
+        let person = self.person(self.page(page)?.person)?;
+        let context = person.context.as_deref()?;
+        let mut found = None;
+        for target in field_array(result, b"targetInfos")? {
+            if field_text(target, b"type")?.as_ref() != b"page"
+                || field_text(target, b"browserContextId").as_deref() != Some(context)
+                || field_text(target, b"url")?.as_ref() != url
+            {
+                continue;
+            }
+            let id = field_text(target, b"targetId")?;
+            if self.owns_target(&id) {
+                continue;
+            }
+            if found.replace(id).is_some() {
+                return None;
+            }
+        }
+        found
+    }
+
+    pub(super) fn attach_target(&mut self, env: &Env<Limits>, page: Token, target: Option<Box<[u8]>>) {
+        let Some(target) = target else {
+            self.close_page_local(page);
+            return;
+        };
+        let Some(state) = self.page_mut(page) else { return };
+        state.target = Some(target.clone());
+        if !self.queue_command(
+            env,
+            b"Target.attachToTarget",
+            None,
+            &Params::AttachTarget(&target),
+            PendingKind::Attach(page),
+        ) {
+            self.close_page_local(page);
+        }
+    }
+
     pub(super) fn tabs_reply(&mut self, env: &Env<Limits>, token: Token, result: Value<'_>) {
         let Some(op) = self.op(token) else { return };
         let Some(page) = self.page(op.page) else { return };

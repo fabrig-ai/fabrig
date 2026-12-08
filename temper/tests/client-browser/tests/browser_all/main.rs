@@ -3,6 +3,7 @@ mod browser_attacks;
 mod browser_authorize;
 mod browser_connect_flows;
 mod browser_github;
+mod browser_handed_preview;
 mod browser_journeys;
 mod browser_output;
 mod browser_pages;

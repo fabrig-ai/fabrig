@@ -107,7 +107,15 @@ impl Page {
         let mut times = Times::new(f::NOW);
         let receiving = &f::domain_limits().client.domain;
         if self.root.pages().chat().is_some() {
-            pages::chat::main(&mut b, &self.root, &words, &mut bindings, receiving.rows, receiving.text, &mut times);
+            pages::chat::main(
+                &mut b,
+                &self.root,
+                &words,
+                &mut bindings,
+                (receiving.rows, receiving.text),
+                &mut times,
+                None,
+            );
         } else {
             pages::task::main(&mut b, &self.root, &words, &mut bindings, receiving.rows, &mut times, &Forges::new());
         }

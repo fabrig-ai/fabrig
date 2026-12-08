@@ -802,6 +802,8 @@ pub const WELCOME_ACTS: Style = Style { owner: owner(), token: 362 };
 pub const WELCOME_OK: Style = Style { owner: owner(), token: 363 };
 /// The separator between the forge's name and its status.
 pub const WELCOME_SEP: Style = Style { owner: owner(), token: 364 };
+/// A handed-file row in the browser chat.
+pub const HANDED_FILE: Style = Style { owner: owner(), token: 1316 };
 /// The look's names (skein's ui/README.md, 8): styles by token, regions by number.
 pub const NAMES: Names<'static> = Names {
     owner: owner(),
@@ -2123,6 +2125,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-need-from-of",
         b"temper-need-asked-as",
         b"temper-need-asked-quote",
+        b"temper-handed-file",
     ],
     regions: &[b"temper-link"],
 };

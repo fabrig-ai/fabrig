@@ -117,6 +117,7 @@ fn commands_keep_jobserver_and_remove_outer_flags() {
     assert_eq!(commands[2].set.len(), 0);
 }
 
+// The repository test checks the capability declaration in this selected page.
 #[test]
 fn nested_build_uses_the_shipped_page_and_keeps_the_shell_assets() {
     for (profile, output) in [("dev", "debug"), ("web", "web")] {
@@ -146,6 +147,7 @@ fn nested_build_uses_the_shipped_page_and_keeps_the_shell_assets() {
             == ["--module", &format!("/target/bundle/wasm32-unknown-unknown/{output}/temper_client_web_page.wasm")]));
         assert!(bundle.windows(2).any(|pair| pair == ["--name", "temper_client_web_page"]));
         for (option, file) in [
+            ("--page", "page.html"),
             ("--placeholder", "loading.html"),
             ("--placeholder-stylesheet", "loading.css"),
             ("--stylesheet", "temper.css"),
@@ -192,6 +194,7 @@ fn reruns_track_the_workspace_nearest_manifests_and_bundle_inputs() {
         "Cargo.lock",
         "temper/package/Cargo.toml",
         "temper/package/src/lib.rs",
+        "temper/crates/temper-client-shell-web/page.html",
         "temper/crates/temper-client-shell-web/loading.html",
         "temper/crates/temper-client-shell-web/loading.css",
         "temper/crates/temper-client-shell-web/temper.css",

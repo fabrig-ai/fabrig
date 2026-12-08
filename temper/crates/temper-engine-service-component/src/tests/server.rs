@@ -313,6 +313,26 @@ fn the_playgrounds_headers_apply_policy_to_the_page_and_cache_the_bundle() {
     assert_eq!(file.get("Cache-Control").expect("bundle cache policy"), "public, max-age=31536000, immutable");
 }
 
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture converts the shared path's ASCII bytes to a header lookup")]
+fn a_preview_address_on_the_static_playground_keeps_ordinary_policy() {
+    let text = PLAYGROUND_HEADERS.replace("{bundle}", "/bundle/digest");
+    let fields_for = temper_playground_serve_tool::headers(&text);
+    let path = temper_client_domain_forge::address::print_handed_preview(7, 9);
+    let fields = fields_for(core::str::from_utf8(&path).unwrap());
+    for (name, value) in fixtures::bundle::POLICY {
+        let name = core::str::from_utf8(name).unwrap();
+        let mut found = 0_u32;
+        for (field, shown) in &fields {
+            if field.eq_ignore_ascii_case(name) {
+                assert_eq!(shown.as_bytes(), value, "{name}");
+                found = found.checked_add(1).unwrap();
+            }
+        }
+        assert_eq!(found, 1, "{name}");
+    }
+}
+
 // A one-byte read body is deliberately withheld to retain each mounted call.
 const HELD_READ_HEAD: &[u8] = b"POST /jig/v1/read HTTP/1.1\r\nHost: 127.0.0.1:7100\r\nContent-Type: application/octet-stream\r\nContent-Length: 1\r\n\r\n";
 // An empty request waits for admission too.

@@ -85,9 +85,14 @@ impl Limits {
         let bytes = u32::try_from(draw_bytes).ok()?;
         let lines = bytes.checked_div(jig_client::contract::LINE_ROOM)?;
         let window_structure = lines.checked_mul(10)?;
-        let window_nodes = skein_ui::markdown::max_nodes(bytes)?.checked_add(window_structure)?;
-        let window_text =
-            skein_ui::markdown::max_text_bytes(bytes)?.checked_add(window_structure.checked_mul(STRUCTURE_TEXT)?)?;
+        // A browser visit draws at most one copy list of kept rows and one of drops.
+        // Price the label and actions (including the preview URL), plus a turn slot at an end without text.
+        let handed = wire.copy_answer_handed_files.checked_mul(2)?;
+        let window_nodes =
+            skein_ui::markdown::max_nodes(bytes)?.checked_add(window_structure)?.checked_add(handed.checked_mul(7)?)?;
+        let window_text = skein_ui::markdown::max_text_bytes(bytes)?
+            .checked_add(window_structure.checked_mul(STRUCTURE_TEXT)?)?
+            .checked_add(handed.checked_mul(phrase.checked_mul(5)?.checked_add(64)?)?)?;
         // Thread projects at most `lines` pending words and live turns together.
         // Pending words total at most the thread's bytes, with a paragraph
         // per newline. The shared structural room covers ten nodes a line.

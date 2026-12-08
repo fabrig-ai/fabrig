@@ -267,7 +267,7 @@ fn a_running_run_says_the_call_under_way_and_takes_the_dots() {
     let messages = [f::message(c::Speaker::Assistant, &[f::call(1, b"read", b"{}", None)])];
     let tree = conversation(
         &thread(&[(&answer_messages(), 12), (&messages, 41)]),
-        Drawn::ChatPage { request: None, root: &root },
+        Drawn::ChatPage { request: None, root: &root, handed: None },
     );
     assert_eq!(disclosure(&tree).description, None);
     assert!(disclosure(&tree).styles.as_slice().contains(&look::WORK_RUNNING));
@@ -317,7 +317,7 @@ fn a_card_and_a_write_are_not_counted_and_end_a_run() {
         c::ActivityPage { rows: source.lines.rows.clone(), before: None, after: None, cut: false },
         ProposalState::Waiting,
     );
-    let tree = conversation(&source, Drawn::ChatPage { request: None, root: &root });
+    let tree = conversation(&source, Drawn::ChatPage { request: None, root: &root, handed: None });
     let mut names = List::with_capacity(CALLS);
     for node in tree.nodes() {
         if node.styles.as_slice().contains(&look::WORK_RUN) {

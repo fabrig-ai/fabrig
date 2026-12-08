@@ -78,6 +78,7 @@ pub mod public_v1 {
 }
 
 pub mod goals;
+pub mod handed_preview;
 pub mod source;
 pub mod waits;
 

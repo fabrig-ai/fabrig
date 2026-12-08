@@ -116,6 +116,7 @@ impl Scripted {
                 self.navigate(page, &url);
                 Event::Opened { page }
             }
+            Request::AdoptTab { page, .. } => Event::Closed { owner: page },
             Request::Go { page, op, to: Go::Address(url) } => {
                 self.navigate(page, &url);
                 Event::Done { op }

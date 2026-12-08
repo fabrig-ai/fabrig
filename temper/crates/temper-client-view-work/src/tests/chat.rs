@@ -593,7 +593,10 @@ fn working_tree(thread: &Thread) -> skein_ui::Tree {
         &fixtures::browser_words(),
         (LINES, TEXT),
         Speakers { person: Some(PARTY), requester: true },
-        (Drawn::ChatPage { request: None, root: &root }, Some(&mut crate::words::Times::new(fixtures::NOW))),
+        (
+            Drawn::ChatPage { request: None, root: &root, handed: None },
+            Some(&mut crate::words::Times::new(fixtures::NOW)),
+        ),
         &mut crate::bindings::Bindings::new(fixtures::tree_limits().bindings),
     );
     b.finish()
@@ -1609,9 +1612,9 @@ fn a_delegate_wait_draws_the_whole_line_in_both_browser_looks() {
                 &root,
                 &fixtures::browser_words(),
                 &mut crate::bindings::Bindings::new(limits.bindings),
-                LINES,
-                TEXT,
+                (LINES, TEXT),
                 &mut times,
+                None,
             );
             let tree = b.finish();
             let at = *timed_style_positions(&tree, look).get(0).expect("status line");
@@ -1675,9 +1678,9 @@ fn a_proposals_fold_precedes_its_card_after_the_message() {
         &root,
         &fixtures::words(),
         &mut crate::bindings::Bindings::new(fixtures::tree_limits().bindings),
-        4,
-        TEXT,
+        (4, TEXT),
         &mut crate::words::Times::new(fixtures::NOW),
+        None,
     );
     let tree = builder.finish();
     let mut turn = None;
@@ -1740,7 +1743,11 @@ fn provisional_text_replaces_working_dots_and_agent_task_logs_never_have_them() 
                 (LINES, TEXT),
                 Speakers { person: Some(PARTY), requester: true },
                 (
-                    if agent_page { Drawn::Lines } else { Drawn::ChatPage { request: None, root: &root } },
+                    if agent_page {
+                        Drawn::Lines
+                    } else {
+                        Drawn::ChatPage { request: None, root: &root, handed: None }
+                    },
                     Some(&mut crate::words::Times::new(fixtures::NOW)),
                 ),
                 &mut bindings,
@@ -2052,7 +2059,7 @@ fn place_tree(root: &temper_client_domain::Domain, thread: &Thread, shell: crate
         (PLACE_ROWS, PLACE_TEXT),
         crate::pages::chat::Speakers { person: Some(PARTY), requester: true },
         (
-            crate::pages::chat::Drawn::ChatPage { request: None, root },
+            crate::pages::chat::Drawn::ChatPage { request: None, root, handed: None },
             Some(&mut crate::words::Times::new(fixtures::NOW)),
         ),
         &mut crate::bindings::Bindings::new(limits.bindings),

@@ -1,7 +1,6 @@
 # addresses: status
 
-2026-12-05. Where the tree's code lags or departs from [addresses.md](addresses.md).
-
+2026-12-08. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
 
 

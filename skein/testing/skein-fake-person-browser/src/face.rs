@@ -54,6 +54,12 @@ enum CommandState {
     Done,
 }
 type KeptValue = (Box<[u8]>, Box<[u8]>);
+
+struct AdoptedTab {
+    home: Token,
+    size: (u32, u32),
+    returning: bool,
+}
 struct FaceFailure {
     why: String,
     bound: Option<Duration>,
@@ -65,6 +71,7 @@ use look::Capture;
 /// One page's asynchronous semantic face. Nodes are numbered locally.
 pub struct BrowserFace<'a> {
     page: Token,
+    tab: Option<AdoptedTab>,
     pub(crate) first_url: String,
     pub(crate) origins: Vec<String>,
     address: std::borrow::Cow<'a, str>,
@@ -114,6 +121,7 @@ impl<'a> BrowserFace<'a> {
     pub fn continuing(page: Token, address: impl Into<std::borrow::Cow<'a, str>>, serial: u64) -> Self {
         Self {
             page,
+            tab: None,
             first_url: String::new(),
             origins: Vec::new(),
             address: address.into(),
@@ -436,6 +444,45 @@ impl<'a> BrowserFace<'a> {
         self.acting = Some(op);
         self.requests.push(Request::Address { page: self.page, op });
     }
+    pub(crate) const fn page(&self) -> Token {
+        self.page
+    }
+
+    pub(crate) fn adopt_tab(&mut self, path: &[u8]) {
+        if self.tab.is_some() || !path.starts_with(b"/") {
+            self.fail("adopt a tab by path from the person's first page".into());
+            return;
+        }
+        let from = self.page;
+        let url = format!("http://{}{}", self.address, String::from_utf8_lossy(path));
+        let page = self.token();
+        self.tab = Some(AdoptedTab { home: from, size: self.viewport_size, returning: false });
+        self.use_tab(page, (1280, 800));
+        self.acting = Some(page);
+        self.requests.push(Request::AdoptTab { from, page, url: url.into_bytes().into() });
+    }
+
+    pub(crate) fn close_tab(&mut self) {
+        let Some(tab) = &mut self.tab else {
+            self.fail("no adopted tab to close".into());
+            return;
+        };
+        tab.returning = true;
+        self.acting = Some(self.page);
+        self.requests.push(Request::Close { entity: self.page });
+    }
+
+    fn use_tab(&mut self, page: Token, size: (u32, u32)) {
+        self.page = page;
+        self.viewport_size = size;
+        self.seen.clear();
+        self.boxed_matches.clear();
+        self.answer = None;
+        self.last_find = None;
+        self.look_again = None;
+        self.look_wake = None;
+    }
+
     pub(crate) fn tabs(&mut self) {
         self.read_tabs = None;
         let op = self.token();
@@ -590,6 +637,18 @@ impl<'a> BrowserFace<'a> {
             Event::Warned { op } => {
                 if self.go == Some(*op) && self.acting == Some(*op) {
                     self.warned = true;
+                }
+            }
+            Event::Opened { page } if *page == self.page && self.acting == Some(*page) => {
+                self.acting = None;
+            }
+            Event::Closed { owner } if *owner == self.page && self.acting == Some(*owner) => {
+                if let Some(tab) = self.tab.take() {
+                    self.acting = None;
+                    self.use_tab(tab.home, tab.size);
+                    if !tab.returning {
+                        self.fail("could not attach to the open tab".into());
+                    }
                 }
             }
             Event::Found { op, seen, more } => self.search_found(*op, seen, *more),
