@@ -1362,10 +1362,11 @@ fn selected_first_home_reads_and_keeps_protection_for_the_settings_branch() {
         assert_eq!(held.landing.as_ref(), b"trunk");
         assert_eq!(held.prefix.as_ref(), if occupied { b"temper7/".as_slice() } else { b"temper/" });
         assert_eq!(held.protection, Protection::Rule(rule));
-        assert!(
-            out.iter()
-                .any(|request| matches!(request, Request::Save { record: Stored::Repository(row), .. } if row == held))
-        );
+        let mut saved = false;
+        for request in &out {
+            saved |= matches!(request, Request::Save { record: Stored::Repository(row), .. } if row == held);
+        }
+        assert!(saved, "the chosen prefix is saved with the repository");
 
         outputs(
             &mut d,
