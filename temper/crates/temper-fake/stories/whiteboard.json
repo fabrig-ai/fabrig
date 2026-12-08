@@ -70,10 +70,10 @@
     {"path":"client/src/ui/cursors.ts","pace":{"ci_ms":{"min":3000,"max":5000}}},
     {"path":"client/src/i18n/ja.json","pace":{"ci_ms":{"min":3000,"max":5000}}},
     {"path":"client/src/shapes/drag.ts","pace":{"ci_ms":{"min":3000,"max":5000}}},
-    {"path":"client/src/sync/comments.ts","pace":{"ci_ms":{"min":4000,"max":6000}}},
-    {"path":"client/src/canvas/pins.ts","pace":{"ci_ms":{"min":4000,"max":6000}}},
-    {"path":"server/src/mentions.rs","pace":{"ci_ms":{"min":4000,"max":6000}}},
-    {"path":"client/src/ui/threads.ts","pace":{"ci_ms":{"min":4000,"max":6000}}}
+    {"path":"client/src/sync/comments.ts","pace":{"ci_ms":{"min":1500,"max":2500}}},
+    {"path":"client/src/canvas/pins.ts","pace":{"ci_ms":{"min":1500,"max":2500}}},
+    {"path":"server/src/mentions.rs","pace":{"ci_ms":{"min":1500,"max":2500}}},
+    {"path":"client/src/ui/threads.ts","pace":{"ci_ms":{"min":1500,"max":2500}}}
   ]},
   "tour_reply_pace":{"reply_ms":{"min":800,"max":1600}},
   "brief":{"status":"- 7 landed today, Offline mode is three fifths done, and one question waits for you.","ago":2},

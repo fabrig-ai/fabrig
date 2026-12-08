@@ -282,8 +282,6 @@ pub(crate) fn whiteboard(document: Value, address: core::net::SocketAddr) -> Con
     world.temper_over("forge.client.entries", 8);
     // Arrival debits 607 calls in its busiest 10 s window; leave room for paced tours.
     world.temper_over("forge.client.rate", 800);
-    // Check the scripted runs sooner between consecutive goal landings.
-    world.temper_over("forge.client.poll_max_ms", 22_000);
     // The durable writes in a landing include both the change and its goal;
     // the recent Changes document and landing log should not discard history.
     for (name, value) in [

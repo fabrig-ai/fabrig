@@ -125,10 +125,14 @@ pub fn told(side: &mut Side, told: &Told, now: Time, limits: Limits, out: &mut Q
             if empty && side.playground.leaving {
                 reset(side, out);
             }
-            if let Some(answer) = &answer
-                && answer.state == PlaygroundState::Resetting
-            {
-                side.playground.leaving = true;
+            if let Some(answer) = &answer {
+                match answer.state {
+                    PlaygroundState::Resetting => side.playground.leaving = true,
+                    // A terminal without Reset leaves the result to this read.
+                    // Do not reopen setup while the end request is still in flight.
+                    PlaygroundState::Running if side.playground.end.is_none() => side.playground.leaving = false,
+                    PlaygroundState::Running | PlaygroundState::Starting => {}
+                }
             }
             side.playground.answer = answer;
             side.playground.read_status = status;

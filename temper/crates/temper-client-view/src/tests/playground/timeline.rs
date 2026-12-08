@@ -438,6 +438,60 @@ fn a_folded_playground_keeps_its_live_step_across_pages_and_unfolds_for_setup() 
 }
 
 #[test]
+fn a_folded_playground_can_retry_setup_after_an_end_limit() {
+    const SETUP: &[u8] = b"Set up temper";
+    const LEAVING: &[u8] = "Leaving the playground…".as_bytes();
+    let mut story = Story::open(HOME);
+    let mut view = f::browser_page_view(&story.root);
+    story.press(&mut view, CLOSE);
+    view.playground_fold(true);
+    f::build(&mut view, &story.root);
+    assert!(view.playground_folded());
+    let rail = f::find(view.tree(), Role::Link, SETUP).expect("setup in the rail while the panel is folded");
+    let action = crate::act(&mut view, rail, Press::Press).expect("the rail can leave the playground");
+    let sent = step(&mut story.root, Event::Act { action });
+    let (end, w::Request::EndPlayground) = write_in(&sent).expect("first setup request") else {
+        panic!("setup requests the end of the playground")
+    };
+    f::build(&mut view, &story.root);
+    assert!(!view.playground_folded());
+    assert!(f::find(view.tree(), Role::Status, LEAVING).is_some());
+    assert!(f::find(view.tree(), Role::Button, SETUP).is_none());
+    assert!(f::find(view.tree(), Role::Link, SETUP).is_none());
+
+    // A watch can still report Running while the request is in flight.
+    story.read();
+    f::build(&mut view, &story.root);
+    assert!(f::find(view.tree(), Role::Status, LEAVING).is_some());
+    let out = super::up(
+        &mut story.root,
+        Up::Answer {
+            attempt: end,
+            envelope: skein_lib::RequestEnvelope::Final,
+            why: None,
+            answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
+                refusal: c::Refusal::Limit { which: c::Limit::Requests },
+                at: None,
+            })),
+        },
+    );
+    let read = f::playground::read_in(&out).expect("check whether the playground ended");
+    f::build(&mut view, &story.root);
+    assert!(f::find(view.tree(), Role::Status, LEAVING).is_some());
+    let result = Readout::Family { family: wire::FORGE, record: Some(wire::playground_answer(&story.facts())) };
+    super::up(&mut story.root, Up::ReadDone { read, result });
+    f::build(&mut view, &story.root);
+    assert!(f::find(view.tree(), Role::Status, LEAVING).is_none(), "confirmed Running ends the wait for setup");
+    assert!(!view.playground_folded());
+    assert_eq!(story.root.pages().address(), &HOME);
+    assert!(f::find(view.tree(), Role::Link, SETUP).is_some());
+    let retry = story.press(&mut view, SETUP);
+    let (next, request) = write_in(&retry).expect("setup can send a new request");
+    assert_ne!(next, end);
+    assert_eq!(request, w::Request::EndPlayground);
+}
+
+#[test]
 fn a_folded_playground_reaches_done_after_its_refresh_fails() {
     const PAIR: usize = 0;
     const WATCHING: u8 = 3;

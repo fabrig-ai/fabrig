@@ -1034,6 +1034,15 @@ fn whiteboard_translations_update_keeps_the_translations_pace() {
     sequence(&mut forge, &mut env, head, f::Check::Passed, 3_000..=5_000);
 }
 
+#[test]
+fn whiteboard_pair_update_keeps_its_pace_after_a_milestone_edit() {
+    let (mut forge, mut env, head) = update_with_main(
+        (b"client/src/shapes/drag.ts", b"export const dragX = (pointer: number) => pointer;\n"),
+        (b"client/src/sync/comments.ts", b"export const threads = new Map();\n"),
+    );
+    sequence(&mut forge, &mut env, head, f::Check::Passed, 3_000..=5_000);
+}
+
 fn update_with_main(work: (&[u8], &[u8]), main: (&[u8], &[u8])) -> (Forge, Env<fake::Config>, u64) {
     const WORK: &[u8] = b"work";
     let mut forge = seeded(&load().expect("story"));
@@ -1120,7 +1129,7 @@ fn call(forge: &mut Forge, env: &Env<fake::Config>, op: f::Op) -> f::Answer {
 }
 
 // whiteboard.json's `client/src/canvas/pins.ts` rule.
-const PINS_PACE_MS: core::ops::RangeInclusive<u64> = 4_000..=6_000;
+const PINS_PACE_MS: core::ops::RangeInclusive<u64> = 1_500..=2_500;
 
 fn sequence(
     forge: &mut Forge,
