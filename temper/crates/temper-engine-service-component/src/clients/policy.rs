@@ -11,6 +11,13 @@ pub const FIELDS: [(&[u8], &[u8]); 5] = {
 
 const PAGE_POLICY: &[u8] = b"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; manifest-src 'self'";
 
+/// Only the trusted reader needs inline styles, data images and a local `srcdoc` frame.
+/// The child further restricts these sources under its own CSP and empty sandbox.
+pub(super) const HANDED_PREVIEW: (&[u8], &[u8]) = (
+    b"Content-Security-Policy",
+    b"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; manifest-src 'self'; frame-src about:",
+);
+
 /// The playground and the service share temper's page policy.
 pub const fn playground_fields() -> [(&'static [u8], &'static [u8]); 5] {
     let [(name, _), nosniff, opener, resource, referrer] = FIELDS;

@@ -382,6 +382,37 @@ pub fn print_dashboard(project: u32, me: Option<&Me>) -> Option<Box<[u8]>> {
     Some(concat(&[b"/", name, b"?", DASHBOARD_FIELD]))
 }
 
+const PREVIEW_CHAT: &[u8] = b"/chats/";
+const PREVIEW_FILES: &[u8] = b"/files/";
+const PREVIEW_END: &[u8] = b"/preview";
+const DECIMAL_BYTES: usize = 20;
+const PREVIEW_PATH_BYTES: usize =
+    PREVIEW_CHAT.len() + DECIMAL_BYTES + PREVIEW_FILES.len() + DECIMAL_BYTES + PREVIEW_END.len() + 1; // optional trailing slash
+
+/// The standalone reader for one numbered handed file (client/web/addresses.md, 1).
+#[must_use]
+pub fn print_handed_preview(task: u64, number: u64) -> Box<[u8]> {
+    concat(&[PREVIEW_CHAT, Decimal::of(task).as_bytes(), PREVIEW_FILES, Decimal::of(number).as_bytes(), PREVIEW_END])
+}
+
+/// The chat and file numbers named by a standalone reader path, not an ordinary navigation address.
+#[must_use]
+pub fn parse_handed_preview(path: &[u8]) -> Option<(u64, u64)> {
+    // Look no farther than the first possible query separator after the longest path.
+    let prefix = path.get(..=PREVIEW_PATH_BYTES).unwrap_or(path);
+    let end = skein_lib::bytes::find(prefix, b"?").unwrap_or(path.len());
+    if end > PREVIEW_PATH_BYTES {
+        return None;
+    }
+    let path = path.get(..end)?;
+    let path = path.strip_suffix(b"/").unwrap_or(path);
+    let path = path.strip_prefix(PREVIEW_CHAT)?.strip_suffix(PREVIEW_END)?;
+    let split = skein_lib::bytes::find(path, PREVIEW_FILES)?;
+    let task = decimal(path.get(..split)?)?;
+    let number = decimal(path.get(split..)?.strip_prefix(PREVIEW_FILES)?)?;
+    Some((task, number))
+}
+
 /// The whole project name to print for this number, if `me` lists it.
 #[must_use]
 pub fn project_name(me: &Me, project: u32) -> Option<&[u8]> {
@@ -753,7 +784,7 @@ fn segment(path: &[u8]) -> (&[u8], &[u8]) {
 }
 
 fn decimal(bytes: &[u8]) -> Option<u64> {
-    if bytes.is_empty() || bytes.len() > 20 || (bytes.len() > 1 && bytes.starts_with(b"0")) {
+    if bytes.is_empty() || bytes.len() > DECIMAL_BYTES || (bytes.len() > 1 && bytes.starts_with(b"0")) {
         return None;
     }
     let mut value = 0_u64;

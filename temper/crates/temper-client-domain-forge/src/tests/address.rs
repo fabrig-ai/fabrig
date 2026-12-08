@@ -1,6 +1,7 @@
 use crate::address::{
     Address, ChatsFilter, Filter, GoalsFilter, Kind, ModelWay, Place, ProjectPage, Step, TasksView, WaitsFilter,
-    WayKind, parse, print as encode, print_dashboard, project_named, tasks_kind_cmp,
+    WayKind, parse, parse_handed_preview, print as encode, print_dashboard, print_handed_preview, project_named,
+    tasks_kind_cmp,
 };
 use jig_domain_contract::summary::Phase;
 
@@ -32,6 +33,45 @@ fn print(address: &Address) -> Box<[u8]> {
 fn named(path: &[u8]) -> Address {
     let Place::Named { name, page } = parse(path) else { panic!("expected a named path: {path:?}") };
     page.at(project_named(&me(), &name).expect("fixture lists this name")).expect("page fits the project")
+}
+
+#[test]
+fn the_preview_address_names_two_canonical_numbers_outside_navigation() {
+    let rows: &[((u64, u64), &[u8])] = &[
+        ((7, 9), b"/chats/7/files/9/preview"),
+        ((0, 0), b"/chats/0/files/0/preview"),
+        ((u64::MAX, u64::MAX), b"/chats/18446744073709551615/files/18446744073709551615/preview"),
+    ];
+    for &((task, number), path) in rows {
+        let printed = print_handed_preview(task, number);
+        assert_eq!(&*printed, path);
+        assert_eq!(parse_handed_preview(&printed), Some((task, number)));
+        assert_eq!(parse(&printed), Place::Missing);
+        for suffix in [b"/".as_slice(), b"?name=whatever/else", b"/?task=12&file=3"] {
+            let visit = skein_lib::bytes::concat(&[&printed, suffix]);
+            assert_eq!(parse_handed_preview(&visit), Some((task, number)), "{visit:?}");
+        }
+    }
+    for path in [
+        b"/chats//files/9/preview".as_slice(),
+        b"/chats/7/files//preview",
+        b"/chats/7/files/9/",
+        b"/chats/7/files/9/preview//",
+        b"/chats/7/files/9/preview/more",
+        b"/chats/7/files/9//preview",
+        b"/chats/07/files/9/preview",
+        b"/chats/7/files/09/preview",
+        b"/chats/18446744073709551616/files/9/preview",
+        b"/chats/7/files/18446744073709551616/preview",
+        b"/chats/7/files/111111111111111111111/preview",
+        b"/chats/+7/files/9/preview",
+        b"/chats/7/files/%39/preview",
+        b"/chats/\xff/files/9/preview",
+        b"/Chats/7/files/9/preview",
+        b"chats/7/files/9/preview",
+    ] {
+        assert_eq!(parse_handed_preview(path), None, "{path:?}");
+    }
 }
 
 #[test]

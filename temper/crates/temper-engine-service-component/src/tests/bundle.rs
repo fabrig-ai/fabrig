@@ -1,7 +1,8 @@
 use super::fixtures;
 use crate::clients::bundle::{Answer, route};
 use skein_http::Method;
-use skein_lib::{List, Writer};
+use skein_lib::{List, bytes};
+use temper_client_domain_forge::address::print_handed_preview;
 
 const ETAG: Fields = &[(b"If-None-Match", b"\"0011223344556677\"")];
 type Fields = &'static [(&'static [u8], &'static [u8])];
@@ -66,20 +67,154 @@ fn if_none_match_is_a_star_or_a_list_of_tags_compared_weakly() {
 fn get(target: &[u8], field: &[u8]) -> (crate::Service, fixtures::http::Peer, u16, Box<[skein_http::Header]>) {
     let mut service = fixtures::started();
     service.adopt_bundle(fixtures::bundle::bundle());
-    let parts =
-        [b"GET ".as_slice(), target, b" HTTP/1.1\r\nHost: 127.0.0.1:7100\r\nConnection: close\r\n", field, b"\r\n"];
-    let mut size = 0_usize;
-    for part in parts {
-        size = size.checked_add(part.len()).expect("fixture request size");
-    }
-    let mut request = Writer::new(size);
-    for part in parts {
-        request.put(part).expect("fixture request");
-    }
-    let request = request.finish();
-    let mut peer = fixtures::request(&mut service, &request);
-    let (status, headers) = fixtures::answered(&mut service, &mut peer);
+    let (peer, status, headers) = reply(&mut service, b"GET", target, field);
     (service, peer, status, headers)
+}
+
+fn reply(
+    service: &mut crate::Service,
+    method: &[u8],
+    target: &[u8],
+    field: &[u8],
+) -> (fixtures::http::Peer, u16, Box<[skein_http::Header]>) {
+    let request = bytes::concat(&[
+        method,
+        b" ",
+        target,
+        b" HTTP/1.1\r\nHost: 127.0.0.1:7100\r\nConnection: close\r\n",
+        field,
+        b"\r\n",
+    ]);
+    let mut peer = fixtures::request(service, &request);
+    let (status, headers) = fixtures::answered(service, &mut peer);
+    (peer, status, headers)
+}
+
+const MARKED_PAGE: &[u8] = b"<!doctype html>\n<html lang=\"en\"><head>\n<meta charset=\"utf-8\"><title>t</title>\n<link rel=\"stylesheet\" href=\"/bundle/0123456789abcdef/main.css\">\n<script type=\"module\" src=\"/bundle/0123456789abcdef/boot.js\"></script>\n<meta name=\"temper-handed-preview\" content=\"static\">\n</head><body></body></html>";
+const REVALIDATE: &[u8] = b"If-None-Match: \"0011223344556677\"\r\n";
+const CSP: &[u8] = b"content-security-policy";
+const READER_CSP: &[u8] = b"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; manifest-src 'self'; frame-src about:";
+
+fn seed_snapshot(service: &mut crate::Service, run: &temper_engine_domain::Assignment) {
+    use temper_engine_domain as root;
+    use temper_engine_domain_forge as forge;
+    const HTML: &[u8] = b"<p>Handed snapshot</p>";
+    let mut copy = forge::CopyRecord::new(run.task, forge::tag(1, 41), [1; 32]);
+    copy.handed_files = 1;
+    let rows = [
+        forge::Stored::Copy(Box::new(copy)),
+        forge::Stored::HandedFile(forge::HandedFileRecord {
+            task: run.task,
+            number: 1,
+            name: b"snapshot.html".as_slice().into(),
+            size: u32::try_from(HTML.len()).unwrap(),
+            sha256: skein_lib::sha256::digest(HTML),
+            attempt: run.attempt,
+            at: 1,
+            received: u32::try_from(HTML.len()).unwrap(),
+        }),
+        forge::Stored::HandedPiece {
+            task: run.task,
+            number: 1,
+            index: 0,
+            piece: forge::ChatFilePiece { bytes: HTML.into() },
+        },
+    ];
+    let engine = service.engine.as_mut().unwrap();
+    let commit = engine.domain.deployment().commits.checked_add(1).unwrap();
+    fixtures::commit(
+        &mut engine.store,
+        commit,
+        Box::new(rows.clone().map(|row| root::Write::Save(root::Record::Forge { row: Box::new(row) }))),
+    );
+    let Some(jig_protocol_store::Event::Committed { .. }) = engine.store.host.above.pop() else {
+        panic!("the snapshot fixture was committed");
+    };
+    for record in rows {
+        engine.step(root::Event::Forge(Box::new(forge::Event::Restore { record })));
+    }
+}
+
+#[test]
+fn a_reader_page_and_its_revalidation_do_not_read_the_file() {
+    let (mut service, run) = fixtures::claimed_chat();
+    seed_snapshot(&mut service, &run);
+    let mut bundle = fixtures::bundle::bundle();
+    bundle.page = MARKED_PAGE.into();
+    service.adopt_bundle(bundle);
+    for (number, kept) in [(1, true), (2, false)] {
+        let engine = service.engine.as_ref().unwrap();
+        assert_eq!(engine.domain.forge().handed_file(run.task, number).is_some(), kept);
+        let printed = print_handed_preview(run.task, number);
+        let with_query = bytes::concat(&[&printed, b"/?ignored=1"]);
+        for (path, field, expected, body) in [
+            (printed.as_ref(), b"".as_slice(), 200, MARKED_PAGE),
+            (with_query.as_ref(), REVALIDATE, 304, b"".as_slice()),
+        ] {
+            let (peer, status, headers) = reply(&mut service, b"GET", path, field);
+            let engine = service.engine.as_ref().unwrap();
+            assert_eq!(status, expected, "{path:?}");
+            assert_eq!(fixtures::bundle::body(&peer), body);
+            assert_eq!(fixtures::header(&headers, b"cache-control"), Some(b"no-cache".as_slice()));
+            assert_eq!(fixtures::header(&headers, b"etag"), Some(b"\"0011223344556677\"".as_slice()));
+            let mut policies = 0_u32;
+            for header in &headers {
+                if header.name.as_ref() == CSP {
+                    policies = policies.checked_add(1).unwrap();
+                }
+            }
+            assert_eq!(policies, 1);
+            for (name, value) in fixtures::bundle::POLICY {
+                let expected = if name == CSP { READER_CSP } else { value };
+                assert_eq!(fixtures::header(&headers, name), Some(expected), "{name:?} on {path:?}");
+            }
+            assert!(engine.clients.early.is_empty() && engine.events.is_empty(), "the listener asks no domain read");
+            assert!(engine.store.idle(), "the listener asks no store read");
+        }
+    }
+}
+
+#[test]
+fn every_other_reply_keeps_the_ordinary_policy() {
+    const PREVIEW: &[u8] = b"/chats/7/files/9/preview";
+    const UNMARKED: &[u8] = b"<head><title>unmarked</title></head>";
+    const COMMENTED: &[u8] = b"<head><!-- <meta name=\"temper-handed-preview\" content=\"static\"> --></head>";
+    const IN_BODY: &[u8] = b"<head></head><body><meta name=\"temper-handed-preview\" content=\"static\"></body>";
+    const IN_TITLE: &[u8] = b"<head><title><meta name=\"temper-handed-preview\" content=\"static\"></title></head>";
+    const WRONG_DECLARATION: &[u8] = b"<head><meta name=\"temper-handed-preview\" content=\"interactive\"></head>";
+    let mut service = fixtures::started();
+    let mut installed = None;
+    // The unbundled row runs first; only adopt again when the next row changes the page.
+    for (page, method, target, statuses) in [
+        (None, b"GET".as_slice(), PREVIEW, [200, 200]),
+        (Some(UNMARKED), b"GET", PREVIEW, [200, 304]),
+        (Some(COMMENTED), b"GET", PREVIEW, [200, 304]),
+        (Some(IN_BODY), b"GET", PREVIEW, [200, 304]),
+        (Some(IN_TITLE), b"GET", PREVIEW, [200, 304]),
+        (Some(WRONG_DECLARATION), b"GET", PREVIEW, [200, 304]),
+        (Some(MARKED_PAGE), b"GET", b"/chats/7", [200, 304]),
+        (Some(MARKED_PAGE), b"GET", b"/chats/07/files/9/preview", [200, 304]),
+        (Some(MARKED_PAGE), b"GET", b"/chats/7/files/9/preview//", [200, 304]),
+        (Some(MARKED_PAGE), b"GET", b"/bundle/0123456789abcdef/boot.js?/chats/7/files/9/preview", [200, 200]),
+        (Some(MARKED_PAGE), b"GET", b"/bundle/0123456789abcdef/missing.js", [404, 404]),
+        (Some(MARKED_PAGE), b"GET", b"/robots.txt", [200, 304]),
+        (Some(MARKED_PAGE), b"GET", b"/sw.js", [200, 200]),
+        (Some(MARKED_PAGE), b"POST", PREVIEW, [405, 405]),
+    ] {
+        if page != installed {
+            let mut bundle = fixtures::bundle::bundle();
+            bundle.page = page.expect("the unbundled row runs first").into();
+            service.adopt_bundle(bundle);
+            installed = page;
+        }
+        for (field, expected) in [b"".as_slice(), REVALIDATE].into_iter().zip(statuses) {
+            let (_, status, headers) = reply(&mut service, method, target, field);
+            assert_eq!(status, expected, "{method:?} {target:?}");
+            for (name, value) in fixtures::bundle::POLICY {
+                assert_eq!(fixtures::header(&headers, name), Some(value), "{name:?} on {method:?} {target:?}");
+            }
+        }
+    }
 }
 #[test]
 fn a_bundle_file_is_served_immutable_with_its_kind() {
