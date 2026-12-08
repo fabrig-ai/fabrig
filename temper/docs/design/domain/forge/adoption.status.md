@@ -64,5 +64,3 @@ review table covers a section gathered with an oversized file page.
   -  upstream contributions remain `README.status.md`, 8.
   -  the rule-change gate stories remain `change/gates.status.md`, 3.
 
-- **Not yet:** 1: first-home admission for a setup-made repository, never a replacement. [in flight: change 39364].
-- **Not yet:** 1, 12: installation-bound first home checked against the located ID, protection checked on the branch named by settings. [in flight: change 39366].
