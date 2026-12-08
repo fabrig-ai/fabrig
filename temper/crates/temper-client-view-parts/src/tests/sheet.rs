@@ -16,10 +16,12 @@ fn reached(id: u64, name: &[u8], private: bool) -> wire::Reached {
 
 fn tree(sheet: &sheet::Sheet) -> (Tree, Bindings) {
     let root = root();
-    let mut b = Builder::new(&f::tree_limits());
-    let mut bindings = Bindings::new(200, 8, 1, f::tree_limits().text_per_node);
+    let limits = f::tree_limits();
+    let mut b = Builder::new(&limits);
+    let mut bindings = Bindings::new(200, 8, 1, limits.text_per_node);
     choices(&mut b, &root, sheet, &f::words(), &mut bindings);
     picker(&mut b, &root, sheet, b"Shop", &f::words(), &mut bindings);
+    not_listed(&mut b, &root, sheet, &f::words(), &mut crate::bindings::Bindings::new(limits.bindings), &mut bindings);
     let mut form = forge::form(f::PROJECT);
     form.confirmed = true;
     more(&mut b, sheet, &form, &f::words(), &mut bindings);
