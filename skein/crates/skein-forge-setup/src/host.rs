@@ -158,7 +158,10 @@ impl Host {
             ) {
                 Err(failure) => up.push(Event::Stop { run, failure }),
                 Ok(mut live) => match live.pending.take() {
-                    Some(reconcile::Need::Stop(failure)) => up.push(Event::Stop { run, failure }),
+                    Some(reconcile::Need::Stop(failure)) => {
+                        live.discard_issued_state(&mut self.states, env.now);
+                        up.push(Event::Stop { run, failure });
+                    }
                     Some(reconcile::Need::Done(outcome)) => up.push(Event::Done { run, outcome }),
                     pending @ (Some(
                         reconcile::Need::Read(_)
@@ -434,9 +437,7 @@ impl Host {
                     let _ended = self.runs.remove(&token);
                 }
                 reconcile::Need::Stop(failure) => {
-                    if let Some((purpose, state)) = run.issued_state.take() {
-                        let _taken = self.states.take(run.forge, purpose, &state, env.now);
-                    }
+                    run.discard_issued_state(&mut self.states, env.now);
                     up.push(Event::Stop { run: token, failure });
                     let _ended = self.runs.remove(&token);
                 }

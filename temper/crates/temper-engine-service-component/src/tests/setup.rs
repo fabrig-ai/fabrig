@@ -167,7 +167,7 @@ fn the_host_starts_after_loading_with_temper_urls_and_the_configured_limits() {
     let state = manifest(&mut service, 1);
     let page = service.setup_page(1, &state, Time::ZERO).unwrap();
     for expected in [
-        b"temper-".as_slice(),
+        b"&quot;name&quot;:&quot;temper&quot;".as_slice(),
         b"/forges/1/github/redirect",
         b"/forges/1/github/setup",
         b"http://127.0.0.1:3000/settings/apps/new",

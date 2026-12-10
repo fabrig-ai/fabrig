@@ -91,11 +91,11 @@ impl World {
             }
         }
     }
-    fn admit(&mut self) -> Run {
+    fn admit(&mut self, plan: Plan) -> Run {
         let forge = configured(&self.host.settings, FORGE).expect("fixture forge is held");
         Run::new(
             forge,
-            manifest(FORGE),
+            plan,
             bounds(&self.env.limits, forge),
             &self.env,
             &mut self.host.crypto,
@@ -134,13 +134,11 @@ fn a_state_is_32_lowercase_hex_bytes_from_the_host_rng() {
     for byte in state.as_ref() {
         assert!(byte.is_ascii_digit() || (b'a'..=b'f').contains(byte));
     }
-    let mut name = [0_u8; 3];
-    rng.fill(&mut name);
     let mut next_state = [0_u8; 16];
     rng.fill(&mut next_state);
     let mut table = States::new(1);
     let expected_next = issue(&mut table, &next_state, Time::ZERO);
-    assert_eq!(w.page(FORGE), expected_next); // Exactly 16 state bytes and three name bytes per run.
+    assert_eq!(w.page(FORGE), expected_next); // Exactly 16 state bytes per run.
     w.silent();
 }
 #[test]
@@ -298,13 +296,14 @@ fn the_host_runs_a_manifest_without_io_or_items() {
 #[test]
 fn a_manifest_uses_the_normal_write_slot_and_admission_precedes_issuance() {
     let mut w = World::new();
-    let mut run = w.admit();
+    let mut run = w.admit(manifest(FORGE));
     assert!(run.writes);
-    assert_eq!(run.pending, Some(reconcile::Need::Draw(3)));
     let first = run.issued_state.clone().expect("issued state").1;
+    let pending = run.pending.take(); // Hold the first run's answer until the second tries admission.
+    let Some(reconcile::Need::Done(Outcome::Manifest { state, .. })) = &pending else { panic!("manifest Done") };
+    assert_eq!(state, &first);
     let mut expected_rng = fixtures::crypto();
     expected_rng.fill(&mut [0_u8; 16]);
-    run.pending = None; // Pause the first run between admission and its name draw.
     let previous = w.host.runs.insert(Token::new(2), run).expect("one live write");
     assert!(previous.is_none());
     w.run(manifest(FORGE));
@@ -315,7 +314,7 @@ fn a_manifest_uses_the_normal_write_slot_and_admission_precedes_issuance() {
             failure: Failure { forge: FORGE, step: Stage::App, subject: b"manifest".as_slice().into(), why: Why::Busy }
         }
     );
-    w.host.runs.get_mut(&Token::new(2)).expect("live manifest").pending = Some(reconcile::Need::Draw(3));
+    w.host.runs.get_mut(&Token::new(2)).expect("live manifest").pending = pending;
     w.host.fire(&w.env, &mut w.up, &mut w.io);
     match w.one() {
         Event::Done { run, outcome: Outcome::Manifest { state, .. } } => {
@@ -327,8 +326,6 @@ fn a_manifest_uses_the_normal_write_slot_and_admission_precedes_issuance() {
         }
     }
     assert!(w.io.is_empty());
-    let mut expected = [0_u8; 3];
-    expected_rng.fill(&mut expected);
     let mut following = [0_u8; 16];
     expected_rng.fill(&mut following);
     let mut table = States::new(1);
@@ -391,9 +388,9 @@ fn the_host_caps_states_across_forges_and_uses_each_state_life() {
     w.silent();
 }
 #[test]
-fn a_halted_manifest_drops_its_state_and_its_machine_stays_silent() {
+fn a_halted_install_link_drops_its_state_and_its_machine_stays_silent() {
     let mut w = World::new();
-    let mut run = w.admit();
+    let mut run = w.admit(Plan::Install { forge: FORGE });
     let state = run.issued_state.clone().expect("issued state").1;
     run.halt(Why::Down, &mut w.host.plan_out);
     for event in [
@@ -414,10 +411,10 @@ fn a_halted_manifest_drops_its_state_and_its_machine_stays_silent() {
         w.one(),
         Event::Stop {
             run: RUN,
-            failure: Failure { forge: FORGE, step: Stage::App, subject: b"manifest".as_slice().into(), why: Why::Down }
+            failure: Failure { forge: FORGE, step: Stage::App, subject: b"slug".as_slice().into(), why: Why::Down }
         }
     );
-    assert_eq!(w.host.states.take(FORGE, Purpose::Convert, &state, Time::ZERO), Err(unknown(FORGE, Purpose::Convert)));
+    assert_eq!(w.host.states.take(FORGE, Purpose::Accept, &state, Time::ZERO), Err(unknown(FORGE, Purpose::Accept)));
     w.silent();
 }
 #[test]

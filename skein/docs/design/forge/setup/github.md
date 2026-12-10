@@ -14,9 +14,8 @@ lookup carry none.
 `Manifest { forge, target }` makes the form that sends the person's
 browser to GitHub to make the App. `target` is `Personal` or `Org(login)`.
 
-- **A pure function** of the given values: the word and a random part,
-  three bytes drawn, as six lowercase hex digits, the name being
-  `<word>-<random>`; GitHub's web origin, `<web>`, which is
+- **A pure function** of the given values: the proposed App name, taken
+  as given; GitHub's web origin, `<web>`, which is
   `https://github.com` or the fake's (../github-app.md, section 2); the
   deployment's URL; the redirect and setup addresses on the owner's
   clients' listener, whole URLs; and the state, which the host draws
@@ -36,8 +35,9 @@ browser to GitHub to make the App. `target` is `Personal` or `Org(login)`.
   the kit's), serves it at its own address for that state, and keeps it
   no longer than the state lives (1.7).
 
-The person may rename the App on GitHub's page: the slug the conversion
-answers is the App's, whatever the manifest said.
+GitHub checks whether the name is available. The person may change it on
+GitHub's page: the slug the conversion answers is the App's, whatever the
+manifest said.
 
 ### 1.2 The conversion
 
