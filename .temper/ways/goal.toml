@@ -16,9 +16,9 @@ delegates = { change = {} }
 agent = "goal"
 model = "gpt-6.2-astra"
 effort = "high"
-speed = "ultrafast"
-sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }]
-later = { model = "gpt-6.2-astra", effort = "high", speed = "ultrafast", sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }] }
+speed = "standard"
+sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "standard" }]
+later = { model = "gpt-6.2-astra", effort = "high", speed = "standard", sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "standard" }] }
 
 [tasks.change]
 executor = "change"
@@ -27,5 +27,5 @@ producer = "build"
 landing = { ci = false, up_to_date = false }
 
 [tasks.build]
-executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }
+executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "high", speed = "standard" }
 contract = "change"
