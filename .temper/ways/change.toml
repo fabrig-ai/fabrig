@@ -11,7 +11,7 @@ gates = ["review"]
 landing = { ci = true, up_to_date = true }
 
 [tasks.build]
-executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }
+executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "high", speed = "standard" }
 contract = "change"
 
 [tasks.review]
