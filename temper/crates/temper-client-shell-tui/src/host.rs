@@ -15,7 +15,11 @@ use temper_client_domain::{
     address::Filter,
     pages::{
         Act,
-        chat::{Earlier, document::Mode},
+        chat::{
+            Earlier,
+            document::Mode,
+            files::{DownloadNotice, DownloadProgress},
+        },
         chat_name,
         how::{self, ReachDial},
         needs, status_agent,
@@ -2366,11 +2370,22 @@ impl Host {
     }
 
     fn written(&mut self, task: u64, number: u64, written: Result<Box<[u8]>, Box<[u8]>>) {
+        let saving = written.is_ok()
+            && self.root.pages().chat().is_some_and(|chat| {
+                chat.task == task && chat.download_in_flight() == Some(DownloadProgress::Saving { number })
+            });
         let saved = match written {
             Ok(path) => root::Saved::Written { path },
             Err(why) => root::Saved::Failed { why },
         };
         self.step(Event::Saved { task, number, saved });
+        if saving
+            && let Some(chat) = self.root.pages().chat()
+            && chat.task == task
+            && let Some(DownloadNotice::Saved { saved: root::Saved::Written { path }, .. }) = chat.download_notice()
+        {
+            self.notice(tui::Notice::DownloadSaved { path: path.clone() });
+        }
     }
 
     fn keep_theme(&mut self, choice: ThemeChoice, duties: &mut Duties) {

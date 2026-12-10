@@ -1,7 +1,7 @@
 //! The TUI's screens from the client and the TUI's state (temper/docs/design/client/tui/pages/README.md, temper/docs/design/client/tui/pages/launchpad.md and temper/docs/design/client/sign-in.md, 1.1).
 use crate::{
     Browser, Event, Local, Own, Refusal, Row, Signing, Tab, Tui, approval_address, look,
-    words::{Word, Words},
+    words::{Word, Words, one_line},
 };
 use alloc::boxed::Box;
 use jig_client::{ApprovalCode, Link, NotAsked, NotSignedIn, Taking};
@@ -378,17 +378,6 @@ fn text(b: &mut Builder, role: Role, bytes: &[u8], style: Option<Style>) {
     b.text(Run::Plain, bytes);
     b.close();
 }
-// Inline labels occupy one display line, even with embedded breaks.
-fn one_line(bytes: &[u8]) -> Box<[u8]> {
-    let mut line = copy_of(bytes);
-    for byte in &mut line {
-        if *byte == b'\n' || *byte == b'\r' || *byte == b'\t' {
-            *byte = b' ';
-        }
-    }
-    line
-}
-
 pub(crate) fn too_large(b: &mut Builder, words: &Words, subject: &[u8], refused: jig_client::TooLarge) {
     temper_client_view_parts::common::too_large::part(b, words.view(), subject, refused);
 }
@@ -724,7 +713,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         && can_save_file(root, tui)
         && let Some(chat) = root.pages().chat()
     {
-        draw_downloads(view, chat, *selected, out);
+        draw_downloads(view, root, tui, chat, *selected, out);
         view.built = Some((root_shown, revision));
         return false;
     }
@@ -896,6 +885,8 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
 }
 fn draw_downloads(
     view: &mut View,
+    root: &Domain,
+    tui: &Tui,
     chat: &temper_client_domain::pages::chat::Chat,
     selected: Option<u64>,
     out: &mut Queue<Patch>,
@@ -915,6 +906,9 @@ fn draw_downloads(
     let mut b = view.render.builder();
     b.open(Role::Page);
     chat::files::pane(&mut b, files, &selection, chat, &view.words, &mut view.binds);
+    if let Some(notice @ crate::Notice::DownloadSaved { .. }) = tui.notice() {
+        foot::files_notice(&mut b, root, tui, &view.words, notice);
+    }
     b.close();
     view.render.finish(b, view.shown, out);
     view.downloads = Some(selection);

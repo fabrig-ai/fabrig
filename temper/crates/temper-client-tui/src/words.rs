@@ -8,6 +8,27 @@ use skein_ui::phrases::{
 };
 use temper_client_domain::{Limits, pages::how::ReachDial};
 
+// Inline labels occupy one display line, even with embedded breaks.
+pub(crate) fn one_line(bytes: &[u8]) -> Box<[u8]> {
+    let mut line = copy_of(bytes);
+    for byte in &mut line {
+        if *byte == b'\n' || *byte == b'\r' || *byte == b'\t' {
+            *byte = b' ';
+        }
+    }
+    line
+}
+
+pub(crate) fn file_display(bytes: &[u8], bound: u32) -> Box<[u8]> {
+    let bound = skein_lib::usize_of(bound);
+    let prefix = bytes.get(..bytes.len().min(bound)).expect("prefix of the given bytes");
+    let rendered = temper_client_domain::forge::words::lossy(prefix);
+    if bytes.len() <= bound && rendered.len() <= bound {
+        return rendered;
+    }
+    skein_lib::bytes::concat(&[skein_lib::bytes::utf8_prefix(&rendered, bound.saturating_sub(3)), "…".as_bytes()])
+}
+
 pub(crate) const fn status_agent_value(on: bool) -> Word {
     if on { Word::StatusAgentOn } else { Word::StatusAgentOff }
 }
@@ -2112,6 +2133,10 @@ impl Words {
             crate::Notice::NoFiles => self.say(Word::NoFiles, &[]),
             crate::Notice::FileUnavailable => self.say(Word::FileUnavailable, &[]),
             crate::Notice::DownloadsUnavailable => self.say(Word::DownloadsUnavailable, &[]),
+            crate::Notice::DownloadSaved { path } => self.say(
+                Word::DownloadWritten,
+                &[Hole::Name(one_line(&file_display(path, crate::limits::FILE_PATH_BYTES)))],
+            ),
             crate::Notice::FilePathTooLong => self.say(Word::FilePathTooLong, &[]),
             crate::Notice::InvalidMessage => self.say(Word::InvalidMessage, &[]),
             crate::Notice::NoReply => self.say(Word::NoReply, &[]),

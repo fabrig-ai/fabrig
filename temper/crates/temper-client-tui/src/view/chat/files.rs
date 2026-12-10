@@ -1,6 +1,6 @@
 //! Handed files in the terminal (temper/docs/design/client/tui/pages/copy.md, 10.1).
 use super::{TranscriptEntry, Word, Words, look, text};
-use crate::{Arrow, Event, limits};
+use crate::{Arrow, Event, words::file_display};
 use alloc::boxed::Box;
 use jig_client::Handle;
 use skein_lib::{List, Map};
@@ -279,21 +279,15 @@ pub(in crate::view) fn pane(
 }
 
 pub(in crate::view) fn status(chat: &Chat, words: &Words) -> Option<(Box<[u8]>, skein_ui::Style)> {
-    use super::super::{foot::files::display, one_line};
+    use super::super::one_line;
     if let Some(name) = chat.download_name() {
         return Some((words.say(Word::Downloading, &[Hole::Name(one_line(&lossy(name)))]), look::NOTE));
     }
     let (name, why) = match chat.download_notice()? {
         DownloadNotice::NotRead { name, why } => (name, words.say(failure(*why), &[])),
         DownloadNotice::Saved { name, saved } => match saved {
-            Saved::Handed => return None, // Only the browser hands bytes off without a written path.
-            Saved::Written { path } => {
-                return Some((
-                    words.say(Word::DownloadWritten, &[Hole::Name(one_line(&display(path, limits::FILE_PATH_BYTES)))]),
-                    look::NOTE,
-                ));
-            }
-            Saved::Failed { why } => (name, one_line(&display(why, w::CEILINGS.file_refused_words))),
+            Saved::Handed | Saved::Written { .. } => return None,
+            Saved::Failed { why } => (name, one_line(&file_display(why, w::CEILINGS.file_refused_words))),
         },
     };
     Some((words.say(Word::DownloadFailed, &[Hole::Name(one_line(&lossy(name))), Hole::Name(why)]), look::REFUSED))

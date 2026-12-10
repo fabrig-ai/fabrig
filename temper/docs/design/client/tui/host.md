@@ -153,8 +153,11 @@ The TUI's host and seam are split from [the TUI](README.md).
     the file's path or why not: a name that isn't one path part (empty,
     `.`, `..`, or holding `/` or a NUL), a file of that name already
     there, or the write's error. The host gives the root `Saved { task,
-    number, saved }`, `Written { path }` or `Failed { why }`. Startup supplies the directory `temper` started in for downloads
-    as well as relative path reads (`../../draft/chat-files.md`, 7).
+    number, saved }`, `Written { path }` or `Failed { why }`. When the
+    root accepts a successful report for the pending save, the host
+    posts the `Saved: PATH` notice, timed from that report. Startup
+    supplies the directory `temper` started in for downloads as well as
+    relative path reads (`../../draft/chat-files.md`, 7).
     A host started without a download directory answers `Save` with
     `Failed` and asks no duty.
 - **The note:** after each report, once the link is live with a party,

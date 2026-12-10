@@ -237,6 +237,7 @@ pub enum Notice {
     NoFiles,
     FileUnavailable,
     DownloadsUnavailable,
+    DownloadSaved { path: Box<[u8]> },
     FilePathTooLong,
     InvalidMessage,
     NoReply,

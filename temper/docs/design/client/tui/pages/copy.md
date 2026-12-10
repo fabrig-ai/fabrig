@@ -655,9 +655,11 @@ Esc returns to chat`. The pane owns no part of the diff's keys, state
 or scroll; leaving it restores the composer draft and caret.
 
 Enter downloads the selected number (`../../pages/chat/files.md`, 3),
-one at a time: `Saving NAME…`, then `Saved: PATH` only once verified
-and written, or `Not saved: NAME — WHY`. Esc leaves the pane, not a
-save in progress; its result appears in the chat too (`../host.md`, 1).
+one at a time. While it runs, show `Saving NAME…`; if it fails, show
+`Not saved: NAME — WHY` in the same place. Once the file is verified and
+written, show `Saved: PATH` on the quiet line as a six-second notice
+(`README.md`, 1, *The notice*). Esc leaves the pane, not the save or its
+notice; the chat shows the progress or result too (`../host.md`, 1).
 
 ## 11. Open questions
 

@@ -54,18 +54,15 @@ fn chat_files_uploads_reads_and_saves_the_older_file_without_moving_the_diff() {
     assert!(ready.contains("orchard note.txt · 40 bytes") && ready.contains("Use this note for the report."));
     assert!(handed.contains("File sent: orchard note.txt") && handed.contains("Report prepared for ticket violet-73."));
     assert!(files.contains("❯ #2  orchard-summary.txt") && files.contains("#1  orchard-report.txt"), "{files}");
-    assert!(
-        saved.contains("❯ #1  orchard-report.txt") && saved.contains("Saved: /chat-files/orchard-report.txt"),
-        "{saved}"
-    );
+    let saved_notice = "Saved: /chat-files/orchard-report.txt";
+    assert!(saved.contains("❯ #1  orchard-report.txt"), "{saved}");
+    assert!(saved.lines().last().expect("quiet line").contains(saved_notice), "{saved}");
 
     let before = diff_rows(scrolled);
     assert_ne!(before, diff_rows(top), "the diff was scrolled");
     assert_eq!(before.first(), Some(&"+ 13: Weigh the plum baskets"));
-    // The save notice takes one row at the foot, not a row at the scroll origin.
-    assert!(returned.contains("Saved: /chat-files/orchard-report.txt"), "{returned}");
-    let shared = before.strip_suffix(&["+ 32: Confirm the truck tally"]).expect("scrolled diff before the notice");
-    assert_eq!(diff_rows(returned), shared, "Esc returns to the same visible diff segment");
+    assert!(returned.lines().last().expect("quiet line").contains(saved_notice), "{returned}");
+    assert_eq!(diff_rows(returned), before, "Esc returns to the same visible diff segment");
 }
 
 fn diff_rows(frame: &str) -> Vec<&str> {
