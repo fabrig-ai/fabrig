@@ -1,9 +1,9 @@
-//! The bounded manifest form and its draw (forge/setup/github.md, 1.1 and 1.5).
+//! The bounded manifest form (forge/setup/github.md, 1.1 and 1.5).
 use super::given::{self, Given, Place, Refused};
 use crate::plan::{self, Event, Need, Outcome, Stage, Why};
 use alloc::boxed::Box;
 use skein_forge::github as dialect;
-use skein_lib::{Queue, Writer, bytes::hex_digit, usize_of};
+use skein_lib::{Queue, Writer, usize_of};
 
 /// The account that will own the App (forge/setup/github.md, 1.1).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -21,10 +21,9 @@ struct Inputs {
 #[derive(Debug)]
 enum Phase {
     Begin(Inputs),
-    Draw(Inputs),
     Ended,
 }
-/// One manifest form; only the name's three random bytes are drawn here.
+/// One manifest form, using the App name given by the owner.
 #[derive(Debug)]
 pub struct Manifest {
     phase: Phase,
@@ -60,34 +59,24 @@ struct Form {
 
 /// Pure form construction from checked inputs (forge/setup/github.md, 1.1 and 1.5).
 /// Every intermediate and each form part is measured and capped before allocation.
-fn form(given: &Given, target: &Target, state: &[u8], random: &[u8]) -> Option<Form> {
-    if random.len() != 3 {
-        return None;
-    }
+fn form(given: &Given, target: &Target, state: &[u8]) -> Option<Form> {
     let bound = usize::try_from(given.limits.page_bytes).ok()?;
-    let name_length = given.word.len().checked_add(7)?;
-    if name_length > usize::try_from(given.limits.name_bytes).ok()? || name_length > bound {
+    let name = given.word.as_ref();
+    if name.len() > usize::try_from(given.limits.name_bytes).ok()? {
         return None;
     }
-    let mut name = Writer::new(name_length);
-    name.put(&given.word).ok()?;
-    name.put(b"-").ok()?;
-    for byte in random {
-        name.put(&[hex_digit(byte.wrapping_shr(4)), hex_digit(*byte)]).ok()?;
-    }
-    let name = name.finish();
     let hook_length = b"https://".len().checked_add(name.len())?.checked_add(b".invalid/".len())?;
     if hook_length > bound {
         return None;
     }
     let mut hook = Writer::new(hook_length);
     hook.put(b"https://").ok()?;
-    hook.put(&name).ok()?;
+    hook.put(name).ok()?;
     hook.put(b".invalid/").ok()?;
     let hook = hook.finish();
     let json = dialect::setup::manifest(
         &dialect::setup::Values {
-            name: &name,
+            name,
             url: &given.url,
             hook_url: &hook,
             redirect_url: &given.redirect_url,
@@ -112,14 +101,7 @@ pub fn step(machine: &mut Manifest, event: Event, out: &mut Queue<Need>) {
     let phase = core::mem::replace(&mut machine.phase, Phase::Ended);
     let need = match phase {
         Phase::Begin(inputs) => match event.begin() {
-            Ok(()) => {
-                machine.phase = Phase::Draw(inputs);
-                Need::Draw(3)
-            }
-            Err(_) => stop(inputs.given.forge),
-        },
-        Phase::Draw(inputs) => match event.drawn() {
-            Ok(random) => match form(&inputs.given, &inputs.target, &inputs.state, random.expose()) {
+            Ok(()) => match form(&inputs.given, &inputs.target, &inputs.state) {
                 Some(Form { target, manifest }) => {
                     Need::Done(Outcome::Manifest { state: inputs.state, target, manifest })
                 }

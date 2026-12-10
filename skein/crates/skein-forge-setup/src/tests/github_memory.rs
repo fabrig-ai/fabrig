@@ -206,7 +206,7 @@ fn script(phase: u8) -> List<Event> {
     let mut events = List::with_capacity(PAGE_CAP * PAGES + 11);
     add(&mut events, Event::Begin);
     match phase {
-        0 => add(&mut events, Event::Drawn(secret(&[1, 2, 3]))),
+        0 => (),
         1 => {
             add(
                 &mut events,

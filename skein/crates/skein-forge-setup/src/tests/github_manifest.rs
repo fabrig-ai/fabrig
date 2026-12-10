@@ -10,11 +10,10 @@ use skein_json::{Token, tokenizer};
 use skein_lib::{List, Queue, Writer, bytes};
 
 const STATE: &[u8] = b"0123456789abcdef0123456789abcdef";
-const RANDOM: &[u8] = &[0x00, 0x8a, 0xff];
 const SECRET: &[u8] = b"hunter2-manifest-secret";
-const NAME_BYTES: u32 = 10;
-// Compact JSON for the given fixture and kit-008aff name.
-const MANIFEST_BYTES: u32 = 665;
+const NAME_BYTES: u32 = 3;
+// Compact JSON for the given fixture and kit name.
+const MANIFEST_BYTES: u32 = 651;
 
 #[expect(clippy::disallowed_macros, reason = "test checks Debug against secret byte spellings")]
 fn diagnostic(text: &str) {
@@ -52,15 +51,14 @@ fn events() -> [Event; 6] {
         Event::Drawn(secret(SECRET)),
     ]
 }
-fn make(given: &Given, target: &Target, random: &[u8]) -> Need {
-    let mut machine = Manifest::new(given, target, STATE).expect("checked inputs");
-    assert_eq!(go(&mut machine, Event::Begin), Need::Draw(3));
-    let need = go(&mut machine, Event::Drawn(secret(random)));
+fn make(given: &Given, target: &Target, state: &[u8]) -> Need {
+    let mut machine = Manifest::new(given, target, state).expect("checked inputs");
+    let need = go(&mut machine, Event::Begin);
     silent(&mut machine);
     need
 }
 fn form(given: &Given, target: &Target) -> (Box<[u8]>, Box<[u8]>) {
-    match make(given, target, RANDOM) {
+    match make(given, target, STATE) {
         Need::Done(Outcome::Manifest { state, target, manifest }) => {
             assert_eq!(state.as_ref(), STATE);
             (target, manifest)
@@ -120,7 +118,7 @@ fn wanted(given: &Given) -> List<Token> {
     for token in [
         Token::ObjectStart,
         key(b"name"),
-        string(b"kit-008aff"),
+        string(b"kit"),
         key(b"url"),
         string(&given.url),
         key(b"public"),
@@ -134,7 +132,7 @@ fn wanted(given: &Given) -> List<Token> {
         key(b"hook_attributes"),
         Token::ObjectStart,
         key(b"url"),
-        string(b"https://kit-008aff.invalid/"),
+        string(b"https://kit.invalid/"),
         key(b"active"),
         Token::True,
         Token::ObjectEnd,
@@ -219,12 +217,12 @@ fn the_name_and_manifest_hold_at_the_bound() {
     let mut given = fixtures::given();
     given.limits.name_bytes = NAME_BYTES;
     given.limits.page_bytes = MANIFEST_BYTES;
-    for target in [Target::Personal, Target::Org(b"acme".as_slice().into())] {
+    for target in [Target::Personal, Target::Org(b"org".as_slice().into())] {
         let (_, manifest) = form(&given, &target);
         assert_eq!(manifest.len(), usize::try_from(MANIFEST_BYTES).expect("manifest bound fits"));
         check_json(&manifest, &given);
     }
-    let login = b"A0-bcdefgh";
+    let login = b"A-0";
     Manifest::new(&given, &Target::Org(login.as_slice().into()), STATE).expect("login at its bound");
 }
 // Make the personal target as long as the JSON, plus the requested excess.
@@ -290,7 +288,7 @@ fn manifest_generation_refuses_outputs_beyond_configured_bounds() {
                 given
             }),
         ],
-        |given| assert_eq!(make(&given, &Target::Personal, RANDOM), stopped()),
+        |given| assert_eq!(make(&given, &Target::Personal, STATE), stopped()),
     );
 }
 #[test]
@@ -322,26 +320,27 @@ fn a_manifest_refuses_a_bad_target_or_state() {
     );
 }
 #[test]
-fn a_manifest_requires_exactly_three_drawn_bytes() {
+fn a_fresh_state_changes_the_form_target_but_not_its_manifest() {
     let given = fixtures::given();
-    for random in [b"".as_slice(), &[0], &[0, 0x8a], &[0, 0x8a, 0xff, 0], SECRET] {
-        assert_eq!(make(&given, &Target::Personal, random), stopped());
-    }
+    let (first_target, first_manifest) = form(&given, &Target::Personal);
+    let next = b"fedcba9876543210fedcba9876543210";
+    let Need::Done(Outcome::Manifest { state, target, manifest }) = make(&given, &Target::Personal, next) else {
+        panic!("manifest outcome")
+    };
+    assert_eq!(state.as_ref(), next);
+    assert!(target.ends_with(next));
+    assert_ne!(target, first_target);
+    assert_eq!(manifest, first_manifest);
 }
 #[test]
 fn a_manifest_rejects_an_out_of_order_event_and_ends_once() {
     let given = fixtures::given();
-    for begun in [false, true] {
-        for event in events() {
-            if !begun && event == Event::Begin {
-                continue;
-            }
-            let mut machine = Manifest::new(&given, &Target::Personal, STATE).expect("checked inputs");
-            if begun {
-                assert_eq!(go(&mut machine, Event::Begin), Need::Draw(3));
-            }
-            assert_eq!(go(&mut machine, event), stopped());
-            silent(&mut machine);
+    for event in events() {
+        if event == Event::Begin {
+            continue;
         }
+        let mut machine = Manifest::new(&given, &Target::Personal, STATE).expect("checked inputs");
+        assert_eq!(go(&mut machine, event), stopped());
+        silent(&mut machine);
     }
 }

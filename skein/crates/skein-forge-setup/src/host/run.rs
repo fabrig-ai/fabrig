@@ -302,6 +302,11 @@ impl Run {
         run.step(Event::Begin, out);
         Ok(run)
     }
+    pub fn discard_issued_state(&mut self, states: &mut States, now: Time) {
+        if let Some((purpose, state)) = self.issued_state.take() {
+            let _taken = states.take(self.forge, purpose, &state, now);
+        }
+    }
     pub fn welcome(&self) -> bool {
         if let Machine::GitHubReachable(machine) = &self.machine { machine.proves_welcome() } else { false }
     }
