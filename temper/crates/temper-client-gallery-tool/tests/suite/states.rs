@@ -1186,7 +1186,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Pressed { name: "Night mode" },
             Part::Named {
                 role: Role::Paragraph,
-                name: "One step left. Skip it if you like; New chat and How work runs stay in the rail.",
+                name: "One step left. Skip it if you like; New chat stays in the rail.",
             },
             Part::Text { text: "temper can change its code now." },
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
@@ -2630,7 +2630,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Named {
                 role: Role::Paragraph,
-                name: "Two steps left. Skip them if you like; New chat and How work runs stay in the rail.",
+                name: "Two steps left. Skip them if you like; New chat stays in the rail.",
             },
             Part::Named { role: Role::Button, name: "Adopt" },
             Part::Named { role: Role::Heading { level: 2 }, name: "To begin" },
@@ -2642,7 +2642,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named {
                 role: Role::Paragraph,
-                name: "One step left. Skip it if you like; New chat and How work runs stay in the rail.",
+                name: "One step left. Skip it if you like; New chat stays in the rail.",
             },
             Part::Text { text: "temper can change its code now." },
             Part::Links { style: temper_client_view::look::RAIL_NAV, names: &["Home", "Ask temper", "How work runs"] },
@@ -2899,7 +2899,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::StyleCount { style: temper_client_view::look::RAIL_CHAT, count: 1 },
             Part::Named {
                 role: Role::Paragraph,
-                name: "One step left. Skip it if you like; New chat and How work runs stay in the rail.",
+                name: "One step left. Skip it if you like; New chat stays in the rail.",
             },
             Part::Absent { role: Role::Button, name: "Start" },
             Part::Named { role: Role::Button, name: "Adopt" },

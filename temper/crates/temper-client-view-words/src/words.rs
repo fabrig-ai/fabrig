@@ -2836,7 +2836,6 @@ pub enum Word {
     BeginChatSheetLede,
     BeginChatSheetBox,
     BeginChatPrompt,
-    BeginChatOtherTerminal,
     BeginChatBrowser,
     BeginChatDone,
     HowOwnAsk,
@@ -3102,7 +3101,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
 // To begin has two steps (client/pages/home-to-begin.md, 1).
-const PHRASES: u32 = 3699;
+const PHRASES: u32 = 3698;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3144,10 +3143,10 @@ const PHRASES: u32 = 3699;
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
 // The removed Home step and three-step line used six segments.
-const SEGMENTS: u32 = 6953;
+const SEGMENTS: u32 = 6950;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84674;
-const ALL: [Word; 2900] = [
+const ENGLISH_BYTES: u32 = 84604;
+const ALL: [Word; 2899] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5877,7 +5876,6 @@ const ALL: [Word; 2900] = [
     Word::BeginChatSheetLede,
     Word::BeginChatSheetBox,
     Word::BeginChatPrompt,
-    Word::BeginChatOtherTerminal,
     Word::BeginChatBrowser,
     Word::BeginChatDone,
     Word::HowOwnAsk,
@@ -8826,7 +8824,6 @@ impl Word {
             Self::BeginChatSheetLede => 11309,
             Self::BeginChatSheetBox => 11310,
             Self::BeginChatPrompt => 11311,
-            Self::BeginChatOtherTerminal => 11312,
             Self::BeginChatBrowser => 11313,
             Self::BeginChatDone => 11314,
             Self::HowOwnAsk => 12386,
@@ -10905,15 +10902,14 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::CatalogueKeepRefused => (&[b"temper couldn't keep that. Try again."], &[]),
         Word::CatalogueLater => (&[b"Later"], &[]),
         Word::CatalogueMove => (&[b"Move earlier"], &[]),
-        Word::BeginTwoLeft => (&[b"Two steps left. Skip them if you like; New chat and How work runs stay in the rail."], &[]),
-        Word::BeginOneLeft => (&[b"One step left. Skip it if you like; New chat and How work runs stay in the rail."], &[]),
+        Word::BeginTwoLeft => (&[b"Two steps left. Skip them if you like; New chat stays in the rail."], &[]),
+        Word::BeginOneLeft => (&[b"One step left. Skip it if you like; New chat stays in the rail."], &[]),
         Word::BeginChat => (&[b"Start a chat"], &[]),
         Word::BeginChatDetail => (&[b"One conversation for any size of work: land what you make together, or hand agents a change, a goal or a milestone."], &[]),
         Word::BeginChatSheet => (&[b"Chat in your terminal"], &[]),
         Word::BeginChatSheetLede => (&[b"You work with agents in the terminal. This page shows where things stand and what needs you."], &[]),
-        Word::BeginChatSheetBox => (&[b"In the terminal running temper box, go to ", b" with /project, then type at its prompt:"], &[Name]),
-        Word::BeginChatPrompt => (&[b"What do you want to do in ", b"?  / for commands"], &[Name]),
-        Word::BeginChatOtherTerminal => (&[b"Or open another terminal and run:"], &[]),
+        Word::BeginChatSheetBox => (&[b"In the terminal running temper box, type a prompt asking for a code change:"], &[]),
+        Word::BeginChatPrompt => (&[b"\xe2\x9d\xaf What do you want to do in ", b"?  / for commands"], &[Name]),
         Word::BeginChatBrowser => (&[b"Chat in the browser instead"], &[]),
         Word::BeginChatDone => (&[b"Done"], &[]),
         Word::HowOwnAsk => (&[b"Ask an agent in a temper chat how you want your work to be carried out and to come up with your own ways, which will be written in the ", b" directory of your repository."], &[Name]),

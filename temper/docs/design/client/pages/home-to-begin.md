@@ -29,11 +29,11 @@ on a project's [Home](home.md).
   - *The card:* a region named "To begin", its head holding the level-2
     heading "To begin", the tag "Optional" and, at its right, the button
     "Skip"; under them a line by what is left: "Two steps left. Skip
-    them if you like; New chat and How work runs stay in the rail." or
-    "One step left. Skip it if you like; New chat and How work runs stay
-    in the rail.". Then one row a step in this order, a done step
-    keeping its place: its number or a green tick (the line client says
-    them in words); its level-3 title and line; and, while left, its act.
+    them if you like; New chat stays in the rail." or "One step left.
+    Skip it if you like; New chat stays in the rail.". Then one row a
+    step in this order, a done step keeping its place: its number or a
+    green tick (the line client says them in words); its level-3 title
+    and line; and, while left, its act.
     Done, the title is muted and regular.
     1. The repository, in the first state that holds: adopted (a row's
        `repositories` names the project), done, "ORG/NAME is in PROJECT",
@@ -128,14 +128,13 @@ on a project's [Home](home.md).
     page state, not an address. "Chat in your terminal", then "You work
     with agents in the terminal. This page shows where things stand and
     what needs you." On an owned box, "In the terminal running temper
-    box, go to PROJECT with /project, then type at its prompt:" over a
-    drawing of the launchpad's prompt, then "Or open another terminal
-    and run:". The command with Copy is `temper` at the box's default
+    box, type a prompt asking for a code change:" over a drawing of
+    the launchpad's prompt, including its `❯` mark. Other deployments
+    show a command with Copy instead: `temper` at the default box
     origin `http://127.0.0.1:8367`, else `temper ORIGIN` with the page's
-    origin. A remote deployment omits the box instructions. At the
-    foot, "Chat in the browser instead", a quiet link to New, and
-    "Done". Escape also closes the sheet. No chat starts by opening
-    the sheet or copying the command.
+    origin when known. At the foot, "Chat in the browser instead", a
+    quiet link to New, and "Done". Escape also closes the sheet. No chat
+    starts by opening the sheet or copying the command.
   - *The rail and the tab bar,* while the card shows: on Home and Ask
     temper's opening, "Home", "Ask temper", "How work runs" and
     "+ New chat", with "Deployment" at the foot. The phone keeps its

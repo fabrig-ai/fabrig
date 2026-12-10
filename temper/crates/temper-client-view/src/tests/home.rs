@@ -1138,9 +1138,9 @@ fn ask_line_reads_back_types_and_sends_on_both_homes() {
 #[test]
 fn home_notes_name_where_the_remaining_steps_stay() {
     for (repository, chat, note) in [
-        (false, false, "Two steps left. Skip them if you like; New chat and How work runs stay in the rail."),
-        (true, false, "One step left. Skip it if you like; New chat and How work runs stay in the rail."),
-        (false, true, "One step left. Skip it if you like; New chat and How work runs stay in the rail."),
+        (false, false, "Two steps left. Skip them if you like; New chat stays in the rail."),
+        (true, false, "One step left. Skip it if you like; New chat stays in the rail."),
+        (false, true, "One step left. Skip it if you like; New chat stays in the rail."),
     ] {
         let (root, _) = home_root(forge_rows(repository), false, chat);
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
@@ -1967,14 +1967,14 @@ fn sheet_entry(owned: bool) -> f::ReadPage {
     clippy::disallowed_methods,
     reason = "one scenario walks both sheet entries and their shared controls in both shells"
 )]
-fn new_chat_shares_the_sheet_and_copies_the_page_origin() {
-    for (owned, origin, command) in [
-        (true, "http://127.0.0.1:8367", "temper"),
-        (true, "http://127.0.0.1:9367", "temper http://127.0.0.1:9367"),
-        (false, "https://temper.example.invalid", "temper https://temper.example.invalid"),
+fn new_chat_shares_the_sheet_and_guides_people_to_the_terminal() {
+    for (origin, command) in [
+        ("http://127.0.0.1:8367", None),
+        ("http://127.0.0.1:9367", None),
+        ("https://temper.example.invalid", Some("temper https://temper.example.invalid")),
     ] {
         for browser in [true, false] {
-            let mut page = sheet_entry(owned);
+            let mut page = sheet_entry(command.is_none());
             let words = if browser { f::browser_words() } else { f::words() };
             let limits = f::domain_limits();
             let mut view = crate::View::with_sign_in(
@@ -2002,32 +2002,32 @@ fn new_chat_shares_the_sheet_and_copies_the_page_origin() {
                 &text,
                 "You work with agents in the terminal. This page shows where things stand and what needs you.",
             );
-            contains(&text, command);
-            for line in [
-                "In the terminal running temper box, go to Shop with /project, then type at its prompt:",
-                "What do you want to do in Shop?  / for commands",
-                "Or open another terminal and run:",
-            ] {
-                if owned {
-                    contains(&text, line);
+            let instruction = "In the terminal running temper box, type a prompt asking for a code change:";
+            let prompt = "❯ What do you want to do in Shop?  / for commands";
+            let code = subtree(view.tree(), dialog).iter().find(|node| node.role == Role::Code);
+            let copy = f::find(view.tree(), Role::Button, b"Copy");
+            if let Some(command) = command {
+                absent(&text, instruction);
+                absent(&text, prompt);
+                let code = code.expect("command code");
+                assert_eq!(f::nodes_text(subtree(view.tree(), code.id)).as_ref(), command.as_bytes());
+                if browser {
+                    let action = crate::act(&mut view, copy.expect("copy command"), Act::Press).expect("copy act");
+                    let mut out = drive(&mut page.root, d::Event::Act { action });
+                    let Some(d::Request::Copy { words, .. }) = out.pop() else { panic!("clipboard copy") };
+                    assert_eq!(words.as_ref(), command.as_bytes());
+                    assert!(out.is_empty());
                 } else {
-                    absent(&text, line);
+                    contains(&printed(&view), command);
+                    assert!(copy.is_none());
                 }
-            }
-            let code = subtree(view.tree(), dialog).iter().find(|node| node.role == Role::Code).expect("command code");
-            assert_eq!(f::nodes_text(subtree(view.tree(), code.id)).as_ref(), command.as_bytes());
-            if browser {
-                let copy = f::find(view.tree(), Role::Button, b"Copy").expect("copy command");
-                let action = crate::act(&mut view, copy, Act::Press).expect("copy act");
-                let mut out = drive(&mut page.root, d::Event::Act { action });
-                let Some(d::Request::Copy { words, .. }) = out.pop() else { panic!("clipboard copy") };
-                assert_eq!(words.as_ref(), command.as_bytes());
-                assert!(out.is_empty());
             } else {
-                let printed = printed(&view);
-                contains(&printed, "Chat in your terminal");
-                contains(&printed, command);
-                assert!(f::find(view.tree(), Role::Button, b"Copy").is_none());
+                contains(&text, instruction);
+                let sketch = styled(view.tree(), crate::look::NEW_CHAT_PROMPT);
+                assert_eq!(f::nodes_text(subtree(view.tree(), sketch.id)).as_ref(), prompt.as_bytes());
+                absent(&text, "/project");
+                absent(&text, "Or open another terminal");
+                assert!(code.is_none() && copy.is_none());
             }
             let done = f::find(view.tree(), Role::Button, b"Done").expect("Done closes the sheet");
             assert_eq!(view.tree().find(done).unwrap().shortcut, Some(skein_ui::Shortcut::ESCAPE));
