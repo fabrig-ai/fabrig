@@ -1,8 +1,8 @@
 //! Local attachments in the terminal's foot (temper/docs/design/client/tui/pages/README.md, 2, File commands).
 use super::{Word, Words, look, text};
-use crate::{FileInput, PathPhase, Tui, limits};
+use crate::{FileInput, PathPhase, Tui, limits, words::file_display};
 use alloc::boxed::Box;
-use skein_lib::{List, bytes::utf8_prefix, usize_of};
+use skein_lib::List;
 use skein_ui::{Builder, Role, phrases::Hole};
 use temper_client_domain::{
     forge::{files::NAME_RULE, words::lossy},
@@ -31,7 +31,7 @@ pub(super) fn prompt(tui: &Tui, chat: Option<&Chat>, words: &Words) -> Option<Pr
     let directory = if working.is_empty() {
         words.say(Word::FileDirectoryUnknown, &[])
     } else {
-        words.say(Word::FileDirectory, &[Hole::Name(display(working, limits::FILE_PATH_BYTES))])
+        words.say(Word::FileDirectory, &[Hole::Name(file_display(working, limits::FILE_PATH_BYTES))])
     };
     let status = match phase {
         PathPhase::Editing => None,
@@ -86,18 +86,8 @@ impl Prompt {
     }
 }
 
-pub(in crate::view) fn display(bytes: &[u8], bound: u32) -> Box<[u8]> {
-    let bound = usize_of(bound);
-    let prefix = bytes.get(..bytes.len().min(bound)).expect("prefix of the given bytes");
-    let rendered = lossy(prefix);
-    if bytes.len() <= bound && rendered.len() <= bound {
-        return rendered;
-    }
-    skein_lib::bytes::concat(&[utf8_prefix(&rendered, bound.saturating_sub(3)), "…".as_bytes()])
-}
-
 fn local_name(name: &[u8], words: &Words) -> Box<[u8]> {
-    if name.is_empty() { words.say(Word::FileNoName, &[]) } else { display(name, limits::FILE_NAME_DISPLAY) }
+    if name.is_empty() { words.say(Word::FileNoName, &[]) } else { file_display(name, limits::FILE_NAME_DISPLAY) }
 }
 
 fn not_attached(notice: &AttachmentNotice, words: &Words) -> Option<Box<[u8]>> {

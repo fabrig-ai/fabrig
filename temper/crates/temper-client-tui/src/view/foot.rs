@@ -795,6 +795,27 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     b.close();
 }
 
+pub(super) fn files_notice(b: &mut Builder, root: &Domain, tui: &Tui, words: &Words, notice: &crate::Notice) {
+    let (link, style) = state(tui, root);
+    let state = words.say(Word::State, &[Hole::Name(words.view().say(link, &[]))]);
+    let label = words.notice(notice);
+    let narrow =
+        tui.columns() != 0 && width(&state).saturating_add(width(&label)).saturating_add(4) > u32::from(tui.columns());
+    b.open(Role::ContentInfo);
+    b.region(look::BOTTOM);
+    b.open(Role::Status);
+    text(b, Role::Text, &state, Some(style));
+    if narrow {
+        text(b, Role::Text, &words.say(Word::Separator, &[]), Some(look::FAINT));
+        text(b, Role::Text, &label, Some(look::SIGNAL));
+    }
+    b.close();
+    if !narrow {
+        text(b, Role::Paragraph, &label, Some(look::SIGNAL));
+    }
+    b.close();
+}
+
 pub(crate) fn bottom(b: &mut Builder, state: &[u8], style: Style, words: &Words) {
     b.open(Role::ContentInfo);
     b.region(look::BOTTOM);

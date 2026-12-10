@@ -339,14 +339,16 @@ chat and a talk, the working row over them.
     (`chat.md`, section 1, *Closing*); a role not found's (section 2,
     *`/talk`*); `/new`'s on the launchpad, "Type here to start a new
     chat." (section 2, *Pressed*); a paste refused and a send
-    past what one message holds (`paste.md`, 1); in front, a box's group
-    started, "Forgejo started" (`../box.md`, *The box's state*). Its words are
+    past what one message holds (`paste.md`, 1); a downloaded file's
+    `Saved: PATH` (`copy.md`, 10.1); in front, a box's group started,
+    "Forgejo started" (`../box.md`, *The box's state*). Its words are
     the TUI's own (`tui-signal`).
   - *Where:* the quiet line's right half, alone: the box's start, its
     state, "paused · a message resumes it", the count and
     "Tab" give way to it for its time, then stand again. It stands on
     the launchpad, the welcome, the starting screen and a chat alike,
-    and on the sign-in screen not at all.
+    and on the sign-in screen not at all. The download's notice stands
+    on the quiet line of the `Files from chat` pane too.
   - *How long:* 6 seconds, a newer one replacing it, timed by the host's
     dues (`../host.md`, 1, *The notice's time*); a send, a key or another screen
     leave it standing.

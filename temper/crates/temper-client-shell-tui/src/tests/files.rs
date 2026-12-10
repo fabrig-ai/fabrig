@@ -566,22 +566,79 @@ fn a_checked_download_becomes_a_save_duty() {
     assert_eq!(duties.save, Some(Save { task: copy::CHAT, number: FILE, name: NAME.into(), bytes: CONTENTS.into() }));
 }
 
+fn written(host: &mut Host, task: u64, number: u64, result: Result<&[u8], &[u8]>) {
+    host.report(Report::Written { task, number, written: result.map(Into::into).map_err(Into::into) });
+}
+
+fn assert_saved_on_quiet_line(host: &mut Host) {
+    let frame = text(host);
+    let line = frame.lines().last().expect("quiet line");
+    assert!(line.contains("● Live") && line.contains("Saved: /data/a.txt"), "{frame}");
+    assert_eq!(frame.matches("Saved:").count(), 1, "{frame}");
+    assert!(!frame.contains("Saving a.txt…"), "{frame}");
+}
+
 #[test]
-fn written_reports_reach_the_chat_as_saved_notices() {
-    use root::{Saved, pages::chat::files::DownloadNotice};
-    for (written, saved, line) in [
-        (Ok(SAVED_PATH.into()), Saved::Written { path: SAVED_PATH.into() }, "Saved: /data/a.txt"),
-        (Err(WRITE_ERROR.into()), Saved::Failed { why: WRITE_ERROR.into() }, "Not saved: a.txt — the write failed"),
-    ] {
-        let (mut host, _) = download_answer(true);
-        empty(&press(&mut host, Key::Escape));
-        let pending = text(&mut host);
-        assert!(!pending.contains("Files from chat") && pending.contains("Saving a.txt…"), "{pending}");
-        host.report(Report::Written { task: copy::CHAT, number: FILE, written });
-        assert_eq!(download_notice(&host), Some(&DownloadNotice::Saved { name: NAME.into(), saved }));
+fn a_saved_file_notice_expires_from_the_write_report() {
+    const BEFORE_END: Duration = Duration::from_secs(5);
+    const LIFETIME: Duration = Duration::from_secs(6);
+    let (mut host, _) = download_answer(true);
+    // The timer starts at write completion, not at the download or pane opening.
+    let reported = host.env.now.saturating_add(LIFETIME);
+    host.clocks(reported, Wall::from_nanos(reported.as_nanos()));
+    written(&mut host, copy::CHAT, FILE, Ok(SAVED_PATH));
+    assert_saved_on_quiet_line(&mut host);
+
+    empty(&press(&mut host, Key::Escape));
+    let before = reported.saturating_add(BEFORE_END);
+    host.clocks(before, Wall::from_nanos(before.as_nanos()));
+    host.report(Report::Due);
+    assert_saved_on_quiet_line(&mut host);
+
+    let end = reported.saturating_add(LIFETIME);
+    host.clocks(end, Wall::from_nanos(end.as_nanos()));
+    host.report(Report::Due);
+    assert!(!text(&mut host).contains("Saved:"));
+    choose_files(&mut host);
+    let frame = text(&mut host);
+    assert!(frame.contains("Files from chat") && !frame.contains("Saved:"), "{frame}");
+}
+
+#[test]
+fn a_write_completed_after_escape_uses_the_chat_notice() {
+    let (mut host, _) = download_answer(true);
+    empty(&press(&mut host, Key::Escape));
+    let pending = text(&mut host);
+    assert!(!pending.contains("Files from chat") && pending.contains("Saving a.txt…"), "{pending}");
+    written(&mut host, copy::CHAT, FILE, Ok(SAVED_PATH));
+    assert_saved_on_quiet_line(&mut host);
+}
+
+#[test]
+fn unrelated_write_reports_do_not_show_a_save_notice() {
+    const OTHER_CHAT: u64 = copy::CHAT + 1;
+    let (mut host, _) = download_answer(true);
+    for (task, number) in [(OTHER_CHAT, FILE), (copy::CHAT, OLDER)] {
+        written(&mut host, task, number, Ok(SAVED_PATH));
+        assert_eq!(host.state().notice(), None);
         let frame = text(&mut host);
-        assert!(frame.contains(line) && !frame.contains("Saving a.txt…"), "{frame}");
+        assert!(frame.contains("Saving a.txt…") && !frame.contains("Saved:"), "{frame}");
     }
+}
+
+#[test]
+fn a_failed_write_keeps_its_reason_in_the_chat() {
+    use root::{Saved, pages::chat::files::DownloadNotice};
+    let (mut host, _) = download_answer(true);
+    empty(&press(&mut host, Key::Escape));
+    written(&mut host, copy::CHAT, FILE, Err(WRITE_ERROR));
+    assert_eq!(
+        download_notice(&host),
+        Some(&DownloadNotice::Saved { name: NAME.into(), saved: Saved::Failed { why: WRITE_ERROR.into() } })
+    );
+    assert_eq!(host.state().notice(), None);
+    let frame = text(&mut host);
+    assert!(frame.contains("Not saved: a.txt — the write failed") && !frame.contains("Saving a.txt…"), "{frame}");
 }
 
 #[test]

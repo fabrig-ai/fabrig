@@ -11,8 +11,8 @@ report and a shorter summary. The person opens and scrolls the ledger
 diff, opens `/files`, moves from the newer summary to the older report,
 saves it, and returns to the same part of the diff. The world proof
 checks the report's bytes in the terminal directory and that no summary
-was written there. The save notice takes one row at the foot on return;
-ledger rows 13–31 are still visible starting at the same row.
+was written there. The save notice uses the quiet line on return,
+so the same ledger rows remain visible.
 
 | Frames | What they show |
 |---|---|
