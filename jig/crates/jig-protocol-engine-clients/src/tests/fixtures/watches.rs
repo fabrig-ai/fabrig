@@ -45,6 +45,11 @@ impl Exchange {
         }
         panic!("core watch");
     }
+    pub fn take_unwatch(&mut self) -> Token {
+        let Some(Request::Party(event)) = self.out.pop() else { panic!("core unwatch") };
+        let core::engine::party::In::Unwatch { watcher } = *event else { panic!("core unwatch") };
+        watcher
+    }
     pub fn stream(&self) -> &Stream {
         self.component.streams.first().expect("stream").1
     }

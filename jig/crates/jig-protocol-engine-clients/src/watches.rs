@@ -360,6 +360,10 @@ impl Component {
             }
             return;
         }
+        if stream.closing() {
+            // Stream teardown answers the opening as a conflict.
+            return;
+        }
         let watch = stream.watches.get_mut(&watcher).expect("watch binding");
         let Some(exchange) = watch.opening.take() else {
             return;
@@ -690,7 +694,7 @@ impl Component {
                     }
                     if let Some(exchange) = watch.opening {
                         self.pending.exchanges.remove(&exchange);
-                        self.respond(exchange, routes::open_answer(Some(core::WatchRefusal::Unknown)));
+                        self.response(exchange, crate::Reply::Conflict);
                     }
                 }
             } else if stream.watches.is_empty() {
