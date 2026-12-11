@@ -2213,7 +2213,7 @@ fn opening_rename_takes_focus_from_a_shown_document_section() {
 
 #[test]
 #[expect(clippy::disallowed_types, clippy::disallowed_methods, reason = "ordinary tests inspect semantic menu rows")]
-fn the_persons_menu_keeps_accounts_remembered_and_sign_out_ordered() {
+fn the_persons_menu_keeps_released_items_and_sign_out_ordered() {
     use temper_client_domain::{Address, Unreleased};
     let mut root = fixtures::root_at(Address::Home { project: fixtures::PROJECT }, &fixtures::domain_limits()).0;
     root.release_for_tests(Unreleased { remembered: true, told: true });
@@ -2223,13 +2223,13 @@ fn the_persons_menu_keeps_accounts_remembered_and_sign_out_ordered() {
     let menu = &nodes[at..at.checked_add(usize::try_from(nodes[at].size).unwrap()).unwrap()];
     let items: Vec<_> =
         menu.iter().filter(|n| n.role == Role::MenuItem).map(|n| (n.id, n.name.clone().unwrap())).collect();
-    assert_eq!(items.len(), 4);
-    for ((id, name), (expected, act)) in items.into_iter().zip([
-        (b"Accounts".as_slice(), pages::Act::Go { address: Address::Accounts }),
-        (b"What temper remembers about you", pages::Act::Go { address: Address::Remembered }),
+    let expected_items = [
+        (b"What temper remembers about you".as_slice(), pages::Act::Go { address: Address::Remembered }),
         (b"Telling you", pages::Act::Go { address: Address::Told }),
         (b"Sign out", pages::Act::SignOut),
-    ]) {
+    ];
+    assert_eq!(items.len(), expected_items.len());
+    for ((id, name), (expected, act)) in items.into_iter().zip(expected_items) {
         assert_eq!(name.as_ref(), expected);
         assert_eq!(crate::act(&mut view, id, Act::Press), Some(Action::Pages(act)));
     }
