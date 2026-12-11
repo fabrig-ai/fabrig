@@ -55,17 +55,10 @@ fn a_waiting_deployment_rule_previews_only_the_branch_it_covers() {
     assert!(!ways::derive(&project).stops.iter().any(|stop| stop.words.as_ref() == b"you approve"));
 }
 
-#[test]
-fn a_ways_document_draws_the_classes_from_the_home_or_stock() {
-    use jig_domain_core_vocabulary::{
-        authority as a,
-        people::{Kind as Reader, Role},
-    };
-    use temper_engine_forge_world::{REPO, World};
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
+fn owner_facts() -> super::ProjectFacts {
+    use jig_domain_core_vocabulary::{authority as a, people::Role};
 
-    const PROJECT: u32 = 5;
-    let facts = super::ProjectFacts {
+    super::ProjectFacts {
         role: Role::Owner,
         members: List::with_capacity(0),
         policy: a::Policy {
@@ -90,7 +83,17 @@ fn a_ways_document_draws_the_classes_from_the_home_or_stock() {
         offer: List::with_capacity(0),
         settings: jig_domain_core::reads::SettingsWindow { newest: 0, oldest: 0 },
         application_settings: List::with_capacity(0),
-    };
+    }
+}
+
+#[test]
+fn a_ways_document_draws_the_classes_from_the_home_or_stock() {
+    use jig_domain_core_vocabulary::people::Kind as Reader;
+    use temper_engine_forge_world::{REPO, World};
+    use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
+
+    const PROJECT: u32 = 5;
+    let facts = owner_facts();
     for (number, files) in [
         (1, Box::default()),
         (
@@ -318,6 +321,42 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
                     assert!(row.path.is_none());
                 }
             }
+        }
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test prints the example's name in failures")]
+fn every_shipped_example_with_a_path_draws_on_the_settings_rail() {
+    use jig_domain_core_vocabulary::people::Kind;
+    use temper_client_protocol_wire::{Owner, decode_ways_panel, number, v1 as wire};
+    use temper_client_view_words::{
+        paths, rail,
+        words::{Shell, Words},
+    };
+    use temper_engine_forge_world::World;
+    use temper_engine_service_vocabulary::family::ways_panel;
+
+    const PROJECT: u32 = 5;
+    let mut world = World::new(21);
+    world.adopt();
+    let panel = super::document(&owner_facts(), world.domain(), PROJECT, Kind::Person);
+    let bytes = ways_panel(panel, &wire::CEILINGS).expect("gallery fits the wire");
+    let panel = decode_ways_panel(&bytes, &wire::CEILINGS).expect("gallery reads on the client");
+    let words = Words::english(number(Owner::Forge), 64, Shell::Browser).expect("browser English fits");
+    let mut scene = skein_ui::scene::Scene::new(&skein_ui::Limits {
+        scene_marks: rail::MARKS,
+        scene_bytes: rail::SCENE_BYTES,
+        styles_per_node: 5, // The view's per-mark style bound.
+        ..skein_ui::Limits::EMPTY
+    });
+    for row in &panel.gallery {
+        if let Some(path) = &row.path {
+            let name = core::str::from_utf8(&row.name).expect("gallery name");
+            let Some(data) = rail::data(path, &words) else { panic!("{name} fell back to the stop list") };
+            scene.clear();
+            assert!(paths::draw_any(rail::KIND, &data, 972, 186, &mut scene), "{name} did not draw");
+            assert!(!scene.refused(), "{name} exceeded the scene bounds");
         }
     }
 }

@@ -37,14 +37,18 @@ fn gallery_world_with(
     defaults: &jig_domain_core::settings::Defaults,
     timing: StoryLimits,
 ) -> World {
-    let entries: Vec<_> = names
-        .iter()
-        .map(|name| {
-            let entry = gallery().iter().find(|entry| entry.name == *name).expect("gallery entry");
+    let mut recipe_files = Vec::new();
+    let mut ways_only = true;
+    for &name in names {
+        if let Some(file) = project_way(name) {
+            recipe_files.push(file);
+        } else {
+            let entry = gallery().iter().find(|entry| entry.name == name).expect("gallery entry");
             assert!(entry.needs.is_none(), "held gallery entry: {}", String::from_utf8_lossy(name));
-            entry
-        })
-        .collect();
+            ways_only &= entry.kind == GalleryKind::Way;
+            recipe_files.extend_from_slice(entry.files);
+        }
+    }
     let goal_files = timing.goal_files;
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     let world = if timing.turn {
@@ -103,12 +107,11 @@ fn gallery_world_with(
         }
         _ => panic!("gallery worlds take one or two owners"),
     }
-    // Offer the copied ways as `way copy` does (temper/docs/design/client/ctl/ways.md, 3).
-    let gallery_files: Vec<_> = entries.iter().flat_map(|entry| entry.files).collect();
+    // Offer the project's ways when its recipes don't come with a manifest.
     let older_goal = goal_files.iter().any(|(path, _)| *path == b".temper/ways/goal.toml");
-    let offer = (entries.iter().all(|entry| entry.kind == GalleryKind::Way)
+    let offer = (ways_only
         && !names.iter().all(|name| stock_ways().iter().any(|way| way.name == *name))
-        && !gallery_files.iter().any(|file| file.path == WAYS))
+        && !recipe_files.iter().any(|file| file.path == WAYS))
     .then(|| {
         let mut names: Vec<_> = names.iter().map(|name| std::str::from_utf8(name).expect("way name")).collect();
         if older_goal {
@@ -116,8 +119,8 @@ fn gallery_world_with(
         }
         format!("offer = {names:?}\n").into_bytes()
     });
-    let charters = stock_charters(&gallery_files, &defaults.charters);
-    let files: Vec<_> = gallery_files
+    let charters = stock_charters(&recipe_files, &defaults.charters);
+    let files: Vec<_> = recipe_files
         .iter()
         .filter(|file| file.path.starts_with(b".temper/"))
         .map(|file| (file.path, file.text))
@@ -134,7 +137,25 @@ fn gallery_world_with(
     world
 }
 
-fn stock_charters(files: &[&GalleryFile], charters: &[jig_domain_core::Charter]) -> Vec<(Vec<u8>, Box<[u8]>)> {
+fn project_way(name: &[u8]) -> Option<GalleryFile> {
+    Some(match name {
+        b"night-batch" => GalleryFile {
+            path: b".temper/ways/night-batch.toml",
+            text: include_bytes!("gallery/fixtures/night-batch.toml"),
+        },
+        b"owner-approved-milestone" => GalleryFile {
+            path: b".temper/ways/owner-approved-milestone.toml",
+            text: include_bytes!("gallery/fixtures/owner-approved-milestone.toml"),
+        },
+        b"one-landing-milestone" => GalleryFile {
+            path: b".temper/ways/one-landing-milestone.toml",
+            text: include_bytes!("gallery/fixtures/one-landing-milestone.toml"),
+        },
+        _ => return None,
+    })
+}
+
+fn stock_charters(files: &[GalleryFile], charters: &[jig_domain_core::Charter]) -> Vec<(Vec<u8>, Box<[u8]>)> {
     let mut names = std::collections::BTreeSet::new();
     for file in files {
         let recipes = if file.path == WAYS {
@@ -445,10 +466,7 @@ fn every_built_gallery_entry_reads_good() {
         let copied = match entry.name {
             b"second-opinion" => Some(b"offer = [\"second-opinion\"]\n".as_slice()),
             b"hotfix" => Some(b"offer = [\"hotfix\"]\n".as_slice()),
-            b"night-batch" => Some(b"offer = [\"night-batch\"]\n".as_slice()),
             b"careful-newcomer" => Some(b"offer = [\"careful-newcomer\"]\n".as_slice()),
-            b"owner-approved-milestone" => Some(b"offer = [\"owner-approved-milestone\"]\n".as_slice()),
-            b"one-landing-milestone" => Some(b"offer = [\"one-landing-milestone\"]\n".as_slice()),
             _ => None,
         };
         if let Some(bytes) = copied {

@@ -28,6 +28,9 @@ temper-protocol-ways.workspace = true
 temper-protocol-worker-wire.workspace = true
 temper-protocol-member-message.workspace = true
 [dev-dependencies]
+skein-ui.workspace = true
+temper-client-view-words.workspace = true
+temper-engine-service-vocabulary.workspace = true
 jig-domain-tasks.workspace = true
 temper-engine-forge-world = { path = "../../tests/engine/forge" }
 jig-tasks-kit.workspace = true

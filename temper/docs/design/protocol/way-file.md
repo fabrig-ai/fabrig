@@ -646,8 +646,8 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   never runs the stock's words (`../draft/ways-charters.md`, 1); and
   each `settings` a charter the deployment offers, as a charter file's
   is (`temper-dir.md`, 8); then each way a `share`'s `with` names, a
-  way's file of the tree, ``.temper/ways/night-batch.toml:24:
-  `share.with` names `nightly`, which has no file:
+  way's file of the tree, as in a project's own Night batch way:
+  ``.temper/ways/night-batch.toml:24: `share.with` names `nightly`, which has no file:
   .temper/ways/nightly.toml``. No model is judged against the catalogue
   (3.1).
 - **Each nested path,** past the judgement, by every caller alike

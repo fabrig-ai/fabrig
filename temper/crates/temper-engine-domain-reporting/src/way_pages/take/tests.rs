@@ -105,7 +105,7 @@ fn names_that_are_neither_ways_nor_charters_are_refused() {
     let bases = charter_bases();
     for (name, words) in [
         (b"docs-fast-lane".as_slice(), b"read_ways: docs-fast-lane is a default of ways.toml, not a way; read_docs way-gallery shows its files".as_slice()),
-        (b"fast", b"read_ways: the gallery has no way named fast, nor the deployment a charter; its ways: land, change, goal, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer, one-landing-milestone"),
+        (b"fast", b"read_ways: the gallery has no way named fast, nor the deployment a charter; its ways: land, change, goal, milestone, second-opinion, hotfix, careful-newcomer"),
     ] {
         assert_eq!(answer(name, &tree, &bases), WaysAnswer::Refused(words.into()));
     }

@@ -51,7 +51,7 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
     Keep selection by way, not its position after an edit.
   - *Your own, in the browser:* ask an agent in a temper chat to write
     the project's own ways in `.temper/`. A single Examples card opens
-    the nine shipped examples beyond the four stock ways: their names,
+    the six shipped examples beyond the four stock ways: their names,
     lines and paths over the same rail. A defaults example previews the
     first way it accompanies. A standing role's grant has no path. The
     dialog changes nothing. The browser has no catalogue edit or batch

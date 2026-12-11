@@ -201,59 +201,6 @@ Copy the way into the project's home repository and land the files.
 temper ctl DIR way copy milestone
 ```
 
-## owner-approved-milestone
-
-Kind: a way.
-
-Land each goal's branch on an owner's approval and ask for more approvals at a milestone's start if needed.
-
-### `.temper/ways/owner-approved-milestone.toml`
-
-```
-format = 1
-headline = "Design first; each goal lands when an owner approves it"
-start = "milestone"
-
-[tasks.milestone]
-executor = "gathering"
-gathers = "goal"
-
-[tasks.goal]
-contract = "report"
-holds = ["branch"]
-lands = "whole"
-into = "base"
-gates = []
-landing = { ci = true, up_to_date = true, approvals = [{ role = "owner", people = 1, freshness = "clean" }] }
-delegates = { change = { at_most = 40 } }
-
-[tasks.goal.executor]
-agent = "goal"                      # the goal charter whole: designer on its first run, coordinator after
-model = "claude-opus-5-5"
-effort = "xhigh"
-
-[tasks.change]
-executor = "change"
-into = "parent"
-producer = "build"
-gates = ["review"]
-landing = { ci = false, up_to_date = false }
-
-[tasks.build]
-executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "high" }
-contract = "change"
-
-[tasks.review]
-executor = { agent = "reviewer" }
-contract = "verdict"
-```
-
-Copy the way into the project's home repository and land the files.
-
-```
-temper ctl DIR way copy owner-approved-milestone
-```
-
 ## docs-fast-lane
 
 Kind: a default of ways.toml.
@@ -583,54 +530,6 @@ Copy the way into the project's home repository and land the files.
 temper ctl DIR way copy hotfix
 ```
 
-## night-batch
-
-Kind: a way.
-
-Run small goals on a cheaper model at low priority, landing them in turns of up to four.
-
-### `.temper/ways/night-batch.toml`
-
-```
-format = 1
-headline = "A batch of small goals, landing together in turns"
-start = "batch"
-
-[tasks.batch]
-executor = "gathering"
-gathers = "goal"
-
-[tasks.goal]
-executor = { agent = "goal", model = "claude-sonnet-5-5", effort = "medium" }
-contract = "report"
-holds = ["branch"]
-lands = "whole"
-into = "base"
-priority = 900
-deadline = 259200
-gates = []
-landing = { ci = true, up_to_date = true }
-share = { with = ["night-batch"], at_most = 4, combine = "squash" }
-delegates = { change = { at_most = 10 } }
-
-[tasks.change]
-executor = "change"
-into = "parent"
-producer = "build"
-gates = []
-landing = { ci = false, up_to_date = false }
-
-[tasks.build]
-executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "medium" }
-contract = "change"
-```
-
-Copy the way into the project's home repository and land the files.
-
-```
-temper ctl DIR way copy night-batch
-```
-
 ## careful-newcomer
 
 Kind: a way.
@@ -689,59 +588,3 @@ Ways: change, milestone
 
 Write the grant in the role's `.temper/roles/NAME.toml` file using `ways`,
 `may_set` and `may_tighten` as needed, and land the file.
-
-## one-landing-milestone
-
-Kind: a way.
-
-Keep a milestone on its own branch, catch up after each landing, and land it whole on an owner's approval.
-
-### `.temper/ways/one-landing-milestone.toml`
-
-```
-# .temper/ways/one-landing-milestone.toml
-format = 1
-headline = "One big landing: goals gather on the milestone's branch"
-start = "milestone"
-
-[tasks.milestone]
-executor = "gathering"
-gathers = "goal"
-holds = ["branch"]
-lands = "whole"
-into = "base"
-gates = []
-catch_up = "after-each-landing"
-landing = { ci = true, up_to_date = true, approvals = [{ role = "owner", people = 1, freshness = "clean" }] }
-
-[tasks.goal]
-executor = { agent = "goal" }
-contract = "report"
-holds = ["branch"]
-lands = "whole"
-into = "parent"
-gates = ["review"]
-landing = { ci = true, up_to_date = true }
-delegates = { change = { at_most = 40 } }
-
-[tasks.change]
-executor = "change"
-into = "parent"
-producer = "build"
-gates = []
-landing = { ci = false, up_to_date = false }
-
-[tasks.build]
-executor = { agent = "implementer" }
-contract = "change"
-
-[tasks.review]
-executor = { agent = "reviewer" }
-contract = "verdict"
-```
-
-Copy the way into the project's home repository and land the files.
-
-```
-temper ctl DIR way copy one-landing-milestone
-```

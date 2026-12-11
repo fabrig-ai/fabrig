@@ -121,6 +121,10 @@ class = "decide"
 
 ## 2. Ways of their own
 
+`owner-approved-milestone`, `night-batch` and `one-landing-milestone`
+are worked examples of a project's own way files, not shipped entries
+(`../protocol/way-gallery.md`, 2).
+
 ### 2.1 Owner-approved milestone
 
 As Milestone, each goal's branch landing on an owner's approval. One milestone asks for two owners, set at its start, the work's own layer ([ways.md](ways.md), 5.4).
@@ -314,7 +318,7 @@ findings = "ask-away"
 
 ### 2.6 One-landing milestone
 
-A milestone on a branch of its own: each goal lands into it, the branch catches up with main whenever main moves, and the whole lands at once, on an owner's approval. Needs W13: a gathering holding a branch, with a closer of its own landing it into the gathering's `into`.
+A milestone on a branch of its own: each goal lands into it, the branch catches up with main whenever main moves, and the whole lands at once, on an owner's approval. The gathering holds a branch, with a closer of its own landing it into the gathering's `into`.
 
 ```toml
 # .temper/ways/one-landing-milestone.toml

@@ -38,7 +38,8 @@ place in its queue, the order packing reads, is `forge/queues.md`.
   - **Its ways** (`with`): the ways whose changes may share a landing
     with it, by name. Left out, it admits every change, of any way or
     of none. Its own way is admitted only where it is named, as
-    `night-batch` names itself (`../draft/ways-gallery.md`, 2.4).
+    the project's own `night-batch` example names itself
+    (`../draft/ways-gallery.md`, 2.4).
   - **`at_most`:** the most changes a landing holding it may hold. Left
     out, the project's `batch`.
   - **`combine`:** `merge` or `squash`, how its own prefix is made (4).
@@ -49,9 +50,10 @@ place in its queue, the order packing reads, is `forge/queues.md`.
   stored state alone. A change of no way has no name: only a change
   naming no ways admits it.
 - **A branch landing whole** takes its holder's recipe's share, as it
-  takes its rule (`ways/README.md`, 7): a goal's branch of the gallery's
-  `night-batch` shares its landing into main with its batch's other
-  goals so.
+  takes its rule (`ways/README.md`, 7): a `night-batch` goal's branch
+  shares its landing into main with its batch's other goals so. Four
+  can land together when the project lands by turn and its `batch` is
+  at least four.
 - **Not a unit's `with`:** a change's `with` names changes that must land
   with it (`landing.md`, 4.1); a share names the ways whose units may
   land beside its own, and never joins a unit.
@@ -179,7 +181,7 @@ Focused, with fuzzy where it says.
   revision taken between two rounds reaching the second.
 - **Recorded:** a way's change and a branch landing whole recording their
   share and way's name, and a change of no way none.
-- **The gallery's `night-batch`** lands its goals sharing landings
+- **The project's own `night-batch` example** lands its goals sharing landings
   (`../protocol/way-gallery.md`, 5).
 
 ## 9. Later
