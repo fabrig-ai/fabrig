@@ -19,9 +19,4 @@
   `temper-client-domain`'s `pages/welcome.rs` `decision` reads a
   refused `forges` watch as no forge, so a usable model opens Forge.
 
-- **Not yet:** 1.3: *Its wait*: Ready's form does not wait on GitHub's
-  discovery; it offers "my-project" and enables Create while the
-  discovery is out, and the discovery is asked on Ready alone
-  (`temper-client-domain-pages`'s `pages/first_home.rs`, `discover`).
-  [in flight: change 39786]
 
