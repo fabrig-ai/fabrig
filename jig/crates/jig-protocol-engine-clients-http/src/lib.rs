@@ -257,7 +257,7 @@ impl Mount {
                     }
                 };
                 let (body, cookie) =
-                    if status == 200 { dispatch::reply(&self.settings, call, env.wall, body) } else { (body, None) };
+                    if status == 200 { dispatch::reply(&self.settings, call, body) } else { (body, None) };
                 call.respond_with_cookie(status, body, cookie, &env.limits);
             }
             kit::ToTransport::Part { message, .. } => call.part(env, message),

@@ -328,6 +328,7 @@ impl Peers {
                 | people::Reply::Full { .. }
                 | people::Reply::SignedIn { .. }
                 | people::Reply::SignedOut
+                | people::Reply::Renewed { .. }
                 | people::Reply::Outcome(_)
                 | people::Reply::Refused(_)
                 | people::Reply::Again(_)) => party_reply(reply),

@@ -71,7 +71,9 @@ fn busy_open() -> w::OpenAnswer {
 #[test]
 fn parts_follow_release_order_and_hold_one_exchange_through_done() {
     let mut world = f::Exchange::new();
-    let owner = send(&mut world, &[w::Member::Read(read()), w::Member::Read(read())]);
+    let owner = world.send(Message::Batch(encoded(&[w::Member::Read(read()), w::Member::Read(read())])));
+    world.authenticate_until(skein_lib::Wall::from_nanos(1));
+    let _renewal = world.take_renewal(f::NUMBER);
     let a = take_read(&mut world);
     let b = take_read(&mut world);
     assert_eq!(world.component.admitted(), 1);
@@ -87,6 +89,23 @@ fn parts_follow_release_order_and_hold_one_exchange_through_done() {
     assert_eq!(world.component.admitted(), 0);
     assert_eq!(world.component.active(f::NUMBER), 0);
 }
+#[test]
+fn an_expired_batch_gives_every_member_its_transient_answer() {
+    const STREAM: [u8; 16] = f::UNISSUED_STREAM;
+    let mut world = f::Exchange::new();
+    let members = [w::Member::Read(read()), opening(STREAM, 1), closing(STREAM, 1)];
+    let owner = world.send(Message::Batch(encoded(&members)));
+    world.got_sign_in_until(f::NUMBER, skein_lib::Wall::EPOCH);
+    let renewal = world.take_renewal(f::NUMBER);
+    world.reply(renewal, core::people::Reply::Again(core::people::Again::NotReady));
+    pump(&mut world);
+    assert_eq!(read_answer(take_part(&mut world, owner, 0)), f::read_none(w::ReadNone::Busy));
+    assert_eq!(open_answer(take_part(&mut world, owner, 1)), busy_open());
+    assert_eq!(take_part(&mut world, owner, 2), None);
+    let Some(Request::Transport(ToTransport::Done { exchange })) = world.out.pop() else { panic!("Done") };
+    assert_eq!(exchange, owner);
+}
+
 #[test]
 fn a_batch_me_read_reports_the_batch_sign_ins_saved_expiry() {
     let mut world = f::read_exchange();

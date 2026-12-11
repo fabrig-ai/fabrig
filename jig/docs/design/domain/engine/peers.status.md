@@ -1,6 +1,6 @@
 # peers: status
 
-2026-12-06. Where the tree's code lags or departs from [peers.md](peers.md).
+2026-12-11. Where the tree's code lags or departs from [peers.md](peers.md).
 
 
 

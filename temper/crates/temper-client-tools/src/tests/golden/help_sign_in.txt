@@ -13,8 +13,8 @@ first, or use another directory. `the sign-in link was refused`
 (exit 1) says whether the link was used, expired, or unknown; other
 refusals give no reason. For a fresh link, use temper-box serve or
 ask with `temper ctl DIRECTORY link --out FILE` when signed in.
-With all sign-ins in use, it says when the earliest ends and when
-the link expires. The link's file stays as it was.
+With all sign-ins in use, it says when the earliest now expires and
+when the link expires. The link's file stays as it was.
 A service link from `party reissue` signs in as the service, even
 in a signed-in DIR. If refused, an owner can replace it with
 `temper ctl DIRECTORY party reissue PARTY --out FILE`.

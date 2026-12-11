@@ -89,7 +89,7 @@ fn a_full_pool_closes_with_its_times_and_exits_one() {
     world.stdout_takes();
     assert!(world.client.closed);
     assert_eq!(world.client.sign_ins.len(), 0);
-    assert_eq!(world.terminal.exit(), Some((1, Some(Box::from(b"temper open: all 2 sign-ins are in use; the earliest ends at 1970-01-01T00:00:00Z; this link stays usable until 1970-01-01T00:05:00Z; after that, temper serve prints a fresh one when it is tried\n".as_slice())))));
+    assert_eq!(world.terminal.exit(), Some((1, Some(Box::from(b"temper open: all 2 sign-ins are in use; the earliest now expires at 1970-01-01T00:00:00Z unless it is used; this link stays usable until 1970-01-01T00:05:00Z; after that, temper serve prints a fresh one when it is tried\n".as_slice())))));
 }
 #[test]
 fn a_credential_and_store_notice_print_once_in_order() {

@@ -195,7 +195,7 @@ fn full_people_roles_signins_pending_waiters_answers_and_expiry_fit() {
                 outcome: Outcome::Created { first: 90, last: 90, given: None },
             });
         }
-        test.env.now = Time::from_nanos(limits.sign_in_lifetime.as_nanos());
+        test.env.now = Time::from_nanos(jig_people_world::SIGN_IN_WINDOW.as_nanos());
         while test.domain.is_due(test.env.now) {
             fire(&mut test.domain, &test.env, &mut test.out);
             test.drain();

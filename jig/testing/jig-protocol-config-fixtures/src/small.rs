@@ -371,6 +371,8 @@ pub(super) const CLIENTS: jig_protocol_engine_clients::Limits = jig_protocol_eng
     message_bytes: 131_328,
     wire: jig_client_protocol_wire::CEILINGS,
     link_span: Duration::from_secs(7200),
+    sign_in_lifetime: PEOPLE.sign_in_lifetime,
+    sign_ins: PEOPLE.sign_ins,
 };
 
 const REDIRECT: u32 = 16_384;

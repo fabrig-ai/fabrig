@@ -134,6 +134,8 @@ pub fn env() -> Env<Limits> {
             message_bytes: MESSAGE_BYTES,
             wire: wire(),
             link_span: Duration::from_secs(300),
+            sign_in_lifetime: Duration::from_secs(3_600),
+            sign_ins: 8,
         },
     }
 }
@@ -234,6 +236,10 @@ impl Exchange {
         self.authenticate_sign_in_until(NUMBER, expires);
     }
     pub fn authenticate_sign_in_until(&mut self, sign_in: u64, expires: Wall) {
+        self.got_sign_in_until(sign_in, expires);
+        assert!(self.component.up(&self.env, &mut self.out));
+    }
+    pub fn got_sign_in_until(&mut self, sign_in: u64, expires: Wall) {
         let Some(Request::Secrets(SecretsRequest::Get { owner })) = self.out.pop() else {
             panic!("digest get");
         };
@@ -246,7 +252,12 @@ impl Exchange {
             }),
             &mut self.out,
         );
-        assert!(self.component.up(&self.env, &mut self.out));
+    }
+    pub fn take_renewal(&mut self, expected: u64) -> ReplyTo {
+        let Some(Request::Party(event)) = self.out.pop() else { panic!("renewal ask") };
+        let core::engine::party::In::Renew { reply_to, sign_in } = *event else { panic!("Renew") };
+        assert_eq!(sign_in, expected);
+        reply_to
     }
     pub fn response(&self, owner: Token) -> (u16, &[u8]) {
         let connection = self.component.connections.get(&owner).expect("connection");

@@ -25,6 +25,11 @@ pub enum In {
         reply_to: ReplyTo,
         sign_in: u64,
     },
+    /// Renew one live sign-in.
+    Renew {
+        reply_to: ReplyTo,
+        sign_in: u64,
+    },
     /// End one sign-in.
     SignOut {
         reply_to: ReplyTo,
@@ -97,6 +102,7 @@ impl In {
         match self {
             Self::SignIn { .. }
             | Self::Whose { .. }
+            | Self::Renew { .. }
             | Self::SignOut { .. }
             | Self::Act { .. }
             | Self::Read { .. }

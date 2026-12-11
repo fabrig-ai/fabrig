@@ -465,7 +465,7 @@ impl Referee {
                     return Err("role entrance refusal changed durable key");
                 }
             }
-            people::Reply::SignedIn { .. } | people::Reply::Full { .. } => {
+            people::Reply::SignedIn { .. } | people::Reply::Renewed { .. } | people::Reply::Full { .. } => {
                 return Err("role ask got a session terminal");
             }
         }

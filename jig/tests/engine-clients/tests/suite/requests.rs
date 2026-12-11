@@ -98,6 +98,41 @@ fn a_native_request_waits_for_the_released_reply_and_takes_its_task() {
     );
 }
 
+#[test]
+fn a_due_keyed_request_answers_before_renewal_keeps_its_digest() {
+    use skein_lib::{Duration, Wall};
+    // The peer's normal expiry is exactly its renewal threshold at time zero.
+    const ONE_MILLISECOND: Duration = Duration::from_millis(1);
+    let expiry = fixtures::expires().as_nanos();
+    let due = Wall::from_nanos(expiry - ONE_MILLISECOND.as_nanos());
+    let renewed = Wall::from_nanos(expiry + fixtures::limits().link_span.as_nanos());
+    let mut peer = Peer::started(&fixtures::settings());
+    let bearer = fixtures::signed_in_until(&mut peer, due);
+    let socket = peer.post(b"/jig/v1/request", request(), Some(&bearer));
+    let Some(core::engine::party::In::Renew { reply_to: renew, sign_in: fixtures::FIRST_SIGN_IN }) = peer.take_party()
+    else {
+        panic!("asks to renew the request's sign-in")
+    };
+    let Some(core::engine::party::In::Act { act, .. }) = peer.take_party() else { panic!("keyed act") };
+    let jig_domain_contract::ops::Actor::Party { reply: to, .. } = act.by else { panic!("keyed act") };
+    peer.answer_request(to, people::Reply::Outcome(people::Outcome::Said { task: 8, message: 9 }));
+    let limits = fixtures::limits().wire;
+    let record = w::KeyedAnswer::decode(
+        &limits,
+        &mut skein_lib::Reader::new(peer.answered(socket).expect("answered before renewal")),
+    )
+    .expect("wire answer");
+    assert!(matches!(record, w::KeyedAnswer::FinalAnswer(_)));
+    peer.answer_request(renew, people::Reply::Renewed { expires: renewed });
+    peer.answer_kept(fixtures::FIRST_SIGN_IN);
+    peer.post(b"/jig/v1/request", request(), Some(&bearer));
+    assert!(
+        matches!(peer.take_party(), Some(core::engine::party::In::Act { .. })),
+        "the same bearer reads the renewed expiry"
+    );
+    assert!(peer.take_party().is_none());
+}
+
 /// A parked act leaves room on the shared sign-in: the other request can be
 /// answered while the resend waits for the parked act's answer.
 #[test]

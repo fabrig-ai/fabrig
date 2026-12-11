@@ -71,6 +71,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
             | people::Reply::Full { .. }
             | people::Reply::SignedIn { .. }
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Outcome(_)
             | people::Reply::Again(_)
             | people::Reply::Refused(_) => None,

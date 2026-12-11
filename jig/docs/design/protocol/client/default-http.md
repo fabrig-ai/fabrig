@@ -139,11 +139,19 @@ prefix; jig's test application mounts it at `/jig`.
   application's server after a `Minted`, through the engine end's
   function that sets the same cookie: `jig-sign-in=<the credential in
   base64url>; Path=<the prefix>; HttpOnly; SameSite=Strict;
-  Max-Age=<the sign-in's remaining life>`, and `Secure` on an exchange
+  Max-Age=34560000`, and `Secure` on an exchange
   that came by the public name (below), never on one that came by the
   listener's own address (why each: `../browser/README.md`, section 18). Its life is
-  the sign-in's, from the sign-in's expiry, which a `Minted` carries
-  (`wire.md`, 2.2); signing out clears it, with `Max-Age=0`. The engine end reads
+  400 days, the most a browser keeps (RFC 6265bis caps `Max-Age`
+  there), and outlives the sign-in: the engine alone decides whether the
+  sign-in it carries is live, and one expired or ended is answered
+  signed out, so the browser shows its sign-in page. A renewal
+  (`sign-in.md`, section 7) sets no cookie: one riding on an exchange's
+  reply would be lost with that reply, could set an old credential over
+  a newer sign-in's, and can't ride a batch's head, which leaves before
+  a renewal answers. A browser used past 400 days without signing in
+  again signs in once then. Signing out clears
+  it, with `Max-Age=0`. The engine end reads
   it as each exchange's credential, the link's sign-in's among them: a
   sign-in kept by the link answers with no credential, so it sets no
   cookie, and the browser's stays as it was (`sign-in.md`); nor does a

@@ -41,6 +41,7 @@ struct World {
     out: Queue<Request>,
     kept: BTreeMap<SecretOwner, Kept>,
     signer: Option<people::Signer>,
+    expected_renewal: Option<u64>,
     delay_whose: bool,
     delay_credential: bool,
     credential_read: Option<SecretsAnswer>,
@@ -108,6 +109,7 @@ impl World {
             out,
             kept: BTreeMap::new(),
             signer: None,
+            expected_renewal: None,
             delay_whose: false,
             delay_credential: false,
             credential_read: None,
@@ -144,6 +146,16 @@ impl World {
                                     sign_in: 7,
                                     expires: Wall::from_nanos(u64::MAX),
                                 },
+                            },
+                            &mut self.out,
+                        );
+                    } else if let core::engine::party::In::Renew { reply_to, sign_in } = *event {
+                        assert_eq!(self.expected_renewal.take(), Some(sign_in), "one scripted renewal");
+                        self.component.down(
+                            &self.env,
+                            Event::Reply {
+                                to: reply_to,
+                                reply: people::Reply::Renewed { expires: Wall::from_nanos(u64::MAX) },
                             },
                             &mut self.out,
                         );
@@ -361,6 +373,17 @@ fn refused(answer: w::AuthorizeAnswer, why: &w::AuthorizeWhy) {
     };
     assert_eq!((&found.why), why);
 }
+#[test]
+fn authorize_renews_a_due_sign_in_before_issuing_its_code() {
+    const SIGN_IN: u64 = 7; // World::send's signed-in person.
+    let mut world = World::new(true);
+    world.sign_in();
+    world.kept.get_mut(&SecretOwner::SignIn(SIGN_IN)).expect("stored sign-in").expires = Wall::from_nanos(1);
+    world.expected_renewal = Some(SIGN_IN);
+    let _code = world.code();
+    assert_eq!(world.expected_renewal, None);
+}
+
 #[test]
 fn provider_codes_tokens_and_claims_follow_one_signed_in_person() {
     let mut world = World::new(true);

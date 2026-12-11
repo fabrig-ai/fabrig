@@ -125,8 +125,8 @@
     says why its last sign-in installed nothing and the link stays
     usable (jig's `client/domain/client/sign-in.md`, section 1,
     `not_signed_in`), the paragraph says so in place of the shell's
-    words: full, "All N sign-ins are in use; the earliest ends MOMENT
-    UTC. This link stays usable until LINK UTC; after that, opening it
+    words: full, "All N sign-ins are in use; the earliest now expires
+    MOMENT UTC unless it is used. This link stays usable until LINK UTC; after that, opening it
     has `temper-box serve` print a fresh one." (N the deployment's room,
     MOMENT the earliest saved expiry and LINK the link's own, each with
     its date beside its clock, "Oct 24, 09:30", as the accounts page says

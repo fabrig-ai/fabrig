@@ -71,7 +71,7 @@ pub(crate) enum Waiting {
     // A request whose carried value the store is keeping: the core sees
     // `request` only once the value is durable (protocol/store/secrets.md).
     Carry { sign_in: u64, family: Option<u16>, version: u32, request: Box<CarriedRequest> },
-    Checked { sign_in: u64, expires: skein_lib::Wall, body: Box<[u8]>, route: Route },
+    Checked { sign_in: u64, check: crate::component::renewal::Check, body: Box<[u8]>, route: Route },
 }
 /// Reissuing holds service sign-ins from the core ask through the store's keep.
 #[derive(Debug)]

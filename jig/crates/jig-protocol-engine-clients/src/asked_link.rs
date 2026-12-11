@@ -141,6 +141,7 @@ impl Component {
                 | people::Reply::Full { .. } => w::LinkAskAnswer::Busy,
                 people::Reply::SignedIn { .. }
                 | people::Reply::SignedOut
+                | people::Reply::Renewed { .. }
                 | people::Reply::Outcome(_)
                 | people::Reply::Refused(_) => w::LinkAskAnswer::Refused,
             }
@@ -212,6 +213,7 @@ impl Component {
             people::Reply::Signer(_)
             | people::Reply::SignedIn { .. }
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Outcome(_)
             | people::Reply::Refused(_) => {
                 self.sign_in_reply(env, exchange, people::Reply::Refused(people::Refusal::Unknown), None, false, out);

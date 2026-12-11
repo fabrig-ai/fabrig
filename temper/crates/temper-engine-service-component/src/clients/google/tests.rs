@@ -7,6 +7,7 @@
 )]
 use super::*;
 use crate::tests::{fixtures, sign_in as world};
+use skein_lib::Wall;
 fn token(payload: &[u8]) -> Box<[u8]> {
     let encoded = base64::encoded_len(Alphabet::Url, u32::try_from(payload.len()).unwrap()).unwrap();
     let mut out = Writer::new(usize::try_from(encoded).unwrap().checked_add(4).unwrap());
@@ -166,10 +167,10 @@ fn a_members_checked_identity_binds_and_mints_twice_then_refuses_another_subject
             service.engine.as_ref().unwrap().domain.ready()
         );
         assert_eq!(world::header(&peer, "location"), b"/Demo");
+        let cookie = world::header(&peer, "set-cookie");
+        assert!(cookie.starts_with(b"jig-sign-in="));
+        assert!(cookie.ends_with(b"; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=34560000; Secure"));
         let text = core::str::from_utf8(peer.received()).unwrap();
-        assert!(text.contains("jig-sign-in="));
-        assert!(text.contains("SameSite=Strict"));
-        assert!(text.contains("; Secure"));
         assert!(text.contains("temper-sign-in=; Path=/sign-in/google; HttpOnly; SameSite=Lax; Max-Age=0; Secure"));
     }
     let peer = finish(

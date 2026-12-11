@@ -19,6 +19,9 @@ use std::collections::{BTreeMap, VecDeque};
 use temper_engine_domain as engine;
 use temper_engine_domain::{Delivery, Key, Record, Write};
 
+// Past the walking fixture's 60 s lifetime plus its 30 s renewal step.
+const PAST_SIGN_IN_WINDOW: u64 = 91_000_000_000;
+
 /// Actual held-chat state at which the previous process stops
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Base {
@@ -368,7 +371,7 @@ impl World {
         }
         let mut ends = crate::ends::Ends::new(settings.seed, crate::ends::OPENING);
         // Expired-session stories start their clock beyond the saved lifetime.
-        ends.restarted(Time::from_nanos(if settings.expired { 61_000_000_000 } else { 0 }));
+        ends.restarted(Time::from_nanos(if settings.expired { PAST_SIGN_IN_WINDOW } else { 0 }));
         let mut world = World {
             ends,
             domain: engine::Domain::new(config(settings), &limits).expect("valid engine configuration"),
@@ -539,7 +542,7 @@ impl World {
         self.check_quiet();
         self.iteration += 1;
         let mut at = Time::from_nanos(
-            u64::from(self.iteration) * 1_000_000 + if self.settings.expired { 61_000_000_000 } else { 0 },
+            u64::from(self.iteration) * 1_000_000 + if self.settings.expired { PAST_SIGN_IN_WINDOW } else { 0 },
         );
         if let Some(bound) = self.checks.next_bound().filter(|bound| *bound < at) {
             if self.environment.now >= bound && self.quiet() {

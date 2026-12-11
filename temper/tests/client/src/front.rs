@@ -725,8 +725,15 @@ impl Joint {
     #[must_use]
     pub fn with_approval(seed: u64, limits: client::Limits) -> Self {
         let mut joint = Self::new(seed, limits);
-        joint.component =
-            crate::component::Composition::new_with_approval(&walking::config(seed), limits.client.domain);
+        joint.component = crate::component::Composition::build(
+            &walking::config(seed),
+            limits.client.domain,
+            Some(&joint.engine.env.limits.people),
+            true,
+            None,
+            None,
+            0,
+        );
         joint
     }
 
@@ -908,11 +915,14 @@ impl Joint {
         transport.models.clone_from(&self.transport.models);
         transport.providers.clone_from(&self.transport.providers);
         self.transport = transport;
-        self.component = crate::component::Composition::with_printed_link(
+        self.component = crate::component::Composition::build(
             config,
             limits.client.domain,
-            identity,
-            skein_lib::Secret::new(Box::new(PRINTED)),
+            Some(&self.engine.env.limits.people),
+            false,
+            Some(identity),
+            Some(skein_lib::Secret::new(Box::new(PRINTED))),
+            0,
         );
         self.pump_component();
     }
@@ -1104,7 +1114,7 @@ impl Joint {
         }));
         driver.settle();
         let caller = if member { fixtures::asking_member(&mut driver) } else { fixtures::PARTY };
-        let (transport, component) = Self::client_parts(&walking::config(seed), limits);
+        let (transport, component) = Self::client_parts(&walking::config(seed), limits, &engine_limits.people);
         driver.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with(fixtures::REPOSITORIES));
         let mut joint = Self::with_driver(seed, limits, driver, transport, component, false);
         joint.caller = caller;
@@ -2053,7 +2063,7 @@ impl Joint {
         setup: EngineSetup,
     ) -> Self {
         let EngineSetup { refuse_hello, budgets_on, forge } = setup;
-        let (transport, component) = Self::client_parts(&configs[1], limits);
+        let (transport, component) = Self::client_parts(&configs[1], limits, &engine_limits.people);
         let hello = Self::worker_hello(&configs[1], engine_limits, slots, refuse_hello);
         // protocol/configuration/limits.md: documents fit the client this world serves.
         // Smaller text projections still retain the full task spec and brief.
@@ -2071,11 +2081,18 @@ impl Joint {
         engine.settle();
         Self::with_driver(seed, limits, engine, transport, component, refuse_hello)
     }
-    fn client_parts(config: &engine::Config, limits: &client::Limits) -> (Transport, crate::component::Composition) {
+    fn client_parts(
+        config: &engine::Config,
+        limits: &client::Limits,
+        people: &jig_domain_people::Limits,
+    ) -> (Transport, crate::component::Composition) {
         let mut transport = Transport::new(true);
         transport.models.clone_from(&config.core.settings.models);
         transport.providers = config.core.settings.llm_providers.clone();
-        (transport, crate::component::Composition::new(config, limits.client.domain))
+        (
+            transport,
+            crate::component::Composition::build(config, limits.client.domain, Some(people), false, None, None, 0),
+        )
     }
     fn with_driver(
         seed: u64,

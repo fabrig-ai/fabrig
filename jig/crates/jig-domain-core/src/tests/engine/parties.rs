@@ -26,7 +26,7 @@ fn reply() -> ReplyTo {
 
 #[test]
 fn parties_keep_the_old_answers_and_marks() {
-    let env = environment();
+    let mut env = environment();
     let mut engine = fresh_engine(&env.limits);
     fixtures::open_core(&mut engine.core, &env);
     let mut signed = step(&mut engine, &env, sign_in(), Class::New);
@@ -34,19 +34,42 @@ fn parties_keep_the_old_answers_and_marks() {
     let mut session = None;
     for output in &signed {
         if let Request::Held(Peer::Party(party::Out::Reply {
-            reply: people::Reply::SignedIn { sign_in, .. }, ..
+            reply: people::Reply::SignedIn { sign_in, person, .. },
+            ..
         })) = output
         {
-            session = Some(*sign_in);
+            session = Some((*sign_in, *person));
         }
     }
-    let sign_in = session.expect("the sign-in's reply is held on the parties' port");
+    let (sign_in, person) = session.expect("the sign-in's reply is held on the parties' port");
     let mut out = step(&mut engine, &env, party::In::Whose { reply_to: reply(), sign_in }, Class::New);
     let Some(Request::Held(Peer::Party(party::Out::Reply { to, reply: people::Reply::Signer(Some(_)) }))) = out.pop()
     else {
         panic!("held Whose answer: {out:?}")
     };
     assert_eq!(to, reply());
+    assert!(out.is_empty());
+
+    // Sign-in at 0 s, renewed at 50 s for a fresh 90 s window.
+    let renew_at = skein_lib::Duration::from_secs(50).as_nanos();
+    let renewed_until = skein_lib::Wall::from_nanos(skein_lib::Duration::from_secs(140).as_nanos());
+    env.now = skein_lib::Time::from_nanos(renew_at);
+    env.wall = skein_lib::Wall::from_nanos(renew_at);
+    let mut out = step(&mut engine, &env, party::In::Renew { reply_to: reply(), sign_in }, Class::New);
+    let Some(Request::Write(crate::Write::Save(crate::Record::People(people::Stored::SignIn {
+        number,
+        person: owner,
+        expires,
+    })))) = out.pop()
+    else {
+        panic!("renewal writes before release: {out:?}");
+    };
+    assert_eq!((number, owner, expires), (sign_in, person, renewed_until));
+    let Some(Request::Held(Peer::Party(party::Out::Reply { to, reply: answer }))) = out.pop() else {
+        panic!("renewal holds its answer for durability: {out:?}");
+    };
+    assert_eq!(to, reply());
+    assert_eq!(answer, people::Reply::Renewed { expires: renewed_until });
     assert!(out.is_empty());
 
     let out = step(

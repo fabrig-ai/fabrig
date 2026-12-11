@@ -506,6 +506,7 @@ impl Component {
             people::Reply::Signer(None)
             | people::Reply::SignedIn { .. }
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Outcome(_)
             | people::Reply::Refused(_) => {
                 self.approval.end(&digest, End::Refused);
@@ -526,6 +527,7 @@ impl Component {
                 people::Reply::SignedIn { .. } => self.sign_in_reply(env, exchange, reply, None, true, out),
                 people::Reply::Signer(_)
                 | people::Reply::SignedOut
+                | people::Reply::Renewed { .. }
                 | people::Reply::Outcome(_)
                 | people::Reply::Again(_)
                 | people::Reply::Full { .. }
@@ -555,6 +557,7 @@ impl Component {
             }
             people::Reply::Signer(_)
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Outcome(_)
             | people::Reply::Refused(_) => {
                 self.approval.end(&digest, End::Refused);

@@ -91,18 +91,18 @@ impl ReadTrace {
 impl Composition {
     #[must_use]
     pub fn new(configuration: &root::Config, limits: jig_client::DomainLimits) -> Self {
-        Self::build(configuration, limits, false, None, None, 0)
+        Self::build(configuration, limits, None, false, None, None, 0)
     }
 
     /// One verified application identity provider, as a box's sign-in supplies it.
     #[must_use]
     pub fn with_provider(configuration: &root::Config, limits: jig_client::DomainLimits, provider: u16) -> Self {
-        Self::build(configuration, limits, false, None, None, provider)
+        Self::build(configuration, limits, None, false, None, None, provider)
     }
 
     #[must_use]
     pub fn new_with_approval(configuration: &root::Config, limits: jig_client::DomainLimits) -> Self {
-        Self::build(configuration, limits, true, None, None, 0)
+        Self::build(configuration, limits, None, true, None, None, 0)
     }
 
     #[must_use]
@@ -112,22 +112,25 @@ impl Composition {
         identity: people::Identity,
         secret: Secret,
     ) -> Self {
-        Self::build(configuration, limits, false, Some(identity), Some(secret), 0)
+        Self::build(configuration, limits, None, false, Some(identity), Some(secret), 0)
     }
 
     #[expect(
         clippy::too_many_lines,
         reason = "the world's constructor names every limit and setting of the joint component"
     )]
-    fn build(
+    pub(crate) fn build(
         configuration: &root::Config,
         limits: jig_client::DomainLimits,
+        people: Option<&people::Limits>,
         approval: bool,
         identity: Option<people::Identity>,
         secret: Option<Secret>,
         provider: u16,
     ) -> Self {
         let (now, wall) = (Time::ZERO, Wall::EPOCH);
+        let (sign_in_lifetime, sign_ins) = people
+            .map_or((skein_lib::Duration::from_secs(86_400), 8), |limits| (limits.sign_in_lifetime, limits.sign_ins));
         let env = Env {
             now,
             wall,
@@ -149,6 +152,8 @@ impl Composition {
                 message_bytes: u32::try_from(limits.document_bytes).expect("world message bound"),
                 wire: jig_client_protocol_wire::CEILINGS,
                 link_span: skein_lib::Duration::from_secs(300),
+                sign_in_lifetime,
+                sign_ins,
             },
         };
         let settings = clients::Settings {

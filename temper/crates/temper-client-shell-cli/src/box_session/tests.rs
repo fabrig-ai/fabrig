@@ -239,8 +239,10 @@ fn a_full_box_reports_availability_and_never_evicts() {
     let mut script = Script::new(Frame::act(&[b"help"]));
     script.frame.full_link = Some((3, Wall::from_nanos(10_000_000_000), Wall::from_nanos(12_000_000_000)));
     let error = exchange(&lease, budget(), None, &mut script).expect_err("box at capacity");
-    let words = safe(&error);
-    assert!(words.contains("all 3 Box sign-in slots") && words.contains("1970-01-01T00:00:10Z"));
+    assert_eq!(
+        safe(&error),
+        "all 3 Box sign-in slots are in use; the earliest now expires at 1970-01-01T00:00:10Z unless it is used"
+    );
     assert_eq!(script.routes(), &[MINT]);
     assert_private(&script);
 }

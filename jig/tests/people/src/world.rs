@@ -51,6 +51,9 @@ pub const LIMITS: Limits = Limits {
     facts: 16,
 };
 
+/// The 60 s lifetime in LIMITS plus its 30 s step.
+pub const SIGN_IN_WINDOW: Duration = Duration::from_secs(90);
+
 pub const ENDINGS: &[&str] = &[
     "started",
     "authority",
@@ -58,6 +61,7 @@ pub const ENDINGS: &[&str] = &[
     "duplicate",
     "conflict",
     "expired",
+    "renewed",
     "signed out",
     "restart before durable",
     "restart after durable",
@@ -356,6 +360,12 @@ impl World {
             },
             kind: people::Kind::Service,
         });
+        call
+    }
+
+    pub fn renew(&mut self, sign_in: u64) -> u64 {
+        let (call, reply_to) = self.call();
+        self.send(Event::Renew { reply_to, sign_in });
         call
     }
 
@@ -1278,6 +1288,7 @@ impl World {
                 | Reply::Full { .. }
                 | Reply::SignedIn { .. }
                 | Reply::SignedOut
+                | Reply::Renewed { .. }
                 | Reply::Outcome(_)
                 | Reply::Again(_) => {}
             }
@@ -1456,7 +1467,7 @@ impl World {
             }
         }
         assert!(self.stats.endings.contains("answers full"));
-        self.advance(Duration::from_secs(61));
+        self.exercise_renewal(&mut rng);
         let expired = self.ask(SIGN_IN, [3; 16], b"hello");
         self.commit_all();
         assert_eq!(self.reply(expired), Some(Reply::SignedOut));
@@ -1468,6 +1479,36 @@ impl World {
         self.commit_all();
         assert_eq!(self.reply(signout), Some(Reply::SignedOut));
         self.ending("signed out");
+        let ended = self.renew(OWNER_RELOGIN);
+        self.commit_all();
+        assert_eq!(self.reply(ended), Some(Reply::SignedOut));
         self.assert_settled();
+    }
+
+    fn exercise_renewal(&mut self, rng: &mut Rng) {
+        self.sign_in_second();
+        self.commit_all();
+        let (sign_in, user) = if rng.below(2) == 0 { (SIGN_IN, OWNER) } else { (SECOND_SIGN_IN, SECOND) };
+        let delay = Duration::from_secs(rng.between(1, 89)); // Strictly within the fixture's 90 s window.
+        self.advance(delay);
+        let expires = Wall::from_nanos(self.env.wall.as_nanos() + SIGN_IN_WINDOW.as_nanos());
+        let call = self.renew(sign_in);
+        assert_eq!(self.reply(call), None, "renewal waits for its commit");
+        self.commit_all();
+        assert_eq!(self.reply(call), Some(Reply::Renewed { expires }));
+        if rng.below(2) == 0 {
+            self.restart();
+        }
+        self.advance(Duration::from_nanos(SIGN_IN_WINDOW.as_nanos() - delay.as_nanos()));
+        let original = self.records.get(&Key::SignIn(sign_in));
+        let Some(Stored::SignIn { person, .. }) = original else {
+            panic!("the renewed record outlives its original expiry")
+        };
+        let expected = Reply::SignedIn { person: *person, sign_in, expires };
+        let checked = self.signin(sign_in, user);
+        self.commit_all();
+        assert_eq!(self.reply(checked), Some(expected), "people retains the renewed expiry past the old deadline");
+        self.ending("renewed");
+        self.advance(delay);
     }
 }

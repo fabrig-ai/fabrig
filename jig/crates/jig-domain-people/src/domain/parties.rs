@@ -6,7 +6,9 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Op;
-use skein_lib::{Env, Id, List, Queue, ReplyTo, Time, Token, Wall};
+use skein_lib::{Duration, Env, Id, List, Queue, ReplyTo, Time, Token, Wall};
+
+const DAY: Duration = Duration::from_secs(86_400);
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct SignIn {
@@ -337,10 +339,9 @@ pub(super) fn signin(
             }
         }
     }
-    let Some(expires_nanos) = env.wall.as_nanos().checked_add(env.limits.sign_in_lifetime.as_nanos()) else {
+    let Some((lifetime_expiry, _)) = life_window(env) else {
         return refused(to, Refusal::Limit { which: LimitKind::Arithmetic }, out);
     };
-    let lifetime_expiry = Wall::from_nanos(expires_nanos);
     let expires = match until {
         None => lifetime_expiry,
         Some(cap) => core::cmp::min(lifetime_expiry, cap),
@@ -377,23 +378,56 @@ pub(super) fn signin(
         let saved = domain.people.insert(person, identity);
         assert!(saved.is_ok(), "person admitted before mutation");
     }
-    let saved = domain.sign_ins.insert(number, SignIn { person, expires, due: deadline(env, expires) });
-    assert!(saved == Ok(None), "sign-in admitted before mutation");
-    arm(domain, env, number, expires);
-    out.push(Request::Save { record: Stored::SignIn { number, person, expires } });
+    save_signin(domain, number, SignIn { person, expires, due: deadline(env, expires) }, out);
     out.push(Request::Reply { to, reply: Reply::SignedIn { person, sign_in: number, expires } });
     fact(domain, Fact::SignedIn { person, sign_in: number });
 }
 
 pub(super) fn deadline(env: &Env<Limits>, expires: Wall) -> Time {
-    let left = skein_lib::Duration::from_nanos(expires.as_nanos().saturating_sub(env.wall.as_nanos()));
+    let left = Duration::from_nanos(expires.as_nanos().saturating_sub(env.wall.as_nanos()));
     env.now.saturating_add(left)
 }
 
-pub(super) fn arm(domain: &mut Domain, env: &Env<Limits>, number: u64, expires: Wall) {
-    assert!(domain.expiries.insert((expires, number)).is_ok(), "one saved expiry per sign-in");
-    let armed = domain.alarms.arm(number, deadline(env, expires));
+fn life_window(env: &Env<Limits>) -> Option<(Wall, Duration)> {
+    let lifetime = env.limits.sign_in_lifetime;
+    let half = Duration::from_nanos(lifetime.as_nanos().div_euclid(2));
+    let span = lifetime.checked_add(core::cmp::min(DAY, half))?;
+    let expires = Wall::from_nanos(env.wall.as_nanos().checked_add(span.as_nanos())?);
+    Some((expires, span))
+}
+
+fn save_signin(domain: &mut Domain, number: u64, signin: SignIn, out: &mut Queue<Request>) {
+    let old = domain.sign_ins.insert(number, signin).expect("room for a new or existing sign-in");
+    if let Some(old) = old {
+        let removed = domain.expiries.remove(&(old.expires, number));
+        assert!(removed, "each held sign-in has its saved expiry indexed");
+    }
+    let indexed = domain.expiries.insert((signin.expires, number));
+    assert!(indexed == Ok(true), "one saved expiry per sign-in");
+    let armed = domain.alarms.arm(number, signin.due);
     assert!(armed.is_ok(), "one alarm per admitted sign-in");
+    out.push(Request::Save { record: Stored::SignIn { number, person: signin.person, expires: signin.expires } });
+}
+
+pub(super) fn renew(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, number: u64, out: &mut Queue<Request>) {
+    if !domain.ready() {
+        return again(to, Again::NotReady, out);
+    }
+    let Some(old) = domain.sign_ins.get(&number).copied() else {
+        return signed_out(to, out);
+    };
+    if old.expires <= env.wall || old.due <= env.now {
+        end_signin(domain, number, out);
+        return signed_out(to, out);
+    }
+    let Some((candidate, span)) = life_window(env) else {
+        return refused(to, Refusal::Limit { which: LimitKind::Arithmetic }, out);
+    };
+    let expires = core::cmp::max(old.expires, candidate);
+    // The saved wall expiry can be further away after a backward correction.
+    let due = env.now.saturating_add(span);
+    save_signin(domain, number, SignIn { person: old.person, expires, due }, out);
+    out.push(Request::Reply { to, reply: Reply::Renewed { expires } });
 }
 
 pub(super) fn reissue_service(domain: &mut Domain, env: &Env<Limits>, request: Token, out: &mut Queue<Request>) {

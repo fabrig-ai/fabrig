@@ -443,7 +443,10 @@ pub(crate) fn answer_parties(
                         people::Again::Full { held, room_at } => parties::Again::Full { held, room_at },
                         people::Again::NotReady => parties::Again::NotReady,
                     }),
-                    other @ (people::Reply::SignedOut | people::Reply::Outcome(_) | people::Reply::Refused(_)) => {
+                    other @ (people::Reply::SignedOut
+                    | people::Reply::Renewed { .. }
+                    | people::Reply::Outcome(_)
+                    | people::Reply::Refused(_)) => {
                         return Err(format!("one-chat reply {other:?}"));
                     }
                 };

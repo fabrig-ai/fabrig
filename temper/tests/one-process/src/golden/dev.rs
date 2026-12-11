@@ -108,7 +108,7 @@ pub fn read_dev(directory: &Path) {
     for pass in 0..2 {
         UPGRADED.with(|lines| lines.borrow_mut().clear());
         store.borrow_mut().recovering();
-        let (started, reads) = start_with(disk, &configuration, &store, settings, None, pass == 0);
+        let (started, reads) = start_with(disk, &configuration, &store, settings, None, pass == 0, pass == 0);
         disk = started;
         assert_eq!(files::active(&mut disk), b"2\n", "one registration, no generation on the second start");
         source.unchanged(&mut disk);
@@ -151,10 +151,11 @@ pub(crate) fn restart_faults(
     files::transcripts(directory, &mut store.borrow_mut());
     let passes = if injector.borrow().wants_signal() { 2 } else { 1 };
     let mut previous = None;
-    for _ in 0..passes {
+    for pass in 0..passes {
         UPGRADED.with(|lines| lines.borrow_mut().clear());
         store.borrow_mut().recovering();
-        let (started, reads) = start_with(disk, &configuration, &store, settings, Some(injector), false);
+        let (started, reads) =
+            start_with(disk, &configuration, &store, settings, Some(injector), false, passes == 2 && pass == 0);
         disk = started;
         source.unchanged(&mut disk);
         if let Some(previous) = previous {
@@ -163,6 +164,17 @@ pub(crate) fn restart_faults(
         previous = Some(reads);
     }
     world::lower_store(None);
+}
+
+fn check_renewal(me: &mut serde_json::Value, renewed: &serde_json::Value, wall: Wall) {
+    assert_eq!(me["sign_in_expires"], "2026-01-02T00:00:00Z", "the first read uses the old expiry");
+    // The image reader uses the stock fourteen-day lifetime and a one-day step.
+    let expires = Wall::from_nanos(wall.as_nanos() + Duration::from_secs(15 * 86_400).as_nanos()).utc_second();
+    assert_eq!(renewed["sign_in_expires"], std::str::from_utf8(&expires).expect("UTC expiry"));
+    assert_ne!(me["digest"], renewed["digest"], "the expiry changes the document digest");
+    me["sign_in_expires"] = renewed["sign_in_expires"].clone();
+    me["digest"] = renewed["digest"].clone();
+    assert_eq!(me, renewed, "renewal changes only the expiry and its digest");
 }
 
 fn layouts(rows: &Image) -> Image {
@@ -189,6 +201,7 @@ fn start_with(
     settings: world::Settings,
     injector: Option<&Rc<RefCell<crate::restarts::Injector>>>,
     check_waits: bool,
+    reread_me: bool,
 ) -> (skein_fake_machine::Machine, Vec<serde_json::Value>) {
     world::lower_store(Some(store.clone()));
     let start = temper_playground::stories::A.start(fixtures::SEED, skein_sim::Config::calm().wall);
@@ -220,6 +233,7 @@ fn start_with(
                     store: store.clone(),
                     requests: Vec::new(),
                     seen: 0,
+                    reread_me,
                     transport: start.fakes.forge.clone(),
                 }
             })
@@ -260,11 +274,11 @@ fn start_with(
     let Proc::Service(service) = &outcome.procs[0] else { panic!("service first") };
     assert!(service.service.is_empty());
     assert_eq!(service.service.end(), Some(&temper_service::End::Engine(temper_engine_service::End::Drained)));
-    let history = kept_reads(&outcome.procs);
+    let history = kept_reads(&outcome.procs, reread_me.then_some(settings.config.wall));
     (std::mem::replace(&mut outcome.machine.0.borrow_mut(), machine::fresh()), history)
 }
 
-fn kept_reads(procs: &[Proc]) -> Vec<serde_json::Value> {
+fn kept_reads(procs: &[Proc], renewal_wall: Option<Wall>) -> Vec<serde_json::Value> {
     let caller = procs
         .iter()
         .find_map(|proc| match proc {
@@ -272,7 +286,7 @@ fn kept_reads(procs: &[Proc]) -> Vec<serde_json::Value> {
             _ => None,
         })
         .expect("kept-token ctl caller");
-    let reads = caller
+    let mut reads = caller
         .answers
         .iter()
         .enumerate()
@@ -286,6 +300,10 @@ fn kept_reads(procs: &[Proc]) -> Vec<serde_json::Value> {
             serde_json::from_slice(&answer.output).expect("ctl JSON")
         })
         .collect::<Vec<serde_json::Value>>();
+    if let Some(wall) = renewal_wall {
+        let renewed = reads.pop().expect("me reread after the history");
+        check_renewal(&mut reads[0], &renewed, wall);
+    }
     assert_eq!(reads[0]["party"]["number"], 1);
     assert_eq!(reads[0]["party"]["login"]["bytes"], "owner");
     let chat = &reads[1]["activity"];
@@ -425,6 +443,7 @@ struct Judge<'a> {
     store: Rc<RefCell<Store>>,
     requests: Vec<Option<u64>>,
     seen: usize,
+    reread_me: bool,
     transport: temper_fake_git_hosted::Typed,
 }
 impl Judge<'_> {
@@ -512,6 +531,13 @@ impl Judge<'_> {
                         self.seen += 1;
                     }
                     if self.seen == self.requests.len() {
+                        if self.reread_me {
+                            // Read after the history so the renewal beside the first read has settled.
+                            self.reread_me = false;
+                            self.requests.push(None);
+                            caller.commands.push_back(ctl::Command::new(&[b"me", b"--json"]));
+                            continue;
+                        }
                         caller.closed = true;
                         if let Some(injector) = &self.injector {
                             if !injector.borrow_mut().ready() {

@@ -487,7 +487,7 @@ fn a_full_link_exits_one_without_writing_token_or_address() {
     f.answer_sign_in_then_me();
     assert_eq!(f.exit(), Some(Exit::Code(1)));
     assert_eq!(f.stdout(), b"");
-    assert_eq!(f.stderr(), b"temper ctl: all 2 sign-ins are in use; the earliest ends at 1970-01-01T00:00:00Z; this link stays usable until 1970-01-01T00:05:00Z; after that, temper serve prints a fresh one when it is tried\n");
+    assert_eq!(f.stderr(), b"temper ctl: all 2 sign-ins are in use; the earliest now expires at 1970-01-01T00:00:00Z unless it is used; this link stays usable until 1970-01-01T00:05:00Z; after that, temper serve prints a fresh one when it is tried\n");
     assert_eq!(f.stored(b"token"), None);
     assert_eq!(f.stored(b"address"), None);
 }

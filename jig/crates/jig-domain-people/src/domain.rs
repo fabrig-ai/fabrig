@@ -628,6 +628,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             };
             out.push(Request::Reply { to: reply_to, reply: Reply::Signer(signer) });
         }
+        Event::Renew { reply_to, sign_in } => parties::renew(domain, env, reply_to, sign_in, out),
         Event::SignOut { reply_to, sign_in } => {
             if !domain.ready() {
                 return again(reply_to, Again::NotReady, out);

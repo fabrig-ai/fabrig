@@ -3149,7 +3149,7 @@ const PHRASES: u32 = 3702;
 // The removed Home step and three-step line used six segments.
 const SEGMENTS: u32 = 6966;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84657;
+const ENGLISH_BYTES: u32 = 84682;
 const ALL: [Word; 2903] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
@@ -12809,7 +12809,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
             Shell::Terminal => (&[b"Signed out."], &[]),
             Shell::Browser => (&[b"To sign in, open a sign-in link temper printed."], &[]),
         },
-        Word::SignInFull => (&[b"All ", b" sign-ins are in use; the earliest ends ", b" UTC. This link stays usable until ", b" UTC; after that, opening it has temper serve print a fresh one."], &[Number, HoleKind::Moment, HoleKind::Moment]),
+        Word::SignInFull => (&[b"All ", b" sign-ins are in use; the earliest now expires ", b" UTC unless it is used. This link stays usable until ", b" UTC; after that, opening it has temper serve print a fresh one."], &[Number, HoleKind::Moment, HoleKind::Moment]),
         Word::SignInBusy => (&[b"temper is busy. This link stays usable until it expires: open it again in a moment."], &[]),
         Word::SignInNotReady => (&[b"temper is starting or stopping. This link stays usable until it expires: open it again in a moment."], &[]),
         Word::SignInLinkUsed => (&[b"This link was already used. A fresh one is in your terminal."], &[]),

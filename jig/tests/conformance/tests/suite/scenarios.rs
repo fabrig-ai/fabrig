@@ -69,10 +69,9 @@ fn run_budget_chosen_effect_admission_and_completion_cut_ends_the_story() {
 fn a_sign_in_past_its_lifetime_is_answered_signed_out() {
     use jig_fake_parties::{Act, Ask, Reply};
     let config = jig_conformance_world::Config::new(39, false, 1, None);
-    let lifetime = jig_test_profile::limits().engine.people.sign_in_lifetime.as_nanos();
     let mut world = jig_conformance_world::world(config, 39);
     world.drain().expect("signed in and assigned");
-    world.advance(lifetime + 1);
+    world.advance(jig_test_profile::SIGN_IN_WINDOW.as_nanos() + 1);
     world.drain().expect("expiration committed");
     world.peers.parties[0].extend(Box::new([Act::Request { key: [2; 16], ask: Ask::SeeResults { through: 0 } }]));
     world.drain().expect("expired sign-in answered");

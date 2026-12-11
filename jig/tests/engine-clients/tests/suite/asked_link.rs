@@ -130,7 +130,7 @@ fn an_asked_link_signs_in_the_askers_party_once_with_a_browser_cookie() {
         .find(|header| header.name.eq_ignore_ascii_case(b"set-cookie"))
         .expect("browser cookie");
     assert!(cookie.value.starts_with(b"jig-sign-in="));
-    assert!(cookie.value.ends_with(b"; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=86400"));
+    assert!(cookie.value.ends_with(b"; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=34560000"));
     assert_eq!(peer.link_signed_in_count(), count, "no startup notice");
     let prints = peer.link_count();
     let again = post_link(&mut peer, &link);
@@ -143,7 +143,13 @@ fn an_asked_links_expiry_is_capped_and_fires_at_the_saved_expiry() {
     let mut peer = Peer::started(&fixtures::settings());
     let cap = Wall::from_nanos(Duration::from_secs(10).as_nanos());
     let bearer = fixtures::signed_in_until(&mut peer, cap);
-    let link = asked(&mut peer, &bearer, fixtures::FIRST_SIGN_IN);
+    let exchange = ask(&mut peer, Some(&bearer));
+    let Some(core::engine::party::In::Renew { reply_to, sign_in: fixtures::FIRST_SIGN_IN }) = peer.take_party() else {
+        panic!("the asker's credential is due")
+    };
+    let link = finish_ask(&mut peer, exchange, fixtures::FIRST_SIGN_IN);
+    peer.answer_request(reply_to, people::Reply::Renewed { expires: fixtures::expires() });
+    peer.answer_kept(fixtures::FIRST_SIGN_IN);
     assert_eq!(link.expires, cap.as_nanos());
     assert_eq!(peer.next_deadline(), Some(Time::from_nanos(cap.as_nanos())));
     peer.advance_time(Duration::from_secs(10));

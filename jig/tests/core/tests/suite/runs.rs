@@ -1404,6 +1404,7 @@ fn funding_chat(world: &mut World, key: u8) -> Option<u64> {
         answer @ (jig_domain_people::Reply::Signer(_)
         | jig_domain_people::Reply::SignedIn { .. }
         | jig_domain_people::Reply::SignedOut
+        | jig_domain_people::Reply::Renewed { .. }
         | jig_domain_people::Reply::Outcome(_)
         | jig_domain_people::Reply::Again(_)
         | jig_domain_people::Reply::Full { .. }

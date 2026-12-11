@@ -1,4 +1,5 @@
 //! One exchange, independently released members (protocol/client/wire.md, 2.2).
+use super::renewal::{Check, Rejection};
 use super::{Box, Component, Env, Limits, Queue, Request, Token, Waiting, routes, w};
 use crate::{Reply, ToTransport};
 use jig_client_protocol_wire::Record as _;
@@ -50,7 +51,12 @@ impl Component {
             .exchanges
             .insert(
                 exchange,
-                Waiting::Checked { sign_in: 0, expires: Wall::EPOCH, body: Box::new([]), route: routes::Route::Batch },
+                Waiting::Checked {
+                    sign_in: 0,
+                    check: Check::Ready(Err(Rejection::SignedOut)),
+                    body: Box::new([]),
+                    route: routes::Route::Batch,
+                },
             )
             .expect("same credential slot");
     }
@@ -58,16 +64,19 @@ impl Component {
         &mut self,
         env: &Env<Limits>,
         exchange: Token,
-        sign_in: u64,
-        expires: Wall,
+        check: Result<(u64, Wall), Rejection>,
         out: &mut Queue<Request>,
     ) {
         if self.owner(exchange).is_none() {
             return;
         }
-        let admitted = sign_in != 0
-            && self.active(sign_in) < env.limits.exchanges_per_client
-            && self.admitted() < env.limits.exchanges;
+        let (sign_in, admitted) = match check {
+            Ok((sign_in, _)) => (
+                sign_in,
+                self.active(sign_in) < env.limits.exchanges_per_client && self.admitted() < env.limits.exchanges,
+            ),
+            Err(_) => (0, false),
+        };
         let batch = self.batches.get_mut(&exchange).expect("decoded batch");
         batch.started = true;
         batch.sign_in = sign_in;
@@ -101,10 +110,10 @@ impl Component {
                     (routes::Route::Unwatch, bytes.finish())
                 }
             };
-            if sign_in == 0 {
-                self.respond(name, routes::unauthenticated(route));
-            } else {
-                match route {
+            match check {
+                Err(Rejection::SignedOut) => self.respond(name, routes::unauthenticated(route)),
+                Err(Rejection::Busy | Rejection::NotReady) => self.response(name, routes::transient(route, false)),
+                Ok((sign_in, expires)) => match route {
                     routes::Route::Read => self.read(env, name, sign_in, expires, &body, out),
                     routes::Route::Watch | routes::Route::Unwatch => {
                         self.watch_route(env, name, sign_in, route, &body, out);
@@ -122,7 +131,7 @@ impl Component {
                     | routes::Route::Request
                     | routes::Route::Gone
                     | routes::Route::Stream => unreachable!("batch member route"),
-                }
+                },
             }
         }
     }

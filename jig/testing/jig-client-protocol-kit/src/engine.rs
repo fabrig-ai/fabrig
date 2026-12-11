@@ -37,6 +37,7 @@ impl std::ops::DerefMut for Fixture {
 pub(super) struct Engine {
     pub driver: Driver,
     pub account_sign_in_burst: Option<Vec<root::Event>>,
+    pub busy_next_renewal: bool,
     pub component: clients::Component,
     pub server: jig_test_service::server::Server,
     server_out: Queue<jig_test_service::server::Routed>,
@@ -86,8 +87,12 @@ impl Engine {
     pub(crate) fn with_driver(seed: u64, driver: Driver) -> Self {
         let limits = driver.world.env().limits;
         let truth = Truth::seen(&driver.world.store.rows);
-        let env =
-            Env { now: Time::ZERO, wall: crate::fixtures::wall(Time::ZERO), limits: crate::fixtures::engine_limits() };
+        let client_limits = clients::Limits {
+            sign_in_lifetime: limits.engine.people.sign_in_lifetime,
+            sign_ins: limits.engine.people.sign_ins,
+            ..crate::fixtures::engine_limits()
+        };
+        let env = Env { now: Time::ZERO, wall: crate::fixtures::wall(Time::ZERO), limits: client_limits };
         let mut out = Queue::with_capacity(256);
         let component =
             clients::Component::new(crate::fixtures::settings(limits.engine.documents.rows), &env, &mut out)
@@ -96,6 +101,7 @@ impl Engine {
         Self {
             driver,
             account_sign_in_burst: None,
+            busy_next_renewal: false,
             component,
             server: crate::fixtures::server_with(&server_limits),
             server_out: Queue::with_capacity(256),
@@ -203,7 +209,17 @@ impl Engine {
                 self.event(Event::Secrets(answer));
             }
             Request::Party(event) => {
-                if let core::engine::party::In::Act { carrying: Some(core::Carrying::Key(carried)), .. } = &*event {
+                let event = match *event {
+                    core::engine::party::In::Renew { reply_to, .. } if std::mem::take(&mut self.busy_next_renewal) => {
+                        self.event(Event::Reply {
+                            to: reply_to,
+                            reply: jig_domain_people::Reply::Again(jig_domain_people::Again::Busy),
+                        });
+                        return None;
+                    }
+                    event => event,
+                };
+                if let core::engine::party::In::Act { carrying: Some(core::Carrying::Key(carried)), .. } = &event {
                     assert_eq!(
                         skein_lib::sha256::digest(
                             self.carried.get(&carried.number).expect("account key kept before core input").expose()
@@ -212,7 +228,7 @@ impl Engine {
                     );
                     self.account_keys.push(*carried);
                 }
-                self.apply(root::Event::Engine(core::Event::Party(*event)));
+                self.apply(root::Event::Engine(core::Event::Party(event)));
             }
             Request::Application(request) => {
                 match jig_test_service::family::to_root(
@@ -294,7 +310,9 @@ impl Engine {
         }
         self.rules.domain(&event).expect("no authentication secret in a root input");
         let to = if let root::Event::Engine(core::Event::Party(
-            core::engine::party::In::SignIn { reply_to, .. } | core::engine::party::In::SignOut { reply_to, .. },
+            core::engine::party::In::SignIn { reply_to, .. }
+            | core::engine::party::In::SignOut { reply_to, .. }
+            | core::engine::party::In::Renew { reply_to, .. },
         ))
         | root::Event::Application { reply_to, .. } = &mut event
         {

@@ -48,6 +48,7 @@ impl Composition {
     )]
     pub(super) fn new(driver: &Driver, limits: jig_client_domain::Limits) -> Self {
         let (now, wall) = driver.world.clocks();
+        let people = &driver.limits.engine.people;
         let env = Env {
             now,
             wall,
@@ -69,6 +70,8 @@ impl Composition {
                 message_bytes: u32::try_from(limits.document_bytes).expect("world message bound"),
                 wire: jig_client_protocol_wire::CEILINGS,
                 link_span: skein_lib::Duration::from_secs(300),
+                sign_in_lifetime: people.sign_in_lifetime,
+                sign_ins: people.sign_ins,
             },
         };
         let settings = clients::Settings {

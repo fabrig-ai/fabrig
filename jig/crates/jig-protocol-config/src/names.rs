@@ -658,7 +658,7 @@ pub static NAMES: [Name; 261] = [
         name: "people.sign_in_lifetime_ms",
         unit: Unit::Milliseconds,
         applies: Applies::NextStart,
-        line: "Bounds the lifetime of a person sign-in.",
+        line: "Bounds how long a sign-in lives past its last use.",
         value: |limits| limits.core.people.sign_in_lifetime.as_millis(),
     },
     Name {

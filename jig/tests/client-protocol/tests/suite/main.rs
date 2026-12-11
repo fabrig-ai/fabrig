@@ -11,6 +11,7 @@ mod output_follow;
 mod party_notes;
 mod protocol;
 mod referee;
+mod renewal;
 mod settings;
 mod shared;
 mod turn_read;

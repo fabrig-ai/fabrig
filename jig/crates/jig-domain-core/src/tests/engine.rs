@@ -201,7 +201,7 @@ fn timer_twins() -> (Core, Engine, Env<Limits>) {
 fn timer_queries_keep_the_cores_admission_and_clocks() {
     let (core, engine, env) = timer_twins();
     let alarm = Time::from_nanos(fixtures::TASK_ALARM_AT.as_nanos());
-    let expiry = Wall::from_nanos(env.limits.people.sign_in_lifetime.as_nanos());
+    let expiry = Wall::from_nanos(super::SIGN_IN_WINDOW.as_nanos());
     for (now, wall, selected) in [
         (env.now, env.wall, None),
         (alarm, fixtures::TASK_ALARM_AT, Some(Timer::Tasks)),

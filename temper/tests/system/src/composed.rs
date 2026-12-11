@@ -1920,6 +1920,7 @@ impl World {
             },
             other @ (people::Reply::Outcome(_)
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Again(_)
             | people::Reply::Full { .. }
             | people::Reply::Signer(_)

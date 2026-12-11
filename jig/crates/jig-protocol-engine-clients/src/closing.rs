@@ -29,6 +29,7 @@ impl Component {
 
     #[expect(clippy::too_many_lines, reason = "one exhaustive route answers every exchange of the ended sign-in")]
     pub(super) fn ended(&mut self, sign_in: u64, out: &mut Queue<Request>) {
+        self.renewals.end(sign_in);
         out.push(Request::Secrets(SecretsRequest::Erase { owner: SecretOwner::SignIn(sign_in) }));
         for _ in 0..self.pending.exchanges.capacity() {
             let mut found = None;
@@ -150,6 +151,7 @@ impl Component {
             return;
         }
         self.phase = Phase::Aborting;
+        self.close_renewals();
         self.batches = Map::with_capacity(self.batches.capacity());
         self.members = Map::with_capacity(self.members.capacity());
         self.end_streams(None);
@@ -232,6 +234,7 @@ impl Component {
     pub(super) fn close(&mut self) {
         if !self.aborting() {
             self.phase = Phase::Closing;
+            self.close_renewals();
             self.printed = super::Slot::new();
             self.local = super::Slot::new();
             self.approval = super::approval::State::new();

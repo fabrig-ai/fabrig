@@ -740,6 +740,11 @@ pub enum PartyInput {
         reply_to: ReplyTo,
         sign_in: u64,
     },
+    /// Renew one sign-in through the people child.
+    Renew {
+        reply_to: ReplyTo,
+        sign_in: u64,
+    },
     /// The party's keyed act and the application setting values decoded at the edge.
     Act {
         act: Box<jig_domain_contract::ops::Act>,

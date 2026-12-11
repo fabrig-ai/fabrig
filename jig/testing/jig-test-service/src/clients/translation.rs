@@ -113,7 +113,10 @@ pub(crate) fn starting(value: party::In) -> Option<kit::Event> {
     } else {
         value
     };
-    if let party::In::SignIn { reply_to, .. } | party::In::SignOut { reply_to, .. } = value {
+    if let party::In::SignIn { reply_to, .. }
+    | party::In::Renew { reply_to, .. }
+    | party::In::SignOut { reply_to, .. } = value
+    {
         return Some(kit::Event::Reply { to: reply_to, reply: people::Reply::Again(people::Again::NotReady) });
     }
     if let party::In::PublicRead { reply, .. } = value {
@@ -126,4 +129,23 @@ pub(crate) fn starting(value: party::In) -> Option<kit::Event> {
         return Some(kit::Event::WatchRefused { watcher, why: core::WatchRefusal::Busy });
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_lib::ReplyTo;
+
+    #[test]
+    fn renewal_while_starting_is_answered_not_ready() {
+        const SIGN_IN: u64 = 10;
+        const DESTINATION: Token = Token::new(33);
+        let Some(kit::Event::Reply { to, reply }) =
+            starting(party::In::Renew { reply_to: ReplyTo::new(DESTINATION), sign_in: SIGN_IN })
+        else {
+            panic!("starting must answer a renewal");
+        };
+        assert_eq!(to, ReplyTo::new(DESTINATION));
+        assert_eq!(reply, people::Reply::Again(people::Again::NotReady));
+    }
 }

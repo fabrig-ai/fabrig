@@ -35,6 +35,8 @@ mod first_link;
 mod output;
 #[path = "tests/reads.rs"]
 mod reads;
+#[path = "tests/renewal.rs"]
+mod renewal;
 
 #[path = "tests/accounts.rs"]
 mod accounts;

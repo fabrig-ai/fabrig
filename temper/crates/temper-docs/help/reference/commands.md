@@ -36,7 +36,7 @@ Sign ctl in to a running Box as a deployment owner and install a personal Temper
 
 - `PROGRAM`: claude or codex.
 
-Run after onboarding in a second terminal and keep the Box running. Select its usual data directory (for fake backends, the reported effective data directory). Connect reads no stdin and launches no agent. This sign-in permits owner writes, not just the skill's examples; use manual ctl sign-in with a separately provisioned role for less authority. Rerun to refresh the skill or renew an expired or signed-out sign-in for the same party. See temper help box.
+Run after onboarding in a second terminal and keep the Box running. Select its usual data directory (for fake backends, the reported effective data directory). Connect reads no stdin and launches no agent. This sign-in permits owner writes, not just the skill's examples; use manual ctl sign-in with a separately provisioned role for less authority. Rerun to refresh the skill, or to sign in again after the sign-in was signed out or went unused past its lifetime. See temper help box.
 
 ### temper help
 

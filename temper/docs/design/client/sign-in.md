@@ -260,7 +260,7 @@ was answered with. A box enables it beside the printed link
     | expired | "The code expired before it was approved. Press Enter to ask again." |
     | used | "That code was already used. Press Enter to ask again." |
     | unknown | "temper doesn't know that code any more: it restarted, or the code is old. Press Enter to ask again." |
-    | full | "All N sign-ins are in use; the earliest ends MOMENT UTC. Press Enter to ask again then." (`view.md`, 1's full, its moments so said) |
+    | full | "All N sign-ins are in use; the earliest now expires MOMENT UTC unless it is used. Press Enter to ask again when there is room." (`view.md`, 1's full, its moments so said) |
     | the take busy, not ready or lost | "temper is busy; still trying…", while `jig-client` sends it again |
     | not asked: refused | "This temper doesn't sign terminals in from the browser. Paste the link it printed instead."; at a name, "PLACE doesn't sign terminals in from the browser." (`tui/pages/sign-in.md`, 3) |
     | not asked: busy | "Too many terminals are waiting to sign in. Press Enter to ask again in a moment." |

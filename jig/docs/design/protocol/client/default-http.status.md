@@ -1,6 +1,7 @@
 # default-http: status
 
-2026-11-30. Where the tree's code lags or departs from [default-http.md](default-http.md).
+2026-12-11. Where the tree's code lags or departs from [default-http.md](default-http.md).
+
 
 
 

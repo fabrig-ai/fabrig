@@ -17,6 +17,9 @@ use skein_lib::Duration;
 // four sign-in/terminal outputs. This is the fixture's store-write allowance.
 const PEOPLE_WRITE_ALLOWANCE: u32 = 20;
 
+/// The profile’s 60 s lifetime plus its half-lifetime step.
+pub const SIGN_IN_WINDOW: Duration = Duration::from_secs(90);
+
 #[must_use]
 pub fn limits() -> root::Limits {
     static LIMITS: std::sync::OnceLock<root::Limits> = std::sync::OnceLock::new();

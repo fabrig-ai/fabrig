@@ -117,18 +117,19 @@ inbox are the views child's (../engine/views.md).
   never a party's identity: signing an LLM account in changes no one's
   identity, and one person may hold several (../accounts.md, 3.1 and 3.3).
 - **jig owns credentials.** It mints a credential for an identity,
-  verifies each one presented to its party's sign-in, expires it after a
-  configured time, and revokes it when its party signs out, or when an
-  owner reissues or removes a service's (below). A sign-in is committed
-  by the core, which gives it its number; the credential's digest is
+  verifies each one presented to its party's sign-in, expires it a
+  configured time past its last use (`renewal.md`), and revokes it
+  when its party signs out, or when an owner reissues or removes a
+  service's (below). A sign-in is committed by the core, which gives it
+  its number; the credential's digest is
   kept by the clients' component in the store's secrets
   (`../../protocol/store/secrets.md`), so a restart signs nobody out.
   The domain names a sign-in only by its number, and says each that ends
   or expires, so the component erases its digest.
-  A sign-in expires when either its original monotonic lifetime or its
-  saved wall expiry is reached. Both clocks make its people timer due;
-  a backward wall correction never extends the original monotonic
-  lifetime. Creation and restoration arm both expiry conditions; timer
+  A sign-in expires when either its monotonic deadline, from its making
+  or last renewal, or its saved wall expiry is reached. Both clocks make
+  its people timer due; a backward wall correction never extends the
+  monotonic deadline. Making, renewal and restoration arm both; timer
   scheduling translates the saved wall expiry at the current supplied
   clocks (../root.md, section 3; ../engine/views.md).
 - **Four ways of signing in are jig's own:**
@@ -155,7 +156,7 @@ inbox are the views child's (../engine/views.md).
     asking sign-in's saved expiry as its cap
     (`../../protocol/client/sign-in.md`, the asked link). The core hands
     the cap to people with the sign-in, `until`: the sign-in made
-    expires at the earlier of its lifetime and the cap, by both clocks,
+    expires at the earlier of its life and the cap, by both clocks,
     as any sign-in's saved expiry arms them; a cap not after people's
     wall time signs no one in, answered refused. Every other sign-in has
     no cap, and a held sign-in kept keeps its own expiry.
@@ -195,11 +196,11 @@ inbox are the views child's (../engine/views.md).
   ). A sign-in that would make one more is answered *full*,
   apart from busy:
   - *what it carries:* that limit and the earliest saved expiry among
-    the sign-ins held, the wall moment by which one will have ended
-    unless its person signs out sooner. No person, number or count: the
+    the sign-ins held now, which one still in use renews past, so it
+    promises no room (`renewal.md`, 2). No person, number or count: the
     printed link's holder, the deployment's first owner on its own
-    machine, and an approval's taker learn when the next room comes,
-    and nothing of whose it is; a `Mint` and a service learn only busy
+    machine, and an approval's taker learn the earliest a sign-in now
+    expires, and nothing of whose; a `Mint` and a service learn only busy
     (`../../protocol/client/sign-in.md`);
   - *after the held sign-in:* a person keeping their own sign-in (above)
     is never answered full;

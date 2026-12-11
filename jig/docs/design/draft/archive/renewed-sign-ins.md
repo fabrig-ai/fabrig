@@ -11,7 +11,7 @@ The user settled its open questions the same day; its notes give the
 ruling and the reasons (`renewed-sign-ins.notes.md`).
 
 Today every sign-in expires a fixed `people.sign_in_lifetime_ms` after it
-was made, whatever its use (`../domain/people/README.md`, section 3).
+was made, whatever its use (`../../domain/people/README.md`, section 3).
 That holds however it was made: Google's `Mint`, the printed link, an
 asked link, a browser's approval, `temper box connect`, a service. The
 stock sets one day, so a Box's sign-ins end a day after they start.
@@ -86,7 +86,7 @@ sign-in: a person signs in again.
   far from now. That is one step longer than today.
 - **An asked link's sign-in:** its initial expiry is capped, as today, at
   the asking sign-in's saved expiry taken when the link was asked
-  (`../protocol/client/sign-in.md`, section 4). Renewals ignore that cap
+  (`../../protocol/client/sign-in.md`, section 4). Renewals ignore that cap
   and treat the sign-in as any other. The asking sign-in renews by use as
   well, and both are the same party, so a link gives no more than the
   credential that asked for it already has while used. This replaces "a
@@ -94,8 +94,8 @@ sign-in: a person signs in again.
   starts with no later an expiry than its asker's".
 - **Asked by the component, decided by people:** a new event for people,
   `Renew { reply_to, sign_in }`, beside `Whose`
-  (`../domain/people/README.md`, section 3), admitted as new work as a
-  sign-out is (`../domain/engine/peers.md`, section 1).
+  (`../../domain/people/README.md`, section 3), admitted as new work as a
+  sign-out is (`../../domain/engine/peers.md`, section 1).
 - **A live sign-in is renewed:** one known, not ended, and live by both
   clocks gets a saved expiry of people's wall time plus the lifetime and
   the step, or keeps its saved expiry where that is later, so that a
@@ -127,7 +127,7 @@ sign-in: a person signs in again.
   the earliest saved expiry *now*, and a sign-in still in use renews past
   it, so it promises no room. The words that promise one say so instead:
   this section's "by which one will have ended", and the printed link's
-  full (`../protocol/client/sign-in.md`, section 3).
+  full (`../../protocol/client/sign-in.md`, section 3).
 - **Restart:** a renewal is a commit like any other. A restart restores
   the renewed expiry, and the start's timer translation is unchanged.
 
@@ -144,13 +144,13 @@ sign-in: a person signs in again.
   request (a replayed one among them), a read, a watch's opening or
   closing, a batch (once, for its credential), an application's request,
   a link's ask, an approval's reading and deciding, and an OpenID
-  `Authorize` (`../protocol/client/openid.md`).
+  `Authorize` (`../../protocol/client/openid.md`).
 - **What renews nothing:**
   - an exchange with no sign-in credential: a public read, an approval's
     ask, and the OpenID provider's `Redeem` and `Claims`;
   - a sign-in's own messages (a link's, a service's, an approval's
     take), which make or keep a sign-in. The printed link's *Reuse
-    extends nothing* stays (`../protocol/client/sign-in.md`, section 3);
+    extends nothing* stays (`../../protocol/client/sign-in.md`, section 3);
   - a sign-out, which ends the sign-in;
   - a stream's opening, what it streams, and its end. A stream is opened
     by a client that makes exchanges, and a page left open with no
@@ -168,7 +168,7 @@ sign-in: a person signs in again.
   - `Renewed { expires }`: the component keeps the sign-in's digest with
     that expiry once people's commit of it is durable. The keep is the
     secrets' store's `Keep` under the sign-in's number, replacing the row
-    with its digest unchanged (`../protocol/store/secrets.md`, section
+    with its digest unchanged (`../../protocol/store/secrets.md`, section
     3). The next exchange reads the new expiry;
   - `SignedOut`: nothing is kept. The sign-in's ending reaches the
     component as any ending does;
@@ -194,7 +194,7 @@ sign-in: a person signs in again.
   renewal's commit and its keep. So this path is rare, needs no sweep,
   and repairs that crash at the sign-in's next use.
 - **An ending wins:** the component erases the digest as soon as it hears
-  the ending, as today (`../protocol/store/secrets.md`, section 4), and
+  the ending, as today (`../../protocol/store/secrets.md`, section 4), and
   drops the sign-in's renewal, in flight or waiting. A `Renewed` that
   comes after finds no renewal and sends no keep. Endings and people's
   replies may reach the component in either order, and the rule holds
@@ -205,18 +205,18 @@ sign-in: a person signs in again.
 - **The secrets' expiry never passes people's:** a renewal never shortens
   people's saved expiry (section 3). The component keeps the expiry only
   after people's commit is durable, as a sign-in's digest is kept only
-  after it is committed (`../protocol/store/secrets.md`, section 3).
+  after it is committed (`../../protocol/store/secrets.md`, section 3).
 - **`me`'s expiry:** a point read of `me` carries the expiry its exchange
   was checked with. So a read checked after the renewal's keep is
   durable carries the new one, and `temper ctl me` shows it. A watch of
   `me` carries its stream's expiry from the stream's opening, as it does
-  today (`../client/domain/contract/documents.md`, section 1). Nothing
+  today (`../../client/domain/contract/documents.md`, section 1). Nothing
   is pushed for a renewal.
 
 ## 5. The browser's cookie
 
 - **It outlives the sign-in:** the default mapping's cookie
-  (`../protocol/client/default-http.md`, section 3) is set at a sign-in
+  (`../../protocol/client/default-http.md`, section 3) is set at a sign-in
   with `Max-Age` 400 days, the most a browser keeps (RFC 6265bis caps
   `Max-Age` there), in place of the sign-in's remaining life. Signing out
   clears it with `Max-Age=0`, as today. The engine decides whether the
@@ -234,7 +234,7 @@ sign-in: a person signs in again.
   temper's Google return sets its cookie through it; the Google flow's
   own cookie stays as it is. `Minted` still carries the sign-in's expiry,
   its wall time, for an application that shows it
-  (`../protocol/client/wire.md`, 2.2).
+  (`../../protocol/client/wire.md`, 2.2).
 - **Browsers signed in before the upgrade** hold cookies whose `Max-Age`
   was their sign-in's remaining life, a day at most on a Box. Each such
   browser signs in once more after the upgrade, and its new cookie is the
@@ -272,12 +272,12 @@ sign-in: a person signs in again.
   back (`temper/crates/temper-client-shell-cli/src/connect.rs`).
 - **Its help:** the command's notes
   (`temper/crates/temper-client-shell/src/box_connect.rs`, which makes
-  `help/reference/commands.md` and the shell's `reference/temper-args.md`)
+  `temper/crates/temper-docs/help/reference/commands.md` and the shell's `temper/crates/temper-client-shell/reference/temper-args.md`)
   say "Rerun to refresh the skill, or to sign in again after the sign-in
   was signed out or went unused past its lifetime". That replaces
   "renew an expired or signed-out sign-in". The pages are made again
   from it (`temper/docs/design/protocol/documentation.md`, section 8).
-- **ctl's help** (`help/ctl.md`, *Box-bound DIR*) says "Each call that
+- **ctl's help** (`temper/crates/temper-docs/help/ctl.md`, *Box-bound DIR*) says "Each call that
   reaches the Box keeps it signed in. If it ends, signed out or unused
   past its lifetime, stop and ask the person to rerun setup; ctl never
   signs in again by itself". That replaces "ctl calls never renew it".
@@ -285,7 +285,7 @@ sign-in: a person signs in again.
   (`temper/crates/temper-client-domain-forge/src/sign_in.rs`, `FULL`):
   "the earliest ends at U" becomes "the earliest now expires at U unless
   it is used". The answer's shape stays.
-- **The Box's help** (`help/box.md`): "Rerun setup after sign-out or
+- **The Box's help** (`temper/crates/temper-docs/help/box.md`): "Rerun setup after sign-out or
   expiry" stays. "Slots full? Wait for the reported expiry" becomes
   "Slots full? The reported time is the earliest a sign-in now expires;
   one still in use renews past it, so sign out a client you no longer

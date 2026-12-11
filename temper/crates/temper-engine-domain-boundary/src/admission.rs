@@ -32,6 +32,7 @@ pub fn completes(event: &Event) -> bool {
         Event::Party(
             PartyInput::PublicRead { .. }
             | PartyInput::Whose { .. }
+            | PartyInput::Renew { .. }
             | PartyInput::Act { .. }
             | PartyInput::SignOut { .. }
             | PartyInput::Application { .. }

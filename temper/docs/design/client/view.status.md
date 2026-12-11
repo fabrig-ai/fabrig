@@ -1,6 +1,6 @@
 # view: status
 
-2026-12-05. Where the tree's code lags or departs from [view.md](view.md).
+2026-12-11. Where the tree's code lags or departs from [view.md](view.md).
 
 
 

@@ -23,6 +23,8 @@ pub struct Limits {
     pub message_bytes: u32,
     pub wire: jig_client_protocol_wire::Limits,
     pub link_span: Duration,
+    pub sign_in_lifetime: Duration,
+    pub sign_ins: u32,
 }
 /// Whether these limits are representable: every edge bound they size
 /// is finite and every capacity they derive fits (programming-model.md, 6.3).
@@ -47,6 +49,8 @@ pub fn valid(limits: &Limits) -> bool {
         || limits.openings_per_client == 0
         || limits.exchanges_per_client == 0
         || limits.link_span == Duration::ZERO
+        || limits.sign_in_lifetime == Duration::ZERO
+        || limits.sign_ins == 0
     {
         return false;
     }

@@ -175,10 +175,7 @@ fn a_full_sign_in_pool_holds_its_answer_and_advances_the_deployment_numbers() {
     assert_eq!(to.into_token(), token);
     assert_eq!(
         reply,
-        people::Reply::Full {
-            sign_ins: limits.people.sign_ins,
-            earliest: Wall::from_nanos(limits.people.sign_in_lifetime.as_nanos()),
-        }
+        people::Reply::Full { sign_ins: limits.people.sign_ins, earliest: Wall::from_nanos(SIGN_IN_WINDOW.as_nanos()) }
     );
     assert!(out.is_empty(), "Full writes no people record");
     assert!(core.counters.dirty());

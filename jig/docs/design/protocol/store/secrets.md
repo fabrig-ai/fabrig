@@ -98,6 +98,15 @@
   signed in or to the application's server that asked it to mint
   (`../README.md`, section 8). A crash between leaves a sign-in no client
   holds a credential for, which expires with its time.
+- **Kept again at a renewal.** Once people's commit of a renewal is
+  durable, the clients' component keeps the sign-in's row again under
+  its number, the digest unchanged and the expiry the renewed one
+  (`../client/sign-in.md`, section 7), so the row's expiry never passes
+  people's. A crash between leaves the row's older expiry: a credential
+  that matches past it asks people before it is answered signed out,
+  which repairs the row at the sign-in's next use. A keep sent before
+  the sign-in's erase commits before it, as this store commits writes in
+  the order they are sent.
 - **A record kept before lent.** skein's driver takes this store as its
   keeper (skein's `oauth/accounts.md`, 4): each new record goes out as a keep,
   which the routing writes here under its source's number, stating the

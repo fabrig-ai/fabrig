@@ -95,7 +95,12 @@ pub enum Reply {
         /** Saved wall-time expiry for this sign-in; its monotonic deadline is retained internally. */
         expires: Wall,
     },
-    /// Sign-out completed; an already absent number is also successful once ready.
+    /// A live sign-in was renewed.
+    Renewed {
+        /// Saved wall expiry after renewal, never earlier than the previous expiry.
+        expires: Wall,
+    },
+    /// A sign-in ended or was already absent.
     SignedOut,
     /// One terminal response for a keyed call or its duplicate waiter.
     Outcome(/** Terminal keyed result, or retryable root admission pressure for the current call. */ Outcome),
@@ -395,6 +400,8 @@ pub enum Event {
     },
     /// Read the live sign-in's identity and kind without writing or spending admission room.
     Whose { reply_to: ReplyTo, sign_in: u64 },
+    /// Renew a live sign-in; end one past either clock.
+    Renew { reply_to: ReplyTo, sign_in: u64 },
     /// End one sign-in after restoration, emitting erase if present and one reply.
     SignOut {
         /// Destination for the terminal `SignedOut` reply.

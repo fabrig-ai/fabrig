@@ -103,6 +103,7 @@ pub(crate) fn route_people(
         | people::Event::Roles { .. }
         | people::Event::Act { .. }
         | people::Event::Whose { .. }
+        | people::Event::Renew { .. }
         | people::Event::Restore { .. }) => other,
     };
     let mut child = Queue::uncapped();
@@ -261,6 +262,7 @@ pub(crate) fn tag_people_part(
                 reply @ (people::Reply::Signer(_)
                 | people::Reply::SignedIn { .. }
                 | people::Reply::SignedOut
+                | people::Reply::Renewed { .. }
                 | people::Reply::Again(..)
                 | people::Reply::Refused(..)
                 | people::Reply::Outcome(

@@ -155,6 +155,7 @@ fn party_input(input: party::In) -> root::PartyInput {
             root::PartyInput::SignedIn { reply_to, identity, held, until }
         }
         party::In::Whose { reply_to, sign_in } => root::PartyInput::Whose { reply_to, sign_in },
+        party::In::Renew { reply_to, sign_in } => root::PartyInput::Renew { reply_to, sign_in },
         party::In::SignOut { reply_to, sign_in } => root::PartyInput::SignOut { reply_to, sign_in },
         party::In::Act { act, carrying, models } => {
             root::PartyInput::Act { act, carrying, models, kinds: Box::new([]) }

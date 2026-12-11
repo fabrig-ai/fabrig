@@ -146,7 +146,7 @@ fn stock_figures_cover_development_and_read_cleanly() {
         // The stream-queue derivation and the policy bound already cover development.
         ("clients.queued_bytes", 805_309_069),
         ("core.policy_bytes", 16_384),
-        ("people.sign_in_lifetime_ms", 86_400_000),
+        ("people.sign_in_lifetime_ms", 1_209_600_000),
     ] {
         let row = crate::names::find(name.as_bytes()).expect("named limit");
         assert_eq!((row.value)(&limits), expected, "{name}");
@@ -292,6 +292,13 @@ fn profiles_give_infrastructure_its_own_allowance_and_backoff() {
             Retry { retries: 3, base: Duration::from_millis(1_000), max: Duration::from_millis(30_000) }
         );
     }
+}
+
+#[test]
+fn standard_clients_use_the_people_renewal_figures() {
+    let limits = crate::stock();
+    assert_eq!(limits.clients.sign_in_lifetime, limits.core.people.sign_in_lifetime);
+    assert_eq!(limits.clients.sign_ins, limits.core.people.sign_ins);
 }
 
 // jig/docs/design/protocol/limits.md: first deliveries and the HTTP frame carrying each.

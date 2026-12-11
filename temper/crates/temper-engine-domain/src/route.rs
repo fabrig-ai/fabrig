@@ -237,6 +237,9 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         Event::Party(crate::PartyInput::Whose { reply_to, sign_in }) => {
             domain.work.push(Work::Engine(core::Event::Party(party::In::Whose { reply_to, sign_in })));
         }
+        Event::Party(crate::PartyInput::Renew { reply_to, sign_in }) => {
+            domain.work.push(Work::Engine(core::Event::Party(party::In::Renew { reply_to, sign_in })));
+        }
         Event::Party(crate::PartyInput::Act { act, carrying, models, kinds }) => {
             let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
             party_act(domain, env, &mut decision, act, carrying, models, kinds);

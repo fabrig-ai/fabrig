@@ -83,8 +83,10 @@
   - **Other figures:** a figure with no source is dev's where that is
     above `standard`'s. A figure with a source is derived
     (`derived.md`).
-  - **The sign-in's lifetime stays a day.** dev's seven days serves its
-    automations, and dev keeps it as an override.
+  - **The sign-in's lifetime is 14 days, renewed by use**
+    (`jig/docs/design/domain/people/renewal.md`): a sign-in lives it
+    past its last use. dev's seven-day override is renewed the same way
+    and is its operator's to drop.
   - **Each constant's comment says what it was sized from:** a figure
     of dev's, a formula or a design's bound. A constant whose comment
     cites a test world is sized again from what it bounds at the
@@ -101,7 +103,7 @@
     with no override, the stock agent's derivations included
     (`derived.md`, section 3). It holds every stock figure at or above
     its recorded figure, but for the exceptions it names, each with its
-    reason: the sign-in's lifetime (above); a worker's figures that
+    reason: a worker's figures that
     derive from its `slots` (`derived.md`, 5.2), held at dev's `slots`;
     and `root.loads.bytes` and `root.loads.reply_bytes`, held at dev's
     turn plus this build's in-memory record size.
