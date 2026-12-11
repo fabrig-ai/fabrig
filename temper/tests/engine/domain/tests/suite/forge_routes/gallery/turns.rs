@@ -1,5 +1,5 @@
 //! The hotfix and night-batch gallery ways under turn (temper/docs/design/protocol/way-gallery.md, 5).
-use super::{REPO, assert_taken, gallery_world_with};
+use super::{REPO, approve_stock_named_review, assert_taken, gallery_world_with};
 use crate::forge_routes::{
     StoryLimits, Token, World, decided, engine, fake, forge_top,
     goal_branch::stock_defaults,
@@ -119,6 +119,7 @@ fn night_batch_squashes_four_whole_goals_and_stops_at_hand_it_over() {
     let hand = start_change(&mut world, 110, HAND, b"Fix an unrelated example");
     let producer = reviews::producer_for(&mut world, hand);
     produce_and_review(&mut world, hand, &producer, b"examples/hand.md");
+    approve_stock_named_review(&mut world, hand);
     let hand_ready = ready_since(&mut world, hand);
     approve_and_wait(&mut world, last, &last_review);
     assert!(ready_since(&mut world, last) > hand_ready);

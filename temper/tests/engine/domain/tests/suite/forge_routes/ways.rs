@@ -7,7 +7,7 @@ use super::approval_identity::{post_approval_read, settle};
 use super::goal_closer::{wait_ended, wait_landing};
 use super::goal_closes::hello_goal_worker;
 use super::goal_landing::{finish_run, status};
-use super::light_rules::change_row;
+use super::light_rules::{approve_review_gate, change_row};
 use super::reviews::{next_assignment, producer_for};
 use super::work::use_tools::assert_role_work;
 use super::*;
@@ -20,6 +20,7 @@ use skein_forge::api::{Read, Write as ForgeWrite};
 use skein_lib::List;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_engine_domain_boundary::WaysBatchRead;
+use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge_change::{State, Status};
 use temper_engine_domain_reporting::way_pages::batch::Composed;
 use temper_engine_service_vocabulary::{family, forges::Forges};
@@ -353,8 +354,10 @@ fn a_copied_reviewer_draws_only_the_floor_until_one_byte_changes() {
     assert_ne!(edited_words.as_slice(), words.as_ref());
     let copy = charter(b"reviewer", words);
     let edited = charter(b"reviewer", &edited_words);
-    let hand = stock_way(HAND);
-    let edited_way = std::str::from_utf8(hand).unwrap().replace("agent = \"reviewer\"", "agent = \"edited-reviewer\"");
+    // Test sharing by charter bytes with an uncapped review
+    // (temper/docs/design/domain/forge/change/review-rounds.md, 1-2).
+    let hand = std::str::from_utf8(stock_way(HAND)).expect("stock way text").replace("\nmax_verdicts = 1\n", "\n");
+    let edited_way = hand.replace("agent = \"reviewer\"", "agent = \"edited-reviewer\"");
     let build = charter(b"implementer", BUILD_WORDS);
     let mut world = World::configured_stock_limits(
         &defaults,
@@ -367,7 +370,7 @@ fn a_copied_reviewer_draws_only_the_floor_until_one_byte_changes() {
         world,
         &[
             (b".temper/ways.toml", b"offer = ['change', 'edited-review']\n"),
-            (HAND_PATH, hand),
+            (HAND_PATH, hand.as_bytes()),
             (b".temper/ways/edited-review.toml", edited_way.as_bytes()),
             (b".temper/charters/implementer.md", &build),
             (b".temper/charters/reviewer.md", &copy),
@@ -656,15 +659,15 @@ fn land_method_change(
     let writes = world.writes.len();
     let head = produce(world, task, &producer, files, raw::Check::Passed);
     let floor = floor_words(world);
-    let floor_run = reviewer(world, task, at, &floor);
+    reviewer(world, task, at, &floor);
     let row = change_row(world, task);
-    assert_eq!(row.change.gates.len(), 1 + usize::from(project_review.is_some()));
-    assert_eq!(row.change.gates[0].number, 1);
-    approve(world, &floor_run);
-    if let Some(words) = project_review {
-        let local = reviewer(world, task, at + 1, words);
-        approve(world, &local);
-    }
+    let named = way_gate_number(0);
+    // The deployment floor stays independent of the capped named review
+    // (temper/docs/design/domain/forge/change/review-rounds.md, 2).
+    assert_eq!(row.change.gates.iter().map(|gate| gate.number).collect::<Vec<_>>(), [1, named]);
+    approve_review_gate(world, task, 1);
+    reviewer(world, task, at + 1, project_review.unwrap_or(&floor));
+    approve_review_gate(world, task, named);
     world.approve_temper_dir(task);
     landed(world, task);
     let head = translate::commit(head);

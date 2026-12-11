@@ -7,6 +7,7 @@ use super::*;
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_core::{documents, reads};
 use skein_forge::api::{self, Commit};
+use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge_change::{Delegate, Repair, State, Way};
 
 const CI: &[u8] = b".temper/ci.toml";
@@ -357,9 +358,14 @@ fn finish_repair(world: &mut World, change: u64, run: &engine::Assignment) -> Co
             words: b"Addressed the review.".as_slice().into(),
         },
     );
-    light_rules::approve_way_review(world, change);
     settle(world);
-    translate::commit(head)
+    let head = translate::commit(head);
+    let row = change_row(world, change);
+    assert!(
+        row.change.review_finished(way_gate_number(0), row.spec_revision, head),
+        "the named review stays finished at the repaired head"
+    );
+    head
 }
 
 #[test]

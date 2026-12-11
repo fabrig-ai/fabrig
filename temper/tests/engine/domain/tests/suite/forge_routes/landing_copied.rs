@@ -7,6 +7,7 @@ use jig_domain_contract::{
 };
 use jig_domain_core::settings as s;
 use jig_domain_core::test_access;
+use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_world::{forge_routes::box_limits, starting};
 
@@ -297,6 +298,19 @@ pub(super) fn reviewed(world: &World, number: u64) -> bool {
             .verdicts
             .iter()
             .any(|verdict| verdict.status == change::Status::Passed && Some(verdict.head) == row.change.last_head)
+}
+
+fn floor_and_named_reviewed(world: &World, number: u64) -> bool {
+    let row = world.store.change_hot(number).expect("durable change");
+    row.delegate.is_none()
+        && [1, way_gate_number(0)].into_iter().all(|gate| {
+            row.verdicts.iter().any(|verdict| {
+                verdict.number == gate
+                    && verdict.status == change::Status::Passed
+                    && Some(verdict.head) == row.change.last_head
+                    && verdict.revision == row.spec_revision
+            })
+        })
 }
 
 fn no_hold_record(world: &World, record: &Record) {
@@ -603,17 +617,19 @@ fn a_batch_of_four_narrows_its_breaking_member_with_deployment_limits() {
             world.tick();
             no_hold(&world);
             approve(&mut world, &changes);
-            if reviewed(&world, change) {
+            if floor_and_named_reviewed(&world, change) {
                 break;
             }
         }
     }
     assert!(landing_rows(&world).is_empty(), "no member forms alone");
-    assert!(
-        changes.iter().all(|number| reviewed(&world, *number)),
-        "every review ended before readiness is released: {:?}",
-        changes.iter().map(|number| (number, goal_landing::row(&world, *number).delegate)).collect::<Vec<_>>()
-    );
+    for number in &changes {
+        assert!(
+            floor_and_named_reviewed(&world, *number),
+            "both reviews ended before readiness is released for T{number}: {:?}",
+            world.store.change_hot(*number)
+        );
+    }
     // Queue priority, not the concurrent readiness gathers' finish order, puts the red member second
     // (domain/forge/queues.md, 1).
     for (index, change) in changes.iter().enumerate() {
@@ -622,8 +638,13 @@ fn a_batch_of_four_narrows_its_breaking_member_with_deployment_limits() {
             priority: i32::try_from(index).expect("four changes"),
         })));
     }
+    let before_release = world.assigned.len();
     release_latch(&mut world, latch);
     let landing = await_landing_end(&mut world, &changes, None);
+    for run in &world.assigned[before_release..] {
+        let task = task_row(&world, run.task).expect("assigned task");
+        assert!(!matches!(task.contract, tasks::Contract::Verdict { .. }), "no review in the turn: T{}", run.task);
+    }
     let rows = landing_rows(&world);
     assert_eq!(rows.len(), 1);
     let row = rows[0];

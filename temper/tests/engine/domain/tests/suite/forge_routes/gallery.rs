@@ -1,7 +1,10 @@
 //! Gallery worlds and the comparison of drawn and taken stops.
-use super::{StoryLimits, World, engine, fake, forge_top, raw, stock, translate, work};
+//! Stock Change's capped review stays separate from an explicit floor review
+//! (temper/docs/design/domain/forge/change/review-rounds.md, 2).
+use super::{StoryLimits, World, engine, fake, forge_top, light_rules, raw, stock, translate, ways, work};
 use engine::ways::{Opens, Path, Step, Stop};
 use jig_domain_core::test_access;
+use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge_change::{State, Status, Way};
 use temper_engine_domain_forge_landing::Proof;
 use temper_protocol_ways::{AgentCharter, Executor, GalleryFile, GalleryKind, gallery, stock_ways};
@@ -220,6 +223,25 @@ fn compare(path: &Path, taken: &[Taken]) -> Result<(), String> {
         Some(extra) => Err(format!("unexpected {}", extra.name())),
         None => Ok(()),
     }
+}
+
+fn approve_stock_named_review(world: &mut World, change: u64) {
+    let floor = u64::from(REVIEW_RULE);
+    ways::until(world, "the floor review's approval", |world| {
+        light_rules::change_row(world, change)
+            .verdicts
+            .iter()
+            .any(|verdict| verdict.number == floor && verdict.status == Status::Passed)
+            .then_some(())
+    });
+    let named = way_gate_number(0);
+    light_rules::approve_review_gate(world, change, named);
+    let row = light_rules::change_row(world, change);
+    assert_eq!(row.change.gates.iter().map(|gate| gate.number).collect::<Vec<_>>(), [floor, named]);
+    assert_eq!(
+        row.verdicts.iter().map(|verdict| (verdict.number, verdict.status)).collect::<Vec<_>>(),
+        [(floor, Status::Passed), (named, Status::Passed)]
+    );
 }
 
 pub(crate) fn assert_taken(world: &World, root: u64, party: u64, changes: &[u64]) {

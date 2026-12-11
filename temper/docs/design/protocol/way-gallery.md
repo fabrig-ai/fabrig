@@ -57,8 +57,12 @@ In this order, the stock four first:
   - `docs-fast-lane`: `.temper/ways.toml` offering `change` and
     `milestone`, its default the first, its rule written `sets = ["docs"]` with `unless_only =
     true` (`way-file.md`, 6); the two ways' files with `ci` left out of
-    their landings into `base`, so they take the default's `false`; and
-    the floor's part, `.temper/landing.toml` holding one rule, the
+    their landings into `base`, so they take the default's `false`, and
+    with no `max_verdicts` on Change's review, as the draft's file has
+    none: it stays uncapped and shares the floor's rule 1 as an uncapped
+    review does, where a capped one would be a second review beside
+    that explicit rule (`../domain/forge/change/review-rounds.md`, 1
+    and 2); and the floor's part, `.temper/landing.toml` holding one rule, the
     stock's rule 1 but without CI (`landing-file.md`, 3), since a
     project's stored rule is retired (`configuration/settings-kinds.md`,
     1) and the forge refuses one.

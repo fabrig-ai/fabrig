@@ -1,5 +1,5 @@
 //! The gallery's default change, through review and CI to main (temper/docs/design/protocol/way-gallery.md, 5).
-use super::{assert_taken, gallery_world};
+use super::{approve_stock_named_review, assert_taken, gallery_world};
 use crate::forge_routes::{
     Token, decided, engine, forge_top, goal_closes, light_rules::change_row, raw, reviews::producer_for, ways,
 };
@@ -35,6 +35,7 @@ fn hand_it_over_takes_its_drawn_stops() {
             (b"produce", false),
             (b"check", false),
             (b"review", false),
+            (b"review", false),
             (b"repair", true),
             (b"check", false),
             (b"conflict", true),
@@ -46,6 +47,8 @@ fn hand_it_over_takes_its_drawn_stops() {
     assert_eq!(path.stops[1].opens, Opens::Recipe(b"change".as_slice().into()));
     assert_eq!(path.stops[3].opens, Opens::Gate { number: 1, charter: 4 });
     assert_eq!(path.stops[3].step, Step::Review);
+    assert_eq!(path.stops[4].opens, Opens::Recipe(b"review".as_slice().into()));
+    assert_eq!(path.stops[4].step, Step::Review);
 
     decided::set_dial(&mut world, forge_top::DialPosition::HandsOff);
     let producer = producer_for(&mut world, change);
@@ -57,18 +60,14 @@ fn hand_it_over_takes_its_drawn_stops() {
     ways::produce(&mut world, change, &producer, &[(b"src/example.rs", b"An improved example.\n")], raw::Check::Passed);
     let floor = ways::floor_words(&world);
     let reviewer = ways::reviewer(&mut world, change, next, &floor);
-    assert_eq!(world.merges, before, "the one review holds the merge");
+    assert_eq!(world.merges, before, "the floor's review holds the merge");
     ways::approve(&mut world, &reviewer);
+    approve_stock_named_review(&mut world, change);
     ways::landed(&mut world, change);
 
     let row = change_row(&world, change);
-    assert_eq!(row.change.gates.iter().map(|gate| gate.number).collect::<Vec<_>>(), [1]);
-    assert_eq!(
-        row.verdicts.iter().map(|verdict| (verdict.number, verdict.status)).collect::<Vec<_>>(),
-        [(1, Status::Passed)]
-    );
     assert_eq!(row.ci.expect("CI asked").status, Status::Passed);
-    assert_eq!(world.assigned.len(), next + 1, "only one review ran");
+    assert_eq!(world.assigned.len(), next + 2, "only the floor and named reviews ran");
     assert_eq!(world.merges, before + 1);
     assert_taken(&world, change, owner, &[change]);
     world.close();
