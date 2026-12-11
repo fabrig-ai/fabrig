@@ -8,19 +8,14 @@
 - **Not yet:** 1: *Deleting a project*: How work runs has no "Delete project", so no sheet, no `RemoveProject` from `temper-client-domain` and no going to `AllHome` after [in flight: change 633].
 
 
-- **Departs:** 2: A role's model is drawn among its opened terms, not
-  at its summary's right: skein's disclosure summary holds its name and
-  one description (`skein/docs/design/ui/README.md`, *A disclosure*); the
-  right-hand model waits for a structured summary in skein.
-
 How work runs has plan `ui-p3a-how`'s implementation, with
-`look-round-25`'s drawing and Roles above (`README.md`, *Settings and
+`look-round-25`'s drawing (`README.md`, *Settings and
 Deployment*, `../forge/records.md` and `settings.md`, 2): `pages::how::parts`, of what
 `pages::how::facts` gathers, decides the path section's state, What
-reaches you's columns and its head's words, Roles' state and Budgets' row.
+reaches you's columns and its head's words, and Budgets' row.
 `Settings { project }` watches the project's `ways` as Ask temper's page
 does, `Act::WayTab` and `Act::WayStop` heard on either. The page draws the
-path, What reaches you (below), Roles, a goal's amount or cap, and the
+path, What reaches you (below), a goal's amount or cap, and the
 switches at its foot; the disabled Status, Funds and Telling you rows
 are gone. The
 domain's and the view's tables, the joint world's

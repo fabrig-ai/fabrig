@@ -3257,8 +3257,9 @@ fn went(
             | Address::Adopt { .. } => false,
         };
         pages.roles_open = match &address {
-            Address::Settings { .. } | Address::Role { .. } | Address::Rule { .. } => true,
-            Address::AllHome
+            Address::Role { .. } | Address::Rule { .. } => true,
+            Address::Settings { .. }
+            | Address::AllHome
             | Address::Inbox { .. }
             | Address::InboxDetail { .. }
             | Address::Chats { .. }

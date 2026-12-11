@@ -242,91 +242,6 @@ fn rules_path(team: bool) -> w::BranchPath {
     parts
 }
 
-pub(super) fn roles(root: &mut Domain, read: Token, team: bool, out: &mut Queue<Request>) {
-    let mut rows = vec![
-        (
-            2,
-            "Chat",
-            "For each chat: talks with you and asks for the changes",
-            "read the code and the forge; start sub-agents; never merge",
-            "Help the person with their work.",
-        ),
-        (
-            7,
-            "Ask temper",
-            "When you ask: explains how work runs here, and proposes changes to it",
-            "read temper’s records and the forge; propose settings; never change anything",
-            "Explain how temper works, where work stands and how to configure it.",
-        ),
-        (
-            12,
-            "Drafter",
-            "When you start a draft: writes it with you, in the terminal",
-            "read the code and the forge; never merge",
-            "Write this draft with the person, in their words.",
-        ),
-        (
-            5,
-            "Coordinator",
-            "For each goal: designs it, cuts it into changes and lands it",
-            "read the code and the forge; change and push its branch; start sub-agents; never merge",
-            "Coordinate one goal: a draft built into code through changes into your own goal branch.",
-        ),
-        (
-            1,
-            "Coding agent",
-            "For each change: makes it, repairs it and resolves its conflicts",
-            "read the code and the forge; change and push its branch; run commands; never merge",
-            "Make the change this task names, on its own branch.",
-        ),
-        (
-            9,
-            "Status agent",
-            "When you look at Home after landings or findings: writes the lines at its top",
-            "read the facts in its task; never merge",
-            "Write the few lines at the top of the project’s Home, from the facts in your task.",
-        ),
-    ];
-    if team {
-        rows.retain(|(charter, ..)| !matches!(charter, 12 | 5));
-        let coder = rows.get_mut(2).expect("coding agent");
-        coder.3 = "read the code and the forge; change and push its branch; start sub-agents; never merge";
-        let foreman = rows.get_mut(3).expect("foreman");
-        foreman.2 = "When a coding agent asks: answers from the change’s words, or passes it up to you";
-        rows.insert(
-            3,
-            (
-                4,
-                "Reviewer",
-                "For each change: reviews it, and holds it until it approves",
-                "read the code and the forge; never merge",
-                "Review the change at the named head, against what it was asked to do.",
-            ),
-        );
-    }
-    let roles = rows
-        .into_iter()
-        .map(|(charter, name, who, can, asked)| w::CharterView { charter, card: agent(who, name, can, asked) })
-        .collect();
-    let view = w::View::Roles(w::RolesView { roles: List::from_boxed(roles) });
-    let answer = w::ViewAnswer { view };
-    step(
-        root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family {
-                        family: wire::FORGE,
-                        record: Some(wire::view_answer(&answer)),
-                    },
-                },
-            },
-        },
-        out,
-    );
-}
-
 fn act(root: &mut Domain, action: Act, out: &mut Queue<Request>) {
     step(root, Event::Act { action: Action::Pages(action) }, out);
 }
@@ -347,21 +262,6 @@ fn stop_card(who: &str, name: &str, line: &str, facts: &[(&str, &str)]) -> w::Ca
 
 fn model_stop(who: &str, name: &str, line: &str) -> w::Card {
     stop_card(who, name, line, &[("Model", "Claude Opus 5.5 · high")])
-}
-
-fn agent(who: &str, name: &str, can: &str, asked: &str) -> w::Card {
-    // The derivation keeps the sentence whole within 184 bytes, both quotation marks included.
-    let asked =
-        bytes::concat(&["“".as_bytes(), bytes::utf8_prefix(asked.as_bytes(), 184 - "“”".len()), "”".as_bytes()]);
-    card(
-        who,
-        name,
-        &[
-            ("Model", "Claude Opus 5.5 · high"),
-            ("Can", can),
-            ("Asked to", std::str::from_utf8(&asked).expect("UTF-8 instructions")),
-        ],
-    )
 }
 
 #[expect(clippy::too_many_lines, reason = "the fixture gives each derived stop its own card")]

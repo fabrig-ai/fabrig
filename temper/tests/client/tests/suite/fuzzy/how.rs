@@ -45,7 +45,6 @@ fn facts(rng: &mut Rng) -> Facts {
             })
             .collect(),
         standing_too_large: None,
-        roles: false,
         home_repository: rng.chance(500),
         read: match rng.below(3) {
             0 => Read::Reading,

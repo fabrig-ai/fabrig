@@ -151,8 +151,8 @@ the document gives them; the client hides nothing of its own.
   at 13:56"; then two blocks:
   - *temper enforces,* "temper holds work to these, whatever an agent
     does.": the changes of every setting but a charter's instructions,
-    grouped as How work runs groups them (roles, ways to start work,
-    rules), each before and after in words, with "new" and "removed";
+    grouped by subject (roles, ways to start work, rules), each before
+    and after in words, with "new" and "removed";
   - *your agents follow,* "Agents read these at each run and are
     trusted to follow them; temper does not check.": the changes of a
     charter's instructions, each as the role and what it now reads.

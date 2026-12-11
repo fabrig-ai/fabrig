@@ -327,9 +327,6 @@ pub enum Word {
     HowStanding,
 
     HowPath,
-    HowRoles,
-    HowRolesLine,
-    HowRoleInstructions,
     HowRules,
     HowAddRule,
     HowAddRulePrompt,
@@ -3153,7 +3150,7 @@ const PHRASES: u32 = 3705;
 const SEGMENTS: u32 = 6971;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
 const ENGLISH_BYTES: u32 = 84704;
-const ALL: [Word; 2906] = [
+const ALL: [Word; 2903] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3429,9 +3426,6 @@ const ALL: [Word; 2906] = [
     Word::HowRenews,
     Word::HowStanding,
     Word::HowPath,
-    Word::HowRoles,
-    Word::HowRolesLine,
-    Word::HowRoleInstructions,
     Word::HowRules,
     Word::HowAddRule,
     Word::HowAddRulePrompt,
@@ -6265,9 +6259,7 @@ impl Word {
             Self::HowRenews => 5705,
             Self::HowStanding => 5706,
 
-            Self::HowRoles => 5120,
-            Self::HowRolesLine => 5121,
-            Self::HowRoleInstructions => 5122,
+            // 5120 to 5122 are reserved.
             Self::HowRules => 5714,
             Self::HowAddRule => 5708,
             Self::HowAddRulePrompt => 5756,
@@ -10131,9 +10123,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowRenews => (&[b"", b" \xc2\xb7 renews ", b""], &[Name, Name]),
         Word::HowStanding => (&[b"a standing role \xc2\xb7 ", b" left"], &[Number]),
 
-        Word::HowRoles => (&[b"Roles"], &[]),
-        Word::HowRolesLine => (&[b"every agent ", b" runs"], &[Name]),
-        Word::HowRoleInstructions => (&[b"Read its instructions \xe2\x80\xba"], &[]),
         Word::HowPath => (&[b"The path of a change"], &[]),
         Word::HowRules => (&[b"Rules by path"], &[]),
         Word::HowAddRule => (&[b"+ A rule"], &[]),

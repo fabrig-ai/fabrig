@@ -346,7 +346,7 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   "×N" past one; "one of you"), joined by "; ". A rule there is none
   of is `not_drawn`, "no rule K/N.".
 
-## 7. Roles and rules shown under the path
+## 7. The roles view and rules by path
 
 - **The project's roles,** the view `roles` (`../../../client/pages/chat/conversation.md`,
   3): every agent the project's work runs, whether or not its path

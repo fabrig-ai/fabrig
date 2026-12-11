@@ -80,14 +80,7 @@ fn me(asking: bool, tracked: bool, several: bool) -> c::Me {
     }
     me
 }
-fn fixture(
-    asking: bool,
-    tracked: bool,
-    read: Read,
-    roles: Option<w::View>,
-    classes: ClassesRead,
-    several: bool,
-) -> Domain {
+fn fixture(asking: bool, tracked: bool, read: Read, classes: ClassesRead, several: bool) -> Domain {
     let mut root = crate::unlinked(&f::limits(), f::SEED);
     let me_watch = f::start(&mut root, List::with_capacity(0));
     up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
@@ -104,31 +97,6 @@ fn fixture(
         ClassesRead::Given(table) => Some(table),
     };
     let out = event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
-    if let Some(view) = roles {
-        let mut read = None;
-        for request in &out {
-            if let Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down {
-                        down: Down::Read { read: token, what: Readable::Family { record, .. } },
-                    },
-            } = request
-                && let w::Read::View(view) = &wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
-                && view.address.as_ref() == b"roles"
-            {
-                read = Some(*token);
-            }
-        }
-        let read = read.expect("roles read");
-        let answer = w::ViewAnswer { view };
-        up(
-            &mut root,
-            Up::ReadDone {
-                read,
-                result: Readout::Family { family: wire::FORGE, record: Some(wire::view_answer(&answer)) },
-            },
-        );
-    }
     let watch = opened(&out);
     up(&mut root, Up::Watched { watch, event: c::WatchEvent::Opened });
     match read {
@@ -419,7 +387,6 @@ fn parts_and_facts_follow_the_project_rules() {
         rules: List::with_capacity(0),
         period: Some(how::Period { week: true, next: Some(began) }),
         standing: rows,
-        roles: false,
         home_repository: false,
         read: Read::Reading,
         classes: false,
@@ -431,33 +398,29 @@ fn parts_and_facts_follow_the_project_rules() {
 
     for (read, path) in [(Read::Reading, Path::Reading), (Read::Ended, Path::Ended), (Read::Shown, Path::Shown)] {
         // With no rules, home availability cannot change these parts.
-        for roles in [false, true] {
-            for (classes, several) in [(false, false), (true, false), (false, true), (true, true)] {
-                assert_eq!(
-                    how::parts(&Facts {
-                        standing_too_large: None,
-                        rules: List::with_capacity(0),
-                        period: None,
-                        standing: Box::default(),
-                        roles,
-                        home_repository: false,
-                        read,
-                        classes,
-                        several
-                    }),
-                    Parts {
-                        standing_too_large: None,
-                        rules: None,
-                        period: None,
-                        standing: Box::default(),
-                        roles,
-                        path,
-                        reaches: classes,
-                        several
-                    },
-                    "{read:?}, roles={roles}, classes={classes}, several={several}"
-                );
-            }
+        for (classes, several) in [(false, false), (true, false), (false, true), (true, true)] {
+            assert_eq!(
+                how::parts(&Facts {
+                    standing_too_large: None,
+                    rules: List::with_capacity(0),
+                    period: None,
+                    standing: Box::default(),
+                    home_repository: false,
+                    read,
+                    classes,
+                    several
+                }),
+                Parts {
+                    standing_too_large: None,
+                    rules: None,
+                    period: None,
+                    standing: Box::default(),
+                    path,
+                    reaches: classes,
+                    several
+                },
+                "{read:?}, classes={classes}, several={several}"
+            );
         }
     }
     for (asking, tracked, read, expected) in [
@@ -470,7 +433,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
-                roles: false,
                 home_repository: false,
                 read: Read::Reading,
                 classes: false,
@@ -486,7 +448,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
-                roles: false,
                 home_repository: false,
                 read: Read::Shown,
                 classes: false,
@@ -502,7 +463,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
-                roles: false,
                 home_repository: false,
                 read: Read::Shown,
                 classes: false,
@@ -518,7 +478,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
-                roles: false,
                 home_repository: false,
                 read: Read::Ended,
                 classes: false,
@@ -534,7 +493,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
-                roles: false,
                 home_repository: false,
                 read: Read::Reading,
                 classes: false,
@@ -550,7 +508,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
-                roles: false,
                 home_repository: false,
                 read: Read::Reading,
                 classes: false,
@@ -572,7 +529,7 @@ fn parts_and_facts_follow_the_project_rules() {
                     ClassesRead::Stock | ClassesRead::Given(_) => true,
                 };
             expected.several = several;
-            let mut root = fixture(asking, tracked, read, None, classes, several);
+            let mut root = fixture(asking, tracked, read, classes, several);
             assert_eq!(how::facts(&root, f::PROJECT), expected);
             assert_eq!(
                 how::facts(&root, OTHER),
@@ -581,7 +538,6 @@ fn parts_and_facts_follow_the_project_rules() {
                     rules: List::with_capacity(0),
                     period: None,
                     standing: Box::default(),
-                    roles: false,
                     home_repository: false,
                     read: Read::Reading,
                     classes: false,
@@ -716,29 +672,6 @@ fn parts_and_facts_follow_the_project_rules() {
             "{name}: columns keep settings order and omit unchecked entries"
         );
     }
-    let card = w::Card {
-        line: None,
-        name: b"Chat".as_slice().into(),
-        who: b"For each chat".as_slice().into(),
-        facts: List::with_capacity(0),
-    };
-    let charter = w::CharterView { charter: 2, card };
-    let roles = |rows| w::View::Roles(w::RolesView { roles: List::from_boxed(rows) });
-    for (answer, expected) in [
-        (None, false),
-        (Some(roles(Box::default())), false),
-        (Some(roles(Box::new([charter.clone()]))), true),
-        (Some(w::View::Charter(charter)), false),
-        (Some(w::View::NotDrawn(w::NotDrawn { words: b"Not drawn".as_slice().into() })), false),
-    ] {
-        let mut root = fixture(true, false, Read::Reading, answer, ClassesRead::Unread, false);
-        assert_eq!(how::facts(&root, f::PROJECT).roles, expected);
-        assert_eq!(how::parts(&how::facts(&root, f::PROJECT)).roles, expected);
-        assert!(!how::facts(&root, OTHER).roles);
-        event(&mut root, Event::Went { place: Place::Address(Address::Repositories { project: f::PROJECT }) });
-        assert!(root.pages().roles().is_none(), "Repositories reads no roles");
-        assert!(!how::facts(&root, f::PROJECT).roles);
-    }
     let root = crate::unlinked(&f::limits(), f::SEED);
     assert_eq!(
         how::facts(&root, f::PROJECT),
@@ -747,7 +680,6 @@ fn parts_and_facts_follow_the_project_rules() {
             rules: List::with_capacity(0),
             period: None,
             standing: Box::default(),
-            roles: false,
             home_repository: false,
             read: Read::Reading,
             classes: false,

@@ -1094,11 +1094,7 @@ fn world_from(
                             }
                         }
                         v1::Read::View(view) => {
-                            if settings.is_some_and(|name| ways::is_draft(name) || name == "how-team")
-                                && view.address.as_ref() == b"roles"
-                            {
-                                ways::roles(&mut root, read, settings == Some("how-team"), &mut out);
-                            } else if goals.is_some_and(|name| name.starts_with("chat-view-")) {
+                            if goals.is_some_and(|name| name.starts_with("chat-view-")) {
                                 views::answer(&mut root, read, &view.address, &mut out);
                             }
                         }

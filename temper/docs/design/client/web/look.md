@@ -83,7 +83,7 @@
   note, a fold, a line or a "More" link after the list. It holds for
   Home's In flight and Landed, last 24 h; Changes' Landed, last 24 h and
   Landed inside goals; a Work page's Parts; Work's In flight and Ended;
-  How work runs' Roles and Budgets; Team's Areas table and a role's
+  How work runs' Budgets; Team's Areas table and a role's
   "Wakes on" rows; a milestone's goals; and Waits' rows. A list that
   draws its own top line, or sits under a head that draws none, is even
   already. The space between sections, the heads' padding and the rows'

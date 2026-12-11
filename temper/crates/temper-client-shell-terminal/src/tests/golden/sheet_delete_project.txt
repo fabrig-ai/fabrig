@@ -42,10 +42,9 @@ Always waits for you
 - anything an agent can’t place
 Whatever your dial.
 Written in .temper/ways.toml; a change there changes it.
-[17] Limits
-[18] Delete project
+[17] Delete project
 Delete demo?
   ## Delete demo?
   demo leaves every list, and its chats, goals and notes are deleted. Its repositories stay on their forges. This can’t be undone.
-  [19] Keep it
-  [20] Delete project
+  [18] Keep it
+  [19] Delete project

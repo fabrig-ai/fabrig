@@ -18,7 +18,6 @@ pub enum Read {
 }
 
 /// What How work runs' parts are decided from.
-#[expect(clippy::struct_excessive_bools, reason = "the page gathers independent facts for its parts")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {
     pub period: Option<Period>,
@@ -29,8 +28,6 @@ pub struct Facts {
     pub read: Read,
     /// The rows of the project's shown `ways` read.
     pub rules: List<w::PathRule>,
-    /// The page has read at least one project role.
-    pub roles: bool,
     /// The project’s `ways` document gave a valid classes table.
     pub classes: bool,
     /// `me` lists two projects or more.
@@ -61,7 +58,6 @@ pub struct Parts {
     pub standing_too_large: Option<jig_client::TooLarge>,
     pub path: Path,
     pub rules: Option<Rules>,
-    pub roles: bool,
     /// What reaches you draws its columns: `facts.classes`.
     pub reaches: bool,
     /// Its head says "each project has its own": `facts.several`.
@@ -90,13 +86,12 @@ pub fn parts(facts: &Facts) -> Parts {
         standing_too_large: facts.standing_too_large,
         path,
         rules,
-        roles: facts.roles,
         reaches: facts.classes,
         several: facts.several,
     }
 }
 
-/// Gather from `me`, ways and roles held for the address.
+/// Gather from `me`, ways and standing work held for the address.
 #[must_use]
 pub fn facts(root: &dyn Root, project: u32) -> Facts {
     use crate::{Address, pages::project_ways::State};
@@ -123,26 +118,6 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
             }
         };
     }
-    let roles = if pages.address() == &(Address::Settings { project }) {
-        match pages.roles() {
-            Some(roles) => match roles.read() {
-                super::roles::Read::Drawn(w::View::Roles(view)) => !view.roles.is_empty(),
-                super::roles::Read::Reading
-                | super::roles::Read::Unreadable
-                | super::roles::Read::Drawn(
-                    w::View::Charter(_)
-                    | w::View::Rule(_)
-                    | w::View::NotDrawn(_)
-                    | w::View::Way(_)
-                    | w::View::Path(_)
-                    | w::View::Proposal(_),
-                ) => false,
-            },
-            None => false,
-        }
-    } else {
-        false
-    };
     let several = match me {
         Some(me) => me.projects.len() >= 2,
         None => false,
@@ -157,7 +132,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
     } else {
         (Box::default(), None)
     };
-    Facts { period, standing, standing_too_large, home_repository, read, rules: path_rules, roles, classes, several }
+    Facts { period, standing, standing_too_large, home_repository, read, rules: path_rules, classes, several }
 }
 
 /// A subject's line in one of What reaches you's columns.

@@ -49,9 +49,6 @@ each with its row of `each_state_holds_what_its_name_says`.
   worlds' parties, accounts and templates. Their counts, words, available
   tabs and resulting page lengths differ because the gallery draws those
   domains (`crates/temper-client-gallery-tool/src/samples.rs`), not the mock's stored state.
-- **Not yet:** 2: `how-draft`'s hand-made `roles` answer has no
-  drafter, and each role's `who` says when it runs alone, where
-  `whole-story/how.html` says what it does too.
 - **Not yet:** 2: `sheet-from-home` and `sheet-from-chats` are not in
   the gallery (`crates/temper-client-gallery-tool/src/samples.rs`).
 - **Not yet:** 2: `goal-sending` has one pending message and "Being sent",

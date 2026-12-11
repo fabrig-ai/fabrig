@@ -174,9 +174,9 @@
     area is Team’s, on each project.". The deployment's own members are
     `../README.md`, section 5's.
   - *Limits* (`../../protocol/configuration/limits.md`) is a standalone
-    report at `/deployment/limits`, linked from How work runs, not a
-    Deployment tab. Its heading is "What this deployment holds.". It
-    reads jig's `deployment` document, watched as Workers watches it,
+    report reached only at `/deployment/limits`, not a Deployment tab.
+    Its heading is "What this deployment holds.". It reads jig's
+    `deployment` document, watched as Workers watches it,
     by a person with a role in the deployment. A section, "Capacities", a line each, as
     Repositories' are, no link and no act, its name and at its `.when` "USED
     of LIMIT": "Tasks", "Workers", "Attempts", with " · N waiting" while

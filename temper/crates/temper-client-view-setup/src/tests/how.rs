@@ -57,7 +57,6 @@ fn budgets_draw_the_period_in_reader_time_and_standing_roles() {
             ]),
             home_repository: false,
             read: Read::Reading,
-            roles: false,
             classes: false,
             several: false,
         };
@@ -100,7 +99,6 @@ fn budget_rows_cut_the_standing_tasks_title_in_both_shells() {
             standing: Box::new([Standing { number: 2, title: title.into(), left: 28, budget: 40 }]),
             home_repository: false,
             read: Read::Reading,
-            roles: false,
             classes: false,
             several: false,
         };

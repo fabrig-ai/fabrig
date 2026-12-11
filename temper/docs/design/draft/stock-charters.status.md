@@ -7,6 +7,8 @@ Already designed: a charter's parts and the runs that read them (jig's `domain/t
 - **Open:**
   - 12. Both questions stand at their defaults in the design: an overlay's parts are parts of their own, after the default's (jig's `domain/engine/overlays.md`, 1), and charter 2 names no shell (`../protocol/configuration/stock.md`).
 - **Design departs:**
+  - 3 and 8: How work runs has no Roles section (`surfaces.status.md`, 7).
+    The `roles` view still omits the foreman.
   - 1, 2 and 4: a set has six files, `design` among them, read in charter 5's instructions after `goal` and in none of charter 2's, each optional in an overlay (`../domain/agent/charter.md`, 1; `../client/ctl/overlays.md`, 2), where these sections name five. Because [any-project.md](any-project.md), 4.2 adds it, so that a goal reads how the project keeps design on every wake (the user, 2026-11-28).
   - 10.1, 10.2, 10.4 and 10.5: fabrig's texts in `temper/docs/charters/fabrig/` keep a goal's reds with the `red` tool: the coordinator records one, the implementer asks, and the tree keeps no list of known reds, where these sections edit one in the tree. Because `archive/branch-reds.md`, 8 has temper keep a goal's reds as records (`../domain/forge/reds.md`; branch-reds' B1, goal 2476, 2026-11-13), and B3 removed the list (goal 3050, 2026-11-14).
   - 6: the reference sets no template 4's work (kind 11), where the draft keeps its template 4: its value, design and no close-out, belonged to its own charter 5's edition, which delivered the shared design as a designer's change for the path to draw; with the stock's words the stock's value, no design, holds (`../protocol/configuration/reference.md`; the second milestone's designer, 2026-11-12).

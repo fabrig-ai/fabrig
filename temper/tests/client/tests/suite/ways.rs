@@ -20,7 +20,6 @@ use temper_client_world::{
         ways::{self, Reader, Repository},
     },
 };
-use temper_engine_domain_world::kinds;
 
 const PROJECT: u32 = 1;
 type Clients = World<Temper, Joint>;
@@ -127,61 +126,6 @@ fn assert_rail(nodes: &[Node], row: &w::WayRow) {
             assert!(suffix.is_empty() || suffix.starts_with(b" ("), "only small words can follow a label");
         }
     }
-}
-
-fn roles_fixture() -> Joint {
-    use temper_engine_domain_world::{direct::Driver, oracle, store::Store};
-    let limits = fixtures::domain_limits();
-    let mut bounds = temper_client_world::front::engine_limits();
-    bounds.tasks.charters = kinds::STOCK_CHARTER_NUMBER;
-    let mut config = kinds::configuration(&bounds);
-    let mut charters = config.core.defaults.charters.into_vec();
-    for number in [9, 11, 17] {
-        let mut charter = charters[0].clone();
-        charter.number = number;
-        charters.push(charter);
-    }
-    config.core.defaults.charters = charters.into_boxed_slice();
-    let mut templates = config.core.defaults.templates.into_vec();
-    let chat = &mut templates[0];
-    chat.executor = jig_domain_people::TemplateExecutor::Charter(17);
-    let ask = jig_domain_core::Template {
-        number: 5,
-        name: Some(b"ask-temper".as_slice().into()),
-        executor: jig_domain_people::TemplateExecutor::Charter(11),
-        ..chat.clone()
-    };
-    templates.push(ask);
-    config.core.defaults.templates = templates.into_boxed_slice();
-    let bootstrap = oracle::config::copy(&config);
-    let mut driver = Driver::cold(Store::with_limits(&bounds), bootstrap, &bounds);
-    driver.settle();
-    let store = driver.take_store();
-    let restart = oracle::config::copy(&config);
-    Joint::with_engine(fixtures::SEED, &limits, store, [config, restart], &bounds, 1)
-}
-
-#[test]
-fn how_work_runs_draws_the_project_roles() {
-    let mut stock = World::new(
-        Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
-        roles_fixture(),
-    );
-    stock.randomness(0, 0, 0);
-    let caller = stock.front().caller;
-    let person = stock.client(caller, Address::Settings { project: PROJECT });
-    settle(&mut stock);
-    let nodes = stock.tree(person).nodes();
-    assert!(named(nodes, Role::Heading { level: 2 }, b"Roles"));
-    let roles = nodes.iter().filter(|node| node.styles.as_slice().contains(&look::HOW_ROLE)).collect::<Vec<_>>();
-    assert_eq!(
-        roles.iter().map(|node| node.name.as_deref().expect("role name")).collect::<Vec<_>>(),
-        [b"Chat".as_slice(), b"Ask temper", b"Coding agent", b"Reviewer", b"Status agent"]
-    );
-    assert_eq!(
-        roles.last().expect("status agent").description.as_deref(),
-        Some(b"When you look at Home after landings or findings: writes the few lines at the top of Home, from what landed and what waits".as_slice())
-    );
 }
 
 #[test]
