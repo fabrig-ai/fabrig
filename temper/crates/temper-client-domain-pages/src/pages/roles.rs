@@ -1,4 +1,4 @@
-//! How work runs, role and rule pages read the forge's view (temper/docs/design/client/pages/README.md and temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Role and rule pages read the forge's view (temper/docs/design/client/pages/README.md and temper/docs/design/client/pages/chat/conversation.md, 3).
 use super::Request;
 use crate::{Address, forge, owner::Owner};
 use alloc::boxed::Box;
@@ -42,8 +42,9 @@ impl Roles {
         out: &mut Queue<Request>,
     ) {
         let project = match address {
-            Address::Settings { project } | Address::Role { project, .. } | Address::Rule { project, .. } => *project,
-            Address::AllHome
+            Address::Role { project, .. } | Address::Rule { project, .. } => *project,
+            Address::Settings { .. }
+            | Address::AllHome
             | Address::Inbox { .. }
             | Address::InboxDetail { .. }
             | Address::Chats { .. }
@@ -170,7 +171,6 @@ impl Roles {
 
 fn view_address(address: &Address) -> Box<[u8]> {
     match address {
-        Address::Settings { .. } => Box::from(b"roles".as_slice()),
         Address::Role { charter, .. } => {
             skein_lib::bytes::concat(&[b"charter ", Decimal::of(u64::from(*charter)).as_bytes()])
         }
@@ -180,7 +180,8 @@ fn view_address(address: &Address) -> Box<[u8]> {
             b"/",
             Decimal::of(u64::from(*number)).as_bytes(),
         ]),
-        Address::AllHome
+        Address::Settings { .. }
+        | Address::AllHome
         | Address::Inbox { .. }
         | Address::InboxDetail { .. }
         | Address::Chats { .. }

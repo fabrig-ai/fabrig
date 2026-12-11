@@ -97,9 +97,7 @@ and its rises in ink, a person's ring and its rises the signal's,
 code's square grey, each rise a fade of skein's (skein's `ui/scenes.md`,
 2), the legend with an agent when needed; and in a box under 360 the
 narrow path is a scene 360 wide scaled to the box, as the request's
-picture is. Roles on How work runs is a disclosure a role of the view
-`roles`, read as the page opens
-and again at a newer revision. The view's `tests/ask.rs`, `tests/how.rs`
+picture is. The view's `tests/ask.rs`, `tests/how.rs`
 and `tests/views.rs`, the fuzzy suite's
 `parts_and_drawing_follow_only_the_current_facts` and the gallery's
 `ask-ways-*` and `how` to `night-how` hold them. Their render check and

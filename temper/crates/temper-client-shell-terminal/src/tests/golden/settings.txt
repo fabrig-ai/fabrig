@@ -55,5 +55,4 @@ Its gates and tiers come from .temper/ci.toml at 111122223333.
 `playground/manual`
 Its gates and tiers come from .temper/ci.toml at 111122223333.
 A read at feedbeeffeed was refused: unknown tier. The last good one holds.
-[17] Limits
-[18] Delete project
+[17] Delete project

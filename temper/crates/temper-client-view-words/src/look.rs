@@ -1490,9 +1490,9 @@ pub const NAMES: Names<'static> = Names {
         b"temper-work-way",
         b"temper-how-wide",
         b"temper-how-way",
-        b"temper-how-roles",
-        b"temper-how-role",
-        b"temper-how-role-more",
+        b"temper-reserved-678",
+        b"temper-reserved-679",
+        b"temper-reserved-680",
         b"temper-how-reaches",
         b"temper-how-reach",
         b"temper-how-who-agent",
@@ -2544,9 +2544,6 @@ pub const WAYS_END: Style = Style { owner: owner(), token: 626 };
 /// How work runs (temper/docs/design/client/web/look.md).
 pub const HOW_WIDE: Style = Style { owner: owner(), token: 676 };
 pub const HOW_WAY: Style = Style { owner: owner(), token: 677 };
-pub const HOW_ROLES: Style = Style { owner: owner(), token: 678 };
-pub const HOW_ROLE: Style = Style { owner: owner(), token: 679 };
-pub const HOW_ROLE_MORE: Style = Style { owner: owner(), token: 680 };
 pub const HOW_ROW: Style = Style { owner: owner(), token: 687 };
 pub const HOW_REACHES: Style = Style { owner: owner(), token: 681 };
 pub const HOW_REACH: Style = Style { owner: owner(), token: 682 };

@@ -16,9 +16,9 @@ milestone R2, but for the lags and departures below.
 - **Design lags:**
   - 5: no landing rule by path holds a standing role's change that touches
     paths a rule guards (`what-reaches-you.md`, 7).
-  - 10: How work runs' Budgets name a standing role by its title, without
-    its area's words (`surfaces.status.md`, 7).
 - **Design departs:**
+  - 10: How work runs has no Roles section (`surfaces.status.md`, 7).
+    Budgets still lists a standing role by title; Team shows areas and wakes.
   - 4: the triager hands a finding to its area's owner by the act `hand`,
     which sets the finding's area on temper's record, its why kept, not
     by writing its `area:` label: a finding is temper's record, its issue

@@ -111,8 +111,8 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   - *A charter's words,* kind 9, a `CharterWords` record in temper's
     codec, its `line`: what the charter's runs do, in a line of the
     person's terms ("reviews each change at its head, and holds it until
-    it approves"), the line How work runs' Roles gives the role beside
-    when it runs (`../../draft/surfaces.md`, section 7). Its number is the
+    it approves"), the line the `roles` view gives the role beside when
+    it runs (`../../domain/forge/change/branch-path.md`, 7). Its number is the
     charter's. A charter with none is said by its instructions' first
     sentence there; words of a number the settings offer no charter at are
     kept and said nowhere. The stock's are `stock.md`'s.

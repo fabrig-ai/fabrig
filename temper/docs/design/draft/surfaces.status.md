@@ -47,9 +47,9 @@
     card with suggested areas (`../client/pages/team.md`, 2).
   - 7: `../client/pages/settings.md`, 2, *The page*, draws the way, the path
     as Ask temper's ways draw it, What reaches you from the project's
-    classes, Roles by when each runs and what it does, and a goal's
-    budget, and Rules by path, its path's sign-offs by path and its
-    heading's chief departure, in the project's words (milestone P3c),
+    classes, a goal's budget, Rules by path, its path's sign-offs by
+    path and its heading's chief departure, in the project's words
+    (milestone P3c),
     What follows a landing and a role's budget (P3d). `../client/pages/settings.md`, section 3, also
     defers "History · N changes" and the next step's suggestions, and
     keeps the project's repositories as How work runs' second tab, not
@@ -121,9 +121,11 @@
     width. `../client/web/journeys.md` records none of this section's four
     journeys.
 - **Design departs:**
-  - 8: Deployment has five tabs; Limits is a standalone report linked
-    from How work runs (`../client/pages/settings.md`, 1), at the user's
-    request of 2026-12-11.
+  - 7 and 8: How work runs has no Roles section or Limits link. The
+    `roles` view still draws in chat replies. Deployment has five tabs;
+    Limits is a standalone report reached only at `/deployment/limits`
+    (`../client/pages/settings.md`, 1; `../client/pages/settings-workflow.md`, 1),
+    at the user's request of 2026-12-11.
   - 3, 4, 9, 10 and 13: the browser's Needs you is a Work-style list
     at both widths, with individual detail pages rather than an inline
     card or phone pager. Decision rows keep the question, choice and

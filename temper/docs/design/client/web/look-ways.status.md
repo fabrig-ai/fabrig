@@ -3,11 +3,6 @@
 2026-12-06. Where the tree's code lags or departs from [look-ways.md](look-ways.md).
 
 
-- **Departs:** the whole document: A role's model is drawn among its opened terms, not
-  at its summary's right: skein's disclosure summary holds its name and
-  one description (`skein/docs/design/ui/README.md`, *A disclosure*); the
-  right-hand model waits for a structured summary in skein.
-
 `addresses.md`, section 1's `Team` row, `look.md`'s *Team's look* and `gallery.md`, 2's `team`,
 `team-alone` and `night-team` have no known implementation gap, by plan
 `ui-p4a-team`: `/projects/<project>/team` reads as Team's page;
@@ -78,10 +73,9 @@ small words `--gf-faint`; and each rise's fade colours its stops by the
 with them.
 
 `look.md`, *How work runs' look*, and `gallery.md`, 2 have no known
-implementation gap but the departure above: `temper.css`'s `/* ==== ui:
-how ==== */`, after the ways' rules, holds the wide column, the
-section's head and "the way: NAME", Roles' rows and terms, Budgets'
-row, and What reaches you's grid, boxes, chips and small line,
+implementation gap: `temper.css`'s `/* ==== ui: how ==== */`, after the ways'
+rules, holds the wide column, the section's head and "the way: NAME",
+Budgets' row, and What reaches you's grid, boxes, chips and small line,
 `whole-story.css`' `.grid3`, `.box`, `.who` and `.small.muted` on the
 `temper-how-reach*` and `temper-how-who-*` tokens, the agent's star a
 mask of the bundle's `files/star.svg`, by day and by night; the path is
@@ -89,7 +83,7 @@ Ask temper's drawing under its own
 rules, with no lanes and no colour of its own; and `look.rs` names each
 `temper-how-*` class. The gallery prints `how`, `how-approve`,
 `how-draft`, `how-yours`, `how-card`, `night-how`, `how-reaches` and
-`night-how-reaches` at both widths, `how-draft` with Roles, `how`,
+`night-how-reaches` at both widths, `how`,
 `how-approve` and `how-reaches` with What reaches you's columns, and its
 table checks each. The rendered
 comparison follows landing (`../README.md`, section 5, *What reaches you

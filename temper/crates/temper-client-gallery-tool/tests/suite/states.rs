@@ -875,37 +875,6 @@ static HOLDS: [Holds; samples::N] = [
                 text: &["model", "person", "code", "Point at a stop to see who does what there."],
             },
             Part::NoRole { role: Role::Table },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Roles" },
-            Part::Described {
-                role: Role::Disclosure,
-                name: "Chat",
-                description: "For each chat: talks with you and asks for the changes",
-            },
-            Part::Described {
-                role: Role::Disclosure,
-                name: "Ask temper",
-                description: "When you ask: explains how work runs here, and proposes changes to it",
-            },
-            Part::Described {
-                role: Role::Disclosure,
-                name: "Drafter",
-                description: "When you start a draft: writes it with you, in the terminal",
-            },
-            Part::Described {
-                role: Role::Disclosure,
-                name: "Coordinator",
-                description: "For each goal: designs it, cuts it into changes and lands it",
-            },
-            Part::Described {
-                role: Role::Disclosure,
-                name: "Coding agent",
-                description: "For each change: makes it, repairs it and resolves its conflicts",
-            },
-            Part::Described {
-                role: Role::Disclosure,
-                name: "Status agent",
-                description: "When you look at Home after landings or findings: writes the lines at its top",
-            },
             Part::Absent { role: Role::Heading { level: 2 }, name: "Budgets" },
             Part::Absent { role: Role::Heading { level: 2 }, name: "Ways of working" },
         ],
@@ -1100,12 +1069,6 @@ static HOLDS: [Holds; samples::N] = [
             HOW_TEAM_TABLE,
             HOW_RULES_NOTE,
             Part::StyleCount { style: temper_client_view::look::HOW_WHO_PERSON, count: 2 },
-            Part::Described {
-                role: Role::Disclosure,
-                name: "Reviewer",
-                description: "For each change: reviews it, and holds it until it approves",
-            },
-            Part::Absent { role: Role::Disclosure, name: "Foreman" },
         ],
     },
     Holds {
@@ -1116,12 +1079,6 @@ static HOLDS: [Holds; samples::N] = [
             HOW_TEAM_TABLE,
             HOW_RULES_NOTE,
             Part::StyleCount { style: temper_client_view::look::HOW_WHO_PERSON, count: 2 },
-            Part::Described {
-                role: Role::Disclosure,
-                name: "Reviewer",
-                description: "For each change: reviews it, and holds it until it approves",
-            },
-            Part::Absent { role: Role::Disclosure, name: "Foreman" },
             Part::Pressed { name: "Night mode" },
         ],
     },

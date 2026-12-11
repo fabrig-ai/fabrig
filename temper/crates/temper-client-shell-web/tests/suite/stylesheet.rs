@@ -308,17 +308,15 @@ fn ruled_work_lists_start_at_the_head_line() {
 }
 
 #[test]
-fn how_roles_and_budget_rows_start_at_the_head_line() {
+fn how_budget_rows_start_at_the_head_line() {
     let ruled = concat!(
         "#app > .temper-settings .temper-how-wide .temper-settings-body",
-        " > .temper-settings-section:has(> .temper-how-roles, > .temper-how-row)",
+        " > .temper-settings-section:has(> .temper-how-row)",
     );
     let section = "#app > .temper-settings .temper-how-wide .temper-settings-body > .temper-settings-section";
     assert_eq!(property_values(ruled, "gap"), ["0"]);
     assert_eq!(property_values(section, "gap"), ["14px"]);
-    for row in ["#app > .temper-settings .temper-how-role > summary", "#app > .temper-settings .temper-how-row"] {
-        assert_eq!(property_values(row, "padding"), ["12px 0"], "{row}");
-    }
+    assert_eq!(property_values("#app > .temper-settings .temper-how-row", "padding"), ["12px 0"]);
 }
 
 #[test]

@@ -30,9 +30,7 @@ pub fn how_work_runs(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut B
     super::how::rules(b, root, w, bindings, project);
     super::how::follows(b, root, w, project);
     super::how::files(b, root, w, project);
-    super::how::roles(b, root, w, bindings, project);
     super::how::budgets(b, root, w, project);
-    link(b, w, bindings, Word::LimitsTab, Address::Limits);
     if temper_client_domain::pages::delete_project::offered(root.pages().me(root.client()), project) {
         delete_project(b, root, w, bindings, project);
     }

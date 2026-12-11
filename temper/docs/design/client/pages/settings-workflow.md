@@ -270,26 +270,6 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
     tiers the path above draws. No row, no section; until the `ways`
     read answers, none. Nothing in it is a control: the file changes by
     a landing.
-  - *Roles,* every agent the project's work runs
-    (`../../draft/surfaces.md`, section 7): a section "Roles", at its head's
-    right, small and muted, "every agent PROJECT runs"; a row a role of
-    the view `roles` (`chat/conversation.md`, 3; `../../domain/forge/change/branch-path.md`, *The project's
-    roles*), in its order: a disclosure (`confirm.rs`' and the frame's
-    kind) whose summary is the role's `name`, its `who` in small muted
-    words, when it runs and what it does as the view says them ("For
-    each chat: talks with you and asks for the changes"), and at its
-    right its "Model" fact's value; opened, its "Can"
-    and "Asked to" facts as terms, then "Read its instructions ›", a link
-    to the role's page, `Role { project, charter }` (`README.md`). Every row
-    closed as the page opens. The page reads the view as the role's page
-    reads `charter N`: once as How work runs opens, again when the
-    session's `settings` watch names a newer revision; until it answers,
-    or where it is refused or `not_drawn`, the section isn't drawn. What
-    a role does is its charter's words
-    (`../../protocol/configuration/settings-kinds.md`, 1, kind 9), or its
-    instructions' first sentence where none are kept, which the root
-    puts in `who`: the page draws `who` as it comes and composes
-    nothing.
   - *Budgets,* while one is set (`../../draft/surfaces.md`, sections 7 and
     12): each of the project's standing roles' budget per period
     (`../../domain/agent/standing.md`, section 5; jig's
@@ -323,8 +303,7 @@ changed by a landing (`../../draft/project-as-code.md`, 2 and 8).
   web and the terminal share (`../../draft/surfaces.md`, section 12): the
   path section's state, What reaches you's columns and its head's words,
   whether Rules by path is drawn and with "+ A rule" and its "Review"
-  column, Roles' state, and
-  Budgets' head and rows. What reaches you's lines are a second pure function,
+  column, and Budgets' head and rows. What reaches you's lines are a second pure function,
   `pages::how::reaches`, of the project's table: its three columns, each
   subject placed once (*What reaches you,* above). What follows a
   landing's boxes are a third, `pages::how::follows`, of the `follows`

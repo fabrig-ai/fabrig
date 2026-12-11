@@ -1,4 +1,4 @@
-//! How work runs' reaches, roles and budget (temper/docs/design/client/pages/settings.md, 2).
+//! How work runs' reaches and budget (temper/docs/design/client/pages/settings.md, 2).
 pub(crate) use crate::common::how::{Who, chip, project_name, text};
 use crate::{
     bindings::Bindings,
@@ -10,7 +10,7 @@ use jig_client::contract::Budgets;
 use skein_lib::bytes::{concat, copy_of};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
-    Address, Domain,
+    Domain,
     pages::{Act, how},
 };
 use temper_client_protocol_wire::v1 as wire;
@@ -66,42 +66,6 @@ fn rule_cell(b: &mut Builder, w: &Words, words: &[u8], person: bool) {
     } else {
         b.text(Run::Plain, words);
     }
-    b.close();
-}
-pub(crate) fn roles(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
-    if !how::parts(&how::facts(root, project)).roles {
-        return;
-    }
-    let Some(page) = root.pages().roles() else { return };
-    let temper_client_domain::pages::roles::Read::Drawn(wire::View::Roles(view)) = page.read() else {
-        return;
-    };
-    super::settings::section_head(b, &w.say(Word::HowRoles, &[]));
-    text(b, Role::Text, &w.say(Word::HowRolesLine, &[Hole::Name(project_name(root, w, project))]), look::HOW_WAY);
-    b.close();
-    b.open(Role::Slot);
-    b.style(look::HOW_ROLES);
-    for role in &view.roles {
-        let card = &role.card;
-        b.open(Role::Disclosure);
-        b.style(look::HOW_ROLE);
-        b.name(&card.name);
-        b.description(&card.who);
-        crate::views::facts(b, card);
-        b.open(Role::Paragraph);
-        b.style(look::HOW_ROLE_MORE);
-        let name = w.say(Word::HowRoleInstructions, &[]);
-        crate::bindings::link(
-            b,
-            &name,
-            bindings.insert(Act::Go { address: Address::Role { project, charter: role.charter } }),
-        );
-        b.text(Run::Plain, &name);
-        b.close();
-        b.close();
-        b.close();
-    }
-    b.close();
     b.close();
 }
 pub(crate) fn budgets(b: &mut Builder, root: &Domain, w: &Words, project: u32) {

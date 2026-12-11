@@ -20,7 +20,6 @@ Land way's "you accept", and marks the page.
     Look through the ways that come with temper.", and the Examples card,
     which opens the ways that come with temper.
   - What reaches you: Your dial alone, at As set.
-  - Roles: the five the project runs, then Limits, then Delete hello, a
-    part of its own with its "Delete project" button.
+  - Delete hello, a part of its own with its "Delete project" button.
 
 There is one mark and no act after it; the page has no next page.

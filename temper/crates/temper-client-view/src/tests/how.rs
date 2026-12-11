@@ -34,7 +34,6 @@ struct Case {
     written_default: bool,
     asking: bool,
     repository: Option<bool>,
-    roles: Option<bool>,
 }
 
 fn forges(adopted: bool) -> List<w::ForgeRow> {
@@ -55,7 +54,6 @@ fn forges(adopted: bool) -> List<w::ForgeRow> {
     }
     List::from_boxed(Box::new([forge]))
 }
-#[expect(clippy::too_many_lines, reason = "one fixture delivers the project, budget and ways watch for each state")]
 fn fixture(case: &Case) -> (d::Domain, Token) {
     let (mut root, me, _, _, _, _, _, _) = f::root_at_with_values(
         Address::Team { project: f::PROJECT, role: None },
@@ -84,69 +82,6 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
     f::deliver_me(&mut root, me, offered);
     up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
     let out = event(&mut root, d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
-    if let Some(populated) = case.roles {
-        let read = out
-            .iter()
-            .find_map(|request| {
-                if let d::Request::Unlinked {
-                    request:
-                        jig_client::UnlinkedRequest::Down {
-                            down: Down::Read { read, what: jig_client::Readable::Family { record, .. } },
-                        },
-                } = request
-                    && let w::Read::View(view) = &wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
-                    && view.address.as_ref() == b"roles"
-                {
-                    Some(*read)
-                } else {
-                    None
-                }
-            })
-            .expect("roles read on Settings");
-        let roles = if populated {
-            [
-                (7, "Chat", "For each chat"),
-                (2, "Coding agent", "For each change"),
-                (9, "Status agent", "When you look at Home after landings or findings"),
-            ]
-            .into_iter()
-            .map(|(charter, name, who)| {
-                let mut facts = vec![("Can", "read; never merge"), ("Asked to", "Help the person.")];
-                if charter != 2 {
-                    facts.insert(0, ("Model", "The model · high"));
-                }
-                w::CharterView {
-                    charter,
-                    card: w::Card {
-                        line: None,
-                        name: name.as_bytes().into(),
-                        who: who.as_bytes().into(),
-                        facts: List::from_boxed(
-                            facts
-                                .into_iter()
-                                .map(|(label, value)| w::Fact {
-                                    label: label.as_bytes().into(),
-                                    value: value.as_bytes().into(),
-                                })
-                                .collect(),
-                        ),
-                    },
-                }
-            })
-            .collect()
-        } else {
-            Box::default()
-        };
-        let view = w::View::Roles(w::RolesView { roles: List::from_boxed(roles) });
-        let answer = w::ViewAnswer { view };
-        up(
-            &mut root,
-            Up::ReadDone {
-                read,
-                result: jig_client::Readout::Family { family: wire::FORGE, record: Some(wire::view_answer(&answer)) },
-            },
-        );
-    }
     let wanted = pages::project_ways::watch(f::PROJECT, &f::domain_limits().forge).unwrap();
     let watch = out
         .iter()
@@ -261,15 +196,7 @@ fn view(root: &d::Domain, browser: bool) -> crate::View {
 }
 
 fn own_way() -> Case {
-    Case {
-        name: "own way",
-        read: 2,
-        may_change: true,
-        written_default: true,
-        asking: true,
-        repository: None,
-        roles: None,
-    }
+    Case { name: "own way", read: 2, may_change: true, written_default: true, asking: true, repository: None }
 }
 
 #[test]
@@ -343,18 +270,27 @@ fn browser_settings_links_to_repositories_and_back() {
 }
 
 #[test]
-fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
+fn how_work_runs_has_neither_roles_nor_limits() {
+    let (root, _) = fixture(&own_way());
+    let shown = [false, true].map(|browser| {
+        let page = view(&root, browser);
+        let tree = page.tree();
+        (f::find(tree, Role::Heading { level: 2 }, b"Roles").is_some(), f::find(tree, Role::Link, b"Limits").is_some())
+    });
+    assert_eq!(shown, [(false, false); 2], "Roles and Limits in the terminal and browser");
+}
+
+#[test]
+fn settings_starts_with_the_catalogue_then_reaches() {
     for case in [
         Case { name: "reading", read: 0, ..own_way() },
         Case { name: "ended", read: 1, ..own_way() },
         own_way(),
-        Case { name: "roles", roles: Some(true), ..own_way() },
-        Case { name: "empty roles", roles: Some(false), ..own_way() },
         Case { name: "member", may_change: false, ..own_way() },
         Case { name: "Ask absent", asking: false, ..own_way() },
     ] {
         let (root, _) = fixture(&case);
-        for mut view in [view(&root, false), view(&root, true)] {
+        for view in [view(&root, false), view(&root, true)] {
             let tree = view.tree();
             assert_eq!(skein_ui::outline::check(tree), None, "{}", case.name);
             let main = subtree(tree, tree.nodes().iter().find(|n| n.role == Role::Main).unwrap());
@@ -364,55 +300,11 @@ fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
                 .filter(|n| n.role == Role::Heading { level: 2 })
                 .map(|n| n.name.as_deref().unwrap())
                 .collect();
-            let mut expected = vec![b"In Shop".as_slice(), b"What reaches you"];
-            if case.roles == Some(true) {
-                expected.push(b"Roles");
-            }
-            assert_eq!(headings, expected, "{}", case.name);
+            assert_eq!(headings, [b"In Shop".as_slice(), b"What reaches you"], "{}", case.name);
             for removed in
                 [b"Status".as_slice(), b"Funds", b"Telling you", b"Not built yet: this is what temper does today."]
             {
                 assert!(!main.iter().any(|n| n.name.as_deref() == Some(removed)));
-            }
-            let mut role_links = Vec::new();
-            if case.roles == Some(true) {
-                named(main, Role::Text, b"every agent Shop runs");
-                let rows = children(styled(tree, look::HOW_ROLES));
-                assert_eq!(
-                    rows.iter().map(|row| row.name.as_deref().unwrap()).collect::<Vec<_>>(),
-                    [b"Chat".as_slice(), b"Coding agent", b"Status agent"]
-                );
-                for (row, (charter, who, model)) in rows.into_iter().zip([
-                    (7, "For each chat", true),
-                    (2, "For each change", false),
-                    (9, "When you look at Home after landings or findings", true),
-                ]) {
-                    assert_eq!(row.role, Role::Disclosure);
-                    assert_eq!(row.description.as_deref(), Some(who.as_bytes()));
-                    assert!(!row.states.as_slice().contains(&State::Expanded), "starts closed");
-                    let opened = subtree(tree, row);
-                    assert_eq!(
-                        opened
-                            .iter()
-                            .filter(|node| node.role == Role::Term)
-                            .map(|node| node.name.as_deref().unwrap())
-                            .collect::<Vec<_>>(),
-                        if model {
-                            vec![b"Model".as_slice(), b"Can", b"Asked to"]
-                        } else {
-                            vec![b"Can".as_slice(), b"Asked to"]
-                        }
-                    );
-                    named(opened, Role::Description, b"read; never merge");
-                    named(opened, Role::Description, b"Help the person.");
-                    if model {
-                        named(opened, Role::Description, "The model · high".as_bytes());
-                    }
-                    let link = named(opened, Role::Link, "Read its instructions ›".as_bytes());
-                    role_links.push((link.id, charter));
-                }
-            } else {
-                assert!(!main.iter().any(|node| node.styles.as_slice().contains(&look::HOW_ROLES)));
             }
             if case.read < 2 {
                 assert!(!main.iter().any(|n| n.role == Role::Table || n.role == Role::Tabs));
@@ -427,12 +319,6 @@ fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
             assert!(tab.states.as_slice().contains(&State::Selected));
             named(main, Role::Paragraph, b"Make a small change, then review it.");
             assert!(!main.iter().any(|n| n.styles.as_slice().contains(&look::ASK_CARDS)));
-            for (id, charter) in role_links {
-                assert_eq!(
-                    crate::act(&mut view, id, Act::Press),
-                    Some(d::Action::Pages(pages::Act::Go { address: Address::Role { project: f::PROJECT, charter } }))
-                );
-            }
         }
     }
 }
@@ -536,7 +422,7 @@ fn deliver_rules(root: &mut d::Domain, watch: Token, rows: &[w::PathRule], note:
 }
 
 #[test]
-fn rules_draw_the_reads_words_between_reaches_and_roles() {
+fn rules_draw_the_reads_words_after_reaches() {
     let row = |paths: &[u8], review: &[u8], sign_off: &[u8], lands: &[u8]| w::PathRule {
         paths: paths.into(),
         review: review.into(),
@@ -546,8 +432,7 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
     let payments = row(b"payments/**", b"an agent", b"two of you", b"once two have signed this head");
     let bare = row(b"src/**", b"", b"", b"on its own");
     for (repository, asking) in [(None, true), (Some(false), true), (Some(true), false)] {
-        let (mut root, watch) =
-            fixture(&Case { name: "rules", may_change: false, repository, asking, roles: Some(true), ..own_way() });
+        let (mut root, watch) = fixture(&Case { name: "rules", may_change: false, repository, asking, ..own_way() });
         for (rows, note, review) in [
             (vec![], b"not drawn without rows".as_slice(), false),
             (vec![bare.clone()], b"".as_slice(), false),
@@ -570,7 +455,7 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
                     continue;
                 }
                 let at = headings.iter().position(|h| *h == b"Rules by path").unwrap();
-                assert_eq!(&headings[at - 1..=at + 1], [b"What reaches you".as_slice(), b"Rules by path", b"Roles"]);
+                assert_eq!(&headings[at - 1..=at], [b"What reaches you".as_slice(), b"Rules by path"]);
                 let scroll = styled(tree, look::HOW_RULES);
                 let table = scroll.iter().find(|n| n.role == Role::Table).unwrap();
                 let table_nodes = subtree(tree, table);

@@ -651,12 +651,19 @@ fn view_read(out: &mut Queue<Request>) -> Option<(Handle, u32, Box<[u8]>)> {
 }
 
 #[test]
+fn how_work_runs_opens_without_a_roles_read() {
+    let mut f = fixture();
+    event(&mut f, Event::Went { address: Address::Settings { project: 3 } });
+    assert_eq!(view_read(&mut f.out), None, "no forge view read on How work runs");
+    assert!(f.pages.roles().is_none());
+}
+
+#[test]
 #[expect(clippy::too_many_lines, reason = "one view-read table covers opening, revisions, refusal and leaving")]
 fn role_pages_read_the_named_view_once_and_keep_the_answer() {
     use crate::pages::roles::Read;
     use temper_client_protocol_wire::{self as wire, v1 as w};
     for (address, wanted) in [
-        (Address::Settings { project: 3 }, b"roles".as_slice()),
         (Address::Role { project: 3, charter: 4 }, b"charter 4".as_slice()),
         (Address::Rule { project: 3, kind: 2, number: 1 }, b"rule 2/1".as_slice()),
     ] {
@@ -698,12 +705,10 @@ fn role_pages_read_the_named_view_once_and_keep_the_answer() {
             facts: List::with_capacity(0),
         };
         let view = match address {
-            Address::Settings { .. } => w::View::Roles(w::RolesView {
-                roles: List::from_boxed(Box::new([w::CharterView { charter: 4, card }])),
-            }),
             Address::Role { .. } => w::View::Charter(w::CharterView { charter: 4, card }),
             Address::Rule { .. } => w::View::Rule(w::RuleView { kind: 2, number: 1, card }),
-            Address::AllHome
+            Address::Settings { .. }
+            | Address::AllHome
             | Address::Inbox { .. }
             | Address::InboxDetail { .. }
             | Address::Chats { .. }

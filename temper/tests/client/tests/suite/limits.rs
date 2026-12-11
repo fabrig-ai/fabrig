@@ -63,18 +63,16 @@ fn page() -> w::LimitsAnswer {
     w::LimitsAnswer { rows, next: None, revision: 1 }
 }
 #[test]
-fn how_work_runs_links_to_limits_with_settings_and_existing_capacity_facts() {
+fn limits_address_shows_settings_and_existing_capacity_facts() {
     let mut front = ways::fixture(fixtures::SEED, &fixtures::domain_limits(), Reader::Owner);
     front.limit_pages.push_back(page());
     let caller = front.caller;
     let mut world = world(front);
-    let person = world.client(caller, Address::Settings { project: 1 });
+    let person = world.client(caller, Address::Limits);
     follow(
         &mut world,
         person,
         vec![
-            see(Role::Link, b"Limits"),
-            Step::Press { find: Find::exactly_named(Role::Link, b"Limits") },
             see(Role::Heading { level: 3 }, b"forge.entries"),
             see(Role::Text, b"Stock: 8"),
             see(Role::Text, b"32 (temper-limits: dev's outbox)"),

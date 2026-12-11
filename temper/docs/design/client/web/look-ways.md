@@ -55,20 +55,12 @@ see `../pages/settings-workflow.md`, 1, for the current page.
   - *the ways,* the ways rail of `../pages/settings-workflow.md`, 1, in
     the settings look (`look-settings.md`, 1), who acts by its marks
     alone: no lanes, no pills, no colour of its own;
-  - *Roles,* `whole-story.css`' `.rows` and `.role` rules taken exactly:
-    a role's row `.role > summary`'s grid, 200 px for the name, its line
-    small and muted, the model at its right with a "›" turning down while
-    open; opened, `.role > dl`'s terms and `.role-more`'s link under its
-    hairline; at 760 px and under the line under the name, the terms
-    stacked; on tokens of its own, `temper-how-roles`, `temper-how-role`,
-    `temper-how-role-line`, `temper-how-role-model` and
-    `temper-how-role-more`;
   - *Budgets' row,* `temper-how-row`, `.row`'s grid with the first column
     200 px, its small words muted and its figure at its right;
   - *What reaches you* is the dial alone. Reading lines, including a
     way's line, Your own, the dial, follows and Delete project, are 15 px
-    on 1.6. Section asides and Roles' lines, facts and instruction link
-    are 14 px. The key, stop labels, terms, pills and tags keep their sizes;
+    on 1.6. Section asides are 14 px. The key, stop labels, terms, pills
+    and tags keep their sizes;
   - *Rules by path,* `whole-story.css`' `.shead a`, `.scroll` and `.tbl`
     rules taken exactly, on tokens of its own: `temper-how-add`, "+ A
     rule" at the head's right; `temper-how-rules`, the `.scroll` box
