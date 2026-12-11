@@ -3,7 +3,7 @@ mod progress;
 mod reading;
 
 use alloc::boxed::Box;
-use forge::playground_story::{TourProgress, TourReached, TourStart, TourWhen};
+use forge::playground_story::{TourProgress, TourQuestion, TourReached, TourStart, TourWhen};
 use progress::NeedRead;
 pub use progress::Observation;
 pub use reading::{ReadFlight, Reading, checked, denied};
@@ -34,7 +34,14 @@ struct Armed {
     work: Option<Accepted>,
     red: Option<Red>,
     needs_at: Option<u64>,
+    question: Option<Question>,
     reached: Option<TourReached>,
+}
+
+#[derive(Debug, Hash)]
+struct Question {
+    target: TourQuestion,
+    answered: bool,
 }
 
 #[derive(Debug, Hash)]
@@ -119,7 +126,17 @@ impl Ledger {
             }
         }
         self.armed
-            .push(Armed { tour, person, chat: None, offer: None, work: None, red: None, needs_at: None, reached: None })
+            .push(Armed {
+                tour,
+                person,
+                chat: None,
+                offer: None,
+                work: None,
+                red: None,
+                needs_at: None,
+                question: None,
+                reached: None,
+            })
             .expect("one arm per tour");
         self.publish();
         TourStart::Started
@@ -181,6 +198,11 @@ impl Ledger {
                         progress.started = true;
                         progress.reached.clone_from(&armed.reached);
                         progress.chat = armed.chat;
+                        if let Some(question) = &armed.question
+                            && question.answered
+                        {
+                            progress.answered_question = Some(question.target);
+                        }
                         if let Some(work) = &armed.work {
                             progress.work = Some(work.task);
                         }

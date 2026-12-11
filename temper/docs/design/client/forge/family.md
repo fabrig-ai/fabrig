@@ -404,10 +404,13 @@ with tours offers their requests on the web only through the timeline (`../pages
   accepted, two of its goals running at once, CI failed and passed again
   on the same change of one of its goals, the goal's own change into its
   branch or its closer's landing alike, a question from one of its goals
-  for its person,
-  a landing on the home branch or the milestone ending complete. Brief
-  summary, display words and unrelated work are not evidence. A step
-  once reached is kept even after the evidence changes. The lifetime is
+  for its person, that person's accepted answer to the same question or
+  its card, and a landing on the home branch or the milestone ending
+  complete. The answer can come from any client; a question leaving
+  Needs you is not evidence that the person answered. Completion can pass
+  the question and answer steps without recording an answer. Brief summary,
+  display words and unrelated work are not evidence. A step once reached
+  is kept even after the evidence changes. The lifetime is
   that of the running playground; reset retires the binding and step
   and late work from the old playground cannot change the new one.
 - **The browser's read** says which tours were started
@@ -417,7 +420,19 @@ with tours offers their requests on the web only through the timeline (`../pages
   question). Work identities follow the same visibility as their ordinary
   reads. The tour revision advances when a tour is armed or reaches a
   step; its `forges` watch invalidates the read after the decision. A
-  reader catching up need not replay passed steps. For the browser timeline the snapshot also gives the bound chat and the accepted change or milestone, each subject to its ordinary read visibility. Those are the destinations throughout the tour: passed request and offer lead to that chat, passed work and the ending to that work. No history of every observed CI job or goal is needed. The time a live step began is the engine's wall time when its transition first held, not when a client first read it; the clock advances the display, not the step or the revision. The question's quote is the story's scripted question, shown only at the recipient's visible question. The absence of a visible target offers no link or act; the client never guesses identities from titles.
+  reader catching up need not replay passed steps. For the browser timeline
+  the snapshot also gives the bound chat and the accepted change or milestone,
+  each subject to its ordinary read visibility. Those are the destinations
+  throughout the tour: passed request and offer lead to that chat, passed work
+  and the ending to that work. The read keeps the answered question's Needs
+  you destination for its recipient, subject to the same visibility, even
+  after landing. No history of every observed CI job or goal is needed. The
+  time a live step began is the engine's wall time when its transition first
+  held, not when a client first read it; the clock advances the display, not
+  the step or the revision. The question's quote is the story's scripted
+  question, shown only at the recipient's visible question. The absence of a
+  visible target offers no link or act; the client never guesses identities
+  from titles.
 
 ## 8. Open questions
 

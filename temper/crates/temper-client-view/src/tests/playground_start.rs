@@ -265,6 +265,7 @@ fn new_chat_omits_suggestions_for_a_story_with_tours() {
         reached: None,
         chat: None,
         work: None,
+        answered_question: None,
     };
     let record = w::PlaygroundAnswer {
         tours: List::from_boxed(Box::new([tour(FIRST), tour(SECOND)])),

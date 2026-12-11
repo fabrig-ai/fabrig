@@ -468,6 +468,13 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
     walk.driver.settle();
     walk.reached(7, Some(client::TourFocus::Need { task: walk.chat, message: question }));
     laid::answer_person_card(&mut walk.driver, 116, card, ANSWER.as_bytes());
+    walk.reached(8, Some(work(&[milestone])));
+    let sign_in = walk.driver.session();
+    let page = read(&mut walk.driver, &walk.demo, sign_in).expect("playground");
+    assert_eq!(
+        page.tours[1].answered_question,
+        Some(client::TourQuestion { task: walk.chat, message: question, card: Some(card) })
+    );
     arrival::relay_answer(&mut walk.driver, walk.chat, resolve, question, ANSWER);
     let run = arrival::assignment(&walk.driver, |run| run.task == resolve);
     run.messages
@@ -563,7 +570,7 @@ fn milestone_work_lands_four_goals_from_laid_whiteboard() {
 
     let ended = walk.until("milestone ended", |d| d.root.forge().milestone(milestone)?.ended.clone());
     assert_eq!((ended.outcome, ended.done, ended.failed, ended.closed), (forge::MilestoneOutcome::Complete, 4, 0, 0));
-    walk.reached(8, Some(work(&[milestone])));
+    walk.reached(9, Some(work(&[milestone])));
     let main = laid::main_tip(&mut walk.driver, walk.repository);
     walk.file(main, PIN_SOURCE, PIN_FIXED);
     walk.file(main, RESOLVE_SOURCE, RESOLVE_PATCH);

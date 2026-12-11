@@ -1808,6 +1808,7 @@ fn deployment_answer(deployment: &Deployment, limits: &w::Limits) -> Box<[u8]> {
 /// The kept row supplies progress and ids; settings supply the scripted model's public view.
 /// temper/docs/design/client/forge/family.md, 7.1.
 #[must_use]
+#[expect(clippy::manual_map, reason = "the subset uses an explicit match for optional wire records")]
 pub fn playground_answer(
     row: &forge::Playground,
     demo: &crate::settings::Demo,
@@ -1842,6 +1843,10 @@ pub fn playground_answer(
                     reached,
                     chat: progress.chat,
                     work: progress.work,
+                    answered_question: match &progress.answered_question {
+                        Some(question) => Some(maps::tour_question_to_record(question)),
+                        None => None,
+                    },
                 })
                 .ok()?;
         }

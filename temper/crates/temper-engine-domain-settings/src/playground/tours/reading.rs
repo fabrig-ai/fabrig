@@ -77,10 +77,22 @@ impl Ledger {
             {
                 remaining.push((number, work));
             }
-            let Some(reached) = &mut tour.reached else { continue };
             // Needs you identities belong to the question's recipient, the tour's person.
+            let recipient = owned(&self.armed, number, person);
+            if !recipient {
+                tour.answered_question = None;
+            }
+            if let Some(question) = tour.answered_question {
+                if tour.chat != Some(question.task) && tour.work != Some(question.task) {
+                    remaining.push((number, question.task));
+                }
+                if let Some(card) = question.card {
+                    remaining.push((number, card));
+                }
+            }
+            let Some(reached) = &mut tour.reached else { continue };
             if let Some(TourFocus::Need { .. }) = &reached.focus
-                && !owned(&self.armed, number, person)
+                && !recipient
             {
                 reached.focus = None;
             }
@@ -154,6 +166,7 @@ fn redact_all(tours: &mut [TourProgress]) {
     for tour in tours {
         tour.chat = None;
         tour.work = None;
+        tour.answered_question = None;
         if let Some(reached) = &mut tour.reached {
             reached.focus = None;
         }
@@ -166,6 +179,11 @@ fn redact_task(tour: &mut TourProgress, task: u64) {
     }
     if tour.work == Some(task) {
         tour.work = None;
+    }
+    if let Some(question) = tour.answered_question
+        && (question.task == task || question.card == Some(task))
+    {
+        tour.answered_question = None;
     }
     if let Some(reached) = &mut tour.reached {
         redact_focus(reached, task);
@@ -214,6 +232,7 @@ mod tests {
             started: true,
             chat: Some(chat),
             work: Some(task),
+            answered_question: None,
             reached: Some(TourReached {
                 step: 3,
                 revision: 4,

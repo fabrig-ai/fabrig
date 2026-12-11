@@ -44,6 +44,7 @@ pub fn answer(reached: Option<w::TourReached>, other_started: bool) -> w::Playgr
         reached,
         chat: None,
         work: None,
+        answered_question: None,
     };
     let other = w::PlaygroundTour {
         name: MILESTONE.into(),
@@ -61,6 +62,7 @@ pub fn answer(reached: Option<w::TourReached>, other_started: bool) -> w::Playgr
         reached: None,
         chat: None,
         work: None,
+        answered_question: None,
     };
     w::PlaygroundAnswer {
         forge: crate::FORGE,

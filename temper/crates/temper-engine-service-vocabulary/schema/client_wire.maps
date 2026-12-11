@@ -387,6 +387,7 @@ record TourFailedCheck
 enum TourFocus = tour::TourFocus
 record TourReached = tour::TourReached { since via s::wall }
 
+record TourQuestion = tour::TourQuestion
 record PlaygroundAnswer by hand
 record DeploymentAnswer = h::Deployment
 record Pull by hand

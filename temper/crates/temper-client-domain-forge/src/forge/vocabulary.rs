@@ -172,6 +172,14 @@ pub struct PlaygroundTour {
     pub reached: Option<TourReached>,
     pub chat: Option<u64>,
     pub work: Option<u64>,
+    pub answered_question: Option<TourQuestion>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TourQuestion {
+    pub task: u64,
+    pub message: u64,
+    pub card: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -228,6 +236,7 @@ pub enum TourWhen {
     Question,
     Landed,
     MilestoneEnded,
+    QuestionAnswered,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

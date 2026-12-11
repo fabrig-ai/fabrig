@@ -482,6 +482,9 @@ pub(crate) fn route_engine_requests(
                         retired_titles.insert(row.number).expect("one retirement per title list");
                     }
                 }
+                if let core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)) = &record {
+                    playground::tours::question_record(domain, row, env.wall);
+                }
                 temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);

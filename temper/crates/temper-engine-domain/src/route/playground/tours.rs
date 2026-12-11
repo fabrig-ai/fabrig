@@ -54,6 +54,12 @@ pub(in crate::route) fn accepted(domain: &mut Domain, holder: u64, offer: u32, t
     publish(domain, previous);
 }
 
+pub(in crate::route) fn question_record(domain: &mut Domain, record: &core::tasks::TaskRecord, wall: Wall) {
+    let previous = domain.tours.kept.revision();
+    domain.tours.kept.question_record(&domain.forge, record, wall);
+    publish(domain, previous);
+}
+
 pub(super) fn observe(domain: &mut Domain, env: &Env<Limits>, decision: &Decision) -> bool {
     let previous = domain.tours.kept.revision();
     let commit = domain.commit_position();

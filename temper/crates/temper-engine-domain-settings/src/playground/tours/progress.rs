@@ -1,13 +1,14 @@
 //! Progress from the bound chat's offer, work and goals (temper/docs/design/client/forge/family.md, 7.1).
 use super::reading::read_work;
-use super::{Accepted, Armed, Instance, Ledger, Red, forge, running};
+use super::{Accepted, Armed, Instance, Ledger, Question, Red, forge, running};
 use alloc::boxed::Box;
-use forge::playground_story::{TourFocus, TourPoint, TourReached, TourStep, TourWhen};
+use forge::playground_story::{TourFocus, TourPoint, TourQuestion, TourReached, TourStep, TourWhen};
 use jig_domain_contract::ops::{Active, Phase, RunContext};
 use jig_domain_core::{
     engine::application::{Facts, Read as FactRead},
     people,
     reads::{ApplicationFacts, Filter, Group, Read, Reader},
+    tasks,
 };
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{List, ReplyTo, Token, Wall};
@@ -49,6 +50,13 @@ impl Ledger {
         let Some(instance) = self.active(forge) else { return Observation::None };
         let Some(next) = self.next(forge, armed) else { return Observation::None };
         let when = next.when;
+        if (when == TourWhen::Question || when == TourWhen::QuestionAnswered)
+            && let Some(focus) = self.complete(forge, instance.project, armed)
+            && let Some((step, end)) = self.end_without_answer(forge, armed)
+        {
+            self.keep_reach(armed, step, end, Some(focus), wall);
+            return Observation::Advanced;
+        }
         let focus = match when {
             TourWhen::Offer => self.standing(forge, armed),
             TourWhen::ConcurrentGoals => {
@@ -67,7 +75,8 @@ impl Ledger {
             }
             TourWhen::Landed => self.landed(forge, instance, armed),
             TourWhen::MilestoneEnded => self.complete(forge, instance.project, armed),
-            TourWhen::Request | TourWhen::Accepted => None, // Only the application receipts can reach these.
+            // These have their own admissions, not a projection to poll.
+            TourWhen::Request | TourWhen::Accepted | TourWhen::QuestionAnswered => None,
         };
         if let Some(focus) = focus {
             self.reach(forge, armed, when, Some(focus), wall);
@@ -97,10 +106,33 @@ impl Ledger {
         if self.instance == Some(instance) { Some(instance) } else { None }
     }
 
+    fn steps<'a>(forge: &'a forge::Domain, row: &Armed) -> Option<&'a [TourStep]> {
+        let tour = forge.playground_config()?.story.tours.get(usize::try_from(row.tour).expect("tour ordinal"))?;
+        Some(&tour.steps)
+    }
+
     fn next<'a>(&self, forge: &'a forge::Domain, armed: u32) -> Option<&'a TourStep> {
         let row = self.armed.get(armed)?;
-        let tour = forge.playground_config()?.story.tours.get(usize::try_from(row.tour).expect("tour ordinal"))?;
-        tour.steps.get(usize::from(reached(row)))
+        Self::steps(forge, row)?.get(usize::from(reached(row)))
+    }
+
+    /// Completion can pass the question and its answer without claiming an answer happened.
+    fn end_without_answer<'a>(&self, forge: &'a forge::Domain, armed: u32) -> Option<(u8, &'a TourStep)> {
+        let row = self.armed.get(armed)?;
+        let steps = Self::steps(forge, row)?;
+        let mut at = reached(row);
+        if steps.get(usize::from(at))?.when == TourWhen::Question {
+            at = at.checked_add(1)?;
+        }
+        if steps.get(usize::from(at))?.when != TourWhen::QuestionAnswered {
+            return None;
+        }
+        at = at.checked_add(1)?;
+        let end = steps.get(usize::from(at))?;
+        if end.when != TourWhen::MilestoneEnded {
+            return None;
+        }
+        Some((at.checked_add(1)?, end))
     }
 
     /// One step at a time in story order, with just the identity the step points at.
@@ -116,13 +148,18 @@ impl Ledger {
         if next.when != when {
             return;
         }
+        let step = reached(self.armed.get(armed).expect("bound tour")).checked_add(1).expect("bounded tour steps");
+        self.keep_reach(armed, step, next, focus, wall);
+    }
+
+    fn keep_reach(&mut self, armed: u32, step: u8, next: &TourStep, focus: Option<TourFocus>, wall: Wall) {
         let focus = match &focus {
             Some(target) if next.points_at == Some(point(target)) => focus,
             Some(_) | None => None,
         };
         let row = self.armed.get_mut(armed).expect("bound tour");
         row.reached = Some(TourReached {
-            step: reached(row).checked_add(1).expect("bounded tour steps"),
+            step,
             revision: self.revision.checked_add(1).expect("playground revision space"),
             focus,
             since: Some(wall),
@@ -294,7 +331,10 @@ impl Ledger {
             && read.reply == reply
         {
             let read = self.need.take().expect("named need read");
-            if let Some(focus) = self.answered_need(forge, &read, facts, commit, durable) {
+            if let Some(target) = self.answered_need(forge, &read, facts, commit, durable) {
+                let row = self.armed.get_mut(read.armed).expect("bound tour");
+                row.question = Some(Question { target, answered: false });
+                let focus = TourFocus::Need { task: target.task, message: target.message };
                 self.reach(forge, read.armed, TourWhen::Question, Some(focus), wall);
             }
             true
@@ -310,7 +350,7 @@ impl Ledger {
         facts: Option<&ApplicationFacts>,
         commit: u64,
         durable: u64,
-    ) -> Option<TourFocus> {
+    ) -> Option<TourQuestion> {
         if self.active(forge) != Some(read.instance) || commit != read.commit || durable != read.commit {
             return None;
         }
@@ -327,16 +367,50 @@ impl Ledger {
                 && goals.contains(&card.asker)
             {
                 // Keep the focus naming the question at its holder.
-                return Some(TourFocus::Need { task: chat, message: card.question });
+                return Some(TourQuestion { task: chat, message: card.question, card: Some(card.card) });
             }
             if let Some(asker) = need.asker
                 && goals.contains(&asker)
                 && let people::EntryKind::Question { message } = need.entry.kind
             {
-                return Some(TourFocus::Need { task: need.entry.task, message });
+                return Some(TourQuestion { task: need.entry.task, message, card: None });
             }
         }
         None
+    }
+
+    /// Jig saves the accepted answer whether it was sent from a chat or Needs you.
+    /// A vanished card or an agent's answer is not the person's decision.
+    pub fn question_record(&mut self, forge: &forge::Domain, record: &tasks::TaskRecord, wall: Wall) {
+        let Some(instance) = self.active(forge) else { return };
+        if record.project != instance.project {
+            return;
+        }
+        for armed in 0..self.armed.len() {
+            let Some(next) = self.next(forge, armed) else { continue };
+            if next.when != TourWhen::QuestionAnswered {
+                continue;
+            }
+            let row = self.armed.get_mut(armed).expect("bound tour");
+            let Some(question) = &mut row.question else { continue };
+            let at = if question.target.card == Some(record.number)
+                && let Some(answer) = record.person_answer()
+                && answer.by == row.person
+            {
+                answer.at
+            } else if question.target.task == record.number
+                && person_resolved(record, question.target.message, row.person)
+            {
+                // The person answered the question itself, not the card carrying it.
+                question.target.card = None;
+                wall
+            } else {
+                continue;
+            };
+            question.answered = true;
+            let work = row.work.as_ref().expect("a tour question comes from accepted work").task;
+            self.reach(forge, armed, TourWhen::QuestionAnswered, Some(work_focus(work)), at);
+        }
     }
 
     fn landed(&self, forge: &forge::Domain, instance: Instance, armed: u32) -> Option<TourFocus> {
@@ -353,6 +427,18 @@ impl Ledger {
             None
         }
     }
+}
+
+fn person_resolved(record: &tasks::TaskRecord, message: u64, person: u64) -> bool {
+    for line in &record.question_lines {
+        if line.message == message
+            && let Some(resolution) = &line.resolution
+            && resolution.by == tasks::QuestionAnswerer::Person(person)
+        {
+            return true;
+        }
+    }
+    false
 }
 
 fn reached(row: &Armed) -> u8 {
