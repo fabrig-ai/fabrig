@@ -2,6 +2,7 @@
 use super::*;
 use jig_domain_core::settings as s;
 use jig_domain_core::test_access;
+use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge::settings;
 use temper_engine_domain_world::{forge_routes::SETTINGS_CHARTER, kinds, starting};
 
@@ -1567,7 +1568,6 @@ fn promoting_a_seeded_maintainer_makes_owner_approval_and_sign_off_possible() {
 }
 
 pub(super) fn stock_waiting_change(world: &mut World) -> u64 {
-    let index = world.assigned.len();
     let mut call = starting::call(Some(b"change"));
     call.words = b"Small fix".as_slice().into();
     call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
@@ -1577,12 +1577,9 @@ pub(super) fn stock_waiting_change(world: &mut World) -> u64 {
     let branch = light_rules::change_row(world, change).branch.clone();
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
     stock_produce(world, &producer, &branch);
-    let reviewer = reviews::next_assignment(world, index + 1);
-    reviews::finish_review(
-        world,
-        &reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
-    );
+    // The explicit floor review is separate from the capped review named by Change.
+    light_rules::approve_review_gate(world, change, 1);
+    light_rules::approve_review_gate(world, change, way_gate_number(0));
     settle(world);
     assert_eq!(world.merges, 0, "agent review still needs a human approval");
     change
