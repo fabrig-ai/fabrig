@@ -217,6 +217,8 @@ tui key enter
 tui see "The format card is on Needs you."
 tui key paste "/new"
 tui key enter
+tui see "Type a message, or \xe2\x86\x90 to go back."
+tui key left
 tui see "What do you want to do in "
 tui see "1 needs you \xc2\xb7 Tab"
 tui key tab

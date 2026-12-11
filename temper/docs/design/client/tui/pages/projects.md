@@ -68,4 +68,4 @@ its words "Open another project". It takes words, as `/talk` does.
 
 - **`/project` on a chat or a talk** (1): offered on the launchpad
   alone, whose project it is, and whose Home reads the list's statuses.
-  Default: `/new` first, then `/project`.
+  Default: go back to the launchpad, then `/project`.

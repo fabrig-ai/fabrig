@@ -1240,7 +1240,8 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
     for command in Command::ALL {
         let screen = match command {
             Command::Model | Command::Effort | Command::Speed => project && picker,
-            Command::Pause | Command::New => chat,
+            Command::New => chat || project,
+            Command::Pause => chat,
             Command::Close => chat && (no_delegate || in_copy),
             Command::StartOver => chat && no_delegate && !in_copy,
             Command::Help | Command::Exit => true,

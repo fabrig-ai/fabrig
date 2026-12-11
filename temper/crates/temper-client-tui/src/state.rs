@@ -1,5 +1,5 @@
 //! The TUI's own state beside the client root (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md and temper/docs/design/client/sign-in.md, 1.1).
-use crate::{BoxEnd, BoxLine, BoxStage, Own, Row, Scheme, Tab, limits, theme::ThemeChoice};
+use crate::{BoxEnd, BoxLine, BoxStage, Row, Scheme, Tab, limits, theme::ThemeChoice};
 use alloc::boxed::Box;
 use jig_client::contract::{ObjectKey, TurnName};
 use skein_lib::{Duration, List, Lru, Map, Queue, Secret, Set, Wall, bytes::copy_of};
@@ -82,7 +82,7 @@ pub struct Tui {
     picked: Option<(Row, bool)>,
     kept_pick: Option<(u32, Row, bool)>,
     wanted_chat: Option<u64>,
-    place: Option<Own>,
+    place: Option<ComposerPlace>,
     boxed: bool,
     front: bool,
     plain: bool,
@@ -133,13 +133,20 @@ impl Tabs {
     }
 }
 
+/// A TUI chat before its first message (temper/docs/design/client/tui/pages/README.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum ComposerPlace {
+    Ask,
+    NewChat,
+}
+
 /// Which box owns unsent words (temper/docs/design/client/tui/pages/README.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum BoxKey {
     Launchpad,
     Chat { task: u64 },
     Talk { task: u64 },
-    Place { command: Own },
+    Place { place: ComposerPlace },
 }
 
 /// The login lent until its end (client/tui/box.md, Lending its terminal).
@@ -250,7 +257,6 @@ pub enum Notice {
     RenameFailed { outcome: jig_client::Outcome },
     NoRole { project: Box<[u8]>, words: Box<[u8]> },
     NoProject { words: Box<[u8]> },
-    NewChat,
     Theme { choice: ThemeChoice, terminal: Option<Scheme> },
     DialSaved { project: Box<[u8]>, position: temper_client_domain::pages::how::ReachDial },
     DialUnchanged,
@@ -267,7 +273,7 @@ pub enum Told {
     },
     /// A chat before its first words, over the root's page (client/tui/pages/README.md, 2).
     Place {
-        command: Option<Own>,
+        place: Option<ComposerPlace>,
     },
     Lending {
         number: u32,
@@ -976,7 +982,7 @@ impl Tui {
         }
     }
     #[must_use]
-    pub const fn place(&self) -> Option<Own> {
+    pub const fn place(&self) -> Option<ComposerPlace> {
         self.place
     }
     #[must_use]
@@ -1090,12 +1096,9 @@ impl Tui {
                 self.handshake = failed;
                 changed
             }
-            Told::Place { command } => {
-                if command.is_some() && command != Some(Own::Ask) {
-                    return;
-                }
-                let changed = self.place != command;
-                self.place = command;
+            Told::Place { place } => {
+                let changed = self.place != place;
+                self.place = place;
                 if changed {
                     self.focus = self.focus.saturating_add(1);
                 }

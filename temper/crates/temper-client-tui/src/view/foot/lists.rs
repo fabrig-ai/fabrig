@@ -551,7 +551,8 @@ pub fn command_for_input(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) 
         if prefix && item.name.starts_with(value) {
             return Some(item.event);
         }
-        if let Event::Own { command: Own::Ask | Own::Project | Own::Rename | Own::Close } = item.event
+        if let Event::Command { command: Command::New }
+        | Event::Own { command: Own::Ask | Own::Project | Own::Rename | Own::Close } = item.event
             && let Some(rest) = value.strip_prefix(item.name.as_ref())
             && white_space(rest)
         {

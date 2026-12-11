@@ -454,7 +454,7 @@ fn command_paints(frame: &skein_ui_screen::Frame, active: &[u8], theme: &skein_u
             }
         }
     }
-    assert_eq!(commands, 7);
+    assert_eq!(commands, 8);
 }
 #[expect(clippy::disallowed_methods, reason = "test assertions search the rendered tree")]
 fn has(tree: &skein_ui::Tree, style: skein_ui::Style, words: &[u8]) -> bool {
@@ -1942,7 +1942,7 @@ fn calls_key_is_available_on_the_built_conversation() {
             tui.step(Told::Front { set_up: name == "starting", box_log: Box::default(), site: Box::default() });
         }
         if name == "place not yet started" {
-            tui.step(Told::Place { command: Some(crate::Own::Ask) });
+            tui.step(Told::Place { place: Some(crate::ComposerPlace::Ask) });
         }
         if !words.is_empty() {
             act(&mut root, d::pages::Act::MessageWords { words: words.into() });
@@ -2237,7 +2237,7 @@ fn help_keys_follow_the_screen() {
             root(true, true, name != "launchpad" && name != "place", false, name == "draft")
         };
         if name == "place" {
-            tui.step(Told::Place { command: Some(crate::Own::Ask) });
+            tui.step(Told::Place { place: Some(crate::ComposerPlace::Ask) });
         }
         act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Help }));
         let notes = foot::read_notes(&root, &tui, &words);
@@ -2275,6 +2275,7 @@ fn note_states() {
         "/ask     Ask temper",
         "/model   Change the model, from the next turn",
         "/effort  Change the effort",
+        "/new     Start a new chat",
         "/web     Open this on the web",
         "/theme   Auto, light or dark",
         "/help    Commands and keys",
@@ -3490,11 +3491,11 @@ fn a_walks_reason_stands_between_the_head_and_choices_but_not_on_a_sign_off() {
 #[test]
 #[expect(clippy::disallowed_macros, reason = "each place embeds its generated frame")]
 fn the_places_before_their_first_words_are_empty_chats() {
-    use crate::Own;
+    use crate::ComposerPlace;
     use skein_ui_screen::{Focus, Size};
     let rows = [
         (
-            Own::Ask,
+            ComposerPlace::Ask,
             "Ask temper",
             "Ask temper anything, or ← to go back.",
             Scheme::Dark,
@@ -3502,7 +3503,7 @@ fn the_places_before_their_first_words_are_empty_chats() {
             include_bytes!("golden/not-started-ask-80x24-dark.txt").as_slice(),
         ),
         (
-            Own::Ask,
+            ComposerPlace::Ask,
             "Ask temper",
             "Ask temper anything, or ← to go back.",
             Scheme::Light,
@@ -3515,7 +3516,7 @@ fn the_places_before_their_first_words_are_empty_chats() {
         let root = root(true, true, false, false, false);
         let mut tui = Tui::new(f::ADDRESS);
         tui.step(Told::Size { columns: size.columns });
-        tui.step(Told::Place { command: Some(command) });
+        tui.step(Told::Place { place: Some(command) });
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
         let field = f::find(view.tree(), Role::TextArea, title.as_bytes());

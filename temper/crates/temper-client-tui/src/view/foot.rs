@@ -220,7 +220,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     };
     let place = tui.place();
     let place_words = match place {
-        Some(command) => crate::words::place(command),
+        Some(place) => Some(crate::words::place(place)),
         None => None,
     };
     let project_name = project_name(root, project);

@@ -509,12 +509,9 @@ fn a_tuis_fast_completed_chats_keep_the_opening_said_row() {
         tui.press(&mut world, vec![Key::Enter]);
         tui.run(&mut world, STEP);
         let text = tui.text();
-        assert!(
-            text.contains("❯ What do you want to do in Project-1?  / for commands"),
-            "new returns to the launchpad: {text}"
-        );
+        assert!(text.contains("❯ Type a message, or ← to go back."), "new opens its empty composer: {text}");
     }
-    tui.press(&mut world, vec![Key::Down]);
+    tui.press(&mut world, vec![Key::Left, Key::Down]);
     let text = tui.text();
     let picked = |row: &str| row.trim_start().starts_with("❯ ") && !row.contains(" / for commands");
     let active = text.lines().position(picked).unwrap_or_else(|| panic!("Chats has a picked row: {text}"));

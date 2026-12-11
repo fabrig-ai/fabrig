@@ -34,8 +34,8 @@ pub use note::Note;
 pub use origin::{Origin, Unaddressed};
 pub use place::place;
 pub use state::{
-    BoxKey, BoxState, Browser, CloseFrom, Closing, Draft, FileInput, Handshake, Lending, Local, Notice, PathPhase,
-    Refusal, Signing, THINKING_KEY, Told, Tui, Walk,
+    BoxKey, BoxState, Browser, CloseFrom, Closing, ComposerPlace, Draft, FileInput, Handshake, Lending, Local, Notice,
+    PathPhase, Refusal, Signing, THINKING_KEY, Told, Tui, Walk,
 };
 pub use theme::{Scheme, theme};
 pub use view::copy::sync_offers;

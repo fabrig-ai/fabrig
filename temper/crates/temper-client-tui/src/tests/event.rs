@@ -58,7 +58,7 @@ fn up_and_down_enter_the_launchpad_list_but_not_on_other_screens() {
 #[test]
 fn left_at_the_box_start_names_back_for_each_kind_of_chat() {
     use super::fixtures::conversation as c;
-    use crate::{Own, Told};
+    use crate::Told;
 
     let mut tui = Tui::new(f::ADDRESS);
     for (input, expected) in [
@@ -74,7 +74,7 @@ fn left_at_the_box_start_names_back_for_each_kind_of_chat() {
         assert_eq!(view.ctrl_b_back(node), Some(expected));
     }
 
-    tui.step(Told::Place { command: Some(Own::Ask) });
+    tui.step(Told::Place { place: Some(crate::ComposerPlace::Ask) });
     let mut view = f::view();
     f::build(&mut view, &tui, &f::live(Some(f::me(&[b"Hello"]))).0);
     let node = view.box_node().unwrap();

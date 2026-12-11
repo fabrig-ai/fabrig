@@ -8,7 +8,7 @@ fn an_own_composer_opens_and_advances_its_write() {
     let before = host.state().box_written();
     let mut duties = Duties::default();
     host.event(Event::Own { command: Own::Ask }, &mut duties);
-    assert_eq!(host.state().place(), Some(Own::Ask));
+    assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
     assert!(host.state().box_written() > before);
     assert_eq!(host.words(), b"");
     assert_eq!(host.state().tab(), Tab::Chats);
@@ -252,7 +252,7 @@ fn a_commands_list_takes_arrows_before_the_launchpad_list() {
     assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, false)));
     assert_eq!(host.event_of(&Key::Down), None);
     host.report(Report::Key(Key::Down));
-    assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Project }));
+    assert_eq!(host.event_of(&Key::Enter), Some(Event::Command { command: Command::New }));
     assert_eq!(host.event_of(&Key::Up), None);
     host.report(Report::Key(Key::Up));
     assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Ask }));
@@ -330,7 +330,7 @@ fn ask_stays_in_the_commands() {
     key_words(&mut host, "/ask");
     assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Ask }));
     host.report(Report::Key(Key::Enter));
-    assert_eq!(host.state().place(), Some(Own::Ask));
+    assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
     assert_eq!(host.state().picked(), None);
     assert!(host.frame().cursor().is_some());
 }

@@ -28,7 +28,7 @@ use temper_client_domain::{
 };
 use temper_client_shell_terminal::route::{self, Down, Duty};
 use temper_client_tui::theme::{THEME_KEY, ThemeChoice};
-use temper_client_tui::{self as tui, BoxKey, Local, Note, Refusal, Told};
+use temper_client_tui::{self as tui, BoxKey, ComposerPlace, Local, Note, Refusal, Told};
 use temper_client_view::{shared, words::Word as SharedWord};
 
 pub const LOCAL_READS: u8 = 3;
@@ -1301,7 +1301,7 @@ impl Host {
         match command {
             tui::Own::Ask => {
                 self.pressed(command.name());
-                self.change_place(Some(command));
+                self.change_place(Some(ComposerPlace::Ask));
             }
             tui::Own::Talk => {
                 self.act(Act::Terminal(terminal::Act::Dismiss));
@@ -1390,27 +1390,16 @@ impl Host {
     fn new_chat(&mut self) {
         let Some(project) = self.root.pages().project() else { return };
         let home = Address::Home { project };
-        if self.root.pages().chat().is_some() {
-            self.pressed(TuiCommand::New.name());
-            self.went(home);
-            self.clear_pick();
-            return;
-        }
-        // Sent whole on the launchpad: clear both the place's and Home's words.
+        self.pressed(TuiCommand::New.name());
         if self.root.pages().address() != &home {
-            self.composer_words(Box::default());
             self.went(home);
-        } else if self.state().place().is_some() {
-            self.composer_words(Box::default());
-            self.change_place(None);
         }
-        self.composer_words(Box::default());
-        self.tell(Told::Cleared);
+        self.clear_pick();
         self.tell(Told::Aside { object: None });
         self.tell(Told::WantChat { task: None });
-        self.open_tab(tui::Tab::Chats, false);
-        self.tell(Told::FocusBox);
-        self.notice(tui::Notice::NewChat);
+        self.tell(Told::Notice { notice: None });
+        self.notice_end = None;
+        self.change_place(Some(ComposerPlace::NewChat));
     }
 
     fn back_to_chats(&mut self, task: u64) {
@@ -1432,8 +1421,8 @@ impl Host {
     }
 
     fn box_key(&self) -> Option<BoxKey> {
-        if let Some(command) = self.state().place() {
-            return Some(BoxKey::Place { command });
+        if let Some(place) = self.state().place() {
+            return Some(BoxKey::Place { place });
         }
         let pages = self.root.pages();
         match *pages.address() {
@@ -1474,7 +1463,11 @@ impl Host {
     }
 
     fn leaving_box(&self) -> Option<(BoxKey, Box<[u8]>)> {
-        self.box_key().map(|key| (key, self.words().into()))
+        let key = self.box_key()?;
+        if key == (BoxKey::Place { place: ComposerPlace::NewChat }) {
+            return None;
+        }
+        Some((key, self.words().into()))
     }
 
     fn enter_box(&mut self, left: Option<(BoxKey, Box<[u8]>)>, prefilled: bool) {
@@ -1518,24 +1511,28 @@ impl Host {
         }
     }
 
-    fn change_place(&mut self, command: Option<tui::Own>) {
-        if command.is_some() {
+    fn change_place(&mut self, place: Option<ComposerPlace>) {
+        if place.is_some() {
             self.keep_launchpad_pick();
             self.step(Event::Visibility { shown: false });
         }
-        if command.is_some()
+        if place.is_some()
             && self.state().closing().is_some_and(|close| matches!(close.from, tui::CloseFrom::Row { .. }))
         {
             self.tell(Told::Closing { chat: None });
         }
         let left = self.leaving_box();
+        let fresh = place == Some(ComposerPlace::NewChat);
+        if fresh || self.state().place() == Some(ComposerPlace::NewChat) {
+            self.act(Act::ResetLaunchpadComposer);
+        }
         self.tell(Told::Cleared);
-        self.tell(Told::Place { command });
-        if command.is_none() {
+        self.tell(Told::Place { place });
+        if place.is_none() {
             self.show_launchpad_pick();
             self.step(Event::Visibility { shown: true });
         }
-        self.enter_box(left, false);
+        self.enter_box(left, fresh);
     }
 
     fn send(&mut self, duties: &mut Duties) {
@@ -1579,10 +1576,6 @@ impl Host {
             return;
         }
         let on_launchpad = self.root.pages().chat().is_none() && self.root.pages().project().is_some();
-        if on_launchpad && core::str::from_utf8(&value).is_ok_and(|words| words.trim_end() == "/new") {
-            self.new_chat();
-            return;
-        }
         self.tell(Told::NotOpened { address: None });
         self.tell(Told::Send);
         if let Some(event) = tui::command_for_input(&self.root, self.state(), self.view.words(), &value) {
@@ -1592,7 +1585,7 @@ impl Host {
             self.event(event, duties);
             return;
         }
-        if self.state().place().is_some() && !value.starts_with(b"/") {
+        if self.state().place() == Some(ComposerPlace::Ask) && !value.starts_with(b"/") {
             if core::str::from_utf8(&value).is_ok_and(|words| words.trim().is_empty()) {
                 return;
             }
@@ -2005,7 +1998,7 @@ impl Host {
         let from_place = self.state().place().is_some();
         self.start_at(address);
         if from_place {
-            self.tell(Told::Place { command: None });
+            self.tell(Told::Place { place: None });
             self.show_launchpad_pick();
             self.step(Event::Visibility { shown: true });
         }

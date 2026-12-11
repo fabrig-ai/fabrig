@@ -394,7 +394,7 @@ fn leaving_a_talk_restores_its_role_row_and_list_focus() {
 }
 
 #[test]
-fn new_keeps_the_box_and_ctrl_n_and_ctrl_p_go_round() {
+fn back_from_new_keeps_the_box_and_ctrl_n_and_ctrl_p_go_round() {
     let (mut host, _, _, _) = answered_home();
     let duties = older(&mut host);
     admit(&mut host, duties);
@@ -405,6 +405,9 @@ fn new_keeps_the_box_and_ctrl_n_and_ctrl_p_go_round() {
     assert_eq!(host.root.pages().address(), &HOME);
     assert_eq!(host.view.picked(), None, "/new does not want a row");
     assert!(host.frame().cursor().is_some());
+    assert_eq!(host.view.tab(), None);
+    left(&mut host);
+    assert_eq!(host.view.picked(), None, "Left from New chat does not want a row");
     for (key, row) in [
         (Key::Control(b'n'), Some(Row::Chat { task: NEWEST })),
         (Key::Control(b'p'), None),
@@ -429,7 +432,7 @@ fn a_place_not_yet_started_keeps_the_box_side_pick() {
     host.frame();
     assert_eq!(host.event_of(&Key::Control(b'b')), None);
     empty(&host.report(Report::Key(Key::Control(b'b'))));
-    assert_eq!(host.state().place(), Some(Own::Ask));
+    assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
     left(&mut host);
     assert_eq!(host.view.picked(), Some((Row::Chat { task: NEWEST }, false)));
     assert!(host.frame().cursor().is_some());

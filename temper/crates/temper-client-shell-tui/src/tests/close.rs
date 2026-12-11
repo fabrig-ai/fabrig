@@ -327,6 +327,7 @@ fn chat_and_launchpad_restore_their_own_unsent_words() {
     admit(&mut host, duties);
     assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
     assert_eq!(host.words(), b"");
+    no_box_writes(&give(&mut host, Event::Back));
     no_box_writes(&give(&mut host, Event::Typed { value: b"draft words".as_slice().into() }));
 
     let duties = give(&mut host, go.clone());
@@ -354,6 +355,8 @@ fn chat_and_launchpad_restore_their_own_unsent_words() {
     let duties = give(&mut host, new);
     no_box_writes(&duties);
     admit(&mut host, duties);
+    assert_eq!(host.words(), b"");
+    no_box_writes(&give(&mut host, Event::Back));
     assert_eq!(host.words(), b"draft words");
     no_box_writes(&give(&mut host, go));
     assert_eq!(host.words(), b"", "sent words do not come back");

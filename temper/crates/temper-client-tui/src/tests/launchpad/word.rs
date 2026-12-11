@@ -1,6 +1,6 @@
 //! temper/docs/design/client/tui/pages/launchpad.md, 7, *Commands from a bare word*.
 use super::{CHAT, PROJECT, build, chat_words, f, list_home, pick};
-use crate::{Arrow, Event, Own, Row, Told, Tui, View, look};
+use crate::{Arrow, Event, Row, Told, Tui, View, look};
 use skein_ui::{Act, Node, Role, State};
 use skein_ui_screen::options;
 use temper_client_domain::{self as d, Domain, pages::chat_name};
@@ -29,6 +29,7 @@ fn bare_words_list_only_enabled_matching_commands() {
     let mut speed = super::super::commands::launchpad_with_speeds();
     for (root, value, names) in [
         (&mut talk, b"t".as_slice(), [b"/talk".as_slice(), b"/theme"].as_slice()),
+        (&mut list_home(), b"new".as_slice(), [b"/new".as_slice()].as_slice()),
         (&mut speed, b"sp".as_slice(), [b"/speed".as_slice()].as_slice()),
     ] {
         let view = with_words(root, value);
@@ -69,7 +70,7 @@ fn nonmatching_or_whitespace_words_leave_the_quiet_line() {
 #[test]
 fn slash_prefix_keeps_all_offered_rows_in_place() {
     let view = with_words(&mut list_home(), b"/t");
-    let names = ["/talk", "/ask", "/project", "/web", "/theme", "/help", "/quit"];
+    let names = ["/talk", "/ask", "/new", "/project", "/web", "/theme", "/help", "/quit"];
     let mut rows = commands(&view);
     for name in names {
         let item = rows.next().expect("all offered commands stay in place");
@@ -96,7 +97,7 @@ fn bare_words_do_not_suggest_outside_the_project_launchpad() {
     let mut home = list_home();
     chat_words(&mut home, WORD);
     let mut place = Tui::new(f::ADDRESS);
-    place.step(Told::Place { command: Some(Own::Ask) });
+    place.step(Told::Place { place: Some(crate::ComposerPlace::Ask) });
     let mut tui = Tui::new(f::ADDRESS);
     for (root, tui) in [(&chat, &tui), (&none, &no_project), (&home, &place)] {
         quiet(&build(root, tui), WORD);

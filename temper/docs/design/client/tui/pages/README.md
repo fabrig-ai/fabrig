@@ -167,7 +167,7 @@ chat and a talk, the working row over them.
     back too on a chat's or a talk's empty box alone (`keys.md`, 1,
     *Ctrl-b on a chat's empty box*). On a chat, an
     ended chat among them, it goes to the
-    launchpad as `/new` does, the list's focus on that chat's row
+    launchpad, the list's focus on that chat's row
     (`launchpad.md`, 7, *Back from a chat*), the TUI's event `Back`;
     on a talk, as its leaving does, `Leave` (`talk.md`, section 1,
     *Leaving*); in a place not yet started, back where the person came
@@ -199,7 +199,8 @@ chat and a talk, the working row over them.
   - *Its words kept* (the user's word of 2026-11-27: leaving a box never
     loses its words): words not sent stay with their box for the TUI's
     run, a chat's and a talk's with its task, the launchpad's, and each
-    place not yet started's with its command. Leaving a screen, by Left,
+    Ask temper draft with its place. `/new` always opens a fresh box:
+    its draft does not return. Leaving a screen, by Left,
     `/new`, `/talk`, a row of the launchpad's list, a place's
     start or end or a `Show` followed (`../host.md`, 1, *Its pages*),
     keeps the box's words for the screen left, with their pastes
@@ -219,9 +220,8 @@ chat and a talk, the working row over them.
     command's beginning, as `README.md`, section 2 says; in a place not
     yet started, its first words (section 2, *Not yet started*); on a chat whose question
     stands, its answer in words (`chat.md`, section 2); with no
-    project, nothing; otherwise sent: on the launchpad `Act::StartChat`,
-    which asks Ask temper in the project and opens the chat it makes
-    (`../../pages/home.md`, 1, *In the TUI*), on a chat `Act::Send`. A refusal or a
+    project, nothing; otherwise sent: on the launchpad `Act::StartCopyChat`
+    (`copy.md`, 1), on a chat `Act::Send`. A refusal or a
     failure the root keeps for the send is drawn under the box, in
     `tui-refused`, in the view's words.
   - *No new line:* a terminal reads Shift+Enter as Enter, so the box
@@ -337,8 +337,7 @@ chat and a talk, the working row over them.
     sign-in lands*); the theme taken's (section 2, *`/theme`*); a talk left's
     (`talk.md`, section 1, *Leaving*); a chat closed's, "Closed TN · TITLE"
     (`chat.md`, section 1, *Closing*); a role not found's (section 2,
-    *`/talk`*); `/new`'s on the launchpad, "Type here to start a new
-    chat." (section 2, *Pressed*); a paste refused and a send
+    *`/talk`*); a paste refused and a send
     past what one message holds (`paste.md`, 1); a downloaded file's
     `Saved: PATH` (`copy.md`, 10.1); in front, a box's group started,
     "Forgejo started" (`../box.md`, *The box's state*). Its words are
@@ -404,8 +403,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
 - **Offered** (the user's request of 2026-12-05: a command is offered
   only where pressing it changes what the screen shows, and the
   launchpad's tabs took `/brief`, `/needs` and `/chats`): on the
-  launchpad `/model`, `/effort` and `/speed`, then `/theme`, `/help` and
-  `/quit`, and no `/new`, its box already starting a new chat (*Pressed*); on a
+  launchpad with a project and in a composer not yet started, `/model`,
+  `/effort` and `/speed`, then `/new`, `/theme`, `/help` and `/quit`; on a
   chat `/model`, `/effort`, `/speed`, `/pause`, `/close` and `/start-over`, then
   `/new`, `/theme`, `/help` and `/quit`; each of the first
   where the view says the browser's terminal offers it
@@ -443,10 +442,10 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   printed link, `/sign-in` before `/theme`, and first on its welcome
   (`../box-web.md`, 1). Those but `/talk` and
   `/ask` stand after the root's commands offered there, `/help` and
-  `/quit` aside, and before `/theme`: after `/speed` on the launchpad
-  and after `/new` on a chat or a talk, in the place `/chats` held.
+  `/quit` aside, and before `/theme`: after `/new` with a project,
+  in the place `/chats` held.
   So the launchpad's
-  order is `/talk`, `/ask`, `/model`, `/effort`, `/speed`,
+  order is `/talk`, `/ask`, `/model`, `/effort`, `/speed`, `/new`,
   `/project`, `/web`, `/rename`, `/close`, `/sign-in`, `/theme`, `/help`, `/quit`;
   a chat's `/model`, `/effort`, `/speed`, `/pause`, `/close`,
   `/start-over`, `/new`, the file commands where offered, `/waiting`, `/web`, `/rename`, `/sign-in`,
@@ -525,8 +524,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       as anywhere, and otherwise does nothing.
     - *It ends* too as the root goes to any other page: a chat or a
       talk opened, a `Show` followed (`../host.md`, 1, *Its
-      pages*), the link signed out; and by `/new` sent whole, as on the
-      launchpad (*Pressed*); never by the `NewChat` or `Home` its
+      pages*), the link signed out; and by `/new` (*Pressed*); never by the `NewChat` or `Home` its
       own start passes through.
   - *`/project`* lists the person's other projects, and `/project
     WORDS` goes to one (`projects.md`, 1).
@@ -556,9 +554,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
     keeps its words.
 - **Pressing changes the screen:** a screen offers a command only
   where pressing it changes what it shows (the user's request of
-  2026-12-05). Checked then: `/new` on the launchpad changed nothing
-  and is offered on a chat and a talk alone (*Pressed*), and `/brief`
-  on the Status tab, gone with `/brief`. Every other command offered
+  2026-12-05). `/new` opens its own empty composer even from the
+  launchpad (*Pressed*). Every other command offered
   opens a list, a note, a place, a confirmation or another screen,
   pauses the chat, or opens a page or sign-in link in the browser,
   else their note.
@@ -599,25 +596,23 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   bare word*).
 - **Pressed,** or sent whole, which with its list standing is the same
   press: `/quit` closes the TUI (`../README.md`, 4) and never reaches the root;
-  `/new` on a chat or a talk opens the launchpad (`../host.md`, 1), whose next question starts a new
-  Ask temper chat; any
-  other is the root's `terminal::Act::Run {
-  command }`, so that its list opens, its note is written or its act is
-  taken, as in the browser's terminal. The box is cleared.
-  - *`/new` on the launchpad* (the user's request of 2026-12-05, after
-    "/new" sent on the launchpad's Chats tab left the screen as it was):
-    not offered there, so never listed or completed, and its beginnings
-    begin no command of its own, as `/exit`'s don't; but sent whole, with
-    or without white space after it, it is still the command and never
-    words sent as a chat: the box is cleared, a place not yet started
-    standing ends (*Not yet started*), a walk standing ends, the row
-    picked is cleared, the Chats tab opens with the focus in the box
-    (`launchpad.md`, 7, *Coming back*), and the notice says "Type here
-    to start a new chat." (section 1, *The notice*). It reaches the root
-    as no command: the root stays at `Home { project }`, its composer's
-    words cleared (`Act::ChatWords`). Before the sign-in lands it is
-    kept, as any words then (section 1, *Typed before the sign-in
-    lands*).
+  `/new` opens a blank composer for a new chat; any other shared
+  command is the root's `terminal::Act::Run { command }`, so that its
+  list opens, its note is written or its act is taken, as in the
+  browser's terminal. The box is cleared.
+  - *`/new`* (also sent whole with trailing white space) opens **New chat**
+    on the current project from the launchpad, a chat, a talk or a
+    composer not yet started. It draws as *Not yet started* does: no
+    launchpad tabs, header or conversation, just the foot with
+    `PROJECT / New chat` above an empty, focused box, and the placeholder
+    "Type a message, or ← to go back." Repeating `/new` starts with an
+    empty box again; no prior refusal, walk or row selection follows it.
+  - Its first message starts a chat in its own copy, as ordinary words on
+    the launchpad do (`copy.md`, 1). Empty or white-space-only input does
+    nothing. A refused start keeps the words here for retry. Left at the
+    start of the box goes to the launchpad, with its own draft and no row
+    picked. Leaving this composer or repeating `/new` detaches any pending
+    start: it can still finish, but its answer does not navigate away.
 - **Words no command of the TUI's names:** words that begin with "/",
   hold no white space and begin no command the TUI offers there are
   cleared from the box (`terminal::Act::Dismiss`), nothing is sent, and

@@ -247,9 +247,9 @@ fn the_tui_offers_its_commands() {
     let words = f::words();
     let mut failures = List::with_capacity(9);
     for (name, project, picker, chat, delegate, draft, efforts, want) in [
-        ("launchpad picker", true, true, false, false, false, true, &[Model, Effort, Help, Exit][..]),
-        ("launchpad no efforts", true, true, false, false, false, false, &[Model, Help, Exit][..]),
-        ("launchpad no picker", true, false, false, false, false, true, &[Help, Exit][..]),
+        ("launchpad picker", true, true, false, false, false, true, &[Model, Effort, New, Help, Exit][..]),
+        ("launchpad no efforts", true, true, false, false, false, false, &[Model, New, Help, Exit][..]),
+        ("launchpad no picker", true, false, false, false, false, true, &[New, Help, Exit][..]),
         ("no project", false, false, false, false, false, true, &[Help, Exit][..]),
         (
             "chat write-up refused",
@@ -310,8 +310,8 @@ fn speed_is_offered_after_effort_while_the_chosen_model_has_speeds() {
     use Command::{Close, Effort, Exit, Help, Model, New, Pause, Speed};
     let words = f::words();
     for (name, chat, speeds, want) in [
-        ("launchpad speeds", false, Speeds::Changeable, &[Model, Effort, Speed, Help, Exit][..]),
-        ("launchpad no speeds", false, Speeds::None, &[Model, Effort, Help, Exit][..]),
+        ("launchpad speeds", false, Speeds::Changeable, &[Model, Effort, Speed, New, Help, Exit][..]),
+        ("launchpad no speeds", false, Speeds::None, &[Model, Effort, New, Help, Exit][..]),
         ("chat speeds", true, Speeds::Changeable, &[Model, Effort, Speed, Pause, Close, New, Help, Exit][..]),
         ("chat no speeds", true, Speeds::None, &[Model, Effort, Pause, Close, New, Help, Exit][..]),
         ("chat fixed", true, Speeds::Fixed, &[Pause, Close, New, Help, Exit][..]),
@@ -467,8 +467,8 @@ fn a_parked_chats_model_and_effort_only_amend_its_choice() {
 }
 
 fn front_commands(words: &crate::words::Words) {
-    let all_front = ["/ask", "/web", "/sign-in", "/theme", "/help", "/log", "/quit"];
-    let all_other = ["/ask", "/web", "/theme", "/help", "/quit"];
+    let all_front = ["/ask", "/new", "/web", "/sign-in", "/theme", "/help", "/log", "/quit"];
+    let all_other = ["/ask", "/new", "/web", "/theme", "/help", "/quit"];
     for (name, front, prefix, active, expected) in [
         ("in front", true, "/", None, all_front.as_slice()),
         ("log prefix", true, "/l", Some("/log"), all_front.as_slice()),
@@ -576,7 +576,7 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/ask", "/model", "/effort", "/web", "/theme", "/help", "/quit"][..],
+            &["/ask", "/model", "/effort", "/new", "/web", "/theme", "/help", "/quit"][..],
         ),
         (
             "neither",
@@ -586,13 +586,14 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/ask", "/project", "/web", "/theme", "/help", "/quit"][..],
+            &["/ask", "/new", "/project", "/web", "/theme", "/help", "/quit"][..],
         ),
         ("c prefix", true, true, "/c", false, true, false, &[][..]),
         ("p prefix with two projects", true, false, "/p", false, true, false, &["/project"][..]),
         ("b prefix", true, true, "/b", false, true, false, &[][..]),
         ("no brief yet", false, true, "/b", false, true, false, &[][..]),
-        ("no needs", true, false, "/n", false, true, false, &[][..]),
+        ("n prefix", true, false, "/n", false, true, false, &["/new"][..]),
+        ("no needs command", true, false, "/nee", false, true, false, &[][..]),
         (
             "chat",
             false,
@@ -622,7 +623,7 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             true,
-            &["/ask", "/project", "/web", "/sign-in", "/theme", "/help", "/log", "/quit"][..],
+            &["/ask", "/new", "/project", "/web", "/sign-in", "/theme", "/help", "/log", "/quit"][..],
         ),
     ] {
         let mut root = if name == "brief and need" {
@@ -709,7 +710,7 @@ fn own_commands(words: &crate::words::Words) {
     );
     let part = crate::view::foot::read(&root, &Tui::new(f::ADDRESS), words, f::NOW);
     let list = part.list.unwrap();
-    let expected = ["/ask", "/model", "/effort", "/web", "/theme", "/help", "/quit"];
+    let expected = ["/ask", "/model", "/effort", "/new", "/web", "/theme", "/help", "/quit"];
     for (item, expected) in list.items.iter().zip(expected) {
         assert_eq!(item.name.as_ref(), expected.as_bytes());
     }
@@ -936,8 +937,8 @@ fn each_offered_command_has_its_place_in_the_list_and_help() {
             true,
             Some(row),
             &[
-                "/talk", "/ask", "/model", "/effort", "/speed", "/project", "/web", "/rename", "/close", "/sign-in",
-                "/theme", "/help", "/log", "/quit",
+                "/talk", "/ask", "/model", "/effort", "/speed", "/new", "/project", "/web", "/rename", "/close",
+                "/sign-in", "/theme", "/help", "/log", "/quit",
             ][..],
         ),
         (
@@ -977,8 +978,8 @@ fn each_offered_command_has_its_place_in_the_list_and_help() {
         &mut ordinary,
         &tui,
         &[
-            "/talk", "/ask", "/model", "/effort", "/speed", "/project", "/web", "/rename", "/close", "/theme", "/help",
-            "/quit",
+            "/talk", "/ask", "/model", "/effort", "/speed", "/new", "/project", "/web", "/rename", "/close", "/theme",
+            "/help", "/quit",
         ],
     );
 }
