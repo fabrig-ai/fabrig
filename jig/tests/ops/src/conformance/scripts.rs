@@ -257,6 +257,7 @@ fn script_completion(place: u32, block: transcript::Block) -> jig_fake_workers::
     let mut messages = List::with_capacity(1);
     messages.push(transcript::Message { role: transcript::Role::Assistant, blocks }).expect("one assistant message");
     let value = transcript::Turn {
+        context_reference: None,
         system: None,
         model: b"model".as_slice().into(),
         effort: None,

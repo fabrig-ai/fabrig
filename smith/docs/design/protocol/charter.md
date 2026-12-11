@@ -166,6 +166,9 @@ A versioned record (skein's `data/codec/README.md`, section 3):
     conversion refuses that charter for it, and the run waits for a
     worker on a build that has it (jig's `protocol/channel/layouts.md`,
     5.1);
+  - **`context_reference`:** optional display-only tokens for ordinary turns
+    (`transcript.md`, 2); none or zero uses the model's configured `window`.
+    It does not take part in admission, budgeting or compaction;
   - **`window`:** its usable input tokens, the most one prompt may hold,
     with a completion's output beside it (limits.md, 2.1). The session
     compacts its conversation before a prompt would pass it

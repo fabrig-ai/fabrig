@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 8;
 pub const LAYOUT: [u8; 32] = [
-    0xba, 0x33, 0x88, 0xb1, 0x90, 0xc0, 0xa4, 0xed, 0xa6, 0x5a, 0x27, 0x2b, 0xe9, 0x36, 0x44, 0x89, 0x2d, 0x38, 0x61,
-    0xed, 0x38, 0x2c, 0xec, 0x61, 0xc5, 0xdf, 0xb6, 0xd8, 0x89, 0xf5, 0xf1, 0x73,
+    0xbb, 0x73, 0x2c, 0xaf, 0x9b, 0x4f, 0x2a, 0x30, 0x8c, 0xc9, 0xd2, 0x87, 0x82, 0x06, 0x05, 0x19, 0x68, 0x4f, 0xcf,
+    0xef, 0x67, 0x01, 0xac, 0x9e, 0x06, 0x22, 0x2e, 0x50, 0x6c, 0xa1, 0xcd, 0xf7,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -471,6 +471,7 @@ pub mod paths {
     pub const TURN_JOBS: Path = Path::new("Turn.jobs");
     pub const TURN_MESSAGES: Path = Path::new("Turn.messages");
     pub const TURN_SYSTEM: Path = Path::new("Turn.system");
+    pub const TURN_CONTEXT_REFERENCE: Path = Path::new("Turn.context_reference");
     pub const TURN_VERSION: Path = Path::new("Turn (version)");
     pub const TURN_TAIL: Path = Path::new("Turn (tail)");
 }
@@ -4439,6 +4440,7 @@ pub struct Turn {
     pub jobs: u32,
     pub messages: List<Message>,
     pub system: Option<Box<[u8]>>,
+    pub context_reference: Option<u32>,
 }
 
 // Record: Turn.
@@ -4460,11 +4462,13 @@ impl Turn {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, turn_messages), item: 12, size: size_of::<Message>() },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, turn_system_some) },
         skein_codec::bounds::Node::Option { item: 14 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 15] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 16 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 15, 17] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 121;
+    pub const ENCODED_AT_ZERO: u64 = 126;
 }
 
 impl Record for Turn {
@@ -4502,6 +4506,7 @@ impl Record for Turn {
         field::write(field::U32, &self.jobs, limits, out, paths::TURN_JOBS)?;
         field::write(field::Sequence { limit: limits.turn_messages.min(CEILINGS.turn_messages), minimum: 5, item: field::Nested }, &self.messages, limits, out, paths::TURN_MESSAGES)?;
         field::write(field::Optional { item: field::Text { limit: limits.turn_system_some.min(CEILINGS.turn_system_some) } }, &self.system, limits, out, paths::TURN_SYSTEM)?;
+        field::write(field::Optional { item: field::U32 }, &self.context_reference, limits, out, paths::TURN_CONTEXT_REFERENCE)?;
         Ok(())
     }
 
@@ -4520,6 +4525,7 @@ impl Record for Turn {
             jobs: field::read(field::U32, limits, reader, paths::TURN_JOBS)?,
             messages: field::read(field::Sequence { limit: limits.turn_messages.min(CEILINGS.turn_messages), minimum: 5, item: field::Nested }, limits, reader, paths::TURN_MESSAGES)?,
             system: field::read(field::Optional { item: field::Text { limit: limits.turn_system_some.min(CEILINGS.turn_system_some) } }, limits, reader, paths::TURN_SYSTEM)?,
+            context_reference: field::read(field::Optional { item: field::U32 }, limits, reader, paths::TURN_CONTEXT_REFERENCE)?,
         })
     }
 }

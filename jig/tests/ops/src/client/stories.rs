@@ -213,6 +213,7 @@ pub fn incident_world(seed: u64) -> ClientWorld {
             1,
             TurnName { attempt: 1, number: 1 },
             TurnRead::Decoded(Turn {
+                context_reference: None,
                 messages: list([Message {
                     speaker: Speaker::Assistant,
                     blocks: list([Block::Call(Call {
@@ -421,6 +422,7 @@ pub fn environment_world(seed: u64) -> ClientWorld {
                     1,
                     TurnName { attempt: 1, number: 1 },
                     TurnRead::Decoded(Turn {
+                        context_reference: None,
                         messages: list([Message {
                             speaker: Speaker::Assistant,
                             blocks: list([Block::Call(Call {

@@ -293,6 +293,7 @@ fn transcript(run: &engine::Assignment, input: &[u8], answer: &[u8]) -> Box<[u8]
     ];
     let message = s::Message { role: s::Role::Assistant, blocks: List::from_boxed(Box::new(blocks)) };
     let turn = s::Turn {
+        context_reference: None,
         system: None,
         model: b"scripted".as_slice().into(),
         effort: None,

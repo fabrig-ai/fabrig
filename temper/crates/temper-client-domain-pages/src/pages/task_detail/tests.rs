@@ -259,6 +259,7 @@ fn activity(positions: &[u64], before: Option<c::Cursor>) -> Readout {
                 read: None,
                 at: fixtures::NOW,
                 turn: c::TurnRead::Decoded(c::Turn {
+                    context_reference: None,
                     messages: List::from_boxed(Box::new([c::Message {
                         speaker: c::Speaker::Assistant,
                         blocks: List::from_boxed(Box::new([c::Block::Call(c::Call {

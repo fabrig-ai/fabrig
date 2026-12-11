@@ -471,6 +471,7 @@ fn zero_opening(spec: Spec) -> Box<smith_domain_session::record::Opening> {
 /// Caller-owned input with the same exact byte charge in every fill route.
 fn fill_spec(limits: &Limits) -> Spec {
     Spec {
+        context_reference: None,
         tell_parts: false,
         backend: smith_domain_session::record::Backend::Direct,
         effort: None,

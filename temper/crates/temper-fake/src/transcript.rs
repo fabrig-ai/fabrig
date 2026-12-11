@@ -75,6 +75,7 @@ impl Model {
             None
         };
         let turn = wire::Turn {
+            context_reference: None,
             system: None,
             kind: wire::TurnKind::Ordinary,
             opening,

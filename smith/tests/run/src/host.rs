@@ -480,6 +480,7 @@ impl Host {
         };
         let agents = self.rng.chance(script.agents);
         let llm = |model: &[u8]| Llm {
+            context_reference: None,
             effort: None,
             speed: None,
             prices: smith_domain_run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1 },

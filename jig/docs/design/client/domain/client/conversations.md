@@ -110,8 +110,8 @@ for any presentation of a chat or of any agent task's activity.
   turn naming a model is read. A run that committed no turn supplies no
   new value; this is not proof of what the latest run used (`README.md`, section 15).
   `Thread::latest_usage` likewise keeps the usage of the newest decoded
-  ordinary turn read at the live end, including zero counts. The
-  decoder keeps the turn kind: a window turn's usage describes
+  ordinary turn read at the live end, including zero counts, paired with
+  its optional `Thread::latest_context_reference`. The decoder keeps the turn kind: a window turn's usage describes
   compaction and is not taken for this figure. Reading back does not
   replace or discard the value.
   `Thread::caught_up` says the thread has read as far as the task's

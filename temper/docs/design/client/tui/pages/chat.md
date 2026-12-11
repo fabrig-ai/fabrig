@@ -19,7 +19,7 @@ Illustrative (the request's 03, with the look request
   csv-export's last task waits on you: whether the file separates its
   values with a comma or a▌
 
-───────────────────────────────── What landed… · 76,809 tokens (window unknown) ──
+────────────────────────────────── What landed… · 7% context ──
 ❯ Reply
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · Claude Opus 5.5 · high                            1 needs you
@@ -50,16 +50,23 @@ which a frame's text doesn't show.
     trailing spaces dropped, then "…" ("What can you tell…"); where its
     first word alone does not fit, its first 19 characters and "…". A
     character is a Unicode scalar value.
-  - *The context figure* uses `Thread::latest_usage` (jig's
-    `client/domain/client/conversations.md`, 2). Show the newest
-    ordinary turn's measured tokens as "N tokens (window unknown)"
-    ("1 token (window unknown)" for one): add uncached input, cache
-    reads, cache writes and output, counting each once. Omit the
-    figure if usage is unavailable or the sum is zero. It updates as
-    turns commit, even mid-run, and stays while reading back. It
-    describes the recorded turn, so changing the picker for the next
-    turn does not change it. The catalogue's window is a configured
-    allowance, not a verified usable window for the recorded turn.
+  - *The context figure* uses `Thread::latest_usage` and its paired
+    display reference (jig's `client/domain/client/conversations.md`, 2).
+    Show the newest ordinary turn's usage as “N% context”: add uncached
+    input, cache reads, cache writes and output once; divide by the turn's
+    reference, round to the nearest whole percent (halves up), and cap at
+    100. It is an estimate, not the provider's limit, remaining room, a
+    live token count, or a prediction of when compaction starts.
+    Temper's built-in references are 475,000 tokens for GPT-6.1 Terra on
+    the public OpenAI Responses route with ChatGPT sign-in, and 1,000,000
+    for Sonnet 5.5 on the Claude Code program route. These reflect native
+    client measurements; use the assigned configured window if smaller,
+    or for any other model or route. Neither the reference nor the figure
+    changes the run's limits. Do not subtract either client's baseline or
+    reserve. A turn with no reference (including an older archive) shows
+    “N tokens” (“1 token” for one); omit the figure with no reported use.
+    The figure updates as turns commit, even mid-run, and stays while
+    reading back. Changing the picker for the next turn does not change it.
   - *A narrow terminal:* if the title, separator, figure and six spare
     columns don't fit, leave the separator and figure out together.
     If the title still doesn't fit, skein leaves it out, whole
@@ -641,7 +648,7 @@ Illustrative (the request's 04):
 ```
 ❯ Answer it with a comma
 
-───────────────────────────────── What landed… · 76,809 tokens (window unknown) ──
+────────────────────────────────── What landed… · 7% context ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 Answer csv-export's question with "Comma"?
@@ -687,10 +694,7 @@ Answer csv-export's question with "Comma"?
   line a quote of its own (skein's `ui/markdown.md`): whether a quote's
   lines join one block is skein's reader's to decide, and the request of
   2026-12-01 named none.
-- **A context percentage** waits for a verified usable window for the
-  recorded turn's model and provider route (section 1, *The context
-  figure*). The `258,400` reported for GPT-6 Luna by Codex CLI 0.171.0
-  is that CLI's effective window, not a verified limit for Temper's
-  direct ChatGPT route. Codex subtracts a 12,000-token baseline from
-  both usage and window before clamping and rounding its percentage;
-  Temper's token reading subtracts no baseline.
+- **Provider-reported capacity** could replace these context estimate
+  references if a provider supplies it for the recorded turn. Until then,
+  the figure does not say how much room is left (section 1, *The context
+  figure*).

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 5;
 pub const LAYOUT: [u8; 32] = [
-    0x51, 0xca, 0xd2, 0xd7, 0x3e, 0xc8, 0x31, 0x4d, 0x3a, 0x35, 0x0d, 0x2b, 0x2f, 0xc7, 0xe5, 0x97, 0x6d, 0xe3, 0x4a,
-    0x90, 0x18, 0xb8, 0xa9, 0x1e, 0x19, 0xd6, 0x7a, 0x30, 0x63, 0x58, 0xd4, 0x7d,
+    0x06, 0xdc, 0x08, 0x7e, 0x83, 0x85, 0x36, 0x75, 0x62, 0xb6, 0x36, 0x9e, 0x00, 0x22, 0x5e, 0xd8, 0x70, 0x6f, 0x65,
+    0x4b, 0xe3, 0xf3, 0xdf, 0x2b, 0x3b, 0x70, 0xba, 0xea, 0x99, 0x25, 0xb5, 0x52,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -346,6 +346,7 @@ pub mod paths {
     pub const LLM_OUTPUT: Path = Path::new("Llm.output");
     pub const LLM_PRICES: Path = Path::new("Llm.prices");
     pub const LLM_SPEED: Path = Path::new("Llm.speed");
+    pub const LLM_CONTEXT_REFERENCE: Path = Path::new("Llm.context_reference");
     pub const LLM_TAIL: Path = Path::new("Llm (tail)");
     pub const RESERVE_TURNS: Path = Path::new("Reserve.turns");
     pub const RESERVE_TIME: Path = Path::new("Reserve.time");
@@ -1313,6 +1314,7 @@ pub struct Llm {
     pub output: u32,
     pub prices: Prices,
     pub speed: Option<Speed>,
+    pub context_reference: Option<u32>,
 }
 
 // Record: Llm.
@@ -1329,11 +1331,13 @@ impl Llm {
         skein_codec::bounds::Node::Named("Prices"),
         skein_codec::bounds::Node::Named("Speed"),
         skein_codec::bounds::Node::Option { item: 9 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 6, 7, 8, 10] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 11 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 6, 7, 8, 10, 12] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 109;
+    pub const ENCODED_AT_ZERO: u64 = 114;
 }
 
 impl Record for Llm {
@@ -1366,6 +1370,7 @@ impl Record for Llm {
         field::write(field::U32, &self.output, limits, out, paths::LLM_OUTPUT)?;
         field::write(field::Nested, &self.prices, limits, out, paths::LLM_PRICES)?;
         field::write(field::Optional { item: field::Nested }, &self.speed, limits, out, paths::LLM_SPEED)?;
+        field::write(field::Optional { item: field::U32 }, &self.context_reference, limits, out, paths::LLM_CONTEXT_REFERENCE)?;
         Ok(())
     }
 
@@ -1379,6 +1384,7 @@ impl Record for Llm {
             output: field::read(field::U32, limits, reader, paths::LLM_OUTPUT)?,
             prices: field::read(field::Nested, limits, reader, paths::LLM_PRICES)?,
             speed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LLM_SPEED)?,
+            context_reference: field::read(field::Optional { item: field::U32 }, limits, reader, paths::LLM_CONTEXT_REFERENCE)?,
         })
     }
 }
@@ -1544,7 +1550,7 @@ impl Charter {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 236;
+    pub const ENCODED_AT_ZERO: u64 = 241;
 }
 
 impl Record for Charter {
@@ -1577,7 +1583,7 @@ impl Record for Charter {
         field::write(field::Optional { item: field::Nested }, &self.conventions, limits, out, paths::CHARTER_CONVENTIONS)?;
         field::write(field::Nested, &self.budget, limits, out, paths::CHARTER_BUDGET)?;
         field::write(field::Nested, &self.main, limits, out, paths::CHARTER_MAIN)?;
-        field::write(field::Sequence { limit: limits.charter_models.min(CEILINGS.charter_models), minimum: 48, item: field::Nested }, &self.models, limits, out, paths::CHARTER_MODELS)?;
+        field::write(field::Sequence { limit: limits.charter_models.min(CEILINGS.charter_models), minimum: 49, item: field::Nested }, &self.models, limits, out, paths::CHARTER_MODELS)?;
         field::write(field::Span, &self.waiting, limits, out, paths::CHARTER_WAITING)?;
         field::write(field::Boolean, &self.resume, limits, out, paths::CHARTER_RESUME)?;
         field::write(field::Nested, &self.mode, limits, out, paths::CHARTER_MODE)?;
@@ -1597,7 +1603,7 @@ impl Record for Charter {
             conventions: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHARTER_CONVENTIONS)?,
             budget: field::read(field::Nested, limits, reader, paths::CHARTER_BUDGET)?,
             main: field::read(field::Nested, limits, reader, paths::CHARTER_MAIN)?,
-            models: field::read(field::Sequence { limit: limits.charter_models.min(CEILINGS.charter_models), minimum: 48, item: field::Nested }, limits, reader, paths::CHARTER_MODELS)?,
+            models: field::read(field::Sequence { limit: limits.charter_models.min(CEILINGS.charter_models), minimum: 49, item: field::Nested }, limits, reader, paths::CHARTER_MODELS)?,
             waiting: field::read(field::Span, limits, reader, paths::CHARTER_WAITING)?,
             resume: field::read(field::Boolean, limits, reader, paths::CHARTER_RESUME)?,
             mode: field::read(field::Nested, limits, reader, paths::CHARTER_MODE)?,

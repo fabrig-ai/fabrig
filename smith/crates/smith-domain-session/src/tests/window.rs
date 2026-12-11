@@ -137,3 +137,22 @@ fn a_compactions_room_past_the_threshold_keeps_the_window() {
     // 272_000 - 230_000 - 2_000 - 26-byte summary instruction.
     assert_eq!(summary.purpose, crate::llm::Purpose::Compaction { room: 39_974 });
 }
+
+#[test]
+fn ordinary_usage_keeps_its_assigned_display_reference() {
+    const CONFIGURED: u32 = 272_000;
+    const REFERENCE: u32 = 200_000;
+    for (override_, expected) in [(None, CONFIGURED), (Some(0), CONFIGURED), (Some(REFERENCE), REFERENCE)] {
+        let mut h = Harness::new(&LIMITS);
+        let mut selected = spec();
+        selected.window = CONFIGURED;
+        selected.context_reference = override_;
+        let (owner, _) = h.open_with(1, selected);
+        let answer = done();
+        let usage = answer.usage;
+        h.step(Event::Completed { owner, completion: answer });
+        let turn = h.turn_records.get(0).expect("ordinary recorded turn");
+        assert_eq!(turn.usage, usage);
+        assert_eq!(turn.context_reference, Some(expected));
+    }
+}

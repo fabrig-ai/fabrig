@@ -88,6 +88,7 @@ fn activity(prompt: Option<&[u8]>, text: &[u8]) -> c::ActivityPage {
         .expect("the person's words fit");
     }
     let turn = c::Turn {
+        context_reference: None,
         messages: List::from_boxed(
             vec![c::Message {
                 speaker: c::Speaker::Assistant,

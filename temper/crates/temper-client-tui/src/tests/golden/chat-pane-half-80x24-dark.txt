@@ -18,7 +18,7 @@
                                         │
                                         │
                                         │
-───────────────────────────────── Raft to vsr · 8,220 tokens (window unknown) ──
+────────────────────────────────────────────────── Raft to vsr · 8,220 tokens ──
 ❯ 1
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · cowsql · Opus 5.5 · xhigh        pane: half · Alt-PgUp PgDn scroll it
@@ -43,7 +43,7 @@ f.......................................c.......................................
 ........................................c.......................................
 ........................................c.......................................
 ........................................c.......................................
-ccccccccccccccccccccccccccccccccccdddddddddddcccgggggggggggggggggggggggggggggccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccdddddddddddcccggggggggggggccc
 ff..............................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 .iiiiiicccggggggcccgggggggggggggggg........gggggggggggggggggggggggggggggggggggg.

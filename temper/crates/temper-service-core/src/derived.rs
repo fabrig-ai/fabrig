@@ -28,7 +28,7 @@ pub struct Sources {
 }
 /// Smith's standard agent with init's declarations and endpoints, a 106,464-byte
 /// tool payload and 128,000-token endpoint outputs (derived.md, 3).
-pub const STOCK: Sources = Sources { turn: 21_079_010, payload: 106_464, inbox: 82, unacknowledged: 8 };
+pub const STOCK: Sources = Sources { turn: 21_079_018, payload: 106_464, inbox: 82, unacknowledged: 8 };
 /// The stock of the `tool_payload` limit, before taking the agent setting into account.
 pub const TOOL_PAYLOAD_FLOOR: u32 = 63_740;
 /// Fabrig’s own development of 2026-11-16: T + 1,024 bytes of frame margin

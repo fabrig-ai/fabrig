@@ -107,6 +107,7 @@ pub fn turn(
             read: None,
             at: Wall::EPOCH,
             turn: c::TurnRead::Decoded(c::Turn {
+                context_reference: None,
                 messages: kept,
                 kind: c::TurnKind::Ordinary,
                 used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },

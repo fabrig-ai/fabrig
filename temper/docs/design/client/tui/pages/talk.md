@@ -22,7 +22,7 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   1. Yes, add it — it applies from my next run
   2. Just for this port
   3. Tell it something else
-────────────────────────── talking with Porter · 76,809 tokens (window unknown) ──
+─────────────────────────── talking with Porter · 7% context ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 ❯ 1. Yes, add it  it applies from my next run

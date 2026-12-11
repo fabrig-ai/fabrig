@@ -30,6 +30,7 @@ fn a_local_domain_with_every_line_slot_full_stays_under_its_ceiling() {
         }]),
         efforts: Box::new([Box::new([])]),
         models: Box::new([run::charter::Llm {
+            context_reference: None,
             effort: None,
             speed: None,
             prices: run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },

@@ -18,7 +18,7 @@
   The report still opens on the same tab.
 
   Look for Export above the results.
-──────────────────────────────────────────────────── What landed… · 8,220 tokens (window unknown) ──
+───────────────────────────────────────────────────────────────────── What landed… · 8,220 tokens ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                     pane: folded · Ctrl-o opens
@@ -43,7 +43,7 @@ abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-cccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeccc
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddccceeeeeeeeeeeeccc
 ffccccccccccccccccccccc.............................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 .ggggggccceeeeeccceeeeeeeeeeeeeeeee.....................................eeeeeeeeeeeeeeeeeeeeeeeeeee.

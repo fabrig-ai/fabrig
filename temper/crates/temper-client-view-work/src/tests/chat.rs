@@ -364,6 +364,7 @@ fn the_end_goes_when_the_turn_commits() {
         Wall::EPOCH,
         c::TurnName { attempt: ATTEMPT, number: TURN },
         c::TurnRead::Decoded(c::Turn {
+            context_reference: None,
             messages: {
                 let mut messages = List::with_capacity(1);
                 messages
@@ -726,6 +727,7 @@ fn conversation_turn(messages: &[c::Message], cut: bool) -> Thread {
         kept.push(message.clone()).expect("message");
     }
     let turn = c::Turn {
+        context_reference: None,
         messages: kept,
         kind: c::TurnKind::Ordinary,
         used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },

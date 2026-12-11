@@ -140,6 +140,7 @@ fn transcript(turn: u32, spent: u64) -> Box<[u8]> {
     let text = t::Text { text: b"shared scenario turn".as_slice().into(), replay: None };
     let message = t::Message { role: t::Role::Assistant, blocks: List::from_boxed(Box::new([t::Block::Text(text)])) };
     let value = t::Turn {
+        context_reference: None,
         system: None,
         model: b"model".as_slice().into(),
         effort: None,

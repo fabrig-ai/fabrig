@@ -864,6 +864,7 @@ fn calls(position: u64, number: u32) -> DecodedActivityLine {
         Wall::EPOCH,
         TurnName { attempt: 1, number },
         TurnRead::Decoded(Turn {
+            context_reference: None,
             messages,
             kind: TurnKind::Ordinary,
             used: Usage { input: 1, output: 2, cached: 0, cache_written: 0 },

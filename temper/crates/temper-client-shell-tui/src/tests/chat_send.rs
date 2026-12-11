@@ -206,7 +206,7 @@ fn a_copy_waits_for_its_task_then_sends_once() {
     let (mut host, watched) = renamed_copy();
     draft(&mut host, WORDS);
     let before = text(&mut host);
-    let rule = format!("T{CHAT} · 400 tokens (window unknown)");
+    let rule = format!("T{CHAT} · 400 tokens");
     assert!(before.contains(&rule) && !before.contains("Claude Opus 5.5"), "{before}");
     blocked(&mut host, "Sending once this chat is read.");
     host.clocks(
@@ -231,10 +231,7 @@ fn a_renamed_copy_with_a_standing_goal_sends() {
     let quiet = before.lines().last().unwrap();
     assert!(quiet.contains("GPT-6.2 Astra · high") && !quiet.contains("Claude Opus"), "{before}");
     assert!(quiet.contains("1 needs you"), "{before}");
-    assert!(
-        before.lines().any(|line| line.contains(" reds · 400 tokens (window unknown) ") && line.contains('─')),
-        "{before}"
-    );
+    assert!(before.lines().any(|line| line.contains(" reds · 400 tokens ") && line.contains('─')), "{before}");
     let duties = key(&mut host, Key::Enter);
     one_message(&mut host, duties, CHAT, WORDS);
 }

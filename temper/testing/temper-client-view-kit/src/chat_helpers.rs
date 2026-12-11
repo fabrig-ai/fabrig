@@ -84,6 +84,7 @@ pub fn structured_thread() -> Thread {
                 Wall::EPOCH,
                 c::TurnName { attempt: ATTEMPT, number: 1 },
                 c::TurnRead::Decoded(c::Turn {
+                    context_reference: None,
                     messages,
                     kind: c::TurnKind::Ordinary,
                     used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
@@ -252,6 +253,7 @@ pub fn model_line_page(latest: Option<c::ModelEffort>) -> c::ActivityPage {
             read: None,
             at: Wall::EPOCH,
             turn: c::TurnRead::Decoded(c::Turn {
+                context_reference: None,
                 messages: List::with_capacity(0),
                 kind: c::TurnKind::Ordinary,
                 used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },

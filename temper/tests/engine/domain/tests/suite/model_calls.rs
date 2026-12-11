@@ -92,6 +92,7 @@ fn start() -> (Driver, engine::Assignment) {
 
 fn encoding() -> assignment::Encoding {
     assignment::Encoding {
+        context_routes: assignment::ContextRoutes::configured(&[]),
         limits: temper_protocol_worker_wire::v1::CEILINGS,
         endpoints: Endpoints::new(List::from_boxed(Box::new([smith_protocol_translate::Endpoint {
             number: 1,
@@ -121,6 +122,7 @@ fn a_worker_gets_the_llm_for_a_model_beyond_its_charter() {
     assert_eq!(
         decode_llm(&bytes, &encoding.endpoints).expect("worker can decode the model"),
         Llm {
+            context_reference: None,
             endpoint: Endpoint(1),
             dialect: 3,
             account: Some(FIRST_LLM_SOURCE),

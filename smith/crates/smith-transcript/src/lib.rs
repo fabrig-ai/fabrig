@@ -59,11 +59,11 @@ pub fn decode_archived(limits: &v8::Limits, bytes: &[u8]) -> Result<Turn, Proble
     if bytes.get(..2) != Some(&[0, 6][..]) {
         return Turn::decode(limits, &mut skein_lib::Reader::new(bytes));
     }
-    let length = bytes.len().checked_add(1).expect("a slice and one byte fit usize");
+    let length = bytes.len().checked_add(2).expect("a slice and two option tags fit usize");
     let mut writer = skein_lib::Writer::new(length);
     writer.put(&wire::VERSION.to_be_bytes()).expect("version within measured record");
     writer.put(bytes.get(2..).expect("version present")).expect("body within measured record");
-    writer.put(&[0]).expect("unavailable system context suffix");
+    writer.put(&[0, 0]).expect("unavailable system and context reference suffixes");
     Turn::decode(limits, &mut skein_lib::Reader::new(&writer.finish()))
 }
 

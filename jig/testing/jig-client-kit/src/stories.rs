@@ -711,6 +711,7 @@ fn proposal_fixture(seed: u64, delegate_chip: bool) -> World<Test, Scripted> {
         world.front().engine.act(skein_lib::Time::ZERO, Wall::EPOCH, change).expect("proposal facts fit");
     }
     let turn = Turn {
+        context_reference: None,
         messages: list([Message {
             speaker: Speaker::Assistant,
             blocks: list([Block::Call(Call {

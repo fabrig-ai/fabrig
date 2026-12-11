@@ -503,6 +503,7 @@ fn turn_record_with(
             .unwrap();
     }
     let source = s::Turn {
+        context_reference: None,
         system: Some(system.into()),
         model: b"gpt-6".as_slice().into(),
         effort: None,

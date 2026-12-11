@@ -157,6 +157,7 @@ pub fn private_transcript(projected: bool) -> Box<[u8]> {
         },
     ]));
     let turn = s::Turn {
+        context_reference: None,
         system: Some(Box::from(system)),
         model: Box::from(b"model".as_slice()),
         effort: None,

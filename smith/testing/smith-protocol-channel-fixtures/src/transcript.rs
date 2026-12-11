@@ -28,6 +28,7 @@ pub fn responses_turn(text: &[u8], summary: &str, place: u32) -> Box<[u8]> {
         wire::Block::Text(wire::Text { text: Box::from(text), replay: None }),
     ]));
     let turn = wire::Turn {
+        context_reference: None,
         system: None,
         kind: wire::TurnKind::Ordinary,
         opening: if place == 1 {

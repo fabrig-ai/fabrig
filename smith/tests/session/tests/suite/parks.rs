@@ -68,6 +68,7 @@ fn restore_parts(opening: &mut record::Opening, closed: &Scripted, content: Box<
         turns: Box::new([answer.body.clone()]),
     });
     opening.cut = Some(record::Cut {
+        context_reference: answer.body.context_reference,
         previous: 0,
         answers: 1,
         usage: answer.body.usage,
@@ -81,8 +82,12 @@ fn restore_parts(opening: &mut record::Opening, closed: &Scripted, content: Box<
 
 #[test]
 fn a_cut_batch_runs_only_the_call_without_a_kept_result() {
+    const ORIGINAL_REFERENCE: u32 = 12_000;
+    const NEXT_REFERENCE: u32 = 10_000;
     let mut first = Scripted::new(1);
-    first.open(opening());
+    let mut original = opening();
+    original.spec.context_reference = Some(ORIGINAL_REFERENCE);
+    first.open(original);
     let answer = [read("first"), read("second")];
     first.complete(Box::new(answer.clone()), llm::Stop::ToolUse, recorded::USAGE);
     assert_eq!(first.operations.len(), 2, "both reads started in the batch");
@@ -99,6 +104,7 @@ fn a_cut_batch_runs_only_the_call_without_a_kept_result() {
     first.close();
 
     let mut next = opening();
+    next.spec.context_reference = Some(NEXT_REFERENCE);
     restore_parts(&mut next, &first, Box::new(answer));
     let mut resumed = Scripted::new(2);
     resumed.open(next);
@@ -107,6 +113,7 @@ fn a_cut_batch_runs_only_the_call_without_a_kept_result() {
     let owner = load(&resumed, 0, b"second");
     loaded(&mut resumed, owner, b"new bytes\n");
     assert_eq!(resumed.prompts.len(), 1);
+    assert_eq!(resumed.turns[0].context_reference, Some(ORIGINAL_REFERENCE));
     let messages = &resumed.prompts[0].messages;
     let [_, _, results] = messages.as_ref() else { panic!("opening, kept answer, and both results") };
     let [kept, new, wake] = results.content.as_ref() else { panic!("two results, then the waking text") };

@@ -11,6 +11,8 @@ pub struct Turn {
     pub kind: TurnKind,
     pub messages: List<Message>,
     pub used: Usage,
+    /// A display reference in tokens, not a provider limit.
+    pub context_reference: Option<u32>,
     pub spent: u64,
     pub read_through: Option<u64>,
     /// Some messages, blocks or text did not fit the receiving limits.

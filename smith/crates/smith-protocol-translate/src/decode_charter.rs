@@ -98,6 +98,7 @@ fn llm(value: wire::Llm, endpoints: &Endpoints) -> Result<run::charter::Llm, run
         model: value.model,
         effort: value.effort,
         window: value.window,
+        context_reference: value.context_reference,
         output: value.output,
         speed: match value.speed {
             Some(speed) => Some(mapped::speed_to_domain(speed)),

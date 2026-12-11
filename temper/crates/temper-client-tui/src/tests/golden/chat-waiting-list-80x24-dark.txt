@@ -18,7 +18,7 @@ Waiting on                                          Enter opens on the web · Es
 Ended
   question   Does this test question look right…  Completed · Looks right  14:05
   milestone  Fuzz targets for skein's HTTP…       Completed                12:41
-──────────────────────────────── What landed… · 8,220 tokens (window unknown) ──
+───────────────────────────────────────────────── What landed… · 8,220 tokens ──
   Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                       ↑↓ moves · Esc closes
@@ -43,7 +43,7 @@ ffggggggggfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffggggg
 ddddd...........................................................................
 ..eeeeeeee........................................eeeeeeeeeiiieeeeeeeeeee..eeeee
 ..eeeeeeeee.......................................eeeeeeeee................eeeee
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiddddddddddddiiieeeeeeeeeeeeeeeeeeeeeeeeeeeeeiii
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiddddddddddddiiieeeeeeeeeeeeiii
 eeiiiiiiiiiiiiiiiiiiiii.........................................................
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 .jjjjjjiiieeeeeiiieeeeeeeeeeeeeeeee.......................eeeeeeeeeeeeeeeeeeeee.

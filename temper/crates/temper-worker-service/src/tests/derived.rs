@@ -156,7 +156,7 @@ fn output_carrier() {
         ..wire::CEILINGS
     };
     let overhead = u32::try_from(wire::Turn::encoded_bound(&zero).unwrap()).unwrap() + 8;
-    assert_eq!(overhead + 2 * STOCK.turn, 42_158_812);
+    assert_eq!(overhead + 2 * STOCK.turn, 42_158_828);
     for turn in [STOCK.turn, wire::CEILINGS.assignment_transcript / 4 - 4] {
         sources.turn = turn;
         derived::worker(worker.jig.limits.as_mut().expect("worker limits"), sources).unwrap();

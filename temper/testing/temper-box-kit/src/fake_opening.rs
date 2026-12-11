@@ -43,6 +43,7 @@ pub fn opening_with(instructions: &[u8], words: &str, mode: run::Mode, conversat
         budget,
         reserve: charter::Reserve { turns: 0, time: Duration::ZERO },
         llm: charter::Llm {
+            context_reference: None,
             effort: None,
             speed: None,
             prices: run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },

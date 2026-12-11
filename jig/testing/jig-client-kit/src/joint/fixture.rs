@@ -28,6 +28,7 @@ pub(crate) fn reply_turn(words: &[u8]) -> Box<[u8]> {
     let usage =
         source::Usage { input: Some(1), output: Some(1), cache_read: Some(0), cache_write: Some(0), reasoning: None };
     let value = source::Turn {
+        context_reference: None,
         system: None,
         model: b"model".as_slice().into(),
         effort: None,

@@ -24,7 +24,7 @@ Worked for 18 s · 00:00
 
 
 
-─────────────────────────────────────────────────────── talking with Porter · 8,220 tokens (window unknown) ──
+──────────────────────────────────────────────────────────────────────── talking with Porter · 8,220 tokens ──
 ❯
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ 1. Yes, add it              it applies from my next run
@@ -57,7 +57,7 @@ bbbbbbbbbbbbbbbbbbbbbbb.........................................................
 ..............................................................................................................
 ..............................................................................................................
 ..............................................................................................................
-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffbbbbbbbbbbbbbaaaaaafffbbbbbbbbbbbbbbbbbbbbbbbbbbbbbfff
+fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbbbbbbbbbbbbbaaaaaafffbbbbbbbbbbbbfff
 ee............................................................................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ccccccccccccccccccccccccccccccggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh

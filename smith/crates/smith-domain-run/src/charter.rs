@@ -224,6 +224,8 @@ pub struct Llm {
     pub effort: Option<Effort>,
     /// Usable input tokens for this conversation.
     pub window: u32,
+    /// A display-only token reference; absent uses the configured window.
+    pub context_reference: Option<u32>,
     /// Output tokens reserved for one completion, thinking included.
     pub output: u32,
     /// The speed every completion of this LLM asks for; `None` for the provider's default.

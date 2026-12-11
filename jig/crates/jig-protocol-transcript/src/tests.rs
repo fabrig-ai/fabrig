@@ -45,6 +45,7 @@ fn source(messages: &[smith::Message]) -> smith::Turn {
         list.push(message.clone()).unwrap();
     }
     smith::Turn {
+        context_reference: None,
         system: None,
         model: b"model".as_slice().into(),
         effort: None,
@@ -550,7 +551,7 @@ fn admission_errors_are_explicit_and_whole_records_are_required() {
     trailing.put(&[0]).unwrap();
     assert_eq!(decode(&limits(), &trailing.finish()), Err(Undecodable::Malformed));
     let role_at =
-        bytes.len() - usize::try_from(source.messages.get(0).unwrap().measure(&CEILINGS).unwrap()).unwrap() - 1;
+        bytes.len() - usize::try_from(source.messages.get(0).unwrap().measure(&CEILINGS).unwrap()).unwrap() - 2;
     bytes[role_at] = 255;
     assert_eq!(decode(&limits(), &bytes), Err(Undecodable::Unknown));
 }
@@ -605,11 +606,12 @@ fn receiving_limits_cut_without_growing_or_losing_call_outcomes() {
 #[test]
 fn smith_smallest_fixed_value_decodes_at_its_whole_length() {
     let bytes = &smith_turn("smallest");
-    assert_eq!(bytes.len(), 43);
+    assert_eq!(bytes.len(), 44);
     let value = decode(&limits(), bytes).unwrap();
     assert_eq!(
         value,
         Turn {
+            context_reference: None,
             messages: List::with_capacity(0),
             kind: TurnKind::Ordinary,
             used: Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
@@ -632,7 +634,7 @@ fn window_turns_keep_their_kind_in_the_client() {
 #[test]
 fn smith_full_fixed_value_preserves_maximum_usage_at_its_whole_length() {
     let bytes = &smith_turn("full");
-    assert_eq!(bytes.len(), 154);
+    assert_eq!(bytes.len(), 159);
     let mut blocks = List::with_capacity(1);
     blocks.push(Block::Text(Text::new(Box::from(&b"abc"[..]), 3).unwrap())).unwrap();
     let mut messages = List::with_capacity(2);
@@ -641,6 +643,7 @@ fn smith_full_fixed_value_preserves_maximum_usage_at_its_whole_length() {
     assert_eq!(
         decode(&limits(), bytes).unwrap(),
         Turn {
+            context_reference: Some(u32::MAX),
             messages,
             kind: TurnKind::Ordinary,
             used: Usage { input: u64::MAX, output: u64::MAX, cached: u64::MAX, cache_written: u64::MAX },
@@ -896,6 +899,16 @@ fn the_clients_call_name_bound_matches_the_transcript_ceiling() {
 }
 
 #[test]
+fn a_turn_delivers_its_display_reference_with_usage() {
+    let mut turn = source(&[]);
+    turn.usage.input = Some(23_025);
+    turn.context_reference = Some(475_000);
+    let decoded = decode(&limits(), &encode(&turn)).expect("the client reads the committed turn");
+    assert_eq!(decoded.used.input, 23_025);
+    assert_eq!(decoded.context_reference, Some(475_000));
+}
+
+#[test]
 fn supplied_system_text_survives_translation_and_missing_context() {
     let supplied = b"Selected FIRST instructions\n\n## Brief\nDocument commit: abcdef";
     let original = source(&[message(smith::Role::Assistant, &[SBlock::Text(text(b"answer"))])]);
@@ -916,7 +929,9 @@ fn supplied_system_text_survives_translation_and_missing_context() {
     assert_text_budget(&cut, 12);
     let current = source(&[]);
     let bytes = encode(&current);
-    let (system, body) = bytes.split_last().unwrap();
+    let (reference, body) = bytes.split_last().unwrap();
+    assert_eq!(*reference, 0, "v6 has no context reference");
+    let (system, body) = body.split_last().unwrap();
     assert_eq!(*system, 0, "v6 has no system context");
     let mut writer = skein_lib::Writer::new(body.len());
     writer.put(&[0, 6]).unwrap();

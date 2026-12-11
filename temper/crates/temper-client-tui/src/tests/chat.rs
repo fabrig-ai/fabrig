@@ -646,7 +646,11 @@ const LUNA: &[u8] = b"gpt-6-luna";
 const NEXT_MODEL: &[u8] = b"another";
 const LUNA_BLOCK_B: c::Usage = c::Usage { input: 34_819, cached: 41_984, cache_written: 0, output: 6 };
 
-pub(super) fn context_root(for_role: bool, usage: Option<c::Usage>) -> (Domain, skein_lib::Token) {
+pub(super) fn context_root(
+    for_role: bool,
+    usage: Option<c::Usage>,
+    reference: Option<u32>,
+) -> (Domain, skein_lib::Token) {
     use f::conversation::{chat_limits, root_watching};
     use temper_client_view_kit::choice::offer_row;
     let mut task = task();
@@ -665,6 +669,7 @@ pub(super) fn context_root(for_role: bool, usage: Option<c::Usage>) -> (Domain, 
         let c::TurnRead::Decoded(turn) = &mut row.decoded.as_mut().unwrap().turn else { panic!("decoded fixture") };
         turn.llm = Some(c::ModelEffort { model: text(LUNA), effort: None, speed: None });
         turn.used = usage;
+        turn.context_reference = reference;
         Box::from([row])
     } else {
         Box::<[c::DecodedActivityLine]>::default()
@@ -694,16 +699,16 @@ fn a_chats_context_shows_measured_tokens_without_a_verified_window() {
     let tui = Tui::new(f::ADDRESS);
     let words = f::words();
     for (usage, expected) in [
-        (Some(LUNA_OPENING), Some(b"7,226 tokens (window unknown)".as_slice())),
-        (Some(LUNA_BLOCK_A), Some(b"42,128 tokens (window unknown)")),
-        (Some(LUNA_BLOCK_B), Some(b"76,809 tokens (window unknown)")),
-        (Some(CONTEXT_USAGE), Some(b"260 tokens (window unknown)")),
-        (Some(c::Usage { input: 1, ..NO_USAGE }), Some(b"1 token (window unknown)")),
-        (Some(MAX_USAGE), Some(b"73786976294838206460 tokens (window unknown)")),
+        (Some(LUNA_OPENING), Some(b"7,226 tokens".as_slice())),
+        (Some(LUNA_BLOCK_A), Some(b"42,128 tokens")),
+        (Some(LUNA_BLOCK_B), Some(b"76,809 tokens")),
+        (Some(CONTEXT_USAGE), Some(b"260 tokens")),
+        (Some(c::Usage { input: 1, ..NO_USAGE }), Some(b"1 token")),
+        (Some(MAX_USAGE), Some(b"73786976294838206460 tokens")),
         (None, None),
         (Some(NO_USAGE), None),
     ] {
-        let (root, _) = context_root(false, usage);
+        let (root, _) = context_root(false, usage, None);
         let part = foot::read(&root, &tui, &words, f::NOW);
         assert_eq!(part.closed.as_deref(), Some(b"Luna".as_slice()));
         let rule = part.rule.expect("chat's rule");
@@ -713,8 +718,31 @@ fn a_chats_context_shows_measured_tokens_without_a_verified_window() {
 }
 
 #[test]
+fn a_chats_context_rounds_the_turns_referenced_usage() {
+    const TERRA_LAST: c::Usage = c::Usage { input: 4_971, cached: 41_088, output: 6, ..NO_USAGE };
+    const SONNET_LAST: c::Usage = c::Usage { input: 4, cached: 34_656, cache_written: 21_303, output: 7 };
+    const ROUNDING_WINDOW: u32 = 1_000;
+    let tui = Tui::new(f::ADDRESS);
+    let words = f::words();
+    for (usage, window, expected) in [
+        (TERRA_LAST, 475_000, Some(b"10% context".as_slice())),
+        (SONNET_LAST, 1_000_000, Some(b"6% context".as_slice())),
+        (TERRA_LAST, 1_048_576, Some(b"4% context".as_slice())),
+        (c::Usage { input: 4, ..NO_USAGE }, ROUNDING_WINDOW, Some(b"0% context".as_slice())),
+        (c::Usage { input: 5, ..NO_USAGE }, ROUNDING_WINDOW, Some(b"1% context".as_slice())),
+        (c::Usage { input: u64::MAX, cached: u64::MAX, ..NO_USAGE }, ROUNDING_WINDOW, Some(b"100% context".as_slice())),
+        (c::Usage { input: 1, ..NO_USAGE }, 0, Some(b"1 token".as_slice())),
+        (NO_USAGE, ROUNDING_WINDOW, None),
+    ] {
+        let (root, _) = context_root(false, Some(usage), Some(window));
+        let rule = foot::read(&root, &tui, &words, f::NOW).rule.expect("chat's rule");
+        assert_eq!(rule.context.as_deref(), expected, "usage {usage:?}, window {window}");
+    }
+}
+
+#[test]
 fn choosing_the_next_model_does_not_change_the_recorded_turns_context() {
-    let (mut root, watch) = context_root(false, Some(LUNA_BLOCK_B));
+    let (mut root, watch) = context_root(false, Some(LUNA_BLOCK_B), Some(475_000));
     let tui = Tui::new(f::ADDRESS);
     let words = f::words();
     let before = foot::read(&root, &tui, &words, f::NOW);
@@ -726,7 +754,7 @@ fn choosing_the_next_model_does_not_change_the_recorded_turns_context() {
 
     let after = foot::read(&root, &tui, &words, f::NOW);
     assert_eq!(after.closed.as_deref(), Some(b"Another model".as_slice()));
-    let expected = Some(b"76,809 tokens (window unknown)".as_slice());
+    let expected = Some(b"16% context".as_slice());
     assert_eq!(before.rule.unwrap().context.as_deref(), expected);
     assert_eq!(after.rule.unwrap().context.as_deref(), expected);
 }
@@ -2535,7 +2563,7 @@ fn the_working_row_moves_with_a_short_conversation() {
     let mut positions = List::uncapped();
     for (root, last, expected_rule) in [
         (&short, "What landed overnight?", " What landed… ──"),
-        (&longer, "Another paragraph.", " What landed… · 8,220 tokens (window unknown) ──"),
+        (&longer, "Another paragraph.", " What landed… · 8,220 tokens ──"),
     ] {
         let frame = run_frame(&mut view(), &tui, root, wall_ms(6_400)).text();
         let (last, _) = frame_row(&frame, last);

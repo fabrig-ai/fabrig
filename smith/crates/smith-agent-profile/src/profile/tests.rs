@@ -162,8 +162,8 @@ fn forty_eight_calls_per_response_derive_with_two_models() {
     }
     // Arithmetic only: the rows derive bounds without allocating their payloads.
     for (tool_payload, output, turn, run_bytes, outcome_bytes) in [
-        (10_662, 8_192, Ok(16_803_810), 65_536, 10_662),
-        (63_740, 48_000, Ok(18_431_842), 127_480, 63_740),
+        (10_662, 8_192, Ok(16_803_818), 65_536, 10_662),
+        (63_740, 48_000, Ok(18_431_850), 127_480, 63_740),
         (
             131_072,
             98_500,
@@ -175,8 +175,8 @@ fn forty_eight_calls_per_response_derive_with_two_models() {
             262_144,
             131_072,
         ),
-        (63_740, 128_000, Ok(19_711_842), 127_480, 63_740),
-        (106_464, 128_000, Ok(21_079_010), 212_928, 106_464),
+        (63_740, 128_000, Ok(19_711_850), 127_480, 63_740),
+        (106_464, 128_000, Ok(21_079_018), 212_928, 106_464),
         // One byte past the stock payload makes delivery feedback exceed said_text.
         (
             106_465,

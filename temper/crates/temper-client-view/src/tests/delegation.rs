@@ -277,6 +277,7 @@ fn activity(called: &[u64], heard: bool) -> c::ActivityPage {
         Wall::EPOCH,
         c::TurnName { attempt: 1, number: 1 },
         c::TurnRead::Decoded(c::Turn {
+            context_reference: None,
             messages,
             kind: c::TurnKind::Ordinary,
             used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
@@ -486,6 +487,7 @@ fn wake(called: bool, summary: &[u8]) -> c::ActivityPage {
         Wall::EPOCH,
         c::TurnName { attempt: 2, number: 1 },
         c::TurnRead::Decoded(c::Turn {
+            context_reference: None,
             messages,
             kind: c::TurnKind::Ordinary,
             used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },

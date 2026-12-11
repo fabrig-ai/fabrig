@@ -373,6 +373,7 @@ fn a_saved_oversized_answer_reaches_the_agent_as_a_settled_decision() {
 
 fn saved_turn(place: u32, dialect: u32) -> Box<[u8]> {
     let turn = smith_transcript::Turn {
+        context_reference: None,
         system: None,
         model: b"fake-1".as_slice().into(),
         effort: None,

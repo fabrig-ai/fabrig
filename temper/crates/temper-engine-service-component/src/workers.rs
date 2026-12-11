@@ -708,6 +708,7 @@ impl Workers {
             Encoding {
                 limits: crate::translate::limits(&settings.limits).ok_or(kit::host::invalid(What::Bound))?,
                 endpoints: smith_protocol_translate::Endpoints::new(endpoints),
+                context_routes: crate::assignment::ContextRoutes::configured(&settings.jig.llm.endpoints),
                 deployment,
                 reply_bytes: settings.jig.limits.core.call_answer_bytes,
                 forge_reads: temper_engine_smith::ForgeReadBounds {

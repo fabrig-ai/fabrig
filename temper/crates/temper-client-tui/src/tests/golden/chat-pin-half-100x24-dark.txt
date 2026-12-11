@@ -18,7 +18,7 @@
   The final row is still included in the exported │
   file.                                           │
                                                   │
-──────────────────────────────────────────────────── What landed… · 8,220 tokens (window unknown) ──
+───────────────────────────────────────────────────────────────────── What landed… · 8,220 tokens ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                            pane: half · Alt-PgUp PgDn scroll it
@@ -43,7 +43,7 @@ abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc.dddddddddddddddd............
 ..................................................c.................................................
 ..................................................c.................................................
 ..................................................c.................................................
-cccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeccc
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccddddddddddddccceeeeeeeeeeeeccc
 ffccccccccccccccccccccc.............................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 .ggggggccceeeeeccceeeeeeeeeeeeeeeee............................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.

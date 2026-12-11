@@ -32,6 +32,7 @@ pub fn opening(transcript: Option<record::Transcript>, budget: u64) -> record::O
     record::Opening {
         window_llm: None,
         spec: session::Spec {
+            context_reference: None,
             tell_parts: false,
             backend: smith_domain_session::record::Backend::Direct,
             effort: None,

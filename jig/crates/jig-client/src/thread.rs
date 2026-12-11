@@ -90,6 +90,7 @@ enum Thinking {
 struct Used {
     position: u64,
     usage: Usage,
+    context_reference: Option<u32>,
 }
 
 /// A thread's committed window, without the live conversation
@@ -459,6 +460,12 @@ impl Thread {
         }
     }
 
+    /// Display reference paired with the latest ordinary turn’s usage.
+    #[must_use]
+    pub fn latest_context_reference(&self) -> Option<u32> {
+        self.used?.context_reference
+    }
+
     fn take_latest_turn_facts(&mut self, read_end: End) {
         if !self.lines.edges.reaches(End::Before) {
             return;
@@ -478,7 +485,7 @@ impl Thread {
                 && let Some(turn) = archive.turn.decoded()
             {
                 if needs_usage && turn.kind == TurnKind::Ordinary {
-                    self.used = Some(Used { position, usage: turn.used });
+                    self.used = Some(Used { position, usage: turn.used, context_reference: turn.context_reference });
                 }
                 if !found_llm && let Some(llm) = &turn.llm {
                     self.latest_llm = Some(llm.clone());

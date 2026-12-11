@@ -432,6 +432,7 @@ pub fn activity(conversation: bool) -> c::ActivityPage {
             RUN_SINCE,
             c::TurnName { attempt: RUN_ATTEMPT, number: 1 },
             c::TurnRead::Decoded(c::Turn {
+                context_reference: None,
                 messages,
                 kind: c::TurnKind::Ordinary,
                 used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },

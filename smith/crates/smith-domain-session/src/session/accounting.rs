@@ -79,6 +79,11 @@ pub(super) fn used(
     conversation.spending.own = own;
     conversation.spending.total = inclusive;
     conversation.cursor.pending = Some(usage);
+    conversation.cursor.context_reference = if conversation.compaction.asking() || conversation.context_reference == 0 {
+        None
+    } else {
+        Some(conversation.context_reference)
+    };
     out.push(Request::Priced { opener: conversation.opener, spent: inclusive, own_spent: own });
     out.push(Request::Used { opener: conversation.opener, usage });
     Ok(())

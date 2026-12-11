@@ -692,7 +692,7 @@ mod tests {
     #[test]
     fn the_shipped_agent_fits_standards_page_with_derived_carriers() {
         // The stock profile and model declarations give this turn body bound.
-        const STOCK_TURN_BYTES: u32 = 21_079_010;
+        const STOCK_TURN_BYTES: u32 = 21_079_018;
         let address = ([127, 0, 0, 1], 9).into();
         let (mut agent, mut document) = documents(Path::new("/template-bounds"), address, address);
         crate::landing::configure(&mut document, &mut agent, address);

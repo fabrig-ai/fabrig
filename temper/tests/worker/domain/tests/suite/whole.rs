@@ -91,6 +91,7 @@ const MODEL_OUTPUT: u32 = 512;
 fn given_model(endpoint: &[u8]) -> host::ModelAnswer {
     use smith_charter::Record;
     let llm = smith_charter::Llm {
+        context_reference: None,
         endpoint: endpoint.into(),
         account: Some(17),
         model: MODEL.into(),
@@ -127,6 +128,7 @@ fn a_given_model_reaches_smith_with_its_resolved_endpoint() {
     assert_eq!(
         model_reply(given_model(b"")),
         Reply::Model(ModelReply::Llm(Llm {
+            context_reference: None,
             endpoint: Endpoint(0),
             dialect: temper_worker_domain_world::DIALECT,
             account: Some(17),

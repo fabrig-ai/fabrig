@@ -10,6 +10,9 @@ use skein_lib::{List, Time, Token, Writer};
 use temper_engine_domain as root;
 use temper_protocol_worker_wire::{self as wire, v1::Record};
 
+mod context;
+pub use context::ContextRoutes;
+
 /// A worker's charter allowance where the engine doesn't know it: smith's
 /// `run_bytes` at its floor (smith/docs/design/protocol/limits-derivation.md, 1.10;
 /// temper/docs/design/domain/agent/tools.md).
@@ -27,6 +30,7 @@ pub fn charter_bound(hub: u64, agent: Option<u64>) -> u64 {
 pub struct Encoding {
     pub limits: wire::v1::Limits,
     pub endpoints: smith_protocol_translate::Endpoints,
+    pub context_routes: ContextRoutes,
     pub deployment: [u8; 16],
     pub charter_bytes: u64,
     /// Canonical host feedback bound for answers recovered before a resumed start.
@@ -125,6 +129,10 @@ pub fn down(
         None => None,
     };
     let mut charter = temper_engine_smith::charter(&assignment);
+    charter.llm.context_reference = encoding.context_routes.reference(&charter.llm, &assignment.grants);
+    for llm in &mut charter.models {
+        llm.context_reference = encoding.context_routes.reference(llm, &assignment.grants);
+    }
     for (section, from) in charter.brief.sections.iter_mut().zip(&assignment.sections) {
         if from.kind == root::BriefKind::Core(jig_domain_core::brief::Core::TranscriptTail) {
             section.text = text_tail(&section.text);
@@ -425,6 +433,7 @@ mod tests {
         assignment.attempt = 10;
         let key = core::CallKey { task: assignment.task, attempt: 6, completion: 2, position: 1 };
         let turn = record::Turn {
+            context_reference: None,
             version: record::VERSION,
             kind: record::Kind::Ordinary,
             endpoint: Some(llm::Endpoint(assignment.run.policy.model.endpoint)),

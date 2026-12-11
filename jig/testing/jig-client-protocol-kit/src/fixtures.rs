@@ -371,8 +371,8 @@ fn turn_with_blocks(blocks: List<smith_transcript::v8::Block>) -> Box<[u8]> {
 // Eight KiB fits the committed marker and its owner; an extra byte cannot fit whole.
 pub const TURN_PAGE_BYTES: u32 = 8192;
 pub const LARGE_TURN_TEXT_BYTES: u32 = TURN_PAGE_BYTES + 1;
-// The v7 fixture's metadata and field framing measure 133 bytes.
-const TURN_FRAMING_BYTES: u64 = 133;
+// The re-encoded fixture's metadata and field framing measure 134 bytes.
+const TURN_FRAMING_BYTES: u64 = 134;
 pub const LARGE_TURN_BYTES: u64 = LARGE_TURN_TEXT_BYTES as u64 + TURN_FRAMING_BYTES;
 #[must_use]
 pub fn turn_page_limits() -> jig_test_domain::Limits {

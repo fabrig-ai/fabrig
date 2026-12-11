@@ -199,6 +199,7 @@ fn a_first_turn_result_part_round_trips_without_becoming_a_whole_turn() {
 fn domain_turn(outcome: smith_domain_tools::Outcome) -> smith_domain_session::record::Turn {
     use smith_domain_session::{llm, record};
     record::Turn {
+        context_reference: None,
         version: record::VERSION,
         kind: record::Kind::Ordinary,
         endpoint: Some(llm::Endpoint(1)),

@@ -324,7 +324,7 @@ fn an_owed_result_is_forgotten_by_compaction() {
 fn the_turn_and_kind_cells_keep_their_size() {
     // Type-size contract on the Turn and Kind cells together, measured on x86_64.
     // A change of either type's size is a deliberate edit of this number.
-    const TURN_KIND_SIZE: usize = 192;
+    const TURN_KIND_SIZE: usize = 200; // Includes the optional display reference.
     let cells = size_of::<crate::record::Turn>() + size_of::<crate::record::Kind>();
     assert_eq!(cells, TURN_KIND_SIZE, "record cells must keep their contracted size");
 }

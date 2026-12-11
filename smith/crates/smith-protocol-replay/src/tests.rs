@@ -34,6 +34,7 @@ fn turn(opaque: Box<[u8]>) -> Turn {
         returned: Returned::Said(Said { text: Box::from(&b"sample answer"[..]), error: false }),
     });
     Turn {
+        context_reference: None,
         kind: TurnKind::Ordinary,
         opening: Some(Opening {
             affinity: Affinity { key: [7; 16], thread: 0 },

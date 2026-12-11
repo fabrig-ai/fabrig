@@ -99,6 +99,7 @@ fn committed_turns_use_the_transcript_and_client_codecs() {
         read: None,
         at: skein_lib::Wall::from_nanos(3),
         turn: c::TurnRead::Decoded(c::Turn {
+            context_reference: None,
             messages: List::from_boxed(Box::new([c::Message {
                 speaker: c::Speaker::Assistant,
                 blocks: List::from_boxed(Box::new([c::Block::Text(text)])),
@@ -142,6 +143,7 @@ fn committed_call_outcomes_survive_with_or_without_an_explicit_result_block() {
             read: None,
             at: skein_lib::Wall::EPOCH,
             turn: c::TurnRead::Decoded(c::Turn {
+                context_reference: None,
                 messages: List::from_boxed(Box::new([c::Message {
                     speaker: c::Speaker::Assistant,
                     blocks: List::from_boxed(blocks.into_boxed_slice()),

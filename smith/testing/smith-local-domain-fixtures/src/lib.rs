@@ -33,6 +33,7 @@ pub fn small(smith: smith_domain::Limits) -> Limits {
 #[must_use]
 pub fn turn() -> smith_domain::Turn {
     smith_domain::Turn {
+        context_reference: None,
         model: b"model".as_slice().into(),
         effort: None,
         kind: smith_domain::session::record::Kind::First(Box::new(smith_domain::session::record::Opener {

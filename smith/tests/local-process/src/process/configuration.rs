@@ -226,6 +226,7 @@ fn local_policy(lower: &agent::Config, change: bool, tools: bool) -> (local::Con
         instructions: b"@local-shell Assist".as_slice().into(),
         brief: charter::Brief { sections: Box::new([]) },
         models: Box::new([charter::Llm {
+            context_reference: None,
             effort: None,
             speed: None,
             prices: run::Prices {

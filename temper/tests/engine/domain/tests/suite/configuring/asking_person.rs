@@ -375,6 +375,7 @@ fn transcript(text: &[u8]) -> Box<[u8]> {
     let block = s::Block::Text(s::Text { text: text.into(), replay: None });
     let message = s::Message { role: s::Role::Assistant, blocks: skein_lib::List::from_boxed(Box::new([block])) };
     let source = s::Turn {
+        context_reference: None,
         system: None,
         model: b"scripted".as_slice().into(),
         effort: None,

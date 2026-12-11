@@ -100,8 +100,9 @@ pub(super) fn tell_turn(conversation: &mut Conversation, out: &mut Queue<Request
     if !conversation.builtin.is_empty() {
         return None;
     }
-    let Cursor { dialect, sequence, told, pending } = &mut conversation.cursor;
+    let Cursor { dialect, sequence, told, pending, context_reference } = &mut conversation.cursor;
     let usage = pending.take()?;
+    let context_reference = context_reference.take();
     let display = conversation.display.take();
     let spent = conversation.spending.total;
     let Some(next) = sequence.checked_add(1) else {
@@ -133,6 +134,7 @@ pub(super) fn tell_turn(conversation: &mut Conversation, out: &mut Queue<Request
         dialect,
         sequence: next,
         usage,
+        context_reference,
         spent,
         jobs: conversation.jobs.highest,
         messages,
@@ -277,6 +279,7 @@ fn part_body(conversation: &Conversation, messages: Box<[Message]>) -> crate::re
         dialect: conversation.cursor.dialect,
         sequence: next_sequence(conversation),
         usage: conversation.cursor.pending.unwrap_or(Usage::NONE),
+        context_reference: conversation.cursor.context_reference,
         spent: conversation.spending.total,
         jobs: conversation.jobs.highest,
         messages,
@@ -323,6 +326,7 @@ pub(super) struct Cursor {
     pub(super) sequence: u32,
     pub(super) told: u32,
     pub(super) pending: Option<Usage>,
+    pub(super) context_reference: Option<u32>,
 }
 
 fn copied_messages(transcript: &List<Message>, told: u32) -> Box<[Message]> {

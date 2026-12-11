@@ -24,6 +24,7 @@ pub fn full_turn() -> Box<[u8]> {
         reasoning: Some(u64::MAX),
     };
     let turn = s::Turn {
+        context_reference: None,
         kind: s::TurnKind::Ordinary,
         opening: Some(opening),
         endpoint: b"abc".as_slice().into(),
@@ -40,8 +41,10 @@ pub fn full_turn() -> Box<[u8]> {
     let mut writer = Writer::new(skein_lib::length::usize_of(turn.measure(&s::CEILINGS).expect("bounded transcript")));
     turn.write(&smith_transcript::CEILINGS, &mut writer).expect("measured turn");
     let current = writer.finish();
-    let (last, body) = current.split_last().expect("system option suffix");
-    assert_eq!(*last, 0, "no system context");
+    let (reference, body) = current.split_last().expect("reference option suffix");
+    assert_eq!(*reference, 0, "no context reference");
+    let (system, body) = body.split_last().expect("system option suffix");
+    assert_eq!(*system, 0, "no system context");
     let mut archived = body.to_vec();
     archived.get_mut(..2).expect("version prefix").copy_from_slice(&[0, 6]);
     archived.into_boxed_slice()

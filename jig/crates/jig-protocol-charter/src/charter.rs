@@ -34,6 +34,7 @@ pub fn given_model(value: jig_domain_core_vocabulary::Model, account: u32) -> ru
 fn model(llm: boundary::Llm) -> run::charter::Llm {
     let model = llm.model;
     run::charter::Llm {
+        context_reference: None,
         prices: prices(model.prices),
         dialect: model.dialect,
         account: llm.grant,

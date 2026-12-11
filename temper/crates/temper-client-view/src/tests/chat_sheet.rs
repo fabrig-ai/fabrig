@@ -241,6 +241,7 @@ fn activity() -> c::ActivityPage {
             Wall::from_nanos(at),
             c::TurnName { attempt: 1, number: u32::try_from(number).unwrap() },
             c::TurnRead::Decoded(c::Turn {
+                context_reference: None,
                 messages: List::from_boxed(Box::new([c::Message {
                     speaker: c::Speaker::Assistant,
                     blocks: List::from_boxed(Box::new([c::Block::Text(c::Text::new(text.into(), TEXT).unwrap())])),

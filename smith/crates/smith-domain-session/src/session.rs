@@ -211,6 +211,7 @@ struct Conversation {
     final_turn: crate::final_turn::Final,
     output: u32,
     model_window: u32,
+    context_reference: u32,
     /// The charter model's guard line, in tokens, for ordinary completions.
     line: u64,
     window: crate::window::Window,
@@ -570,7 +571,7 @@ pub(crate) fn open(
         return;
     }
     let spending = Spending { prices, speed, limit: budget, total: 0, own: 0, reservation: None, last_charge: 0 };
-    let cursor = Cursor { dialect, sequence: 0, told: 0, pending: None };
+    let cursor = Cursor { dialect, sequence: 0, told: 0, pending: None, context_reference: None };
     let Some((mut conversation, authority)) = admit(opener, spec, spending, cursor, &env.limits, env.now) else {
         refuse(&mut domain.facts, opener, End::Invalid, out);
         return;
@@ -2485,6 +2486,10 @@ fn admit(
         final_turn,
         output: spec.output,
         model_window: spec.window,
+        context_reference: match spec.context_reference {
+            Some(reference) if reference != 0 => reference,
+            Some(_) | None => spec.window,
+        },
         line: spec.line,
         window: crate::window::Window::fresh(1, 0),
         compaction: compaction::Compaction::Idle,
@@ -2745,6 +2750,7 @@ fn receiving_reserve(conversation: &Conversation, limits: &Limits) -> Option<u64
 fn clear_pending(conversation: &mut Conversation) {
     conversation.display = None;
     conversation.cursor.pending = None;
+    conversation.cursor.context_reference = None;
 }
 
 fn keep_closing(

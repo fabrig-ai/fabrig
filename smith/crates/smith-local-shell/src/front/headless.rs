@@ -142,6 +142,7 @@ mod tests {
     fn turn(content: Box<[smith_domain::session::llm::Block]>) -> smith_domain::Turn {
         use smith_domain::session::{llm, record::Kind};
         smith_domain::Turn {
+            context_reference: None,
             model: b"model".as_slice().into(),
             effort: None,
             version: smith_domain::session::record::VERSION,

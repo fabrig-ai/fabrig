@@ -29,8 +29,8 @@ feedback, its rendering and transcript receiving bounds at payloads 256,
 determine the measured profile figures below.
 
 `limits-derivation.md`, section 1.10 has no known gap in charter and outcome allowances following
-`tool_payload`. The profile table pins T at 16,803,810 for payload 10,662
-and output 8,192, and at 18,431,842 for 63,740 and 48,000, and it derives
+`tool_payload`. The profile table pins T at 16,803,818 for payload 10,662
+and output 8,192, and at 18,431,850 for 63,740 and 48,000, and it derives
 temper's stock agent at output 128,000 with payloads 63,740 and 106,464.
 The 131,072 and 98,500 row is refused at `turn-in-transcript`, with
 `session.said_text` 1,245,440 past `transcript.said_text` 1,048,576, and

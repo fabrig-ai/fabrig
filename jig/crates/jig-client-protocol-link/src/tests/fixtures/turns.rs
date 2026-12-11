@@ -7,6 +7,7 @@ pub fn decoded_turn(words: &[u8], cut: bool) -> c::TurnRead {
     let mut messages = List::with_capacity(1);
     messages.push(c::Message { speaker: c::Speaker::Person, blocks }).unwrap();
     c::TurnRead::Decoded(c::Turn {
+        context_reference: None,
         messages,
         kind: c::TurnKind::Ordinary,
         used: c::Usage { input: u64::MAX, output: u64::MAX, cached: u64::MAX, cache_written: u64::MAX },

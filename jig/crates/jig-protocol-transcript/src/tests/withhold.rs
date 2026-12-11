@@ -155,10 +155,10 @@ fn unreadable_replay_leaves_ordinary_content_and_call_positions_intact() {
     }
 }
 
-// Version 6 shares the turn body, without version 7's final system option.
+// Version 6 shares the turn body up to the system and display-reference options.
 fn archived(turn: &smith::Turn) -> Box<[u8]> {
     let bytes = encode(turn);
-    let end = bytes.len().checked_sub(1).unwrap();
+    let end = bytes.len().checked_sub(2).unwrap();
     let mut writer = skein_lib::Writer::new(end);
     writer.put(&6_u16.to_be_bytes()).unwrap();
     writer.put(bytes.get(2..end).unwrap()).unwrap();

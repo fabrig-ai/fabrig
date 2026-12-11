@@ -159,6 +159,7 @@ pub fn start(source: host::Start) -> smith::Start {
 pub fn turn() -> smith::Turn {
     use smith_domain_session::{llm, record};
     let body = record::Turn {
+        context_reference: None,
         model: b"model".as_slice().into(),
         effort: None,
         version: record::VERSION,
