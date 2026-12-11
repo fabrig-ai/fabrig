@@ -485,6 +485,17 @@ impl Chats {
             Some(Latest::Jig(_) | Latest::Family(_)) | None => ReadState::Out,
         }
     }
+    // The tab draws and counts only complete rows. A cut first window can
+    // release the start wait without supplying those rows.
+    pub(super) fn launchpad_read(&self, client: &Client) -> super::launchpad::ReadState {
+        use super::launchpad::ReadState;
+        let first = self.first_window(client);
+        if first != ReadState::Answered || self.live_list.query.is_none() || self.live_list.held().is_some() {
+            return first;
+        }
+        if self.live_list.walk_failed() { ReadState::Failed } else { ReadState::Out }
+    }
+
     fn live_answered(&self, client: &Client) -> bool {
         self.live_list.answered() || self.too_large(client).is_some()
     }

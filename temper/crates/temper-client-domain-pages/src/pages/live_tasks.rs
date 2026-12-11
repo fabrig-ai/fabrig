@@ -140,6 +140,11 @@ impl LiveList {
             }
     }
 
+    /// A failed walk with no retry scheduled or out.
+    pub(super) fn walk_failed(&self) -> bool {
+        self.status == LiveStatus::Failed && !self.read.pending()
+    }
+
     pub(super) const fn held(&self) -> Option<&List<c::TaskLine>> {
         self.rows.as_ref()
     }
