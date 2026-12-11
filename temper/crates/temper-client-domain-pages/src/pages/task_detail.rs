@@ -9,6 +9,10 @@ use super::{
     task::ReadEnd,
     task_output::{Navigate, Output},
     tasks::RowClock,
+    work::{
+        self,
+        pull::{self, PullRequest},
+    },
 };
 use crate::Limits;
 use alloc::boxed::Box;
@@ -50,6 +54,9 @@ pub struct TaskDetail {
     number: u64,
     document: Option<Handle>,
     activity: Handle,
+    change: Option<Handle>,
+    pull: Option<PullRequest>,
+    forge_limits: crate::forge::Limits,
     processes: Handle,
     log: Handle,
     source: Source,
@@ -75,6 +82,9 @@ impl TaskDetail {
             number,
             document: Some(document),
             activity: handle(next),
+            change: None,
+            pull: None,
+            forge_limits: limits.forge,
             processes: handle(next),
             log: handle(next),
             source: Source::Watch { too_large: false },
@@ -91,6 +101,16 @@ impl TaskDetail {
     #[must_use]
     pub fn task(&self) -> Option<&c::Task> {
         self.task.as_deref()
+    }
+
+    #[must_use]
+    pub const fn pull(&self) -> Option<&PullRequest> {
+        self.pull.as_ref()
+    }
+
+    #[must_use]
+    pub fn end(&self) -> Option<work::piece::End> {
+        work::piece::task_end(self.task()?, None)
     }
 
     #[must_use]
@@ -148,7 +168,17 @@ impl TaskDetail {
     }
 
     fn has_confirmed_outcome(&self) -> bool {
-        self.person_result().is_some() || if let Some(task) = self.task() { has_outcome(task) } else { false }
+        self.person_result().is_some()
+            || if let Some(task) = self.task() {
+                if let c::ChipExecutor::Procedure { .. } = task.chip.executor
+                    && task.chip.details.phase != c::ChipPhase::Ended
+                {
+                    return false;
+                }
+                has_outcome(task)
+            } else {
+                false
+            }
     }
 
     /// Cancel this selection's watch and in-flight reads. A later selection uses new handles.
@@ -219,6 +249,7 @@ impl TaskDetail {
 
     pub(super) fn owns(&self, handle: Handle) -> bool {
         self.is_document(handle)
+            || self.change == Some(handle)
             || (self.calls.is_some() && self.activity == handle)
             || self.owns_output(handle)
             || self.person_owns(handle)
@@ -259,6 +290,10 @@ impl TaskDetail {
             Told::Ended { handle, why } if Some(handle) == self.document && self.watching() => {
                 self.watch_ended(handle, why, out);
             }
+            Told::Changed { handle } if Some(handle) == self.change => {
+                self.pull = pull::watched(client, handle, self.number, self.forge_limits);
+            }
+            Told::Ended { handle, .. } if Some(handle) == self.change => self.close_change(out),
             Told::Page { handle, page } if Some(handle) == self.document => match self.source {
                 Source::Read { ended } => self.end_page(clock, now, client, page, ended, next, out),
                 Source::Watch { .. } | Source::Retained { .. } | Source::Unavailable { .. } => return false,
@@ -315,6 +350,7 @@ impl TaskDetail {
                 self.close_calls(out);
                 self.close_output(out);
                 self.close_person(out);
+                self.close_change(out);
                 false
             }
             Why::NotAllowed => return self.refuse(ReadEnd::NotAllowed, out),
@@ -406,9 +442,21 @@ impl TaskDetail {
                 self.person.as_mut().expect("person task has its reader").changed(&task, ended, next, out);
             }
             c::ChipExecutor::Procedure { .. } => {
-                self.refuse(ReadEnd::NotAllowed, out);
-                return;
+                self.close_calls(out);
+                self.close_output(out);
+                self.close_person(out);
             }
+        }
+        if work::can_have_pull(&task) {
+            if self.change.is_none()
+                && let Some(subject) = crate::forge::history::change_watching(self.project, self.number)
+            {
+                let handle = handle(next);
+                self.change = Some(handle);
+                out.push(Request::Client(jig_client::Event::Watch { handle, subject }));
+            }
+        } else {
+            self.close_change(out);
         }
         self.task = Some(task);
     }
@@ -461,6 +509,13 @@ impl TaskDetail {
         }
     }
 
+    fn close_change(&mut self, out: &mut Queue<Request>) {
+        if let Some(handle) = self.change.take() {
+            unwatch(handle, out);
+        }
+        self.pull = None;
+    }
+
     fn release(&mut self, out: &mut Queue<Request>) {
         if let Some(document) = self.document.take() {
             unwatch(document, out);
@@ -468,6 +523,7 @@ impl TaskDetail {
         self.close_calls(out);
         self.close_output(out);
         self.close_person(out);
+        self.close_change(out);
     }
 }
 

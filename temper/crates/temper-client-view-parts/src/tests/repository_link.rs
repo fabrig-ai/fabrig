@@ -155,3 +155,42 @@ fn an_empty_owner_or_name_has_no_address() {
         }
     }
 }
+
+#[test]
+fn a_pull_link_uses_the_public_forge_and_quotes_the_repository_path() {
+    use skein_ui::{Builder, Role};
+    use temper_client_domain::pages::work::pull::PullRequest;
+    let mut sign_in = Forges::new();
+    sign_in.read("3 forgejo https://forge.example/root owned");
+    let empty = Forges::new();
+    let mut row = row();
+    let pull = PullRequest {
+        forge: row.number,
+        owner: b"one/two".as_slice().into(),
+        name: b"..".as_slice().into(),
+        number: 24,
+    };
+    let words = f::browser_words();
+    for (kind, web, facts, expected) in [
+        (Kind::Forgejo, None, &sign_in, Some(b"https://forge.example/root/user/oauth2/temper?redirect_to=%2Fone%252Ftwo%2F%25252E%25252E%2Fpulls%2F24".as_slice())),
+        (Kind::Forgejo, Some(b"https://forge.example/".as_slice()), &empty, Some(b"https://forge.example/one%2Ftwo/%252E%252E/pulls/24".as_slice())),
+        (Kind::GitHub, Some(b"https://github.com".as_slice()), &sign_in, Some(b"https://github.com/one%2Ftwo/%252E%252E/pull/24".as_slice())),
+        (Kind::GitHub, None, &sign_in, None),
+        (Kind::Forgejo, Some(b"javascript:alert(1)".as_slice()), &empty, None),
+    ] {
+        row.kind = kind;
+        row.web = web.map(Into::into);
+        let mut b = Builder::new(&f::tree_limits());
+        b.open(Role::Main);
+        crate::forge::repository::pull(&mut b, &words, &State::Rows(Box::new([row.clone()])), facts, &pull, None);
+        b.close();
+        let tree = b.finish();
+        let made = &tree.nodes()[1];
+        assert_eq!(made.external.as_deref(), expected);
+        if expected.is_some() {
+            assert_eq!(made.name.as_deref(), Some(b"Pull request 24 on one/two/.., in a new tab".as_slice()));
+        } else {
+            assert_eq!(made.role, Role::Text);
+        }
+    }
+}

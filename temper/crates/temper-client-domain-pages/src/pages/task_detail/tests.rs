@@ -435,9 +435,7 @@ fn watched_document_must_match_selection_and_census() {
     wrong_project.chip.details.details.project = OTHER_PROJECT;
     let mut wrong_task = agent(TAIL);
     wrong_task.chip.task = OTHER_TASK;
-    let mut procedure = agent(TAIL);
-    procedure.chip.executor = c::ChipExecutor::Procedure { connector: 1, kind: JOB_KIND };
-    for rejected in [wrong_project, wrong_task, procedure] {
+    for rejected in [wrong_project, wrong_task] {
         let (mut world, watch) = World::open();
         world.deliver(watch, rejected);
         assert_eq!(world.detail().state(), State::Unavailable(ReadEnd::NotAllowed));

@@ -538,6 +538,7 @@ is a source for main's pages (section 7).
   the journeys' prints its rules select.
 
 - `work-tasks-links`' four hand-made pages at its request commit show the project rail's Work entry, a leaf agent's Transcript and a leaf job's Log on Work, and the links back to Work in a run's facts (`../view-navigation.md`, 1; `../pages/piece.md`, 2; `../pages/tasks.md`, 3). They are references, not walk sources or render pairs.
+- `work-live-now`'s nine hand-made pages at its request commit show the way card, Task and public pull request facts, Live now and the Tasks detail of a change (`../pages/piece.md`, 2; `../pages/tasks.md`, 3). They replace the leaf run links in `work-tasks-links` as a reference and are not walk sources or render pairs.
 
 Print comparisons establish no rendered equality. The outstanding
 render comparisons belong to section 10 and `look-requests.md`, 4.

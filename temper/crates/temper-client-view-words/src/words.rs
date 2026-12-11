@@ -2897,7 +2897,6 @@ pub enum Word {
     PiecePartsCount,
     PieceTell,
     PieceTellPlaceholder,
-    PieceDetails,
     PieceReading,
     PieceGettingStarted,
     PieceWaiting,
@@ -2907,10 +2906,17 @@ pub enum Word {
     PieceLandedCount,
     PieceAskedAt,
     PieceAside,
-    PieceClosedByYou,
+    PieceLive,
+    PieceLiveCount,
+    PullRequest,
+    PullRequestLink,
+    PullRequestNewTab,
+    PieceTask,
+    TasksProcedureKind,
+    TasksChangeKind,
+    TasksLandKind,
+    TasksForgeLabel,
     PieceAt,
-    PieceTranscript,
-    PieceLog,
     PieceTimeline,
     PieceEarlier,
     PieceToday,
@@ -3101,7 +3107,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
 // To begin has two steps (client/pages/home-to-begin.md, 1).
-const PHRASES: u32 = 3698;
+const PHRASES: u32 = 3704;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3143,10 +3149,10 @@ const PHRASES: u32 = 3698;
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
 // The removed Home step and three-step line used six segments.
-const SEGMENTS: u32 = 6950;
+const SEGMENTS: u32 = 6968;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84604;
-const ALL: [Word; 2899] = [
+const ENGLISH_BYTES: u32 = 84683;
+const ALL: [Word; 2905] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5937,7 +5943,6 @@ const ALL: [Word; 2899] = [
     Word::PiecePartsCount,
     Word::PieceTell,
     Word::PieceTellPlaceholder,
-    Word::PieceDetails,
     Word::PieceReading,
     Word::PieceGettingStarted,
     Word::PieceWaiting,
@@ -5947,10 +5952,17 @@ const ALL: [Word; 2899] = [
     Word::PieceLandedCount,
     Word::PieceAskedAt,
     Word::PieceAside,
-    Word::PieceClosedByYou,
+    Word::PieceLive,
+    Word::PieceLiveCount,
+    Word::PullRequest,
+    Word::PullRequestLink,
+    Word::PullRequestNewTab,
+    Word::PieceTask,
+    Word::TasksProcedureKind,
+    Word::TasksChangeKind,
+    Word::TasksLandKind,
+    Word::TasksForgeLabel,
     Word::PieceAt,
-    Word::PieceTranscript,
-    Word::PieceLog,
     Word::PieceTimeline,
     Word::PieceEarlier,
     Word::PieceToday,
@@ -8885,7 +8897,6 @@ impl Word {
             Self::PiecePartsCount => 11503,
             Self::PieceTell => 11504,
             Self::PieceTellPlaceholder => 11505,
-            Self::PieceDetails => 11506,
             Self::PieceReading => 11507,
             Self::PieceGettingStarted => 11508,
             Self::PieceWaiting => 11509,
@@ -8895,10 +8906,17 @@ impl Word {
             Self::PieceLandedCount => 11513,
             Self::PieceAskedAt => 11514,
             Self::PieceAside => 11515,
-            Self::PieceClosedByYou => 11516,
+            Self::PieceLive => 12412,
+            Self::PieceLiveCount => 12413,
+            Self::PullRequest => 12414,
+            Self::PullRequestLink => 12415,
+            Self::PullRequestNewTab => 12416,
+            Self::PieceTask => 12417,
+            Self::TasksProcedureKind => 12418,
+            Self::TasksChangeKind => 12419,
+            Self::TasksLandKind => 12420,
+            Self::TasksForgeLabel => 12421,
             Self::PieceAt => 11517,
-            Self::PieceTranscript => 11615,
-            Self::PieceLog => 11616,
             Self::PieceTimeline => 11520,
             Self::PieceEarlier => 11521,
             Self::PieceToday => 11522,
@@ -10501,7 +10519,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PiecePartsCount => (&[b"Parts \xc2\xb7 ", b""], &[Number]),
         Word::PieceTell => (&[b"Tell it"], &[]),
         Word::PieceTellPlaceholder => (&[b"Add to it, change its plan, or ask it something"], &[]),
-        Word::PieceDetails => (&[b"Details"], &[]),
         Word::PieceReading => (&[b"Reading work\xe2\x80\xa6"], &[]),
         Word::PieceGettingStarted => (&[b"Getting started: reading what was asked."], &[]),
         Word::PieceWaiting => (&[b" ", b" waits on you."], &[Name]),
@@ -10511,10 +10528,17 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PieceLandedCount => (&[b"", b" of ", b" landed"], &[Number, Number]),
         Word::PieceAskedAt => (&[b"asked at ", b""], &[Name]),
         Word::PieceAside => (&[b"set aside"], &[]),
-        Word::PieceClosedByYou => (&[b"closed by you"], &[]),
+        Word::PieceLive => (&[b"Live now"], &[]),
+        Word::PieceLiveCount => (&[b"Live now \xc2\xb7 ", b""], &[Number]),
+        Word::PullRequest => (&[b"Pull request #", b""], &[Number]),
+        Word::PullRequestLink => (&[b"Pull request #", b" \xe2\x86\x97"], &[Number]),
+        Word::PullRequestNewTab => (&[b"Pull request ", b" on ", b"/", b", in a new tab"], &[Number, Name, Name]),
+        Word::PieceTask => (&[b"Task"], &[]),
+        Word::TasksProcedureKind => (&[b"procedure"], &[]),
+        Word::TasksChangeKind => (&[b"change"], &[]),
+        Word::TasksLandKind => (&[b"land"], &[]),
+        Word::TasksForgeLabel => (&[b"Forge"], &[]),
         Word::PieceAt => (&[b" at ", b""], &[Name]),
-        Word::PieceTranscript => (&[b"Transcript"], &[]),
-        Word::PieceLog => (&[b"Log"], &[]),
         Word::PieceTimeline => (&[b"Timeline"], &[]),
         Word::PieceEarlier => (&[b"Show earlier"], &[]),
         Word::PieceToday => (&[b"Today"], &[]),

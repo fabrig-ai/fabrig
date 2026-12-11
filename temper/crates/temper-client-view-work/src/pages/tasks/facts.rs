@@ -2,6 +2,7 @@
 use super::Census;
 use crate::{
     accounts::words::join,
+    common::chat::{job_kind, job_title},
     look,
     words::{Word, Words},
 };
@@ -50,23 +51,19 @@ pub(super) fn title(view: &Census<'_>, chip: &c::Chip) -> Title {
     }
 }
 
+pub(super) fn live_title(view: &Census<'_>, row: &c::TaskLine, work: u64) -> Title {
+    if let c::ChipExecutor::Job { kind } = row.chip.executor
+        && let Some((temper_client_domain::pages::tasks::Piece::Goal, piece)) = view.tasks.job_piece(row.chip.task)
+        && piece.task == work
+    {
+        return Title { words: job_title(kind, view.words), untitled: false };
+    }
+    title(view, &row.chip)
+}
+
 pub(super) fn named_piece(chip: &c::Chip) -> Option<Box<[u8]>> {
     let title = crate::common::chat::row_title(chip.title.bytes());
     (!title.is_empty()).then_some(title)
-}
-
-// The connector's job kinds (temper/docs/design/domain/worker/jobs.md, opening table).
-fn job_kind(kind: u32) -> Option<Word> {
-    match kind {
-        1 => Some(Word::TasksKindPrepare),
-        2 => Some(Word::TasksKindKey),
-        3 => Some(Word::TasksKindMerge),
-        4 => Some(Word::TasksKindClose),
-        5 => Some(Word::TasksKindFinish),
-        6 => Some(Word::TasksKindHead),
-        7 => Some(Word::TasksKindWrite),
-        0 | 8..=u32::MAX => None,
-    }
 }
 
 pub(super) fn age(w: &Words, elapsed: Duration) -> Box<[u8]> {
@@ -92,14 +89,51 @@ pub(super) fn row_why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: W
         return in_piece(view, chip, title, stuck(view, chip, reason, chip.details.details.hold.as_ref(), None));
     }
     match chip.executor {
-        c::ChipExecutor::Job { kind } => match job_kind(kind) {
-            Some(name) => view.words.say(name, &[]),
-            None => view.words.say(Word::Job, &[Hole::Number(u64::from(kind))]),
-        },
+        c::ChipExecutor::Job { kind } => job_why(view.words, kind),
         c::ChipExecutor::Agent { .. } => in_piece(view, chip, title, phase_why(view, chip, wait, wall, false)),
         c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {
             Box::default()
         }
+    }
+}
+
+pub(super) fn live_why(view: &Census<'_>, row: &c::TaskLine, wall: Wall, title: &[u8]) -> Box<[u8]> {
+    let chip = &row.chip;
+    let wait = Wait { first: row.wait.as_ref(), on: &row.waits_on };
+    let why = if let c::ChipPhase::Held { reason, .. } = chip.details.phase
+        && phase(chip) == Some(Phase::Stuck)
+    {
+        stuck(view, chip, reason, chip.details.details.hold.as_ref(), None)
+    } else if let c::ChipExecutor::Job { kind } = chip.executor
+        && phase(chip) == Some(Phase::Running)
+    {
+        // A job named by its piece still needs its kind; a kind-based title already says it.
+        let named_by_piece = if let Some((_, piece)) = view.tasks.job_piece(chip.task) {
+            named_piece(piece).as_deref() == Some(title)
+        } else {
+            false
+        };
+        if named_by_piece { job_why(view.words, kind) } else { Box::default() }
+    } else {
+        phase_why(view, chip, wait, wall, false)
+    };
+    if let Some(piece) = view.tasks.below_work(row)
+        && let Some(name) = named_piece(piece)
+        && name.as_ref() != title
+    {
+        let within = view.words.say(Word::TasksIn, &[Hole::Name(name)]);
+        if why.is_empty() {
+            return within;
+        }
+        return join(&[&within, &view.words.say(Word::ToolSeparator, &[]), &why]);
+    }
+    why
+}
+
+fn job_why(w: &Words, kind: u32) -> Box<[u8]> {
+    match job_kind(kind) {
+        Some(name) => w.say(name, &[]),
+        None => w.say(Word::Job, &[Hole::Number(u64::from(kind))]),
     }
 }
 

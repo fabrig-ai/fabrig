@@ -21,7 +21,7 @@ The look request `outside-pages` draws every page outside a project in
 the welcome's look (`../../view.md`, 1; `../look.md`), so the
 mockups' banner over those pages is not the client's.
 
-`work-tasks-links` shows the project rail's Work entry and the links between a leaf's Work page and a run on Tasks. The four reference pages are neither mockups here nor compared prints (`../journeys.md`, 9).
+`work-live-now` shows the way card, the Task and pull request facts, Live now and a change's detail on Tasks. Its nine hand-made pages are neither mockups here nor compared prints (`../journeys.md`, 9). The rail's Work entry is also in the earlier `work-tasks-links` reference.
 
 The `connect-flows` request supersedes Settings’ model and forge connection
 drawings: shared welcome cards and panels, no steps bar or Ready page,

@@ -81,16 +81,29 @@ pub(super) struct Related {
     label: u32,
     requester: c::Requester,
     piece: bool,
+    conversation: bool,
 }
 
 impl Related {
     pub(super) fn from_line(line: c::TaskLine) -> Self {
         let piece = line_is_piece(&line);
-        Self { chip: line.chip, label: line.label, requester: line.requester, piece }
+        Self {
+            chip: line.chip,
+            label: line.label,
+            requester: line.requester,
+            piece,
+            conversation: line.flags.conversation,
+        }
     }
 
     fn from_task(task: &c::Task) -> Self {
-        Self { chip: task.chip.clone(), label: task.label, requester: task.requester, piece: task_is_piece(task) }
+        Self {
+            chip: task.chip.clone(),
+            label: task.label,
+            requester: task.requester,
+            piece: task_is_piece(task),
+            conversation: task.flags.conversation,
+        }
     }
 }
 
@@ -127,6 +140,13 @@ impl<'a> TaskFact<'a> {
         match self {
             Self::Line(line) => line_is_piece(line),
             Self::Related(facts) => facts.piece,
+        }
+    }
+
+    const fn conversation(self) -> bool {
+        match self {
+            Self::Line(line) => line.flags.conversation,
+            Self::Related(facts) => facts.conversation,
         }
     }
 
@@ -225,6 +245,7 @@ impl References {
         if let (Some(task), Some(selected)) = (task, &self.selected)
             && task.requester == selected.requester
             && task.label == selected.label
+            && task.flags.conversation == selected.conversation
             && task_is_piece(task) == selected.piece
             && task.chip == selected.chip
         {
@@ -261,6 +282,64 @@ impl References {
             return Some(TaskFact::Line(row));
         }
         Some(TaskFact::Related(census.other.get(&task)?))
+    }
+
+    pub(super) fn in_work(&self, census: Option<&Census>, work: u64, row: &c::TaskLine) -> bool {
+        if row.chip.task == work {
+            return false;
+        }
+        if self.work_chain(census, TaskFact::Line(row), work, false).0 {
+            return true;
+        }
+        if row.flags.conversation
+            && let Some(selected) = self.resident(census, work)
+        {
+            return self.work_chain(census, selected, row.chip.task, true).0;
+        }
+        false
+    }
+
+    pub(super) fn below_work<'a>(
+        &'a self,
+        census: Option<&'a Census>,
+        work: u64,
+        row: &c::TaskLine,
+    ) -> Option<&'a c::Chip> {
+        let root = TaskFact::Line(row);
+        if root.is_piece() || row.flags.conversation {
+            return None;
+        }
+        let (below, piece) = self.work_chain(census, root, work, false);
+        if below { piece } else { None }
+    }
+
+    fn work_chain<'a>(
+        &'a self,
+        census: Option<&'a Census>,
+        root: TaskFact<'_>,
+        stop: u64,
+        source: bool,
+    ) -> (bool, Option<&'a c::Chip>) {
+        let mut next = root.requester();
+        let mut visited = Map::uncapped();
+        let mut piece = None;
+        while let c::Requester::Task(task) = next {
+            if task == stop {
+                return (true, piece);
+            }
+            if task == root.chip().task || visited.insert(task, ()).expect("requester chain fits").is_some() {
+                break;
+            }
+            let Some(parent) = self.task(census, task) else { break };
+            if source && parent.conversation() {
+                break;
+            }
+            if piece.is_none() && (parent.is_piece() || self.labels.job_piece(parent).is_some()) {
+                piece = Some(parent.chip());
+            }
+            next = parent.requester();
+        }
+        (false, None)
     }
 
     pub(super) fn question(&self, task: u64, message: u64) -> Option<&c::DocumentText> {
@@ -331,12 +410,24 @@ impl References {
         chain
     }
 
-    pub(super) fn refresh(&mut self, census: Option<&Census>, online: bool, next: &mut u64, out: &mut Queue<Request>) {
+    pub(super) fn refresh(
+        &mut self,
+        census: Option<&Census>,
+        work: Option<u64>,
+        online: bool,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) {
         let mut needed = Map::uncapped();
         if let Some(complete) = census
             && complete.complete
         {
             for row in &complete.rows {
+                if let Some(work) = work
+                    && !self.in_work(census, work, row)
+                {
+                    continue;
+                }
                 if let Some(task) = dependency(row) {
                     self.need_task(census, task, &mut needed);
                 }

@@ -531,54 +531,12 @@ fn a_leafs_change_part_without_a_step_keeps_both_titles_linked_to_tasks() {
 }
 
 #[test]
-fn a_work_head_needs_whole_ordinary_delegate_facts_to_link_its_run() {
+fn a_work_head_links_its_task_without_any_part_reads() {
     let mut world = World::open(ROOT);
-    let mut agent = root_task(b"goal");
-    agent.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: None };
-    agent.priority = None;
-    let head = agent.chip.clone();
-    let opened = world.document(agent);
-    let tree =
-        watching(&opened, &Watchable::Jig(c::Subject::Tree { task: ROOT, window: f::limits().client.domain.rows }));
-    deliver(
-        &mut world.root,
-        tree,
-        c::Delivery::Tree(Box::new(c::Tree {
-            root: head,
-            rows: list(&[]),
-            folded: list(&[]),
-            held_below: 0,
-            next: None,
-        })),
-    );
-    let watch = parts_watch(&opened, ROOT);
-    let read = parts_read(&opened, ROOT, Some(c::PhaseClass::Ended), None);
-    let closer = line(CLOSER, ROOT, b"Closer", None, true, NO_PARTS);
-    deliver(&mut world.root, watch, live(&[closer], false));
-    assert_eq!(world.piece().run_address(), None, "no answer for ended parts yet");
-    let after = cursor(1);
-    let continued = world.value(read, ended(&[], Some(after.clone())));
-    assert_eq!(world.piece().run_address(), None, "an empty prefix is not a leaf");
-    let next = parts_read(&continued, ROOT, Some(c::PhaseClass::Ended), Some(&after));
-    let refreshed = world.value(next, ended(&[], None));
-    let reread = parts_read(&refreshed, ROOT, Some(c::PhaseClass::Ended), None);
-    world.value(reread, ended(&[], None));
-    assert_eq!(world.piece().run_address(), Some(leaf_address(ROOT)), "the generated closer is not a delegate");
+    world.document(root_task(b"goal"));
+    assert_eq!(world.piece().tasks_address(), Some(leaf_address(ROOT)));
     assert_eq!(world.root.pages().project(), Some(f::PROJECT), "address follows the Work document's project");
     assert!(world.root.pages().task_detail().is_none());
-
-    let child = line(PART_A, ROOT, b"Delegate", None, false, NO_PARTS);
-    deliver(&mut world.root, watch, live(core::slice::from_ref(&child), false));
-    assert_eq!(world.piece().run_address(), None, "live delegate");
-    let c::Delivery::Tasks(mut window) = live(&[], false) else { panic!("parts delivery") };
-    window.ended_mark = 1;
-    let refreshed = deliver(&mut world.root, watch, c::Delivery::Tasks(window));
-    let read = parts_read(&refreshed, ROOT, Some(c::PhaseClass::Ended), None);
-    assert_eq!(world.piece().run_address(), None, "wait for the moved ended mark");
-    let c::ReadValue::Tasks(mut page) = ended(&[landed(child)], None) else { panic!("ended page") };
-    page.ended_mark = 1;
-    world.value(read, c::ReadValue::Tasks(page));
-    assert_eq!(world.piece().run_address(), None, "retained ended delegate");
 }
 
 fn joined_part_address(piece: &Piece, task: u64) -> Address {
@@ -678,7 +636,7 @@ fn a_nested_piece_uses_its_own_project_and_links_leaves_to_tasks() {
         Some(f::PROJECT),
         "the task's authorized project wins over the previous one"
     );
-    assert_eq!(world.piece().details_address(), Address::Task { task: PART_C });
+    assert_eq!(world.piece().tasks_address(), Some(leaf_address(PART_C)));
     let mut parent = task(PART_A, c::Requester::Task(ROOT), b"First part");
     f::chat::phase(&mut parent, c::ChipPhase::Ended);
     parent.chip.phase = c::Phase::Done;

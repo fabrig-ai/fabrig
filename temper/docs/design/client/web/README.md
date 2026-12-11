@@ -6,7 +6,7 @@ skein's browser parts. What its pages do is the client's (`../README.md`;
 `../forge/README.md`). The greenfield mock (`greenfield/README.md`) is the look's
 target, with later look requests, and takes precedence over `mockups/`
 (the user, 2026-11-05). Journeys record and print what temper draws
-(`journeys.md`); its section 9 also names the hand-made references, including `work-tasks-links`. How a view runs in a browser is
+(`journeys.md`); its section 9 also names the hand-made references, including `work-live-now`. How a view runs in a browser is
 skein's (skein's `ui/web/README.md`), and how a client of jig's does is jig's
 (jig's `protocol/browser/README.md`). What is still open is section 3.
 

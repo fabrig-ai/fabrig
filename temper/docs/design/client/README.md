@@ -20,7 +20,7 @@ reads, watches and does, and cites them for the rest
 section 5.
 
 - **Client:** `root.md`, the client root; `sign-in.md`, signing in and the small store.
-- **View:** `view.md`, the view; `view-navigation.md`, its navigation, including Work in the project rail. `pages/piece.md`, 2 and `pages/tasks.md`, 3 give the links between a piece and its run.
+- **View:** `view.md`, the view; `view-navigation.md`, its navigation, including Work in the project rail. `pages/piece.md`, 2 and `pages/tasks.md`, 3 give the links between Work and Tasks, including a piece’s live workers and its own task.
 - **Browser:** `web/README.md`, the browser's documents.
 - **TUI:** `tui/README.md`, the terminal's documents.
 - **Journeys:** `journey-writer.md`, the after-landing writer;

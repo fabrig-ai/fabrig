@@ -5,6 +5,8 @@ use super::super::needs;
 use super::{flight, link, look, project_label, section, text};
 use crate::{
     bindings::Bindings,
+    common::chat::{job_kind, part_job_title},
+    forge_sign_in::Forges,
     words::{Shell, TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
@@ -16,6 +18,7 @@ use skein_lib::{
 use skein_ui::{Builder, Key, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain, address,
+    forge::forges,
     pages::{
         Act, composer,
         goal::first_line,
@@ -23,12 +26,20 @@ use temper_client_domain::{
         task::{DocumentRead, ReadEnd, Sending},
         work::{
             self, Doing, RowState,
-            piece::{Control, End, Ending, Need, Offers, Part, Piece, Progress},
+            piece::{Control, Ending, Need, Offers, Part, Piece, Progress},
         },
     },
 };
 
-pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, rows: u32, times: &mut Times) {
+pub fn main(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    bindings: &mut Bindings,
+    rows: u32,
+    times: &mut Times,
+    sign_in: &Forges,
+) {
     b.open(Role::Main);
     b.style(look::MAIN);
     b.style(look::WORK_PAGE);
@@ -37,11 +48,12 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
         if let Some(task) = piece.document() {
             let me = root.pages().me(root.client());
             let offers = piece.offers(me);
-            let mut view = View { words, bindings, times, me };
+            let mut view = View { words, bindings, times, me, forges: root.forges(), sign_in };
             view.head(b, piece, task, me, offers);
             for need in piece.needs() {
                 view.need(b, root, need);
             }
+            super::super::tasks::live(b, piece, task.project, words, view.bindings, me);
             view.parts(b, piece);
             view.timeline(b, piece);
             if offers.message
@@ -49,7 +61,6 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
             {
                 view.tell(b, root, piece, me);
             }
-            view.foot(b, piece);
         } else {
             let reading = match piece.document_read() {
                 DocumentRead::Ended {
@@ -74,6 +85,8 @@ struct View<'a> {
     bindings: &'a mut Bindings,
     times: &'a mut Times,
     me: Option<&'a c::Me>,
+    forges: &'a forges::State,
+    sign_in: &'a Forges,
 }
 
 fn link_address(target: Address, me: Option<&c::Me>) -> Address {
@@ -91,10 +104,8 @@ fn named_project(me: Option<&c::Me>, project: u32) -> bool {
 
 impl View<'_> {
     fn head(&mut self, b: &mut Builder, piece: &Piece, task: &c::Task, me: Option<&c::Me>, offers: Offers) {
-        let title = first_line(task.chip.title.bytes());
         let progress = piece.progress();
         let end = piece.end();
-        let by_you = closed_by_you(task, me);
         b.open(Role::Slot);
         b.style(look::PIECE_HEAD);
         b.open(Role::Slot);
@@ -102,30 +113,12 @@ impl View<'_> {
         self.trail(b, piece, task.project, me);
         self.acts(b, piece, offers);
         b.close();
-        b.open(Role::Slot);
-        b.style(look::PIECE_TITLE);
-        let name = if task.work == piece.number() {
-            match &task.recipes {
-                Some(recipes) => Some(recipes.name.as_ref()),
-                None => None,
-            }
-        } else {
-            task.recipe.as_deref()
-        };
-        if let Some(name) = name
-            && !name.is_empty()
-        {
-            tag(b, name, piece.tag_place(name), task.work != piece.number());
+        self.title(b, piece, task);
+        if let Some(headline) = piece.headline() {
+            text(b, Role::Paragraph, look::PIECE_NOW, headline);
+        } else if end.is_none() {
+            text(b, Role::Paragraph, look::PIECE_NOW, &self.now(piece, progress));
         }
-        b.open(Role::Heading { level: 1 });
-        b.text(Run::Plain, title);
-        b.close();
-        b.close();
-        let now = match piece.headline() {
-            Some(headline) => copy_of(headline),
-            None => self.now(piece, progress, end, by_you),
-        };
-        text(b, Role::Paragraph, look::PIECE_NOW, &now);
         let has_track = progress.shares.total > 0 || !work::is_change(&task.chip);
         if has_track {
             b.open(Role::Slot);
@@ -137,10 +130,10 @@ impl View<'_> {
                 flight::bar(b, self.words, progress.shares, &count);
             }
         }
-        let run = if named_project(me, task.project) { piece.run_address() } else { None };
+        let tasks = if named_project(me, task.project) { piece.tasks_address() } else { None };
         b.open(Role::Paragraph);
         b.style(look::PIECE_FACTS);
-        if run.is_some() && self.words.shell == Shell::Terminal {
+        if tasks.is_some() && self.words.shell == Shell::Terminal {
             b.state(State::InlineActs);
         }
         if let Some(end) = end {
@@ -163,26 +156,84 @@ impl View<'_> {
         } else {
             self.live_facts(b, piece, progress);
         }
-        if let Some(address) = run {
-            let word = if let c::ChipExecutor::Agent { .. } = task.chip.executor {
-                Word::PieceTranscript
-            } else {
-                Word::PieceLog
-            };
+        if let Some(address) = tasks {
             if self.words.shell == Shell::Terminal {
                 self.words.text(b, Word::ToolSeparator, &[]);
             } else {
                 separator(b);
             }
-            link(b, self.words, self.bindings, &self.words.say(word, &[]), address);
+            link(b, self.words, self.bindings, &self.words.say(Word::PieceTask, &[]), address);
             b.style(look::PIECE_FACT);
             b.style(look::PIECE_RUN);
             b.close();
+        }
+        if let Some(pull) = piece.pull() {
+            if self.words.shell == Shell::Terminal {
+                self.words.text(b, Word::ToolSeparator, &[]);
+            }
+            crate::forge::repository::pull(b, self.words, self.forges, self.sign_in, pull, Some(look::PIECE_PULL));
         }
         b.close();
         if has_track {
             b.close();
         }
+        b.close();
+    }
+
+    fn title(&self, b: &mut Builder, piece: &Piece, task: &c::Task) {
+        b.open(Role::Slot);
+        b.style(look::PIECE_TITLE);
+        let name = if task.work == piece.number() {
+            match &task.recipes {
+                Some(recipes) => Some(recipes.name.as_ref()),
+                None => None,
+            }
+        } else {
+            task.recipe.as_deref()
+        };
+        if let Some(name) = name
+            && !name.is_empty()
+        {
+            let place = piece.tag_place(name);
+            if let Some(way) = piece.way()
+                && self.words.shell == Shell::Browser
+            {
+                b.open(Role::Button);
+                b.style(look::FLIGHT_TAG);
+                b.style(if task.work != piece.number() && place == 0 {
+                    look::FLIGHT_RECIPE
+                } else {
+                    flight::palette(place)
+                });
+                b.style(look::PIECE_WAY);
+                b.name(name);
+                let description = match &way.line {
+                    Some(line) => concat(&[&way.headline, b"\n", line]),
+                    None => way.headline.clone(),
+                };
+                b.description(&description);
+                b.close();
+                // The web shell supplies the described-by text beside the tag; this copy only draws the card.
+                b.open(Role::Slot);
+                b.style(look::PIECE_WAY_CARD);
+                b.state(State::Inert);
+                b.open(Role::Text);
+                b.style(look::PIECE_WAY_HEADLINE);
+                b.run(Run::Plain, &way.headline);
+                b.close();
+                if let Some(line) = &way.line {
+                    b.open(Role::Text);
+                    b.run(Run::Plain, line);
+                    b.close();
+                }
+                b.close();
+            } else {
+                tag(b, name, place, task.work != piece.number());
+            }
+        }
+        b.open(Role::Heading { level: 1 });
+        b.text(Run::Plain, first_line(task.chip.title.bytes()));
+        b.close();
         b.close();
     }
 
@@ -221,19 +272,7 @@ impl View<'_> {
         b.close();
     }
 
-    fn now(&mut self, piece: &Piece, progress: Progress, end: Option<End>, by_you: bool) -> Box<[u8]> {
-        if let Some(end) = end {
-            let word = if end.state == Ending::Closed && by_you {
-                Word::PieceClosedByYou
-            } else {
-                flight::end_label(end.state).word
-            };
-            let mut lead = self.ended_at(word, end.at);
-            if let Some(first) = lead.first_mut() {
-                first.make_ascii_uppercase();
-            }
-            return concat(&[&lead, b"."]);
-        }
+    fn now(&self, piece: &Piece, progress: Progress) -> Box<[u8]> {
         let lead = if progress.shares.total == 0 {
             self.words.say(Word::PieceGettingStarted, &[])
         } else {
@@ -322,18 +361,37 @@ impl View<'_> {
         b.open(Role::Slot);
         b.style(look::FLIGHT_LINE);
         b.key(Key { owner: look::owner(), kind: 360, a: part.line.chip.task, b: 0 });
-        if let Some(recipe) = part.recipe()
+        let chip = &part.line.chip;
+        let job = if chip.title.bytes().trim_ascii().is_empty()
+            && let c::ChipExecutor::Job { kind } = chip.executor
+        {
+            match job_kind(kind) {
+                Some(word) => Some(self.words.say(word, &[])),
+                None => Some(self.words.say(Word::Job, &[Hole::Number(u64::from(kind))])),
+            }
+        } else {
+            None
+        };
+        if let Some(recipe) = job.as_deref().or(part.recipe())
             && !recipe.is_empty()
         {
-            tag(b, recipe, piece.tag_place(recipe), true);
+            tag(b, recipe, if job.is_some() { 0 } else { piece.tag_place(recipe) }, true);
         } else {
             empty(b);
         }
         b.open(Role::Slot);
         b.style(look::FLIGHT_NAME);
-        let title = part.line.chip.title.bytes();
+        let title = title_of(chip, self.words);
         let address = link_address(part.address(), self.me);
-        flight::name_link(b, self.words, self.bindings, first_line(title), address, Some(title));
+        link(b, self.words, self.bindings, &crate::common::chat::row_title(&title), address);
+        b.style(look::FLIGHT_LINK);
+        if chip.title.bytes().trim_ascii().is_empty()
+            && let c::ChipExecutor::Agent { .. } = chip.executor
+        {
+            b.style(look::TASKS_UNTITLED);
+        }
+        b.hint(&title);
+        b.close();
         if let Some(owed) = flight::reds(self.words, part.reds_owed.unwrap_or_default()) {
             flight::reds_cell(b, &owed, None);
         }
@@ -466,22 +524,6 @@ impl View<'_> {
         }
     }
 
-    fn foot(&mut self, b: &mut Builder, piece: &Piece) {
-        b.open(Role::Paragraph);
-        b.style(look::PIECE_FOOT);
-        if let Some(way) = piece.way() {
-            b.text(Run::Plain, &way.headline);
-            if let Some(line) = &way.line {
-                b.text(Run::Plain, b" ");
-                b.text(Run::Plain, line);
-            }
-            b.text(Run::Plain, b" ");
-        }
-        link(b, self.words, self.bindings, &self.words.say(Word::PieceDetails, &[]), piece.details_address());
-        b.close();
-        b.close();
-    }
-
     fn button(&mut self, b: &mut Builder, word: Word, act: Act, disabled: bool) {
         b.open(Role::Button);
         b.name(&self.words.say(word, &[]));
@@ -497,8 +539,8 @@ fn after(words: &Words, parts: &[Part], pending: &List<u64>, count: u32) -> Opti
     let more = count.saturating_sub(pending.len());
     let mut names = List::uncapped();
     for &task in pending {
-        let title = match part_title(parts, task) {
-            Some(title) => copy_of(title),
+        let title = match part_title(words, parts, task) {
+            Some(title) => title,
             None => words.say(Word::NeedPathTask, &[Hole::Number(task)]),
         };
         names.push(title).expect("one name per listed dependency");
@@ -525,13 +567,26 @@ fn after(words: &Words, parts: &[Part], pending: &List<u64>, count: u32) -> Opti
     Some(concat(pieces.as_slice()))
 }
 
-fn part_title(parts: &[Part], task: u64) -> Option<&[u8]> {
+fn part_title(words: &Words, parts: &[Part], task: u64) -> Option<Box<[u8]>> {
     for part in parts {
         if part.line.chip.task == task {
-            return Some(first_line(part.line.chip.title.bytes()));
+            return Some(title_of(&part.line.chip, words));
         }
     }
     None
+}
+
+fn title_of(chip: &c::Chip, words: &Words) -> Box<[u8]> {
+    let title = first_line(chip.title.bytes());
+    if title.trim_ascii().is_empty() {
+        if let c::ChipExecutor::Job { kind } = chip.executor {
+            return part_job_title(kind, words);
+        }
+        if let c::ChipExecutor::Agent { .. } = chip.executor {
+            return words.say(Word::TasksUntitled, &[Hole::Number(chip.task)]);
+        }
+    }
+    copy_of(title)
 }
 
 fn tag(b: &mut Builder, name: &[u8], place: u32, part: bool) {
@@ -565,13 +620,4 @@ pub(in crate::pages) fn styled_fact(b: &mut Builder, run: Run, said: &[u8], styl
     }
     b.run(run, said);
     b.close();
-}
-
-fn closed_by_you(task: &c::Task, me: Option<&c::Me>) -> bool {
-    if let Some(c::ChipEnding::Cancelled { by: c::Requester::Person(party), .. }) = &task.chip.details.details.ending
-        && let Some(me) = me
-    {
-        return *party == me.party.number;
-    }
-    false
 }
