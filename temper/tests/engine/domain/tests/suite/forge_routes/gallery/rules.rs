@@ -1,5 +1,7 @@
 //! The gallery's rules by path (temper/docs/design/protocol/way-gallery.md, 5).
-use super::{DOCS_FAST_LANE, PROJECT, REVIEW_RULE, assert_taken, gallery_world, project_file_rule};
+use super::{
+    DOCS_FAST_LANE, PROJECT, REVIEW_RULE, approve_stock_named_review, assert_taken, gallery_world, project_file_rule,
+};
 use crate::forge_routes::{
     Token, World, approval_identity, engine, forge_top, goal_closes, goal_landing, light_rules::change_row, people,
     raw, reviews::producer_for, temper_dir, translate, ways, work,
@@ -116,6 +118,7 @@ fn sensitive_paths_only_asks_owners_for_the_named_paths() {
     let (_, next) = produce(&mut world, auth, AUTH, raw::Check::Passed);
     let floor = ways::floor_words(&world);
     review(&mut world, auth, next, &floor);
+    approve_stock_named_review(&mut world, auth);
     approval_identity::settle(&mut world);
     assert_eq!(world.merges, merges, "review and CI are not owner approvals");
     approval_identity::post_approval(&mut world, auth, AUTHOR);
@@ -132,6 +135,7 @@ fn sensitive_paths_only_asks_owners_for_the_named_paths() {
     let (source, party) = start(&mut world, SECOND_START, b"org/repo at ");
     let (_, next) = produce(&mut world, source, SOURCE, raw::Check::Passed);
     review(&mut world, source, next, &floor);
+    approve_stock_named_review(&mut world, source);
     ways::landed(&mut world, source);
     assert!(change_row(&world, source).signed.is_empty());
     assert_taken(&world, source, party, &[source]);
@@ -162,7 +166,16 @@ fn path_gallery_copies_differ_from_stock_only_as_documented() {
         for recipe in base_landings {
             assert_eq!(recipe.landing.ci.take(), Some(true), "stock's landing into base sets CI");
         }
-        assert_eq!(copy, expected, "{:?} omits only CI into base", stock.name);
+        let name = std::str::from_utf8(name).expect("stock way name");
+        let omissions = if name == "change" {
+            let review =
+                expected.tasks.iter_mut().find(|recipe| recipe.name.as_ref() == b"review").expect("stock review");
+            assert_eq!(review.max_verdicts.take(), Some(1), "stock Change caps its review at one verdict");
+            "CI into base and max_verdicts on Change's review"
+        } else {
+            "CI into base"
+        };
+        assert_eq!(copy, expected, "{name} omits only {omissions} (temper/docs/design/protocol/way-gallery.md, 2)");
     }
 
     let mut stock = work::method_world(

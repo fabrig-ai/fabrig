@@ -1,5 +1,5 @@
 //! Milestone gallery stories from a goal's branch to main (temper/docs/design/protocol/way-gallery.md, 5).
-use super::{PROJECT, REPO, Step, assert_path_taken, assert_taken, gallery_world_with};
+use super::{PROJECT, REPO, Step, approve_stock_named_review, assert_path_taken, assert_taken, gallery_world_with};
 use crate::forge_routes::{
     StoryLimits, Token, World, approval_identity, catch_up, engine, forge_top,
     goal_branch::{branch_tip, stock_defaults},
@@ -143,7 +143,7 @@ fn one_landing_milestone_lands_its_branch_whole() {
     let producer = reviews::producer_for(&mut world, other);
     let at = world.assigned.len();
     ways::produce(&mut world, other, &producer, &[(NEWS, NEWS_WORDS)], raw::Check::Passed);
-    review_landing(&mut world, other, at);
+    review_stock_change_landing(&mut world, other, at);
     assert_taken(&world, other, person, &[other]);
     let main = branch_tip(&mut world, MAIN);
     assert_ne!(main, main_before, "the unrelated change landed in main");
@@ -282,6 +282,12 @@ fn approve_review(world: &mut World, landing: u64, at: usize) {
 
 fn review_landing(world: &mut World, landing: u64, at: usize) {
     approve_review(world, landing, at);
+    ways::landed(world, landing);
+}
+
+fn review_stock_change_landing(world: &mut World, landing: u64, at: usize) {
+    approve_review(world, landing, at);
+    approve_stock_named_review(world, landing);
     ways::landed(world, landing);
 }
 

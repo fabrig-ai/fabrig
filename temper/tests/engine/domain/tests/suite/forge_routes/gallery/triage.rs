@@ -1,5 +1,5 @@
 //! The gallery's standing triager starts changes and proposes milestones (temper/docs/design/protocol/way-gallery.md, 5).
-use super::{PROJECT, REPO, assert_taken, gallery_world};
+use super::{PROJECT, REPO, approve_stock_named_review, assert_taken, gallery_world};
 use crate::forge_routes::{
     Token, Until, World, assigned_chat, engine, goal_closes, light_rules::change_row, live_task, milestones, people,
     raw, reviews::producer_for, tasks, ways, work::use_tools::assert_role_work,
@@ -68,6 +68,7 @@ fn the_triagers_granted_change_lands_by_hand_it_over() {
     let reviewer = ways::reviewer(&mut world, change, next, &floor);
     assert_eq!(world.merges, before, "the floor's review holds the merge");
     ways::approve(&mut world, &reviewer);
+    approve_stock_named_review(&mut world, change);
     ways::landed(&mut world, change);
 
     let row = change_row(&world, change);
