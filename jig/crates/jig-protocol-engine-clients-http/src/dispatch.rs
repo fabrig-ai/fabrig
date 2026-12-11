@@ -172,7 +172,6 @@ pub(crate) fn message(route: &Route, body: Box<[u8]>) -> Option<Message> {
 pub(crate) fn reply(
     settings: &crate::Settings,
     call: &crate::call::Call,
-    wall: skein_lib::Wall,
     body: Box<[u8]>,
 ) -> (Box<[u8]>, Option<skein_http::Header>) {
     if !call.browser {
@@ -201,8 +200,7 @@ pub(crate) fn reply(
     }
     let mut parts = value;
     let Some(credential) = parts.token.take() else { return (body, None) };
-    let life = skein_lib::Duration::from_nanos(parts.expires.saturating_sub(wall.as_nanos()));
-    let cookie = crate::cookie(settings, call.via, &credential, life);
+    let cookie = crate::cookie(settings, call.via, &credential);
     let signed_in = parts;
     let body = if call.route == Route::SignInApproval {
         let answer = w::ApprovalSignInAnswer::SignedIn(signed_in);

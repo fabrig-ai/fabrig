@@ -130,7 +130,7 @@ fn an_asked_link_signs_in_the_askers_party_once_with_a_browser_cookie() {
         .find(|header| header.name.eq_ignore_ascii_case(b"set-cookie"))
         .expect("browser cookie");
     assert!(cookie.value.starts_with(b"jig-sign-in="));
-    assert!(cookie.value.ends_with(b"; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=86400"));
+    assert!(cookie.value.ends_with(b"; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=34560000"));
     assert_eq!(peer.link_signed_in_count(), count, "no startup notice");
     let prints = peer.link_count();
     let again = post_link(&mut peer, &link);

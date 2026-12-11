@@ -203,8 +203,8 @@ fn append(out: &mut List<u8>, bytes: &[u8]) {
 pub const TOKEN: [u8; 40] = [7; 40];
 pub const PARTY: u64 = 7;
 pub const IN_A_DAY: u64 = 86_400_000_000_000;
-pub const COOKIE_ON_LISTENER: &[u8] = b"jig-sign-in=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=86400";
-pub const COOKIE_SECURE: &[u8] = b"jig-sign-in=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=86400; Secure";
+pub const COOKIE_ON_LISTENER: &[u8] = b"jig-sign-in=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=34560000";
+pub const COOKIE_SECURE: &[u8] = b"jig-sign-in=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=34560000; Secure";
 pub const COOKIE_CLEARED: &[u8] = b"jig-sign-in=; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=0";
 pub const COOKIE_CLEARED_SECURE: &[u8] = b"jig-sign-in=; Path=/jig; HttpOnly; SameSite=Strict; Max-Age=0; Secure";
 pub fn browser_header() -> [skein_http::Header; 1] {
@@ -314,7 +314,7 @@ pub fn refused_host(mount: &mut Mount, host: &[u8]) {
 }
 
 pub fn cookie_for(via: Via) -> skein_http::Header {
-    cookie(&public_mount().settings, via, &credential(), skein_lib::Duration::from_nanos(IN_A_DAY))
+    cookie(&public_mount().settings, via, &credential())
 }
 
 pub fn no_component(out: &Queue<Request>) {
