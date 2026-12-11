@@ -4,6 +4,8 @@ use jig_domain_core::test_access;
 use jig_domain_core::{engine::store as engine_store, reads};
 use jig_domain_notes as notes;
 use skein_lib::{List, Wall};
+use temper_engine_domain_forge::change_way::way_gate_number;
+use temper_engine_domain_forge_change::Delegate;
 use temper_engine_domain_world::kinds;
 
 const CHANNEL: Token = Token::new(7);
@@ -266,7 +268,6 @@ fn land_started(world: &mut World, change: u64, number: u64, landed: u64) -> u64
     let head = world.worker_commit(base, b"file", body.as_bytes());
     world.run_push(&producer, &branch, head, 1);
     goal_landing::status(world, head, raw::Check::Passed);
-    let reviewer_index = world.assigned.len();
     answer(
         world,
         &producer,
@@ -278,14 +279,21 @@ fn land_started(world: &mut World, change: u64, number: u64, landed: u64) -> u64
             words: b"pushed".as_slice().into(),
         },
     );
-    let reviewer = super::reviews::next_assignment(world, reviewer_index);
-    answer(
-        world,
-        &reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
-    );
+    let mut approved = None;
     for _ in 0..200 {
         world.tick();
+        if let Some((reviewer, Delegate::Gate { .. })) =
+            world.store.change_hot(change).expect("durable change").delegate
+            && approved != Some(reviewer)
+            && let Some(run) = world.assigned.iter().find(|run| run.task == reviewer).cloned()
+        {
+            approved = Some(reviewer);
+            answer(
+                world,
+                &run,
+                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+            );
+        }
         if world.store.rows.contains_key(&Key::Forge(forge_top::Key::ProjectFacts { project: PROJECT }))
             && facts(world).landed == landed
             && world.store.pending.is_empty()
@@ -449,6 +457,7 @@ fn stock_change_delegates_after_restart() {
 
 fn stock_change_delegates(restart: bool) {
     use temper_engine_domain_world::starting;
+    const REVIEW_GATE_PARAMETER: u32 = 7;
     let mut world = status_world(true, true);
     // Use the stock world's live root for first start, without its pre-opened store.
     world.store = temper_engine_domain_world::store::Store::with_limits(&world.env.limits);
@@ -482,8 +491,8 @@ fn stock_change_delegates(restart: bool) {
         world.web_replies
     );
 
-    // With CI on the repository, the stock way and the floor share a reviewer.
-    // The local check fixture would make floor gate 1 a check instead.
+    // With CI on the repository, the deployment floor's gate 1 is an agent review.
+    // An explicit deployment review does not share the stock way's capped named review.
     world.adopt();
     enable_status_agent(&mut world, 169);
     host_status_world(&mut world);
@@ -497,12 +506,24 @@ fn stock_change_delegates(restart: bool) {
         call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(400) });
         let task = starting::task(&mut world, number, call, b"change");
         land_started(&mut world, task, u64::from(number), landed);
-        let [producer, reviewer] = &world.assigned[before..] else { panic!("two delegates for landing {landed}") };
+        let [producer, floor_review, named_review] = &world.assigned[before..] else {
+            panic!("producer and two reviewers for landing {landed}: {:?}", &world.assigned[before..]);
+        };
         let producer = goal_landing::ended(&world, producer.task).expect("producer finished");
-        let reviewer = goal_landing::ended(&world, reviewer.task).expect("reviewer finished");
         assert!(matches!(producer.contract, tasks::Contract::Change { .. }));
-        assert!(matches!(reviewer.contract, tasks::Contract::Verdict { .. }));
-        assert_eq!(producer.requester, reviewer.requester, "both delegates serve the change");
+        for (review, gate) in [(floor_review, 1), (named_review, way_gate_number(0))] {
+            let reviewer = goal_landing::ended(&world, review.task).expect("reviewer finished");
+            assert!(matches!(reviewer.contract, tasks::Contract::Verdict { .. }));
+            assert_eq!(producer.requester, reviewer.requester, "each delegate serves the change");
+            assert!(
+                reviewer
+                    .spec
+                    .parameters
+                    .contains(&tasks::Parameter::Number { name: REVIEW_GATE_PARAMETER, value: gate }),
+                "reviewer T{} serves gate {gate}",
+                review.task
+            );
+        }
         let tasks::Party::Task(change) = producer.requester else { panic!("change procedure") };
         let row = super::questions::row(&world, change);
         assert_eq!((row.producing_charter, row.review_charter), (2, 4));
