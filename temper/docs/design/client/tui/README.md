@@ -228,6 +228,25 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   sockets are counted in the io's limits beside the box's lines and the
   opener's.
 - **Time and the seed** are skein-shell's, as `temper-box open`'s (`../line.md`, 2).
+- **A wake:** each iteration reads both of skein-shell's clocks: the
+  monotonic, which a machine's sleep stops, and the wall clock, which
+  runs on through it. Where the wall clock has moved past the
+  monotonic one by more than the link's silence bound since the
+  iteration before, twice the heartbeat the link holds (jig's
+  `protocol/client/wire.md`, section 2, *Heartbeats*), the TUI takes
+  its stream as gone at once, as its transport's end would be, and
+  opens it again with no first backoff. The link is offline, the foot
+  saying so in place of "Live" (`pages/README.md`, *The link's state*),
+  until the next stream's hello brings `me`; every watch the pages hold
+  opens again on that stream, naming what it holds (jig's
+  `client/domain/client/watches.md`, 1 and 2), so the chat, the Chats
+  list and whatever else is shown hold what the engine holds now, never
+  what they held before the sleep. A stream unheard past the bound on
+  the monotonic clock drops as before; asleep, it is unheard on the
+  wall clock alone, which is this. Wall time arms no deadline here
+  (skein's `../foundation/programming-model.md`, section 9): it is
+  compared at an iteration, never waited on, and a wall clock stepped
+  back is no wake.
 - **Closing:** `/quit` (or `/exit`, `pages/README.md`, 2, *`/quit`*), Ctrl+C anywhere,
   the input's
   end, SIGINT or SIGTERM; in front of a box, the end of the box's lines
