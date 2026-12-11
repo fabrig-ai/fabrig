@@ -575,7 +575,11 @@
   exchange: `Renewed` keeps the digest with the new expiry and admits
   the exchange with it; `SignedOut` or a refusal answers it signed out;
   not ready or busy answer it not ready or busy, never signed out, so
-  its client keeps the credential and tries again. Such a digest lives
+  its client keeps the credential and tries again. A route whose answer
+  has neither, a watch's closing or a stream gone, answers it no record
+  (`wire.md`, 2.2), and a batch's closing member a part with none,
+  which its client takes as the stream's drop and mends by reopening;
+  no wire gains a variant for it. Such a digest lives
   only until people's timer ends the sign-in and the component erases
   it, or where a crash fell between a renewal's commit and its keep, so
   this is rare, needs no sweep, and repairs that crash at the sign-in's
