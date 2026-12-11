@@ -154,6 +154,7 @@ pub(crate) fn spec(
         prompt,
         output: llm.output,
         window: llm.window,
+        context_reference: llm.context_reference,
         line,
         summary,
         preamble,

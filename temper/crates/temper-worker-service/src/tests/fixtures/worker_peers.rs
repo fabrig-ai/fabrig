@@ -628,6 +628,7 @@ pub(crate) fn text_turn(number: u32, text: &[u8]) -> Box<[u8]> {
     let mut messages = List::with_capacity(1);
     messages.push(transcript::Message { role: transcript::Role::Assistant, blocks }).unwrap();
     let turn = transcript::Turn {
+        context_reference: None,
         system: None,
         kind: transcript::TurnKind::Ordinary,
         opening: turn_opening(number),

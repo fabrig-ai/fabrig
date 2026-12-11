@@ -127,6 +127,7 @@ fn a_resolved_failure_attains_its_configured_path_payload_heap_bound() {
 fn largest_text_turn(limits: &transcript::Limits) -> Box<[u8]> {
     let (messages, usage) = largest_text_messages(limits);
     let value = transcript::Turn {
+        context_reference: None,
         system: None,
         model: b"model".as_slice().into(),
         effort: None,

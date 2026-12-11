@@ -83,6 +83,10 @@ A versioned record. Every turn starts with its version.
   as text and absent on ordinary turns. The retained copy counts toward
   turn ownership and channel credit; it is separate from replay messages.
   A missing value means unavailable context, never reconstructed text;
+- **context reference:** optional tokens for displaying an ordinary turn's
+  usage, taken from its charter model alongside that usage (`charter.md`, 2).
+  A recovered answer keeps its original reference; window turns and older
+  archives may have none. It is not a provider limit.
 - **usage:** the tokens the provider counted, each optional and absent
   when not reported: input, output, cache reads, cache writes and
   reasoning tokens (domain/session.md, section 6);

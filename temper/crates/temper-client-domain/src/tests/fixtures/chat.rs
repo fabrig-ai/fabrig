@@ -197,6 +197,7 @@ pub fn activity_reply(speaker: c::Speaker, blocks: List<c::Block>, position: u64
     let mut messages = List::with_capacity(ONE);
     messages.push(c::Message { speaker, blocks }).expect("message");
     let turn = c::Turn {
+        context_reference: None,
         messages,
         kind: c::TurnKind::Ordinary,
         used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },

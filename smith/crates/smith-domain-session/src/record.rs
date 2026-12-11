@@ -130,6 +130,8 @@ pub struct Cut {
     /// The original supplied opening, not this activation's recomposition.
     pub system: Option<Box<[u8]>>,
     pub usage: Usage,
+    /// Display reference recorded with the cut answer, if any.
+    pub context_reference: Option<u32>,
     /// The waking text is already the resumed wait result.
     pub waking_in_result: bool,
     /// The answer's messages counted from the previous whole turn.
@@ -216,6 +218,8 @@ pub struct Turn {
     /// Monotonic turn sequence within the concrete transcript.
     pub sequence: u32,
     pub usage: Usage,
+    /// Display reference in tokens, not provider capacity or a limit on the next prompt.
+    pub context_reference: Option<u32>,
     /// Cumulative spend of this activation, children included.
     pub spent: u64,
     /// Highest job number issued across the conversation; zero before its first.

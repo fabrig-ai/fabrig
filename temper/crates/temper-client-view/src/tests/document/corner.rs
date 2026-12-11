@@ -78,6 +78,7 @@ fn live(body: Option<&[u8]>, mode: Mode) -> (d::Domain, Token, Token) {
             Wall::from_nanos(12_000_000_000),
             c::TurnName { attempt: f::chat::ATTEMPT, number: 1 },
             c::TurnRead::Decoded(c::Turn {
+                context_reference: None,
                 messages: List::with_capacity(0),
                 kind: c::TurnKind::Ordinary,
                 used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },

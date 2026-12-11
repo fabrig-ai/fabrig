@@ -160,17 +160,7 @@ pub(super) fn charter(context_bytes: u64) -> Charter {
             failure: Some(TextSpec { max: 512, fields: Box::new([]) }),
         },
         budget: run::Budget { turns: 12, ..TIGHT.run.budget },
-        llm: Llm {
-            effort: None,
-            speed: None,
-            prices: run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },
-            account: Some(0),
-            endpoint: Endpoint(0),
-            model: (*b"m").into(),
-            window: 65_536,
-            output: 256,
-            dialect: 1,
-        },
+        llm: measured_model(),
         models: Box::new([]),
         conventions: Some(smith_domain::run::Conventions {
             guide: b"AGENTS.md".as_slice().into(),
@@ -178,5 +168,20 @@ pub(super) fn charter(context_bytes: u64) -> Charter {
         }),
         resume: false,
         waiting: skein_lib::Duration::from_secs(30),
+    }
+}
+
+fn measured_model() -> Llm {
+    Llm {
+        context_reference: None,
+        effort: None,
+        speed: None,
+        prices: run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },
+        account: Some(0),
+        endpoint: Endpoint(0),
+        model: (*b"m").into(),
+        window: 65_536,
+        output: 256,
+        dialect: 1,
     }
 }

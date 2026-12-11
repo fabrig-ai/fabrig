@@ -267,6 +267,7 @@ fn thinking_row(task: u64, position: u64) -> c::DecodedActivityLine {
         read: None,
         at: Wall::EPOCH,
         turn: c::TurnRead::Decoded(c::Turn {
+            context_reference: None,
             kind: c::TurnKind::Ordinary,
             messages: List::from_boxed(Box::new([c::Message {
                 speaker: c::Speaker::Assistant,

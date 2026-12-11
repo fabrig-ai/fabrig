@@ -487,6 +487,7 @@ fn scenario_run_offsets_cut_names_and_activity() {
                     1,
                     second,
                     TurnRead::Decoded(Turn {
+                        context_reference: None,
                         messages: list(vec![]),
                         kind: TurnKind::Ordinary,
                         used: Usage { input: 1, output: 1, cached: 0, cache_written: 0 },

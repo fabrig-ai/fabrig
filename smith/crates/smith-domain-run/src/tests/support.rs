@@ -381,6 +381,7 @@ pub(crate) fn charter() -> Charter {
         },
         budget: BUDGET,
         llm: Llm {
+            context_reference: None,
             effort: None,
             speed: None,
             prices: crate::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },
@@ -569,6 +570,7 @@ pub(crate) fn families(inspect: bool, modify: bool, agents: bool) -> crate::char
 pub(crate) fn agents() -> Charter {
     let grants = Grants { agents: true, ..charter().grants };
     let models = Box::new([Llm {
+        context_reference: None,
         effort: None,
         speed: None,
         prices: crate::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },

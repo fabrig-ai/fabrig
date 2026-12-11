@@ -16,6 +16,7 @@ fn committed_turn() -> Box<[u8]> {
     let mut messages = List::with_capacity(1);
     messages.push(transcript::Message { role: transcript::Role::Assistant, blocks }).expect("one message");
     let turn = transcript::Turn {
+        context_reference: None,
         kind: transcript::TurnKind::Ordinary,
         opening: None,
         endpoint: b"fake".as_slice().into(),

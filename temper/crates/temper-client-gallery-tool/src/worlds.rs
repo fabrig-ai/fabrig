@@ -2207,6 +2207,7 @@ fn turn_line(source: &List<c::Block>, number: u32, read: Option<u64>, mut cut: b
         Wall::EPOCH,
         c::TurnName { attempt: 1, number },
         c::TurnRead::Decoded(c::Turn {
+            context_reference: None,
             messages,
             kind: c::TurnKind::Ordinary,
             used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },

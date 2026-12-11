@@ -584,6 +584,7 @@ pub fn worker_assignment() -> jig_domain_host::LinkDown {
 pub fn concrete_turn() -> smith_host_domain::Turn {
     use smith_domain_session::{llm, record};
     let value = record::Turn {
+        context_reference: None,
         model: b"model".as_slice().into(),
         effort: None,
         version: record::VERSION,

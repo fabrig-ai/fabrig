@@ -1499,6 +1499,7 @@ fn smallest_charter() -> Box<[u8]> {
     let budget = c::Budget { turns: 0, spend: 0, time: Duration::ZERO, reserve };
     let prices = c::Prices { input: 0, cached: 0, cache_write: None, output: 0, unit: 0 };
     let main = c::Llm {
+        context_reference: None,
         endpoint: Box::default(),
         account: None,
         model: Box::default(),

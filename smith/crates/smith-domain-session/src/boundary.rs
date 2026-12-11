@@ -310,6 +310,8 @@ pub struct Spec {
     pub prompt: Box<[u8]>,
     /// The model's usable context window in tokens.
     pub window: u32,
+    /// Optional token reference for displaying usage; never an admission bound.
+    pub context_reference: Option<u32>,
     /// Run-derived largest ordinary prompt in tokens.
     pub line: u64,
     /// Run-owned instruction supplied to each compaction completion.

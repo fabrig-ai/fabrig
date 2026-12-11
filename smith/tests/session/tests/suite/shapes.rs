@@ -165,6 +165,7 @@ fn a_sample_counts_answers_and_classes_by_case() {
 
 fn turn(sequence: u32, messages: Vec<Message>) -> Turn {
     Turn {
+        context_reference: None,
         version: VERSION,
         kind: Kind::Ordinary,
         endpoint: None,

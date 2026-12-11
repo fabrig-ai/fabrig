@@ -18,7 +18,7 @@ anything to carry on.
 
 
 
-──────────────────────────────────────────────── ways description · 8,220 tokens (window unknown) ──
+───────────────────────────────────────────────────────────────── ways description · 8,220 tokens ──
 ❯ Send anything to carry on, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                         Ctrl-t shows every call
@@ -43,7 +43,7 @@ ddddddddddddddddddddd...........................................................
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-fffffffffffffffffffffffffffffffffffffffffffffffffggggggggggggggggfffdddddddddddddddddddddddddddddfff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffggggggggggggggggfffddddddddddddfff
 ccfffffffffffffffffffffffffffffffffffffffff.........................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .hhhhhhfffdddddfffddddddddddddddddd.........................................ddddddddddddddddddddddd.

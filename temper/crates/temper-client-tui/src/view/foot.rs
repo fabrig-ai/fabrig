@@ -505,7 +505,15 @@ fn context(chat: &chat::Chat, words: &Words) -> Option<Box<[u8]>> {
     if used == 0 {
         return None;
     }
-    // A catalogue window is a configured allowance, not a usable window reported for this turn.
+    if let Some(reference) = chat.thread.latest_context_reference()
+        && reference != 0
+    {
+        let reference = u128::from(reference);
+        let half = reference.checked_div(2).expect("constant nonzero divisor");
+        let percent = used.saturating_mul(100).saturating_add(half).checked_div(reference).expect("nonzero reference");
+        let shown = u64::try_from(percent.min(100)).expect("capped at 100 percent");
+        return Some(words.say(Word::ContextPercent, &[Hole::Number(shown)]));
+    }
     if used == 1 {
         return Some(words.say(Word::ContextOneToken, &[]));
     }

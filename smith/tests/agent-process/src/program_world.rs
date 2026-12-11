@@ -1115,6 +1115,7 @@ fn with_transcript(charter: &[u8], value: &smith_channel::GrantValue) -> skein_c
         let opening = t::Opening { affinity, account: None, backend: t::Backend::Direct };
         let usage = t::Usage { input: None, output: None, cache_read: None, cache_write: None, reasoning: None };
         let turn = t::Turn {
+            context_reference: None,
             kind: t::TurnKind::Ordinary,
             opening: Some(opening),
             endpoint: Box::default(),

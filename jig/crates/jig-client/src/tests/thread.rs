@@ -128,6 +128,7 @@ fn used_page(positions: &[u64], window: Option<u64>, older: Option<&[u8]>, newer
     for row in page.rows.iter_mut() {
         let TurnRead::Decoded(turn) = &mut row.decoded.as_mut().unwrap().turn else { panic!("decoded fixture") };
         turn.used.input = row.source.position;
+        turn.context_reference = Some(u32::try_from(row.source.position.checked_mul(1_000).unwrap()).unwrap());
         if window == Some(row.source.position) {
             turn.kind = TurnKind::Window;
         }
@@ -139,15 +140,18 @@ fn used_page(positions: &[u64], window: Option<u64>, older: Option<&[u8]>, newer
 fn context_usage_tracks_the_newest_ordinary_turn_only_at_the_live_end() {
     let mut thread = bounded_window(65536, 2);
     assert_eq!(thread.latest_usage(), None);
+    assert_eq!(thread.latest_context_reference(), None);
 
     assert!(thread.moved(6).is_some());
     assert_eq!(thread.page(used_page(&[6, 5], Some(6), Some(b"older"), None)), None);
     assert_eq!(thread.latest_usage().unwrap().input, 5, "window usage is the compaction's");
+    assert_eq!(thread.latest_context_reference(), Some(5_000));
 
     assert!(thread.older().is_some());
     assert_eq!(thread.page(used_page(&[4, 3], None, None, Some(b"newer"))), None);
     assert_eq!(positions(&thread).as_ref(), &[4, 3]);
     assert_eq!(thread.latest_usage().unwrap().input, 5, "history leaves the live reading alone");
+    assert_eq!(thread.latest_context_reference(), Some(5_000));
 
     assert_eq!(thread.moved(9), None);
     assert!(thread.newer().is_some());
@@ -162,9 +166,11 @@ fn context_usage_tracks_the_newest_ordinary_turn_only_at_the_live_end() {
     assert!(thread.moved(10).is_some());
     assert_eq!(thread.page(used_page(&[10], Some(10), None, None)), None);
     assert_eq!(thread.latest_usage().unwrap().input, 8, "the newest usage outlives its page");
+    assert_eq!(thread.latest_context_reference(), Some(8_000));
     assert!(thread.moved(11).is_some());
     assert_eq!(thread.page(sized_page(&[11], None, None)), None);
     assert_eq!(thread.latest_usage().unwrap().input, 0, "an ordinary turn with no reported usage replaces it");
+    assert_eq!(thread.latest_context_reference(), None);
 }
 
 #[test]
@@ -727,6 +733,7 @@ fn a_committed_turn_replaces_its_provisional_text() {
     thread.run(&run(), Some(&provisional(TURN + 1, b"second")));
     assert_eq!(thread.live.len(), 2);
     let turn = Turn {
+        context_reference: None,
         messages: List::with_capacity(0),
         kind: TurnKind::Ordinary,
         used: Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
@@ -942,6 +949,7 @@ fn party(number: u64) -> Party {
 }
 fn empty_turn() -> Turn {
     Turn {
+        context_reference: None,
         messages: List::with_capacity(0),
         kind: TurnKind::Ordinary,
         used: Usage { input: 0, output: 0, cached: 0, cache_written: 0 },

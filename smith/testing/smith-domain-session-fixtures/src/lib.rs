@@ -65,6 +65,7 @@ pub fn turn(
     messages: Box<[smith_domain_session::llm::Message]>,
 ) -> smith_domain_session::record::Turn {
     smith_domain_session::record::Turn {
+        context_reference: None,
         model,
         effort: None,
         kind,

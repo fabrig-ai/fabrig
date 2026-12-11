@@ -275,6 +275,7 @@ fn bytes(text: &[u8]) -> Box<[u8]> {
 
 fn spec() -> Spec {
     Spec {
+        context_reference: None,
         tell_parts: false,
         backend: crate::record::Backend::Direct,
         effort: None,

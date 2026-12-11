@@ -18,7 +18,7 @@
 
   The export keeps the report's sort order.
 
-──────────────────────────────────────────────────── What landed… · 8,220 tokens (window unknown) ──
+───────────────────────────────────────────────────────────────────── What landed… · 8,220 tokens ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model                                     pane: folded · Ctrl-o opens
@@ -43,7 +43,7 @@ c...............................................................................
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-dddddddddddddddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeedddfffffffffffffffffffffffffffffddd
+ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeedddffffffffffffddd
 ccddddddddddddddddddddd.............................................................................
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 .ggggggdddfffffdddfffffffffffffffff.....................................fffffffffffffffffffffffffff.

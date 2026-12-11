@@ -84,6 +84,7 @@ fn call() -> Call {
 }
 fn turn() -> Turn {
     Turn {
+        context_reference: None,
         messages: list([
             Message {
                 speaker: Speaker::Assistant,

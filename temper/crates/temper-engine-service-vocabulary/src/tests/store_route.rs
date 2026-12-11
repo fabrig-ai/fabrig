@@ -1064,6 +1064,7 @@ fn assistant_turn(words: &[u8]) -> Box<[u8]> {
     messages.push(wire::Message { role: wire::Role::Assistant, blocks }).unwrap();
     let usage = wire::Usage { input: None, output: None, cache_read: None, cache_write: None, reasoning: None };
     let turn = wire::Turn {
+        context_reference: None,
         system: None,
         kind: wire::TurnKind::Ordinary,
         opening: None,

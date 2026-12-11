@@ -225,7 +225,7 @@ impl Policy for Script {
         match self.pending.pop_front() {
             Some(request) => {
                 self.waiting = true;
-                Next::Request(request)
+                Next::Request(Box::new(request))
             }
             None => {
                 self.closing = true;

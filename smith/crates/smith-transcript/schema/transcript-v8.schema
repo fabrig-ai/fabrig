@@ -111,4 +111,5 @@ versioned record Turn {
     # Keeping this envelope separate from whole-window history preserves u32.
     messages: list 4 Message
     system: option text 1048576
+    droppable context_reference: option u32 = none
 }

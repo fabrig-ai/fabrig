@@ -129,6 +129,7 @@ fn turn_record(
         dialect,
         place: source.sequence,
         usage,
+        context_reference: source.context_reference,
         spent: source.spent,
         jobs: source.jobs,
         messages,

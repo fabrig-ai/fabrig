@@ -18,7 +18,7 @@
 
 
 ◷ Waiting on 3                                                 Ctrl-g lists them
-──────────────────────────────── What landed… · 8,220 tokens (window unknown) ──
+───────────────────────────────────────────────── What landed… · 8,220 tokens ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · the default model
@@ -43,7 +43,7 @@ c...............................................................................
 ................................................................................
 ................................................................................
 dddddddddddddd.................................................ddddddddddddddddd
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffeeedddddddddddddddddddddddddddddeee
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffeeeddddddddddddeee
 cceeeeeeeeeeeeeeeeeeeee.........................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 .ggggggeeedddddeeeddddddddddddddddd.............................................

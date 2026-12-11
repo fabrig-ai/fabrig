@@ -550,6 +550,7 @@ fn encode_resolution_assignment(run: &engine::Assignment) {
         })
         .expect("one endpoint");
     let encoding = assignment::Encoding {
+        context_routes: assignment::ContextRoutes::configured(&[]),
         limits: temper_protocol_worker_wire::v1::CEILINGS,
         endpoints: smith_protocol_channel::Endpoints::new(entries),
         deployment: [0; 16],

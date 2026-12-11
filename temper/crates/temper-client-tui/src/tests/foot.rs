@@ -1567,11 +1567,11 @@ fn quiet_states() {
 fn rule_states() {
     use skein_ui_screen::{Focus, Frame, Size, render};
     const TITLE: &str = "hello, the autonomy…";
-    const CONTEXT: &str = "260 tokens (window unknown)";
-    const FULL: &str = "hello, the autonomy… · 260 tokens (window unknown)";
+    const CONTEXT: &str = "7% context";
+    const FULL: &str = "hello, the autonomy… · 7% context";
     const WIDE: u16 = 100;
     const TITLE_ALONE: u16 = 26; // Title (20), rule's allowance (6).
-    const WITH_CONTEXT: u16 = 56; // Add " · " (3) and the figure (27).
+    const WITH_CONTEXT: u16 = 39; // Add " · " (3) and the figure (10).
     const FULL_PAINTS: &[skein_ui::Style] = &[look::NAME, look::FAINT, look::HINT];
     const SHORT_PAINTS: &[skein_ui::Style] = &[look::NAME];
     let words = f::words();

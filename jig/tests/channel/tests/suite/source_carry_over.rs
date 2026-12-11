@@ -13,6 +13,7 @@ fn opening() -> record::Opening {
         speed: None,
         cut: None,
         spec: session::Spec {
+            context_reference: None,
             tell_parts: false,
             backend: record::Backend::Direct,
             // Both grants may belong to one billing account; smith sees source identities.
@@ -124,6 +125,7 @@ fn restored_transcript(affinity: llm::Affinity) -> record::Transcript {
         endpoint: Some(llm::Endpoint(0)),
         dialect: 3,
         turns: Box::new([record::Turn {
+            context_reference: None,
             version: record::VERSION,
             kind: record::Kind::First(Box::new(record::Opener {
                 system: None,

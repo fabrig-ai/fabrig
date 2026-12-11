@@ -47,6 +47,7 @@ pub fn config() -> Config {
         }]),
         efforts: Box::new([Box::new([])]),
         models: Box::new([run::charter::Llm {
+            context_reference: None,
             effort: None,
             speed: None,
             prices: run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },
@@ -76,6 +77,7 @@ pub fn config() -> Config {
 #[must_use]
 pub fn turn() -> smith_domain::Turn {
     smith_domain::Turn {
+        context_reference: None,
         model: b"model".as_slice().into(),
         effort: None,
         kind: smith_domain::session::record::Kind::First(Box::new(smith_domain::session::record::Opener {

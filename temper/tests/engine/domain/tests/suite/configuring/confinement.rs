@@ -78,6 +78,7 @@ fn encoded_items(run: engine::Assignment) -> Option<v1::Items> {
             name: b"scripted".as_slice().into(),
         }])));
     let encoding = assignment::Encoding {
+        context_routes: assignment::ContextRoutes::configured(&[]),
         limits: v1::CEILINGS,
         endpoints,
         deployment: [0; 16],

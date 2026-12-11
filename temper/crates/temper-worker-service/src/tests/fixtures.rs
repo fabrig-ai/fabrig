@@ -78,6 +78,7 @@ pub(crate) fn charter() -> smith_domain_run::Charter {
         budget: run::Budget { turns: 64, spend: 10_000, time: Duration::from_secs(3600) },
         reserve: charter::Reserve { turns: 0, time: Duration::ZERO },
         llm: charter::Llm {
+            context_reference: None,
             prices: run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },
             dialect: 3,
             account: Some(1),

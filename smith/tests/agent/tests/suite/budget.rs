@@ -134,6 +134,7 @@ fn charter(settings: &Settings, cue: &[u8], rates: &[Rate]) -> run::Charter {
     use run::outcome::{FieldRule, OutcomeSpec, TextSpec};
 
     let model = |rate: Rate| Llm {
+        context_reference: None,
         effort: None,
         speed: None,
         prices: run::Prices {

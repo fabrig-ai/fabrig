@@ -225,6 +225,7 @@ fn translate_turn(
         dialect,
         sequence: source.place,
         usage: mapped::usage_to_domain(source.usage),
+        context_reference: source.context_reference,
         spent: source.spent,
         jobs: source.jobs,
         messages: messages.into_boxed(),

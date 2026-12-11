@@ -2003,6 +2003,7 @@ fn a_landing_repair_charter_fit_cuts_pull_contents_and_keeps_its_whole_ci() {
         budget: run::Budget { turns: 1, spend: 100, time: Duration::from_secs(60) },
         reserve: run::charter::Reserve { turns: 0, time: Duration::ZERO },
         llm: run::charter::Llm {
+            context_reference: None,
             prices: run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1 },
             dialect: 1,
             account: None,

@@ -1385,6 +1385,7 @@ fn piece(value: &impl jig_client_protocol_wire::Record<Limits = jig_client_proto
 fn committed_turn(reply: &[u8]) -> Box<[u8]> {
     use smith_transcript::{self as s, Record as _};
     let turn = s::Turn {
+        context_reference: None,
         kind: s::TurnKind::Ordinary,
         opening: None,
         endpoint: Box::default(),

@@ -60,6 +60,7 @@ impl Sample {
                 reserve: c::Reserve { turns: 0, time: Duration::ZERO },
             },
             main: c::Llm {
+                context_reference: None,
                 endpoint: b"endpoint".as_slice().into(),
                 account: None,
                 model: self.text(),
@@ -82,6 +83,7 @@ impl Sample {
     fn turn(self) -> Box<[u8]> {
         use smith_transcript::v8::{self as t, Record};
         t::Turn {
+            context_reference: None,
             kind: t::TurnKind::Ordinary,
             opening: None,
             endpoint: b"endpoint".as_slice().into(),

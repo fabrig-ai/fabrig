@@ -313,6 +313,7 @@ mod tests {
             elapsed: Duration::from_millis(12),
             since_start: Duration::from_millis(30),
             turn: smith_domain::Turn {
+                context_reference: None,
                 version: 1,
                 kind: Kind::Ordinary,
                 endpoint: None,

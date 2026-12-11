@@ -43,7 +43,7 @@ not. The launchpad and a place not yet started (`README.md`, section
 
 
 
-  ─────────────────────────────────── What landed… · 76,809 tokens (window unknown) ──
+  ──────────────────────────────────── What landed… · 7% context ──
   ❯ Reply
   ```
 

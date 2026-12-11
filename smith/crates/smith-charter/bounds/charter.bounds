@@ -1,6 +1,6 @@
 Budget: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 ChangeRule: ceilings encoded=2341 decoded=2816; at_most(3) encoded=41 decoded=81
-Charter: ceilings encoded=29137471 decoded=29703984; at_most(3) encoded=1570 decoded=3221
+Charter: ceilings encoded=29137791 decoded=29704488; at_most(3) encoded=1590 decoded=3245
 Contract: ceilings encoded=2550396 decoded=3101952; at_most(3) encoded=748 decoded=1971
 Conventions: ceilings encoded=2057 decoded=2048; at_most(3) encoded=15 decoded=6
 Effect: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -11,7 +11,7 @@ Form: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HostTool: ceilings encoded=73814 decoded=73792; at_most(3) encoded=31 decoded=9
 Item: ceilings encoded=8390984 decoded=8391744; at_most(3) encoded=53 decoded=117
 ItemKind: ceilings encoded=2408 decoded=2880; at_most(3) encoded=47 decoded=84
-Llm: ceilings encoded=437 decoded=352; at_most(3) encoded=135 decoded=50
+Llm: ceilings encoded=442 decoded=352; at_most(3) encoded=140 decoded=50
 Mode: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Prices: ceilings encoded=37 decoded=0; at_most(3) encoded=37 decoded=0
 Reserve: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
@@ -21,4 +21,4 @@ Speed: ceilings encoded=149 decoded=128; at_most(3) encoded=62 decoded=41
 TextRule: ceilings encoded=2344 decoded=2816; at_most(3) encoded=44 decoded=81
 Tools: ceilings encoded=9450546 decoded=9456384; at_most(3) encoded=147 decoded=300
 VerdictRule: ceilings encoded=79480 decoded=96576; at_most(3) encoded=204 decoded=480
-family: ceilings encoded=2156745044 decoded=2156952640; at_most(3) encoded=1570 decoded=3221
+family: ceilings encoded=2156745044 decoded=2156952640; at_most(3) encoded=1590 decoded=3245

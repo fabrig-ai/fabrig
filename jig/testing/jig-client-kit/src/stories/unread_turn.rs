@@ -10,6 +10,7 @@ fn readable(number: u32, words: &[u8]) -> DecodedActivityLine {
         u64::from(number),
         TurnName { attempt: 1, number },
         TurnRead::Decoded(Turn {
+            context_reference: None,
             messages: list([Message { speaker: Speaker::Assistant, blocks: list([Block::Text(text(words))]) }]),
             kind: TurnKind::Ordinary,
             used: Usage { input: 1, output: 1, cached: 0, cache_written: 0 },

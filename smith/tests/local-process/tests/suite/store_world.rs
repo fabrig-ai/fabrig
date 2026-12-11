@@ -23,7 +23,7 @@ const SIGNAL: Token = Token::new(u64::MAX);
 /// What policy asks the idle Store to do on this turn.
 pub(super) enum Next {
     Wait,
-    Request(StoreRequest),
+    Request(Box<StoreRequest>),
     Close,
 }
 
@@ -113,7 +113,7 @@ impl<P: Policy> Host for Owner<P> {
     fn iterate(&mut self, now: Time, wall: Wall) {
         match self.policy.next() {
             Next::Wait => {}
-            Next::Request(request) => self.request(request, now),
+            Next::Request(request) => self.request(*request, now),
             Next::Close => self.store.close(now, &mut self.actions),
         }
         let env = Env { now, wall, limits: self.file_limits };

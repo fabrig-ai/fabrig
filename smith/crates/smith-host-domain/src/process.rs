@@ -9,6 +9,7 @@ use skein_lib::{Time, Token};
 
 /// Process and channel terminals sent by the lower adapter.
 #[derive(PartialEq, Eq, Debug)]
+#[expect(clippy::large_enum_variant, reason = "the bounded queue owns the received turn directly")]
 pub enum Event {
     /// Terminal of lower Spawn; process owns its tree.
     Spawned { owner: Token, process: Token },

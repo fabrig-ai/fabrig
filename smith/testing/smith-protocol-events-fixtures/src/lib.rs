@@ -75,6 +75,7 @@ pub fn priced_charter() -> smith_domain::run::Charter {
         },
         budget: run::Budget { turns: 512, spend: 25_000_000, time: Duration::from_secs(3600) },
         llm: run::charter::Llm {
+            context_reference: None,
             effort: None,
             speed: None,
             prices: run::Prices {

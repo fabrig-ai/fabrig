@@ -49,6 +49,7 @@ pub fn activity(outcomes: &[&str]) -> c::ActivityPage {
             Wall::EPOCH,
             c::TurnName { attempt: 1, number: 1 },
             c::TurnRead::Decoded(c::Turn {
+                context_reference: None,
                 messages,
                 kind: c::TurnKind::Ordinary,
                 used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },

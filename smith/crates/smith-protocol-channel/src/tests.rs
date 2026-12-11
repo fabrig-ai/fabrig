@@ -11,6 +11,7 @@ fn malformed_model_bytes_and_an_unknown_endpoint_are_model_terminals() {
     use smith_domain::run::{HostReply, Invalid, ModelReply};
     let endpoints = saved_endpoints();
     let llm = smith_domain::run::charter::Llm {
+        context_reference: None,
         endpoint: smith_domain::run::charter::Endpoint(3),
         model: Box::from(&b"model"[..]),
         account: None,
@@ -60,6 +61,7 @@ fn saved_turn(place: u32, dialect: u32) -> Box<[u8]> {
 
     let messages = saved_messages();
     let turn = wire::Turn {
+        context_reference: None,
         system: None,
         model: b"model".as_slice().into(),
         effort: None,
@@ -695,6 +697,7 @@ fn grant_charter() -> smith_domain::run::Charter {
         budget: run::Budget { turns: 64, spend: 10_000, time: Duration::from_secs(3600) },
         reserve: charter::Reserve { turns: 0, time: Duration::ZERO },
         llm: charter::Llm {
+            context_reference: None,
             prices: run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },
             dialect: 0,
             account: Some(7),

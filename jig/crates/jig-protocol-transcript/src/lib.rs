@@ -168,6 +168,7 @@ fn translate(limits: TurnLimits, source: &smith::Turn, whole: bool, thinking: bo
         messages,
         // The contract's counts are plain: one the provider did not report shows
         // as zero, as smith reported it before its counts became optional.
+        context_reference: source.context_reference,
         used: Usage {
             input: usage.input.unwrap_or(0),
             output: usage.output.unwrap_or(0),

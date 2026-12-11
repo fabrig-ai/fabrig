@@ -49,6 +49,7 @@ pub fn charter() -> Box<[u8]> {
     let contract = Contract { report: Some(report), verdicts: List::with_capacity(0), change: None, failure: None };
     let prices = Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 };
     let main = Llm {
+        context_reference: None,
         endpoint: Box::new([]),
         account: None,
         model: Box::from(&b"fake"[..]),
@@ -99,6 +100,7 @@ fn session_text(sequence: u32, spent: u64, text: Box<[u8]>, first: bool) -> reco
         record::Kind::Ordinary
     };
     record::Turn {
+        context_reference: None,
         model: Box::from(*b"model"),
         effort: None,
         version: record::VERSION,

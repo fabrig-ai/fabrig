@@ -151,6 +151,7 @@ fn llm_to_record(source: &run::charter::Llm, endpoints: &Endpoints) -> Result<wi
         model: source.model.clone(),
         effort: source.effort.clone(),
         window: source.window,
+        context_reference: source.context_reference,
         output: source.output,
         prices: mapped::prices_to_record(&source.prices),
         speed: match &source.speed {
@@ -265,6 +266,39 @@ mod tests {
         assert_eq!(upgraded.as_slice(), charter_fixture().as_ref());
         let charter = crate::decode_charter(upgraded.as_slice(), &wire::CEILINGS, &test_endpoints()).unwrap();
         assert_eq!(charter.more, None);
+    }
+
+    #[test]
+    fn display_reference_can_be_dropped_for_an_older_worker() {
+        use skein_codec::{
+            layout::{Mode, Plan, Workspace},
+            schema,
+        };
+
+        let before = wire::SCHEMA.replace(" droppable context_reference: option u32 = none", "");
+        let old = schema::parse(before.as_bytes()).expect("older charter layout");
+        let current = schema::parse(wire::SCHEMA.as_bytes()).expect("current charter layout");
+        let old_root = old.root(b"Charter", None).unwrap();
+        let current_root = current.root(b"Charter", None).unwrap();
+        let down = Plan::between(Mode::Keep, &current, current_root, &[], &old, old_root, &[]).unwrap();
+        let up = Plan::between(Mode::Read, &old, old_root, &[], &current, current_root, &[]).unwrap();
+        let endpoints = test_endpoints();
+        let mut charter = crate::decode_charter(&charter_fixture(), &wire::CEILINGS, &endpoints).unwrap();
+        charter.llm.window = 1_048_576;
+        charter.llm.context_reference = Some(475_000);
+        let bytes = encode_charter(&charter, &wire::CEILINGS, &endpoints).unwrap();
+        assert_eq!(crate::decode_charter(&bytes, &wire::CEILINGS, &endpoints), Ok(charter));
+        let cap = u32::try_from(bytes.len()).unwrap();
+        let mut work = Workspace::new();
+        assert!(work.fit(&down));
+        let mut older = Buffer::with_capacity(cap);
+        down.convert(&bytes, &mut older, &mut work).expect("display reference is droppable");
+        assert!(work.fit(&up));
+        let mut upgraded = Buffer::with_capacity(cap);
+        up.convert(older.as_slice(), &mut upgraded, &mut work).expect("absent display reference defaults");
+        let reader = crate::decode_charter(upgraded.as_slice(), &wire::CEILINGS, &endpoints).unwrap();
+        assert_eq!(reader.llm.window, 1_048_576);
+        assert_eq!(reader.llm.context_reference, None);
     }
 
     #[test]

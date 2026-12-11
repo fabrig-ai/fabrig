@@ -393,6 +393,7 @@ pub(super) fn cut(
     conversation.cursor.told =
         length.checked_sub(1).ok_or(Refusal::Malformed)?.checked_sub(cut.messages).ok_or(Refusal::Malformed)?;
     conversation.cursor.pending = Some(cut.usage);
+    conversation.cursor.context_reference = cut.context_reference;
     sequence.checked_sub(1).ok_or(Refusal::Malformed)
 }
 

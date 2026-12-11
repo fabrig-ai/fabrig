@@ -2577,6 +2577,7 @@ fn configuration(endpoint: u32, window: u32, output: u32) -> agent::Config {
 fn main_model(endpoint: u32, window: u32) -> run::charter::Llm {
     use run::charter::{Endpoint, Llm};
     Llm {
+        context_reference: None,
         effort: None,
         speed: None,
         prices: run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },

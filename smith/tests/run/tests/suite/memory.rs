@@ -201,6 +201,7 @@ fn charter(held: u64) -> Charter {
 
 fn charter_model() -> Llm {
     Llm {
+        context_reference: None,
         effort: None,
         speed: None,
         prices: smith_domain_run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },
@@ -759,6 +760,7 @@ fn full_delivery_charter(limits: &Limits) -> Charter {
         },
         budget: BUDGET,
         llm: Llm {
+            context_reference: None,
             effort: None,
             speed: None,
             prices: smith_domain_run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },

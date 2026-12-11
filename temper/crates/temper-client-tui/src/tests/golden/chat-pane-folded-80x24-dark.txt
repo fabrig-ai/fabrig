@@ -18,7 +18,7 @@
 
 
 
-───────────────────────────────── Raft to vsr · 8,220 tokens (window unknown) ──
+────────────────────────────────────────────────── Raft to vsr · 8,220 tokens ──
 ❯ 1
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · cowsql · Opus 5.5 · xhigh                 pane: folded · Ctrl-o opens
@@ -43,7 +43,7 @@ c...............................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-ffffffffffffffffffffffffffffffffffgggggggggggfffdddddddddddddddddddddddddddddfff
+fffffffffffffffffffffffffffffffffffffffffffffffffffgggggggggggfffddddddddddddfff
 cc..............................................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .hhhhhhfffddddddfffdddddddddddddddd.................ddddddddddddddddddddddddddd.

@@ -32,6 +32,7 @@ fn turn(value: &c::Turn) -> Result<Box<[u8]>, w::Problem> {
         None => (bytes::copy_of(&[]), None),
     };
     let turn = t::Turn {
+        context_reference: value.context_reference,
         system: None,
         kind: match value.kind {
             c::TurnKind::Ordinary => t::TurnKind::Ordinary,

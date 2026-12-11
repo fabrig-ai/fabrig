@@ -145,6 +145,7 @@ fn charters_beyond_the_limits_are_refused_as_invalid() {
         },
     ]);
     let llm = Llm {
+        context_reference: None,
         effort: None,
         speed: None,
         prices: crate::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },

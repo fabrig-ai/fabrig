@@ -40,6 +40,7 @@ pub fn encode_llm(value: run::charter::Llm, names: &[EndpointName]) -> Option<Bo
 fn llm(value: run::charter::Llm, names: &[EndpointName]) -> Option<wire::Llm> {
     let name = endpoint(&value, names)?;
     Some(wire::Llm {
+        context_reference: None,
         endpoint: name,
         account: value.account,
         model: value.model,

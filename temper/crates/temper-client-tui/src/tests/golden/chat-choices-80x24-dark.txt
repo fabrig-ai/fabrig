@@ -16,7 +16,7 @@
 
 
 
-──────────────────────────── Move the cluster · 8,220 tokens (window unknown) ──
+───────────────────────────────────────────── Move the cluster · 8,220 tokens ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 ❯ 1. Move it at once          no mixed state
@@ -41,7 +41,7 @@ c...............................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-dddddddddddddddddddddddddddddeeeeeeeeeeeeeeeedddfffffffffffffffffffffffffffffddd
+ddddddddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeeeeedddffffffffffffddd
 cc..............................................................................
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaagggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh

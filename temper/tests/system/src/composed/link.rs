@@ -27,6 +27,7 @@ fn encoding(limits: &v1::Limits) -> Encoding {
     Encoding {
         limits: *limits,
         endpoints: worker_protocol::endpoints_with_dialect(3),
+        context_routes: temper_engine_service_vocabulary::assignment::ContextRoutes::configured(&[]),
         deployment: [0; 16],
         charter_bytes: 65_536,
         reply_bytes: 1_048_576,

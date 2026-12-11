@@ -67,6 +67,7 @@ fn charter() -> Box<[u8]> {
 fn body() -> smith::TurnValue {
     smith::TurnValue::new(
         record::Turn {
+            context_reference: None,
             model: b"small".as_slice().into(),
             effort: None,
             version: record::VERSION,

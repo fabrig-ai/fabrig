@@ -239,6 +239,7 @@ impl Parts {
         let answer = turns.last()?;
         let sequence = answer.sequence;
         let usage = answer.usage;
+        let context_reference = answer.context_reference;
         let messages = u32::try_from(answer.messages.len()).ok()?;
         let content = answer.messages.last()?.content.clone();
         if content.len() > usize::try_from(limits.session.completion_blocks).expect("u32 fits") {
@@ -275,7 +276,17 @@ impl Parts {
         };
         Some((
             history,
-            record::Cut { previous, usage, system, answers, waking_in_result: false, messages, content, results },
+            record::Cut {
+                previous,
+                usage,
+                context_reference,
+                system,
+                answers,
+                waking_in_result: false,
+                messages,
+                content,
+                results,
+            },
         ))
     }
     fn results_for(
