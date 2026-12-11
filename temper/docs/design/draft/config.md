@@ -177,7 +177,7 @@ The public keys, which help lists:
 - **Two figures, for whoever needs more.** The counts that scale with work in flight are written in code as formulas of `live_goals`, the most goals live at once, which the stock sets at 40. The carriers are written as formulas of `tool_payload`, the largest piece a tool writes. Both figures are settings (6.1), so "plan for 100 live goals" is one decision. Places, every worker's together, are the sum of the workers' settings' places (6.7), never written.
 - **No stock figure is a test's.** Each stock figure's constant says what it was sized from: a figure of dev's, a formula, or a design's bound. A figure whose comment cites a test world is sized again. A test that needs another figure states it in its fixture.
 - **The stock covers dev.fabrig.ai.** A focused test holds every stock figure at or above the deployment figures this draft records in the limits' crate, dev.fabrig.ai's of 2026-11-16, named as fabrig's own development.
-- **The sign-in's lifetime stays a day.** dev's seven days isn't scale but its automations' sign-ins, so dev keeps it as an override with its reason (6.1).
+- **The sign-in's lifetime is 14 days from its last use,** renewed as it is used (`jig/docs/design/draft/renewed-sign-ins.md`, section 2). dev's seven days, an override, is its operator's to drop.
 
 ### 5.3 Memory
 
