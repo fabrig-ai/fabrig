@@ -11,7 +11,7 @@ const REPOSITORY: u32 = 7; // The shop in fixtures::REPOSITORIES.
 impl Joint {
     /// The person's session spans two sittings of Home's fake clock.
     #[must_use]
-    pub fn with_status_people(seed: u64, limits: client::Limits) -> Self {
+    pub fn with_status_people(seed: u64, limits: client::Limits, status_agent_on: bool) -> Self {
         let mut bounds = engine_limits();
         bounds.people.sign_in_lifetime = SESSION;
         let configs = std::array::from_fn(|_| {
@@ -30,7 +30,9 @@ impl Joint {
             config
         });
         let mut front = Self::with_engine(seed, &limits, Store::new(), configs, &bounds, 1);
-        fixtures::enable_status_agent(&mut front, &[1]);
+        if status_agent_on {
+            fixtures::enable_status_agent(&mut front, &[1]);
+        }
         front
     }
 

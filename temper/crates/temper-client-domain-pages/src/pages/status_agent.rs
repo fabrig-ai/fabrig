@@ -119,7 +119,13 @@ pub fn choice(root: &dyn Root, project: u32) -> Option<Choice> {
     available(root.pages(), root.client(), project)
 }
 
-pub(super) fn refresh(pages: &mut Pages, limits: forge::Limits, project: u32, saved: Option<bool>, out: &mut Queue<Request>) {
+pub(super) fn refresh(
+    pages: &mut Pages,
+    limits: forge::Limits,
+    project: u32,
+    saved: Option<bool>,
+    out: &mut Queue<Request>,
+) {
     let Some(bounds) = forge::wire_limits(&limits) else { return };
     let query = w::Reading { read: w::Read::Setting(w::SettingRead { kind: KIND, scope: project, number: 1 }) };
     let request = Readable::Family {

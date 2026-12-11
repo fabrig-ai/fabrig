@@ -60,7 +60,7 @@ impl Story {
         // The session also holds trials and a running trial task.
         limits.client.domain.handles = 18;
         limits.client.domain.watches = 18;
-        Self::with_front(&limits, Joint::with_status_people(fixtures::SEED, limits))
+        Self::with_front(&limits, Joint::with_status_people(fixtures::SEED, limits, true))
     }
 
     fn with_front(limits: &temper_client_domain::Limits, front: Joint) -> Self {
@@ -868,6 +868,39 @@ fn a_skip_sends_it() {
     assert_eq!(story.front.status_looks(CLIENT), 1);
     story.pump();
     assert_eq!(story.front.status_looks(CLIENT), 1, "Skip sends this entry's look only once");
+}
+
+#[test]
+fn config_status_agent_works_for_a_project_owner_without_a_deployment_role() {
+    use temper_client_domain::pages::status_agent::{self, Answer, Choice};
+
+    let limits = fixtures::domain_limits();
+    let mut story = Story::with_front(&limits, Joint::with_status_people(fixtures::SEED, limits, false));
+    let admin = story.client(fixtures::PARTY, Address::Forges);
+    let owner = ClientId(1);
+    let party = story.front.engine.store.header().people + 1;
+    story.front.bind_dismissal_person(owner, party, OTHER_SUBJECT);
+    story.front.add_project_role(admin, party, PROJECT, jig_domain_people::Role::Owner);
+    assert_eq!(story.client(party, Address::Forges), owner);
+    story.event(owner, Event::Launchpad.into());
+    story.go(owner, Address::Home { project: PROJECT });
+
+    let root = story.probes[owner.0].root.person();
+    assert_eq!(root.pages().me(root.client()).expect("project owner's session").deployment_role, None);
+    assert_eq!(status_agent::choice(root, PROJECT), None, "no result before opening Config");
+    story.event(owner, Event::Config.into());
+    assert_eq!(
+        status_agent::choice(story.probes[owner.0].root.person(), PROJECT),
+        Some(Choice { on: false, sending: false })
+    );
+
+    let before = story.front.engine.root.settings_revision();
+    story.event(owner, Event::Act { action: Action::Pages(Act::SetStatusAgent { project: PROJECT, on: true }) }.into());
+    assert_eq!(story.front.engine.root.settings_revision(), before + 1, "the engine kept the switch");
+    let Root::Person(root) = &mut story.probes[owner.0].root else { panic!("a person's root") };
+    assert_eq!(root.take_status_agent_answer(), Some(Answer::Saved { project: PROJECT, on: true }));
+    assert_eq!(status_agent::choice(root.as_ref(), PROJECT), Some(Choice { on: true, sending: false }));
+    assert_eq!(story.front.status_looks(owner), 0, "Config does not start a sitting");
 }
 
 #[test]
