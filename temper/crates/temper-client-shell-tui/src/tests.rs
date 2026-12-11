@@ -2729,30 +2729,35 @@ const STATUS_AGENT_REVISION: u32 = 1;
 const PAST_CONFIG_RETENTION: Duration = Duration::from_secs(1001); // Me offers 1000 seconds of retention.
 const STATUS_AGENT_UNCHANGED: &str = "The status agent didn't change. Try again.";
 
-fn status_agent_setting(project: u32) -> w::Setting {
-    w::Setting::Application(w::ApplicationSetting { kind: STATUS_AGENT_KIND, scope: project, number: 1 })
+fn config_setting_read(duties: &Duties, project: u32) -> ReplySlot {
+    use temper_client_protocol_wire::v1 as f;
+    for (slot, read) in follow::forge_reads(duties) {
+        if read == f::Read::Setting(f::SettingRead { kind: STATUS_AGENT_KIND, scope: project, number: 1 }) {
+            return slot;
+        }
+    }
+    panic!("status agent setting read for project {project}: {:?}", duties.asked);
 }
 
-fn status_agent_value(on: bool) -> w::SettingValue {
-    w::SettingValue::Application(w::ApplicationValue { bytes: Box::from([u8::from(on)]) })
-}
-
-fn config_read(host: &mut Host, duties: Duties, project: u32, on: bool) {
+fn config_read(host: &mut Host, duties: Duties, project: u32, on: Option<bool>) {
+    use temper_client_protocol_wire::{self as wire, v1 as f};
     let duties = admit_watches(host, duties);
-    let read = read_exchange(&duties, "status agent");
-    read_reply(
-        host,
-        read,
-        &w::ReadValue::Setting(w::SettingDocument {
-            setting: status_agent_setting(project),
-            revision: STATUS_AGENT_REVISION,
-            value: Some(status_agent_value(on)),
-            application: None,
-            proposed: None,
-            overlay: None,
-            project: None,
-        }),
-    );
+    let read = config_setting_read(&duties, project);
+    let record = wire::setting_answer(&f::SettingAnswer {
+        revision: on.map(|_| STATUS_AGENT_REVISION),
+        value: on.map(|on| Box::from([u8::from(on)])),
+        files: List::with_capacity(0),
+        areas_from: None,
+        combine_from: None,
+        stock: None,
+        inactive: List::with_capacity(0),
+    });
+    let answer = w::ReadAnswer::Value(w::Owned {
+        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+        version: wire::CLIENT_VERSION,
+        record,
+    });
+    reply_slot(host, read, answer.encode(&w::CEILINGS).unwrap());
     if read.member.is_some() {
         host.report(Report::Heard(jig_client::Event::Done { exchange: read.exchange }));
     }
@@ -2760,7 +2765,7 @@ fn config_read(host: &mut Host, duties: Duties, project: u32, on: bool) {
 
 fn status_agent_host(projects: &[(u32, &[u8])]) -> Host {
     let (mut host, opened) = config_host(projects);
-    config_read(&mut host, opened, DIAL_PROJECT, false);
+    config_read(&mut host, opened, DIAL_PROJECT, None);
     host.report(Report::Key(Key::Down));
     host.report(Report::Key(Key::End));
     host
@@ -2812,7 +2817,7 @@ fn config_status_agent_changes_with_enter_space_and_right() {
         empty(&host.report(Report::Key(Key::Enter)));
         let answered = reply(&mut host, exchange, final_bytes(&status_agent_saved()));
         status_agent_words(&mut host, value, Some(notice));
-        config_read(&mut host, answered, DIAL_PROJECT, on);
+        config_read(&mut host, answered, DIAL_PROJECT, Some(on));
     }
 }
 
@@ -2821,7 +2826,7 @@ fn a_refused_status_agent_write_restores_the_read_value() {
     let mut host = status_agent_host(&[(DIAL_PROJECT, b"fabrig")]);
     let exchange = change_status_agent(&mut host, Key::Enter);
     let answered = reply(&mut host, exchange, final_bytes(&status_agent_refused()));
-    read_exchange(&answered, "status agent");
+    config_setting_read(&answered, DIAL_PROJECT);
     status_agent_words(&mut host, "off", Some(STATUS_AGENT_UNCHANGED));
 }
 
@@ -2848,10 +2853,10 @@ fn a_status_agent_answer_stays_with_its_original_project() {
         assert_eq!(host.root.pages().address(), &Address::Home { project: STATUS_AGENT_OTHER });
         admit(&mut host, switched);
         let opened = host.report(Report::Key(Key::BackTab));
-        config_read(&mut host, opened, STATUS_AGENT_OTHER, false);
+        config_read(&mut host, opened, STATUS_AGENT_OTHER, None);
         let answered = reply(&mut host, exchange, final_bytes(&answer));
         status_agent_words(&mut host, "off", Some(notice));
-        config_read(&mut host, answered, DIAL_PROJECT, true);
+        config_read(&mut host, answered, DIAL_PROJECT, Some(true));
         status_agent_words(&mut host, "off", Some(notice));
     }
 }
@@ -3950,11 +3955,6 @@ fn wanted_read(message: &Message, wanted: &str) -> bool {
         if owned.owner == w::Owner::Jig {
             let read = w::Read::decode(&w::CEILINGS, &mut Reader::new(owned.record.as_ref())).expect("read");
             if wanted == "updates" && matches!(&read, w::Read::Inbox(read) if read.group == w::InboxReadGroup::Updates)
-            {
-                return true;
-            }
-            if wanted == "status agent"
-                && matches!(&read, w::Read::Setting(w::ReadSetting { setting: w::Setting::Application(setting), .. }) if setting.kind == STATUS_AGENT_KIND)
             {
                 return true;
             }

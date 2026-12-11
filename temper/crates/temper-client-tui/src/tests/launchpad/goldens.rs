@@ -405,10 +405,6 @@ fn check_frame(root: &Domain, tui: &mut Tui, scheme: Scheme, size: Size, empty: 
 const CONFIG_ME: Token = Token::new(0); // The unlinked fixture allocates its Me watch first.
 const STATUS_AGENT_KIND: u32 = 23;
 
-fn config_setting() -> c::Setting {
-    c::Setting::Application { kind: STATUS_AGENT_KIND, scope: PROJECT, number: 1 }
-}
-
 fn config_role(root: &mut Domain, role: c::HeldRole) {
     let mut me = root.pages().me(root.client()).unwrap().clone();
     let project = me.projects.get_mut(0).unwrap();
@@ -431,8 +427,10 @@ fn config_root() -> (Domain, Token, Token) {
             {
                 dial = Some(*watch);
             }
-            if let Down::Read { read, what: Readable::Jig(c::Read::Setting(setting)) } = down
-                && setting.setting == config_setting()
+            if let Down::Read { read, what: Readable::Family { scope: c::Scope::Project(PROJECT), record, .. } } = down
+                && record.family == wire::FORGE
+                && wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
+                    == w::Read::Setting(w::SettingRead { kind: STATUS_AGENT_KIND, scope: PROJECT, number: 1 })
             {
                 status_agent = Some(*read);
             }
@@ -442,16 +440,16 @@ fn config_root() -> (Domain, Token, Token) {
 }
 
 fn deliver_status_agent(root: &mut Domain, read: Token, on: bool) {
-    let document = c::SettingDocument {
-        overlay: None,
-        setting: config_setting(),
-        revision: 1,
-        value: Some(c::SettingValue::Application(w::StatusAgent { on }.encode(&w::CEILINGS).unwrap())),
-        application: None,
-        proposed: None,
-        project: None,
+    let answer = w::SettingAnswer {
+        revision: Some(1),
+        value: Some(w::StatusAgent { on }.encode(&w::CEILINGS).unwrap()),
+        files: List::with_capacity(0),
+        areas_from: None,
+        combine_from: None,
+        stock: None,
+        inactive: List::with_capacity(0),
     };
-    let result = Readout::Jig(c::ReadResult::Value(c::ReadValue::Setting(Box::new(document))));
+    let result = Readout::Family { family: wire::FORGE, record: Some(wire::setting_answer(&answer)) };
     f::client(root, jig_client::Event::Up { up: Up::ReadDone { read, result } });
 }
 

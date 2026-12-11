@@ -139,12 +139,13 @@ is the one control drawn for it; the web draws none
 
 - **Whose:** the launchpad's project's (`launchpad.md`, 2, *Its
   project*), as Your dial's; `/project` shows the next project's.
-- **Read** by jig's read of the setting, `Read::Setting` of kind 23,
-  the project's scope, number 1: the first time Config shows on the
-  project's launchpad (`boundary::Event::Config`, which opens Your
-  dial's document too), again each later time Config is shown, and
-  after each answer of its act. A value absent, or `on` false, reads
-  off. It opens no `status` watch and sends no `Looked`: the status
+- **Read** by the forge's `Read::Setting` of kind 23, the project's
+  scope, number 1. The project-scoped read needs no deployment role.
+  It is sent the first time Config shows on the project's launchpad
+  (`boundary::Event::Config`, which opens Your dial's document too),
+  again each later time Config is shown, and after each answer of its
+  act. An answer with no value, or with `on` false, reads off. It
+  opens no `status` watch and sends no `Looked`: the status
   document is the Status tab's, and opening it from Config would fix
   that tab's sitting before the person looks (`launchpad.md`, 2, *the
   Status tab's reads*).

@@ -1265,14 +1265,17 @@ fn status_agent_read(out: &Queue<Request>) -> Token {
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Read { read, what: Readable::Jig(c::Read::Setting(setting)) },
+                    down: Down::Read { read, what: Readable::Family { scope, record, .. } },
                 },
         } = request
         {
-            assert_eq!(
-                *setting,
-                c::ReadSetting { project: None, setting: status_agent_setting(), revision: 0, proposal: None }
-            );
+            if record.family != wire::FORGE {
+                continue;
+            }
+            let query = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
+            let w::Read::Setting(setting) = query.read else { continue };
+            assert_eq!(*scope, c::Scope::Project(f::PROJECT));
+            assert_eq!(setting, w::SettingRead { kind: STATUS_AGENT_KIND, scope: f::PROJECT, number: 1 });
             reads.push(*read).expect("one status agent setting read");
         }
     }
@@ -1280,23 +1283,21 @@ fn status_agent_read(out: &Queue<Request>) -> Token {
 }
 
 fn deliver_status_agent(root: &mut Domain, read: Token, on: Option<bool>) {
-    let value = match on {
-        Some(on) => Some(c::SettingValue::Application(w::StatusAgent { on }.encode(&w::CEILINGS).unwrap())),
-        None => None,
+    let (revision, value) = match on {
+        Some(on) => (Some(NEWEST_SETTINGS), Some(w::StatusAgent { on }.encode(&w::CEILINGS).unwrap())),
+        None => (None, None),
     };
-    let document = c::SettingDocument {
-        overlay: None,
-        setting: status_agent_setting(),
-        revision: NEWEST_SETTINGS,
+    let answer = w::SettingAnswer {
+        revision,
         value,
-        application: None,
-        proposed: None,
-        project: None,
+        files: List::with_capacity(0),
+        areas_from: None,
+        combine_from: None,
+        stock: None,
+        inactive: List::with_capacity(0),
     };
-    up(
-        root,
-        Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Setting(Box::new(document)))) },
-    );
+    let result = Readout::Family { family: wire::FORGE, record: Some(wire::setting_answer(&answer)) };
+    up(root, Up::ReadDone { read, result });
 }
 
 fn no_status_or_look(out: &Queue<Request>, root: &Domain) {
