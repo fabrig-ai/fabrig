@@ -2032,17 +2032,23 @@ fn new_chat_shares_the_sheet_and_guides_people_to_the_terminal() {
             let done = f::find(view.tree(), Role::Button, b"Done").expect("Done closes the sheet");
             assert_eq!(view.tree().find(done).unwrap().shortcut, Some(skein_ui::Shortcut::ESCAPE));
             let action = crate::act(&mut view, done, Act::Press).unwrap();
-            assert!(drive(&mut page.root, d::Event::Act { action }).is_empty());
+            assert!(!drive(&mut page.root, d::Event::Act { action }).is_empty(), "Done ends To begin as Skip does");
             assert_eq!(page.root.pages().new_chat_sheet(), None);
+            f::build(&mut view, &page.root);
+            absent(&f::main_text(view.tree()), "To begin");
+            let mut page = sheet_entry(command.is_none());
             drive(&mut page.root, d::Event::Act { action: open });
             f::build(&mut view, &page.root);
             let link = f::find(view.tree(), Role::Link, b"Chat in the browser instead").expect("normal New link");
             let action = crate::act(&mut view, link, Act::Press).unwrap();
             assert_eq!(action, d::Action::Pages(d::pages::Act::Go { address: Address::NewChat }));
-            let mut out = drive(&mut page.root, d::Event::Act { action });
-            assert_eq!(out.pop(), Some(d::Request::Show { address: Address::NewChat, replace: false }));
-            assert!(out.is_empty());
+            let out = drive(&mut page.root, d::Event::Act { action });
+            let show = d::Request::Show { address: Address::NewChat, replace: false };
+            assert!(out.iter().any(|request| request == &show), "the link opens New");
+            assert!(out.len() > 1, "the browser link ends To begin as Skip does");
             assert_eq!(page.root.pages().new_chat_sheet(), None);
+            f::build(&mut view, &page.root);
+            absent(&f::main_text(view.tree()), "To begin");
         }
     }
 }

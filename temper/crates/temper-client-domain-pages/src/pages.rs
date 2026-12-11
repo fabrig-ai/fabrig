@@ -1611,7 +1611,11 @@ fn step_inner(
                 pages.chat_sheet = Some(project);
             }
         }
-        Event::Act { act: Act::CloseNewChatSheet } => pages.chat_sheet = None,
+        Event::Act { act: Act::CloseNewChatSheet } => {
+            if let Some(project) = pages.chat_sheet.take() {
+                home::end_from_sheet(pages, project, env.limits.forge, out);
+            }
+        }
         Event::Act { act: Act::AdoptFirst } => {
             if let Address::Home { project } = pages.address {
                 first_home::retry(pages, env, client, project, out);
@@ -1751,6 +1755,11 @@ fn step_inner(
         }
         Event::Act { act: Act::SignOut } => out.push(Request::Client(jig_client::Event::SignOut)),
         Event::Act { act: Act::Go { address } } => {
+            if address == Address::NewChat
+                && let Some(project) = pages.chat_sheet
+            {
+                home::end_from_sheet(pages, project, env.limits.forge, out);
+            }
             if address != pages.address {
                 pages.chat_sheet = None;
                 pages.switcher.supersede();

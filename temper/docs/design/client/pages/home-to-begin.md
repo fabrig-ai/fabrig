@@ -134,7 +134,11 @@ on a project's [Home](home.md).
     origin `http://127.0.0.1:8367`, else `temper ORIGIN` with the page's
     origin when known. At the foot, "Chat in the browser instead", a
     quiet link to New, and "Done". Escape also closes the sheet. No chat
-    starts by opening the sheet or copying the command.
+    starts by opening the sheet or copying the command. "Done", Escape
+    and "Chat in the browser instead" each end To begin for the project
+    as "Skip" does, whether or not a chat starts: on Home through Skip's
+    own request, so a refusal shows its line there; from Ask temper's
+    page by the same request alone (the user, 2026-12-11).
   - *The rail and the tab bar,* while the card shows: on Home and Ask
     temper's opening, "Home", "Ask temper", "How work runs" and
     "+ New chat", with "Deployment" at the foot. The phone keeps its
