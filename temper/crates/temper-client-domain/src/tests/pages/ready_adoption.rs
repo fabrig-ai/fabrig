@@ -1,5 +1,8 @@
 //! Ready's guarded adoption and Home's recovery (temper/docs/design/client/pages/welcome.md, 1.3).
-use super::welcome::{default_answer, deliver, event, press_default, ready_default, ready_without_first};
+use super::welcome::{
+    default_answer, deliver, event, go, made_name, name_default, press_default, ready_default, ready_without_first,
+    shown_name,
+};
 use crate::tests::fixtures as f;
 use crate::{
     Action, Address, Domain, Event, Request, forge,
@@ -521,23 +524,29 @@ fn copy_row(number: u16, mode: w::Mode, addresses: &[&[u8]], project: Option<u32
     parts
 }
 fn publish(root: &mut Domain, watch: skein_lib::Token, row: w::ForgeRow) -> Queue<Request> {
-    super::welcome::up(
-        root,
-        jig_client::Up::FamilyDelivered {
-            watch,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::forges(&w::Forges {
-                    playground_revision: 0,
-                    forges: List::from_boxed(Box::new([row])),
-                    full: List::with_capacity(0),
-                    linked: false,
-                }),
-            },
-            digest: [0; 32],
+    publish_at(root, watch, row, skein_lib::Time::ZERO)
+}
+fn publish_at(root: &mut Domain, watch: skein_lib::Token, row: w::ForgeRow, now: skein_lib::Time) -> Queue<Request> {
+    let up = jig_client::Up::FamilyDelivered {
+        watch,
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::forges(&w::Forges {
+                playground_revision: 0,
+                forges: List::from_boxed(Box::new([row])),
+                full: List::with_capacity(0),
+                linked: false,
+            }),
         },
-    )
+        digest: [0; 32],
+    };
+    let limits = f::limits();
+    let mut env = f::env(&limits);
+    env.now = now;
+    let mut out = Queue::uncapped();
+    crate::step(root, &env, Event::Client { event: jig_client::Event::Up { up } }, &mut out);
+    out
 }
 fn ready_copies(addresses: &[&[u8]], home: Option<u32>) -> (Domain, skein_lib::Token) {
     let (mut root, me, watch) = super::welcome::ready_default_with_forges();
@@ -700,8 +709,11 @@ fn discovery(out: Queue<Request>, installation: u64) {
     );
 }
 fn ready_github() -> (Domain, skein_lib::Token, skein_lib::Token, jig_client::Key) {
+    ready_github_at(skein_lib::Time::ZERO)
+}
+fn ready_github_at(now: skein_lib::Time) -> (Domain, skein_lib::Token, skein_lib::Token, jig_client::Key) {
     let (mut root, me, watch) = super::welcome::ready_default_with_forges();
-    discovery(publish(&mut root, watch, github_row(1, INSTALLATION)), INSTALLATION);
+    discovery(publish_at(&mut root, watch, github_row(1, INSTALLATION), now), INSTALLATION);
     let key = jig_client::Key { asker: crate::owner::Owner::Welcome.asker(), number: root.pages.serial };
     (root, me, watch, key)
 }
@@ -731,6 +743,90 @@ fn proof(root: &mut Domain, key: jig_client::Key, forge: u16, installation: u64,
     crate::route::playground_progress(root, &env, &mut out);
     out
 }
+fn github_deadline() -> skein_lib::Time {
+    skein_lib::Time::ZERO.saturating_add(f::limits().client.domain.requests.most)
+}
+
+fn fire_at(root: &mut Domain, now: skein_lib::Time) {
+    let limits = f::limits();
+    let mut env = f::env(&limits);
+    env.now = now;
+    crate::fire(root, &env, &mut Queue::uncapped());
+}
+
+#[test]
+fn model_discovers_github_once_before_ready() {
+    let (mut root, _, watch) = super::welcome::ready_default_with_forges();
+    go(&mut root, crate::Step::Model { way: None });
+    discovery(publish(&mut root, watch, github_row(1, INSTALLATION)), INSTALLATION);
+    assert!(sends(publish(&mut root, watch, github_row(1, INSTALLATION))).is_empty());
+    let key = jig_client::Key { asker: crate::owner::Owner::Welcome.asker(), number: root.pages.serial };
+    proof(&mut root, key, GH, INSTALLATION, true);
+    assert!(sends(go(&mut root, crate::Step::Ready)).is_empty());
+    assert_eq!(shown_name(&root).as_ref(), b"widget");
+}
+
+#[test]
+fn ready_ignores_create_while_github_is_reading() {
+    for (written, expected) in [(None, b"".as_slice()), (Some(b"mine".as_slice()), b"mine".as_slice())] {
+        let (mut root, _, watch) = super::welcome::ready_default_with_forges();
+        if let Some(written) = written {
+            name_default(&mut root, written);
+        }
+        publish(&mut root, watch, github_row(1, INSTALLATION));
+        assert_eq!(shown_name(&root).as_ref(), expected);
+        assert!(press_default(&mut root).is_empty());
+        assert!(!root.pages().default_project().unnamed);
+    }
+}
+
+#[test]
+fn github_wait_ends_at_the_longest_retry_span() {
+    // A nonzero send time distinguishes a span from a fixed clock reading.
+    const SEND: skein_lib::Time = skein_lib::Time::from_nanos(100);
+    let (mut root, _, watch, key) = ready_github_at(SEND);
+    let until = SEND.saturating_add(f::limits().client.domain.requests.most);
+    let before = skein_lib::Time::from_nanos(until.as_nanos().checked_sub(1).unwrap());
+    let limits = f::limits();
+    let mut env = f::env(&limits);
+    env.now = before;
+    crate::route::told(&mut root, &env, Told::Pending { key }, &mut Queue::uncapped());
+    assert_eq!(pages::next_deadline(root.pages()), Some(until));
+    fire_at(&mut root, before);
+    assert!(shown_name(&root).is_empty());
+    let shown = pages::shown(root.pages());
+    fire_at(&mut root, until);
+    assert!(pages::shown(root.pages()) > shown, "the field redraws after the wait");
+    assert_eq!(pages::next_deadline(root.pages()), None);
+    assert!(root.client().pending(key).is_some(), "only the form timed out");
+    assert_eq!(shown_name(&root).as_ref(), b"my-project");
+    assert!(sends(publish_at(&mut root, watch, github_row(1, INSTALLATION), until)).is_empty());
+    assert_eq!(made_name(&mut press_default(&mut root)).as_deref(), Some(b"my-project".as_slice()));
+}
+
+#[test]
+fn late_github_proof_still_offers_an_untouched_name() {
+    let (mut root, _, _, key) = ready_github();
+    fire_at(&mut root, github_deadline());
+    proof(&mut root, key, GH, INSTALLATION, true);
+    assert_eq!(shown_name(&root).as_ref(), b"widget");
+    assert_eq!(root.pages().welcome_first().unwrap().owner.as_ref(), b"acme");
+}
+
+#[test]
+fn writing_past_the_bound_drops_late_github_proof() {
+    let (mut root, me, _, key) = ready_github();
+    fire_at(&mut root, github_deadline());
+    name_default(&mut root, b"mine");
+    proof(&mut root, key, GH, INSTALLATION, true);
+    assert!(root.pages().welcome_first().is_none());
+    assert_eq!(shown_name(&root).as_ref(), b"mine");
+    assert_eq!(made_name(&mut press_default(&mut root)).as_deref(), Some(b"mine".as_slice()));
+    let out = made_project(&mut root, me);
+    assert_eq!(home_moves(&out), 1);
+    assert!(sends(out).is_empty(), "no adoption write");
+}
+
 #[test]
 fn ready_submits_the_shown_github_proof_and_waits_for_the_kept_adoption() {
     let (mut root, me, watch, key) = ready_github();
@@ -785,7 +881,9 @@ fn missing_mismatched_and_late_proof_never_change_a_plain_create() {
         (GH, INSTALLATION + 1, true, false),
     ] {
         let (mut root, me, watch, key) = ready_github();
-        if !late {
+        if late {
+            fire_at(&mut root, github_deadline());
+        } else {
             proof(&mut root, key, forge, installation, have);
             assert!(
                 sends(publish(&mut root, watch, github_row(1, INSTALLATION))).is_empty(),
@@ -793,7 +891,7 @@ fn missing_mismatched_and_late_proof_never_change_a_plain_create() {
             );
         }
         assert!(root.pages().welcome_first().is_none());
-        assert_eq!(sends(press_default(&mut root)).len(), 1, "discovery never gates Create");
+        assert_eq!(sends(press_default(&mut root)).len(), 1, "Create sends one ask once discovery stops gating it");
         if late {
             assert!(sends(proof(&mut root, key, forge, installation, have)).is_empty());
             assert!(root.pages().welcome_first().is_none());

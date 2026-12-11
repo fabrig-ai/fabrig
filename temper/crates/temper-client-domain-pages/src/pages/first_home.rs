@@ -9,11 +9,15 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 use welcome::{Adopting, AdoptionEnded, Ended, First, FirstSource, Submitted, Target};
 
 pub(super) fn make_default(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
-    if pages.address != (Address::Welcome { step: Step::Ready }) || pages.default_project.busy() || !pages.welcome_ready
+    if pages.address != (Address::Welcome { step: Step::Ready })
+        || pages.default_project.busy()
+        || pages.welcome_waiting()
+        || !pages.welcome_ready
     {
         return;
     }
     let Some(me) = live_me(client) else { return };
+    pages.welcome_discovery.pressed();
     // An unknown can only recover the submitted name, never a follow-up write.
     if let Some(Ended::Unknown) = &pages.default_project.ended
         && let Some(submitted) = &pages.default_project.submitted
@@ -24,7 +28,7 @@ pub(super) fn make_default(pages: &mut Pages, client: &Client, out: &mut Queue<R
         open_home(pages, client, out);
         return;
     }
-    let offered = welcome::offered(pages.welcome_first(), pages.welcome_copies());
+    let offered = pages.welcome_offered();
     let Ok(name) = c::Text::new(pages.default_project.asked(&offered).into(), project_name_bytes()) else { return };
     if name.bytes().is_empty() {
         pages.default_project.unnamed = true;
@@ -50,17 +54,18 @@ pub(super) fn make_default(pages: &mut Pages, client: &Client, out: &mut Queue<R
     }));
 }
 
-/// Ask once for the current Ready observation; neither an absent proof nor a
-/// kept discovery delays Create.
+/// Ask once for the current Welcome observation and start Ready's bounded wait.
 pub fn discover(pages: &mut Pages, env: &Env<Limits>) -> Option<Request> {
-    if pages.address != (Address::Welcome { step: Step::Ready }) || pages.default_project.busy() {
+    let Address::Welcome { .. } = pages.address else { return None };
+    if pages.default_project.busy() {
         return None;
     }
     let ask = pages.welcome_discovery.ask()?;
     let request =
         forge::family::scoped_request(c::Scope::Deployment, w::Request::WelcomeRepository(ask), &env.limits.forge)?;
     let key = next_key(pages);
-    pages.welcome_discovery.asked(key);
+    pages.welcome_discovery.asked(key, env.now.saturating_add(env.limits.client.domain.requests.most));
+    pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
     Some(Request::Client(jig_client::Event::Send { key, name: None, request }))
 }
 
@@ -114,7 +119,7 @@ pub(super) fn told(
         | Told::Ended { .. }
         | Told::Page { .. } => return false,
     };
-    if pages.welcome_discovery.answered(key, outcome, pages.default_project.busy(), env.limits.forge) {
+    if pages.welcome_discovery.answered(key, outcome, &pages.default_project, env) {
         return true;
     }
     if pages.default_project.making == Some(key) {
@@ -278,6 +283,9 @@ fn open_home(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
 }
 
 pub(super) fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    if pages.welcome_discovery.expire(env.now) {
+        pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
+    }
     if let Some(until) = pages.default_project.until
         && env.now >= until
     {

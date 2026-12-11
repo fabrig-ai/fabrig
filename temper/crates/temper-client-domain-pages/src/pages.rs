@@ -681,6 +681,28 @@ impl Pages {
     pub const fn default_project(&self) -> &welcome::DefaultProject {
         &self.default_project
     }
+    pub fn observe_welcome(&mut self, subject: Option<welcome::Observation>) {
+        if self.welcome_discovery.observe(subject) {
+            self.shown = self.shown.checked_add(1).expect("pages shown fits");
+        }
+    }
+    fn welcome_waiting(&self) -> bool {
+        !self.default_project.busy() && self.welcome_discovery.deadline().is_some()
+    }
+    /// The installation account named while Ready's form waits.
+    #[must_use]
+    pub fn welcome_reading<'a>(&self, row: &'a crate::forge::forges::Row) -> Option<&'a [u8]> {
+        if self.welcome_waiting() { self.welcome_discovery.account_login(row) } else { None }
+    }
+    /// The name offered by Ready, empty while its discovery is out.
+    #[must_use]
+    pub fn welcome_offered(&self) -> Box<[u8]> {
+        if self.welcome_waiting() {
+            Box::default()
+        } else {
+            welcome::offered(self.welcome_first(), self.welcome_copies())
+        }
+    }
     #[must_use]
     pub const fn welcome_first(&self) -> Option<&welcome::First> {
         match &self.default_project.submitted {
@@ -1673,6 +1695,9 @@ fn step_inner(
             }
         }
         Event::Act { act: Act::DefaultName { words } } => {
+            if pages.welcome_waiting() {
+                return;
+            }
             let state = &mut pages.default_project;
             if !state.busy()
                 && let Ok(words) = jig_client::contract::Text::new(words, project_name_bytes())
@@ -2741,7 +2766,10 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
                     },
                 ),
             ),
-            activity::earliest(pages.limit_settings.next_deadline(), pages.default_project.until),
+            activity::earliest(
+                pages.limit_settings.next_deadline(),
+                activity::earliest(pages.default_project.until, pages.welcome_discovery.deadline()),
+            ),
         ),
         activity::earliest(
             activity::earliest(activity::earliest(task, chat), piece),

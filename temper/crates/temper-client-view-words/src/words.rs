@@ -1515,6 +1515,7 @@ pub enum Word {
     WelcomeDefaultProject,
     WelcomeDefaultWait,
     WelcomeMakingDefault,
+    WelcomeReadingGitHub,
     WelcomeAdoptingFirst,
     WelcomeDefaultRefused,
     WelcomeDefaultUnknown,
@@ -3107,7 +3108,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
 // To begin has two steps (client/pages/home-to-begin.md, 1).
-const PHRASES: u32 = 3704;
+const PHRASES: u32 = 3705;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3149,10 +3150,10 @@ const PHRASES: u32 = 3704;
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
 // The removed Home step and three-step line used six segments.
-const SEGMENTS: u32 = 6968;
+const SEGMENTS: u32 = 6971;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84683;
-const ALL: [Word; 2905] = [
+const ENGLISH_BYTES: u32 = 84704;
+const ALL: [Word; 2906] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4590,6 +4591,7 @@ const ALL: [Word; 2905] = [
     Word::WelcomeDefaultProject,
     Word::WelcomeDefaultWait,
     Word::WelcomeMakingDefault,
+    Word::WelcomeReadingGitHub,
     Word::WelcomeAdoptingFirst,
     Word::WelcomeDefaultRefused,
     Word::WelcomeDefaultUnknown,
@@ -7564,6 +7566,7 @@ impl Word {
             Self::WelcomeDefaultProject => 2176,
             Self::WelcomeDefaultWait => 2177,
             Self::WelcomeMakingDefault => 2190,
+            Self::WelcomeReadingGitHub => 12422,
             Self::WelcomeAdoptingFirst => 2193,
             Self::WelcomeDefaultRefused => 2191,
             Self::WelcomeDefaultUnknown => 2180,
@@ -11494,6 +11497,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WelcomeDefaultProject => (&[b"Your first project"], &[]),
         Word::WelcomeDefaultWait => (&[b"Your first project can be created once your forge and model are ready."], &[]),
         Word::WelcomeMakingDefault => (&[b"Creating ", b"\xe2\x80\xa6"], &[Name]),
+        Word::WelcomeReadingGitHub => (&[b"Reading ", b" on GitHub\xe2\x80\xa6"], &[Name]),
         Word::WelcomeAdoptingFirst => (&[b"Adopting ", b"\xe2\x80\xa6"], &[Name]),
         Word::WelcomeDefaultRefused => (&[b"Your project was not made: "], &[]),
         Word::WelcomeDefaultUnknown => (&[b"It is not known whether your project was made."], &[]),

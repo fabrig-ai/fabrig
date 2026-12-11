@@ -180,6 +180,11 @@ listener's (`../../client/forge/README.md`, the browser's steps).
   The answer offers at most one `Reached` row, only with the host's proof;
   the request binds it to this forge and installation. An absent row, a
   refusal or missing answer is no offer. No secret leaves the host.
+- **Asked from any welcome step:** the client asks as soon as the welcome
+  observes an eligible forge, on whichever step it is (Forge once connected,
+  Model or Ready), not only on Ready, so that Ready mostly opens with the
+  answer in hand; Ready's Create waits for it, within a bound
+  (`../../client/pages/welcome.md`, 1.3).
 - **Fresh only for that observation:** discovery runs once for an eligible
   observation; repeated watch deliveries and a missing proof do not poll.
   An observed change of installation, including a change to its repository

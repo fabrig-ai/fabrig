@@ -7,10 +7,11 @@ use crate::forge::{
     self,
     forges::{self, State as Forges},
 };
-use crate::pages::Root;
+use crate::{Limits, pages::Root};
 use alloc::boxed::Box;
 use jig_client::{Latest, State};
 use jig_domain_contract::ops::party;
+use skein_lib::{Env, Time};
 use temper_client_protocol_wire::RESERVED_NAMES;
 #[derive(Debug)]
 pub struct Welcome {
@@ -324,7 +325,7 @@ fn observation(row: &forges::Row, party: u64) -> Option<Observation> {
 #[derive(Debug)]
 enum Evidence {
     Unasked,
-    Asking(jig_client::Key),
+    Asking { key: jig_client::Key, until: Option<Time> },
     Answered(Option<First>),
 }
 
@@ -338,11 +339,13 @@ impl Discovery {
     pub(super) const fn new() -> Self {
         Self { subject: None, evidence: Evidence::Unasked }
     }
-    pub fn observe(&mut self, subject: Option<Observation>) {
-        if self.subject != subject {
-            self.subject = subject;
-            self.evidence = Evidence::Unasked;
+    pub(super) fn observe(&mut self, subject: Option<Observation>) -> bool {
+        if self.subject == subject {
+            return false;
         }
+        self.subject = subject;
+        self.evidence = Evidence::Unasked;
+        true
     }
     pub(super) fn ask(&self) -> Option<temper_client_protocol_wire::v1::WelcomeRepository> {
         let Evidence::Unasked = self.evidence else { return None };
@@ -352,22 +355,57 @@ impl Discovery {
             installation: subject.installation,
         })
     }
-    pub(super) fn asked(&mut self, key: jig_client::Key) {
-        self.evidence = Evidence::Asking(key);
+    pub(super) fn asked(&mut self, key: jig_client::Key, until: Time) {
+        self.evidence = Evidence::Asking { key, until: Some(until) };
+    }
+    pub(super) const fn deadline(&self) -> Option<Time> {
+        match self.evidence {
+            Evidence::Asking { until, .. } => until,
+            Evidence::Unasked | Evidence::Answered(_) => None,
+        }
+    }
+    pub(super) fn expire(&mut self, now: Time) -> bool {
+        if let Evidence::Asking { key, until: Some(until) } = self.evidence
+            && now >= until
+        {
+            // End the form's wait, not the read. Its answer can still arrive.
+            self.evidence = Evidence::Asking { key, until: None };
+            return true;
+        }
+        false
+    }
+    pub(super) fn pressed(&mut self) {
+        if let Evidence::Asking { until: None, .. } = self.evidence {
+            self.evidence = Evidence::Answered(None);
+        }
     }
     pub(super) fn answered(
         &mut self,
         key: jig_client::Key,
         outcome: &jig_client::Outcome,
-        busy: bool,
-        limits: forge::Limits,
+        form: &DefaultProject,
+        env: &Env<Limits>,
     ) -> bool {
-        let Evidence::Asking(asked) = self.evidence else { return false };
+        let Evidence::Asking { key: asked, until } = self.evidence else { return false };
         if asked != key {
             return false;
         }
-        self.evidence = Evidence::Answered(if busy { None } else { self.proof(outcome, limits) });
+        let late = match until {
+            Some(until) => env.now >= until,
+            None => true,
+        };
+        let proof =
+            if form.busy() || (late && form.written.is_some()) { None } else { self.proof(outcome, env.limits.forge) };
+        self.evidence = Evidence::Answered(proof);
         true
+    }
+    pub(super) fn account_login<'a>(&self, row: &'a forges::Row) -> Option<&'a [u8]> {
+        let subject = self.subject?;
+        if observation(row, subject.party) != Some(subject) {
+            return None;
+        }
+        let [installation] = row.installations.as_ref() else { return None };
+        Some(&installation.account.as_ref()?.login)
     }
     fn proof(&self, outcome: &jig_client::Outcome, limits: forge::Limits) -> Option<First> {
         use temper_client_protocol_wire::v1 as w;
@@ -389,14 +427,8 @@ impl Discovery {
     }
     #[must_use]
     pub fn offer(&self, row: &forges::Row) -> Option<&First> {
-        let subject = self.subject?;
         let Evidence::Answered(Some(first)) = &self.evidence else { return None };
-        if observation(row, subject.party) != Some(subject) || !unadopted(row, &first.owner, &first.name) {
-            return None;
-        }
-        let [installation] = row.installations.as_ref() else { return None };
-        let account = installation.account.as_ref()?;
-        if !account.login.eq_ignore_ascii_case(&first.owner) {
+        if !self.account_login(row)?.eq_ignore_ascii_case(&first.owner) || !unadopted(row, &first.owner, &first.name) {
             return None;
         }
         Some(first)
@@ -490,7 +522,7 @@ pub struct DefaultProject {
     pub ended: Option<Ended>,
     pub project: Option<u32>,
     pub(super) submitted: Option<Submitted>,
-    pub(super) until: Option<skein_lib::Time>,
+    pub(super) until: Option<Time>,
 }
 #[derive(Debug)]
 pub(super) struct Submitted {

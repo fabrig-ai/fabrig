@@ -414,7 +414,11 @@ fn ready(
     if let Some(row) = row {
         connect::setup_ending(b, root, w, forge, row);
     }
-    first_project(b, root, w, bindings, done);
+    let reading = match row {
+        Some(row) => root.pages().welcome_reading(row),
+        None => None,
+    };
+    first_project(b, root, w, bindings, done, reading);
     if let Some(row) = row
         && temper_client_domain::forge::connect::underway(row)
         && !temper_client_domain::pages::welcome::forge_connected(row)
@@ -490,11 +494,17 @@ fn ready_lead(b: &mut Builder, root: &Domain, w: &Words) {
 }
 /// Ready's form: the offered or written name, then Create, which makes
 /// the project and opens it (3.5).
-fn first_project(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, done: bool) {
+fn first_project(
+    b: &mut Builder,
+    root: &Domain,
+    w: &Words,
+    bindings: &mut Bindings,
+    done: bool,
+    reading: Option<&[u8]>,
+) {
     use crate::flow::{self, Control};
     let state = root.pages().default_project();
-    let offered =
-        temper_client_domain::pages::welcome::offered(root.pages().welcome_first(), root.pages().welcome_copies());
+    let offered = root.pages().welcome_offered();
     let label = w.say(Word::WelcomeDefaultProject, &[]);
     b.open(Role::Form);
     b.style(look::WELCOME_PROJECT);
@@ -502,12 +512,12 @@ fn first_project(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindi
     b.open(Role::TextField);
     b.name(&label);
     b.value(state.shown(&offered), temper_client_domain::pages::shown(root.pages()));
-    if state.busy() {
+    if state.busy() || reading.is_some() {
         b.state(State::Disabled);
     } else if done {
         b.state(State::SubmitsOnEnter);
     }
-    if state.unnamed {
+    if state.unnamed && reading.is_none() {
         b.state(State::Invalid);
     }
     b.bind(bindings.insert(Act::DefaultName { words: Box::default() }));
@@ -519,6 +529,9 @@ fn first_project(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindi
     } else if state.busy() {
         let making = w.say(Word::WelcomeMakingDefault, &[Hole::Name(state.asked(&offered).into())]);
         flow::control(b, Control::PrimaryDisabled { name: &making });
+    } else if let Some(account) = reading {
+        let reading = w.say(Word::WelcomeReadingGitHub, &[Hole::Name(account.into())]);
+        flow::control(b, Control::PrimaryDisabled { name: &reading });
     } else {
         let create = w.say(Word::WelcomeCreateProject, &[]);
         flow::control(
@@ -530,7 +543,7 @@ fn first_project(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindi
             },
         );
     }
-    if state.unnamed {
+    if state.unnamed && reading.is_none() {
         let holes = &[Hole::Name(offered)];
         b.open(Role::Alert);
         b.name(&w.say(Word::WelcomeDefaultUnnamed, holes));
