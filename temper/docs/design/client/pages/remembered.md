@@ -57,7 +57,7 @@ flag turns on (`../root.md`, 1.1).
   `Remembered` falls back to its launchpad, as Deployment's tabs do.
 - **Its tests:** the domain's read and acts, each request as sent and each
   answer's page, as rows of `temper-client-domain`'s page tests; the view's
-  rows, field and refusals as `temper-client-view`'s; the person's menu with
-  its three items; and the gallery's states (`../web/gallery.md`), none
+  rows, field and refusals as `temper-client-view`'s; the person's menu
+  with Remembered enabled; and the gallery's states (`../web/gallery.md`), none
   kept, three lines, twelve, a line being changed and a refusal, each by day
   and by night, its prints read at a laptop's width and a phone's.

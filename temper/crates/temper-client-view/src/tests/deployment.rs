@@ -372,16 +372,20 @@ fn check(tree: &Tree, case: Case) {
     assert_eq!(skein_ui::outline::check(tree), None, "{case:?}");
     let body = main(tree);
     let nav = body.iter().find(|n| n.styles.as_slice().contains(&look::SETTINGS_TABS));
-    if case.alone {
-        assert!(nav.is_none());
+    if case.alone || !case.members {
+        assert!(nav.is_none(), "no Deployment tabs: {case:?}");
     } else {
         let current: Vec<_> =
             subtree(tree, nav.unwrap()).iter().filter(|n| n.states.as_slice().contains(&State::Current)).collect();
         assert_eq!(current.len(), 1);
-        assert_eq!(
-            current[0].name.as_deref(),
-            Some(if case.members { b"Members".as_slice() } else { b"Limits".as_slice() }),
-            "current Deployment tab: {case:?}"
+        assert_eq!(current[0].name.as_deref(), Some(b"Members".as_slice()), "current Deployment tab: {case:?}");
+    }
+    if !case.members {
+        named(tree, Role::Heading { level: 1 }, "What this deployment holds.");
+        named(
+            tree,
+            Role::Paragraph,
+            "Every limit, its stock and setting, and the figure in force. An owner can change settings; each row says when a change applies.",
         );
     }
     let all = String::from_utf8_lossy(&f::nodes_text(body)).into_owned();

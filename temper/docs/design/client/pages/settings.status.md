@@ -80,9 +80,9 @@ the switcher's "All projects", "How work runs for PROJECT" and
 "Deployment", and `rail::across`; `pages::work::place`, `facts`, `shown`
 and `overrides`, Work's head, filters, sections and cards, with Goals'
 and Changes' pages under its head and kind 7's switches hiding their
-filters alone; Deployment's six tabs, Builders shown as Workers, Members
-from each project's `Read::Project` and Limits from the `deployment`
-document. The view's tables (`temper-client-view`'s `tests/rail.rs`,
+filters alone; Deployment's five tabs, Builders shown as Workers, Members
+from each project's `Read::Project` and the standalone Limits report from
+the `deployment` document. The view's tables (`temper-client-view`'s `tests/rail.rs`,
 `tests/work.rs` and `tests/deployment.rs`), the fuzzy suite's
 `parts_and_live_work_survive_random_settings_moves`, the joint world's
 `work_keeps_one_projects_lists_across_filters_then_switches_projects`

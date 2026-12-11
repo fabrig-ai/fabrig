@@ -466,7 +466,7 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
         (Address::Models { project: f::PROJECT }, "Deployment"),
         (Address::Builders { project: f::PROJECT }, "Deployment"),
         (Address::Members, "Deployment"),
-        (Address::Limits, "Deployment"),
+        (Address::Limits, ""),
         (Address::ConnectModel { way: None }, "Deployment"),
         (Address::ConnectForge { forge: None }, "Deployment"),
     ] {

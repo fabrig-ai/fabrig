@@ -1636,7 +1636,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "",
         parts: &[
             Part::Named { role: Role::Menu, name: "Robin" },
-            Part::Named { role: Role::MenuItem, name: "Accounts" },
+            Part::Absent { role: Role::MenuItem, name: "Accounts" },
             Part::Named { role: Role::MenuItem, name: "Sign out" },
         ],
     },

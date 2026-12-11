@@ -532,14 +532,14 @@ fn the_open_samples_open_only_their_named_disclosure() {
 
 #[test]
 fn the_person_menu_sample_opens_above_its_row() {
-    const SHIPPED_ITEMS: usize = 2; // Accounts and Sign out.
+    const SHIPPED_ITEMS: usize = 1; // Sign out.
     let sample = samples::samples().into_iter().find(|s| s.name == "rail-person-menu").unwrap();
     let html = page(&sample, &skein_ui_bundle::Digest(*b"0123456789abcdef"));
     let person = html.split("class=\"temper-rail-person\"").nth(1).unwrap();
     assert!(person.contains("aria-expanded=\"true\""));
     let menu = person.split("role=\"menu\"").nth(1).unwrap().split('>').next().unwrap();
     assert!(!menu.contains("hidden"), "{menu}");
-    assert!(person.contains("role=\"menuitem\">Accounts</div>"));
+    assert!(!person.contains("role=\"menuitem\">Accounts</div>"));
     assert!(!person.contains("role=\"menuitem\">What temper remembers about you</div>"));
     assert!(!person.contains("role=\"menuitem\">Telling you</div>"));
     assert!(person.contains("role=\"menuitem\">Sign out</div>"));

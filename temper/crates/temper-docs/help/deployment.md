@@ -77,8 +77,9 @@ a change is taken at the engine's next start.
 - **ctl:** `me` reads your party in the deployment; `settings show`
   reads how its work runs.
 - **The client:** Deployment, at the rail's foot, holds Accounts, Forges,
-  Models, Workers, Members and Limits. On a phone, choose Deployment in
-  the project switcher.
+  Models, Workers and Members. On a phone, choose Deployment in the
+  project switcher. To see the deployment’s limits, open **Limits** from
+  **How work runs**.
 
 **Offering another model** (for example, `claude-haiku-5-5`):
 

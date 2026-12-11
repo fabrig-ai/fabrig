@@ -14,13 +14,13 @@ empty body, the references and the revision as read, and nothing for an
 empty field, "Cancel" and Escape closing it with the focus back on
 "Change", and "Delete" sending `DeleteNote` at once; a moved refusal's
 line, the page reading again; the quiet band with none kept and the full
-list's line; the person's menu's three items, and the `Accounts` tab's
+list's line; the person's menu's Remembered item, and the `Accounts` tab's
 last row's link at 760 px and under; its rules under `temper.css`'s
 `settings` marker, a row's acts under its line and 44 px tall at 760 px
 and under; and the TUI's fallback to its launchpad.
 `temper-client-domain`'s `remembered_requests_and_answers`,
 `temper-client-view`'s `remembered_draws_only_answered_rows_and_their_acts`
-and `the_persons_menu_keeps_accounts_remembered_and_sign_out_ordered`,
+and `each_released_page_adds_just_its_own_menu_item`,
 the client world's `the_page_reads_and_deletes_what_ask_temper_kept`
 and the gallery's `remembered-*` and `night-remembered-*` states hold
 it. Its render check, its prints read at a laptop's width and a

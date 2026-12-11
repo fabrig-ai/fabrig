@@ -227,8 +227,9 @@
   mono. Its rules go under `temper.css`'s marker `/* ==== ui: work ==== */`,
   before Goals'. On a phone the column is one, the cards full width.
 - **Deployment's frame** is How work runs' tabs' frame, `.col`, its head and
-  its tab bar the same rules, its kicker "Deployment"; Members' and Limits'
-  lines are Repositories' and Workers' `.setting` lines. Its rules go under
+  its tab bar the same rules, its kicker "Deployment". Members and the
+  standalone Limits report use Repositories' and Workers' `.setting`
+  lines. Their rules go under
   `/* ==== ui: settings ==== */`.
 ## 9. Browser layout
 

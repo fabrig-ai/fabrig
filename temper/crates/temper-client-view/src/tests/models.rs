@@ -154,7 +154,7 @@ fn tabs_put_models_between_forges_and_workers() {
         let links: Vec<_> = subtree(tree, nav).iter().filter(|n| n.role == Role::Link).collect();
         assert_eq!(
             links.iter().map(|n| n.name.as_deref().unwrap()).collect::<Vec<_>>(),
-            [b"Accounts".as_slice(), b"Forges", b"Models", b"Workers", b"Members", b"Limits"]
+            [b"Accounts".as_slice(), b"Forges", b"Models", b"Workers", b"Members"]
         );
         let models = links[2];
         assert!(models.states.as_slice().contains(&State::Current));

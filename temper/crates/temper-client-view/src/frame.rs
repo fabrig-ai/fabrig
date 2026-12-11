@@ -491,7 +491,6 @@ fn person(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mu
             b.name(me.party.name.bytes());
             let unreleased = root.unreleased();
             for (show, word, act) in [
-                (true, Word::SettingsAccountsTab, PageAct::Go { address: Address::Accounts }),
                 (unreleased.remembered, Word::RememberedTitle, PageAct::Go { address: Address::Remembered }),
                 (unreleased.told, Word::ToldTitle, PageAct::Go { address: Address::Told }),
                 (true, Word::SignOut, PageAct::SignOut),
@@ -742,11 +741,11 @@ fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bind
         | Address::Models { .. }
         | Address::Builders { .. }
         | Address::Members
-        | Address::Limits
         | Address::ConnectForge { .. }
         | Address::ConnectModel { .. } => true,
         Address::Told
         | Address::Remembered
+        | Address::Limits
         | Address::Home { .. }
         | Address::Inbox { .. }
         | Address::InboxDetail { .. }
