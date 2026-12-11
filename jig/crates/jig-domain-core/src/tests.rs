@@ -282,6 +282,9 @@ fn a_stale_named_decision_returns_the_place_without_retaining_an_answer() {
     assert!(core.reserve_connector_call(CallKey { attempt: 2, ..ROOM_FRESH }));
 }
 
+// The fixture's 60 s sign-in lifetime plus its half-lifetime step.
+const SIGN_IN_WINDOW: Duration = Duration::from_secs(90);
+
 pub(crate) fn limits() -> Limits {
     let retry = tasks::Retry { retries: 1, base: Duration::from_millis(10), max: Duration::from_secs(1) };
     let tasks = tasks::Limits {

@@ -17,7 +17,7 @@ use jig_domain_people::{
     ProposalChoice, ProposalDecision, Proposer, Refusal, Reply, Role, Seed, TableFull, Whom,
 };
 use jig_people_world::{
-    Settings, World,
+    SIGN_IN_WINDOW, Settings, World,
     fixtures::{OWNER, OWNER_RELOGIN, PROJECT, SECOND, SECOND_SIGN_IN, SIGN_IN, member},
     identity,
 };
@@ -489,7 +489,8 @@ fn an_expired_sign_in_is_refused() {
     let call = world.ask(SIGN_IN, [1; 16], b"owner");
     world.commit_all();
     assert!(matches!(world.reply(call), Some(Reply::Outcome(Outcome::Created { .. }))));
-    world.advance(Duration::from_secs(31));
+    // The first 30 s elapsed before the successful request; cross the rest of the window.
+    world.advance(Duration::from_secs(61));
     world.restart();
     let call = world.ask(SIGN_IN, [2; 16], b"expired");
     world.commit_all();
@@ -1122,7 +1123,6 @@ fn a_full_pool_reuses_wall_expired_room_before_its_timer_runs_in_one_commit() {
     use jig_domain_people::{Key, Stored};
     let mut settings = Settings::calm(905);
     settings.limits.sign_ins = 2;
-    let lifetime = settings.limits.sign_in_lifetime;
     let mut world = World::new(settings);
     world.sign_in_owner();
     world.commit_all();
@@ -1130,7 +1130,7 @@ fn a_full_pool_reuses_wall_expired_room_before_its_timer_runs_in_one_commit() {
     world.signin(OWNER_RELOGIN, OWNER);
     world.commit_all();
     let before = world.records().clone();
-    world.set_wall(skein_lib::Wall::from_nanos(lifetime.as_nanos()));
+    world.set_wall(skein_lib::Wall::from_nanos(SIGN_IN_WINDOW.as_nanos()));
     let call = world.signin(NEXT_SIGN_IN, OWNER);
     assert_eq!(world.reply(call), None, "the erase and new sign-in wait for the same commit");
     assert_eq!(world.records(), &before);

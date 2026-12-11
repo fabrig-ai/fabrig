@@ -206,6 +206,7 @@ pub fn check(expected: &Admission, actual: &people::Reply) -> Result<(), &'stati
         | people::Reply::Full { .. }
         | people::Reply::Again(_)
         | people::Reply::SignedOut
+        | people::Reply::Renewed { .. }
         | people::Reply::SignedIn { .. } => {
             return Err("offer received no semantic admission");
         }

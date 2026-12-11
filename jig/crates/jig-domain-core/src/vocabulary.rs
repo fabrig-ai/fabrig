@@ -424,6 +424,7 @@ fn people_new_work(event: &people::Event) -> bool {
         | people::Event::Seed { .. }
         | people::Event::SignedIn { .. }
         | people::Event::Whose { .. }
+        | people::Event::Renew { .. }
         | people::Event::SignOut { .. }
         | people::Event::Roles { .. } => true,
         people::Event::Deleting { .. }

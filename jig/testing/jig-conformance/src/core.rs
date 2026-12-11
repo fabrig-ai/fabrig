@@ -1193,6 +1193,7 @@ impl Observer {
             | people::Reply::Full { .. }
             | people::Reply::Again(_)
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Refused(_) => {
                 let to = destination(to);
                 if self.requests.get(&to).is_some_and(|(_, _, seen)| seen.is_some()) {

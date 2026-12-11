@@ -59,6 +59,7 @@ fn say(world: &mut World, task: u64, key: u8) -> u64 {
             people::Reply::Signer(_)
             | people::Reply::SignedIn { .. }
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Outcome(_)
             | people::Reply::Again(_)
             | people::Reply::Full { .. }

@@ -593,6 +593,7 @@ fn busy_not_ready_and_full_spend_nothing() {
             people::Reply::Signer(_)
             | people::Reply::SignedIn { .. }
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Outcome(_)
             | people::Reply::Again(_)
             | people::Reply::Refused(_) => unreachable!(),

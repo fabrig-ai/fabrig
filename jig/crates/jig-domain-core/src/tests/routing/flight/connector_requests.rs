@@ -216,7 +216,7 @@ fn an_application_continuation_carries_current_named_tasks_and_creating_offer_un
 
         let mut later = Env { now: env.now, wall: env.wall, limits };
         if expire {
-            later.wall = Wall::from_nanos(env.limits.people.sign_in_lifetime.as_nanos());
+            later.wall = Wall::from_nanos(SIGN_IN_WINDOW.as_nanos());
         } else {
             drop(step(
                 &mut core,

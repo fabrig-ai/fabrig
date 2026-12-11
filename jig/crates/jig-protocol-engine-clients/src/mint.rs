@@ -137,6 +137,7 @@ impl Component {
             }
             people::Reply::Signer(_)
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Outcome(_)
             | people::Reply::Refused(_) => {
                 self.spend_link(spent, env, out);

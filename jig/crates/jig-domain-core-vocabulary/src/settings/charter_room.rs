@@ -234,6 +234,7 @@ impl Room {
             party::In::Act { act, carrying, models } => (act, carrying, models),
             party::In::SignIn { .. }
             | party::In::Whose { .. }
+            | party::In::Renew { .. }
             | party::In::SignOut { .. }
             | party::In::Read { .. }
             | party::In::ReadFacts { .. }

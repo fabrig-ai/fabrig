@@ -169,6 +169,7 @@ fn populated_projection_and_call_owner_routes_restore_under_the_counted_heap_bou
             | people::Reply::Full { .. }
             | people::Reply::SignedIn { .. }
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Outcome(_)
             | people::Reply::Refused(_)
             | people::Reply::Again(_) => None,

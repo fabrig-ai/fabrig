@@ -382,6 +382,11 @@ fn not_ready_uses_the_clients_reply_vocabulary() {
             people::Reply::Again(people::Again::NotReady),
         ),
         (
+            "renew",
+            root::PartyInput::Renew { reply_to: REPLY, sign_in: 3 },
+            people::Reply::Again(people::Again::NotReady),
+        ),
+        (
             "sign out",
             root::PartyInput::SignOut { reply_to: REPLY, sign_in: 3 },
             people::Reply::Again(people::Again::NotReady),

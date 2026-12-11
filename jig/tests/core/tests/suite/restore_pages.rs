@@ -65,6 +65,7 @@ fn reply(world: &mut World, token: u64) -> (Option<u64>, people::Reply) {
             people::Reply::Signer(_)
             | people::Reply::Full { .. }
             | people::Reply::SignedOut
+            | people::Reply::Renewed { .. }
             | people::Reply::Outcome(_)
             | people::Reply::Again(_)
             | people::Reply::Refused(_) => None,
@@ -234,7 +235,7 @@ fn a_held_restore_expires_sign_ins_at_the_current_external_wall_time() {
     let applied = world.store.applied;
     pause(&mut world);
     world.correct_wall_backwards(Duration::from_secs(10));
-    world.advance(Duration::from_secs(75));
+    world.advance(jig_test_profile::SIGN_IN_WINDOW.saturating_add(Duration::from_secs(15)));
     assert!(world.store.loading());
     assert_eq!(world.store.rows, rows, "time passing during the pause does not apply store writes");
     assert_eq!(world.store.applied, applied);
@@ -283,7 +284,8 @@ fn an_expiry_sweep_resumes_its_pages_only_after_each_durable_erase() {
     let second = second.expect("another live sign-in");
     assert_ne!(first, second);
     let (now, wall) = world.clocks();
-    world.set_clock(now, skein_lib::Wall::from_nanos(wall.as_nanos() + Duration::from_secs(75).as_nanos()));
+    world
+        .set_clock(now, skein_lib::Wall::from_nanos(wall.as_nanos() + jig_test_profile::SIGN_IN_WINDOW.as_nanos() + 1));
     world.store_delay = 5;
     world.restart_with(jig_core_world::world::fixture(SEED, false).0);
     assert!(world.domain.ready());

@@ -39,6 +39,7 @@ pub fn to_root(event: party::In) -> Result<root::PartyInput, Box<kit::Event>> {
             root::PartyInput::SignedIn { until, reply_to, identity, held }
         }
         party::In::Whose { reply_to, sign_in } => root::PartyInput::Whose { reply_to, sign_in },
+        party::In::Renew { reply_to, sign_in } => root::PartyInput::Renew { reply_to, sign_in },
         party::In::SignOut { reply_to, sign_in } => root::PartyInput::SignOut { reply_to, sign_in },
         party::In::PublicRead { reply, read } => root::PartyInput::PublicRead { reply, read },
         party::In::Read { reader: core::reads::Reader::Party { reply, sign_in }, read } => {
@@ -186,7 +187,7 @@ pub fn not_ready(input: root::PartyInput) -> Option<kit::Event> {
         root::PartyInput::PublicRead { reply, .. } => {
             Some(kit::Event::Public { reply, answer: core::PublicAnswer::Busy })
         }
-        root::PartyInput::Whose { reply_to, .. } => {
+        root::PartyInput::Whose { reply_to, .. } | root::PartyInput::Renew { reply_to, .. } => {
             Some(kit::Event::Reply { to: reply_to, reply: people::Reply::Again(people::Again::NotReady) })
         }
         root::PartyInput::Act { act, .. } => {

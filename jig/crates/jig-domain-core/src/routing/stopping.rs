@@ -143,7 +143,10 @@ pub(super) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
     }
     match event {
         CoreEvent::Party(
-            PartyIn::SignIn { reply_to, .. } | PartyIn::Whose { reply_to, .. } | PartyIn::SignOut { reply_to, .. },
+            PartyIn::SignIn { reply_to, .. }
+            | PartyIn::Whose { reply_to, .. }
+            | PartyIn::Renew { reply_to, .. }
+            | PartyIn::SignOut { reply_to, .. },
         ) => Err(party(reply_to)),
         CoreEvent::Application(input) => application_gate(input),
         CoreEvent::People(event) => Ok(CoreEvent::People(people_gate(event)?)),
@@ -271,7 +274,9 @@ fn application_gate(input: application::In) -> Result<CoreEvent, Queue<Output>> 
 
 fn people_gate(event: people::Event) -> Result<people::Event, Queue<Output>> {
     match event {
-        people::Event::Whose { reply_to, .. } | people::Event::SignOut { reply_to, .. } => Err(party(reply_to)),
+        people::Event::Whose { reply_to, .. }
+        | people::Event::Renew { reply_to, .. }
+        | people::Event::SignOut { reply_to, .. } => Err(party(reply_to)),
         people::Event::ConversationSeen { .. } => Err(empty()),
         event @ (people::Event::ChatState { .. }
         | people::Event::Act { .. }

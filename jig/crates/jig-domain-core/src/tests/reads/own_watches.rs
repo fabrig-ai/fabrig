@@ -579,6 +579,27 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
 }
 
 #[test]
+fn a_stopping_core_refuses_renewal_as_new_work() {
+    let (mut core, limits, sign_in, _) = signed_core();
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Application(application::In::Stopping)));
+    let to = Token::new(987);
+    for event in [
+        CoreEvent::Party(crate::engine::party::In::Renew { reply_to: ReplyTo::new(to), sign_in }),
+        CoreEvent::People(people::Event::Renew { reply_to: ReplyTo::new(to), sign_in }),
+    ] {
+        assert!(event.new_work());
+        let out = watch_outputs(&mut core, &limits, event);
+        let [Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Reply { to: destination, reply })))] =
+            &*out
+        else {
+            panic!("one held renewal refusal: {out:?}");
+        };
+        assert_eq!(*destination, ReplyTo::new(to));
+        assert_eq!(*reply, people::Reply::Again(people::Again::NotReady));
+    }
+}
+
+#[test]
 fn a_delivered_watch_permits_idle_but_an_unanswered_request_does_not() {
     let (mut core, limits, sign_in, _) = started_signed_core();
     drop(open(&mut core, &limits, sign_in, 30, Watched::Frame));

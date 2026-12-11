@@ -570,6 +570,7 @@ fn busy_and_full_return_the_same_printed_link_and_it_can_sign_in() {
             | jig_domain_people::Reply::SignedIn { .. }
             | jig_domain_people::Reply::Signer(_)
             | jig_domain_people::Reply::SignedOut
+            | jig_domain_people::Reply::Renewed { .. }
             | jig_domain_people::Reply::Outcome(_)
             | jig_domain_people::Reply::Refused(_) => {
                 unreachable!("retry fixtures contain only not ready, busy and full")

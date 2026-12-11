@@ -913,6 +913,9 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
         CoreEvent::Party(PartyIn::Whose { reply_to, sign_in }) => {
             route_people(core, env, work, people::Event::Whose { reply_to, sign_in })
         }
+        CoreEvent::Party(PartyIn::Renew { reply_to, sign_in }) => {
+            route_people(core, env, work, people::Event::Renew { reply_to, sign_in })
+        }
         CoreEvent::Party(PartyIn::SignOut { reply_to, sign_in }) => {
             route_people(core, env, work, people::Event::SignOut { reply_to, sign_in })
         }

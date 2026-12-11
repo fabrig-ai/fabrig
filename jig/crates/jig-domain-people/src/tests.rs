@@ -40,6 +40,9 @@ pub(crate) const LIMITS: Limits = Limits {
     facts: 8,
 };
 
+// The 60 s lifetime plus its half-lifetime step (renewed-sign-ins, 3).
+const SIGN_IN_WINDOW: Duration = Duration::from_secs(90);
+
 #[test]
 fn application_parts_use_party_admission_and_preserve_the_original_key() {
     let mut test = Test::new(LIMITS);
@@ -1077,7 +1080,7 @@ fn every_admission_point_refuses_without_partial_state() {
     test.member();
     assert_eq!(
         reply(&test.signin(2, 11, identity(0, 2))),
-        Reply::Full { sign_ins: 1, earliest: Wall::from_nanos(LIMITS.sign_in_lifetime.as_nanos()) }
+        Reply::Full { sign_ins: 1, earliest: Wall::from_nanos(SIGN_IN_WINDOW.as_nanos()) }
     );
     let reply_to = test.to();
     test.send(Event::SignOut { reply_to, sign_in: 10 });
@@ -1101,7 +1104,7 @@ fn every_admission_point_refuses_without_partial_state() {
 fn expiry_is_monotonic_even_when_wall_clock_moves_back() {
     let mut test = Test::new(LIMITS);
     test.member();
-    test.env.now = Time::from_nanos(Duration::from_secs(60).as_nanos());
+    test.env.now = Time::from_nanos(SIGN_IN_WINDOW.as_nanos());
     test.env.wall = Wall::EPOCH;
     assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::SignedOut);
     let mut out = Queue::uncapped();
@@ -1115,7 +1118,7 @@ fn result_query_checks_monotonic_expiry_before_fire_after_backward_wall_jump() {
     test.env.wall = Wall::from_nanos(Duration::from_secs(100).as_nanos());
     test.member();
     assert_eq!(test.d.person(10, test.env.now, test.env.wall), Some(1));
-    test.env.now = Time::from_nanos(Duration::from_secs(60).as_nanos());
+    test.env.now = Time::from_nanos(SIGN_IN_WINDOW.as_nanos());
     test.env.wall = Wall::EPOCH;
     assert_eq!(test.d.person(10, test.env.now, test.env.wall), None);
     assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::SignedOut);
@@ -1397,6 +1400,7 @@ fn signed_person(reply: Reply) -> Option<u64> {
         Reply::Signer(_)
         | Reply::Full { .. }
         | Reply::SignedOut
+        | Reply::Renewed { .. }
         | Reply::Again(_)
         | Reply::Outcome(_)
         | Reply::Refused(_) => None,
@@ -2434,6 +2438,186 @@ fn restoration_cannot_open_the_one_person_host_exception() {
     assert_eq!(domain.persons(), u32::MAX);
 }
 
+const RENEWING: u64 = 10;
+const SIGNER: u64 = 1;
+const NEXT_SIGN_IN: u64 = 11;
+const FOUR_DAYS: Duration = Duration::from_secs(4 * 86_400); // Three-day lifetime plus one day.
+const BIRTH_WALL: Wall = at(30);
+const CAP: Wall = at(70); // Between the renewal at 50 s and the uncapped expiry at 90 s.
+const RENEW_AT: Time = elapsed(50);
+const RENEW_WALL: Wall = at(50);
+const RENEWED_UNTIL: Wall = at(140); // 50 s + 90 s.
+const RENEWED_DUE: Time = elapsed(140);
+
+const fn at(seconds: u64) -> Wall {
+    Wall::from_nanos(Duration::from_secs(seconds).as_nanos())
+}
+
+const fn elapsed(seconds: u64) -> Time {
+    Time::from_nanos(Duration::from_secs(seconds).as_nanos())
+}
+
+fn make_sign_in(test: &mut Test, until: Option<Wall>) -> Vec<Request> {
+    test.send(Event::SignedIn {
+        reply_to: whose_destination(),
+        person: SIGNER,
+        sign_in: RENEWING,
+        identity: identity(0, SIGNER),
+        kind: Kind::Person,
+        held: None,
+        until,
+    })
+}
+
+fn renewal_fixture(limits: Limits, wall: Wall, cap: Option<Wall>) -> Test {
+    let mut test = Test::new(limits);
+    test.env.wall = wall;
+    make_sign_in(&mut test, cap);
+    let _signed_in = test.d.pop_fact();
+    test
+}
+
+fn renew(test: &mut Test, sign_in: u64) -> Vec<Request> {
+    test.send(Event::Renew { reply_to: whose_destination(), sign_in })
+}
+
+fn renewed(expires: Wall) -> [Request; 2] {
+    [
+        Request::Save { record: Stored::SignIn { number: RENEWING, person: SIGNER, expires } },
+        Request::Reply { to: whose_destination(), reply: Reply::Renewed { expires } },
+    ]
+}
+
+#[test]
+fn a_new_sign_in_lasts_the_lifetime_plus_step() {
+    const THREE_DAYS: Duration = Duration::from_secs(3 * 86_400);
+    for (lifetime, window) in [(LIMITS.sign_in_lifetime, SIGN_IN_WINDOW), (THREE_DAYS, FOUR_DAYS)] {
+        let mut test = Test::new(Limits { sign_in_lifetime: lifetime, ..LIMITS });
+        test.env.wall = BIRTH_WALL;
+        let requests = make_sign_in(&mut test, None);
+        let expires = Wall::from_nanos(BIRTH_WALL.as_nanos() + window.as_nanos());
+        assert_eq!(reply(&requests), Reply::SignedIn { person: SIGNER, sign_in: RENEWING, expires });
+        assert!(
+            requests.contains(&Request::Save { record: Stored::SignIn { number: RENEWING, person: SIGNER, expires } })
+        );
+        let mut out = Queue::uncapped();
+        test.env.now = Time::ZERO.saturating_add(lifetime);
+        fire(&mut test.d, &test.env, &mut out);
+        assert!(out.is_empty(), "the elapsed lifetime alone is not due");
+        test.env.now = Time::ZERO.saturating_add(window);
+        fire(&mut test.d, &test.env, &mut out);
+        assert_signin_erased(&mut out, RENEWING);
+    }
+}
+
+#[test]
+fn renewal_saves_a_fresh_window_even_past_the_cap() {
+    for cap in [None, Some(CAP)] {
+        let mut test = renewal_fixture(LIMITS, Wall::EPOCH, cap);
+        test.env.now = RENEW_AT;
+        test.env.wall = RENEW_WALL;
+        assert_eq!(renew(&mut test, RENEWING), renewed(RENEWED_UNTIL));
+        assert_eq!(test.d.next_wall_expiry(), Some(RENEWED_UNTIL));
+        let mut out = Queue::uncapped();
+        test.env.now = elapsed(100);
+        test.env.wall = at(100);
+        fire(&mut test.d, &test.env, &mut out);
+        assert!(out.is_empty(), "neither old deadline still ends the sign-in");
+        assert_eq!(test.d.person(RENEWING, test.env.now, test.env.wall), Some(SIGNER));
+        test.env.now = RENEWED_DUE;
+        fire(&mut test.d, &test.env, &mut out);
+        assert_signin_erased(&mut out, RENEWING);
+    }
+}
+
+#[test]
+fn renewal_after_backward_wall_correction_keeps_the_later_expiry() {
+    let mut test = renewal_fixture(LIMITS, BIRTH_WALL, None);
+    test.env.now = RENEW_AT;
+    test.env.wall = at(20);
+    let kept = at(120); // 30 s at birth + 90 s, later than 20 s + 90 s.
+    assert_eq!(renew(&mut test, RENEWING), renewed(kept));
+    assert_eq!(test.d.next_wall_expiry(), Some(kept));
+    assert_eq!(test.d.next_deadline(), Some(RENEWED_DUE), "90 s from now, not 100 s from the saved wall expiry");
+}
+
+#[test]
+fn renewal_does_not_write_for_unknown_or_ended_sign_ins() {
+    let mut test = renewal_fixture(LIMITS, Wall::EPOCH, None);
+    test.send(Event::SignOut { reply_to: whose_destination(), sign_in: RENEWING });
+    let _signed_out = test.d.pop_fact();
+    for sign_in in [RENEWING, NEXT_SIGN_IN] {
+        assert_eq!(renew(&mut test, sign_in), [Request::Reply { to: whose_destination(), reply: Reply::SignedOut }]);
+        assert_eq!(test.d.pop_fact(), None);
+    }
+}
+
+#[test]
+fn renewal_ends_a_sign_in_due_by_either_clock() {
+    let old_expiry = Wall::from_nanos(SIGN_IN_WINDOW.as_nanos());
+    let old_due = Time::ZERO.saturating_add(SIGN_IN_WINDOW);
+    for (now, wall) in [(old_due, Wall::EPOCH), (Time::ZERO, old_expiry)] {
+        let mut test = renewal_fixture(LIMITS, Wall::EPOCH, None);
+        test.env.now = now;
+        test.env.wall = wall;
+        assert_eq!(
+            renew(&mut test, RENEWING),
+            [
+                Request::Erase { key: Key::SignIn(RENEWING) },
+                Request::Reply { to: whose_destination(), reply: Reply::SignedOut },
+            ]
+        );
+        assert_eq!(test.d.pop_fact(), Some(Fact::SignedOut { sign_in: RENEWING }));
+        assert_eq!(test.d.next_deadline(), None);
+        assert_eq!(test.d.next_wall_expiry(), None);
+        assert_eq!(test.d.sign_in_person(RENEWING), None);
+    }
+}
+
+#[test]
+fn renewal_before_restoration_is_not_ready() {
+    let mut test = Test::new(LIMITS);
+    test.d = Domain::new(&LIMITS, Box::new([]), 2, Box::new([]));
+    test.d.start_restore(test.env.wall);
+    assert_eq!(
+        renew(&mut test, RENEWING),
+        [Request::Reply { to: whose_destination(), reply: Reply::Again(Again::NotReady) }]
+    );
+}
+
+#[test]
+fn a_renewal_that_overflows_changes_nothing() {
+    let last_wall = u64::MAX;
+    let birth_wall = Wall::from_nanos(last_wall - SIGN_IN_WINDOW.as_nanos());
+    let mut test = renewal_fixture(LIMITS, birth_wall, None);
+    test.env.now = RENEW_AT;
+    // The lifetime still fits at this wall time, but the additional step doesn't.
+    test.env.wall = Wall::from_nanos(birth_wall.as_nanos() + 1);
+    assert_eq!(
+        renew(&mut test, RENEWING),
+        [Request::Reply {
+            to: whose_destination(),
+            reply: Reply::Refused(Refusal::Limit { which: LimitKind::Arithmetic })
+        }]
+    );
+    assert_eq!(test.d.next_deadline(), Some(Time::ZERO.saturating_add(SIGN_IN_WINDOW)));
+    assert_eq!(test.d.next_wall_expiry(), Some(Wall::from_nanos(last_wall)));
+    assert_eq!(test.d.person(RENEWING, test.env.now, test.env.wall), Some(SIGNER));
+    assert_eq!(test.d.pop_fact(), None);
+}
+
+#[test]
+fn renewal_at_capacity_moves_the_next_full_answers_expiry() {
+    const POOL: u32 = 1; // One sign-in fills it and is also its earliest expiry.
+    let mut test = renewal_fixture(Limits { sign_ins: POOL, ..LIMITS }, Wall::EPOCH, None);
+    test.env.now = RENEW_AT;
+    test.env.wall = RENEW_WALL;
+    let renewal = renew(&mut test, RENEWING);
+    let full = test.signin(SIGNER, NEXT_SIGN_IN, identity(0, SIGNER));
+    assert_eq!(reply(&renewal), Reply::Renewed { expires: RENEWED_UNTIL });
+    assert_eq!(reply(&full), Reply::Full { sign_ins: POOL, earliest: RENEWED_UNTIL });
+}
+
 #[test]
 fn a_capped_sign_in_saves_and_answers_the_cap_and_ends_by_either_clock() {
     for monotonic in [false, true] {
@@ -2479,7 +2663,7 @@ fn a_capped_sign_in_saves_and_answers_the_cap_and_ends_by_either_clock() {
 
 #[test]
 fn a_later_or_absent_cap_keeps_the_lifetime_expiry() {
-    for until in [None, Some(Wall::from_nanos(1500)), Some(Wall::from_nanos(1600))] {
+    for until in [None, Some(Wall::from_nanos(1750)), Some(Wall::from_nanos(1850))] {
         let mut test = Test::new(Limits { sign_in_lifetime: Duration::from_nanos(500), ..LIMITS });
         test.env.wall = Wall::from_nanos(1000);
         let reply_to = test.to();
@@ -2492,10 +2676,10 @@ fn a_later_or_absent_cap_keeps_the_lifetime_expiry() {
             held: None,
             until,
         });
-        let expires = Wall::from_nanos(1500);
+        let expires = Wall::from_nanos(1750);
         assert_eq!(reply(&requests), Reply::SignedIn { person: 1, sign_in: 10, expires });
         assert!(requests.contains(&Request::Save { record: Stored::SignIn { number: 10, person: 1, expires } }));
-        assert_eq!(test.d.next_deadline(), Some(Time::from_nanos(500)));
+        assert_eq!(test.d.next_deadline(), Some(Time::from_nanos(750)));
     }
 }
 
@@ -2542,8 +2726,8 @@ fn a_live_held_sign_in_keeps_its_expiry_whatever_the_cap() {
             until: Some(Wall::from_nanos(cap)),
         });
         assert_eq!(requests, [Request::Reply { to: ReplyTo::new(token), reply: original }]);
-        assert_eq!(test.d.next_wall_expiry(), Some(Wall::from_nanos(1500)));
-        assert_eq!(test.d.next_deadline(), Some(Time::from_nanos(500)));
+        assert_eq!(test.d.next_wall_expiry(), Some(Wall::from_nanos(1750)));
+        assert_eq!(test.d.next_deadline(), Some(Time::from_nanos(750)));
         assert_eq!(test.d.sign_in_person(11), None);
         assert!(test.d.pop_fact().is_none());
     }
@@ -2554,7 +2738,7 @@ fn wall_expiry_and_original_elapsed_expiry_each_end_one_signin_per_fire() {
     let mut test = Test::new(LIMITS);
     test.signin(1, 10, identity(0, 1));
     test.signin(2, 11, identity(0, 2));
-    let expiry = Wall::from_nanos(Duration::from_secs(60).as_nanos());
+    let expiry = Wall::from_nanos(SIGN_IN_WINDOW.as_nanos());
     assert_eq!(test.d.next_wall_expiry(), Some(expiry));
     assert_eq!(test.d.sign_in_person(10), Some(1));
     let original = test.d.next_deadline().unwrap();
@@ -2650,7 +2834,7 @@ fn a_live_held_sign_in_replies_alone_with_its_saved_expiry_even_at_capacity() {
     }
     assert_eq!(
         reply(&test.signin(2, 20, identity(0, 2))),
-        Reply::Full { sign_ins: 1, earliest: Wall::from_nanos(LIMITS.sign_in_lifetime.as_nanos()) }
+        Reply::Full { sign_ins: 1, earliest: Wall::from_nanos(SIGN_IN_WINDOW.as_nanos()) }
     );
 }
 
@@ -2669,8 +2853,8 @@ fn an_absent_ended_or_expired_held_sign_in_signs_in_afresh() {
                 let reply_to = test.to();
                 test.send(Event::SignOut { reply_to, sign_in: 10 });
             }
-            "wall expiry" => test.env.wall = Wall::from_nanos(LIMITS.sign_in_lifetime.as_nanos()),
-            "monotonic expiry" => test.env.now = Time::from_nanos(LIMITS.sign_in_lifetime.as_nanos()),
+            "wall expiry" => test.env.wall = Wall::from_nanos(SIGN_IN_WINDOW.as_nanos()),
+            "monotonic expiry" => test.env.now = Time::from_nanos(SIGN_IN_WINDOW.as_nanos()),
             _ => unreachable!(),
         }
         let reply_to = test.to();
@@ -2689,7 +2873,7 @@ fn an_absent_ended_or_expired_held_sign_in_signs_in_afresh() {
             Reply::SignedIn {
                 person: expected_person,
                 sign_in: 11,
-                expires: Wall::from_nanos(test.env.wall.as_nanos() + LIMITS.sign_in_lifetime.as_nanos()),
+                expires: Wall::from_nanos(test.env.wall.as_nanos() + SIGN_IN_WINDOW.as_nanos()),
             },
             "{case}"
         );
@@ -2733,7 +2917,7 @@ fn a_full_pool_answers_only_its_limit_and_first_saved_expiry_without_writes() {
         requests,
         [Request::Reply {
             to: ReplyTo::new(token),
-            reply: Reply::Full { sign_ins: 2, earliest: Wall::from_nanos(LIMITS.sign_in_lifetime.as_nanos()) }
+            reply: Reply::Full { sign_ins: 2, earliest: Wall::from_nanos(SIGN_IN_WINDOW.as_nanos()) }
         }]
     );
     assert!(test.d.pop_fact().is_none());
@@ -2756,9 +2940,9 @@ fn a_full_pool_ends_only_the_next_expired_sign_in_by_either_clock() {
         test.signin(1, 11, identity(0, 1));
         while test.d.pop_fact().is_some() {}
         if monotonic {
-            test.env.now = Time::from_nanos(LIMITS.sign_in_lifetime.as_nanos());
+            test.env.now = Time::from_nanos(SIGN_IN_WINDOW.as_nanos());
         } else {
-            test.env.wall = Wall::from_nanos(LIMITS.sign_in_lifetime.as_nanos());
+            test.env.wall = Wall::from_nanos(SIGN_IN_WINDOW.as_nanos());
         }
         let requests = test.signin(1, 12, identity(0, 1));
         assert_eq!(requests.len(), 3, "erase, save, reply");
@@ -2769,7 +2953,7 @@ fn a_full_pool_ends_only_the_next_expired_sign_in_by_either_clock() {
                 person: 1,
                 sign_in: 12,
                 expires: Wall::from_nanos(
-                    test.env.wall.as_nanos().checked_add(LIMITS.sign_in_lifetime.as_nanos()).expect("test expiry fits")
+                    test.env.wall.as_nanos().checked_add(SIGN_IN_WINDOW.as_nanos()).expect("test expiry fits")
                 ),
             }
         );
@@ -2808,9 +2992,9 @@ fn whose_reads_the_live_signers_identity_and_kind_without_writes() {
         let mut test = Test::new(LIMITS);
         test.signin(1, 10, identity(0, 1));
         if wall {
-            test.env.wall = Wall::from_nanos(LIMITS.sign_in_lifetime.as_nanos());
+            test.env.wall = Wall::from_nanos(SIGN_IN_WINDOW.as_nanos());
         } else {
-            test.env.now = Time::ZERO.saturating_add(LIMITS.sign_in_lifetime);
+            test.env.now = Time::ZERO.saturating_add(SIGN_IN_WINDOW);
         }
         assert_eq!(
             test.send(Event::Whose { reply_to: whose_destination(), sign_in: 10 }),

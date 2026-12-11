@@ -61,7 +61,9 @@ pub(crate) fn answer(
             let outcome = w::Outcome::Document(w::OutcomeDocument { value });
             w::Final::Done(w::Done { outcome })
         }
-        p::Reply::Signer(_) | p::Reply::Full { .. } | p::Reply::SignedIn { .. } => return Err(problem()),
+        p::Reply::Signer(_) | p::Reply::Full { .. } | p::Reply::SignedIn { .. } | p::Reply::Renewed { .. } => {
+            return Err(problem());
+        }
     };
     let mut out = Writer::new(skein_lib::length::usize_of(final_answer.measure(limits)?));
     final_answer.write(limits, &mut out).expect("measured final answer");

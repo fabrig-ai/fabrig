@@ -119,6 +119,7 @@ impl Calls {
             PersonReply::Outcome(outcome) => Some(outcome),
             PersonReply::SignedIn { .. }
             | PersonReply::SignedOut
+            | PersonReply::Renewed { .. }
             | PersonReply::Again(_)
             | PersonReply::Full { .. }
             | PersonReply::Refused(_)

@@ -124,6 +124,33 @@ fn the_start_preserves_direct_noop_and_refusal_behavior() {
 }
 
 #[test]
+fn restart_projects_the_saved_expiry_after_renewal() {
+    use super::{RENEW_AT, RENEW_WALL, RENEWED_UNTIL, RENEWING, SIGNER, at, elapsed, renew, renewal_fixture};
+
+    let mut test = renewal_fixture(LIMITS, Wall::EPOCH, None);
+    test.env.now = RENEW_AT;
+    test.env.wall = RENEW_WALL;
+    let records = renew(&mut test, RENEWING);
+    let record = records
+        .into_iter()
+        .find_map(|request| if let Request::Save { record } = request { Some(record) } else { None })
+        .expect("the committed renewal replaced the sign-in record");
+    let (mut domain, mut out) = fresh();
+    // Restart at 100 s wall (past the original 90 s expiry), with a new monotonic origin.
+    let mut env = env();
+    env.wall = at(100);
+    domain.start_restore(env.wall);
+    load(&mut domain, &env, Stored::Person { number: SIGNER, identity: super::identity(0, SIGNER) }, &mut out);
+    load(&mut domain, &env, record, &mut out);
+    assert!(domain.start_link());
+    domain.start_sweep();
+    assert!(domain.start_complete(&env));
+    assert_eq!(domain.next_wall_expiry(), Some(RENEWED_UNTIL));
+    assert_eq!(domain.next_deadline(), Some(elapsed(40))); // 140 s - 100 s remaining.
+    assert_eq!(domain.person(RENEWING, env.now, env.wall), Some(SIGNER));
+}
+
+#[test]
 fn explicit_start_keeps_fixed_expiry_through_forward_and_backward_clock_changes() {
     for later in [0, 500] {
         let mut env = env();

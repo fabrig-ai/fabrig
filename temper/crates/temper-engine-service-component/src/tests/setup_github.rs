@@ -95,6 +95,7 @@ pub(crate) fn pump(service: &mut crate::Service) -> Option<w::Outcome> {
                         people::Reply::SignedIn { .. } => {}
                         reply @ (people::Reply::Signer(_)
                         | people::Reply::SignedOut
+                        | people::Reply::Renewed { .. }
                         | people::Reply::Outcome(_)
                         | people::Reply::Again(_)
                         | people::Reply::Full { .. }
