@@ -14,7 +14,7 @@ The reasons behind `config.md`, from the user, 2026-11-16.
 - **The draft's readings,** not the user's words:
   - counts at twice dev's, times at dev's, the work's pace rather than its scale; counts as formulas of `live_goals`, carriers of `tool_payload`, places summed from the workers' settings (5.2);
   - a raise at once and a lowering at the next start, since a lowered ceiling may be below what's held (6.1);
-  - the sign-in's lifetime a day, dev's seven days kept as its override for its automations (5.2);
+  - the sign-in's lifetime a day, dev's seven days kept as its override for its automations (5.2), until the user asked on 2026-12-11 for 14 days renewed by use (`jig/docs/design/draft/renewed-sign-ins.md`);
   - the memory budget 1 GiB, named `transcript_memory` for what it bounds, not the process (5.3);
   - workers as settings, each a name, places and a secret's digest, the secret made on the worker's host as today; the channel as today, on its own listener over a private network; a join by token and a channel over the public address left for later, changing two keys at most (4.3, 6.7);
   - the workers' wire declared breaking rather than bridged, dev's parts redeploying together (6.3);
