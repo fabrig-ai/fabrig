@@ -724,7 +724,7 @@ pub fn config(pages: &mut Pages, limits: &Limits, out: &mut Queue<Request>) {
             inbox.next = pages.next;
         }
     }
-    super::status_agent::refresh(pages, project, None, out);
+    super::status_agent::refresh(pages, limits.forge, project, None, out);
 }
 
 /// The launchpad's close uses the page's common confirmation but has no open Chat.

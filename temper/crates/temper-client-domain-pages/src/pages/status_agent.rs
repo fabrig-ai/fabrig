@@ -4,7 +4,8 @@ use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Answered, Client, Handle, Key, Outcome, Readable, Readout, Told, contract as c};
 use skein_lib::{List, Map, Queue, Reader, Writer};
-use temper_client_protocol_wire::v1::{Record, StatusAgent};
+use temper_client_protocol_wire::{self as wire, v1 as w};
+use w::{Record, StatusAgent};
 
 pub(super) const KIND: u32 = 23;
 
@@ -63,42 +64,30 @@ impl Read {
         self.on = None;
     }
 
-    pub(super) fn told(&mut self, project: u32, limits: forge::Limits, told: &Told) -> bool {
+    pub(super) fn told(&mut self, limits: forge::Limits, told: &Told) -> bool {
         let Told::Page { handle, page } = told else { return false };
         if self.handle != Some(*handle) {
             return false;
         }
         self.handle = None;
-        if let Some(on) = value(project, page, limits) {
+        if let Some(on) = value(page, limits) {
             self.on = Some(on);
         }
         true
     }
 }
 
-fn value(project: u32, page: &Readout, limits: forge::Limits) -> Option<bool> {
-    let Readout::Jig(c::ReadResult::Value(c::ReadValue::Setting(document))) = page else { return None };
-    if document.setting != setting(project) {
-        return None;
-    }
-    match &document.value {
+fn value(page: &Readout, limits: forge::Limits) -> Option<bool> {
+    let Readout::Family { family: wire::FORGE, record: Some(bytes) } = page else { return None };
+    let bounds = forge::wire_limits(&limits)?;
+    let answer = wire::decode_setting_answer(bytes, &bounds)?;
+    match answer.value {
         None => Some(false),
-        Some(c::SettingValue::Application(bytes)) => {
-            let mut reader = Reader::new(bytes);
-            let record = StatusAgent::decode(&forge::wire_limits(&limits)?, &mut reader).ok()?;
+        Some(bytes) => {
+            let mut reader = Reader::new(&bytes);
+            let record = StatusAgent::decode(&bounds, &mut reader).ok()?;
             if reader.is_empty() { Some(record.on) } else { None }
         }
-        Some(
-            c::SettingValue::Policy(_)
-            | c::SettingValue::Overlay(_)
-            | c::SettingValue::Charter(_)
-            | c::SettingValue::Template(_)
-            | c::SettingValue::Rules(_)
-            | c::SettingValue::Limits(_)
-            | c::SettingValue::Provider(_)
-            | c::SettingValue::Worker(_)
-            | c::SettingValue::Model(_),
-        ) => None,
     }
 }
 
@@ -130,7 +119,18 @@ pub fn choice(root: &dyn Root, project: u32) -> Option<Choice> {
     available(root.pages(), root.client(), project)
 }
 
-pub(super) fn refresh(pages: &mut Pages, project: u32, saved: Option<bool>, out: &mut Queue<Request>) {
+pub(super) fn refresh(pages: &mut Pages, limits: forge::Limits, project: u32, saved: Option<bool>, out: &mut Queue<Request>) {
+    let Some(bounds) = forge::wire_limits(&limits) else { return };
+    let query = w::Reading { read: w::Read::Setting(w::SettingRead { kind: KIND, scope: project, number: 1 }) };
+    let request = Readable::Family {
+        scope: c::Scope::Project(project),
+        window: c::Window { rows: 1, after: None },
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: query.encode(&bounds).expect("fixed setting read"),
+        },
+    };
     if let Some(inbox) = &pages.inbox {
         pages.next = pages.next.max(inbox.next);
     }
@@ -143,8 +143,6 @@ pub(super) fn refresh(pages: &mut Pages, project: u32, saved: Option<bool>, out:
     } else {
         Kept::status_agent(pages, project)
     };
-    let request =
-        c::Read::Setting(c::ReadSetting { project: None, setting: setting(project), revision: 0, proposal: None });
     if let Some(read) = read {
         if let Some(on) = saved {
             read.on = Some(on);
@@ -154,7 +152,7 @@ pub(super) fn refresh(pages: &mut Pages, project: u32, saved: Option<bool>, out:
             super::unwatch(previous, out);
         }
     }
-    out.push(Request::Client(jig_client::Event::Read { handle, read: Readable::Jig(request) }));
+    out.push(Request::Client(jig_client::Event::Read { handle, read: request }));
     if let Some(inbox) = &mut pages.inbox {
         inbox.next = pages.next;
     }
@@ -215,6 +213,6 @@ pub(super) fn told(pages: &mut Pages, limits: &Limits, told: &Told, out: &mut Qu
             (Answer::Unchanged, None)
         };
     pages.status_agent_writes.answers.push(answer);
-    refresh(pages, write.project, saved, out);
+    refresh(pages, limits.forge, write.project, saved, out);
     true
 }

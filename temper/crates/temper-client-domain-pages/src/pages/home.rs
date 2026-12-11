@@ -288,7 +288,7 @@ impl Home {
         now: Time,
         out: &mut Queue<Request>,
     ) -> bool {
-        if self.status_agent.told(self.project, limits, told) {
+        if self.status_agent.told(limits, told) {
             return true;
         }
         match told {
