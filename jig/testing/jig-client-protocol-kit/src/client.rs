@@ -476,6 +476,10 @@ impl Story {
     pub fn event(&mut self, event: Event) {
         self.front.event(self.now, event);
     }
+    /// Refuse the next renewal at the engine boundary, then let people answer the retry.
+    pub fn busy_next_renewal(&mut self) {
+        self.engine.busy_next_renewal = true;
+    }
     pub fn cut_answer(&mut self) {
         self.net.cut_answer();
     }
