@@ -3,7 +3,7 @@
 2026-12-11. How a sign-in lives past its last use: people renews it when
 the clients' component asks, so that one in use never expires and one
 left unused does, a lifetime after its last use. It carries
-`../../draft/renewed-sign-ins.md`, sections 2 and 3, and holds for every
+`../../draft/archive/renewed-sign-ins.md`, sections 2 and 3, and holds for every
 way of signing in (`README.md`, section 3), jig's own and the
 application's `Mint`, with nothing for an application to do. Which
 exchanges ask, and when, is the component's
@@ -88,7 +88,7 @@ exchanges ask, and when, is the component's
   trip to the core on each request; a due test by both clocks, a new
   protocol for a broken clock; a ceiling of jig's on a sign-in in use,
   which would bring back the sudden expiry renewal removes. The draft's
-  notes give the rest (`../../draft/renewed-sign-ins.notes.md`).
+  notes give the rest (`../../draft/archive/renewed-sign-ins.notes.md`).
 
 ## 4. Later
 
