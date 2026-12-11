@@ -802,17 +802,31 @@ fn application_read(_engine: &crate::Engine) -> Box<[u8]> {
 #[test]
 fn a_core_refusal_finishes_an_application_read() {
     use jig_client_protocol_wire as w;
+    use jig_protocol_engine_clients::{Event, SecretOwner, SecretsAnswer, SecretsRequest};
     let mut service = started(true);
     let engine = ready_client(&mut service);
     let body = application_read(engine);
-    let (bearer, kept) = credential();
-    for (label, why, expected) in [
-        ("busy", core::reads::Why::Busy, w::ReadNone::Busy),
-        ("signed out", core::reads::Why::SignedOut, w::ReadNone::SignedOut),
+    let (bearer, mut kept) = credential();
+    let lifetime = engine.clients.as_ref().expect("clients").env.limits.sign_in_lifetime;
+    let step = (lifetime.as_nanos() / 2).min(skein_lib::Duration::from_secs(86_400).as_nanos());
+    let expires = Wall::from_nanos(lifetime.as_nanos() + step);
+    for (label, why, expected, due) in [
+        ("busy", core::reads::Why::Busy, w::ReadNone::Busy, true),
+        ("signed out", core::reads::Why::SignedOut, w::ReadNone::SignedOut, false),
     ] {
         let mut peer = Peer::new(engine, b"POST", b"/jig/v1/read", &body, Some(&bearer));
         peer.pump(engine);
         authenticate(engine, &mut peer, kept.clone());
+        let renewal = if due {
+            let Some(root::Event::Engine(core::Event::Party(core::engine::party::In::Renew { reply_to, sign_in: 41 }))) =
+                engine.events.pop()
+            else {
+                panic!("{label}: renewal of the due credential")
+            };
+            Some(reply_to)
+        } else {
+            None
+        };
         let Some(root::Event::ReadApplication { reply, .. }) = engine.events.pop() else {
             panic!("{label}: application read")
         };
@@ -830,6 +844,26 @@ fn a_core_refusal_finishes_an_application_read() {
         let w::ReadAnswer::None(answer) = answer else { panic!("{label}: refusal") };
         assert_eq!(answer.value, expected, "{label}");
         assert_eq!(peer.closed, 1, "{label}");
+        if let Some(to) = renewal {
+            // Renewal is independent of the read and still keeps the digest after the read closes.
+            route::request(
+                engine,
+                root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Reply {
+                    to,
+                    reply: people::Reply::Renewed { expires },
+                })),
+            );
+            peer.pump(engine);
+            let clients = engine.clients.as_mut().expect("clients");
+            let Some(SecretsRequest::Keep { owner, value }) = clients.secrets.pop() else {
+                panic!("{label}: renewed digest keep")
+            };
+            assert_eq!(owner, SecretOwner::SignIn(41));
+            assert_eq!(value.digest, kept.digest);
+            assert_eq!(value.expires, expires);
+            kept = value;
+            clients.down(Event::Secrets(SecretsAnswer::Kept { owner }));
+        }
     }
 }
 

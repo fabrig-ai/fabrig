@@ -187,7 +187,15 @@ fn configured(
     cold.settle();
     let mut store = cold.take_store();
     store.seed(accounts, Box::new([]));
-    let component = crate::component::Composition::with_provider(&config, limits.client.domain, identity.key.provider);
+    let component = crate::component::Composition::build(
+        &config,
+        limits.client.domain,
+        Some(&engine_limits.people),
+        false,
+        None,
+        None,
+        identity.key.provider,
+    );
     let restart = config::copy(&config);
     let repository_config = config::copy(&config);
     let mut joint = Joint::with_engine(seed, limits, store, [config, restart], &engine_limits, 1);
@@ -243,9 +251,13 @@ fn configured(
             store.seed(Box::new([saved]), Box::new([]));
         }
         let restart = config::copy(&repository_config);
-        let component = crate::component::Composition::with_provider(
+        let component = crate::component::Composition::build(
             &repository_config,
             limits.client.domain,
+            Some(&engine_limits.people),
+            false,
+            None,
+            None,
             identity.key.provider,
         );
         joint = Joint::with_engine_setup(

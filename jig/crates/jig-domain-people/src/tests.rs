@@ -618,7 +618,7 @@ fn owner_makes_a_service_which_can_request_work() {
         identity: identity(2, 2),
         kind: Kind::Service,
     });
-    assert_eq!(reply(&service), Reply::SignedIn { person: 2, sign_in: 21, expires: Wall::from_nanos(60_000_000_000) });
+    assert_eq!(reply(&service), Reply::SignedIn { person: 2, sign_in: 21, expires: Wall::from_nanos(90_000_000_000) });
     let routed = test.request(21, 3, create_request(1, Box::new([])));
     let mut service_routed = false;
     for row in &routed {
@@ -1681,7 +1681,8 @@ fn authenticated_escalation_decisions_route_without_membership_and_io_pressure_i
         )),
         Reply::Refused(Refusal::KeyConflict)
     );
-    test.env.now = Time::from_nanos(Duration::from_secs(61).as_nanos());
+    // A 60-second lifetime gives the sign-in another 30 seconds before expiry.
+    test.env.now = Time::from_nanos(Duration::from_secs(90).as_nanos());
     assert_eq!(
         reply(&test.request(
             10,
