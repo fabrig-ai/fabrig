@@ -117,7 +117,7 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `people.identity_bytes` | bytes | 1,024 | next start | Bounds combined subject, login and display-name bytes per party. |
 | `people.words` | bytes | 106,462 | next start | Defaults to tasks.message_bytes; bounds opening words, rejection and proposal reasons in pending or completed requests. |
 | `people.amendment_bytes` | bytes | 135,168 | next start | Bounds owned bytes carried by one keyed task amendment. |
-| `people.sign_in_lifetime_ms` | milliseconds | 86,400,000 | next start | Bounds the lifetime of a person sign-in. |
+| `people.sign_in_lifetime_ms` | milliseconds | 1,209,600,000 | next start | Bounds how long a sign-in lives past its last use. |
 | `people.request_retention_ms` | milliseconds | 86,400,000 | next start | Bounds time for which completed person keys replay their durable answers. |
 | `people.facts` | count | 128 | next start | Bounds capacity of optional content-free observations. |
 

@@ -270,27 +270,28 @@ reviewer; `temper ctl DIR task show N` prints its way out.
 
 ### Connect a coding agent
 
-After onboarding, keep the Box running. In another terminal, choose:
+Leave the onboarded Box running. In another terminal:
 
 ```
 temper box connect claude
 temper box connect codex --data DATA
 ```
 
-Use its data (fake backends: `box: effective data`). Setup
-installs a personal skill and signs in the first eligible **deployment owner**
-(includes writes). For less authority, use manual ctl sign-in with a separate
-role. Try “Use Temper to show my open work.” Use a new agent session if needed.
+Use Box data (`box: effective data` for fakes). Setup installs your skill and
+signs in the first eligible **deployment owner** (can write). For less authority,
+sign in manually with ctl under another role. Try “Use Temper to show my open
+work.” Start a new session if needed.
 
-After restart, reissue interrupted waits. Revoke using the reported directory:
+Reissue waits after restart. Revoke with the reported DIR:
 
 ```
 temper ctl DIR sign-out </dev/null
 ```
 
-Rerun setup after sign-out or expiry. Slots full? Wait for the reported expiry
-or end an unused sign-in. An edited, standalone or other-Box skill conflicts;
-`--replace-skill` replaces this program's skill, not either sign-in.
+Rerun setup after sign-out or expiry. Slots full? The reported time is the
+earliest a sign-in now expires; one still in use renews past it, so sign out
+a client you no longer use. Edited, standalone or other-Box skill?
+`--replace-skill` replaces only this program's skill.
 
 ## 8. Export the account, then stop
 

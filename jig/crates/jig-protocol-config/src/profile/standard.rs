@@ -103,7 +103,7 @@ pub(super) const PEOPLE: people::Limits = people::Limits {
     program_host_name_bytes: 32,
     act_grants: 0,
     identity_bytes: 1_024,
-    sign_in_lifetime: Duration::from_secs(86400),
+    sign_in_lifetime: Duration::from_secs(1_209_600),
     request_retention: Duration::from_secs(86400),
 };
 pub(super) const FLEET: fleet::Limits = fleet::Limits {

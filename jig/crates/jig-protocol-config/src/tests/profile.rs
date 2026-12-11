@@ -146,7 +146,7 @@ fn stock_figures_cover_development_and_read_cleanly() {
         // The stream-queue derivation and the policy bound already cover development.
         ("clients.queued_bytes", 805_309_069),
         ("core.policy_bytes", 16_384),
-        ("people.sign_in_lifetime_ms", 86_400_000),
+        ("people.sign_in_lifetime_ms", 1_209_600_000),
     ] {
         let row = crate::names::find(name.as_bytes()).expect("named limit");
         assert_eq!((row.value)(&limits), expected, "{name}");

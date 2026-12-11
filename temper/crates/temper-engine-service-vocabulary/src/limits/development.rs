@@ -85,14 +85,7 @@ fn the_stock_covers_fabrigs_development_of_2026_11_16() {
                 }
             }
             let row = found.expect("recorded jig name");
-            let current = (row.value)(&jig);
-            if name == "people.sign_in_lifetime_ms" {
-                // Dev's automations keep seven days; the stock keeps a day (limits.md, Sized from what).
-                assert_eq!(current, 86_400_000);
-                assert_eq!(*value, 604_800_000);
-                continue;
-            }
-            current
+            (row.value)(&jig)
         } else {
             let name = path.strip_prefix("application.limits.overrides.").expect("recorded application's name");
             let current = (find(name.as_bytes()).expect("recorded temper name").value)(&own);

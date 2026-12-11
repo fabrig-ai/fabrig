@@ -165,7 +165,7 @@ pub(super) fn exchange(
                 let at = earliest.utc_second();
                 let at = std::str::from_utf8(&at).expect("UTC second is ASCII");
                 return Err(Error::Other(format!(
-                    "all {sign_ins} Box sign-in slots are in use; the earliest expiry is {at}"
+                    "all {sign_ins} Box sign-in slots are in use; the earliest now expires at {at} unless it is used"
                 )));
             }
             Signing::Refused => return Err(Error::other("the Box refused the local link exchange")),

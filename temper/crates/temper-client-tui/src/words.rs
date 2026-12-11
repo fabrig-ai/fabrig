@@ -1876,7 +1876,7 @@ impl Word {
             Self::ApprovalExpired => (&[b"The code expired before it was approved. Press Enter to ask again."], &[]),
             Self::ApprovalUsed => (&[b"That code was already used. Press Enter to ask again."], &[]),
             Self::ApprovalUnknown => (&[b"temper doesn't know that code any more: it restarted, or the code is old. Press Enter to ask again."], &[]),
-            Self::ApprovalFull => (&[b"All ", b" sign-ins are in use; the earliest ends ", b" UTC. Press Enter to ask again then."], &[Slot::Number, Slot::Moment]),
+            Self::ApprovalFull => (&[b"All ", b" sign-ins are in use; the earliest now expires ", b" UTC unless it is used. Press Enter to ask again when there is room."], &[Slot::Number, Slot::Moment]),
             Self::ApprovalBusy => (&[b"temper is busy; still trying\xe2\x80\xa6"], &[]),
             Self::ApprovalNotAskedRefused => (&[b"This temper doesn't sign terminals in from the browser. Paste the link it printed instead."], &[]),
             Self::ApprovalNotAskedBusy => (&[b"Too many terminals are waiting to sign in. Press Enter to ask again in a moment."], &[]),

@@ -201,7 +201,7 @@ fn report(program: Program, lease: &Lease, me: &Me, directory: &Path, skill_path
     let expires = std::str::from_utf8(&expires).expect("UTC second is ASCII");
     let name = String::from_utf8_lossy(me.party.name.bytes());
     format!(
-        "Box: {}\nAddress: {}\nParty: {} · {:?}\nRole: deployment owner\nExpires: {expires}\n\
+        "Box: {}\nAddress: {}\nParty: {} · {:?}\nRole: deployment owner\nExpires: {expires} if unused; each use renews it\n\
          ctl directory: {}\nSkill: {}\n\
          In {}, try: “Use Temper to show my open work.”\n",
         shown(lease.data()),

@@ -168,7 +168,7 @@ fn setup_mints_verifies_keeps_and_installs_then_reuses_the_same_sign_in() {
     assert_eq!(
         report,
         format!(
-            "Box: {}\nAddress: 127.0.0.1:4000\nParty: 7 · \"name\\n\\u{{1b}}[2J\"\nRole: deployment owner\nExpires: {EXPIRY}\nctl directory: {}\nSkill: {}\nIn Claude Code, try: “Use Temper to show my open work.”\n",
+            "Box: {}\nAddress: 127.0.0.1:4000\nParty: 7 · \"name\\n\\u{{1b}}[2J\"\nRole: deployment owner\nExpires: {EXPIRY} if unused; each use renews it\nctl directory: {}\nSkill: {}\nIn Claude Code, try: “Use Temper to show my open work.”\n",
             shown(&canonical),
             shown(&fixture.ctl),
             shown(&fixture.skill),

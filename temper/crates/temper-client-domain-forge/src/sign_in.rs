@@ -77,8 +77,8 @@ fn host_and_port(authority: &[u8]) -> Option<()> {
 
 const FULL: [&[u8]; 4] = [
     b": all ",
-    b" sign-ins are in use; the earliest ends at ",
-    b"; this link stays usable until ",
+    b" sign-ins are in use; the earliest now expires at ",
+    b" unless it is used; this link stays usable until ",
     b"; after that, temper serve prints a fresh one when it is tried\n",
 ];
 

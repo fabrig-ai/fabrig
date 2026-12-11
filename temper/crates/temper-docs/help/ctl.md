@@ -42,9 +42,10 @@ empty; a call then exits 1 until the next sign-in.
 **Box-bound DIR.** Use the directory reported by `temper box connect`
 (temper help box). It signs in a deployment owner, including authority
 for writes. Manual sign-in, asked links and stdio MCP are unbound only.
-`sign-out` ends just the bound sign-in. If it ends or expires, stop and
-ask the person to rerun setup; ctl calls never renew it. In scripts,
-redirect unused stdin from `/dev/null`.
+`sign-out` ends just the bound sign-in. Each call that reaches the Box
+keeps it signed in. If it ends, signed out or unused past its lifetime,
+stop and ask the person to rerun setup; ctl never signs in again by
+itself. In scripts, redirect unused stdin from `/dev/null`.
 
 **A request is kept** in `DIR` from the moment an act sends it until
 the engine's answer is durable. A call cut short, by a signal or a
