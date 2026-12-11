@@ -522,6 +522,7 @@ impl Task {
             | Act::AskQuestion(_)
             | Act::StartChat
             | Act::StartCopyChat
+            | Act::ResetLaunchpadComposer
             | Act::AcceptOffer { .. }
             | Act::Attach
             | Act::Detach { .. }
@@ -685,6 +686,7 @@ impl Task {
             | Act::AskQuestion(_)
             | Act::StartChat
             | Act::StartCopyChat
+            | Act::ResetLaunchpadComposer
             | Act::AcceptOffer { .. }
             | Act::Attach
             | Act::Detach { .. }

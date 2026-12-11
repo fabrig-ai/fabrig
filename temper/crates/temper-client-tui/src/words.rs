@@ -228,7 +228,7 @@ pub enum Word {
     OpenAt,
     UnknownNotice,
     SigningInNotice,
-    NewChatNotice,
+    NewChatPlaceholder,
     ThemeCommand,
     ThemeHead,
     ThemeAuto,
@@ -674,7 +674,7 @@ pub(crate) const ALL: [Word; 442] = [
     Word::OpenAt,
     Word::UnknownNotice,
     Word::SigningInNotice,
-    Word::NewChatNotice,
+    Word::NewChatPlaceholder,
     Word::ThemeCommand,
     Word::ThemeHead,
     Word::ThemeAuto,
@@ -1222,7 +1222,7 @@ impl Word {
             Self::WalkDone => 107,
             Self::OpenAt => 108,
             Self::UnknownNotice => 110,
-            Self::NewChatNotice => 336,
+            Self::NewChatPlaceholder => 336,
             Self::SigningInNotice => 111,
             Self::ThemeCommand => 112,
             Self::ThemeHead => 113,
@@ -1934,7 +1934,7 @@ impl Word {
             Self::FileSendRefused => (&[b"Not sent: ", b" \xe2\x80\x94 ", b""], &[Slot::FileName, Slot::FileWhy]),
             Self::SendOverOne => (&[b"Not sent: that's 1 character over what one message holds."], &[]),
             Self::SendOver => (&[b"Not sent: that's ", b" characters over what one message holds."], &[Slot::Span]),
-            Self::NewChatNotice => (&[b"Type here to start a new chat."], &[]),
+            Self::NewChatPlaceholder => (&[b"Type a message, or \xe2\x86\x90 to go back."], &[]),
             Self::SigningInNotice => (&[b"Still signing in"], &[]),
             Self::ThemeCommand => (&[b"Auto, light or dark"], &[]),
             Self::ThemeHead => (&[b"Theme. Auto follows your terminal."], &[]),
@@ -2147,7 +2147,6 @@ impl Words {
             crate::Notice::LoginSignedIn => self.say(Word::LoginSignedIn, &[]),
             crate::Notice::LoginCancelled => self.say(Word::LoginCancelled, &[]),
             crate::Notice::LoginNotFinished => self.say(Word::LoginNotFinished, &[]),
-            crate::Notice::NewChat => self.say(Word::NewChatNotice, &[]),
             crate::Notice::DialSaved { project, position } => self.say(
                 Word::DialSaved,
                 &[Hole::Name(project.clone()), Hole::Name(self.say(dial_position(position), &[]))],
@@ -2183,19 +2182,10 @@ impl Words {
 }
 
 /// The title and placeholder of a place not yet started (client/tui/pages/README.md, 2).
-pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
-    match command {
-        crate::Own::Ask => Some((Word::AskTemper, Word::AskPlaceholder)),
-        crate::Own::Talk
-        | crate::Own::Project
-        | crate::Own::Waiting
-        | crate::Own::Web
-        | crate::Own::Rename
-        | crate::Own::Close
-        | crate::Own::SignIn
-        | crate::Own::Send
-        | crate::Own::Files
-        | crate::Own::Theme => None,
+pub(crate) const fn place(place: crate::ComposerPlace) -> (Word, Word) {
+    match place {
+        crate::ComposerPlace::Ask => (Word::AskTemper, Word::AskPlaceholder),
+        crate::ComposerPlace::NewChat => (Word::NewChat, Word::NewChatPlaceholder),
     }
 }
 

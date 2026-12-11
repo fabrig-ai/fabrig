@@ -495,10 +495,11 @@ committed journeys is the repository step's (`tools/repository-step/design.md`, 
     launchpad and marked; Enter starts a chat in its own copy. The chat's
     hand-over offer is seen and accepted by Enter. Its change relays the
     producer's question; `/new` is typed and marked in the chat, Enter its
-    key. The launchpad with the chat's question under Needs you is seen
+    key. The blank New chat composer is seen and marked; Left goes back
+    to Chats and Tab takes Needs you. The launchpad with the chat's question is seen
     and marked; Down reaches the question's row and Enter walks it. The walk's prompt is seen and
     marked, Enter taking Comma and linking to the launchpad, marked once
-    it says "Nothing else needs you.". Five pages. Its scripts supply the
+    it says "Nothing else needs you.". Six pages. Its scripts supply the
     chat's offer and the producer's question, wait and finish.
 
 

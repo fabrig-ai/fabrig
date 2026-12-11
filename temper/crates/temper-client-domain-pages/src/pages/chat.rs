@@ -1932,6 +1932,7 @@ impl Chat {
             | Act::AskQuestion(_)
             | Act::StartChat
             | Act::StartCopyChat
+            | Act::ResetLaunchpadComposer
             | Act::AcceptOffer { .. }
             | Act::Attend { .. }
             | Act::WaysEdit { .. }

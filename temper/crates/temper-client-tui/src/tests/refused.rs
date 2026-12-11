@@ -1,6 +1,6 @@
 //! A build refused replaces every page (client/tui/pages/refused.md, 1).
 use super::{chat, fixtures as f};
-use crate::{Own, Told, Tui, look};
+use crate::{Told, Tui, look};
 use jig_client::{Event, Link, Up};
 use skein_ui::Role;
 use temper_client_domain::Domain;
@@ -26,7 +26,7 @@ fn a_build_refused_replaces_every_page_without_bindings_or_a_tick() {
             };
             let mut tui = Tui::new(f::ADDRESS);
             if page == "not yet started" {
-                tui.step(Told::Place { command: Some(Own::Ask) });
+                tui.step(Told::Place { place: Some(crate::ComposerPlace::Ask) });
             }
             let mut view = f::view();
             f::build(&mut view, &tui, &root);

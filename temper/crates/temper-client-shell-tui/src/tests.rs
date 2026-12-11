@@ -67,7 +67,7 @@ use temper_client_domain::{
         terminal::{self, Command, Font, Theme},
     },
 };
-use temper_client_tui::{BoxEnd, BoxStage, Event, Local, Note, Own, Row, Scheme, Tab, Told, WalkStep};
+use temper_client_tui::{BoxEnd, BoxStage, ComposerPlace, Event, Local, Note, Own, Row, Scheme, Tab, Told, WalkStep};
 use temper_client_view::shared::NeedTarget;
 
 fn settings() -> Settings {
@@ -3770,7 +3770,7 @@ enum LaunchAt {
 enum LaunchWant {
     Copy,
     Started { label: u32, words: &'static [u8], from: Address },
-    Place(Own),
+    Place(ComposerPlace),
     Unknown,
     Reply,
     Opened,
@@ -3782,9 +3782,9 @@ fn the_launchpad_takes_its_own_words() {
         (b"/draft Plan raft".as_slice(), LaunchAt::Home, LaunchWant::Unknown),
         (b"/draft", LaunchAt::Home, LaunchWant::Unknown),
         (b"/d", LaunchAt::Home, LaunchWant::Unknown),
-        (b"/", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
-        (b"/ask", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
-        (b"/a", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
+        (b"/", LaunchAt::Home, LaunchWant::Place(ComposerPlace::Ask)),
+        (b"/ask", LaunchAt::Home, LaunchWant::Place(ComposerPlace::Ask)),
+        (b"/a", LaunchAt::Home, LaunchWant::Place(ComposerPlace::Ask)),
         (b"/web", LaunchAt::Home, LaunchWant::Opened),
         (
             b"/ask Please help",

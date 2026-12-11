@@ -2,7 +2,7 @@ walk 2
 after project-landing
 tui see "then press Approve."
 tui approve
-tui see "What do you want to do in Hello?"
+tui see "What do you want to do in hello?"
 tui key paste "Add a CSV export to the report"
 tui mark
 tui key enter
@@ -12,6 +12,9 @@ tui see "csv-export: comma or semicolon?"
 tui key paste "/new"
 tui mark
 tui key enter
+tui see "Type a message, or \xe2\x86\x90 to go back."
+tui mark
+tui key left
 tui see "Tab switches"
 tui see "Add a CSV export to the report"
 tui see "Needs you 1"

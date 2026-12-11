@@ -621,7 +621,7 @@ no bare letter starts the walk. On a chat a chat's question is its own.
     kept by watches*), the list holding the focus as when a key puts it
     there (`keys.md`, 1),
     so that Enter goes straight back; the box keeps its words, dim. With
-    no row for it there, the focus is in the box, as from `/new`. A key
+    no row for it there, the focus is in the box. A key
     given before that frame, or leaving the launchpad, drops the want,
     so the focus never moves from where the person last saw it.
   - *Coming back* (the user's word of 2026-12-04, agreed on
@@ -636,9 +636,9 @@ no bare letter starts the walk. On a chat a chat's question is its own.
     from a chat, a talk or a place not yet started, the first frame
     draws that row picked, the focus where it was, and the box its
     words (`README.md`, 1, *Its words kept*); but Left from a chat
-    wants that chat's row (*Back from a chat*), and `/new` comes back
-    with the focus in the box and nothing picked, a new chat being its
-    errand. A row no longer drawn, a chat ended or closed elsewhere
+    wants that chat's row (*Back from a chat*), and Left from the fresh
+    `/new` composer returns with the focus in the box and nothing picked.
+    A row no longer drawn, a chat ended or closed elsewhere
     while away or a need answered, is not picked: the focus is in the
     box. Another project's launchpad, by `/project`, starts on Chats,
     the closed chats hidden, nothing picked.

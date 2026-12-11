@@ -189,7 +189,7 @@ fn the_trees_fit_their_limits() {
         (Word::WebCommand, &[][..], "Open this on the web".as_bytes()),
         (Word::NewChat, &[][..], b"New chat".as_slice()),
         (Word::NeedsTab, &[][..], b"Tab".as_slice()),
-        (Word::NewChatNotice, &[][..], b"Type here to start a new chat.".as_slice()),
+        (Word::NewChatPlaceholder, &[][..], "Type a message, or ← to go back.".as_bytes()),
         (Word::Next, &[][..], "Next".as_bytes()),
         (Word::OpenOnWeb, &[][..], "Open it on the web".as_bytes()),
         (Word::WalkDone, &[][..], "Nothing else needs you.".as_bytes()),

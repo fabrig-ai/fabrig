@@ -284,6 +284,8 @@ pub enum Act {
     },
     StartChat,
     StartCopyChat,
+    /// Clear the composer without leaving Home or canceling a submitted start.
+    ResetLaunchpadComposer,
     AcceptOffer {
         offer: u32,
     },
@@ -1338,6 +1340,15 @@ fn step_inner(
         }
         Event::Act { act: Act::StartChat } => start_chat(pages, env, client, out),
         Event::Act { act: Act::StartCopyChat } => start_copy_chat(pages, env, client, out),
+        Event::Act { act: Act::ResetLaunchpadComposer } => {
+            if pages.on_launchpad()
+                && let Some(chats) = &mut pages.chats
+            {
+                chats.leave_composer();
+                pages.notes.clear();
+                pages.listing = None;
+            }
+        }
         Event::Act { act: Act::AcceptOffer { offer } } => {
             if let Address::Chat { task } = pages.address
                 && let Some(chat) = &mut pages.chat
@@ -3908,6 +3919,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::AskQuestion(_)
         | Act::StartChat
         | Act::StartCopyChat
+        | Act::ResetLaunchpadComposer
         | Act::AcceptOffer { .. }
         | Act::Attach
         | Act::Detach { .. }

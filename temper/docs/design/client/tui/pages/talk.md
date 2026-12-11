@@ -139,7 +139,7 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   0.60. It updates its status.", its length from the talk's `opened` to the
   leaving, in whole minutes, at least 1, and its cost (`Talking::cost`) as
   the quiet line says it, ", COST" left out while unknown; with none open,
-  no notice. `/new` leaves the talk too,
+  no notice. `/new` leaves the talk for the blank New chat composer,
   with no notice. `/quit` and Ctrl+C close the TUI, and the talk lapses
   (`../../pages/talk.md`, 4). The box's words not sent stay with the
   talk (`README.md`, section 1, *Its words kept*).

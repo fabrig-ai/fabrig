@@ -152,7 +152,7 @@ fn an_own_name_opens_its_empty_place() {
             assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command }));
             host.report(Report::Key(Key::Enter));
         }
-        assert_eq!(host.state().place(), Some(command), "sent={sent}");
+        assert_eq!(host.state().place(), Some(ComposerPlace::Ask), "sent={sent}");
         assert_eq!(host.root.pages().address(), &address);
         assert_eq!(host.words(), b"");
         assert_eq!(host.state().picked(), None);
@@ -231,7 +231,7 @@ fn ask_restores_its_own_words_until_the_start_succeeds() {
             let answer = w::Final::Refused(w::Refused { refusal: w::Refusal::NotOffered, at: None });
             let duties = reply(&mut host, *exchange, final_bytes(&answer));
             admit(&mut host, duties);
-            assert_eq!(host.state().place(), Some(Own::Ask));
+            assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
             assert_eq!(host.words(), b"q", "refused words stay in Ask");
         } else {
             let duties = reply(&mut host, *exchange, created_bytes(NEWEST));
@@ -241,6 +241,8 @@ fn ask_restores_its_own_words_until_the_start_succeeds() {
     assert_eq!(host.state().place(), None);
     assert_eq!(host.root.pages().address(), &Address::Chat { task: NEWEST });
     no_box_writes(&give(&mut host, Event::Command { command: Command::New }));
+    assert_eq!(host.words(), b"");
+    no_box_writes(&give(&mut host, Event::Back));
     assert_eq!(host.words(), b"draft words");
     no_box_writes(&give(&mut host, ask));
     assert_eq!(host.words(), b"", "a successful start empties Ask");
@@ -262,7 +264,7 @@ fn first_words_start_the_places_chat_and_a_refusal_can_be_sent_again() {
             assert_eq!(host.event_of(&Key::Enter), Some(Event::Send));
             let duties = host.report(Report::Key(Key::Enter));
             assert_eq!(host.root.pages().address(), &from);
-            assert_eq!(host.state().place(), Some(command));
+            assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
             assert_eq!(host.words(), b"fix the README");
             let mut duties = admit(&mut host, duties);
             for _ in 0..3 {
@@ -285,7 +287,7 @@ fn first_words_start_the_places_chat_and_a_refusal_can_be_sent_again() {
                 let answer = w::Final::Refused(w::Refused { refusal: w::Refusal::NotOffered, at: None });
                 let duties = reply(&mut host, *exchange, final_bytes(&answer));
                 admit(&mut host, duties);
-                assert_eq!(host.state().place(), Some(command));
+                assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
                 assert_eq!(host.words(), b"fix the README");
                 let refusal = temper_client_view::shared::refusal(&host.root, host.view.words().view()).unwrap();
                 assert!(text(&mut host).contains(core::str::from_utf8(&refusal).unwrap()));
@@ -308,7 +310,7 @@ fn left_goes_back_from_a_place_and_escape_only_closes_its_list() {
         for words in [b"".as_slice(), b" \t\xe2\x80\x83"] {
             typed(&mut host, words);
             empty(&give(&mut host, Event::Send));
-            assert_eq!(host.state().place(), Some(Own::Ask));
+            assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
             assert_eq!(host.root.pages().address(), &address);
         }
         typed(&mut host, b"words");
@@ -320,11 +322,11 @@ fn left_goes_back_from_a_place_and_escape_only_closes_its_list() {
         host.frame();
         assert_eq!(host.event_of(&Key::Escape), Some(Event::Dismiss));
         host.report(Report::Key(Key::Escape));
-        assert_eq!(host.state().place(), Some(Own::Ask));
+        assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
         host.frame();
         assert_eq!(host.event_of(&Key::Escape), None);
         empty(&host.report(Report::Key(Key::Escape)));
-        assert_eq!(host.state().place(), Some(Own::Ask));
+        assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
         assert_eq!(host.event_of(&Key::Left), Some(Event::Back));
         empty(&host.report(Report::Key(Key::Left)));
         assert_eq!(host.state().place(), None);
@@ -335,7 +337,7 @@ fn left_goes_back_from_a_place_and_escape_only_closes_its_list() {
     key_words(&mut host, "/ask");
     host.report(Report::Key(Key::Enter));
     host.frame();
-    assert_eq!(host.state().place(), Some(Own::Ask));
+    assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
     assert_eq!(host.event_of(&Key::Escape), None);
     assert_eq!(host.event_of(&Key::Left), Some(Event::Back));
     // A start's intermediate NewChat, as left by a refused start.
@@ -363,11 +365,11 @@ fn commands_keep_the_place_but_navigation_and_sign_out_end_it() {
     host.report(Report::Key(Key::Enter));
     host.frame();
     host.report(Report::Key(Key::Enter));
-    assert_eq!(host.state().place(), Some(Own::Ask));
+    assert_eq!(host.state().place(), Some(ComposerPlace::Ask));
     assert!(host.root.pages().listing().is_none());
     typed(&mut host, b"/new");
     give(&mut host, Event::Send);
-    assert_eq!(host.state().place(), None);
+    assert_eq!(host.state().place(), Some(ComposerPlace::NewChat));
     give(&mut host, Event::Own { command: Own::Ask });
     give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: NEWEST } } });
     assert_eq!(host.state().place(), None);
@@ -546,20 +548,24 @@ pub(super) fn catalogue_me(models: &List<w::MeModel>, defaults: &List<w::MeDefau
 }
 
 #[test]
-fn new_sent_whole_returns_the_launchpad_to_its_empty_box() {
-    use temper_client_tui::Notice;
+fn new_opens_a_blank_composer_from_each_launchpad_state() {
     for (from, words) in [
         ("Chats", "/new"),
-        ("Chats", "/new "),
-        ("Needs you with row picked", "/new"),
+        ("Needs you with row picked", "/new "),
         ("Ask", "/new\u{2003}"),
         ("walk with reply aside", "/new"),
+        ("New chat", "/new"),
     ] {
         let mut host = waiting_at(false);
         let object = shared_question(&host);
         if from == "Ask" {
             typed(&mut host, b"home draft");
             give(&mut host, Event::Own { command: Own::Ask });
+        }
+        if from == "New chat" {
+            give(&mut host, Event::Command { command: Command::New });
+            typed(&mut host, b"abandoned draft");
+            give(&mut host, Event::Back);
         }
         if from == "Needs you with row picked" || from == "walk with reply aside" {
             give(&mut host, Event::Tab { tab: Tab::Needs });
@@ -576,37 +582,48 @@ fn new_sent_whole_returns_the_launchpad_to_its_empty_box() {
         }
         if from == "walk with reply aside" {
             assert!(host.state().walk().is_some());
-            // The walk's standing list owns Enter; exercise the send seam directly.
+            // A standing walk's list owns Enter.
             empty(&give(&mut host, Event::Send));
         } else {
-            assert_eq!(host.event_of(&Key::Enter), Some(Event::Send));
             empty(&host.report(Report::Key(Key::Enter)));
         }
         assert_eq!(host.root.pages().address(), &Address::Home { project: 3 }, "{from}");
-        assert_eq!(host.words(), b"", "{from}");
-        assert_eq!(host.root.pages().listing(), None, "{from}");
-        assert_eq!(host.state().place(), None, "{from}");
+        assert_new_chat_screen(&mut host);
         assert!(host.state().walk().is_none(), "{from}");
-        assert_eq!(host.state().tab(), Tab::Chats, "{from}");
-        assert_eq!(host.state().picked(), None, "{from}");
-        assert!(host.frame().cursor().is_some(), "{from}");
-        assert_eq!(host.state().notice(), Some(&Notice::NewChat), "{from}");
-        let frame = text(&mut host);
-        let line = frame.lines().find(|line| line.contains("Type here to start a new chat.")).expect("quiet notice");
-        assert!(line.contains("● Live"), "{from}: {line}");
-        assert!(!line.contains("needs you"), "{from}: the notice replaces the count");
+        assert!(host.state().aside().is_none(), "{from}");
+        assert_eq!(host.event_of(&Key::Left), Some(Event::Back));
+        host.report(Report::Key(Key::Left));
+        assert_eq!(host.state().place(), None);
+        if from == "Ask" {
+            assert_eq!(host.words(), b"home draft");
+        }
     }
 }
 
+fn assert_new_chat_screen(host: &mut Host) {
+    assert_eq!(host.state().place(), Some(ComposerPlace::NewChat));
+    assert_eq!(host.words(), b"");
+    assert_eq!(host.root.pages().listing(), None);
+    assert_eq!(host.state().picked(), None);
+    assert!(host.state().notice().is_none());
+    assert!(host.frame().cursor().is_some());
+    assert_eq!(host.view.tab(), None, "no launchpad tabs");
+    let screen = text(host);
+    assert!(screen.contains(" / New chat"), "{screen}");
+    assert!(screen.contains("❯ Type a message, or ← to go back."), "{screen}");
+}
+
 #[test]
-fn new_and_its_prefix_never_open_a_command_list_on_the_launchpad() {
-    for words in ["/n", "/new", "new"] {
-        let mut host = one_chat_host();
-        key_words(&mut host, words);
-        assert!(skein_ui_screen::options::menu(host.tree(), host.view.box_node()).is_none(), "{words}");
-        empty(&host.report(Report::Key(Key::Tab)));
-        assert_eq!(host.words(), words.as_bytes(), "{words}: nothing completed");
-    }
+fn new_completes_from_a_prefix_on_the_launchpad() {
+    let mut host = one_chat_host();
+    key_words(&mut host, "/n");
+    assert!(has_option(&host, b"/new"));
+    empty(&host.report(Report::Key(Key::Tab)));
+    assert_eq!(host.words(), b"/new");
+    host.frame();
+    assert_eq!(host.event_of(&Key::Enter), Some(Event::Command { command: Command::New }));
+    empty(&host.report(Report::Key(Key::Enter)));
+    assert_new_chat_screen(&mut host);
 }
 
 #[test]
@@ -639,7 +656,7 @@ fn removed_commands_are_unknown_on_the_launchpad_chat_and_talk() {
 }
 
 #[test]
-fn new_in_a_conversation_returns_to_the_launchpad_in_the_box() {
+fn new_in_a_conversation_opens_a_blank_composer() {
     for talk in [false, true] {
         let mut host = if talk { talk::talk_host(true, false) } else { home_host(false) };
         if !talk {
@@ -649,8 +666,6 @@ fn new_in_a_conversation_returns_to_the_launchpad_in_the_box() {
         assert_eq!(host.event_of(&Key::Enter), Some(Event::Command { command: Command::New }));
         host.report(Report::Key(Key::Enter));
         assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
-        assert_eq!(host.state().place(), None);
-        assert_eq!(host.state().picked(), None);
-        assert!(host.frame().cursor().is_some());
+        assert_new_chat_screen(&mut host);
     }
 }

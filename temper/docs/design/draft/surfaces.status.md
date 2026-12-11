@@ -285,12 +285,9 @@
     *Offered*; `../client/tui/pages/launchpad.md`, 6). The user's
     request of 2026-12-05: "I think the /brief and /needs commands can
     go, we have the tabs for them now".
-  - 11.4: `/new` is offered on a chat and a talk alone, never on the
-    launchpad, where its box already starts a new chat; sent whole
-    there it opens Chats with the focus in the box and the notice
-    "Type here to start a new chat." (`../client/tui/pages/README.md`,
-    2, *Pressed*). The user's request of 2026-12-05, "/new basically
-    does nothing".
+  - 11.4: `/new` opens a blank New chat composer, not the launchpad,
+    wherever the current project can start a chat. Left returns to the
+    launchpad (`../client/tui/pages/README.md`, 2, *Pressed*).
   - 11.3 and 13: `../client/tui/pages/talk.md`, 1, sets the talk's head
     and its Now inside its frame, where `role.html` draws an empty frame
     and the two lines under it; says "this period S of B" where the

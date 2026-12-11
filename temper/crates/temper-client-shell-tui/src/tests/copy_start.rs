@@ -24,6 +24,7 @@ pub(super) fn forge_writes(duties: &Duties) -> Vec<(skein_lib::Token, w::Scope, 
     writes
 }
 
+#[track_caller]
 pub(super) fn one_start(duties: &Duties) -> (skein_lib::Token, f::StartChat) {
     let mut starts = Vec::new();
     for (exchange, scope, request) in forge_writes(duties) {
@@ -177,5 +178,58 @@ fn copy_start_refusals_keep_the_launchpad_and_its_words() {
         assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
         assert_eq!(host.words(), WORDS);
         assert!(refused.is_some_and(|row| row > composer), "{frame}");
+    }
+}
+
+#[test]
+fn new_starts_a_copy_on_the_first_message_and_stays_on_refusal() {
+    const WHY: &str = "A copy needs an adopted home.";
+    let mut host = previewed_host();
+    let new = Event::Command { command: Command::New };
+    empty(&give(&mut host, new));
+    for words in [b"".as_slice(), b" \t\xe2\x80\x83"] {
+        typed(&mut host, words);
+        empty(&give(&mut host, Event::Send));
+        assert_eq!(host.state().place(), Some(ComposerPlace::NewChat));
+    }
+
+    let (failed, work) = one_start(&send(&mut host));
+    assert_eq!((work.project, work.words.as_ref()), (PROJECT, WORDS));
+    let refused = answer(&mut host, failed, f::Outcome::WorkRefused(f::WorkRefused { words: WHY.as_bytes().into() }));
+    stored(&mut host, refused);
+    assert_eq!(host.state().place(), Some(ComposerPlace::NewChat));
+    assert_eq!(host.words(), WORDS);
+    assert!(text(&mut host).contains(WHY));
+
+    let duties = host.report(Report::Key(Key::Enter));
+    let (sent, retry) = one_start(&stored(&mut host, duties));
+    assert_eq!(retry, work);
+    answer(&mut host, sent, started());
+    assert_eq!(host.root.pages().address(), &Address::Chat { task: NEWEST });
+    assert_eq!(host.state().place(), None);
+    assert_eq!(host.words(), b"");
+}
+
+#[test]
+fn leaving_or_resetting_new_does_not_follow_the_previous_start() {
+    let new = Event::Command { command: Command::New };
+    for (from, go, place) in [
+        (None, new.clone(), Some(ComposerPlace::NewChat)),
+        (Some(ComposerPlace::NewChat), new.clone(), Some(ComposerPlace::NewChat)),
+        (Some(ComposerPlace::NewChat), Event::Back, None),
+    ] {
+        let mut host = previewed_host();
+        if from.is_some() {
+            empty(&give(&mut host, new.clone()));
+        }
+        let (old, _) = one_start(&send(&mut host));
+        empty(&give(&mut host, go));
+        assert_eq!(host.state().place(), place);
+        assert_eq!(host.words(), b"");
+        let late = answer(&mut host, old, started());
+        stored(&mut host, late);
+        assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
+        assert_eq!(host.state().place(), place);
+        assert_eq!(one_start(&send(&mut host)).1.words.as_ref(), WORDS);
     }
 }

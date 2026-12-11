@@ -36,11 +36,11 @@ fn sign_in_is_offered_only_on_a_running_fronts_pages_with_a_live_link() {
         ("welcome", &welcome, None, true),
         ("chat", &chat, None, true),
         ("talk", &talk, None, true),
-        ("place over home", &home, Some(Own::Ask), true),
+        ("place over home", &home, Some(crate::ComposerPlace::Ask), true),
         ("sign in", &signed_out, None, false),
     ] {
         let mut tui = front();
-        tui.step(Told::Place { command });
+        tui.step(Told::Place { place: command });
         let without_link = crate::offered_own(root, &tui);
         assert!(!without_link.contains(&Own::SignIn), "{name}: no link");
         assert_eq!(without_link.contains(&Own::Web), expected, "{name}: page command");

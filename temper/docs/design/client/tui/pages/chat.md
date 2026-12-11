@@ -578,7 +578,7 @@ which a frame's text doesn't show.
   `/rename`, `/sign-in` in front of a box, `/theme`, `/help` and `/quit`;
   no `/chats` and no `/tell` (the user's request of 2026-12-05).
 - **Leaving and stopping** (the user's word of 2026-11-27): Left at the
-  box's start goes to the launchpad as `/new` does, the box's words
+  box's start goes to the launchpad, the box's words
   kept with the chat for when the person comes back, and the list's
   focus on the chat's row there, so that Enter comes straight back
   (`launchpad.md`, 7, *Back from a chat*). Esc does the first of these

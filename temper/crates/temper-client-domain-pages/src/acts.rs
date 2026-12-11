@@ -183,6 +183,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::AskQuestion(_)
         | Act::StartChat
         | Act::StartCopyChat
+        | Act::ResetLaunchpadComposer
         | Act::AcceptOffer { .. }
         | Act::Attach
         | Act::Detach { .. }
