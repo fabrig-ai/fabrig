@@ -317,8 +317,9 @@
     at most jig's 64 bytes, kept while the page is left and come back
     to; then its one act, "Create your project", and "Rename it
     whenever you like.". While no real forge is connected or no model
-    is usable, the act is disabled and the field's Enter makes
-    nothing; once both are, the act, or Enter, makes the project as
+    is usable, or while the form waits (*Its wait*, below), the act is
+    disabled and the field's Enter makes nothing; once both are, and it
+    does not wait, the act, or Enter, makes the project as
     named, without its outer blanks. The press fixes that name and exactly
     what the lead offered: the named first repository, the copy addresses
     in order, or no repository. No later read substitutes another.
@@ -335,7 +336,8 @@
       empty, out of jig's shape (jig's `domain/model.md`, 6.1) or a word
       temper reserves (`../web/addresses.md`, 1). It follows the
       forge facts, including the GitHub proof below, until the person writes in the field; what they
-      wrote, even emptied, is theirs from then on.
+      wrote, even emptied, is theirs from then on. While the form waits
+      on GitHub's discovery, the field offers no name (*Its wait*).
     - *Its request:* jig's `MakeProject`, named as written, on policy 1,
       the stock policy (`../../protocol/configuration/stock.md`), in the
       deployment's scope (jig's `domain/people/acts.md`, 1), one keyed
@@ -356,11 +358,34 @@
     - *Its first repository:* an unadopted first repository made during
       setup on a connected Forgejo (`../forge/family.md`, 4); or, for the
       GitHub forge shown by Welcome, the proved repository of its sole
-      installation (`../../protocol/setup/github.md`, 4). An outstanding
-      discovery does not gate Create. Ignore a late result for this submit;
+      installation (`../../protocol/setup/github.md`, 4), asked from
+      whichever welcome step first observes that forge eligible.
+      Ignore a result answered after the press;
       discard a proof on a changed installation or observing link. Never
       label a GitHub repository as made by setup. No proof means the
       existing adoption form after Welcome, not a new picker here.
+    - *Its wait:* while that GitHub discovery is asked and not answered,
+      the form waits, in the same controls, not another step, as
+      “Creating NAME…” is: the field disabled, holding what the person
+      wrote, else empty, never an offered name, so that no name is
+      swapped for another; the act disabled, “Reading ACCOUNT on
+      GitHub…”, ACCOUNT the sole installation's account login, as the
+      Forge step's “temper’s App on ACCOUNT” names it (1.1); Enter, or a
+      press, makes nothing and says nothing; the lead naming no
+      repository. It waits so whether or not a model is usable yet. A
+      proof ends the wait with the offered name in the field, unless the
+      person wrote one, ORG/NAME in the lead, and the form enabled; no
+      proof, a refusal or an absent row ends it with "my-project" and the
+      lead naming none, as does a discovery its observation discards
+      (`../../protocol/setup/github.md`, 4). The wait is bounded as
+      *Its adoption* is: one longest client request retry span from the
+      discovery's send, on the page's clock, never extended; a discovery
+      asked again for a new observation has its own. Past it the form is
+      enabled with the offered name, and a proof answered later still
+      fills the field and the lead, unless the person has written in the
+      field or pressed Create, when it is dropped, so that a press never
+      takes a repository its lead did not name. Forgejo, copies and
+      "Nothing for now" ask nothing and never wait.
     - *Its adoption:* once both project facts are in, ask once for the
       frozen target if still eligible, or open Home without a write. The
       keyed first-home act takes the normal owned/home path, with CI and
