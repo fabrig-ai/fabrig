@@ -189,6 +189,7 @@ fn records_have_their_exact_text_and_round_trip() {
         (Line::Streamed(Streamed::Full { transport: true, size: 0 }), b"streamed full transport 0\n"),
         (Line::Streamed(Streamed::SignedOut), b"streamed signed-out\n"),
         (Line::Gone, b"gone\n"),
+        (Line::Wake, b"wake\n"),
         (Line::Saved, b"saved\n"),
         (Line::Unsaved, b"unsaved\n"),
         (Line::Kept { written: true }, b"kept done\n"),

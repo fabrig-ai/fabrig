@@ -796,12 +796,16 @@ impl Run {
     }
 
     fn reports(&mut self) {
-        self.host.clocks(self.env.now, self.env.wall);
+        let woke = self.host.sample_clocks(self.env.now, self.env.wall) && self.size.is_some() && !self.closing;
         if let Some(recorder) = self.recording.as_mut().and_then(|recording| recording.recorder.as_mut()) {
             recorder.turn(self.env.now, self.env.wall);
         }
         let mut reported = self.start_reports();
         if self.size.is_some() {
+            if woke {
+                self.report(host::Report::Wake);
+                reported = true;
+            }
             reported |= self.loopback_reports();
             if let Some(link) = self.local.result.take() {
                 self.report(host::Report::Local { link });
@@ -837,6 +841,10 @@ impl Run {
                 reported = true;
             }
             while let Some(event) = self.shell.events().pop() {
+                // The native shell has not iterated the replacement yet.
+                if woke && matches!(&event, jig_client::Event::Streamed { .. } | jig_client::Event::StreamGone) {
+                    continue;
+                }
                 if self.preferences_writing
                     && matches!(&event, jig_client::Event::Stored | jig_client::Event::NotStored)
                 {
@@ -1646,6 +1654,39 @@ mod tests {
         let lines = journey::lines(&recorder.save(&mut run.host)).expect("recorded Start");
         assert!(lines.contains(&journey::Line::Plain));
         assert!(lines.contains(&journey::Line::Version(b"0.0.0 (b948f40d6df1)".as_slice().into())));
+    }
+
+    #[test]
+    fn the_run_reports_and_records_a_wake_even_without_input() {
+        const AWAKE: Duration = Duration::from_secs(1);
+        const SLEPT: Duration = Duration::from_secs(2 * 60 * 60);
+        for ended_while_asleep in [false, true] {
+            let mut settings = settings();
+            settings.record = Some(Fd::new(8));
+            let mut run = Run::new(settings, Fd::new(3), 1000, 7, Fd::new(0), Fd::new(1), Fd::new(4))
+                .expect("synthetic descriptors");
+            run.started(Some(Secret::new(Box::new([7; 40]))), Vec::new());
+            run.recording.as_mut().unwrap().recorder.as_mut().unwrap().deadline(run.host.deadline());
+            run.shell.events().push(jig_client::Event::Streamed {
+                message: jig_client::Streamed::Record(crate::host::tests::hello_bytes()),
+            });
+            run.reports();
+            if ended_while_asleep {
+                run.shell.events().push(jig_client::Event::StreamGone);
+            }
+            run.env.now = run.env.now.saturating_add(AWAKE);
+            run.env.wall = Wall::from_nanos(SLEPT.as_nanos());
+            run.reports();
+            let frame = String::from_utf8(run.host.frame().text().into_vec()).unwrap();
+            assert!(frame.lines().last().unwrap().trim_start().starts_with("● Offline"), "{frame}");
+            let recorder = run.recording.as_ref().unwrap().recorder.as_ref().unwrap();
+            let saved = recorder.save(&mut run.host);
+            let lines = journey::lines(&saved).expect("recorded wake");
+            let at = lines.iter().position(|line| *line == journey::Line::Wake).expect("wake report");
+            assert!(matches!(&lines[at + 1..], [journey::Line::Unstream, journey::Line::Replacing { .. }, ..]));
+            assert!(!lines.contains(&journey::Line::Gone), "a queued end belongs to the old stream");
+            assert!(journey::prove(&saved).is_ok(), "a wake replays its duties and frame");
+        }
     }
 
     #[test]

@@ -69,7 +69,12 @@ fn stream_opens(client: &Client) -> usize {
 fn an_expected_restart_retries_the_stream_once_before_backoff() {
     fn retry(client: &mut Client) -> u32 {
         client.out.clear();
-        client.machine.stream_gone_retry_now(Time::ZERO, skein_lib::Wall::EPOCH, &mut client.out);
+        client.machine.stream_gone_retry_now(
+            Time::ZERO,
+            skein_lib::Wall::EPOCH,
+            crate::PromptRetry::Stream,
+            &mut client.out,
+        );
         client.machine.settle(Time::ZERO, skein_lib::Wall::EPOCH, &mut client.out);
         let mut opens = 0_u32;
         for request in &client.out {

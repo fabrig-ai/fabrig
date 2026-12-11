@@ -14,7 +14,7 @@ pub mod thread;
 pub mod words;
 pub mod workers;
 pub use client::{
-    APPROVAL_AGAIN, Admission, ApprovalAct, Client, Event, LinkView, NotSignedIn, Request, UnlinkedRequest,
+    APPROVAL_AGAIN, Admission, ApprovalAct, Client, Event, LinkView, NotSignedIn, PromptRetry, Request, UnlinkedRequest,
 };
 pub use jig_client_domain::Limits as DomainLimits;
 pub use jig_client_domain::contract::TooLarge;

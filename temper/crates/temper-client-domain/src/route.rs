@@ -111,6 +111,7 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             Action::Forge(act) => forge(root, env, forge::Event::Act { act }, out),
         },
         Event::Client { event } => client(root, env, event, out),
+        Event::StreamWoke => stream_gone_retry_now(root, env, jig_client::PromptRetry::StreamAndWatches, out),
         Event::Forge(event) => forge(root, env, event, out),
         Event::SignInAddress { value } => pages(root, env, crate::pages::Event::SignInAddress { value }, out),
         Event::AccountKey { value } => pages(root, env, crate::pages::Event::AccountKey { value }, out),
@@ -504,21 +505,29 @@ pub(crate) fn route_forge(
     }
 }
 pub(crate) fn client(root: &mut Domain, env: &Env<Limits>, event: jig_client::Event, out: &mut Queue<Request>) {
-    let mut child = Queue::uncapped();
     if root.unlinked {
+        let mut child = Queue::uncapped();
         root.client.step_unlinked(env.now, env.wall, event, &mut child);
         route_unlinked(root, env, &mut child, out);
+    } else if let jig_client::Event::StreamGone = &event
+        && root.forge.playground_starting()
+    {
+        stream_gone_retry_now(root, env, jig_client::PromptRetry::Stream, out);
     } else {
         let mut child = Queue::uncapped();
-        if let jig_client::Event::StreamGone = &event
-            && root.forge.playground_starting()
-        {
-            root.client.stream_gone_retry_now(env.now, env.wall, &mut child);
-        } else {
-            root.client.step(env.now, env.wall, event, &mut child);
-        }
+        root.client.step(env.now, env.wall, event, &mut child);
         route_client(root, env, &mut child, out);
     }
+}
+fn stream_gone_retry_now(
+    root: &mut Domain,
+    env: &Env<Limits>,
+    retry: jig_client::PromptRetry,
+    out: &mut Queue<Request>,
+) {
+    let mut child = Queue::uncapped();
+    root.client.stream_gone_retry_now(env.now, env.wall, retry, &mut child);
+    route_client(root, env, &mut child, out);
 }
 pub(crate) fn route_client(
     root: &mut Domain,

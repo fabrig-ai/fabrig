@@ -10,7 +10,7 @@ use jig_client_domain::{Answered, Ask, Family, Readable, Readout, Retry, Watchab
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire as wire;
 use jig_client_protocol_wire::Record as _;
-use skein_lib::{List, Map, Queue, Reader, RequestEnvelope, RequestKey, Secret, Time, Token, Wall, Writer};
+use skein_lib::{Duration, List, Map, Queue, Reader, RequestEnvelope, RequestKey, Secret, Time, Token, Wall, Writer};
 #[derive(Debug)]
 pub(crate) struct Attempt {
     pub(super) token: Token,
@@ -109,6 +109,12 @@ impl Link {
     pub fn next_deadline(&self) -> Option<Time> {
         let Some(stream) = &self.stream else { return None };
         Some(stream.silence())
+    }
+    /// How long the active stream may go unheard, from its current heartbeat.
+    #[must_use]
+    pub fn silence_span(&self) -> Option<Duration> {
+        let stream = self.stream.as_ref()?;
+        Some(stream.span())
     }
     /// Whether a read can own a logical attempt, independently of transport credit.
     #[must_use]

@@ -101,7 +101,14 @@ impl Domain {
             self.due.clear();
         }
     }
-    pub(crate) fn up(&mut self, env: &Env<Limits>, up: Up, out: &mut Queue<Request>) {
+    /// Keep a dropped stream's handle behind, but queue its fresh opening
+    /// with the replacement stream rather than waiting on a watch backoff.
+    pub fn stream_watch_dropped(&mut self, env: &Env<Limits>, watch: Token, out: &mut Queue<Request>) {
+        self.up(env, Up::WatchEnded { watch, end: WatchEnd::Dropped }, true, out);
+        self.flush(env, out);
+    }
+
+    pub(crate) fn up(&mut self, env: &Env<Limits>, up: Up, reopen: bool, out: &mut Queue<Request>) {
         let name = match &up {
             Up::SignedIn
             | Up::StreamsFull { .. }
@@ -165,11 +172,11 @@ impl Domain {
                 self.deliver(env, id, Latest::Family(record), Some(digest), out);
             }
             Up::WatchEnded { end, .. } => {
-                self.ended(env, id, end, out);
+                self.ended(env, id, end, reopen, out);
                 if name == Token::new(0) && self.finish_rest() {
                     for index in 0..self.due.len() {
                         let id = *self.due.get(index).expect("rested watch index");
-                        self.ended(env, id, end, out);
+                        self.ended(env, id, end, false, out);
                     }
                     self.due.clear();
                 }
@@ -307,7 +314,7 @@ impl Domain {
             self.watches.remove(&id);
         }
     }
-    fn ended(&mut self, env: &Env<Limits>, id: u64, end: WatchEnd, out: &mut Queue<Request>) {
+    fn ended(&mut self, env: &Env<Limits>, id: u64, end: WatchEnd, reopen: bool, out: &mut Queue<Request>) {
         let w = self.watches.get_mut(&id).expect("terminal watch");
         if !w.own {
             w.name = None;
@@ -338,16 +345,16 @@ impl Domain {
             WatchEnd::NotServed => Some(Why::NotServed),
             WatchEnd::SignedOut => Some(Why::SignedOut),
         };
+        let reopen = reopen && !w.own && why.is_none();
         match why {
             None => {
                 w.state = State::Behind;
-                if !w.own {
+                if !w.own && !reopen {
                     let span = match w.span {
                         Some(s) => core::cmp::min(s.saturating_mul(2), env.limits.backoff.most),
                         None => env.limits.backoff.first,
                     };
                     w.span = Some(span);
-                    w.state = State::Behind;
                     let nanos = span.as_nanos();
                     w.until = Some(
                         env.now.saturating_add(Duration::from_nanos(self.rng.between(nanos.div_euclid(2), nanos))),
@@ -382,7 +389,17 @@ impl Domain {
         self.scratch.clear();
         if why.is_some() && !keep {
             self.watches.remove(&id);
+        } else if reopen {
+            self.reopen_watch(id, out);
         }
+    }
+
+    pub(crate) fn reopen_watch(&mut self, id: u64, out: &mut Queue<Request>) {
+        let name = self.token();
+        let watch = self.watches.get_mut(&id).expect("watch to reopen");
+        watch.name = Some(name);
+        watch.until = None;
+        crate::domain::down(out, watch.opening(name));
     }
 }
 

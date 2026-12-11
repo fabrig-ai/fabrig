@@ -108,6 +108,8 @@ pub enum Event {
     Client {
         event: jig_client::Event,
     },
+    /// A native host woke and takes its stream as gone, with a prompt retry.
+    StreamWoke,
     AccountKey {
         value: skein_lib::Secret,
     },

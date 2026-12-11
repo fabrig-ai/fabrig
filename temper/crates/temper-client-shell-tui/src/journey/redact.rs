@@ -141,6 +141,7 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
         | Line::Unanswered(_)
         | Line::Done(_)
         | Line::Gone
+        | Line::Wake
         | Line::Saved
         | Line::Unsaved
         | Line::Kept { .. }
@@ -253,6 +254,7 @@ pub fn originals(lines: &[Line], given: &[Box<[u8]>]) -> Originals {
             | Line::Done(_)
             | Line::Streamed(_)
             | Line::Gone
+            | Line::Wake
             | Line::Saved
             | Line::Unsaved
             | Line::Kept { .. }

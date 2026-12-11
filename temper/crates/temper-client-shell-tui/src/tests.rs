@@ -48,6 +48,8 @@ mod project;
 mod refused;
 #[path = "tests/rename.rs"]
 mod rename;
+#[path = "tests/wake.rs"]
+mod wake;
 
 use crate::{
     host::{Duties, Host, Report, Settings, Start},
@@ -1579,6 +1581,10 @@ fn delivery(host: &mut Host, watch: u64, value: &w::DeliveryValue) -> Duties {
 }
 
 pub(crate) fn delivery_report(watch: u64, value: &w::DeliveryValue) -> Report {
+    delivery_with_digest(watch, value, [0; 32])
+}
+
+fn delivery_with_digest(watch: u64, value: &w::DeliveryValue, digest: [u8; 32]) -> Report {
     let mut writer = Writer::new(
         usize::try_from(value.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
             .expect("delivery size"),
@@ -1586,7 +1592,7 @@ pub(crate) fn delivery_report(watch: u64, value: &w::DeliveryValue) -> Report {
     value.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("delivery fits");
     let document =
         w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: writer.finish() };
-    let event = w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] });
+    let event = w::StreamEvent::Delivery(w::Delivery { watch, document, digest });
     Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(stream_bytes(&event)) })
 }
 
@@ -4445,6 +4451,10 @@ fn hello_for_me(host: &Host, me: w::Me) -> Box<[u8]> {
 }
 
 fn hello_for_owners(owners: &[jig_client::Spoken], me: w::Me) -> Box<[u8]> {
+    opened_stream(owners, me, [7; 16], Duration::from_secs(30))
+}
+
+fn opened_stream(owners: &[jig_client::Spoken], me: w::Me, stream: [u8; 16], heartbeat: Duration) -> Box<[u8]> {
     let mut served = List::with_capacity(u32::try_from(owners.len() + 1).expect("owner count"));
     served
         .push(w::Served {
@@ -4461,11 +4471,7 @@ fn hello_for_owners(owners: &[jig_client::Spoken], me: w::Me) -> Box<[u8]> {
             .push(w::Served { owner: w::Owner::Family(family), first: owner.version, last: owner.version })
             .expect("family owner");
     }
-    stream_bytes(&jig_client_test_records::opened_with_layouts(
-        w::Hello { stream: [7; 16], served, heartbeat: Duration::from_secs(30) },
-        me,
-        &layouts,
-    ))
+    stream_bytes(&jig_client_test_records::opened_with_layouts(w::Hello { stream, served, heartbeat }, me, &layouts))
 }
 
 enum FrontAct {
