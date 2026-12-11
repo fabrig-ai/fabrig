@@ -17,7 +17,6 @@ pub enum Tab {
     Models,
     Builders,
     Members,
-    Limits,
 }
 
 /// A flow's return tab (temper/docs/design/client/pages/README.md, The flows' paths).
@@ -141,7 +140,6 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
         (Tab::Models, Word::ModelsTab, Address::Models { project }),
         (Tab::Builders, Word::SettingsBuildersTab, Address::Builders { project }),
         (Tab::Members, Word::MembersTab, Address::Members),
-        (Tab::Limits, Word::LimitsTab, Address::Limits),
     ] {
         if self::deployment(item) != deployment {
             continue;
@@ -155,7 +153,7 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
         match item {
             Tab::Forges => crate::bindings::forge_mark(b, root, w, false),
             Tab::Accounts => crate::bindings::account_mark(b, root, w, false),
-            Tab::HowWorkRuns | Tab::Repositories | Tab::Models | Tab::Builders | Tab::Members | Tab::Limits => {}
+            Tab::HowWorkRuns | Tab::Repositories | Tab::Models | Tab::Builders | Tab::Members => {}
         }
         b.close();
     }
@@ -165,7 +163,7 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
 fn deployment(tab: Tab) -> bool {
     match tab {
         Tab::HowWorkRuns | Tab::Repositories => false,
-        Tab::Accounts | Tab::Forges | Tab::Models | Tab::Builders | Tab::Members | Tab::Limits => true,
+        Tab::Accounts | Tab::Forges | Tab::Models | Tab::Builders | Tab::Members => true,
     }
 }
 
@@ -220,7 +218,6 @@ fn intro(b: &mut Builder, root: &Domain, w: &Words, project: u32, tab: Tab) {
         Tab::Models => (Word::ModelsHeading, Word::ModelsLede),
         Tab::Builders => (Word::SettingsBuildersHeading, Word::SettingsBuildersLede),
         Tab::Members => (Word::MembersHeading, Word::MembersLede),
-        Tab::Limits => (Word::LimitsHeading, Word::LimitsLede),
     };
     b.open(Role::Slot);
     b.style(look::SETTINGS_INTRO);

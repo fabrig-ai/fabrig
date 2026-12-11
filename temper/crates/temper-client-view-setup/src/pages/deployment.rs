@@ -17,21 +17,6 @@ use temper_client_domain::{
     pages::{builders, members::Read},
 };
 
-fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, tab: Tab) {
-    settings::main(b);
-    if let Some(project) = root.pages().project() {
-        settings::open(b, root, w, bindings, project, tab);
-    } else {
-        let (title, lede) = match tab {
-            Tab::Members => (Word::MembersTab, Word::MembersLede),
-            Tab::Limits => (Word::LimitsTab, Word::LimitsLede),
-            Tab::HowWorkRuns | Tab::Repositories | Tab::Forges | Tab::Accounts | Tab::Models | Tab::Builders => {
-                unreachable!("deployment pages open Members or Limits")
-            }
-        };
-        settings::open_alone(b, &w.say(title, &[]), &w.say(lede, &[]));
-    }
-}
 fn section(b: &mut Builder, title: &[u8]) {
     settings::section_head(b, title);
     b.close();
@@ -55,7 +40,12 @@ fn role(w: &Words, held: c::HeldRole) -> Box<[u8]> {
 }
 
 pub fn members(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
-    open(b, root, w, bindings, Tab::Members);
+    settings::main(b);
+    if let Some(project) = root.pages().project() {
+        settings::open(b, root, w, bindings, project, Tab::Members);
+    } else {
+        settings::open_alone(b, &w.say(Word::MembersTab, &[]), &w.say(Word::MembersLede, &[]));
+    }
     if let Some(me) = root.pages().me(root.client()) {
         section(b, &w.say(Word::MembersDeployment, &[]));
         let line = match me.deployment_role {
@@ -120,7 +110,8 @@ fn project_members(b: &mut Builder, w: &Words, doc: &c::Project) {
 }
 
 pub fn limits(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
-    open(b, root, w, bindings, Tab::Limits);
+    settings::main(b);
+    settings::open_alone(b, &w.say(Word::LimitsHeading, &[]), &w.say(Word::LimitsLede, &[]));
     limit_rows(b, root, w, bindings);
     let read = match root.pages().builders() {
         Some(page) => page.read(root.client()),

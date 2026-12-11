@@ -51,10 +51,9 @@ pages:
   goal's end and a chat's hold. The user's word, 2026-11-06 (the request
   `ui-pause-close`; `../../pages/README.md`, *A person's pause*).
 - **The rail's foot row,** the person's name, is plain text here. In the
-  client it opens a small menu above it, with "Accounts" and "Sign out",
-  in the look of the project switcher's menu; a phone, with no rail's
-  foot, signs out on Settings' Accounts tab. The user's word, 2026-11-06
-  (the request `ui-owner-menu`; `../../view-navigation.md`, 1).
+  client it opens a small menu above it, with "Sign out" alone. A phone,
+  with no rail's foot, signs out on Deployment's Accounts tab
+  (`../../view-navigation.md`, 1).
 - **A project's repository,** plain words inside the switcher's button
   here, is a link beside the project's name button in the client, opening
   the repository on its forge in a new tab. The user's word, 2026-11-06

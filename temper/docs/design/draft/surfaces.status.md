@@ -110,7 +110,7 @@
     `team/how.html` draw them (`how-rules` to `night-how-team`), and
     What follows a landing and Budgets (`how-follows`, `night-how-follows`),
     and the rail, Work at Pair and with drafts first, and
-    Deployment's Members and Limits (`rail-new-change` to `night-limits`);
+    Deployment's Members and the Limits report (`rail-new-change` to `night-limits`);
     and Team's people, alone and at night (`team`, `team-alone`,
     `night-team`), its areas and a role's card, by day and at night
     (`team-role`, `night-team-role`), its hand-off's sheet (`team-hand`)
@@ -121,6 +121,9 @@
     width. `../client/web/journeys.md` records none of this section's four
     journeys.
 - **Design departs:**
+  - 8: Deployment has five tabs; Limits is a standalone report linked
+    from How work runs (`../client/pages/settings.md`, 1), at the user's
+    request of 2026-12-11.
   - 3, 4, 9, 10 and 13: the browser's Needs you is a Work-style list
     at both widths, with individual detail pages rather than an inline
     card or phone pager. Decision rows keep the question, choice and

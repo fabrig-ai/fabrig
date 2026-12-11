@@ -68,6 +68,6 @@ shows it, and its address is no page until its flag turns on
 - **Its tests:** the domain's reads and acts, each request as sent and
   each answer's page, as rows of `temper-client-domain`'s page tests,
   this browser's states given as the shell reports them; the view's rows
-  and refusals as `temper-client-view`'s; the person's menu with its four
-  items; the label's rule over user agents, a table; and the gallery's
+  and refusals as `temper-client-view`'s; the person's menu with Told
+  enabled; the label's rule over user agents, a table; and the gallery's
   states (`../web/gallery.md`), each by day and by night.

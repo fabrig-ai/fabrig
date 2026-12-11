@@ -54,7 +54,7 @@ navigation named by the open project, in this order:
   "Connecting" or "Offline", alone, with no "Behind" beside it (the look
   request `rail-word`, the user's word of 2026-11-15); "Deployment", to `Accounts`,
   Deployment's first tab (`pages/settings.md`, 1), current on
-  `Accounts`, `Forges`, `Models`, `Builders`, `Members`, `Limits`,
+  `Accounts`, `Forges`, `Models`, `Builders`, `Members`,
   `ConnectForge` and `ConnectModel`, with the dots "Forges" and "Accounts"
   carry below, each its state in words; the person's name, a line in the
   terminal and the person's menu in a browser; and "Sign out did not reach
@@ -64,12 +64,12 @@ navigation named by the open project, in this order:
   skein-ui's menu (`Role::Menu`; skein's `ui/web/patches.md`, 1), in a
   `div.temper-rail-person`, drawn as the foot's other rows. It opens a panel
   above the row, as wide as it, in the look of the switcher's menu. Its items:
-  "Accounts", to `Accounts`; "What temper remembers about you", to
-  `Remembered`, Ask temper's memory of the person (`pages/remembered.md`); "Telling you", to
-  `Told`, where pushes go (`pages/told.md`); and "Sign out", the
-  `Accounts` tab's act. Each of the middle two is drawn only while its
-  page is released (`root.md`, 1.1), which no build does, so a shipped
-  menu holds "Accounts" and "Sign out" alone. A press
+  "What temper remembers about you", to `Remembered`, Ask temper's
+  memory of the person (`pages/remembered.md`); "Telling you", to `Told`,
+  where pushes go (`pages/told.md`); and "Sign out", the `Accounts` tab's
+  act. The first two items appear only while their pages are released
+  (`root.md`, 1.1), which no build does, so a shipped menu holds only
+  "Sign out". A press
   on an item, Escape and a press outside close it, the focus back on the row
   unless that press took it elsewhere. Open, the row keeps the hover's grey. A
   phone has no foot, and signs out on the `Accounts` tab (`pages/README.md`);

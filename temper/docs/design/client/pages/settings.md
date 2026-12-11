@@ -9,7 +9,7 @@
   process, is a reading page with "How work runs" current in the rail.
   The project tabs link it and Repositories in both directions.
   *Deployment*, the deployment's own, holds Accounts,
-  Forges, Models, Workers, Members and Limits, "Deployment" current at the
+  Forges, Models, Workers and Members, "Deployment" current at the
   rail's foot (`../view-navigation.md`, 1). Builders is Workers on the page; its address and the
   code's names stay.
   - *Its head:* How work runs has an intro (`settings-workflow.md`, 1).
@@ -23,7 +23,6 @@
     | Models | What the picker offers. | The models your accounts can run, by what pays for them. Each model can be left off the picker; a task keeps the model it has. |
     | Workers | Where agents work. | The machines temper’s agents run on, each with its places and whether it’s up. An owner adds one by its secret’s digest. |
     | Members | Who may do what. | Each project’s people and services, and the role each holds there. Who owns an area of a project is its Team’s. |
-    | Limits | What this deployment holds. | The capacities temper’s engine runs within, as it reports them. Its owner sets them in its configuration. |
 
   - *Its tabs:* a navigation, links, the current one current, wrapping on a
     phone. How work runs' is named "How work runs": "How work runs", to
@@ -34,9 +33,8 @@
     with the marks `../view-navigation.md`, 1 gives them; "Models", to `Models { project }`, at
     `/projects/<project>/settings/models`; "Workers", to `Builders { project
     }`, at `/projects/<project>/settings/builders`; "Members", to `Members`,
-    at `/deployment/members`; and "Limits", to `Limits`, at
-    `/deployment/limits`. Models and Workers name the open project, as the
-    rail does.
+    at `/deployment/members`. Models and Workers name the open project,
+    as the rail does.
   - *`Forges` and `Accounts`* keep their addresses and paths, so that
     To begin's links and their tests hold, and so do
     `Models` and `Builders`. Whenever the
@@ -175,9 +173,11 @@
     "You hold no role in it." with none. Under them, `.facts`: "Who owns an
     area is Team’s, on each project.". The deployment's own members are
     `../README.md`, section 5's.
-  - *Limits* (`../../protocol/configuration/limits.md`) reads jig's
-    `deployment` document, watched as Workers watches it, by a person with a
-    role in the deployment. A section, "Capacities", a line each, as
+  - *Limits* (`../../protocol/configuration/limits.md`) is a standalone
+    report at `/deployment/limits`, linked from How work runs, not a
+    Deployment tab. Its heading is "What this deployment holds.". It
+    reads jig's `deployment` document, watched as Workers watches it,
+    by a person with a role in the deployment. A section, "Capacities", a line each, as
     Repositories' are, no link and no act, its name and at its `.when` "USED
     of LIMIT": "Tasks", "Workers", "Attempts", with " · N waiting" while
     `waiting_attempts` is more than zero, "Proposals", and "The store", its
@@ -217,8 +217,8 @@
     A flow’s completion returns to its tab; Start over on a forge cut
     short returns to Forges.
   - "How work runs" is current in the rail on its two tabs and on `Adopt`;
-    "Deployment" on its six tabs, on `ConnectForge` and on `ConnectModel`;
-    neither on `Ask` or an Ask temper chat. A project's Delete, when it is
+    "Deployment" on its five tabs, on `ConnectForge` and on `ConnectModel`;
+    neither on `Limits`, `Ask` or an Ask temper chat. A project's Delete, when it is
     built, is on How work runs (`../testing.md`).
 - **A role's or a rule's page:** `Role { project, charter }` and `Rule {
   project, kind, number }`, what a stop's card opens, each a page in

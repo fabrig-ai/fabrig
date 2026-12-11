@@ -38,18 +38,17 @@ fn the_rails_person_is_a_menu_in_a_browser() {
     assert_eq!(person.get(1).unwrap().id, menu.id);
     assert_eq!(
         person.iter().filter(|n| n.role == Role::MenuItem).map(|n| n.name.as_deref().unwrap()).collect::<Vec<_>>(),
-        [b"Accounts".as_slice(), b"What temper remembers about you", b"Telling you", b"Sign out"]
+        [b"What temper remembers about you".as_slice(), b"Telling you", b"Sign out"]
     );
     assert!(!foot.iter().any(|n| n.role == Role::Status && n.name.as_deref() == Some(b"Pat")));
 }
 #[test]
-fn the_person_menus_items_go_to_accounts_and_sign_out() {
+fn the_person_menus_items_open_their_pages_or_sign_out() {
     let mut root = root();
     root.release_for_tests(BOTH);
     let mut view = f::browser_page_view(&root);
     for (name, act) in [
-        (b"Accounts".as_slice(), pages::Act::Go { address: Address::Accounts }),
-        (b"What temper remembers about you", pages::Act::Go { address: Address::Remembered }),
+        (b"What temper remembers about you".as_slice(), pages::Act::Go { address: Address::Remembered }),
         (b"Telling you", pages::Act::Go { address: Address::Told }),
         (b"Sign out", pages::Act::SignOut),
     ] {
@@ -62,9 +61,9 @@ fn names(nodes: &[Node], role: Role) -> Vec<&[u8]> {
 }
 
 #[test]
-fn the_person_menu_lists_only_accounts_and_sign_out_by_default() {
+fn the_person_menu_lists_only_sign_out_by_default() {
     let view = f::browser_page_view(&root());
-    assert_eq!(names(styled(view.tree(), look::RAIL_PERSON), Role::MenuItem), [b"Accounts".as_slice(), b"Sign out"]);
+    assert_eq!(names(styled(view.tree(), look::RAIL_PERSON), Role::MenuItem), [b"Sign out".as_slice()]);
 }
 
 #[test]
@@ -73,10 +72,7 @@ fn each_released_page_adds_just_its_own_menu_item() {
         let mut root = root();
         root.release_for_tests(flags);
         let view = f::browser_page_view(&root);
-        assert_eq!(
-            names(styled(view.tree(), look::RAIL_PERSON), Role::MenuItem),
-            [b"Accounts".as_slice(), name, b"Sign out"]
-        );
+        assert_eq!(names(styled(view.tree(), look::RAIL_PERSON), Role::MenuItem), [name, b"Sign out"]);
     }
 }
 

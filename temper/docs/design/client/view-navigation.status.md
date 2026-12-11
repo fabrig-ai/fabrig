@@ -33,7 +33,8 @@
 
 - **Design departs:** 1, from the greenfield target, by the request
   `ui-owner-menu` of 2026-11-06, at the user's word: the rail's foot row is the
-  button of a menu with "Accounts" and "Sign out", where the mock draws the
-  person's name as plain text, and a browser over 760 px signs out there rather
-  than on the `Accounts` tab. `web/greenfield/README.md` notes it.
+  button of a menu, where the mock draws the person's name as plain text.
+  A browser over 760 px signs out there rather than on the `Accounts` tab.
+  By the user's request of 2026-12-11, the shipped menu has only "Sign out".
+  `web/greenfield/README.md` notes it.
 

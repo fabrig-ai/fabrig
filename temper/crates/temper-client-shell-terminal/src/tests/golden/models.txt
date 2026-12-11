@@ -22,13 +22,12 @@ Deployment:
   [15] Models (current)
   [16] Workers
   [17] Members
-  [18] Limits
 ## Claude
 These come with temper.
 Opus 5.5 claude-opus-5-5 · high · the default On
 Sonnet 5.5 claude-sonnet-5-5 · high Off
 ## OpenAI
 Your ChatGPT plan. Read from OpenAI just now.
-[19] Read again
+[18] Read again
 GPT-6.1 Sol gpt-6.1-sol · high · new On
 To change a default or a role’s models, ask temper.

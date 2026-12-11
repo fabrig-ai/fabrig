@@ -22,19 +22,18 @@ Deployment:
   [15] Models
   [16] Workers (current)
   [17] Members
-  [18] Limits
 ## Workers · 2
 local 2 places · no runs · in the box Down
-[19] Places for local: 2 (enter sends)
+[18] Places for local: 2 (enter sends)
 [-] Change (disabled)
 w1 4 places · no runs · digest abababab… Down since 00:00
-[20] Places for w1: 4 (enter sends)
+[19] Places for w1: 4 (enter sends)
 [-] Change (disabled)
-[21] Remove
+[20] Remove
 ## Add a worker
-[22] The worker’s name: (empty) (enter sends)
-[23] Places: 4 (enter sends)
-[24] Its secret’s digest: (empty) (enter sends)
+[21] The worker’s name: (empty) (enter sends)
+[22] Places: 4 (enter sends)
+[23] Its secret’s digest: (empty) (enter sends)
 [-] Add (disabled)
 Make its secret on the worker’s machine; temper help server says how. A worker that’s running links once it’s added.
 Each agent’s role names which workers it runs on. Ask temper to change it.

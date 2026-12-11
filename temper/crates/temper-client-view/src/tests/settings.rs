@@ -203,14 +203,6 @@ fn every_tab_draws_its_head_and_tabs_in_order() {
             )),
             4,
         ),
-        (
-            Address::Limits,
-            Some((
-                "What this deployment holds.",
-                "Every limit, its stock and setting, and the figure in force. An owner can change settings; each row says when a change applies.",
-            )),
-            5,
-        ),
     ] {
         let how = address == settings() || address == repositories();
         let root = root(address);
@@ -248,7 +240,7 @@ fn every_tab_draws_its_head_and_tabs_in_order() {
                 if how {
                     vec![b"How work runs".as_slice(), b"Repositories"]
                 } else {
-                    vec![b"Accounts".as_slice(), b"Forges", b"Models", b"Workers", b"Members", b"Limits"]
+                    vec![b"Accounts".as_slice(), b"Forges", b"Models", b"Workers", b"Members"]
                 }
             );
             let ids: Vec<_> = links
@@ -268,7 +260,6 @@ fn every_tab_draws_its_head_and_tabs_in_order() {
                     Address::Models { project: f::PROJECT },
                     Address::Builders { project: f::PROJECT },
                     Address::Members,
-                    Address::Limits,
                 ]
             };
             for (id, address) in ids.into_iter().zip(addresses) {

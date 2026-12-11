@@ -195,7 +195,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `ask-chat-document` | an Ask temper chat in Chat, its document written |
 | `ask-chat-document-split` | the same chat in Split, its pane's line and "Start over" |
 | `ask-chat-draft-empty` | an Ask temper chat in Split with no document: "TN · no draft yet", Write it up from this chat, and Start over in the bar |
-| `rail-person-menu` | the rail's person with its menu open |
+| `rail-person-menu` | the rail's person with its menu open, showing only Sign out |
 | `rail-new-change` | a project offering no drafts, as at Pair: the rail's "+ New change", a link, no menu |
 | `rail-all-projects` | a person in two projects, the switcher open: "All projects", "2 projects", first; on a wide page its acts end at "Rename PROJECT" and "New project"; at 760 px and under "Team for PROJECT" where Team shows, "How work runs for PROJECT" and "Deployment" follow, in that order (`../view-navigation.md`, 1) |
 | `rail-across` | *Needs you* across projects, a need in each of two projects: the switcher names "All projects"; the rail's "Needs you 2", current, counting both, its Home to `AllHome`, and the phone's Home and "Needs 2" the same; its How work runs opens in the project last open (`../view-navigation.md`, 1, *All projects*) |
@@ -206,7 +206,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `work-empty` | Home on Dashboard with no work to list |
 | `members` | Deployment's Members: the deployment's line, two projects' members with their roles |
 | `members-refused` | Members with one project's read refused: its title and "Read by the project’s members." |
-| `limits` | Deployment's Limits: the capacities, two waiting attempts, and two projects' tasks |
+| `limits` | the standalone Limits report: the capacities, two waiting attempts, and two projects' tasks |
 | `limits-not-owner` | Limits for a person with no role in the deployment: its one line |
 | `night-work` | `work` with the night look on |
 | `night-limits` | `limits` with the night look on |
