@@ -8,7 +8,7 @@ use jig_protocol_engine_clients as kit;
 use jig_protocol_engine_clients_http as mapping;
 use skein_http::{Header, Method, server as http};
 use skein_lib::{
-    CryptoRng, Decimal, Duration, List, Map, Queue, Secret, Time, Token, Wall, Writer,
+    CryptoRng, Decimal, Duration, List, Map, Queue, Secret, Time, Token, Writer,
     base64::{self, Alphabet},
     bytes,
     stream::{Down, Read, Up},
@@ -695,7 +695,7 @@ impl Clients {
         }
         self.google = Some(google);
     }
-    pub(super) fn google_minted(&mut self, exchange: Token, answer: Result<(Secret, Wall), kit::MintRefusal>) {
+    pub(super) fn google_minted(&mut self, exchange: Token, answer: Result<Secret, kit::MintRefusal>) {
         let pending = match &mut self.google {
             Some(google) => google.pending.remove(&exchange),
             None => None,
@@ -707,14 +707,9 @@ impl Clients {
             return;
         }
         match answer {
-            Ok((credential, expires)) => {
-                let life = Duration::from_nanos(expires.as_nanos().saturating_sub(self.env.wall.as_nanos()));
-                let cookie = mapping::cookie(
-                    &super::http_settings(self.public.as_ref()),
-                    self.google_via(call),
-                    &credential,
-                    life,
-                );
+            Ok(credential) => {
+                let cookie =
+                    mapping::cookie(&super::http_settings(self.public.as_ref()), self.google_via(call), &credential);
                 self.google_answer(call, 303, Some(&pending.then), &[], Some(cookie));
             }
             Err(refusal) => {

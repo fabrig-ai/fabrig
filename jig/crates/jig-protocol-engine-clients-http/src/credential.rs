@@ -2,7 +2,7 @@
 use crate::{Settings, Via};
 use alloc::boxed::Box;
 use skein_lib::{
-    Decimal, Duration, Secret, Writer,
+    Decimal, Secret, Writer,
     base64::{self, Alphabet},
 };
 #[derive(Debug)]
@@ -41,10 +41,13 @@ fn decode(value: &[u8]) -> Option<Secret> {
     }
     Some(Secret::new(bytes))
 }
+// RFC 6265bis, The Max-Age Attribute: user agents cap cookie lifetime at 400 days.
+const COOKIE_AGE_SECONDS: u64 = 34_560_000;
+
 /// Set the mapping's cookie after a sign-in or `Minted` (protocol/client/default-http.md, 3).
 #[must_use]
-pub fn cookie(settings: &Settings, via: Via, credential: &Secret, life: Duration) -> skein_http::Header {
-    header(settings, via, credential.expose(), life.as_nanos().checked_div(1_000_000_000).expect("seconds"))
+pub fn cookie(settings: &Settings, via: Via, credential: &Secret) -> skein_http::Header {
+    header(settings, via, credential.expose(), COOKIE_AGE_SECONDS)
 }
 /// Clear the mapping's cookie when signing out.
 #[must_use]

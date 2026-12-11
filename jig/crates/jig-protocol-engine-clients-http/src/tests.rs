@@ -277,6 +277,20 @@ fn a_browser_s_sign_out_clears_the_cookie() {
     assert_eq!(fixtures::header(&headers, b"set-cookie"), Some(fixtures::COOKIE_CLEARED));
 }
 #[test]
+fn a_cookie_for_an_ended_sign_in_is_answered_signed_out() {
+    let mut mount = fixtures::mount();
+    let mut out = Queue::with_capacity(16);
+    let call = fixtures::call(&mut mount, &mut out, Method::Post, b"/jig/v1/request", &fixtures::browser(), b"");
+    fixtures::component(&mut out);
+    // The component found no digest and answered signed out.
+    let answer = w::KeyedAnswer::SignedOut.encode(&w::CEILINGS).expect("signed-out record");
+    fixtures::reply(&mut mount, &mut out, call, kit::Reply::Record(answer));
+    let (status, body, headers) = fixtures::answered(&mut mount, &mut out, call);
+    assert_eq!(status, 200);
+    assert_eq!(w::KeyedAnswer::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&body)), Ok(w::KeyedAnswer::SignedOut));
+    assert_eq!(fixtures::header(&headers, b"set-cookie"), None);
+}
+#[test]
 fn the_bearer_wins_when_a_cookie_also_arrives() {
     let mut mount = fixtures::mount();
     let mut out = Queue::with_capacity(16);
