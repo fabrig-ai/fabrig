@@ -739,7 +739,7 @@ fn playground_facts(root: &mut Domain) {
     let playground = forge::connect::playground(&root.forge);
     let shown = forge::connect::personal(root.forge.forges(), playground);
     let observation = welcome::observing(root, shown);
-    root.pages.welcome_discovery.observe(observation);
+    root.pages.observe_welcome(observation);
     if let Some(shown) = shown
         && shown.kind == forge::forges::Kind::GitHub
     {

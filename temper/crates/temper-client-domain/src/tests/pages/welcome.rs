@@ -17,7 +17,7 @@ pub(super) fn event(root: &mut Domain, event: Event) -> Queue<Request> {
 pub(super) fn up(root: &mut Domain, up: Up) -> Queue<Request> {
     event(root, Event::Client { event: jig_client::Event::Up { up } })
 }
-fn go(root: &mut Domain, step: Step) -> Queue<Request> {
+pub(super) fn go(root: &mut Domain, step: Step) -> Queue<Request> {
     event(root, Event::Went { place: Place::Address(Address::Welcome { step }) })
 }
 pub(super) fn deliver(root: &mut Domain, watch: Token, delivery: c::Delivery) -> Queue<Request> {
@@ -882,10 +882,10 @@ fn default_name_taken_opens_only_the_persons_default() {
         );
     }
 }
-fn name_default(root: &mut Domain, words: &[u8]) -> Queue<Request> {
+pub(super) fn name_default(root: &mut Domain, words: &[u8]) -> Queue<Request> {
     event(root, Event::Act { action: Action::Pages(Act::DefaultName { words: words.into() }) })
 }
-fn made_name(out: &mut Queue<Request>) -> Option<Box<[u8]>> {
+pub(super) fn made_name(out: &mut Queue<Request>) -> Option<Box<[u8]>> {
     let mut name = None;
     while let Some(request) = out.pop() {
         if let Request::Unlinked {
@@ -1014,11 +1014,8 @@ fn ready_offers_the_first_repository_name_within_jigs_bound() {
     }
     assert_eq!(pages::welcome::offered(None, None).as_ref(), b"my-project");
 }
-fn shown_name(root: &Domain) -> Box<[u8]> {
-    root.pages()
-        .default_project()
-        .shown(&pages::welcome::offered(root.pages().welcome_first(), root.pages().welcome_copies()))
-        .into()
+pub(super) fn shown_name(root: &Domain) -> Box<[u8]> {
+    root.pages().default_project().shown(&root.pages().welcome_offered()).into()
 }
 #[test]
 fn ready_follows_first_repository_rows_until_the_person_writes() {

@@ -2184,6 +2184,99 @@ fn ready_names_its_first_project_in_a_form() {
     }
 }
 
+const DISCOVERY_INSTALLATION: u64 = 1;
+const DISCOVERY_ACCOUNT: u64 = 10;
+const PROVED_REPOSITORY: u64 = 41;
+const WITHOUT_REPOSITORY: &str = "Everything is connected. Create your first project and start working.";
+
+fn reading_github(usable: bool) -> (d::Domain, skein_lib::Token) {
+    let mut rows = forge::github_rows(true);
+    let row = rows.get_mut(0).unwrap();
+    row.ended = None;
+    row.installation_revision = 1;
+    row.installations = skein_lib::List::from_boxed(Box::new([row.installations.get(0).unwrap().clone()]));
+    let (mut root, accounts) = f::forge_root_accounts(Address::Forges, rows);
+    if usable {
+        f::welcome_account(&mut root, accounts);
+    }
+    let attempt = forge::attempt(forge::drive(
+        &mut root,
+        d::Event::Went { place: d::Place::Address(Address::Welcome { step: Step::Ready }) },
+    ));
+    (root, attempt)
+}
+
+fn first_project_field(tree: &skein_ui::Tree) -> &skein_ui::Node {
+    let id = node(tree, Role::TextField, "Your first project");
+    tree.nodes().iter().find(|field| field.id == id).unwrap()
+}
+
+#[test]
+fn ready_disables_its_form_while_github_is_reading() {
+    for (usable, lead) in
+        [(true, WITHOUT_REPOSITORY), (false, "Your first project can be created once your forge and model are ready.")]
+    {
+        let (root, _) = reading_github(usable);
+        for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
+            let tree = view.tree();
+            node(tree, Role::Paragraph, lead);
+            let field = first_project_field(tree);
+            assert_eq!(field.value.as_ref().unwrap().text.as_ref(), b"");
+            assert!(!field.states.as_slice().contains(&State::SubmitsOnEnter));
+            let field = field.id;
+            let reading = node(tree, Role::Button, "Reading acme on GitHub…");
+            assert!(tree.disabled(field));
+            assert!(tree.disabled(reading));
+            assert!(f::find(tree, Role::Button, b"Create your project").is_none());
+            assert_eq!(crate::act(&mut view, field, Act::Submit), None);
+            assert_eq!(crate::act(&mut view, reading, Act::Press), None);
+        }
+    }
+}
+
+fn discovery_answer(row: Option<w::Reached>) -> w::Outcome {
+    w::Outcome::WelcomeRepository(w::WelcomeReached { forge: forge::GITHUB, installation: DISCOVERY_INSTALLATION, row })
+}
+
+fn ready_after_discovery(outcome: w::Outcome, name: &[u8], lead: &str) {
+    let (mut root, attempt) = reading_github(true);
+    forge::answer(&mut root, attempt, outcome);
+    for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
+        let tree = view.tree();
+        node(tree, Role::Paragraph, lead);
+        let field = first_project_field(tree);
+        assert_eq!(field.value.as_ref().unwrap().text.as_ref(), name);
+        let field = field.id;
+        let create = node(tree, Role::Button, "Create your project");
+        assert!(!tree.disabled(field));
+        assert!(!tree.disabled(create));
+        assert_eq!(crate::act(&mut view, field, Act::Submit), Some(d::Action::Pages(pages::Act::MakeDefault)));
+    }
+}
+
+#[test]
+fn ready_offers_the_repository_github_proved() {
+    ready_after_discovery(
+        discovery_answer(Some(w::Reached {
+            id: PROVED_REPOSITORY,
+            owner: w::Account { id: DISCOVERY_ACCOUNT, login: b"acme".as_slice().into() },
+            name: b"widget".as_slice().into(),
+            private: true,
+        })),
+        b"widget",
+        "Everything is connected. Create your first project, with acme/widget in it, and start working.",
+    );
+}
+
+#[test]
+fn ready_offers_my_project_without_github_proof() {
+    for answer in
+        [discovery_answer(None), w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::NoAccess })]
+    {
+        ready_after_discovery(answer, b"my-project", WITHOUT_REPOSITORY);
+    }
+}
+
 #[test]
 #[expect(
     clippy::disallowed_methods,
