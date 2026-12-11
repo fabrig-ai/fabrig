@@ -254,6 +254,7 @@ enum LoadRead {
     Goals,
     Ways,
     Inbox,
+    ProjectInbox,
     Approvals,
     Status,
     Asking,
@@ -275,6 +276,9 @@ fn load_read(down: &Down) -> LoadRead {
             } else {
                 LoadRead::Chats
             }
+        }
+        Down::Open { subject: Watchable::Jig(c::Subject::Inbox { project: Some(PROJECT), .. }), .. } => {
+            LoadRead::ProjectInbox
         }
         Down::Open { subject: Watchable::Jig(c::Subject::Inbox { .. }), .. }
         | Down::Read {
@@ -863,6 +867,99 @@ fn held_part(read: LoadRead) -> (Domain, Up) {
     let mut loading = Loading::holding(Some(read));
     let root = start_home(&mut loading);
     (root, loading.held.expect("the part's last delivery"))
+}
+
+fn tab_lines(view: &crate::View) -> List<Box<[u8]>> {
+    let tree = view.tree();
+    for region in tree.nodes() {
+        if region.region != Some(look::SECTIONS) {
+            continue;
+        }
+        // The first region in SECTIONS's group is the tab body, before the notes.
+        let start = f::index(tree, region.id).checked_add(2).unwrap();
+        let end = start.checked_add(usize::try_from(tree.nodes()[start].size).unwrap()).unwrap();
+        let mut lines = List::with_capacity(tree.len());
+        for node in &tree.nodes()[start..end] {
+            if node.role == Role::Paragraph || node.role == Role::Item {
+                lines.push(f::text(tree, node)).unwrap();
+            }
+        }
+        return lines;
+    }
+    panic!("a launchpad tab body")
+}
+
+fn only_tab_hint(view: &crate::View, line: &[u8]) {
+    assert_eq!(tab_lines(view).as_slice(), &[Box::from(line)]);
+    assert_eq!(f::find(view.tree(), Role::Paragraph, line).styles.as_slice(), &[look::HINT]);
+}
+
+#[test]
+fn held_tabs_replace_their_lone_loading_line_with_rows() {
+    let bound = later(NOW, START_BOUND);
+    for (tab, read, hint, shown) in [
+        (Tab::Chats, LoadRead::Chats, "Reading chats · 3 s", b"Away mode".as_slice()),
+        (Tab::Needs, LoadRead::ProjectInbox, "Reading what needs you · 3 s", b"? csv-export: comma or semicolon?"),
+    ] {
+        let (mut root, up) = held_part(read);
+        let mut tui = live_at(NOW);
+        tui.step(Told::Tab { tab });
+        let mut view = f::view();
+        frame_at(&mut view, &mut tui, &root, NOW);
+        frame_at(&mut view, &mut tui, &root, bound);
+        only_tab_hint(&view, hint.as_bytes());
+        f::client(&mut root, jig_client::Event::Up { up });
+        frame_at(&mut view, &mut tui, &root, bound);
+        assert!(item_lines(&view).get(0).unwrap().starts_with(shown));
+        for line in &tab_lines(&view) {
+            assert!(!line.starts_with(b"Reading"), "{line:?}");
+        }
+    }
+}
+
+fn cut_chats() -> (Domain, c::TaskLine, Queue<Request>) {
+    let (mut root, mut up) = held_part(LoadRead::Chats);
+    let Up::Watched { event: c::WatchEvent::Delivered(c::Delivery::Tasks(window)), .. } = &mut up else {
+        panic!("a chats watch delivery")
+    };
+    window.more = true;
+    window.live_tail = Some([1; 32]);
+    let chat = window.rows.get(0).unwrap().clone();
+    let out = f::client(&mut root, jig_client::Event::Up { up });
+    (root, chat, out)
+}
+
+#[test]
+fn chats_wait_for_the_whole_list_after_a_cut_window() {
+    let (mut root, chat, out) = cut_chats();
+    let mut tui = live_at(NOW);
+    let mut view = f::view();
+    frame_at(&mut view, &mut tui, &root, NOW);
+    assert_eq!(view.tab(), Some(Tab::Chats), "the first window releases the start wait");
+    only_tab_hint(&view, "Reading chats…".as_bytes());
+    let second = later(NOW, Duration::from_secs(1));
+    frame_at(&mut view, &mut tui, &root, second);
+    only_tab_hint(&view, "Reading chats · 1 s".as_bytes());
+    finish_chat_walk(&mut root, out, chat, c::PhaseClass::Waiting);
+    frame_at(&mut view, &mut tui, &root, second);
+    let lines = tab_lines(&view);
+    let [heading, row, hint] = lines.as_slice() else { panic!("heading, row and hint: {lines:?}") };
+    assert_eq!(heading.as_ref(), b"Open");
+    assert!(row.starts_with(b"Away mode"));
+    assert_eq!(hint.as_ref(), b"  c shows closed");
+    let count = f::find(view.tree(), Role::Text, b" 1");
+    assert_eq!(count.styles.as_slice(), &[look::TAB_OPEN]);
+}
+
+#[test]
+fn chats_say_when_the_first_complete_list_is_refused() {
+    let (mut root, _, out) = cut_chats();
+    let read = task_page_read(&out, c::PhaseClass::Working);
+    let up = Up::ReadDone { read, result: jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)) };
+    f::client(&mut root, jig_client::Event::Up { up });
+    let view = build(&root, &on(Tab::Chats));
+    only_tab_hint(&view, b"Couldn't read chats.");
+    assert_eq!(view.tick(), None);
 }
 
 #[test]

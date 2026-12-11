@@ -279,7 +279,7 @@ pub fn read_state(root: &dyn Root, project: u32, part: Part) -> ReadState {
     let client = root.client();
     match part {
         Part::Chats => match pages.chats() {
-            Some(chats) => chats.first_window(client),
+            Some(chats) => chats.launchpad_read(client),
             None => ReadState::Out,
         },
         Part::Needs => {
@@ -338,8 +338,10 @@ fn needs_answered(root: &dyn Root, project: u32) -> bool {
 /// Whether the open launchpad Home has whole answers for its start's reads.
 #[must_use]
 pub fn answered(root: &dyn Root, project: u32) -> bool {
-    showing(root.pages(), project)
-        && read_state(root, project, Part::Chats) == ReadState::Answered
+    let pages = root.pages();
+    let Some(chats) = pages.chats() else { return false };
+    showing(pages, project)
+        && chats.first_window(root.client()) == ReadState::Answered
         && root.forge().settings_newest().is_some()
         && team::launchpad_answered(root, project)
         && needs_answered(root, project)
