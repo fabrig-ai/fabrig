@@ -150,11 +150,12 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     tui.type_words(&mut world, "/");
     tui.run(&mut world, STEP);
     let text = tui.text();
-    for command in ["/ask", "/model", "/web", "/theme", "/help", "/quit"] {
+    for command in ["/ask", "/model", "/new", "/web", "/theme", "/help", "/quit"] {
         assert!(text.contains(command), "missing {command}: {text}");
     }
     assert!(text.lines().any(|row| row.contains("/ask ") && row.ends_with("Ask temper")), "{text}");
-    for command in ["/open", "/sign-in", "/new", "/chats", "/brief", "/needs", "/tell", "/font"] {
+    assert!(text.lines().any(|row| row.contains("/new ") && row.ends_with("Start a new chat")), "{text}");
+    for command in ["/open", "/sign-in", "/chats", "/brief", "/needs", "/tell", "/font"] {
         assert!(!text.contains(command), "unexpected {command}: {text}");
     }
     tui.press(&mut world, vec![Key::Escape]);
