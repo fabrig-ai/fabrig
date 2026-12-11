@@ -3,6 +3,7 @@
 pub(super) mod expand;
 mod history;
 pub mod piece;
+pub mod pull;
 pub mod recent;
 pub(super) mod roots;
 pub mod row;
@@ -35,6 +36,18 @@ pub(crate) const fn is_piece(task: u64, work: u64, has_recipes: bool, conversati
 pub const fn is_change(chip: &c::Chip) -> bool {
     if let c::ChipExecutor::Procedure { connector: temper_client_protocol_wire::FORGE, kind: 2 } = chip.executor {
         return true;
+    }
+    false
+}
+
+/// A forge-owned change, including the Land way, may have a pull request.
+#[must_use]
+pub const fn can_have_pull(task: &c::Task) -> bool {
+    if is_change(&task.chip) {
+        return true;
+    }
+    if let c::TaskContractDocument::Change { connector, .. } = task.result_contract {
+        return connector == temper_client_protocol_wire::FORGE;
     }
     false
 }

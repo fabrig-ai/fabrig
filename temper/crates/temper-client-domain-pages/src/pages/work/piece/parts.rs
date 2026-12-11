@@ -207,7 +207,7 @@ pub(super) fn progress(parts: &[Part]) -> Progress {
     Progress { shares, landed }
 }
 
-pub(super) fn task_end(task: &c::Task, retained_at: Option<Wall>) -> Option<End> {
+pub(in crate::pages) fn task_end(task: &c::Task, retained_at: Option<Wall>) -> Option<End> {
     let chip = &task.chip;
     // Closing and held-while-closing documents can already carry their intended result.
     if chip.details.phase != c::ChipPhase::Ended {
@@ -300,7 +300,6 @@ struct Group {
     across: Map<u64, c::TaskLine>,
     mark: Option<u64>,
     complete: bool,
-    whole: bool,
 }
 impl Group {
     fn new(next: &mut u64) -> Self {
@@ -311,7 +310,6 @@ impl Group {
             across: Map::uncapped(),
             mark: None,
             complete: false,
-            whole: false,
         }
     }
     fn start(&mut self, query: &c::TaskQuery, ended: bool, out: &mut Queue<Request>) {
@@ -328,15 +326,14 @@ impl Group {
         read(self.handle, c::Read::Tasks { query, live, ended }, out);
     }
     fn answered(&mut self, query: &c::TaskQuery, ended: bool, result: &Readout, out: &mut Queue<Request>) {
-        self.whole = false;
         if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(page))) = result {
-            let (rows, after, cut, whole) = if ended {
+            let (rows, after, cut) = if ended {
                 match &page.ended {
-                    c::EndedGroup::Rows { rows, after, cut } => (rows.as_slice(), after, *cut, !cut),
-                    c::EndedGroup::None => (&[][..], &None, false, false),
+                    c::EndedGroup::Rows { rows, after, cut } => (rows.as_slice(), after, *cut),
+                    c::EndedGroup::None => (&[][..], &None, false),
                 }
             } else {
-                (page.live.as_slice(), &page.live_after, false, true)
+                (page.live.as_slice(), &page.live_after, false)
             };
             collect(query, &mut self.across, rows);
             if let Some(after) = after {
@@ -351,7 +348,6 @@ impl Group {
             }
             self.rows = core::mem::replace(&mut self.across, Map::uncapped());
             self.mark = Some(page.ended_mark);
-            self.whole = whole;
         }
         self.across = Map::uncapped();
         self.complete = true;
@@ -424,20 +420,6 @@ impl Parts {
     }
     pub(super) const fn history_ready(&self) -> bool {
         self.ended.complete && self.received_live && (!self.live_more || self.live.complete)
-    }
-    /// A head has no part line's lifetime tally. Require a whole answer from
-    /// both of the head's existing direct-parts reads before showing its run.
-    pub(super) fn no_ordinary_delegates(&self) -> bool {
-        if !self.received_live
-            || (self.live_more && (!self.live.whole || self.live.flight.active()))
-            || !self.ended.whole
-            || self.ended.mark.unwrap_or_default() < self.watch_mark
-        {
-            return false;
-        }
-        !has_ordinary(&self.watch_rows)
-            && (!self.live_more || !has_ordinary(&self.live.rows))
-            && !has_ordinary(&self.ended.rows)
     }
     pub(super) fn history_mark(&self, client: &Client, handle: Handle) -> bool {
         if handle == self.watch
@@ -600,7 +582,9 @@ impl Parts {
             }
             let change = temper_client_domain_forge::parts::change(line);
             let end = base_end(line, change.as_ref());
+            let job = if let c::ChipExecutor::Job { kind } = line.chip.executor { Some(kind) } else { None };
             let title = timeline::Title {
+                job,
                 title: copy_of(line.chip.title.bytes()),
                 address: Some(address(line, change.as_ref())),
             };
@@ -659,15 +643,6 @@ fn cancelled(chip: &c::Chip) -> bool {
     } else {
         chip.phase == c::Phase::Cancelled
     }
-}
-
-fn has_ordinary(rows: &Map<u64, c::TaskLine>) -> bool {
-    for (_, line) in rows {
-        if !line.closer && (line.chip.details.phase != c::ChipPhase::Ended || !cancelled(&line.chip)) {
-            return true;
-        }
-    }
-    false
 }
 
 fn has_part(rows: &List<Part>, task: u64) -> bool {

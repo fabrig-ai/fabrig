@@ -15,6 +15,7 @@ const WINDOW: u32 = 12;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Title {
+    pub job: Option<u32>,
     pub title: Box<[u8]>,
     /// A known title can survive the loss of its link target.
     pub address: Option<Address>,

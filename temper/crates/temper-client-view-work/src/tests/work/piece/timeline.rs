@@ -91,6 +91,13 @@ fn forge(page: &mut Fixture, task: u64, events: &[w::HistoryEvent]) {
     family_answer(page, read, wire::history_answer(&w::HistoryAnswer { result }));
 }
 
+pub(super) fn no_more_history(page: &mut Fixture, task: u64, changes: &[u64]) {
+    jig(page, task, None, &[], None);
+    for &change in changes {
+        forge(page, change, &[]);
+    }
+}
+
 fn red_row(number: u32, at: Wall, tests: Option<u32>, cleared: Option<Wall>) -> w::FindingRow {
     let mut row = f::goal::red(number, b"PRIVATE FINDING TITLE", w::FindingState::New);
     row.at = at.as_nanos();
@@ -635,23 +642,22 @@ fn a_pieces_end_and_its_timeline_use_the_same_outcome() {
         let (tree, bindings) = tree(&page);
         let shown = children(&tree, one(&tree, look::PIECE_FACTS, Role::Paragraph));
         if let c::Phase::Failed | c::Phase::Cancelled = phase {
-            let (mark, style, now) = if phase == c::Phase::Failed {
-                ("✕", look::FLIGHT_SIGNAL, b"Failed at 07:54.".as_slice())
-            } else {
-                ("–", look::FLIGHT_MUTED, b"Closed by you at 07:54.".as_slice())
-            };
-            let [item] = shown.as_ref() else { panic!("one outcome item in facts") };
+            let (mark, style) =
+                if phase == c::Phase::Failed { ("✕", look::FLIGHT_SIGNAL) } else { ("–", look::FLIGHT_MUTED) };
+            let [item, separator, task] = shown.as_ref() else { panic!("one outcome item before the Task link") };
+            assert_eq!(subtree_text(&tree, separator).as_ref(), "·".as_bytes());
+            assert_eq!(task.name.as_deref(), Some(b"Task".as_slice()));
             assert_eq!(
                 subtree_text(&tree, item).as_ref(),
                 skein_lib::bytes::concat(&[mark.as_bytes(), b" ", facts.as_bytes()]).as_ref()
             );
             assert_eq!(children(&tree, item)[0].styles.as_slice(), [style]);
-            assert_eq!(subtree_text(&tree, one(&tree, look::PIECE_NOW, Role::Paragraph)).as_ref(), now);
             assert_eq!(one(&tree, look::PIECE_ACTS, Role::Slot).size, 1);
             assert!(styled(&tree, look::ASK_LINE).is_empty());
         } else {
             assert_eq!(subtree_text(&tree, shown[1]).as_ref(), facts.as_bytes());
         }
+        assert!(styled(&tree, look::PIECE_NOW).is_empty());
         lines(&page, &tree, &bindings, &[expected, row("07:53", START, "Started by you.", &[])]);
         assert!(!super::has(&tree, "PRIVATE"));
     }

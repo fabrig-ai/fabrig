@@ -1,11 +1,13 @@
 //! A piece at Work, without the Details reads (temper/docs/design/client/pages/piece.md, 1–3).
 mod actions;
+mod live;
 mod needs;
 mod parts;
 pub mod timeline;
 
 pub use actions::{Control, Offers};
 pub use needs::Need;
+pub(in crate::pages) use parts::task_end;
 pub use parts::{End, Ending, Part, Progress};
 
 use crate::pages::{self, Request, decided, project_ways, report, task};
@@ -61,6 +63,8 @@ struct Related {
     ways: project_ways::Watch,
     offered: List<w::WayRow>,
     change: Option<Handle>,
+    pull: Option<super::pull::PullRequest>,
+    live: Option<pages::tasks::Tasks>,
     parts: parts::Parts,
     needs: needs::Needs,
 }
@@ -98,24 +102,19 @@ impl Piece {
         self.document_read
     }
     #[must_use]
-    pub const fn details_address(&self) -> Address {
-        Address::Task { task: self.number }
+    pub fn tasks_address(&self) -> Option<Address> {
+        Some(pages::tasks::detail_address(self.document()?.project, self.number))
     }
-    /// The agent's transcript or job's log, without opening the run.
     #[must_use]
-    pub fn run_address(&self) -> Option<Address> {
-        let task = self.document()?;
-        if let c::ChipExecutor::Agent { .. } | c::ChipExecutor::Job { .. } = task.chip.executor {
-            let parts = &self.related.as_ref()?.parts;
-            return parts::tasks_address(
-                &task.chip,
-                task.project,
-                task.priority,
-                !parts.no_ordinary_delegates(),
-                super::is_change(&task.chip),
-            );
+    pub fn pull(&self) -> Option<&super::pull::PullRequest> {
+        if !super::can_have_pull(self.document()?) {
+            return None;
         }
-        None
+        self.related.as_ref()?.pull.as_ref()
+    }
+    #[must_use]
+    pub fn live(&self) -> Option<&pages::tasks::Tasks> {
+        self.related.as_ref()?.live.as_ref()
     }
     #[must_use]
     pub fn trail(&self) -> &[TrailLink] {
@@ -189,7 +188,7 @@ impl Piece {
     }
     #[must_use]
     pub fn end(&self) -> Option<End> {
-        let end = parts::task_end(self.document()?, self.retained_at)?;
+        let end = task_end(self.document()?, self.retained_at)?;
         Some(parts::timeline_end(end, self.timeline.outcome(self.number)))
     }
     #[must_use]
@@ -255,11 +254,15 @@ impl Piece {
     }
 
     pub(in crate::pages) const fn next_deadline(&self) -> Option<Time> {
-        let ways = match &self.related {
-            Some(related) => related.ways.next_deadline(),
-            None => None,
-        };
-        pages::activity::earliest(self.timeline.next_deadline(), ways)
+        let mut due = self.timeline.next_deadline();
+        if let Some(related) = &self.related {
+            due = pages::activity::earliest(due, related.ways.next_deadline());
+            if let Some(live) = &related.live {
+                due = pages::activity::earliest(due, live.next_deadline());
+                due = pages::activity::earliest(due, live.next_age());
+            }
+        }
+        due
     }
 
     pub(in crate::pages) fn fire(
@@ -272,6 +275,10 @@ impl Piece {
         self.timeline.fire(env.now, next, out);
         if let Some(related) = &mut self.related {
             related.ways.fire(client, next, env, out);
+            if let Some(live) = &mut related.live {
+                live.configure(env, client, next, out);
+                live.advance_ages(env.now);
+            }
             related.parts.apply_history(&self.timeline);
         }
     }
@@ -280,7 +287,7 @@ impl Piece {
         if self.document_read == task::DocumentRead::Ready { self.document() } else { None }
     }
 
-    pub(in crate::pages) fn leave(&self, out: &mut Queue<Request>) {
+    pub(in crate::pages) fn leave(&mut self, out: &mut Queue<Request>) {
         pages::unwatch(self.watch, out);
         self.timeline.leave(out);
         if let Some(handle) = self.retained {
@@ -289,7 +296,7 @@ impl Piece {
         if let Some((_, handle)) = self.ancestor {
             pages::unwatch(handle, out);
         }
-        if let Some(related) = &self.related {
+        if let Some(related) = &mut self.related {
             related.leave(out);
         }
     }
@@ -309,7 +316,7 @@ impl Piece {
                     && let Some(Latest::Jig(c::Delivery::Task(task))) = document.latest
                     && task.chip.task == self.number
                 {
-                    let marked = self.receive(task, None, env, next, out);
+                    let marked = self.receive(task, None, env, client, next, out);
                     self.sync_timeline(client, marked, next, out);
                 }
                 return true;
@@ -332,7 +339,7 @@ impl Piece {
                         if let Some((_, handle)) = self.ancestor.take() {
                             pages::unwatch(handle, out);
                         }
-                        if let Some(related) = self.related.take() {
+                        if let Some(mut related) = self.related.take() {
                             related.leave(out);
                         }
                     }
@@ -342,7 +349,7 @@ impl Piece {
             Told::Page { handle, page } if Some(*handle) == self.retained => {
                 self.retained = None;
                 if let Some((task, at)) = decided::task_read(page, self.number) {
-                    let marked = self.receive(task, at, env, next, out);
+                    let marked = self.receive(task, at, env, client, next, out);
                     self.sync_timeline(client, marked, next, out);
                 } else {
                     self.document_read =
@@ -391,7 +398,7 @@ impl Piece {
         };
         let mut trail = Map::with_capacity(self.trail.len());
         for link in &self.trail {
-            let title = timeline::Title { title: link.title.clone(), address: Some(link.address()) };
+            let title = timeline::Title { job: None, title: link.title.clone(), address: Some(link.address()) };
             trail.insert(link.task, title).expect("one history link per requester");
         }
         let context = timeline::Context {
@@ -404,11 +411,12 @@ impl Piece {
             ready: related.parts.history_ready(),
             head: timeline::Subject {
                 title: timeline::Title {
+                    job: None,
                     title: copy_of(document.chip.title.bytes()),
                     address: Some(Address::Work { task: self.number }),
                 },
                 forge: head_history(document),
-                end: parts::task_end(document, self.retained_at),
+                end: task_end(document, self.retained_at),
                 closed_by: parts::closed_by(&document.chip),
             },
             direct: related.parts.history.clone(),
@@ -423,6 +431,7 @@ impl Piece {
         task: &c::Task,
         at: Option<Wall>,
         env: &Env<Limits>,
+        client: &Client,
         next: &mut u64,
         out: &mut Queue<Request>,
     ) -> bool {
@@ -466,6 +475,8 @@ impl Piece {
         } else {
             self.related = Some(Related::open(task, env, next, out));
         }
+        let related = self.related.as_mut().expect("piece reads are open");
+        related.sync_live(task, env, client, next, out);
         activity || lineage
     }
 
@@ -494,7 +505,8 @@ impl Piece {
                 None
             };
             let address = if on_trail { Address::Work { task: number } } else { Address::Task { task: number } };
-            self.requester = Some((timeline::Title { title: title.clone(), address: Some(address) }, chat_owner));
+            self.requester =
+                Some((timeline::Title { job: None, title: title.clone(), address: Some(address) }, chat_owner));
         }
         if !on_trail {
             return;
@@ -534,7 +546,11 @@ fn making(
         c::Requester::Task(task) => match read {
             Some((title, owner)) if owner.is_some() && *owner == party => timeline::Kind::Started {
                 by_you: true,
-                chat: Some(timeline::Title { title: title.title.clone(), address: Some(Address::Chat { task }) }),
+                chat: Some(timeline::Title {
+                    job: None,
+                    title: title.title.clone(),
+                    address: Some(Address::Chat { task }),
+                }),
             },
             Some((title, _)) => timeline::Kind::PlannedBy { requester: Some(title.clone()) },
             None => timeline::Kind::PlannedBy { requester: None },
@@ -565,6 +581,8 @@ impl Related {
         let mut related = Self {
             tree,
             change,
+            pull: None,
+            live: None,
             inbox,
             report,
             ways,
@@ -600,6 +618,11 @@ impl Related {
         next: &mut u64,
         out: &mut Queue<Request>,
     ) -> bool {
+        if let Some(live) = &mut self.live
+            && live.told(told, env, client, next, out)
+        {
+            return true;
+        }
         match self.ways.told(told, client, env, out) {
             project_ways::Update::Unrelated => {}
             project_ways::Update::Shown(panel) => {
@@ -620,7 +643,18 @@ impl Related {
                 }
                 true
             }
-            Told::Changed { handle } if Some(*handle) == self.change => true,
+            Told::Changed { handle } if Some(*handle) == self.change => {
+                self.pull = if super::can_have_pull(task) {
+                    super::pull::watched(client, *handle, task.chip.task, env.limits.forge)
+                } else {
+                    None
+                };
+                true
+            }
+            Told::Ended { handle, .. } if Some(*handle) == self.change => {
+                self.pull = None;
+                true
+            }
             Told::Page { handle, page } if *handle == self.report && self.reporting.active() => {
                 if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(notes))) = page {
                     self.headline = match report::newest(&notes.rows) {
@@ -680,9 +714,12 @@ impl Related {
         }
         false
     }
-    fn leave(&self, out: &mut Queue<Request>) {
+    fn leave(&mut self, out: &mut Queue<Request>) {
         for handle in [Some(self.tree), Some(self.inbox), Some(self.report), self.change].into_iter().flatten() {
             pages::unwatch(handle, out);
+        }
+        if let Some(live) = &mut self.live {
+            live.leave(out);
         }
         self.ways.leave(out);
         self.parts.leave(out);

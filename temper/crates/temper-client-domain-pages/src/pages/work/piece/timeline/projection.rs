@@ -63,10 +63,14 @@ fn title(task: c::TimelineTask, context: &Context) -> Title {
         None => context.trail.get(&task.task),
     };
     if let Some(known) = known {
-        let title = if task.title.is_empty() { known.title.clone() } else { task.title };
-        return Title { title, address: known.address.clone() };
+        let title = if task.title.is_empty() || (known.job.is_some() && known.title.trim_ascii().is_empty()) {
+            known.title.clone()
+        } else {
+            task.title
+        };
+        return Title { title, job: known.job, address: known.address.clone() };
     }
-    Title { title: task.title, address: None }
+    Title { title: task.title, job: None, address: None }
 }
 
 fn actor_title(actor: c::Actor, context: &Context) -> Option<Title> {

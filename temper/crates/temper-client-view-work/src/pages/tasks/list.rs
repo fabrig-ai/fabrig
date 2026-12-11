@@ -334,7 +334,7 @@ fn phase_count(counts: Option<&PhaseCounts>, phase: Phase) -> Option<u64> {
     counts?.get(phase_index(phase)).copied()
 }
 
-fn phase_index(phase: Phase) -> usize {
+pub(super) fn phase_index(phase: Phase) -> usize {
     for (index, candidate) in TASKS_STATES.into_iter().enumerate() {
         if candidate == phase {
             return index;

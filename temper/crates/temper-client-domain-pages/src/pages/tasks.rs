@@ -4,7 +4,7 @@ use super::{
     live_tasks::{LiveRead, Progress, Received, Window, collect},
     read, unwatch,
 };
-use crate::Limits;
+use crate::{Address, Limits, address::TasksView};
 use jig_client::{Client, Handle, Latest, Link, State, Told, Watchable, contract as c};
 pub use jig_domain_contract::summary::Phase;
 use jig_domain_contract::{
@@ -28,6 +28,12 @@ pub const fn phase(chip: &c::Chip) -> Option<Phase> {
             return None;
         }
     }
+    task_phase(chip)
+}
+
+/// Phase of a task detail, including tasks without their own run.
+#[must_use]
+pub const fn task_phase(chip: &c::Chip) -> Option<Phase> {
     classify(match chip.details.phase {
         c::ChipPhase::Active(run) => Stage::Active(match run {
             c::RunStage::Idle => Active::Idle,
@@ -127,6 +133,7 @@ pub enum RowsState {
 #[derive(Debug)]
 pub struct Tasks {
     project: u32,
+    work: Option<u64>,
     now: Time,
     age_due: Option<Time>,
     reader: Option<u64>,
@@ -178,6 +185,7 @@ impl Tasks {
     pub(super) fn new(project: u32) -> Self {
         Self {
             project,
+            work: None,
             now: Time::ZERO,
             age_due: None,
             reader: None,
@@ -192,6 +200,26 @@ impl Tasks {
             live: LiveRead::new(),
             unavailable: false,
         }
+    }
+
+    pub(super) fn for_work(project: u32, task: u64) -> Self {
+        let mut reader = Self::new(project);
+        reader.work = Some(task);
+        reader
+    }
+
+    /// Only the selected task's descendants, and its nearest live conversation among its requesters.
+    #[must_use]
+    pub fn in_work(&self, row: &c::TaskLine) -> bool {
+        let Some(work) = self.work else { return false };
+        self.references.in_work(self.census.as_ref(), work, row)
+    }
+
+    /// Work context stops at the opened piece, not an ancestor above it.
+    #[must_use]
+    pub fn below_work(&self, row: &c::TaskLine) -> Option<&c::Chip> {
+        let work = self.work?;
+        self.references.below_work(self.census.as_ref(), work, row)
     }
 
     pub(super) const fn project(&self) -> u32 {
@@ -337,7 +365,9 @@ impl Tasks {
 
     pub(super) fn reset(&mut self, out: &mut Queue<Request>) {
         self.leave(out);
+        let work = self.work;
         *self = Self::new(self.project);
+        self.work = work;
     }
 
     pub(super) fn leave(&mut self, out: &mut Queue<Request>) {
@@ -479,8 +509,13 @@ impl Tasks {
     }
 
     fn refresh_references(&mut self, next: &mut u64, out: &mut Queue<Request>) {
-        self.references.refresh(self.census.as_ref(), self.online, next, out);
+        self.references.refresh(self.census.as_ref(), self.work, self.online, next, out);
     }
+}
+
+#[must_use]
+pub fn detail_address(project: u32, task: u64) -> Address {
+    Address::Tasks { project, task: Some(task), view: TasksView::all(), raw: false }
 }
 
 fn query(project: u32) -> c::TaskQuery {

@@ -231,7 +231,13 @@ impl Sentence<'_> {
 
     fn reference(&self, number: u64, title: &Title) -> Hole {
         let line = first_line(&title.title).trim_ascii();
-        let title = common::chat::cut_title(line, 72, true);
+        let title = if line.is_empty()
+            && let Some(kind) = title.job
+        {
+            common::chat::part_job_title(kind, self.words)
+        } else {
+            common::chat::cut_title(line, 72, true)
+        };
         Hole::Reference { number, name: shown(&title, self.words) }
     }
 
@@ -278,7 +284,7 @@ struct Group {
 
 fn named(title: Option<&Title>) -> Option<&Title> {
     match title {
-        Some(title) if !first_line(&title.title).trim_ascii().is_empty() => Some(title),
+        Some(title) if title.job.is_some() || !first_line(&title.title).trim_ascii().is_empty() => Some(title),
         Some(_) | None => None,
     }
 }

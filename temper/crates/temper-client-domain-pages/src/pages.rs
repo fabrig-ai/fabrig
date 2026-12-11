@@ -1851,7 +1851,7 @@ fn step_inner(
         pages.roles.leave(out);
     }
     collect_page_handles(pages);
-    configure_piece(pages, client, out);
+    configure_piece(pages, env, client, out);
     if let Some(chats) = &pages.chats {
         pages.next = pages.next.max(chats.goals.number.checked_add(1).expect("chat handles fit"));
     }
@@ -4359,7 +4359,7 @@ fn returned(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
     out.push(Request::Replace { address: pages.address.clone() });
 }
 
-fn configure_piece(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
+fn configure_piece(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
     let Address::Work { task } = pages.address else { return };
     if client.link().state == Link::SignedOut || client.link().state == Link::OutOfDate {
         return;
@@ -4367,15 +4367,17 @@ fn configure_piece(pages: &mut Pages, client: &Client, out: &mut Queue<Request>)
     if pages.piece.is_none() {
         pages.piece = Some(Box::new(work::piece::Piece::open(task, &mut pages.next, out)));
     }
-    if let Some(piece) = pages.piece()
-        && let Some(document) = piece.document()
-    {
-        choose_project(pages, client, document.project);
+    if let Some(piece) = &mut pages.piece {
+        piece.configure_live(env, client, &mut pages.next, out);
+        if let Some(document) = piece.document() {
+            let project = document.project;
+            choose_project(pages, client, project);
+        }
     }
 }
 
 fn leave_piece(pages: &mut Pages, out: &mut Queue<Request>) {
-    if let Some(piece) = pages.piece.take() {
+    if let Some(mut piece) = pages.piece.take() {
         piece.leave(out);
         pages.confirm = None;
     }

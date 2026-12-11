@@ -3,8 +3,9 @@ use super::{Census, button, facts, key, question, text, transcript};
 use crate::{
     accounts::words::join,
     bindings::{self, Bindings},
+    forge_sign_in::Forges,
     look,
-    words::{Shell, Times, Word, Words},
+    words::{Shell, TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
 use jig_client::{
@@ -17,11 +18,13 @@ use temper_client_domain::{
     Address, Domain,
     pages::{
         Act,
-        task_detail::State as Read,
+        task_detail::{State as Read, TaskDetail},
         tasks::{self, Phase},
+        work::{self, piece::Ending},
     },
 };
 
+#[expect(clippy::too_many_arguments, reason = "detail shares the frame’s bindings, time and public forge facts")]
 pub(super) fn draw(
     b: &mut Builder,
     root: &Domain,
@@ -30,6 +33,7 @@ pub(super) fn draw(
     raw: bool,
     bindings: &mut Bindings,
     times: &Times,
+    sign_in: &Forges,
 ) {
     let detail = root.pages().task_detail();
     let (state, task, thread) = match detail {
@@ -67,7 +71,7 @@ pub(super) fn draw(
         return;
     }
     head(b, view, task, &task_name);
-    if let Some(task) = task {
+    if let (Some(task), Some(detail)) = (task, detail) {
         let title = facts::title(view, &task.chip);
         b.open(Role::Heading { level: 1 });
         b.style(look::TASKS_DETAIL_TITLE);
@@ -80,14 +84,14 @@ pub(super) fn draw(
             None => times.now,
         };
         let facts = Detail { view, task, state, wall };
-        facts.facts(b, bindings);
+        facts.facts(b, bindings, detail, root, sign_in, times);
         if let c::ChipExecutor::Agent { .. } = task.chip.executor {
             facts.transcript(b, bindings, thread, raw);
         }
-        facts.result(b);
-        if let Some(detail) = detail
-            && let Some(output) = detail.output()
-        {
+        if !no_run(task) {
+            facts.result(b);
+        }
+        if let Some(output) = detail.output() {
             super::super::task_output::main(b, output, w, bindings);
         }
     } else {
@@ -107,11 +111,26 @@ pub(super) fn draw(
 fn head(b: &mut Builder, view: &Census<'_>, task: Option<&c::Task>, name: &[u8]) {
     b.open(Role::Slot);
     b.style(look::TASKS_DETAIL_HEAD);
-    if let Some(task) = task
-        && let Some(kind) = tasks::kind(&task.chip, view.me)
-    {
-        let label = join(&[kind, &view.words.say(Word::ToolSeparator, &[]), name]);
-        view.kind_text(b, kind, &label);
+    if let Some(task) = task {
+        let kind = match tasks::kind(&task.chip, view.me) {
+            Some(kind) => kind.into(),
+            None => {
+                let word = if work::can_have_pull(task) {
+                    if let Some(recipes) = &task.recipes
+                        && recipes.name.as_ref() == b"land"
+                    {
+                        Word::TasksLandKind
+                    } else {
+                        Word::TasksChangeKind
+                    }
+                } else {
+                    Word::TasksProcedureKind
+                };
+                view.words.say(word, &[])
+            }
+        };
+        let label = join(&[&kind, &view.words.say(Word::ToolSeparator, &[]), name]);
+        view.kind_text(b, &kind, &label);
     } else {
         text(b, Role::Text, look::TASKS_KIND, name);
     }
@@ -126,13 +145,27 @@ struct Detail<'a> {
 }
 
 impl Detail<'_> {
-    fn facts(&self, b: &mut Builder, bindings: &mut Bindings) {
+    fn facts(
+        &self,
+        b: &mut Builder,
+        bindings: &mut Bindings,
+        detail: &TaskDetail,
+        root: &Domain,
+        sign_in: &Forges,
+        times: &Times,
+    ) {
         let w = self.view.words;
         let task = self.task;
-        let phase = tasks::phase(&task.chip);
+        let phase = tasks::task_phase(&task.chip);
         b.open(Role::Group);
         b.style(look::TASKS_DETAIL_FACTS);
-        fact(b, w, Word::TasksState, &self.state_words(phase), phase == Some(Phase::Stuck) && self.state == Read::Live);
+        fact(
+            b,
+            w,
+            Word::TasksState,
+            &self.state_words(phase, detail, times),
+            phase == Some(Phase::Stuck) && self.state == Read::Live,
+        );
         match task.chip.executor {
             c::ChipExecutor::Job { .. } => {
                 fact(b, w, Word::TasksJob, &crate::common::chat::task_row_title(&task.chip, w), false);
@@ -151,7 +184,8 @@ impl Detail<'_> {
             }
             c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {}
         }
-        if let Some(piece) = self.view.tasks.in_piece(task.chip.task)
+        if !no_run(task)
+            && let Some(piece) = self.view.tasks.in_piece(task.chip.task)
             && let Some(title) = facts::named_piece(piece)
         {
             fact_link(b, bindings, w, Word::TasksInLabel, &title, piece.task);
@@ -162,7 +196,18 @@ impl Detail<'_> {
         } else if let Some(by) = facts::requester(self.view, task, task.requester) {
             fact(b, w, Word::TasksAskedBy, &by, false);
         }
-        if super::super::budgets(self.view.me) == c::Budgets::On {
+        if no_run(task) || own_work(task) {
+            let title = facts::title(self.view, &task.chip);
+            fact_link(b, bindings, w, Word::RailWork, &title.words, task.chip.task);
+        }
+        if let Some(pull) = detail.pull() {
+            fact_start(b, w, Word::TasksForgeLabel, false);
+            b.open(Role::Text);
+            crate::forge::repository::pull(b, w, root.forges(), sign_in, pull, None);
+            b.close();
+            b.close();
+        }
+        if !no_run(task) && super::super::budgets(self.view.me) == c::Budgets::On {
             fact(b, w, Word::TasksSpent, Decimal::of(task.budget.numbers.spent).as_bytes(), false);
         }
         b.close();
@@ -182,8 +227,28 @@ impl Detail<'_> {
         }
     }
 
-    fn state_words(&self, phase: Option<Phase>) -> Box<[u8]> {
+    fn state_words(&self, phase: Option<Phase>, detail: &TaskDetail, times: &Times) -> Box<[u8]> {
         let w = self.view.words;
+        if no_run(self.task)
+            && let Some(end) = detail.end()
+        {
+            let word = match end.state {
+                Ending::Landed => Word::GoalLandedAlone,
+                Ending::Done => Word::MsDone,
+                Ending::SetAside => Word::PieceAside,
+                Ending::Failed => Word::GoalFailed,
+                Ending::Closed => Word::GoalClosed,
+                Ending::Ended => Word::MsEnded,
+            };
+            let mut state = w.say(word, &[]);
+            if let Some(first) = state.first_mut() {
+                first.make_ascii_uppercase();
+            }
+            if let Some(at) = end.at {
+                return join(&[&state, &w.say(Word::ToolSeparator, &[]), &w.time(TimeForm::Clock, at, times.now).0]);
+            }
+            return state;
+        }
         match self.state {
             Read::Ended | Read::ReadingEnd | Read::EndUnavailable => {
                 let ending = w.say(Word::TasksEnded, &[]);
@@ -319,6 +384,22 @@ impl Detail<'_> {
         w.text(b, word, &[]);
         b.close();
     }
+}
+
+fn no_run(task: &c::Task) -> bool {
+    match task.chip.executor {
+        c::ChipExecutor::Procedure { .. } => true,
+        c::ChipExecutor::Agent { .. }
+        | c::ChipExecutor::Job { .. }
+        | c::ChipExecutor::Party { .. }
+        | c::ChipExecutor::Role { .. } => false,
+    }
+}
+
+fn own_work(task: &c::Task) -> bool {
+    let number = task.chip.task;
+    !task.flags.conversation
+        && (task.work == number || task.goal == Some(number) || temper_client_domain::milestones::is(&task.chip))
 }
 
 fn fact(b: &mut Builder, w: &Words, label: Word, value: &[u8], signal: bool) {

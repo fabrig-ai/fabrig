@@ -361,7 +361,15 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             &mut times,
         );
     } else if let temper_client_domain::Address::Tasks { project, .. } = root.pages().address() {
-        crate::pages::tasks::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &times);
+        crate::pages::tasks::main(
+            &mut builder,
+            root,
+            &view.forge_words,
+            &mut view.pages,
+            *project,
+            &times,
+            &view.forge_sign_in,
+        );
     } else if let temper_client_domain::Address::Ask { project } = root.pages().address() {
         crate::pages::ask_page::main(
             &mut builder,
@@ -436,6 +444,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
                 &mut view.pages,
                 view.rows,
                 &mut times,
+                &view.forge_sign_in,
             );
         } else {
             builder.open(Role::Main);

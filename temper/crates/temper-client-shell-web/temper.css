@@ -2701,7 +2701,7 @@ a.temper-flight-link:hover { text-decoration: underline; }
 .temper-piece-acts { display: flex; gap: 2px; }
 .temper-piece-acts button { padding: 3px 10px; border: 0; border-radius: 6px; background: none; font: 13px/20px var(--gf-sans); color: var(--gf-muted); cursor: pointer; }
 .temper-piece-acts button:hover { background: var(--gf-hover); color: var(--gf-ink); }
-.temper-piece-title { display: flex; align-items: center; gap: 12px; min-width: 0; margin-top: 6px; }
+.temper-piece-title { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; margin-top: 6px; }
 .temper-piece-title > .temper-flight-tag { flex: none; }
 .temper-piece-title > h1 { margin: 0; min-width: 0; font-size: 24px; line-height: 1.3; font-weight: 500; letter-spacing: -.01em; }
 .temper-piece-now { margin: 0; max-width: 660px; font-size: 16px; line-height: 1.6; color: var(--gf-ink-2); }
@@ -2747,8 +2747,49 @@ a.temper-flight-link:hover { text-decoration: underline; }
 .temper-piece-dot-aside { background: var(--gf-paper); border: 2px solid var(--gf-line-2); }
 
 /* Tell it: Home's Ask temper line. */
-.temper-piece-foot { margin: -16px 0 0; font-size: 12px; color: var(--gf-faint); }
-.temper-piece-foot a { color: inherit; text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
+/* The tag's accessible description is adjacent; the inert copy draws its formatted card. */
+.temper-piece-way { cursor: default; outline: none; }
+.temper-piece-way + span:not(.temper-piece-way-card) { display: none; }
+.temper-piece-way:hover,
+.temper-piece-way:focus { box-shadow: inset 0 0 0 1px currentColor; }
+.temper-piece-way-card {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 5;
+  box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 32px));
+  padding: 12px 14px; border: 1px solid var(--gf-line); border-radius: 8px;
+  background: var(--gf-surface); color: var(--gf-ink); font: 13px/1.5 var(--gf-sans);
+  box-shadow: 0 8px 26px rgb(0 0 0 / .14);
+  opacity: 0; visibility: hidden; transform: translateY(-3px); pointer-events: none;
+  transition: opacity .12s ease, transform .12s ease, visibility 0s linear .12s;
+}
+.temper-piece-way-card > strong { display: block; font-size: 14px; font-weight: 600; }
+.temper-piece-way-card > span { display: block; margin-top: 3px; color: var(--gf-ink-2); }
+.temper-piece-way:hover ~ .temper-piece-way-card,
+.temper-piece-way:focus ~ .temper-piece-way-card {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity .12s ease .25s, transform .12s ease .25s, visibility 0s linear .25s;
+}
+.temper-piece-way:focus ~ .temper-piece-way-card { transition-delay: 0s; }
+:root[data-night] .temper-piece-way-card { box-shadow: 0 10px 28px rgb(0 0 0 / .4); }
+
+.temper-piece-facts > .temper-piece-pull { margin-inline-start: auto; color: inherit; white-space: nowrap; }
+.temper-piece-facts > a.temper-piece-pull { margin-inline-start: auto; color: inherit; text-decoration: underline;
+  text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; white-space: nowrap; }
+.temper-piece-facts > a.temper-piece-pull:hover { color: var(--gf-ink); text-decoration-color: var(--gf-ink); }
+@media (max-width: 760px) {
+  .temper-piece-facts > .temper-piece-pull { margin-inline-start: 0; flex-basis: 100%; }
+  .temper-piece-facts > a.temper-piece-pull { margin-inline-start: 0; flex-basis: 100%; }
+}
+
+.temper-piece-kind { display: inline-flex; align-items: center; }
+.temper-piece-kind::before { flex: none; margin-inline-end: 6px !important; vertical-align: 0 !important; }
+.temper-piece-why { min-width: 0; flex: 1 1 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--gf-muted); }
+.temper-piece-live .temper-flight-name > .temper-flight-link { flex: 0 1 auto; max-width: 70%; }
+.temper-piece .temper-flight-name > .temper-tasks-untitled { color: var(--gf-muted); }
+@media (max-width: 760px) {
+  .temper-piece-why { display: none; }
+  .temper-piece-live .temper-flight-name > .temper-flight-link { max-width: none; }
+  .temper-piece-live .temper-flight-count { display: none; }
+}
 
 @media (width < 760px) {
   #app > .temper-piece { --temper-piece-section-gap: 28px; }

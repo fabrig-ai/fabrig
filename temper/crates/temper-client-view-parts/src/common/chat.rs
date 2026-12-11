@@ -83,7 +83,8 @@ pub fn task_row_title(chip: &c::Chip, words: &Words) -> Box<[u8]> {
 }
 
 // The connector's job kinds (temper/docs/design/domain/worker/jobs.md, opening table).
-fn job_title(kind: u32, words: &Words) -> Box<[u8]> {
+#[must_use]
+pub fn job_title(kind: u32, words: &Words) -> Box<[u8]> {
     let word = match kind {
         1 => Word::TasksJobPrepare,
         2 => Word::TasksJobKey,
@@ -95,6 +96,35 @@ fn job_title(kind: u32, words: &Words) -> Box<[u8]> {
         0 | 8..=u32::MAX => return words.say(Word::TasksJobNumber, &[Hole::Number(u64::from(kind))]),
     };
     words.say(word, &[])
+}
+
+/// The title of an unnamed part, without the job kind already shown on its tag.
+#[must_use]
+pub fn part_job_title(kind: u32, words: &Words) -> Box<[u8]> {
+    let title = job_title(kind, words);
+    if let Some(colon) = skein_lib::bytes::find(&title, b": ") {
+        let mut line = skein_lib::bytes::copy_of(title.get(colon.saturating_add(2)..).expect("suffix after job kind"));
+        if let Some(first) = line.first_mut() {
+            first.make_ascii_uppercase();
+        }
+        return line;
+    }
+    title
+}
+
+/// The connector job kind shown on a task or recipe tag.
+#[must_use]
+pub const fn job_kind(kind: u32) -> Option<Word> {
+    match kind {
+        1 => Some(Word::TasksKindPrepare),
+        2 => Some(Word::TasksKindKey),
+        3 => Some(Word::TasksKindMerge),
+        4 => Some(Word::TasksKindClose),
+        5 => Some(Word::TasksKindFinish),
+        6 => Some(Word::TasksKindHead),
+        7 => Some(Word::TasksKindWrite),
+        0 | 8..=u32::MAX => None,
+    }
 }
 
 /// Whether complete words contain only their title and trailing blanks (client/pages/shared-behaviour.md, 1).

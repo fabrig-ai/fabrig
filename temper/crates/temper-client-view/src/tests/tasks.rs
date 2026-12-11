@@ -840,6 +840,63 @@ fn detail_head(tree: &Tree, words: &[u8], dot: bool) {
 }
 
 #[test]
+fn tasks_change_detail_keeps_facts_without_opening_a_run() {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    let mut world = World::new();
+    let watch = detail_watch(&world.go(tasks_address(Some(19))));
+    let mut task = document(false);
+    task.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    task.result_contract = c::TaskContractDocument::Change { connector: wire::FORGE, kind: 1, words: 256 };
+    task.requester = c::Requester::Person(world.root.pages().me(world.root.client()).unwrap().party.number);
+    let out = world.deliver(watch, c::Delivery::Task(Box::new(task.clone())));
+    let subject = d::forge::history::change_watching(f::PROJECT, 19).unwrap();
+    let mut pull = None;
+    for request in &out {
+        if let Some(Down::Open { watch, subject: got, .. }) = down(request)
+            && got == &subject
+        {
+            assert_eq!(pull.replace(*watch), None);
+        }
+    }
+    let pull = pull.expect("keyed change watch");
+    assert_eq!(out.len(), 1, "only the keyed change watch, no run or transcript");
+    let mut view = f::browser_page_view(&world.root);
+    detail_head(world.shown(&mut view), "change · Task 19".as_bytes(), true);
+    assert!(contains(view.tree(), b"Running"));
+    assert!(!contains(view.tree(), b"Pull request"));
+    assert_work_fact(&world.root, b"Work", b"Check release", b"/work/19");
+    let mut panel = f::panel::panel(19, w::Step::Checking);
+    panel.owner = b"work".as_slice().into();
+    panel.name = b"hello".as_slice().into();
+    panel.pull = Some(w::Pull { number: 24, address: b"http://127.0.0.1:3000/work/hello/pulls/24".as_slice().into() });
+    world.up(Up::FamilyDelivered {
+        watch: pull,
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::change_panel(&panel),
+        },
+        digest: [0; 32],
+    });
+    task.chip.phase = c::Phase::Done;
+    task.chip.details.phase = c::ChipPhase::Ended;
+    task.chip.details.details.ended_at = Some(Wall::from_nanos(60 * SECOND));
+    task.chip.details.details.ending = Some(c::ChipEnding::Done(c::ResultValue::Change {
+        kind: 1,
+        part: c::Part { connector: wire::FORGE, kind: c::PartKind::Result, key: c::PartKey::Number(19) },
+        words: f::goal::text(b"320b7e7"),
+    }));
+    world.deliver(watch, c::Delivery::Task(Box::new(task)));
+    let shown = world.shown(&mut view);
+    assert!(contains(shown, "Landed · 00:01".as_bytes()));
+    assert!(contains(shown, b"Pull request #24"));
+    assert!(!contains(shown, b"127.0.0.1"));
+    for style in [crate::look::TASKS_TRANSCRIPT, crate::look::TASKS_RESULT] {
+        assert!(!has_style(shown, style));
+    }
+}
+
+#[test]
 fn tasks_detail_links_work_even_when_the_titles_repeat() {
     const HEADING: &[u8] = b"Check release";
     const PIECE: u64 = 12;

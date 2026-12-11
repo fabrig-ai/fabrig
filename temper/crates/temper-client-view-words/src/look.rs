@@ -741,6 +741,8 @@ pub const SETTINGS: Style = Style { owner: owner(), token: 230 };
 /// the welcome sheet's choices.
 pub const ELEMENTS: &[(skein_ui::Owner, skein_ui::Role, Style, &str)] = &[
     (owner(), skein_ui::Role::Slot, PIECE_HEAD, "header"),
+    (owner(), skein_ui::Role::Slot, PIECE_WAY_CARD, "span"),
+    (owner(), skein_ui::Role::Text, PIECE_WAY_HEADLINE, "strong"),
     (owner(), skein_ui::Role::Group, USAGE, "span"),
     (owner(), skein_ui::Role::Group, USAGE_WINDOW, "span"),
     (owner(), skein_ui::Role::Group, USAGE_PACE, "span"),
@@ -2009,7 +2011,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-answer",
         b"temper-piece-need-when",
         b"temper-piece-tell",
-        b"temper-piece-foot",
+        b"temper-reserved-1198",
         b"temper-piece-fact",
         b"temper-welcome-held",
         b"temper-piece-events",
@@ -2125,7 +2127,16 @@ pub const NAMES: Names<'static> = Names {
         b"temper-need-from-of",
         b"temper-need-asked-as",
         b"temper-need-asked-quote",
+        b"temper-reserved-1314",
+        b"temper-reserved-1315",
         b"temper-handed-file",
+        b"temper-piece-way",
+        b"temper-piece-way-headline",
+        b"temper-piece-pull",
+        b"temper-piece-live",
+        b"temper-piece-kind",
+        b"temper-piece-why",
+        b"temper-piece-way-card",
     ],
     regions: &[b"temper-link"],
 };
@@ -3003,8 +3014,14 @@ pub const PIECE_NEED_Q: Style = Style { owner: owner(), token: 1194 };
 pub const PIECE_ANSWER: Style = Style { owner: owner(), token: 1195 };
 pub const PIECE_NEED_WHEN: Style = Style { owner: owner(), token: 1196 };
 pub const PIECE_TELL: Style = Style { owner: owner(), token: 1197 };
-pub const PIECE_FOOT: Style = Style { owner: owner(), token: 1198 };
 pub const PIECE_FACT: Style = Style { owner: owner(), token: 1199 };
+pub const PIECE_WAY: Style = Style { owner: owner(), token: 1317 };
+pub const PIECE_WAY_HEADLINE: Style = Style { owner: owner(), token: 1318 };
+pub const PIECE_PULL: Style = Style { owner: owner(), token: 1319 };
+pub const PIECE_LIVE: Style = Style { owner: owner(), token: 1320 };
+pub const PIECE_KIND: Style = Style { owner: owner(), token: 1321 };
+pub const PIECE_WHY: Style = Style { owner: owner(), token: 1322 };
+pub const PIECE_WAY_CARD: Style = Style { owner: owner(), token: 1323 };
 pub const PIECE_RUN: Style = Style { owner: owner(), token: 1231 };
 pub const PIECE_EVENTS: Style = Style { owner: owner(), token: 1201 };
 pub const PIECE_DAY: Style = Style { owner: owner(), token: 1202 };

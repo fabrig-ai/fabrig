@@ -2,6 +2,8 @@
 mod detail;
 mod facts;
 mod list;
+mod live;
+pub(super) use live::draw as live;
 mod question;
 #[cfg(test)]
 mod tests;
@@ -9,6 +11,7 @@ mod transcript;
 
 use crate::{
     bindings::Bindings,
+    forge_sign_in::Forges,
     look,
     words::{Times, Word, Words},
 };
@@ -21,12 +24,20 @@ use temper_client_domain::{
     pages::{Act, tasks::Tasks},
 };
 
-pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32, times: &Times) {
+pub fn main(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    times: &Times,
+    sign_in: &Forges,
+) {
     let Some(census) = root.pages().tasks() else { return };
     let Address::Tasks { task, view: addressed, raw, .. } = root.pages().address() else { return };
     let view = Census { tasks: census, words, me: root.pages().me(root.client()), project, addressed };
     if let Some(number) = task {
-        detail::draw(b, root, &view, *number, *raw, bindings, times);
+        detail::draw(b, root, &view, *number, *raw, bindings, times, sign_in);
     } else {
         view.list(b, bindings);
     }
