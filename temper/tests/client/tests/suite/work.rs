@@ -836,16 +836,19 @@ fn release_ninth_dependency(front: &mut Joint, sign_in: u64, ninth: u64) {
 
 #[test]
 fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
-    use jig_domain_tasks as tasks;
+    use temper_engine_domain_forge::change_way::way_gate_number;
+    const STOCK_SHARING: &[u8] =
+        b"Way gate `review` also judges the implicit stock review under the deployment's reviewer.";
     let mut front = Joint::with_stock_change_work(fixtures::SEED, &fixtures::domain_limits());
     let (change, writer) = fixtures::produced_stock_change(&mut front);
     front.engine.settle();
-    let review = front.engine.last_assignment().task;
-    let review_task = front.engine.task(review).expect("running review");
-    assert_eq!(review_task.requester, tasks::Party::Task(change));
-    assert!(matches!(review_task.contract, tasks::Contract::Verdict { .. }));
-    assert!(review_task.recipe.is_none(), "this is not a Jig recipe edge");
-    assert!(skein_lib::bytes::find(&review_task.spec.words, b"also judges way gate `review`").is_some());
+    let floor = fixtures::running_review(&front, change, fixtures::DEPLOYMENT_REVIEW_GATE);
+    assert!(
+        skein_lib::bytes::find(&floor.spec.words, b"also judges way gate `").is_none()
+            && skein_lib::bytes::find(&floor.spec.words, b"also judges the implicit stock review").is_none(),
+        "the deployment gate does not share the named review"
+    );
+    let floor = floor.number;
 
     let mut world =
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
@@ -853,18 +856,35 @@ fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
     dismiss_to_begin(&mut world, person, FIRST);
     open_dashboard(&mut world, person, FIRST);
     run(&mut world, person, vec![see(Find::exactly_named(Role::Region, "In flight · 1".as_bytes()))]);
+    super::change_page::finish_review(&mut world, floor);
+    run(&mut world, person, vec![]);
+
+    let review = fixtures::running_review(world.front(), change, way_gate_number(0));
+    assert!(review.recipe.is_none(), "this is not a Jig recipe edge");
+    assert!(skein_lib::bytes::find(&review.spec.words, STOCK_SHARING).is_some(), "the named review covers stock");
+    let review = review.number;
     super::change_page::finish_review(&mut world, review);
-    let outcome = world.run(Until::Done);
-    assert!(matches!(outcome.verdict, Verdict::Passed), "settled Dashboard: {outcome:?}");
-    assert!(world.front().engine.task(change).is_some(), "a person has not approved the landing");
-    for child in [writer, review] {
+    run(&mut world, person, vec![]);
+
+    let engine = &world.front().engine;
+    assert!(engine.task(change).is_some(), "a person has not approved the landing");
+    let panel = engine
+        .root
+        .forge()
+        .panel(change, people::ApplicationScope::Project(FIRST), engine.env.wall, &engine.env.limits.forge)
+        .expect("the live change's panel");
+    assert!(
+        panel.approvals.iter().any(|approval| approval.remaining.is_some_and(|remaining| remaining > 0)),
+        "landing still needs a person"
+    );
+    for child in [writer, floor, review] {
         assert!(world.front().engine.task(child).is_none(), "child {child} ended");
     }
     let flight = work::flight(world.root(person).person(), FIRST).expect("Work settled");
     let [piece] = flight.pieces.as_slice() else { panic!("expected one live piece: {flight:?}") };
     assert_eq!((piece.task, piece.way.as_ref()), (change, b"change".as_slice()));
     assert!(piece.progress.is_none(), "a change's jobs do not count as parts");
-    assert!(piece.has_direct_tasks, "the two ended jobs can still be opened");
+    assert!(piece.has_direct_tasks, "the ended jobs can still be opened");
 
     let tag = world
         .tree(person)
@@ -882,8 +902,8 @@ fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
     let root = world.root(person).person();
     let opened = root.pages().work_direct_tasks(change).expect("opened change").rows(root);
     let names = opened.as_slice().iter().map(|row| (row.task, row.recipe.as_deref())).collect::<Vec<_>>();
-    assert_eq!(names, [(writer, Some(b"build".as_slice())), (review, Some(b"review".as_slice()))]);
-    assert!(opened.iter().all(|row| row.state == work::DirectTaskState::Done), "both jobs finished: {opened:?}");
+    assert_eq!(names, [(writer, Some(b"build".as_slice())), (floor, None), (review, Some(b"review".as_slice()))]);
+    assert!(opened.iter().all(|row| row.state == work::DirectTaskState::Done), "all jobs finished: {opened:?}");
 }
 
 const HISTORY_GOAL: &[u8] = b"Count the orchard trees";

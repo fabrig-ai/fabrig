@@ -2543,6 +2543,24 @@ pub fn produced_stock_change(front: &mut Joint) -> (u64, u64) {
     (task, writer)
 }
 
+/// The explicit deployment review installed by `Joint::change_landing`.
+pub const DEPLOYMENT_REVIEW_GATE: u64 = 1;
+
+/// The current review child for the given change and gate, not any other assignment.
+#[must_use]
+pub fn running_review(front: &Joint, change: u64, gate: u64) -> &tasks::TaskRecord {
+    use temper_engine_domain_forge_change::Delegate;
+    let row = front.engine.root.forge().change(change).expect("live forge change");
+    let Some((task, Delegate::Gate { number, .. })) = row.delegate else {
+        panic!("expected review gate {gate} for change {change}, got {:?}", row.delegate);
+    };
+    assert_eq!(number, gate, "running review gate for change {change}");
+    let review = front.engine.task(task).expect("live review task");
+    assert_eq!(review.requester, tasks::Party::Task(change));
+    assert!(matches!(review.contract, tasks::Contract::Verdict { .. }));
+    review
+}
+
 /// Prepare both projects' homes with a report way. The first can also have the copy exits.
 pub fn adopt_two_work_ways(front: &mut Joint, copy: bool) {
     let mut files = vec![

@@ -511,39 +511,46 @@ fn a_person_talks_with_a_role_lands_its_rule_and_leaves() {
     assert!(left, "leaving ends its session");
 }
 fn land_rule_change(ctl: &mut Ctl, change: u64, charter: &[u8]) {
+    use temper_engine_domain_forge::change_way::way_gate_number;
     fixtures::finish_change_file(&mut ctl.front, change, TEST_RULES, charter);
     account_acts::settle(&mut ctl.front, &mut ctl.root);
-    let gate = ctl
-        .front
-        .assignments
-        .iter()
-        .rev()
-        .find(|run| {
-            run.run.policy.inspect
-                && matches!(
-                    ctl.front.engine.task(run.task).map(tasks::TaskRecord::executor),
-                    Some(tasks::Executor::Agent { charter: 4 })
-                )
-        })
-        .expect("review of the rule change")
-        .clone();
-    ctl.front.engine.answer(
-        WORKER,
-        gate.task,
-        gate.attempt,
-        0,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    account_acts::settle(&mut ctl.front, &mut ctl.root);
+    for gate in [fixtures::DEPLOYMENT_REVIEW_GATE, way_gate_number(0)] {
+        let review = fixtures::running_review(&ctl.front, change, gate);
+        assert_eq!(review.executor(), tasks::Executor::Agent { charter: 4 });
+        let run = ctl
+            .front
+            .assignments
+            .iter()
+            .rfind(|run| run.task == review.number && run.attempt == review.attempt && run.run.policy.inspect)
+            .expect("review assigned with inspection rights");
+        ctl.front.engine.answer(
+            WORKER,
+            run.task,
+            run.attempt,
+            0,
+            tasks::End::Finished {
+                result: tasks::TaskResult::Verdict {
+                    code: 1,
+                    fields: Box::new([]),
+                    words: b"Approved".as_slice().into(),
+                },
+                cancel_delegates: false,
+            },
+            engine::Parts::none(),
+        );
+        account_acts::settle(&mut ctl.front, &mut ctl.root);
+    }
+    let state = ctl.front.engine.store.change(change).map(|row| row.change.state);
     assert!(
-        ctl.front.engine.task(change).is_none(),
-        "the rule change landed: {:?}",
-        ctl.front.engine.store.change(change).map(|row| row.change.state)
+        matches!(state, Some(temper_engine_domain_forge_change::State::Landed { .. })),
+        "the rule change: {state:?}"
     );
+    // The forge records the merge before the task closes (domain/after-landing.md, 6).
+    while ctl.front.engine.task(change).is_some() {
+        let driver = &ctl.front.engine;
+        let at = driver.root.next_deadline(&driver.env).expect("engine deadline until the rule change closes");
+        advance_standing_world(&mut ctl.front, Wall::from_nanos(at.as_nanos()));
+    }
 }
 
 #[test]
