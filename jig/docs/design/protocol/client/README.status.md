@@ -1,8 +1,11 @@
 # client: status
 
-2026-12-03. Where jig's code lags or departs from [README.md](README.md).
+2026-12-11. Where jig's code lags or departs from [README.md](README.md).
 Unlisted sections have no known gap.
 
+- **Not yet:** 5, *Opening a watch*: an opening naming a stream the
+  engine doesn't hold is refused unknown, not answered no record [in
+  flight: change 39825].
 
 
 `README.md`, section 10, and `testing.md`, section 1's transport accounting is present: emitted exchanges

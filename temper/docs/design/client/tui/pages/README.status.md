@@ -1,7 +1,10 @@
 # pages: status
 
-2026-12-08. Where the tree's code lags or departs from [README.md](README.md).
+2026-12-11. Where the tree's code lags or departs from [README.md](README.md).
 
+- **Not yet:** the opening's link state: "Offline" after a wake is
+  never drawn, the foot saying "Live" until the silence bound passes
+  [in flight: change 39827].
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].

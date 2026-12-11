@@ -1,5 +1,8 @@
 # wire: status
 
-2026-12-02. Where the tree's code lags or departs from [wire.md](wire.md).
+2026-12-11. Where the tree's code lags or departs from [wire.md](wire.md).
 
-No gap.
+- **Not yet:** 2, *An opening on a stream the engine doesn't hold*, and
+  2.2's batch parts: the component refuses such an opening unknown,
+  which the client takes as the watch's end, never asking it again
+  [in flight: change 39825].
