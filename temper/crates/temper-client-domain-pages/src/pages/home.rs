@@ -863,6 +863,22 @@ pub(super) fn entry_project(pages: &super::Pages) -> Option<u32> {
     entry(pages.address())
 }
 
+/// The new chat sheet's "Done" and "Chat in the browser instead" end To begin as
+/// Skip does (temper/docs/design/client/pages/home-to-begin.md, 1): through Home's
+/// skip while Home is open, so the card goes at once, else by the request alone.
+pub(super) fn end_from_sheet(pages: &mut super::Pages, project: u32, limits: forge::Limits, out: &mut Queue<Request>) {
+    if pages.address == (crate::Address::Home { project })
+        && let Some(home) = &mut pages.home
+    {
+        home.skip(project, limits, &mut pages.serial, out);
+        return;
+    }
+    let Some(request) = dismissed::ask(PersonFact::ToBegin { project }, &limits) else { return };
+    pages.serial = pages.serial.checked_add(1).expect("page keys fit");
+    let key = Key { asker: Owner::Pages.asker(), number: pages.serial };
+    out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
+}
+
 /// Whether To begin shows for the rail: on Home and on Ask temper's page alone
 /// (temper/docs/design/client/view-navigation.md, 1, *While To begin shows*).
 #[must_use]
