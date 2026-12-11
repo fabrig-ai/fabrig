@@ -402,6 +402,7 @@ fn registry_upgrade(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u8>
         .expect("core family");
     let output = core.output.expect("kept output root");
     changed.extend(unkeyed_registration(before, after, core, output.number, output.root));
+    changed.extend(transcript_registration(before, after));
     changed.extend(registry_orders(before, after, &changed));
     changed
 }
@@ -455,6 +456,63 @@ fn unkeyed_registration(
             assert_eq!(kept.layout(root, &[]).expect("kept unkeyed fingerprint").digest(), layout.layout);
         }
     }
+    if !before.store.contains_key(&text_key) {
+        changed.insert(text_key);
+    }
+    changed
+}
+
+/// Transcript layouts and their texts are retained, even without map keys
+/// (jig/docs/design/protocol/store/layouts.md, 1, 3 and 5.2–5.4).
+fn transcript_registration(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u8>> {
+    use jig_protocol_store::registry_v1 as wire;
+    use skein_lib::Reader;
+
+    let family = &jig_protocol_store::SMITH_SET.families[0];
+    let frames = family.frames.expect("transcript frame root");
+    let schema = current_schema(family);
+    let root = schema.root(frames.root.as_bytes(), None).expect("transcript root");
+    let digest = schema.layout(root, &[]).expect("transcript fingerprint").digest();
+    let mut latest = None;
+    let mut registered = false;
+    for (key, bytes) in type_layouts(before, family.name, frames.number) {
+        assert_eq!(after.store.get(key), Some(bytes), "earlier transcript layout rows are retained unchanged");
+        let layout = wire::Layout::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("earlier transcript layout");
+        let text_key = keys::encode_own(&keys::Own::Text(layout.text), 1024).expect("earlier transcript text key");
+        let text = before.store.get(text_key.as_ref()).expect("earlier transcript text");
+        assert_eq!(after.store.get(text_key.as_ref()), Some(text), "earlier transcript texts are retained unchanged");
+        registered |= layout.layout == digest;
+        let Some(keys::Own::Layout { id, .. }) = keys::decode_own(key) else { unreachable!("layout key") };
+        latest = Some(id);
+    }
+    let latest = latest.expect("the source already has a transcript layout");
+    let mut added = type_layouts(after, family.name, frames.number).filter(|(key, _)| !before.store.contains_key(*key));
+    if registered {
+        assert!(added.next().is_none(), "do not register the same transcript layout twice");
+        return BTreeSet::new();
+    }
+
+    let (key, bytes) = added.next().expect("register the production transcript layout");
+    assert!(added.next().is_none(), "only one transcript layout is added");
+    assert_eq!(
+        keys::decode_own(key),
+        Some(keys::Own::Layout { family: family.name.into(), number: frames.number, id: latest + 1 }),
+        "the new transcript layout takes the next id, not a new family version"
+    );
+    let layout = wire::Layout::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("new transcript layout");
+    assert_eq!(layout.root.as_ref(), frames.root.as_bytes());
+    assert!(layout.variant.is_none() && layout.held.is_empty(), "the transcript root has no variant or held text");
+    assert_eq!(layout.layout, digest, "only the production transcript fingerprint is added");
+
+    let mut hash = skein_lib::sha256::Sha256::new();
+    hash.update(schema.text());
+    assert_eq!(layout.text, hash.finish(), "the new layout names the binary's transcript text");
+    let text_key = keys::encode_own(&keys::Own::Text(layout.text), 1024).expect("new transcript text key").into_vec();
+    let text = wire::Text::decode(&wire::CEILINGS, &mut Reader::new(after.store.get(&text_key).expect("new text")))
+        .expect("new transcript text");
+    assert_eq!(text.text.as_ref(), schema.text());
+
+    let mut changed = BTreeSet::from([key.clone()]);
     if !before.store.contains_key(&text_key) {
         changed.insert(text_key);
     }
