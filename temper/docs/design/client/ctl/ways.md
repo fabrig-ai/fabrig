@@ -134,13 +134,12 @@ moves running work to its way's newest revision. What a start does is
 - **Refused, writing nothing,** in this order: a name the gallery lacks,
   naming the ways this build holds, ``temper ctl: the gallery has no way
   named fast; its ways: land, change, goal,
-  milestone, owner-approved-milestone, second-opinion, careful-newcomer``; an entry
+  milestone, second-opinion, hotfix, careful-newcomer``; an entry
   that is no way, naming what it is and the page that shows it,
   ``temper ctl: docs-fast-lane is a default of ways.toml, not a way;
   temper help way-gallery shows its files``, "the floor's settings" and
   "a standing role's grant" for the other kinds; a held way, naming what
-  it needs, ``temper ctl: way hotfix isn't in this build: it needs a
-  change's own place in its queue``; a way's file already there, as
+  it needs; a way's file already there, as
   `charter copy` refuses one; a `ways.toml` whose `offer` it can't
   append to in place, saying the line to write. It sends nothing but the
   reads of the charters' words.

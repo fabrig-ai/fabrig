@@ -497,8 +497,7 @@ fn a_branchless_gathering_repeats_from_plan_to_the_final_bar() {
 
 #[test]
 fn a_milestone_branch_repeats_through_the_goals_landing_into_it() {
-    let entry = temper_protocol_ways::gallery().iter().find(|entry| entry.name == b"one-landing-milestone").unwrap();
-    let way = read_way(entry.name, entry.files[0].text).expect("the gallery's way reads");
+    let way = read_way(b"one-landing-milestone", ONE_LANDING_MILESTONE.as_bytes()).expect("the project's way reads");
     let path = offered_path(&way, floor(), NESTED_STOPS);
     let end = path.stops.iter().position(|stop| stop.step == Step::CatchUp && !stop.needed).unwrap();
     assert_eq!(path.stops[1].step, Step::Plan);

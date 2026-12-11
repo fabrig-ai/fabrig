@@ -887,8 +887,6 @@ fn a_projects_own_path_follows_its_ci_and_tiers() {
 
 #[test]
 fn a_ways_watch_draws_the_gallery_over_the_project() {
-    // The full nested route over this floor's CI and tiers exceeds the ordinary 24 stops.
-    const NESTED_MILESTONE_STOPS: usize = 30;
     let driver = path_driver(true);
     let got = documents(&driver);
     let [panel] = got.as_slice() else { panic!("one initial ways document") };
@@ -896,12 +894,10 @@ fn a_ways_watch_draws_the_gallery_over_the_project() {
     for (row, entry) in panel.gallery.iter().zip(temper_protocol_ways::gallery()) {
         assert_eq!(row.name.as_ref(), entry.name);
     }
-    let milestone = panel.gallery.iter().find(|row| row.name.as_ref() == b"one-landing-milestone").unwrap();
-    let path = milestone.path.as_ref().unwrap();
+    let goal = panel.gallery.iter().find(|row| row.name.as_ref() == b"goal").expect("stock goal in the gallery");
+    let path = goal.path.as_ref().expect("stock goal path");
     assert_eq!(path.repository, panel.own.repository);
     assert_eq!(path.branch, panel.own.branch);
-    assert_eq!(path.stops.len(), NESTED_MILESTONE_STOPS, "{}", path_words(path));
-    assert_eq!(path.gathered.as_ref().unwrap().recipe.as_ref(), b"goal");
     let offered: Vec<_> = panel.offered.iter().map(|row| row.name.as_ref()).collect();
     assert_eq!(offered, [b"land".as_slice(), b"change", b"goal", b"milestone"]);
 }

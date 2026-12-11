@@ -5,9 +5,7 @@ use alloc::collections::BTreeSet;
 use jig_domain_contract::recipes::is_name;
 use skein_lib::Writer;
 use temper_protocol_temper_dir::{LANDING_TOML, read_landing_file};
-use temper_protocol_ways::{
-    AgentCharter, Executor, GalleryKind, gallery, gallery_reference, read_grant, read_way, read_ways_toml, stock_ways,
-};
+use temper_protocol_ways::{GalleryKind, gallery, gallery_reference, read_grant, read_way, read_ways_toml, stock_ways};
 
 mod copy;
 
@@ -21,7 +19,6 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
         ("change", Way, None, &[".temper/ways/change.toml"]),
         ("goal", Way, None, &[".temper/ways/goal.toml"]),
         ("milestone", Way, None, &[".temper/ways/milestone.toml"]),
-        ("owner-approved-milestone", Way, None, &[".temper/ways/owner-approved-milestone.toml"]),
         (
             "docs-fast-lane",
             Defaults,
@@ -41,10 +38,8 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
             &[".temper/ways/second-opinion.toml", ".temper/charters/data-safety-reviewer.md"],
         ),
         ("hotfix", Way, None, &[".temper/ways/hotfix.toml"]),
-        ("night-batch", Way, None, &[".temper/ways/night-batch.toml"]),
         ("careful-newcomer", Way, None, &[".temper/ways/careful-newcomer.toml"]),
         ("standing-triage", Grant, None, &["grant"]),
-        ("one-landing-milestone", Way, None, &[".temper/ways/one-landing-milestone.toml"]),
     ];
     let mut names = BTreeSet::new();
     assert_eq!(gallery().len(), EXPECTED.len());
@@ -93,18 +88,7 @@ fn gallery_way_files_and_grant_read_without_faults() {
     for entry in gallery() {
         for file in entry.files {
             if let Some(name) = file.path.strip_prefix(b".temper/ways/").and_then(|path| path.strip_suffix(b".toml")) {
-                let way = read_way(name, file.text).expect("gallery way reads");
-                if name == b"one-landing-milestone" {
-                    let charters: BTreeSet<_> = way
-                        .tasks
-                        .iter()
-                        .filter_map(|recipe| match &recipe.executor {
-                            Executor::Agent { charter: AgentCharter::Named(name), .. } => Some(name.as_ref()),
-                            Executor::Agent { .. } | Executor::Change | Executor::Gathering | Executor::Person => None,
-                        })
-                        .collect();
-                    assert_eq!(charters, BTreeSet::from([b"goal".as_slice(), b"implementer", b"reviewer"]));
-                }
+                read_way(name, file.text).expect("gallery way reads");
             } else if file.path == b".temper/ways.toml" {
                 read_ways_toml(file.text).expect("gallery defaults read");
             } else if file.path == b"grant" {

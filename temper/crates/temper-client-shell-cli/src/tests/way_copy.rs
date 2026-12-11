@@ -69,10 +69,9 @@ fn copies_each_built_way_and_its_charters_into_an_empty_checkout() {
         (CHANGE, [BUILD_FILE, REVIEW_FILE].as_slice(), [].as_slice()),
         (GOAL, &[GOAL_FILE, BUILD_FILE], &[]),
         (b"milestone", &[GOAL_FILE, BUILD_FILE], &[]),
-        (b"owner-approved-milestone", &[GOAL_FILE, BUILD_FILE, REVIEW_FILE], &[]),
         (SECOND_OPINION, &[BUILD_FILE, REVIEW_FILE], &[DATA_SAFETY]),
+        (b"hotfix", &[BUILD_FILE], &[]),
         (b"careful-newcomer", &[BUILD_FILE, REVIEW_FILE], &[]),
-        (b"one-landing-milestone", &[GOAL_FILE, BUILD_FILE, REVIEW_FILE], &[]),
     ] {
         let way = [b".temper/ways/", name, b".toml"].concat();
         let offer = [b"offer = [\"", name, b"\"]\n"].concat();
@@ -158,11 +157,10 @@ fn keeps_a_gallery_charter_file_already_in_the_checkout() {
 
 #[test]
 fn names_only_the_built_ways_when_an_unknown_name_is_refused() {
-    for (name, why) in [
-        (b"hand-it-over".as_slice(), b"temper ctl: the gallery has no way named hand-it-over; its ways: land, change, goal, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer, one-landing-milestone\n".as_slice()),
-        (b"pair", b"temper ctl: the gallery has no way named pair; its ways: land, change, goal, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer, one-landing-milestone\n"),
-    ] {
-        refused_from_gallery(name, why);
+    const AVAILABLE: &str = "land, change, goal, milestone, second-opinion, hotfix, careful-newcomer";
+    for name in ["hand-it-over", "pair", "owner-approved-milestone", "night-batch", "one-landing-milestone"] {
+        let why = format!("temper ctl: the gallery has no way named {name}; its ways: {AVAILABLE}\n");
+        refused_from_gallery(name.as_bytes(), why.as_bytes());
     }
 }
 

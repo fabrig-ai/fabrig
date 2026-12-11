@@ -42,15 +42,12 @@ In this order, the stock four first:
 | `change` | a way | you describe it, an agent builds it, review and CI land it | the stock's file (`way-file.md`, 8) |
 | `goal` | a way | one goal built on its own branch, its changes delegated into it, landing whole when it's done | the stock's file |
 | `milestone` | a way | design first, each goal built on its own branch, landing when it's done | the stock's file |
-| `owner-approved-milestone` | a way | as Milestone, each goal's branch landing on an owner's approval; one milestone stricter, set at its start | built |
 | `docs-fast-lane` | a default | a change touching only documentation skips CI; any other waits for it | built |
 | `sensitive-paths` | a default | a change touching named paths waits for two owners, whatever the way | built |
 | `second-opinion` | a way | the stock review and a second, by a lens and a charter of its own | built |
 | `hotfix` | a way | straight into main, first in line, decided now and told after, CI still required | built |
-| `night-batch` | a way | many small goals on a cheaper model, at low priority, landing in turns of four | built |
 | `careful-newcomer` | a way | every decision waits for its requester, whatever the dial | built |
 | `standing-triage` | a grant | a standing triager starts `change`, and milestones only through its person | built |
-| `one-landing-milestone` | a way | a milestone on a branch of its own, caught up after each landing, landing whole on an owner's approval | built |
 
 - **Its files** are `../draft/ways-gallery.md`'s, as this build reads
   them:
@@ -79,16 +76,7 @@ In this order, the stock four first:
     proposed to the role's person whatever the grant
     (`../domain/ways/README.md`, 10), so the grant names Milestone
     among its ways, and no value it may set.
-  - `hotfix` and `night-batch`: their way's files whole, as the draft
-    writes them. `night-batch` shares landings only in a project landing
-    by turn, four at a time where its `batch` is at least four
-    (`../domain/landing-share.md`, 5); elsewhere its goals land as
-    Milestone's do.
-  - `one-landing-milestone`: its way's file whole, as the draft writes
-    it: a gathering holding a branch, caught up after each landing and
-    landing into `base` on one owner's approval with CI; its goals
-    landing into it with the stock review and CI (`way-file.md`, 4.2;
-    `../domain/milestones.md`, 12).
+  - `hotfix`: its way's file whole, as the draft writes it.
 - **A file's path:** a project's file by its path from the repository's
   root, `.temper/ways/NAME.toml` or `.temper/landing.toml`; no entry
   holds a settings file; a grant's lines `grant`. A way's entry holds its own file first.
@@ -103,9 +91,8 @@ In this order, the stock four first:
   `milestone`'s, are the stock's,
   one text each, never a copy; `land`'s takes the place Pair's held
   entry had (`../draft/one-door.md`, 11).
-- **A held entry joins** the built ones, its files with it, with the
-  goal that lands what it needs, as one-landing-milestone joined with
-  W13 and hotfix and night-batch with W12.
+- **A held entry joins** the built ones, its files with it, when the
+  build reads what it needs.
 - **Names** are `temper-dir.md`, 4's, unique among the entries.
 - **Drawn for a project:** every entry rides on the project's `ways`
   watch, in this order, a row of its kind
@@ -115,11 +102,12 @@ In this order, the stock four first:
   (`../domain/forge/change/branch-path.md`, 2.1, *A way offered*), from
   its own files laid over the home's last good tree, the project's
   floor and charters as they stand, each charter of the entry's own
-  marked `NAME, the gallery's` on its card. A default, the floor's
-  settings and a grant are listed with their name, line and the paths
-  of the files they set, and not drawn; a held entry with what it
-  needs. The entries are compiled data, so the rows change only with
-  the project's floor, charters and tree.
+  marked `NAME, the gallery's` on its card. A default previews the
+  first way it accompanies. The floor's settings and a grant are
+  listed with their name, line and the paths of the files they set,
+  without a drawing; a held entry with what it needs. The entries are
+  compiled data, so the rows change only with the project's floor,
+  charters and tree.
 
 ## 3. Known to the agents
 
@@ -196,8 +184,6 @@ Focused, with fuzzy where it says.
     project without `ways.toml` asked as before.
   - `milestone`: a goal's change into its branch, then the branch
     landing whole.
-  - `owner-approved-milestone`: the branch waiting for an owner; a
-    milestone started with `--approval owner:2` waiting for two.
   - `docs-fast-lane`: a change touching only documentation landing with
     no CI, one touching a source file waiting for it.
   - `sensitive-paths`: a change touching `auth/` waiting for two owners,
@@ -208,6 +194,10 @@ Focused, with fuzzy where it says.
   - `hotfix`: its change, ready after a change of a higher priority
     number waiting in the same queue, landing before it, its own
     priority kept; a decision of each kind decided, not asked.
+- **Project ways** from `../draft/ways-gallery.md`, 2, installed as the
+  project's own files, not shipped in the gallery:
+  - `owner-approved-milestone`: the branch waiting for an owner; a
+    milestone started with `--approval owner:2` waiting for two.
   - `night-batch`: in a project landing by turn with `batch` 4, four of
     its goals' branches landing whole in one landing, each squashed; a
     change of another way waiting among them ending the packing
@@ -218,6 +208,9 @@ Focused, with fuzzy where it says.
     it by temper; then whole, its closer landing the branch into main
     once an owner signs, the milestone ending complete with the closer's
     report, its counts its two goals'.
+- **The settings rail:** every shipped entry with a derived path fits
+  the rail over a stock project, without the stop-list fallback
+  (`../client/web/look-settings.md`, 1).
 - **Fuzzy,** in the derivation's crate: any way the judgement takes,
   resolved over seeded floors, derives its path within the path's
   bounds, the same twice (`../domain/forge/change/branch-path.md`, 2.1).

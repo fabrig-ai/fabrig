@@ -147,21 +147,28 @@ contract = "change"
 
 - **Ways built into temper as references:** each a way's file, written as 1 to 3 say, a `ways.toml` default (`ways.md`, 5.3), or for a floor's recipe the settings it asks of the project's owners, with its words, its drawing and its tests. None runs anywhere until a project picks it (`ways-temper-dir.md`, 7). The stock three are its first entries.
 - **Its entries' full files** are [ways-gallery.md](ways-gallery.md)'s.
-- **The first ten** (the user's gallery of 2026-11-27):
+- **Shipped entries** from the user's gallery of 2026-11-27:
 
   | Entry | What it shows | Needs |
   |---|---|---|
   | `land` | what you and your chat made lands by code when you accept it, no review since you were there; one in place, by the agent's own sub-agent, if you ask; it takes `diff` | [archive/pair.md](archive/pair.md), [one-door.md](one-door.md) |
   | `hand-it-over` | you describe it, an agent builds it, review and CI land it | this draft |
-  | `owner-approved-milestone` | design first, goals on their own branches, each landing on an owner's approval; one milestone stricter | this draft |
   | `docs-fast-lane` | a `ways.toml` default across ways: a change touching only documentation skips CI, any other waits for it | a default rule `unless_only` a set (`ways.md`, 5.3), which path sets can't say today |
   | `sensitive-paths` | the floor's: any change touching named paths waits for two owners, which no landing changes; or a `ways.toml` default, where the project accepts that a landing can | today's rules by path |
   | `second-opinion` | the stock review and a second, by a lens of its own | a change's `gates` with `lens` |
   | `hotfix` | straight into main, first in line, at Ultrafast, decided and told after, CI still required | an executor's model and speed, `priority` |
-  | `night-batch` | many small goals on a cheaper model, at low priority, landing in turns of four | an executor's model, `priority`, `share`, landing by turn |
   | `careful-newcomer` | every decision waits for its requester, away or not | `reaches` |
   | `standing-triage` | a standing triager starts hand-it-over work, and milestones only through a person | standing roles' grants |
-  | `one-landing-milestone` | a milestone on a branch of its own, each goal landing into it and the branch caught up with main after each, the whole landing at once | a gathering holding a branch, `catch_up` |
+
+- **Worked examples of a project's own way files,** not shipped entries
+  ([ways-gallery.md](ways-gallery.md), 2):
+  - `owner-approved-milestone`: design first, goals on their own branches,
+    each landing on an owner's approval; one milestone can ask for more.
+  - `night-batch`: many small goals on a cheaper model, at low priority,
+    landing in turns of four (`priority`, `share`, landing by turn).
+  - `one-landing-milestone`: goals land into the milestone's own branch,
+    which catches up after each landing to main and then lands whole
+    (a gathering holding a branch, `catch_up`).
 
 - **Each entry is tested:** its files as a fixture, a world test running work through it in the focused and fuzzy suites, and its stops checked against temper's derivation of a way's path (`../domain/forge/change/branch-path.md`), so that the drawing shown is the derivation's, never drawn by hand.
 - **Shown on the web,** on How work runs and at a project's creation, with the note that every variation of an entry is possible, and how.

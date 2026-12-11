@@ -71,16 +71,6 @@ const ENTRIES: &[GalleryEntry] = &[
             files: &[GalleryFile { path: b".temper/ways/milestone.toml", text: MILESTONE }],
         },
         GalleryEntry {
-            name: b"owner-approved-milestone",
-            kind: GalleryKind::Way,
-            line: b"Land each goal's branch on an owner's approval and ask for more approvals at a milestone's start if needed.",
-            needs: None,
-            files: &[GalleryFile {
-                path: b".temper/ways/owner-approved-milestone.toml",
-                text: include_bytes!("gallery/owner-approved-milestone.toml"),
-            }],
-        },
-        GalleryEntry {
             name: b"docs-fast-lane",
             kind: GalleryKind::Defaults,
             line: b"Skip CI when a change touches only documentation; wait for it on all other changes.",
@@ -139,16 +129,6 @@ const ENTRIES: &[GalleryEntry] = &[
             }],
         },
         GalleryEntry {
-            name: b"night-batch",
-            kind: GalleryKind::Way,
-            line: b"Run small goals on a cheaper model at low priority, landing them in turns of up to four.",
-            needs: None,
-            files: &[GalleryFile {
-                path: b".temper/ways/night-batch.toml",
-                text: include_bytes!("gallery/night-batch.toml"),
-            }],
-        },
-        GalleryEntry {
             name: b"careful-newcomer",
             kind: GalleryKind::Way,
             line: b"Wait for the person who asked on every decision, even when they are away.",
@@ -164,16 +144,6 @@ const ENTRIES: &[GalleryEntry] = &[
             line: b"Let a standing triager start Change and propose milestones to its person.",
             needs: None,
             files: &[GalleryFile { path: b"grant", text: include_bytes!("gallery/grant") }],
-        },
-        GalleryEntry {
-            name: b"one-landing-milestone",
-            kind: GalleryKind::Way,
-            line: b"Keep a milestone on its own branch, catch up after each landing, and land it whole on an owner's approval.",
-            needs: None,
-            files: &[GalleryFile {
-                path: b".temper/ways/one-landing-milestone.toml",
-                text: include_bytes!("gallery/one-landing-milestone.toml"),
-            }],
         },
 ];
 

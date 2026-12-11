@@ -459,9 +459,14 @@ fn share_and_change_priority_read_as_written_or_omitted() {
         let entry = temper_protocol_ways::gallery().iter().find(|entry| entry.name == name).unwrap();
         read_way(name, entry.files[0].text).unwrap()
     };
-    let night = built(b"night-batch");
+    let source = str::from_utf8(ALL_MEMBERS).unwrap();
+    let batch = source.replace(
+        "into = 'base'\n",
+        "into = 'base'\nshare = { with = ['night-batch'], at_most = 4, combine = 'squash' }\n",
+    );
+    let night = read_way(b"night-batch", batch.as_bytes()).expect("the project's night-batch reads");
     assert_eq!(
-        task(&night.tasks, b"goal").share,
+        task(&night.tasks, b"lead").share,
         Some(Share {
             alone: false,
             with: Some(Box::new([b"night-batch".as_slice().into()])),
@@ -475,7 +480,6 @@ fn share_and_change_priority_read_as_written_or_omitted() {
     let change = task(&hotfix.tasks, b"change");
     assert_eq!((change.priority, &change.share), (Some(0), &None));
 
-    let source = str::from_utf8(ALL_MEMBERS).unwrap();
     let alone = source.replace("into = 'parent'\n", "into = 'parent'\nshare = { alone = true }\n");
     let way = read_way(b"fast", alone.as_bytes()).unwrap();
     assert_eq!(
