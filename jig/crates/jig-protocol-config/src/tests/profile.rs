@@ -294,6 +294,13 @@ fn profiles_give_infrastructure_its_own_allowance_and_backoff() {
     }
 }
 
+#[test]
+fn standard_clients_use_the_people_renewal_figures() {
+    let limits = crate::stock();
+    assert_eq!(limits.clients.sign_in_lifetime, limits.core.people.sign_in_lifetime);
+    assert_eq!(limits.clients.sign_ins, limits.core.people.sign_ins);
+}
+
 // jig/docs/design/protocol/limits.md: first deliveries and the HTTP frame carrying each.
 #[test]
 fn standard_stream_edges_hold_every_first_delivery() {

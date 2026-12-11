@@ -69,6 +69,8 @@ impl Composition {
                 message_bytes: u32::try_from(limits.document_bytes).expect("world message bound"),
                 wire: jig_client_protocol_wire::CEILINGS,
                 link_span: skein_lib::Duration::from_secs(300),
+                sign_in_lifetime: skein_lib::Duration::from_secs(86_400),
+                sign_ins: 8,
             },
         };
         let settings = clients::Settings {

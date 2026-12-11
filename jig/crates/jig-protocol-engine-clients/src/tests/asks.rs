@@ -288,7 +288,8 @@ fn an_undecodable_application_record_is_answered_bad_request() {
     let mut exchange = Exchange::new();
     let family = w::Owner::Family(w::Family { number: 9 });
     let owner = exchange.send(crate::Message::Request(f::keyed(family, 2, Box::new([255]))));
-    exchange.authenticate();
+    exchange.authenticate_until(skein_lib::Wall::from_nanos(1));
+    let _renewal = exchange.take_renewal(f::NUMBER);
     let Some(Request::Application(ToApplication::Request { reply_to, .. })) = exchange.out.pop() else {
         panic!("application request");
     };

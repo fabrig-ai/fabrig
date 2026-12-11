@@ -20,13 +20,15 @@ impl GetOwner {
     }
 }
 impl Component {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one exhaustive route for secret-store answers and their waiting exchanges"
-    )]
     pub(super) fn secrets(&mut self, env: &Env<Limits>, answer: SecretsAnswer, out: &mut Queue<Request>) {
         match answer {
-            SecretsAnswer::Kept { owner } => self.kept(env, owner, out),
+            SecretsAnswer::Kept { owner } => {
+                match owner {
+                    SecretOwner::SignIn(sign_in) => self.renewals.kept(sign_in),
+                    SecretOwner::Service(_) | SecretOwner::Carried(_) | SecretOwner::PublicNames => {}
+                }
+                self.kept(env, owner, out);
+            }
             SecretsAnswer::Got { owner, value } => {
                 // Gets answer in the same iterate; waiting gets of one owner can use it.
                 for _ in 0..env.limits.exchanges {
@@ -66,54 +68,7 @@ impl Component {
                             self.link_sign_in(exchange, held, out);
                         }
                         Waiting::Get { owner, digest, body, route } => {
-                            if sign_in::accepted(value.as_ref(), &digest, env.wall) {
-                                match owner {
-                                    GetOwner::SignIn(sign_in) => {
-                                        self.pending
-                                            .exchanges
-                                            .insert(
-                                                exchange,
-                                                Waiting::Checked {
-                                                    sign_in,
-                                                    expires: value.as_ref().expect("accepted value").expires,
-                                                    body,
-                                                    route,
-                                                },
-                                            )
-                                            .expect("same get slot");
-                                    }
-                                    GetOwner::Service(party) => {
-                                        if self.reissuing(party) {
-                                            self.respond(exchange, routes::sign_in_busy());
-                                        } else {
-                                            self.service_sign_in(env, exchange, party, out);
-                                        }
-                                    }
-                                    GetOwner::LinkAskService(_) => {
-                                        self.respond(
-                                            exchange,
-                                            routes::link_ask_answer(super::w::LinkAskAnswer::Refused),
-                                        );
-                                    }
-                                }
-                            } else {
-                                match owner {
-                                    GetOwner::SignIn(number) if route == super::Route::LinkAsk => {
-                                        let owner = GetOwner::LinkAskService(number);
-                                        self.pending
-                                            .exchanges
-                                            .insert(exchange, Waiting::Get { owner, digest, body, route })
-                                            .expect("same get slot");
-                                        out.push(Request::Secrets(SecretsRequest::Get { owner: owner.secret() }));
-                                    }
-                                    GetOwner::SignIn(_) | GetOwner::LinkAskService(_) => {
-                                        self.denied(exchange, route);
-                                    }
-                                    GetOwner::Service(_) => {
-                                        self.respond(exchange, routes::refused());
-                                    }
-                                }
-                            }
+                            self.checked_get(env, exchange, owner, (digest, body, route), value.as_ref(), out);
                         }
                         Waiting::Made { sign_in, party } => {
                             self.made(env, exchange, sign_in, party, value.as_ref(), out);
@@ -140,6 +95,63 @@ impl Component {
             SecretsAnswer::Carried { exchange, number } => self.carried(exchange, number, out),
             SecretsAnswer::Failed => self.abort(),
             SecretsAnswer::Erased { owner } => self.erased(owner),
+        }
+    }
+    fn checked_get(
+        &mut self,
+        env: &Env<Limits>,
+        exchange: Token,
+        owner: GetOwner,
+        (digest, body, route): (Secret, Box<[u8]>, super::Route),
+        value: Option<&Kept>,
+        out: &mut Queue<Request>,
+    ) {
+        match owner {
+            GetOwner::SignIn(sign_in) => self.sign_in_get(env, exchange, sign_in, (digest, body, route), value, out),
+            GetOwner::Service(party) => {
+                if !sign_in::accepted(value, &digest, env.wall) {
+                    self.respond(exchange, routes::refused());
+                } else if self.reissuing(party) {
+                    self.respond(exchange, routes::sign_in_busy());
+                } else {
+                    self.service_sign_in(env, exchange, party, out);
+                }
+            }
+            GetOwner::LinkAskService(_) => {
+                if sign_in::accepted(value, &digest, env.wall) {
+                    self.respond(exchange, routes::link_ask_answer(super::w::LinkAskAnswer::Refused));
+                } else {
+                    self.denied(exchange, route);
+                }
+            }
+        }
+    }
+    fn sign_in_get(
+        &mut self,
+        env: &Env<Limits>,
+        exchange: Token,
+        sign_in: u64,
+        (digest, body, route): (Secret, Box<[u8]>, super::Route),
+        value: Option<&Kept>,
+        out: &mut Queue<Request>,
+    ) {
+        if let Some(value) = value
+            && sign_in::constant_time_eq(value.digest.expose(), digest.expose())
+        {
+            let check = self.check_sign_in(env, sign_in, value, route, out);
+            self.pending
+                .exchanges
+                .insert(exchange, Waiting::Checked { sign_in, check, body, route })
+                .expect("same get slot");
+        } else if route == super::Route::LinkAsk {
+            let owner = GetOwner::LinkAskService(sign_in);
+            self.pending
+                .exchanges
+                .insert(exchange, Waiting::Get { owner, digest, body, route })
+                .expect("same get slot");
+            out.push(Request::Secrets(SecretsRequest::Get { owner: owner.secret() }));
+        } else {
+            self.denied(exchange, route);
         }
     }
     fn keeper(&self, owner: SecretOwner) -> Option<Token> {

@@ -376,6 +376,18 @@ fn an_ask_is_answered_by_the_room_and_the_engine() {
     }
 }
 #[test]
+fn reading_and_deciding_renew_a_due_browser_sign_in() {
+    const UNKNOWN: [u8; 8] = *b"BBBBBBBB";
+    for message in [read_message(UNKNOWN), decide_message(UNKNOWN, true)] {
+        let mut world = new();
+        world.send_as(message, true, Some(Secret::new(world.token.clone())));
+        world.authenticate_until(Wall::from_nanos(1));
+        let _renewal = world.take_renewal(f::NUMBER);
+        assert!(world.out.is_empty());
+    }
+}
+
+#[test]
 fn only_a_browser_reads_or_decides() {
     for deciding in [false, true] {
         for case in ["bearer", "none", "bad digest", "expired credential"] {
@@ -393,6 +405,11 @@ fn only_a_browser_reads_or_decides() {
                     Some(crate::Kept { digest: crate::sign_in::digest(&e.token), expires: e.env.wall })
                 };
                 e.component.down(&e.env, Event::Secrets(SecretsAnswer::Got { owner, value }), &mut e.out);
+                if case == "expired credential" {
+                    let to = e.take_renewal(f::NUMBER);
+                    e.reply(to, people::Reply::SignedOut);
+                    assert!(e.component.up(&e.env, &mut e.out));
+                }
             }
             if case == "bearer" {
                 assert!(e.out.is_empty(), "bearer must be refused before credential lookup");

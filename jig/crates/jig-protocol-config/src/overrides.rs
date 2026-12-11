@@ -47,7 +47,12 @@ pub fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), What> {
             core.people.spec_bytes = core.tasks.spec_bytes;
             Ok(())
         }
-        b"people" => set_people(&mut core.people, field, value),
+        b"people" => {
+            set_people(&mut core.people, field, value)?;
+            limits.clients.sign_in_lifetime = core.people.sign_in_lifetime;
+            limits.clients.sign_ins = core.people.sign_ins;
+            Ok(())
+        }
         b"fleet" => set_fleet(&mut core.fleet, field, value),
         b"authority" => {
             set_authority(&mut core.authority, field, value)?;

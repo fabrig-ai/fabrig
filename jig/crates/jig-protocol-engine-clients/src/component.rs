@@ -10,6 +10,7 @@ use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary as core;
 use jig_domain_core_vocabulary::people;
+use renewal::{Check, Rejection};
 use skein_lib::{CryptoRng, Env, Map, Queue, ReplyTo, Time, Token};
 #[path = "approval.rs"]
 mod approval;
@@ -31,6 +32,8 @@ mod public;
 mod public_me;
 #[path = "reads.rs"]
 mod reads;
+#[path = "renewal.rs"]
+pub(crate) mod renewal;
 #[path = "services.rs"]
 pub(crate) mod services;
 #[path = "watches.rs"]
@@ -48,6 +51,7 @@ pub struct Component {
     provider: provider::State,
     approval: approval::State,
     asked: asked_link::State,
+    renewals: renewal::State,
     rng: CryptoRng,
     printed: Slot,
     local: Slot,
@@ -131,6 +135,7 @@ impl Component {
             provider: provider::State::new(&env.limits),
             approval: approval::State::new(),
             asked: asked_link::State::new(env.limits.exchanges),
+            renewals: renewal::State::new(env.limits.sign_ins),
             settings,
             rng,
             printed: Slot::new(),
@@ -379,7 +384,7 @@ impl Component {
         let mut ready = None;
         for (exchange, waiting) in &self.pending.exchanges {
             match waiting {
-                Waiting::Checked { .. } => {
+                Waiting::Checked { check: Check::Ready(_), .. } => {
                     ready = Some(*exchange);
                     break;
                 }
@@ -400,13 +405,19 @@ impl Component {
                 | Waiting::Authorize { .. }
                 | Waiting::ApplicationRead { .. }
                 | Waiting::Ask { .. }
-                | Waiting::Carry { .. } => {}
+                | Waiting::Carry { .. }
+                | Waiting::Checked { check: Check::Renewing, .. } => {}
             }
         }
         if let Some(exchange) = ready {
-            match self.pending.exchanges.remove(&exchange).expect("ready exchange") {
-                Waiting::Checked { sign_in, expires, body, route } => match route {
-                    Route::Batch => self.batch_start(env, exchange, sign_in, expires, out),
+            let Some(Waiting::Checked { sign_in, check: Check::Ready(check), body, route }) =
+                self.pending.exchanges.remove(&exchange)
+            else {
+                unreachable!("selected a ready credential check");
+            };
+            match check {
+                Ok(expires) => match route {
+                    Route::Batch => self.batch_start(env, exchange, Ok((sign_in, expires)), out),
                     Route::LinkAsk => self.asked_checked(env, exchange, sign_in, expires, &body, out),
                     Route::Read => self.read(env, exchange, sign_in, expires, &body, out),
                     Route::Stream => self.stream_route(env, exchange, sign_in, expires, &body, out),
@@ -421,28 +432,17 @@ impl Component {
                     }
                     Route::ApprovalAsk | Route::ApprovalTake | Route::Link | Route::Service => {}
                 },
-                Waiting::LinkAskWhose { .. }
-                | Waiting::AskedWhose { .. }
-                | Waiting::ApprovalWhose { .. }
-                | Waiting::ApprovalCore { .. }
-                | Waiting::Core { .. }
-                | Waiting::LinkGet { .. }
-                | Waiting::SignOut { .. }
-                | Waiting::Watch { .. }
-                | Waiting::Get { .. }
-                | Waiting::Keep { .. }
-                | Waiting::Moving { .. }
-                | Waiting::Made { .. }
-                | Waiting::Reissue { .. }
-                | Waiting::Read { .. }
-                | Waiting::Authorize { .. }
-                | Waiting::ApplicationRead { .. }
-                | Waiting::Ask { .. }
-                | Waiting::Carry { .. } => {}
+                Err(why) => {
+                    if route == Route::Batch {
+                        self.batch_start(env, exchange, Err(why), out);
+                    } else {
+                        self.reject_checked(exchange, route, why);
+                    }
+                }
             }
             return true;
         }
-        if self.batch_up(out) {
+        if self.retry_renewal(env.now, out) || self.batch_up(out) {
             return true;
         }
         let mut selected = None;
@@ -513,6 +513,11 @@ impl Component {
         self.public.gone(owner);
         if let Some(connection) = self.connections.remove(&owner) {
             self.batch_gone(connection.name);
+            if let Some(Waiting::Checked { .. } | Waiting::Get { owner: services::GetOwner::SignIn(_), .. }) =
+                self.pending.exchanges.get(&connection.name)
+            {
+                self.pending.exchanges.remove(&connection.name);
+            }
         }
         if let Some(value) = self.streams.get_mut(&owner) {
             value.phase = crate::stream::Phase::Closing;
@@ -695,6 +700,7 @@ impl Component {
         })));
     }
     fn reply(&mut self, env: &Env<Limits>, exchange: Token, reply: people::Reply, out: &mut Queue<Request>) {
+        let Some(reply) = self.renewal_reply(env, exchange, reply, out) else { return };
         // The core names a value it leaves unused before its answer; one
         // still here is the request's to use (protocol/store/secrets.md).
         self.pending.carried.remove(&exchange);
@@ -922,6 +928,24 @@ impl Component {
     fn respond(&mut self, exchange: Token, body: Box<[u8]>) {
         self.response(exchange, crate::Reply::Record(body));
     }
+    fn reject_checked(&mut self, exchange: Token, route: Route, why: Rejection) {
+        let not_ready = match why {
+            Rejection::SignedOut => {
+                self.denied(exchange, route);
+                return;
+            }
+            Rejection::Busy => false,
+            Rejection::NotReady => true,
+        };
+        if route == Route::Stream {
+            if let Some(owner) = self.owner(exchange) {
+                self.connections.get_mut(&owner).expect("exchange owner").ended =
+                    Some(if not_ready { crate::Ended::Stopping } else { crate::Ended::Busy });
+            }
+        } else {
+            self.response(exchange, routes::transient(route, not_ready));
+        }
+    }
     fn denied(&mut self, exchange: Token, route: Route) {
         if route == Route::Batch {
             self.batch_denied(exchange);
@@ -974,7 +998,7 @@ impl Component {
     }
     #[must_use]
     pub fn next_deadline(&self) -> Option<Time> {
-        let mut next = None;
+        let mut next = self.renewals.next();
         for which in [Which::Printed, Which::Local] {
             if let Some(link) = &self.slot(which).live {
                 next = Some(match next {

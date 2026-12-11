@@ -15,6 +15,19 @@ fn problem(bytes: &[u8], segments: &[&[u8]], what: What) {
 }
 
 #[test]
+fn people_renewal_overrides_reach_the_clients_component() {
+    // One hour in milliseconds, and room for exactly seven sign-ins.
+    const LIFETIME_MS: u64 = 3_600_000;
+    const SIGN_INS: u32 = 7;
+    let limits = parse(br#"{"overrides":{"people.sign_in_lifetime_ms":3600000,"people.sign_ins":7}}"#)
+        .expect("people overrides");
+    assert_eq!(limits.core.people.sign_in_lifetime.as_millis(), LIFETIME_MS);
+    assert_eq!(limits.clients.sign_in_lifetime.as_millis(), LIFETIME_MS);
+    assert_eq!(limits.core.people.sign_ins, SIGN_INS);
+    assert_eq!(limits.clients.sign_ins, SIGN_INS);
+}
+
+#[test]
 fn restart_wait_defaults_and_overrides_are_bounded_by_name() {
     assert_eq!(crate::stock().core.fleet.restart_wait.as_millis(), 1_200_000);
     for (value, json) in [

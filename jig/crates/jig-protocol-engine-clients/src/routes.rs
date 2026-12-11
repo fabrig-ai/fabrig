@@ -21,6 +21,28 @@ pub(crate) enum Route {
     Gone,
     Stream,
 }
+impl Route {
+    pub(crate) fn renews(self) -> bool {
+        match self {
+            Self::LinkAsk
+            | Self::ApprovalRead
+            | Self::ApprovalDecide
+            | Self::Authorize
+            | Self::Request
+            | Self::Read
+            | Self::Batch
+            | Self::Watch
+            | Self::Unwatch => true,
+            Self::ApprovalAsk
+            | Self::ApprovalTake
+            | Self::Link
+            | Self::Service
+            | Self::SignOut
+            | Self::Gone
+            | Self::Stream => false,
+        }
+    }
+}
 pub(crate) fn message(message: crate::Message) -> (Route, Box<[u8]>) {
     match message {
         crate::Message::LinkAsk(body) => (Route::LinkAsk, body),
@@ -217,6 +239,28 @@ pub(crate) fn stopped(route: Route) -> Option<Box<[u8]>> {
         Route::ApprovalTake => Some(approval_sign_in(w::ApprovalSignInAnswer::NotReady)),
         Route::Batch | Route::Read | Route::Watch | Route::Unwatch | Route::Gone | Route::Stream => None,
     }
+}
+
+/// A matching credential could not be checked with people just yet.
+pub(crate) fn transient(route: Route, not_ready: bool) -> crate::Reply {
+    if not_ready && let Some(answer) = stopped(route) {
+        return crate::Reply::Record(answer);
+    }
+    let answer = match route {
+        Route::LinkAsk => link_ask_answer(w::LinkAskAnswer::Busy),
+        Route::ApprovalRead => approval_state(w::ApprovalState::Busy),
+        Route::ApprovalDecide => approval_decided(w::ApprovalDecided::Busy),
+        Route::Authorize => authorize_answer(w::AuthorizeAnswer::Busy),
+        Route::Request => busy(),
+        Route::Read => read_none(jig_domain_core_vocabulary::reads::Why::Busy),
+        Route::Watch => open_answer(Some(jig_domain_core_vocabulary::WatchRefusal::Busy)),
+        Route::SignOut => sign_out_not_ready(),
+        Route::Unwatch | Route::Gone => return crate::Reply::Conflict,
+        Route::Batch | Route::Stream | Route::Link | Route::Service | Route::ApprovalAsk | Route::ApprovalTake => {
+            unreachable!("only authenticated exchanges with individual replies are checked")
+        }
+    };
+    crate::Reply::Record(answer)
 }
 
 pub(crate) fn encoded(answer: &w::KeyedAnswer) -> Box<[u8]> {

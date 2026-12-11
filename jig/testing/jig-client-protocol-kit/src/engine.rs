@@ -294,7 +294,9 @@ impl Engine {
         }
         self.rules.domain(&event).expect("no authentication secret in a root input");
         let to = if let root::Event::Engine(core::Event::Party(
-            core::engine::party::In::SignIn { reply_to, .. } | core::engine::party::In::SignOut { reply_to, .. },
+            core::engine::party::In::SignIn { reply_to, .. }
+            | core::engine::party::In::SignOut { reply_to, .. }
+            | core::engine::party::In::Renew { reply_to, .. },
         ))
         | root::Event::Application { reply_to, .. } = &mut event
         {

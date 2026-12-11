@@ -165,6 +165,8 @@ fn engine_setup() -> (Env<engine::Limits>, engine::Settings) {
             message_bytes: 131_328,
             wire: w::Limits { owned_record: 4096, ..w::CEILINGS },
             link_span: Duration::from_secs(300),
+            sign_in_lifetime: Duration::from_secs(86_400),
+            sign_ins: 8,
         },
     };
     let settings = engine::Settings {
@@ -229,7 +231,7 @@ fn answer_read(body: Box<[u8]>, answer: reads::Answer) -> Box<[u8]> {
         &env,
         engine::Event::Secrets(engine::SecretsAnswer::Got {
             owner,
-            value: Some(engine::Kept { digest, expires: Wall::from_nanos(10_000_000_000) }),
+            value: Some(engine::Kept { digest, expires: Wall::from_nanos(u64::MAX) }),
         }),
         &mut out,
     );

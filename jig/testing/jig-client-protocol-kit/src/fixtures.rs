@@ -147,6 +147,8 @@ pub fn engine_limits() -> Limits {
         message_bytes: MESSAGE_BYTES,
         wire: jig_client_protocol_wire::CEILINGS,
         link_span: Duration::from_secs(300),
+        sign_in_lifetime: Duration::from_secs(86_400),
+        sign_ins: 8,
     }
 }
 #[must_use]
