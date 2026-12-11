@@ -2,6 +2,8 @@
 
 2026-12-07. Where the tree's code lags or departs from [command-line.md](command-line.md).
 
+- **Not yet:** 1.1: the full sign-ins' line says the earliest ends at T, where the design has it now expire at T unless it is used [in flight: change 39877].
+
 - **Not yet:** 1.2: the resume-refusal walk proof remains `testing.status.md`, 2.
 - **Not yet:** 1.1: no `mcp`, as `mcp.status.md` records.
 

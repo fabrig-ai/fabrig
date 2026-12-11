@@ -2,6 +2,8 @@
 
 2026-12-05. Where the tree's code lags or departs from [view.md](view.md).
 
+- **Not yet:** 1: the browser's full words say the earliest ends MOMENT UTC, where the design has it now expire then unless it is used [in flight: change 39877].
+
 
 
 

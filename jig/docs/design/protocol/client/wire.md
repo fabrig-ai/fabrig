@@ -387,8 +387,9 @@ out, to the application's startup:
   browser*); a public read and a stream carry neither, and a batch's
   members are the batch's exchange's.
 - **`Minted` carries the sign-in's expiry,** its wall time, beside the
-  credential, so the server gives the credential the sign-in's life, as
-  the default mapping's cookie's `Max-Age` (`default-http.md`, 3).
+  credential, for an application that shows it. The server's cookie
+  takes the default mapping's long `Max-Age`, not the sign-in's life
+  (`default-http.md`, 3).
 - **Names.** `exchange` and `stream` are the transport's, which the
   component gives back and never reads. The stream's name that watches
   carry is the component's, drawn when the stream opens and sent in its

@@ -109,8 +109,8 @@ temper ctl skill [--for PROGRAM | --out DIR]
   - *refused* (any other refusal of the link): `temper ctl: the
     sign-in link was refused`; `temper-box serve` prints a fresh link;
   - *full* (jig's `domain/people/README.md`, section 3): `temper ctl: all N
-    sign-ins are in use; the earliest ends at T; this link stays usable
-    until U; after that, temper-box serve prints a fresh one when it is
+    sign-ins are in use; the earliest now expires at T unless it is
+    used; this link stays usable until U; after that, temper-box serve prints a fresh one when it is
     tried`, N the deployment's room, T the earliest saved expiry among
     its sign-ins and U the link's own, in universal time to the second,
     `YYYY-MM-DDTHH:MM:SSZ`. The link is not spent: the same `sign-in`

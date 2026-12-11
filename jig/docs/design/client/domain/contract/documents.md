@@ -9,7 +9,8 @@
   - *`me`:* the signed-in party's own document, always about whoever the
     credential belongs to: the party (number, kind, login and name);
     when the sign-in reading it expires, `sign_in_expires: Wall`, its
-    saved wall expiry, by which it ends unless signed out sooner, set by
+    saved wall expiry, by which it ends unless signed out sooner or used
+    and renewed past it (`../../../domain/people/renewal.md`), set by
     the clients' component for each exchange from the sign-in it checked
     (the wire's `Me`, `sign_in_expires: u64`, from jig's client wire 43,
     as `SignedIn`'s `expires`), so that a party sees its end coming;

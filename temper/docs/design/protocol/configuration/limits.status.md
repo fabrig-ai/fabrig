@@ -2,6 +2,8 @@
 
 2026-12-04. Where the tree's code lags or departs from [limits.md](limits.md).
 
+- **Not yet:** 1: the stock's sign-in lifetime is a day, its limits line bounds a sign-in's lifetime from its making, and the stock-covers-dev test keeps it among its exceptions [in flight: change 39877].
+
 
 
 

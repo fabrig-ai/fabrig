@@ -36,7 +36,7 @@
   | DIRECTORY refused | `temper-box open: DIRECTORY: ` and what skein's io found unsafe or failed |
   | an address given and no token in DIRECTORY | `temper-box open: not signed in: give the link temper-box serve printed` |
   | the link refused by the engine | `temper-box open: the link was refused: use the fresh link temper-box serve printed` |
-  | the engine's sign-ins full (7) | `temper-box open: all N sign-ins are in use; the earliest ends at T; this link stays usable until U; after that, temper-box serve prints a fresh one when it is tried` |
+  | the engine's sign-ins full (7) | `temper-box open: all N sign-ins are in use; the earliest now expires at T unless it is used; this link stays usable until U; after that, temper-box serve prints a fresh one when it is tried` |
 
   A panic aborts the process (fail-stop); the small store and the keys
   make what was pending safe to send again at the next `temper-box open`.
@@ -208,8 +208,8 @@ command.
   refusal words (1). Temper prints a fresh link when none is live or
   reserved (jig's `protocol/client/sign-in.md`).
 - **The engine's sign-ins full** exits 1 with `temper-box open: all N
-  sign-ins are in use; the earliest ends at T; this link stays usable
-  until U; after that, temper-box serve prints a fresh one when it is tried`
+  sign-ins are in use; the earliest now expires at T unless it is
+  used; this link stays usable until U; after that, temper-box serve prints a fresh one when it is tried`
   (1), N the deployment's room, T the earliest saved expiry among its
   sign-ins and U the link's own, in universal time to the second,
   `YYYY-MM-DDTHH:MM:SSZ`. Nothing is written to DIRECTORY, and the link

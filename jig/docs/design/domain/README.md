@@ -54,6 +54,7 @@ mechanics are those of skein's `programming-model.md`.
    requests as jig's operations, inboxes, chats as a template, person
    tasks, notifications.
    - **people/cards.md:** a conversation that answers its own questions, and its card, a person task asking its person about one.
+   - **people/renewal.md:** a sign-in renewed by use: its life past its last use, and people's `Renew`.
 8. **hosts/README.md:** agents and their hosts: the contract, the three shapes,
    the agent's two kinds, both smith's, the one host for runs wherever
    their agents run, smith's payloads it carries, workspaces, and what
@@ -187,7 +188,7 @@ The domain's worlds and their kits are in `testing.md` and `testing-fakes.md`.
 | reference | a task another may message |
 | party | a person or a service that takes part (people/README.md) |
 | identity provider (provider) | one of the application's ways of signing in, numbered in its configuration; an identity is an identity provider and a subject (people/README.md, section 3). Not an LLM provider |
-| credential, sign-in | what jig mints for an identity, verifies, expires and revokes; the signed-in session it names, numbered by the core (people/README.md, section 3) |
+| credential, sign-in | what jig mints for an identity, verifies, renews by use, expires and revokes; the signed-in session it names, numbered by the core (people/README.md, section 3; people/renewal.md) |
 | the printed link, the application's sign-in, `Mint` | jig's one-time secret on loopback; any other way of signing in, on the application's own routes; its server's word that it verified an identity, on which jig mints (people/README.md, section 3) |
 | operation | one of jig's primitives as an actor asks it, the same for a party, a run and the deployment: `Create`, `Propose`, `Withdraw`, `Message`, `Amend`, `Cancel`, `Release`, `Stop`, `Move`, `Decide`, `Answer`, `Take`, `HandBack`, `Seen`, and the project's own (operations.md, 2; people/acts.md, 1) |
 | act, actor | an actor's operations in one scope, admitted whole in one decision; who acts: a party, a run or the deployment (operations.md, 1) |

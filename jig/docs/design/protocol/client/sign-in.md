@@ -18,7 +18,8 @@
   sign-in, which gives it its number; the component keeps the digest of
   a fresh credential under that number, in the store's secrets' records;
   and only then hands the credential out. The core says each sign-in
-  that ends or expires, and the component erases its digest then. A
+  that ends or expires, and the component erases its digest then. Each
+  renewal keeps the digest again, with the renewed expiry (section 7). A
   sign-in kept by the printed link (below) is no sign-in made: nothing
   is committed, drawn or kept.
 
@@ -169,9 +170,11 @@
     again at once (above).
   - *Full* (`../../domain/people/README.md`, section 3) carries the deployment's
     room for sign-ins, the earliest saved expiry among them, and the
-    reserved link's own expiry, both wall times: the person reads when the next
-    room comes, and until when this link serves, past which a fresh one
-    is drawn when it is tried. The link's expiry is kept on the
+    reserved link's own expiry, both wall times: the person reads the
+    earliest a sign-in now expires, which one still in use renews past
+    (`../../domain/people/renewal.md`, 2), so it promises no room, and
+    until when this link serves, past which a fresh one is drawn when it
+    is tried. The link's expiry is kept on the
     monotonic clock, and full says it at the answer's clocks. Full is the
     printed link's answer alone: a `Mint` and a service's sign-in are
     answered busy for it. On the wire, a sign-in's answer is signed in,
@@ -204,8 +207,10 @@
   (`default-http.md`, 1). It is the printed link's kind, signed in by
   the same message and route and answered as it is, but for whom it
   signs in: the asking sign-in's own party, never the first owner or
-  another, in a sign-in that expires no later than the asking one, so
-  that a credential can't outlive itself through links. It is memory
+  another, in a sign-in that starts with no later an expiry than the
+  asking one's. Both then renew by use as any sign-in (section 7), and
+  are the same party's, so a link gives no more than the credential
+  that asked for it already has while used. It is memory
   alone, each link by its secret's digest, never the secret, and a
   restart forgets every one.
   - *Asked:* `LinkAsk {}`, with the asking sign-in's credential,
@@ -510,6 +515,72 @@
   transport adding it (`default-http.md`, 3). A link's answer that carries none to a
   client that sent the sign-in with a credential in hand names the
   sign-in kept: the client goes on holding that credential.
+- **Renewed by use:** a sign-in lives a lifetime plus a step past its
+  making or last renewal, and people renews it when the component asks
+  (`../../domain/people/renewal.md`). The credential never changes, so
+  no client signs in again or does anything for it.
+  - *Which exchanges ask:* each whose sign-in credential the component
+    accepts on a route that acts as that sign-in: a keyed request, a
+    replayed one among them, a read, a watch's opening or closing, a
+    batch (once, for its credential), an application's request, a
+    link's ask, an approval's reading and deciding, and an OpenID
+    `Authorize` (`openid.md`). It is asked at the acceptance, the point
+    those routes share, so what the route refuses after it (its
+    decoding, its capacity, a signer's kind, the application's
+    `Undecodable`) undoes nothing: it grants nothing the holder couldn't
+    get with a valid request, at one ask per sign-in per step.
+  - *What asks nothing:* an exchange with no sign-in credential (a
+    public read, an approval's ask, `Redeem` and `Claims`); a sign-in's
+    own messages (a link's, a service's, an approval's take), which make
+    or keep a sign-in, so *Reuse extends nothing* stays (section 3); a
+    sign-out, which ends it; and a stream's opening, what it streams and
+    its end. A sign-out and a stream's opening check the credential as
+    any exchange does, and ask nothing.
+  - *When it is due:* the saved expiry read with the digest is earlier
+    than the component's wall time plus the lifetime. The component's
+    limits carry people's lifetime and `people.sign_ins`, given by the
+    protocol layer from the same configuration people reads.
+  - *Beside the exchange:* the component sends people `Renew` and
+    handles the exchange at once, with the expiry it read, never holding
+    it. The renewal is the sign-in's: it runs to its end if the
+    exchange's connection ends. At most one per sign-in is in flight or
+    waiting to be asked again, so at most `people.sign_ins`; an exchange
+    due meanwhile asks none. Renewals are memory alone: a restart
+    forgets them, and the next due use asks again.
+  - *Renewed:* `Renewed { expires }` comes once people's commit is
+    durable, and the component keeps the digest again with that expiry,
+    the digest unchanged (`../store/secrets.md`, section 3). The next
+    exchange reads it. So the secrets' expiry never passes people's.
+  - *Signed out, or refused for arithmetic:* nothing is kept. The
+    sign-in's ending reaches the component as any ending does.
+  - *Not ready or busy:* the component asks again itself after a
+    backoff, a second at first, doubling to a minute, until it is
+    answered otherwise or the sign-in ends, with no exchange needed. So
+    a last use before a pause that met a busy engine renews all the
+    same.
+  - *An ending wins:* the component erases the digest as soon as it
+    hears the ending, as always, and drops the sign-in's renewal, in
+    flight or waiting; a `Renewed` after it keeps nothing. A keep sent
+    before the erase commits before it, since the secrets' store commits
+    writes in the order they are sent, so whichever way the ending and
+    people's answer arrive, the erase is the last write.
+  - *`me`'s expiry:* a point read of `me` carries the expiry its
+    exchange was checked with, and a watch of `me` its stream's, from
+    the stream's opening (`../../client/domain/contract/documents.md`,
+    section 1). Nothing is pushed for a renewal.
+- **Past its saved expiry:** a digest that matches but whose saved
+  expiry has passed is not answered signed out at once, on any exchange
+  that checks a sign-in's credential. The component sends people
+  `Renew`, or awaits the one in flight for that sign-in, and holds the
+  exchange: `Renewed` keeps the digest with the new expiry and admits
+  the exchange with it; `SignedOut` or a refusal answers it signed out;
+  not ready or busy answer it not ready or busy, never signed out, so
+  its client keeps the credential and tries again. Such a digest lives
+  only until people's timer ends the sign-in and the component erases
+  it, or where a crash fell between a renewal's commit and its keep, so
+  this is rare, needs no sweep, and repairs that crash at the sign-in's
+  next use. The printed link's held credential (section 3) is checked
+  as today: one past its saved expiry signs in afresh.
 - **Signed out:** a credential the engine does not know, or a sign-in
   ended or expired, is answered signed out on every exchange and ends
   the stream, and the client reports signed out to the application
