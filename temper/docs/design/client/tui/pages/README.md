@@ -69,7 +69,8 @@ the foot and the commands (`../box.md`).
   row's first words, at its first column: a status in the view's words
   after the TUI's own `●`, "Live" once `me` is read on a live link,
   "Live · Behind" while a page's watch reopens
-  (`../../view-navigation.md`, 1), "Connecting" while it starts or before `me`, "Offline", "Signed out",
+  (`../../view-navigation.md`, 1), "Connecting" while it starts or before `me`, "Offline"
+  (after a wake too, `../README.md`, 4, *A wake*), "Signed out",
   "Out of date", each in its token's paint (`../theme.md`); out of
   front, a build refused reads "Refused" in place of "Out of date"
   (`refused.md`). At a name, while the native shell's last handshake

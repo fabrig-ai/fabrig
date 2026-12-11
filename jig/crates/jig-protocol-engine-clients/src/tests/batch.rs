@@ -45,6 +45,9 @@ fn take_read(world: &mut f::Exchange) -> ReplyTo {
 }
 fn part(world: &mut f::Exchange, owner: Token, member: u16) -> Option<Box<[u8]>> {
     assert!(world.component.up(&world.env, &mut world.out));
+    take_part(world, owner, member)
+}
+fn take_part(world: &mut f::Exchange, owner: Token, member: u16) -> Option<Box<[u8]>> {
     let Some(Request::Transport(ToTransport::Part { exchange, message })) = world.out.pop() else { panic!("part") };
     assert_eq!(exchange, owner);
     let value = w::BatchReply::decode(&f::wire(), &mut Reader::new(&message)).expect("batch reply");
@@ -201,6 +204,48 @@ fn malformed_members_and_conflicting_closings_have_no_record() {
         &mut world.out,
     );
     assert!(part(&mut world, owner, 0).is_some());
+    done(&mut world, owner);
+}
+#[test]
+fn an_opening_on_an_unissued_stream_has_no_batch_record() {
+    let mut world = f::Exchange::new();
+    let stream = world.open_stream();
+    let owner = send(&mut world, &[opening(f::UNISSUED_STREAM, 1), w::Member::Read(read()), opening(stream, 2)]);
+    let read = take_read(&mut world);
+    let watcher = world.take_watch();
+    assert!(world.out.is_empty(), "only the live stream's watch and the read reach the core");
+    assert_eq!(world.stream().watches.len(), 1);
+    assert_eq!(part(&mut world, owner, 0), None);
+    world.release_read(read, core::reads::Answer::None(core::reads::Why::Gone));
+    assert_eq!(read_answer(part(&mut world, owner, 1)), f::read_none(w::ReadNone::Gone));
+    world.component.down(&world.env, Event::Admitted { watcher }, &mut world.out);
+    assert_eq!(open_answer(part(&mut world, owner, 2)), w::OpenAnswer::Admitted);
+    done(&mut world, owner);
+}
+#[test]
+fn a_pending_batch_opening_has_no_record_after_stream_loss() {
+    const OPENING_WATCH: u64 = 1;
+    let mut world = f::Exchange::new();
+    let stream = world.open_stream();
+    let stream_owner = *world.component.streams.first().expect("stream").0;
+    let owner = send(&mut world, &[opening(stream, OPENING_WATCH), w::Member::Read(read())]);
+    let watcher = world.take_watch();
+    let read = take_read(&mut world);
+
+    world.disconnect_stream(stream_owner);
+    pump(&mut world);
+    assert_eq!(world.take_unwatch(), watcher);
+    assert_eq!(take_part(&mut world, owner, 0), None);
+    assert!(world.component.streams.is_empty(), "the closed stream holds no watch");
+    assert!(world.out.is_empty(), "the read is still pending");
+
+    world.component.down(&world.env, Event::Admitted { watcher }, &mut world.out);
+    assert!(!world.component.up(&world.env, &mut world.out));
+    assert!(world.out.is_empty(), "late admission adds no batch part");
+
+    let document = core::documents::Document::Frame(f::frame_two_projects());
+    world.release_read(read, core::reads::Answer::Document(Box::new(document)));
+    let w::ReadAnswer::Value(_) = read_answer(part(&mut world, owner, 1)) else { panic!("the sibling read's value") };
     done(&mut world, owner);
 }
 #[test]

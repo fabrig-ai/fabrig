@@ -380,6 +380,7 @@ impl App for Temper {
                 | domain::Event::Act { action: Action::Approve(_) | Action::Copy { .. } | Action::LoginEnded { .. } }
                 | domain::Event::Start { .. }
                 | domain::Event::Client { .. }
+                | domain::Event::StreamWoke
                 | domain::Event::Forge(_)
                 | domain::Event::Visibility { .. }
                 | domain::Event::ScreenLeft
@@ -567,6 +568,7 @@ impl App for Temper {
             | domain::Event::AskApproval { .. }
             | domain::Event::Granted { .. }
             | domain::Event::TabRefused
+            | domain::Event::StreamWoke
             | domain::Event::Client { .. } => vec![],
         }
     }

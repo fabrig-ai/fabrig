@@ -1,4 +1,4 @@
-//! Seeded byte streams, bounded by real demands; cuts fail both ends.
+//! Seeded byte streams, bounded by real demands; a cut can be silent at the client.
 use crate::referee::Rules;
 use jig_client_kit::ClientId;
 use jig_client_shell_native::Conn;
@@ -202,6 +202,16 @@ impl Net {
             socket.broken = true;
             socket.fail = true;
         }
+    }
+    /// Fail the engine's stream connection without reporting EOF or a reset to the client.
+    pub(crate) fn cut_stream_at_engine(&mut self, client: ClientId) -> Event {
+        let socket = self
+            .sockets
+            .values_mut()
+            .find(|socket| !socket.closed && cuttable_stream(socket, client))
+            .expect("open stream to cut");
+        socket.broken = true;
+        Event::Stream { owner: socket.owner.expect("bound stream"), up: Up::Failed(Fault::Reset) }
     }
     pub fn cut_all(&mut self) {
         for socket in self.sockets.values_mut().filter(|s| !s.broken) {

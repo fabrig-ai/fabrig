@@ -200,7 +200,7 @@ impl Component {
     ) {
         let Some(owner) = self.stream_owner(&open.stream, sign_in) else {
             if let Some(exchange) = exchange {
-                self.respond(exchange, routes::open_answer(Some(core::WatchRefusal::Unknown)));
+                self.response(exchange, crate::Reply::Conflict);
             }
             return;
         };
@@ -358,6 +358,10 @@ impl Component {
                         if why == core::WatchRefusal::SignedOut { crate::Ended::SignedOut } else { crate::Ended::Busy };
                 }
             }
+            return;
+        }
+        if stream.closing() {
+            // Stream teardown answers the opening as a conflict.
             return;
         }
         let watch = stream.watches.get_mut(&watcher).expect("watch binding");
@@ -690,7 +694,7 @@ impl Component {
                     }
                     if let Some(exchange) = watch.opening {
                         self.pending.exchanges.remove(&exchange);
-                        self.respond(exchange, routes::open_answer(Some(core::WatchRefusal::Unknown)));
+                        self.response(exchange, crate::Reply::Conflict);
                     }
                 }
             } else if stream.watches.is_empty() {

@@ -277,7 +277,9 @@ recipient.
   for the watch, its subject and window, and the digest of the document the
   client holds for them, if any. It is answered admitted, or
   refused (unknown, not allowed, busy, signed out, version not served);
-  the first delivery follows on the stream. A subject an application's
+  the first delivery follows on the stream. Unknown is the subject's:
+  an opening naming a stream the engine doesn't hold is answered no
+  record, which drops the client's stream (`wire.md`, section 2). A subject an application's
   connector judges is admitted at the end of the step that takes it, and
   the connector's refusal, if it comes later, ends the watch with its
   reason (`../../client/domain/contract/watches.md`, 1.2). A subject of the party's

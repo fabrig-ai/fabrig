@@ -5,6 +5,8 @@ use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use skein_lib::{Duration, List, Queue, Reader};
 
+pub(super) const STREAM: [u8; 16] = [7; 16];
+
 fn project_reads(out: &mut Queue<Request>) -> u32 {
     let mut count = 0_u32;
     while let Some(request) = out.pop() {
@@ -66,7 +68,7 @@ fn the_rails_project_is_read_once_in_the_hellos_batch() {
         panic!("stream alone")
     };
     assert!(out.is_empty(), "nothing of the frame or page before the hello");
-    crate::step(&mut root, &env, opened(), &mut out);
+    crate::step(&mut root, &env, opened(STREAM), &mut out);
     crate::settle(&mut root, &env, &mut out);
     assert_eq!(project_reads(&mut out), 1, "the hello carries the rail's only project read");
     crate::step(&mut root, &env, Event::Went { place: crate::Place::Address(address) }, &mut out);
@@ -74,7 +76,7 @@ fn the_rails_project_is_read_once_in_the_hellos_batch() {
     assert_eq!(project_reads(&mut out), 0, "opening again does not repeat it");
 }
 
-fn opened() -> Event {
+pub(super) fn opened(stream: [u8; 16]) -> Event {
     let mut served = List::with_capacity(2);
     for (owner, version) in [
         (w::Owner::Jig, w::VERSION),
@@ -104,7 +106,7 @@ fn opened() -> Event {
     let mut me = jig_client_test_records::frame_record();
     me.projects = projects;
     let hello = jig_client_test_records::opened_with_layouts(
-        w::Hello { stream: [7; 16], served, heartbeat: Duration::from_secs(30) },
+        w::Hello { stream, served, heartbeat: Duration::from_secs(30) },
         me,
         &[jig_client_test_records::family_layout(
             temper_client_protocol_wire::FORGE,
@@ -143,7 +145,7 @@ fn the_hello_marks_the_previous_forge_layout_not_served() {
         &mut out,
     );
     crate::settle(&mut root, &env, &mut out);
-    crate::step(&mut root, &env, opened(), &mut out);
+    crate::step(&mut root, &env, opened(STREAM), &mut out);
     let link = root.client().link();
     assert_eq!(link.state, jig_client::Link::Live);
     assert_eq!(link.not_served, &[FORGE]);

@@ -180,6 +180,7 @@ impl Recorder {
             }
             Report::Start(_) => Line::Start,
             Report::Due => Line::Due,
+            Report::Wake => Line::Wake,
             Report::Key(key) => {
                 let event = super::event(host, key);
                 if host.event_of(key).is_some_and(|event| !matches!(event, temper_client_tui::Event::Typed { .. })) {
@@ -441,6 +442,7 @@ pub(super) fn duty_order(line: &Line) -> Option<u8> {
         | Line::Unanswered(_)
         | Line::Streamed(_)
         | Line::Gone
+        | Line::Wake
         | Line::Saved
         | Line::Unsaved
         | Line::Kept { .. }

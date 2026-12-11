@@ -1316,6 +1316,7 @@ dependencies = [
  "jig-client",
  "jig-client-domain",
  "jig-client-kit",
+ "jig-client-protocol-kit",
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
  "jig-client-scripted-engine",

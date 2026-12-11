@@ -315,6 +315,10 @@ impl Front {
         self.told.iter().filter(|told| **told == Told::Changed { handle }).count()
     }
     #[must_use]
+    pub fn ended(&self, handle: Handle) -> bool {
+        self.told.iter().any(|told| matches!(told, Told::Ended { handle: ended, .. } if *ended == handle))
+    }
+    #[must_use]
     pub fn told_links(&self) -> Vec<Link> {
         self.told.iter().filter_map(|t| if let Told::Link { link } = t { Some(*link) } else { None }).collect()
     }
@@ -477,6 +481,12 @@ impl Story {
     }
     pub fn cut_stream(&mut self) {
         self.net.cut_stream(CLIENT);
+    }
+    /// Close the engine's end of the stream, leaving the client unaware of the loss.
+    pub fn cut_stream_at_engine(&mut self) {
+        let event = self.net.cut_stream_at_engine(CLIENT);
+        self.engine.io_event(event);
+        self.advance();
     }
     /// The transport closes the stream itself, with no network-loss callback.
     pub fn let_go_stream(&mut self) {

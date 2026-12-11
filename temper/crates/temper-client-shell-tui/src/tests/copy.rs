@@ -1,4 +1,4 @@
-//! The copy's offers and changes (temper/docs/design/client/tui/pages/copy.md, 4–7 and 10).
+//! The copy's watches, offers and changes (temper/docs/design/client/tui/pages/copy.md, 2, 4–7 and 10).
 use super::*;
 use root::pages::chat::document::Mode;
 use skein_ui_screen::Focus;
@@ -62,10 +62,25 @@ fn open_copy_page(
     rows: &[w::DecodedActivityLine],
     acts: Box<[u8]>,
 ) -> (u64, u64, Duties) {
-    let duties = give(host, Event::Act { act: Act::Go { address: Address::Chat { task: number } } });
+    let duties = go_to_copy(host, number);
     let opened = admit_watches(host, duties);
     let copy = copy_watch(&opened, number);
-    let watch = watch(&opened, &w::Subject::Task(w::SubjectTask { task: number }));
+    let watch = deliver_copy_task(host, number, &opened, rows, acts);
+    (copy, watch, opened)
+}
+
+fn go_to_copy(host: &mut Host, task: u64) -> Duties {
+    give(host, Event::Act { act: Act::Go { address: Address::Chat { task } } })
+}
+
+fn deliver_copy_task(
+    host: &mut Host,
+    number: u64,
+    opened: &Duties,
+    rows: &[w::DecodedActivityLine],
+    acts: Box<[u8]>,
+) -> u64 {
+    let watch = watch(opened, &w::Subject::Task(w::SubjectTask { task: number }));
     let mut task = records::task_record();
     task.project = PROJECT;
     task.chip = chat_chip(number, b"Try both changes");
@@ -77,22 +92,31 @@ fn open_copy_page(
     let duties = delivery(host, watch, &w::DeliveryValue::Task(Box::new(task)));
     admit(host, duties);
     host.report(Report::Resize(Size { columns: 120, rows: 24 }));
-    (copy, watch, opened)
+    watch
+}
+
+fn is_copy_open(open: &w::Open, task: u64) -> bool {
+    if open.subject.owner != w::Owner::Family(w::Family { number: wire::FORGE }) {
+        return false;
+    }
+    let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
+    wire::decode_watching(&envelope.record, &f::CEILINGS)
+        .is_some_and(|watching| watching.watch == f::Watch::Copy(f::CopySubject { task }))
 }
 
 pub(super) fn copy_watch(duties: &Duties, task: u64) -> u64 {
-    all_openings(duties)
+    all_openings(duties).into_iter().find(|open| is_copy_open(open, task)).expect("copy watch").watch
+}
+
+fn copy_batch_member(duties: &Duties) -> (ReplySlot, w::Open) {
+    playground::messages(duties)
         .into_iter()
-        .find(|open| {
-            if open.subject.owner != w::Owner::Family(w::Family { number: wire::FORGE }) {
-                return false;
-            }
-            let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
-            wire::decode_watching(&envelope.record, &f::CEILINGS)
-                .is_some_and(|watching| watching.watch == f::Watch::Copy(f::CopySubject { task }))
+        .find_map(|(slot, message)| {
+            let Message::Watch(bytes) = message else { return None };
+            let open = w::Open::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
+            (slot.member.is_some() && is_copy_open(&open, CHAT)).then_some((slot, open))
         })
-        .expect("copy watch")
-        .watch
+        .expect("copy watch in a batch")
 }
 
 fn offer(number: u32, title: &[u8], way: Option<&[u8]>) -> f::StandingOffer {
@@ -206,6 +230,93 @@ fn enter_accepts_the_picked_copy_offer_once() {
         keyed_bytes(w::Owned { owner: keyed.owner, version: wire::CLIENT_VERSION, record: wire::answer(&answer) }),
     );
     assert!(text(&mut host).contains("● You accepted it: change T15, Retry the write."));
+}
+
+const FIRST_LANDING: &str = "Retry a short write";
+const FIRST_OFFER: u32 = 1;
+
+fn first_landing() -> f::CopyAnswer {
+    let mut answer = copy(&[]);
+    answer.exits.get_mut(0).expect("landing exit").headline = b"Land".as_slice().into();
+    answer.offer = Some(offer(FIRST_OFFER, FIRST_LANDING.as_bytes(), Some(b"land")));
+    answer
+}
+
+fn first_landing_below_the_box(frame: &str) {
+    let (above, below) = frame.split_once(ONE).unwrap_or_else(|| panic!("no offer list: {frame}"));
+    assert!(above.lines().any(|line| line.trim() == "❯"), "no empty box above the offer list: {frame}");
+    assert!(below.contains(&format!("1. Land · {FIRST_LANDING}")), "{frame}");
+}
+
+fn link_foot(host: &mut Host, expected: &str) {
+    let frame = text(host);
+    assert!(frame.lines().last().unwrap().contains(expected), "expected {expected}: {frame}");
+}
+
+fn await_stream_retry(host: &mut Host) {
+    // Watch backoffs can expire before the stream's independently jittered backoff.
+    let until = host.env.now.saturating_add(host.env.limits.client.domain.backoff.first);
+    loop {
+        let at = host.deadline().expect("stream retry deadline");
+        assert!(at > host.env.now && at <= until, "retry within the first backoff");
+        let due = retry_at(host, at);
+        if due.asked.iter().any(|request| matches!(request, Request::OpenStream { .. })) {
+            return;
+        }
+    }
+}
+
+#[test]
+fn reopening_a_chat_draws_the_offer_made_while_away() {
+    let (mut host, watch) = copy_host();
+    deliver_copy(&mut host, watch, &files_answer(&[]));
+    let before = text(&mut host);
+    let left = host.report(Report::Key(Key::Control(b'b')));
+    let closed = admit_watches(&mut host, left);
+    assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
+    assert!(back::closes(&closed).contains(&watch), "the copy watch is closed on leaving");
+
+    let waiting_offer = first_landing(); // No watch to receive it while away.
+    let (reopened, _) = open_copy(&mut host, CHAT, &[], Box::default());
+    deliver_copy(&mut host, reopened, &waiting_offer);
+
+    assert!(!before.contains(ONE), "{before}");
+    assert_ne!(reopened, watch, "a fresh copy watch");
+    first_landing_below_the_box(&text(&mut host));
+}
+
+#[test]
+fn a_copy_opening_without_a_record_recovers_its_offer() {
+    const REPLACEMENT: [u8; 16] = [8; 16];
+    let (mut host, _, _) = signed_host(true);
+    let opening = go_to_copy(&mut host, CHAT);
+    let (slot, first) = copy_batch_member(&opening);
+    link_foot(&mut host, "● Live");
+    host.report(slot.answer(None));
+    link_foot(&mut host, "● Offline");
+    host.report(Report::Heard(jig_client::Event::Done { exchange: slot.exchange }));
+
+    await_stream_retry(&mut host);
+    let w::StreamEvent::Opened(mut hello) =
+        w::StreamEvent::decode(&w::CEILINGS, &mut Reader::new(&hello_for_me(&host, launchpad_me(true)))).unwrap()
+    else {
+        panic!("fixture hello")
+    };
+    hello.hello.stream = REPLACEMENT;
+    let duties = host.report(Report::Heard(jig_client::Event::Streamed {
+        message: jig_client::Streamed::Record(stream_bytes(&w::StreamEvent::Opened(hello))),
+    }));
+    let (_, reopened) = copy_batch_member(&duties);
+    let opened = admit_watches(&mut host, duties);
+    deliver_copy_task(&mut host, CHAT, &opened, &[], Box::default());
+    deliver_copy(&mut host, reopened.watch, &first_landing());
+
+    assert_eq!(reopened.stream, REPLACEMENT);
+    assert_ne!(reopened.watch, first.watch);
+    first_landing_below_the_box(&text(&mut host));
+    // The list stands in the quiet line's place (temper/docs/design/client/tui/pages/README.md, 1).
+    empty(&host.report(Report::Key(Key::Escape)));
+    link_foot(&mut host, "● Live");
 }
 
 #[test]

@@ -379,6 +379,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                     domain.up(
                         env,
                         crate::Up::WatchEnded { watch: Token::new(0), end: crate::contract::WatchEnd::NotServed },
+                        false,
                         out,
                     );
                 }
@@ -388,7 +389,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                 domain.answer(env, attempt, envelope, answer, why, out);
             }
             crate::Up::Watched { .. } | crate::Up::FamilyDelivered { .. } | crate::Up::WatchEnded { .. } => {
-                domain.up(env, up, out);
+                domain.up(env, up, false, out);
             }
         },
     }
@@ -405,11 +406,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     }
     for index in 0..domain.due.len() {
         let id = *domain.due.get(index).expect("due index");
-        let name = domain.token();
-        let w = domain.watches.get_mut(&id).expect("due watch");
-        w.name = Some(name);
-        w.until = None;
-        down(out, w.opening(name));
+        domain.reopen_watch(id, out);
     }
     domain.due.clear();
     domain.flush(env, out);

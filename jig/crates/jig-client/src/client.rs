@@ -141,7 +141,7 @@ pub struct Client {
     signing_span: Option<Duration>,
     stream_until: Option<Time>,
     stream_span: Option<Duration>,
-    prompt_retry: Option<()>,
+    prompt_retry: Option<PromptRetry>,
     signing_out: bool,
     sign_out_lost: bool,
     rng: Rng,
@@ -305,10 +305,16 @@ impl Client {
         self.drain(&env, out);
     }
 
-    /// Report a stream loss during an expected restart. The first retry is
-    /// prompt; a failed retry still backs off until a stream is live again.
-    pub fn stream_gone_retry_now(&mut self, now: Time, wall: Wall, out: &mut Queue<Request>) {
-        self.prompt_retry = self.stream_span.is_none().then_some(());
+    /// The active stream's silence bound, using the hello's heartbeat if read.
+    #[must_use]
+    pub fn silence_span(&self) -> Option<Duration> {
+        self.link.as_ref()?.silence_span()
+    }
+
+    /// Report a stream loss without waiting for the first retry. A failed
+    /// retry still backs off until a stream is live again.
+    pub fn stream_gone_retry_now(&mut self, now: Time, wall: Wall, retry: PromptRetry, out: &mut Queue<Request>) {
+        self.prompt_retry = self.stream_span.is_none().then_some(retry);
         self.step(now, wall, Event::StreamGone, out);
         self.prompt_retry = None;
     }
@@ -801,7 +807,7 @@ impl Client {
             link::Request::FamilyDelivery { watch, record, digest } => {
                 self.up(env, Up::FamilyDelivered { watch, record, digest });
             }
-            link::Request::Ended { watch, end } => self.up(env, Up::WatchEnded { watch, end }),
+            link::Request::Ended { watch, end } => self.watch_ended(env, watch, end),
             link::Request::Read { read, result } => {
                 self.submitted_reads.remove(&read);
                 self.up(env, Up::ReadDone { read, result });
@@ -857,7 +863,21 @@ impl Client {
             },
         }
     }
+    fn watch_ended(&mut self, env: &Env<DomainLimits>, watch: Token, end: domain::contract::WatchEnd) {
+        if end == domain::contract::WatchEnd::Dropped && self.prompt_retry == Some(PromptRetry::StreamAndWatches) {
+            self.domain.stream_watch_dropped(env, watch, &mut self.domain_out);
+        } else {
+            self.up(env, Up::WatchEnded { watch, end });
+        }
+    }
 }
+/// What retries promptly after a stream loss (jig/docs/design/client/domain/client/watches.md, 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PromptRetry {
+    Stream,
+    StreamAndWatches,
+}
+
 fn down_event(down: Down) -> link::Event {
     match down {
         Down::Save { record } => link::Event::Save { record },

@@ -141,6 +141,7 @@ impl Replay {
                 | Line::Unanswered(_)
                 | Line::Streamed(_)
                 | Line::Gone
+                | Line::Wake
                 | Line::Saved
                 | Line::Unsaved
                 | Line::Kept { .. }
@@ -217,6 +218,7 @@ impl Replay {
         let report = match line {
             Line::Start => self.start.take().expect("the envelope starts once"),
             Line::Due => Report::Due,
+            Line::Wake => Report::Wake,
             Line::Lent { number, exit } => Report::Lent { number: *number, exit: *exit },
             Line::Key { key, event } => {
                 let made = super::event(&self.host, key);
@@ -537,6 +539,7 @@ fn envelope(lines: &[Line], at: usize) -> Result<(), Unreadable> {
             | Line::Unanswered(_)
             | Line::Streamed(_)
             | Line::Gone
+            | Line::Wake
             | Line::Saved
             | Line::Unsaved
             | Line::Kept { .. }

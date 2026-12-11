@@ -20,11 +20,7 @@ fn gone_watch(subject: w::Owned) -> (fixtures::Exchange, Token) {
     let watcher = *world.stream().watches.first().expect("watch").0;
     world.component.down(&world.env, Event::Admitted { watcher }, &mut world.out);
     let owner = *world.component.streams.first().expect("stream").0;
-    world.component.down(
-        &world.env,
-        Event::Transport(crate::FromTransport::StreamGone { stream: owner }),
-        &mut world.out,
-    );
+    world.disconnect_stream(owner);
     while world.component.up(&world.env, &mut world.out) {}
     world.out.clear();
     (world, watcher)
@@ -35,6 +31,90 @@ fn a_gone_stream_releases_its_slot_without_a_core_ending() {
     assert!(world.component.streams.is_empty(), "a lost connection cannot retain stream capacity");
     world.open_stream();
     assert_eq!(world.component.streams.len(), 1);
+}
+#[test]
+fn openings_on_unavailable_streams_conflict_without_a_watch() {
+    enum Stream {
+        Unissued,
+        Disconnected { drain: bool },
+        OtherSignIn,
+    }
+    const OTHER_SIGN_IN: u64 = 42;
+    const OPENING_WATCH: u64 = 1;
+    for (state, label) in [
+        (Stream::Unissued, "never issued"),
+        (Stream::Disconnected { drain: true }, "ended"),
+        (Stream::Disconnected { drain: false }, "closing"),
+        (Stream::OtherSignIn, "another sign-in's"),
+    ] {
+        let mut world = fixtures::Exchange::new();
+        let name = match state {
+            Stream::Unissued => fixtures::UNISSUED_STREAM,
+            Stream::Disconnected { drain } => {
+                let name = world.open_stream();
+                let owner = *world.component.streams.first().expect("stream").0;
+                world.disconnect_stream(owner);
+                if drain {
+                    while world.component.up(&world.env, &mut world.out) {}
+                }
+                name
+            }
+            Stream::OtherSignIn => {
+                world.token = fixtures::sign_in_token(OTHER_SIGN_IN);
+                world.stream_open();
+                world.authenticate_sign_in_until(OTHER_SIGN_IN, fixtures::SIGN_IN_EXPIRES);
+                world.token = fixtures::sign_in_token(fixtures::NUMBER);
+                world.stream().name
+            }
+        };
+        let owner = world.open_record(name, OPENING_WATCH, fixtures::owned_subject(&fixtures::task_subject()));
+        let reply = &world.component.connections.get(&owner).expect("opening exchange").response;
+        let Some(crate::Reply::Conflict) = reply else { panic!("{label}: expected a no-record conflict") };
+        assert!(world.out.is_empty(), "{label}: no owner work");
+        for (_, stream) in &world.component.streams {
+            assert!(stream.watches.is_empty(), "{label}: no watch held");
+        }
+        assert!(world.component.pending.exchanges.is_empty(), "{label}: no pending opening");
+    }
+}
+fn disconnect_pending_task() -> (fixtures::Exchange, Token, Token) {
+    const OPENING_WATCH: u64 = 1;
+    let (mut world, stream) = stream_world();
+    let (exchange, watcher) = request_task(&mut world, stream, OPENING_WATCH);
+    let stream_owner = *world.component.streams.first().expect("stream").0;
+    world.disconnect_stream(stream_owner);
+    (world, exchange, watcher)
+}
+fn assert_opening_conflicted(world: &mut fixtures::Exchange, exchange: Token, watcher: Token) {
+    while world.component.up(&world.env, &mut world.out) {}
+    assert_eq!(world.take_unwatch(), watcher);
+    let Some(Request::Transport(crate::ToTransport::Reply { exchange: answered, reply: crate::Reply::Conflict })) =
+        world.out.pop()
+    else {
+        panic!("expected a no-record opening conflict");
+    };
+    assert_eq!(answered, exchange);
+    assert!(world.out.is_empty());
+    assert!(world.component.streams.is_empty(), "the closed stream holds no watch");
+    assert!(world.component.pending.exchanges.is_empty(), "no pending opening");
+}
+#[test]
+fn a_pending_opening_conflicts_when_its_stream_disconnects() {
+    let (mut world, exchange, watcher) = disconnect_pending_task();
+    assert_opening_conflicted(&mut world, exchange, watcher);
+
+    world.component.down(&world.env, Event::Admitted { watcher }, &mut world.out);
+    assert!(!world.component.up(&world.env, &mut world.out));
+    assert!(world.out.is_empty(), "late admission sends nothing more");
+}
+#[test]
+fn a_core_refusal_cannot_answer_on_a_closing_stream() {
+    let (mut world, exchange, watcher) = disconnect_pending_task();
+    let event = Event::WatchRefused { watcher, why: core::WatchRefusal::Unknown };
+    world.component.down(&world.env, event, &mut world.out);
+    let reply = &world.component.connections.get(&exchange).expect("opening exchange").response;
+    assert!(reply.is_none(), "core refusal must not answer an opening on a closing stream");
+    assert_opening_conflicted(&mut world, exchange, watcher);
 }
 #[test]
 fn a_late_core_document_after_stream_loss_is_acknowledged() {

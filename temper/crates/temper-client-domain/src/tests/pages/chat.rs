@@ -4215,6 +4215,13 @@ fn chat_file_events_and_requests_cross_the_root() {
 fn copy_with_handed_file(
     file: temper_client_protocol_wire::v1::HandedFileLine,
 ) -> temper_client_protocol_wire::v1::CopyAnswer {
+    temper_client_protocol_wire::v1::CopyAnswer {
+        handed_files: skein_lib::List::from_boxed(Box::new([file])),
+        ..copy_answer()
+    }
+}
+
+fn copy_answer() -> temper_client_protocol_wire::v1::CopyAnswer {
     use skein_lib::List;
     use temper_client_protocol_wire::v1 as w;
     w::CopyAnswer {
@@ -4233,6 +4240,178 @@ fn copy_with_handed_file(
         attended: false,
         repair_holding: None,
         sent_files: List::uncapped(),
-        handed_files: List::from_boxed(Box::new([file])),
+        handed_files: List::uncapped(),
+    }
+}
+
+// The browser uses the same Chat::copy as the terminal (temper/docs/design/client/tui/pages/copy.md, 2).
+mod copy_reconnect {
+    use super::{copy_answer, f, fixtures};
+    use crate::{Address, Domain, Event, Request, tests::hello};
+    use jig_client::{Event as ClientEvent, Message};
+    use jig_client_protocol_wire as w;
+    use skein_lib::{List, Queue, Reader, Time, Token};
+    use temper_client_protocol_wire::{self as wire, v1 as forge};
+    use w::Record as _;
+
+    const REPLACEMENT: [u8; 16] = [8; 16];
+    const HELD_DIGEST: [u8; 32] = [1; 32];
+    const OFFER_DIGEST: [u8; 32] = [2; 32];
+    const FIRST_OFFER: u32 = 1;
+    const TITLE: &[u8] = b"Retry a short write";
+
+    struct Opening {
+        exchange: Token,
+        member: u16,
+        open: w::Open,
+    }
+
+    fn step(root: &mut Domain, now: Time, event: Event) -> Queue<Request> {
+        let env = skein_lib::Env { now, ..fixtures::env(&fixtures::limits()) };
+        let mut out = Queue::uncapped();
+        crate::step(root, &env, event, &mut out);
+        crate::settle(root, &env, &mut out);
+        out
+    }
+
+    fn copy_opening(out: &Queue<Request>) -> Opening {
+        for request in out {
+            let Request::Client {
+                request: jig_client::Request::Exchange { exchange, message: Message::Batch(bytes), .. },
+            } = request
+            else {
+                continue;
+            };
+            let batch = w::Batch::decode(&w::CEILINGS, &mut Reader::new(bytes)).unwrap();
+            for (member, record) in (&batch.members).into_iter().enumerate() {
+                if let w::Member::Open(open) = record
+                    && open.subject.owner == w::Owner::Family(w::Family { number: wire::FORGE })
+                {
+                    let envelope =
+                        w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
+                    if let Some(watching) = wire::decode_watching(&envelope.record, &forge::CEILINGS)
+                        && watching.watch == forge::Watch::Copy(forge::CopySubject { task: f::TASK })
+                    {
+                        return Opening {
+                            exchange: *exchange,
+                            member: u16::try_from(member).unwrap(),
+                            open: open.clone(),
+                        };
+                    }
+                }
+            }
+        }
+        panic!("a copy opening in the chat's batch: {out:?}");
+    }
+
+    fn open_chat() -> (Domain, Opening) {
+        let mut root = crate::new(&fixtures::limits(), fixtures::SEED);
+        step(
+            &mut root,
+            Time::ZERO,
+            Event::Start {
+                address: Address::Chat { task: f::TASK },
+                kept: List::with_capacity(0),
+                with: Some(jig_client::With::Transport),
+            },
+        );
+        let out = step(&mut root, Time::ZERO, hello::opened(hello::STREAM));
+        (root, copy_opening(&out))
+    }
+
+    fn answer(root: &mut Domain, now: Time, opening: &Opening, reply: Option<w::OpenAnswer>) {
+        let reply = match reply {
+            Some(answer) => Some(answer.encode(&w::CEILINGS).unwrap()),
+            None => None,
+        };
+        let part = w::BatchReply { member: opening.member, reply };
+        step(
+            root,
+            now,
+            Event::Client {
+                event: ClientEvent::Part { exchange: opening.exchange, message: part.encode(&w::CEILINGS).unwrap() },
+            },
+        );
+    }
+
+    fn deliver(root: &mut Domain, now: Time, watch: u64, copy: &forge::CopyAnswer, digest: [u8; 32]) {
+        let document = w::Owned {
+            owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+            version: wire::CLIENT_VERSION,
+            record: forge::Record::encode(copy, &forge::CEILINGS).unwrap(),
+        };
+        let delivery = w::StreamEvent::Delivery(w::Delivery { watch, document, digest });
+        step(
+            root,
+            now,
+            Event::Client {
+                event: ClientEvent::Streamed {
+                    message: jig_client::Streamed::Record(delivery.encode(&w::CEILINGS).unwrap()),
+                },
+            },
+        );
+    }
+
+    fn replace_stream(root: &mut Domain, first: &Opening, held: Option<w::Digest>) {
+        // The first stream and watch backoffs are independently jittered within this span.
+        let limits = fixtures::limits();
+        let now = Time::ZERO.saturating_add(limits.client.domain.backoff.first);
+        let env = skein_lib::Env { now, ..fixtures::env(&limits) };
+        let mut out = Queue::uncapped();
+        crate::fire(root, &env, &mut out);
+        crate::settle(root, &env, &mut out);
+        let mut opened = false;
+        for request in &out {
+            if let Request::Client { request: jig_client::Request::OpenStream { .. } } = request {
+                opened = true;
+            }
+        }
+        assert!(opened, "stream reopens by the end of its first backoff");
+        let out = step(root, now, hello::opened(REPLACEMENT));
+        let reopened = copy_opening(&out);
+        assert_eq!(reopened.open.stream, REPLACEMENT);
+        assert_ne!(reopened.open.watch, first.open.watch);
+        assert_eq!(reopened.open.holds, held);
+
+        let offer = forge::StandingOffer {
+            number: FIRST_OFFER,
+            commit: OFFER_DIGEST,
+            title: TITLE.into(),
+            saves_after: 0,
+            prompt: None,
+            way: Some(b"land".as_slice().into()),
+            documents: None,
+            goals: List::uncapped(),
+        };
+        let copy = forge::CopyAnswer { offer: Some(offer.clone()), ..copy_answer() };
+        answer(root, now, &reopened, Some(w::OpenAnswer::Admitted));
+        deliver(root, now, reopened.open.watch, &copy, OFFER_DIGEST);
+        assert_eq!(held_copy(root).offer.as_ref(), Some(&offer));
+    }
+
+    fn held_copy(root: &Domain) -> &forge::CopyAnswer {
+        let crate::pages::chat::Copy::Held(copy) = root.pages().chat().expect("chat page").copy() else {
+            panic!("the chat page holds its copy")
+        };
+        copy
+    }
+
+    #[test]
+    fn a_chats_copy_reopens_naming_its_last_digest() {
+        let (mut root, first) = open_chat();
+        answer(&mut root, Time::ZERO, &first, Some(w::OpenAnswer::Admitted));
+        deliver(&mut root, Time::ZERO, first.open.watch, &copy_answer(), HELD_DIGEST);
+        step(&mut root, Time::ZERO, Event::Client { event: ClientEvent::StreamGone });
+        assert!(held_copy(&root).offer.is_none(), "the copy stays held during the gap");
+        replace_stream(&mut root, &first, Some(w::Digest { bytes: HELD_DIGEST }));
+    }
+
+    #[test]
+    fn a_copy_opening_without_a_record_reopens_without_a_digest() {
+        let (mut root, first) = open_chat();
+        answer(&mut root, Time::ZERO, &first, None);
+        assert_eq!(root.client().link().state, jig_client::Link::Offline);
+        step(&mut root, Time::ZERO, Event::Client { event: ClientEvent::Done { exchange: first.exchange } });
+        replace_stream(&mut root, &first, None);
     }
 }

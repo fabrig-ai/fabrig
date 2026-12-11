@@ -186,7 +186,7 @@ fn closed(message: &Message) -> Option<u64> {
     Some(w::WatchClose::decode(&w::CEILINGS, &mut Reader::new(bytes)).unwrap().watch)
 }
 
-fn closes(duties: &Duties) -> Vec<u64> {
+pub(super) fn closes(duties: &Duties) -> Vec<u64> {
     let mut closed_watches = Vec::new();
     for request in &duties.asked {
         let Request::Exchange { message, .. } = request else { continue };

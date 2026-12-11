@@ -72,6 +72,16 @@ below is illustrative: its words and look are refined on the recording
   move (`../../../domain/copies/following.md`, 7). `Chat::copy` reads
   it: unknown until the watch answers; none where the engine answers
   that the chat holds no copy; else the answer.
+- **Read again** when the chat is opened, its page's watch new and
+  holding nothing, and when its link is replaced, the watch opening
+  again on the new stream naming what it holds (jig's
+  `client/domain/client/watches.md`, 1 and 2): so an offer made while
+  the chat wasn't shown, its person away or the machine asleep, stands
+  under its box once the chat is. A page opened while its stream was
+  already gone on the engine is no exception: its opening drops that
+  stream, and opens again with the next (jig's
+  `protocol/client/wire.md`, section 2), never leaving the chat with no
+  copy.
 - **A chat in a copy** is one whose watch answered a copy: everything
   below stands on such a chat alone, and while the watch is unknown the
   chat is drawn as before.
@@ -130,7 +140,9 @@ An offer · Enter accepts it
 - **Which:** every standing offer of the copy, the landing exit's
   `CopyAnswer.offer` and the others' `CopyAnswer.offers`
   (`../../../domain/copies/offers.md`, 2), newest first: the greatest
-  number first.
+  number first. They are the latest answer's, the copy read again as
+  the chat opens and as its link is replaced (2): an offer made while
+  the chat wasn't shown is drawn as one made while it was.
 - **Where:** an options menu in the region `tui-list` under the box, as
   the chat's question's is (`chat.md`, 2), while the box is empty, no
   other list stands and the person hasn't set it aside (7). The chat's

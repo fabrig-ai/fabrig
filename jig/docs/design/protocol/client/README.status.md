@@ -1,6 +1,6 @@
 # client: status
 
-2026-12-03. Where jig's code lags or departs from [README.md](README.md).
+2026-12-11. Where jig's code lags or departs from [README.md](README.md).
 Unlisted sections have no known gap.
 
 

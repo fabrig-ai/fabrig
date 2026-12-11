@@ -32,6 +32,7 @@ pub enum Line {
     Turn { now: Time, wall: Wall },
     Start,
     Due,
+    Wake,
     Key { key: Key, event: Option<Box<[u8]>> },
     Resize(Size),
     Reply { exchange: u64, bytes: Box<[u8]> },
@@ -252,6 +253,7 @@ impl Line {
             | Self::Start
             | Self::Due
             | Self::Gone
+            | Self::Wake
             | Self::Saved
             | Self::Unsaved
             | Self::Unstream
@@ -402,6 +404,7 @@ impl Line {
             Self::Unanswered(_) => "unanswered",
             Self::Streamed(_) => "streamed",
             Self::Gone => "gone",
+            Self::Wake => "wake",
             Self::Saved => "saved",
             Self::Unsaved => "unsaved",
             Self::Kept { .. } => "kept",
@@ -869,6 +872,7 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
         b"unanswered" => Line::Unanswered(r.number()?),
         b"streamed" => Line::Streamed(r.streamed()?),
         b"gone" => Line::Gone,
+        b"wake" => Line::Wake,
         b"saved" => Line::Saved,
         b"unsaved" => Line::Unsaved,
         b"kept" => Line::Kept { written: r.done()? },

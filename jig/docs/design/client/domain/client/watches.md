@@ -104,9 +104,12 @@
   empties as their watches end. A watch whose stream its transport let
   go is not dropped: it waits for the stream's resume (2).
 - **`Ended { handle, why }`** is a handle's one terminal, for what opening
-  again would not mend: the engine refused it (unknown, not allowed);
-  its subject ended and left the engine; the party lost the right to see
-  it; signed out; or its owner's version not served. `Unwatch`
+  again would not mend: the engine refused it (its subject unknown, not
+  allowed); its subject ended and left the engine; the party lost the
+  right to see it; signed out; or its owner's version not served. An
+  opening on a stream the engine no longer holds is none of these: it
+  is answered no record, and the stream drops, the watch behind until
+  it opens again with the next (2). `Unwatch`
   ends a handle with no `Ended`.
 - **Bounded:** `handles`, `watches` and the bytes of each document held
   (`README.md`, section 11). A `Watch` past either count ends at once,
@@ -139,7 +142,9 @@
     until it fails to come back;
   - *offline:* the stream dropped, or went silent past twice its
     heartbeat (`../../../protocol/client/wire.md`, section 2), or the
-    engine ended it, its `me` refused or ended (above). Requests wait,
+    engine ended it, its `me` refused or ended (above), or an opening
+    sent on it was answered no record, the engine no longer holding it
+    (the same section). Requests wait,
     parked, and the stream and its watches open again after
     backoffs drawn from the seed: a first span, doubling to a most,
     jittered.

@@ -128,6 +128,7 @@ pub(crate) struct OriginFiles {
 
 pub enum Report {
     Start(Start),
+    Wake,
     Due,
     Key(Key),
     Resize(Size),
@@ -379,6 +380,15 @@ impl Host {
         self.env.wall = wall;
     }
 
+    /// Sample every live iteration, including idle ones. Replay has only kept
+    /// turns, so it sets the clocks and replays the wake as a report instead.
+    pub(crate) fn sample_clocks(&mut self, now: Time, wall: Wall) -> bool {
+        let wall_elapsed = wall.as_nanos().saturating_sub(self.env.wall.as_nanos());
+        let elapsed = now.as_nanos().saturating_sub(self.env.now.as_nanos());
+        self.clocks(now, wall);
+        self.root.client().silence_span().is_some_and(|span| wall_elapsed.saturating_sub(elapsed) > span.as_nanos())
+    }
+
     #[expect(clippy::too_many_lines, reason = "one report follows the host seam through its ordered duties")]
     pub fn report(&mut self, report: Report) -> Duties {
         if self.state.is_none() {
@@ -400,6 +410,7 @@ impl Host {
                 Report::Resize(size) => self.size = size,
                 Report::Start(_)
                 | Report::Due
+                | Report::Wake
                 | Report::Key(_)
                 | Report::Heard(_)
                 | Report::Kept { .. }
@@ -419,7 +430,7 @@ impl Host {
         let project = self.root.pages().project();
         let renaming_box = self.root.pages().chat_name().is_some() && self.root.pages().chat().is_some();
         let due = matches!(report, Report::Due);
-        let check_send = matches!(report, Report::Due | Report::Heard(_));
+        let check_send = matches!(report, Report::Due | Report::Wake | Report::Heard(_));
         if matches!(&report, Report::Key(_)) && self.state().wanted_chat().is_some() {
             // Even a key with no event keeps the focus where it was drawn.
             self.tell(Told::WantChat { task: None });
@@ -440,6 +451,7 @@ impl Host {
             }
             Report::Stage(stage) => self.stage(stage, &mut duties),
             Report::Start(start) => self.start(start, &mut duties),
+            Report::Wake => self.step(Event::StreamWoke),
             Report::Due => {
                 if self.notice_end.is_some_and(|end| end <= self.env.now) {
                     self.notice_end = None;

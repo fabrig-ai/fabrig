@@ -308,6 +308,17 @@ the engine's messages to the client as they come.
   reopens them, and the stream with them, after its backoffs
   (`../../client/domain/client/watches.md`, 2). A watch's opening or closing
   that gets no answer drops the stream too (`README.md`, section 5).
+- **An opening on a stream the engine doesn't hold** is answered no
+  record, as a closing that conflicts is: a `409` on its own route, a
+  part with none in a batch (`default-http.md`, 6). The stream it names
+  is one the engine ended or never held for that sign-in, most often
+  one whose connection went while the client was away or asleep and
+  which the client still takes as live, its silence not yet past its
+  bound. The fault is the stream's, not the subject's, and opening
+  again on a new stream mends it, so it is never refused unknown, which
+  the client takes as the watch's end: the client takes it as an
+  opening with no answer and drops the stream, every watch on it opened
+  again with the next.
 
 ### 2.1 jig's messages
 
@@ -397,7 +408,8 @@ out, to the application's startup:
   `BatchReply` naming it, when that reply is released; a member
   answered at once (busy, not served, signed out, unknown) is released
   at once. A member its own exchange would answer with no record (a
-  malformed member, a closing that conflicts) is a part whose reply is
+  malformed member, a closing that conflicts, an opening on a stream
+  the engine doesn't hold) is a part whose reply is
   none. Once every member's part is handed, `Done`. `ExchangeGone`
   lets the batch's caller go, as any exchange's: its members' work
   settles as it would have, and their parts go nowhere.

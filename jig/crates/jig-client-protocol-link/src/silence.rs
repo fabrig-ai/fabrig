@@ -12,8 +12,11 @@ impl Silence {
     pub(super) fn new(heartbeat: Duration, now: Time) -> Self {
         Self { name: None, last_read: now, heartbeat }
     }
+    pub(super) fn span(&self) -> Duration {
+        self.heartbeat.saturating_mul(2)
+    }
     pub(super) fn silence(&self) -> Time {
-        self.last_read.saturating_add(self.heartbeat.saturating_mul(2)).saturating_add(Duration::from_nanos(1))
+        self.last_read.saturating_add(self.span()).saturating_add(Duration::from_nanos(1))
     }
     pub(super) fn hello(&mut self, hello: &w::Hello) -> Result<(), Undecodable> {
         if self.name.is_some() || hello.heartbeat == Duration::ZERO {
