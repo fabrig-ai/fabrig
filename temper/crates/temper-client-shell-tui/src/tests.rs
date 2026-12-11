@@ -3883,16 +3883,22 @@ struct ReplySlot {
 }
 impl ReplySlot {
     fn report(self, message: Box<[u8]>) -> Report {
+        self.answer(Some(message))
+    }
+
+    fn answer(self, message: Option<Box<[u8]>>) -> Report {
         let event = if let Some(member) = self.member {
-            let part = w::BatchReply { member, reply: Some(message) };
+            let part = w::BatchReply { member, reply: message };
             let mut writer = Writer::new(
                 usize::try_from(part.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
                     .expect("part size"),
             );
             part.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("part bytes");
             jig_client::Event::Part { exchange: self.exchange, message: writer.finish() }
-        } else {
+        } else if let Some(message) = message {
             jig_client::Event::Reply { exchange: self.exchange, message }
+        } else {
+            jig_client::Event::Lost { exchange: self.exchange }
         };
         Report::Heard(event)
     }
