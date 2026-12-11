@@ -4,6 +4,7 @@ static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Co
 
 mod approval;
 mod check_replay;
+mod faults;
 mod unlinked;
 
 mod stories {

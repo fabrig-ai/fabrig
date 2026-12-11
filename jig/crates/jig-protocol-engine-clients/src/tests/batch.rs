@@ -204,6 +204,22 @@ fn malformed_members_and_conflicting_closings_have_no_record() {
     done(&mut world, owner);
 }
 #[test]
+fn an_opening_on_an_unissued_stream_has_no_batch_record() {
+    let mut world = f::Exchange::new();
+    let stream = world.open_stream();
+    let owner = send(&mut world, &[opening(f::UNISSUED_STREAM, 1), w::Member::Read(read()), opening(stream, 2)]);
+    let read = take_read(&mut world);
+    let watcher = world.take_watch();
+    assert!(world.out.is_empty(), "only the live stream's watch and the read reach the core");
+    assert_eq!(world.stream().watches.len(), 1);
+    assert_eq!(part(&mut world, owner, 0), None);
+    world.release_read(read, core::reads::Answer::None(core::reads::Why::Gone));
+    assert_eq!(read_answer(part(&mut world, owner, 1)), f::read_none(w::ReadNone::Gone));
+    world.component.down(&world.env, Event::Admitted { watcher }, &mut world.out);
+    assert_eq!(open_answer(part(&mut world, owner, 2)), w::OpenAnswer::Admitted);
+    done(&mut world, owner);
+}
+#[test]
 fn a_batch_answers_family_continuations_at_another_layout_with_unknown_records() {
     let mut world = f::Exchange::new();
     let stream = world.open_stream();

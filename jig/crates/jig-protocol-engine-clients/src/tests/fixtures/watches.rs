@@ -1,10 +1,15 @@
 use super::{Exchange, family_record};
-use crate::{Request, stream::Stream};
+use crate::{Event, FromTransport, Request, stream::Stream};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary as core;
 use skein_lib::{Token, Writer};
+/// A name the fixture never issues, distinct from its live stream's name.
+pub const UNISSUED_STREAM: [u8; 16] = [0; 16];
 impl Exchange {
+    pub fn disconnect_stream(&mut self, stream: Token) {
+        self.component.down(&self.env, Event::Transport(FromTransport::StreamGone { stream }), &mut self.out);
+    }
     pub fn open_stream(&mut self) -> [u8; 16] {
         self.stream_open();
         self.authenticate();

@@ -200,7 +200,7 @@ impl Component {
     ) {
         let Some(owner) = self.stream_owner(&open.stream, sign_in) else {
             if let Some(exchange) = exchange {
-                self.respond(exchange, routes::open_answer(Some(core::WatchRefusal::Unknown)));
+                self.response(exchange, crate::Reply::Conflict);
             }
             return;
         };

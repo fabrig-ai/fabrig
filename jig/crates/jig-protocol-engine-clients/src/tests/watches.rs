@@ -20,11 +20,7 @@ fn gone_watch(subject: w::Owned) -> (fixtures::Exchange, Token) {
     let watcher = *world.stream().watches.first().expect("watch").0;
     world.component.down(&world.env, Event::Admitted { watcher }, &mut world.out);
     let owner = *world.component.streams.first().expect("stream").0;
-    world.component.down(
-        &world.env,
-        Event::Transport(crate::FromTransport::StreamGone { stream: owner }),
-        &mut world.out,
-    );
+    world.disconnect_stream(owner);
     while world.component.up(&world.env, &mut world.out) {}
     world.out.clear();
     (world, watcher)
@@ -35,6 +31,51 @@ fn a_gone_stream_releases_its_slot_without_a_core_ending() {
     assert!(world.component.streams.is_empty(), "a lost connection cannot retain stream capacity");
     world.open_stream();
     assert_eq!(world.component.streams.len(), 1);
+}
+#[test]
+fn openings_on_unavailable_streams_conflict_without_a_watch() {
+    enum Stream {
+        Unissued,
+        Disconnected { drain: bool },
+        OtherSignIn,
+    }
+    const OTHER_SIGN_IN: u64 = 42;
+    const OPENING_WATCH: u64 = 1;
+    for (state, label) in [
+        (Stream::Unissued, "never issued"),
+        (Stream::Disconnected { drain: true }, "ended"),
+        (Stream::Disconnected { drain: false }, "closing"),
+        (Stream::OtherSignIn, "another sign-in's"),
+    ] {
+        let mut world = fixtures::Exchange::new();
+        let name = match state {
+            Stream::Unissued => fixtures::UNISSUED_STREAM,
+            Stream::Disconnected { drain } => {
+                let name = world.open_stream();
+                let owner = *world.component.streams.first().expect("stream").0;
+                world.disconnect_stream(owner);
+                if drain {
+                    while world.component.up(&world.env, &mut world.out) {}
+                }
+                name
+            }
+            Stream::OtherSignIn => {
+                world.token = fixtures::sign_in_token(OTHER_SIGN_IN);
+                world.stream_open();
+                world.authenticate_sign_in_until(OTHER_SIGN_IN, fixtures::SIGN_IN_EXPIRES);
+                world.token = fixtures::sign_in_token(fixtures::NUMBER);
+                world.stream().name
+            }
+        };
+        let owner = world.open_record(name, OPENING_WATCH, fixtures::owned_subject(&fixtures::task_subject()));
+        let reply = &world.component.connections.get(&owner).expect("opening exchange").response;
+        let Some(crate::Reply::Conflict) = reply else { panic!("{label}: expected a no-record conflict") };
+        assert!(world.out.is_empty(), "{label}: no owner work");
+        for (_, stream) in &world.component.streams {
+            assert!(stream.watches.is_empty(), "{label}: no watch held");
+        }
+        assert!(world.component.pending.exchanges.is_empty(), "{label}: no pending opening");
+    }
 }
 #[test]
 fn a_late_core_document_after_stream_loss_is_acknowledged() {
