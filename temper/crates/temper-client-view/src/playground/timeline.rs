@@ -11,6 +11,7 @@ use skein_lib::Wall;
 use skein_ui::{Builder, Role, Run, State, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain, PlaygroundAct, PlaygroundStepFailure,
+    address::{Filter, InboxDetail, NeedKey, TaskNeed},
     forge::{PlaygroundTour, TourFocus, TourLook, TourPlace, TourStep, TourWhen},
     pages::{Act, chat::Accepted},
 };
@@ -55,7 +56,11 @@ impl<'a> At<'a> {
             TourWhen::Request => Kind::Waiting,
             TourWhen::Offer => Kind::Accept,
             TourWhen::Question => Kind::Answer,
-            TourWhen::Accepted | TourWhen::ConcurrentGoals | TourWhen::CiFailed | TourWhen::CiPassedAgain => Kind::Live,
+            TourWhen::Accepted
+            | TourWhen::ConcurrentGoals
+            | TourWhen::CiFailed
+            | TourWhen::CiPassedAgain
+            | TourWhen::QuestionAnswered => Kind::Live,
             TourWhen::Landed | TourWhen::MilestoneEnded => Kind::Finished,
         };
         Some(Self { tour, index, kind })
@@ -173,7 +178,7 @@ impl Frame<'_> {
         b.open(Role::Heading { level: 3 });
         b.name(title(step));
         if (index < at.index || (index == at.index && at.kind == Kind::Finished))
-            && let Some(address) = passed(at.tour, step.when)
+            && let Some(address) = passed(at.tour, step.when, self.project)
         {
             self.link(b, &address, title(step), Some(look::PLAYGROUND_WAS));
         } else {
@@ -377,16 +382,26 @@ fn work(tour: &PlaygroundTour) -> Option<Address> {
     Some(Address::Work { task: tour.work? })
 }
 
-fn passed(tour: &PlaygroundTour, when: TourWhen) -> Option<Address> {
+fn passed(tour: &PlaygroundTour, when: TourWhen, project: u32) -> Option<Address> {
     match when {
         TourWhen::Request | TourWhen::Offer => chat(tour),
         TourWhen::Accepted
         | TourWhen::ConcurrentGoals
         | TourWhen::CiFailed
         | TourWhen::CiPassedAgain
+        | TourWhen::QuestionAnswered
         | TourWhen::Landed
         | TourWhen::MilestoneEnded => work(tour),
-        TourWhen::Question => None,
+        TourWhen::Question => {
+            let question = tour.answered_question?;
+            let filter = Filter { project: Some(project), ..Filter::ALL };
+            let (task, at) = if let Some(card) = question.card {
+                (card, TaskNeed::PersonTask)
+            } else {
+                (question.task, TaskNeed::Question(question.message))
+            };
+            Some(Address::InboxDetail { filter, detail: InboxDetail::Need(NeedKey::Task { task, at: Some(at) }) })
+        }
     }
 }
 

@@ -766,7 +766,7 @@ fn tour(d: &Document, mut row: Record, pieces: &[Piece]) -> Result<(Tour, Chat),
     let length = row.text(d, b"length", 48)?;
     let chat = chat(d, &mut row, pieces, true)?;
     let way = chat.offer.as_ref().expect("a tour has an offer").way.clone();
-    let rows = row.records(d, b"steps", 1, 8)?;
+    let rows = row.records(d, b"steps", 1, 9)?;
     let mut steps = List::with_capacity(rows.len());
     for row in rows.into_boxed() {
         steps.push(step(d, row)?).expect("one value per admitted row");
@@ -799,6 +799,7 @@ fn step(d: &Document, mut row: Record) -> Result<TourStep, Refusal> {
         b"ci-failed" => TourWhen::CiFailed,
         b"ci-passed-again" => TourWhen::CiPassedAgain,
         b"question" => TourWhen::Question,
+        b"question-answered" => TourWhen::QuestionAnswered,
         b"landed" => TourWhen::Landed,
         b"milestone-ended" => TourWhen::MilestoneEnded,
         _ => return Err(row.why(b"when", b"unknown tour transition")),

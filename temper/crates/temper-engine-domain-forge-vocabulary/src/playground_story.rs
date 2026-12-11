@@ -211,6 +211,7 @@ pub enum TourWhen {
     Question,
     Landed,
     MilestoneEnded,
+    QuestionAnswered,
 }
 
 /// The keyed answer (temper/docs/design/client/forge/family.md, 7.1).
@@ -227,6 +228,14 @@ pub struct TourProgress {
     pub reached: Option<TourReached>,
     pub chat: Option<u64>,
     pub work: Option<u64>,
+    pub answered_question: Option<TourQuestion>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TourQuestion {
+    pub task: u64,
+    pub message: u64,
+    pub card: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

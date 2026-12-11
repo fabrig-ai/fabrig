@@ -41,6 +41,7 @@ const COMMENTS: Tour = Tour {
         "A check fails",
         "Repaired",
         "A question",
+        "Answered",
         "Landed",
     ],
 };
@@ -319,7 +320,7 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
         let phases = goals.map(|task| (task, tasks.task(task).map(|row| &row.phase)));
         panic!("comments milestone T{milestone} did not end after its Needs you answer: {why:?}; goal phases {phases:?}; main queue {:?}", main_queue(domain));
     });
-    timeline_until(page, &COMMENTS, 8, look::PLAYGROUND_FINISHED, deadline);
+    timeline_until(page, &COMMENTS, 9, look::PLAYGROUND_FINISHED, deadline);
     let domain = engine(page.world());
     let ended =
         domain.forge().milestone(milestone).and_then(|row| row.ended.as_ref()).expect("completed milestone record");
@@ -427,7 +428,31 @@ fn answer_comments(page: &mut Page<()>, chat: u64, resolve: u64, milestone: u64)
     let ExecutorPart::Person(person) = &card.part else { panic!("a person's Needs you card") };
     assert_eq!(person.address, PersonAddress::Person(OWNER));
     let at = page.world().wall();
+    let card = judgment.card;
     page.act(choice, Act::Press).expect("answer the comments question from Needs you");
+    timeline(page, &COMMENTS, 8, look::PLAYGROUND_LIVE);
+    page.wait(
+        &within(
+            Find::text(b"Your answer is in. The goal goes on with it, and the milestone lands when it is done."),
+            Role::Region,
+            COMMENTS.title.as_bytes(),
+        ),
+        None,
+        BOUND,
+    )
+    .expect("the timeline moves on from the question while work continues");
+    let passed =
+        find(page, &within(Find::exactly_named(Role::Link, b"A question"), Role::Region, COMMENTS.title.as_bytes()));
+    assert!(
+        matches!(page.host().event_of(passed, Act::Press), Some(Event::Act {
+        action: Action::Pages(pages::Act::Go { address: Address::InboxDetail {
+            detail: temper_client_domain::address::InboxDetail::Need(temper_client_domain::address::NeedKey::Task {
+                task, at: Some(temper_client_domain::address::TaskNeed::PersonTask),
+            }), ..
+        } }),
+    }) if task == card),
+        "the passed question links back to the exact answered card"
+    );
     at
 }
 

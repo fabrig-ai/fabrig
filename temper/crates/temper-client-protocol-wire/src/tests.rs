@@ -2276,7 +2276,7 @@ fn guided_playground_answers_bound_tours_steps_panel_and_focus() {
         title: filled(96),
         words: filled(512),
         points_at: Some(v1::TourPoint::Work),
-        when: v1::TourWhen::MilestoneEnded,
+        when: v1::TourWhen::QuestionAnswered,
         panel: Some(v1::TourPanel {
             title: Some(filled(96)),
             words: filled(512),
@@ -2286,9 +2286,9 @@ fn guided_playground_answers_bound_tours_steps_panel_and_focus() {
             waiting_look: look,
         }),
     };
-    let mut steps = List::with_capacity(8);
+    let mut steps = List::with_capacity(9);
     for _ in 0..steps.capacity() {
-        steps.push(step.clone()).expect("eight tour steps");
+        steps.push(step.clone()).expect("nine tour steps");
     }
     let tour = v1::PlaygroundTour {
         name: filled(64),
@@ -2298,13 +2298,14 @@ fn guided_playground_answers_bound_tours_steps_panel_and_focus() {
         steps,
         started: true,
         reached: Some(v1::TourReached {
-            step: 8,
+            step: 9,
             revision: u32::MAX,
             focus: Some(v1::TourFocus::Work(v1::TourWork { tasks: List::from_boxed(Box::new([1, 2, 3, u64::MAX])) })),
             since: Some(1_800_000_000_123_456_789),
         }),
         chat: Some(u64::MAX - 1),
         work: Some(u64::MAX),
+        answered_question: Some(v1::TourQuestion { task: u64::MAX - 1, message: u64::MAX, card: Some(u64::MAX) }),
     };
     let answer = v1::PlaygroundAnswer {
         forge: 1,
@@ -2323,7 +2324,7 @@ fn guided_playground_answers_bound_tours_steps_panel_and_focus() {
         assert_eq!(crate::decode_playground_answer(&bytes, &lower), None);
     };
     refuses(v1::Limits { playground_answer_tours: 1, ..limits });
-    refuses(v1::Limits { playground_tour_steps: 7, ..limits });
+    refuses(v1::Limits { playground_tour_steps: 8, ..limits });
     refuses(v1::Limits { tour_work_tasks: 3, ..limits });
     refuses(v1::Limits { tour_step_words: 511, ..limits });
     refuses(v1::Limits { tour_panel_title_some: 95, ..limits });
@@ -2353,6 +2354,7 @@ fn a_guided_playground_answer_at_the_previous_layout_defaults_timeline_fields() 
         reached: Some(v1::TourReached { step: 1, revision: 3, focus: None, since: None }),
         chat: None,
         work: None,
+        answered_question: None,
     };
     let expected = v1::PlaygroundAnswer {
         forge: 1,
@@ -2367,7 +2369,9 @@ fn a_guided_playground_answer_at_the_previous_layout_defaults_timeline_fields() 
     let previous = crate::CLIENT_SCHEMA
         .replace(" panel: option TourPanel = none", "")
         .replace("focus: option TourFocus since: option u64 = none", "focus: option TourFocus")
-        .replace(" chat: option u64 = none work: option u64 = none", "");
+        .replace(" chat: option u64 = none work: option u64 = none answered_question: option TourQuestion = none", "")
+        .replace("list 9 TourStep", "list 8 TourStep")
+        .replace(", question_answered }", " }");
     let mut current = expected.clone();
     let tour = current.tours.get_mut(0).expect("one tour");
     let step = tour.steps.get_mut(0).expect("one step");
@@ -2381,6 +2385,7 @@ fn a_guided_playground_answer_at_the_previous_layout_defaults_timeline_fields() 
     });
     tour.chat = Some(42);
     tour.work = Some(43);
+    tour.answered_question = Some(v1::TourQuestion { task: 42, message: 3, card: Some(44) });
     tour.reached.as_mut().unwrap().since = Some(123_456);
     let current = crate::playground_answer(&current);
     let lifted = through_layout(b"PlaygroundAnswer", &current, previous.as_bytes());

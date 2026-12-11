@@ -3581,6 +3581,7 @@ pub fn tour_when_to_record(value: &temper_engine_domain_forge::playground_story:
         temper_engine_domain_forge::playground_story::TourWhen::Question => temper_client_protocol_wire::v1::TourWhen::Question,
         temper_engine_domain_forge::playground_story::TourWhen::Landed => temper_client_protocol_wire::v1::TourWhen::Landed,
         temper_engine_domain_forge::playground_story::TourWhen::MilestoneEnded => temper_client_protocol_wire::v1::TourWhen::MilestoneEnded,
+        temper_engine_domain_forge::playground_story::TourWhen::QuestionAnswered => temper_client_protocol_wire::v1::TourWhen::QuestionAnswered,
     }
 }
 
@@ -3732,6 +3733,22 @@ pub fn tour_reached_to_record(value: &temper_engine_domain_forge::playground_sto
             None => None,
         }
     })
+}
+
+#[must_use]
+pub fn tour_question_to_record(value: &temper_engine_domain_forge::playground_story::TourQuestion) -> temper_client_protocol_wire::v1::TourQuestion {
+    let temper_engine_domain_forge::playground_story::TourQuestion { task: field_000000, message: field_000001, card: field_000002 } = value;
+    temper_client_protocol_wire::v1::TourQuestion {
+        task: *field_000000,
+        message: *field_000001,
+        card: match field_000002 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
 }
 
 #[must_use]

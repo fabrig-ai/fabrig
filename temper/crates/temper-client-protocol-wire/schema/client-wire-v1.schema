@@ -530,7 +530,7 @@ versioned record CopyChangesAnswer { result: CopyChangesShown }
 # temper/docs/design/client/forge/records.md: no playground is no record.
 enum PlaygroundState { starting, running, resetting }
 enum TourPoint { offer, chat_work, work, need, failed_check }
-enum TourWhen { request, offer, accepted, concurrent_goals, ci_failed, ci_passed_again, question, landed, milestone_ended }
+enum TourWhen { request, offer, accepted, concurrent_goals, ci_failed, ci_passed_again, question, landed, milestone_ended, question_answered }
 enum TourPlace { chat work home terminal }
 record TourLook { at: TourPlace words: text 96 label: option text 96 = none }
 record TourPanel { title: option text 96 words: text 512 waiting: option text 256 quote: option text 256 look: list 3 TourLook waiting_look: list 3 TourLook }
@@ -542,7 +542,8 @@ record TourNeed { task: u64 message: u64 }
 record TourFailedCheck { task: u64 }
 enum TourFocus { offer: TourOffer, chat_work: TourChatWork, work: TourWork, need: TourNeed, failed_check: TourFailedCheck }
 record TourReached { step: u8 revision: u32 focus: option TourFocus since: option u64 = none }
-record PlaygroundTour { name: bytes 64 title: text 96 length: text 48 request: text 256 steps: list 8 TourStep started: bool reached: option TourReached chat: option u64 = none work: option u64 = none }
+record TourQuestion { task: u64 message: u64 card: option u64 }
+record PlaygroundTour { name: bytes 64 title: text 96 length: text 48 request: text 256 steps: list 9 TourStep started: bool reached: option TourReached chat: option u64 = none work: option u64 = none answered_question: option TourQuestion = none }
 versioned record PlaygroundAnswer { forge: u16 project: option u32 provider: u32 owner: bytes 1024 name: bytes 1024 state: PlaygroundState cues: list 8 text 256 tours: list 2 PlaygroundTour = [] }
 
 # The deployment's read (temper/docs/design/client/forge/records.md).

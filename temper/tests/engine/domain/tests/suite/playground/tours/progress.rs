@@ -63,6 +63,37 @@ impl Tour {
         accept_offer(&mut self.driver, &self.demo, self.person, key, self.project, task, OFFER)
     }
 
+    fn answer_card(&mut self, key: u8, card: u64) {
+        let revision = self.driver.task(card).expect("live card").revisions.person;
+        let token = Token::new(u64::from(key));
+        send(
+            &mut self.driver,
+            engine::PartyInput::Act {
+                act: Box::new(Act::one(
+                    Actor::Party { reply: ReplyTo::new(token), sign_in: self.person, key: [key; 16] },
+                    people::ApplicationScope::Project(self.project),
+                    Op::AnswerPerson {
+                        task: card,
+                        revision,
+                        result: jig_domain_contract::ops::party::PersonResult::Report {
+                            words: b"Use the first policy".as_slice().into(),
+                        },
+                    },
+                )),
+                carrying: None,
+                models: Box::new([]),
+                kinds: Box::new([]),
+            },
+        );
+        let outcome = self.driver.delivered.iter().find_map(|out| match out {
+            Delivery::WebReply { to, reply: people::Reply::Outcome(outcome) } if *to == ReplyTo::new(token) => {
+                Some(outcome)
+            }
+            _ => None,
+        });
+        assert_eq!(outcome, Some(&people::Outcome::PersonAnswered { task: card }));
+    }
+
     #[track_caller]
     fn reached(&mut self, step: u8, focus: Option<client::TourFocus>) {
         let revision = self.armed + u32::from(step);
@@ -149,7 +180,7 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
     retained_ci(&mut tour.driver, unbound, RED_HEAD, change::Status::Failed);
     tour.reached(4, Some(work(&[pins, mentions])));
     park(&mut tour.driver, conflict, 0);
-    arrival::ask_by_card(&mut tour.driver, offline_chat, conflict, unbound_question);
+    let unrelated_card = arrival::ask_by_card(&mut tour.driver, offline_chat, conflict, unbound_question);
     park(&mut tour.driver, offline_chat, 0);
 
     let (landing_row, sibling) = ci_tasks(&mut tour.driver, tour.project, pins, mentions);
@@ -168,7 +199,7 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
     park(&mut tour.driver, pins, 0);
     let question = arrival::ask_at_chat(&mut tour.driver, mentions, task, tour.chat, COMMENT_QUESTION);
     tour.reached(6, Some(work(&[pins])));
-    arrival::ask_by_card(&mut tour.driver, tour.chat, mentions, question);
+    let card = arrival::ask_by_card(&mut tour.driver, tour.chat, mentions, question);
     let need = Some(client::TourFocus::Need { task: tour.chat, message: question });
     tour.reached(7, need.clone());
     let (guest, session) = guest(&mut tour.driver);
@@ -185,15 +216,29 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
         None,
         "membership cannot show another person's question"
     );
+    tour.answer_card(116, unrelated_card);
     tour.reached(7, need.clone());
+
+    let answered_at = tour.driver.env.wall.as_nanos() + 1_000_000_000;
+    tour.driver.env.wall = skein_lib::Wall::from_nanos(answered_at);
+    tour.answer_card(117, card);
+    tour.reached(8, Some(work(&[task])));
+    let answered = Some(client::TourQuestion { task: tour.chat, message: question, card: Some(card) });
+    let owner = read(&mut tour.driver, &tour.demo, tour.person).expect("owner's playground");
+    assert_eq!(owner.tours[1].reached.as_ref().unwrap().since, Some(answered_at));
+    assert_eq!(owner.tours[1].answered_question, answered);
+    let member = read(&mut tour.driver, &tour.demo, session).expect("member's playground");
+    assert_eq!(member.tours[1].answered_question, None);
     park(&mut tour.driver, mentions, 0);
 
     // The milestone projection already produces this terminal in the full walk.
     // Use its typed outcomes here instead of replaying every goal's closer.
     milestone_end(&mut tour.driver, task, forge::MilestoneOutcome::Ended);
-    tour.reached(7, need);
-    milestone_end(&mut tour.driver, task, forge::MilestoneOutcome::Complete);
     tour.reached(8, Some(work(&[task])));
+    milestone_end(&mut tour.driver, task, forge::MilestoneOutcome::Complete);
+    tour.reached(9, Some(work(&[task])));
+    let owner = read(&mut tour.driver, &tour.demo, tour.person).expect("completed playground");
+    assert_eq!(owner.tours[1].answered_question, answered);
     // Put the bound change's connector row back before the real reset and cold
     // comparison; only the guide reads above use its synthetic main-landing fact.
     observe_forge(&mut tour.driver, forge::Event::Restore { record: forge::Stored::Change(Box::new(landing_row)) });
@@ -204,7 +249,7 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
 fn a_tour_follows_ci_on_the_goals_own_change() {
     let mut tour = Tour::arm(MILESTONE, COMMENTS);
     history::connect_worker(&mut tour.driver, SLOTS);
-    let (_, [pins, _]) = accept_comments(&mut tour);
+    let (milestone, [pins, _]) = accept_comments(&mut tour);
     let task = arrival::start_change(&mut tour.driver, pins, 1, "recipe", DRAW_PINS);
     arrival::produce(&mut tour.driver, task, DRAW_PINS, api::Check::Failed);
     tour.reached(5, Some(client::TourFocus::FailedCheck { task }));
@@ -217,6 +262,12 @@ fn a_tour_follows_ci_on_the_goals_own_change() {
         Some(change::Ci { head: repaired_head, status: change::Status::Passed }),
     );
     tour.reached(6, Some(work(&[pins])));
+    let before = tour.driver.root.playground_revision();
+    milestone_end(&mut tour.driver, milestone, forge::MilestoneOutcome::Complete);
+    let page = read(&mut tour.driver, &tour.demo, tour.person).expect("completed playground");
+    assert_eq!(page.tours[1].answered_question, None, "no answer was made");
+    let reach = page.tours[1].reached.as_ref().expect("completion passes the question and its answer");
+    assert_eq!((reach.step, reach.revision, reach.focus.as_ref()), (9, before + 1, Some(&work(&[milestone]))));
     end(&mut tour.driver, tour.person);
 }
 

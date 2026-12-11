@@ -217,6 +217,7 @@ fn move_at(tour: &forge::PlaygroundTour) -> Option<Move> {
         | forge::TourWhen::ConcurrentGoals
         | forge::TourWhen::CiFailed
         | forge::TourWhen::CiPassedAgain
+        | forge::TourWhen::QuestionAnswered
         | forge::TourWhen::Landed
         | forge::TourWhen::MilestoneEnded => None,
     }

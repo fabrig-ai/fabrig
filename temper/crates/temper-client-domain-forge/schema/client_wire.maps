@@ -80,6 +80,7 @@ record TourNeed
 record TourFailedCheck
 enum TourFocus = f::TourFocus
 record TourReached = f::TourReached
+record TourQuestion = f::TourQuestion
 record PlaygroundTour = f::PlaygroundTour { steps slice }
 record PlaygroundAnswer = f::Playground { cues slice, tours slice }
 record DeploymentAnswer = f::deployment::Answer

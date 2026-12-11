@@ -9,7 +9,7 @@ use temper_client_domain::{Action, Address, Domain, Event, Place, PlaygroundAct,
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_engine_domain_forge_vocabulary::{
     Playground, PlaygroundState,
-    playground_story::{TourFocus, TourProgress, TourReached},
+    playground_story::{TourFocus, TourProgress, TourQuestion, TourReached},
 };
 use temper_engine_service_vocabulary::{family::playground_answer, settings::Demo};
 
@@ -77,6 +77,7 @@ impl Story {
             }),
             chat,
             work,
+            answered_question: self.progress[tour].answered_question,
         };
     }
 
@@ -259,7 +260,7 @@ fn pair_read_projects_send_wait_offer_live_and_landing() {
     assert!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_NEXT)).starts_with(b"Next"));
     story.press(&mut view, START_MILESTONE);
     f::build(&mut view, &story.root);
-    assert_current(&view, 1, look::PLAYGROUND_YOURS, b"Ask for it", b"1 of 8");
+    assert_current(&view, 1, look::PLAYGROUND_YOURS, b"Ask for it", b"1 of 9");
     in_panel(&view, Role::Quote, b"Add comments to boards");
 }
 
@@ -301,15 +302,15 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
     assert!(f::find(view.tree(), Role::Dialog, ARRIVAL).is_none());
     story.reach(1, 1, None, Some(CHAT), None);
     f::build(&mut view, &story.root);
-    assert_current(&view, 2, look::PLAYGROUND_WORKING, b"Accept the offer", b"2 of 8");
+    assert_current(&view, 2, look::PLAYGROUND_WORKING, b"Accept the offer", b"2 of 9");
     story.reach(1, 2, Some(TourFocus::Offer { chat: CHAT, offer: OFFER }), Some(CHAT), None);
     f::build(&mut view, &story.root);
-    assert_current(&view, 2, look::PLAYGROUND_YOURS, b"Accept the offer", b"2 of 8");
+    assert_current(&view, 2, look::PLAYGROUND_YOURS, b"Accept the offer", b"2 of 9");
     for (n, title, focus, count) in [
-        (3, b"Work starts".as_slice(), TourFocus::Work { tasks: Box::new([WORK]) }, b"3 of 8"),
-        (4, b"Side by side", TourFocus::Work { tasks: Box::new([WORK, GOAL]) }, b"4 of 8"),
-        (5, b"A check fails", TourFocus::FailedCheck { task: GOAL }, b"5 of 8"),
-        (6, b"Repaired", TourFocus::Work { tasks: Box::new([WORK]) }, b"6 of 8"),
+        (3, b"Work starts".as_slice(), TourFocus::Work { tasks: Box::new([WORK]) }, b"3 of 9"),
+        (4, b"Side by side", TourFocus::Work { tasks: Box::new([WORK, GOAL]) }, b"4 of 9"),
+        (5, b"A check fails", TourFocus::FailedCheck { task: GOAL }, b"5 of 9"),
+        (6, b"Repaired", TourFocus::Work { tasks: Box::new([WORK]) }, b"6 of 9"),
     ] {
         story.reach(1, n, Some(focus), Some(CHAT), Some(WORK));
         f::build(&mut view, &story.root);
@@ -329,7 +330,7 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
 
     story.reach(1, 7, Some(TourFocus::Need { task: GOAL, message: QUESTION }), Some(CHAT), Some(WORK));
     f::build(&mut view, &story.root);
-    assert_current(&view, 7, look::PLAYGROUND_YOURS, b"A question", b"7 of 8");
+    assert_current(&view, 7, look::PLAYGROUND_YOURS, b"A question", b"7 of 9");
     in_panel(&view, Role::Quote, quote);
     assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_TERM)).as_ref(), b"temper: the Needs you tab");
     let filter = address::Filter { project: Some(f::PROJECT), ..address::Filter::ALL };
@@ -360,11 +361,26 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
         }
         assert!(opened);
     }
-    story.go(to);
-    story.reach(1, 8, None, Some(CHAT), Some(WORK));
+    story.go(to.clone());
+    story.progress[1].answered_question = Some(TourQuestion { task: GOAL, message: QUESTION, card: None });
+    story.reach(1, 8, Some(TourFocus::Work { tasks: Box::new([WORK]) }), Some(CHAT), Some(WORK));
+    f::build(&mut view, &story.root);
+    assert_current(&view, 8, look::PLAYGROUND_LIVE, b"Answered", b"8 of 9");
+    let panel = styled(view.tree(), look::PLAYGROUND_PANEL);
+    assert!(!panel.iter().any(|node| node.name.as_deref() == Some(b"Answer on Needs you")));
+    assert!(f::find(view.tree(), Role::Quote, quote).is_none());
+    assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_ELAPSED)).as_ref(), b"0 s");
+    assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_TERM)).as_ref(), b"temper: the Status tab");
+    assert_eq!(story.root.pages().address(), &to);
+    link(&mut view, b"A question", to.clone());
+    link(&mut view, "See the milestone’s goals".as_bytes(), Address::Work { task: WORK });
+    link(&mut view, b"Follow it on Home", HOME);
+
+    story.reach(1, 9, None, Some(CHAT), Some(WORK));
     story.go(HOME);
     f::build(&mut view, &story.root);
-    assert_current(&view, 8, look::PLAYGROUND_FINISHED, b"Landed", b"Done");
+    assert_current(&view, 9, look::PLAYGROUND_FINISHED, b"Landed", b"Done");
+    link(&mut view, b"A question", to);
     link(&mut view, b"See the four landed goals", Address::Work { task: WORK });
     story.press(&mut view, START_PAIR);
     story.reach(0, 4, None, Some(CHAT + 1), Some(WORK + 1));

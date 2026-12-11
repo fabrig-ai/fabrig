@@ -109,6 +109,7 @@ fn tour(name: &[u8], request: &[u8], revision: Option<u32>) -> w::PlaygroundTour
         reached: reached_record(revision),
         chat: if revision.is_some() { Some(CHAT) } else { None },
         work: None,
+        answered_question: None,
     }
 }
 

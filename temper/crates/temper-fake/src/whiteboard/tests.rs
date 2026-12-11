@@ -68,6 +68,7 @@ fn whiteboard_tour_transitions_are_bound_in_order() {
                 (W::CiFailed, Some(P::FailedCheck)),
                 (W::CiPassedAgain, Some(P::Work)),
                 (W::Question, Some(P::Need)),
+                (W::QuestionAnswered, Some(P::Work)),
                 (W::MilestoneEnded, Some(P::Work)),
             ][..],
         ),
@@ -104,6 +105,17 @@ fn whiteboard_tour_transitions_are_bound_in_order() {
     );
     assert_eq!(question.look[0].at, TourPlace::Terminal);
     assert_eq!(question.look[0].words.as_ref(), b"the Needs you tab");
+
+    let answered =
+        milestone.steps.iter().find(|step| step.when == W::QuestionAnswered).unwrap().panel.as_ref().unwrap();
+    assert_eq!(
+        answered.words.as_ref(),
+        b"Your answer is in. The goal goes on with it, and the milestone lands when it is done."
+    );
+    assert_eq!(
+        answered.look.iter().map(|look| look.at).collect::<Vec<_>>(),
+        [TourPlace::Work, TourPlace::Home, TourPlace::Terminal]
+    );
 }
 
 fn names(values: &[Box<[u8]>]) -> Vec<&[u8]> {

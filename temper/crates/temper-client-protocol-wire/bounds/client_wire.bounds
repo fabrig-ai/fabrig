@@ -488,9 +488,9 @@ PathRules: ceilings encoded=4344 decoded=4768; at_most(3) encoded=95 decoded=231
 PathSet: ceilings encoded=553 decoded=616; at_most(3) encoded=33 decoded=60
 PathStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 PersonFact: ceilings encoded=51 decoded=32; at_most(3) encoded=29 decoded=3
-PlaygroundAnswer: ceilings encoded=52934 decoded=58208; at_most(3) encoded=1167 decoded=3291
+PlaygroundAnswer: ceilings encoded=58944 decoded=64848; at_most(3) encoded=1219 decoded=3355
 PlaygroundState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-PlaygroundTour: ceilings encoded=24388 decoded=26800; at_most(3) encoded=555 decoded=1422
+PlaygroundTour: ceilings encoded=27393 decoded=30088; at_most(3) encoded=581 decoded=1422
 PointTone: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 PrefixGate: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 PrefixJudgement: ceilings encoded=677 decoded=1024; at_most(3) encoded=67 decoded=48
@@ -646,6 +646,7 @@ TourOffer: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 TourPanel: ceilings encoded=2359 decoded=2512; at_most(3) encoded=135 decoded=288
 TourPlace: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 TourPoint: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+TourQuestion: ceilings encoded=25 decoded=0; at_most(3) encoded=25 decoded=0
 TourReached: ceilings encoded=52 decoded=32; at_most(3) encoded=44 decoded=24
 TourStep: ceilings encoded=2979 decoded=3120; at_most(3) encoded=153 decoded=294
 TourWhen: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

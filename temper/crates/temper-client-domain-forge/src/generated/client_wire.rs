@@ -645,6 +645,7 @@ pub fn tour_when_to_domain(record: temper_client_protocol_wire::v1::TourWhen) ->
         temper_client_protocol_wire::v1::TourWhen::Question => crate::forge::TourWhen::Question,
         temper_client_protocol_wire::v1::TourWhen::Landed => crate::forge::TourWhen::Landed,
         temper_client_protocol_wire::v1::TourWhen::MilestoneEnded => crate::forge::TourWhen::MilestoneEnded,
+        temper_client_protocol_wire::v1::TourWhen::QuestionAnswered => crate::forge::TourWhen::QuestionAnswered,
     }
 }
 
@@ -818,8 +819,24 @@ pub fn tour_reached_to_domain(record: temper_client_protocol_wire::v1::TourReach
 }
 
 #[must_use]
+pub fn tour_question_to_domain(record: temper_client_protocol_wire::v1::TourQuestion) -> crate::forge::TourQuestion {
+    let temper_client_protocol_wire::v1::TourQuestion { task: field_000000, message: field_000001, card: field_000002 } = record;
+    crate::forge::TourQuestion {
+        task: field_000000,
+        message: field_000001,
+        card: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
 pub fn playground_tour_to_domain(record: temper_client_protocol_wire::v1::PlaygroundTour) -> crate::forge::PlaygroundTour {
-    let temper_client_protocol_wire::v1::PlaygroundTour { name: field_000000, title: field_000001, length: field_000002, request: field_000003, steps: field_000004, started: field_000005, reached: field_000006, chat: field_000007, work: field_000008 } = record;
+    let temper_client_protocol_wire::v1::PlaygroundTour { name: field_000000, title: field_000001, length: field_000002, request: field_000003, steps: field_000004, started: field_000005, reached: field_000006, chat: field_000007, work: field_000008, answered_question: field_000009 } = record;
     crate::forge::PlaygroundTour {
         name: field_000000,
         title: field_000001,
@@ -853,6 +870,13 @@ pub fn playground_tour_to_domain(record: temper_client_protocol_wire::v1::Playgr
         work: match field_000008 {
             Some(item) => {
                 let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        answered_question: match field_000009 {
+            Some(item) => {
+                let converted = tour_question_to_domain(item);
                 Some(converted)
             }
             None => None,
