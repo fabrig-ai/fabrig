@@ -2,10 +2,6 @@
 
 2026-12-11. Where the tree's code lags or departs from [copy.md](copy.md).
 
-- **Not yet:** 2, *Read again*: a chat opened while its stream was
-  already gone on the engine has its copy watch refused unknown and
-  ended, so it holds no copy and draws no offer until it is opened
-  again [in flight: change 39825].
 
 - **Design departs:** 10, *Each run's* and *A turn's changes in the
   conversation*: the request has every turn that changed files end

@@ -4,9 +4,6 @@
 
 - **Not yet:** 4: the loopback listener on the run's io [in flight:
   change 10574].
-- **Not yet:** 4, *A wake*: nothing compares the clocks; after a sleep
-  the stream stands, "Live", until its silence bound passes on the
-  monotonic clock [in flight: change 39827].
 
 `host.md`, section 1 and `pages/README.md` keep the selected launchpad row while composing a
 slash command. Host tests cover typed `/web` for a chat, a goal and Home,
