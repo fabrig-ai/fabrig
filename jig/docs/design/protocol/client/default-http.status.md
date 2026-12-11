@@ -1,8 +1,7 @@
 # default-http: status
 
-2026-11-30. Where the tree's code lags or departs from [default-http.md](default-http.md).
+2026-12-11. Where the tree's code lags or departs from [default-http.md](default-http.md).
 
-- **Not yet:** 3: the cookie's `Max-Age` is the sign-in's remaining life, in the default mapping and the function an application's server sets it with [in flight: change 39875].
 
 
 
