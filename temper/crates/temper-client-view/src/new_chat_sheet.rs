@@ -28,18 +28,18 @@ pub(crate) fn draw(
     if let Some(deployment) = root.forge().deployment()
         && deployment.owned
     {
-        crate::cards::text(b, Role::Paragraph, &w.say(Word::BeginChatSheetBox, &[Hole::Name(name.clone())]));
+        crate::cards::text(b, Role::Paragraph, &w.say(Word::BeginChatSheetBox, &[]));
         b.open(Role::Paragraph);
         b.style(look::NEW_CHAT_PROMPT);
         w.text(b, Word::BeginChatPrompt, &[Hole::Name(name)]);
         b.close();
-        crate::cards::text(b, Role::Paragraph, &w.say(Word::BeginChatOtherTerminal, &[]));
+    } else {
+        let command = match origin {
+            Some(origin) if origin != b"http://127.0.0.1:8367" => bytes::concat(&[b"temper ", origin]),
+            Some(_) | None => b"temper".as_slice().into(),
+        };
+        temper_client_view_parts::flow::command(b, root, w, accounts, &command, false);
     }
-    let command = match origin {
-        Some(origin) if origin != b"http://127.0.0.1:8367" => bytes::concat(&[b"temper ", origin]),
-        Some(_) | None => b"temper".as_slice().into(),
-    };
-    temper_client_view_parts::flow::command(b, root, w, accounts, &command, false);
     b.open(Role::Slot);
     b.style(look::NEW_CHAT_FOOT);
     let browser = w.say(Word::BeginChatBrowser, &[]);

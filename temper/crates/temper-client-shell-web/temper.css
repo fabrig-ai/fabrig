@@ -4380,7 +4380,6 @@ html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: 
 .temper-new-chat-sheet > h2 { font: 500 19px/1.6 var(--gf-sans); }
 .temper-new-chat-sheet > p { color: var(--gf-muted); }
 .temper-new-chat-sheet > .temper-new-chat-prompt { border: 1px solid var(--gf-line-2); border-radius: 8px; padding: 10px 12px; font: 400 13px/1.6 var(--temper-mono); }
-.temper-new-chat-sheet > .temper-new-chat-prompt::before { content: ''; display: inline-block; width: .5ch; height: 1em; margin-inline-end: .75ch; vertical-align: -.1em; background: var(--gf-muted); }
 .temper-new-chat-sheet > .temper-welcome-cmd-box { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--gf-line-2); border-radius: 8px; }
 .temper-new-chat-sheet .temper-welcome-cmd { overflow-wrap: anywhere; font: 400 13px/1.6 var(--temper-mono); }
 .temper-new-chat-sheet .temper-welcome-copy { padding: 0; border: 0; background: none; color: var(--gf-ink); font: inherit; cursor: pointer; }

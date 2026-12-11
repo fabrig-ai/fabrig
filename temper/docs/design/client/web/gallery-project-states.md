@@ -32,7 +32,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `tell-page` | the same project's `Tell` page, the page left its Team, its triager a standing role: "Something off?", the lede, "About PROJECT · the page you were on, Team", "Goes to ROLE, PROJECT's triager, who hands it to its area's owner", "File it" and "It's a question: ask temper instead" (`phone-tell.html` at a phone's width) |
 | `home-try-stopped` | a failed trial below Home's intro: "WHO didn’t answer when tried" and Try again; no change to its counts |
 | `home-decided` | hand-made Home deliveries: two `Decision`s of a chat and a goal: the everyday kicker and headline, "Decided for you · 2" with each row's "Allowed:" line, and "Needs you" |
-| `home-begin-both-left` | hand-made Home deliveries: both steps left, the repository first; first repository offered; the rail's Home, Ask temper, the hairline and How work runs alone, the phone's three tabs; the line "Two steps left. Skip them if you like; New chat and How work runs stay in the rail." |
+| `home-begin-both-left` | hand-made Home deliveries: both steps left, the repository first; first repository offered; the rail's Home, Ask temper, the hairline and How work runs alone, the phone's three tabs; the line "Two steps left. Skip them if you like; New chat stays in the rail." |
 | `home-begin-ask-left` | hand-made Home deliveries: repository adopted, "temper can change its code now."; "Start a chat" left, its act opening the New chat sheet |
 | `home-accounts-claude` | hand-made Home deliveries: Claude subscription alone; link offers ChatGPT or another plan |
 | `home-accounts-both` | hand-made Home deliveries: ChatGPT plan and Claude subscription; link offers another account |
