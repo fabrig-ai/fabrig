@@ -7,6 +7,7 @@ use super::{
 use serde_json::{Value, json};
 use skein_fake_llm_domain::api::{Finish, Line, Script, Scripts, Turn};
 use std::{fs, os::unix::ffi::OsStrExt, path::Path};
+use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_service_stock::stock::REVIEW_INSTRUCTIONS;
 
 /// The playground project's first chat uses the stock's forge reads, without a settings change.
@@ -246,7 +247,11 @@ pub(super) fn csv_review_steps() -> Vec<Step> {
         Step::Then(Box::new(|calls| {
             let panel = super::ctl::json(calls.last().expect("pending panel"));
             assert_eq!(panel["ci"], "passed", "review follows head CI: {panel}");
-            assert_eq!(panel["gates"], json!([{"number":1,"kind":"review","blocks":true,"verdict":"pending"}]));
+            // The implicit fallback shares the named gate (temper/docs/design/domain/forge/change/review-rounds.md, 2).
+            assert_eq!(
+                panel["gates"],
+                json!([{"number":way_gate_number(0),"kind":"review","blocks":true,"verdict":"pending"}])
+            );
             assert_eq!(panel["step"], "gating");
             assert!(panel["merge"].is_null(), "review blocks landing: {panel}");
             let task = panel["runs"].as_u64().expect("the pending gate names its reviewer's task");
