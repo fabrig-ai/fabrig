@@ -1351,9 +1351,13 @@ fn status_agent_read(out: &Queue<Request>) -> Token {
 }
 
 fn deliver_status_agent(root: &mut Domain, read: Token, on: Option<bool>) {
+    let (revision, value) = match on {
+        Some(on) => (Some(NEWEST_SETTINGS), Some(w::StatusAgent { on }.encode(&w::CEILINGS).unwrap())),
+        None => (None, None),
+    };
     let answer = w::SettingAnswer {
-        revision: on.map(|_| NEWEST_SETTINGS),
-        value: on.map(|on| w::StatusAgent { on }.encode(&w::CEILINGS).unwrap()),
+        revision,
+        value,
         files: List::with_capacity(0),
         areas_from: None,
         combine_from: None,
