@@ -54,15 +54,15 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `root.journal.held` | count | 1,536 | next start | Sets the retained held-delivery count; the uncapped journal does not use it for admission. |
 | `root.journal.writes` | count | 12,288 | next start | Bounds unique writes per commit, including the saved deployment header; a decision has one fewer slot. |
 | `root.journal.deliveries` | count | 512 | next start | Sets the door output count used in the default admission watermark, without capping a decision. |
-| `root.journal.transcript_bytes` | bytes | 21,079,014 | next start | Bounds transcript bytes or a wrapped child row's owned bytes admitted to the journal. |
+| `root.journal.transcript_bytes` | bytes | 21,079,022 | next start | Bounds transcript bytes or a wrapped child row's owned bytes admitted to the journal. |
 | `root.journal.result_bytes` | bytes | 235,978 | next start | Bounds owned result text or assignment section text admitted to a held delivery. |
 | `root.journal.run_bytes` | bytes | 65,536 | next start | Bounds a run charter's owned bytes in a held assignment. |
 | `root.loads.loads` | count | 2 | next start | Bounds issued store loads, including abandoned reads awaiting their terminal answer. |
 | `root.loads.rows` | count | 2 | next start | Bounds rows requested and accepted in one incoming store page. |
-| `root.loads.bytes` | bytes | 21,079,258 | next start | Bounds a kept page prefix, counting record slots and their owned bytes. |
-| `root.loads.read_bytes` | bytes | 42,158,020 | next start | Bounds owned bytes one authenticated store read brings for a person. |
-| `root.loads.reply_bytes` | bytes | 21,079,258 | next start | Bounds a decoded store answer before its kept prefix is cut. |
-| `root.loads.transcript_bytes` | bytes | 21,079,010 | next start | Bounds a row's owned bytes, including transcripts and wrapped child rows, before the prefix is cut. |
+| `root.loads.bytes` | bytes | 21,079,266 | next start | Bounds a kept page prefix, counting record slots and their owned bytes. |
+| `root.loads.read_bytes` | bytes | 42,158,036 | next start | Bounds owned bytes one authenticated store read brings for a person. |
+| `root.loads.reply_bytes` | bytes | 21,079,266 | next start | Bounds a decoded store answer before its kept prefix is cut. |
+| `root.loads.transcript_bytes` | bytes | 21,079,018 | next start | Bounds a row's owned bytes, including transcripts and wrapped child rows, before the prefix is cut. |
 | `root.brief.briefs` | count | 2 | next start | Bounds briefs the root gathers at once. |
 | `root.brief.sections` | count | 10 | next start | Bounds brief sections the root gathers at once. |
 | `root.brief.parts` | count | 2 | next start | Bounds parts in one gathered brief section. |

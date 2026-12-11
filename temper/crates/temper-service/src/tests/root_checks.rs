@@ -445,7 +445,7 @@ fn the_reference_room_starts_and_holds_its_relations() {
     let resume = turn + 4;
     let transcript = resume + 12 * (resume / 4);
     let loaded = turn + u64::try_from(size_of::<temper_engine_domain::Record>()).unwrap();
-    assert_eq!((payload, output, turn), (63_740, 48_000, 18_431_842));
+    assert_eq!((payload, output, turn), (63_740, 48_000, 18_431_850));
     assert!((payload + 260) * 6 <= output * 8);
     for (name, value) in [
         ("core.resume_bytes", resume),

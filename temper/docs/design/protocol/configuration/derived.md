@@ -56,7 +56,7 @@ from the stock (`limits.md`, one stock).
   106,464. That ceiling is a stored format's, and it stays
   (`settings-output.md`, 2).
 - **Its T and P are smith's derivation over it:** P 106,464, and T the
-  largest turn smith derives, about 21,079,010 bytes, within the worker
+  largest turn smith derives, about 21,079,018 bytes, within the worker
   wire's and the store's 33,554,432 (section 6). temper's limits hold
   both as the stock's sources, and a focused test holds each equal to
   smith's derivation over the stock agent, so the test's figure is T's.
@@ -149,7 +149,7 @@ writes only `slots`.
   override of either is still read.
 - **A worker's own link** caps its output at a u32 too: its places
   times a run's turns, calls and asks, past 147 MB a place at the stock
-  (8 turns of 18,431,842 bytes), so it holds fewer places than
+  (8 turns of 18,431,850 bytes), so it holds fewer places than
   `fleet.slots`. A worker whose places pass it refuses its start,
   naming its figures (`figures.md`, section 3, step 5).
 - **A box's worker** is built and admitted at its setting `local`'s

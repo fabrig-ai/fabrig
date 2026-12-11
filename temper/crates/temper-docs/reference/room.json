@@ -7,10 +7,10 @@
     "limits": {
       "overrides": {
         "hub.event_bytes": 63738,
-        "hub.transcript_bytes": 73727378,
-        "hub.turn_bytes": 18431842,
-        "hub.turn_queue_bytes": 147454736,
-        "io.output": 18432634
+        "hub.transcript_bytes": 73727410,
+        "hub.turn_bytes": 18431850,
+        "hub.turn_queue_bytes": 147454800,
+        "io.output": 18432642
       }
     }
   }

@@ -107,9 +107,9 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
   `temper/crates/temper-docs/reference/room.json` holds this pair. Smith refuses
   131,072 and 98,500 at `turn-in-transcript`: `session.said_text`,
   1,245,440 bytes, passes `transcript.said_text`'s 1,048,576-byte ceiling.
-  The fallback's T is 18,431,842 bytes, within smith's 33,554,432-byte
+  The fallback's T is 18,431,850 bytes, within smith's 33,554,432-byte
   ceiling. The stock's agent takes more, an output of 128,000 and a
-  payload of 106,464, its T about 21,079,010 bytes within the same
+  payload of 106,464, its T about 21,079,018 bytes within the same
   ceiling (`derived.md`, section 3), and the stock's models that output
   (`stock.md`, 6): the reference is a deployment that keeps the
   smaller pair it declares (`reference.md`, 3).

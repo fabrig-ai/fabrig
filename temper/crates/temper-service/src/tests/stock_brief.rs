@@ -194,7 +194,7 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
     assert_eq!(limits.host_part, HOST_PART);
     assert_eq!(limits.room, 582_860);
     assert_eq!(limits.offer_bytes, OFFER_BYTES);
-    assert_eq!(configuration.service.limits.channel.bodies.turn_body, 21_079_010);
+    assert_eq!(configuration.service.limits.channel.bodies.turn_body, 21_079_018);
 
     for (number, open) in [
         (2, false),
@@ -233,11 +233,10 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
         );
         temper_protocol_brief::fit_brief(&mut charter, workspace.as_ref(), &limits);
         if number == 5 {
-            // Six boxed alternative LLMs carry an 80-byte optional speed:
-            // 16 each for name and alias slice, 48 for prices. Main's
-            // inline LLM isn't charged here, and no speed owns a payload.
+            // The boxed alternatives own a cell for each optional speed
+            // and display reference. Main's inline LLM isn't charged here.
             // The configured hooks path owns another 13 bytes.
-            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 59_108;
+            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 59_148;
             assert_eq!(original.owned_bytes().unwrap(), CHARTER_5_WITH_SMALL_BRIEF_OWNED);
 
             assert_eq!(receiving, 212_767, "the joint bound also owns the directory’s hook metadata");

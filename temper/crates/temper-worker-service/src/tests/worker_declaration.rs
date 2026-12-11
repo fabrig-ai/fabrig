@@ -8,7 +8,7 @@ fn stock_sources_equal_smiths_derivation() {
     let agent = fixtures::parsed_agent(config);
     let sources = Sources::agent(&agent.declaration());
     assert_eq!(sources, STOCK);
-    assert_eq!(sources.turn, 21_079_010);
+    assert_eq!(sources.turn, 21_079_018);
     assert_eq!(sources.payload, 106_464);
 }
 
