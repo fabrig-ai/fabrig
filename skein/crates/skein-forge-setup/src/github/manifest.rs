@@ -3,7 +3,9 @@ use super::given::{self, Given, Place, Refused};
 use crate::plan::{self, Event, Need, Outcome, Stage, Why};
 use alloc::boxed::Box;
 use skein_forge::github as dialect;
-use skein_lib::{Queue, Writer, usize_of};
+use skein_lib::{Queue, Writer, bytes, usize_of};
+
+const SUFFIX_BYTES: usize = b"-000000".len();
 
 /// The account that will own the App (forge/setup/github.md, 1.1).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -17,21 +19,22 @@ struct Inputs {
     given: Given,
     target: Target,
     state: Box<[u8]>,
+    name_draw: [u8; 3],
 }
 #[derive(Debug)]
 enum Phase {
     Begin(Inputs),
     Ended,
 }
-/// One manifest form, using the App name given by the owner.
+/// One manifest form, using the owner's word and a fresh name draw.
 #[derive(Debug)]
 pub struct Manifest {
     phase: Phase,
 }
 impl Manifest {
     /// Checks every input before copying it (forge/setup/github.md, 1.1 and 1.5).
-    /// State is text here; the host binds its authority (5.7).
-    pub fn new(given: &Given, target: &Target, state: &[u8]) -> Result<Self, Refused> {
+    /// The host draws the name's three bytes and binds the state's authority (5.7).
+    pub fn new(given: &Given, target: &Target, state: &[u8], name_draw: [u8; 3]) -> Result<Self, Refused> {
         given::check(given)?;
         match target {
             Target::Personal => (),
@@ -48,7 +51,14 @@ impl Manifest {
             }
         }
         check_state(state)?;
-        Ok(Self { phase: Phase::Begin(Inputs { given: given.clone(), target: target.clone(), state: state.into() }) })
+        Ok(Self {
+            phase: Phase::Begin(Inputs {
+                given: given.clone(),
+                target: target.clone(),
+                state: state.into(),
+                name_draw,
+            }),
+        })
     }
 }
 
@@ -59,24 +69,32 @@ struct Form {
 
 /// Pure form construction from checked inputs (forge/setup/github.md, 1.1 and 1.5).
 /// Every intermediate and each form part is measured and capped before allocation.
-fn form(given: &Given, target: &Target, state: &[u8]) -> Option<Form> {
+fn form(inputs: &Inputs) -> Option<Form> {
+    let given = &inputs.given;
     let bound = usize::try_from(given.limits.page_bytes).ok()?;
-    let name = given.word.as_ref();
-    if name.len() > usize::try_from(given.limits.name_bytes).ok()? {
+    let name_length = given.word.len().checked_add(SUFFIX_BYTES)?;
+    if name_length > usize::try_from(given.limits.name_bytes).ok()? {
         return None;
     }
-    let hook_length = b"https://".len().checked_add(name.len())?.checked_add(b".invalid/".len())?;
+    let hook_length = b"https://".len().checked_add(name_length)?.checked_add(b".invalid/".len())?;
     if hook_length > bound {
         return None;
     }
+    let mut name = Writer::new(name_length);
+    name.put(&given.word).ok()?;
+    name.put(b"-").ok()?;
+    for byte in inputs.name_draw {
+        name.put(&[bytes::hex_digit(byte >> 4), bytes::hex_digit(byte)]).ok()?;
+    }
+    let name = name.finish();
     let mut hook = Writer::new(hook_length);
     hook.put(b"https://").ok()?;
-    hook.put(name).ok()?;
+    hook.put(&name).ok()?;
     hook.put(b".invalid/").ok()?;
     let hook = hook.finish();
     let json = dialect::setup::manifest(
         &dialect::setup::Values {
-            name,
+            name: &name,
             url: &given.url,
             hook_url: &hook,
             redirect_url: &given.redirect_url,
@@ -85,11 +103,11 @@ fn form(given: &Given, target: &Target, state: &[u8]) -> Option<Form> {
         &skein_json::writer::Limits { depth: 2, length: given.limits.page_bytes },
     )
     .ok()?;
-    let account = match target {
+    let account = match &inputs.target {
         Target::Personal => dialect::setup::Account::Person,
         Target::Org(login) => dialect::setup::Account::Organization(login),
     };
-    let target = dialect::setup::form_target(&given.web, &account, state, given.limits.page_bytes)?;
+    let target = dialect::setup::form_target(&given.web, &account, &inputs.state, given.limits.page_bytes)?;
     Some(Form { target, manifest: json })
 }
 fn stop(forge: u16) -> Need {
@@ -101,7 +119,7 @@ pub fn step(machine: &mut Manifest, event: Event, out: &mut Queue<Need>) {
     let phase = core::mem::replace(&mut machine.phase, Phase::Ended);
     let need = match phase {
         Phase::Begin(inputs) => match event.begin() {
-            Ok(()) => match form(&inputs.given, &inputs.target, &inputs.state) {
+            Ok(()) => match form(&inputs) {
                 Some(Form { target, manifest }) => {
                     Need::Done(Outcome::Manifest { state: inputs.state, target, manifest })
                 }

@@ -273,11 +273,11 @@ fn select_pair() -> Part {
     ])
 }
 
-fn pair_steps() -> Part {
+fn pair_landing() -> Vec<Step> {
     let step = |words| within(Find::paragraph_text(words), Role::Region, PAIR);
     let conversation = |find| within(find, Role::Log, b"Conversation");
     let offers = |find| within(find, Role::Region, b"Offers");
-    script(vec![
+    vec![
         press(button("1×".as_bytes())),
         press(within(button(b"Send it in a new chat"), Role::Region, PAIR)),
         see(conversation(Find::text(PAIR_REQUEST))),
@@ -289,10 +289,13 @@ fn pair_steps() -> Part {
         see(step(b"Grid snapping is on main: shapes now line up by their corners.")),
         gone(dialog(PAIR)),
         see(conversation(Find::text("CI passed. Landed · merge commit".as_bytes()))),
-        press(chats_link()),
-        see(chats_page(Find::text(PAIR_REQUEST))),
-        press(button(DOWNLOAD)),
-    ])
+    ]
+}
+
+fn pair_steps() -> Part {
+    let mut steps = pair_landing();
+    steps.extend([press(chats_link()), see(chats_page(Find::text(PAIR_REQUEST))), press(button(DOWNLOAD))]);
+    script(steps)
 }
 
 fn start_over() -> Part {
@@ -365,6 +368,34 @@ fn download_files(directory: &Path, files: &mut Vec<PathBuf>) -> u64 {
         }
     }
     raw
+}
+
+// The macOS smoke (temper/docs/design/testing/macos.md, 1).
+#[cfg(target_os = "macos")]
+#[test]
+fn whiteboard_lands_one_change_in_chromium() {
+    let bundle =
+        PathBuf::from(temper_test_env::value(&temper_test_env::PLAYGROUND).expect("run temper/scripts/browser.sh"))
+            .canonicalize()
+            .expect("built playground");
+    let scratch = skein_scratch::Scratch::new("whiteboard-landing");
+    let setup = playground_setup(&bundle, scratch.path().to_path_buf());
+    let try_playground = || button(b"Try the playground");
+    let send = within(button(b"Send it in a new chat"), Role::Region, PAIR);
+    let mut steps = vec![
+        Step::Viewport { width: 1280, height: 800 },
+        see(try_playground()),
+        press(try_playground()),
+        see(dialog(ARRIVAL)),
+        address(HOME),
+        Step::Key(Key::Escape),
+        gone(dialog(ARRIVAL)),
+        see(Find::exactly_named(Role::Link, b"Offline mode")),
+        see(send),
+    ];
+    steps.extend(pair_landing());
+    let mut change = Script::new(steps.into_boxed_slice());
+    assert_eq!(temper_client_browser_world::harness(setup).run(&mut [&mut change]), Outcome::Done);
 }
 
 #[test]

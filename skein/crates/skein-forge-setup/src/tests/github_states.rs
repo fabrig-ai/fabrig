@@ -73,18 +73,21 @@ impl World {
         event
     }
     fn page(&mut self, forge: u16) -> Box<[u8]> {
+        self.page_with_manifest(forge).0
+    }
+    fn page_with_manifest(&mut self, forge: u16) -> (Box<[u8]>, Box<[u8]>) {
         self.run(manifest(forge));
         match self.one() {
             Event::Done { run: RUN, outcome: Outcome::Manifest { state, target, manifest } } => {
                 assert_eq!(state.len(), 32);
                 assert!(bytes::find(&target, &state).is_some());
-                for part in [target, manifest] {
+                for part in [&target, &manifest] {
                     assert!(
                         u32::try_from(part.len()).expect("bounded form part") <= github_fixtures::limits().page_bytes
                     );
                 }
                 assert_eq!(self.host.next_deadline(), None);
-                state
+                (state, manifest)
             }
             Event::Need { .. } | Event::Done { .. } | Event::Stop { .. } | Event::Said { .. } | Event::Closed => {
                 panic!("manifest Done")
@@ -116,29 +119,31 @@ impl World {
 
 #[test]
 #[expect(clippy::disallowed_macros, reason = "test independently encodes the injected host draw")]
-fn a_state_is_32_lowercase_hex_bytes_from_the_host_rng() {
+fn each_manifest_draws_16_bytes_for_state_and_three_more_for_its_name() {
     let mut states = States::new(1);
     assert_eq!(issue(&mut states, &RANDOM, Time::ZERO).as_ref(), TEXT);
     let mut rng = fixtures::crypto();
-    let mut random = [0_u8; 16];
-    rng.fill(&mut random);
-    let mut expected = [0_u8; 32];
-    for (pair, byte) in expected.as_chunks_mut::<2>().0.iter_mut().zip(random) {
-        for (slot, digit) in pair.iter_mut().zip(format!("{byte:02x}").bytes()) {
-            *slot = digit;
-        }
-    }
     let mut w = World::new();
-    let state = w.page(FORGE);
-    assert_eq!(state.as_ref(), expected);
-    for byte in state.as_ref() {
-        assert!(byte.is_ascii_digit() || (b'a'..=b'f').contains(byte));
+    let mut previous_name = None;
+    for _ in 0_u8..2 {
+        let mut random = [0_u8; 16];
+        rng.fill(&mut random);
+        let mut expected = [0_u8; 32];
+        for (pair, byte) in expected.as_chunks_mut::<2>().0.iter_mut().zip(random) {
+            for (slot, digit) in pair.iter_mut().zip(format!("{byte:02x}").bytes()) {
+                *slot = digit;
+            }
+        }
+        let mut draw = [0_u8; 3];
+        rng.fill(&mut draw);
+        let [a, b, c] = draw;
+        let name_field = format!("\"name\":\"kit-{a:02x}{b:02x}{c:02x}\"");
+        let (state, manifest) = w.page_with_manifest(FORGE);
+        assert_eq!(state.as_ref(), expected);
+        assert!(bytes::find(&manifest, name_field.as_bytes()).is_some(), "expected {name_field}");
+        assert_ne!(previous_name.as_ref(), Some(&name_field));
+        previous_name = Some(name_field);
     }
-    let mut next_state = [0_u8; 16];
-    rng.fill(&mut next_state);
-    let mut table = States::new(1);
-    let expected_next = issue(&mut table, &next_state, Time::ZERO);
-    assert_eq!(w.page(FORGE), expected_next); // Exactly 16 state bytes per run.
     w.silent();
 }
 #[test]
@@ -304,6 +309,7 @@ fn a_manifest_uses_the_normal_write_slot_and_admission_precedes_issuance() {
     assert_eq!(state, &first);
     let mut expected_rng = fixtures::crypto();
     expected_rng.fill(&mut [0_u8; 16]);
+    expected_rng.fill(&mut [0_u8; 3]);
     let previous = w.host.runs.insert(Token::new(2), run).expect("one live write");
     assert!(previous.is_none());
     w.run(manifest(FORGE));
@@ -336,10 +342,18 @@ fn a_manifest_uses_the_normal_write_slot_and_admission_precedes_issuance() {
 }
 #[test]
 fn a_failed_manifest_drops_its_state() {
-    for (target, page_bytes) in [(Target::Org(b"bad/login".as_slice().into()), 4096), (Target::Personal, 1)] {
+    let limits = github_fixtures::limits();
+    for (target, page_bytes, name_bytes) in [
+        (Target::Org(b"bad/login".as_slice().into()), limits.page_bytes, limits.name_bytes),
+        (Target::Personal, 1, limits.name_bytes),
+        (Target::Personal, limits.page_bytes, 9), // One byte short of kit-XXXXXX.
+    ] {
         let mut settings = fixtures::github_settings();
         match &mut settings.forges.get_mut(1).expect("GitHub fixture").kind {
-            Kind::GitHub(given) => given.limits.page_bytes = page_bytes,
+            Kind::GitHub(given) => {
+                given.limits.page_bytes = page_bytes;
+                given.limits.name_bytes = name_bytes;
+            }
             Kind::Forgejo(_) => panic!("GitHub fixture"),
         }
         let mut w = World::with(fixtures::limits(), settings);
