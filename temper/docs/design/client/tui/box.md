@@ -287,9 +287,9 @@ Stop the box? csv-export's running task stops with it.
 - **`/log`,** a command of the TUI's own, never the root's: offered in
   front alone, after `/help` and before `/quit`, its words "The box's
   recent log"; in the commands' list and in `/help`'s note there.
-  Pressed, or sent whole or begun, it never reaches the root: the box's
-  words are cleared (`terminal::Act::Dismiss`) and its note stands until
-  the next send or screen.
+  Pressed, or sent whole or begun, it clears the box's words
+  (`terminal::Act::Dismiss`) and toggles its note: if already shown, it
+  hides it; otherwise it shows it. Another send or screen hides the note.
   The note, after the others: the head "/log" (`tui-head`) and, two
   columns in, the box's last lines, oldest first, each as the box wrote
   it, read as UTF-8 with a replacement for each invalid byte and cut at
@@ -369,7 +369,7 @@ The header says "temper box" in its stead (`pages/header.md`).
   |---|---|
   | `Stop` | "Stop the box" taken: the box stops |
   | `Stay` | "Don't quit" taken, or Esc on the question: the question lowered |
-  | `Log` | `/log` pressed or sent: its note stands, the box's words cleared |
+  | `Log` | `/log` pressed or sent: its note toggles, the box's words cleared |
 
   Each marks the frame it acts on in a recording, as any key with an
   event but typing does (`journeys.md`, 3.3).
