@@ -445,7 +445,7 @@ fn property_values_in(mut source: &'static str, selector: &str, property: &str) 
         source = after;
         let prelude = before.rsplit('}').next().expect("rule prelude");
         let prelude = prelude.rsplit("*/").next().expect("selectors after a section comment");
-        if !prelude.lines().any(|line| line.trim().trim_end_matches(',') == selector) {
+        if prelude.trim() != selector && !prelude.lines().any(|line| line.trim().trim_end_matches(',') == selector) {
             continue;
         }
         let (declarations, _) = after.split_once('}').expect("rule ends");
@@ -972,7 +972,6 @@ fn playground_arrival_keeps_the_native_dialog_look() {
     assert_eq!(property_values(guide, "border"), ["0"]);
     assert_eq!(property_values(guide, "border-radius"), ["16px"]);
     assert_eq!(property_values(guide, "padding"), ["28px 28px 20px"]);
-    assert_eq!(property_values(":root[data-night] #app > dialog.temper-playground-guide", "box-shadow").len(), 1);
     assert!(property_values(guide, "z-index").is_empty(), "the modal's top layer supplies its stacking");
     for retired in [
         ".temper-playground-tag",
@@ -982,6 +981,41 @@ fn playground_arrival_keeps_the_native_dialog_look() {
     ] {
         assert!(!CSS.contains(retired), "the stylesheet no longer uses {retired}");
     }
+}
+
+#[test]
+fn night_sheets_lift_above_the_page() {
+    let sheets = concat!(
+        ":root[data-night] #app :is(dialog.temper-welcome-sheet, dialog.temper-confirm, .temper-sheet, dialog.temper-connect-sheet,\n",
+        "    dialog.temper-gallery, dialog.temper-new-chat-sheet, dialog.temper-playground-guide, dialog.temper-playground-sheet)",
+    );
+    assert_eq!(property_values("html:root[data-night]:has(#app)", "--gf-backdrop"), ["rgba(0, 0, 0, .62)"]);
+    for (property, value) in [
+        ("--gf-surface", "#323230"),
+        ("--gf-line", "#42413d"),
+        ("--gf-line-2", "#56554f"),
+        ("background", "var(--gf-surface)"),
+        ("box-shadow", "0 24px 64px rgba(0, 0, 0, .5), 0 0 0 1px var(--gf-line-2)"),
+    ] {
+        assert_eq!(property_values(sheets, property), [value], "{property}");
+    }
+}
+
+#[test]
+fn new_chat_has_a_borderless_wrapping_terminal_prompt() {
+    let prompt = ".temper-new-chat-sheet > .temper-new-chat-prompt";
+    for (property, value) in [
+        ("border", "0"),
+        ("border-radius", "8px"),
+        ("padding", "14px 16px"),
+        ("background", "#141413"),
+        ("color", "#8f8d86"),
+        ("font", "400 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"),
+        ("overflow-wrap", "anywhere"),
+    ] {
+        assert_eq!(property_values(prompt, property), [value], "{property}");
+    }
+    assert_eq!(property_values(".temper-new-chat-prompt > .temper-new-chat-caret", "color"), ["#edece7"]);
 }
 
 #[test]

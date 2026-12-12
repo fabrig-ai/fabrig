@@ -220,7 +220,7 @@ html:root[data-night]:has(#app) {
   --gf-primary-hover: #f49b63;
   --gf-option-ground: var(--gf-hover);
   --gf-error: var(--temper-red);
-  --gf-backdrop: rgba(0, 0, 0, .4);
+  --gf-backdrop: rgba(0, 0, 0, .62);
   --gf-rail-hover: var(--gf-hover);
   --gf-rail-new-line: var(--gf-line-2);
   --gf-home-row-hover: var(--gf-hover);
@@ -4399,7 +4399,12 @@ html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: 
 .temper-new-chat-sheet > :is(h2, p) { margin: 0; }
 .temper-new-chat-sheet > h2 { font: 500 19px/1.6 var(--gf-sans); }
 .temper-new-chat-sheet > p { color: var(--gf-muted); }
-.temper-new-chat-sheet > .temper-new-chat-prompt { border: 1px solid var(--gf-line-2); border-radius: 8px; padding: 10px 12px; font: 400 13px/1.6 var(--temper-mono); }
+.temper-new-chat-sheet > .temper-new-chat-prompt {
+  border: 0; border-radius: 8px; padding: 14px 16px; background: #141413; color: #8f8d86;
+  font: 400 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  overflow-wrap: anywhere;
+}
+.temper-new-chat-prompt > .temper-new-chat-caret { color: #edece7; }
 .temper-new-chat-sheet > .temper-welcome-cmd-box { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--gf-line-2); border-radius: 8px; }
 .temper-new-chat-sheet .temper-welcome-cmd { overflow-wrap: anywhere; font: 400 13px/1.6 var(--temper-mono); }
 .temper-new-chat-sheet .temper-welcome-copy { padding: 0; border: 0; background: none; color: var(--gf-ink); font: inherit; cursor: pointer; }
@@ -4450,7 +4455,6 @@ html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: 
 :root[data-night] .temper-playground-card-milestone .temper-playground-card-icon { background: rgba(0, 169, 177, .2); color: #a1e2e5; }
 :root[data-night] #app > .temper-playground-guide .temper-playground-tours button { box-shadow: none; }
 :root[data-night] #app > .temper-playground-guide .temper-playground-tours .temper-playground-card-started { box-shadow: none; }
-:root[data-night] #app > dialog.temper-playground-guide { box-shadow: 0 24px 64px rgba(0, 0, 0, .5), 0 0 0 1px var(--gf-line-2); }
 @media (max-width: 760px) {
   .temper-playground-tours { grid-template-columns: minmax(0, 1fr); }
 }
@@ -4472,7 +4476,6 @@ html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: 
   box-shadow: 0 1px 2px var(--gf-shadow-soft), 0 10px 28px rgba(24, 24, 27, .06), 0 0 0 1px var(--gf-line);
   font: 400 13.5px/1.5 var(--gf-sans); letter-spacing: normal; overflow: hidden; overflow-wrap: anywhere; }
 :root[data-night] #app > .temper-playground-panel,
-:root[data-night] #app > dialog.temper-playground-sheet,
 :root[data-night] .temper-playground-compact > .temper-playground-bar { box-shadow: 0 10px 28px rgba(0, 0, 0, .35), 0 0 0 1px var(--gf-line-2); }
 
 /* Its tour's colours: the tour card's tints (Ask temper's blue for pair, its teal for a milestone). */
@@ -4622,6 +4625,13 @@ html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: 
 .temper-playground-sheet .temper-playground-close::before { content: '×' / ''; font-size: 22px; }
 .temper-playground-sheet .temper-playground-close:hover:not(:disabled) { background: var(--gf-hover); color: var(--gf-ink); }
 .temper-playground-sheet :is(.temper-playground-panel-acts button, .temper-playground-go) { min-height: 44px; }
+
+/* The night lift belongs to the sheet, not the page behind it. */
+:root[data-night] #app :is(dialog.temper-welcome-sheet, dialog.temper-confirm, .temper-sheet, dialog.temper-connect-sheet,
+    dialog.temper-gallery, dialog.temper-new-chat-sheet, dialog.temper-playground-guide, dialog.temper-playground-sheet) {
+  --gf-surface: #323230; --gf-line: #42413d; --gf-line-2: #56554f;
+  background: var(--gf-surface); box-shadow: 0 24px 64px rgba(0, 0, 0, .5), 0 0 0 1px var(--gf-line-2);
+}
 
 /* The bar has a fixed height so the page can scroll and its composer stay
    clear. Chat without tabs needs only the safe area below the bar. */
