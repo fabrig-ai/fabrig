@@ -3,7 +3,7 @@
 //! These walks arm the tours on the opened playground and read each step
 //! as its ordinary work reaches it.
 use super::*;
-use crate::playground::{arrival, history, laid, whiteboard};
+use crate::playground::{arrival, history, laid, whiteboard, whiteboard_continues};
 use jig_domain_tasks as tasks;
 
 use skein_forge::api;
@@ -37,6 +37,12 @@ const RESOLVE_SOURCE: &[u8] = b"client/src/ui/threads.ts";
 const RESOLVE_PATCH: &[u8] =
     b"export const visible = (resolved, policy = 'everyone') => !resolved || policy !== 'everyone';\n";
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Translations {
+    Checking,
+    Landed,
+}
+
 struct Walk {
     driver: Driver,
     demo: Demo,
@@ -45,14 +51,16 @@ struct Walk {
     armed: u32,
     repository: api::Repository,
     cursor: u64,
+    translations: u64,
     started: Time,
+    deadline: Time,
     sent: Wall,
     reply_pace: Duration,
     review_cursor: bool,
 }
 
 impl Walk {
-    fn ask(tour: &'static [u8], request: &[u8]) -> (Self, temper_fake::whiteboard::Screenplay) {
+    fn ask(tour: &'static [u8], request: &[u8], arrival: Translations) -> (Self, temper_fake::whiteboard::Screenplay) {
         let (mut driver, numbers, screenplay) = whiteboard::lay_whiteboard();
         let repository = driver.root.project_home(laid::PROJECT).expect("laid Whiteboard home").provider;
         let demo = demo(screenplay.story().clone());
@@ -66,11 +74,12 @@ impl Walk {
         // Keep the worker's credential available across the arrival's serial CI.
         history::connect_worker_for(&mut driver, SLOTS, WALK);
         driver.settle();
-        // This stand has no catch-up job runner. Start the tour after the
-        // translations land so its work cannot strand that older pull.
-        drive_until(&mut driver, Some(cursor), opened.saturating_add(WALK), None, "translations land", |d| {
-            landing(d, repository, translations)
-        });
+        if arrival == Translations::Landed {
+            // Read the tour's own pace and heads without the translations moving its base.
+            drive_until(&mut driver, Some(cursor), opened.saturating_add(WALK), None, "translations land", |d| {
+                landing(d, repository, translations)
+            });
+        }
         let started = driver.env.now;
         let sign_in = driver.session();
         let answer = apply(&mut driver, &demo, sign_in, laid::PROJECT, 109, 109, arm(laid::PROJECT, tour));
@@ -96,7 +105,9 @@ impl Walk {
             armed,
             repository,
             cursor,
+            translations,
             started,
+            deadline: started.saturating_add(WALK),
             sent,
             reply_pace: Duration::ZERO,
             review_cursor: false,
@@ -160,9 +171,8 @@ impl Walk {
         ready: Option<Time>,
         observe: impl FnMut(&Driver) -> Option<T>,
     ) -> T {
-        let deadline = self.started.saturating_add(WALK);
         let cursor = self.review_cursor.then_some(self.cursor);
-        drive_until(&mut self.driver, cursor, deadline, ready, what, observe)
+        drive_until(&mut self.driver, cursor, self.deadline, ready, what, observe)
     }
 
     fn assignment(&mut self, task: u64, charter: u32) -> engine::Assignment {
@@ -206,7 +216,7 @@ impl Walk {
         task
     }
 
-    fn land_goal(&mut self, goal: u64, change: u64, answer: Option<u64>) {
+    fn land_goal(&mut self, goal: u64, change: u64, answer: Option<u64>) -> api::Commit {
         let (run, result) = self.until("running goal receives the result of its child", |d| {
             let result = d.task(goal)?.inbox.iter().find(|word| {
                 word.from == tasks::Party::Task(change) && matches!(word.kind, tasks::MessageKind::Result(_))
@@ -248,7 +258,7 @@ impl Walk {
         let row = self.driver.root.forge().change(landing).expect("closer's landing change");
         assert_eq!(row.goal, Some(goal));
         assert_eq!(row.base.as_ref(), laid::MAIN);
-        self.main_landing(landing);
+        self.main_landing(landing)
     }
 
     fn main_landing(&mut self, task: u64) -> api::Commit {
@@ -349,7 +359,7 @@ fn review(d: &mut Driver, run: &engine::Assignment, code: u32, words: &[u8]) {
 
 #[test]
 fn pair_work_lands_the_review_fix_from_laid_whiteboard() {
-    let (mut walk, _) = Walk::ask(PAIR, ASK);
+    let (mut walk, _) = Walk::ask(PAIR, ASK, Translations::Landed);
     let (task, goals) = walk.make_and_accept_offer(b"change", GRID, worker::DeliveryGoals::None);
     assert!(goals.is_empty());
     walk.reached(3, Some(client::TourFocus::ChatWork { task }));
@@ -543,7 +553,16 @@ fn assert_milestone_pace(walk: &Walk, goals: &[u64]) {
 
 #[test]
 fn milestone_work_lands_four_goals_from_laid_whiteboard() {
-    let (mut walk, screenplay) = Walk::ask(MILESTONE, COMMENTS);
+    milestone_work(Translations::Landed);
+}
+
+#[test]
+fn milestone_goals_and_laid_changes_land_when_the_first_goal_moves_main() {
+    milestone_work(Translations::Checking);
+}
+
+fn milestone_work(arrival: Translations) {
+    let (mut walk, screenplay) = Walk::ask(MILESTONE, COMMENTS, arrival);
     assert_eq!(walk.driver.env.limits.forge.client.poll_max, Duration::from_secs(30), "stock box polling");
     let (plan, midpoint) = comments_plan(&screenplay);
     walk.reply_pace = midpoint;
@@ -568,7 +587,19 @@ fn milestone_work_lands_four_goals_from_laid_whiteboard() {
         b"Store comment threads",
         &[(b"client/src/sync/comments.ts", b"export const threads = new Map();\n")],
     );
-    walk.land_goal(threads, change, None);
+    if arrival == Translations::Checking {
+        assert!(
+            matches!(
+                walk.driver.store.change(walk.translations).expect("laid translations").change.state,
+                change::State::Checking { .. }
+            ),
+            "the first goal moves main under the translations' checks"
+        );
+    }
+    let moved = walk.land_goal(threads, change, None);
+    if arrival == Translations::Checking {
+        walk.deadline = walk.driver.env.now.saturating_add(Duration::from_secs(120));
+    }
     walk.until("pins and mentions run side by side", |d| (running(d, pins) && running(d, mentions)).then_some(()));
     assert!(!running(&walk.driver, resolve));
     walk.reached(4, Some(work(&[pins, mentions])));
@@ -605,7 +636,22 @@ fn milestone_work_lands_four_goals_from_laid_whiteboard() {
     let main = laid::main_tip(&mut walk.driver, walk.repository);
     walk.file(main, PIN_SOURCE, PIN_FIXED);
     walk.file(main, RESOLVE_SOURCE, RESOLVE_PATCH);
-    assert_milestone_pace(&walk, &goals);
-    walk.elapsed("Run a milestone");
-    walk.main_landing(walk.cursor);
+    match arrival {
+        Translations::Landed => {
+            assert_milestone_pace(&walk, &goals);
+            walk.elapsed("Run a milestone");
+            walk.main_landing(walk.cursor);
+        }
+        Translations::Checking => {
+            let translated = walk.main_landing(walk.translations);
+            assert_ne!(translated, moved);
+            whiteboard_continues::assert_pull_update(&walk.driver, walk.translations, moved);
+            walk.main_landing(walk.cursor);
+            assert!(
+                walk.driver.env.now <= walk.deadline,
+                "the milestone and arrival work land within two minutes of main's move"
+            );
+            whiteboard_continues::assert_no_holds(&walk.driver, "milestone beside laid changes");
+        }
+    }
 }

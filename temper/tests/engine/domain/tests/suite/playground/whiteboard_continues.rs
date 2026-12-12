@@ -9,7 +9,10 @@ use skein_lib::{Duration, Time, Token};
 use smith_agent_world::{World, backend::Typed, messages_referee::Seen};
 use smith_domain_run::{Answer, HostAnswer, HostReply, outcome::Declared};
 use smith_domain_session::llm::{Block, Role};
-use temper_engine_domain_forge::playground_story::{PieceState, SeedCheck, SeedFile};
+use temper_engine_domain_forge::{
+    self as forge, history as land_history,
+    playground_story::{PieceState, SeedCheck, SeedFile},
+};
 use temper_engine_domain_forge_change::State;
 use temper_engine_domain_world::{host_tool::host_tool, protocol};
 use temper_engine_smith::ChangeResource;
@@ -190,13 +193,79 @@ fn land_translations_after_main_moves(checked: bool) {
         move_main(&mut driver, README, readme)
     };
     let model = model(&screenplay);
-    let _review = continue_landing(&mut driver, &model, &mut worker, japanese, within);
+    let cursor = laid::task(&numbers, CURSOR);
+    let review =
+        worker.review_until(&mut driver, &model, cursor, Time::ZERO.saturating_add(within), |d| landed(d, japanese));
+    if !checked {
+        assert_one_review(&driver, review.expect("cursor's reviewer runs beside the translations"));
+    }
     let merge = checking.assert_landed(&mut driver, japanese);
     let main = file(&mut driver, checking.repository, merge, README);
     assert_eq!(main, file(&mut driver, checking.repository, moved, README), "the landing keeps main's move");
     no_holds(&driver, "translations after main moved");
     let cleanup = driver.env.now.saturating_add(within);
     close_unrelated_pulls(&mut driver, &numbers, &[CURSOR], cleanup);
+}
+
+fn assert_one_review(driver: &Driver, review: u64) {
+    // An attempt number is deployment-wide, not a count of this task's starts.
+    let starts = driver.store.rows.values().filter(|row| {
+        matches!(row, engine::Record::Core(core::Record::Tasks(t::Stored::Activity(line)))
+            if line.task == review && matches!(line.line, t::Line::RunBegan { .. }))
+    });
+    assert_eq!(starts.count(), 1, "one run for the cursor reviewer");
+    assert!(matches!(super::laid_landed::ending(driver, review), t::TaskResult::Verdict { code: 1, .. }));
+}
+
+#[test]
+fn whiteboard_queue_lands_translations_then_cursor_after_a_push_to_main() {
+    let (mut driver, numbers, screenplay) = super::whiteboard::lay_whiteboard_with_merge();
+    let japanese = laid::task(&numbers, JAPANESE);
+    let cursor = laid::task(&numbers, CURSOR);
+    let translations = Checking::at_arrival(&driver, &screenplay, japanese, JAPANESE, b"unit");
+    let fix = Checking::at_arrival(&driver, &screenplay, cursor, CURSOR, b"lint");
+    let mut worker = connect(&mut driver);
+    let model = model(&screenplay);
+    // Withhold the merge so both laid changes can reach the same queue.
+    driver.root.hold_landings(true);
+    let review =
+        worker.review_until(&mut driver, &model, cursor, Time::ZERO.saturating_add(Duration::from_secs(240)), |d| {
+            matches!(d.store.change(cursor).expect("cursor change").change.state, State::Queued { .. })
+        });
+    assert_one_review(&driver, review.expect("cursor requires its reviewer"));
+    let first = driver.store.change(japanese).expect("translations at the queue's head");
+    assert!(matches!(first.change.state, State::First { .. }) && first.change.owns_turn);
+
+    let readme = b"# Whiteboard\n\nDraw together, even offline, in any language.\n";
+    let moved = move_main(&mut driver, README, readme);
+    let deadline = driver.env.now.saturating_add(Duration::from_secs(90));
+    driver.root.hold_landings(false);
+    driver.settle();
+    worker.review_until(&mut driver, &model, cursor, deadline, |d| landed(d, japanese));
+    let translated = translations.assert_landed(&mut driver, japanese);
+    assert_pull_update(&driver, japanese, moved);
+    assert!(!landed(&driver, cursor), "cursor follows the translations");
+    worker.review_until(&mut driver, &model, cursor, deadline, |d| landed(d, cursor));
+    let fixed = fix.assert_landed(&mut driver, cursor);
+    assert_ne!(fixed, translated);
+    assert_eq!(file(&mut driver, fix.repository, fixed, JAPANESE_FILE), translations.patch.content);
+    assert_eq!(file(&mut driver, fix.repository, fixed, README).as_ref(), readme);
+    no_holds(&driver, "the queue after main moved");
+}
+
+pub(super) fn assert_pull_update(driver: &Driver, task: u64, base: api::Commit) {
+    use land_history::{Job, UpdateOutcome, What};
+    let mut updated = false;
+    for record in driver.store.rows.values() {
+        let engine::Record::Forge { row, .. } = record else { continue };
+        let forge::Stored::HistoryEvent(event) = row.as_ref() else { continue };
+        if event.change == task {
+            assert!(!matches!(event.what, What::Job { job: Job::Merge, .. }), "no merge job for T{task}");
+            updated |=
+                event.base == Some(base) && matches!(event.what, What::Updated { outcome: UpdateOutcome::Updated, .. });
+        }
+    }
+    assert!(updated, "the forge updated T{task}'s pull onto the moved main");
 }
 
 /// Push one file to main outside temper, as a person would; the forge's hook follows on its own clock.
@@ -417,23 +486,11 @@ fn continue_landing(
     task: u64,
     within: Duration,
 ) -> Option<u64> {
-    let deadline = Time::ZERO.saturating_add(within);
-    let mut reviewed = None;
-    loop {
-        if matches!(driver.store.change(task).expect("checking change").change.state, State::Landed { .. }) {
-            assert!(driver.env.now <= deadline, "landing was late");
-            return reviewed;
-        }
-        if let Some(run) = worker.next(driver) {
-            // Other stories can become ready on these clocks; only this change's review is driven here.
-            if child_of(driver, &run, task) {
-                assert!(reviewed.replace(run.task).is_none(), "one reviewer");
-                play(driver, model, &run, None);
-            }
-        } else {
-            next_deadline(driver, deadline);
-        }
-    }
+    worker.review_until(driver, model, task, Time::ZERO.saturating_add(within), |d| landed(d, task))
+}
+
+fn landed(driver: &Driver, task: u64) -> bool {
+    matches!(driver.store.change(task).expect("checking change").change.state, State::Landed { .. })
 }
 
 fn model(screenplay: &Screenplay) -> llm::Document {
@@ -456,6 +513,31 @@ fn connect(driver: &mut Driver) -> Worker {
 }
 
 impl Worker {
+    fn review_until(
+        &mut self,
+        driver: &mut Driver,
+        model: &llm::Document,
+        change: u64,
+        deadline: Time,
+        done: impl Fn(&Driver) -> bool,
+    ) -> Option<u64> {
+        let mut reviewed = None;
+        loop {
+            // Take assignments even at the tick that ends the landing wait.
+            while let Some(run) = self.next(driver) {
+                if child_of(driver, &run, change) {
+                    assert!(reviewed.replace(run.task).is_none(), "one reviewer assignment for T{change}");
+                    play(driver, model, &run, None);
+                }
+            }
+            if done(driver) {
+                assert!(driver.env.now <= deadline, "Whiteboard was late");
+                return reviewed;
+            }
+            next_deadline(driver, deadline);
+        }
+    }
+
     fn next(&mut self, driver: &Driver) -> Option<engine::Assignment> {
         while let Some(out) = driver.delivered.get(self.0) {
             self.0 += 1;
@@ -690,7 +772,7 @@ fn no_holds(driver: &Driver, story: &str) {
     eprintln!("Whiteboard {story}: {} ms from arrival", driver.env.now.saturating_since(Time::ZERO).as_millis());
 }
 
-fn assert_no_holds(driver: &Driver, story: &str) {
+pub(super) fn assert_no_holds(driver: &Driver, story: &str) {
     for (task, row) in driver.root.forge().changes() {
         assert!(
             !matches!(row.change.state, State::Held { .. }),
