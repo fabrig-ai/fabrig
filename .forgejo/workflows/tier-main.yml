@@ -22,3 +22,9 @@ jobs:
         with:
           name: junit
           path: junit.xml
+      - uses: actions/upload-artifact@v3
+        if: always()
+        with:
+          name: results
+          path: results.xml
+          if-no-files-found: ignore
