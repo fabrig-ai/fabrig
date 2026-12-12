@@ -10925,7 +10925,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::BeginChatSheet => (&[b"Chat in your terminal"], &[]),
         Word::BeginChatSheetLede => (&[b"You work with agents in the terminal. This page shows where things stand and what needs you."], &[]),
         Word::BeginChatSheetBox => (&[b"In the terminal running temper box, type a prompt asking for a code change:"], &[]),
-        Word::BeginChatPrompt => (&[b"\xe2\x9d\xaf What do you want to do in ", b"?  / for commands"], &[Name]),
+        Word::BeginChatPrompt => (&[b"What do you want to do in ", b"?  / for commands"], &[Name]),
         Word::BeginChatBrowser => (&[b"Chat in the browser instead"], &[]),
         Word::BeginChatDone => (&[b"Done"], &[]),
         Word::HowOwnAsk => (&[b"Ask an agent in a temper chat how you want your work to be carried out and to come up with your own ways, which will be written in the ", b" directory of your repository."], &[Name]),

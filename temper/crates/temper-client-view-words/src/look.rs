@@ -2137,6 +2137,8 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-kind",
         b"temper-piece-why",
         b"temper-piece-way-card",
+        b"temper-new-chat-caret",
+        b"temper-new-chat-hint",
     ],
     regions: &[b"temper-link"],
 };
@@ -2803,6 +2805,10 @@ pub const RAIL_CHAT: Style = Style { owner: owner(), token: 996 };
 pub const NEW_CHAT_SHEET: Style = Style { owner: owner(), token: 997 };
 pub const NEW_CHAT_PROMPT: Style = Style { owner: owner(), token: 998 };
 pub const NEW_CHAT_FOOT: Style = Style { owner: owner(), token: 999 };
+pub const NEW_CHAT_CARET: Style = Style { owner: owner(), token: 1324 };
+pub const NEW_CHAT_HINT: Style = Style { owner: owner(), token: 1325 };
+
+pub const DECORATIVE_TEXT: &[Style] = &[PIECE_DOT, NEW_CHAT_CARET];
 pub const HOW_OPTIONAL: Style = Style { owner: owner(), token: 1000 };
 pub const HOW_KICKER: Style = Style { owner: owner(), token: 1001 };
 
