@@ -11,4 +11,3 @@
   - [../protocol/temper-dir.md](../protocol/temper-dir.md), 3.3 and 10: no `runs` key.
   - [../protocol/configuration/engine.md](../protocol/configuration/engine.md), 9: no stock run names; no `designer` or `coordinator` mark.
   - [../client/pages/home.md](../client/pages/home.md), 1.1, [../client/pages/tasks.md](../client/pages/tasks.md), 2, and [../client/pages/piece.md](../client/pages/piece.md), 2: the kind is the binding name.
-- **Open:** 8: the marks of `designer` and `coordinator`.

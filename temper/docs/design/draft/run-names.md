@@ -148,8 +148,9 @@ The kind name of an agent task, at the newest settings and its set:
   summary no longer holds its reasons or scope. A move of the kind
   name changes the chip, so each watch holding its line is delivered
   the change, a move with no phase change among them.
-- **A client names a live agent by `kind`**, and an agent without one
-  by today's rule (`documents.md`, 1).
+- **A client names a live agent by `kind`**, which every live agent's
+  chip carries, and an ended agent, whose chip has none, by today's
+  rule (`documents.md`, 1).
 
 ### 3.4 Kept and sent
 
@@ -184,8 +185,10 @@ The kind name of an agent task, at the newest settings and its set:
   it (9).
 - **The stock kind marks** (`../protocol/configuration/engine.md`, 9;
   `agent_kind_marks.json`) gain `designer` and `coordinator`, each 2,
-  goal's mark (8). `goal` keeps 2, for a goal's agent of a project
-  charter that names its runs otherwise, and for an ended one (3.3).
+  goal's mark: they are one agent, so the colour still says "a goal's
+  agent" while the words tell its run (the user, 2026-12-12). A mark
+  each was weighed: with only five, it would share another kind's
+  colour. `goal` stays in the map at 2.
 - **The stock ways** don't change: their goal's agent's binding name is
   `goal` whether it is bound or not (2), so the stock entry names it.
 
@@ -222,7 +225,8 @@ The kind name of an agent task, at the newest settings and its set:
 ### 4.3 Clients
 
 - **`kind`** (`temper-client-domain-pages`, `pages/tasks.rs`) takes the
-  chip's `kind`, and today's rule where there is none.
+  chip's `kind`, and today's rule for an ended agent's chip, which has
+  none (3.3).
 - **Pages:** everything that draws `kind` shows the kind name, so these
   say "designer" and "coordinator", with no page's own change:
   - Home's Tasks tile names, from the summary
@@ -254,13 +258,11 @@ The kind name of an agent task, at the newest settings and its set:
   (`skein/docs/design/data/codec/README.md`, 3). A stored set from
   before reads with none, so fabrig's set at dev.fabrig.ai takes the
   stock entry at the first start.
-- **The client wire's layout moves,** so a client of another build is
-  refused at its hello until it reloads or is updated (jig's
-  `jig/docs/design/protocol/client/versions.md`, 1): a browser reloads
-  to this build's bundle, and a terminal of the build before is
-  refused until updated. A client of this build reads `kind` from every
-  engine it is let to talk to, and keeps today's rule for a chip
-  without one (3.3).
+- **No bridge for clients:** the client wire's layout moves, so a
+  client still on the layout before finds its link out of date at the
+  engine's hello (jig's `jig/docs/design/protocol/client/versions.md`,
+  1). The user reloads the browser and restarts the terminal after the
+  redeploy, and nothing more is built for them (the user, 2026-12-12).
 - **`runs` in a charter file** joins format 1 as `line` did: a build
   before refuses it, so nothing temper ships or writes names it, and
   fabrig doesn't write it, until dev.fabrig.ai runs this build (4.4).
@@ -313,8 +315,9 @@ Each in its crate's focused suite, as `AGENTS.md`, section 5 says:
   the startup marks test (`tests/agent_kind_marks.rs`) asserting all
   eight, `goal` still 2.
 - **Clients** (`temper-client-domain-pages`, `temper-client-view`,
-  `temper-client-view-work`): `kind` prefers the chip's and keeps
-  today's rule without one. Home's tile and the Tasks page show
+  `temper-client-view-work`): `kind` takes a live chip's, and today's
+  rule for an ended agent's chip, at this layout. Home's tile and the
+  Tasks page show
   "designer" and "coordinator" with mark 2 from a running summary. A
   milestone's Live now row shows a goal's agent as "designer". A
   journey whose walk shows a goal's agent is reprinted by the
@@ -344,10 +347,7 @@ Each in its crate's focused suite, as `AGENTS.md`, section 5 says:
 
 ## 8. Open questions
 
-- **The new names' marks.** Recommended: both 2, goal's mark, since
-  they are one agent and the colour then still says "a goal's agent"
-  while the words tell its run. Otherwise, a mark each, which with
-  only five shares one with another kind's colour.
+None now.
 
 ## 9. Later
 
