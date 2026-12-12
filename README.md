@@ -13,6 +13,12 @@ production rollout and operations.
 Its first part, called **temper**, is an application you can use today for
 the "writing code" part of the factory.
 
+## Status
+
+Temper is already fairly usable and stable, but still lacks the polish of
+a v1.0.0 release, so expect rough edges, especially around documentation
+and user experience. Help around those areas is welcome.
+
 ## Try it
 
 Follow the instructions at [fabrig.ai/#start](https://fabrig.ai/#start). Or
