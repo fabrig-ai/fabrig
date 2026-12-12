@@ -2,8 +2,6 @@
 
 2026-12-12. Where the tree's code lags or departs from [views.md](views.md).
 
-- **Not yet:** 7, *An agent's kind name*: no chip carries it, and a settings change renaming a charter marks no chip [in flight: change 40102].
-- **Not yet:** 7, *An agent's kind name*: run names don't make it, so a running agent is counted and marked under its binding name, and a goal's agent is "goal" [in flight: change 40105].
 
 
 

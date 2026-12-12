@@ -2,7 +2,6 @@
 
 2026-12-12. Where the tree's code lags or departs from [documents.md](documents.md).
 
-- **Not yet:** 1, *a chip*: an agent's executor has no `kind` [in flight: change 40102].
 
 
 

@@ -2,7 +2,6 @@
 
 2026-12-12. Where the tree's code lags or departs from [home.md](home.md).
 
-- **Not yet:** 1.1, *Tasks*: the tile's names are binding names, so a goal's agent is "goal" [in flight: change 40105].
 
 
 
