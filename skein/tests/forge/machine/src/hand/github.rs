@@ -99,6 +99,7 @@ pub fn row(id: u64, suspended: bool) -> document::Installation {
         kind: document::Account::Organization,
         created: Wall::EPOCH,
         suspended,
+        workflows: document::Level::None,
     }
 }
 

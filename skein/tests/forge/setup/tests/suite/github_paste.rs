@@ -1,5 +1,6 @@
 use core::num::NonZeroU64;
 use skein_fake_forge_github::{keys, service::AppFacts};
+use skein_forge::github::setup::Access;
 use skein_forge_kit::github::app_key;
 use skein_forge_setup::{
     github::Lacking,
@@ -11,7 +12,7 @@ use skein_forge_setup_world::{
     Connect, Heard, HostWorld,
     fixtures::{
         self,
-        github_stories::{FORGE, accepted, closed, install, mutations, writes},
+        github_stories::{FORGE, accepted, closed, install, legacy_app, mutations, writes},
     },
 };
 use skein_lib::Secret;
@@ -96,6 +97,23 @@ fn the_host_connects_a_pasted_app_and_names_what_it_lacks() {
     assert_eq!(world.github_installation_ids(), [1, 2, 3]);
     closed(&mut world);
 }
+#[test]
+fn paste_connects_an_older_app_and_names_workflows_write() {
+    let mut world = legacy_app();
+    world.paste(fixtures::secret(&keys::pem(app_key()).expect("public PEM")));
+    for item in ITEMS {
+        world.forget(item);
+    }
+    paste(&mut world);
+    let [Heard::Done { outcome: Outcome::Lacking { lacking, .. }, .. }] = world.heard() else { panic!("Lacking") };
+    assert_eq!(
+        lacking.as_ref(),
+        &[Lacking::Permission { name: b"workflows".as_slice().into(), access: Access::Write }]
+    );
+    identity(&world);
+    closed(&mut world);
+}
+
 #[test]
 fn a_paste_replaces_the_key_for_the_same_kept_identity() {
     // Six signings including fake checks; no key rotation scenario is required.

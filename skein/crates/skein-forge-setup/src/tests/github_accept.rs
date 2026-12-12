@@ -38,6 +38,7 @@ fn reply(id: u64, suspended: bool) -> Event {
         kind: Account::Organization,
         created: Wall::EPOCH,
         suspended,
+        workflows: skein_forge::github::document::Level::None,
     })))
 }
 fn begin(machine: &mut Accept) {

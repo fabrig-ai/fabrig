@@ -90,6 +90,7 @@ fn installation(id: u64, login: &[u8]) -> document::Installation {
         kind: document::Account::Organization,
         created: Wall::EPOCH,
         suspended: false,
+        workflows: document::Level::None,
     }
 }
 fn queues() -> (Queue<Event>, Queue<skein_io::Request>) {

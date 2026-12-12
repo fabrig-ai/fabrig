@@ -7,11 +7,12 @@ use skein_lib::{List, Writer, bytes};
 pub use super::document::Access;
 use super::document::{App, Permission};
 /// The App's permissions (forge/github-app.md, 2).
-pub const PERMISSIONS: [(&[u8], Access); 9] = [
+pub const PERMISSIONS: [(&[u8], Access); 10] = [
     (b"contents", Access::Write),
     (b"pull_requests", Access::Write),
     (b"issues", Access::Write),
     (b"merge_queues", Access::Write),
+    (b"workflows", Access::Write),
     (b"checks", Access::Read),
     (b"statuses", Access::Read),
     (b"actions", Access::Read),

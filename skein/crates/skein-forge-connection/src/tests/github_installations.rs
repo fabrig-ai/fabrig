@@ -29,6 +29,7 @@ fn document_row(id: u64, login_bytes: usize) -> document::Row {
         kind: document::Account::Organization,
         created: Wall::EPOCH,
         suspended: false,
+        workflows: document::Level::None,
     })
 }
 
@@ -81,6 +82,7 @@ fn installation_page_limits_are_not_table_overflow() {
         kind: document::Account::User,
         created: Wall::from_nanos(1_000_000_000),
         suspended: true,
+        workflows: document::Level::None,
     };
     component.test_paged(Box::from([other]), true, &env, &mut up);
     component.test_local_step(&env, &mut up);

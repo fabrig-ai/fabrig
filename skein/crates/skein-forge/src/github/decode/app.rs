@@ -37,6 +37,7 @@ fn installation() -> document::Installation {
         kind: document::Account::User,
         created: Wall::EPOCH,
         suspended: false,
+        workflows: document::Level::None,
     }
 }
 fn reachable() -> document::Reachable {
@@ -133,6 +134,7 @@ impl State {
                 }
             }
             Node::InstallationAccount
+            | Node::InstallationPermissions
             | Node::InstallationRows
             | Node::Minted
             | Node::MintPermissions
@@ -313,6 +315,9 @@ impl State {
             (Node::Installation, b"id", Token::Number(text)) => self.installation.id = unsigned(&text),
             (Node::Installation, b"created_at", Token::String(text)) => self.installation.created = time(&text, key)?,
             (Node::Installation, b"suspended_at", Token::True) => self.installation.suspended = true,
+            (Node::InstallationPermissions, b"workflows", Token::String(text)) => {
+                self.installation.workflows = document::Level::read(&text);
+            }
             (Node::InstallationAccount, b"login", Token::String(text)) => self.installation.login = text,
             (Node::InstallationAccount, b"id", Token::Number(text)) => self.installation.account = unsigned(&text),
             (Node::InstallationAccount, b"type", Token::String(text)) => {
@@ -375,6 +380,7 @@ impl State {
             (
                 Node::Installation
                 | Node::InstallationAccount
+                | Node::InstallationPermissions
                 | Node::InstallationRows
                 | Node::Minted
                 | Node::MintPermissions

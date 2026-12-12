@@ -198,7 +198,7 @@ fn contents_only_renewal_keeps_full_usable() {
 fn scope_renewing(scope: Scope) -> Harness {
     match scope {
         Scope::Full => renewing(),
-        Scope::Contents => contents_renewing(),
+        Scope::Contents | Scope::Workflows => contents_renewing(),
     }
 }
 fn heard_mints(h: &Harness) -> u32 {
@@ -212,7 +212,7 @@ fn scope_clock(h: &Harness, scope: Scope) -> skein_forge_connection::seam::Clock
     let row = h.component.test_github().rows.get(&1).expect("renewing row");
     match scope {
         Scope::Full => row.full,
-        Scope::Contents => row.contents,
+        Scope::Contents | Scope::Workflows => row.contents,
     }
 }
 fn short_mints_at_cap(scope: Scope) -> Harness {

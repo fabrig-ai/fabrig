@@ -42,12 +42,13 @@ pub(super) fn route(method: Method, path: &[u8], page: Option<u32>, size: Option
     }
     None
 }
-/// Reads only the dialect's two mint bodies.
+/// Reads only the dialect's three mint bodies.
 #[must_use]
 pub fn mint_scope(body: &[u8]) -> Option<Scope> {
     match body {
         b"" => Some(Scope::Full),
         br#"{"permissions":{"contents":"write"}}"# => Some(Scope::Contents),
+        br#"{"permissions":{"contents":"write","workflows":"write"}}"# => Some(Scope::Workflows),
         _ => None,
     }
 }

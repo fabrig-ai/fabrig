@@ -160,6 +160,7 @@ fn github_ready() -> StepFixture {
             kind: document::Account::Organization,
             created: Wall::from_nanos(1_000_000_000),
             suspended: false,
+            workflows: document::Level::None,
         }]),
         false,
         &h.env,

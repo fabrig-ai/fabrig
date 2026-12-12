@@ -67,7 +67,7 @@ impl Row {
     pub fn clock(&mut self, scope: Scope) -> &mut Clock {
         match scope {
             Scope::Full => &mut self.full,
-            Scope::Contents => &mut self.contents,
+            Scope::Contents | Scope::Workflows => &mut self.contents,
         }
     }
 }

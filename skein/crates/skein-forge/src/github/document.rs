@@ -177,7 +177,7 @@ pub enum Account {
     Organization,
 }
 
-/// An installation's account, creation and suspension.
+/// An installation's account, creation, suspension and Workflows access.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Installation {
     pub id: u64,
@@ -186,9 +186,10 @@ pub struct Installation {
     pub kind: Account,
     pub created: Wall,
     pub suspended: bool,
+    pub workflows: Level,
 }
 
-/// Installation access levels kept from a full token mint (forge/github-app.md, 1.2).
+/// Installation access levels (forge/github-app.md, 1.2–1.3).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Level {
     None,

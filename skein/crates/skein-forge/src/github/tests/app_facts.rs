@@ -21,7 +21,7 @@ fn body(app: &App) -> Box<[u8]> {
 }
 fn wanted() -> App {
     let mut app = app();
-    let mut permissions = List::with_capacity(9);
+    let mut permissions = List::with_capacity(u32::try_from(setup::PERMISSIONS.len()).expect("wanted count"));
     for (name, access) in setup::PERMISSIONS {
         permissions.push(Permission { name: copy_of(name), access }).unwrap();
     }
@@ -242,6 +242,31 @@ fn github_setup_lacks_names_missing_and_weaker_grants() {
     let complete = setup::lacks(&full);
     assert!(complete.permissions.is_empty());
     assert!(complete.events.is_empty());
+}
+
+#[test]
+fn old_and_read_only_apps_lack_workflows_write() {
+    const PRIOR_GRANTS: &[u8] = br#"{"id":7,"slug":"example-app","permissions":{"contents":"write","pull_requests":"write","issues":"write","merge_queues":"write","checks":"read","statuses":"read","actions":"read","administration":"read","metadata":"read""#;
+    // The nine prior grants plus the read grant in the second row.
+    const PERMISSION_BOUND: u32 = 10;
+    let good = crate::github::limits::Limits { inner: PERMISSION_BOUND, ..limits() };
+    let events = wanted().events;
+    for suffix in [b"}}".as_slice(), br#", "workflows":"read"}}"#] {
+        let mut input = Writer::new(PRIOR_GRANTS.len() + suffix.len());
+        input.put(PRIOR_GRANTS).unwrap();
+        input.put(suffix).unwrap();
+        let (_, Ok(Document::App(mut app))) = decode(Kind::App, &bytes(input), 1, &good) else {
+            panic!("App document");
+        };
+        app.events = events.clone();
+        assert_eq!(
+            setup::lacks(&app),
+            setup::Missing {
+                permissions: Box::from([Permission { name: copy_of(b"workflows"), access: Access::Write }]),
+                events: Box::from([]),
+            }
+        );
+    }
 }
 
 #[test]

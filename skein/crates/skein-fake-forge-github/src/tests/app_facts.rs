@@ -12,6 +12,8 @@ use skein_lib::bytes;
 
 #[test]
 fn github_fake_conversion_keeps_the_manifests_app_facts() {
+    // forge/github-app.md, 2: five write grants and five read grants.
+    const WANTED_PERMISSIONS: usize = 10;
     for scenario in [AppFacts::Complete, AppFacts::Omitted, AppFacts::Narrow] {
         let mut config = f::config();
         config.app_facts = scenario;
@@ -26,7 +28,7 @@ fn github_fake_conversion_keeps_the_manifests_app_facts() {
         assert_eq!(app.id, converted.id);
         assert_eq!(app.slug, converted.slug);
         let posted = h.service.manifest(b"s1").expect("posted manifest");
-        assert_eq!(posted.default_permissions.len(), 9);
+        assert_eq!(usize::try_from(posted.default_permissions.len()).expect("wanted count"), WANTED_PERMISSIONS);
         assert_eq!(posted.default_events.len(), 14);
         let missing = setup::lacks(&app);
         match scenario {
@@ -43,7 +45,7 @@ fn github_fake_conversion_keeps_the_manifests_app_facts() {
                 assert!(app.events.is_empty());
                 assert_eq!(h.service.app.permissions.as_ref(), posted.default_permissions.as_slice());
                 assert_eq!(h.service.app.events.as_ref(), posted.default_events.as_slice());
-                assert_eq!(missing.permissions.len(), 9);
+                assert_eq!(missing.permissions.len(), WANTED_PERMISSIONS);
                 assert_eq!(missing.events.len(), 14);
             }
             AppFacts::Narrow => {
@@ -52,7 +54,7 @@ fn github_fake_conversion_keeps_the_manifests_app_facts() {
                     &[Permission { name: f::boxed(b"contents"), access: Access::Read }]
                 );
                 assert_eq!(app.events.as_ref(), &[f::boxed(b"issues")]);
-                assert_eq!(missing.permissions.len(), 9);
+                assert_eq!(missing.permissions.len(), WANTED_PERMISSIONS);
                 assert_eq!(
                     missing.permissions.first().expect("missing write"),
                     &Permission { name: f::boxed(b"contents"), access: Access::Write }

@@ -260,6 +260,7 @@ impl Decoder {
             Move::End(
                 node @ (Node::Installation
                 | Node::InstallationAccount
+                | Node::InstallationPermissions
                 | Node::InstallationRows
                 | Node::Minted
                 | Node::MintPermissions
@@ -561,6 +562,7 @@ impl Decoder {
             (
                 node @ (Node::Installation
                 | Node::InstallationAccount
+                | Node::InstallationPermissions
                 | Node::InstallationRows
                 | Node::Minted
                 | Node::MintPermissions

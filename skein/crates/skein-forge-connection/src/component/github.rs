@@ -390,7 +390,7 @@ impl Common {
                             row.state = Tokens::Current;
                             data.recent = Some(id);
                         }
-                        Scope::Contents => {
+                        Scope::Contents | Scope::Workflows => {
                             row.git_expires = minted.expires;
                             row.contents = Clock::minted(minted.expires, next, env);
                             row.state = Tokens::Current;

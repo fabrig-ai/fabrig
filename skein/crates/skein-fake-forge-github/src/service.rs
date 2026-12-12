@@ -767,7 +767,7 @@ impl Service {
         }
         let scope = match scope {
             request::Scope::Full => Scope::Full,
-            request::Scope::Contents => Scope::Contents,
+            request::Scope::Contents | request::Scope::Workflows => Scope::Contents,
         };
         let mut permissions = d::Levels::NONE;
         for permission in &self.app.permissions {
@@ -890,6 +890,7 @@ fn installation(row: &installations::Installation) -> d::Installation {
         },
         created: row.created,
         suspended: row.suspended,
+        workflows: d::Level::None,
     }
 }
 

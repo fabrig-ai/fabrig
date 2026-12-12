@@ -74,6 +74,7 @@ fn installation() -> document::Installation {
         kind: document::Account::Organization,
         created: DATE,
         suspended: false,
+        workflows: document::Level::None,
     }
 }
 

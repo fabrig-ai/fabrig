@@ -17,6 +17,7 @@ fn row(id: u64, login: &[u8], suspended: bool) -> document::Installation {
         kind: document::Account::Organization,
         created: Wall::EPOCH,
         suspended,
+        workflows: document::Level::None,
     }
 }
 fn read(gh: &mut GitHub, rows: Box<[document::Installation]>) {

@@ -52,6 +52,7 @@ fn rows(ids: &[u64]) -> Event {
             kind: Account::Organization,
             created: Wall::EPOCH,
             suspended: false,
+            workflows: skein_forge::github::document::Level::None,
         }))
         .expect("fixture rows");
     }
@@ -159,6 +160,7 @@ fn reconcile_checks_lacks_then_repairs_hook_then_sweeps_installations() {
             Lacking::Permission { name: b"pull_requests".as_slice().into(), access: Access::Write },
             Lacking::Permission { name: b"issues".as_slice().into(), access: Access::Write },
             Lacking::Permission { name: b"merge_queues".as_slice().into(), access: Access::Write },
+            Lacking::Permission { name: b"workflows".as_slice().into(), access: Access::Write },
             Lacking::Permission { name: b"checks".as_slice().into(), access: Access::Read },
             Lacking::Permission { name: b"statuses".as_slice().into(), access: Access::Read },
             Lacking::Permission { name: b"actions".as_slice().into(), access: Access::Read },

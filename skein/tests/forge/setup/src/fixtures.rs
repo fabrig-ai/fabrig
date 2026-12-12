@@ -602,6 +602,12 @@ pub mod github_stories {
     pub fn configured(script: &[Connect]) -> HostWorld {
         HostWorld::github_scenario(7, script, skein_fake_forge_github::service::AppFacts::Complete, HOOK)
     }
+    /// An App with the grants predating Workflows, served on the first App read.
+    #[must_use]
+    pub fn legacy_app() -> HostWorld {
+        const APP: &[u8] = br#"{"id":7,"slug":"test-app","owner":{"id":31,"login":"alice","type":"User"},"permissions":{"contents":"write","pull_requests":"write","issues":"write","merge_queues":"write","checks":"read","statuses":"read","actions":"read","administration":"read","metadata":"read"},"events":["issues","issue_comment","pull_request","pull_request_review","pull_request_review_comment","push","create","delete","check_run","check_suite","status","workflow_job","workflow_run","merge_group"]}"#;
+        configured(&[Connect::Answers(200, APP)])
+    }
     pub fn reconcile(world: &mut HostWorld, run: u64) {
         world.run_plan(run, Plan::Reconcile { forge: FORGE, adopted: Box::new([]) });
         world.settle();

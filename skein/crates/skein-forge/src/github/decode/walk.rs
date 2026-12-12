@@ -23,6 +23,7 @@ pub(super) enum Node {
     Done,
     Installation,
     InstallationAccount,
+    InstallationPermissions,
     InstallationRows,
     Minted,
     MintPermissions,
@@ -485,9 +486,11 @@ fn document_fields(node: Node) -> &'static [Field] {
                     field(b"account", Read::Container(Role::Document(Node::InstallationAccount))),
                     field(b"created_at", Read::Text),
                     optional(b"suspended_at", Read::Presence),
+                    installation_permissions(),
                 ]
             }
         }
+        Node::InstallationPermissions => const { &[optional(b"workflows", Read::Text)] },
         Node::InstallationAccount => {
             const { &[field(b"login", Read::Text), field(b"id", Read::Number), field(b"type", Read::Text)] }
         }
@@ -677,6 +680,7 @@ fn element(role: Role) -> Option<Role> {
         | Node::CommentUser
         | Node::Installation
         | Node::InstallationAccount
+        | Node::InstallationPermissions
         | Node::Minted
         | Node::MintPermissions
         | Node::ReachableEnvelope
@@ -1269,6 +1273,9 @@ fn scalar(role: Role, key: &'static [u8], token: Token) -> Move {
         Role::Payload(node) => Move::PayloadScalar(node, key, token),
     }
 }
+const fn installation_permissions() -> Field {
+    optional(b"permissions", Read::Container(Role::Document(Node::InstallationPermissions)))
+}
 fn fields(role: Role, welcome: bool) -> &'static [Field] {
     if welcome && role == Role::Document(Node::Installation) {
         return const {
@@ -1277,6 +1284,7 @@ fn fields(role: Role, welcome: bool) -> &'static [Field] {
                 field(b"account", Read::Container(Role::Document(Node::InstallationAccount))),
                 field(b"created_at", Read::Text),
                 nullable(b"suspended_at", Read::Presence),
+                installation_permissions(),
                 optional(b"repository_selection", Read::Text),
             ]
         };
