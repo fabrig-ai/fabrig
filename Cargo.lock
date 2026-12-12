@@ -6885,6 +6885,7 @@ name = "temper-client-view-words"
 version = "0.1.0"
 dependencies = [
  "jig-client",
+ "jig-client-protocol-wire",
  "skein-lib",
  "skein-scratch",
  "skein-ui",

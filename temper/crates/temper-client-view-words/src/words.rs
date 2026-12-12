@@ -9151,9 +9151,15 @@ pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
 const WAIT_TAG_NAME_BYTES: u32 = 32;
 const WAIT_TAG_BYTES: u32 = 3 + WAIT_TAG_NAME_BYTES;
 
+/// A task chip's title is a full document text (jig/docs/design/protocol/client/wire.md, 1).
+pub const CHAT_TITLE_BYTES: u32 = jig_client_protocol_wire::CEILINGS.document_text_bytes;
+
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
     if kind == HoleKind::Name {
+        if word == Word::ChatTitle {
+            return Ok(CHAT_TITLE_BYTES);
+        }
         if word == Word::WaitOne {
             // As for the terminal's Title slot: the receiving text bound.
             return Ok(joined.div_euclid(2));
@@ -9806,6 +9812,7 @@ impl Words {
                 .max(switcher_repository_bytes(joined)?)
                 .max(SETTINGS_PROJECT_NAMES_BYTES)
                 .max(CLASSES_OBJECTS_BYTES)
+                .max(CHAT_TITLE_BYTES)
                 .max(temper_client_protocol_wire::CUE_BYTES.checked_add(14).ok_or(Invalid::Overflow)?)
                 .max(temper_client_protocol_wire::FIRST_COPIES.checked_mul(203).ok_or(Invalid::Overflow)?)
                 .max(temper_client_domain::forge::PLAYGROUND_FIELD_BYTES)
@@ -9929,8 +9936,13 @@ impl Words {
             self.ordinary_capacity()?
                 .max(self.classes_capacity()?)
                 .max(self.follows_capacity()?)
-                .max(self.ways_pushed_capacity()?),
+                .max(self.ways_pushed_capacity()?)
+                .max(self.chat_title_capacity()?),
         )
+    }
+    /// The full numbered title in a chat's name or an agent's heading.
+    pub(crate) fn chat_title_capacity(&self) -> Option<u32> {
+        self.book().capacity(Word::ChatTitle.id(self.connector))
     }
     /// The standalone Save receipt appears once on How work runs.
     pub(crate) fn ways_pushed_capacity(&self) -> Option<u32> {
@@ -9967,6 +9979,7 @@ impl Words {
             if FOLLOW_WORDS.contains(&word)
                 || word == Word::OfferWaits
                 || word == Word::WaysPushed
+                || word == Word::ChatTitle
                 || [Word::ClassesDecide, Word::ClassesAsk, Word::ClassesAskAway, Word::HowReachAwayBut].contains(&word)
             {
                 continue;

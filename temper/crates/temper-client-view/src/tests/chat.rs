@@ -267,6 +267,9 @@ fn the_session_heading_keeps_its_name_and_shows_the_title_in_the_browser() {
     title.put(b"it").unwrap();
     let bound_title = title.finish();
     assert_eq!(bound_title.len(), usize::try_from(domain.client.domain.long_text).unwrap());
+    let long_title = "🍃".repeat(usize::try_from(crate::words::CHAT_TITLE_BYTES / 4).unwrap());
+    let mut long_short = "🍃".repeat(71);
+    long_short.push('…');
     for (title, short, hint) in [
         (b"Ship the update".as_slice(), "Ship the update", None),
         (
@@ -279,10 +282,12 @@ fn the_session_heading_keeps_its_name_and_shows_the_title_in_the_browser() {
             "word word word word word word word word word word word word word word…",
             Some(bound_title.as_ref()),
         ),
+        (long_title.as_bytes(), long_short.as_str(), Some(long_title.as_bytes())),
     ] {
         let (mut root, _, watch) = fixtures::root_at(temper_client_domain::Address::Chat { task: TASK }, &domain);
         let mut task = asking_task();
-        task.chip.title = c::DocumentText::complete(fixtures::first_run::text(title));
+        task.chip.title =
+            c::DocumentText::complete(c::Text::new(title.into(), crate::words::CHAT_TITLE_BYTES).unwrap());
         deliver_chat(&mut root, watch.unwrap(), c::Delivery::Task(Box::new(task)));
         let whole = crate::accounts::words::join(&["T9 · ".as_bytes(), title]);
         let numbered = crate::accounts::words::join(&["T9 · ".as_bytes(), short.as_bytes()]);

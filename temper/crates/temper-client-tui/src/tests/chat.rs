@@ -639,6 +639,34 @@ fn the_request_rule_without_usage_is_just_its_title() {
     }
 }
 
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the request's frame rows are compared as text"
+)]
+fn the_native_chat_keeps_a_long_title_readable() {
+    use skein_ui_screen::{Focus, Frame, Size, render};
+    let bound = temper_client_view_words::words::CHAT_TITLE_BYTES;
+    let title = "🍃".repeat(usize::try_from(bound / 4).unwrap());
+    let mut task = task();
+    task.chip.title = c::DocumentText::complete(c::Text::new(title.as_bytes().into(), bound).unwrap());
+    task.spec.specification.words = c::DocumentText::complete(text(b"Keep this request readable."));
+    let root = root(&Input { task: Some(Box::new(task)), ..Input::empty() });
+    let mut view = f::view();
+    let mut tui = Tui::new(&crate::Origin::Http("127.0.0.1:40691".parse().expect("fixture socket")));
+    tui.step(Told::Size { columns: 80 });
+    f::build(&mut view, &tui, &root);
+    let size = Size { columns: 80, rows: 24 };
+    let mut frame = Frame::new(size);
+    render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut Focus::default(), &mut frame);
+    let printed = String::from_utf8(frame.print().into_vec()).unwrap();
+    assert_eq!(printed.lines().next(), Some("❯ Keep this request readable."));
+    let rule = printed.lines().find(|line| line.starts_with('─')).unwrap();
+    assert!(rule.contains("🍃") && rule.contains('…'), "{rule}");
+    assert_eq!(root.pages().chat().unwrap().task(root.client()).unwrap().chip.title.bytes(), title.as_bytes());
+}
+
 pub(super) const CONTEXT_USAGE: c::Usage = c::Usage { input: 60, cached: 40, cache_written: 100, output: 60 };
 const NO_USAGE: c::Usage = c::Usage { input: 0, cached: 0, cache_written: 0, output: 0 };
 
