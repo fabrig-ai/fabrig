@@ -78,9 +78,8 @@ impl Walk {
         for task in [cursor, translations] {
             assert_eq!(driver.root.forge().change_ci(task).expect("laid CI").status, Status::Pending);
         }
-        history::connect_worker(&mut driver, SLOTS);
-        // The forge account remains available across the arrival's serial CI.
-        driver.send(engine::Event::Credential { number: 1, generation: 2, valid: Duration::from_secs(3600) });
+        // Keep the worker's credential available across the arrival's serial CI.
+        history::connect_worker_for(&mut driver, SLOTS, WALK);
         driver.settle();
         let mut walk = Self { driver, demo, chat, tour, armed, repository, cursor, translations, started, sent };
         walk.reached(1, None);
@@ -464,8 +463,15 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
     assert_eq!(row.card, Some(tasks::CardLink { asker: resolve, question }));
     assert!(row.spec.words.windows(COMMENT_QUESTION.len()).any(|words| words == COMMENT_QUESTION.as_bytes()));
     let chat_run = arrival::assignment(&walk.driver, |run| run.task == walk.chat);
+    // The script reads the question before parking on the person's card.
+    let input = serde_json::json!({"messages": [question]});
+    let (body, error) = temper_engine_domain_world::host_tool::host_tool(
+        &mut walk.driver, &chat_run, 20, b"mark_read", input.to_string().as_bytes(),
+    );
+    assert!(!error, "mark the chat question read: {}", String::from_utf8_lossy(&body));
     walk.driver.answer(history::CHANNEL, walk.chat, chat_run.attempt, 0, tasks::End::Parked, engine::Parts::none());
     walk.driver.settle();
+    assert!(!running(&walk.driver, walk.chat), "chat parked for the person's answer: {:?}", walk.driver.task(walk.chat).map(|row| &row.phase));
     walk.reached(7, Some(client::TourFocus::Need { task: walk.chat, message: question }));
     laid::answer_person_card(&mut walk.driver, 116, card, ANSWER.as_bytes());
     walk.reached(8, Some(work(&[milestone])));
@@ -475,6 +481,9 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
         page.tours[1].answered_question,
         Some(client::TourQuestion { task: walk.chat, message: question, card: Some(card) })
     );
+    let holder = arrival::assignment(&walk.driver, |a| a.task == walk.chat);
+    assert!(holder.messages.iter().any(|message| message.kind == tasks::MessageKind::DeferralMet { question }),
+        "chat must wake with the answer to question {question}: {:?}", walk.driver.task(walk.chat).map(|row| &row.phase));
     arrival::relay_answer(&mut walk.driver, walk.chat, resolve, question, ANSWER);
     let run = arrival::assignment(&walk.driver, |run| run.task == resolve);
     run.messages
