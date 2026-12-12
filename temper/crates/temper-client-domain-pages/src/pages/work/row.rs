@@ -1,4 +1,4 @@
-//! Direct parts' states (temper/docs/design/client/pages/piece.md, 2).
+//! Work rows' states and words (temper/docs/design/client/pages/work.md, 1).
 
 use super::is_change;
 use jig_client::contract as c;
@@ -27,6 +27,22 @@ impl RowState {
             Self::WaitingOnYou | Self::Paused | Self::Waiting => true,
             Self::Live(_) => false,
         }
+    }
+
+    /// A way's word changes what a live row says, not how it counts.
+    #[must_use]
+    pub fn word(self, change: Option<&w::ChangePart>) -> Option<&[u8]> {
+        match self {
+            Self::Live(doing) => word(Some(doing), change),
+            Self::WaitingOnYou | Self::Paused | Self::Waiting => None,
+        }
+    }
+}
+
+pub(super) fn word(doing: Option<Doing>, change: Option<&w::ChangePart>) -> Option<&[u8]> {
+    match doing {
+        None | Some(Doing::Running | Doing::Building | Doing::InReview) => change?.doing.as_deref(),
+        Some(Doing::Repairing | Doing::Resolving) => None,
     }
 }
 

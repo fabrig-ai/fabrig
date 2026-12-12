@@ -132,7 +132,7 @@ impl Roots {
             let task = row.chip.task;
             let previous = self.parts.remove(&task).unwrap_or(RootParts { work: None, change: None });
             let work = parts::work(row).or(previous.work);
-            let change = if is_change(&row.chip) { parts::work_change(row).or(previous.change) } else { None };
+            let change = parts::work_change(row).or(previous.change);
             if work.is_some() || change.is_some() {
                 kept.insert(task, RootParts { work, change }).expect("one pair of parts per live piece");
             }
@@ -175,6 +175,8 @@ pub struct Piece {
     pub state: WorkState,
     /// A step only replaces the moving word, not the Work tile's classification.
     pub doing: Option<Doing>,
+    /// The way's word where it replaces the moving word or the change's step.
+    pub word: Option<Box<[u8]>>,
     pub reds_owed: u32,
     pub is_change: bool,
     /// Whether the way tag can open its direct tasks, even without a bar.
@@ -305,7 +307,16 @@ fn pieces(
         }
         let (queued, attending) = queue(panel, task);
         let (state, rank) = super::state::piece(line, part, attention::waits(&needs, task), queued, attending);
-        let doing = if state == WorkState::Moving { row::doing(&line.chip, change) } else { None };
+        let (doing, word) = if state == WorkState::Moving {
+            let doing = row::doing(&line.chip, change);
+            let word = match row::word(doing, change) {
+                Some(word) => Some(copy_of(word)),
+                None => None,
+            };
+            (doing, word)
+        } else {
+            (None, None)
+        };
         let reds_owed = match part {
             Some(part) => part.reds_owed,
             None => 0,
@@ -319,6 +330,7 @@ fn pieces(
             source_chat: source_chat.cloned(),
             state,
             doing,
+            word,
             reds_owed,
             is_change,
             has_direct_tasks: line.delegates_total > 0,

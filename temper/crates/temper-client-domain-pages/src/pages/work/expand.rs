@@ -15,6 +15,7 @@ pub struct DirectTask {
     pub title: Box<[u8]>,
     pub recipe: Option<Box<[u8]>>,
     pub state: DirectTaskState,
+    pub word: Option<Box<[u8]>>,
     pub landed_at: Option<Wall>,
 }
 
@@ -179,6 +180,13 @@ impl DirectTasks {
             let change = parts::change(line);
             let on_you = attention::waits(&needs, *task).is_some() || waits_on_reader(line, me);
             let Some(state) = direct_task_state(line, change.as_ref(), on_you) else { continue };
+            let word = match state {
+                DirectTaskState::Live(state) => match state.word(change.as_ref()) {
+                    Some(word) => Some(copy_of(word)),
+                    None => None,
+                },
+                DirectTaskState::Landed | DirectTaskState::Done | DirectTaskState::Closed => None,
+            };
             rows.push(DirectTask {
                 task: *task,
                 title: copy_of(line.chip.title.bytes()),
@@ -187,6 +195,7 @@ impl DirectTasks {
                     None => None,
                 },
                 state,
+                word,
                 landed_at: self.clocks.get(task).copied(),
             })
             .expect("at most one row per delegate");

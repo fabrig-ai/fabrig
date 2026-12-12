@@ -4068,6 +4068,43 @@ fn dashboard_work_counts_an_unheld_closing_goal_as_moving() {
 }
 
 #[test]
+fn dashboard_work_counts_a_named_moving_piece_as_moving() {
+    use w::Record;
+
+    let (mut f, roots, mut goal) = work_with_live_goal();
+    temper_fixtures::client_documents::way_root(&mut goal, b"translate");
+    let word = b"translating".as_slice();
+    let part = w::ChangePart {
+        recipe: None,
+        attention: None,
+        step: None,
+        goal_branch_landing: None,
+        doing: Some(word.into()),
+    };
+    goal.parts = List::from_boxed(Box::new([
+        c::RowPart::Nothing,
+        c::RowPart::Value(jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: part.encode(&w::CEILINGS).unwrap(),
+        }),
+    ]));
+    work_list_at(&mut f, roots, Time::ZERO, core::slice::from_ref(&goal));
+    check_work_tile(&f, ONE, &[(WorkState::Moving, ONE)], 0);
+    let flight = pages::work::flight(&f.root, f::PROJECT).unwrap();
+    let [piece] = flight.pieces.as_slice() else { panic!("one piece in flight") };
+    assert_eq!(piece.word.as_deref(), Some(word));
+    assert_eq!(piece.doing, None);
+
+    hold_goal(&mut goal, c::HoldCategory::Placed { hold: TILE_WORK });
+    work_list_at(&mut f, roots, Time::ZERO, &[goal]);
+    check_work_tile(&f, ONE, &[(WorkState::Paused, ONE)], 0);
+    let flight = pages::work::flight(&f.root, f::PROJECT).unwrap();
+    let [piece] = flight.pieces.as_slice() else { panic!("one piece in flight") };
+    assert_eq!(piece.word, None);
+}
+
+#[test]
 fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
     use jig_client_protocol_wire::{HoldCategory, HoldCategoryPlaced};
     let (mut f, goals, mut goal) = work_with_live_goal();

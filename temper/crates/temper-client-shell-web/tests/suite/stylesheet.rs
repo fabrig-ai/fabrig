@@ -1696,12 +1696,16 @@ fn work_flight_uses_one_subgrid_and_leaves_sixty_characters_at_1366() {
     assert_eq!(property_values("#app > .temper-work-page", "padding")[0], "64px 48px 96px");
     // Width budget, without printing a page. At 1366 the rail leaves room for the
     // capped column and both gutters. Budget 74px for “milestone” including padding,
-    // 64px for the widest 13px state, and 7px per character of an ordinary title.
+    // 64px for temper's widest 13px state (84px for “implementing”),
+    // and 7px per character of an ordinary title.
     let max_column: u32 = property_values(":root", "--temper-column")[0].strip_suffix("px").unwrap().parse().unwrap();
     let column = (1366 - 232 - 2 * 48).min(max_column);
     let title_room = column - 74 - 100 - 52 - 64 - 4 * 12;
     assert_eq!(title_room, 422);
     assert!(title_room >= 60 * 7);
+    let title_room_with_way_word = column - 74 - 100 - 52 - 84 - 4 * 12;
+    assert_eq!(title_room_with_way_word, 402);
+    assert_eq!(title_room_with_way_word / 7, 57);
 }
 
 #[test]
