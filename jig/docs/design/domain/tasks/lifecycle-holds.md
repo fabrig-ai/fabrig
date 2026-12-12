@@ -152,7 +152,8 @@
   delegate and that half is above a run's minimum, too little for that run's reserve and one completion more of its
   main model, and on a program backend one more again, with nothing to
   free more), a party stops it, it waits for a hold past its
-  bound (`holds.md`, 2), its joining a queue would close a circle of waits (`holds.md`, 7),
+  bound (`holds.md`, 2), its claim names a write it may not take
+  (`holds.md`, 3), its joining a queue would close a circle of waits (`holds.md`, 7),
   its pool lost its allocation (`holds.md`, 6), or its procedure says
   it needs a decision. A hold keeps whatever the task had: its result
   while closing, its inbox, its attempt number. A failure that came from

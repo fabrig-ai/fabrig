@@ -165,7 +165,13 @@ no section.
   workspace, not a failed effect (`../tasks/lifecycle-holds.md`, 1).
   Otherwise the writes go to the run's admission, the credentials to its
   grants and its readiness, and the holds to its claim's writer slots
-  (`executors.md`, 1, steps 1 to 3, and 5).
+  (`executors.md`, 1, steps 1 to 3, and 5). Those slots are checked
+  there too, against the tasks child's admission of a claim: a hold
+  whose slot its task can never take holds the task (`Hold::Effects`)
+  and ends the preparation, its source's words naming the task holding
+  the resource, or that none does, and the resource
+  (`../tasks/holds.md`, 3); a slot taken or the writers' room full
+  leaves it to the claim, which waits or pauses as section 4 says.
 - **A write the run can go without** is judged there too, each on top of
   the required writes, in plan order, and counted with them in the bounds:
   one admitted joins the run's writes, its hold its writer slots; one
@@ -234,8 +240,11 @@ pub enum Up {
   is dropped. A claim refused by a connector pauses the preparation, no try
   spent (`claim: refused`, as `Event::ClaimRefused` did); a task whose facts
   moved waits and is due again, with no retry timer; the tasks child's
-  refusals and writer waits take their routes as today. None reaches the
-  root.
+  refusals and writer waits take their routes as today, but for a
+  refusal of the claim's writes that names no capacity: that one holds
+  the task (`Hold::Effects`), no try spent, as section 3's check would
+  have, since it can't pass until someone acts (`../tasks/holds.md`, 3).
+  None reaches the root.
 - **A claim made** is told to each connector asked, `Claimed`, in the same
   decision, so it records its run as the writer of what it took (temper's
   forge `Claim`, which followed `Ask::ClaimDone` and `Ask::JobClaimed`
