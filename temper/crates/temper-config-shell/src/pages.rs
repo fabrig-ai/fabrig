@@ -109,6 +109,11 @@ pub(crate) fn reference_at(formats: Formats) -> Box<[u8]> {
         writeln!(out, "| `{}` | {shapes} | {set} | {} | {} | {} |", key(row), row.form.words(), row.default, row.line)
             .expect("string");
     }
+    out.push_str(
+        "\nThe stock kind marks are `chat` and `ask-temper` 1; `goal`, `designer` and `coordinator` 2;\n\
+         `implementer` 3; `reviewer` 4; and `triager` 5. The stock `goal` charter uses the kind name\n\
+         `designer` for its first run and `coordinator` for later runs. These run names are not set in `temper.toml`.\n",
+    );
     writeln!(out, "\n## Where each member of {} went\n", crate::FORMER).expect("string");
     for row in rows::ROWS {
         for member in row.members {

@@ -67,7 +67,7 @@ impl Form {
             Self::Redirect => "a redirect URI within 2048 bytes; the start checks its form".into(),
             Self::Subject => "a mailto: or https: subject, at most 256 visible ASCII bytes".into(),
             Self::AgentKindMarks => {
-                format!("a table of up to {AGENT_KIND_MARKS} charter names (not job) mapped to integers 1 to 5")
+                format!("a table of up to {AGENT_KIND_MARKS} agent kind names (not job) mapped to integers 1 to 5")
             }
             Self::Environment => "a table of strings; names nonempty without = or NUL, values without NUL".into(),
             Self::Endpoint => "an HTTP(S) URL within 2048 bytes; HTTP only to loopback".into(),
