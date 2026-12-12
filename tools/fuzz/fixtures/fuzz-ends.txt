@@ -1,0 +1,21 @@
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1729
+INFO: Loaded 1 modules   (41234 inline 8-bit counters): 41234 [0x55d0c5a1b2c0, 0x55d0c5a25352),
+INFO: Loaded 1 PC tables (41234 PCs): 41234 [0x55d0c5a25358,0x55d0c5ac7c78),
+Dictionary: 52 entries
+INFO:       33 files found in corpus/server
+INFO: seed corpus: files: 33 min: 49b max: 4108b total: 10342b rss: 38Mb
+#34	INITED cov: 1498 ft: 4102 corp: 30/9876b exec/s: 0 rss: 41Mb
+#40	NEW    cov: 1503 ft: 4110 corp: 31/9930b lim: 4108 exec/s: 0 rss: 41Mb L: 54/54 MS: 1 ChangeBit-
+#1024	REDUCE cov: 1517 ft: 4188 corp: 38/10Kb lim: 4108 exec/s: 0 rss: 44Mb L: 61/4108 MS: 2 InsertByte-CMP- DE: "Host"-
+#262144	pulse  cov: 1601 ft: 5120 corp: 95/30Kb lim: 4108 exec/s: 4369 rss: 120Mb
+#280123	DONE   cov: 1612 ft: 5188 corp: 99/31Kb lim: 4108 exec/s: 4668 rss: 121Mb
+###### Recommended dictionary. ######
+"chunked" # Uses: 120
+###### End of recommended dictionary. ######
+Done 280123 runs in 60 second(s)
+stat::number_of_executed_units: 280123
+stat::average_exec_per_sec:     4668
+stat::new_units_added:          69
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              121

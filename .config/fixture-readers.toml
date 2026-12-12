@@ -1116,6 +1116,12 @@ paths = ["tools/tiers/fixtures/campaign/reading/junit.xml", "tools/tiers/fixture
 [[fixture.reader]]
 suite = "tools/tiers/test_campaign.py"
 
+# test_run.py reads libFuzzer's and llvm-cov's synthetic output for the fuzz run (tools/fuzz/design.md, 8).
+[[fixture]]
+paths = ["tools/fuzz/fixtures/*.txt", "tools/fuzz/fixtures/export.json"]
+[[fixture.reader]]
+suite = "tools/fuzz/test_run.py"
+
 # src/tests.rs and its fixture helper modules; all client-record unit callers.
 [[fixture]]
 paths = ["hearth/crates/hearth-client-protocol-records/src/tests/fixtures/*.rs"]

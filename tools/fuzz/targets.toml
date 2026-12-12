@@ -5,6 +5,8 @@
 [[target]]
 package = "skein/tests/http"
 name = "server"
+dictionary = "fuzz/http.dict"
+max_len = 65536
 lead = 8
 sources = "skein/crates/skein-http/src"
 seeds = [
@@ -46,6 +48,8 @@ seeds = [
 [[target]]
 package = "skein/tests/http"
 name = "client"
+dictionary = "fuzz/http.dict"
+max_len = 65536
 lead = 8
 sources = "skein/crates/skein-http/src"
 seeds = [
@@ -97,6 +101,8 @@ seeds = [
 [[target]]
 package = "skein/tests/http"
 name = "events"
+dictionary = "fuzz/http.dict"
+max_len = 65536
 lead = 8
 sources = "skein/crates/skein-http/src"
 seeds = [
@@ -110,6 +116,8 @@ seeds = [
 [[target]]
 package = "skein/tests/oauth-issuer"
 name = "authorize"
+dictionary = "fuzz/oauth.dict"
+max_len = 65536
 lead = 0
 sources = "skein/crates/skein-oauth-issuer/src"
 seeds = [
@@ -124,6 +132,8 @@ seeds = [
 [[target]]
 package = "skein/tests/oauth-issuer"
 name = "token"
+dictionary = "fuzz/oauth.dict"
+max_len = 65536
 lead = 0
 sources = "skein/crates/skein-oauth-issuer/src"
 seeds = [
@@ -139,6 +149,8 @@ seeds = [
 [[target]]
 package = "skein/tests/oauth-issuer"
 name = "bearer"
+dictionary = "fuzz/oauth.dict"
+max_len = 65536
 lead = 0
 sources = "skein/crates/skein-oauth-issuer/src"
 seeds = [
@@ -155,6 +167,8 @@ seeds = [
 [[target]]
 package = "skein/tests/oauth-issuer"
 name = "state"
+dictionary = "fuzz/oauth.dict"
+max_len = 65536
 lead = 0
 sources = "skein/crates/skein-oauth-issuer/src"
 seeds = [

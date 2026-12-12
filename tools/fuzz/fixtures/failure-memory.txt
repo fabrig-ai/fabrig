@@ -1,0 +1,14 @@
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 4242
+INFO: Loaded 1 modules   (41234 inline 8-bit counters): 41234 [0x55d0c5a1b2c0, 0x55d0c5a25352),
+INFO: Loaded 1 PC tables (41234 PCs): 41234 [0x55d0c5a25358,0x55d0c5ac7c78),
+./server: Running 1 inputs 1 time(s) each.
+Running: crash-5d41402abc4b2a76b9719d911017c592a7b8f0e1
+=================================================================
+==4242==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000a1f at pc 0x55d0c4f1a2b3
+READ of size 1 at 0x602000000a1f thread T0
+    #0 0x55d0c4f1a2b3 in skein_http::server::Reader::read
+    #1 0x55d0c4f2b3c4 in server::_::__libfuzzer_sys_run
+
+SUMMARY: AddressSanitizer: heap-buffer-overflow
+==4242==ABORTING
