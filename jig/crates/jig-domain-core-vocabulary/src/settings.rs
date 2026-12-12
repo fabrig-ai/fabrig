@@ -15,7 +15,7 @@ pub use overrides::{OVERRIDE_NAME_BYTES, OVERRIDE_REASON_BYTES, OVERRIDES, Overr
 pub mod preview;
 pub mod project_charters;
 pub mod returns;
-pub use project_charters::{ComposedCharter, ProjectCharter, ProjectCharters, ProjectChartersFault};
+pub use project_charters::{ComposedCharter, ProjectCharter, ProjectCharters, ProjectChartersFault, RunNames};
 pub mod providers;
 pub mod revisions;
 pub mod templates;

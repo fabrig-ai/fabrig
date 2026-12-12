@@ -449,7 +449,7 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     assert_eq!(l.failing_test_test_id, fixtures::LIMITS.tiers.test_id_bytes);
     let empty_goals = records::encode(&d::Stored::Tier(fixtures::tier_row()));
     // This row keeps only the option tag for whole_run, not its eight-byte id.
-    assert_eq!(empty_goals.len(), 120_241);
+    assert_eq!(empty_goals.len(), 120_247);
     assert!(skein_lib::len_u64(empty_goals.len()) < crate::v25::TierRow::encoded_bound(l).unwrap());
     let mut full = fixtures::tier_row();
     full.whole_run = Some(24);
@@ -469,6 +469,19 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
         jobs.push(d::ReceiptJob { job, attempt: u32::MAX, name: Box::new([b'n'; 256]) }).unwrap();
     }
     result.jobs = jobs.into_boxed();
+    let whole = d::TierExecution { run: result.run.clone(), commit: result.candidate };
+    full.whole = Some(whole.clone());
+    let mut observed = skein_lib::List::with_capacity(16);
+    for job in &result.jobs {
+        observed.push(d::TierObservedJob { job: job.clone(), outcome: d::TierJobOutcome::Unfinished }).unwrap();
+    }
+    let mut kept = skein_lib::List::with_capacity(4096);
+    for job in 0..4096 {
+        kept.push(d::TierAttemptKey { job, attempt: 1 }).unwrap();
+    }
+    full.job_reading =
+        Some(d::TierJobReading { execution: whole, jobs: observed.into_boxed(), kept: kept.into_boxed() });
+    full.job_observations = Box::new([b'j'; 8192]);
     let p::Failures::Tests(tests) = &full.record.failing else { panic!("named fixture") };
     full.many = Some(p::ManyTests { tests: tests.clone(), more: u32::MAX, cut: true });
     full.posting = Some(Box::new(fixtures::tier_posting(&full.record.failing)));
@@ -495,7 +508,7 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     let row = records::encode(&d::Stored::Tier(full));
     // A stalled row cannot also carry the old runner fault's payload byte.
     assert_eq!(skein_lib::len_u64(row.len()), crate::v25::TierRow::encoded_bound(l).unwrap() + 2);
-    assert_eq!(row.len(), 6_232_532);
+    assert_eq!(row.len(), 6_298_458);
 }
 
 #[test]
@@ -564,6 +577,9 @@ fn a_tier_row_written_before_stalls_keeps_its_runner_hold() {
     };
     use skein_lib::Buffer;
 
+    // The earlier layout lacks four None tags and the empty byte string's u32 length.
+    const TRAILING_DEFAULTS: [u8; 8] = [0; 8];
+
     let text = temper_protocol_store_codec::SCHEMA;
     let (before, after) = text.split_once(" stalled: option bytes 512").expect("tier stall field");
     let (_, after) = after.split_once(" }").expect("end of tier row");
@@ -572,19 +588,17 @@ fn a_tier_row_written_before_stalls_keeps_its_runner_hold() {
     let new = schema::parse(text.as_bytes()).unwrap();
     let old_root = old.root(b"Row", Some(b"tier")).unwrap();
     let new_root = new.root(b"Row", Some(b"tier")).unwrap();
-    let plan =
-        Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("stall reason and whole run default to none");
+    let plan = Plan::derive(&old, old_root, &[], &new, new_root, &[])
+        .expect("stalled, whole_run, whole and job_reading default to none; job_observations defaults to empty");
 
     let mut row = fixtures::tier_row();
     row.held = Some(d::TierHeld::RunnerWait);
-    row.whole_run = None;
     let row = d::Stored::Tier(row);
     let bytes = records::encode(&row);
-    // The earlier layout has neither trailing option tag.
-    let old_bytes = bytes.strip_suffix(&[0, 0]).expect("no stalled reason or whole run");
+    let old_bytes = bytes.strip_suffix(&TRAILING_DEFAULTS).expect("the five added fields have their default bytes");
     let mut work = Workspace::new();
     assert!(work.fit(&plan));
-    let mut current = Buffer::with_capacity(u32::try_from(bytes.len() + 4 + 512).unwrap());
+    let mut current = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
     plan.convert(old_bytes, &mut current, &mut work).unwrap();
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     let decoded = records::decode(current.as_slice(), &bounds).unwrap();

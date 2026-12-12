@@ -139,9 +139,9 @@ fn check(name: &[u8], workflow: &[u8], ignored: &[Box<[u8]>], b: &RepositoryGate
     }
     Ok(())
 }
-fn artifact(value: &[u8]) -> Result<(), Refusal> {
+fn artifact(field: &'static [u8], value: &[u8]) -> Result<(), Refusal> {
     if value.is_empty() || value.len() > 32 || value.contains(&b'/') {
-        Err(refuse(b"artifact", b"must be 1 to 32 bytes without /"))
+        Err(refuse(field, b"must be 1 to 32 bytes without /"))
     } else {
         Ok(())
     }
@@ -195,7 +195,7 @@ impl RepositoryGateBounds {
             }
         }
         if let Some(r) = &gate.report {
-            artifact(&r.artifact)?;
+            artifact(b"artifact", &r.artifact)?;
             report_text(b"report.fuzzy", r.fuzzy.as_deref())?;
             report_text(b"report.matched", r.matched.as_deref())?;
             report_text(b"report.rest", r.rest.as_deref())?;
@@ -207,7 +207,10 @@ impl RepositoryGateBounds {
     /// The tier is invalid or repeats an earlier gate or tier's name.
     pub fn tier(&self, tier: &Tier, gates: &[Gate], tiers: &[Tier], description_present: bool) -> Result<(), Refusal> {
         check(&tier.name, &tier.workflow, &tier.ignored, self)?;
-        artifact(&tier.artifact)?;
+        artifact(b"artifact", &tier.artifact)?;
+        if let Some(results) = &tier.results {
+            artifact(b"results", results)?;
+        }
         for previous in tiers {
             if previous.name == tier.name {
                 return Err(refuse(b"tiers.name", b"given twice"));

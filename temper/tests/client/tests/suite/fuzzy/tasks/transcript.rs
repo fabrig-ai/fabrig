@@ -219,7 +219,7 @@ fn sweep(seed: u64) {
     let mut task = fixture::task::document();
     task.project = FIRST;
     task.chip.task = TASK;
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None, kind: None };
     task.chip.details.details.project = FIRST;
     task.activity = u64::try_from(end).expect("fixture activity count");
     task.spec.specification.words = fixture::goal::text(b"");

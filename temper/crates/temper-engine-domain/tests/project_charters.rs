@@ -2,7 +2,7 @@
 #![cfg(test)]
 
 use jig_domain_core::test_access;
-use jig_domain_core::{self as core, ComposedCharter, ProjectCharters};
+use jig_domain_core::{self as core, ComposedCharter, ProjectCharters, RunNames};
 use skein_fake_forge_domain as fake;
 use skein_lib::{List, bytes};
 use step_project_fixture::{World, old_store, start};
@@ -76,6 +76,31 @@ fn a_moved_home_revision_gives_or_clears_charters_in_its_own_commit() {
 }
 
 #[test]
+fn the_root_gives_the_core_the_project_charters_run_names() {
+    const GOAL: &[u8] = b".temper/charters/goal.md";
+    const GOAL_WITH_RUNS: &[u8] =
+        b"+++\nsettings = 'implementer'\nruns = { first = 'designer', later = 'coordinator' }\n+++\nSet the direction.\n";
+    let mut world = World::new(&[(WAYS, OFFERS), (WAY, BUILD), (IMPLEMENTER, WORDS), (GOAL, GOAL_WITH_RUNS)]);
+    let (row, offered) = world.revision_commit();
+    let set = offered.expect("the revision gave a charter set");
+    assert_eq!(
+        set.charters.as_ref(),
+        &[
+            core::ProjectCharter {
+                name: b"goal".as_slice().into(),
+                settings: b"implementer".as_slice().into(),
+                instructions: b"Set the direction.".as_slice().into(),
+                parts: Box::new([]),
+                runs: Some(RunNames { first: b"designer".as_slice().into(), later: b"coordinator".as_slice().into() }),
+            },
+            implementer(),
+        ]
+    );
+    assert_eq!(test_access::core(world.root.test_engine()).project_charter_set(PROJECT, row.number), Some(&set));
+    assert!(next_charter_fact(&mut world.root).is_none());
+}
+
+#[test]
 fn the_root_gives_a_composed_way_charter_with_the_revision() {
     const MILESTONE: &[u8] = b".temper/ways/milestone.toml";
     const WITH_SETTINGS: &[u8] = br"headline = 'Milestone'
@@ -93,7 +118,10 @@ contract = 'report'
     let files: &[(&[u8], &[u8])] = &[
         (WAYS, b"offer = ['milestone']"),
         (MILESTONE, WITH_SETTINGS),
-        (b".temper/charters/common.md", b"+++\nsettings = 'implementer'\n+++\nCommon instructions."),
+        (
+            b".temper/charters/common.md",
+            b"+++\nsettings = 'implementer'\nruns = { first = 'designer', later = 'coordinator' }\n+++\nCommon instructions.",
+        ),
         (b".temper/charters/lead.md", b"+++\nsettings = 'implementer'\n+++\nLead instructions."),
         (b".temper/charters/designer.md", b"+++\nsettings = 'reviewer'\n+++\nDesign instructions."),
     ];

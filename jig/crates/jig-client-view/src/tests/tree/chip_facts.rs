@@ -16,7 +16,7 @@ fn chip(phase: ChipPhase, details: ChipDetails) -> Chip {
     Chip {
         task: 8,
         title: DocumentText { bytes: text(b"partial title"), cut: true },
-        executor: ChipExecutor::Agent { charter: 1, scope: None },
+        executor: ChipExecutor::Agent { charter: 1, scope: None, kind: None },
         phase: phase.compact(),
         details: Box::new(ChipPhaseFacts { phase, details: Box::new(details) }),
     }

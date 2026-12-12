@@ -461,7 +461,7 @@ fn piece_with_parts(living: &[c::TaskLine], finished: &[c::TaskLine]) -> World {
 
 #[test]
 fn parts_and_timeline_route_by_kind_tracking_and_ordinary_delegates() {
-    const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: 3, scope: None };
+    const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: 3, scope: None, kind: None };
     const JOB: u64 = 20;
     const PERSON: u64 = 21;
     const ROLE: u64 = 22;

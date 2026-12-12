@@ -457,7 +457,7 @@ pub(crate) fn state(b: &mut Builder, state: State, words: &Words) {
         State::WaitingForDelegates(count) => {
             (words.say(Word::WaitingForDelegates, &[Hole::Number(u64::from(count))]), look::STATUS_WAITING)
         }
-        State::WaitingForYou => (words.say(Word::WaitingForYou, &[]), look::STATUS_WAITING),
+        State::WaitingForYou => (words.say(Word::TaskWaitingForYou, &[]), look::STATUS_WAITING),
         State::WaitingForParty(whom) => {
             let (word, number) = match whom {
                 c::Whom::Person(person) => (Word::WaitingForPerson, person),

@@ -6,7 +6,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_lib::{
-    Decimal, List,
+    Decimal, List, Wall,
     bytes::{concat, copy_of, hex_digit},
 };
 use skein_ui::phrases::Hole;
@@ -215,6 +215,15 @@ pub(super) fn hint(root: &Domain, tui: &Tui, words: &Words) -> Option<(u64, Box<
 pub(super) fn accepted(accept: &Accept, words: &Words) -> Option<Box<[u8]>> {
     let line = copy_offers::accepted(accept, words.view())?;
     Some(concat(&[b"\xe2\x97\x8f ", &line]))
+}
+
+pub(super) fn accepting(root: &Domain, words: &Words, wall: Wall) -> Option<(Box<[u8]>, Option<Wall>)> {
+    let accept = chat_on(root)?.accepts().last()?;
+    if accept.answer != Accepted::Asked {
+        return None;
+    }
+    let (line, _) = copy_offers::accepting(accept, wall, words.view());
+    Some((line, super::working::next_second(accept.asked, wall)))
 }
 
 pub(super) fn refusal(root: &Domain, tui: &Tui, words: &Words) -> Option<Box<[u8]>> {

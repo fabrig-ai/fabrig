@@ -5622,6 +5622,10 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::Lan
         temper_engine_domain_forge_vocabulary::LandRefusal::Words { words: field_000000 } => crate::v25::LandRefusal::Words(crate::v25::OfferRefusalWords {
             words: field_000000.clone()
         }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::Landing { task: field_000000 } => crate::v25::LandRefusal::Landing(crate::v25::OfferWork {
+            task: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::NotLanded => crate::v25::LandRefusal::NotLanded,
     })
 }
 
@@ -5708,6 +5712,13 @@ pub fn land_refusal_to_domain(record: crate::v25::LandRefusal) -> temper_engine_
                 words: field_000000
             }
         },
+        crate::v25::LandRefusal::Landing(held) => {
+            let crate::v25::OfferWork { task: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::Landing {
+                task: field_000000
+            }
+        },
+        crate::v25::LandRefusal::NotLanded => temper_engine_domain_forge_vocabulary::LandRefusal::NotLanded,
     }
 }
 
@@ -7636,6 +7647,181 @@ pub fn receipt_job_to_domain(record: crate::v25::ReceiptJob) -> temper_engine_do
 }
 
 #[must_use]
+pub fn tier_execution_to_record(value: &temper_engine_domain_forge_vocabulary::TierExecution) -> crate::v25::TierExecution {
+    let temper_engine_domain_forge_vocabulary::TierExecution { run: field_000000, commit: field_000001 } = value;
+    crate::v25::TierExecution {
+        run: receipt_run_to_record(field_000000),
+        commit: *field_000001
+    }
+}
+
+#[must_use]
+pub fn tier_execution_to_domain(record: crate::v25::TierExecution) -> temper_engine_domain_forge_vocabulary::TierExecution {
+    let crate::v25::TierExecution { run: field_000000, commit: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::TierExecution {
+        run: receipt_run_to_domain(field_000000),
+        commit: field_000001
+    }
+}
+
+#[must_use]
+pub fn tier_attempt_part_to_record(value: &temper_engine_domain_forge_vocabulary::TierAttemptPart) -> crate::v25::TierAttemptPart {
+    match value {
+        temper_engine_domain_forge_vocabulary::TierAttemptPart::Whole => crate::v25::TierAttemptPart::Whole,
+        temper_engine_domain_forge_vocabulary::TierAttemptPart::Rerun => crate::v25::TierAttemptPart::Rerun,
+        temper_engine_domain_forge_vocabulary::TierAttemptPart::Probe => crate::v25::TierAttemptPart::Probe,
+    }
+}
+
+#[must_use]
+pub fn tier_attempt_part_to_domain(record: crate::v25::TierAttemptPart) -> temper_engine_domain_forge_vocabulary::TierAttemptPart {
+    match record {
+        crate::v25::TierAttemptPart::Whole => temper_engine_domain_forge_vocabulary::TierAttemptPart::Whole,
+        crate::v25::TierAttemptPart::Rerun => temper_engine_domain_forge_vocabulary::TierAttemptPart::Rerun,
+        crate::v25::TierAttemptPart::Probe => temper_engine_domain_forge_vocabulary::TierAttemptPart::Probe,
+    }
+}
+
+#[must_use]
+pub fn tier_job_outcome_to_record(value: &temper_engine_domain_forge_vocabulary::TierJobOutcome) -> crate::v25::TierJobOutcome {
+    match value {
+        temper_engine_domain_forge_vocabulary::TierJobOutcome::Passed => crate::v25::TierJobOutcome::Passed,
+        temper_engine_domain_forge_vocabulary::TierJobOutcome::Failed => crate::v25::TierJobOutcome::Failed,
+        temper_engine_domain_forge_vocabulary::TierJobOutcome::Cancelled => crate::v25::TierJobOutcome::Cancelled,
+        temper_engine_domain_forge_vocabulary::TierJobOutcome::Skipped => crate::v25::TierJobOutcome::Skipped,
+        temper_engine_domain_forge_vocabulary::TierJobOutcome::Unfinished => crate::v25::TierJobOutcome::Unfinished,
+    }
+}
+
+#[must_use]
+pub fn tier_job_outcome_to_domain(record: crate::v25::TierJobOutcome) -> temper_engine_domain_forge_vocabulary::TierJobOutcome {
+    match record {
+        crate::v25::TierJobOutcome::Passed => temper_engine_domain_forge_vocabulary::TierJobOutcome::Passed,
+        crate::v25::TierJobOutcome::Failed => temper_engine_domain_forge_vocabulary::TierJobOutcome::Failed,
+        crate::v25::TierJobOutcome::Cancelled => temper_engine_domain_forge_vocabulary::TierJobOutcome::Cancelled,
+        crate::v25::TierJobOutcome::Skipped => temper_engine_domain_forge_vocabulary::TierJobOutcome::Skipped,
+        crate::v25::TierJobOutcome::Unfinished => temper_engine_domain_forge_vocabulary::TierJobOutcome::Unfinished,
+    }
+}
+
+#[must_use]
+pub fn tier_attempt_to_record(value: &temper_engine_domain_forge_vocabulary::TierAttempt) -> crate::v25::TierAttempt {
+    let temper_engine_domain_forge_vocabulary::TierAttempt { tier: field_000000, run: field_000001, part: field_000002, execution: field_000003, job: field_000004, outcome: field_000005 } = value;
+    crate::v25::TierAttempt {
+        tier: field_000000.clone(),
+        run: *field_000001,
+        part: tier_attempt_part_to_record(field_000002),
+        execution: tier_execution_to_record(field_000003),
+        job: receipt_job_to_record(field_000004),
+        outcome: tier_job_outcome_to_record(field_000005)
+    }
+}
+
+#[must_use]
+pub fn tier_attempt_to_domain(record: crate::v25::TierAttempt) -> temper_engine_domain_forge_vocabulary::TierAttempt {
+    let crate::v25::TierAttempt { tier: field_000000, run: field_000001, part: field_000002, execution: field_000003, job: field_000004, outcome: field_000005 } = record;
+    temper_engine_domain_forge_vocabulary::TierAttempt {
+        tier: field_000000,
+        run: field_000001,
+        part: tier_attempt_part_to_domain(field_000002),
+        execution: tier_execution_to_domain(field_000003),
+        job: receipt_job_to_domain(field_000004),
+        outcome: tier_job_outcome_to_domain(field_000005)
+    }
+}
+
+#[must_use]
+pub fn tier_observed_job_to_record(value: &temper_engine_domain_forge_vocabulary::TierObservedJob) -> crate::v25::TierObservedJob {
+    let temper_engine_domain_forge_vocabulary::TierObservedJob { job: field_000000, outcome: field_000001 } = value;
+    crate::v25::TierObservedJob {
+        job: receipt_job_to_record(field_000000),
+        outcome: tier_job_outcome_to_record(field_000001)
+    }
+}
+
+#[must_use]
+pub fn tier_observed_job_to_domain(record: crate::v25::TierObservedJob) -> temper_engine_domain_forge_vocabulary::TierObservedJob {
+    let crate::v25::TierObservedJob { job: field_000000, outcome: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::TierObservedJob {
+        job: receipt_job_to_domain(field_000000),
+        outcome: tier_job_outcome_to_domain(field_000001)
+    }
+}
+
+#[must_use]
+pub fn tier_attempt_key_to_record(value: &temper_engine_domain_forge_vocabulary::TierAttemptKey) -> crate::v25::TierAttemptKey {
+    let temper_engine_domain_forge_vocabulary::TierAttemptKey { job: field_000000, attempt: field_000001 } = value;
+    crate::v25::TierAttemptKey {
+        job: *field_000000,
+        attempt: *field_000001
+    }
+}
+
+#[must_use]
+pub fn tier_attempt_key_to_domain(record: crate::v25::TierAttemptKey) -> temper_engine_domain_forge_vocabulary::TierAttemptKey {
+    let crate::v25::TierAttemptKey { job: field_000000, attempt: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::TierAttemptKey {
+        job: field_000000,
+        attempt: field_000001
+    }
+}
+
+pub fn tier_job_reading_to_record(value: &temper_engine_domain_forge_vocabulary::TierJobReading) -> Result<crate::v25::TierJobReading, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::TierJobReading { execution: field_000000, jobs: field_000001, kept: field_000002 } = value;
+    Ok(crate::v25::TierJobReading {
+        execution: tier_execution_to_record(field_000000),
+        jobs: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::TIER_JOB_READING_JOBS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = tier_observed_job_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        kept: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::TIER_JOB_READING_KEPT.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = tier_attempt_key_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+#[must_use]
+pub fn tier_job_reading_to_domain(record: crate::v25::TierJobReading) -> temper_engine_domain_forge_vocabulary::TierJobReading {
+    let crate::v25::TierJobReading { execution: field_000000, jobs: field_000001, kept: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::TierJobReading {
+        execution: tier_execution_to_domain(field_000000),
+        jobs: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = tier_observed_job_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        kept: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = tier_attempt_key_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
 pub fn receipt_test_to_record(value: &temper_engine_domain_forge_vocabulary::ReceiptTest) -> crate::v25::ReceiptTest {
     let temper_engine_domain_forge_vocabulary::ReceiptTest { key: field_000000, matched: field_000001 } = value;
     crate::v25::ReceiptTest {
@@ -9198,7 +9384,7 @@ pub fn recent_main_to_domain(record: crate::v25::RecentMain) -> temper_engine_do
 }
 
 pub fn landing_log_to_record(value: &temper_engine_domain_forge_vocabulary::LandingLog) -> Result<crate::v25::LandingLog, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::LandingLog { repository: field_000000, landings: field_000001, recent_main: field_000002 } = value;
+    let temper_engine_domain_forge_vocabulary::LandingLog { repository: field_000000, landings: field_000001, recent_main: field_000002, attempts: field_000003 } = value;
     Ok(crate::v25::LandingLog {
         repository: repository_to_record(field_000000),
         landings: {
@@ -9217,12 +9403,22 @@ pub fn landing_log_to_record(value: &temper_engine_domain_forge_vocabulary::Land
                 Some(converted)
             }
             None => None,
+        },
+        attempts: {
+            let source = field_000003;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::LANDING_LOG_ATTEMPTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = tier_attempt_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
     })
 }
 
 pub fn landing_log_to_domain(record: crate::v25::LandingLog, context: &crate::records::Context) -> Result<temper_engine_domain_forge_vocabulary::LandingLog, crate::v25::Problem> {
-    let crate::v25::LandingLog { repository: field_000000, landings: field_000001, recent_main: field_000002 } = record;
+    let crate::v25::LandingLog { repository: field_000000, landings: field_000001, recent_main: field_000002, attempts: field_000003 } = record;
     Ok(temper_engine_domain_forge_vocabulary::LandingLog {
         repository: repository_to_domain(field_000000),
         landings: {
@@ -9241,6 +9437,16 @@ pub fn landing_log_to_domain(record: crate::v25::LandingLog, context: &crate::re
                 Some(converted)
             }
             None => None,
+        },
+        attempts: {
+            let source = field_000003;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = tier_attempt_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
         }
     })
 }

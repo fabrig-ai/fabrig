@@ -1974,6 +1974,7 @@ fn its_words_say_who_signed_each_landing() {
             &mut d,
             &env(),
             Stored::LandingLog(LandingLog {
+                attempts: Box::new([]),
                 recent_main: None,
                 repository: REPO,
                 landings: Box::new([signed_landing(812, after(1), people)]),
@@ -2007,7 +2008,12 @@ fn its_signers_are_distinct_in_the_order_the_visible_titles_name_them() {
     restore(
         &mut d,
         &restore_env,
-        Stored::LandingLog(LandingLog { recent_main: None, repository: REPO, landings: landings.into_boxed() }),
+        Stored::LandingLog(LandingLog {
+            attempts: Box::new([]),
+            recent_main: None,
+            repository: REPO,
+            landings: landings.into_boxed(),
+        }),
     );
     let mut other = configured_domain(&[]).repositories.get(&REPO).unwrap().clone();
     other.project = PROJECT + 1;
@@ -2017,6 +2023,7 @@ fn its_signers_are_distinct_in_the_order_the_visible_titles_name_them() {
         .insert(
             other_repository,
             LandingLog {
+                attempts: Box::new([]),
                 recent_main: None,
                 repository: other_repository,
                 landings: Box::new([signed_landing(100, after(100), &[10])]),
@@ -2067,7 +2074,11 @@ fn its_words_say_what_landed_since_the_brief() {
     let landings = landings.into_boxed();
     let mut restore_env = env();
     restore_env.limits.landings_kept = 24;
-    restore(&mut d, &restore_env, Stored::LandingLog(LandingLog { recent_main: None, repository: REPO, landings }));
+    restore(
+        &mut d,
+        &restore_env,
+        Stored::LandingLog(LandingLog { attempts: Box::new([]), recent_main: None, repository: REPO, landings }),
+    );
     assert_eq!(d.restore_fit_failure(), None);
     tier_run(&mut d, TIER, 1, &[FIRST]);
     let mut failing = List::with_capacity(7);

@@ -1,6 +1,6 @@
 # after-landing-storage: status
 
-2026-11-22. Where the tree's code lags or departs from [after-landing-storage.md](after-landing-storage.md).
+2026-12-12. Where the tree's code lags or departs from [after-landing-storage.md](after-landing-storage.md).
 
 `after-landing-storage.md`, section 1's public queue merges read the log's commits and tasks alone;
 there is no known gap in that projection. Older public history is deferred

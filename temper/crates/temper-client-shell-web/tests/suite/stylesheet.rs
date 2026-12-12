@@ -366,13 +366,15 @@ fn control_focus_uses_the_same_ring_on_controls_and_their_proxies() {
     for selector in [
         "#app :where(:focus-visible:not(.temper-terminal, .temper-terminal *, [tabindex=\"-1\"]:not([role=menuitem], [role=treeitem])))",
         "#app .temper-connect-sources input:focus-visible + label",
-        "#app > .temper-chats-page .temper-chats-top > :first-child > :first-child:focus-visible::after",
     ] {
         assert_eq!(property_values_in(focus, selector, "outline"), ["2px solid var(--gf-composer-focus-line)"]);
         assert_eq!(property_values_in(focus, selector, "outline-offset"), ["2px"]);
     }
-    let chat_link = "#app > .temper-chats-page .temper-chats-top > :first-child > :first-child:focus-visible";
+    let chat_link = "#app > .temper-chats-page .temper-chats-line:focus-visible";
     assert_eq!(property_values(chat_link, "outline"), ["none"], "only the Chats proxy rings");
+    let chat_proxy = "#app > .temper-chats-page .temper-chats-line:focus-visible::after";
+    assert_eq!(property_values(chat_proxy, "outline"), ["2px solid var(--gf-ink)"]);
+    assert_eq!(property_values(chat_proxy, "outline-offset"), ["2px"]);
     let menu_item = "#app > .temper-rail [role=menuitem]:is(:hover, :focus)";
     assert_eq!(property_values(menu_item, "background"), ["var(--gf-hover)"]);
     assert_eq!(property_values(menu_item, "outline"), ["0"]);

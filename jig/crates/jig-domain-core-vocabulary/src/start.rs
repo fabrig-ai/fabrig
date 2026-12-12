@@ -49,6 +49,10 @@ pub enum Failure {
         changed: bool,
     },
     CharterRoom(core_settings::charter_room::Refusal),
+    AgentRunNames {
+        charter: Box<[u8]>,
+        fault: AgentRunNamesFault,
+    },
     Application {
         kind: u32,
         scope: u32,
@@ -87,6 +91,15 @@ pub enum Failure {
         record: Key,
         linked: Linked,
     },
+}
+
+/// A malformed entry in the startup run-names map (domain/engine/settings.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum AgentRunNamesFault {
+    Count { bound: u32 },
+    CharterName,
+    RunNames,
+    Duplicate,
 }
 
 /// What a record links to that the start could not find (domain/engine/restart.md).

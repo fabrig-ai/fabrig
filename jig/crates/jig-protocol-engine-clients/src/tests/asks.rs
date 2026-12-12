@@ -138,10 +138,13 @@ fn an_application_record_is_routed_with_its_digest() {
         ]
     );
 }
+const SIGN_IN_ROOM: u32 = 2; // The stock and component fixture limit per sign-in.
+const ACT: [u8; 16] = [5; 16];
+const OTHER_ACT: [u8; 16] = [6; 16];
+
 #[test]
 fn a_keyed_ask_past_sign_in_room_names_the_table() {
     // Pin the sign-in's room independently of the global exchange bound.
-    const SIGN_IN_ROOM: u32 = 2;
     let mut env = f::env();
     env.limits.exchanges_per_client = SIGN_IN_ROOM;
     let mut exchange = Exchange::with_env(env);
@@ -159,6 +162,61 @@ fn a_keyed_ask_past_sign_in_room_names_the_table() {
     assert_eq!(
         exchange.answer(owner),
         w::KeyedAnswer::TableFull(w::TableFull { table: w::FullTable::SignInExchanges, figure: SIGN_IN_ROOM })
+    );
+}
+
+fn with_full_read_room(env: skein_lib::Env<crate::Limits>) -> Exchange {
+    let mut exchange = Exchange::with_env(env);
+    for _ in 0..SIGN_IN_ROOM {
+        let (_, _held_reply, _) = exchange.read(&w::Read::Me);
+    }
+    exchange
+}
+
+#[test]
+fn a_keyed_ask_is_admitted_above_two_held_reads() {
+    let mut exchange = with_full_read_room(f::env());
+    send_ask(&mut exchange, ACT);
+    let _held_reply = take_ask(&mut exchange, ACT);
+}
+
+#[test]
+fn only_one_keyed_ask_fits_above_held_reads() {
+    let mut exchange = with_full_read_room(f::env());
+    send_ask(&mut exchange, ACT);
+    let _held_reply = take_ask(&mut exchange, ACT);
+    let owner = send_ask(&mut exchange, OTHER_ACT);
+    assert_eq!(
+        exchange.answer(owner),
+        w::KeyedAnswer::TableFull(w::TableFull { table: w::FullTable::SignInExchanges, figure: SIGN_IN_ROOM })
+    );
+}
+
+#[test]
+fn a_read_is_busy_beside_one_read_and_act() {
+    let mut exchange = Exchange::new();
+    let (_, _held_reply, _) = exchange.read(&w::Read::Me);
+    send_ask(&mut exchange, ACT);
+    let _held_reply = take_ask(&mut exchange, ACT);
+    let owner =
+        exchange.send(crate::Message::Read(f::owned_read(w::Owner::Jig, w::VERSION, f::encoded_read(&w::Read::Me))));
+    exchange.authenticate();
+    assert_eq!(exchange.read_answer(owner), f::read_none(w::ReadNone::Busy));
+}
+
+#[test]
+fn a_full_global_table_refuses_the_extra_act() {
+    const GLOBAL_ROOM: u32 = SIGN_IN_ROOM + 1; // Both held reads and one parked act.
+    let mut env = f::env();
+    env.limits.exchanges = GLOBAL_ROOM;
+    let mut exchange = with_full_read_room(env);
+    let parked = send_ask(&mut exchange, ACT);
+    let _parked_reply = take_ask(&mut exchange, ACT);
+    cut(&mut exchange, parked);
+    let owner = send_ask(&mut exchange, OTHER_ACT);
+    assert_eq!(
+        exchange.answer(owner),
+        w::KeyedAnswer::TableFull(w::TableFull { table: w::FullTable::Exchanges, figure: GLOBAL_ROOM })
     );
 }
 

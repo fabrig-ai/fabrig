@@ -125,7 +125,7 @@ fn only_a_forge_procedure_document_opens_its_projects_panel() {
     for (executor, watches) in [
         (PROCEDURE, true),
         (c::ChipExecutor::Procedure { connector: f::FORGE, kind: 1 }, true),
-        (c::ChipExecutor::Agent { charter: 1, scope: None }, false),
+        (c::ChipExecutor::Agent { charter: 1, scope: None, kind: None }, false),
         (c::ChipExecutor::Party { party: f::PARTY }, false),
         (c::ChipExecutor::Role { project: PROJECT, role: 1 }, false),
         (c::ChipExecutor::Procedure { connector: f::FORGE + 1, kind: 1 }, false),

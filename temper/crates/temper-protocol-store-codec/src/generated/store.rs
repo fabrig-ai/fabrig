@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x4a, 0x3f, 0x23, 0xc0, 0x85, 0xd8, 0x29, 0x9f, 0x44, 0xde, 0x8a, 0xe3, 0x8f, 0x41, 0x54, 0x4a, 0xab, 0x85, 0x29,
-    0xac, 0x41, 0xf0, 0x4e, 0xb3, 0x89, 0x38, 0x0f, 0x4c, 0xe0, 0xef, 0x38, 0x12,
+    0x12, 0x2a, 0x4b, 0x3e, 0x63, 0x3e, 0xdc, 0xd5, 0xe3, 0x18, 0x92, 0x37, 0xb8, 0x8f, 0x63, 0x1d, 0x29, 0x74, 0xb7,
+    0x07, 0x16, 0xbc, 0xb6, 0x4b, 0x50, 0x47, 0x70, 0x22, 0xfd, 0x72, 0x46, 0x88,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -281,6 +281,9 @@ pub struct Limits {
     pub tier_record_flakes: u32,
     pub tier_flight_pending: u32,
     pub receipt_job_name: u32,
+    pub tier_attempt_tier: u32,
+    pub tier_job_reading_jobs: u32,
+    pub tier_job_reading_kept: u32,
     pub receipt_test_key: u32,
     pub receipt_tests_tests: u32,
     pub receipt_tests_matched_some: u32,
@@ -352,6 +355,7 @@ pub struct Limits {
     pub recent_main_branch: u32,
     pub recent_main_changes: u32,
     pub landing_log_landings: u32,
+    pub landing_log_attempts: u32,
     pub status_purpose_name: u32,
     pub status_purpose_pieces: u32,
     pub status_brief_first: u32,
@@ -513,6 +517,7 @@ pub struct Limits {
     pub tier_row_pending: u32,
     pub tier_row_goals: u32,
     pub tier_row_stalled_some: u32,
+    pub tier_row_job_observations: u32,
     pub finding_area_some: u32,
     pub finding_title: u32,
     pub finding_body: u32,
@@ -816,6 +821,9 @@ pub const CEILINGS: Limits = Limits {
     tier_record_flakes: 1_024,
     tier_flight_pending: 65_536,
     receipt_job_name: 256,
+    tier_attempt_tier: 32,
+    tier_job_reading_jobs: 16,
+    tier_job_reading_kept: 4_096,
     receipt_test_key: 4_096,
     receipt_tests_tests: 1_024,
     receipt_tests_matched_some: 64,
@@ -887,6 +895,7 @@ pub const CEILINGS: Limits = Limits {
     recent_main_branch: 4_096,
     recent_main_changes: 512,
     landing_log_landings: 256,
+    landing_log_attempts: 128,
     status_purpose_name: 80,
     status_purpose_pieces: 16,
     status_brief_first: 200,
@@ -1048,6 +1057,7 @@ pub const CEILINGS: Limits = Limits {
     tier_row_pending: 1_537,
     tier_row_goals: 256,
     tier_row_stalled_some: 512,
+    tier_row_job_observations: 8_192,
     finding_area_some: 32,
     finding_title: 200,
     finding_body: 4_096,
@@ -1351,6 +1361,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "tier_record_flakes",
     "tier_flight_pending",
     "receipt_job_name",
+    "tier_attempt_tier",
+    "tier_job_reading_jobs",
+    "tier_job_reading_kept",
     "receipt_test_key",
     "receipt_tests_tests",
     "receipt_tests_matched_some",
@@ -1422,6 +1435,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "recent_main_branch",
     "recent_main_changes",
     "landing_log_landings",
+    "landing_log_attempts",
     "status_purpose_name",
     "status_purpose_pieces",
     "status_brief_first",
@@ -1583,6 +1597,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "tier_row_pending",
     "tier_row_goals",
     "tier_row_stalled_some",
+    "tier_row_job_observations",
     "finding_area_some",
     "finding_title",
     "finding_body",
@@ -1890,6 +1905,9 @@ impl Limits {
             self.tier_record_flakes,
             self.tier_flight_pending,
             self.receipt_job_name,
+            self.tier_attempt_tier,
+            self.tier_job_reading_jobs,
+            self.tier_job_reading_kept,
             self.receipt_test_key,
             self.receipt_tests_tests,
             self.receipt_tests_matched_some,
@@ -1961,6 +1979,7 @@ impl Limits {
             self.recent_main_branch,
             self.recent_main_changes,
             self.landing_log_landings,
+            self.landing_log_attempts,
             self.status_purpose_name,
             self.status_purpose_pieces,
             self.status_brief_first,
@@ -2122,6 +2141,7 @@ impl Limits {
             self.tier_row_pending,
             self.tier_row_goals,
             self.tier_row_stalled_some,
+            self.tier_row_job_observations,
             self.finding_area_some,
             self.finding_title,
             self.finding_body,
@@ -2430,6 +2450,9 @@ impl Limits {
             tier_record_flakes: self.tier_record_flakes.min(most),
             tier_flight_pending: self.tier_flight_pending.min(most),
             receipt_job_name: self.receipt_job_name.min(most),
+            tier_attempt_tier: self.tier_attempt_tier.min(most),
+            tier_job_reading_jobs: self.tier_job_reading_jobs.min(most),
+            tier_job_reading_kept: self.tier_job_reading_kept.min(most),
             receipt_test_key: self.receipt_test_key.min(most),
             receipt_tests_tests: self.receipt_tests_tests.min(most),
             receipt_tests_matched_some: self.receipt_tests_matched_some.min(most),
@@ -2501,6 +2524,7 @@ impl Limits {
             recent_main_branch: self.recent_main_branch.min(most),
             recent_main_changes: self.recent_main_changes.min(most),
             landing_log_landings: self.landing_log_landings.min(most),
+            landing_log_attempts: self.landing_log_attempts.min(most),
             status_purpose_name: self.status_purpose_name.min(most),
             status_purpose_pieces: self.status_purpose_pieces.min(most),
             status_brief_first: self.status_brief_first.min(most),
@@ -2662,6 +2686,7 @@ impl Limits {
             tier_row_pending: self.tier_row_pending.min(most),
             tier_row_goals: self.tier_row_goals.min(most),
             tier_row_stalled_some: self.tier_row_stalled_some.min(most),
+            tier_row_job_observations: self.tier_row_job_observations.min(most),
             finding_area_some: self.finding_area_some.min(most),
             finding_title: self.finding_title.min(most),
             finding_body: self.finding_body.min(most),
@@ -2978,6 +3003,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TIER_RECORD_FLAKES,
     paths::TIER_FLIGHT_PENDING,
     paths::RECEIPT_JOB_NAME,
+    paths::TIER_ATTEMPT_TIER,
+    paths::TIER_JOB_READING_JOBS,
+    paths::TIER_JOB_READING_KEPT,
     paths::RECEIPT_TEST_KEY,
     paths::RECEIPT_TESTS_TESTS,
     paths::RECEIPT_TESTS_MATCHED,
@@ -3049,6 +3077,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RECENT_MAIN_BRANCH,
     paths::RECENT_MAIN_CHANGES,
     paths::LANDING_LOG_LANDINGS,
+    paths::LANDING_LOG_ATTEMPTS,
     paths::STATUS_PURPOSE_NAME,
     paths::STATUS_PURPOSE_PIECES,
     paths::STATUS_BRIEF_FIRST,
@@ -3210,6 +3239,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TIER_ROW_PENDING,
     paths::TIER_ROW_GOALS,
     paths::TIER_ROW_STALLED,
+    paths::TIER_ROW_JOB_OBSERVATIONS,
     paths::FINDING_AREA,
     paths::FINDING_TITLE,
     paths::FINDING_BODY,
@@ -4770,6 +4800,28 @@ pub mod paths {
     pub const RECEIPT_JOB_ATTEMPT: Path = Path::new("ReceiptJob.attempt");
     pub const RECEIPT_JOB_NAME: Path = Path::new("ReceiptJob.name");
     pub const RECEIPT_JOB_TAIL: Path = Path::new("ReceiptJob (tail)");
+    pub const TIER_EXECUTION_RUN: Path = Path::new("TierExecution.run");
+    pub const TIER_EXECUTION_COMMIT: Path = Path::new("TierExecution.commit");
+    pub const TIER_EXECUTION_TAIL: Path = Path::new("TierExecution (tail)");
+    pub const TIER_ATTEMPT_PART_TAG: Path = Path::new("TierAttemptPart (tag)");
+    pub const TIER_JOB_OUTCOME_TAG: Path = Path::new("TierJobOutcome (tag)");
+    pub const TIER_ATTEMPT_TIER: Path = Path::new("TierAttempt.tier");
+    pub const TIER_ATTEMPT_RUN: Path = Path::new("TierAttempt.run");
+    pub const TIER_ATTEMPT_PART: Path = Path::new("TierAttempt.part");
+    pub const TIER_ATTEMPT_EXECUTION: Path = Path::new("TierAttempt.execution");
+    pub const TIER_ATTEMPT_JOB: Path = Path::new("TierAttempt.job");
+    pub const TIER_ATTEMPT_OUTCOME: Path = Path::new("TierAttempt.outcome");
+    pub const TIER_ATTEMPT_TAIL: Path = Path::new("TierAttempt (tail)");
+    pub const TIER_OBSERVED_JOB_JOB: Path = Path::new("TierObservedJob.job");
+    pub const TIER_OBSERVED_JOB_OUTCOME: Path = Path::new("TierObservedJob.outcome");
+    pub const TIER_OBSERVED_JOB_TAIL: Path = Path::new("TierObservedJob (tail)");
+    pub const TIER_ATTEMPT_KEY_JOB: Path = Path::new("TierAttemptKey.job");
+    pub const TIER_ATTEMPT_KEY_ATTEMPT: Path = Path::new("TierAttemptKey.attempt");
+    pub const TIER_ATTEMPT_KEY_TAIL: Path = Path::new("TierAttemptKey (tail)");
+    pub const TIER_JOB_READING_EXECUTION: Path = Path::new("TierJobReading.execution");
+    pub const TIER_JOB_READING_JOBS: Path = Path::new("TierJobReading.jobs");
+    pub const TIER_JOB_READING_KEPT: Path = Path::new("TierJobReading.kept");
+    pub const TIER_JOB_READING_TAIL: Path = Path::new("TierJobReading (tail)");
     pub const RECEIPT_TEST_KEY: Path = Path::new("ReceiptTest.key");
     pub const RECEIPT_TEST_MATCHED: Path = Path::new("ReceiptTest.matched");
     pub const RECEIPT_TEST_TAIL: Path = Path::new("ReceiptTest (tail)");
@@ -5028,6 +5080,7 @@ pub mod paths {
     pub const LOGGED_CHANGE_WORK: Path = Path::new("LoggedChange.work");
     pub const LOGGED_CHANGE_TAIL: Path = Path::new("LoggedChange (tail)");
     pub const LOGGED_CLEARED_RUN: Path = Path::new("LoggedCleared.run");
+    pub const LOGGED_CLEARED_WHOLE: Path = Path::new("LoggedCleared.whole");
     pub const LOGGED_CLEARED_TAIL: Path = Path::new("LoggedCleared (tail)");
     pub const LOGGED_MANY_MORE: Path = Path::new("LoggedMany.more");
     pub const LOGGED_MANY_CUT: Path = Path::new("LoggedMany.cut");
@@ -5036,6 +5089,7 @@ pub mod paths {
     pub const LOGGED_RED_FAILING: Path = Path::new("LoggedRed.failing");
     pub const LOGGED_RED_TESTS: Path = Path::new("LoggedRed.tests");
     pub const LOGGED_RED_MANY: Path = Path::new("LoggedRed.many");
+    pub const LOGGED_RED_WHOLE: Path = Path::new("LoggedRed.whole");
     pub const LOGGED_RED_TAIL: Path = Path::new("LoggedRed (tail)");
     pub const LOGGED_VERDICT_TAG: Path = Path::new("LoggedVerdict (tag)");
     pub const LOGGED_TIER_TIER: Path = Path::new("LoggedTier.tier");
@@ -5079,6 +5133,7 @@ pub mod paths {
     pub const LANDING_LOG_REPOSITORY: Path = Path::new("LandingLog.repository");
     pub const LANDING_LOG_LANDINGS: Path = Path::new("LandingLog.landings");
     pub const LANDING_LOG_RECENT_MAIN: Path = Path::new("LandingLog.recent_main");
+    pub const LANDING_LOG_ATTEMPTS: Path = Path::new("LandingLog.attempts");
     pub const LANDING_LOG_TAIL: Path = Path::new("LandingLog (tail)");
     pub const STATUS_PURPOSE_NAME: Path = Path::new("StatusPurpose.name");
     pub const STATUS_PURPOSE_PIECES: Path = Path::new("StatusPurpose.pieces");
@@ -5926,6 +5981,9 @@ pub mod paths {
     pub const TIER_ROW_STARTED: Path = Path::new("TierRow.started");
     pub const TIER_ROW_STALLED: Path = Path::new("TierRow.stalled");
     pub const TIER_ROW_WHOLE_RUN: Path = Path::new("TierRow.whole_run");
+    pub const TIER_ROW_WHOLE: Path = Path::new("TierRow.whole");
+    pub const TIER_ROW_JOB_READING: Path = Path::new("TierRow.job_reading");
+    pub const TIER_ROW_JOB_OBSERVATIONS: Path = Path::new("TierRow.job_observations");
     pub const TIER_ROW_TAIL: Path = Path::new("TierRow (tail)");
     pub const FINDING_PROJECT: Path = Path::new("Finding.project");
     pub const FINDING_NUMBER: Path = Path::new("Finding.number");
@@ -25897,6 +25955,8 @@ pub enum LandRefusal {
     DelegateNotAccepted,
     Started(OfferWork),
     Words(OfferRefusalWords),
+    Landing(OfferWork),
+    NotLanded,
 }
 
 // Record: LandRefusal.
@@ -25916,7 +25976,9 @@ impl LandRefusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("OfferWork"),
         skein_codec::bounds::Node::Named("OfferRefusalWords"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
+        skein_codec::bounds::Node::Named("OfferWork"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -25960,6 +26022,8 @@ impl Record for LandRefusal {
             Self::DelegateNotAccepted => field::put(out, &[11], paths::LAND_REFUSAL_TAG),
             Self::Started(value) => { field::put(out, &[12], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
             Self::Words(value) => { field::put(out, &[13], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Landing(value) => { field::put(out, &[14], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::NotLanded => field::put(out, &[15], paths::LAND_REFUSAL_TAG),
         }
     }
 
@@ -25980,7 +26044,9 @@ impl Record for LandRefusal {
             11 => Ok(Self::DelegateNotAccepted),
             12 => Ok(Self::Started(OfferWork::read(limits, reader)?)),
             13 => Ok(Self::Words(OfferRefusalWords::read(limits, reader)?)),
-            14..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            14 => Ok(Self::Landing(OfferWork::read(limits, reader)?)),
+            15 => Ok(Self::NotLanded),
+            16..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -32770,6 +32836,428 @@ impl Record for ReceiptJob {
     }
 }
 
+// Type: TierExecution.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TierExecution {
+    pub run: ReceiptRun,
+    pub commit: [u8; 32],
+}
+
+// Record: TierExecution.
+impl TierExecution {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ReceiptRun"),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 52;
+}
+
+impl Record for TierExecution {
+    type Limits = Limits;
+    const TAIL: Path = paths::TIER_EXECUTION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierExecution")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierExecution")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.run, limits, out, paths::TIER_EXECUTION_RUN)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::TIER_EXECUTION_COMMIT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            run: field::read(field::Nested, limits, reader, paths::TIER_EXECUTION_RUN)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::TIER_EXECUTION_COMMIT)?,
+        })
+    }
+}
+
+// Type: TierAttemptPart.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TierAttemptPart {
+    Whole,
+    Rerun,
+    Probe,
+}
+
+// Record: TierAttemptPart.
+impl TierAttemptPart {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for TierAttemptPart {
+    type Limits = Limits;
+    const TAIL: Path = paths::TIER_ATTEMPT_PART_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierAttemptPart")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierAttemptPart")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Whole => field::put(out, &[0], paths::TIER_ATTEMPT_PART_TAG),
+            Self::Rerun => field::put(out, &[1], paths::TIER_ATTEMPT_PART_TAG),
+            Self::Probe => field::put(out, &[2], paths::TIER_ATTEMPT_PART_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::TIER_ATTEMPT_PART_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Whole),
+            1 => Ok(Self::Rerun),
+            2 => Ok(Self::Probe),
+            3..=u8::MAX => Err(Problem { path: paths::TIER_ATTEMPT_PART_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: TierJobOutcome.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TierJobOutcome {
+    Passed,
+    Failed,
+    Cancelled,
+    Skipped,
+    Unfinished,
+}
+
+// Record: TierJobOutcome.
+impl TierJobOutcome {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for TierJobOutcome {
+    type Limits = Limits;
+    const TAIL: Path = paths::TIER_JOB_OUTCOME_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierJobOutcome")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierJobOutcome")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Passed => field::put(out, &[0], paths::TIER_JOB_OUTCOME_TAG),
+            Self::Failed => field::put(out, &[1], paths::TIER_JOB_OUTCOME_TAG),
+            Self::Cancelled => field::put(out, &[2], paths::TIER_JOB_OUTCOME_TAG),
+            Self::Skipped => field::put(out, &[3], paths::TIER_JOB_OUTCOME_TAG),
+            Self::Unfinished => field::put(out, &[4], paths::TIER_JOB_OUTCOME_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::TIER_JOB_OUTCOME_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Passed),
+            1 => Ok(Self::Failed),
+            2 => Ok(Self::Cancelled),
+            3 => Ok(Self::Skipped),
+            4 => Ok(Self::Unfinished),
+            5..=u8::MAX => Err(Problem { path: paths::TIER_JOB_OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: TierAttempt.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TierAttempt {
+    pub tier: Box<[u8]>,
+    pub run: u64,
+    pub part: TierAttemptPart,
+    pub execution: TierExecution,
+    pub job: ReceiptJob,
+    pub outcome: TierJobOutcome,
+}
+
+// Record: TierAttempt.
+impl TierAttempt {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tier_attempt_tier) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("TierAttemptPart"),
+        skein_codec::bounds::Node::Named("TierExecution"),
+        skein_codec::bounds::Node::Named("ReceiptJob"),
+        skein_codec::bounds::Node::Named("TierJobOutcome"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 82;
+}
+
+impl Record for TierAttempt {
+    type Limits = Limits;
+    const TAIL: Path = paths::TIER_ATTEMPT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierAttempt")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierAttempt")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.tier_attempt_tier.min(CEILINGS.tier_attempt_tier) }, &self.tier, limits, out, paths::TIER_ATTEMPT_TIER)?;
+        field::write(field::U64, &self.run, limits, out, paths::TIER_ATTEMPT_RUN)?;
+        field::write(field::Nested, &self.part, limits, out, paths::TIER_ATTEMPT_PART)?;
+        field::write(field::Nested, &self.execution, limits, out, paths::TIER_ATTEMPT_EXECUTION)?;
+        field::write(field::Nested, &self.job, limits, out, paths::TIER_ATTEMPT_JOB)?;
+        field::write(field::Nested, &self.outcome, limits, out, paths::TIER_ATTEMPT_OUTCOME)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            tier: field::read(field::Bytes { limit: limits.tier_attempt_tier.min(CEILINGS.tier_attempt_tier) }, limits, reader, paths::TIER_ATTEMPT_TIER)?,
+            run: field::read(field::U64, limits, reader, paths::TIER_ATTEMPT_RUN)?,
+            part: field::read(field::Nested, limits, reader, paths::TIER_ATTEMPT_PART)?,
+            execution: field::read(field::Nested, limits, reader, paths::TIER_ATTEMPT_EXECUTION)?,
+            job: field::read(field::Nested, limits, reader, paths::TIER_ATTEMPT_JOB)?,
+            outcome: field::read(field::Nested, limits, reader, paths::TIER_ATTEMPT_OUTCOME)?,
+        })
+    }
+}
+
+// Type: TierObservedJob.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TierObservedJob {
+    pub job: ReceiptJob,
+    pub outcome: TierJobOutcome,
+}
+
+// Record: TierObservedJob.
+impl TierObservedJob {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ReceiptJob"),
+        skein_codec::bounds::Node::Named("TierJobOutcome"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 17;
+}
+
+impl Record for TierObservedJob {
+    type Limits = Limits;
+    const TAIL: Path = paths::TIER_OBSERVED_JOB_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierObservedJob")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierObservedJob")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.job, limits, out, paths::TIER_OBSERVED_JOB_JOB)?;
+        field::write(field::Nested, &self.outcome, limits, out, paths::TIER_OBSERVED_JOB_OUTCOME)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            job: field::read(field::Nested, limits, reader, paths::TIER_OBSERVED_JOB_JOB)?,
+            outcome: field::read(field::Nested, limits, reader, paths::TIER_OBSERVED_JOB_OUTCOME)?,
+        })
+    }
+}
+
+// Type: TierAttemptKey.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TierAttemptKey {
+    pub job: u64,
+    pub attempt: u32,
+}
+
+// Record: TierAttemptKey.
+impl TierAttemptKey {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for TierAttemptKey {
+    type Limits = Limits;
+    const TAIL: Path = paths::TIER_ATTEMPT_KEY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierAttemptKey")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierAttemptKey")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.job, limits, out, paths::TIER_ATTEMPT_KEY_JOB)?;
+        field::write(field::U32, &self.attempt, limits, out, paths::TIER_ATTEMPT_KEY_ATTEMPT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            job: field::read(field::U64, limits, reader, paths::TIER_ATTEMPT_KEY_JOB)?,
+            attempt: field::read(field::U32, limits, reader, paths::TIER_ATTEMPT_KEY_ATTEMPT)?,
+        })
+    }
+}
+
+// Type: TierJobReading.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TierJobReading {
+    pub execution: TierExecution,
+    pub jobs: List<TierObservedJob>,
+    pub kept: List<TierAttemptKey>,
+}
+
+// Record: TierJobReading.
+impl TierJobReading {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("TierExecution"),
+        skein_codec::bounds::Node::Named("TierObservedJob"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, tier_job_reading_jobs), item: 1, size: size_of::<TierObservedJob>() },
+        skein_codec::bounds::Node::Named("TierAttemptKey"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, tier_job_reading_kept), item: 3, size: size_of::<TierAttemptKey>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 60;
+}
+
+impl Record for TierJobReading {
+    type Limits = Limits;
+    const TAIL: Path = paths::TIER_JOB_READING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierJobReading")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TierJobReading")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.execution, limits, out, paths::TIER_JOB_READING_EXECUTION)?;
+        field::write(field::Sequence { limit: limits.tier_job_reading_jobs.min(CEILINGS.tier_job_reading_jobs), minimum: 17, item: field::Nested }, &self.jobs, limits, out, paths::TIER_JOB_READING_JOBS)?;
+        field::write(field::Sequence { limit: limits.tier_job_reading_kept.min(CEILINGS.tier_job_reading_kept), minimum: 12, item: field::Nested }, &self.kept, limits, out, paths::TIER_JOB_READING_KEPT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            execution: field::read(field::Nested, limits, reader, paths::TIER_JOB_READING_EXECUTION)?,
+            jobs: field::read(field::Sequence { limit: limits.tier_job_reading_jobs.min(CEILINGS.tier_job_reading_jobs), minimum: 17, item: field::Nested }, limits, reader, paths::TIER_JOB_READING_JOBS)?,
+            kept: field::read(field::Sequence { limit: limits.tier_job_reading_kept.min(CEILINGS.tier_job_reading_kept), minimum: 12, item: field::Nested }, limits, reader, paths::TIER_JOB_READING_KEPT)?,
+        })
+    }
+}
+
 // Type: ReceiptTest.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ReceiptTest {
@@ -37634,17 +38122,20 @@ impl Record for LoggedChange {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LoggedCleared {
     pub run: u64,
+    pub whole: Option<TierExecution>,
 }
 
 // Record: LoggedCleared.
 impl LoggedCleared {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Named("TierExecution"),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
+    pub const ENCODED_AT_ZERO: u64 = 61;
 }
 
 impl Record for LoggedCleared {
@@ -37670,12 +38161,14 @@ impl Record for LoggedCleared {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.run, limits, out, paths::LOGGED_CLEARED_RUN)?;
+        field::write(field::Optional { item: field::Nested }, &self.whole, limits, out, paths::LOGGED_CLEARED_WHOLE)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             run: field::read(field::U64, limits, reader, paths::LOGGED_CLEARED_RUN)?,
+            whole: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LOGGED_CLEARED_WHOLE)?,
         })
     }
 }
@@ -37741,6 +38234,7 @@ pub struct LoggedRed {
     pub failing: Option<u32>,
     pub tests: List<FailingTest>,
     pub many: Option<LoggedMany>,
+    pub whole: Option<TierExecution>,
 }
 
 // Record: LoggedRed.
@@ -37753,11 +38247,13 @@ impl LoggedRed {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, logged_red_tests), item: 3, size: size_of::<FailingTest>() },
         skein_codec::bounds::Node::Named("LoggedMany"),
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6] },
+        skein_codec::bounds::Node::Named("TierExecution"),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 23;
+    pub const ENCODED_AT_ZERO: u64 = 76;
 }
 
 impl Record for LoggedRed {
@@ -37786,6 +38282,7 @@ impl Record for LoggedRed {
         field::write(field::Optional { item: field::U32 }, &self.failing, limits, out, paths::LOGGED_RED_FAILING)?;
         field::write(field::Sequence { limit: limits.logged_red_tests.min(CEILINGS.logged_red_tests), minimum: 4, item: field::Nested }, &self.tests, limits, out, paths::LOGGED_RED_TESTS)?;
         field::write(field::Optional { item: field::Nested }, &self.many, limits, out, paths::LOGGED_RED_MANY)?;
+        field::write(field::Optional { item: field::Nested }, &self.whole, limits, out, paths::LOGGED_RED_WHOLE)?;
         Ok(())
     }
 
@@ -37795,6 +38292,7 @@ impl Record for LoggedRed {
             failing: field::read(field::Optional { item: field::U32 }, limits, reader, paths::LOGGED_RED_FAILING)?,
             tests: field::read(field::Sequence { limit: limits.logged_red_tests.min(CEILINGS.logged_red_tests), minimum: 4, item: field::Nested }, limits, reader, paths::LOGGED_RED_TESTS)?,
             many: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LOGGED_RED_MANY)?,
+            whole: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LOGGED_RED_WHOLE)?,
         })
     }
 }
@@ -37817,7 +38315,7 @@ impl LoggedVerdict {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 24;
+    pub const ENCODED_AT_ZERO: u64 = 77;
 }
 
 impl Record for LoggedVerdict {
@@ -37876,7 +38374,7 @@ impl LoggedTier {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 28;
+    pub const ENCODED_AT_ZERO: u64 = 81;
 }
 
 impl Record for LoggedTier {
@@ -38377,6 +38875,7 @@ pub struct LandingLog {
     pub repository: Repository,
     pub landings: List<LoggedLanding>,
     pub recent_main: Option<RecentMain>,
+    pub attempts: List<TierAttempt>,
 }
 
 // Record: LandingLog.
@@ -38387,11 +38886,13 @@ impl LandingLog {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_log_landings), item: 1, size: size_of::<LoggedLanding>() },
         skein_codec::bounds::Node::Named("RecentMain"),
         skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
+        skein_codec::bounds::Node::Named("TierAttempt"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_log_attempts), item: 5, size: size_of::<TierAttempt>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 19;
+    pub const ENCODED_AT_ZERO: u64 = 23;
 }
 
 impl Record for LandingLog {
@@ -38419,6 +38920,7 @@ impl Record for LandingLog {
         field::write(field::Nested, &self.repository, limits, out, paths::LANDING_LOG_REPOSITORY)?;
         field::write(field::Sequence { limit: limits.landing_log_landings.min(CEILINGS.landing_log_landings), minimum: 53, item: field::Nested }, &self.landings, limits, out, paths::LANDING_LOG_LANDINGS)?;
         field::write(field::Optional { item: field::Nested }, &self.recent_main, limits, out, paths::LANDING_LOG_RECENT_MAIN)?;
+        field::write(field::Sequence { limit: limits.landing_log_attempts.min(CEILINGS.landing_log_attempts), minimum: 82, item: field::Nested }, &self.attempts, limits, out, paths::LANDING_LOG_ATTEMPTS)?;
         Ok(())
     }
 
@@ -38427,6 +38929,7 @@ impl Record for LandingLog {
             repository: field::read(field::Nested, limits, reader, paths::LANDING_LOG_REPOSITORY)?,
             landings: field::read(field::Sequence { limit: limits.landing_log_landings.min(CEILINGS.landing_log_landings), minimum: 53, item: field::Nested }, limits, reader, paths::LANDING_LOG_LANDINGS)?,
             recent_main: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_LOG_RECENT_MAIN)?,
+            attempts: field::read(field::Sequence { limit: limits.landing_log_attempts.min(CEILINGS.landing_log_attempts), minimum: 82, item: field::Nested }, limits, reader, paths::LANDING_LOG_ATTEMPTS)?,
         })
     }
 }
@@ -52059,6 +52562,9 @@ pub struct TierRow {
     pub started: Option<u64>,
     pub stalled: Option<Box<[u8]>>,
     pub whole_run: Option<u64>,
+    pub whole: Option<TierExecution>,
+    pub job_reading: Option<TierJobReading>,
+    pub job_observations: Box<[u8]>,
 }
 
 // Record: TierRow.
@@ -52108,11 +52614,16 @@ impl TierRow {
         skein_codec::bounds::Node::Option { item: 40 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 42 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 18, 19, 21, 23, 25, 26, 28, 30, 32, 33, 35, 37, 39, 41, 43] },
+        skein_codec::bounds::Node::Named("TierExecution"),
+        skein_codec::bounds::Node::Option { item: 44 },
+        skein_codec::bounds::Node::Named("TierJobReading"),
+        skein_codec::bounds::Node::Option { item: 46 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tier_row_job_observations) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 18, 19, 21, 23, 25, 26, 28, 30, 32, 33, 35, 37, 39, 41, 43, 45, 47, 48] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 821;
+    pub const ENCODED_AT_ZERO: u64 = 939;
 }
 
 impl Record for TierRow {
@@ -52164,6 +52675,9 @@ impl Record for TierRow {
         field::write(field::Optional { item: field::U64 }, &self.started, limits, out, paths::TIER_ROW_STARTED)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.tier_row_stalled_some.min(CEILINGS.tier_row_stalled_some) } }, &self.stalled, limits, out, paths::TIER_ROW_STALLED)?;
         field::write(field::Optional { item: field::U64 }, &self.whole_run, limits, out, paths::TIER_ROW_WHOLE_RUN)?;
+        field::write(field::Optional { item: field::Nested }, &self.whole, limits, out, paths::TIER_ROW_WHOLE)?;
+        field::write(field::Optional { item: field::Nested }, &self.job_reading, limits, out, paths::TIER_ROW_JOB_READING)?;
+        field::write(field::Bytes { limit: limits.tier_row_job_observations.min(CEILINGS.tier_row_job_observations) }, &self.job_observations, limits, out, paths::TIER_ROW_JOB_OBSERVATIONS)?;
         Ok(())
     }
 
@@ -52196,6 +52710,9 @@ impl Record for TierRow {
             started: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TIER_ROW_STARTED)?,
             stalled: field::read(field::Optional { item: field::Bytes { limit: limits.tier_row_stalled_some.min(CEILINGS.tier_row_stalled_some) } }, limits, reader, paths::TIER_ROW_STALLED)?,
             whole_run: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TIER_ROW_WHOLE_RUN)?,
+            whole: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TIER_ROW_WHOLE)?,
+            job_reading: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TIER_ROW_JOB_READING)?,
+            job_observations: field::read(field::Bytes { limit: limits.tier_row_job_observations.min(CEILINGS.tier_row_job_observations) }, limits, reader, paths::TIER_ROW_JOB_OBSERVATIONS)?,
         })
     }
 }
@@ -55800,12 +56317,16 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "TaskRelease", nodes: TaskRelease::SHAPE },
     skein_codec::bounds::Declaration { name: "TaskRevision", nodes: TaskRevision::SHAPE },
     skein_codec::bounds::Declaration { name: "TemplateGoal", nodes: TemplateGoal::SHAPE },
+    skein_codec::bounds::Declaration { name: "TierAttempt", nodes: TierAttempt::SHAPE },
+    skein_codec::bounds::Declaration { name: "TierAttemptKey", nodes: TierAttemptKey::SHAPE },
+    skein_codec::bounds::Declaration { name: "TierAttemptPart", nodes: TierAttemptPart::SHAPE },
     skein_codec::bounds::Declaration { name: "TierBranch", nodes: TierBranch::SHAPE },
     skein_codec::bounds::Declaration { name: "TierBranchEntry", nodes: TierBranchEntry::SHAPE },
     skein_codec::bounds::Declaration { name: "TierComment", nodes: TierComment::SHAPE },
     skein_codec::bounds::Declaration { name: "TierCommentKind", nodes: TierCommentKind::SHAPE },
     skein_codec::bounds::Declaration { name: "TierCommentRepair", nodes: TierCommentRepair::SHAPE },
     skein_codec::bounds::Declaration { name: "TierCommentVerdict", nodes: TierCommentVerdict::SHAPE },
+    skein_codec::bounds::Declaration { name: "TierExecution", nodes: TierExecution::SHAPE },
     skein_codec::bounds::Declaration { name: "TierFault", nodes: TierFault::SHAPE },
     skein_codec::bounds::Declaration { name: "TierFinding", nodes: TierFinding::SHAPE },
     skein_codec::bounds::Declaration { name: "TierFlake", nodes: TierFlake::SHAPE },
@@ -55813,8 +56334,11 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "TierGoal", nodes: TierGoal::SHAPE },
     skein_codec::bounds::Declaration { name: "TierGroup", nodes: TierGroup::SHAPE },
     skein_codec::bounds::Declaration { name: "TierHold", nodes: TierHold::SHAPE },
+    skein_codec::bounds::Declaration { name: "TierJobOutcome", nodes: TierJobOutcome::SHAPE },
+    skein_codec::bounds::Declaration { name: "TierJobReading", nodes: TierJobReading::SHAPE },
     skein_codec::bounds::Declaration { name: "TierJudged", nodes: TierJudged::SHAPE },
     skein_codec::bounds::Declaration { name: "TierLanding", nodes: TierLanding::SHAPE },
+    skein_codec::bounds::Declaration { name: "TierObservedJob", nodes: TierObservedJob::SHAPE },
     skein_codec::bounds::Declaration { name: "TierPart", nodes: TierPart::SHAPE },
     skein_codec::bounds::Declaration { name: "TierPending", nodes: TierPending::SHAPE },
     skein_codec::bounds::Declaration { name: "TierPostedBlame", nodes: TierPostedBlame::SHAPE },
@@ -56161,6 +56685,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.tier_record_flakes,
     CEILINGS.tier_flight_pending,
     CEILINGS.receipt_job_name,
+    CEILINGS.tier_attempt_tier,
+    CEILINGS.tier_job_reading_jobs,
+    CEILINGS.tier_job_reading_kept,
     CEILINGS.receipt_test_key,
     CEILINGS.receipt_tests_tests,
     CEILINGS.receipt_tests_matched_some,
@@ -56232,6 +56759,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.recent_main_branch,
     CEILINGS.recent_main_changes,
     CEILINGS.landing_log_landings,
+    CEILINGS.landing_log_attempts,
     CEILINGS.status_purpose_name,
     CEILINGS.status_purpose_pieces,
     CEILINGS.status_brief_first,
@@ -56393,6 +56921,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.tier_row_pending,
     CEILINGS.tier_row_goals,
     CEILINGS.tier_row_stalled_some,
+    CEILINGS.tier_row_job_observations,
     CEILINGS.finding_area_some,
     CEILINGS.finding_title,
     CEILINGS.finding_body,

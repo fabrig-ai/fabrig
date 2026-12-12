@@ -61,12 +61,14 @@ pub struct Page<H: programs::Harness = Clients> {
     ways: temper_client_view::sign_in::Ways,
     mount: Mount,
     signing_in: Option<u32>,
+    before_wait: Option<Box<WaitObserver<H>>>,
     #[cfg(test)]
     served: Box<[u8]>,
 }
 
 // Only the hosted walk has native tabs and terminals. The worker world has no harness.
 type NativeWorld<H> = fn(&mut Slices<Process<H>, Machine>) -> &mut crate::Playground;
+type WaitObserver<H> = dyn FnMut(&skein_sim_world::World<Process<H>, Machine>);
 
 enum Mount {
     Absent,
@@ -232,6 +234,7 @@ impl<H: programs::Harness> Page<H> {
             tui_starts: 0,
             mount,
             signing_in: None,
+            before_wait: None,
             #[cfg(test)]
             served: Box::new([]),
         };
@@ -281,6 +284,15 @@ impl<H: programs::Harness> Page<H> {
         })
     }
 
+    /// Inspect the settled world before a wait advances the virtual clock.
+    pub fn observe_wait(&mut self, observer: impl FnMut(&skein_sim_world::World<Process<H>, Machine>) + 'static) {
+        self.before_wait = Some(Box::new(observer));
+    }
+
+    pub fn clear_wait_observer(&mut self) {
+        self.before_wait = None;
+    }
+
     /// Await an observation between slices without advancing past the first one that satisfies it.
     pub fn until<T>(
         &mut self,
@@ -319,6 +331,12 @@ impl<H: programs::Harness> Page<H> {
             // The driver's bound still competes with that earlier wake, at 1x.
             let bound = self.browser.saturating_add(end.saturating_since(now));
             let at = [world_due, due, tui_due, Some(bound)].into_iter().flatten().min().ok_or(Failed::Bound)?;
+            if at > self.browser
+                && let Some(mut observer) = self.before_wait.take()
+            {
+                observer(self.world());
+                self.before_wait = Some(observer);
+            }
             self.browser = at;
             if due.is_some_and(|due| due <= at) {
                 self.inbox.raise(Report::Due);

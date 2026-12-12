@@ -85,7 +85,7 @@ impl DraftsPage {
                     chat.parts =
                         List::from_boxed(Box::new([temper_fixtures::client_documents::chat_part(Some(b"Away mode"))]));
                     if asking {
-                        chat.chip.executor = ChipExecutor::Agent { charter: 37, scope: None };
+                        chat.chip.executor = ChipExecutor::Agent { charter: 37, scope: None, kind: None };
                     }
                     rows.push(chat).unwrap();
                     rows.push(timed(7, 0, None)).unwrap();

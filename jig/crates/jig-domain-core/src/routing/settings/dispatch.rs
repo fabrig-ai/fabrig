@@ -458,6 +458,7 @@ fn decide_with(
     } else {
         None
     };
+    let charter_names = crate::routing::view::marks::charter_names_before(core, &version_items);
     let (mut writes, model_moves) = s::apply(core.settings.current_mut(), &change.items, number);
     let mut implicit = skein_lib::List::with_capacity(env.limits.tasks.charters);
     for item in version_items {
@@ -534,7 +535,12 @@ fn decide_with(
         core.touch_deployment();
         core.touch_run_waits();
     }
-    crate::routing::view::marks::settings_revised(core, templates || charters || rules || models, charters);
+    crate::routing::view::marks::settings_revised(
+        core,
+        &env.limits,
+        templates || charters || rules || models,
+        &charter_names,
+    );
     s::facts::revision(core, &env.limits, &mut routed.out);
     Ok(number)
 }

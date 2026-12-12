@@ -76,6 +76,8 @@ pub struct Tabs {
     /// Its count, drawn after "Needs" while more than zero, and "+" while cut.
     pub count: u32,
     pub cut: bool,
+    /// "Chats", while the rail's "Work" shows.
+    pub chats: bool,
     /// "Ask", while the rail's "Ask temper" shows.
     pub ask: bool,
     /// "Deployment", while the rail is in To begin.
@@ -88,6 +90,7 @@ pub fn tabs(parts: &Parts) -> Tabs {
         needs: parts.needs_you,
         count: parts.count,
         cut: parts.cut,
+        chats: parts.work,
         ask: parts.ask,
         deployment: parts.new == New::Chat,
     }

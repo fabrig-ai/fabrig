@@ -1338,7 +1338,7 @@ fn team_reads_the_selected_charter_and_closes_it_on_switch_or_leave() {
     let mut document = fixtures::chat::task();
     document.chip.task = 52;
     document.project = PROJECT;
-    document.chip.executor = c::ChipExecutor::Agent { charter: 13, scope: None };
+    document.chip.executor = c::ChipExecutor::Agent { charter: 13, scope: None, kind: None };
     delivered(&mut f, handle, watch, c::Delivery::Task(Box::new(document)));
     assert_eq!(f.charters.len(), 1);
     assert_eq!(f.charters.get(0).unwrap().1.as_ref(), b"charter 13");
@@ -1395,7 +1395,7 @@ fn team_reads_the_selected_charter_and_closes_it_on_switch_or_leave() {
     let mut document = fixtures::chat::task();
     document.chip.task = 52;
     document.project = PROJECT;
-    document.chip.executor = c::ChipExecutor::Agent { charter: 13, scope: None };
+    document.chip.executor = c::ChipExecutor::Agent { charter: 13, scope: None, kind: None };
     delivered(&mut f, handle, watch, c::Delivery::Task(Box::new(document)));
     assert_eq!(f.charters.len(), 4, "return reads anew");
     let charter_handle = f.charters.get(3).unwrap().0;
@@ -1589,7 +1589,12 @@ fn weekly_changes_from_forge() -> Box<[u8]> {
             })
             .unwrap();
     }
-    let log = forge::LandingLog { repository: home.provider, landings: landings.into_boxed(), recent_main: None };
+    let log = forge::LandingLog {
+        repository: home.provider,
+        landings: landings.into_boxed(),
+        recent_main: None,
+        attempts: Box::new([]),
+    };
     forge.restore_begin(env.wall);
     let mut out = Queue::uncapped();
     for record in [forge::Stored::Repository(home), forge::Stored::LandingLog(log)] {

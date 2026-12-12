@@ -47,20 +47,26 @@ pub(super) fn commit(disk: &mut Disk, store: &mut Store, number: u64, writes: Bo
     assert_eq!(*found, number);
 }
 
-// Register the two real value types under opaque application keys so an older
+// Register real value types under opaque application keys so an older
 // registry's read is not followed by the current build's Jig decoder.
 pub(super) fn opaque_sets(source: OwnerSets) -> OwnerSets {
+    opaque_selected_sets(source, false)
+}
+
+pub(super) fn opaque_selected_sets(source: OwnerSets, project_charters: bool) -> OwnerSets {
     const CORE: &[crate::KeyRange] = &[crate::KeyRange { from: b"c/", to: b"c0" }];
     const TASKS: &[crate::KeyRange] = &[crate::KeyRange { from: b"t/", to: b"t0" }];
+    const SETTINGS: &[crate::KeyRange] = &[crate::KeyRange { from: b"s/", to: b"s0" }];
     let families = source
         .sets
         .iter()
         .flat_map(|set| set.families)
         .filter_map(|family| {
-            let (variant, keys) = match family.name {
-                "jig-store-core" => (Some("call"), CORE),
-                "jig-store-tasks" => (None, TASKS),
-                "jig-store-notes" | "smith-transcript" => (None, &[][..]),
+            let (root, variant, keys) = match family.name {
+                "jig-store-settings" if project_charters => ("ProjectCharters", None, SETTINGS),
+                "jig-store-core" if !project_charters => ("Row", Some("call"), CORE),
+                "jig-store-tasks" if !project_charters => ("Row", None, TASKS),
+                "jig-store-notes" | "smith-transcript" => ("Row", None, &[][..]),
                 _ => return None,
             };
             // These fixture types use the real layout roots but are only
@@ -68,10 +74,9 @@ pub(super) fn opaque_sets(source: OwnerSets) -> OwnerSets {
             let types: &[crate::ValueType] = if keys.is_empty() {
                 &[]
             } else {
-                Box::leak(Box::new([crate::ValueType { number: 128, root: "Row", variant, keys }]))
+                Box::leak(Box::new([crate::ValueType { number: 128, root, variant, keys }]))
             };
-            let keys =
-                keys.iter().map(|key| crate::Keys { from: key.from, to: key.to, root: "Row" }).collect::<Box<[_]>>();
+            let keys = keys.iter().map(|key| crate::Keys { from: key.from, to: key.to, root }).collect::<Box<[_]>>();
             Some(crate::KeptFamily {
                 keys: Box::leak(keys),
                 types,

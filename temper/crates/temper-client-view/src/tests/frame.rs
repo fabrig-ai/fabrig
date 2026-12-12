@@ -599,10 +599,10 @@ fn the_navigation_marks_only_the_current_page() {
     for (address, current) in [
         (Address::Inbox { filter: Filter::ALL }, Some(b"Needs you".as_slice())),
         (Address::Inbox { filter: Filter { goal: Some(9), ..Filter::ALL } }, Some(b"Needs you".as_slice())),
-        (Address::Chats { filter: ChatsFilter::All }, None),
+        (Address::Chats { filter: ChatsFilter::All }, Some(b"Chats".as_slice())),
         (Address::Adopt { project: fixtures::PROJECT }, Some(b"How work runs".as_slice())),
         (Address::Accounts, Some(b"Deployment".as_slice())),
-        (Address::Chat { task: 9 }, None),
+        (Address::Chat { task: 9 }, Some(b"Chats".as_slice())),
         (Address::Task { task: 9 }, None),
     ] {
         let root = fixtures::root_at(address, &fixtures::domain_limits()).0;

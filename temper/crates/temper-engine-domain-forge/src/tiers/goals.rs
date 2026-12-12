@@ -186,6 +186,7 @@ pub(super) fn start_due(
                 row.result = None;
                 row.many = None;
                 row.whole_run = None;
+                row.whole = None;
                 row.received = false;
                 entry.started = Some(env.now);
             }

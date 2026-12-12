@@ -14,6 +14,8 @@ use temper_engine_domain::{AskHow, CallAnswer, Changed};
 
 use crate::Problem;
 
+mod named_tests;
+
 /// Configured forge-client answer bounds named in read refusals (domain/agent/tools.md).
 #[derive(Clone, Copy, Debug)]
 pub struct ForgeReadBounds {
@@ -241,7 +243,7 @@ fn missing_attempt(text: &mut Text, attempt: api::JobAttempt) -> Result<(), Prob
     text.number(attempt.job)?;
     text.add(b", attempt ")?;
     text.number(u64::from(attempt.attempt))?;
-    text.add(b", as asked. read_ci what=checks at this head names each Actions job's run, job and attempt as read_ci what=job takes them; a link's run number and its index of the job are not those ids.")
+    text.add(b", as asked: the forge no longer has it, or never had it. read_ci what=checks names each Actions job's run, job and attempt as read_ci what=job takes them, at the job's head or, for a tier's job, at a landing its run judged; a link's run number and its index of the job are not those ids.")
 }
 
 /// The kind of a forge read's answer no agent read asks for, as the log's
@@ -311,6 +313,9 @@ fn bounded(
     let cap = skein_lib::usize_of(max_bytes).min(HostAnswer::CAPACITY);
     if let Some(reason) = unasked_kind(answer) {
         return unasked_refusal(tool, reason, cap);
+    }
+    if let CallAnswer::ReadNamedTests { answer, room } = answer {
+        return named_tests::render(answer, cap.min(skein_lib::usize_of(*room)));
     }
     if let CallAnswer::Follow(answer) = answer {
         return crate::follow::render(answer, cap);
@@ -865,6 +870,9 @@ fn rendered(
 ) -> Result<HostAnswer, Problem> {
     let mut text = Text::new();
     let error = match answer {
+        CallAnswer::ReadNamedTests { answer, room } => {
+            return Ok(named_tests::render(answer, HostAnswer::CAPACITY.min(skein_lib::usize_of(*room))));
+        }
         CallAnswer::Red(answer) => return Ok(crate::red::render(answer, HostAnswer::CAPACITY)),
         CallAnswer::Finding(answer) => return Ok(crate::finding::render(answer, HostAnswer::CAPACITY)),
         CallAnswer::Follow(answer) => return Ok(crate::follow::render(answer, HostAnswer::CAPACITY)),

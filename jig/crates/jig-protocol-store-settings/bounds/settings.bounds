@@ -66,8 +66,8 @@ Pattern: ceilings encoded=36905 decoded=36992; at_most(3) encoded=33 decoded=60
 PermissionRole: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Policy: ceilings encoded=23625280 decoded=23722624; at_most(3) encoded=1490 decoded=4416
 PolicyNumber: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-ProjectCharter: ceilings encoded=589968 decoded=590080; at_most(3) encoded=58 decoded=90
-ProjectCharters: ceilings encoded=604145934 decoded=604348672; at_most(3) encoded=386 decoded=1080
+ProjectCharter: ceilings encoded=590041 decoded=590144; at_most(3) encoded=73 decoded=96
+ProjectCharters: ceilings encoded=604183310 decoded=604397824; at_most(3) encoded=431 decoded=1194
 ProjectPolicySetting: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Proposal: ceilings encoded=3091601563 decoded=3104206336; at_most(3) encoded=5133 decoded=15417
 ProposalId: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
@@ -98,6 +98,7 @@ RevisionItem: ceilings encoded=48301547 decoded=48498176; at_most(3) encoded=329
 RevisionRecorded: ceilings encoded=22 decoded=0; at_most(3) encoded=22 decoded=0
 Role: ceilings encoded=2362502 decoded=2372096; at_most(3) encoded=301 decoded=768
 Rules: ceilings encoded=3544375 decoded=3558848; at_most(3) encoded=501 decoded=1230
+RunNames: ceilings encoded=72 decoded=64; at_most(3) encoded=14 decoded=6
 RunPolicy: ceilings encoded=418937 decoded=456896; at_most(3) encoded=1244 decoded=2427
 Segment: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
 Set: ceilings encoded=24150766 decoded=24249088; at_most(3) encoded=1639 decoded=4963

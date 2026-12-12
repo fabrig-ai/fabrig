@@ -1150,16 +1150,16 @@ fn settings_selects_the_newest_open_asking_chat() {
     const OTHER_PROJECT: u32 = 91;
     const NEWER: u64 = 42;
     let mut open = chat_line();
-    open.chip.executor = ChipExecutor::Agent { charter: ASKING, scope: None };
+    open.chip.executor = ChipExecutor::Agent { charter: ASKING, scope: None, kind: None };
     let mut newer = open.clone();
     newer.chip.task = NEWER;
     // Activity ordering is independent of the task number's creation ordering.
     newer.last_activity = skein_lib::Wall::EPOCH;
     open.last_activity = skein_lib::Wall::from_nanos(1);
     let mut ordinary = open.clone();
-    ordinary.chip.executor = ChipExecutor::Agent { charter: 1, scope: None };
+    ordinary.chip.executor = ChipExecutor::Agent { charter: 1, scope: None, kind: None };
     let mut custom = open.clone();
-    custom.chip.executor = ChipExecutor::Agent { charter: 38, scope: None };
+    custom.chip.executor = ChipExecutor::Agent { charter: 38, scope: None, kind: None };
     let mut other = newer.clone();
     other.project = OTHER_PROJECT;
     let mut closed = newer.clone();

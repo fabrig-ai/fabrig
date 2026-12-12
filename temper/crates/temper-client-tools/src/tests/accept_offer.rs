@@ -139,6 +139,7 @@ fn task_accept_names_the_stock_replacement_for_hand_it_over() {
 
 #[test]
 fn task_accept_prints_its_ordered_refusal_vocabulary() {
+    const CHANGE: u64 = 812;
     for (reason, words) in [
         (w::LandRefusal::NoCopy, "task 5 is no chat\n"),
         (w::LandRefusal::Ended, "task 5 has ended\n"),
@@ -146,7 +147,12 @@ fn task_accept_prints_its_ordered_refusal_vocabulary() {
         (w::LandRefusal::NoOffer, "task 5 has made no offer 2\n"),
         (w::LandRefusal::Superseded(w::SupersededOffer { newest: 5 }), "offer 2 is superseded by offer 5\n"),
         (w::LandRefusal::Retired, "offer 2 is retired: its base moved\n"),
+        (
+            w::LandRefusal::Landing(w::OfferWork { task: CHANGE }),
+            "offer 2 is already accepted: change 812 is landing\n",
+        ),
         (w::LandRefusal::Landed, "offer 2 has landed\n"),
+        (w::LandRefusal::NotLanded, "offer 2's change ended without landing\n"),
         (w::LandRefusal::Started(w::OfferWork { task: 8 }), "offer 2 started task 8\n"),
         (
             w::LandRefusal::DelegateNotAccepted,

@@ -479,7 +479,7 @@ fn settings_is_current_in_the_rail_and_phone_tabs() {
                 assert_eq!(current, [Some(b"Ask temper".as_slice())]);
                 if style == look::TABBAR {
                     let tabs = styled(view.tree(), style);
-                    assert_eq!(tabs.iter().filter(|node| node.role == Role::Link).count(), 3);
+                    assert_eq!(tabs.iter().filter(|node| node.role == Role::Link).count(), 4);
                     let ask = tabs
                         .iter()
                         .find(|node| node.role == Role::Link && node.name.as_deref() == Some(b"Ask temper"))

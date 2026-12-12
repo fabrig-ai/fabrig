@@ -1318,7 +1318,8 @@ pub(crate) fn conversation_lines(
     // The live delegates anchor follows the window's last line (client/view.md, 5).
     live_delegates(b, &mut tasks, delegations, &mut shown, words, bindings, terminal);
     if let Some(root) = proposals {
-        conversation_tail(b, root, words, bindings, rows, times.expect("chat page times"), &places);
+        let times = times.expect("chat page times");
+        conversation_tail(b, root, words, bindings, rows, times, &places);
         if words.shell == Shell::Browser && running && !running_run && refused.is_none() {
             b.open(Role::Slot);
             b.style(look::TYPING);
@@ -1335,7 +1336,7 @@ pub(crate) fn conversation_lines(
             if !super::terminal::shown(root, words) {
                 super::needs::chat_cards(b, root, words, bindings);
             }
-            super::offers::draw(b, root, chat, words, bindings);
+            super::offers::draw(b, root, chat, words, bindings, times);
         }
         b.close();
     }

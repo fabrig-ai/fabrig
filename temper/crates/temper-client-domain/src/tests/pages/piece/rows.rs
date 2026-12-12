@@ -9,7 +9,7 @@ pub(super) const NO_DELEGATES: u32 = 0;
 
 fn row() -> c::TaskLine {
     let mut line = line(PART_A, ROOT, b"Lay at the service's stop", None, false, NO_PARTS);
-    line.chip.executor = c::ChipExecutor::Agent { charter: WRITER_CHARTER, scope: None };
+    line.chip.executor = c::ChipExecutor::Agent { charter: WRITER_CHARTER, scope: None, kind: None };
     phase(&mut line, c::ChipPhase::Active(c::RunStage::Idle));
     line.chip.details.details.live_delegates = NO_DELEGATES;
     line

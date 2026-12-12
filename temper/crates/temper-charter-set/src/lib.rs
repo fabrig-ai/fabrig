@@ -10,7 +10,8 @@ use skein_lib::{List, Writer};
 mod charter;
 mod format;
 pub use charter::{
-    CharterFault, CharterFile, FilePart, WritePart, copy_charter, read_charter, without_overlay, write_charter,
+    CharterFault, CharterFile, FilePart, FileRunNames, WritePart, copy_charter, read_charter, without_overlay,
+    write_charter,
 };
 pub use format::{FormatFault, read_file};
 
@@ -83,6 +84,7 @@ pub enum Refusal {
     NewerFormat { file: File, number: Box<str> },
     Settings { file: File, line: u32 },
     Line { file: File, line: u32 },
+    Runs { file: File, line: u32 },
     BeforeSection { file: File, line: usize },
     EmptyReason { file: File, line: usize },
     RepeatedReason { file: File, line: usize, name: Box<str> },
@@ -103,6 +105,7 @@ impl fmt::Display for Refusal {
             ),
             Self::Settings { file, line } => write!(f, "{}:{line}: {}", file.name(), format::SETTINGS_WORDS),
             Self::Line { file, line } => write!(f, "{}:{line}: {}", file.name(), format::LINE_WORDS),
+            Self::Runs { file, line } => write!(f, "{}:{line}: {}", file.name(), format::RUNS_WORDS),
             Self::BeforeSection { file, line } => write!(f, "{}:{line}: text before first section", file.name()),
             Self::EmptyReason { file, line } => write!(f, "{}:{line}: empty reason", file.name()),
             Self::RepeatedReason { file, line, name } => write!(f, "{}:{line}: repeated reason {name}", file.name()),

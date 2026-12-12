@@ -168,46 +168,10 @@ mod tests {
         }
     }
     fn signed_in() -> Domain {
-        use jig_client_protocol_wire as w;
         let limits = fixtures::limits();
         let mut root = crate::new(&limits, 11);
-        let mut out = Queue::uncapped();
-        let env = fixtures::env(&limits);
-        crate::route::client(
-            &mut root,
-            &env,
-            jig_client::Event::Start { kept: skein_lib::List::with_capacity(0) },
-            &mut out,
-        );
-        crate::settle(&mut root, &env, &mut out);
-        while out.pop().is_some() {}
-        crate::route::client(
-            &mut root,
-            &env,
-            jig_client::Event::SignIn { with: jig_client::With::Transport },
-            &mut out,
-        );
-        crate::settle(&mut root, &env, &mut out);
-        while out.pop().is_some() {}
-        let hello = jig_client_test_records::opened(
-            w::Hello {
-                stream: [7; 16],
-                served: skein_lib::List::with_capacity(0),
-                heartbeat: skein_lib::Duration::from_secs(30),
-            },
-            jig_client_test_records::frame_record(),
-        );
-        let mut writer = skein_lib::Writer::new(
-            usize::try_from(hello.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
-        );
-        hello.write(&jig_client_protocol_wire::CEILINGS, &mut writer).unwrap();
-        crate::route::client(
-            &mut root,
-            &env,
-            jig_client::Event::Streamed { message: jig_client::Streamed::Record(writer.finish()) },
-            &mut out,
-        );
-        assert_eq!(root.client.link().state, Link::Live);
+        root.client = fixtures::acts::live_client();
+        crate::route::client(&mut root, &fixtures::env(&limits), jig_client::Event::Stored, &mut Queue::uncapped());
         root
     }
     fn query(bytes: usize) -> Box<[u8]> {
@@ -215,26 +179,25 @@ mod tests {
         query.resize(bytes, b'x');
         query.into()
     }
-    fn occupy_exchanges(root: &mut Domain, limits: &Limits) -> skein_lib::Token {
+    fn ask_read(root: &mut Domain, env: &Env<Limits>, number: u32, out: &mut Queue<Request>) {
+        crate::route::client(
+            root,
+            env,
+            jig_client::Event::Read {
+                handle: jig_client::Handle { asker: crate::owner::Owner::Runner.asker(), number: u64::from(number) },
+                read: jig_client::Readable::Jig(jig_client::contract::Read::Project { project: 1 }),
+            },
+            out,
+        );
+    }
+
+    fn occupy_read_exchanges(root: &mut Domain, env: &Env<Limits>) -> skein_lib::Token {
         let mut out = Queue::uncapped();
         let mut occupied = None;
-        for number in 0..limits.client.exchanges {
-            if root.client.admission().attempts == limits.client.exchanges {
-                break;
-            }
-            crate::route::client(
-                root,
-                &fixtures::env(limits),
-                jig_client::Event::Read {
-                    handle: jig_client::Handle {
-                        asker: crate::owner::Owner::Runner.asker(),
-                        number: u64::from(number),
-                    },
-                    read: jig_client::Readable::Jig(jig_client::contract::Read::Project { project: 1 }),
-                },
-                &mut out,
-            );
-            crate::settle(root, &fixtures::env(limits), &mut out);
+        let read_slots = env.limits.client.exchanges.saturating_sub(1);
+        for number in 0..read_slots {
+            ask_read(root, env, number, &mut out);
+            crate::settle(root, env, &mut out);
             while let Some(request) = out.pop() {
                 if let Request::Client {
                     request: jig_client::Request::Exchange { exchange, message: jig_client::Message::Read(_), .. },
@@ -244,8 +207,46 @@ mod tests {
                 }
             }
         }
-        assert_eq!(root.client.admission().attempts, limits.client.exchanges);
-        occupied.expect("background reads occupy the exchange edge")
+        assert_eq!(root.client.admission().attempts, read_slots);
+        occupied.expect("background reads occupy the read slots")
+    }
+
+    fn occupy_act_exchange(root: &mut Domain, env: &Env<Limits>) {
+        let mut out = Queue::uncapped();
+        crate::route::client(
+            root,
+            env,
+            jig_client::Event::Send {
+                key: jig_client::Key { asker: crate::owner::Owner::Runner.asker(), number: 1 },
+                name: None,
+                request: jig_client::Ask::Jig(Box::new(jig_client::contract::Ask::Stop {
+                    project: 1,
+                    task: 1,
+                    reason: jig_client::contract::Text::new(b"Park the task".as_slice().into(), u32::MAX).unwrap(),
+                })),
+            },
+            &mut out,
+        );
+        let mut saved = false;
+        while let Some(request) = out.pop() {
+            if let Request::Client { request: jig_client::Request::Save { .. } } = request {
+                saved = true;
+            }
+        }
+        assert!(saved, "the act waits for its durable request record");
+        crate::route::client(root, env, jig_client::Event::Stored, &mut out);
+        crate::settle(root, env, &mut out);
+        let mut sent = false;
+        while let Some(request) = out.pop() {
+            if let Request::Client {
+                request: jig_client::Request::Exchange { message: jig_client::Message::Request(_), .. },
+            } = request
+            {
+                sent = true;
+            }
+        }
+        assert!(sent, "the keyed request takes the remaining exchange");
+        assert_eq!(root.client.admission().attempts, env.limits.client.exchanges);
     }
     #[test]
     fn authorization_waits_for_exchange_credit_and_sends_once() {
@@ -253,7 +254,8 @@ mod tests {
         let limits = fixtures::limits();
         let env = fixtures::env(&limits);
         let mut root = signed_in();
-        let occupied = occupy_exchanges(&mut root, &limits);
+        let occupied = occupy_read_exchanges(&mut root, &env);
+        occupy_act_exchange(&mut root, &env);
         let query: Box<[u8]> = Box::from(b"client_id=forgejo&state=a+b%20c".as_slice());
         went(&mut root, &Place::Authorize { query: query.clone() });
         let mut out = Queue::uncapped();
@@ -321,10 +323,15 @@ mod tests {
             let query = query(bytes);
             went(&mut root, &Place::Authorize { query: query.clone() });
             let limits = fixtures::limits();
+            let env = fixtures::env(&limits);
+            occupy_read_exchanges(&mut root, &env);
             let mut out = Queue::uncapped();
-            progress(&mut root, &fixtures::env(&limits), &mut out);
-            crate::settle(&mut root, &fixtures::env(&limits), &mut out);
-            assert_eq!(root.authorization().unwrap().state(), State::Pending);
+            ask_read(&mut root, &env, limits.client.exchanges.saturating_sub(1), &mut out);
+            crate::settle(&mut root, &env, &mut out);
+            assert!(out.is_empty(), "the last exchange is not available to the next read");
+            progress(&mut root, &env, &mut out);
+            crate::settle(&mut root, &env, &mut out);
+            assert_eq!(root.authorization().unwrap().state(), State::Pending, "reads leave one slot for authorization");
             let mut sent = 0_u32;
             while let Some(request) = out.pop() {
                 if let Request::Client {

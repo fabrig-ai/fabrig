@@ -1,6 +1,7 @@
 //! Family 30's bounded translations (temper/docs/design/protocol/store.md, 2).
 use super::{FITS, tiers, w};
 use crate::Undecodable;
+use crate::generated::store::{tier_execution_to_domain, tier_execution_to_record};
 use alloc::boxed::Box;
 use skein_lib::{List, Wall};
 use temper_engine_domain_forge_vocabulary as d;
@@ -30,13 +31,30 @@ fn decode_tiers(tiers: List<w::LoggedTier>) -> Result<Box<[d::LoggedTier]>, Unde
     Ok(result.into_boxed())
 }
 
+fn encode_whole(whole: Option<&d::TierExecution>) -> Option<w::TierExecution> {
+    match whole {
+        Some(value) => Some(tier_execution_to_record(value)),
+        None => None,
+    }
+}
+
+fn decode_whole(whole: Option<w::TierExecution>) -> Option<d::TierExecution> {
+    match whole {
+        Some(value) => Some(tier_execution_to_domain(value)),
+        None => None,
+    }
+}
+
 pub(super) fn encode_verdict(verdict: &d::LoggedVerdict) -> w::LoggedVerdict {
     match verdict {
         d::LoggedVerdict::Verifying => w::LoggedVerdict::Verifying,
-        d::LoggedVerdict::Cleared { run } => w::LoggedVerdict::Cleared(w::LoggedCleared { run: *run }),
-        d::LoggedVerdict::Red { run, failing, tests, many } => w::LoggedVerdict::Red(w::LoggedRed {
+        d::LoggedVerdict::Cleared { run, whole } => {
+            w::LoggedVerdict::Cleared(w::LoggedCleared { run: *run, whole: encode_whole(whole.as_ref()) })
+        }
+        d::LoggedVerdict::Red { run, whole, failing, tests, many } => w::LoggedVerdict::Red(w::LoggedRed {
             run: *run,
             failing: *failing,
+            whole: encode_whole(whole.as_ref()),
             tests: match many {
                 Some(many) => tiers::encode_tests(&many.tests),
                 None => tiers::encode_tests(tests),
@@ -52,21 +70,23 @@ pub(super) fn encode_verdict(verdict: &d::LoggedVerdict) -> w::LoggedVerdict {
 pub(super) fn decode_verdict(verdict: w::LoggedVerdict) -> Result<d::LoggedVerdict, Undecodable> {
     Ok(match verdict {
         w::LoggedVerdict::Verifying => d::LoggedVerdict::Verifying,
-        w::LoggedVerdict::Cleared(row) => d::LoggedVerdict::Cleared { run: row.run },
+        w::LoggedVerdict::Cleared(row) => d::LoggedVerdict::Cleared { run: row.run, whole: decode_whole(row.whole) },
         w::LoggedVerdict::Red(row) => {
-            let w::LoggedRed { run, failing, tests, many } = row;
+            let w::LoggedRed { run, whole, failing, tests, many } = row;
+            let whole = decode_whole(whole);
             let tests = tiers::decode_tests(tests)?;
             match many {
                 Some(many) => {
                     let w::LoggedMany { more, cut } = many;
                     d::LoggedVerdict::Red {
                         run,
+                        whole,
                         failing,
                         tests: Box::new([]),
                         many: Some(temper_engine_domain_forge_tiers::ManyTests { tests, more, cut }),
                     }
                 }
-                None => d::LoggedVerdict::Red { run, failing, tests, many: None },
+                None => d::LoggedVerdict::Red { run, whole, failing, tests, many: None },
             }
         }
     })

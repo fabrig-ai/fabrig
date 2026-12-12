@@ -325,15 +325,15 @@ fn a_close_s_answer_and_stream_ending_yield_one_terminal() {
 #[test]
 fn an_opening_waits_for_a_read_reply() {
     let mut h = fixtures::Harness::admitted_stream();
-    let mut reads = h.fill_reads();
+    let mut reads = h.fill_ordinary_credit();
     let watch = Token::new(42);
     h.open(watch, fixtures::family_subject());
     assert!(h.out.is_empty(), "local exchange pressure is not Busy");
-    assert_eq!(h.link.in_flight(), fixtures::EXCHANGE_ROOM);
+    assert_eq!(h.link.in_flight(), fixtures::ORDINARY_ROOM);
     h.answer(reads.pop().unwrap(), &fixtures::read_none_answer(w::ReadNone::Unknown));
     let (opening, _) = h.opening();
     assert_eq!(h.closed_count(), 0);
-    assert_eq!(h.link.in_flight(), fixtures::EXCHANGE_ROOM);
+    assert_eq!(h.link.in_flight(), fixtures::ORDINARY_ROOM);
     assert!(h.link.has_exchange_room(), "opening credit is independent of logical reads");
     h.clear();
     h.answer(opening, &fixtures::open_answer(&w::OpenAnswer::Admitted));
@@ -343,20 +343,20 @@ fn an_opening_waits_for_a_read_reply() {
 #[test]
 fn an_opening_waits_for_a_read_loss() {
     let mut h = fixtures::Harness::admitted_stream();
-    let mut reads = h.fill_reads();
+    let mut reads = h.fill_ordinary_credit();
     h.open(Token::new(42), fixtures::application_subject());
     assert!(h.out.is_empty());
     h.link.step(Time::ZERO, Event::Lost { exchange: reads.pop().unwrap() }, &mut h.out);
     h.link.settle(&mut h.out);
     h.opening();
     assert_eq!(h.closed_count(), 0);
-    assert_eq!(h.link.in_flight(), fixtures::EXCHANGE_ROOM);
+    assert_eq!(h.link.in_flight(), fixtures::ORDINARY_ROOM);
 }
 
 #[test]
 fn held_openings_leave_in_request_order_not_handle_order() {
     let mut h = fixtures::Harness::admitted_stream();
-    let mut reads = h.fill_reads();
+    let mut reads = h.fill_ordinary_credit();
     let first = Token::new(43);
     let second = Token::new(42);
     h.open(first, fixtures::application_subject());
@@ -377,7 +377,7 @@ fn held_openings_leave_in_request_order_not_handle_order() {
 #[test]
 fn closing_a_held_opening_ends_once_without_taking_credit() {
     let mut h = fixtures::Harness::admitted_stream();
-    let mut reads = h.fill_reads();
+    let mut reads = h.fill_ordinary_credit();
     let watch = Token::new(42);
     h.open(watch, fixtures::application_subject());
     for _ in 0_u32..2 {
@@ -389,7 +389,7 @@ fn closing_a_held_opening_ends_once_without_taking_credit() {
     h.answer(reads.pop().unwrap(), &fixtures::read_none_answer(w::ReadNone::Unknown));
     h.assert_no_watch_exchange();
     assert_eq!(h.closed_count(), 1);
-    assert_eq!(h.link.in_flight(), fixtures::EXCHANGE_ROOM - 1);
+    assert_eq!(h.link.in_flight(), fixtures::ORDINARY_ROOM - 1);
     assert!(h.link.has_exchange_room());
 }
 
@@ -397,7 +397,7 @@ fn closing_a_held_opening_ends_once_without_taking_credit() {
 fn an_admitted_closing_waits_for_exchange_credit() {
     for lost in [false, true] {
         let mut h = fixtures::Harness::admitted_stream();
-        let mut reads = h.fill_reads();
+        let mut reads = h.fill_ordinary_credit();
         h.link.step(Time::ZERO, Event::Close { watch: fixtures::WATCH }, &mut h.out);
         h.link.settle(&mut h.out);
         h.link.step(Time::ZERO, Event::Close { watch: fixtures::WATCH }, &mut h.out);
@@ -412,7 +412,7 @@ fn an_admitted_closing_waits_for_exchange_credit() {
         }
         let (close, _) = h.unwatching();
         assert_eq!(h.closed_count(), 0);
-        assert_eq!(h.link.in_flight(), fixtures::EXCHANGE_ROOM);
+        assert_eq!(h.link.in_flight(), fixtures::ORDINARY_ROOM);
         h.clear();
         h.answer(close, &fixtures::close_answer());
         h.answer(close, &fixtures::close_answer());
@@ -425,7 +425,7 @@ fn an_admitted_closing_waits_for_exchange_credit() {
 #[test]
 fn held_closings_and_openings_share_request_order() {
     let mut h = fixtures::Harness::admitted_stream();
-    let mut reads = h.fill_reads();
+    let mut reads = h.fill_ordinary_credit();
     h.link.step(Time::ZERO, Event::Close { watch: fixtures::WATCH }, &mut h.out);
     h.link.settle(&mut h.out);
     h.open(Token::new(42), fixtures::application_subject());
@@ -444,7 +444,7 @@ fn held_closings_and_openings_share_request_order() {
 #[test]
 fn a_stream_end_discards_held_openings_and_closings() {
     let mut h = fixtures::Harness::admitted_stream();
-    let reads = h.fill_reads();
+    let reads = h.fill_ordinary_credit();
     let held = Token::new(42);
     h.open(held, fixtures::application_subject());
     h.link.step(Time::ZERO, Event::Close { watch: fixtures::WATCH }, &mut h.out);
@@ -467,7 +467,7 @@ fn a_stream_end_discards_held_openings_and_closings() {
 #[test]
 fn signing_out_discards_held_openings_and_closings() {
     let mut h = fixtures::Harness::admitted_stream();
-    let reads = h.fill_reads();
+    let reads = h.fill_ordinary_credit();
     let held = Token::new(42);
     h.open(held, fixtures::application_subject());
     h.link.step(Time::ZERO, Event::Close { watch: fixtures::WATCH }, &mut h.out);
@@ -574,9 +574,13 @@ fn a_lost_watch_exchange_discards_held_work_with_its_stream() {
 #[test]
 fn a_full_watch_table_still_refuses_busy_while_openings_wait() {
     let base = fixtures::limits();
-    let limits = Limits::new(jig_client_domain::Limits { watches: 1, ..*base.client() }, 8).unwrap();
+    let limits = Limits::new(
+        jig_client_domain::Limits { watches: 1, reads: fixtures::EXCHANGE_ROOM, ..*base.client() },
+        fixtures::EXCHANGE_ROOM,
+    )
+    .unwrap();
     let mut h = fixtures::Harness::with_hello(&limits);
-    h.fill_reads();
+    h.fill_ordinary_credit();
     h.open(fixtures::WATCH, fixtures::application_subject());
     h.clear();
     let refused = Token::new(42);

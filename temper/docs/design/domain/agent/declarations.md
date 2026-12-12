@@ -243,6 +243,15 @@ smith's `Grants.contract` (smith's `protocol/charter.md`, 2).
   kept `start` line that differs from 30's takes an identity adapter.
   `change`'s plan members, a projection the contract doesn't render,
   drop it in the same build.
+- **The version after 31 declares `read_ci`'s `tests`** (`tools-forge.md`,
+  1; 2026-12-12): `read_ci`'s declared form gains the `what` `tests`,
+  its `Needs:` entry, and the member `tests`, a list of texts. Its
+  decoder takes all it took before, so each kept `read_ci` line that
+  differs from the new one takes an identity adapter, and a run under
+  an earlier version, never declared `tests`, is answered under the
+  current decoder. Within section 3's bounds: where `read_ci`'s
+  declaration or the stock coder's offer would pass its bound, its own
+  descriptions are shortened, never its `Needs:` clause.
 - **A run keeps its contract across a redeploy:** a run started under 1 to
   5 is answered under it. A new attempt, resumed or fresh, is started
   under 6 (`temper/crates/temper-engine-smith/src/start.rs`), and its

@@ -87,6 +87,7 @@ const READ_CI: &[Read] = &[
         rename: Some((b"commit", b"head")),
     },
     Read { what: b"statuses", former: b"read_statuses", required: &[b"commit"], optional: &[b"page"], rename: None },
+    Read { what: b"tests", former: b"", required: &[b"commit", b"tests"], optional: &[], rename: None },
 ];
 
 pub(crate) fn table(tool: &[u8]) -> &'static [Read] {
@@ -151,6 +152,13 @@ pub(crate) fn decode(tool: &[u8], value: &Value) -> Result<Result<engine::Tool, 
                 return Ok(Ok(engine::Tool::ReadNamed { repository: crate::calls::forge_repository(value)?, read }));
             }
         }
+        if read.what == b"tests" {
+            return Ok(Ok(engine::Tool::ReadNamedTests {
+                repository: crate::calls::forge_repository(value)?,
+                commit: forge::commit(value.required(b"commit")?, b"commit")?,
+                tests: tests(value)?,
+            }));
+        }
         let mut fields = List::with_capacity(
             u32::try_from(read.required.len().saturating_add(read.optional.len())).expect("finite members"),
         );
@@ -179,6 +187,31 @@ pub(crate) fn decode(tool: &[u8], value: &Value) -> Result<Result<engine::Tool, 
     }
     text.add(b".")?;
     Ok(Err(text.finish(true)?))
+}
+
+#[expect(clippy::disallowed_methods, reason = "test ids are validated UTF-8 before checking characters")]
+fn tests(value: &Value) -> Result<Box<[Box<[u8]>]>, Problem> {
+    let ids = value.required(b"tests")?.array(b"tests")?;
+    if ids.is_empty() || ids.len() > 16 {
+        return Err(Problem::Range(b"tests"));
+    }
+    let mut tests = List::with_capacity(u32::try_from(ids.len()).expect("at most 16 test ids"));
+    for id in ids {
+        let id = id.text(b"tests")?;
+        let Ok(valid) = core::str::from_utf8(&id) else { return Err(Problem::Range(b"tests")) };
+        if id.is_empty() {
+            return Err(Problem::Range(b"tests"));
+        }
+        for character in valid.chars() {
+            if character.is_control() {
+                return Err(Problem::Range(b"tests"));
+            }
+        }
+        if !tests.as_slice().contains(&id) {
+            tests.push(id).expect("at most one slot per id");
+        }
+    }
+    Ok(tests.into_boxed())
 }
 
 fn branch(value: &Value) -> Result<Box<[u8]>, Problem> {

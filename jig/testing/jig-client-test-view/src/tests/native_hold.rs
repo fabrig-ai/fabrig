@@ -76,7 +76,7 @@ fn origin() -> Part {
 fn task(account: Option<Part>) -> Task {
     let mut task = super::task();
     task.context = None;
-    task.chip.executor = ChipExecutor::Agent { charter: 1, scope: None };
+    task.chip.executor = ChipExecutor::Agent { charter: 1, scope: None, kind: None };
     task.chip.phase = Phase::Held;
     task.chip.details = Box::new(ChipPhaseFacts {
         phase: ChipPhase::Held { reason: HoldCategory::Drift, revision: 3 },

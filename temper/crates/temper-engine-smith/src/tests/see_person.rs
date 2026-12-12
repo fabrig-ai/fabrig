@@ -32,6 +32,7 @@ fn chip() -> d::Chip {
             project: 7,
             executor: tasks::Executor::Agent { charter: 2 },
             scope: None,
+            kind: None,
             phase_since: Wall::EPOCH,
             run_since: None,
             attempt: None,

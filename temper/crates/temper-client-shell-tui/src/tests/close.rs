@@ -40,7 +40,7 @@ pub(super) fn task_with_title(number: u64, title: &[u8], ended: bool, hold: Opti
             let mut fields = row.value;
             fields.task = number;
             fields.title = records::wire_text(title);
-            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5, scope: None });
+            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5, scope: None, kind: None });
             if ended {
                 fields.phase = w::Phase::Ended;
             }

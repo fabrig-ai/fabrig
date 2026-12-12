@@ -43,6 +43,7 @@ pub fn copy(config: &engine::Config) -> engine::Config {
             defaults: copy_defaults(&c.defaults),
             settings: core::Settings {
                 agent_kind_marks: s.agent_kind_marks.clone(),
+                agent_run_names: s.agent_run_names.clone(),
                 private_tools: s.private_tools.clone(),
                 endpoints: s.endpoints.clone(),
                 deployment_provider: s.deployment_provider,
@@ -249,6 +250,7 @@ pub fn ci_file(checks: &forge::RepositoryGates) -> Box<[u8]> {
                 ignored: tier.ignored.clone(),
                 artifact: tier.artifact.clone(),
                 format: format(tier.format),
+                results: None,
                 branch: match &tier.follows {
                     Follows::Landing => CiBranch::Landing,
                     Follows::Goals => CiBranch::Goals,

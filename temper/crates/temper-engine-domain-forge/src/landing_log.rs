@@ -1,7 +1,7 @@
 //! Pending landings and retained verdicts (temper/docs/design/domain/after-landing-storage.md, 1).
 use crate::{
     ChecksRevision, Domain, Follows, Key, LandingLog, LoggedChange, LoggedLanding, LoggedTier, LoggedVerdict,
-    RecentLanding, RecentMain, Request, Stored,
+    RecentLanding, RecentMain, Request, Stored, TierAttempt, TierExecution,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
@@ -18,14 +18,85 @@ impl Domain {
     /// The retained verdict entries at a commit, or none outside the log.
     #[must_use]
     pub fn logged_tiers(&self, repository: Repository, commit: Commit) -> &[LoggedTier] {
-        let Some(log) = self.landing_log(repository) else { return &[] };
-        for landing in &log.landings {
+        match self.logged_landing(repository, commit) {
+            Some(landing) => &landing.tiers,
+            None => &[],
+        }
+    }
+
+    #[expect(clippy::manual_find, reason = "step code scans the retained log without a closure")]
+    pub(crate) fn logged_landing(&self, repository: Repository, commit: Commit) -> Option<&LoggedLanding> {
+        for landing in &self.landing_log(repository)?.landings {
             if landing.commit == commit {
-                return &landing.tiers;
+                return Some(landing);
             }
         }
-        &[]
+        None
     }
+
+    /// The kept attempts of a tier's run, oldest first.
+    #[must_use]
+    pub fn logged_attempts(&self, repository: Repository, tier: &[u8], run: u64) -> Box<[TierAttempt]> {
+        let Some(log) = self.landing_log(repository) else { return Box::new([]) };
+        let mut kept = List::with_capacity(RECENT_TIER_ATTEMPTS);
+        for attempt in &log.attempts {
+            if attempt.tier.as_ref() == tier && attempt.run == run {
+                kept.push(attempt.clone()).expect("subset of the landing log");
+            }
+        }
+        kept.into_boxed()
+    }
+}
+
+fn empty(repository: Repository) -> LandingLog {
+    LandingLog { repository, landings: Box::new([]), recent_main: None, attempts: Box::new([]) }
+}
+
+/// Keep a part observation without changing any landing's verdict.
+pub(crate) fn keep_attempts(
+    d: &mut Domain,
+    repository: Repository,
+    attempts: Box<[TierAttempt]>,
+    out: &mut Queue<Request>,
+) {
+    let mut row = match d.landing_logs.remove(&repository) {
+        Some(row) => row,
+        None => empty(repository),
+    };
+    let mut new = List::with_capacity(ATTEMPTS_PER_READING);
+    for attempt in attempts {
+        if !has_attempt(&row.attempts, &attempt) && !has_attempt(new.as_slice(), &attempt) {
+            new.push(attempt).expect("one bounded observation");
+        }
+    }
+    if !new.is_empty() {
+        let mut retained = List::with_capacity(RECENT_TIER_ATTEMPTS);
+        let old_room = skein_lib::usize_of(RECENT_TIER_ATTEMPTS.saturating_sub(new.len()));
+        let first = row.attempts.len().saturating_sub(old_room);
+        for (at, attempt) in core::mem::replace(&mut row.attempts, Box::new([])).into_iter().enumerate() {
+            if at >= first {
+                retained.push(attempt).expect("room for retained attempts");
+            }
+        }
+        for attempt in new.into_boxed() {
+            retained.push(attempt).expect("room for new attempts");
+        }
+        row.attempts = retained.into_boxed();
+        out.push(Request::Save { read_afresh: None, release: None, record: Stored::LandingLog(row.clone()) });
+    }
+    d.landing_logs.insert(repository, row).expect("one log per adopted repository");
+}
+
+fn has_attempt(kept: &[TierAttempt], attempt: &TierAttempt) -> bool {
+    for earlier in kept {
+        if earlier.execution.run.id == attempt.execution.run.id
+            && earlier.job.job == attempt.job.job
+            && earlier.job.attempt == attempt.job.attempt
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// Observe a held goal destination independently of the verification log.
@@ -97,7 +168,7 @@ pub(crate) fn landed_with_checks(
     let limits = &d.landing.limits;
     let mut row = match d.landing_logs.remove(&repository) {
         Some(row) => row,
-        None => LandingLog { repository, landings: Box::new([]), recent_main: None },
+        None => empty(repository),
     };
     let captured = into_base && capture_main(&mut row, &branch, now, commit, &logged);
     let mut found = false;
@@ -306,6 +377,7 @@ fn retain(row: &mut LandingLog, limits: &crate::Limits) {
     row.landings = kept.into_boxed();
 }
 
+#[expect(clippy::too_many_arguments, reason = "the kept verdict and its whole execution are distinct facts")]
 pub(crate) fn judged(
     d: &mut Domain,
     repository: Repository,
@@ -313,6 +385,7 @@ pub(crate) fn judged(
     verdict: &temper_engine_domain_forge_tiers::Verdict,
     landings: &[temper_engine_domain_forge_tiers::Landing],
     many: Option<&temper_engine_domain_forge_tiers::ManyTests>,
+    whole: Option<&TierExecution>,
     out: &mut Queue<Request>,
 ) {
     use temper_engine_domain_forge_tiers::{Blame, Failures};
@@ -326,7 +399,7 @@ pub(crate) fn judged(
                 continue;
             }
             let verdict = match blame {
-                Blame::Cleared => LoggedVerdict::Cleared { run: verdict.number },
+                Blame::Cleared => LoggedVerdict::Cleared { run: verdict.number, whole: whole.cloned() },
                 Blame::Owns(failures) | Blame::Suspect(failures) => {
                     let mut ids: Box<[temper_engine_domain_forge_tiers::TestId]> = Box::new([]);
                     let failing = match failures {
@@ -347,6 +420,7 @@ pub(crate) fn judged(
                     };
                     LoggedVerdict::Red {
                         run: verdict.number,
+                        whole: whole.cloned(),
                         failing,
                         tests: ids,
                         many: if failing.is_none() { kept_many(many) } else { None },

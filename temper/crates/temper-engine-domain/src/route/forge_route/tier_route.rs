@@ -90,7 +90,7 @@ impl Draft {
 pub(crate) fn start_tier_step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunContext) {
     let task = context.task;
     let released = context.due_reason == jig_domain_contract::ops::DueReason::Released;
-    if !released && tier::projection_needed(&domain.forge, task) {
+    if !released && tier::projection_needed(&domain.forge, task, env.limits.tasks.spec_bytes) {
         tier_decision(domain, env, task, forge::TierDecision::Wait { until: Some(env.wall) }, None);
         return;
     }
@@ -103,7 +103,7 @@ pub(super) fn tier_decision(
     env: &Env<Limits>,
     task: u64,
     choice: forge::TierDecision,
-    projection: Option<Box<[u8]>>,
+    projection: Option<forge::TierProjection>,
 ) {
     tier::tier_decision(
         &mut domain.forge,

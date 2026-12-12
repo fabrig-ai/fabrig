@@ -185,8 +185,36 @@ An offer · Enter accepts it
   is, so that the client's resend after a lost link returns the engine's
   first answer (`../../../domain/copies/offers.md`, 3.1). No budget is
   asked: the prompt says what the work may spend. While an accept is
-  asked, Enter on the list sends nothing more; an Enter after its
-  answer is another accept, with a key of its own.
+  asked, Enter on the list sends nothing more, and says so (*While it is
+  asked*); an Enter after its answer is another accept, with a key of
+  its own.
+- **While it is asked,** a line says so at once, until the accept's
+  answer takes its place (the user's report of 2026-12-12: three Enters
+  over 50 seconds drew the same screen, byte for byte, while the engine
+  answered the accept busy and the client asked again). It is drawn in
+  the footer where the refused line goes (6), above the list's head, or
+  under the box alone where no list stands, in the note's look
+  (`tui-note`):
+  - *Its words:* "Accepting offer K…", K the number the offer's choice
+    had in the list when Enter took it, 1 the newest (4), kept for the
+    accept whatever the list does meanwhile.
+  - *Busy:* once the engine has answered it busy and the client asks it
+    again (jig's `Progress::Retrying`, its `Retry` `Busy`, `Full` or
+    `TableFull`), " the server is busy, trying again" follows the
+    ellipsis until its answer: "Accepting offer 1… the server is busy,
+    trying again". The client's other retries (a lost exchange, an
+    engine not ready) add nothing.
+  - *Asked again:* an Enter on the list while it is asked begins the line
+    "Already accepting offer K…" instead, until its answer.
+  - *Its time:* once a second has passed since it was asked, " · " and
+    the time since, as the pane says its diff's loading (10, *Loading
+    the diff*): "Accepting offer 1… the server is busy, trying again ·
+    12 s".
+  - *The root's:* for each accept it keeps K, the wall time it was asked,
+    whether the engine answered it busy and whether an Enter came while
+    it was asked, told by the client's `Told::Pending` for its key, so the
+    terminal and the browser draw the same line
+    (`../../pages/chat/README.md`, 1).
 - **Its line.** The page keeps the latest sixteen accepts. Once answered,
   their lines draw in the conversation after its entries and cards and
   before the terminal's notes, in sending order. At the bound a newer
@@ -231,7 +259,9 @@ An offer · Enter accepts it
   | `no_offer` | "Not accepted: this chat made no such offer." |
   | `superseded` | "Not accepted: a newer offer replaced it." |
   | `retired` | "Not accepted: the copy moved on since it was offered." |
+  | `landing` | "Already accepted: change TC is landing.", the whole line |
   | `landed` | "Not accepted: it has landed." |
+  | `not_landed` | "Not accepted: its change ended without landing." |
   | `busy` | "Not accepted: this chat's change TC is still landing." |
   | `head_moved` | "Not accepted: change TC moved since it was offered." |
   | `way_not_exit` | "Not accepted: PROJECT no longer offers HEADLINE." |
@@ -240,6 +270,12 @@ An offer · Enter accepts it
   | `started` | "Not accepted: it already started TN." |
   | `words` | "Not accepted: " and the engine's words |
 
+- **Accepted already:** `landing`, `landed` and `not_landed` are an
+  offer accepted before, told apart by its change's state as the engine
+  reads it (`../../../domain/copies/offers.md`, 3.1): "it has landed"
+  only once the change has landed (the user's report of 2026-12-12: an
+  offer accepted on the web drew "it has landed" while its change still
+  waited to land).
 - **Offered again:** where the engine made the offer again, as it now
   stands (`way_not_exit` and `recipe_changed` with `again`;
   `../../../domain/copies/offers.md`, 3.1), the words go on " Here it is

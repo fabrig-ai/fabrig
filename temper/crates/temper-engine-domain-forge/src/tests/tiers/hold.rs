@@ -154,10 +154,20 @@ fn pending_and_judged_landings_have_separate_bounds() {
     made(&mut d, OPEN, skein_forge_client::Made::Branch([15; 32]));
     settled_step(&mut d, DISPATCH, false);
     made(&mut d, DISPATCH, skein_forge_client::Made::Set);
+    let run = workflow(&d, api::Conclusion::Success, None);
     completed(&mut d, api::Conclusion::Success, None);
     finish(&mut d);
     assert_eq!(logged_commits(&d), [14, 15], "the oldest judged leave, in log order");
-    assert_eq!(d.landing_log(REPO).unwrap().landings[1].tiers[0].verdict, LoggedVerdict::Cleared { run: 2 });
+    assert_eq!(
+        d.landing_log(REPO).unwrap().landings[1].tiers[0].verdict,
+        LoggedVerdict::Cleared {
+            run: 2,
+            whole: Some(TierExecution {
+                run: ReceiptRun { id: run.id, number: run.number, url: run.url },
+                commit: run.commit,
+            }),
+        }
+    );
 }
 
 fn log_landing(d: &mut Domain, commit: api::Commit, branch: &[u8]) {

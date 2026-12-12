@@ -1,6 +1,6 @@
 # forge-client: status
 
-2026-11-26. Where skein's code lags or departs from [client.md](client.md).
+2026-12-12. Where skein's code lags or departs from [client.md](client.md).
 
 
 
@@ -14,5 +14,6 @@
 - **Not yet:** 2.3: `Branches`' names are checked against `rows`
   (`skein-forge/src/measure.rs`, `answer_rows`).
 - **Not yet:** 4: drift's `Fresh` read is a `Compare`.
+
 
 - **Not yet:** 10: the update conformance gap remains `forgejo.status.md`, 2.

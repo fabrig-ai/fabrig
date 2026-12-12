@@ -598,7 +598,9 @@ fn accept_answer(root: &mut Domain, env: &Env<Limits>, step: StepAt, outcome: &O
             | w::LandRefusal::Retired
             | w::LandRefusal::Started(_)
             | w::LandRefusal::Ended
-            | w::LandRefusal::Landed,
+            | w::LandRefusal::Landing(_)
+            | w::LandRefusal::Landed
+            | w::LandRefusal::NotLanded,
         ) => ResultOfStep::Taken { failure: Some(PlaygroundStepFailure::Accept(answer)) },
         answer @ (Accepted::Refused(_) | Accepted::CoreRefused(_)) => {
             ResultOfStep::Retry { armed_here: false, failure: PlaygroundStepFailure::Accept(answer) }

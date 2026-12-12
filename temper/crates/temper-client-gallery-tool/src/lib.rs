@@ -328,6 +328,9 @@ fn heading(tree: &skein_ui::Tree) -> Vec<u8> {
     let nodes = tree.nodes();
     for (index, node) in nodes.iter().enumerate() {
         if node.role == Role::Main {
+            if node.styles.as_slice().contains(&temper_client_view::look::CHATS_PAGE) {
+                return b"Chats".to_vec();
+            }
             if node.styles.as_slice().contains(&temper_client_view::look::WELCOME) {
                 return "Welcome · first run".as_bytes().to_vec();
             }

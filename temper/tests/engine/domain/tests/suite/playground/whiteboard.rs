@@ -46,7 +46,7 @@ fn seeded_whiteboard(screenplay: &Screenplay, repository_id: u32) -> (ForgeStand
     // The full tree includes role and charter files and the paths the tours land.
     let mut config = document::limits();
     config.limits.files = 96;
-    let mut stand = ForgeStand::with_setup_and_config(Box::new([setup]), config).with_job_hooks();
+    let mut stand = ForgeStand::with_setup_and_config(Box::new([setup]), config).with_hooks();
     let issues = repo.issues.as_ref().expect("Whiteboard issues");
     let (domain, env) = stand.laying();
     fake::seed_issues(domain, &env.limits, &repository, issues.first, document::OWNER, issues.entries.clone());

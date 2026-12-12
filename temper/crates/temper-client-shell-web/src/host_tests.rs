@@ -1386,9 +1386,10 @@ fn opened_playground_chats() -> (Host, u64) {
     (host, watch)
 }
 
-// The fixture chip is T7; each delivery replaces the one visible row.
-const INITIAL_CHAT: u8 = 7;
-const NEXT_CHATS: [u8; 3] = [8, 9, 10];
+// Each delivery replaces the one visible row with a different chat.
+const INITIAL_CHAT: (u8, &str) = (7, "Plan offline mode");
+const NEXT_CHATS: [(u8, &str); 3] =
+    [(8, "Fix cursor jitter"), (9, "Queue offline edits"), (10, "Reconnect with backoff")];
 fn playground_chip(task: u64, title: &[u8]) -> w::Chip {
     use jig_client_test_records as fixture;
     let w::Fact::Chip(mut chip) = fixture::chip_root_fact() else { panic!("fixture chip") };
@@ -1405,8 +1406,8 @@ fn playground_chip(task: u64, title: &[u8]) -> w::Chip {
     ])
 }
 
-fn chats_delivery(watch: u64, task: u8) -> Report {
-    let chip = playground_chip(u64::from(task), b"");
+fn chats_delivery(watch: u64, (task, title): (u8, &str)) -> Report {
+    let chip = playground_chip(u64::from(task), title.as_bytes());
     let mut row = jig_client_test_records::task_line_record_with_chip(chip);
     row.project = PLAYGROUND_PROJECT;
     row.requester = w::Requester::Person(w::RequesterPerson { value: 7 }); // frame_record's person.
@@ -1435,15 +1436,13 @@ fn a_fresh_load_of_a_playgrounds_chats_stays_live() {
     let (mut host, watch) = opened_playground_chats();
     fresh_chats_report(&mut host, chats_delivery(watch, INITIAL_CHAT), true);
     assert!(
-        host.tree().nodes().iter().any(|n| n.role == Role::List && n.name.as_deref() == Some(b"Your chats")),
+        host.tree().nodes().iter().any(|n| n.role == Role::List && n.name.as_deref() == Some(b"Live chats")),
         "the live list is populated: address={:?}, live={:?}",
         host.root.pages().address(),
         host.root.pages().chats().and_then(|chats| chats.live(host.root.client()))
     );
-    assert!(
-        host.tree().nodes().iter().any(|n| n.role == Role::Link && n.name.as_deref() == Some(b"T7")),
-        "the list shows the fixture chat's link"
-    );
+    let link = node(&host, Role::Link, INITIAL_CHAT.1.as_bytes());
+    assert_eq!(host.href(link).as_deref(), Some(b"/chats/7".as_slice()), "the title links to the fixture chat");
 }
 
 #[test]
@@ -1456,8 +1455,8 @@ fn a_hidden_tab_takes_each_delivery_and_draws_the_latest_when_shown() {
 
     assert!(host.report(Report::Visibility(Hidden)).asked.is_empty());
     assert!(!host.draws_turn(), "the turn taking Hidden does not draw");
-    for task in NEXT_CHATS {
-        host.report(chats_delivery(watch, task));
+    for (task, title) in NEXT_CHATS {
+        host.report(chats_delivery(watch, (task, title)));
         let latest = host.root.pages().chats().and_then(|chats| chats.live(host.root.client())).expect("live chats");
         assert!(matches!(latest.as_slice(), [row] if row.chip.task == u64::from(task)));
         assert!(!host.draws_turn(), "delivery of T{task} does not draw while hidden");
@@ -1472,11 +1471,11 @@ fn a_hidden_tab_takes_each_delivery_and_draws_the_latest_when_shown() {
     let nodes = host.tree().nodes();
     let list = nodes
         .iter()
-        .position(|n| n.role == Role::List && n.name.as_deref() == Some(b"Your chats"))
+        .position(|n| n.role == Role::List && n.name.as_deref() == Some(b"Live chats"))
         .expect("the drawn chat list");
     let end = list + usize::try_from(nodes[list].size).expect("list subtree size");
     let links = nodes[list..end].iter().filter(|n| n.role == Role::Link).map(|n| n.name.as_deref()).collect::<Vec<_>>();
-    assert_eq!(links, [Some(b"T10".as_slice())], "only the latest chat is drawn");
+    assert_eq!(links, [Some(NEXT_CHATS[2].1.as_bytes())], "only the latest chat is drawn");
 }
 
 #[test]

@@ -35,6 +35,8 @@ const GOAL_INBOX_BYTES: u32 = 8192;
 const GOAL_INBOX_RECIPIENTS: u32 = GOAL_INBOX_MESSAGES * 2 + 1 + 4;
 // Four change calls and the timer retain their replay answers.
 const GOAL_CALL_RECORDS: u32 = 5;
+pub(crate) const LONG_JOB_COUNT: u32 = 16;
+pub(crate) const LONG_JOB_NAME_BYTES: u32 = 256;
 const GOAL_SPAN_MS: u64 = 1_200_000; // domain/after-landing-runs.md, 1: g's 20-minute span.
 
 #[derive(Clone, Copy)]
@@ -43,6 +45,7 @@ pub struct Tier {
     pub silent: bool,
     pub bound_ms: u64,
     pub goals: bool,
+    pub long_job_names: bool,
 }
 
 impl Default for Tier {
@@ -52,6 +55,7 @@ impl Default for Tier {
             silent: false,
             bound_ms: 7_200_000,
             goals: false,
+            long_job_names: false,
         }
     }
 }
@@ -89,7 +93,17 @@ pub(crate) fn workflows(tier: Option<Tier>, gates: Box<[raw::Workflow]>) -> Box<
         workflows.push(raw::Workflow {
             requirements: Box::new([]),
             file: b"slow.yml".as_slice().into(),
-            jobs: Box::new([b"test".as_slice().into()]),
+            jobs: if tier.long_job_names {
+                (0..LONG_JOB_COUNT)
+                    .map(|job| {
+                        let mut name = vec![b'x'; skein_lib::usize_of(LONG_JOB_NAME_BYTES)];
+                        name[0] = b'a' + u8::try_from(job).expect("one letter per fixture job");
+                        name.into_boxed_slice()
+                    })
+                    .collect()
+            } else {
+                Box::new([b"test".as_slice().into()])
+            },
             latency_min: Duration::from_secs(90),
             latency_max: Duration::from_secs(90),
             silent: if tier.silent { 1000 } else { 0 },
@@ -132,6 +146,9 @@ fn configured(turn: bool, tier: Tier, limits: StoryLimits) -> World {
             tasks: Some(12),
             slots: limits.slots.or(limits.kinds.then_some(3)),
             spec_bytes: Some(if turn { 16_384 } else { 4_096 }),
+            // A whole forge read can carry all 16 jobs; the task spec is still 4096 bytes.
+            forge_answer_bytes: limits.forge_answer_bytes.or(tier.long_job_names.then_some(8192)),
+            forge_rows: limits.forge_rows.or(tier.long_job_names.then_some(LONG_JOB_COUNT)),
             ..limits
         },
     )

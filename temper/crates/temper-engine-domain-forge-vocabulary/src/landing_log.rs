@@ -6,6 +6,10 @@ use core::mem::size_of;
 pub const LOGGED_TITLE_BYTES: usize = 256;
 /// Retained rows per repository, matching the store's recent list ceiling.
 pub const RECENT_LANDINGS: u32 = 512;
+/// Kept job attempts per repository, matching the store's list ceiling.
+pub const RECENT_TIER_ATTEMPTS: u32 = 128;
+/// Jobs kept from one forge run's attempt.
+pub const ATTEMPTS_PER_READING: u32 = 16;
 /// Shown rows per project, matching the `ChangesPanel` wire ceiling.
 pub const SHOWN_RECENT_LANDINGS: u32 = temper_client_protocol_wire::v1::CEILINGS.changes_panel_landed_default;
 
@@ -25,6 +29,13 @@ pub(crate) fn row_bytes(row: &LandingLog) -> Option<u64> {
         )?;
         for tier in &landing.tiers {
             held = held.checked_add(skein_lib::len_u64(tier.tier.len()))?;
+            let whole = match &tier.verdict {
+                crate::LoggedVerdict::Verifying => None,
+                crate::LoggedVerdict::Cleared { whole, .. } | crate::LoggedVerdict::Red { whole, .. } => whole.as_ref(),
+            };
+            if let Some(execution) = whole {
+                held = held.checked_add(skein_lib::len_u64(execution.run.url.len()))?;
+            }
         }
         held = held.checked_add(
             skein_lib::len_u64(landing.changes.len()).checked_mul(u64::try_from(size_of::<LoggedChange>()).ok()?)?,
@@ -58,6 +69,15 @@ pub(crate) fn row_bytes(row: &LandingLog) -> Option<u64> {
                 skein_lib::len_u64(change.signed.len()).checked_mul(u64::try_from(size_of::<SignOff>()).ok()?)?,
             )?;
         }
+    }
+    held = held.checked_add(
+        skein_lib::len_u64(row.attempts.len()).checked_mul(u64::try_from(size_of::<crate::TierAttempt>()).ok()?)?,
+    )?;
+    for attempt in &row.attempts {
+        held = held
+            .checked_add(skein_lib::len_u64(attempt.tier.len()))?
+            .checked_add(skein_lib::len_u64(attempt.execution.run.url.len()))?
+            .checked_add(skein_lib::len_u64(attempt.job.name.len()))?;
     }
     Some(held)
 }

@@ -66,6 +66,7 @@ fn following_world(seed: u64, workflow: raw::Workflow, follows: top::Follows) ->
                 ignored: Box::new([b"docs".as_slice().into()]),
                 artifact: b"report".as_slice().into(),
                 format: p::Format::Lines,
+                results: None,
                 follows,
                 span: None,
                 description: Box::default(),

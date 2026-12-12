@@ -357,9 +357,18 @@ fn accept_words(why: &w::LandRefused, project: &[u8], out: &mut Text) {
             named_number(out, b"offer ", offer);
             out.put(b" is a delegate exit's offer and isn't accepted by this build yet");
         }
+        w::LandRefusal::Landing(value) => {
+            named_number(out, b"offer ", offer);
+            named_number(out, b" is already accepted: change ", value.task);
+            out.put(b" is landing");
+        }
         w::LandRefusal::Landed => {
             named_number(out, b"offer ", offer);
             out.put(b" has landed");
+        }
+        w::LandRefusal::NotLanded => {
+            named_number(out, b"offer ", offer);
+            out.put(b"'s change ended without landing");
         }
         w::LandRefusal::Started(value) => {
             named_number(out, b"offer ", offer);

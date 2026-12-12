@@ -3008,7 +3008,7 @@ fn a_missing_job_refusal_names_the_asked_head_run_job_and_attempt_with_recovery(
     {
         let pin = skein_forge::api::JobAttempt { head, run, job, attempt };
         let expected = format!(
-            "Forge read failed: job missing. No job attempt at head {digits}, run {run}, job {job}, attempt {attempt}, as asked. read_ci what=checks at this head names each Actions job's run, job and attempt as read_ci what=job takes them; a link's run number and its index of the job are not those ids."
+            "Forge read failed: job missing. No job attempt at head {digits}, run {run}, job {job}, attempt {attempt}, as asked: the forge no longer has it, or never had it. read_ci what=checks names each Actions job's run, job and attempt as read_ci what=job takes them, at the job's head or, for a tier's job, at a landing its run judged; a link's run number and its index of the job are not those ids."
         );
         let rendered = crate::answer_for_job(
             &engine::CallAnswer::ForgeRead(Box::new(Err(skein_forge::api::Error::MissingJob))),
@@ -3433,9 +3433,10 @@ fn job_answers_fit_metadata_and_escaped_log_bytes_within_the_host_bound() {
 #[test]
 fn job_metadata_refusals_fit_even_a_tiny_host_bound() {
     use skein_forge::api;
+    let pin = api::JobAttempt { head: [1; 32], run: 7, job: 8, attempt: 2 };
     for cap in [0, 1, 16, 32] {
         let read = api::Answer::Job {
-            attempt: api::JobAttempt { head: [1; 32], run: 7, job: 8, attempt: 2 },
+            attempt: pin,
             step: Some(api::Step { number: 3, name: vec![255; 64].into_boxed_slice() }),
             log: Box::from(*b"diagnostic"),
             truncated: false,
@@ -3443,6 +3444,18 @@ fn job_metadata_refusals_fit_even_a_tiny_host_bound() {
         let rendered = crate::answer_bounded(&engine::CallAnswer::ForgeRead(Box::new(Ok(read))), cap);
         assert!(rendered.error());
         assert!(rendered.text().len() <= usize::try_from(cap).unwrap());
+        let missing = crate::answer_for_job(
+            &engine::CallAnswer::ForgeRead(Box::new(Err(api::Error::MissingJob))),
+            b"read_job",
+            cap,
+            crate::ForgeReadBounds::STOCK,
+            pin,
+        );
+        assert!(missing.error());
+        assert_eq!(
+            missing.text(),
+            &b"Forge read failed: job missing. No job attempt at head "[..usize::try_from(cap).unwrap()]
+        );
     }
 }
 

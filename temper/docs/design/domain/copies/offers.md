@@ -322,7 +322,8 @@ milestone (3.3) and an offer that lands first (3.4).
 1. **Refusals, in order, nothing made:** a task that isn't a chat, or
    has ended, its close begun counting so (`README.md`, 5); a sender who isn't its requester; an offer it has never
    made; one superseded, naming the newest of its way; one retired,
-   saying its base moved; one landed; one starting or started, naming
+   saying its base moved; one accepted, by the copy's latest change: live,
+   naming it; landed; or none, having ended unlanded; one starting or started, naming
    its work, ``offer 5 started task 812``; for a landing exit, or an
    offer that lands first through one (3.4), while a change of the
    chat's in **another way** is live, name it:

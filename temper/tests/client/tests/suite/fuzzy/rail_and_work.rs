@@ -66,6 +66,7 @@ fn rail_oracle(facts: &rail::Facts) -> rail::Parts {
 fn tabs_oracle(facts: &rail::Facts) -> rail::Tabs {
     rail::Tabs {
         needs: !facts.beginning,
+        chats: !facts.beginning && !facts.across,
         count: facts.needs,
         cut: facts.needs_cut,
         ask: facts.asking,

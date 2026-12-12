@@ -340,7 +340,7 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `clients.streams` | count | 64 | next start | Bounds client streams admitted at once. |
 | `clients.exchanges` | count | 68 | next start | Bounds client exchanges admitted at once. |
 | `clients.queued_bytes` | bytes | 805,309,069 | next start | Bounds encoded records held by one client stream, including its in-flight record. |
-| `clients.exchanges_per_client` | count | 2 | next start | Bounds exchanges in flight per sign-in, shared by its clients. |
+| `clients.exchanges_per_client` | count | 2 | next start | Bounds exchanges in flight per sign-in, shared by its clients; one keyed request may exceed it when none is in flight. |
 | `clients.reads_per_client` | count | 32 | next start | Bounds reads in flight per sign-in, alone or in a batch. |
 | `clients.openings_per_client` | count | 31 | next start | Bounds watch openings in flight per sign-in, alone or in a batch. |
 | `clients.provider_codes` | count | 256 | next start | Bounds volatile authorization codes. |

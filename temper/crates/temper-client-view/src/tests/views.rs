@@ -153,7 +153,7 @@ fn asking_root(
     let source = f::chat::messaging_root();
     // Inline view addresses in both the chat and its document belong to Ask temper.
     let mut task = source.pages().chat().unwrap().task(source.client()).unwrap().clone();
-    task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None, kind: None };
     let me = f::asking_me(source.pages().me(source.client()).unwrap().clone());
     f::deliver_me(&mut root, me_watch, me);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };

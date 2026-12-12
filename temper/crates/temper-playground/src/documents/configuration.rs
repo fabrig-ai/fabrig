@@ -33,12 +33,16 @@ pub struct Configuration {
 pub(crate) struct HostedAgent {
     pub profile: smith_agent_service::profile::Profile,
     pub address: core::net::SocketAddr,
+    pub longest_reply: skein_lib::Duration,
 }
 impl HostedAgent {
     pub fn configuration(self) -> smith_agent_service::Config {
         let mut configuration = super::agent_configuration_at(&self.profile, self.address);
         // The laid transcript and the worker resolve the same scripted endpoint.
         configuration.channel_endpoints = super::channel::endpoints(b"demo");
+        let [endpoint] = configuration.domain.limits.as_mut() else { unreachable!("one scripted endpoint") };
+        // Leave time for the simulated connection and framing beyond the script's delay.
+        endpoint.head = endpoint.head.max(self.longest_reply.saturating_add(skein_lib::Duration::from_secs(1)));
         configuration
     }
 
@@ -251,7 +255,11 @@ const WHITEBOARD_MESSAGE_BYTES: u32 = 8 << 10;
 
 /// Whiteboard's limits, sized for its laid arrival and both tours (temper/docs/design/playground.md, 8).
 #[must_use]
-pub(crate) fn whiteboard(document: Value, address: core::net::SocketAddr) -> Configuration {
+pub(crate) fn whiteboard(
+    document: Value,
+    address: core::net::SocketAddr,
+    longest_reply: skein_lib::Duration,
+) -> Configuration {
     // Goal and change pairs from two ready milestone goals plus cursor and
     // translations can overlap with a brief; retain the earlier rows too.
     let mut world = Configuration::with_live_goals(document, 12);
@@ -299,7 +307,7 @@ pub(crate) fn whiteboard(document: Value, address: core::net::SocketAddr) -> Con
     // The pair and repair scripts can read or write several files in one reply.
     profile.declared.calls_per_response = 4;
     profile.declared.tool_payload = 12 << 10;
-    let agent = HostedAgent { profile, address };
+    let agent = HostedAgent { profile, address, longest_reply };
     world.agent = Some(agent);
     let journal = world.limits.root.journal.transcript_bytes;
     world.agent_bounds(&agent.settings());

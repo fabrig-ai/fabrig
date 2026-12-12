@@ -161,25 +161,33 @@ impl World {
         }
     }
 
-    pub(super) fn latch_workload(&mut self) {
-        let story = self.workload.as_ref().expect("workload");
-        let goal = self.workload().goals.iter().find(|goal| goal.train).expect("train");
-        if story.latch.is_some_and(|latch| story.answered.contains(&latch)) {
-            // All latch answers are durable before the members may become ready.
-            // Release formation once their readiness decisions have all settled.
-            if !story.train_released
-                && goal.changes.iter().all(|change| {
-                    self.workload_names().task(&change.name).and_then(|task| self.store.change_hot(task)).is_some_and(
-                        |row| matches!(row.change.state, temper_engine_domain_forge_change::State::Ready { .. }),
-                    )
-                })
-            {
-                self.workload.as_mut().expect("workload").train_released = true;
-                self.restart_config.landing_held = false;
-                self.root.hold_landings(false);
-            }
+    pub(in crate::composed) fn release_workload_train(&mut self) {
+        let Some(story) = &mut self.workload else { return };
+        if story.train_released || !story.latch.is_some_and(|latch| story.answered.contains(&latch)) {
             return;
         }
+        // All latch answers are durable before the members may become ready.
+        // Release formation once their readiness decisions have all settled.
+        let goal = story.workload.goals.iter().find(|goal| goal.train).expect("train");
+        if goal.changes.iter().all(|change| {
+            story
+                .names
+                .task(&change.name)
+                .and_then(|task| self.store.change_hot(task))
+                .is_some_and(|row| matches!(row.change.state, temper_engine_domain_forge_change::State::Ready { .. }))
+        }) {
+            story.train_released = true;
+            self.restart_config.landing_held = false;
+            self.root.hold_landings(false);
+        }
+    }
+
+    pub(super) fn latch_workload(&mut self) {
+        let story = self.workload.as_ref().expect("workload");
+        if story.latch.is_some_and(|latch| story.answered.contains(&latch)) {
+            return;
+        }
+        let goal = self.workload().goals.iter().find(|goal| goal.train).expect("train");
         let marker = format!("@latch:{}@", goal.name);
         let latch = self
             .workload_tasks()

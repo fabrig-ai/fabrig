@@ -76,8 +76,8 @@ pub(crate) fn artifact_read(run: u64, name: Box<[u8]>, format: p::Format, env: &
 }
 
 /// The failure bound does not bound how many passing cases a report may list.
-pub(crate) fn enumeration_read(run: u64, name: Box<[u8]>, env: &Env<Limits>) -> api::Read {
-    artifact(run, name, env.limits.client.answer_bytes)
+pub(crate) fn enumeration_read(run: u64, name: Box<[u8]>, answer_bytes: u32) -> api::Read {
+    artifact(run, name, answer_bytes)
 }
 
 fn artifact(run: u64, name: Box<[u8]>, bound: u32) -> api::Read {

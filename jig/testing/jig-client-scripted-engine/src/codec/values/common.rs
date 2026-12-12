@@ -19,8 +19,8 @@ pub(in crate::codec) fn wire_count(value: &c::Count) -> w::Count {
 pub(in crate::codec) fn wire_chip_executor(value: &c::ChipExecutor) -> w::ChipExecutor {
     match value {
         c::ChipExecutor::Job { kind } => w::ChipExecutor::Job(w::ChipExecutorJob { kind: *kind }),
-        c::ChipExecutor::Agent { charter, scope } => {
-            w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: *charter, scope: scope.clone() })
+        c::ChipExecutor::Agent { charter, scope, kind } => {
+            w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: *charter, scope: scope.clone(), kind: kind.clone() })
         }
         c::ChipExecutor::Procedure { connector, kind } => {
             w::ChipExecutor::Procedure(w::ChipExecutorProcedure { connector: *(connector), kind: *(kind) })

@@ -678,7 +678,7 @@ mod tests {
         line.project = OTHER_PROJECT;
         line.requester = c::Requester::Task(piece.chip.task);
         line.chip.task = PART;
-        line.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: None };
+        line.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: None, kind: None };
         let limits = f::limits();
         let mut next = 0;
         let mut out = Queue::uncapped();

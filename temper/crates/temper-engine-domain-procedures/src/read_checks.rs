@@ -35,6 +35,12 @@ pub fn checks(
             branch.clone_from(&adopted.settings.default_branch);
         }
         (adopted, read, false)
+    } else if let Tool::ReadNamedTests { repository, commit, .. } = tool {
+        let Ok(adopted) = crate::change::named_repository(forge, project, repository.as_deref()) else {
+            return;
+        };
+        // Landing outcomes and their artifacts share checks' repository authority.
+        (adopted, Read::Checks { commit: *commit }, false)
     } else if let Tool::ReadBranchFile { repository, branch, .. } = tool {
         let Ok(adopted) = crate::change::named_repository(forge, project, repository.as_deref()) else {
             return;
@@ -116,8 +122,7 @@ pub fn local(reason: &'static str, error: Error) -> Refusal {
 
 /// Only a change's current landing repair sees the receipt's candidate checks
 /// (temper/docs/design/domain/forge/change/repairs.md, A landing's repair).
-#[must_use]
-pub fn landing_failure(
+fn landing_failure(
     forge: &forge::Domain,
     task: u64,
     requester: Option<tasks::Party>,
@@ -126,4 +131,40 @@ pub fn landing_failure(
 ) -> Option<forge::LandingFailure> {
     let tasks::Party::Task(parent) = requester? else { return None };
     forge.landing_failure_at(parent, task, repository, commit)
+}
+
+/// Overlay landing and job evidence on checks whose commit pin is already validated
+/// (temper/docs/design/domain/after-landing.md, 9).
+#[expect(clippy::too_many_arguments, reason = "the validated read and the requesting task name the evidence")]
+pub fn overlay(
+    forge: &forge::Domain,
+    limits: &Limits,
+    task: u64,
+    requester: Option<tasks::Party>,
+    repository: Repository,
+    commit: api::Commit,
+    statuses: &mut Box<[api::Status]>,
+    bound: u32,
+) {
+    let tiers = forge.logged_tiers(repository, commit);
+    let mut attempts = List::uncapped();
+    for entry in tiers {
+        let (run, check) = match &entry.verdict {
+            forge::LoggedVerdict::Verifying => continue,
+            forge::LoggedVerdict::Cleared { run, .. } => (*run, api::Check::Passed),
+            forge::LoggedVerdict::Red { run, .. } => (*run, api::Check::Failed),
+        };
+        let kept = forge.logged_attempts(repository, &entry.tier, run);
+        forge::checks::append_attempt_checks(&mut attempts, &entry.tier, run, check, kept);
+    }
+    let failure = landing_failure(forge, task, requester, repository, commit);
+    forge::checks::append_tier_checks(
+        statuses,
+        tiers,
+        attempts.as_slice(),
+        failure,
+        limits.forge.client.rows,
+        limits.forge.client.op_bytes,
+        bound,
+    );
 }

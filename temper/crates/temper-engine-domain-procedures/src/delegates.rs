@@ -1077,6 +1077,9 @@ fn terminal(
 }
 
 #[cfg(test)]
+mod landing_words;
+
+#[cfg(test)]
 mod recovered_tests {
     use super::*;
 

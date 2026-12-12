@@ -24,7 +24,7 @@ fn ci_rows_become_ordered_repository_checks_and_try_overrides() {
          gate_retries = 0\ngate_timeout_ms = 86400000\n",
         GATE_B,
         TIER_B,
-        "branch = 'release'\ndescription = 'Extended cases'\n",
+        "branch = 'release'\ndescription = 'Extended cases'\nresults = 'all-cases'\n",
     ]);
     let gates = RepositoryGates {
         repository: REPO,
@@ -59,6 +59,7 @@ fn ci_rows_become_ordered_repository_checks_and_try_overrides() {
                 ignored: Box::default(),
                 artifact: b"tests".as_slice().into(),
                 format: Format::Lines,
+                results: None,
                 follows: Follows::Goals,
                 span: Some(Duration::from_millis(60_000)),
                 description: Box::default(),
@@ -69,6 +70,7 @@ fn ci_rows_become_ordered_repository_checks_and_try_overrides() {
                 ignored: Box::default(),
                 artifact: b"weekly-tests".as_slice().into(),
                 format: Format::Junit,
+                results: Some(b"all-cases".as_slice().into()),
                 follows: Follows::Branch(b"release".as_slice().into()),
                 span: None,
                 description: b"Extended cases".as_slice().into(),
@@ -99,6 +101,9 @@ fn ci_reuses_settings_refusals_at_the_responsible_table() {
             b"artifact: must be 1 to 32 bytes without /",
         ),
         (&[TIER_B, "description = ''\n"], 1, b"description: must be 1 to 120 bytes of UTF-8 without controls"),
+        (&["\n", TIER_B, "results = ''\n"], 2, b"results: must be 1 to 32 bytes without /"),
+        (&[TIER_B, "results = 'archive/junit'\n"], 1, b"results: must be 1 to 32 bytes without /"),
+        (&[TIER_B, "results = 'abcde-abcde-abcde-abcde-abcde-abc'\n"], 1, b"results: must be 1 to 32 bytes without /"),
     ];
     for (body, line, why) in rows {
         let file = parse(body);

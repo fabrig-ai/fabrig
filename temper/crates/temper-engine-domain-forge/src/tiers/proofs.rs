@@ -161,7 +161,7 @@ pub(super) fn ready(
         && let Some((_, tier)) = super::setting(d, row.repository, &row.tier)
     {
         search.pending = Some(Pending::Artifact);
-        let read = super::parts::enumeration_read(id, tier.artifact.clone(), env);
+        let read = super::parts::enumeration_read(id, tier.artifact.clone(), env.limits.client.answer_bytes);
         keep(d, key.clone(), search);
         ask(d, env, key, read, out);
         return false;
@@ -245,7 +245,7 @@ fn enumerate(search: &mut Search, answer: Result<api::Answer, api::Error>) {
                 tests.push(id.clone()).expect("ids of admitted findings");
             }
         }
-        enumeration = p::enumerate(p::Format::Junit, &bytes, truncated, tests.into_boxed());
+        enumeration = p::enumerate_for_proof(p::Format::Junit, &bytes, truncated, tests.into_boxed());
         if let Some(listed) = &enumeration {
             let flake_tests = listed.tests.get(first_flake..).expect("claim tests precede flake tests");
             search.rates = flake_rate::opportunities(flakes, flake_tests);

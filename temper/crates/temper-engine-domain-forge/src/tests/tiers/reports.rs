@@ -168,7 +168,9 @@ fn a_missing_rerun_report_records_why_before_retrying() {
     let projection = out
         .iter()
         .find_map(|request| match request {
-            Request::TierDecision { decision: TierDecision::Done { .. }, projection, .. } => projection.as_deref(),
+            Request::TierDecision { decision: TierDecision::Done { .. }, projection, .. } => {
+                projection.as_ref().map(|projection| projection.parts.as_ref())
+            }
             _ => None,
         })
         .expect("completed task keeps its execution facts");
@@ -592,3 +594,5 @@ fn a_completed_verdict_pairs_each_failed_id_with_its_own_landing() {
     }
     assert_eq!(words.as_ref(), expected.as_slice());
 }
+
+mod attempts;

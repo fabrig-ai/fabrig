@@ -2030,6 +2030,12 @@ impl World {
                     fake_config.limits.content_bytes.max(u32::try_from(file.content.len()).expect("fixture bytes"));
             }
         }
+        if tier.is_some_and(|tier| tier.long_job_names) {
+            // Admit the overflow story's jobs in the fake, not in the task spec.
+            fake_config.limits.contexts = crate::tier_runs::LONG_JOB_COUNT;
+            fake_config.limits.name_bytes =
+                fake_config.limits.name_bytes.max(crate::tier_runs::LONG_JOB_NAME_BYTES + 11);
+        }
         let mut fake = fake::Domain::new(&fake_config, timing.scheduling_seed.unwrap_or(71));
         let setup = raw::Setup {
             workflows: crate::tier_runs::workflows(
@@ -2941,6 +2947,28 @@ impl World {
             jig_domain_contract::requests::ApplicationScope::Project(project),
             jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
         )
+    }
+
+    /// Restrict a scripted charter before the world starts.
+    #[must_use]
+    pub fn with_read_only_charter(mut self, number: u32) -> Self {
+        assert_eq!(self.env.now, Time::ZERO, "set fixture charter before startup");
+        let charter = self
+            .restart_config
+            .core
+            .defaults
+            .charters
+            .iter_mut()
+            .find(|row| row.number == number)
+            .expect("scripted charter");
+        charter.policy.tools = tasks::Tools(jig_domain_core::ToolFamilies::JIG.read.0);
+        charter.policy.inspect = false;
+        charter.policy.modify = false;
+        charter.policy.shell = false;
+        charter.policy.agents = false;
+        self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
+            .expect("read-only charter configuration");
+        self
     }
 
     /// Keep forge owner continuations in the tick, rather than letting an

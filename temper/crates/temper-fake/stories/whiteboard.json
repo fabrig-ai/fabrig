@@ -70,10 +70,10 @@
     {"path":"client/src/ui/cursors.ts","pace":{"ci_ms":{"min":3000,"max":5000}}},
     {"path":"client/src/i18n/ja.json","pace":{"ci_ms":{"min":3000,"max":5000}}},
     {"path":"client/src/shapes/drag.ts","pace":{"ci_ms":{"min":3000,"max":5000}}},
-    {"path":"client/src/sync/comments.ts","pace":{"ci_ms":{"min":1500,"max":2500}}},
-    {"path":"client/src/canvas/pins.ts","pace":{"ci_ms":{"min":1500,"max":2500}}},
-    {"path":"server/src/mentions.rs","pace":{"ci_ms":{"min":1500,"max":2500}}},
-    {"path":"client/src/ui/threads.ts","pace":{"ci_ms":{"min":1500,"max":2500}}}
+    {"path":"client/src/sync/comments.ts","pace":{"ci_ms":{"min":800,"max":1200}}},
+    {"path":"client/src/canvas/pins.ts","pace":{"ci_ms":{"min":800,"max":1200}}},
+    {"path":"server/src/mentions.rs","pace":{"ci_ms":{"min":800,"max":1200}}},
+    {"path":"client/src/ui/threads.ts","pace":{"ci_ms":{"min":800,"max":1200}}}
   ]},
   "tour_reply_pace":{"reply_ms":{"min":800,"max":1600}},
   "brief":{"status":"- 7 landed today, Offline mode is three fifths done, and one question waits for you.","ago":2},
@@ -154,7 +154,7 @@
       {"title":"Landed","words":"The change is in main. Look around or run a milestone next.","when":"landed","points_at":"chat-work",
         "panel":{"words":"Grid snapping is on main: shapes now line up by their corners.","look":[{"at":"work","label":"Open the change","words":"checks and review"}]}}
     ]},
-    {"name":"milestone","title":"Run a milestone","length":"About four minutes","request":"Add comments to boards","offer":"comments","way":"milestone","reads":[
+    {"name":"milestone","title":"Run a milestone","length":"About three minutes","reply_pace":{"reply_ms":{"min":3750,"max":4650}},"request":"Add comments to boards","offer":"comments","way":"milestone","reads":[
       {"path":"client/src/sync/doc.ts","cue":"The document applies operations"},
       {"path":"client/src/canvas/render.ts","cue":"Paint the shapes in board order"}
     ],"landed":"The comments milestone ended: threads, pins, mentions and resolution are on main.","steps":[
@@ -163,19 +163,19 @@
       {"title":"Accept the offer","words":"Accept the milestone offer, then find it on Home’s Dashboard.","when":"offer","points_at":"offer",
         "panel":{"words":"The agent offers a four-goal milestone: threads, pins, mentions and resolving comments. Accepting starts the work.","waiting":"The agent is writing the milestone’s four-goal plan.","waiting_look":[{"at":"chat","label":"Follow it in the chat","words":"the agent’s reads"},{"at":"terminal","words":"the Chats tab"}]}},
       {"title":"Work starts","words":"The first goal starts on its own branch.","when":"accepted","points_at":"work",
-        "panel":{"words":"The first goal starts on its own branch.","look":[{"at":"work","label":"See the milestone’s goals","words":"the milestone’s goals"},{"at":"home","label":"Follow it on Home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
+        "panel":{"words":"The first goal starts on its own branch.","look":[{"at":"work","label":"Open the milestone","words":"the milestone’s goals"},{"at":"home","label":"Follow it on Home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
       {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Home’s Dashboard or in the terminal.","when":"concurrent-goals","points_at":"work",
-        "panel":{"words":"The thread store landed. Pins and mentions are running side by side.","look":[{"at":"work","label":"See the milestone’s goals","words":"the milestone’s goals"},{"at":"home","label":"Follow it on Home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
+        "panel":{"words":"The thread store landed. Pins and mentions are running side by side.","look":[{"at":"work","label":"Open the milestone","words":"the milestone’s goals"},{"at":"home","label":"Follow it on Home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
       {"title":"A red","words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","when":"ci-failed","points_at":"failed-check",
-        "panel":{"words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","title":"A check fails","look":[{"at":"work","label":"See the milestone’s goals","words":"the milestone’s goals"},{"at":"home","label":"Follow it on Home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
+        "panel":{"words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","title":"A check fails","look":[{"at":"work","label":"Open the milestone","words":"the milestone’s goals"},{"at":"home","label":"Follow it on Home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
       {"title":"Repaired","words":"The repair scales the pin offset with its shape. The checks are green again.","when":"ci-passed-again","points_at":"work",
-        "panel":{"words":"The repair scales the pin offset with its shape. The checks are green again.","look":[{"at":"work","label":"See the milestone’s goals","words":"the milestone’s goals"},{"at":"home","label":"Follow it on Home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
+        "panel":{"words":"The repair scales the pin offset with its shape. The checks are green again.","look":[{"at":"work","label":"Open the milestone","words":"the milestone’s goals"},{"at":"home","label":"Follow it on Home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
       {"title":"A question","words":"Choose who should stop seeing resolved comments on Needs you or in the terminal's /needs.","when":"question","points_at":"need",
         "panel":{"words":"A goal needs your call before it goes on:","quote":"Resolved comments: hide them for everyone, or only for whoever resolved them?","look":[{"at":"terminal","words":"the Needs you tab"}]}},
       {"title":"Answered","words":"The goal goes on with your answer. The milestone lands when it is done.","when":"question-answered","points_at":"work",
-        "panel":{"words":"Your answer is in. The goal goes on with it, and the milestone lands when it is done.","look":[{"at":"work","label":"See the milestone’s goals","words":"the milestone’s goals"},{"at":"home","label":"Follow it on Home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
+        "panel":{"words":"Your answer is in. The goal goes on with it, and the milestone lands when it is done.","look":[{"at":"work","label":"Open the milestone","words":"the milestone’s goals"},{"at":"home","label":"Follow it on Home","words":"its Work and Progress"},{"at":"terminal","words":"the Status tab"}]}},
       {"title":"Landed","words":"All four goals landed. Look around or pair on a change next.","when":"milestone-ended","points_at":"work",
-        "panel":{"words":"All four goals landed: threads, pins, mentions and resolution are on main.","look":[{"at":"work","label":"See the four landed goals","words":"the four landed goals"}]}}
+        "panel":{"words":"All four goals landed: threads, pins, mentions and resolution are on main.","look":[{"at":"work","label":"Open the milestone","words":"the four landed goals"}]}}
     ]}
   ]
 }

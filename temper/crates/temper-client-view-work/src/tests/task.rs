@@ -586,7 +586,7 @@ fn plan(delivery: &c::Delivery) -> Tree {
     crate::pages::task::plan(
         &mut builder,
         Some(delivery),
-        &f::root(c::ChipExecutor::Agent { charter: CHARTER, scope: None }, Some(PRIORITY)),
+        &f::root(c::ChipExecutor::Agent { charter: CHARTER, scope: None, kind: None }, Some(PRIORITY)),
         &fixtures::words(),
         &mut crate::bindings::Bindings::new(fixtures::tree_limits().bindings),
         fixtures::domain_limits().client.domain.rows,
@@ -1465,7 +1465,7 @@ fn a_role_from_a_file_keeps_pause_and_resume_but_not_amend_or_close() {
     let allowed = |act| c::Offered { act, admission: c::Admission::Allowed, effect: None };
     let mut document = f::document();
     document.chip.task = TASK;
-    document.chip.executor = c::ChipExecutor::Agent { charter: CHARTER, scope: None };
+    document.chip.executor = c::ChipExecutor::Agent { charter: CHARTER, scope: None, kind: None };
     document.priority = None;
     document.activity = 0;
     for (label, named_task, paused, from_file) in

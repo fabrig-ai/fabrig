@@ -3,8 +3,8 @@ mod changes;
 use super::{Chat, Request, document::Mode, handle, unwatch};
 use crate::{Limits, forge, owner::Owner};
 use alloc::boxed::Box;
-use jig_client::{Client, Family, Handle, Key, Latest, Told, Watchable, contract as c};
-use skein_lib::{Env, List, Queue, Time};
+use jig_client::{Client, Family, Handle, Key, Latest, Progress, Retry, Told, Watchable, contract as c};
+use skein_lib::{Env, List, Map, Queue, Time, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -20,6 +20,10 @@ pub const ACCEPTS: u32 = 16;
 pub struct Accept {
     pub offer: w::StandingOffer,
     pub exit: Option<w::ChatExit>,
+    pub place: u32,
+    pub asked: Wall,
+    pub busy: bool,
+    pub again: bool,
     pub answer: Accepted,
 }
 
@@ -260,26 +264,44 @@ impl Chat {
         &mut self,
         number: u32,
         client: &Client,
-        limits: forge::Limits,
+        env: &Env<Limits>,
         serial: &mut u64,
         out: &mut Queue<Request>,
     ) -> Option<Key> {
-        let task = self.task(client)?;
-        let project = task.project;
-        let copy = self.copy.as_mut()?;
-        if copy.pending.is_some() {
+        if let Some(copy) = &mut self.copy
+            && copy.pending.is_some()
+        {
+            copy.last_sent_mut().again = true;
             return None;
         }
+        let project = self.task(client)?.project;
+        let copy = self.copy.as_mut()?;
         let held = copy.read.held()?;
-        let offer = standing(held, number)?;
+        let standing = standing_offers(held);
+        let offer = *standing.get(&number)?;
+        let mut place = 1_u32;
+        for (&newer, _) in standing.iter().rev() {
+            if newer == number {
+                break;
+            }
+            place = place.saturating_add(1);
+        }
         let request = w::Request::AcceptOffer(w::AcceptOffer {
             project,
             task: self.task,
             offer: number,
             budget: w::OpenBudget::AsAllowed,
         });
-        let request = forge::family::scoped_request(c::Scope::Project(project), request, &limits)?;
-        let accept = Accept { offer: offer.clone(), exit: exit(held, offer).cloned(), answer: Accepted::Asked };
+        let request = forge::family::scoped_request(c::Scope::Project(project), request, &env.limits.forge)?;
+        let accept = Accept {
+            offer: offer.clone(),
+            exit: exit(held, offer).cloned(),
+            place,
+            asked: env.wall,
+            busy: false,
+            again: false,
+            answer: Accepted::Asked,
+        };
         if let Err(mut accept) = copy.accepts.push(accept) {
             // Shift from the newest end so the pending accept stays last.
             for previous in copy.accepts.iter_mut().rev() {
@@ -336,11 +358,18 @@ impl Chat {
                 copy.read = Read::Unknown;
                 true
             }
+            Told::Pending { key } if Some(*key) == copy.pending => {
+                if let Some(pending) = client.pending(*key)
+                    && let Progress::Retrying { why: Retry::Busy | Retry::Full { .. } | Retry::TableFull(_) } =
+                        pending.progress
+                {
+                    copy.last_sent_mut().busy = true;
+                }
+                true
+            }
             Told::Answered { key, outcome } if Some(*key) == copy.pending => {
                 copy.pending = None;
-                let tail = copy.accepts.len().checked_sub(1).expect("pending accept is the last sent");
-                let accept = copy.accepts.get_mut(tail).expect("pending accept is the last sent");
-                accept.answer = accept_answer(outcome, env.limits.forge);
+                copy.last_sent_mut().answer = accept_answer(outcome, env.limits.forge);
                 true
             }
             Told::Changed { .. }
@@ -356,6 +385,11 @@ impl Chat {
 }
 
 impl Watching {
+    fn last_sent_mut(&mut self) -> &mut Accept {
+        let tail = self.accepts.len().checked_sub(1).expect("pending accept is the last sent");
+        self.accepts.get_mut(tail).expect("pending accept is the last sent")
+    }
+
     pub(super) fn held(&self) -> Option<&w::CopyAnswer> {
         self.read.held()
     }
@@ -390,6 +424,18 @@ impl Watching {
 
 fn state(document: Option<jig_client::Document<'_>>) -> Option<jig_client::State> {
     Some(document?.state)
+}
+
+/// The two sources of standing offers share one number space, ordered by offer number.
+#[must_use]
+pub fn standing_offers(copy: &w::CopyAnswer) -> Map<u32, &w::StandingOffer> {
+    let mut standing = Map::with_capacity(copy.offers.len().saturating_add(1));
+    for offer in copy.offer.iter().chain(copy.offers.iter()) {
+        if offer.way.is_some() {
+            let _prior = standing.insert(offer.number, offer).expect("both parts of the copy fit");
+        }
+    }
+    standing
 }
 
 #[expect(clippy::manual_find, reason = "the subset searches the standing offers without a closure")]

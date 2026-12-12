@@ -123,23 +123,25 @@ fn a_chip_in_each_phase_becomes_its_record() {
     }
 }
 #[test]
-fn an_agent_chips_scope_reaches_the_client() {
+fn an_agent_chips_scope_and_kind_reach_the_client() {
     use jig_client_domain::contract::ChipExecutor;
     use jig_domain_core_vocabulary::tasks::Executor;
     use skein_lib::Reader;
 
     const CHARTER: u32 = 33;
-    const SCOPE: &[u8] = b"implementer";
+    const SCOPE: &[u8] = b"lead";
+    const KIND: &[u8] = b"implementer";
     let limits = fixtures::client_limits();
     let mut chip = fixtures::chip();
     chip.details.executor = Executor::Agent { charter: CHARTER };
-    for scope in [Some(Box::from(SCOPE)), None] {
+    for (scope, kind) in [(Some(Box::from(SCOPE)), Some(Box::from(KIND))), (None, None)] {
         chip.details.scope = scope.clone();
+        chip.details.kind = kind.clone();
         let wire = translate::chips::chip(&chip, limits.receiving()).unwrap();
         let bytes = wire.encode(limits.receiving()).unwrap();
         let wire = w::Chip::decode(limits.receiving(), &mut Reader::new(&bytes)).unwrap();
         let chip = jig_client_protocol_link::translate::documents::chip(wire, &limits).unwrap();
-        assert_eq!(chip.executor, ChipExecutor::Agent { charter: CHARTER, scope });
+        assert_eq!(chip.executor, ChipExecutor::Agent { charter: CHARTER, scope, kind });
     }
 }
 

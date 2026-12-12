@@ -258,7 +258,8 @@ above, under compiler-cache keys that no other build asks for
   5. environment: the public variables it reads, each with its twin;
   6. one line on where to read more.
 - **`<binary> COMMAND -h` or `--help`** prints that command: its forms,
-  arguments, flags with their defaults, its variables and notes.
+  the public commands under its words, arguments, flags with their
+  defaults, its variables and notes.
 - **Pages,** for a binary that has them:
   - `<binary> help NAME` prints a page;
   - `help pages` prints their index;

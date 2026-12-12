@@ -944,10 +944,16 @@ fn step_made(
 ) {
     forge_route::follow_route::made(domain, task, step, made, questions);
     forge_route::closer_made(domain, task, step, child, questions);
-    if domain.forge.tier_task(task).is_some()
+    if let Some(tier) = domain.forge.tier_task(task)
         && let Some(row) = domain.forge.procedure_context(task)
     {
-        domain.work.push(Work::Forge(forge::Event::TierWords { task, words: row.spec.words.clone() }));
+        // Every accepted tier step considers the live projection, even
+        // when there is no room to add any job words to the specification.
+        domain.work.push(Work::Forge(forge::Event::TierWords {
+            task,
+            words: row.spec.words.clone(),
+            jobs: tier.job_observations.clone(),
+        }));
     }
     if let Some(pending) = domain.forge_delegating.remove(&(task, step)) {
         let person_question = match &pending.passing {
