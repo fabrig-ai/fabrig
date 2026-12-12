@@ -67,6 +67,10 @@ fn command_help_prints_its_page_and_internal_notice() {
         assert!(!page.contains("--confine"), "{words:?}");
         assert_eq!(page.starts_with("internal:"), internal, "{words:?}");
     }
+    let page = printed(&["box", "--help"]);
+    let (_, listed) = page.split_once("\ncommands:\n").expect("box's page lists the commands under it");
+    let listed = listed.split("\n\n").next().expect("command lines");
+    assert!(listed.starts_with("  box connect PROGRAM [--data DATA] [--replace-skill]\n"), "{listed}");
 }
 
 #[test]

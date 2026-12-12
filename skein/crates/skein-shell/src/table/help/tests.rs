@@ -113,7 +113,56 @@ fn pages_list_their_entries_in_the_shared_format() {
 
     command_pages(&environment, &internal_environment);
     other_pages();
+    pages_list_the_public_commands_under_them();
 }
+
+const BARE: Command = Command { reach: Reach::Words(&[]), forms: &[""], line: "Bare.", ..PARENT };
+const DEEPER: Command =
+    Command { reach: Reach::Words(&["do", "work", "fast"]), forms: &["NOW"], line: "Fast.", ..PARENT };
+const RUN_AS: Command = Command { reach: Reach::RunAs("do"), ..PARENT };
+const NESTED: &[Command] = &[
+    BARE,
+    PARENT,
+    COMMAND,
+    Command { reach: Reach::Words(&["do", "hidden"]), set: Set::Internal, ..PARENT },
+    Command { reach: Reach::Words(&["do", "test"]), set: Set::Test, ..PARENT },
+    DEEPER,
+    Command { reach: Reach::Words(&["done"]), ..PARENT },
+    RUN_AS,
+];
+
+fn pages_list_the_public_commands_under_them() {
+    let empty = Table { binary: "demo", line: "", commands: &[], settings: &[], variables: &[], more: "", ..DEMO };
+    let table = Table { commands: NESTED, ..empty };
+    let listed = concat!(
+        "commands:\n",
+        "  do work ONE                        Do work.\n  do work TWO\n",
+        "  do work fast NOW                   Fast.\n",
+    );
+    assert_page(&table.command_help(&PARENT), &format!("usage:\n  demo do\n\nDo.\n\n{listed}"));
+    let internal = Command { set: Set::Internal, ..PARENT };
+    assert_page(
+        &table.command_help(&internal),
+        &format!(
+            "internal: not part of demo's public command line; it may change without notice.\n\nusage:\n  demo do\n\nDo.\n\n{listed}"
+        ),
+    );
+    assert_page(&table.command_help(&DEEPER), "usage:\n  demo do work fast NOW\n\nFast.\n");
+    assert_page(&table.command_help(&BARE), "usage:\n  demo\n\nBare.\n");
+    assert_page(&table.command_help(&RUN_AS), "usage:\n  do\n\nDo.\n");
+}
+
+const PARENT: Command = Command {
+    reach: Reach::Words(&["do"]),
+    set: Set::Public,
+    forms: &[""],
+    line: "Do.",
+    arguments: &[],
+    settings: &[],
+    switches: &[],
+    variables: &[],
+    notes: "",
+};
 
 fn command_pages(environment: &str, internal_environment: &str) {
     for (reach, before_flags, after_flags) in [

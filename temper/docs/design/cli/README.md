@@ -417,6 +417,7 @@ command; temper help pages lists the pages.`
 |---|---|---|
 | the bare form | public | `[ADDRESS]`: the TUI on the engine at ADDRESS, else at the address its link file or its kept address names (`../client/tui/directory.md`, 1) |
 | `box` | public | `[ARGUMENT...]`: in a terminal, the TUI in front of a `temper-box --front` child given ARGUMENT...; else `temper-box ARGUMENT...` in its place (`../client/tui/box.md`; `../client/box-binary.md`, 5) |
+| `box connect` | public | `PROGRAM [--data DATA] [--replace-skill]`: sign ctl in to a running Box as a deployment owner and install a personal skill for `claude` or `codex` (`../protocol/setup/box-connect.md`, 1) |
 | `help` | public | `temper_shell::table::HELP` (5) |
 | `ctl` | internal | `temper_shell::table::CTL`, the row the box's table holds too: the line client's tools |
 | `internal fetch-box` | internal | `[--cache DIR]`: find `temper-box` of `temper`'s own build, fetching it if it must, its lines on stdout, for `temper box` (`../client/box-binary.md`, 4) |
@@ -435,8 +436,11 @@ command; temper help pages lists the pages.`
   `--cache`, `temper_shell::directories`' group, with their twins), for
   the cache and the box's data directory, and `--echo`, for whether it
   runs in front (`../client/box-binary.md`, 5). Everything else is the
-  box's to take or refuse. `temper box --help` prints `box`'s page, as
-  any `COMMAND --help` does.
+  box's to take or refuse. A first argument `connect` reaches
+  `box connect` instead, the longer words
+  (`skein/docs/design/runtime/shell-table.md`, 1.4). `temper box --help`
+  prints `box`'s page, as any `COMMAND --help` does, `box connect`
+  among its commands (`skein/docs/design/runtime/shell-table.md`, 1.2).
 - **`internal fetch-box`** is spawned by `temper box` in a terminal, its
   own executable run again, so that the TUI draws while the fetch runs
   (`../client/box-binary.md`, 4); without a terminal, `temper box` runs
