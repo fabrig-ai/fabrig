@@ -1,5 +1,7 @@
 //! Held documents across a lost watch and a cold engine.
-use jig_client::{Ask, Asker, Handle, Key, Latest, Link, State, Watchable, contract as c};
+use jig_client::{
+    Answered, Ask, Asker, Handle, Key, Latest, Link, Outcome, Readable, Readout, State, Watchable, contract as c,
+};
 use jig_client_protocol_world::{
     client::{Story, WatchRecords},
     fixtures,
@@ -127,13 +129,17 @@ const SECOND: u64 = fixtures::SECOND_QUERY_TASK;
 const HEAD: u32 = 1;
 const BATCH_ROWS: u32 = 2;
 
-fn query_watch(order: c::QueryOrder, window: u32, with_parts: bool) -> Watchable {
+fn task_query(order: c::QueryOrder, with_parts: bool) -> c::TaskQuery {
     let mut query = fixtures::task_query(fixtures::PROJECT);
     query.order = order;
     if with_parts {
         query.parts = skein_lib::List::from_boxed(Box::new([c::PartAsk { owner: 7, kind: 1, version: 12 }]));
     }
-    Watchable::Jig(c::Subject::Tasks { query, window })
+    query
+}
+
+fn query_watch(order: c::QueryOrder, window: u32, with_parts: bool) -> Watchable {
+    Watchable::Jig(c::Subject::Tasks { query: task_query(order, with_parts), window })
 }
 
 fn query_story(with_parts: bool, two_rows: bool, order: c::QueryOrder, window: u32) -> Story {
@@ -142,16 +148,50 @@ fn query_story(with_parts: bool, two_rows: bool, order: c::QueryOrder, window: u
     watch_batch(story, two_rows, order, window, with_parts)
 }
 
-fn watch_batch(mut story: Story, two_rows: bool, order: c::QueryOrder, window: u32, with_parts: bool) -> Story {
+fn create_tracked_batch(story: &mut Story, two_rows: bool) {
     let mut tasks = fixtures::tracked_tasks();
     if two_rows {
         tasks.get_mut(1).expect("second task").tracked = Some(2);
     }
     story.send(CREATE, Ask::Jig(Box::new(c::Ask::Create { project: fixtures::PROJECT, tasks })));
     assert!(story.run_until(|s| !s.answered(CREATE).is_empty(), WAIT));
+}
+
+fn watch_batch(mut story: Story, two_rows: bool, order: c::QueryOrder, window: u32, with_parts: bool) -> Story {
+    create_tracked_batch(&mut story, two_rows);
     story.observe_watch_records();
     story.watch(WATCH, query_watch(order, window, with_parts));
     story
+}
+
+#[test]
+fn an_act_is_answered_while_two_reads_are_held() {
+    const SIGN_IN_ROOM: u32 = 2; // The stock profile's clients.exchanges_per_client.
+    const FIRST_PAGE: Handle = Handle { asker: Asker::JIG, number: 87 };
+    const SECOND_PAGE: Handle = Handle { asker: Asker::JIG, number: 88 };
+    const PRIORITY: u32 = 55;
+    let mut story = Story::live_batch_parts_with_sign_in_room(fixtures::SEED, SIGN_IN_ROOM);
+    create_tracked_batch(&mut story, false);
+    let held = [FIRST_PAGE, SECOND_PAGE].map(|handle| {
+        let query = task_query(c::QueryOrder::Number, true);
+        story.read(handle, Readable::Jig(c::Read::Tasks { query, live: None, ended: None }));
+        story.part_ask(WAIT).expect("the read reached the connector on its own exchange")
+    });
+
+    story.send(CHANGE, tracked(FIRST, PRIORITY));
+    assert!(story.run_until(|s| !s.answered(CHANGE).is_empty(), WAIT));
+    assert_eq!(
+        story.answered(CHANGE),
+        [Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Amended {
+            task: FIRST,
+        }))))]
+    );
+    for (page, (connector, ask)) in [FIRST_PAGE, SECOND_PAGE].into_iter().zip(held) {
+        assert!(story.pages(page).is_empty(), "the act finished without this read's answer");
+        story.answer_parts(connector, ask.token, jig_test_domain::parts::make(&ask));
+        assert!(story.run_until(|s| !s.pages(page).is_empty(), WAIT));
+        assert!(matches!(story.pages(page).as_slice(), [Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(_)))]));
+    }
 }
 
 fn tasks(story: &Story) -> &c::Tasks {

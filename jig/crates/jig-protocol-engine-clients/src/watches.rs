@@ -8,6 +8,12 @@ use crate::{
 };
 use jig_client_protocol_wire::Record as _;
 use skein_lib::{Reader, Wall};
+
+struct ActiveExchanges {
+    count: u32,
+    keyed: bool,
+}
+
 impl Component {
     fn issued_name(&self, name: Token) -> bool {
         name.raw() != 0 && name.raw() < self.next
@@ -311,7 +317,14 @@ impl Component {
         }
     }
     pub(super) fn active(&self, sign_in: u64) -> u32 {
-        let mut count = self.active_batches(sign_in);
+        self.active_exchanges(sign_in).count
+    }
+    pub(super) fn keyed_room(&self, sign_in: u64, limit: u32) -> bool {
+        let active = self.active_exchanges(sign_in);
+        active.count < limit || !active.keyed
+    }
+    fn active_exchanges(&self, sign_in_number: u64) -> ActiveExchanges {
+        let mut active = ActiveExchanges { count: self.active_batches(sign_in_number), keyed: false };
         for (exchange, waiting) in &self.pending.exchanges {
             if self.members.contains_key(exchange) {
                 continue;
@@ -321,11 +334,15 @@ impl Component {
                 | Waiting::Read { sign_in, .. }
                 | Waiting::Authorize { sign_in, .. }
                 | Waiting::ApplicationRead { sign_in, .. } => Some(*sign_in),
-                Waiting::Ask { sign_in, .. } | Waiting::Carry { sign_in, .. } => {
-                    self.keyed_caller(*exchange, Some(*sign_in))
+                Waiting::Ask { sign_in, .. }
+                | Waiting::Carry { sign_in, .. }
+                | Waiting::Reissue { sign_in: Some(sign_in), .. } => {
+                    let caller = self.keyed_caller(*exchange, Some(*sign_in));
+                    active.keyed |= caller == Some(sign_in_number);
+                    caller
                 }
-                Waiting::Reissue { sign_in, .. } => self.keyed_caller(*exchange, *sign_in),
-                Waiting::LinkAskWhose { .. }
+                Waiting::Reissue { sign_in: None, .. }
+                | Waiting::LinkAskWhose { .. }
                 | Waiting::AskedWhose { .. }
                 | Waiting::ApprovalWhose { .. }
                 | Waiting::ApprovalCore { .. }
@@ -338,11 +355,11 @@ impl Component {
                 | Waiting::Made { .. }
                 | Waiting::Checked { .. } => None,
             };
-            if number == Some(sign_in) {
-                count = count.saturating_add(1);
+            if number == Some(sign_in_number) {
+                active.count = active.count.saturating_add(1);
             }
         }
-        count
+        active
     }
     pub(super) fn watch_answer(&mut self, watcher: Token, why: Option<core::WatchRefusal>) {
         let Some(owner) = self.watcher_owner(watcher) else {
