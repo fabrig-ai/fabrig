@@ -274,7 +274,10 @@ fn repository_context(b: &mut Builder, root: &Domain, words: &Words, bindings: &
 
 fn filters(b: &mut Builder, words: &Words, bindings: &mut Bindings, selected: ChatsFilter, live: Option<usize>) {
     b.open(Role::Slot);
-    b.style(look::FILTERS);
+    b.style(match words.shell {
+        Shell::Browser => look::WORK_FILTERS,
+        Shell::Terminal => look::FILTERS,
+    });
     for (filter, word) in [
         (ChatsFilter::All, Word::AllChats),
         (ChatsFilter::Live, Word::LiveChats),

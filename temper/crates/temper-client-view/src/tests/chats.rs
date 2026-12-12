@@ -268,6 +268,17 @@ fn browser_chats_put_personal_waits_first_and_keep_closed_by_end_time() {
 }
 
 #[test]
+fn browser_chats_use_the_shared_work_chip_row() {
+    use crate::look;
+    let root = listed_root();
+    let view = fixtures::browser_page_view(&root);
+    let tree = view.tree();
+    let all = fixtures::find(tree, Role::Button, b"All").expect("first filter button");
+    let row = index_of(tree.nodes(), all) - 1;
+    assert_eq!(tree.nodes()[row].styles.as_slice(), [look::WORK_FILTERS]);
+}
+
+#[test]
 fn each_filter_selects_its_lines_and_presses_its_bound_button() {
     use temper_client_domain::{Action, address::ChatsFilter as Filter, pages::Act};
     for (selected, name, expected) in [
