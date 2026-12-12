@@ -1,7 +1,8 @@
 # engine: status
 
-2026-12-07. Where the tree's code lags or departs from [engine.md](engine.md).
+2026-12-12. Where the tree's code lags or departs from [engine.md](engine.md).
 
+- **Not yet:** 9: no stock run names reach the core, and the stock kind marks have no `designer` or `coordinator` [in flight: change 40106].
 
 
 

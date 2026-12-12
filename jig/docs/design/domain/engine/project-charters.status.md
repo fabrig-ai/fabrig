@@ -1,7 +1,8 @@
 # project-charters: status
 
-2026-12-07. Where jig's code lags or departs from [project-charters.md](project-charters.md).
+2026-12-12. Where jig's code lags or departs from [project-charters.md](project-charters.md).
 
+- **Not yet:** 2, 6, 8 and 9: a set's charter has no run names, so none is checked at the entrance or stored [in flight: change 40098].
 
 
 - **Design departs:** 4 and 6: a binding refused (a `settings` naming

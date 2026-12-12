@@ -1,7 +1,8 @@
 # settings: status
 
-2026-12-04. Where the tree's code lags or departs from [settings.md](settings.md).
+2026-12-12. Where the tree's code lags or departs from [settings.md](settings.md).
 
+- **Not yet:** 1, *Agent run names*: the core's settings hold no `agent_run_names`, and no start checks one [in flight: change 40098].
 
 - **Not yet:**  engine slots, hello and placement remain `fleet.status.md` (Not yet, the whole document).  the point-load fences remain `vocabulary.status.md`, 1.2, and `decisions.status.md`, 1.3.
    the brief's missing sections remain `briefs.status.md`, 1.  turn-call objects remain `executors-transcripts.status.md`, 1.  the missing tools remain `executors-tools.status.md`, 1.

@@ -1,7 +1,8 @@
 # tasks: status
 
-2026-12-07. Where the tree's code lags or departs from [tasks.md](tasks.md).
+2026-12-12. Where the tree's code lags or departs from [tasks.md](tasks.md).
 
+- **Not yet:** 2 and 3: a live agent's kind is its scope, else its charter's name, not its chip's kind name [in flight: change 40108].
 
 
 - **Design departs:** 1: the single phase rule takes a behavior-preserving extraction in Jig's core and shared domain vocabulary. Its former private location could not serve the client. Nothing changes in the census behavior, wire, store or worker.
