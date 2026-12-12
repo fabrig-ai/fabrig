@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Check fixed local fixtures and report only aggregate results (tools/fuzz/design.md)."""
+"""Fuzz the worlds' targets past their seeds and report what they find (tools/fuzz/design.md)."""
 
 import argparse
-from collections import Counter
-from dataclasses import dataclass
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from dataclasses import dataclass, field
+import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,27 +14,39 @@ import resource
 import select
 import signal
 import subprocess
+import sys
 import tempfile
+import threading
 import time
 import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[2]
+TABLE = ROOT / 'tools/fuzz/targets.toml'
 CARGO_FUZZ = '0.13.2'
 HOST = 'x86_64-unknown-linux-gnu'
-TOOL_SECONDS = 60
 BUILD_SECONDS = 1800
-MAX_OUTPUT = 4 * 1024 * 1024
-MAX_SEED = 65536
-METRICS = ('lines', 'regions', 'functions')
+TOOL_SECONDS = 60
+FUZZ_GRACE = 60
+DEFAULT_SECONDS = 600
+MAX_CAPTURE = 64 * 1024 * 1024
+LIMITS = ('-timeout=10', '-malloc_limit_mb=256', '-rss_limit_mb=2048')
+METRICS = ('functions', 'lines', 'regions')
+FAILURE_PREFIXES = ('crash-', 'timeout-', 'oom-', 'leak-')
+TEXT_BYTES = 512
+KEYS = {'package': str, 'name': str, 'seeds': list, 'dictionary': str, 'max_len': int, 'lead': int,
+        'sources': str}
+# The coverage build, as `cargo fuzz coverage` makes it, with legacy symbols for the gaps' names.
+COVERAGE_RUSTFLAGS = '-Cinstrument-coverage -Zunstable-options -Csymbol-mangling-version=legacy'
+
+STOP = threading.Event()
+RUNNING = {}
+RUNNING_LOCK = threading.Lock()
+CPU = [0.0]
 
 
-class CheckError(Exception):
-    """The stage and category are fixed labels, never child process output."""
-
-    def __init__(self, stage, category):
-        self.stage = stage
-        self.category = category
+class Refused(Exception):
+    """One line saying why the run is refused (design 2)."""
 
 
 class Interrupted(Exception):
@@ -43,14 +57,129 @@ class Interrupted(Exception):
 class Target:
     package: str
     name: str
-    sources: Path
-    lead: int
     seeds: tuple[str, ...]
+    dictionary: str
+    max_len: int
+    lead: int
+    sources: str
 
     @property
     def key(self):
         return f'{self.package}:{self.name}'
 
+
+@dataclass
+class Ran:
+    """A process's end: `returncode` is None where it passed its bound or couldn't start."""
+    returncode: int | None
+    output: bytes = b''
+    seconds: float = 0.0
+    started: bool = True
+
+    @property
+    def bounded(self):
+        return self.started and self.returncode is None
+
+
+def command(argv, *, cwd, env=None, seconds=None, log=None, errors=None, stdin=None):
+    """Run argv in its own process group, stopped past `seconds` or on an interruption.
+
+    With `log`, its output streams to that file (stderr to `errors` where given) and nothing is
+    captured; without it, its output is captured, bounded by MAX_CAPTURE.
+    """
+    if STOP.is_set():
+        raise Interrupted
+    files = []
+    try:
+        if log is None:
+            stdout, stderr = subprocess.PIPE, subprocess.STDOUT
+        else:
+            stdout = open(log, 'wb')
+            files.append(stdout)
+            stderr = subprocess.STDOUT
+            if errors is not None:
+                stderr = open(errors, 'wb')
+                files.append(stderr)
+        start = time.monotonic()
+        try:
+            child = subprocess.Popen([str(arg) for arg in argv], cwd=cwd, env=env,
+                                     stdin=subprocess.DEVNULL if stdin is None else subprocess.PIPE,
+                                     stdout=stdout, stderr=stderr, start_new_session=True)
+        except OSError:
+            return Ran(None, started=False)
+        with RUNNING_LOCK:
+            RUNNING[child.pid] = child
+        try:
+            return finish(child, start, TOOL_SECONDS if seconds is None else seconds, stdin)
+        finally:
+            with RUNNING_LOCK:
+                RUNNING.pop(child.pid, None)
+    finally:
+        for stream in files:
+            stream.close()
+
+
+def feed(child, data):
+    try:
+        child.stdin.write(data)
+    except BrokenPipeError:
+        pass
+    finally:
+        try:
+            child.stdin.close()
+        except BrokenPipeError:
+            pass
+
+
+def finish(child, start, seconds, stdin):
+    if stdin is not None:
+        threading.Thread(target=feed, args=(child, stdin), daemon=True).start()
+    deadline = start + seconds
+    data = bytearray()
+    status = usage = None
+    bounded = False
+    reading = child.stdout is not None
+    while status is None:
+        if reading and select.select([child.stdout], [], [], 0.02)[0]:
+            chunk = os.read(child.stdout.fileno(), 65536)
+            data.extend(chunk)
+            reading = bool(chunk)
+            if len(data) > MAX_CAPTURE:
+                bounded = True
+        elif not reading:
+            time.sleep(0.02)
+        pid, raw, rusage = os.wait4(child.pid, os.WNOHANG)
+        if pid:
+            status, usage = raw, rusage
+        elif bounded or STOP.is_set() or time.monotonic() >= deadline:
+            bounded = True
+            kill(child.pid)
+            _, status, usage = os.wait4(child.pid, 0)
+    kill(child.pid)
+    child.returncode = os.waitstatus_to_exitcode(status)
+    if child.stdout is not None:
+        os.set_blocking(child.stdout.fileno(), False)
+        try:
+            while chunk := os.read(child.stdout.fileno(), 65536):
+                data.extend(chunk)
+        except BlockingIOError:
+            pass
+        child.stdout.close()
+    with RUNNING_LOCK:
+        CPU[0] += usage.ru_utime + usage.ru_stime
+    if STOP.is_set():
+        raise Interrupted
+    return Ran(None if bounded else child.returncode, bytes(data), time.monotonic() - start)
+
+
+def kill(pid):
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+# The table (design 3).
 
 def relative_path(value):
     if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9._/-]+', value):
@@ -61,333 +190,876 @@ def relative_path(value):
     return path
 
 
-def load_targets(root):
-    table = tomllib.loads((root / 'tools/fuzz/targets.toml').read_text())
-    if table.keys() != {'target'} or not isinstance(table['target'], list) or not table['target']:
-        raise ValueError
-    targets = {}
-    for row in table['target']:
-        if not isinstance(row, dict) or row.keys() != {'package', 'name', 'sources', 'lead', 'seeds'}:
-            raise ValueError
-        package, sources = (relative_path(row[key]) for key in ('package', 'sources'))
-        name, lead, seeds = (row[key] for key in ('name', 'lead', 'seeds'))
-        if (not isinstance(name, str) or not re.fullmatch(r'[a-z][a-z0-9-]*', name)
-                or type(lead) is not int or not 0 <= lead < MAX_SEED
-                or not isinstance(seeds, list) or not seeds
-                or not (root / sources).is_dir() or not (root / sources).resolve().is_relative_to(root)
-                or not (root / package).resolve().is_relative_to(root)):
-            raise ValueError
-        paths = tuple(str(package / relative_path(seed)) for seed in seeds)
-        manifest = tomllib.loads((root / package / 'Cargo.toml').read_text())
-        if (len(set(paths)) != len(paths)
-                or manifest.get('package', {}).get('metadata', {}).get('cargo-fuzz') is not True
-                or name not in {binary.get('name') for binary in manifest.get('bin', [])}):
-            raise ValueError
-        target = Target(str(package), name, sources, lead, paths)
-        if target.key in targets:
-            raise ValueError
-        targets[target.key] = target
+def committed(root, commit, package):
+    """Each regular file the commit holds under the package: its path from the root and size."""
+    ran = command(['git', 'ls-tree', '-r', '-z', '-l', '--full-tree', commit, '--', package], cwd=root)
+    if ran.returncode != 0:
+        raise Refused(f'git ls-tree failed for {package}')
+    files = {}
+    for entry in ran.output.split(b'\0'):
+        if not entry:
+            continue
+        head, path = entry.split(b'\t', 1)
+        mode, kind, _, size = head.split()
+        if mode in (b'100644', b'100755') and kind == b'blob':
+            files[os.fsdecode(path)] = int(size)
+    return files
+
+
+def load_targets(root, table_path, commit):
+    """The table's targets in order, or Refused naming the target and the check."""
+    def refuse(label, check):
+        raise Refused(f'tools/fuzz/targets.toml: target {label}: {check}')
+
+    try:
+        table = tomllib.loads(table_path.read_text())
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        raise Refused(f'tools/fuzz/targets.toml: not a table ({error})') from None
+    if set(table) != {'target'} or not isinstance(table['target'], list) or not table['target']:
+        raise Refused('tools/fuzz/targets.toml: holds other keys than [[target]], or none')
+    targets, names, trees = [], set(), {}
+    for number, row in enumerate(table['target'], 1):
+        if not isinstance(row, dict):
+            refuse(f'#{number}', 'not a table')
+        package, name = row.get('package'), row.get('name')
+        label = f'{package}:{name}' if isinstance(package, str) and isinstance(name, str) else f'#{number}'
+        for key in KEYS:
+            if key not in row:
+                refuse(label, f'missing key {key!r}')
+        for key in row:
+            if key not in KEYS:
+                refuse(label, f'unknown key {key!r}')
+        for key, kind in KEYS.items():
+            if not isinstance(row[key], kind) or (kind is int and isinstance(row[key], bool)):
+                refuse(label, f'{key!r} is not of its type ({kind.__name__})')
+        try:
+            package_path = relative_path(package)
+        except ValueError:
+            refuse(label, '\'package\' is not a path in the checkout')
+        directory = root / package_path
+        if not directory.is_dir() or not directory.resolve().is_relative_to(root):
+            refuse(label, '\'package\' is not a directory in the checkout')
+        try:
+            manifest = tomllib.loads((directory / 'Cargo.toml').read_text())
+        except (OSError, tomllib.TOMLDecodeError):
+            refuse(label, '\'package\' has no readable Cargo.toml')
+        if manifest.get('package', {}).get('metadata', {}).get('cargo-fuzz') is not True:
+            refuse(label, '\'package\' is not marked cargo-fuzz = true')
+        if not re.fullmatch(r'[a-z][a-z0-9_-]*', name):
+            refuse(label, '\'name\' is not a target\'s name')
+        if name not in {binary.get('name') for binary in manifest.get('bin', [])}:
+            refuse(label, '\'name\' is no [[bin]] of the package')
+        if name in names:
+            refuse(label, f'name {name!r} is used twice')
+        names.add(name)
+        if row['max_len'] <= 0:
+            refuse(label, '\'max_len\' is not a positive integer')
+        if row['lead'] < 0:
+            refuse(label, '\'lead\' is not a non-negative integer')
+        try:
+            sources = relative_path(row['sources'])
+        except ValueError:
+            refuse(label, '\'sources\' is not a path in the checkout')
+        if not (root / sources).is_dir() or not (root / sources).resolve().is_relative_to(root):
+            refuse(label, '\'sources\' is not a directory in the checkout')
+        if package not in trees:
+            trees[package] = committed(root, commit, package)
+        files = trees[package]
+
+        def inside(value, what):
+            try:
+                path = str(package_path / relative_path(value))
+            except ValueError:
+                refuse(label, f'{what} {value!r} is not a committed regular file in the package')
+            if path not in files:
+                refuse(label, f'{what} {value!r} is not a committed regular file in the package')
+            return path
+
+        dictionary = inside(row['dictionary'], 'dictionary')
+        if not row['seeds'] or not all(isinstance(seed, str) for seed in row['seeds']):
+            refuse(label, '\'seeds\' is not a list of paths')
+        seeds = tuple(inside(seed, 'seed') for seed in row['seeds'])
+        if len(set(seeds)) != len(seeds):
+            refuse(label, 'a seed is named twice')
+        for seed, value in zip(seeds, row['seeds']):
+            if files[seed] + row['lead'] > row['max_len']:
+                refuse(label, f'seed {value!r} is {files[seed] + row["lead"]} bytes once led, '
+                              f'past max_len {row["max_len"]}')
+        targets.append(Target(package, name, seeds, dictionary, row['max_len'], row['lead'], str(sources)))
     return targets
 
 
-def command(args, stage, *, cwd, seconds=TOOL_SECONDS, env=None):
-    """Bound the process group and any captured bytes; persist neither stream."""
-    stderr = subprocess.STDOUT if stage in ('seed', 'build') else subprocess.DEVNULL
+# Reading libFuzzer's and llvm-cov's output (design 5).
+
+STATUS = re.compile(r'^#(\d+)\s+(\w+)\s+cov: (\d+) ft: (\d+)')
+PANIC = re.compile(r"^thread '.*' panicked at ")
+
+
+def read_text(path):
     try:
-        child = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE, stderr=stderr, start_new_session=True)
+        return Path(path).read_bytes().decode('utf-8', 'replace')
     except OSError:
-        raise CheckError(stage, 'could not start') from None
-    end = time.monotonic() + seconds
-    data = bytearray()
-    try:
-        while select.select([child.stdout], [], [], max(0, end - time.monotonic()))[0]:
-            chunk = os.read(child.stdout.fileno(), 65536)
-            if not chunk:
-                break
-            data.extend(chunk)
-            if len(data) > MAX_OUTPUT:
-                raise CheckError(stage, 'output limit')
-            if time.monotonic() >= end:
-                raise CheckError(stage, 'timeout')
+        return ''
+
+
+def counts(text):
+    """A fuzzing process's executions, INITED, and last status line's cov and ft."""
+    executions = cov = ft = last = None
+    inited = False
+    for line in text.splitlines():
+        status = STATUS.match(line)
+        if status:
+            last, cov, ft = (int(status[n]) for n in (1, 3, 4))
+            inited = inited or status[2] == 'INITED'
+        elif line.startswith('stat::number_of_executed_units:'):
+            executions = int(line.rsplit(':', 1)[1])
+    return {'executions': executions if executions is not None else last, 'cov': cov, 'ft': ft,
+            'inited': inited}
+
+
+def failure(text, returncode):
+    """A failure's kind and first line (design 5)."""
+    lines = text.splitlines()
+
+    def error_line(mark):
+        for line in lines:
+            if mark in line:
+                return line[line.index('ERROR:'):].strip()
+        return None
+
+    for kind, mark in (('timeout', 'ERROR: libFuzzer: timeout'),
+                       ('out-of-memory', 'ERROR: libFuzzer: out-of-memory'),
+                       ('leak', 'ERROR: LeakSanitizer'),
+                       ('memory', 'ERROR: AddressSanitizer')):
+        line = error_line(mark)
+        if line is not None:
+            if kind == 'memory':
+                line = line.split('0x', 1)[0].strip()
+            return kind, line
+    for number, line in enumerate(lines):
+        if PANIC.match(line):
+            following = lines[number + 1].strip() if number + 1 < len(lines) else ''
+            return 'panic', following or line.strip()
+    line = error_line('ERROR: libFuzzer:')
+    if line is None:
+        if returncode is not None and returncode < 0:
+            line = f'killed by signal {-returncode}'
         else:
-            raise CheckError(stage, 'timeout')
-        child.wait(timeout=max(0, end - time.monotonic()))
-    except subprocess.TimeoutExpired:
-        raise CheckError(stage, 'timeout') from None
-    finally:
-        if child.returncode is None:
-            try:
-                os.killpg(child.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            child.wait()
-        child.stdout.close()
-    if stage == 'seed':
-        category = seed_category(child.returncode, data)
-        if category:
-            raise CheckError(stage, category)
-    elif child.returncode != 0:
-        if stage == 'build' and child.returncode == 75:
-            for category in ('Infra: disk', 'Infra: memory'):
-                if category.encode() in data:
-                    raise CheckError(stage, category)
-        raise CheckError(stage, 'nonzero exit')
-    return bytes(data)
+            line = f'exited with status {returncode}'
+    return 'crash', line
 
 
-def seed_category(returncode, data):
-    for marker, category in (
-        (b'ERROR: libFuzzer: timeout', 'timeout'),
-        (b'ERROR: libFuzzer: out-of-memory', 'resource limit'),
-        (b'ERROR: libFuzzer: rss limit', 'resource limit'),
-        (b'ERROR: LeakSanitizer:', 'sanitizer'),
-        (b'ERROR: AddressSanitizer:', 'sanitizer'),
-        (b' panicked at ', 'assertion or panic'),
-    ):
-        if marker in data:
-            return category
-    if returncode != 0:
-        return 'unexpected exit'
-    return None
+def signature(line):
+    """The campaign's rule: each run of ASCII digits read as one N (tools/tiers/campaign.md, 5)."""
+    return re.sub(r'[0-9]+', 'N', line)
 
 
-def coverage_totals(output, root, sources):
-    """LLVM's per-file counts, not its totals for the linked dependencies."""
-    totals = {metric: {'covered': 0, 'count': 0} for metric in METRICS}
-    seen = set()
+def escape(data):
+    """Design 6's text of an input, or None past 512 bytes."""
+    if len(data) > TEXT_BYTES:
+        return None
+    out = []
+    for byte in data:
+        if byte == 0x5c:
+            out.append('\\\\')
+        elif 0x20 <= byte <= 0x7e:
+            out.append(chr(byte))
+        elif byte in (0x09, 0x0a, 0x0d):
+            out.append({0x09: '\\t', 0x0a: '\\n', 0x0d: '\\r'}[byte])
+        else:
+            out.append(f'\\x{byte:02x}')
+    return ''.join(out)
+
+
+ESCAPES = {'$SP$': '@', '$BP$': '*', '$RF$': '&', '$LT$': '<', '$GT$': '>', '$LP$': '(', '$RP$': ')',
+           '$C$': ','}
+
+
+def demangle(name):
+    """A legacy Rust symbol's path without its hash or generic arguments; other names as given."""
+    start = name.find('_ZN')
+    if start < 0:
+        return name
+    rest, parts = name[start + 3:], []
+    while rest and rest[0] != 'E':
+        length = re.match(r'\d+', rest)
+        if not length:
+            return name
+        size = int(length[0])
+        part, rest = rest[len(length[0]):len(length[0]) + size], rest[len(length[0]) + size:]
+        if len(part) != size:
+            return name
+        parts.append(part)
+    if not rest or not parts:
+        return name
+    if re.fullmatch(r'h[0-9a-f]{16}', parts[-1]):
+        parts.pop()
+    words = []
+    for part in parts:
+        if part.startswith('_$'):
+            part = part[1:]
+        part = re.sub(r'\$u([0-9a-f]{2})\$', lambda match: chr(int(match[1], 16)), part)
+        for code, text in ESCAPES.items():
+            part = part.replace(code, text)
+        words.append(part.replace('..', '::'))
+    text = '::'.join(words)
+    while True:
+        shorter = re.sub(r'(?<=[A-Za-z0-9_])(?:::)?<[^<>]*>', '', text)
+        if shorter == text:
+            return text
+        text = shorter
+
+
+class CoverageError(Exception):
+    pass
+
+
+def coverage(export_path, root, sources):
+    """The totals over the files under `sources`, and its gaps (design 5)."""
+    sources = (root / sources).resolve()
+    totals = {metric: {'covered': 0, 'total': 0} for metric in METRICS}
+    gaps = {}
     try:
-        export = json.loads(output)
+        with open(export_path, 'rb') as stream:
+            export = json.load(stream)
         if export['type'] != 'llvm.coverage.json.export':
             raise ValueError
         data, = export['data']
+        seen = set()
+
+        def under(filename):
+            path = (root / filename).resolve()
+            return path if path.is_relative_to(sources) else None
+
         for entry in data['files']:
-            path = (root / entry['filename']).resolve()
-            if not path.is_relative_to(sources):
+            path = under(entry['filename'])
+            if path is None:
                 continue
             if path in seen:
                 raise ValueError
             seen.add(path)
             for metric, total in totals.items():
-                for field in total:
-                    value = entry['summary'][metric][field]
-                    if type(value) is not int:
-                        raise ValueError
-                    total[field] += value
-                counts = entry['summary'][metric]
-                if not 0 <= counts['covered'] <= counts['count']:
+                summary = entry['summary'][metric]
+                covered, count = summary['covered'], summary['count']
+                if type(covered) is not int or type(count) is not int or not 0 <= covered <= count:
                     raise ValueError
-        if not seen or not totals['lines']['count']:
+                total['covered'] += covered
+                total['total'] += count
+        if not seen or not totals['lines']['total']:
             raise ValueError
-    except (AttributeError, KeyError, OSError, TypeError, ValueError):
-        raise CheckError('coverage', 'invalid coverage totals') from None
-    return totals
+        for record in data.get('functions', []):
+            path = under(record['filenames'][0])
+            if path is None:
+                continue
+            line, column = record['regions'][0][:2]
+            key = (str(path.relative_to(root)), line, column)
+            name, ran = gaps.get(key, (record['name'], False))
+            gaps[key] = (name, ran or record['count'] > 0)
+    except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError):
+        raise CoverageError from None
+    listed = [{'file': key[0], 'function': demangle(name)}
+              for key, (name, ran) in sorted(gaps.items()) if not ran]
+    return totals, listed
+
+
+# A run (design 4).
+
+def sha1(data):
+    return hashlib.sha1(data).hexdigest()
+
+
+def files_and_bytes(directory):
+    files = size = 0
+    for path in Path(directory).rglob('*'):
+        if path.is_file():
+            files += 1
+            size += path.stat().st_size
+    return {'files': files, 'bytes': size}
+
+
+def failures_in(directory):
+    return {path.name for path in Path(directory).iterdir()
+            if path.is_file() and path.name.startswith(FAILURE_PREFIXES)}
+
+
+@dataclass
+class Run:
+    root: Path
+    commit: str
+    out: Path
+    corpus: Path | None
+    seconds: int | None
+    jobs: int
+    seeds_only: bool
+    cargo: list
+    llvm: tuple
+    binaries: dict = field(default_factory=dict)
+    env: dict = field(default_factory=dict)
+
+
+class TargetError(Exception):
+    def __init__(self, step, returncode):
+        self.step = step
+        self.returncode = returncode
+
+
+def target_env(run, profile=None):
+    """The environment `cargo fuzz run` gives a target: its caller's, with cargo-fuzz's ASAN_OPTIONS."""
+    env = dict(run.env)
+    env.pop('LLVM_PROFILE_FILE', None)
+    options = env.get('ASAN_OPTIONS', '')
+    env['ASAN_OPTIONS'] = (options + ':' if options else '') + 'detect_odr_violation=0'
+    if profile is not None:
+        env['LLVM_PROFILE_FILE'] = str(profile)
+    return env
+
+
+def read_seeds(run, target):
+    """Each seed led and named by its SHA-1: the inputs by name, and each name's seed paths."""
+    request = b''.join(f'{run.commit}:{seed}\n'.encode() for seed in target.seeds)
+    ran = command(['git', 'cat-file', '--batch'], cwd=run.root, stdin=request)
+    if ran.returncode != 0:
+        raise TargetError('seeds', ran.returncode)
+    data, inputs, paths = ran.output, {}, {}
+    for seed in target.seeds:
+        try:
+            head, data = data.split(b'\n', 1)
+            _, kind, size = head.split()
+            size = int(size)
+        except ValueError:
+            raise TargetError('seeds', None) from None
+        if kind != b'blob' or len(data) < size:
+            raise TargetError('seeds', None)
+        led = b'\0' * target.lead + data[:size]
+        data = data[size + 1:]
+        name = sha1(led)
+        inputs[name] = led
+        paths.setdefault(name, []).append(seed)
+    return inputs, paths
+
+
+def measure(run, target, directory, which, logs, out):
+    """Step 4 or 8: the coverage build's binary over `directory`, merged and exported."""
+    binary = run.binaries[target.name][1]
+    raw, profile, export = (out / f'{which}.{suffix}' for suffix in ('profraw', 'profdata', 'json'))
+    steps = (
+        ([binary, directory, '-runs=0', f'-max_len={target.max_len}', *LIMITS, f'-artifact_prefix={out}/'],
+         target_env(run, raw), logs / f'coverage-{which}.log', None),
+        ([run.llvm[0], 'merge', '-sparse', raw, '-o', profile], run.env, logs / f'profdata-{which}.log', None),
+        ([run.llvm[1], 'export', f'-instr-profile={profile}', binary], run.env, export,
+         logs / f'export-{which}.log'),
+    )
+    for argv, env, log, errors in steps:
+        ran = command(argv, cwd=out, env=env, log=log, errors=errors)
+        if ran.returncode != 0:
+            raise TargetError('coverage', ran.returncode)
+    try:
+        return coverage(export, run.root, target.sources)
+    except CoverageError:
+        raise TargetError('coverage', 0) from None
+
+
+def replay(run, target, path, log, artifacts):
+    binary = run.binaries[target.name][0]
+    ran = command([binary, path, f'-max_len={target.max_len}', *LIMITS, f'-artifact_prefix={artifacts}/'],
+                  cwd=artifacts, env=target_env(run), log=log)
+    if not ran.started or ran.bounded:
+        raise TargetError('replay', None)
+    return ran
+
+
+def fuzz_target(run, target):
+    """Steps 2 to 9 for one target; its row for fuzz.json."""
+    row = {'package': target.package, 'name': target.name, 'outcome': 'passed', 'seconds': None,
+           'executions': None, 'executions_per_second': None, 'corpus': None, 'cov': None, 'ft': None,
+           'coverage': {'seeds': None, 'final': None}, 'gaps': [], 'findings': [], 'unreplayed': [],
+           'seed_failures': [], 'error': None}
+    at = ['seeds']
+    try:
+        steps(run, target, row, at)
+    except TargetError as error:
+        row['error'] = {'step': error.step, 'returncode': error.returncode}
+    except OSError:
+        row['error'] = {'step': at[0], 'returncode': None}
+    row['outcome'] = ('error' if row['error'] else 'seed-failure' if row['seed_failures']
+                      else 'found' if row['findings'] else 'passed')
+    return row
+
+
+def steps(run, target, row, at):
+    out, name = run.out, target.name
+    seeds, artifacts, logs, cov = (out / part / name for part in ('seeds', 'artifacts', 'logs', 'coverage'))
+    for directory in (seeds, artifacts, logs, cov, artifacts / 'seeds', artifacts / 'replays'):
+        directory.mkdir(parents=True, exist_ok=True)
+    binary = run.binaries[name][0]
+
+    # 2. Seeds.
+    inputs, paths = read_seeds(run, target)
+    for digest, data in inputs.items():
+        (seeds / digest).write_bytes(data)
+    corpus = None
+    if not run.seeds_only:
+        corpus = run.corpus / name
+        corpus.mkdir(parents=True, exist_ok=True)
+        for digest, data in inputs.items():
+            path = corpus / digest
+            if not (path.is_file() and path.read_bytes() == data):
+                path.write_bytes(data)
+
+    # 3. The seeds' replay.
+    before = failures_in(artifacts / 'seeds')
+    log = logs / 'seeds.log'
+    ran = command([binary, seeds, '-runs=0', f'-max_len={target.max_len}', *LIMITS,
+                   f'-artifact_prefix={artifacts / "seeds"}/'],
+                  cwd=artifacts / 'seeds', env=target_env(run), log=log)
+    if not ran.started or ran.bounded:
+        raise TargetError('seeds', None)
+    if ran.returncode != 0:
+        written = sorted(failures_in(artifacts / 'seeds') - before)
+        if not written:
+            raise TargetError('seeds', ran.returncode)
+        kind, first = failure(read_text(log), ran.returncode)
+        for artifact in written:
+            digest = sha1((artifacts / 'seeds' / artifact).read_bytes())
+            row['seed_failures'].append({'kind': kind, 'first_line': first, 'seeds': paths.get(digest, [])})
+        return
+
+    # 4. The seeds' coverage.
+    at[0] = 'coverage'
+    totals, gaps = measure(run, target, seeds, 'seeds', logs, cov)
+    row['coverage']['seeds'] = totals
+    row['gaps'] = gaps
+    if run.seeds_only:
+        return
+
+    # 5. Fuzzing.
+    at[0] = 'fuzz'
+    row['corpus'] = {'start': files_and_bytes(corpus), 'end': None}
+    failures, spent, executions, number = [], 0.0, None, 0
+    while (left := int(run.seconds - spent)) >= 1:
+        number += 1
+        log = logs / f'fuzz-{number}.log'
+        before = failures_in(artifacts)
+        ran = command([binary, corpus, f'-max_total_time={left}', f'-dict={run.root / target.dictionary}',
+                       f'-max_len={target.max_len}', *LIMITS, '-print_final_stats=1',
+                       f'-artifact_prefix={artifacts}/'],
+                      cwd=artifacts, env=target_env(run), log=log, seconds=left + FUZZ_GRACE)
+        spent += ran.seconds
+        text = read_text(log)
+        read = counts(text)
+        if read['executions'] is not None:
+            executions = (executions or 0) + read['executions']
+        row['cov'], row['ft'] = read['cov'], read['ft']
+        if not ran.started or ran.bounded:
+            raise TargetError('fuzz', None)
+        if ran.returncode == 0:
+            break
+        written = sorted(failures_in(artifacts) - before)
+        if not written:
+            raise TargetError('fuzz', ran.returncode)
+        kind, first = failure(text, ran.returncode)
+        failures.extend({'input': artifacts / artifact, 'kind': kind, 'first_line': first}
+                        for artifact in written)
+        if not read['inited']:
+            break
+    row['seconds'] = round(spent, 1)
+    row['executions'] = executions
+    if executions is not None and spent > 0:
+        row['executions_per_second'] = round(executions / spent)
+    row['corpus']['end'] = files_and_bytes(corpus)
+
+    # 6. Each failure replayed alone.
+    at[0] = 'replay'
+    findings = {}
+    for number, fault in enumerate(failures, 1):
+        log = logs / f'replay-{number}.log'
+        ran = replay(run, target, fault['input'], log, artifacts / 'replays')
+        if ran.returncode == 0:
+            row['unreplayed'].append({'kind': fault['kind'], 'first_line': fault['first_line'],
+                                      'input': str(fault['input'])})
+            continue
+        kind, first = failure(read_text(log), ran.returncode)
+        key = (kind, signature(first))
+        if key not in findings:
+            findings[key] = {'kind': kind, 'signature': key[1], 'first_line': first, 'count': 0,
+                             'inputs': [], 'log': str(log)}
+        findings[key]['count'] += 1
+        findings[key]['inputs'].append(fault['input'])
+
+    # 7. Each finding minimised.
+    for number, (key, finding) in enumerate(findings.items(), 1):
+        smallest = min(finding.pop('inputs'), key=lambda path: path.stat().st_size)
+        minimised = False
+        data = smallest.read_bytes()
+        written = artifacts / f'minimized-from-{sha1(data)}'
+        ran = command([binary, smallest, '-minimize_crash=1', '-runs=255', f'-exact_artifact_path={written}',
+                       f'-max_len={target.max_len}', *LIMITS, f'-artifact_prefix={artifacts / "replays"}/'],
+                      cwd=artifacts / 'replays', env=target_env(run), log=logs / f'minimise-{number}.log')
+        if ran.returncode == 0 and written.is_file():
+            log = logs / f'minimise-{number}-replay.log'
+            replays = artifacts / 'replays'
+            again = command([binary, written, f'-max_len={target.max_len}', *LIMITS,
+                             f'-artifact_prefix={replays}/'], cwd=replays, env=target_env(run), log=log)
+            if again.started and not again.bounded and again.returncode != 0:
+                kind, first = failure(read_text(log), again.returncode)
+                if (kind, signature(first)) == key:
+                    smallest, minimised = written, True
+                    data = written.read_bytes()
+        row['findings'].append({
+            'kind': finding['kind'], 'signature': finding['signature'], 'first_line': finding['first_line'],
+            'count': finding['count'], 'input': str(smallest), 'bytes': len(data), 'text': escape(data),
+            'minimised': minimised,
+            'replay': f'cargo fuzz run --fuzz-dir {target.package} {target.name} {smallest}',
+            'log': finding['log']})
+
+    # 8. The final corpus's coverage, and its gaps.
+    at[0] = 'coverage'
+    totals, gaps = measure(run, target, corpus, 'final', logs, cov)
+    row['coverage']['final'] = totals
+    row['gaps'] = gaps
+
+
+# Its files and exit (design 7).
+
+def write_whole(out, filename, text):
+    fd, name = tempfile.mkstemp(dir=out, prefix=f'.{filename}.')
+    temp = Path(name)
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(text)
+        temp.replace(out / filename)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def report(run, rows, ended, started):
+    outcomes = {outcome: 0 for outcome in ('passed', 'found', 'seed-failure', 'error')}
+    for row in rows:
+        outcomes[row['outcome']] += 1
+    executions = [row['executions'] for row in rows if row['executions'] is not None]
+    seconds = [row['seconds'] for row in rows if row['seconds'] is not None]
+    with RUNNING_LOCK:
+        cpu = CPU[0]
+    return {
+        'commit': run.commit, 'cargo_fuzz': CARGO_FUZZ, 'mode': 'seeds-only' if run.seeds_only else 'fuzz',
+        'seconds': run.seconds, 'jobs': run.jobs, 'corpus': None if run.corpus is None else str(run.corpus),
+        'targets': rows,
+        'totals': {
+            'outcomes': outcomes,
+            'findings': sum(len(row['findings']) for row in rows),
+            'unreplayed': sum(len(row['unreplayed']) for row in rows),
+            'seed_failures': sum(len(row['seed_failures']) for row in rows),
+            'executions': sum(executions) if executions else None,
+            'seconds': round(sum(seconds), 1) if seconds else None,
+            'wall_seconds': round(time.monotonic() - started, 1),
+            'cpu_seconds': round(cpu, 1),
+        },
+        'ended': ended,
+    }
+
+
+def shown(value, unit=''):
+    return 'unknown' if value is None else f'{value}{unit}'
+
+
+def summary(data):
+    lines = [f'Fuzz run at {data["commit"]}',
+             f'cargo-fuzz {data["cargo_fuzz"]}; mode {data["mode"]}; '
+             + (f'{data["seconds"]} seconds of fuzzing per target; ' if data['seconds'] is not None else '')
+             + f'{data["jobs"]} at once'
+             + (f'; corpora in {data["corpus"]}' if data['corpus'] is not None else '')]
+    for row in data['targets']:
+        lines += ['', f'{row["package"]}:{row["name"]}: {row["outcome"]}']
+        if row['seconds'] is not None:
+            lines.append(f'  fuzzing: {row["seconds"]} s, {shown(row["executions"])} executions, '
+                         f'{shown(row["executions_per_second"])} per second')
+        if row['corpus'] is not None:
+            start, end = row['corpus']['start'], row['corpus']['end'] or {'files': None, 'bytes': None}
+            lines.append(f'  corpus: {start["files"]} files, {start["bytes"]} bytes at start; '
+                         f'{shown(end["files"])} files, {shown(end["bytes"])} bytes at end')
+            lines.append(f'  cov {shown(row["cov"])}, ft {shown(row["ft"])}')
+        seeds, final = row['coverage']['seeds'], row['coverage']['final']
+        if seeds is not None or final is not None:
+            lines.append(f'  {"coverage":<10} {"seeds":>15} {"final":>15}')
+            for metric in METRICS:
+                cells = ['-' if value is None else f'{value[metric]["covered"]}/{value[metric]["total"]}'
+                         for value in (seeds, final)]
+                lines.append(f'  {metric:<10} {cells[0]:>15} {cells[1]:>15}')
+        lines.append(f'  gaps: {len(row["gaps"])}')
+        lines.extend(f'    {gap["file"]}: {gap["function"]}' for gap in row['gaps'])
+        for finding in row['findings']:
+            lines.append(f'  finding: {finding["kind"]}: {finding["signature"]}')
+            lines.append(f'    {finding["count"]} failures; smallest input {finding["bytes"]} bytes, '
+                         + ('minimised' if finding['minimised'] else 'not minimised'))
+            if finding['text'] is not None:
+                lines.append(f'    text: {finding["text"]}')
+            lines.append(f'    replay: {finding["replay"]}')
+        for fault in row['unreplayed']:
+            lines.append(f'  failure that does not replay: {fault["kind"]}: {fault["first_line"]}')
+            lines.append(f'    input: {fault["input"]}')
+        for fault in row['seed_failures']:
+            lines.append(f'  seed failure: {fault["kind"]}: {fault["first_line"]}')
+            lines.extend(f'    seed: {seed}' for seed in fault['seeds'])
+        if row['error'] is not None:
+            lines.append(f'  error: step {row["error"]["step"]}, return code {shown(row["error"]["returncode"])}')
+    totals = data['totals']
+    lines += ['', 'Totals: ' + ', '.join(f'{count} {outcome}' for outcome, count in totals['outcomes'].items()),
+              f'  {totals["findings"]} findings, {totals["unreplayed"]} failures that do not replay, '
+              f'{totals["seed_failures"]} seed failures',
+              f'  {shown(totals["executions"])} executions; fuzzing {shown(totals["seconds"])} s; '
+              f'wall {totals["wall_seconds"]} s; CPU {totals["cpu_seconds"]} s']
+    ended = data['ended']
+    if ended is not None:
+        lines.append(f'Ended early: {ended["step"]}'
+                     + (f' of {ended["package"]}' if ended['package'] else '')
+                     + (f', return code {ended["returncode"]}' if ended['returncode'] is not None else ''))
+        lines.extend(f'  {line}' for line in ended.get('output', []))
+    return '\n'.join(lines) + '\n'
+
+
+def publish(run, rows, ended, started, lock):
+    data = report(run, rows, ended, started)
+    with lock:
+        write_whole(run.out, 'fuzz.json', json.dumps(data, indent=2) + '\n')
+        write_whole(run.out, 'summary.txt', summary(data))
+    return data
+
+
+def exit_status(data):
+    if data['ended'] is not None or data['totals']['outcomes']['error']:
+        return 2
+    if data['totals']['findings'] or data['totals']['seed_failures']:
+        return 1
+    return 0
+
+
+# The command (design 2).
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise Refused(message)
+
+
+def positive(text):
+    if not re.fullmatch(r'[0-9]+', text) or int(text) < 1:
+        raise argparse.ArgumentTypeError(f'{text!r} is not a positive integer')
+    return int(text)
+
+
+def arguments(argv):
+    parser = Parser(prog='tools/fuzz/run', description=__doc__, allow_abbrev=False)
+    parser.add_argument('--target', action='append', metavar='PACKAGE:NAME')
+    parser.add_argument('--seconds', type=positive)
+    parser.add_argument('--jobs', type=positive, default=1)
+    parser.add_argument('--corpus', metavar='DIR')
+    parser.add_argument('--out', metavar='DIR')
+    parser.add_argument('--seeds-only', action='store_true')
+    args = parser.parse_args(argv)
+    if args.seeds_only and args.seconds is not None:
+        raise Refused('--seconds with --seeds-only: nothing is fuzzed')
+    if args.seeds_only and args.corpus is not None:
+        raise Refused('--corpus with --seeds-only: no corpus is made')
+    if not args.seeds_only and args.seconds is None:
+        args.seconds = DEFAULT_SECONDS
+    return args
+
+
+def captured(argv, root, env, what):
+    ran = command(argv, cwd=root, env=env)
+    if ran.returncode != 0:
+        raise Refused(f'{what} failed: {" ".join(map(str, argv))}')
+    return ran.output
 
 
 def toolchain(root, env):
+    """The pinned nightly, the host, cargo-fuzz's version and llvm-tools (design 2)."""
     try:
         nightly = tomllib.loads((root / 'rust-toolchain.toml').read_text())['toolchain']['channel']
         if not re.fullmatch(r'nightly-\d{4}-\d{2}-\d{2}', nightly):
             raise ValueError
-    except (OSError, KeyError, TypeError, ValueError):
-        raise CheckError('toolchain', 'invalid nightly pin') from None
+    except (OSError, KeyError, TypeError, ValueError, tomllib.TOMLDecodeError):
+        raise Refused('rust-toolchain.toml pins no dated nightly') from None
     env['RUSTUP_TOOLCHAIN'] = nightly
-    cargo = ['cargo', f'+{nightly}', 'fuzz']
-    if command([*cargo, '--version'], 'cargo-fuzz', cwd=root, env=env).strip() != f'cargo-fuzz {CARGO_FUZZ}'.encode():
-        raise CheckError('cargo-fuzz', 'wrong version')
     rustc = ['rustc', f'+{nightly}']
-    version = command([*rustc, '-vV'], 'toolchain', cwd=root, env=env)
-    if f'host: {HOST}'.encode() not in version.splitlines():
-        raise CheckError('toolchain', 'unsupported host')
-    sysroot = Path(os.fsdecode(command([*rustc, '--print', 'sysroot'], 'toolchain', cwd=root, env=env).strip()))
-    tools = tuple(sysroot / 'lib/rustlib' / HOST / 'bin' / name for name in ('llvm-profdata', 'llvm-cov'))
+    version = captured([*rustc, '-vV'], root, env, 'rustc')
+    host = next((line[6:] for line in version.decode(errors='replace').splitlines()
+                 if line.startswith('host: ')), 'unknown')
+    if host != HOST:
+        raise Refused(f'host {host}: the run takes {HOST} alone')
+    cargo = ['cargo', f'+{nightly}', 'fuzz']
+    ran = command([*cargo, '--version'], cwd=root, env=env)
+    if ran.returncode != 0:
+        raise Refused(f'cargo fuzz is absent; the run takes cargo-fuzz {CARGO_FUZZ}')
+    found = ran.output.decode(errors='replace').strip()
+    if found != f'cargo-fuzz {CARGO_FUZZ}':
+        raise Refused(f'cargo fuzz is {found!r}; the run takes cargo-fuzz {CARGO_FUZZ}')
+    sysroot = Path(os.fsdecode(captured([*rustc, '--print', 'sysroot'], root, env, 'rustc').strip()))
+    tools = tuple(sysroot / 'lib/rustlib' / HOST / 'bin' / tool for tool in ('llvm-profdata', 'llvm-cov'))
     for tool in tools:
         if not sysroot.is_absolute() or not tool.is_file() or not os.access(tool, os.X_OK):
-            raise CheckError(tool.name, 'missing pinned LLVM tool')
+            raise Refused(f'llvm-tools: no {tool.name} at {tool.parent} (rustup component add llvm-tools)')
     return cargo, tools
 
 
-def stage_inputs(root, ref, target, scratch):
-    paths = []
-    for n, seed in enumerate(target.seeds):
-        # Read the committed blob, not a local replacement, glob match or symlink.
-        entry = command(['git', 'ls-tree', '-z', ref, '--', seed], 'corpus', cwd=root)
-        if not entry.startswith(b'100644 blob ') or not entry.endswith(b'\t' + os.fsencode(seed) + b'\0'):
-            raise CheckError('corpus', 'seed not a committed regular file')
-        contents = command(['git', 'cat-file', 'blob', f'{ref}:{seed}'], 'corpus', cwd=root)
-        if len(contents) + target.lead > MAX_SEED:
-            raise CheckError('corpus', 'seed size limit')
-        path = scratch / f'seed-{n}'
-        path.write_bytes(b'\0' * target.lead + contents)
-        paths.append(path)
-    return paths
+def checkout_clean(root):
+    return command(['git', 'diff', '--quiet', 'HEAD', '--'], cwd=root).returncode == 0
 
 
-def check_target(root, target, bin_path, tools, paths, scratch, seconds):
-    raw, profile = (scratch / f'coverage.{suffix}' for suffix in ('profraw', 'profdata'))
-    env = {'LLVM_PROFILE_FILE': str(raw), 'TMPDIR': str(scratch),
-           'ASAN_OPTIONS': 'symbolize=0:log_path=stderr:disable_coredump=1'}
-    # File mode executes only the listed files, once each. No corpus directory is passed.
-    command([bin_path, '-runs=1', '-save_artifacts=0', '-exact_artifact_path=/dev/null',
-             f'-timeout={min(10, seconds)}', '-malloc_limit_mb=256', '-rss_limit_mb=2048', *paths],
-            'seed', cwd=scratch, seconds=seconds, env=env)
-    profdata, cov = tools
-    command([profdata, 'merge', '-sparse', raw, '-o', profile], 'profile', cwd=scratch)
-    output = command([cov, 'export', '--summary-only', f'-instr-profile={profile}', bin_path],
-                     'coverage', cwd=scratch)
-    return coverage_totals(output, root, (root / target.sources).resolve())
-
-
-def verify(root, out, targets, seconds, report):
-    with tempfile.TemporaryDirectory(prefix='.work-', dir=out) as directory:
-        scratch = Path(directory)
-        build = scratch / 'build'
-        env = os.environ.copy()
-        for key in ('CARGO_ENCODED_RUSTFLAGS', 'LLVM_PROFILE_FILE'):
-            env.pop(key, None)
-        for key in ('CARGO_HOME', 'RUSTUP_HOME'):
-            if key in env and (root / env[key]).resolve().is_relative_to(root):
-                raise CheckError('toolchain', 'tool cache inside checkout')
-        env.update(RUSTFLAGS='-Cinstrument-coverage', CARGO_NET_OFFLINE='true', CARGO_INCREMENTAL='0',
-                   CARGO_TARGET_DIR=str(build), CARGO_BUILD_BUILD_DIR=str(build), TMPDIR=directory,
-                   TEMPER_INTERNAL_BUNDLE='none')
-        try:
-            command(['git', 'diff', '--quiet', 'HEAD', '--'], 'checkout', cwd=root)
-        except CheckError:
-            raise CheckError('checkout', 'requires clean tracked files') from None
-        cargo, tools = toolchain(root, env)
-        ref = os.fsdecode(command(['git', 'rev-parse', '--verify', 'HEAD'], 'corpus', cwd=root).strip())
-        for package in dict.fromkeys(target.package for target in targets):
-            try:
-                command([*cargo, 'build', '--fuzz-dir', package, '--target', HOST,
-                         '--target-dir', build, '--sanitizer', 'address'],
-                        'build', cwd=root, seconds=BUILD_SECONDS, env=env)
-            except CheckError:
-                report['issue'] = {'package': package}
-                raise
-        for target, row in zip(targets, report['targets'], strict=True):
-            try:
-                with tempfile.TemporaryDirectory(dir=scratch) as work:
-                    work = Path(work)
-                    paths = stage_inputs(root, ref, target, work)
-                    row['seed_files'] = len(paths)
-                    binary = build / HOST / 'release' / target.name
-                    row['coverage'] = check_target(root, target, binary, tools, paths, work, seconds)
-                row['status'] = 'pass'
-            except CheckError as error:
-                row['category'] = error.category
-                if error.stage == 'seed' and error.category != 'could not start':
-                    row.update(status='seed_failure', owner_review=True)
-                    report['status'] = 'fail'
-                    return 1
-                row['status'] = 'error'
-                report['issue'] = {'target': target.key}
-                raise
-            except Interrupted:
-                row['status'] = 'interrupted'
-                raise
-            publish(out, report)
-    return 0
-
-
-def publish(out, report):
-    report['counts'] = dict(sorted(Counter(row['status'] for row in report['targets']).items()))
-    lines = [f"Coverage check: {report['status']}"]
-    for row in report['targets']:
-        line = f"{row['target']}: {row['status']}"
-        if 'coverage' in row:
-            counts = ', '.join(f"{metric} {value['covered']}/{value['count']}"
-                               for metric, value in row['coverage'].items())
-            line += f" ({row['seed_files']} seed files; {counts})"
-        if 'category' in row:
-            line += f" ({row['category']})"
-        if row.get('owner_review'):
-            line += '; manual owner review required'
-        lines.append(line)
-    if report['issue']:
-        lines.append('; '.join(report['issue'].values()))
-    lines.append('Target counts: ' + ', '.join(f'{key}={value}' for key, value in report['counts'].items()))
-    for filename, text in (('fuzz.json', json.dumps(report, indent=2)), ('summary.txt', '\n'.join(lines))):
-        fd, name = tempfile.mkstemp(dir=out)
-        temp = Path(name)
-        try:
-            with os.fdopen(fd, 'w') as stream:
-                stream.write(text + '\n')
-            temp.replace(out / filename)
-        finally:
-            temp.unlink(missing_ok=True)
-
-
-def prepare_out(root, option):
-    path = Path(option if option is not None else os.environ.get('TMPDIR') or '/tmp').resolve()
+def outside(root, value, what):
+    path = Path(value).resolve()
     if path.is_relative_to(root):
-        raise ValueError
-    if option is None:
-        return Path(tempfile.mkdtemp(prefix='fuzz-', dir=path))
-    path.mkdir(parents=True, exist_ok=True)
-    if any(path.iterdir()):
-        raise ValueError
+        raise Refused(f'{what} {value} lies inside the checkout')
     return path
 
 
-def interrupt(signum, _frame):
-    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, signal.SIG_IGN)
-    raise Interrupted
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--target', action='append', metavar='PACKAGE:NAME', help='default: all targets')
-    parser.add_argument('--seconds', type=int, default=60, help='wall limit per fixture check (1–600; default: 60)')
-    parser.add_argument('--out', metavar='DIR', help='absent or empty report directory outside the checkout')
-    args = parser.parse_args()
-    if not 1 <= args.seconds <= 600:
-        parser.error('--seconds must be between 1 and 600')
-    try:
-        targets = load_targets(ROOT)
-    except (OSError, AttributeError, KeyError, TypeError, ValueError):
-        parser.error('invalid tools/fuzz/targets.toml or package manifest')
+def prepare(root, args, env):
+    """Every refusal, in order; the run's settings."""
+    for key in ('CARGO_HOME', 'RUSTUP_HOME'):
+        if key in env and (root / env[key]).resolve().is_relative_to(root):
+            raise Refused(f'{key} lies inside the checkout, where a build would write')
+    ran = command(['git', 'rev-parse', '--verify', 'HEAD'], cwd=root)
+    if ran.returncode != 0:
+        raise Refused('the checkout has no commit')
+    commit = ran.output.decode().strip()
+    targets = load_targets(root, TABLE, commit)
     if args.target is not None:
-        if len(set(args.target)) != len(args.target) or any(t not in targets for t in args.target):
-            parser.error('unknown or repeated --target')
-        targets = {key: value for key, value in targets.items() if key in args.target}
+        keys = [target.key for target in targets]
+        for key in args.target:
+            if key not in keys:
+                raise Refused(f'--target {key}: the table holds no such target')
+            if args.target.count(key) > 1:
+                raise Refused(f'--target {key} is named twice')
+        targets = [target for target in targets if target.key in args.target]
+    if args.out is not None:
+        out = outside(root, args.out, '--out')
+        if out.exists() and (not out.is_dir() or any(out.iterdir())):
+            raise Refused(f'--out {args.out} exists and is not an empty directory')
+    else:
+        stamp = datetime.datetime.now(datetime.UTC).strftime('%Y%m%dT%H%M%SZ')
+        out = outside(root, Path(tempfile.gettempdir()) / f'fabrig-fuzz-{stamp}-{os.getpid()}', '--out')
+    corpus = None
+    if args.corpus is not None:
+        corpus = outside(root, args.corpus, '--corpus')
+        if corpus.exists() and not corpus.is_dir():
+            raise Refused(f'--corpus {args.corpus} exists and is not a directory')
+    elif not args.seeds_only:
+        corpus = out / 'corpus'
+    cargo, llvm = toolchain(root, env)
+    if not checkout_clean(root):
+        raise Refused('the checkout\'s tracked files differ from its commit, where a finding must replay')
+    run = Run(root, commit, out, corpus, args.seconds, args.jobs, args.seeds_only, cargo, llvm, env=env)
+    return run, targets
+
+
+def build(run, targets, started, lock):
+    """Step 1: each package's two builds; None, or the run's `ended`."""
+    ran = command(['cargo', 'metadata', '--format-version', '1', '--no-deps'], cwd=run.root, env=run.env)
+    if ran.returncode != 0:
+        return {'step': 'build', 'package': None, 'returncode': ran.returncode,
+                'output': ran.output.decode(errors='replace').splitlines()[-20:]}
+    target_dir = Path(json.loads(ran.output)['target_directory'])
+    logs = run.out / 'logs'
+    logs.mkdir(parents=True, exist_ok=True)
+    for package in dict.fromkeys(target.package for target in targets):
+        slug = package.replace('/', '-')
+        for suffix, extra, flags in (('', ['--target-dir', target_dir], None),
+                                     ('-coverage', ['--target-dir', target_dir / 'fuzz-coverage'],
+                                      COVERAGE_RUSTFLAGS)):
+            env = dict(run.env)
+            if flags is not None:
+                env['RUSTFLAGS'] = flags
+            log = logs / f'build-{slug}{suffix}.log'
+            ran = command([*run.cargo, 'build', '--fuzz-dir', package, *extra], cwd=run.root, env=env,
+                          log=log, seconds=BUILD_SECONDS)
+            if ran.returncode != 0:
+                return {'step': 'build', 'package': package, 'returncode': ran.returncode,
+                        'output': read_text(log).splitlines()[-20:]}
+    for target in targets:
+        run.binaries[target.name] = (target_dir / HOST / 'release' / target.name,
+                                     target_dir / 'fuzz-coverage' / HOST / 'release' / target.name)
+    return None
+
+
+def fuzz_all(run, targets, started, lock):
+    """Steps 2 to 9, `--jobs` targets at once; the files rewritten as each target ends."""
+    rows, ended = {}, None
+
+    def collect(futures):
+        for target, future in futures:
+            if target.key in rows or not future.done() or future.cancelled():
+                continue
+            error = future.exception()
+            if error is None:
+                rows[target.key] = future.result()
+            elif not isinstance(error, Interrupted):
+                raise error
+
+    def ordered():
+        return [rows[target.key] for target in targets if target.key in rows]
+
+    data = None
+    with ThreadPoolExecutor(max_workers=run.jobs) as pool:
+        futures = [(target, pool.submit(fuzz_target, run, target)) for target in targets]
+        pending = {future for _, future in futures}
+        while pending and not STOP.is_set():
+            done, pending = wait(pending, timeout=0.2, return_when=FIRST_COMPLETED)
+            if done:
+                collect(futures)
+                data = publish(run, ordered(), None, started, lock)
+        if STOP.is_set():
+            for future in pending:
+                future.cancel()
+    collect(futures)
+    if STOP.is_set():
+        ended = {'step': 'interrupted', 'package': None, 'returncode': None}
+    if data is None or ended is not None or len(rows) != len(data['targets']):
+        data = publish(run, ordered(), ended, started, lock)
+    return data, ended
+
+
+def interrupt(signum, _frame):
+    STOP.set()
+    with RUNNING_LOCK:
+        children = list(RUNNING)
+    for pid in children:
+        kill(pid)
+
+
+def main(argv=None):
+    started = time.monotonic()
+    STOP.clear()
+    CPU[0] = 0.0
+    env = os.environ.copy()
+    for key in ('CARGO_ENCODED_RUSTFLAGS', 'RUSTFLAGS', 'LLVM_PROFILE_FILE'):
+        env.pop(key, None)
+    env.update(CARGO_NET_OFFLINE='true', CARGO_INCREMENTAL='0', TEMPER_INTERNAL_BUNDLE='none',
+               TEMPER_BUNDLE='none')
     try:
-        out = prepare_out(ROOT, args.out)
-    except (OSError, RuntimeError, ValueError):
-        parser.error('--out must be absent or empty and outside the checkout; check TMPDIR if omitted')
-    print(f'Reports: {out}', flush=True)
+        args = arguments(argv)
+        run, targets = prepare(ROOT, args, env)
+    except Refused as why:
+        print(f'fuzz: refused: {why}', file=sys.stderr)
+        return 2
+    run.out.mkdir(parents=True, exist_ok=True)
+    print(f'Out: {run.out}', flush=True)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    report = {'status': 'running', 'issue': None, 'targets': [
-        {'target': target.key, 'status': 'not_run'} for target in targets.values()]}
+    handlers = {sig: signal.signal(sig, interrupt) for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    lock = threading.Lock()
     try:
-        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            signal.signal(sig, interrupt)
-        result = verify(ROOT, out, list(targets.values()), args.seconds, report)
-        if result == 0:
-            report['status'] = 'pass'
-    except CheckError as error:
-        report['status'] = 'error'
-        report['issue'] = dict(report['issue'] or {}, stage=error.stage, category=error.category)
-        result = 2
-    except Interrupted:
-        report['status'] = 'interrupted'
-        result = 2
-    except OSError:
-        report['status'] = 'error'
-        report['issue'] = {'stage': 'runner', 'category': 'filesystem error'}
-        result = 2
-    try:
-        publish(out, report)
-    except OSError:
-        parser.exit(2, 'fuzz: could not write reports\n')
-    if result == 1:
-        failed = next(row for row in report['targets'] if row.get('owner_review'))
-        print(f"{failed['target']}: {failed['category']}; manual owner review required")
-    if report['issue']:
-        print('; '.join(report['issue'].values()))
-    print(f"Coverage check: {report['status']}")
-    return result
+        try:
+            ended = build(run, targets, started, lock)
+        except Interrupted:
+            ended = {'step': 'interrupted', 'package': None, 'returncode': None}
+        data = publish(run, [], ended, started, lock)
+        if ended is None:
+            data, ended = fuzz_all(run, targets, started, lock)
+    finally:
+        for sig, handler in handlers.items():
+            signal.signal(sig, handler)
+    status = exit_status(data)
+    print(summary(data), end='')
+    print(f'Out: {run.out}; exit {status}')
+    return status
 
 
 if __name__ == '__main__':

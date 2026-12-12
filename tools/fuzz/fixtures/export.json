@@ -1,0 +1,455 @@
+{
+ "type": "llvm.coverage.json.export",
+ "version": "3.0.1",
+ "data": [
+  {
+   "files": [
+    {
+     "filename": "skein/crates/skein-http/src/server.rs",
+     "segments": [],
+     "branches": [],
+     "expansions": [],
+     "summary": {
+      "functions": {
+       "count": 3,
+       "covered": 2,
+       "percent": 66.67
+      },
+      "instantiations": {
+       "count": 3,
+       "covered": 2,
+       "percent": 66.67
+      },
+      "lines": {
+       "count": 120,
+       "covered": 90,
+       "percent": 75.0
+      },
+      "regions": {
+       "count": 200,
+       "covered": 140,
+       "percent": 70.0
+      },
+      "branches": {
+       "count": 0,
+       "covered": 0,
+       "notcovered": 0,
+       "percent": 0
+      }
+     }
+    },
+    {
+     "filename": "skein/crates/skein-http/src/client.rs",
+     "segments": [],
+     "branches": [],
+     "expansions": [],
+     "summary": {
+      "functions": {
+       "count": 2,
+       "covered": 1,
+       "percent": 50.0
+      },
+      "instantiations": {
+       "count": 2,
+       "covered": 1,
+       "percent": 50.0
+      },
+      "lines": {
+       "count": 100,
+       "covered": 60,
+       "percent": 60.0
+      },
+      "regions": {
+       "count": 150,
+       "covered": 80,
+       "percent": 53.33
+      },
+      "branches": {
+       "count": 0,
+       "covered": 0,
+       "notcovered": 0,
+       "percent": 0
+      }
+     }
+    },
+    {
+     "filename": "skein/crates/skein-oauth-issuer/src/token.rs",
+     "segments": [],
+     "branches": [],
+     "expansions": [],
+     "summary": {
+      "functions": {
+       "count": 2,
+       "covered": 1,
+       "percent": 50.0
+      },
+      "instantiations": {
+       "count": 2,
+       "covered": 1,
+       "percent": 50.0
+      },
+      "lines": {
+       "count": 50,
+       "covered": 30,
+       "percent": 60.0
+      },
+      "regions": {
+       "count": 70,
+       "covered": 40,
+       "percent": 57.14
+      },
+      "branches": {
+       "count": 0,
+       "covered": 0,
+       "notcovered": 0,
+       "percent": 0
+      }
+     }
+    },
+    {
+     "filename": "skein/crates/skein-lib/src/bytes.rs",
+     "segments": [],
+     "branches": [],
+     "expansions": [],
+     "summary": {
+      "functions": {
+       "count": 1,
+       "covered": 0,
+       "percent": 0.0
+      },
+      "instantiations": {
+       "count": 1,
+       "covered": 0,
+       "percent": 0.0
+      },
+      "lines": {
+       "count": 10,
+       "covered": 0,
+       "percent": 0.0
+      },
+      "regions": {
+       "count": 12,
+       "covered": 0,
+       "percent": 0.0
+      },
+      "branches": {
+       "count": 0,
+       "covered": 0,
+       "notcovered": 0,
+       "percent": 0
+      }
+     }
+    }
+   ],
+   "functions": [
+    {
+     "name": "_ZN10skein_http6server6Reader4read17h0123456789abcdefE",
+     "count": 12,
+     "regions": [
+      [
+       10,
+       1,
+       19,
+       2,
+       12,
+       0,
+       0,
+       0
+      ],
+      [
+       12,
+       9,
+       14,
+       6,
+       0,
+       0,
+       0,
+       0
+      ]
+     ],
+     "branches": [],
+     "mcdc_records": [],
+     "filenames": [
+      "skein/crates/skein-http/src/server.rs"
+     ]
+    },
+    {
+     "name": "_ZN10skein_http6server12unused_frame17h1111111111111111E",
+     "count": 0,
+     "regions": [
+      [
+       50,
+       1,
+       59,
+       2,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       52,
+       9,
+       54,
+       6,
+       0,
+       0,
+       0,
+       0
+      ]
+     ],
+     "branches": [],
+     "mcdc_records": [],
+     "filenames": [
+      "skein/crates/skein-http/src/server.rs"
+     ]
+    },
+    {
+     "name": "_ZN10skein_http6client9read_head17h2222222222222222E",
+     "count": 0,
+     "regions": [
+      [
+       30,
+       1,
+       39,
+       2,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       32,
+       9,
+       34,
+       6,
+       0,
+       0,
+       0,
+       0
+      ]
+     ],
+     "branches": [],
+     "mcdc_records": [],
+     "filenames": [
+      "skein/crates/skein-http/src/client.rs"
+     ]
+    },
+    {
+     "name": "_ZN10skein_http6client9read_head17h3333333333333333E",
+     "count": 4,
+     "regions": [
+      [
+       30,
+       1,
+       39,
+       2,
+       4,
+       0,
+       0,
+       0
+      ],
+      [
+       32,
+       9,
+       34,
+       6,
+       0,
+       0,
+       0,
+       0
+      ]
+     ],
+     "branches": [],
+     "mcdc_records": [],
+     "filenames": [
+      "skein/crates/skein-http/src/client.rs"
+     ]
+    },
+    {
+     "name": "skein/crates/skein-http/src/client.rs;_ZN70_$LT$skein_http..client..Body$LT$T$GT$$u20$as$u20$core..fmt..Debug$GT$3fmt17h4444444444444444E",
+     "count": 0,
+     "regions": [
+      [
+       80,
+       1,
+       89,
+       2,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       82,
+       9,
+       84,
+       6,
+       0,
+       0,
+       0,
+       0
+      ]
+     ],
+     "branches": [],
+     "mcdc_records": [],
+     "filenames": [
+      "skein/crates/skein-http/src/client.rs"
+     ]
+    },
+    {
+     "name": "skein/crates/skein-http/src/client.rs;_ZN70_$LT$skein_http..client..Body$LT$T$GT$$u20$as$u20$core..fmt..Debug$GT$3fmt17h5555555555555555E",
+     "count": 0,
+     "regions": [
+      [
+       80,
+       1,
+       89,
+       2,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       82,
+       9,
+       84,
+       6,
+       0,
+       0,
+       0,
+       0
+      ]
+     ],
+     "branches": [],
+     "mcdc_records": [],
+     "filenames": [
+      "skein/crates/skein-http/src/client.rs"
+     ]
+    },
+    {
+     "name": "_ZN9skein_lib5bytes4take17h6666666666666666E",
+     "count": 0,
+     "regions": [
+      [
+       5,
+       1,
+       14,
+       2,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       7,
+       9,
+       9,
+       6,
+       0,
+       0,
+       0,
+       0
+      ]
+     ],
+     "branches": [],
+     "mcdc_records": [],
+     "filenames": [
+      "skein/crates/skein-lib/src/bytes.rs"
+     ]
+    },
+    {
+     "name": "_ZN18skein_oauth_issuer5token6refuse17h7777777777777777E",
+     "count": 0,
+     "regions": [
+      [
+       20,
+       1,
+       29,
+       2,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       22,
+       9,
+       24,
+       6,
+       0,
+       0,
+       0,
+       0
+      ]
+     ],
+     "branches": [],
+     "mcdc_records": [],
+     "filenames": [
+      "skein/crates/skein-oauth-issuer/src/token.rs"
+     ]
+    },
+    {
+     "name": "_ZN18skein_oauth_issuer5token6answer17h8888888888888888E",
+     "count": 3,
+     "regions": [
+      [
+       40,
+       1,
+       49,
+       2,
+       3,
+       0,
+       0,
+       0
+      ],
+      [
+       42,
+       9,
+       44,
+       6,
+       0,
+       0,
+       0,
+       0
+      ]
+     ],
+     "branches": [],
+     "mcdc_records": [],
+     "filenames": [
+      "skein/crates/skein-oauth-issuer/src/token.rs"
+     ]
+    }
+   ],
+   "totals": {
+    "functions": {
+     "count": 8,
+     "covered": 4,
+     "percent": 50.0
+    },
+    "instantiations": {
+     "count": 8,
+     "covered": 4,
+     "percent": 50.0
+    },
+    "lines": {
+     "count": 280,
+     "covered": 180,
+     "percent": 64.29
+    },
+    "regions": {
+     "count": 432,
+     "covered": 260,
+     "percent": 60.19
+    },
+    "branches": {
+     "count": 0,
+     "covered": 0,
+     "notcovered": 0,
+     "percent": 0
+    }
+   }
+  }
+ ]
+}

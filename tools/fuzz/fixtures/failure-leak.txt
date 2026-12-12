@@ -1,0 +1,15 @@
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 4242
+INFO: Loaded 1 modules   (41234 inline 8-bit counters): 41234 [0x55d0c5a1b2c0, 0x55d0c5a25352),
+INFO: Loaded 1 PC tables (41234 PCs): 41234 [0x55d0c5a25358,0x55d0c5ac7c78),
+./server: Running 1 inputs 1 time(s) each.
+Running: leak-5d41402abc4b2a76b9719d911017c592a7b8f0e1
+
+=================================================================
+==4242==ERROR: LeakSanitizer: detected memory leaks
+
+Direct leak of 64 byte(s) in 1 object(s) allocated from:
+    #0 0x55d0c4e1a2b3 in malloc
+    #1 0x55d0c4e3c4d5 in alloc::alloc::alloc
+
+SUMMARY: AddressSanitizer: 64 byte(s) leaked in 1 allocation(s).
