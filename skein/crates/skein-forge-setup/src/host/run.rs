@@ -210,7 +210,7 @@ impl Run {
             Kind::GitHub(given) => match plan {
                 Plan::Manifest { ref target, .. } => {
                     let state = issue_state(given, Purpose::Convert, now, crypto, states, b"manifest")?;
-                    let Ok(machine) = Manifest::new(given, target, &state) else {
+                    let Ok(machine) = Manifest::new(given, target, &state, draw_name(crypto)) else {
                         let _taken = states.take(given.forge, Purpose::Convert, &state, now);
                         return Err(super::about(forge, &plan, Why::Unexpected));
                     };
@@ -424,6 +424,12 @@ pub(crate) fn deadline(forge: &Forge, plan: &Plan, now: Time) -> Time {
         | Plan::WelcomeRepository { .. } => times.deadline,
     };
     now.saturating_add(duration)
+}
+
+fn draw_name(crypto: &mut CryptoRng) -> [u8; 3] {
+    let mut draw = [0_u8; 3];
+    crypto.fill(&mut draw);
+    draw
 }
 
 fn issue_state(

@@ -83,7 +83,6 @@ jobs:
       - name: The build, under the release profile as the workspace has it
         env:
           TEMPER_INTERNAL_BUNDLE: embed
-          TEMPER_BUNDLE: embed
         run: cargo build --release --locked -p temper -p temper-box
 
       # Stripping invalidates the linker's ad hoc signature, without which

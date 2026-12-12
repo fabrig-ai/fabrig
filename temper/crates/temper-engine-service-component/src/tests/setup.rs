@@ -166,12 +166,17 @@ fn the_host_starts_after_loading_with_temper_urls_and_the_configured_limits() {
     let mut service = service(8, Duration::from_secs(3600));
     let state = manifest(&mut service, 1);
     let page = service.setup_page(1, &state, Time::ZERO).unwrap();
-    for expected in [
-        b"&quot;name&quot;:&quot;temper&quot;".as_slice(),
-        b"/forges/1/github/redirect",
-        b"/forges/1/github/setup",
-        b"http://127.0.0.1:3000/settings/apps/new",
-    ] {
+    let prefix = b"&quot;name&quot;:&quot;temper-";
+    let at = skein_lib::bytes::find(page, prefix).expect("proposed App name starts with temper-");
+    let tail = page.get(at..).unwrap().strip_prefix(prefix).unwrap();
+    let (suffix, rest) = tail.split_at_checked(6).expect("six suffix digits");
+    for byte in suffix {
+        assert!(byte.is_ascii_digit() || (b'a'..=b'f').contains(byte));
+    }
+    assert!(rest.starts_with(b"&quot;"));
+    for expected in
+        [b"/forges/1/github/redirect".as_slice(), b"/forges/1/github/setup", b"http://127.0.0.1:3000/settings/apps/new"]
+    {
         assert!(contains(page, expected));
     }
     assert_eq!(service.engine.as_ref().expect("engine").setup.env.limits.runs, 8);
