@@ -5,7 +5,9 @@
     clippy::disallowed_types,
     reason = "step tests build fixtures and render the resulting faults"
 )]
-use temper_charter_set::{CharterFault, CharterFile, FilePart, Set, WritePart, read_charter, write_charter};
+use temper_charter_set::{
+    CharterFault, CharterFile, FilePart, FileRunNames, Set, WritePart, copy_charter, read_charter, write_charter,
+};
 
 const REASONS: &[&str] = &["first", "question", "result"];
 const FILE_BYTES: usize = 65_536; // Protocol temper-dir, 3.3, including front matter.
@@ -44,6 +46,7 @@ fn front_matter_is_optional_and_toml_keys_are_unordered() {
                 format: 1,
                 settings: settings.map(Into::into),
                 line: None,
+                runs: None,
                 instructions: INSTRUCTIONS.into(),
                 parts: Box::new([]),
             }),
@@ -64,6 +67,7 @@ fn a_card_line_is_read_apart_from_the_instructions() {
                 format: 1,
                 settings: None,
                 line: Some(line.into()),
+                runs: None,
                 instructions: INSTRUCTIONS.into(),
                 parts: Box::new([])
             })
@@ -141,6 +145,51 @@ fn non_string_settings_names_report_the_expected_type() {
     }
 }
 
+const RUNS: &str = "runs = { first = \"designer\", later = \"coordinator\" }\n";
+
+#[test]
+fn run_names_are_read_apart_from_the_instructions() {
+    let file = read_charter(&front(RUNS, INSTRUCTIONS), REASONS).unwrap();
+    assert_eq!(file.runs, Some(FileRunNames { first: "designer".into(), later: "coordinator".into() }));
+    assert_eq!(file.instructions.as_ref(), INSTRUCTIONS);
+    assert!(file.parts.is_empty());
+}
+
+#[test]
+fn runs_faults_point_to_the_outer_key() {
+    const SHAPE: &str = "`runs`: an inline table of two names, `first` and `later`";
+    for (keys, why) in [
+        ("runs = 'designer'\n", SHAPE),
+        ("[runs]\nfirst = 'designer'\nlater = 'coordinator'\n", SHAPE),
+        ("runs.first = 'designer'\nruns.later = 'coordinator'\n", SHAPE),
+        ("runs = { first = 'designer' }\n", SHAPE),
+        ("runs = { first = 'a', later = 'b', other = 'c' }\n", SHAPE),
+        ("runs = { first = 'designer', later = false }\n", SHAPE),
+        (
+            "runs = { first = 'Designer', later = 'coordinator' }\n",
+            "`runs.first`: `Designer` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter",
+        ),
+        ("runs = { first = 'designer', later = 'job' }\n", "`runs.later`: `job` names jobs"),
+    ] {
+        assert_read_fault(&front(&format!("# Before the key\n{keys}"), ""), 3, why);
+    }
+}
+
+#[test]
+fn format_and_settings_faults_precede_runs_faults() {
+    for (keys, line) in [("runs = false\nsettings = false\n", 3), ("settings = false\nruns = false\n", 2)] {
+        assert_read_fault(&front(keys, ""), line, "`settings`: a charter name");
+    }
+    let keys = "runs = false\nsettings = false\nformat = 0\n";
+    assert_read_fault(&front(keys, ""), 4, "format: a whole number from 1");
+}
+
+#[test]
+fn charter_copy_writes_no_runs() {
+    let file = read_charter(&front(RUNS, INSTRUCTIONS), REASONS).unwrap();
+    assert_eq!(copy_charter(&file.instructions, &[]).unwrap().as_ref(), b"Check twice.\n");
+}
+
 #[test]
 fn example_reads_with_its_original_heading_line() {
     assert_eq!(
@@ -149,6 +198,7 @@ fn example_reads_with_its_original_heading_line() {
             format: 1,
             settings: Some("implementer".into()),
             line: None,
+            runs: None,
             instructions: "# Careful\n\nCheck twice.".into(),
             parts: Box::new([FilePart {
                 line: 8,
@@ -168,6 +218,7 @@ fn parts_keep_heading_order_and_trim_only_boundary_line_feeds() {
             format: 1,
             settings: None,
             line: None,
+            runs: None,
             instructions: "  Instructions. ".into(),
             parts: Box::new([
                 FilePart {
@@ -267,6 +318,7 @@ fn writer_refuses_to_make_a_file_past_the_bound() {
 #[test]
 fn overlay_refusal_names_the_project_only_key_and_line() {
     for (keys, why) in [
+        (RUNS, "goal.md:2: `runs` is a project's charter file's key"),
         ("settings = 'implementer'\n", "goal.md:2: `settings` is a project's charter file's key"),
         ("format = 1\n'line' = 'Builds the changes.'\n", "goal.md:3: `line` is a project's charter file's key"),
         (

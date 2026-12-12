@@ -3,7 +3,7 @@ use crate::{FILE_BYTES, judge::Report};
 use alloc::boxed::Box;
 use alloc::string::ToString;
 use jig_domain_core_vocabulary::tasks::{REASON_NAMES, Reasons};
-use jig_domain_core_vocabulary::{CharterPart, ProjectCharter, limits::parts_owned_bytes};
+use jig_domain_core_vocabulary::{CharterPart, ProjectCharter, RunNames, limits::parts_owned_bytes};
 use skein_lib::{Decimal, List, bytes, len_u64};
 use temper_charter_set::FormatFault;
 use temper_engine_domain_room::WakeRoom;
@@ -132,8 +132,12 @@ pub fn read_project_charter(name: &[u8], text: &str) -> Result<ProjectCharter, t
         Some(settings) => settings.into_boxed_bytes(),
         None => Box::from(name),
     };
+    let runs = match file.runs {
+        Some(runs) => Some(RunNames { first: runs.first.into_boxed_bytes(), later: runs.later.into_boxed_bytes() }),
+        None => None,
+    };
     Ok(ProjectCharter {
-        runs: None,
+        runs,
         name: Box::from(name),
         settings,
         instructions: file.instructions.into_boxed_bytes(),

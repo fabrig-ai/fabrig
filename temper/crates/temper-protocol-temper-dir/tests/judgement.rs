@@ -28,7 +28,8 @@ use std::path::Path;
 use support::*;
 use temper_engine_domain_room::{Measure, WAKES, Wake, WakeRoom};
 use temper_protocol_temper_dir::{
-    CharterRoom, DeploymentCharters, Fault, Home, Reading, Touch, Unread, Verdict, Workflows, judge_files, touched,
+    CharterRoom, DeploymentCharters, Fault, Home, Reading, Touch, Unread, Verdict, Workflows, judge_files,
+    read_project_charter, touched,
 };
 
 const GOOD_WAY: &[u8] = b"headline = 'A way'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n";
@@ -433,6 +434,51 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
             ".temper/charters: a project's ways live in its home repository, and it has none".to_owned(),
         ]
     );
+}
+
+#[test]
+fn charter_runs_faults_name_the_file_and_key_line() {
+    const SHAPE: &str = "`runs`: an inline table of two names, `first` and `later`";
+    for (keys, why) in [
+        ("runs = 'designer'\n", SHAPE),
+        ("[runs]\nfirst = 'designer'\nlater = 'coordinator'\n", SHAPE),
+        ("runs.first = 'designer'\nruns.later = 'coordinator'\n", SHAPE),
+        ("runs = { first = 'designer' }\n", SHAPE),
+        ("runs = { first = 'a', later = 'b', other = 'c' }\n", SHAPE),
+        ("runs = { first = 'designer', later = false }\n", SHAPE),
+        (
+            "runs = { first = 'Designer', later = 'coordinator' }\n",
+            "`runs.first`: `Designer` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter",
+        ),
+        ("runs = { first = 'designer', later = 'job' }\n", "`runs.later`: `job` names jobs"),
+    ] {
+        let file = format!("+++\nsettings = 'implementer'\n# Before the key\n{keys}+++\n");
+        let (reading, _) = tree(&[At::Listing(CHARTERS), At::File(GOAL, file.as_bytes())]).read(FILE_BYTES);
+        let verdict = reading.judge(Home::Here, &deployment(), &LANDING_BOUNDS, Some(&reading));
+        assert_eq!(verdict.faults.iter().map(shown).collect::<Vec<_>>(), [format!("{GOAL}:4: {why}")]);
+        assert_eq!(verdict.more, 0);
+    }
+}
+
+const NAMED_RUNS: &str = "+++\nruns = { first = 'designer', later = 'coordinator' }\n+++\n";
+
+#[test]
+fn read_project_charter_carries_optional_run_names() {
+    use jig_domain_core_vocabulary::RunNames;
+
+    let expected = RunNames { first: b"designer".as_slice().into(), later: b"coordinator".as_slice().into() };
+    for (text, runs) in [("", None), (NAMED_RUNS, Some(expected))] {
+        assert_eq!(read_project_charter(b"goal", text).unwrap().runs, runs);
+    }
+}
+
+#[test]
+fn charter_run_names_use_none_of_the_charters_room() {
+    let (reading, _) = tree(&[At::Listing(CHARTERS), At::File(GOAL, NAMED_RUNS.as_bytes())]).read(FILE_BYTES);
+    let deployment = DeploymentCharters { reviewer: None, offered: Box::new([charter_room(0, 0, 0)]), limit: 1 };
+    let verdict = reading.judge(Home::Here, &deployment, &LANDING_BOUNDS, Some(&reading));
+    assert!(verdict.faults.is_empty(), "{:?}", verdict.faults);
+    assert_eq!(verdict.more, 0);
 }
 
 fn charter_room(whole: u64, first: u64, later: u64) -> CharterRoom {
