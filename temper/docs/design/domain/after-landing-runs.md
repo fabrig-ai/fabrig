@@ -9,7 +9,9 @@ This document holds tier definitions, scheduling and run reports, split from [`a
   each a name (letters, digits, `-` and `_`, at most 32 bytes), a
   workflow's file, its ignored paths, its report: the
   name of the artifact its run uploads and its format, a JUnit file or
-  one test id per line; and the branch it follows. A setting past
+  one test id per line; optionally its results, the name of a second
+  artifact its run uploads, one JUnit file of every case the run ran or
+  skipped (section 3, *Its results*); and the branch it follows. A setting past
   `forge.tiers.tiers` is refused, naming that limit.
 - **The branch a tier follows** (`../draft/reference-code-production.notes.md`, N5) is named by
   the tier, `branch`, a branch of its repository; absent, it is the
@@ -68,7 +70,9 @@ This document holds tier definitions, scheduling and run reports, split from [`a
   drop or hand. A tier of that name taken again at a later start runs on from
   its record.
 
-A tier's span is excluded from its key. Default landing and explicitly named
+A tier's span is excluded from its key, and so are its results (2026-12-12):
+naming a results artifact changes no test a run runs, so a tier's key with
+none and with one is the same, its receipts kept. Default landing and explicitly named
 branch definitions keep their byte encodings; following goal branches has a
 distinct marker, so its key cannot equal either form merely because their
 branch text matches (2026-11-04).
@@ -279,6 +283,51 @@ branches never run, are ordered by goal number, lowest first (2026-11-04).
   (`finding-proofs.md`, 8 and 10), within the forge client's
   `answer_bytes`, a read cut there listing the cases it holds whole
   before the cut. It is judged for those findings alone and never kept.
+- **Its job attempts** (2026-12-12): each part's forge run, the judged
+  run's whole part, a failed-test rerun and each bisection probe, keeps
+  its jobs' attempts by the identity the forge's API gives them, the
+  one `read_ci what=job` takes: the commit the part tested, the API's
+  run id, the job's id and its attempt, with the job's name, its
+  outcome and the run's link. A browser's link names neither id: on
+  Forgejo, `/OWNER/NAME/actions/runs/NUMBER/jobs/POSITION` holds the
+  repository's run number and the job's position in its run, which
+  differ from the API's run and job ids (skein's `forge/forgejo.md`,
+  2), so the number and the link are kept beside the ids, for people,
+  never in their place. An attempt is kept as the part's run is read
+  concluded, each job at its latest attempt, and as a runner's fault
+  is kept, each job as last read, `unfinished` where it never
+  concluded; once, by its run, job and attempt. So two executions that
+  tested one commit read apart: a failed-test rerun at the judged
+  run's tip is another forge run, and a fault's rerun of a forge run
+  is its jobs' next attempt. They are kept in the tier's task's words
+  and in the landing log (`after-landing-storage.md`, section 1), and
+  read at a landed commit by `read_ci what=checks`
+  (`after-landing.md`, section 9). A tier following goal branches,
+  judging no landing, keeps them in its task's words alone.
+- **Its results** (2026-12-12): what the run's whole part observed of
+  named cases, read at the asking, never kept and never judged. The
+  source is the tier's results artifact where its settings name one
+  (section 1), else its report where that is a JUnit file, since what
+  a JUnit report lists is the run's enumeration (above); a `lines`
+  report names failures alone and is no source. A rerun's or a probe's
+  part, which runs a part of the tier, is never one. A named case is:
+  - `passed`, listed with no failure, error or skipped element;
+  - `failed`, listed failed or errored;
+  - `skipped`, listed with a skipped element;
+  - `not observed`, absent from a read that holds the whole file, past
+    a cut read's last whole case, or with nothing read: no source, the
+    artifact gone from the forge or unreadable, or no whole run kept.
+
+  A case listed twice is failed over passed over skipped. Absence is
+  never a pass: a report that lists its failures alone, as fabrig's
+  tier `after` uploads as `junit`, observes no pass, and a case it
+  doesn't list is not observed. The artifact is read as the
+  enumeration is, `Read::Artifact` of the whole part's forge run within
+  the forge client's `answer_bytes`, so a results file past that bound
+  is cut and the cases past the cut are not observed; the compact
+  report's own read and bound (above) are unchanged. `read_ci
+  what=tests` answers them at a landed commit (`after-landing.md`,
+  section 9).
 - **A failed run that names no test,** or whose artifact is absent or
   unreadable, is a fault: the run is retried, never blamed.
 - **A landing gate's report** is read otherwise, its errored cases left
@@ -301,6 +350,15 @@ branches never run, are ordered by goal number, lowest first (2026-11-04).
   repositories times `tiers`. When one may leave, its sequence and hold
   kept otherwise, is open. Default: it stays (2026-11-25).
 
+- **A claim's proof from the results** (section 3, *Its results*): a
+  test-proof claim waiting on a tier reads the tier's report as its
+  enumeration (`finding-proofs.md`, 8), so a tier whose report lists its
+  failures alone, as fabrig's `after` does, misses every claimed test
+  that passed. Reading the results artifact there, where the tier names
+  one, would prove such claims; it changes how findings close, which
+  the request of 2026-12-12 did not ask. Default: proofs read the
+  report, as before.
+
 ## 5. Later
 
 - **A dropped run's branch:** a run dropped as its task closes (`after-landing-runs.md`, section 2
@@ -308,3 +366,12 @@ branches never run, are ordered by goal number, lowest first (2026-11-04).
   closing task makes no effect, and no later run takes its name, its
   number being spent. Deleting it, by the tier's next run or by a sweep
   of temper's tier branches, waits; meanwhile a person deletes it.
+- **Job attempts and results on a goal's branch:** a tier following goal
+  branches keeps its job attempts in its task's words alone, and
+  `read_ci` reads neither them nor its results, its runs judging no
+  landing (section 3). A goal triages its branch's red from its news,
+  which carries the failed jobs' logs' ends (`after-landing.md`,
+  section 7), until a read keyed by a goal's branch tip is designed.
+- **The macOS tiers' results:** their relay writes `junit.xml` alone
+  (`../testing/macos.md`, 9); a results artifact for them waits on the
+  relay's keeper.

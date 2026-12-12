@@ -33,6 +33,17 @@ This document holds after-landing effects, reads and durable records, split from
   their output bounds, so `asked:` retains these identities beyond the
   overview prefix; when exhausted it
   gives a `task text` continuation at the first undisplayed byte.
+  Each part's job attempts (`after-landing-runs.md`, section 3, *Its job
+  attempts*) follow as they are kept, a line each, at most 16 a forge
+  run's attempt: `LABEL job NAME: attempt A OUTCOME; read_ci what=job
+  commit=COMMIT run=RUN job=JOB attempt=A`, LABEL the part's (`Judged
+  run`, `Failed-test rerun` or `Bisection probe`), NAME the job's name
+  made text as a receipt's job's is (`forge/change/repairs.md`, *A
+  landing's repair*), within 256 bytes, OUTCOME `passed`, `failed`,
+  `cancelled`, `skipped` or `unfinished`, COMMIT the full commit the
+  part tested and RUN the API's run id, so that a person reads each
+  attempt's log through `read_ci what=job` as the line says, and a
+  part's line keeps its run number and link as before (2026-12-12).
   Observations not yet projected
   are kept on the tier row until a step acknowledges their task words,
   including across follower replacement and restart.
@@ -137,7 +148,11 @@ This document holds after-landing effects, reads and durable records, split from
   logged, `verifying`, set at that tier's verdict to cleared by run N,
   or red by run N with the count of distinct tests blamed on it, owned
   or suspected, and their ids, or many with its run's names where it has
-  them (`after-landing-runs.md`, section 3), for `read_ci` (`after-landing.md`, section 9); a ring, written at each move of a watched landing
+  them (`after-landing-runs.md`, section 3), and, either way, the run's
+  whole execution where it has one: its whole part's forge run (the
+  API's id, its number and its link) and the commit that part tested,
+  or the receipt's run and candidate for a tip judged by its receipt,
+  an entry from before it reading none (2026-12-12), for `read_ci` (`after-landing.md`, section 9); a ring, written at each move of a watched landing
   branch (`after-landing.md`, section 8), at each merge of temper's, when a change sees its
   pull request merged by someone else or by the forge's own queue, and at
   each verdict, so that a landing's record outlives its changes' close and
@@ -170,6 +185,23 @@ This document holds after-landing effects, reads and durable records, split from
   the old list is unused. A row from an older layout starts with this
   list empty; still-retained landing-branch entries in the verification
   log can supply the view until the new list fills (`../client/forge/records.md`, 9).
+- **Recent tier job attempts** (2026-12-12): in the same repository row,
+  an oldest-first list of the job attempts its tiers' parts kept
+  (`after-landing-runs.md`, section 3, *Its job attempts*), each its
+  tier, its run's number in the tier's sequence, its part (judged run,
+  failed-test rerun or bisection probe), the commit the part tested,
+  its forge run (the API's id, its number and its link, as a receipt's
+  run is kept), its job (the API's id, its attempt and its name, within
+  256 bytes, as a receipt's job is kept) and its outcome (`passed`,
+  `failed`, `cancelled`, `skipped` or `unfinished`). Added in the
+  decision that keeps the observation on the tier's record, at most 16
+  a forge run's attempt, each once by its forge run, job and attempt;
+  past 128, the oldest leaves. A tier following goal branches adds
+  none (`after-landing-runs.md`, section 5). It holds no verdict and
+  judges nothing: `read_ci` reads a judged landing's run's attempts
+  from it (`after-landing.md`, section 9), and a run whose attempts
+  have all left reads none. A row from an older layout starts with
+  none.
 - **Pending and kept:** a logged landing is pending while one of its
   entries is `verifying`; one no tier follows has none, and is judged
   as it is logged. Logging a pending landing when `landings_pending`
@@ -201,7 +233,9 @@ This document holds after-landing effects, reads and durable records, split from
 - **Limits,** the forge's: `landings_kept` per repository (16) and
   `landings_pending` per repository (64), their sum at most the store's
   256 (`../protocol/configuration/limits.md`); `trailers` per landing (8) and `trailer_bytes` per line
-  (200); `tiers` per repository (2 in `small`),
+  (200); 128 recent tier job attempts per repository, 16 a forge
+  run's attempt (fixed, as the recent landing-branch history's 512
+  rows are); `tiers` per repository (2 in `small`),
   `failing_tests` per run (64, 16 in `small`) and `test_id_bytes` (512),
   each at most what a finding's signature holds, 64 ids of at most 512
   bytes (`findings.md`, section 4), which a start checks

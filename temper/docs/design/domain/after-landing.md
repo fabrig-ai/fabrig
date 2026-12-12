@@ -468,7 +468,9 @@ Run: URL
   more.` for a many with names (`many tests.` with none); its ids
   written whole while the description fits the forge client's
   `op_bytes`, then `and K more` (`after-landing-runs.md`, section 3's remainder for a many); its
-  link empty and no job, since a tier's job logs are its runner's. Any
+  link the whole execution's that its entry keeps (`after-landing-storage.md`, section 1), empty
+  where it keeps none, and no job: its run's job attempts are rows of
+  their own (below). Any
   caller reads them, not a repair alone. They are kept
   before the forge's own rows within the client's `rows`, after a
   landing repair's gate rows (`forge/change/repairs.md`, *A landing's
@@ -476,6 +478,59 @@ Run: URL
   gate's. Inherited failures are not the tip's to show: they are the red
   of the landing that first failed them, read at its commit while the
   log keeps it.
+- **`read_ci` reads a judged landing's job attempts** (2026-12-12): at a
+  commit the landing log holds, after the red rows, a row for each job
+  attempt the repository's recent tier job attempts keep
+  (`after-landing-storage.md`, section 1) of the run each of its
+  entries names, cleared or red, oldest first, in the entries' order:
+  its context `temper/tier/TIER/NAME`, NAME the job's name; passed for
+  an outcome `passed` or `skipped`, failed for `failed` or `cancelled`,
+  pending for `unfinished`; its description `TIER run N PART, forge run
+  NUMBER, attempt A: OUTCOME.`, PART `judged run`, `failed-test rerun`
+  or `bisection probe`; its link the forge run's; and its job the
+  attempt as `read_ci what=job` takes it: the commit the part tested,
+  the API's run id, the job's id and the attempt, so that the answer
+  writes its `read_ci what=job` line as for any pinned row. So the
+  judged run, its rerun at the same tip and a fault's next attempt read
+  apart, each with its own run or attempt. An entry whose run no kept
+  attempt names has one row instead, its context `temper/tier/TIER`,
+  passed where the entry is cleared and failed where it is red, its
+  description `TIER run N: none of its job attempts is kept here
+  (judged by receipt, or older than the 128 kept).`, no link and no
+  job. They take the rows and bytes the red rows leave, before the
+  forge's own rows, which give way first; those that don't fit are
+  left out whole, the answer saying how many. Any caller reads them;
+  the gate's rows and every other answer of `read_ci` stay as they
+  were.
+- **`read_ci what=tests` reads named outcomes** (2026-12-12;
+  `agent/tools-forge.md`, 1): at a commit the landing log holds, for
+  each of its tier entries in order, the outcome of each named test in
+  the run's whole part (`after-landing-runs.md`, section 3, *Its
+  results*), read from the forge then. Its answer, a line each, ID the
+  test as named, in the call's order, each once:
+  - `TIER run N, its whole run: forge run NUMBER LINK, run id ID, at
+    COMMIT, artifact NAME:`, COMMIT the whole execution's tested commit
+    in full; then `passed: ID`, `failed: ID`, `skipped: ID` or `not
+    observed: ID` for each test, and, where the read was cut, the line
+    `Its artifact was cut at the read's bound: a test past the cut is
+    not observed.` after them;
+  - where nothing was read, `TIER: no observed result: WHY.`, then `not
+    observed: ID` for each test. WHY is `it has not judged this landing
+    yet` (verifying); `run N keeps no whole run` (an entry from before
+    the whole execution was kept); `it is no longer configured`; `it
+    names no JUnit results` (no results artifact, and a `lines`
+    report); `the forge no longer has artifact NAME of forge run
+    NUMBER, or never had it` (`Error::Missing`); `artifact NAME is no
+    JUnit report temper reads`; or `artifact NAME could not be read:
+    ERROR`, ERROR as a forge read's refusal names it;
+  - at a commit the log doesn't hold, the one line `The landing log
+    holds no landing at COMMIT: no tier's outcome is kept for it.`
+
+  Whole lines are kept while they fit the host answer's bound, then
+  `K more lines not shown.`; a refused read never holds the others.
+  Its reads are admitted as `read_ci`'s others are, on the repository,
+  one `Read::Artifact` per entry that names a source, in the entries'
+  order; nothing is kept or judged, and no finding or verdict moves.
 - **Not CI:** temper reads none of its `temper/verdict/<tier>`
   statuses back as a commit's CI unless the landing branch's rule
   requires one (`forge/keeping-up.md`, section 3), so a red verdict on
@@ -570,6 +625,22 @@ with failing tests by id and uploading their artifacts:
   `temper/verdict/<tier>` row naming them; a report cut at the read's
   bound names what it read whole and says it was cut; a tip judged by
   its receipt still says `many`; a gate's report is read as before;
+- **a red's job attempts** (2026-12-12), on a fake Forgejo whose run
+  numbers differ from the API's run ids: a red run's judged part, its
+  failed-test rerun at the same tip and a probe each keep their jobs'
+  attempts by the API's ids, `read_ci what=checks` at the red landing's
+  commit answers a row for each, pinned for `read_ci what=job`, never
+  by the link's run number or job position; a runner fault's rerun of
+  one forge run reads as its job's next attempt, a row of its own; a
+  superseded attempt the forge no longer serves answers that the forge
+  no longer has it, or never had it;
+- **named outcomes** (2026-12-12): a still-red run whose results name a
+  test passed, one failed and one skipped, `read_ci what=tests` at a
+  landing of its range answers each so and a fourth test, absent, as
+  not observed; a tier whose report lists failures alone answers a
+  passing test not observed; an artifact gone answers no observed
+  result; a triager, with `read_ci` alone, finds the rerun's first
+  failure in its job's log and the named passes in the whole run;
 - **ending at landing,** under `wait: landed`: a change into main ends
   at landed with no `Verification` row, its result naming its landing's
   commit and saying after landing judges it later, its branch deleted

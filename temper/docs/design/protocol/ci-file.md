@@ -83,6 +83,7 @@ The tier kind 5 held (`../domain/after-landing-runs.md`, section 1;
 | `workflow` | text, as a gate's | a fault |
 | `artifact` | text: the artifact its run uploads | a fault |
 | `format` | `"junit"` or `"lines"` | a fault |
+| `results` | text: a second artifact its run uploads, one JUnit file of every case the run ran or skipped (`../domain/after-landing-runs.md`, 1 and 3, *Its results*), held to `artifact`'s form | none: its report, where JUnit, is its results' source |
 | `ignored` | as a gate's | none |
 | `branch` | text: a branch of the repository by its name on the forge, or `"goal"`, the goals' own branches | the repository's landing branch |
 | `span_ms` | a whole number of milliseconds, the least time between two of its runs' starts on one branch; 0 is none | none |
@@ -103,7 +104,8 @@ wherever the tree holds `ci.toml`, in this order, each fault
    with the deployment's bounds:
    the counts (`forge.gates`, `forge.tiers.tiers`), names unique across
    the repository's gates and tiers, the workflow's and the paths' forms,
-   the report's artifact and labels, the description, the branch's bound
+   the report's artifact and labels, a tier's results' artifact, as its
+   report's artifact is checked, the description, the branch's bound
    and `gate_timeout_ms`'s range. A fault is at the line of the gate's or
    tier's table, its words the field and the rule it breaks:
    ``.temper/ci.toml:12: gates.name: given twice``.
@@ -155,6 +157,13 @@ tier names, read as the judgement's other reads are, whole or no read.
 - **A new file:** a build before this design neither reads nor judges
   `ci.toml` (`temper-dir.md`, 1), so a file landed before the redeploy
   that carries this design changes nothing until a start of that build.
+- **A tier's `results`** (2026-12-12) reads from the build that adds it,
+  and an older build refuses it as an unknown key (2), so a repository
+  names it only once its deployment runs that build: fabrig's own
+  `.temper/ci.toml` gains it after dev.fabrig.ai does
+  (`tools/tiers/results.md`, 4). The format stays 1, and the frozen
+  fixture of 7 stays as it is: a file naming no `results` reads as
+  before.
 - **No setting moves:** kind 5 is retired, a stored value of it read
   by no one, and a repository without the file has no gates or tiers
   (`configuration/settings-kinds.md`, 1; `../domain/landing-settings.md`,

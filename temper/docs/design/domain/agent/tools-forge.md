@@ -36,6 +36,7 @@ This document holds the agent's forge reads, split from [`tools.md`](tools.md).
   | `read_ci` | `checks` | `commit` | | `read_checks` |
   | | `job` | `commit`, `run`, `job`, `attempt` | `max_bytes` | `read_job`, its `head` |
   | | `statuses` | `commit` | `page` | `read_statuses` |
+  | | `tests` | `commit`, `tests` | | |
 
   - **A member keeps one meaning** across the three: `commit` a commit's
     id, 40 or 64 lowercase hexadecimal digits; `branch` a branch's name,
@@ -47,12 +48,33 @@ This document holds the agent's forge reads, split from [`tools.md`](tools.md).
     id; `user` a forge user's id; `page` from 1, 1 when left out; `skip`
     the rows of `page` already read, 0 when left out; `since` a time in
     nanoseconds, 0 when left out; `item_kind` `issue` or `pull`;
-    `max_bytes` the read's limit when left out.
+    `max_bytes` the read's limit when left out; `tests` a list of 1 to
+    16 test ids as a tier's report names them (`../after-landing-runs.md`,
+    3), each 1 to `forge.tiers.test_id_bytes` bytes of UTF-8 with no
+    control character, as a claim's TEST (`../finding-proofs.md`, 3), an
+    id given twice answered once.
+  - **`tests` answers named outcomes at a landed commit:** each test's
+    outcome in the whole run of each tier that judged the landing at
+    `commit`, passed, failed, skipped or not observed, in the words and
+    bounds of `../after-landing.md`, section 9, *`read_ci what=tests`
+    reads named outcomes*. It reads the forge's artifact as it answers,
+    so an artifact the forge has dropped is said, never a pass.
   - **`job`'s members** are exactly as `checks` and `statuses` name each
     Actions job: the job attempt skein resolved from the check's link (its
     run, the forge's own job id, its attempt: skein's `forge/forgejo.md`,
     2), never the link's index of the job in its run, which the answer may
-    show beside it but no read takes.
+    show beside it but no read takes; and so are a tier's job attempts,
+    which `checks` names at a landing their run judged
+    (`../after-landing.md`, section 9).
+  - **A job attempt the forge lacks** (`Error::MissingJob`) is answered
+    `Forge read failed: job missing. No job attempt at head HEX, run R,
+    job J, attempt A, as asked: the forge no longer has it, or never
+    had it. read_ci what=checks names each Actions job's run, job and
+    attempt as read_ci what=job takes them, at the job's head or, for a
+    tier's job, at a landing its run judged; a link's run number and
+    its index of the job are not those ids.`, cut to fit the host
+    answer's bound as before (2026-12-12): a forge that has deleted an
+    old run, or serves only a job's latest attempt, answers so.
   - **The declared form says what each `what` needs,** so that a run's
     first call is well formed without its page: the `what` member's
     description, the one description the three declared forms carry,
@@ -65,7 +87,7 @@ This document holds the agent's forge reads, split from [`tools.md`](tools.md).
     - `read_issues`: `Needs: item, pull, reviews number; pull_for branch,
       base; remarks number, review; pull_files number, commit.`
     - `read_ci`: `Needs: checks, statuses commit; job commit, run, job,
-      attempt.`
+      attempt; tests commit, tests.`
 
     The `Needs:` clause, up to its first full stop, is the table's
     required members exactly, held by a step test that reads both: in an
@@ -81,8 +103,8 @@ This document holds the agent's forge reads, split from [`tools.md`](tools.md).
       `read_ci: what=job needs the members commit, run, job and
       attempt.`, the last two joined by "and";
     - an unknown `what`, or none, names the tool's reads without echoing
-      the call's: `read_ci: what is one of checks, job or statuses.`, the
-      last two joined by "or";
+      the call's: `read_ci: what is one of checks, job, statuses or
+      tests.`, the last two joined by "or";
     - `file` given both `commit` and `branch`: `read_forge: what=file
       takes commit or branch, not both.`
 
