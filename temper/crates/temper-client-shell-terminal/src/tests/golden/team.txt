@@ -10,9 +10,10 @@ First:
   [7] Home
   [8] Needs you
   [9] Work
-  [10] How work runs
-  [11] New change
-  [12] Deployment
+  [10] Chats
+  [11] How work runs
+  [12] New chat
+  [13] Deployment
   * Pat
 First · Team
 One person.

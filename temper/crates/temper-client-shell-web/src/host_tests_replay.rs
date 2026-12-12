@@ -254,17 +254,18 @@ fn the_phone_bar_opens_its_own_dialog_and_the_guide_over_it() {
 fn worker_replacement_keeps_the_last_main_mounted_but_inert() {
     use skein_ui_web::page::Event as Ui;
     let (mut host, watch) = opened_playground_chats();
-    host.report(chats_delivery(watch, NEXT_CHATS[0]));
+    let chat = NEXT_CHATS[0];
+    host.report(chats_delivery(watch, chat));
     let mut page = mount_playground(&mut host);
     let mut ops = Vec::new();
     let main = host.tree().nodes().iter().find(|node| node.role == Role::Main).unwrap().id;
     let before = page.html();
-    assert!(before.contains("T8") && before.contains("temper-playground-guide"));
+    assert!(before.contains(chat.1) && before.contains("temper-playground-guide"));
     let mut host = host.replace_playground(23, Time::ZERO, Wall::EPOCH, 0);
     assert!(host.root.pages().project().is_none());
     host.draw(&mut page, &mut ops);
     let after = page.html();
-    assert!(after.contains("T8") && after.contains("temper-playground-restarting"));
+    assert!(after.contains(chat.1) && after.contains("temper-playground-restarting"));
     assert!(!after.contains("temper-playground-guide") && !after.contains("No project yet"));
     assert!(host.tree().find(main).unwrap().states.as_slice().contains(&skein_ui::State::Inert));
     assert!(after.contains("inert=\"\""));

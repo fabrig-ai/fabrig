@@ -267,7 +267,6 @@ pub const CHANGES_RED: Style = Style { owner: owner(), token: 184 };
 pub const CHATS_PAGE: Style = Style { owner: owner(), token: 254 };
 pub const CHATS_INTRO: Style = Style { owner: owner(), token: 255 };
 pub const CHATS_KICKER: Style = Style { owner: owner(), token: 256 };
-pub const CHATS_LEDE: Style = Style { owner: owner(), token: 257 };
 pub const CHATS_BAND: Style = Style { owner: owner(), token: 258 };
 pub const CHATS_TAG: Style = Style { owner: owner(), token: 259 };
 pub const CHATS_SECTION: Style = Style { owner: owner(), token: 260 };
@@ -277,8 +276,15 @@ pub const CHATS_MORE: Style = Style { owner: owner(), token: 263 };
 pub const CHATS_ROWS: Style = Style { owner: owner(), token: 264 };
 pub const CHATS_ROW: Style = Style { owner: owner(), token: 265 };
 pub const CHATS_ROW_ENDED: Style = Style { owner: owner(), token: 266 };
-pub const CHATS_TOP: Style = Style { owner: owner(), token: 267 };
 pub const CHATS_LINE: Style = Style { owner: owner(), token: 268 };
+pub const CHATS_HEAD: Style = Style { owner: owner(), token: 1326 };
+pub const CHATS_HEADLINE: Style = Style { owner: owner(), token: 1327 };
+pub const CHATS_SIGNAL: Style = Style { owner: owner(), token: 1328 };
+pub const CHATS_FACTS: Style = Style { owner: owner(), token: 1329 };
+pub const CHATS_FACT: Style = Style { owner: owner(), token: 1330 };
+pub const CHATS_NAME: Style = Style { owner: owner(), token: 1331 };
+pub const CHATS_INSIDE: Style = Style { owner: owner(), token: 1332 };
+pub const CHATS_META: Style = Style { owner: owner(), token: 1333 };
 pub const STATE_NEEDS: Style = Style { owner: owner(), token: 269 };
 /// A session's byline, status, spend and controls (client/pages/README.md).
 pub const SESSION_RIGHT: Style = Style { owner: owner(), token: 246 };
@@ -740,6 +746,7 @@ pub const SETTINGS: Style = Style { owner: owner(), token: 230 };
 /// Native browser elements for the admin group, Model’s definition list and
 /// the welcome sheet's choices.
 pub const ELEMENTS: &[(skein_ui::Owner, skein_ui::Role, Style, &str)] = &[
+    (owner(), skein_ui::Role::Slot, CHATS_INSIDE, "span"),
     (owner(), skein_ui::Role::Slot, PIECE_HEAD, "header"),
     (owner(), skein_ui::Role::Slot, PIECE_WAY_CARD, "span"),
     (owner(), skein_ui::Role::Text, PIECE_WAY_HEADLINE, "strong"),
@@ -1068,7 +1075,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-chats-page",
         b"temper-chats-intro",
         b"temper-chats-kicker",
-        b"temper-chats-lede",
+        b"temper-reserved-257",
         b"temper-chats-band",
         b"temper-chats-tag",
         b"temper-chats-section",
@@ -1078,7 +1085,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-chats-rows",
         b"temper-chats-row",
         b"temper-chats-row-ended",
-        b"temper-chats-top",
+        b"temper-reserved-267",
         b"temper-chats-line",
         b"temper-state-needs",
         b"temper-goals",
@@ -2139,6 +2146,14 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-way-card",
         b"temper-new-chat-caret",
         b"temper-new-chat-hint",
+        b"temper-chats-head",
+        b"temper-chats-headline",
+        b"temper-chats-signal",
+        b"temper-chats-facts",
+        b"temper-chats-fact",
+        b"temper-chats-name",
+        b"temper-chats-inside",
+        b"temper-chats-meta",
     ],
     regions: &[b"temper-link"],
 };

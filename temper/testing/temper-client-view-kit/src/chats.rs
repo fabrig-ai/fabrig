@@ -101,11 +101,7 @@ pub fn line() -> TaskLine {
 
 #[must_use]
 pub fn row_status_styles(token: skein_ui::Style) -> Box<[skein_ui::Style]> {
-    if token == crate::look::STATUS_YOURS || token == crate::look::STATUS_WAITING {
-        Box::from([token, crate::look::STATE_NEEDS])
-    } else {
-        Box::from([token])
-    }
+    if token == crate::look::STATUS_YOURS { Box::from([token, crate::look::STATE_NEEDS]) } else { Box::from([token]) }
 }
 
 pub const HELD_STATUSES: [(HoldCategory, &[u8]); 3] = [

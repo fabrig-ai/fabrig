@@ -11,14 +11,15 @@ demo:
   [8] Home
   [9] Needs you
   [10] Work
-  [11] How work runs (current)
-  [12] New change
-  [13] Exit playground
-  [14] Deployment
+  [11] Chats
+  [12] How work runs (current)
+  [13] New chat
+  [14] Exit playground
+  [15] Deployment
   * Pat
 How work runs:
-  [15] How work runs (current)
-  [16] Repositories
+  [16] How work runs (current)
+  [17] Repositories
 ## In demo
 demo's .temper/ at 0123456789ab isn't read: .temper/charters/: 5 charters; this deployment's tasks hold at most 4; demo runs by temper's stock until a landing fixes it.
 The ways can't be read now.
@@ -55,4 +56,4 @@ Its gates and tiers come from .temper/ci.toml at 111122223333.
 `playground/manual`
 Its gates and tiers come from .temper/ci.toml at 111122223333.
 A read at feedbeeffeed was refused: unknown tier. The last good one holds.
-[17] Delete project
+[18] Delete project

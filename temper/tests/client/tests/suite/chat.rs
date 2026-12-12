@@ -124,9 +124,9 @@ fn chat_from_new_chat(world: &mut ChatWorld, task: u64) -> jig_client_kit::harne
     world.at_text_shell(person);
     let see = |find| Step::See { find, within: fixtures::WITHIN };
     let composer = || Find::exactly_named(Role::TextArea, b"What do you want done?");
-    world.person(person, vec![see(Find::exactly_named(Role::Link, b"New change"))]);
+    world.person(person, vec![see(Find::exactly_named(Role::Link, b"New chat"))]);
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
-    assert!(printed(world, person).contains("New change"));
+    assert!(printed(world, person).contains("New chat"));
     world.person(person, fixtures::start_change().into_iter().chain([see(composer())]).collect());
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");

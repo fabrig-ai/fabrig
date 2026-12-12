@@ -1461,7 +1461,7 @@ fn the_chatbar_and_chats_line_share_non_delegate_status_phrases() {
     });
     rows.push(closed).unwrap();
     let expected = [
-        b"waiting on an answer from you".as_slice(),
+        b"needs you".as_slice(),
         b"Held",
         b"Retrying",
         b"Starting",

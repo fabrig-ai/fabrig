@@ -1888,6 +1888,7 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
                 };
                 expected.push((Role::Link, Some(needs)));
                 expected.push((Role::Link, Some(b"Work".as_slice())));
+                expected.push((Role::Link, Some(b"Chats".as_slice())));
             }
             expected.extend([
                 (Role::Link, Some(b"Ask temper".as_slice())),
@@ -1900,7 +1901,7 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
             let how = rows.last().unwrap().id;
             let new_box = styled(view.tree(), crate::look::RAIL_NEW);
             let new = children(subtree(view.tree(), new_box.id))[0];
-            let name = if cut { b"New chat".as_slice() } else { b"New change" };
+            let name = b"New chat".as_slice();
             assert_eq!(new.name.as_deref(), Some(name));
             assert_eq!(new.role, if cut { Role::Button } else { Role::Link });
             assert_eq!(new_box.styles.as_slice().contains(&crate::look::RAIL_CHAT), cut);
@@ -1930,7 +1931,7 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
                 } else {
                     b"Needs".as_slice()
                 };
-                vec![b"Home".as_slice(), needs, b"Ask temper"]
+                vec![b"Home".as_slice(), needs, b"Chats", b"Ask temper"]
             },
             "{address:?}"
         );
