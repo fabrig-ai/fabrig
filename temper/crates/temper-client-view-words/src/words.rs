@@ -3149,7 +3149,7 @@ const PHRASES: u32 = 3702;
 // The removed Home step and three-step line used six segments.
 const SEGMENTS: u32 = 6966;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84684;
+const ENGLISH_BYTES: u32 = 84680;
 const ALL: [Word; 2903] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
