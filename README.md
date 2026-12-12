@@ -4,12 +4,19 @@
 
 See [fabrig.ai](https://fabrig.ai) for more information.
 
+The repository on GitHub is a read-only mirror of [fabrig's Forgejo](https://git.fabrig.ai/fabrig-ai/fabrig).
+
 **fabrig** is a software factory for fully automated development, where AI
 agents can work mostly unattended, from writing code to QA testing to
 production rollout and operations.
 
 Its first part, called **temper**, is an application you can use today for
 the "writing code" part of the factory.
+
+## Try it
+
+Follow the instructions at [fabrig.ai/#start](https://fabrig.ai/#start). Or
+[try the playground](https://fabrig.ai/temper/playground) in your browser.
 
 ## In a nutshell
 
