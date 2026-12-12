@@ -70,6 +70,45 @@ fn only_a_front_start_offers_its_seeded_terminal_once() {
 }
 
 #[test]
+fn a_front_keeps_lending_after_a_playground_project_comes_and_goes_across_restart() {
+    const PROJECT: u32 = 3;
+    const REPLACEMENT: [u8; 16] = [8; 16];
+    let (mut host, terminal) = front_host();
+    delivery(&mut host, terminal, &terminal_document(None));
+    let stopping = stream_bytes(&w::StreamEvent::Ended(w::WatchEnded { watch: terminal, why: w::WatchEnd::Stopping }));
+    host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(stopping) }));
+    host.report(Report::Heard(jig_client::Event::StreamGone));
+    let retry = Time::ZERO.saturating_add(host.env.limits.client.domain.backoff.first);
+    host.clocks(retry, Wall::EPOCH);
+    let duties = host.report(Report::Due);
+    assert!(duties.asked.iter().any(|request| matches!(request, Request::OpenStream { .. })));
+
+    let hello = opened_stream(
+        host.env.limits.client.domain.owners,
+        launchpad_me_with_goal_template(&[PROJECT], true),
+        REPLACEMENT,
+        Duration::from_secs(30),
+    );
+    let duties =
+        host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }));
+    let duties = admit_with(&mut host, duties, true);
+    let reopened = watch(&duties, &subject(skein_lib::Rng::new(7).next_u64()));
+    assert_ne!(reopened, terminal);
+    assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
+    let me = host.root.pages().me(host.root.client()).expect("replacement Me");
+    let goal = jig_client::shapes::template(me, PROJECT, jig_client::shapes::GOAL).expect("goal template");
+    assert!(project_task_watches(&duties, PROJECT).any(|(query, _)| query.label == Some(goal.label)));
+    assert!(!back::closes(&duties).contains(&reopened), "the playground's goal watch does not replace the offer");
+    delivery(&mut host, reopened, &terminal_document(None));
+
+    let duties = delivery(&mut host, 0, &w::DeliveryValue::Me(launchpad_me(false)));
+    let duties = admit(&mut host, duties);
+    assert_eq!(host.root.pages().project(), None);
+    assert!(!back::closes(&duties).contains(&reopened), "leaving the playground does not withdraw the offer");
+    lend(&delivery(&mut host, reopened, &terminal_document(Some((1, false)))), 1);
+}
+
+#[test]
 fn a_named_login_is_taken_once_until_its_end_and_cancel_is_given_once() {
     let (mut host, terminal) = front_host();
     let cancelled = delivery(&mut host, terminal, &terminal_document(Some((1, true))));
