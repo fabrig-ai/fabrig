@@ -117,6 +117,7 @@ impl Table {
         }
         usage_section(&mut out, self.binary, command);
         section(&mut out, command.line);
+        named_section(&mut out, "commands", &self.commands_under(command));
 
         let mut arguments = String::new();
         for argument in command.arguments {
@@ -152,6 +153,36 @@ impl Table {
     #[must_use]
     pub fn version_line(&self) -> String {
         format!("{} {} ({})\n", self.binary, self.version, self.commit)
+    }
+
+    /// The public commands whose words go on from a command's own, as the page lists commands; none for the bare form.
+    fn commands_under(&self, command: &Command) -> String {
+        let mut out = String::new();
+        let own = match command.reach {
+            Reach::Words(words) => words,
+            Reach::RunAs(_) => return out,
+        };
+        if own.is_empty() {
+            return out;
+        }
+        for other in self.commands {
+            if other.set != Set::Public {
+                continue;
+            }
+            match other.reach {
+                Reach::Words(words) => {
+                    if words.len() > own.len() && words.starts_with(own) {
+                        let mut line = other.line;
+                        for form in other.forms {
+                            two_columns(&mut out, &with_form(&words.join(" "), form), line);
+                            line = "";
+                        }
+                    }
+                }
+                Reach::RunAs(_) => {}
+            }
+        }
+        out
     }
 
     fn help_environment(&self, command: Option<&Command>) -> String {

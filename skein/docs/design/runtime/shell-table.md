@@ -68,7 +68,10 @@ a one-column line's at its own indent.
 - **A command's page,** for `COMMAND -h` or `--help`: an internal
   command's first line is `internal: not part of BINARY's public
   command line; it may change without notice.` Then `usage:` with its
-  forms; its line; `arguments:`; `flags:`, each setting with its line,
+  forms; its line; `commands:`, for a command with words, each public
+  command whose words go on from its own, as the binary's page lists
+  them, on an internal command's page too, never an internal or test
+  one; `arguments:`; `flags:`, each setting with its line,
   `Default: DEFAULT.` or `Required.`, and `Environment: TWIN.` where it
   has one, then each switch with its line; `environment:` with the
   variables it reads; and its notes. A public command's page lists its
