@@ -1,7 +1,7 @@
 //! The launchpad tabs, laid with the measured body rows of the window.
 use super::{
-    BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PROJECT, deliver_history, editing_name, f, family, history_example, line,
-    me, on, piece, project_needs, read_home, status, team,
+    BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PROJECT, change_piece, deliver_history, editing_name, f, family,
+    history_example, line, me, on, piece, project_needs, read_home, status, team, with_change_part,
 };
 use crate::{
     Preference, Row, Scheme, Tab, Told, Tui,
@@ -51,17 +51,18 @@ fn root_with_status_agent(scrolled: bool, status_agent: bool) -> Domain {
     milestone.chip.details.details.live_delegates = DIRECT;
     milestone.delegates_total = DIRECT;
     milestone.ordinary_delegates = c::OrdinaryDelegates { done: 0, running: 0, waiting: DIRECT, total: DIRECT };
-    let mut goal = piece(GOAL, b"goal", b"Fuzz HTTP parsers", BRIEF_AT);
+    let mut goal = with_change_part(piece(GOAL, b"goal", b"Translate the guide", BRIEF_AT), None, Some(b"translating"));
     goal.waits_on = c::WaitsOn::Nothing;
     goal.chip.details.phase = working.chip.details.phase.clone();
     goal.delegates_total = 4;
     goal.delegates_done = 2;
     goal.chip.details.details.live_delegates = 2;
     goal.ordinary_delegates = c::OrdinaryDelegates { done: 2, running: 2, waiting: 0, total: 4 };
-    let mut change = piece(CHANGE, b"change", b"Named project URLs", BRIEF_AT - MINUTE);
-    change.waits_on = c::WaitsOn::Nothing;
-    change.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
-    change.chip.details.details.executor = c::Executor::Procedure { connector: wire::FORGE, code: 2 };
+    let mut change = with_change_part(
+        change_piece(CHANGE, b"Named project URLs", BRIEF_AT - MINUTE),
+        Some(w::ChangeStep::Building),
+        Some(b"implementing"),
+    );
     change.chip.details.phase = c::ChipPhase::Closing(c::ClosingStage::Effects);
     let mut land = piece(LAND, b"land", b"Group the keys", BRIEF_AT - 2 * MINUTE);
     land.ordinary_delegates = c::OrdinaryDelegates::ZERO;

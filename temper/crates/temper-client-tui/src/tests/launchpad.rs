@@ -1238,6 +1238,29 @@ fn piece(task: u64, way: &[u8], title: &[u8], activity: u64) -> c::TaskLine {
     row
 }
 
+fn change_piece(task: u64, title: &[u8], activity: u64) -> c::TaskLine {
+    let mut row = piece(task, b"change", title, activity);
+    row.waits_on = c::WaitsOn::Nothing;
+    row.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
+    row.chip.details.details.executor = c::Executor::Procedure { connector: wire::FORGE, code: 2 };
+    row
+}
+
+#[expect(clippy::manual_map, reason = "the fixture owns the word it encodes without closures")]
+fn with_change_part(mut row: c::TaskLine, step: Option<w::ChangeStep>, word: Option<&[u8]>) -> c::TaskLine {
+    use w::Record;
+    let doing = match word {
+        Some(word) => Some(Box::from(word)),
+        None => None,
+    };
+    let part = w::ChangePart { attention: None, goal_branch_landing: None, recipe: None, step, doing };
+    row.parts = List::from_boxed(Box::new([
+        c::RowPart::Nothing,
+        c::RowPart::Value(family(part.encode(&w::CEILINGS).unwrap())),
+    ]));
+    row
+}
+
 fn work_home(chats: &[c::TaskLine], work: &[c::TaskLine]) -> Domain {
     home_rows(Some(false), chats, work, false, None, Address::Home { project: PROJECT }, &BRIEF_POINTS)
 }
@@ -1795,6 +1818,34 @@ fn a_chat_row_names_its_delegate_when_the_watch_answers() {
     deliver_delegate(&mut root, watches.delegate.expect("lone delegate watch"), goal);
     let answered = build(&root, &tui);
     assert_eq!(span_style(answered.tree(), b"waiting on a goal"), look::CHAT_IDLE);
+}
+
+#[test]
+fn status_tab_words_moving_pieces_like_in_flight() {
+    use w::ChangeStep::{Building, Repairing, Resolving, Reviewing};
+    const TASK: u64 = 20;
+    let change = change_piece(TASK, b"Named project URLs", BRIEF_AT);
+    let mut goal = piece(TASK, b"goal", b"Translate the guide", BRIEF_AT);
+    goal.waits_on = c::WaitsOn::Nothing;
+    goal.chip.phase = c::Phase::Running;
+    goal.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: RUN_ATTEMPT });
+    let rows = [
+        (with_change_part(change.clone(), Some(Building), Some(b"implementing")), b"implementing".as_slice()),
+        (with_change_part(change.clone(), Some(Building), None), b"building"),
+        (with_change_part(change.clone(), Some(Repairing), Some(b"implementing")), b"repairing"),
+        (with_change_part(change.clone(), Some(Resolving), Some(b"implementing")), b"resolving"),
+        (with_change_part(change.clone(), Some(Reviewing), None), b"in review"),
+        (with_change_part(change.clone(), None, None), b"running"),
+        (change, b"running"),
+        (with_change_part(goal.clone(), None, Some(b"translating")), b"translating"),
+        (with_change_part(goal.clone(), None, None), WORKING_WORDS),
+        (goal, WORKING_WORDS),
+    ];
+    for (row, words) in rows {
+        let root = work_home(&[], &[row]);
+        let view = build(&root, &on(Tab::Status));
+        assert_eq!(span_style(view.tree(), words), look::CHAT_WORKING, "{words:?}");
+    }
 }
 
 #[test]

@@ -127,8 +127,11 @@ fn chat(root: &Domain, line: &c::TaskLine, task: u64, closed: bool, me: &c::Me, 
 }
 
 pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &Words, wall: Wall) -> Activity {
-    let state = if piece.is_change {
-        change_state(piece.state, words)
+    let state = if let Some(word) = piece.word {
+        let word = if is_utf8(&word) { word } else { utf8_replaced(&word) };
+        (word, look::CHAT_WORKING, None)
+    } else if piece.is_change {
+        change_state(piece.state, piece.doing, words)
     } else {
         state_style(shared::work_state_with_class(line, me, words.view()), wall)
     };
@@ -141,7 +144,7 @@ pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &
     entry
 }
 
-fn change_state(state: work::WorkState, words: &Words) -> (Box<[u8]>, Style, Option<Wall>) {
+fn change_state(state: work::WorkState, doing: Option<work::Doing>, words: &Words) -> (Box<[u8]>, Style, Option<Wall>) {
     use work::WorkState::{Failed, Landing, Moving, NeedsYou, Paused, Repairing, Stuck, Waiting};
     let (word, paint) = match state {
         NeedsYou => (Shared::HomeWorkNeedsYou, look::CHAT_WAITING),
@@ -149,11 +152,22 @@ fn change_state(state: work::WorkState, words: &Words) -> (Box<[u8]>, Style, Opt
         Failed => (Shared::HomeWorkFailed, look::DOWN),
         Repairing => (Shared::HomeWorkRepairing, look::CHAT_WORKING),
         Landing => (Shared::HomeWorkLanding, look::LIVE),
-        Moving => (Shared::Running, look::CHAT_WORKING),
+        Moving => (step_word(doing), look::CHAT_WORKING),
         Waiting => (Shared::HomeWorkWaiting, look::CHAT_IDLE),
         Paused => (Shared::HomeWorkPaused, look::CHAT_IDLE),
     };
     (words.view().say(word, &[]), paint, None)
+}
+
+const fn step_word(doing: Option<work::Doing>) -> Shared {
+    use work::Doing::{Building, InReview, Repairing, Resolving, Running};
+    match doing {
+        Some(Building) => Shared::WorkBuilding,
+        Some(Repairing) => Shared::HomeWorkRepairing,
+        Some(Resolving) => Shared::WorkResolving,
+        Some(InReview) => Shared::WorkInReview,
+        Some(Running) | None => Shared::Running,
+    }
 }
 
 fn tag(way: Box<[u8]>, place: u32) -> Tag {
