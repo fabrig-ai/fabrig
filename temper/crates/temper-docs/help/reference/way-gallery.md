@@ -249,10 +249,12 @@ landing = { up_to_date = true }
 [tasks.build]
 executor = { agent = "implementer" }
 contract = "change"
+doing = "implementing"
 
 [tasks.review]
 executor = { agent = "reviewer" }
 contract = "verdict"
+doing = "in review"
 
 [reaches]
 wording = "decide"
@@ -300,6 +302,7 @@ landing = { ci = false, up_to_date = false }
 [tasks.build]
 executor = { agent = "implementer" }
 contract = "change"
+doing = "implementing"
 
 [reaches]
 wording = "decide"
