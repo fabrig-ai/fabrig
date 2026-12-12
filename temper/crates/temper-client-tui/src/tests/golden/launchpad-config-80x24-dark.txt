@@ -6,7 +6,7 @@
                                              ──────
  ❯ Thinking    hidden                   what the agent thinks, before its words
    Theme       auto                     light or dark, or as your terminal says
-   Your dial   as set                         how much agents ask you on fabrig
+   Your dial   as set                                   how much agents ask you
 
 
 
@@ -31,7 +31,7 @@
 .............................................gggggg.............................
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
 ...ccccc................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-...ccccccccc..................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+...ccccccccc............................................eeeeeeeeeeeeeeeeeeeeeee.
 ................................................................................
 ................................................................................
 ................................................................................
