@@ -6,6 +6,12 @@ mod shared;
 pub use application::sign_in::url as sign_in_url;
 pub use shared::{AGENT_WORDS, admission, admission_words};
 
+/// Places for `local` when the box has no saved setting (protocol/configuration/figures.md, 4).
+#[must_use]
+pub fn default_local_places(fleet_slots: u32) -> u32 {
+    12_u32.min(fleet_slots)
+}
+
 /// The box supplies its in-process worker; an engine alone supplies none
 /// (temper/docs/design/protocol/cluster.md, 1).
 #[must_use]
@@ -15,7 +21,7 @@ pub fn core(engine: &jig_protocol_config::Engine, deployment: [u8; 16], seed: u6
         core.defaults.workers = Box::new([jig_domain_core::settings::WorkerSetting {
             number: 1,
             name: skein_lib::bytes::copy_of(b"local"),
-            places: 4,
+            places: default_local_places(engine.limits.core.fleet.slots),
             digest: None,
             withdrawn: false,
         }]);

@@ -43,8 +43,8 @@ pub use application::sign_in::{Endpoints, SignIn, url as sign_in_url};
 pub use application::{Forge, Identity, Transport, USER_BYTES, User};
 pub use checks::redirect_ports;
 use jig_protocol_config::{self as config, Path, Segment, read};
+use temper_engine_service::startup::{default_local_places, engine_limits, prepare_forges};
 pub use temper_engine_service::startup::{engine, engine_over, engine_with, fixed, fleet_grace, worker_fleet_grace};
-use temper_engine_service::startup::{engine_limits, prepare_forges};
 
 pub use problems::{Problem, Problems, What, lines};
 use skein_lib::List;
@@ -136,7 +136,7 @@ pub fn box_worker(
     directories: &config::Directories,
     given: &crate::stock::Given,
     agents: &temper_client_protocol_wire::v1::AgentFigures,
-    places: u32,
+    places: Option<u32>,
     own: &[worker::application::EnvironmentEntry],
 ) -> Result<Option<WorkerPart>, Problems> {
     box_worker_over(document, directories, given, agents, places, own, None, None)
@@ -149,7 +149,7 @@ pub fn box_worker_with_agent(
     directories: &config::Directories,
     given: &crate::stock::Given,
     agents: &temper_client_protocol_wire::v1::AgentFigures,
-    places: u32,
+    places: Option<u32>,
     own: &[worker::application::EnvironmentEntry],
     agent: &Declaration,
 ) -> Result<Option<WorkerPart>, Problems> {
@@ -163,7 +163,7 @@ pub fn box_worker_with_limits(
     directories: &config::Directories,
     given: &crate::stock::Given,
     agents: &temper_client_protocol_wire::v1::AgentFigures,
-    places: u32,
+    places: Option<u32>,
     own: &[worker::application::EnvironmentEntry],
     agent: Option<&Declaration>,
     limits: (&config::Limits, &crate::limits::Limits),
@@ -176,7 +176,7 @@ fn box_worker_over(
     directories: &config::Directories,
     given: &crate::stock::Given,
     agents: &temper_client_protocol_wire::v1::AgentFigures,
-    places: u32,
+    places: Option<u32>,
     own: &[worker::application::EnvironmentEntry],
     agent: Option<&Declaration>,
     limits: Option<(&config::Limits, &crate::limits::Limits)>,
@@ -200,7 +200,10 @@ fn box_worker_over(
     let figures =
         temper_engine_service::figures::Composer::new(&parsed.engine, &parsed.application.limits).compose(agents);
     let mut figures = figures;
-    figures.places = places;
+    figures.places = match places {
+        Some(places) => places,
+        None => default_local_places(parsed.engine.limits.core.fleet.slots),
+    };
     let mut part =
         WorkerPart::in_process(jig, configured, directories, crate::limits::worker(&parsed.application.limits));
     match temper_worker_service::figures::apply(&mut part, figures) {

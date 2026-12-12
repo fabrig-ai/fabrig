@@ -391,12 +391,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   (`documents.rows` 2, `documents.text_bytes` 512; `../setup/init.md`, 4), the agent's carriers
   (`settings-output.md`, 1; `../setup/init.md`, 4) with the bounds that follow its message
   (`../setup/init.md`, 4), the forge's repositories and output (`../setup/init.md`,
-  6), and the machine's
-  concurrency, which is the machine's to size: the worker's 4 slots, so
-  that two chats and a goal's agents run side by side, which the hubs'
-  and the fleet's slots in `standard` already hold, with
-  `checkout.workspaces` and `git_component.operations` 4, the least they
-  take (`../../domain/worker/agent-processes.md`, section 1); and, at what the box had, the
+  6); and, at what the box had, the
   clients' streams, `clients.streams` and `clients_http.streams` 8,
   each with four ordinary exchanges beside it in what carries it
   (`clients.exchanges`, `clients_http.calls` and temper's server
@@ -413,6 +408,10 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   two, overridden below the profile's 262,144: a report or message of
   the table's size reaches a run only from a model whose output admits
   that payload (`settings-output.md`, 1).
+- **The box's concurrency** comes from its `local` setting, not a
+  document override (`figures.md`, section 4). Its 12 places by default
+  size the worker's slots, `checkout.workspaces` and
+  `git_component.operations` alike.
 - **The stock sets floors under the limits.** Its own values must fit
   the limits they are checked against: a configuration whose
   `core.policy_bytes` is below policy 1's encoding, or whose

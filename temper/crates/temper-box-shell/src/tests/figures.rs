@@ -113,7 +113,7 @@ fn boxed_serve_extends_only_the_composed_path_when_rg_is_missing() {
     ];
     let dirs = temper_service_shell::jig_directories(&dirs);
     let mut serve =
-        temper_service::startup::box_worker(&bytes, &dirs, &given, &temper_service::stock::agents(), 4, &own)
+        temper_service::startup::box_worker(&bytes, &dirs, &given, &temper_service::stock::agents(), Some(4), &own)
             .expect("box document")
             .expect("box worker")
             .environment;
@@ -155,7 +155,7 @@ fn startup_pins_composed_default_file_and_fallback_figures() {
         &temper_service_shell::jig_directories(&dirs),
         &given,
         &temper_service::stock::agents(),
-        4,
+        Some(4),
         &[],
     )
     .expect("box part")
@@ -268,9 +268,9 @@ fn local_copy_builds_the_next_start_at_its_places_and_bad_bytes_log_once() {
     local.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("local bytes");
     let value = writer.finish();
     for (contents, places, warning) in [
-        (None, 4, ""),
+        (None, 12, ""),
         (Some(value.as_ref()), 2, ""),
-        (Some(b"bad".as_slice()), 4, "local.setting: cannot decode; using the default\n"),
+        (Some(b"bad".as_slice()), 12, "local.setting: cannot decode; using the default\n"),
     ] {
         if let Some(contents) = contents {
             served::write_setting(&path, contents).expect("whole local copy");
@@ -285,7 +285,7 @@ fn local_copy_builds_the_next_start_at_its_places_and_bad_bytes_log_once() {
             &temper_service_shell::jig_directories(&dirs),
             &given,
             &temper_service::stock::agents(),
-            initial.as_ref().map_or(4, |value| value.places),
+            initial.as_ref().map(|value| value.places),
             &[],
         )
         .expect("box start")
@@ -306,33 +306,31 @@ fn local_copy_builds_the_next_start_at_its_places_and_bad_bytes_log_once() {
             serve::operations_in_with("temper-box", &[], b"/", &dirs, &bytes, &given).expect("ring credit"),
             expected
         );
-        if places == 2 {
-            let mut owned = Vec::new();
-            let started = serve::prepare_with_limits(
-                "temper-box",
-                &[],
-                b"/",
-                &dirs,
-                &bytes,
-                &mut owned,
-                false,
-                false,
-                temper_service::settings::FirstLink::Drawn,
-                None,
-                None,
-                &given,
-                Some(&program),
-                false,
-                "",
-                &[],
-                None,
-                &temper_config_shell::Programs::default(),
-                temper_fake::demo::Playground::Whiteboard,
-            )
-            .map(|(service, _, _)| service.operations());
-            crate::close(owned);
-            assert_eq!(started.expect("next start at copied places"), expected);
-        }
+        let mut owned = Vec::new();
+        let started = serve::prepare_with_limits(
+            "temper-box",
+            &[],
+            b"/",
+            &dirs,
+            &bytes,
+            &mut owned,
+            false,
+            false,
+            temper_service::settings::FirstLink::Drawn,
+            None,
+            None,
+            &given,
+            Some(&program),
+            false,
+            "",
+            &[],
+            None,
+            &temper_config_shell::Programs::default(),
+            temper_fake::demo::Playground::Whiteboard,
+        )
+        .map(|(service, _, _)| service.operations());
+        crate::close(owned);
+        assert_eq!(started.expect("start at the selected places"), expected);
     }
     let mut trailing = value.into_vec();
     trailing.push(0);
@@ -401,7 +399,7 @@ fn box_refuses_sixty_five_endpoints_before_composing() {
         &temper_service_shell::jig_directories(&dirs),
         &given,
         &temper_service::stock::agents(),
-        4,
+        Some(4),
         &[],
     )
     .expect_err("endpoint bound");

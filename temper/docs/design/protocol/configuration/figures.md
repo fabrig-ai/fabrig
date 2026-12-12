@@ -215,14 +215,15 @@ filled so:
   and renamed into place. So a change applies at the box's next start,
   as at every worker's.
 - **Its places are its setting `local`'s** (`../cluster.md`, section
-  1), 4 by default. The box builds its worker before its store opens,
+  1). The box builds its worker before its store opens,
   so it keeps that setting in its data directory as it keeps
   `agents.setting`: `local.setting`, the setting's value, written by
   its engine whenever the setting changes and after each restore where
   the file isn't the store's value, whole and renamed into place. Its
   start builds its worker at the file's places, its hub's slots,
-  workspaces and git operations sized so; with no file, the default's
-  4; a file that doesn't decode is logged, and the default is used. Its
+  workspaces and git operations sized so. With no file it uses the
+  setting's default, 12 places up to the engine's `fleet.slots` ceiling.
+  A file that doesn't decode is logged, and the same default is used. Its
   engine admits it as it admits every worker, at the smaller of its
   setting's places and its hello's (`../../draft/config.md`, 6.7). So a
   change of `local`'s places applies at the box's next start. The

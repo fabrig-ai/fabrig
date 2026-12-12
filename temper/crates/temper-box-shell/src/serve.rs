@@ -97,7 +97,7 @@ pub fn prepare_with_limits(
     let initial = if named.worker.is_some() { agents_setting(&copy, &mut std::io::stderr()) } else { None };
     let local_copy = path(&directories.data).join("local.setting");
     let local = if named.worker.is_some() { local_setting(&local_copy, &mut std::io::stderr()) } else { None };
-    let places = local.as_ref().map_or(4, |value| value.places);
+    let places = local.as_ref().map(|value| value.places);
     let agents = initial.clone().unwrap_or_else(service::stock::agents);
     let mut part = match limits {
         Some(limits) => service::startup::box_worker_with_limits(
@@ -394,7 +394,7 @@ pub(crate) fn configured_agent_with(
         .unwrap_or_else(service::stock::agents);
     let given = given()?;
     let local = local_setting_over(read_copy(&data.join("local.setting"), local_bound()), log);
-    let places = local.as_ref().map_or(4, |value| value.places);
+    let places = local.as_ref().map(|value| value.places);
     let mut part =
         service::startup::box_worker(bytes, &jig_directories(directories), &given, &initial, places, environment)
             .map_err(|why| String::from_utf8_lossy(&service::startup::lines(&why)).into_owned())?;
@@ -804,7 +804,7 @@ pub fn operations_with_copies(
     let convert = |why| serve_error(binary, &String::from_utf8_lossy(&service::startup::lines(&why)));
     // Startup reports bad copies once; reserving the ring uses the same fallback silently.
     let local = local_setting_over(local, &mut std::io::sink());
-    let places = local.as_ref().map_or(4, |value| value.places);
+    let places = local.as_ref().map(|value| value.places);
     let agents = agents_setting_over(agents, &mut std::io::sink()).unwrap_or_else(service::stock::agents);
     let part = match limits {
         Some(limits) => {

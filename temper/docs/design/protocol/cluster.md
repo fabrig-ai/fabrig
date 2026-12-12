@@ -29,8 +29,9 @@ shape, below (`binaries.md`, 1): `temper-engine serve` an engine alone (`binarie
 - **Workers are settings** (jig's `domain/engine/workers.md`): no shape's
   document lists one, and `engine.hosts.workers` is refused by name,
   "workers are settings in the store". The box passes its own worker as
-  the default setting `local`: number 1, 4 places and no digest, since
-  it opens on the in-process listener. Its document's worker is named
+  the default setting `local`: number 1, 12 places up to the fleet
+  ceiling, and no digest, since it opens on the in-process listener.
+  Its document's worker is named
   `local`, and one named otherwise is refused, naming
   `workers[0].name`. An engine alone passes none, and an owner adds
   each of its workers (2).

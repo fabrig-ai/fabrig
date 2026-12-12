@@ -418,7 +418,7 @@ Each is intended; what it needs is named with it.
   place under a failing test. A coding run's own child belongs to the
   run's sandbox lifetime.
 
-- Four agents on a laptop: `init.md`, section 7.
+- The box at full concurrency: `init.md`, section 7.
 - The fake box's retained ports under concurrent stories: `box.md`, section 7.
 
 - Discovering models per account: `init.md`, section 7.

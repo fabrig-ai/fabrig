@@ -406,7 +406,7 @@ fn rung_b0s_donor_store_opens_with_its_agent_figures() {
     let given = temper_service::stock::Given::Stock;
     let agents = temper_box_shell::testing::serve::agents_setting_over(Ok(Some(profile.agents)), &mut Vec::new())
         .expect("donor's agent figures");
-    let part = startup::box_worker(&profile.document, &directories, &given, &agents, 4, &[])
+    let part = startup::box_worker(&profile.document, &directories, &given, &agents, Some(4), &[])
         .expect("donor's worker is configured before reading settings")
         .expect("local worker");
     let bytes = temper_worker_shell::agent::figures::configuration(
@@ -417,7 +417,7 @@ fn rung_b0s_donor_store_opens_with_its_agent_figures() {
     )
     .expect("donor's agent configuration");
     let agent = support::prepare_agent(bytes).agent.declaration();
-    startup::box_worker_with_agent(&profile.document, &directories, &given, &agents, 4, &[], &agent)
+    startup::box_worker_with_agent(&profile.document, &directories, &given, &agents, Some(4), &[], &agent)
         .unwrap_or_else(|why| panic!("donor's agent admission: {}", problems_text(&why)))
         .expect("local worker");
     temper_engine_service::startup::deployment_store(None, Sources::agent(&agent))
@@ -680,7 +680,7 @@ fn prepare_owned_edit(
         &jig_protocol_config::Directories::working(),
         &given,
         &agents,
-        4,
+        Some(4),
         &[],
         None,
         (&limits.jig, &limits.limits),
@@ -726,7 +726,7 @@ fn prepare_box(
         directories,
         given,
         agents,
-        places,
+        Some(places),
         &[],
         Some(&agent.declaration()),
         (&resolved.jig, &resolved.temper),
@@ -849,7 +849,7 @@ fn serve_sizes_its_worker_from_eight_setting_places_not_document_slots() {
         &jig_protocol_config::Directories::working(),
         &given,
         &agents,
-        local.places,
+        Some(local.places),
         &[],
         None,
         (&document.jig, &document.limits),
