@@ -21,6 +21,7 @@ fn a_merge_logs_its_change_with_its_title() {
         let out = merged(&mut d, CHANGE, FIRST);
         let expected = LandingLog {
             repository: REPO,
+            attempts: Box::new([]),
             recent_main: Some(RecentMain {
                 branch: b"main".as_slice().into(),
                 changes: Box::new([RecentLanding {
@@ -376,6 +377,7 @@ fn a_main_capture_discards_expired_rows_and_caps_the_repository_history() {
                 LandingLog {
                     repository: REPO,
                     landings: Box::new([]),
+                    attempts: Box::new([]),
                     recent_main: Some(RecentMain { branch: b"main".as_slice().into(), changes: changes.into_boxed() }),
                 },
             )
@@ -604,10 +606,10 @@ fn a_full_landing_replaces_only_judged_entries_of_removed_tiers() {
                 verdict: if verifying {
                     LoggedVerdict::Verifying
                 } else {
-                    LoggedVerdict::Red { run: 3, failing: None, tests: Box::new([]), many: None }
+                    LoggedVerdict::Red { run: 3, whole: None, failing: None, tests: Box::new([]), many: None }
                 },
             },
-            LoggedTier { tier: b"b".as_slice().into(), verdict: LoggedVerdict::Cleared { run: 3 } },
+            LoggedTier { tier: b"b".as_slice().into(), verdict: LoggedVerdict::Cleared { run: 3, whole: None } },
         ]);
         d.landing_logs.get_mut(&REPO).unwrap().landings[0].tiers = entries.clone();
         let verdict = policy::Verdict {
@@ -626,6 +628,7 @@ fn a_full_landing_replaces_only_judged_entries_of_removed_tiers() {
             &verdict,
             &[policy::Landing { commit: FIRST, key: FIRST }],
             None,
+            None,
             &mut out,
         );
         let log = d.landing_log(REPO).unwrap();
@@ -637,7 +640,10 @@ fn a_full_landing_replaces_only_judged_entries_of_removed_tiers() {
                 log.landings[0].tiers.as_ref(),
                 &[
                     entries[1].clone(),
-                    LoggedTier { tier: b"c".as_slice().into(), verdict: LoggedVerdict::Cleared { run: 7 } },
+                    LoggedTier {
+                        tier: b"c".as_slice().into(),
+                        verdict: LoggedVerdict::Cleared { run: 7, whole: None }
+                    },
                 ]
             );
             assert_eq!(saved(&out).as_ref(), core::slice::from_ref(log));
@@ -653,10 +659,10 @@ fn a_restore_retires_judged_removed_tiers_to_the_entry_bound() {
     merged(&mut d, CHANGE, FIRST);
     let expected = Box::new([
         LoggedTier { tier: b"b".as_slice().into(), verdict: LoggedVerdict::Verifying },
-        LoggedTier { tier: b"c".as_slice().into(), verdict: LoggedVerdict::Cleared { run: 3 } },
+        LoggedTier { tier: b"c".as_slice().into(), verdict: LoggedVerdict::Cleared { run: 3, whole: None } },
     ]);
     d.landing_logs.get_mut(&REPO).unwrap().landings[0].tiers = Box::new([
-        LoggedTier { tier: b"a".as_slice().into(), verdict: LoggedVerdict::Cleared { run: 3 } },
+        LoggedTier { tier: b"a".as_slice().into(), verdict: LoggedVerdict::Cleared { run: 3, whole: None } },
         expected[0].clone(),
         expected[1].clone(),
     ]);
@@ -721,7 +727,7 @@ fn a_restore_infers_verifying_from_ranges_and_drops_removed_tiers() {
         let row = restored.landing_log(REPO).unwrap();
         assert_eq!(
             row.landings[0].tiers.as_ref(),
-            &[LoggedTier { tier: TIER.into(), verdict: LoggedVerdict::Cleared { run: 1 } }],
+            &[LoggedTier { tier: TIER.into(), verdict: LoggedVerdict::Cleared { run: 1, whole: None } }],
             "a removed tier's in-flight run still judges"
         );
         assert_eq!(saved(&out).as_ref(), core::slice::from_ref(row));

@@ -573,7 +573,12 @@ fn logged(task: u64, commit: u8, at: u64, branch: &[u8]) -> LoggedLanding {
     }
 }
 fn log(d: &mut Domain, repository: skein_forge::api::Repository, landings: Box<[LoggedLanding]>) {
-    outputs(d, Event::Restore { record: Stored::LandingLog(LandingLog { recent_main: None, repository, landings }) });
+    outputs(
+        d,
+        Event::Restore {
+            record: Stored::LandingLog(LandingLog { attempts: Box::new([]), recent_main: None, repository, landings }),
+        },
+    );
 }
 fn marked(out: &[Request]) -> bool {
     for request in out {
@@ -817,6 +822,7 @@ fn changes_marks_a_verifications_save_and_erasure() {
         &verdict,
         &[temper_engine_domain_forge_tiers::Landing { commit: fixtures::HEAD, key: [7; 32] }],
         None,
+        None,
         &mut out,
     );
     assert!(queue_marked(&out));
@@ -830,7 +836,7 @@ fn changes_marks_a_verifications_save_and_erasure() {
         landings: Box::new([]),
         flakes: Box::new([]),
     };
-    verification::judged(&mut d, REPO, b"browser", &verdict, &[], None, &mut out);
+    verification::judged(&mut d, REPO, b"browser", &verdict, &[], None, None, &mut out);
     assert!(queue_marked(&out));
     assert!(changes(&d).queues.is_empty());
     let mut out = Queue::uncapped();
@@ -1137,6 +1143,7 @@ fn recent_main_combines_captures_and_eligible_legacy_rows_across_repositories() 
     let log_row = LandingLog {
         repository: REPO,
         landings: Box::new([logged(1, 1, 10, b"main"), logged(2, 2, 11, b"main"), logged(3, 3, 12, b"main")]),
+        attempts: Box::new([]),
         recent_main: Some(RecentMain {
             branch: b"main".as_slice().into(),
             changes: Box::new([RecentLanding {

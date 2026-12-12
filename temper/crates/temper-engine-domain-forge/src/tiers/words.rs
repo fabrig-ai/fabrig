@@ -1,14 +1,59 @@
 //! Task execution facts (temper/docs/design/domain/after-landing-storage.md, 1).
-use super::{Box, Domain, TierRow, candidate, joined, p, part_branch};
+use super::{Box, Domain, TierRow, candidate, joined, part_branch};
+use crate::{TierAttempt, TierAttemptPart, TierJobOutcome, TierProjection};
+use skein_lib::{Decimal, List};
 
 fn identity(row: &TierRow, run: Option<&skein_forge::api::Run>) -> Box<[u8]> {
     let Some(part) = &row.record.run else { return Box::new([]) };
-    let label: &[u8] = match &part.part {
-        p::Part::Whole => b"Judged run",
-        p::Part::Rerun { .. } => b"Failed-test rerun",
-        p::Part::Probe { .. } => b"Bisection probe",
-    };
+    let label = label(super::attempts::part(&part.part));
     part_identity(label, candidate(part).0, &part_branch(row), run)
+}
+
+fn label(part: TierAttemptPart) -> &'static [u8] {
+    match part {
+        TierAttemptPart::Whole => b"Judged run",
+        TierAttemptPart::Rerun => b"Failed-test rerun",
+        TierAttemptPart::Probe => b"Bisection probe",
+    }
+}
+
+/// The largest batch (16 lines with 256-byte names) fits in its own 8192 bytes.
+pub(super) fn jobs(row: &mut TierRow, attempts: &[TierAttempt]) {
+    for attempt in attempts {
+        let mut name = skein_lib::bytes::utf8_replaced(&attempt.job.name);
+        for byte in &mut name {
+            if skein_lib::bytes::is_line_end(*byte) {
+                *byte = b'?';
+            }
+        }
+        let outcome: &[u8] = match attempt.outcome {
+            TierJobOutcome::Passed => b"passed",
+            TierJobOutcome::Failed => b"failed",
+            TierJobOutcome::Cancelled => b"cancelled",
+            TierJobOutcome::Skipped => b"skipped",
+            TierJobOutcome::Unfinished => b"unfinished",
+        };
+        let number = Decimal::of(u64::from(attempt.job.attempt));
+        let line = joined(&[
+            label(attempt.part),
+            b" job ",
+            &name,
+            b": attempt ",
+            number.as_bytes(),
+            b" ",
+            outcome,
+            b"; read_ci what=job commit=",
+            &crate::commit_text(&attempt.execution.commit),
+            b" run=",
+            Decimal::of(attempt.execution.run.id).as_bytes(),
+            b" job=",
+            Decimal::of(attempt.job.job).as_bytes(),
+            b" attempt=",
+            number.as_bytes(),
+            b"\n",
+        ]);
+        row.job_observations = joined(&[&row.job_observations, &line]);
+    }
 }
 
 fn part_identity(
@@ -21,9 +66,9 @@ fn part_identity(
     let base = joined(&[label, b": commit ", &hex, b", branch ", branch]);
     match run {
         Some(run) if run.number != 0 && !run.url.is_empty() => {
-            joined(&[&base, b", forge run ", skein_lib::Decimal::of(run.number).as_bytes(), b" ", &run.url, b"\n"])
+            joined(&[&base, b", forge run ", Decimal::of(run.number).as_bytes(), b" ", &run.url, b"\n"])
         }
-        Some(run) => joined(&[&base, b", forge run id ", skein_lib::Decimal::of(run.id).as_bytes(), b"\n"]),
+        Some(run) => joined(&[&base, b", forge run id ", Decimal::of(run.id).as_bytes(), b"\n"]),
         None => joined(&[&base, b"\n"]),
     }
 }
@@ -79,7 +124,7 @@ impl Domain {
             b"Tier ",
             tier,
             b" run ",
-            skein_lib::Decimal::of(number).as_bytes(),
+            Decimal::of(number).as_bytes(),
             b"\nRepository: ",
             &adopted.owner,
             b"/",
@@ -92,23 +137,58 @@ impl Domain {
 
     /// Execution facts for this live tier task, including its current part before dispatch.
     #[must_use]
-    pub fn tier_execution_words(&self, task: u64) -> Option<Box<[u8]>> {
-        let row = self.tier_task(task)?;
-        Some(joined(&[&row.observations, &identity(row, None)]))
+    pub fn tier_projection(&self, task: u64) -> Option<TierProjection> {
+        Some(projection(self, self.tier_task(task)?, true))
+    }
+
+    /// The unbounded projection of a tier's pending execution facts.
+    #[cfg(test)]
+    pub(crate) fn tier_execution_words(&self, task: u64) -> Option<Box<[u8]>> {
+        let projection = self.tier_projection(task)?;
+        Some(joined(&[&projection.parts, &projection.jobs]))
     }
 }
 
-pub(crate) fn projected(d: &mut Domain, task: u64, words: &[u8], out: &mut skein_lib::Queue<crate::Request>) {
+pub(super) fn projection(d: &Domain, row: &TierRow, live: bool) -> TierProjection {
+    let parts = if live { joined(&[&row.observations, &identity(row, None)]) } else { row.observations.clone() };
+    TierProjection { parts, jobs: row.job_observations.clone(), landing_tip: landing_tip(d, row) }
+}
+
+fn landing_tip(d: &Domain, row: &TierRow) -> Option<skein_forge::api::Commit> {
+    let run = row.record.run.as_ref()?;
+    let tier = super::configured(d, row)?;
+    let branch = super::followed(d, row.repository, &tier)?;
+    if branch == d.repository(row.repository)?.landing { Some(run.tip) } else { None }
+}
+
+pub(crate) fn projected(
+    d: &mut Domain,
+    task: u64,
+    words: &[u8],
+    jobs: &[u8],
+    out: &mut skein_lib::Queue<crate::Request>,
+) {
     let Some(key) = super::task_key(d, task) else { return };
     let row = d.tiers.get_mut(&key).expect("tier task");
-    let mut remaining =
-        skein_lib::List::with_capacity(u32::try_from(row.observations.len()).expect("bounded observations"));
+    let observations = remaining(&row.observations, words);
+    // The accepted step considered this batch even if no job line could fit.
+    // Do not acknowledge any later lines appended while routing the notice.
+    let rest = row.job_observations.strip_prefix(jobs).unwrap_or(&row.job_observations);
+    if observations.len() != row.observations.len() || rest.len() != row.job_observations.len() {
+        row.observations = observations;
+        row.job_observations = Box::from(rest);
+        super::save(row, out);
+    }
+}
+
+fn remaining(observations: &[u8], words: &[u8]) -> Box<[u8]> {
+    let mut remaining = List::with_capacity(u32::try_from(observations.len()).expect("bounded observations"));
     let mut from = 0;
-    for at in 0..row.observations.len() {
-        if row.observations.get(at) != Some(&b'\n') {
+    for at in 0..observations.len() {
+        if observations.get(at) != Some(&b'\n') {
             continue;
         }
-        let line = row.observations.get(from..=at).expect("bounded observation line");
+        let line = observations.get(from..=at).expect("bounded observation line");
         from = at.checked_add(1).expect("bounded observation cursor");
         if skein_lib::bytes::find(words, line).is_none() {
             for byte in line {
@@ -116,8 +196,5 @@ pub(crate) fn projected(d: &mut Domain, task: u64, words: &[u8], out: &mut skein
             }
         }
     }
-    if remaining.len() != u32::try_from(row.observations.len()).expect("bounded observations") {
-        row.observations = remaining.into_boxed();
-        super::save(row, out);
-    }
+    remaining.into_boxed()
 }

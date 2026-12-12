@@ -3632,6 +3632,7 @@ pub(super) fn full_copy_addresses(count: u32, length: u32) -> Box<[Box<[u8]>]> {
 )]
 fn landing_log(landings: u32, members: u32, branch_bytes: u32) -> forge::Stored {
     forge::Stored::LandingLog(forge::LandingLog {
+        attempts: Box::new([]),
         recent_main: None,
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: vec![
@@ -3708,6 +3709,7 @@ fn recent_main_round_trips_at_its_store_bounds() {
     let row = forge::Stored::LandingLog(forge::LandingLog {
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([]),
+        attempts: Box::new([]),
         recent_main: Some(forge::RecentMain {
             branch: skein_lib::bytes::zeroed(usize::try_from(limits.name_bytes).unwrap()),
             changes: changes.into_boxed(),
@@ -3731,7 +3733,7 @@ fn recent_main_round_trips_at_its_store_bounds() {
 fn landing_logs_round_trip_and_refuse_each_configured_bound() {
     assert_eq!(v25::CEILINGS.logged_red_tests, forge::LOGGED_TESTS);
     let limits = fixtures::LIMITS;
-    assert_eq!(records::encode(&landing_log(16, 2, 64)).len(), 11_198);
+    assert_eq!(records::encode(&landing_log(16, 2, 64)).len(), 11_202);
     let bounds = crate::bounds(&limits, limits.client.op_bytes).unwrap();
     for extra in [0, 1] {
         for row in [
@@ -3758,16 +3760,18 @@ fn landing_logs_round_trip_and_refuse_each_configured_bound() {
     assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row));
     for verdict in [
         forge::LoggedVerdict::Verifying,
-        forge::LoggedVerdict::Cleared { run: u64::MAX },
+        forge::LoggedVerdict::Cleared { run: u64::MAX, whole: None },
         forge::LoggedVerdict::Red {
             run: 7,
+            whole: None,
             failing: Some(u32::MAX),
             tests: Box::new([b"suite::a".as_slice().into(), b"suite::b".as_slice().into()]),
             many: None,
         },
-        forge::LoggedVerdict::Red { run: 9, failing: None, tests: Box::new([]), many: None },
+        forge::LoggedVerdict::Red { run: 9, whole: None, failing: None, tests: Box::new([]), many: None },
         forge::LoggedVerdict::Red {
             run: 10,
+            whole: None,
             failing: None,
             tests: Box::new([]),
             many: Some(temper_engine_domain_forge_tiers::ManyTests {
@@ -3794,6 +3798,7 @@ fn landing_logs_round_trip_and_refuse_each_configured_bound() {
                     tier: skein_lib::Decimal::of(u64::from(at)).as_bytes().into(),
                     verdict: forge::LoggedVerdict::Red {
                         run: 7,
+                        whole: None,
                         failing: Some(1),
                         tests: Box::new([b"suite::a".as_slice().into()]),
                         many: None,

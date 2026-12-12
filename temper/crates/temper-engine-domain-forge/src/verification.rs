@@ -149,6 +149,7 @@ fn fact(tiers: &[TierVerification]) -> change::Verification {
 }
 
 /// Judge the completed range even after the tier record has advanced to its next run.
+#[expect(clippy::too_many_arguments, reason = "the kept verdict and its whole execution are distinct facts")]
 pub(crate) fn judged(
     d: &mut Domain,
     repository: Repository,
@@ -156,10 +157,11 @@ pub(crate) fn judged(
     verdict: &policy::Verdict,
     landings: &[policy::Landing],
     many: Option<&policy::ManyTests>,
+    whole: Option<&crate::TierExecution>,
     out: &mut Queue<Request>,
 ) {
     assert_eq!(landings.len(), verdict.landings.len(), "one blame per landing in the judged range");
-    crate::landing_log::judged(d, repository, tier, verdict, landings, many, out);
+    crate::landing_log::judged(d, repository, tier, verdict, landings, many, whole, out);
     let subject = crate::views::changes_mark(d, repository);
     let mut keys = List::with_capacity(d.verifications.len());
     for ((repo, commit), _) in &d.verifications {

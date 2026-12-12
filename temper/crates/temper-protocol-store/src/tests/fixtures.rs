@@ -1298,6 +1298,9 @@ pub fn tier_row() -> top::TierRow {
     }
     top::TierRow {
         whole_run: None,
+        whole: None,
+        job_reading: None,
+        job_observations: Box::new([]),
         many: None,
         posting: None,
         hold: None,

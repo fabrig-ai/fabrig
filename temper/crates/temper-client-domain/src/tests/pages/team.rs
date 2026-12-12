@@ -1589,7 +1589,12 @@ fn weekly_changes_from_forge() -> Box<[u8]> {
             })
             .unwrap();
     }
-    let log = forge::LandingLog { repository: home.provider, landings: landings.into_boxed(), recent_main: None };
+    let log = forge::LandingLog {
+        repository: home.provider,
+        landings: landings.into_boxed(),
+        recent_main: None,
+        attempts: Box::new([]),
+    };
     forge.restore_begin(env.wall);
     let mut out = Queue::uncapped();
     for record in [forge::Stored::Repository(home), forge::Stored::LandingLog(log)] {

@@ -449,7 +449,7 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     assert_eq!(l.failing_test_test_id, fixtures::LIMITS.tiers.test_id_bytes);
     let empty_goals = records::encode(&d::Stored::Tier(fixtures::tier_row()));
     // This row keeps only the option tag for whole_run, not its eight-byte id.
-    assert_eq!(empty_goals.len(), 120_241);
+    assert_eq!(empty_goals.len(), 120_247);
     assert!(skein_lib::len_u64(empty_goals.len()) < crate::v25::TierRow::encoded_bound(l).unwrap());
     let mut full = fixtures::tier_row();
     full.whole_run = Some(24);
@@ -469,6 +469,19 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
         jobs.push(d::ReceiptJob { job, attempt: u32::MAX, name: Box::new([b'n'; 256]) }).unwrap();
     }
     result.jobs = jobs.into_boxed();
+    let whole = d::TierExecution { run: result.run.clone(), commit: result.candidate };
+    full.whole = Some(whole.clone());
+    let mut observed = skein_lib::List::with_capacity(16);
+    for job in &result.jobs {
+        observed.push(d::TierObservedJob { job: job.clone(), outcome: d::TierJobOutcome::Unfinished }).unwrap();
+    }
+    let mut kept = skein_lib::List::with_capacity(4096);
+    for job in 0..4096 {
+        kept.push(d::TierAttemptKey { job, attempt: 1 }).unwrap();
+    }
+    full.job_reading =
+        Some(d::TierJobReading { execution: whole, jobs: observed.into_boxed(), kept: kept.into_boxed() });
+    full.job_observations = Box::new([b'j'; 8192]);
     let p::Failures::Tests(tests) = &full.record.failing else { panic!("named fixture") };
     full.many = Some(p::ManyTests { tests: tests.clone(), more: u32::MAX, cut: true });
     full.posting = Some(Box::new(fixtures::tier_posting(&full.record.failing)));
@@ -495,7 +508,7 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     let row = records::encode(&d::Stored::Tier(full));
     // A stalled row cannot also carry the old runner fault's payload byte.
     assert_eq!(skein_lib::len_u64(row.len()), crate::v25::TierRow::encoded_bound(l).unwrap() + 2);
-    assert_eq!(row.len(), 6_232_532);
+    assert_eq!(row.len(), 6_298_458);
 }
 
 #[test]

@@ -2030,6 +2030,12 @@ impl World {
                     fake_config.limits.content_bytes.max(u32::try_from(file.content.len()).expect("fixture bytes"));
             }
         }
+        if tier.is_some_and(|tier| tier.long_job_names) {
+            // Admit the overflow story's jobs in the fake, not in the task spec.
+            fake_config.limits.contexts = crate::tier_runs::LONG_JOB_COUNT;
+            fake_config.limits.name_bytes =
+                fake_config.limits.name_bytes.max(crate::tier_runs::LONG_JOB_NAME_BYTES + 11);
+        }
         let mut fake = fake::Domain::new(&fake_config, timing.scheduling_seed.unwrap_or(71));
         let setup = raw::Setup {
             workflows: crate::tier_runs::workflows(

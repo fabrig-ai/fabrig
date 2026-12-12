@@ -81,7 +81,7 @@ pub fn append_tier_checks(
             break;
         }
         match &tier.verdict {
-            LoggedVerdict::Red { run, failing, tests, many } => {
+            LoggedVerdict::Red { run, failing, tests, many, .. } => {
                 let mut context = List::uncapped();
                 append(&mut context, b"temper/verdict/");
                 append(&mut context, &tier.tier);
@@ -131,7 +131,7 @@ pub fn append_tier_checks(
     let mut left = count;
     let mut red_rows = reds.into_boxed().into_iter().take(skein_lib::usize_of(count));
     for tier in tiers {
-        let LoggedVerdict::Red { run, failing, tests, many } = &tier.verdict else { continue };
+        let LoggedVerdict::Red { run, failing, tests, many, .. } = &tier.verdict else { continue };
         let Some(mut status) = red_rows.next() else { break };
         let share = room.checked_div(skein_lib::usize_of(left)).expect("positive red rows");
         let bound = status.description.len().saturating_add(share).min(skein_lib::usize_of(op_bytes));
@@ -280,7 +280,10 @@ mod tests {
     use super::*;
 
     fn red(tests: Box<[TestId]>, failing: Option<u32>, many: Option<ManyTests>) -> LoggedTier {
-        LoggedTier { tier: b"main".as_slice().into(), verdict: LoggedVerdict::Red { run: 7, failing, tests, many } }
+        LoggedTier {
+            tier: b"main".as_slice().into(),
+            verdict: LoggedVerdict::Red { run: 7, whole: None, failing, tests, many },
+        }
     }
 
     #[test]

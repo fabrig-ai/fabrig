@@ -99,7 +99,7 @@ fn a_last_judged_run_that_passes_all_ids_clears_at_goal_end() {
 fn the_newest_landing_waits_across_restart_for_its_first_covering_run() {
     let mut d = one();
     let finding = routed(&mut d, true);
-    log(&mut d, MID, b"main", LoggedVerdict::Cleared { run: 6 });
+    log(&mut d, MID, b"main", LoggedVerdict::Cleared { run: 6, whole: None });
     log(&mut d, NEXT_TIP, b"main", LoggedVerdict::Verifying);
     assert_eq!(end(&mut d, ReleaseEnding::Done), Vec::<Finding>::new());
     assert_eq!(waiting(&d, finding.number), Some(RepairJudging::Landing(NEXT_TIP)));
@@ -133,7 +133,7 @@ fn an_already_judged_landing_uses_the_last_run_at_once() {
         &mut d,
         NEXT_TIP,
         b"main",
-        LoggedVerdict::Red { run: 6, failing: Some(1), tests: Box::new([B.into()]), many: None },
+        LoggedVerdict::Red { run: 6, whole: None, failing: Some(1), tests: Box::new([B.into()]), many: None },
     );
     let rows = end(&mut d, ReleaseEnding::Done);
     assert_eq!(rows.len(), 1);

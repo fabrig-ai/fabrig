@@ -113,6 +113,7 @@ fn dev_project_landing_drops_commands_and_check_timeout() {
 
 pub(super) fn landing_log() -> (d::Stored, d::Stored) {
     let log = d::LandingLog {
+        attempts: Box::new([]),
         recent_main: None,
         repository: fixtures::REPO,
         landings: Box::new([d::LoggedLanding {
@@ -138,12 +139,16 @@ pub(super) fn landing_log() -> (d::Stored, d::Stored) {
                     tier: b"focused".as_slice().into(),
                     verdict: d::LoggedVerdict::Red {
                         run: 7,
+                        whole: None,
                         failing: Some(1),
                         tests: Box::new([b"suite::a".as_slice().into()]),
                         many: None,
                     },
                 },
-                d::LoggedTier { tier: b"fuzzy".as_slice().into(), verdict: d::LoggedVerdict::Cleared { run: 6 } },
+                d::LoggedTier {
+                    tier: b"fuzzy".as_slice().into(),
+                    verdict: d::LoggedVerdict::Cleared { run: 6, whole: None },
+                },
             ]),
         }]),
     };

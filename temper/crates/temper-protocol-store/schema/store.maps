@@ -468,6 +468,13 @@ enum TierFault = l::Fault { setup = SetUp }
 record TierProbeBranch by hand
 record TierFlight = d::TierFlight { start via s::time, since via s::time, next via s::time, pending slice }
 record ReceiptJob = d::ReceiptJob
+record TierExecution = d::TierExecution
+enum TierAttemptPart = d::TierAttemptPart
+enum TierJobOutcome = d::TierJobOutcome
+record TierAttempt = d::TierAttempt
+record TierObservedJob = d::TierObservedJob
+record TierAttemptKey = d::TierAttemptKey
+record TierJobReading = d::TierJobReading { jobs slice, kept slice }
 record ReceiptTest = d::ReceiptTest
 record ReceiptTests = d::ReceiptTests { tests slice }
 record ReceiptMany
@@ -548,7 +555,7 @@ record MilestoneEnd = d::MilestoneEnd { at via s::wall }
 record MilestoneRow = d::MilestoneRow
 record RecentLanding = d::RecentLanding { at via s::wall, signed slice }
 record RecentMain = d::RecentMain { changes slice }
-record LandingLog = d::LandingLog { landings slice }
+record LandingLog = d::LandingLog { landings slice, attempts slice }
 record StatusPurpose = d::Purpose { pieces slice }
 enum PointTone = d::PointTone
 record StatusBrief by hand

@@ -7,6 +7,8 @@ use temper_engine_domain_world::tier_runs::{
     tier, until,
 };
 pub(super) use temper_engine_domain_world::tier_task_show as task_show;
+#[path = "tiers/attempts.rs"]
+mod attempts;
 #[path = "tiers/post.rs"]
 mod post;
 #[path = "tiers/proofs.rs"]
@@ -194,13 +196,22 @@ fn two_landings() -> (World, [u64; 2]) {
 }
 
 fn red_range() -> (World, engine::Assignment, [u64; 3]) {
-    let (mut world, chat) = chat_world(false, Tier::default());
+    let (world, chat) = chat_world(false, Tier::default());
+    let (world, numbers, _) = red_range_in(world, &chat, None);
+    (world, chat, numbers)
+}
+
+fn red_range_in(
+    mut world: World,
+    chat: &engine::Assignment,
+    jobs: Option<&mut Vec<attempts::CompletedJob>>,
+) -> (World, [u64; 3], u64) {
     // The first key equals the baseline; the second introduces both failures.
-    let a = produce(&mut world, &chat, 93, b"docs", b"only documentation");
+    let a = produce(&mut world, chat, 93, b"docs", b"only documentation");
     verifying(&mut world, a);
-    let b = produce(&mut world, &chat, 94, b"failures", tier_runs::FAILURES);
+    let b = produce(&mut world, chat, 94, b"failures", tier_runs::FAILURES);
     verifying(&mut world, b);
-    let c = produce(&mut world, &chat, 95, b"file", b"unrelated edit");
+    let c = produce(&mut world, chat, 95, b"file", b"unrelated edit");
     verifying(&mut world, c);
     assert_eq!(tier(&world).record.run.as_ref().expect("baseline running").number, 1);
     until(&mut world, RUN_TICKS, "next run covers three landings", |world| {
@@ -219,7 +230,7 @@ fn red_range() -> (World, engine::Assignment, [u64; 3]) {
         [merge(&world, a), merge(&world, b), merge(&world, c)]
     );
     let run_task = tier(&world).task.expect("range task");
-    let runs = observe_range(&mut world, run_task);
+    let runs = observe_range(&mut world, run_task, jobs);
     until(&mut world, LANDING_TICKS, "blamed change red", |world| matches!(change_state(world, b), State::Red { .. }));
     assert!(!matches!(task(&world, b).phase, tasks::Phase::Ended(_)));
     let forge_top::PanelStep::Red { tiers, .. } = panel(&mut world, b) else { panic!("red panel") };
@@ -233,7 +244,7 @@ fn red_range() -> (World, engine::Assignment, [u64; 3]) {
     cleared(&mut world, a);
     cleared(&mut world, c);
     eprintln!("seed={SEED}, simulated={:?}", world.env.now);
-    (world, chat, [a, b, c])
+    (world, [a, b, c], run_task)
 }
 
 #[test]
@@ -713,13 +724,19 @@ fn assert_part_words(
     assert!(words.contains(&expected), "missing {expected}: {words}");
 }
 
-fn observe_range(world: &mut World, task: u64) -> Vec<raw::Run> {
+fn observe_range(world: &mut World, task: u64, mut jobs: Option<&mut Vec<attempts::CompletedJob>>) -> Vec<raw::Run> {
     let mut written = 0;
     let mut runs = Vec::<raw::Run>::new();
     for _ in 0..RUN_TICKS * 5 {
         assert_dispatch_words(world, task, &world.writes[written..]);
         written = world.writes.len();
         for run in dispatched_runs(world) {
+            if let Some(jobs) = jobs.as_mut()
+                && run.state == raw::RunState::Completed
+                && !jobs.iter().any(|entry| entry.run.id == run.id)
+            {
+                jobs.push(attempts::completed_job(world, &run));
+            }
             if !runs.iter().any(|seen| seen.id == run.id) {
                 runs.push(run);
             }

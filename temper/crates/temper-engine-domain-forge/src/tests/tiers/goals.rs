@@ -567,3 +567,21 @@ fn a_person_held_tier_starts_no_goal_branch_until_released() {
     assert_eq!(requests(&out), [(1, NEXT_TIP)]);
     assert_eq!(row(&d).goal, Some(GOAL), "equally due branches sort by goal number");
 }
+
+#[test]
+fn a_goal_tier_keeps_its_job_in_task_words_alone() {
+    let mut d = dispatched();
+    let run = workflow(&d, api::Conclusion::Failure, Some(1));
+    let mut listing = run.clone();
+    listing.jobs = Box::new([]);
+    answer(&mut d, api::Answer::Runs { runs: Box::new([listing]), more: false });
+    let out = answer(&mut d, api::Answer::Run(run.clone()));
+    let line = format!(
+        "Judged run job tests: attempt 1 failed; read_ci what=job commit={} run={RUN} job={JOB} attempt=1\n",
+        core::str::from_utf8(&commit_text(&run.commit)).unwrap()
+    );
+    let words = d.tier_execution_words(TIER_TASK).unwrap();
+    assert!(skein_lib::bytes::find(&words, line.as_bytes()).is_some());
+    assert!(!out.iter().any(|request| matches!(request, Request::Save { record: Stored::LandingLog(_), .. })));
+    assert!(d.logged_attempts(REPO, TIER, 1).is_empty());
+}
