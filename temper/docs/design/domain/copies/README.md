@@ -38,8 +38,8 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   host saving the copy as it parks; its person's words wake it; nothing
   it does ends it. Its participant is its requester alone.
 - **It holds what an implementer holds, and starts nothing** (4): the
-  stock `chat` charter takes the implementer's tools, `shell` included
-  where a deployment grants it; its host pushes to its own refs alone;
+  stock `chat` charter takes the implementer's tools, including `shell`
+  by default; its host pushes to its own refs alone;
   jig refuses every task it asks for; its sub-agents inspect alone. Its
   brief lists its exits. Its person's accept of a delegate exit starts
   work beneath it, theirs to fund (`offers.md`, 3.2).
@@ -169,9 +169,9 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   (`../../protocol/configuration/stock.md`, 3): `inspect` and `modify` in
   its copy, the read and message host families, smith's `deliver`, with
   its optional `way` (`offers.md`, 2), and `save`, `finish` with a
-  report, and `shell` where the deployment grants its implementers
-  `shell`. Chat and implementer alike take their project's confinement
-  mode at assignment: an unconfined shell has the worker account's access
+  report, and `shell`, enabled in the stock implementer. Chat and
+  implementer alike take their project's confinement mode at assignment:
+  an unconfined shell has the worker account's access
   (`../worker/reach.md`, section 1). A project's own
   charter for the chat, `[chat]`'s or `.temper/charters/chat.md`, runs
   by the settings it names, as any project charter does.

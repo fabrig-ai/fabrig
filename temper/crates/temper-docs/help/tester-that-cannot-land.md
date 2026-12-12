@@ -12,8 +12,9 @@ An agent runs and writes tests under its own charter and reports what it finds, 
 
 Choose a free charter number; a deployment's own take 33 to 64.
 This example uses 33. Copy stock coding charter 2, keeping its `tools`
-514 without the delegate bit (1), enabling its shell and replacing its
-instructions and name:
+514 without the delegate bit (1). Set shell access explicitly so the
+recipe works even if your deployment disables it on charter 2; replace
+its instructions and name:
 
 ```
 temper ctl DIR settings show charter 2 --json | jq '{items: [{setting: {kind: "charter", number: 33}, set: (.value | .number = 33 | .name = "tester" | .shell = true | .instructions = "Run and write the tests you are asked for. Report each test, its path, its content and its result. Fix nothing.\n")}]}' > FILE

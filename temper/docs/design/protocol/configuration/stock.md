@@ -147,10 +147,12 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   rules' and policy 1's delegation reach them as they reach charter 13.
 - **Charter 17, the chat's** (`../../domain/copies/README.md`, 4), named
   `chat`, takes charter 2's models, hosts and tools, its `shell`
-  included, wherever they are read, so that a deployment sets them on
-  the implementer alone and a chat holds nothing an implementer doesn't:
-  its host families charter 2's, 514, read and message; smith's
-  `deliver` and `save`, `modify`, and `shell` where charter 2 has it.
+  included, wherever they are read. The stock implementer enables
+  `shell`, so a stock chat can run commands in its copy without a
+  settings edit. A deployment can disable it for both with a `shell =
+  false` overlay on charter 2, or override it for chat alone on charter
+  17. Its host families stay charter 2's, 514, read and message; shell
+  access is a workspace grant, not a host family.
   Its own are its instructions (`../../domain/copies/README.md`, 4), a
   waiting time of none, so that each reply parks at once, a run of no
   turn or time bound, none in each (the user's request of 2026-12-05:
@@ -160,9 +162,11 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   spend bounded by the chat's budget, with a reserve of 1 turn and
   300 s that applies only at its host's own ceiling, a run that
   resumes, and jig's default wake policy, which wakes it on its person's
-  words. A deployment that sets one of charter 2's members on charter 17
-  sets it there, as on any charter, and a deployment may bound its run
-  with turns or time of its own.
+  words. A deployment may bound its run with turns or time of its own.
+  New chats take the newest settings. A restart that brings a new
+  default does not change an existing chat's settings revision; its next
+  run moves to the newest if it can, as any conversation does (jig's
+  `domain/engine/settings-store.md`, 1; `domain/engine/settings.md`, 4).
 - **Charter 17's name:** `chat`, the name the stock `[chat]` runs by
   (`../way-file.md`, 8), and template 1's executor (`stock-settings.md`,
   1); charter 1, `delegating-chat`, is retired (`stock-settings.md`, 1,

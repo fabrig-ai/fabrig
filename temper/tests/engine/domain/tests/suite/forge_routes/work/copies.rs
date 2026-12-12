@@ -391,6 +391,35 @@ fn stock_chat_gets_checked_copy_tools_and_inherits_shell() {
 }
 
 #[test]
+fn a_kept_chat_gets_the_stock_shell_on_its_next_run_after_upgrade() {
+    use temper_engine_domain_world::kinds::revision;
+
+    const IMPLEMENTER: u32 = 2;
+    const WAKE_CHAT: u8 = 182;
+    let released = goal_branch::stock_defaults();
+    let mut previous = goal_branch::stock_defaults();
+    previous.charters.iter_mut().find(|charter| charter.number == IMPLEMENTER).unwrap().policy.shell = false;
+    let mut world = adopted(unadopted_with(&previous));
+    let (task, first) = delegate::chat(&mut world);
+    let old = first.run.revision;
+    assert!(!temper_engine_smith::charter(&first).grants.tools.shell);
+    reply(&mut world, &first, engine::Parts::none());
+
+    world.drain_cut();
+    world.restart_with_charter_defaults(released.charters);
+    world.sign_in();
+    host_stock(&mut world);
+    let newest = revision(&world.store.rows);
+    assert!(newest > old, "the release makes a new revision");
+    assert_eq!(live_task(&world, task).settings.task, old, "the restart does not move the chat's revision");
+    let next = say(&mut world, task, WAKE_CHAT);
+    assert_eq!(next.run.revision, newest);
+    assert!(temper_engine_smith::charter(&next).grants.tools.shell);
+    reply(&mut world, &next, engine::Parts::none());
+    world.close();
+}
+
+#[test]
 fn an_upgraded_project_starts_a_copy_chat() {
     const CHAT: u32 = 17;
     const START_CHAT: u8 = 181;

@@ -863,7 +863,7 @@ fn charter(
             reserve_time: if number == 9 || number == 10 { Duration::from_secs(60) } else { AGENT_RESERVE_TIME },
             inspect: true,
             modify: true,
-            shell: false,
+            shell: number == 2,
             agents: true,
             call_timeout: AGENT_CALL_TIMEOUT,
             tools: match number {
