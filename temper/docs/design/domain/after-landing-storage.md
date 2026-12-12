@@ -44,6 +44,15 @@ This document holds after-landing effects, reads and durable records, split from
   part tested and RUN the API's run id, so that a person reads each
   attempt's log through `read_ci what=job` as the line says, and a
   part's line keeps its run number and link as before (2026-12-12).
+  Job lines never keep words from fitting: the words a run's tier wrote
+  before them come first, and a job line that doesn't fit the room the
+  task's specification ceiling leaves is left out whole, a later shorter
+  one still fitting; a projection that leaves any out ends with
+  `and N more job attempts`, N those it left out, then for a tier on the
+  landing branch `; read_ci what=checks commit=TIP`, TIP the run's tested
+  commit, where that line fits, else none. A line left out is still
+  acknowledged, and the landing log's recent tier job attempts keep it
+  as they keep every other (2026-12-12).
   Observations not yet projected
   are kept on the tier row until a step acknowledges their task words,
   including across follower replacement and restart.
