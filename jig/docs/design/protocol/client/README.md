@@ -498,10 +498,12 @@ recipient.
     its figure, that one an act's. A keyed request that finds neither is
     answered *table full*, `sign_in_exchanges`, as above, and
     `clients.exchanges` bounds every exchange, acts included.
-  - *At the client,* the link's last exchange credit is a keyed
-    request's: a read, an opening, a closing or a batch is held while
-    only one credit is free, and a keyed request waiting for credit is
-    sent before them, whatever was asked first. An act's resend after a
+  - *At the client,* a keyed request waiting for credit is sent before
+    held reads, openings, closings and batches, whatever was asked
+    first, and the link's last exchange credit is a keyed request's: with
+    two credits or more, a read, an opening, a closing or a batch is held
+    while only one is free. A link of one credit lends it to whichever
+    is first, a keyed request before the rest. An act's resend after a
     busy answer waits for credit as a first sending does.
   - *Turned down:* the request's own words, a sign-in's reads and a batch
     of only reads never taking its last exchange. At the stock's 2 they
