@@ -2251,6 +2251,7 @@ struct GoalFacts {
     number: u64,
     title: &'static str,
     state: GoalState,
+    first_activation: bool,
     done: u32,
     total: u32,
     headline: Option<&'static str>,
@@ -2264,6 +2265,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 101,
                 title: "CSV import",
                 state: GoalState::Needs { funds: true },
+                first_activation: false,
                 done: 1,
                 total: 3,
                 headline: Some("The quoted-field parser landed; errors with line and column need more funds."),
@@ -2273,6 +2275,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 102,
                 title: JSON_TITLE,
                 state: GoalState::Needs { funds: false },
+                first_activation: false,
                 done: 0,
                 total: 2,
                 headline: Some("Waiting on whether JSON output keeps the text report’s totals."),
@@ -2282,6 +2285,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 103,
                 title: "Make tally sum stream its input",
                 state: GoalState::Running,
+                first_activation: false,
                 done: 1,
                 total: 2,
                 headline: Some("The streaming reader landed; the large-file check runs."),
@@ -2291,6 +2295,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 104,
                 title: "CSV export",
                 state: GoalState::Running,
+                first_activation: true,
                 done: 0,
                 total: 0,
                 headline: None,
@@ -2300,6 +2305,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 105,
                 title: "Profile tally sum on a 2 GB file",
                 state: GoalState::Paused,
+                first_activation: false,
                 done: 0,
                 total: 1,
                 headline: None,
@@ -2309,6 +2315,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 106,
                 title: "CSV import: the quoted-field parser",
                 state: GoalState::Landed,
+                first_activation: false,
                 done: 2,
                 total: 2,
                 headline: Some("Quoted fields and their checks landed."),
@@ -2318,6 +2325,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 107,
                 title: "The process documents, read aloud",
                 state: GoalState::Closed,
+                first_activation: false,
                 done: 0,
                 total: 1,
                 headline: None,
@@ -2327,6 +2335,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 108,
                 title: "CSV import: errors with line and column",
                 state: GoalState::Failed,
+                first_activation: false,
                 done: 0,
                 total: 1,
                 headline: None,
@@ -2338,6 +2347,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 101,
                 title: "first-run-projects",
                 state: GoalState::Needs { funds: true },
+                first_activation: false,
                 done: 6,
                 total: 9,
                 headline: Some("Six of nine tasks landed; the store task is split in two after two size failures."),
@@ -2347,6 +2357,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 102,
                 title: "welcome-stall",
                 state: GoalState::Needs { funds: false },
+                first_activation: false,
                 done: 1,
                 total: 3,
                 headline: Some("Reproduced in a box test; the fault is in jig’s store."),
@@ -2356,6 +2367,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 103,
                 title: "forge-cards",
                 state: GoalState::Needs { funds: false },
+                first_activation: false,
                 done: 0,
                 total: 4,
                 headline: Some("Four tasks planned from the draft; two are running."),
@@ -2365,6 +2377,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 104,
                 title: "A hundred tasks",
                 state: GoalState::Running,
+                first_activation: false,
                 done: 96,
                 total: 112,
                 headline: None,
@@ -2374,6 +2387,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 106,
                 title: "pane-chat-line",
                 state: GoalState::Landed,
+                first_activation: false,
                 done: 2,
                 total: 2,
                 headline: Some("Landed whole: two tasks and one journey print."),
@@ -2383,6 +2397,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
                 number: 107,
                 title: "welcome-model-cards",
                 state: GoalState::Landed,
+                first_activation: false,
                 done: 3,
                 total: 3,
                 headline: Some("Landed Monday: the Model step is two cards."),
@@ -2402,6 +2417,11 @@ fn goal_in_sample(f: &GoalFacts, name: Option<&str>) -> bool {
         _ => true,
     }
 }
+fn set_live_goal_kind(chip: &mut c::Chip, first_activation: bool) {
+    let c::ChipExecutor::Agent { kind, .. } = &mut chip.executor else { panic!("a goal agent's chip") };
+    *kind = Some(if first_activation { b"designer".as_slice() } else { b"coordinator".as_slice() }.into());
+}
+
 fn goal_line(w: World, f: &GoalFacts) -> c::TaskLine {
     let mut task = base_task(f.number, f.title);
     task.label = 2;
@@ -2409,7 +2429,12 @@ fn goal_line(w: World, f: &GoalFacts) -> c::TaskLine {
     task.goal = Some(f.number);
     task.flags.conversation = false;
     task.flags.listed = true;
-    task.chip.phase = if goal_ended(f) { c::Phase::Ended } else { c::Phase::Running };
+    if goal_ended(f) {
+        task.chip.phase = c::Phase::Ended;
+    } else {
+        task.chip.phase = c::Phase::Running;
+        set_live_goal_kind(&mut task.chip, f.first_activation);
+    }
     task.last_activity = offset(w, f.at);
     task.changed = task.last_activity;
     let mut line = task_line(finish_document(task));
@@ -2683,6 +2708,7 @@ fn page_goal(name: Option<&str>) -> Option<GoalPage> {
                 number: 108,
                 title: "first-run-projects",
                 state: GoalState::Running,
+                first_activation: false,
                 done: 6,
                 total: 9,
                 headline: Some(
@@ -2713,6 +2739,7 @@ fn page_goal(name: Option<&str>) -> Option<GoalPage> {
                 number: 118,
                 title: "welcome-stall",
                 state: GoalState::Needs { funds: false },
+                first_activation: false,
                 done: 1,
                 total: 3,
                 headline: Some("Reproduced in a box test; the fault is in jig’s store. Waiting on where to fix it."),
@@ -2735,6 +2762,7 @@ fn page_goal(name: Option<&str>) -> Option<GoalPage> {
                 number: 122,
                 title: "forge-cards",
                 state: GoalState::Running,
+                first_activation: true,
                 done: 0,
                 total: 0,
                 headline: None,
@@ -2753,6 +2781,7 @@ fn page_goal(name: Option<&str>) -> Option<GoalPage> {
                 number: 123,
                 title: "pane-chat-line",
                 state: GoalState::Landed,
+                first_activation: false,
                 done: 2,
                 total: 2,
                 headline: Some("Landed whole at 01:12: two tasks and one journey print."),
@@ -3080,6 +3109,10 @@ fn chip(w: World, number: u64) -> c::Chip {
     } else {
         c::ChipExecutor::Agent { charter: f.charter, scope: None, kind: None }
     };
+    // The tracked agents here are already coordinating their parts.
+    if f.priority.is_some() && !f.change && f.phase.class() != c::PhaseClass::Ended {
+        set_live_goal_kind(&mut t.chip, false);
+    }
     t.budget = budget(&f);
     finish_document(t).chip
 }
@@ -4760,6 +4793,7 @@ fn shown_task(w: World, task: u64, then: Then) -> c::Task {
     if then == Then::DelegatedGoal && task == 2 {
         t.priority = Some(1);
         t.chip.executor = c::ChipExecutor::Agent { charter: 2, scope: None, kind: None };
+        set_live_goal_kind(&mut t.chip, true);
         t.chip.title = doc("Keep widget's CSV export reliable");
         t.flags.conversation = false;
         t.flags.listed = true;
@@ -4770,6 +4804,9 @@ fn shown_task(w: World, task: u64, then: Then) -> c::Task {
         || (then == Then::HeldChange && task == 2)
     {
         t.priority = None;
+        if let c::ChipExecutor::Agent { kind, .. } = &mut t.chip.executor {
+            *kind = None;
+        }
         t.flags.conversation = false;
         t.flags.listed = true;
         let hold = c::ChipHold {

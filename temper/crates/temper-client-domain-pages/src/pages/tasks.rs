@@ -74,14 +74,14 @@ const fn matches_placed(reason: c::HoldCategory) -> bool {
     }
 }
 
-/// Kind name as counted by the summary. Jobs always have the single kind `job`.
+/// A live agent's supplied kind, else its binding name. Jobs have the single kind `job`.
 #[must_use]
 pub fn kind<'a>(chip: &'a c::Chip, me: Option<&'a c::Me>) -> Option<&'a [u8]> {
     match &chip.executor {
         c::ChipExecutor::Job { .. } => Some(b"job"),
-        c::ChipExecutor::Agent { charter, scope, .. } => {
-            if let Some(scope) = scope {
-                return Some(scope);
+        c::ChipExecutor::Agent { charter, scope, kind } => {
+            if let Some(name) = kind.as_deref().or(scope.as_deref()) {
+                return Some(name);
             }
             if let Some(me) = me {
                 for name in &me.charters {

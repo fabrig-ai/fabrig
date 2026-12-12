@@ -242,13 +242,21 @@ fn frame(work: Work, name: &str) -> c::Me {
 }
 fn summary(work: Work) -> c::ProjectSummary {
     let mut summary = super::empty_summary();
-    let (count, waiting) = match work {
-        Work::Whole => (3, 2),
-        Work::Pair => (2, 1),
-        Work::Empty => return summary,
-    };
-    summary.names = List::from_boxed(Box::new([c::SummaryName { name: b"agent".as_slice().into(), count, mark: 0 }]));
-    summary.waiting = waiting;
+    match work {
+        Work::Whole => {
+            summary.names = List::from_boxed(Box::new([
+                c::SummaryName { name: b"coordinator".as_slice().into(), count: 2, mark: 2 },
+                c::SummaryName { name: b"agent".as_slice().into(), count: 1, mark: 0 },
+            ]));
+            summary.waiting = 2;
+        }
+        Work::Pair => {
+            summary.names =
+                List::from_boxed(Box::new([c::SummaryName { name: b"agent".as_slice().into(), count: 2, mark: 0 }]));
+            summary.waiting = 1;
+        }
+        Work::Empty => {}
+    }
     summary
 }
 
@@ -327,6 +335,7 @@ fn rows(work: Work, query: &c::TaskQuery, ended: bool) -> List<c::TaskLine> {
                 task.flags.listed = true;
                 task.chip.phase = c::Phase::Running;
                 task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
+                super::set_live_goal_kind(&mut task.chip, false);
                 task.last_activity = at(if number == 80 { -1 } else { -37 });
                 task.budget.numbers.spent = spent;
                 task.budget.numbers.budget = budget;
@@ -397,6 +406,9 @@ fn work_root(number: u64, title: &str, way: &[u8], chat: Option<&[u8]>) -> c::Ta
     let mut task = base_task(number, title);
     task.chip.phase = c::Phase::Running;
     task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
+    if way == b"goal" {
+        super::set_live_goal_kind(&mut task.chip, false);
+    }
     let mut line = super::task_line(task);
     temper_fixtures::client_documents::way_root(&mut line, way);
     line.parts = List::from_boxed(Box::new([c::RowPart::Value(jig_client::Family {

@@ -590,9 +590,7 @@ fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
     timeline::milestone_lines(&page, &shown, &bindings);
 }
 
-#[test]
-fn live_now_follows_requesters_and_keeps_census_state_order() {
-    let mut page = waiting_milestone(AT);
+fn project_live_watch(page: &Fixture) -> Token {
     let mut watch = None;
     for request in &page.out {
         if let Request::Unlinked {
@@ -608,7 +606,32 @@ fn live_now_follows_requesters_and_keeps_census_state_order() {
             assert_eq!(watch.replace(*found), None);
         }
     }
-    let watch = watch.expect("Work's live tasks watch");
+    watch.expect("Work's live tasks watch")
+}
+
+#[test]
+fn live_now_shows_the_kind_of_a_milestones_goal_agent() {
+    let mut page = open(&document(MILESTONE, MILESTONE_TITLE, b"milestone"));
+    let watch = project_live_watch(&page);
+    let mut goal = part(GOAL, MILESTONE, GOAL_TITLE, b"goal");
+    goal.chip.executor = c::ChipExecutor::Agent {
+        charter: 3,
+        scope: Some(b"goal".as_slice().into()),
+        kind: Some(b"designer".as_slice().into()),
+    };
+    page.live(watch, &[goal]);
+    let (shown, _) = tree(&page);
+    let live = section_named(&shown, b"Live now");
+    let sections = children(&shown, live);
+    let rows = children(&shown, sections[1]);
+    let cells = children(&shown, rows[0]);
+    assert_eq!(subtree_text(&shown, cells[0]).as_ref(), b"designer");
+}
+
+#[test]
+fn live_now_follows_requesters_and_keeps_census_state_order() {
+    let mut page = waiting_milestone(AT);
+    let watch = project_live_watch(&page);
     let mut chat = part(timeline::CHAT, 999, b"The starting chat", b"chat");
     chat.flags.conversation = true;
     chat.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: Some(b"chat".as_slice().into()), kind: None };

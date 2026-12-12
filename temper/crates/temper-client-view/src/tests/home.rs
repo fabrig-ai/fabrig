@@ -4429,6 +4429,25 @@ fn check_tasks_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
 }
 
 #[test]
+fn dashboard_tasks_tile_shows_goal_agent_kinds_and_marks() {
+    use crate::look::{HOME_TILE_KIND as KIND, HOME_TILE_KIND_MARKS as MARKS};
+
+    const ONE_PER_KIND: u32 = 1;
+    const GOAL_MARK: u8 = 2;
+    const LINES: [&str; 2] = ["coordinator 1", "designer 1"];
+    let mut page = tasks_dashboard();
+    tile_summary(
+        &mut page,
+        &[(b"designer", ONE_PER_KIND, GOAL_MARK), (b"coordinator", ONE_PER_KIND, GOAL_MARK)],
+        [0; 6],
+    );
+    let browser = status_view(&page.root, true);
+    let styles = [KIND, MARKS[1]]; // mark 2
+    check_running_styles(&browser, &[(LINES[0], &styles), (LINES[1], &styles)]);
+    check_tasks_terminal(&page.root, "2 running", &LINES);
+}
+
+#[test]
 fn dashboard_fades_a_retained_name_without_changing_its_mark() {
     use crate::look::{
         HOME_TILE_FADED as FADED, HOME_TILE_KIND as KIND, HOME_TILE_KIND_MARKS as MARKS, HOME_TILE_TASK_IDLE,
