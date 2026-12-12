@@ -2,6 +2,7 @@
 //! (protocol/configuration/stock.md).
 use super::*;
 use jig_domain_tasks as tasks;
+use smith_domain_run::charter::Tools;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::{fixtures, forge_stand::ForgeStand, protocol};
 
@@ -328,7 +329,6 @@ fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: 
             .as_ref(),
         "the producer reads the stock coding instructions"
     );
-    assert!(!worker.run.policy.shell, "the producer can run nothing");
     let tasks::Parameter::Bytes { value: branch, .. } = &driver.task(worker.task).expect("producer").spec.parameters[2]
     else {
         panic!("branch");
@@ -336,8 +336,9 @@ fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: 
     let branch = branch.clone();
     let mut workers = Vec::new();
     for round in 0..3 {
-        change_delegate_tools(&worker, true);
+        assert_eq!(change_delegate_tools(&worker, true), Tools { inspect: true, modify: true, shell: true });
         assert_eq!(worker.charter, 2);
+        assert!(worker.run.policy.shell, "the producer and repairs share the stock implementer's shell grant");
         assert_eq!(worker.run.policy.model, box_model());
         workers.push(worker.task);
         let pushed = push_checked(driver, &worker, &branch, round == 0, round == 2);
@@ -359,7 +360,8 @@ fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: 
         worker = child_run(driver, change);
     }
     assert_eq!(worker.charter, 4);
-    change_delegate_tools(&worker, false);
+    assert!(!change_delegate_tools(&worker, false).shell, "the stock reviewer has no Smith shell grant");
+    assert!(!worker.run.policy.shell, "the stock reviewer has no shell in its run policy");
     assert!(matches!(worker.run.contract, tasks::Contract::Verdict { .. }), "one review follows both repairs");
     workers.push(worker.task);
     workers.sort_unstable();
@@ -512,7 +514,7 @@ fn restart_after_delegate(
     assert_eq!(driver.store.header().commits, commit, "the restart changes only its copy");
 }
 
-fn change_delegate_tools(run: &engine::Assignment, message: bool) {
+fn change_delegate_tools(run: &engine::Assignment, message: bool) -> Tools {
     let families = core::ToolFamilies::JIG;
     assert_eq!(run.run.authority.tools.0 & families.settings, 0);
     assert_eq!(run.run.authority.tools.0 & families.message.0 != 0, message);
@@ -525,6 +527,7 @@ fn change_delegate_tools(run: &engine::Assignment, message: bool) {
     }
     expected.extend([b"read_ci".as_slice(), b"read_docs", b"read_forge", b"read_issues", b"read_task", b"read_ways"]);
     assert_eq!(names, expected);
+    charter.grants.tools
 }
 
 fn asking_declarations() {
