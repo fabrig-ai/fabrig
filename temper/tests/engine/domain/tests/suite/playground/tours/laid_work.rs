@@ -516,7 +516,8 @@ fn running(d: &Driver, task: u64) -> bool {
 }
 
 fn assert_milestone_pace(walk: &Walk, goals: &[u64]) {
-    const TARGET: Duration = Duration::from_secs(150);
+    // The stand-in worker uses the midpoint of the milestone's 1.2–1.8 s reply pace.
+    const TARGET_SECS: u64 = 85;
     const TOLERANCE: Duration = Duration::from_secs(30);
     let last = walk
         .driver
@@ -534,7 +535,10 @@ fn assert_milestone_pace(walk: &Walk, goals: &[u64]) {
     // The person's choice is delivered without advancing the virtual clock.
     let elapsed = last.checked_sub(walk.sent.as_nanos()).expect("the final landing follows Send");
     eprintln!("Milestone Send to last main landing, with no person wait: {elapsed} ns simulated");
-    assert!(elapsed.abs_diff(TARGET.as_nanos()) <= TOLERANCE.as_nanos(), "expected about 150 s; got {elapsed} ns");
+    assert!(
+        elapsed.abs_diff(Duration::from_secs(TARGET_SECS).as_nanos()) <= TOLERANCE.as_nanos(),
+        "expected about {TARGET_SECS} s; got {elapsed} ns"
+    );
 }
 
 #[test]
@@ -551,8 +555,13 @@ fn milestone_work_lands_four_goals_from_laid_whiteboard() {
         let row = d.task(goal).expect("accepted milestone goal");
         assert_eq!(row.requester, tasks::Party::Task(milestone));
         assert_eq!(row.dependencies.as_ref(), after);
-        assert_eq!(running(d, goal), after.is_empty());
+        if after.is_empty() {
+            assert!(matches!(row.phase, tasks::Phase::Active(_)), "goal T{goal}: {:?}", row.phase);
+        } else {
+            assert_eq!(row.phase, tasks::Phase::Waiting, "goal T{goal} waits for {after:?}");
+        }
     }
+    walk.until("the independent threads goal runs", |d| running(d, threads).then_some(()));
     let change = walk.goal_change(
         threads,
         1,
