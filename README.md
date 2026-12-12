@@ -13,7 +13,8 @@ the "writing code" part of the factory.
 
 ## Try it
 
-Follow the instructions at [fabrig.ai/#start](https://fabrig.ai/#start).
+Follow the instructions at [fabrig.ai/#start](https://fabrig.ai/#start). Or
+[try the playground](https://fabrig.ai/temper/playground) in your browser.
 
 ## In a nutshell
 
