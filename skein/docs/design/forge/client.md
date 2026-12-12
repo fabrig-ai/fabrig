@@ -41,7 +41,7 @@ vocabularies with total functions and routes the client's output.
 - **Entry points,** each given `Env<Limits>`: `step(d, env, event, out)`
   decides one `Event`; `fire` expires one deadline; `resume` sends at
   most one eligible call. Questions (`next_deadline`, `is_due`,
-  `is_ready`, `has_room`, `cached`) read state; `pop_fact` gives
+  `is_ready`, `has_room`, `is_held`, `cached`) read state; `pop_fact` gives
   diagnostics, which decide nothing.
 - **Construction:** `Domain::new(limits)`, `seeded(limits, seed)` and
   `configured(limits, seed, config)` with the owner's namespace and
@@ -426,6 +426,12 @@ live resources) and `Slow` (the periodic backstop).
   until its reset; overlapping resets keep the later. The call is queued
   again under a new token, spending no retry, unless its resource has
   left.
+- **Held, asked:** `is_held` answers, changing nothing, whether the
+  budget holds every class now: the window spent, the forge's own window
+  at 0 until its reset, or a rate refusal until its reset. A read
+  admitted while it holds is queued until the hold ends, as any is. An
+  owner whose read must not wait asks first and ends that read busy
+  itself, with no call (temper's `domain/copies/changes.md`, 6).
 - **In flight:** at most `calls`, one `Request::Call` per `resume`.
 
 ## 8. Restart
