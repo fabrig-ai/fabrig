@@ -420,9 +420,10 @@ recipient.
   limit, the link answers a keyed attempt `Lost` for the request's retry,
   or `Unsent` if it carries a value in either direction.
 - **A watch's opening and closing wait for credit,** as a read does: one
-  that finds every exchange in flight is held, in the order asked, and
-  sent when a terminal answer frees credit, never ended busy or dropped
-  for want of exchange credit. A held opening the client closes ends
+  that finds every exchange but the last in flight is held, in the order
+  asked, and sent when a terminal answer frees credit, never ended busy
+  or dropped for want of exchange credit. The link's last credit is a
+  keyed request's (*An act always finds an exchange*, below). A held opening the client closes ends
   closed, unsent (section 5). At the link's watches limit, which reserves
   a place for `me`, a new watch ends busy at the link. An admitted opening
   waits for engine watch room while retired watches still take places;
@@ -447,8 +448,9 @@ recipient.
   watches and on all (`../../domain/engine/README.md`, section 7); exchanges in
   flight per sign-in, which its clients share, since an exchange names
   no stream, and in all, a batch one whatever its members (`wire.md`, 2.2).
-  At `clients.exchanges_per_client` or `clients.exchanges` a new keyed
-  request is answered busy, *table full*, its table `sign_in_exchanges`
+  At `clients.exchanges_per_client`, where one of them is already a keyed
+  request's (*An act always finds an exchange*, below), or at
+  `clients.exchanges`, a new keyed request is answered busy, *table full*, its table `sign_in_exchanges`
   or `exchanges` and that figure, and a request carrying a value that
   finds the carried values' room full, `carried` and that room
   (`../../client/domain/contract/answers.md`, 1, *busy*); at `clients.mints`
@@ -482,6 +484,32 @@ recipient.
   them waiting per source by the public name, 8 ended remembered, each
   10 minutes long, and 3 takes with a grant that doesn't match
   (`sign-in.md`).
+- **An act always finds an exchange** (the user's report of 2026-12-12:
+  a person's accept refused *table full* for 50 seconds, `sign_in_exchanges`
+  at 2, while two of the terminal's reads, each held by the engine for 6
+  to 29 seconds, took both of its sign-in's exchanges). A person's act is
+  never queued behind reads, at either end:
+  - *At the component,* a keyed request finds room among its sign-in's
+    exchanges while they are under `clients.exchanges_per_client`, or
+    while none of them is a keyed request's. Reads, watches' openings and
+    closings, and batches find room under the figure alone, as before. So
+    however long the engine holds a sign-in's reads, one act's exchange
+    stands above them, and a sign-in holds at most one exchange more than
+    its figure, that one an act's. A keyed request that finds neither is
+    answered *table full*, `sign_in_exchanges`, as above, and
+    `clients.exchanges` bounds every exchange, acts included.
+  - *At the client,* the link's last exchange credit is a keyed
+    request's: a read, an opening, a closing or a batch is held while
+    only one credit is free, and a keyed request waiting for credit is
+    sent before them, whatever was asked first. An act's resend after a
+    busy answer waits for credit as a first sending does.
+  - *Turned down:* the request's own words, a sign-in's reads and a batch
+    of only reads never taking its last exchange. At the stock's 2 they
+    would leave a sign-in's reads one exchange, so that a read asked
+    while a slow one is held, such as a copy's changes (temper's
+    `domain/copies/changes.md`, 5), is answered busy where it is answered
+    now; the act's own room gives the act the same exchange and takes
+    none from the reads.
 - **The public answers' `max-age`,** the deployment's, at most a bound
   of jig's (`default-http.md`, 5).
 - **The default mapping's,** at each end: its HTTP machines', TLS's, and
@@ -545,6 +573,12 @@ recipient.
   application needs it (`../../client/domain/client/helpers.md`).
 - **A person's sign-ins listed and each ended** from a browser, the
   approved ones among them. Default: none; signing out ends one's own.
+- **A client that knows its sign-in's figure** (10, *An act always finds
+  an exchange*): a link holding reads past `clients.exchanges_per_client`
+  in its own queue, in the order asked, where the component now answers
+  them busy and each application reads again its own way. Default: the
+  link knows its own credit alone, and the component's figure reaches it
+  only in a *table full*.
 
 ## 13. What it owes and is owed
 
