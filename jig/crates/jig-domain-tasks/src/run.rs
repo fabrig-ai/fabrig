@@ -122,7 +122,7 @@ pub(crate) fn claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claimin
         Err(crate::writers::ClaimRefusal::Full(capacity)) => {
             return crate::capacity::refuse(domain, env, to, Some(number), Refusal::Holds, capacity, out);
         }
-        Err(crate::writers::ClaimRefusal::Invalid) => return refused(to, Some(number), Refusal::Holds, out),
+        Err(crate::writers::ClaimRefusal::Invalid(_)) => return refused(to, Some(number), Refusal::Holds, out),
     }
     crate::closer::yield_for_run(domain, env, number, out);
     finish_claim(domain, env, to, claiming, out);

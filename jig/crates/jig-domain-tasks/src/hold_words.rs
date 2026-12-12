@@ -1,6 +1,8 @@
 //! The reason, start and way out of the current hold (domain/tasks/lifecycle-holds.md, 3).
 
-use crate::{Bound, Class, Domain, Hold, HoldSource, Holding, Name, Phase, Status, TaskRecord};
+use crate::{
+    Bound, Class, Domain, Hold, HoldSource, Holding, InvalidWrite, InvalidWrites, Name, Phase, Status, TaskRecord,
+};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Wall, bytes};
 
@@ -12,6 +14,36 @@ pub const HOLD_WORDS: usize = 1_024;
 pub struct HoldWords {
     pub bytes: Box<[u8]>,
     pub cut: bool,
+}
+
+impl InvalidWrites {
+    /// A bounded preparation reason. Keep the holder's identity even if the name is cut.
+    #[must_use]
+    pub fn words(&self) -> Box<[u8]> {
+        let mut note =
+            Note { bytes: [0; HOLD_WORDS], end: 0, room: skein_lib::usize_of(crate::REASON_BYTES), cut: false };
+        match self {
+            Self::TooMany => note.put(b"The claim names too many writes"),
+            Self::NoTask => note.put(b"The claim's task is no longer live"),
+            Self::Resource { resource, holder, cause } => {
+                note.put(match cause {
+                    InvalidWrite::Name => b"Required write name is out of bounds",
+                    InvalidWrite::Access => b"Required write is not writable by its project",
+                    InvalidWrite::Holder => b"Required write is not held by this task or an ancestor",
+                    InvalidWrite::Duplicate => b"The claim names a required write twice",
+                });
+                if let Some(holder) = holder {
+                    note.put(b"; held by task ");
+                    note.number(*holder);
+                } else {
+                    note.put(b"; no task holds it");
+                }
+                note.put(b": ");
+                note.name(resource);
+            }
+        }
+        bytes::copy_of(note.bytes.get(..note.end).expect("written preparation reason"))
+    }
 }
 
 /// Read the same explanation for a chip, a run or an escalation. A row-only reader

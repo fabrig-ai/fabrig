@@ -121,7 +121,11 @@ fn due_job() -> (Core, Limits) {
 }
 
 fn due_job_with_holds(holds: Box<[tasks::Name]>) -> (Core, Limits) {
-    let (mut core, limits) = due_job_without_host(holds);
+    ready_job(holds, &limits())
+}
+
+pub(super) fn ready_job(holds: Box<[tasks::Name]>, limits: &Limits) -> (Core, Limits) {
+    let (mut core, limits) = make_due_job(holds, limits);
     job_hello(&mut core, &limits, COVERING, 1, Box::new([bound()]));
     (core, limits)
 }

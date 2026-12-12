@@ -20,8 +20,8 @@ impl LiveWriter {
     }
 }
 
-fn covers(domain: &Domain, task: u64, resource: &Name, limit: u32) -> bool {
-    let Some(holder) = crate::holds::writer_holder(domain, resource) else { return false };
+fn covers(domain: &Domain, task: u64, holder: Option<u64>, limit: u32) -> bool {
+    let Some(holder) = holder else { return false };
     below(domain, task, holder, limit)
 }
 
@@ -109,17 +109,40 @@ fn free(
     }
 }
 
-pub(crate) enum ClaimRefusal {
-    Invalid,
+/// Why a run could not take its writer slots.
+#[derive(PartialEq, Eq, Debug)]
+pub enum ClaimRefusal {
+    Invalid(InvalidWrites),
     Waiting(Name),
     Full(crate::Capacity),
 }
 
+#[derive(PartialEq, Eq, Debug)]
+pub enum InvalidWrites {
+    TooMany,
+    NoTask,
+    Resource { resource: Name, holder: Option<u64>, cause: InvalidWrite },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum InvalidWrite {
+    Name,
+    Access,
+    Holder,
+    Duplicate,
+}
+
 impl Domain {
-    /// Whether these names could take the run's writer slots without taking any yet.
-    #[must_use]
-    pub fn run_writers_ready(&self, limits: &Limits, task: u64, attempt: u64, writes: &[Name]) -> bool {
-        claim_admission(self, limits, task, attempt, writes).is_ok()
+    /// Check the entire set without taking any slots. A wait or full room
+    /// is returned only when all of the writes are valid for the task.
+    pub fn check_run_writers(
+        &self,
+        limits: &Limits,
+        task: u64,
+        attempt: u64,
+        writes: &[Name],
+    ) -> Result<(), ClaimRefusal> {
+        claim_admission(self, limits, task, attempt, writes)
     }
 }
 
@@ -130,31 +153,34 @@ fn claim_admission(
     attempt: u64,
     writes: &[Name],
 ) -> Result<(), ClaimRefusal> {
-    let Ok(count) = u32::try_from(writes.len()) else { return Err(ClaimRefusal::Invalid) };
+    let Ok(count) = u32::try_from(writes.len()) else { return Err(ClaimRefusal::Invalid(InvalidWrites::TooMany)) };
     if count > limits.holdings {
-        return Err(ClaimRefusal::Invalid);
+        return Err(ClaimRefusal::Invalid(InvalidWrites::TooMany));
     }
-    let Some(row) = record(domain, task) else { return Err(ClaimRefusal::Invalid) };
+    let Some(row) = record(domain, task) else { return Err(ClaimRefusal::Invalid(InvalidWrites::NoTask)) };
+    let mut waiting = None;
     for (index, resource) in writes.iter().enumerate() {
-        let mut duplicate = false;
-        for prior in writes.iter().take(index) {
-            if prior == resource {
-                duplicate = true;
-                break;
-            }
+        let holder = crate::holds::writer_holder(domain, resource);
+        let cause = if !crate::holds::valid_name(limits, resource) {
+            Some(InvalidWrite::Name)
+        } else if crate::holds::available_access(domain, row.project, resource) != crate::ResourceAccess::Writable {
+            Some(InvalidWrite::Access)
+        } else if !covers(domain, task, holder, limits.depth.saturating_add(1)) {
+            Some(InvalidWrite::Holder)
+        } else if writes.get(..index).expect("index from writes").contains(resource) {
+            Some(InvalidWrite::Duplicate)
+        } else {
+            None
+        };
+        if let Some(cause) = cause {
+            return Err(ClaimRefusal::Invalid(InvalidWrites::Resource { resource: resource.clone(), holder, cause }));
         }
-        if !crate::holds::valid_name(limits, resource) {
-            return Err(ClaimRefusal::Invalid);
+        if waiting.is_none() && domain.writers.contains_key(resource) {
+            waiting = Some(resource);
         }
-        if crate::holds::available_access(domain, row.project, resource) != crate::ResourceAccess::Writable {
-            return Err(ClaimRefusal::Invalid);
-        }
-        if !covers(domain, task, resource, limits.depth.saturating_add(1)) || duplicate {
-            return Err(ClaimRefusal::Invalid);
-        }
-        if domain.writers.contains_key(resource) {
-            return Err(ClaimRefusal::Waiting(resource.clone()));
-        }
+    }
+    if let Some(resource) = waiting {
+        return Err(ClaimRefusal::Waiting(resource.clone()));
     }
     if !room(domain, count) {
         return Err(ClaimRefusal::Full(crate::Capacity {
@@ -249,7 +275,7 @@ fn effect_admission(
     entry: Option<u64>,
 ) -> EffectAdmission {
     if !crate::holds::valid_name(limits, resource)
-        || !covers(domain, task, resource, limits.depth.saturating_add(1))
+        || !covers(domain, task, crate::holds::writer_holder(domain, resource), limits.depth.saturating_add(1))
         || entry == Some(0)
     {
         return EffectAdmission::Invalid;

@@ -249,6 +249,7 @@ pub use value::{
     Scopes, Tools,
 };
 pub use wake::valid as wake_valid;
+pub use writers::{ClaimRefusal, InvalidWrite, InvalidWrites};
 
 pub use run::ends::own_question;
 pub use run::run_attempt;
