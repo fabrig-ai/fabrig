@@ -187,6 +187,13 @@ impl Calls {
         self.admissions = self.admissions.checked_add(1).expect("admission numbers fit in a process");
         self.admissions
     }
+    pub(crate) fn is_held(&self, now: Time) -> bool {
+        (self.budget.spent && now < self.budget.ends)
+            || match self.budget.reset {
+                Some(reset) => now < reset,
+                None => false,
+            }
+    }
     pub(crate) fn is_ready(&self) -> bool {
         let queued = !(self.fresh.is_empty() && self.write.is_empty() && self.keep.is_empty() && self.slow.is_empty());
         queued && !self.budget.spent && self.budget.reset.is_none() && self.flights.len() < self.flights.capacity()

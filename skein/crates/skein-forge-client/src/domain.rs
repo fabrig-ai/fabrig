@@ -156,6 +156,12 @@ impl Domain {
     pub fn has_room(&self) -> bool {
         !self.calls.is_full()
     }
+    /// Whether the request budget holds every class at `now`, without changing it.
+    /// A read admitted during a hold waits to be sent (forge/client.md, 6).
+    #[must_use]
+    pub fn is_held(&self, now: Time) -> bool {
+        self.calls.is_held(now)
+    }
     /// Calls holding admission places, oldest admitted first; changes nothing.
     #[must_use]
     pub fn holders(&self) -> Box<[crate::Holder]> {

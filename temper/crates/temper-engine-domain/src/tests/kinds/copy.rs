@@ -530,6 +530,20 @@ fn copy_changes_ends_busy_when_forge_admission_is_full() {
     answer_forge_read(&mut domain, &env, call, Err(skein_forge::api::Error::Forbidden));
 }
 
+#[test]
+fn copy_changes_ends_busy_when_the_forge_budget_is_held() {
+    const ONE_CALL: u32 = 1; // The competing read spends the whole window.
+    let mut limits = copy_limits(IMMEDIATE);
+    limits.forge.client.rate = ONE_CALL;
+    limits.forge.client.reserve = 0;
+    let (mut domain, env, task) = changes_chat(&limits, None);
+    let competing = competing_read(&mut domain, &env);
+    answer_forge_read(&mut domain, &env, competing, Err(skein_forge::api::Error::Forbidden));
+
+    ask_changes(&mut domain, &env, task, crate::CopySince::Base);
+    assert_changes_busy(&mut domain, &env);
+}
+
 fn assert_changes_busy(domain: &mut Domain, env: &Env<RootLimits>) {
     use jig_domain_core::reads::{Answer, Why};
 
@@ -559,20 +573,31 @@ fn copy_changes_names_a_forge_error_during_the_walk() {
 }
 
 const ROOT_READS: u32 = 2; // One page per root, no subtrees.
+const BASE_PAGE_READS: u32 = 1; // One page for the base root.
 const ADDED_SIDE_READS: u32 = 1; // The added file has only a head side.
 const ADDED_PATH: &[u8] = b"note";
 const ADDED_TEXT: &[u8] = b"a line\n";
+const ADDED_DIFF: &[u8] = b"--- /dev/null\n+++ b/note\n@@ -0,0 +1,1 @@\n+a line\n";
 
-#[expect(clippy::wildcard_enum_match_arm, reason = "the fixture scripts only the reads of this comparison")]
 fn scripted_changes(
     domain: &mut Domain,
     env: &Env<RootLimits>,
     to: [u8; 32],
     added_file: bool,
 ) -> ((u32, u32), Box<crate::CopyChanges>) {
+    remaining_changes(domain, env, to, added_file, 0)
+}
+
+#[expect(clippy::wildcard_enum_match_arm, reason = "the fixture scripts only the reads of this comparison")]
+fn remaining_changes(
+    domain: &mut Domain,
+    env: &Env<RootLimits>,
+    to: [u8; 32],
+    added_file: bool,
+    mut trees: u32,
+) -> ((u32, u32), Box<crate::CopyChanges>) {
     use skein_forge::api::{Answer, Op, Read, TreeEntry, TreeEntryKind};
 
-    let mut trees = 0_u32;
     let mut sides = 0_u32;
     for _ in 0..=ROOT_READS + ADDED_SIDE_READS {
         let output = changes_output(domain, env);
@@ -636,7 +661,7 @@ fn copy_changes_reuses_the_counts_walk_for_its_diff() {
     assert_eq!(kept_reads, (0, ADDED_SIDE_READS));
     assert!(counts.diff.is_empty());
     assert_eq!(diff.files, counts.files);
-    assert_eq!(diff.diff.as_ref(), b"--- /dev/null\n+++ b/note\n@@ -0,0 +1,1 @@\n+a line\n");
+    assert_eq!(diff.diff.as_ref(), ADDED_DIFF);
 }
 
 fn empty_changes_at(domain: &mut Domain, env: &Env<RootLimits>, task: u64, head: [u8; 32]) -> (u32, u32) {
@@ -703,8 +728,7 @@ fn copy_changes_rewalks_after_a_tree_read_fails() {
     assert_eq!(scripted_changes(&mut domain, &env, HEAD, false).0, (ROOT_READS, 0));
 }
 
-#[test]
-fn copy_changes_rewalks_after_a_tree_read_is_busy() {
+fn full_changes_walk() -> (Domain, Env<RootLimits>, Token, Token) {
     const TWO_CALLS: u32 = 2; // The first page and a competing read take both slots.
     let mut limits = copy_limits(IMMEDIATE);
     limits.forge.client.calls = TWO_CALLS;
@@ -713,17 +737,117 @@ fn copy_changes_rewalks_after_a_tree_read_is_busy() {
     ask_changes(&mut domain, &env, task, crate::CopySince::Base);
     let first = changes_tree(&mut domain, &env, BASE);
     let competing = competing_read(&mut domain, &env);
-    answer_forge_read(
-        &mut domain,
-        &env,
-        first,
-        Ok(skein_forge::api::Answer::Tree { entries: Box::new([]), more: false }),
-    );
-    assert_changes_busy(&mut domain, &env);
-    answer_forge_read(&mut domain, &env, competing, Err(skein_forge::api::Error::Forbidden));
+    (domain, env, first, competing)
+}
 
+fn finish_full_changes_walk(domain: &mut Domain, env: &Env<RootLimits>, first: Token) {
+    answer_forge_read(domain, env, first, Ok(skein_forge::api::Answer::Tree { entries: Box::new([]), more: false }));
+    let (reads, changes) = remaining_changes(domain, env, HEAD, true, BASE_PAGE_READS);
+    assert_eq!(reads, (ROOT_READS, ADDED_SIDE_READS));
+    assert_eq!(changes.diff.as_ref(), ADDED_DIFF);
+}
+
+#[test]
+fn copy_changes_keeps_its_place_in_a_full_forge_client() {
+    let (mut domain, env, first, competing) = full_changes_walk();
+    finish_full_changes_walk(&mut domain, &env, first);
+    answer_forge_read(&mut domain, &env, competing, Err(skein_forge::api::Error::Forbidden));
+}
+
+#[test]
+fn copy_changes_keeps_its_place_ahead_of_the_read_line() {
+    use skein_forge::api::{Op, Read};
+
+    const WAITING_GOAL: u64 = 12;
+    const TAKING: u64 = 21;
+    const GOAL_BRANCH: &[u8] = b"temper/1/g12";
+    let (mut domain, env, first, competing) = full_changes_walk();
+    let repository = owned_repository(1).provider;
+    let resource = forge::Name {
+        forge: repository.forge,
+        repository: repository.repository,
+        what: forge::routing::branch_what(GOAL_BRANCH, env.limits.forge.name_bytes).unwrap(),
+    };
+    let mut out = Queue::uncapped();
+    forge::step(
+        &mut domain.forge,
+        &crate::translate::environment_forge(&env),
+        forge::Event::Hold { entry: TAKING, task: WAITING_GOAL, resource, from: None },
+        &mut out,
+    );
+    let mut joined = false;
+    for request in &out {
+        if let forge::Request::FullTableFact { words } = request
+            && words.starts_with(b"task 12's goal branch making waits for the forge's read admission")
+        {
+            joined = true;
+            break;
+        }
+    }
+    assert!(joined, "the branch read joined the line");
+
+    finish_full_changes_walk(&mut domain, &env, first);
+    let request = changes_output(&mut domain, &env);
+    let crate::Request::Forge { op, .. } = request else { panic!("the line takes the place when the walk ends") };
+    assert_eq!(op, Op::Read(Read::Branch { branch: GOAL_BRANCH.into() }));
+    answer_forge_read(&mut domain, &env, competing, Err(skein_forge::api::Error::Forbidden));
+}
+
+fn keep_during_changes(domain: &mut Domain, env: &Env<RootLimits>, watches: Box<[skein_forge_client::Watch]>) {
+    const KEEPER: Token = Token::new(701);
+    forge::step(
+        &mut domain.forge,
+        &crate::translate::environment_forge(env),
+        forge::Event::Client(skein_forge_client::Event::Keep { owner: KEEPER, watches }),
+        &mut Queue::uncapped(),
+    );
+}
+
+#[test]
+fn copy_changes_rewalks_after_a_tree_read_is_busy() {
+    use skein_forge::api::Answer;
+    use skein_forge_client::{Resource, Watch, What};
+
+    const RATE: u32 = 4; // One call before the reserve, then a two-page rewalk once no poll is due.
+    const RESERVE: u32 = RATE - 1;
+    let mut limits = copy_limits(IMMEDIATE);
+    limits.forge.client.rate = RATE;
+    limits.forge.client.reserve = RESERVE;
+    let (mut domain, env, task) = changes_chat(&limits, None);
+    ask_changes(&mut domain, &env, task, crate::CopySince::Base);
+    let first = changes_tree(&mut domain, &env, BASE);
+    let resource = Resource { repository: owned_repository(1).provider, what: What::Branch(b"kept".as_slice().into()) };
+    keep_during_changes(&mut domain, &env, Box::new([Watch { resource, participating: false }]));
+    answer_forge_read(&mut domain, &env, first, Ok(Answer::Tree { entries: Box::new([]), more: false }));
+    assert_changes_busy(&mut domain, &env);
+
+    keep_during_changes(&mut domain, &env, Box::new([]));
     ask_changes(&mut domain, &env, task, crate::CopySince::Base);
     assert_eq!(scripted_changes(&mut domain, &env, HEAD, false).0, (ROOT_READS, 0));
+}
+
+#[test]
+fn copy_changes_under_way_waits_for_the_forge_budget() {
+    use skein_forge::api::Answer;
+
+    const ONE_CALL: u32 = 1; // Each root page uses one window.
+    let mut limits = copy_limits(IMMEDIATE);
+    limits.forge.client.rate = ONE_CALL;
+    limits.forge.client.reserve = 0;
+    let (mut domain, mut env, task) = changes_chat(&limits, None);
+    ask_changes(&mut domain, &env, task, crate::CopySince::Base);
+    let first = changes_tree(&mut domain, &env, BASE);
+    answer_forge_read(&mut domain, &env, first, Ok(Answer::Tree { entries: Box::new([]), more: false }));
+
+    let mut out = Queue::uncapped();
+    crate::try_step(&mut domain, &env, crate::Event::Resume).unwrap();
+    crate::try_step(&mut domain, &env, crate::Event::Resume).unwrap();
+    crate::release(&mut domain, &env, &mut out);
+    assert!(out.is_empty(), "the next page waits without sending or answering: {out:?}");
+
+    env.now = env.now.saturating_add(limits.forge.client.window);
+    crate::fire(&mut domain, &env);
+    assert_eq!(remaining_changes(&mut domain, &env, HEAD, false, BASE_PAGE_READS).0, (ROOT_READS, 0));
 }
 
 fn handed_file_read(task: u64) -> crate::ForgeRead {

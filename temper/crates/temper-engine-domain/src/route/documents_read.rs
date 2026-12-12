@@ -11,7 +11,7 @@ use jig_domain_core::{
     reads::{Answer as TaskAnswer, Read as TaskRead, Reader, Why},
 };
 use skein_forge::api::{Answer, Error, Read, Repository};
-use skein_lib::{Decimal, ReplyTo, bytes};
+use skein_lib::{Decimal, ReplyTo, Token, bytes};
 use temper_engine_domain_views::{
     copy_changes::{Comparison, Step},
     documents::{Reading as Documents, Response, no_documents, scoped_project, summary},
@@ -142,7 +142,7 @@ fn documents(
     };
     match domain.forge.repository(repository) {
         Some(adopted) if adopted.project == visible.project && adopted.kinds.read => {
-            advance(domain, env, decision, reading);
+            advance(domain, env, decision, reading, false);
         }
         Some(_) => failed(domain, env, decision, reading, Error::Forbidden),
         None => failed(domain, env, decision, reading, Error::Missing),
@@ -189,14 +189,14 @@ fn copy_changes(
         Comparison::start(from, to, query)
     };
     let comparison = Box::new(comparison);
-    advance(domain, env, decision, Reading::CopyChanges { reply, comparison, repository });
+    advance(domain, env, decision, Reading::CopyChanges { reply, comparison, repository }, false);
 }
 
 fn deliver(decision: &mut Decision, env: &Env<Limits>, reply: ReplyTo, answer: ForgeReadAnswer) {
     emit(decision, &env.limits, Delivery::ForgeRead { reply, answer });
 }
 
-fn advance(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, reading: Reading) {
+fn advance(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, reading: Reading, continuing: bool) {
     let budget = env.limits.forge.client.answer_bytes;
     match reading {
         Reading::Documents(reading) => {
@@ -212,8 +212,17 @@ fn advance(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, read
             }
             match step {
                 Step::Read(read) => {
+                    if !continuing && !domain.forge.can_start_copy_read(env.now) {
+                        return refuse_task(decision, env, reply, Why::Busy);
+                    }
                     let reading = Reading::CopyChanges { reply, repository, comparison };
-                    issue(domain, env, decision, reading, repository, read);
+                    if continuing {
+                        if let Some(owner) = register(domain, env, decision, reading) {
+                            domain.forge.continue_copy_read(owner, repository, read);
+                        }
+                    } else {
+                        issue(domain, env, decision, reading, repository, read);
+                    }
                 }
                 Step::Done(changes) => deliver(decision, env, reply, ForgeReadAnswer::CopyChanges(Ok(changes))),
             }
@@ -230,16 +239,31 @@ pub(super) fn issue(
     repository: Repository,
     read: Read,
 ) {
+    if let Some(owner) = register(domain, env, decision, reading) {
+        domain.work.push(Work::Forge(forge::Event::Client(skein_forge_client::Event::Read {
+            owner,
+            repository,
+            read,
+        })));
+    }
+}
+
+fn register(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, reading: Reading) -> Option<Token> {
     if domain.task_forge_reading.len() == domain.task_forge_reading.capacity() {
-        return failed(domain, env, decision, reading, Error::Busy);
+        failed(domain, env, decision, reading, Error::Busy);
+        return None;
     }
     let Some(serial) = domain.next_effect_owner.checked_add(1) else {
-        return failed(domain, env, decision, reading, Error::Busy);
+        failed(domain, env, decision, reading, Error::Busy);
+        return None;
     };
-    let Some(owner) = forge::root_read(serial) else { return failed(domain, env, decision, reading, Error::Busy) };
+    let Some(owner) = forge::root_read(serial) else {
+        failed(domain, env, decision, reading, Error::Busy);
+        return None;
+    };
     domain.next_effect_owner = serial;
     assert!(domain.task_forge_reading.insert(owner, reading).is_ok(), "room for a fresh read");
-    domain.work.push(Work::Forge(forge::Event::Client(skein_forge_client::Event::Read { owner, repository, read })));
+    Some(owner)
 }
 
 pub(super) fn answered(
@@ -257,7 +281,7 @@ pub(super) fn answered(
                 Err(error) => Err(error),
             };
             match response {
-                Ok(None) => advance(domain, env, decision, Reading::Documents(documents)),
+                Ok(None) => advance(domain, env, decision, Reading::Documents(documents), true),
                 Ok(Some(response)) => deliver_response(decision, env, documents.reply(), response),
                 Err(error) => failed(domain, env, decision, Reading::Documents(documents), error),
             }
@@ -268,7 +292,7 @@ pub(super) fn answered(
                 Err(error) => Err(error),
             };
             match accepted {
-                Ok(()) => advance(domain, env, decision, Reading::CopyChanges { reply, repository, comparison }),
+                Ok(()) => advance(domain, env, decision, Reading::CopyChanges { reply, repository, comparison }, true),
                 Err(error) => copy_changes_failed(decision, env, reply, error),
             }
         }
