@@ -957,6 +957,7 @@ fn give_charter(world: &mut World, revision: u64, name: &[u8], settings: &[u8], 
             revision,
             source: Box::new([]),
             charters: Box::new([core::ProjectCharter {
+                runs: None,
                 name: name.into(),
                 settings: settings.into(),
                 instructions: words.into(),

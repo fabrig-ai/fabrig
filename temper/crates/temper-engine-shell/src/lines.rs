@@ -437,6 +437,16 @@ fn start_failure(failure: &jig_domain_core::start::Failure) -> String {
             format!("{source} setting {:?}: {:?}", failure.setting, failure.fault)
         }
         Failure::CharterRoom(_) => unreachable!("the root routes charter room as its own start refusal"),
+        Failure::AgentRunNames { charter, fault } => {
+            use jig_domain_core::start::AgentRunNamesFault;
+            let why = match fault {
+                AgentRunNamesFault::Count { bound } => format!("more than {bound} entries"),
+                AgentRunNamesFault::CharterName => "invalid charter name".into(),
+                AgentRunNamesFault::RunNames => "first and later must be valid names other than job".into(),
+                AgentRunNamesFault::Duplicate => "duplicate charter name".into(),
+            };
+            format!("agent_run_names entry {:?}: {why}", String::from_utf8_lossy(charter))
+        }
         Failure::ProjectPolicy { project } => format!("project {project}: policy refused"),
         Failure::Application { kind, scope, number, why } => {
             format!("application setting {kind}/{scope}/{number}: {why:?}")

@@ -8,9 +8,12 @@ use crate::routing::run::parts::{offered_kinds, project_words, run_instructions}
 use crate::settings::{self as s, Overlay};
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
+use jig_domain_core_vocabulary::documents::summary::AgentRunNames;
 use tasks::{CharterRef, CharterScope, Executor, Reasons};
 
 mod following;
+mod kinds;
+mod run_names;
 
 pub(in crate::tests) const PROJECT: u32 = 3;
 const PARENT: u64 = 1;
@@ -37,8 +40,20 @@ fn fixture_with_room(resources: &[u16], roles: &[u32], room: u32) -> (Core, Env<
 }
 
 fn fixture_with_marks(resources: &[u16], roles: &[u32], room: u32, marks: Box<[AgentKindMark]>) -> (Core, Env<Limits>) {
+    fixture_with_names(resources, roles, room, marks, Box::new([]), b"careful")
+}
+
+fn fixture_with_names(
+    resources: &[u16],
+    roles: &[u32],
+    room: u32,
+    marks: Box<[AgentKindMark]>,
+    runs: Box<[AgentRunNames]>,
+    own_name: &[u8],
+) -> (Core, Env<Limits>) {
     let mut cfg = config(17);
     cfg.settings.agent_kind_marks = marks;
+    cfg.settings.agent_run_names = runs;
     let mut careful_model = scripted_model();
     careful_model.name = b"careful-model".as_slice().into();
     cfg.settings.models = Box::new([scripted_model(), careful_model.clone()]);
@@ -49,7 +64,7 @@ fn fixture_with_marks(resources: &[u16], roles: &[u32], room: u32, marks: Box<[A
     implementer.policy.instructions = WHOLE_WORDS.into();
     let mut careful = implementer.clone();
     careful.number = 33;
-    careful.name = Some(b"careful".as_slice().into());
+    careful.name = Some(own_name.into());
     careful.policy.model = careful_model;
     careful.hosts = fleet::Kinds::Engine;
     cfg.defaults.charters = Box::new([cfg.defaults.charters[0].clone(), implementer, careful]);

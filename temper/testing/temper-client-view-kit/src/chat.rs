@@ -206,7 +206,7 @@ pub fn proposal_in_layout(
         let source = messaging_root();
         let me = fixtures::asking_me(source.pages().me(source.client()).expect("me").clone());
         fixtures::deliver_me(&mut root, me_watch, me);
-        task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
+        task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None, kind: None };
         task.project = fixtures::PROJECT;
     }
     if delegate {

@@ -27,6 +27,14 @@ use temper_service_core::agent::Declaration;
 use temper_service_core::startup::{CallAnswer, nearest_document};
 pub use temper_service_core::startup::{Shape, nearest};
 
+/// Build the core configuration with temper's stock run names (protocol/configuration/engine.md, 9).
+#[must_use]
+pub fn core(engine: &config::Engine, deployment: [u8; 16], seed: u64) -> jig_domain_core::Config {
+    let mut core = temper_engine_service_vocabulary::startup::core(engine, deployment, seed);
+    core.settings.agent_run_names = crate::stock::agent_run_names();
+    core
+}
+
 /// Refuse a shape the engine service does not serve (protocol/binaries.md, 1, and protocol/cluster.md, 1).
 #[must_use]
 pub fn unserved(shape: Shape) -> Option<Problem> {

@@ -143,7 +143,7 @@ pub fn activity_root_at_limits(
         );
         if state != ProposalState::LegacyWithDrafts {
             let charter = if state == ProposalState::DesignSession { 12 } else { 1 };
-            task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
+            task.chip.executor = c::ChipExecutor::Agent { charter, scope: None, kind: None };
         }
         if state == ProposalState::UnsendableAsk {
             task.acts.clear();

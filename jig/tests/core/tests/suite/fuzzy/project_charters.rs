@@ -27,6 +27,7 @@ fn set(revision: u64) -> core::ProjectCharters {
         revision,
         source: Box::from(revision.to_be_bytes()),
         charters: Box::new([core::ProjectCharter {
+            runs: None,
             name: NAME.into(),
             settings: NAME.into(),
             instructions: Box::from(b"Be careful.".as_slice()),

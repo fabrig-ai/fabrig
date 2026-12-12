@@ -996,7 +996,7 @@ fn family_answer(outcome: w::Outcome) -> jig_client::Outcome {
 }
 fn asking_row() -> c::TaskLine {
     let mut row = super::chats::chat_line();
-    row.chip.executor = c::ChipExecutor::Agent { charter: ASKING, scope: None };
+    row.chip.executor = c::ChipExecutor::Agent { charter: ASKING, scope: None, kind: None };
     row
 }
 

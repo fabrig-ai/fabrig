@@ -188,12 +188,14 @@
     phase says what the task waits for: its delegates still closing,
     counted, and the connectors it waits on to settle, by number. Their
     effects are the connectors' own, and jig's documents never count
-    them. An agent's executor names its charter, M, and its scope, the
+    them. An agent's executor names its charter, M; its scope, the
     name of the project's charter it was bound by, none where it is
-    unbound (`../../../domain/engine/project-charters.md`, 4): so a
-    client names a running agent by its binding name, the scope where
-    there is one, else the name M has in `me`'s charters, with no read
-    of the task;
+    unbound (`../../../domain/engine/project-charters.md`, 4); and its
+    `kind`, while it is live, its kind name, none once it ended
+    (`../../../domain/engine/views.md`, 7), its move changing the chip:
+    so a client names a live agent by `kind`, and an ended one by its
+    binding name, the scope where there is one, else the name M has in
+    `me`'s charters, with no read of the task;
   - *a tree:* a task's live subtree, as chips, with the proposals waiting
     on each, folded beyond the watch's window into counts by phase, with
     counts of what is held below. Each unshown descendant folds under
@@ -202,7 +204,7 @@
     retaining every phase and held count;
   - *a project's summary:* the counts of its live agents and jobs, whole
     and never within a window (`../../../domain/engine/views.md`, 7).
-    It has the running names, each with its count and kind mark, then the
+    It has the running kind names, each with its count and kind mark, then the
     queued, idle, waiting, closing, paused and stuck counts. It names no
     task and carries no line;
   - *an inbox:* the party's entries, each naming its object and its

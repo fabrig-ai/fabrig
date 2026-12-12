@@ -126,6 +126,7 @@ files are read by it too, taking `format` alone
   | `format` | a whole number from 1 (7) | 1 |
   | `settings` | a name (4): the deployment's charter whose settings it runs by, its models, tools, hosts, waiting, resume and budget | the file's own name |
   | `line` | a string of one line, 1 to 184 bytes: what the charter is for, its stop's card's line (`../domain/forge/change/branch-path.md`, 4, *A card's line*) | the first sentence of its instructions |
+  | `runs` | an inline table of two names (4), `first` and `later`, neither `job`: what its tasks are called, `first`'s until a task's first activation ends, `later`'s after (jig's `jig/docs/design/domain/engine/views.md`, 7): `runs = { first = "designer", later = "coordinator" }` | none: its tasks take the stock run names for its name (`configuration/engine.md`, 9) |
 
   A `line` of another form names its key and what it must be:
   ``.temper/charters/careful.md:2: `line`: one line of 1 to 184 bytes``.
@@ -135,6 +136,23 @@ files are read by it too, taking `format` alone
   An overlay's file naming `line` is refused at apply as one naming
   `settings` is (below), ``…: `line` is a project's charter file's
   key``: a deployment's charter's line is its first sentence.
+  `runs` is words alone too: no run reads it, so it changes no charter's
+  room (8.1). Its faults, each at the key's line, are judged after
+  `format`'s and `settings`' own, so a file naming a bad `settings` and
+  a bad `runs` gives `settings`' fault:
+  - a value that isn't an inline table of strings, a `[runs]` table
+    among them, or one missing `first` or `later` or holding another
+    key: ``.temper/charters/goal.md:2: `runs`: an inline table of two
+    names, `first` and `later` ``;
+  - a string that isn't a name: ``.temper/charters/goal.md:2:
+    `runs.first`: `Designer` is no name: 1 to 32 lowercase letters,
+    digits and `-`, from a letter``;
+  - `job`: ``.temper/charters/goal.md:2: `runs.later`: `job` names
+    jobs``.
+
+  An overlay's file naming `runs` is refused at apply as one naming
+  `line` is, ``…: `runs` is a project's charter file's key``, and
+  `charter copy` writes none (10).
   Any other key is a fault naming its line: ``.temper/charters/careful.md:3:
   unknown key `model`: a charter's file holds words alone; models,
   tools, wakes and budgets are settings``. A first line `+++` with no
@@ -445,6 +463,15 @@ Focused, with fuzzy where it says, in the judgement's crate.
 - **A charter's `line`** (3.3) joins format 1 the same way: a build
   before it refuses a front matter naming it, so nothing temper ships or
   writes names it until the release after the build that reads it.
+- **A charter's `runs`** (3.3) joins format 1 as `line` did: a build
+  before refuses it, so nothing temper ships or writes names it, and
+  fabrig's own `.temper/charters/goal.md` gains
+  `runs = { first = "designer", later = "coordinator" }` in a landing of
+  its own once dev.fabrig.ai runs a build that reads it; meanwhile its
+  goals are named so by the stock run names (`configuration/engine.md`,
+  9). A build gone back then drops the stored names (jig's
+  `jig/docs/design/domain/engine/project-charters.md`, 8), and its last
+  good revision of `.temper/` is the one before the key.
 - **`ways.toml`'s `default`** (3.1) is one name at format 1, in place of
   the `[default]` table keyed by start commands
   (`../draft/ways-only.md`, 9): this build reads a table there as none,

@@ -10,6 +10,7 @@ pub(crate) mod fixtures;
 mod goal;
 mod pages;
 mod report;
+mod tasks;
 
 #[test]
 fn root_home_is_the_only_project_or_all_projects() {

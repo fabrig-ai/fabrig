@@ -10,7 +10,7 @@ fn escalation() -> Escalation {
     task.result = Some(TaskResult::Ending(Box::new(ChipEnding::Failed(DocumentText::complete(text(
         b"supplied prior task failure",
     ))))));
-    task.chip.executor = ChipExecutor::Agent { charter: 1, scope: None };
+    task.chip.executor = ChipExecutor::Agent { charter: 1, scope: None, kind: None };
     let held = ChipHold {
         words: None,
         placed: None,

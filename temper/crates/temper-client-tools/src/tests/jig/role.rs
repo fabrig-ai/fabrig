@@ -491,7 +491,7 @@ fn role_list_joins_files_and_now_headlines_by_task() {
             }
         );
         let mut row = f::task_line();
-        row.chip.executor = c::ChipExecutor::Agent { charter: 13, scope: None };
+        row.chip.executor = c::ChipExecutor::Agent { charter: 13, scope: None, kind: None };
         row.chip.phase = c::Phase::Idle;
         row.budget.left = 47;
         let mut second = row.clone();

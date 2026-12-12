@@ -6,7 +6,7 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use core::fmt;
 use skein_lib::{List, usize_of};
-use skein_toml::{Document, Entry, Limit, ValueKind, Why};
+use skein_toml::{Document, Entry, Limit, Table, TableKind, ValueKind, Why};
 
 const LINE_BYTES: usize = 184;
 
@@ -15,8 +15,15 @@ pub struct CharterFile {
     pub format: u32,
     pub settings: Option<Box<str>>,
     pub line: Option<Box<str>>,
+    pub runs: Option<FileRunNames>,
     pub instructions: Box<str>,
     pub parts: Box<[FilePart]>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct FileRunNames {
+    pub first: Box<str>,
+    pub later: Box<str>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -53,12 +60,30 @@ enum Fault {
     SettingsType,
     BadLine,
     SettingsName(Box<str>),
+    RunsShape,
+    RunsName { phase: RunPhase, name: Box<str> },
+    RunsJob(RunPhase),
     MissingReason(Box<str>),
     EmptyReason(Box<str>),
     RepeatedReason { heading: Box<str>, name: Box<str> },
     UnknownReason { heading: Box<str>, name: Box<str> },
     InstructionHeading,
     PartHeading { part: usize },
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum RunPhase {
+    First,
+    Later,
+}
+
+impl RunPhase {
+    fn key(&self) -> &'static str {
+        match self {
+            Self::First => "runs.first",
+            Self::Later => "runs.later",
+        }
+    }
 }
 
 #[expect(
@@ -84,6 +109,13 @@ impl fmt::Display for CharterFault {
             Fault::SettingsName(name) => {
                 write!(f, "`{name}` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter")
             }
+            Fault::RunsShape => f.write_str("`runs`: an inline table of two names, `first` and `later`"),
+            Fault::RunsName { phase, name } => write!(
+                f,
+                "`{}`: `{name}` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter",
+                phase.key()
+            ),
+            Fault::RunsJob(phase) => write!(f, "`{}`: `job` names jobs", phase.key()),
             Fault::MissingReason(heading) => write!(f, "`{heading}`: a part needs at least one reason"),
             Fault::EmptyReason(heading) => write!(f, "`{heading}`: a reason is empty"),
             Fault::RepeatedReason { heading, name } => write!(f, "`{heading}`: `{name}` is repeated"),
@@ -142,7 +174,7 @@ pub fn read_charter(text: &str, reasons: &[&str]) -> Result<CharterFile, Charter
         return Err(CharterFault { line: 0, kind: Fault::TooLong });
     }
     let mut charter =
-        CharterFile { format: 1, settings: None, line: None, instructions: "".into(), parts: Box::new([]) };
+        CharterFile { format: 1, settings: None, line: None, runs: None, instructions: "".into(), parts: Box::new([]) };
     let (body, first_line) = if let Some(rest) = opening(text) {
         let (front, body, first_line) = split_front(rest).ok_or(CharterFault { line: 1, kind: Fault::Unclosed })?;
         read_front(&mut charter, front)?;
@@ -167,11 +199,15 @@ fn read_front(charter: &mut CharterFile, front: &str) -> Result<(), CharterFault
         let entry = doc.entry(root, index).expect("the index is in the root table");
         let key = toml_text(&doc, entry.key);
         match key {
-            "format" => {}
+            "format" | "runs" => {}
             "settings" => charter.settings = Some(read_settings(&doc, entry)?),
             "line" => charter.line = Some(read_line(&doc, entry)?),
             _ => return Err(CharterFault { line: source_line(entry.line), kind: Fault::UnknownKey(key.into()) }),
         }
+    }
+    // Judge `runs` only after `format` and `settings`, regardless of their order.
+    if let Some(entry) = doc.get(root, b"runs") {
+        charter.runs = Some(read_runs(&doc, entry)?);
     }
     Ok(())
 }
@@ -229,6 +265,53 @@ fn read_settings(doc: &Document, entry: Entry) -> Result<Box<str>, CharterFault>
     };
     if !is_name(name.as_bytes()) {
         return Err(CharterFault { line, kind: Fault::SettingsName(name.into()) });
+    }
+    Ok(name.into())
+}
+
+fn read_runs(doc: &Document, entry: Entry) -> Result<FileRunNames, CharterFault> {
+    let line = source_line(entry.line);
+    let bad = CharterFault { line, kind: Fault::RunsShape };
+    let table = match entry.value.kind {
+        ValueKind::Table(table) if doc.table_kind(table) == Some(TableKind::Inline) => table,
+        ValueKind::Table(_)
+        | ValueKind::String(_)
+        | ValueKind::Integer(_)
+        | ValueKind::Float(_)
+        | ValueKind::Boolean(_)
+        | ValueKind::DateTime { .. }
+        | ValueKind::Array(_)
+        | ValueKind::ArrayOfTables(_) => return Err(bad),
+    };
+    if doc.table_len(table) != Some(2) {
+        return Err(bad);
+    }
+    let Some(first) = run_name_text(doc, table, b"first") else { return Err(bad) };
+    let Some(later) = run_name_text(doc, table, b"later") else { return Err(bad) };
+    let first = check_run_name(first, RunPhase::First, line)?;
+    let later = check_run_name(later, RunPhase::Later, line)?;
+    Ok(FileRunNames { first, later })
+}
+
+fn run_name_text<'a>(doc: &'a Document, table: Table, key: &[u8]) -> Option<&'a str> {
+    match doc.get(table, key)?.value.kind {
+        ValueKind::String(text) => Some(toml_text(doc, text)),
+        ValueKind::Integer(_)
+        | ValueKind::Float(_)
+        | ValueKind::Boolean(_)
+        | ValueKind::DateTime { .. }
+        | ValueKind::Array(_)
+        | ValueKind::Table(_)
+        | ValueKind::ArrayOfTables(_) => None,
+    }
+}
+
+fn check_run_name(name: &str, phase: RunPhase, line: u32) -> Result<Box<str>, CharterFault> {
+    if !is_name(name.as_bytes()) {
+        return Err(CharterFault { line, kind: Fault::RunsName { phase, name: name.into() } });
+    }
+    if name == "job" {
+        return Err(CharterFault { line, kind: Fault::RunsJob(phase) });
     }
     Ok(name.into())
 }

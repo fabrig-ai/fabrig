@@ -389,8 +389,8 @@ fn asking_rows_tag_the_executor_in_each_shell() {
         }
         fixtures::deliver_me(&mut root, me_watch, me);
         for (executor, tagged) in [
-            (ChipExecutor::Agent { charter: 37, scope: None }, listed),
-            (ChipExecutor::Agent { charter: 1, scope: None }, false),
+            (ChipExecutor::Agent { charter: 37, scope: None, kind: None }, listed),
+            (ChipExecutor::Agent { charter: 1, scope: None, kind: None }, false),
             (ChipExecutor::Party { party: 37 }, false),
         ] {
             for words in [fixtures::words(), fixtures::browser_words()] {

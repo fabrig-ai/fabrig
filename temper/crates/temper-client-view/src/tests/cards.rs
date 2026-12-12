@@ -424,7 +424,7 @@ pub(crate) fn settings_root_in(page: c::ReadValue, asking: bool) -> (d::Domain, 
     let mut me = source.pages().me(source.client()).unwrap().clone();
     if asking {
         me = fixtures::asking_me(me);
-        task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
+        task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None, kind: None };
     }
     // Number order, not delivery order, chooses the default way of zero.
     let mut templates = List::with_capacity(5);

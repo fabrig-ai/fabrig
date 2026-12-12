@@ -294,7 +294,7 @@ const CHIP_SCOPE_BYTES: u32 = 32;
 fn a_chip_scope_round_trips_at_its_bound_and_absent() {
     let limits = fixtures::limits();
     for scope in [None, Some(fixtures::ceiling_text(CHIP_SCOPE_BYTES))] {
-        let agent = fixtures::chip_executor_agent(scope);
+        let agent = fixtures::chip_executor_agent(scope, None);
         let bytes = agent.encode(&limits).unwrap();
         let mut reader = Reader::new(&bytes);
         assert_eq!(ChipExecutorAgent::decode(&limits, &mut reader), Ok(agent));
@@ -305,10 +305,35 @@ fn a_chip_scope_round_trips_at_its_bound_and_absent() {
 #[test]
 fn a_chip_scope_one_byte_past_its_bound_is_refused() {
     let limits = fixtures::limits();
-    let agent = fixtures::chip_executor_agent(Some(fixtures::ceiling_text(CHIP_SCOPE_BYTES + 1)));
+    let agent = fixtures::chip_executor_agent(Some(fixtures::ceiling_text(CHIP_SCOPE_BYTES + 1)), None);
     assert_eq!(
         agent.encode(&limits),
         Err(Problem { path: paths::CHIP_EXECUTOR_AGENT_SCOPE, reason: skein_codec::Reason::Bound })
+    );
+}
+
+// The name bound in ChipExecutorAgent's wire layout.
+const CHIP_KIND_BYTES: u32 = 32;
+
+#[test]
+fn a_chip_kind_round_trips_at_its_bound_and_absent() {
+    let limits = fixtures::limits();
+    for kind in [None, Some(fixtures::ceiling_text(CHIP_KIND_BYTES))] {
+        let agent = fixtures::chip_executor_agent(None, kind);
+        let bytes = agent.encode(&limits).unwrap();
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(ChipExecutorAgent::decode(&limits, &mut reader), Ok(agent));
+        assert_eq!(reader.remaining(), 0);
+    }
+}
+
+#[test]
+fn a_chip_kind_one_byte_past_its_bound_is_refused() {
+    let limits = fixtures::limits();
+    let agent = fixtures::chip_executor_agent(None, Some(fixtures::ceiling_text(CHIP_KIND_BYTES + 1)));
+    assert_eq!(
+        agent.encode(&limits),
+        Err(Problem { path: paths::CHIP_EXECUTOR_AGENT_KIND, reason: skein_codec::Reason::Bound })
     );
 }
 

@@ -369,11 +369,28 @@ any member it doesn't know.
 | `under_box` | whether `temper-box internal serve` was given `--box` (../setup/box.md, 1) |
 | `forge.push` | `application.push`'s `services`, none for absent or `null`, which `AddDevice` judges an endpoint by (`../../domain/forge/being-told.md`, 1) |
 
-**The stock kind marks** are `chat` and `ask-temper` 1, `goal` 2,
-`implementer` 3, `reviewer` 4 and `triager` 5. The start gives this map
-as stock settings data, not a rule for charter or binding names in code.
-A present `engine.agent_kind_marks` replaces it whole; absent names take
-jig's hash (`jig/docs/design/domain/engine/settings.md`, 1).
+**The stock kind marks** are `chat` and `ask-temper` 1, `goal`,
+`designer` and `coordinator` 2, `implementer` 3, `reviewer` 4 and
+`triager` 5, keyed by the summary's kind names
+(`jig/docs/design/domain/engine/views.md`, 7). `designer` and
+`coordinator` take goal's mark: they are one agent, so the colour still
+says "a goal's agent" while the words tell its run (the user,
+2026-12-12); a mark each, with only five, would share another kind's.
+The start gives this map as stock settings data, not a rule for charter
+or binding names in code. A present `engine.agent_kind_marks` replaces
+it whole; absent names take jig's hash
+(`jig/docs/design/domain/engine/settings.md`, 1), so a deployment's own
+map without the run names gives `designer` 1 and `coordinator` 2.
+
+**The stock run names** name charter `goal`'s runs, `first` `designer`
+and `later` `coordinator`, since the stock goal charter's parts make a
+designer on `first` (`../../domain/agent/charter.md`, 1). The root gives
+this map as the core's `agent_run_names` at each start
+(`jig/docs/design/domain/engine/settings.md`, 1, *Agent run names*);
+`temper.toml` doesn't set it. A project's charter named `goal` with no
+`runs` takes it (`../temper-dir.md`, 3.3), so the stock ways' goals and
+a project's own `goal.md` are named so; a client names no kind by a rule
+of its own.
 
 Beside the root: the forge component takes each kept forge's number,
 kind, address and transport from its record, and its kind's log

@@ -6,6 +6,7 @@ use crate::{
     Core, Limits,
     documents::{Chip, Count, Frame, FrameCharter, FrameProjectRole, Missing, Run},
 };
+use alloc::boxed::Box;
 pub use jig_domain_core_vocabulary::documents::small::*;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -36,6 +37,9 @@ pub(crate) fn chip_with_core(
     row: &tasks::TaskRecord,
 ) -> Result<Chip, Missing> {
     let mut chip = chip_from_row(limits, row, Some(&core.tasks))?;
+    if let Some(kind) = super::summary::kind_name(core, row) {
+        chip.details.kind = Some(Box::from(kind));
+    }
     if let Some(hold) = &mut chip.details.hold {
         hold.placed = super::task_tree::placed(core, limits, party, row.number)?;
     }

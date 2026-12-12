@@ -340,9 +340,9 @@
       no procedure or person. The number is the sum of its running
       names (preparing, claimed or running), then "running" in muted
       13.5 px, 6 px after it: "4 running". Its lines say what runs as the
-      project's ways name it, name then count, without a plural. The
-      binding name is the project's charter scope when bound, else the
-      charter's name, "agent" if unnamed; a job is "job".
+      project's ways name it, name then count, without a plural. A name
+      is an agent's kind name (jig's `domain/engine/views.md`, 7),
+      "designer" or "coordinator" for a goal's agent; a job is "job".
       - *Still rows.* Its names start 6 px below the number in both cuts,
         at the same height as Work's lines start. They draw in byte order
         with `job` last, never ordered by count on the tile. When a usable

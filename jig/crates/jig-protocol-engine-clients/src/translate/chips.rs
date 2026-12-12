@@ -163,7 +163,11 @@ fn chip_executor(value: &d::Chip) -> Result<w::ChipExecutor, w::Problem> {
             if value.executor != d::ExecutorKind::Agent {
                 return Err(problem(skein_codec::Reason::Malformed));
             }
-            w::ChipExecutor::Agent(w::ChipExecutorAgent { charter, scope: value.details.scope.clone() })
+            w::ChipExecutor::Agent(w::ChipExecutorAgent {
+                charter,
+                scope: value.details.scope.clone(),
+                kind: value.details.kind.clone(),
+            })
         }
         t::Executor::Procedure { connector, code } => {
             if value.executor != d::ExecutorKind::Procedure {

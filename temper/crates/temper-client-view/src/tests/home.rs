@@ -1454,7 +1454,7 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
         }
     }
     let mut row = super::chats::line();
-    row.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
+    row.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None, kind: None };
     let task = row.chip.task;
     let mut rows = List::with_capacity(1);
     rows.push(row).expect("one asking chat");
@@ -4427,6 +4427,25 @@ fn check_tasks_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
             assert_eq!(run.run, skein_ui::Run::Plain);
         }
     }
+}
+
+#[test]
+fn dashboard_tasks_tile_shows_goal_agent_kinds_and_marks() {
+    use crate::look::{HOME_TILE_KIND as KIND, HOME_TILE_KIND_MARKS as MARKS};
+
+    const ONE_PER_KIND: u32 = 1;
+    const GOAL_MARK: u8 = 2;
+    const LINES: [&str; 2] = ["coordinator 1", "designer 1"];
+    let mut page = tasks_dashboard();
+    tile_summary(
+        &mut page,
+        &[(b"designer", ONE_PER_KIND, GOAL_MARK), (b"coordinator", ONE_PER_KIND, GOAL_MARK)],
+        [0; 6],
+    );
+    let browser = status_view(&page.root, true);
+    let styles = [KIND, MARKS[1]]; // mark 2
+    check_running_styles(&browser, &[(LINES[0], &styles), (LINES[1], &styles)]);
+    check_tasks_terminal(&page.root, "2 running", &LINES);
 }
 
 #[test]

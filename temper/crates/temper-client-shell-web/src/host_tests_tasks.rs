@@ -84,7 +84,7 @@ fn agent_line() -> c::TaskLine {
     row.requester = c::Requester::Person(7);
     row.chip.task = 19;
     row.chip.title = temper_client_view_kit::goal::text(b"");
-    row.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: Some(b"alpha".as_slice().into()) };
+    row.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: Some(b"alpha".as_slice().into()), kind: None };
     row.chip.phase = c::Phase::Running;
     row.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 9 });
     row.chip.details.details.project = PLAYGROUND_PROJECT;

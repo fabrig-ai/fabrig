@@ -1,6 +1,6 @@
 # project-charters: status
 
-2026-12-07. Where jig's code lags or departs from [project-charters.md](project-charters.md).
+2026-12-12. Where jig's code lags or departs from [project-charters.md](project-charters.md).
 
 
 

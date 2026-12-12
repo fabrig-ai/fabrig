@@ -208,6 +208,7 @@ fn project_charter_sets_round_trip_through_the_settings_range() {
         revision: u64::MAX,
         source: Box::from(b"source".as_slice()),
         charters: Box::new([core::ProjectCharter {
+            runs: None,
             name: Box::from(b"implementer".as_slice()),
             settings: Box::from(b"different".as_slice()),
             instructions: Box::from(b"instructions".as_slice()),

@@ -80,6 +80,8 @@ pub(in crate::codec) const EMPTY: wire::Limits = wire::Limits {
     charter_parts: 0,
     charter_setting_name_some: 0,
     charter_part_instructions: 0,
+    run_names_first: 0,
+    run_names_later: 0,
     project_charter_name: 0,
     project_charter_settings: 0,
     project_charter_instructions: 0,

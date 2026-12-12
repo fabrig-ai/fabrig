@@ -5,14 +5,24 @@ use alloc::boxed::Box;
 use skein_lib::List;
 
 pub use jig_domain_contract::recipes::NAME_BYTES;
+use jig_domain_contract::settings::RunNames;
 
 /// The deployment's startup map has at most this many entries.
 pub const AGENT_KIND_MARKS: u32 = 256;
+
+/// The deployment's startup map of run names (jig/docs/design/domain/engine/settings.md, 1).
+pub const AGENT_RUN_NAMES: u32 = 256;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AgentKindMark {
     pub name: Box<[u8]>,
     pub mark: u8,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AgentRunNames {
+    pub charter: Box<[u8]>,
+    pub runs: RunNames,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

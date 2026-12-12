@@ -82,6 +82,7 @@ pub fn chip() -> d::Chip {
             project: 7,
             executor: t::Executor::Agent { charter: 7 },
             scope: None,
+            kind: None,
             phase_since: Wall::from_nanos(7),
             run_since: None,
             attempt: None,

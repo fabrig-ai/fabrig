@@ -54,6 +54,7 @@ pub fn from_row(
             Some(tasks::CharterRef::Project(name)) => Some(name.clone()),
             Some(tasks::CharterRef::Composed { .. }) | None => None,
         },
+        kind: None,
         phase_since: row.phase_since,
         run_since: row.run_since(),
         attempt: if row.attempt == 0 { None } else { Some(row.attempt) },
@@ -87,6 +88,7 @@ pub fn from_summary(limits: &Limits, summary: &tasks::TaskSummary) -> ChipDetail
         project: summary.project,
         executor: summary.executor,
         scope: None,
+        kind: None,
         phase_since: summary.ended_at,
         run_since: None,
         attempt: if summary.attempt == 0 { None } else { Some(summary.attempt) },
@@ -120,7 +122,8 @@ pub fn heap_bound(limits: &super::DocumentLimits) -> Option<u64> {
     u64::try_from(size_of::<ChipDetails>())
         .ok()?
         .checked_add(u64::try_from(tasks::HOLD_WORDS).ok()?)?
-        .checked_add(u64::from(jig_domain_contract::recipes::NAME_BYTES))?
+        // A scope and a kind name.
+        .checked_add(u64::from(jig_domain_contract::recipes::NAME_BYTES).checked_mul(2)?)?
         .checked_add(text.checked_mul(8)?)?
         .checked_add(List::<u64>::price(limits.lines)?)?
         .checked_add(List::<u16>::price(limits.lines)?)?

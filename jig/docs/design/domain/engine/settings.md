@@ -37,11 +37,31 @@ section 17; the records are `../../protocol/store/keys.md`, 1.4.
 - **Agent kind marks are startup settings,** one map for the deployment,
   not revisioned or stored. `agent_kind_marks` in the engine configuration
   (`../../protocol/configuration-engine.md`, 1) replaces the application's
-  stock map if present, even if empty. Keys are the names counted in the
-  project summary (`views.md`, 7), not charter numbers. The same exact
+  stock map if present, even if empty. Keys are kind names, the names
+  counted in the project summary (`views.md`, 7), not charter numbers. The same exact
   bytes get the same mark in every project. An absent key takes
   `(FNV-1a 32(name) mod 5) + 1`: start at 2166136261, then for each byte
   XOR and multiply by 16777619 modulo 2³². `job` always has mark 0.
+- **Agent run names are startup settings too,** one map for the
+  deployment, `agent_run_names` in the core's `Config` beside
+  `agent_kind_marks`, not revisioned or stored: no setting, overlay,
+  restore or person's change carries it, so a charter's settings and
+  their edits are as without it. At most 256 entries, each a charter
+  name (*Names*, below) and its run names, `first` and `later`, each a
+  name too but never `job`, the summary's name for jobs; no key twice. A
+  key may match no charter, and a run name may equal any other name:
+  agents named alike are counted together. The application gives it at
+  each start; jig's configuration document reads none, so an application
+  that gives none has none. A start whose map breaks a rule is refused,
+  naming the entry, as one whose defaults are out of shape is. A
+  charter's tasks take its entry as their kind name (`views.md`, 7),
+  `first` until their first activation ends, unless a project's charter
+  names its own (`project-charters.md`, 2). Why startup data and not a
+  charter's field: a start compares each default it is given with the
+  stored one and makes a revision where they differ, so a name a default
+  carried, which the store and a client's whole `Charter` don't, would
+  look changed at every start and be lost by a person's edit. Run names
+  are words alone: no run reads them, and no grant or figure moves.
 - **The current settings are the defaults with the stored changes over
   them.** A change sets a setting's value whole, or removes a default,
   so that it is no longer offered; a charter's change may instead set

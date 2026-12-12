@@ -132,7 +132,7 @@ fn finished(phase: Option<ChipPhase>, prior: Option<PriorPhase>) -> bool {
     );
     let mut row = crate::tests::state::domain::confirmation::task();
     row.context = None;
-    row.chip.executor = ChipExecutor::Agent { charter: 1, scope: None };
+    row.chip.executor = ChipExecutor::Agent { charter: 1, scope: None, kind: None };
     row.activity = 0;
     if let Some(phase) = phase {
         let mut details = crate::tests::state::domain::chip_facts::details();

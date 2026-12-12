@@ -95,7 +95,7 @@ fn a_kind_marks_table_refuses_one_past_its_bound() {
     assert_eq!(
         refusal.problems,
         [format!(
-            "temper.toml:1: agent_kind_marks: a table of up to {AGENT_KIND_MARKS} charter names (not job) mapped to integers 1 to 5"
+            "temper.toml:1: agent_kind_marks: a table of up to {AGENT_KIND_MARKS} agent kind names (not job) mapped to integers 1 to 5"
         )]
     );
 }
