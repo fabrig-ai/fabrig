@@ -1562,7 +1562,7 @@ impl Word {
             Self::ConfigStatusAgent => (&[b"Status agent"], &[]),
             Self::StatusAgentOff => (&[b"off"], &[]),
             Self::StatusAgentOn => (&[b"on"], &[]),
-            Self::ConfigStatusAgentHint => (&[b"a brief for each person"], &[]),
+            Self::ConfigStatusAgentHint => (&[b"a brief in the Home page and in the TUI Status"], &[]),
             Self::StatusAgentSaved => (&[b"The status agent is ", b" for ", b"."], &[Slot::Label, Slot::Label]),
             Self::StatusAgentUnchanged => (&[b"The status agent didn't change. Try again."], &[]),
             Self::TabSwitches => (&[b"Tab switches"], &[]),
