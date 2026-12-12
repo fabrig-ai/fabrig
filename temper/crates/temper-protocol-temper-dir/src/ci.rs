@@ -54,6 +54,7 @@ pub struct CiTier {
     pub ignored: Box<[Box<[u8]>]>,
     pub artifact: Box<[u8]>,
     pub format: CiFormat,
+    pub results: Option<Box<[u8]>>,
     pub branch: CiBranch,
     /// 0 is none.
     pub span_ms: u64,
@@ -178,6 +179,7 @@ impl Reader {
                 b"workflow",
                 b"artifact",
                 b"format",
+                b"results",
                 b"ignored",
                 b"branch",
                 b"span_ms",
@@ -193,6 +195,7 @@ impl Reader {
         let artifact = self.required(table, b"artifact", header, at);
         let artifact = self.text(artifact, b"artifact");
         let format = self.format(table, header, at);
+        let results = self.text(self.value(table, b"results"), b"results");
         let ignored = self.ignored(table);
         let branch = match self.text(self.value(table, b"branch"), b"branch") {
             Some(name) if name.as_ref() == b"goal" => CiBranch::Goals,
@@ -209,6 +212,7 @@ impl Reader {
             ignored,
             artifact: artifact?,
             format: format?,
+            results,
             branch,
             span_ms,
             description,

@@ -250,6 +250,7 @@ fn configured_tiers(mut d: Domain, names: &[(&[u8], Option<&[u8]>)]) -> Domain {
                 ignored: Box::new([]),
                 artifact: Box::from(b"report".as_slice()),
                 format: policy::Format::Lines,
+                results: None,
                 follows: match branch {
                     Some(branch) => Follows::Branch(Box::from(*branch)),
                     None => Follows::Landing,

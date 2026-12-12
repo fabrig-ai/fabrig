@@ -53,6 +53,7 @@ fn browser_tier(follows: Follows) -> Tier {
         ignored: Box::new([b"docs".as_slice().into()]),
         artifact: b"report".as_slice().into(),
         format: p::Format::Lines,
+        results: None,
         follows,
         span: None,
         description: Box::default(),
@@ -1499,7 +1500,7 @@ fn goal_tiers_start_no_run_without_a_held_goal_branch() {
     }
 }
 
-fn definition_key(tier: &Tier) -> keys::Keyed {
+pub(super) fn definition_key(tier: &Tier) -> keys::Keyed {
     keys::key(
         keys::Repository { forge: REPO.forge, repository: REPO.repository },
         &tier.name,

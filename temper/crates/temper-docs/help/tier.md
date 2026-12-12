@@ -119,7 +119,9 @@ A tier is a slow check of a branch after changes land on it: each run covers eve
   many live copies each person may hold in a project. Neither goes in
   `.temper/landing.toml`.
 - **The report format:** set `format` to `junit` for JUnit reports or
-  `lines` for one failing test id per line.
+  `lines` for one failing test id per line. Alongside `artifact` and
+  `format`, optional `results` names a second artifact: one JUnit file
+  listing every case the run ran or skipped.
 - **The workflow** is dispatch-only and takes the inputs
   `temper_commit` and `temper_key`, and `temper_tests`, the ids to run
   alone, one per line, when temper gives them: it runs only those then.

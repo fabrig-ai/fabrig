@@ -249,6 +249,7 @@ pub fn ci_file(checks: &forge::RepositoryGates) -> Box<[u8]> {
                 ignored: tier.ignored.clone(),
                 artifact: tier.artifact.clone(),
                 format: format(tier.format),
+                results: None,
                 branch: match &tier.follows {
                     Follows::Landing => CiBranch::Landing,
                     Follows::Goals => CiBranch::Goals,

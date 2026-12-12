@@ -493,6 +493,10 @@ fn gates_text(gates: &engine::SeeGates) -> Result<Box<[u8]>, &'static [u8]> {
             temper_engine_domain_forge::Follows::Branch(branch) => branch,
             temper_engine_domain_forge::Follows::Goals => b"goals' branches".as_slice(),
         };
+        let results = match &tier.results {
+            Some(artifact) => join(&[b", results ", artifact]),
+            None => Box::default(),
+        };
         let checks =
             if tier.description.is_empty() { Box::default() } else { join(&[b", checks ", &tier.description]) };
         parts
@@ -503,6 +507,7 @@ fn gates_text(gates: &engine::SeeGates) -> Result<Box<[u8]>, &'static [u8]> {
                 &tier.workflow,
                 b", artifact ",
                 &tier.artifact,
+                &results,
                 b", follows ",
                 follows,
                 &checks,

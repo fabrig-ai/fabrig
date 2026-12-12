@@ -208,7 +208,7 @@ pub(crate) fn watch(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
     );
 }
 
-/// The tier definition includes what it follows; the span does not change its key.
+/// The tier definition includes what it follows; span and results do not change its key.
 pub(crate) fn definition(tier: &Tier) -> Box<[u8]> {
     let mut length = tier
         .workflow

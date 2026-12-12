@@ -382,6 +382,7 @@ fn tier_restart_starts_only_the_repository_whose_tip_is_in() {
                 ignored: Box::new([]),
                 artifact: b"report".as_slice().into(),
                 format: p::Format::Lines,
+                results: None,
                 follows: Follows::Branch(BRANCH.into()),
                 span: None,
                 description: Box::new([]),

@@ -2234,6 +2234,7 @@ pub struct Tier {
     pub ignored: Box<[Box<[u8]>]>,
     pub artifact: Box<[u8]>,
     pub format: temper_engine_domain_forge_tiers::Format,
+    pub results: Option<Box<[u8]>>,
     pub follows: Follows,
     pub span: Option<skein_lib::Duration>,
     pub description: Box<[u8]>,

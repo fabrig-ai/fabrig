@@ -85,6 +85,7 @@ fn checks(workload: &temper_workload::draw::Workload) -> forge::RepositoryGates 
             ignored: Box::default(),
             artifact: b"report".as_slice().into(),
             format: temper_engine_domain_forge_tiers::Format::Junit,
+            results: None,
             follows: forge::Follows::Landing,
             span: None,
             description: Box::default(),
