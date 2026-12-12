@@ -425,7 +425,7 @@ fn origin(seed: &Seed, numbers: &Numbers, piece: &SeedPiece, change: &mut forge:
     match &piece.requester {
         Requester::Chat(chat) if piece.way.as_ref() == b"land" => {
             let branch = numbers.workspace_branch(seed, chat, b'o');
-            source(change, branch, facts.head);
+            handed(change, branch, facts.head);
             let policy = change.way_policy.as_mut().expect("land uses a change policy");
             policy.gates = Box::new([]);
             policy.producer = None;
@@ -467,9 +467,12 @@ fn in_goal(numbers: &Numbers, seed: &Seed, goal: &SeedPiece, change: &mut forge:
     change.change.gates = Box::new([]);
 }
 
-fn source(change: &mut forge::ChangeRow, branch: Box<[u8]>, head: Commit) {
-    change.source = Some(branch.clone());
-    change.source_head = Some(head);
+/// A handed change keeps its offer ref and commit as "Land this" starts one
+/// (temper/docs/design/domain/forge/change/opened.md, 3.1). Its `source` stays
+/// empty: that names a goal's prepared landing alone, whose writes go to its
+/// source (temper/docs/design/domain/forge/goal-plan.md, 4), and the copy's refs
+/// are its chat's.
+fn handed(change: &mut forge::ChangeRow, branch: Box<[u8]>, head: Commit) {
     change.opened_source = Some(forge::ChangeSource { branch, at: Some(head), finish: None });
     change.kept = Some(head);
 }

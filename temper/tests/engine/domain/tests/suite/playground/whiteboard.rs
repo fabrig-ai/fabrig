@@ -674,9 +674,9 @@ fn check_stored_changes(store: &super::Store, peer: &Peer<'_>) {
         let forge::Stored::ChangeHot(hot) = stored else { continue };
         let row = store.change(hot.task).expect("hot and cold change rows join");
         assert_eq!(row.repository, peer.provider);
-        let source = row.source.as_deref().zip(row.source_head);
-        if let Some((branch, head)) = source {
-            assert_eq!(peer.branch(branch), Some(head), "read the copy's source branch");
+        assert_eq!((&row.source, row.source_head), (&None, None), "no laid change is a prepared landing");
+        if let Some(forge::ChangeSource { branch, at: Some(head), .. }) = &row.opened_source {
+            assert_eq!(peer.branch(branch), Some(*head), "read the copy's offer branch");
         }
         if let Some(ci) = row.ci {
             assert_eq!(Some(ci.head), row.change.last_head);

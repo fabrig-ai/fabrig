@@ -20,6 +20,7 @@ const CURSOR: &[u8] = b"cursor";
 const JAPANESE: &[u8] = b"japanese";
 const CURSOR_FILE: &[u8] = b"client/src/ui/cursors.ts";
 const JAPANESE_FILE: &[u8] = b"client/src/i18n/ja.json";
+const README: &[u8] = b"README.md";
 const MODEL: &[u8] = br#"{"listen":{"socket":"127.0.0.1:0"},"key":"/whiteboard/model-key","tls":null,"models":[{"name":"demo","window":1048576,"output":8192}],"cued":[],"asked":[],"otherwise":[]}"#;
 
 #[test]
@@ -157,6 +158,95 @@ fn whiteboard_translations_land_and_the_chat_hears() {
 }
 
 #[test]
+fn whiteboard_translations_land_when_main_moves_during_their_checks() {
+    land_translations_after_main_moves(false);
+}
+
+#[test]
+fn whiteboard_translations_land_when_main_moves_after_their_checks() {
+    land_translations_after_main_moves(true);
+}
+
+/// Main moves under the laid "Land this" change, as another landing or a push moves it on a box.
+fn land_translations_after_main_moves(checked: bool) {
+    let (mut driver, numbers, screenplay) = super::whiteboard::lay_whiteboard_with_merge();
+    let japanese = laid::task(&numbers, JAPANESE);
+    let checking = Checking::at_arrival(&driver, &screenplay, japanese, JAPANESE, b"unit");
+    let mut worker = connect(&mut driver);
+    let within = Duration::from_secs(240);
+    let readme = b"# Whiteboard\n\nDraw together, even offline, in any language.\n".as_slice();
+    let moved = if checked {
+        checking.finish_running_job(&mut driver);
+        // Main moves once the last check passes, before the change hears of it.
+        let e2e = Checking { context: b"e2e", ..checking };
+        while e2e.status(&mut driver).state != raw::Check::Passed {
+            next_deadline(&mut driver, Time::ZERO.saturating_add(within));
+        }
+        assert!(matches!(driver.store.change(japanese).expect("checking change").change.state, State::Checking { .. }));
+        move_main(&mut driver, README, readme)
+    } else {
+        // Main moves while the unit job still runs; the change updates and checks its new head.
+        advance(&mut driver, Time::ZERO.saturating_add(Duration::from_secs(30)));
+        move_main(&mut driver, README, readme)
+    };
+    let model = model(&screenplay);
+    let _review = continue_landing(&mut driver, &model, &mut worker, japanese, within);
+    let merge = checking.assert_landed(&mut driver, japanese);
+    let main = file(&mut driver, checking.repository, merge, README);
+    assert_eq!(main, file(&mut driver, checking.repository, moved, README), "the landing keeps main's move");
+    no_holds(&driver, "translations after main moved");
+    let cleanup = driver.env.now.saturating_add(within);
+    close_unrelated_pulls(&mut driver, &numbers, &[CURSOR], cleanup);
+}
+
+/// Push one file to main outside temper, as a person would; the forge's hook follows on its own clock.
+fn move_main(driver: &mut Driver, path: &[u8], content: &[u8]) -> api::Commit {
+    let home = driver.root.project_home(laid::PROJECT).expect("Whiteboard home");
+    let name: Box<[u8]> = [home.owner.as_ref(), b"/", &home.name].concat().into();
+    let stand = driver.forge.as_mut().expect("forge");
+    let (forge, env) = stand.laying();
+    let tip = forge.branch(&name, laid::MAIN).expect("main's tip");
+    let files = forge
+        .object(tip)
+        .expect("main's tree")
+        .tree
+        .iter()
+        .filter(|(at, _)| at.as_ref() != path)
+        .map(|(at, bytes)| raw::File { path: at.clone(), content: bytes.clone() })
+        .chain([raw::File { path: path.into(), content: content.into() }])
+        .collect();
+    let head = fake::commit_tree(forge, &env.limits, Some(tip), None, files, b"Edit on main").expect("main commit");
+    let reply = Token::new(230);
+    let mut out = skein_lib::Queue::uncapped();
+    let git = raw::Git::Push { branch: laid::MAIN.into(), commit: head, expected: Some(tip) };
+    fake::step(
+        forge,
+        env,
+        fake::Event::Call {
+            reply_to: skein_lib::ReplyTo::new(reply),
+            user: 1,
+            repository: name,
+            op: raw::Op::Git(git),
+        },
+        &mut out,
+    );
+    fake::fire(forge, env, &mut out);
+    let answer = out.iter().find_map(|out| match out {
+        fake::Request::Reply { to, result } if *to == skein_lib::ReplyTo::new(reply) => Some(result),
+        _ => None,
+    });
+    assert!(matches!(answer, Some(Ok(raw::Answer::Pushed(raw::Pushed::Pushed)))), "pushed to main: {answer:?}");
+    forge.reclaim();
+    let stand = driver.forge.as_ref().expect("forge");
+    let hints: Vec<_> = out.iter().filter_map(|hook| stand.hint(hook)).collect();
+    for hint in hints {
+        driver.send(hint);
+    }
+    driver.settle();
+    fake::commit_bytes(head)
+}
+
+#[test]
 fn whiteboard_ask_temper_answers_a_fresh_opening() {
     const ASK_CHARTER: u32 = 11;
     let (mut driver, _, screenplay) = lay_whiteboard();
@@ -198,12 +288,39 @@ fn close_unrelated_pulls(
             key,
             Op::Cancel { task, reason: b"Story observed".as_slice().into(), grace: Some(Duration::ZERO) },
         );
+        let mut stopped = Vec::new();
         while driver.task(task).is_some_and(|row| matches!(row.phase, t::Phase::Closing(_))) {
-            next_deadline(driver, deadline);
+            if !stop_closing_runs(driver, &mut stopped) {
+                next_deadline(driver, deadline);
+            }
         }
         assert!(driver.task(task).is_none(), "the unrelated pull T{task} was closed");
     }
     assert_no_holds(driver, "restart cleanup");
+}
+
+/// Answer each run a close is stopping, once, as the worker does on a stop:
+/// the scripted worker plays only the runs its story drives.
+fn stop_closing_runs(driver: &mut Driver, stopped: &mut Vec<(u64, u64)>) -> bool {
+    let closing: Vec<_> = driver
+        .store
+        .rows
+        .values()
+        .filter_map(|record| match record {
+            engine::Record::Core(core::Record::Tasks(t::Stored::Live(row))) => match row.phase {
+                t::Phase::Closing(t::Closing { stage: t::Stage::Run { attempt }, .. }) => Some((row.number, attempt)),
+                _ => None,
+            },
+            _ => None,
+        })
+        .filter(|run| !stopped.contains(run))
+        .collect();
+    for &(task, attempt) in &closing {
+        driver.answer(history::CHANNEL, task, attempt, 0, t::End::Parked, engine::Parts::none());
+        driver.settle();
+    }
+    stopped.extend_from_slice(&closing);
+    !closing.is_empty()
 }
 
 fn say(driver: &mut Driver, task: u64, words: &[u8]) {
@@ -228,6 +345,7 @@ fn saved_reply<'a>(
     text
 }
 
+#[derive(Clone, Copy)]
 struct Checking<'a> {
     repository: api::Repository,
     head: api::Commit,
