@@ -11,6 +11,10 @@ production rollout and operations.
 Its first part, called **temper**, is an application you can use today for
 the "writing code" part of the factory.
 
+## Try it
+
+Follow the instructions at [fabrig.ai/#start](https://fabrig.ai/#start).
+
 ## In a nutshell
 
 temper has a TUI that you can use as a "structured" coding agent: each chat
