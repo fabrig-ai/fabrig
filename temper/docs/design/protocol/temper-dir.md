@@ -88,9 +88,9 @@ TOML, at most 65,536 bytes, its keys at format 1:
 | `format` | an integer from 1 (7) | 1 |
 | `offer` | an array of names (4), at least one, none twice: the ways the project offers, for every start; those with `takes` are the chat's exits, in this order (`way-file.md`, 4.4) | a fault |
 | `default` | a name `offer` holds whose way isn't a landing exit: the way an unnamed start with words alone takes (`../domain/ways/README.md`, 2; `way-file.md`, 9); a table here is not read, and gives none | the first way `offer` names that isn't a landing exit |
-| `defaults` | the project's defaults across its ways (`way-file.md`, 6) | the stock's |
-| `tasks` | the gate recipes `defaults` names (`way-file.md`, 6) | none |
-| `chat` | the chat's recipe (`way-file.md`, 6.1) | the stock's |
+| `defaults` | the project's defaults across its ways (`ways-toml.md`, 1) | the stock's |
+| `tasks` | the gate recipes `defaults` names (`ways-toml.md`, 1) | none |
+| `chat` | the chat's recipe (`ways-toml.md`, 1.1) | the stock's |
 
 - **An unknown key is a fault,** at any depth, naming its line:
   ``.temper/ways.toml:4: unknown key `defualts` ``. A key a later design
@@ -281,7 +281,7 @@ this judgement's, at its line. Missing, it is silent.
   and no fault is good, and its read gives its values as if the member
   were left out. The forge logs a revision's warnings
   (`../domain/forge/temper-dir.md`, 3); the check before landing and
-  every other caller drop them. A grant (`way-file.md`, 7.2) is read
+  every other caller drop them. A grant (`way-reader.md`, 1.2) is read
   the same, its warnings ``line N: WHY``, which `temper ctl role start`
   prints (`../client/ctl/tools-acts.md`, 1).
 - **A charter's file, judged whole** (3.3, 8.1): its front matter and its
@@ -458,15 +458,15 @@ Focused, with fuzzy where it says, in the judgement's crate.
   first offered way under both builds, and writes `default` once
   dev.fabrig.ai runs a build that reads it.
 - **`questions` goes** (`../draft/project-as-code.md`, 3): a change
-  recipe's and `[defaults]`' (`way-file.md`, 4.1 and 6) and a grant's
-  (`way-file.md`, 7.2), since every change a task makes relays its
+  recipe's and `[defaults]`' (`way-file.md`, 4.1, and `ways-toml.md`, 1) and a grant's
+  (`way-reader.md`, 1.2), since every change a task makes relays its
   questions (`../domain/forge/change/questions.md`, 1). Until
   dev.fabrig.ai runs this build, `questions = "up"`, and `questions` in
   a grant's `May set:`, is read and ignored with a warning (8),
   `` `questions`: questions always go up; read and ignored``; any other
   value is a fault, `` `questions`: questions always go up``, so a
   revision holding one stays the last good one. A later build reads
-  each as an unknown key. A change text (`way-file.md`, 7.1) keeps
+  each as an unknown key. A change text (`way-reader.md`, 1.1) keeps
   `questions`, written `"up"`, and a build before's `"none"` reads as
   it did, so running work keeps its route. The stock ways, the
   gallery's and fabrig's `.temper/` hold none; the frozen format-1

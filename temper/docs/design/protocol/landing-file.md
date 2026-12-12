@@ -103,7 +103,7 @@ left out at its default:
 | `copy_idle_ask_seconds` | a whole number from 3,600 to 31,536,000 | 259,200 |
 
 - **Not the file's,** each a fault at its line:
-  - `combine`, `ways.toml`'s (`way-file.md`, 6):
+  - `combine`, `ways.toml`'s (`ways-toml.md`, 1):
     ``.temper/landing.toml:12: `combine` is .temper/ways.toml's, in its
     [defaults]``;
   - `hook_timeout_max_seconds` and `live_copies_per_person`, the

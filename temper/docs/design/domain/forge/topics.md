@@ -97,7 +97,7 @@ keeps a goal's landing branches (1.2).
 
 - **Named in its words.** A standing role's spec words may hold `Hears:`
   lines, read wherever they stand as its grant's lines are
-  (`../../protocol/way-file.md`, 7.2), each naming one topic:
+  (`../../protocol/way-reader.md`, 1.2), each naming one topic:
   `Hears: landings REPOSITORY BRANCH [PATH]...`, `Hears: ci REPOSITORY
   HEAD`, `Hears: pull REPOSITORY NUMBER` or `Hears: participation
   REPOSITORY NUMBER`, each word after one space; REPOSITORY is

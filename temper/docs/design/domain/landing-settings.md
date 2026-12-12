@@ -39,7 +39,7 @@ section it serves:
 |---|---|---|
 | `by`: `queue` or `turn` | `queue` | `landing.md`, section 1 |
 | `batch`: the most changes a landing into a repository's main forms with, from 1 to the deployment's `landing_members` | 1 | `landing.md`, 4.1, `landing-turn.md`, section 2 |
-| `combine`: how a train combines its members (`landing-prepare.md`, 1.2), `merge` or `squash`, `main` for the trains into a repository's main and `other` for those into any other branch; a member's share may name its own, and the home's `ways.toml` `[defaults] combine` sets it, never `[landing]` (`landing-share.md`, 4; `../protocol/way-file.md`, 6) | `merge`; `squash` | `landing-prepare.md`, 1.2, and `landing-turn.md`, 1 |
+| `combine`: how a train combines its members (`landing-prepare.md`, 1.2), `merge` or `squash`, `main` for the trains into a repository's main and `other` for those into any other branch; a member's share may name its own, and the home's `ways.toml` `[defaults] combine` sets it, never `[landing]` (`landing-share.md`, 4; `../protocol/ways-toml.md`, 1) | `merge`; `squash` | `landing-prepare.md`, 1.2, and `landing-turn.md`, 1 |
 | `prepare`, `key`: paths in the home, or none; `home_revision`; `prepare_timeout` | temper's own prepare and key | `landing-prepare.md`, 1.3, `landing-proof.md`, 1.1 |
 | `landing_attempts`: how many of a goal closer's changes for one step may end cancelled or failed before it asks, 1 to 255 | 3 | `forge/branches-closer.md`, 1 |
 | `flakes`: whether the project's checks can flake, `none` or `rerun N`, N from 0 to the deployment's `checkout.rerun_processes` | `rerun` at that figure | `forge/judgement.md`, 4 |
@@ -287,7 +287,7 @@ part it leaves out. Kinds 2 and 4, which held them before, are retired
     the stock's sign-off, on, holds.
   - *What the file doesn't hold:* `combine`, from `ways.toml`'s
     `[defaults]` where it holds one, else the stock's
-    (`landing-share.md`, 4; `../protocol/way-file.md`, 6), and the
+    (`landing-share.md`, 4; `../protocol/ways-toml.md`, 1), and the
     hooks' ceiling and `live_copies_per_person`, the deployment's limits
     (`../protocol/configuration/limit-settings.md`, 2.3).
   - *`ci.toml`'s tries* that a repository's file leaves out are

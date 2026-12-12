@@ -1,4 +1,4 @@
-//! Way file values, stock defaults and role grants (temper/docs/design/protocol/way-file.md, 2–8 and 10).
+//! Way file values, stock defaults and role grants (temper/docs/design/protocol/way-file.md, 2–5, and temper/docs/design/protocol/ways-toml.md, 1, and temper/docs/design/protocol/way-reader.md, 1, and temper/docs/design/protocol/way-file.md, 8 and 10).
 #![cfg(test)]
 #![expect(
     clippy::disallowed_macros,
@@ -721,7 +721,7 @@ mod fuzzy {
     use skein_lib::Rng;
 
     const SEEDS: u64 = 256;
-    const MAX_WAYS: usize = 16; // protocol/way-file.md, 7.2
+    const MAX_WAYS: usize = 16; // protocol/way-reader.md, 1.2
     const PROSE_BYTES: u64 = 1_024;
     const SUFFIX_BYTES: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789-";
 

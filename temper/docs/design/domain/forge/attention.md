@@ -349,7 +349,7 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 4).
 
 - **The project's classes,** its table, are `.temper/ways.toml`'s at its home's last
   good revision (`temper-dir.md`, 3), read at each judgement as the floor
-  is (`../ways/README.md`, 3; `../../protocol/way-file.md`, 6):
+  is (`../ways/README.md`, 3; `../../protocol/ways-toml.md`, 1):
   - *its items:* `[defaults.reaches]`'s, else the stock table's;
   - *its sets:* each of `[[defaults.sets]]` that writes `reaches`,
     numbered by its place among them all, from 1, with its name and

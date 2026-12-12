@@ -12,7 +12,7 @@ at each one's end. It edits and runs there as an implementer does, talks
 as a chat does, and offers what it delivers through its **exits**, the
 project's ways that take something (`../../protocol/way-file.md`, 4.4),
 for its person to accept, by code. Its recipe is `[chat]` in
-`ways.toml`, or the stock's (`../../protocol/way-file.md`, 6.1). This
+`ways.toml`, or the stock's (`../../protocol/ways-toml.md`, 1.1). This
 document is the chat, its copy, its run, what it holds and its bounds;
 its exits, offers, accepts, its change's repairs and its move after
 landing are `offers.md`; following its work is `following.md`; the work its

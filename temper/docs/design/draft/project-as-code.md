@@ -22,7 +22,7 @@ It revises:
   no route;
 - `../domain/forge/temper-dir.md`, 3 and 5: guards from the base, the
   sign-off in the file, and the stock when nothing reads;
-- `../protocol/way-file.md`, 4.1 and 6, and `../domain/ways/README.md`, 3:
+- `../protocol/way-file.md`, 4.1, and `../protocol/ways-toml.md`, 1, and `../domain/ways/README.md`, 3:
   no `questions`;
 - `../protocol/ci-file.md`: the one home of gates and tiers;
 - `../protocol/hooks.md`, 2.3: the hooks' ceiling in the file;
@@ -108,8 +108,8 @@ for the pages and Ask temper (section 10).
   was a second, coarser switch over the same choice.
 - **Nothing chooses it:** kind 6 retires (4.3); `.temper/ways.toml`'s
   `[defaults].questions`, a change recipe's `questions` and a grant's
-  `questions` leave the way file (`../protocol/way-file.md`, 4.1, 6
-  and 7.2); the `change` tool's and the start's `questions` leave their
+  `questions` leave the way file (`../protocol/way-file.md`, 4.1, and `../protocol/ways-toml.md`, 1, and `../protocol/way-reader.md`, 1.2
+  ); the `change` tool's and the start's `questions` leave their
   schemas at the host tools' next contract version.
 - **A file or a call that still names one:** `questions = "up"`, or a
   call's `"up"`, is read and ignored, with one warning naming that
@@ -132,7 +132,7 @@ for the pages and Ask temper (section 10).
     owners as its result does.
   - Neither is a setting. It follows goal 37099, whose card it takes.
 - **One mismatch goes with it:** the stock's `questions = "up"`
-  (`../protocol/way-file.md`, 6) is never read today, so a repository
+  (`../protocol/ways-toml.md`, 1) is never read today, so a repository
   with no `ways.toml`, or one naming no `questions`, takes kind 6, whose
   stock is none. fabrig's own `.temper/` names none, so its changes take
   whatever kind 6 dev.fabrig.ai stores, but where its goal charter
@@ -174,7 +174,7 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
 - **`[landing]`:** kind 4's members by their names, defaults and bounds
   (`../domain/landing-settings.md`, 1.1), `temper_dir_sign_off` as
   `sign_off`. `combine` stays in `ways.toml`'s `[defaults]`, where it is
-  read today (`../protocol/way-file.md`, 6), and is a fault here. A
+  read today (`../protocol/ways-toml.md`, 1), and is a fault here. A
   value past one of the deployment's figures, `landing_members` or
   `checkout.rerun_processes`, is a fault of the file, refused at the
   check before landing (`../domain/forge/temper-dir.md`, 4), never cut

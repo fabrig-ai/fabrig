@@ -167,7 +167,7 @@ its charter says so. Each section is cut within the brief's room
   ``- None: this project offers no way a start can name; ask your
   person.``; where the grant doesn't read, ``- None: your grant doesn't
   read: line N: WHY; ask your person.`` in the grant's fault's words
-  (`../../protocol/way-file.md`, 7.2); and where the project's `.temper/`
+  (`../../protocol/way-reader.md`, 1.2); and where the project's `.temper/`
   could not be read, ``- Ways unavailable: this project's `.temper/`
   could not be read.``.
 

@@ -55,7 +55,7 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     none (`../../domain/landing-settings.md`, 1.5); a repository with no
     `ci.toml` has no gates or tiers (1.4 there); the two caps are kind
     22's (`limit-settings.md`, 2.3), and combine is the home's
-    `ways.toml`'s or the stock's (`../way-file.md`, 6).
+    `ways.toml`'s or the stock's (`../ways-toml.md`, 1).
   - *No new value:* the forge refuses an item setting any of them,
     whatever its value (below); a removal or a reset of one is good, and a project's
     deletion erases them as before. The kinds it has retired and their

@@ -279,7 +279,9 @@ forge, temper adds:
   - `protocol/git.md`: git invocation mechanics, processes and testing.
   - `protocol/git-operations.md`: the checkout's git operations.
   - `protocol/temper-dir.md`: what temper reads of a repository's `.temper/` and the judgement it makes of it.
-  - `protocol/way-file.md`: a way's file, `ways.toml`'s defaults, the stock ways' files and the texts a work's record keeps.
+  - `protocol/way-file.md`: a way's file, its recipes, the stock ways' files and their checks.
+  - `protocol/ways-toml.md`: project defaults, gate recipes and the chat's recipe.
+  - `protocol/way-reader.md`: the shared reader, the texts a work's record keeps and standing roles' grants.
   - `protocol/ci-file.md`: a repository's `.temper/ci.toml`, its gates and tiers and their tries, and its checks.
   - `protocol/landing-file.md`: a project's `.temper/landing.toml`, its landing rules and how it lands, and its checks.
   - `protocol/role-file.md`: a project's `.temper/roles/NAME.toml`, one standing role's charter, brief, budget, cadence, topics and grant, and its checks.

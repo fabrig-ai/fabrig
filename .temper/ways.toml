@@ -1,7 +1,7 @@
 offer = ["land", "change", "goal", "milestone"]
 default = "goal"
 
-# The chat's recipe (temper/docs/design/protocol/way-file.md, 6.1): the stock's,
+# The chat's recipe (temper/docs/design/protocol/ways-toml.md, 1.1): the stock's,
 # with a second model its sub-agents may run on, for the review its charter asks
 # of each draft. It names no main model: the one a chat starts on stays its own.
 [chat]

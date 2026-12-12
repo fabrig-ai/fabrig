@@ -153,8 +153,8 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   the commit, the base and the documents' commit; its
   **way**, and the repository revision its exit was read at; its
   **recipe**: for a landing exit, the exit's start recipe as the
-  resolution writes it, the change text (`../../protocol/way-file.md`,
-  7.1), and that recipe's `budget` where it sets one; for a delegate
+  resolution writes it, the change text (`../../protocol/way-reader.md`,
+  1.1), and that recipe's `budget` where it sets one; for a delegate
   exit, the digest of the work's recipes as the resolution writes them
   (`../ways/README.md`, 4), and what the prompt says it may spend; its
   **landing**, for a delegate exit taking `diff` offered at a commit

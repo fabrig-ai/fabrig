@@ -1,4 +1,4 @@
-//! The work's change and branch texts (temper/docs/design/protocol/way-file.md, 7.1).
+//! The work's change and branch texts (temper/docs/design/protocol/way-reader.md, 1.1).
 use crate::way_landing::{
     catch_up, freshness, into, landing_fields, lens, patterns, questions, require_landing_fields,
 };

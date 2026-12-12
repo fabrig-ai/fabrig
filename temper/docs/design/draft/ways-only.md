@@ -81,7 +81,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 - **A start makes the root of a piece of work:** a task with no parent in the project's work, its recipes kept on it (`jig/docs/design/domain/tasks/recipes.md`, 3). Every such task is made by a start in a way, whoever asks: a person, a service, a standing role, an offer's accept, or code acting on a setting (5.5), and whatever it starts from, words or code that exists (4.5).
 - **Inside a piece of work,** a task is made along its way's edges, from a recipe its recipe `delegates` or `gathers` (`jig/docs/design/domain/tasks/recipes.md`, 4), as today. That is no start; it is the way running.
-- **Not work:** a chat (`[chat]`, `../protocol/way-file.md`, 6.1), Ask temper, a standing role, a trial and the status agent. They make no code change of their own, and each keeps its own door (section 8).
+- **Not work:** a chat (`[chat]`, `../protocol/ways-toml.md`, 1.1), Ask temper, a standing role, a trial and the status agent. They make no code change of their own, and each keeps its own door (`ways-only.md`, section 8).
 
 ### 3.2 Every project has ways
 
@@ -147,7 +147,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ### 5.2 A standing role
 
-- **`start`,** one tool, in place of `goal` and `change`: `way`, a way its grant names, or left out its default (4.2); `words`; `repository`; `into`; its values within its grant (`../protocol/way-file.md`, 7.2). The grant's refusals stay (`../domain/ways/README.md`, 10).
+- **`start`,** one tool, in place of `goal` and `change`: `way`, a way its grant names, or left out its default (4.2); `words`; `repository`; `into`; its values within its grant (`../protocol/way-reader.md`, 1.2). The grant's refusals stay (`../domain/ways/README.md`, 10).
 - **Its brief lists its ways:** each way its grant names and the project offers, by its name, headline and line, and what its start takes, as a chat's brief lists its exits ([one-door.md](one-door.md), 3.1). Its charter says to choose by those words; no tool declaration names a kind of work.
 - **A role with no grant** starts the project's default way alone.
 - **Its `delegate`** never makes a root of work: a leaf alone, as with `ways.toml` today (`../domain/ways/README.md`, 10).

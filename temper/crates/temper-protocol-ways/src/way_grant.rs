@@ -1,4 +1,4 @@
-//! Standing roles' grant lines (temper/docs/design/protocol/way-file.md, 7.2).
+//! Standing roles' grant lines (temper/docs/design/protocol/way-reader.md, 1.2).
 
 use crate::way_names::{GrantLine, Name as SchemaName, Place};
 use crate::{Fault, Name, way_toml::name_words};

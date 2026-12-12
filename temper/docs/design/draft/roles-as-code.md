@@ -112,7 +112,7 @@ in and whom you handed it to.
 | `cadence` | `TIME/PERIOD`, as `role start --cadence` read it (`../domain/agent/standing.md`, 6) | template 7's |
 | `hears` | an array of topics, at most 4 (`../domain/forge/topics.md`, 1.4) | none |
 | `ways` | an array of the project's ways' names: the ways it may start, its grant (`../domain/ways/README.md`, 10) | none: its project's default way alone |
-| `may_set`, `may_tighten` | arrays of values, as the grant's lines name them (`../protocol/way-file.md`, 7.2) | none |
+| `may_set`, `may_tighten` | arrays of values, as the grant's lines name them (`../protocol/way-reader.md`, 1.2) | none |
 
 - **Its charter is the project's:** `charter` names a file of the same
   revision's `.temper/charters/`, never the deployment's charter alone,

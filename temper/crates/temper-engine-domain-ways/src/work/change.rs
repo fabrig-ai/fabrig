@@ -1,4 +1,4 @@
-//! A change task takes its recorded policy from its recipe (temper/docs/design/protocol/way-file.md, 7.1).
+//! A change task takes its recorded policy from its recipe (temper/docs/design/protocol/way-reader.md, 1.1).
 use super::models;
 use alloc::boxed::Box;
 use skein_lib::List;

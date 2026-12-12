@@ -143,7 +143,7 @@ as well, every time.
 
 | Value | Floor | Project's default | Way | Work |
 |---|---|---|---|---|
-| CI, up to date, approvals | the covering rules (`../forge/change/gates.md`, 2) | `[defaults].landing` for `base` or `held`, else the stock's (`../../protocol/way-file.md`, 6) | a change's or branch's `landing` | a start's `--ci`, `--up-to-date` and `--approval`, for its landings into `base` |
+| CI, up to date, approvals | the covering rules (`../forge/change/gates.md`, 2) | `[defaults].landing` for `base` or `held`, else the stock's (`../../protocol/ways-toml.md`, 1) | a change's or branch's `landing` | a start's `--ci`, `--up-to-date` and `--approval`, for its landings into `base` |
 | gates | the covering rules' gates | `[defaults].gates` for `base` or `held` | a change's or branch's `gates` | — |
 | rules by path | the covering rules' sets | `[[defaults.rules]]`, which no layer lifts | — | — |
 | what reaches the requester | `.temper/`'s path sets' classes, the fixed waits | `[defaults.reaches]`, else the stock classes | `[reaches]` | Always ask, a goal's |
@@ -255,7 +255,7 @@ as well, every time.
 ## 4. Resolution
 
 - **Its inputs:** the way's file and `ways.toml` from the project's
-  repository revision's `files`, read by `../../protocol/way-file.md`, 7,
+  repository revision's `files`, read by `../../protocol/way-reader.md`, 1,
   or the stock way's file and the stock's defaults; the project's kinds
   6 and 8; the project's merged templates 1, 2 and 8, the shapes its
   recipes take (3); the work's own values (3); the charters of the project's
@@ -355,7 +355,7 @@ as well, every time.
 - **temper's parameters,** stored with the recipes and read by temper
   alone, numbers and texts as a procedure's are, each text written in
   the way file's own form so every later build reads it
-  (`../../protocol/way-file.md`, 7.1):
+  (`../../protocol/way-reader.md`, 1.1):
   - *the work's:* its classes (8), a `[reaches]` table written whole;
   - *an agent's recipe that names models:* its models, as its executor
     writes them, read at each creation from the recipe (3);
@@ -530,7 +530,7 @@ W5).
   off: an approval asks people on the forge.
 - **Its grant** names the ways it may start and the work's values it may
   set, each freely or only to tighten. It is lines of the role's own
-  spec's words (`../../protocol/way-file.md`, 7.2), laid down from its
+  spec's words (`../../protocol/way-reader.md`, 1.2), laid down from its
   role's file (`../../protocol/role-file.md`, 5), and changed only by a
   landing of that file (`../forge/role-files.md`, 5): nothing above the
   role is a task, so no run widens it, and no person's amendment does.

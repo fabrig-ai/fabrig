@@ -32,7 +32,7 @@ the TUI's `../../client/tui/pages/status.md`, 1.
 
 - **`doing`,** on an agent's recipe or a person's in a way's file, and
   on a gate recipe of `ways.toml`'s `[tasks]`
-  (`../../protocol/way-file.md`, 6): the word the tasks made from it
+  (`../../protocol/ways-toml.md`, 1): the word the tasks made from it
   show while they run, "implementing", "translating", "in review". A
   change's producer and gates are agent recipes of their own, so a
   change takes its words through them (3).
@@ -54,16 +54,16 @@ the TUI's `../../client/tui/pages/status.md`, 1.
 - **Refused** on a change and on a gathering, which run nothing of their
   own, naming the recipe: ``.temper/ways/translate.toml:6: `doing`: only
   an agent or a person shows a word while it runs; `translate` is a
-  change``; and in `[chat]` (`../../protocol/way-file.md`, 6.1), as any
+  change``; and in `[chat]` (`../../protocol/ways-toml.md`, 1.1), as any
   member the chat's recipe lacks, since a chat's rows say a chat's own
   states.
 - **Left out,** the row says temper's generic word: "running" on a
   part's row, "moving" on In flight's line, and a change's step,
   "building" or "in review" (`../../client/pages/work.md`, 1).
-- **One reader** (`../../protocol/way-file.md`, 7): the judgement, the
-  revision and the resolution read it alike, and the names table (7.3)
-  gives it a row for an agent or a person, in a way's file and in
-  `[tasks]`.
+- **One reader** (`../../protocol/way-reader.md`, 1): the judgement, the
+  revision and the resolution read it alike, and the names table
+  (`../../protocol/way-reader.md`, 1.3) gives it a row for an agent or a
+  person, in a way's file and in `[tasks]`.
 
 ## 3. Which word a row says
 
@@ -116,8 +116,8 @@ the TUI's `../../client/tui/pages/status.md`, 1.
   - *an agent's or a person's recipe that declares one:* a text of its
     own holding `doing`, a parameter beside its models text, and none
     where it declares none;
-  - *a change's recipe:* its change text (`../../protocol/way-file.md`,
-    7.1), its `[producer]` holding its producer recipe's `doing` and
+  - *a change's recipe:* its change text (`../../protocol/way-reader.md`,
+    1.1), its `[producer]` holding its producer recipe's `doing` and
     each `[[gates]]` entry its gate recipe's, a way's or a default's,
     each written only where the recipe declares one and read as none
     where left out.
@@ -135,7 +135,7 @@ the TUI's `../../client/tui/pages/status.md`, 1.
   8): `build` in `change`, `goal` and `milestone`, of charter
   `implementer`, declares `doing = "implementing"`; `review` in
   `change`, and the stock defaults' gate recipe `review`
-  (`../../protocol/way-file.md`, 6), of charter `reviewer`, declare
+  (`../../protocol/ways-toml.md`, 1), of charter `reviewer`, declare
   `doing = "in review"`. A stock change says "implementing" while its
   implementer writes it and "in review" while its review runs. `land`'s
   handed change has no recipe that writes or reviews, and says
@@ -155,7 +155,7 @@ the TUI's `../../client/tui/pages/status.md`, 1.
   keeps its last good revision there.
 - **fabrig's own files gain it only once dev.fabrig.ai runs a build that
   reads it.** The older build can't tolerate it: its reader refuses
-  every name its table lacks (`../../protocol/way-file.md`, 7.3), and
+  every name its table lacks (`../../protocol/way-reader.md`, 1.3), and
   the check before landing judges a change to `.temper/ways/` by the
   deployment's build (`../forge/temper-dir.md`, 4), so landing `doing`
   into fabrig's files sooner would be refused. The stock ways are
