@@ -367,7 +367,12 @@ fn status(cue: &[u8], words: &[u8]) -> Script {
     script
 }
 
-fn build_script(scripts: &mut List<Script>, build: &Build, pace: Option<u32>, policy: Option<Take>) -> Result<(), Refusal> {
+fn build_script(
+    scripts: &mut List<Script>,
+    build: &Build,
+    pace: Option<u32>,
+    policy: Option<Take>,
+) -> Result<(), Refusal> {
     keep(scripts, implement(&build.title, &build.words, &build.patch.files, pace, policy))?;
     fixes(scripts, &build.title, &build.patch, pace)
 }

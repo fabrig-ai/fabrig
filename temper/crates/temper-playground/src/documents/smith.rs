@@ -112,8 +112,7 @@ pub(super) fn configuration_with_limits(provider: skein_llm::Provider, limits: &
                 endpoint: smith_domain::run::charter::Endpoint(0),
                 window: 1_048_576,
                 output: 512,
-                // The scripted Whiteboard model can take up to 4.65 s to reply.
-                head: Duration::from_secs(6),
+                head: Duration::from_secs(2),
                 idle: Duration::from_secs(3),
             }]),
         },

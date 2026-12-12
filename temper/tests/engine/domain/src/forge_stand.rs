@@ -187,6 +187,7 @@ impl ForgeStand {
     }
 
     /// Lay a settled story directly on the fake, before opening its engine.
+    #[track_caller]
     pub fn laying(&mut self) -> (&mut fake::Domain, &mut Env<fake::Config>) {
         assert!(self.quiescent(), "lay between stand calls");
         (&mut self.domain, &mut self.env)

@@ -445,7 +445,12 @@ const UNPACED: core::ops::RangeInclusive<u64> = 0..=0;
 const PAIR_PACE: core::ops::RangeInclusive<u64> = 800..=1_600;
 const MILESTONE_PACE: core::ops::RangeInclusive<u64> = 3_750..=4_650;
 
-fn reply(doc: &llm::Document, system: &str, mut messages: Vec<m::Message>, pace: core::ops::RangeInclusive<u64>) -> m::Answer {
+fn reply(
+    doc: &llm::Document,
+    system: &str,
+    mut messages: Vec<m::Message>,
+    pace: core::ops::RangeInclusive<u64>,
+) -> m::Answer {
     if messages.is_empty() {
         messages.push(user("Begin this run."));
     }
@@ -472,8 +477,9 @@ fn reply(doc: &llm::Document, system: &str, mut messages: Vec<m::Message>, pace:
         env.now = at;
         model::fire(&mut domain, &env, &mut out);
     }
-    let ns = env.now.as_nanos();
-    assert!((pace.start() * 1_000_000..=pace.end() * 1_000_000).contains(&ns), "wrong pace for {system}: {ns} ns");
+    let from = Time::ZERO.saturating_add(Duration::from_millis(*pace.start()));
+    let to = Time::ZERO.saturating_add(Duration::from_millis(*pace.end()));
+    assert!((from..=to).contains(&env.now), "wrong pace for {system}: {:?}", env.now);
     let Some(model::Request::Reply { result, .. }) = out.pop() else { panic!("no reply for {system}") };
     result.unwrap_or_else(|error| panic!("expected a complete turn for {system}: {error:?}"))
 }
@@ -972,15 +978,24 @@ fn whiteboard_seeds_one_root_and_runs_the_pins_head_then_its_repair() {
     let broken = push(&mut forge, &env, root, &tree);
     sequence(&mut forge, &mut env, broken, f::Check::Failed, PINS_PACE_MS);
     let brief = task_brief("Keep the work that passed.", "Repair CI at 000000000000: / e2e (pull_request)");
-    let paths =
-        calls(&reply(&doc, &brief, vec![], MILESTONE_PACE)).into_iter().map(|(_, args)| args["path"].clone()).collect::<Vec<_>>();
+    let paths = calls(&reply(&doc, &brief, vec![], MILESTONE_PACE))
+        .into_iter()
+        .map(|(_, args)| args["path"].clone())
+        .collect::<Vec<_>>();
     assert!(paths.contains(&json!(".ci/e2e")) && paths.contains(&json!("client/src/canvas/pins.ts")));
-    let remove =
-        step(&doc, &brief, &["1: fail\n2: A pin drifts from its shape when zoomed.\n(2 of 2 lines; skipped 0)"], MILESTONE_PACE);
+    let remove = step(
+        &doc,
+        &brief,
+        &["1: fail\n2: A pin drifts from its shape when zoomed.\n(2 of 2 lines; skipped 0)"],
+        MILESTONE_PACE,
+    );
     assert_eq!(one(&remove, b"remove")["path"], ".ci/e2e");
     apply(&mut tree, &remove);
     apply(&mut tree, &step(&doc, &brief, &["removed"], MILESTONE_PACE));
-    assert_eq!(one(&step(&doc, &brief, &["file written", "file created"], MILESTONE_PACE), b"finish")["form"], "change");
+    assert_eq!(
+        one(&step(&doc, &brief, &["file written", "file created"], MILESTONE_PACE), b"finish")["form"],
+        "change"
+    );
     let repaired = push(&mut forge, &env, broken, &tree);
     sequence(&mut forge, &mut env, repaired, f::Check::Passed, PINS_PACE_MS);
     assert!(forge.domain.object(repaired).expect("repaired object").tree.get(b".ci/e2e".as_slice()).is_none());

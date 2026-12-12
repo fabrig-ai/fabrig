@@ -280,19 +280,20 @@ impl Pace {
             self.milestone = find_task(domain, COMMENTS.offer);
         }
         let tasks = &test_access::core(domain.test_engine()).tasks;
-        let live = self.chat.is_some() && tasks.view_tasks().iter().any(|row| {
-            if !running(domain, row.number) {
-                return false;
-            }
-            let mut task = row.number;
-            loop {
-                if Some(task) == self.chat || Some(task) == self.milestone {
-                    return true;
+        let live = self.chat.is_some()
+            && tasks.view_tasks().iter().any(|row| {
+                if !running(domain, row.number) {
+                    return false;
                 }
-                let Some(Party::Task(parent)) = tasks.task(task).map(|row| row.requester) else { return false };
-                task = parent;
-            }
-        });
+                let mut task = row.number;
+                loop {
+                    if Some(task) == self.chat || Some(task) == self.milestone {
+                        return true;
+                    }
+                    let Some(Party::Task(parent)) = tasks.task(task).map(|row| row.requester) else { return false };
+                    task = parent;
+                }
+            });
         let at = now.as_nanos();
         if self.changes.last().is_none_or(|&(_, was)| was != live) {
             self.changes.push((at, live));
@@ -332,10 +333,10 @@ impl Pace {
 
 pub fn milestone(page: &mut Page<()>) -> u64 {
     let deadline = page.now().saturating_add(COMMENTS_WALK);
-    let pace = Rc::new(RefCell::new(Pace::default()));
-    let samples = Rc::clone(&pace);
+    let timing = Rc::new(RefCell::new(Pace::default()));
+    let samples = Rc::clone(&timing);
     page.observe_wait(move |world| samples.borrow_mut().observe(world.wall(), engine(world)));
-    let work = timed(page, &COMMENTS, |page, started| comments(page, started, deadline, &pace));
+    let work = timed(page, &COMMENTS, |page, started| comments(page, started, deadline, &timing));
     page.clear_wait_observer();
     work
 }
@@ -356,7 +357,7 @@ fn expand_milestone(page: &mut Page<()>, milestone: u64) {
     page.act(toggle, Act::Press).expect("expand that milestone on Dashboard");
 }
 
-fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, deadline: Time, pace: &RefCell<Pace>) {
+fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, deadline: Time, timing: &RefCell<Pace>) {
     let goals = GOALS.map(|title| task(engine(page.world()), title));
     let [_, pins, mentions, resolve] = goals;
     let domain = engine(page.world());
@@ -413,7 +414,7 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
     let last = landed.into_iter().max().expect("four goal landings");
     let answer_time = answered.as_nanos().checked_sub(waiting.as_nanos()).expect("answer follows the question");
     let elapsed = last.checked_sub(answer_time).expect("the final landing follows the answer");
-    let (running, longest_idle) = pace.borrow().summary(sent, last, waiting, answered);
+    let (running, longest_idle) = timing.borrow().summary(sent, last, waiting, answered);
     eprintln!(
         "Milestone Send to last landing, excluding time to answer: {elapsed} ns; \
          running: {running} ns; longest idle: {longest_idle} ns; \
@@ -434,7 +435,10 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
             .collect::<Vec<_>>()
     );
     assert!(running * 3 >= elapsed * 2, "running for {running} of {elapsed} ns, wanted at least two thirds");
-    assert!(longest_idle <= Duration::from_secs(12).as_nanos(), "idle for {longest_idle} ns, wanted about 10 s at most");
+    assert!(
+        longest_idle <= Duration::from_secs(12).as_nanos(),
+        "idle for {longest_idle} ns, wanted about 10 s at most"
+    );
     let transport = story::parameters(page.world()).forge;
     let forge = transport.forge.borrow();
     let api::Answer::Commit(head) = forge
