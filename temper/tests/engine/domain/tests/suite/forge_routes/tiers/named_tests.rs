@@ -109,6 +109,105 @@ fn named_outcomes_read_the_whole_run_of_a_still_red_landing() {
     assert!(matches!(change_state(&world, blamed), State::Red { .. }));
 }
 
+const TRIAGE_PROJECT: u32 = 1; // The forge world's seeded project.
+const TRIAGE_CHARTER: u32 = 4; // The scripted reviewer charter, used here for a separate project task.
+const TRIAGE_REQUEST: u8 = 94;
+const RUNNER_SETUP_FAULT: u32 = 1000; // The fake's permille rate for faulting every setup.
+const WHOLE_LOG: &str = "failure: suite.F\nwhole run: remaining tests finished\n";
+const RERUN_LOG: &str = "failure: suite.F\nfailed-test rerun: reproduced in isolation\n";
+
+fn start_triager(world: &mut World) -> engine::Assignment {
+    sign_in(world);
+    let mut intent = world.chat(TRIAGE_PROJECT, b"Triage the red tier verdict with read_ci.");
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        intent.ops.iter_mut().next()
+    else {
+        panic!("triager task")
+    };
+    batch[0].executor = people::TaskExecutor::Agent { charter: TRIAGE_CHARTER };
+    let authority = &mut batch[0].authority;
+    // Keep only the project's ordinary forge read, never a repair's delegated authority.
+    authority.tools = jig_domain_core::ToolFamilies::JIG.read.0;
+    authority.grants = authority.grants.iter().filter(|grant| grant.kind == 1).cloned().collect();
+    authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    assigned_chat(world, TRIAGE_REQUEST, intent)
+}
+
+fn log_failure(world: &mut World, job: &raw::Job, log: &str) {
+    fake::set_job_log(&mut world.fake, b"org/repo", job.id, raw::WORKFLOW_STEP, log.as_bytes())
+        .expect("forge keeps the failed step's log");
+}
+
+#[test]
+fn a_triager_finds_the_reruns_first_failure_and_the_named_passes_with_read_ci_alone() {
+    let mut world = tier_runs::world(false, Tier::default()).with_read_only_charter(TRIAGE_CHARTER);
+    attempts::offset_run_ids(&mut world);
+    let (mut world, coordinator) = results_chat(world, WITH_RESULTS);
+    baseline(&mut world);
+    let change = produce(&mut world, &coordinator, 93, b"failures", b"suite.F\n");
+    verifying(&mut world, change);
+    let landing = merge(&world, change);
+    let tip = u64::from_be_bytes(landing[8..16].try_into().expect("fake commit id"));
+
+    // Fault the whole part's first attempt, then let its retry and the selected rerun run the tests.
+    world.fake_env.limits.setup_faults = RUNNER_SETUP_FAULT;
+    until(&mut world, RUN_TICKS, "the whole run's runner fault", |world| {
+        tier_runs::runs(world).last().is_some_and(|run| run.commit == tip && run.state == raw::RunState::Completed)
+    });
+    world.fake_env.limits.setup_faults = 0;
+    until(&mut world, RUN_TICKS * 3, "the tier judged the landing red", |world| {
+        tier(world).record.sequence == 2 && tier(world).posting.is_none()
+    });
+    let runs = tier_runs::runs(&world);
+    let [_, whole, rerun] = runs.as_slice() else { panic!("baseline, whole and failed-test rerun") };
+    let whole_job = attempts::completed_job(&world, whole).job;
+    let rerun_job = attempts::completed_job(&world, rerun).job;
+    log_failure(&mut world, &whole_job, WHOLE_LOG);
+    log_failure(&mut world, &rerun_job, RERUN_LOG);
+    let results = artifact(&world, whole, "results");
+    world.scripted_forge_reads.push((results.clone(), Ok(file(whole, FULL, false))));
+    let triager = start_triager(&mut world);
+    assert!(!triager.run.policy.shell && !triager.run.policy.agents);
+
+    let words = read_landing_checks(&mut world, &triager, landing);
+    let digits = hex(landing);
+    let whole_url = tier_runs::run_url(whole);
+    let verdict = format!("temper/verdict/slow: failed slow run 2 found this landing red: suite.F. {whole_url}");
+    let local = words.lines().skip_while(|line| *line != verdict).collect::<Vec<_>>();
+    let [_, no_job, first, first_pin, second, second_pin, rerun_row, rerun_pin] = local.as_slice() else {
+        panic!("red row then three pinned attempts: {words}")
+    };
+    assert_eq!(*no_job, "No job attempt resolved from this check's link.");
+    for (run, job, part, attempt, row, pin) in [
+        (whole, &whole_job, "judged run", 1, first, first_pin),
+        (whole, &whole_job, "judged run", 2, second, second_pin),
+        (rerun, &rerun_job, "failed-test rerun", 1, rerun_row, rerun_pin),
+    ] {
+        assert_ne!(run.number, run.id);
+        assert_eq!(
+            *row,
+            format!(
+                "temper/tier/slow/test: failed slow run 2 {part}, forge run {}, attempt {attempt}: failed. {}",
+                run.number,
+                tier_runs::run_url(run)
+            )
+        );
+        assert_eq!(*pin, format!("read_ci what=job commit {digits} run {} job {} attempt {attempt}", run.id, job.id));
+    }
+
+    let (log, error) = follow_job_line(&mut world, &triager, rerun_pin);
+    assert!(!error, "{log}");
+    assert_eq!(log, format!("Job {} run {}, failed step 1 Run test:\n{RERUN_LOG}", rerun_job.id, rerun.id));
+
+    world.forge_reads = Some(Vec::new());
+    let header = heading(whole, "results");
+    let expected = format!("{header}\npassed: suite.P\nfailed: suite.F\nskipped: suite.S\nnot observed: suite.U");
+    assert_eq!(ask(&mut world, &triager, ASK, landing, IDS), (expected, false));
+    assert_eq!(artifact_reads(&world), [results]);
+    assert!(matches!(change_state(&world, change), State::Red { .. }));
+    world.close();
+}
+
 #[test]
 fn compact_junit_fallback_observes_only_its_listed_failure() {
     let (mut world, chat, [_, blamed, _]) = red_range();
